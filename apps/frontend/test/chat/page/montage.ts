@@ -94,7 +94,6 @@ export function barre(extra: Record<string, unknown> = {}) {
     showMcpPanel: false,
     showEditor: false,
     menuPagesOuvert: false,
-    ragAllowed: false,
     features: {},
     ...extra,
   });

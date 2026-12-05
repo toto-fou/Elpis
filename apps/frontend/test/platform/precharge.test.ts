@@ -55,8 +55,8 @@ describe("préchargement à l'intention", () => {
   it("un échec laisse la clé relançable ; plus rien une fois l'écoute retirée", async () => {
     let echecs = 1;
     const f = vi.fn(() => (echecs-- > 0 ? Promise.reject(new Error("réseau")) : Promise.resolve()));
-    definirPrechargement("rag-t", f);
-    document.body.innerHTML = '<a data-precharge="rag-t">RAG</a>';
+    definirPrechargement("agents-t", f);
+    document.body.innerHTML = '<a data-precharge="agents-t">Agents</a>';
     retirer = ecouterIntentions();
     const lien = document.querySelector("a") as HTMLElement;
     lien.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));

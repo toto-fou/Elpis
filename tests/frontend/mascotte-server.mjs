@@ -27,7 +27,7 @@ const DEFAULT_SETTINGS = () => ({
     skin: '',
     enable_mcp: true,
     enable_editor: false,
-    enable_rag: false,
+   
     memory_enabled: false,
     hide_thinking: false,
     custom_agents: [],

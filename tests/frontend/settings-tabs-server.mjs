@@ -79,7 +79,7 @@ const USAGE = (days) => ({
 // est bien lié à sa clé et pas à un défaut qui masquerait l'erreur.
 const SETTINGS = {
     memory_enabled: true, agents_enabled: false, hide_thinking: false,
-    enable_mcp: true, enable_editor: false, enable_rag: false, enable_preview: false,
+    enable_mcp: true, enable_editor: false, enable_preview: false,
     editor_dark_mode: true, auto_open_editor_on_write: true,
     editor_font_size: 17, editor_font_family: 'Fira Code',
     editor_tab_size: 8, editor_insert_spaces: false,

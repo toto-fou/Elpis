@@ -317,7 +317,7 @@ describe("shims.mts", () => {
       "packages/security/src/chiffrement.ts",
       "packages/security/src/audit.ts",
       "apps/core/src/secrets/portee.ts",
-      "packages/rag/src/x.ts",
+      "packages/bureau/src/x.ts",
       "packages/a/test/vectors/v.ts",
       "packages/a/src/__snapshots__/s.ts",
       "packages/common/src/other.ts",
@@ -341,8 +341,6 @@ describe("shims.mts", () => {
       "apps/toolhost/src/mcp/desktop.ts",
       "apps/core/src/familles/bureau.ts",
       "apps/frontend/src/features/studio/a.ts",
-      "apps/frontend/src/features/rag/a.ts",
-      "apps/core/src/rag/chat.ts",
       "packages/bureau/src/agent.ts",
       "packages/x/test/vecteurs/a.ts",
     ])

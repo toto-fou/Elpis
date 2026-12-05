@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin/admin-integrations.test.ts — `/api/admin` des intégrations, des prompts système et du manifeste MCP rejoué contre le routeur admin Python (vecteurs, faux service RAG / llama-server, faux client vocal) ; client vocal absent, invalidation du pool, écritures concurrentes. */
+/** apps/core/test/admin/admin-integrations.test.ts — `/api/admin` des intégrations, des prompts système et du manifeste MCP rejoué contre le routeur admin Python (vecteurs, faux llama-server, faux client vocal) ; client vocal absent, invalidation du pool, écritures concurrentes. */
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -56,9 +56,6 @@ const CORPS = (pyJsonLoads(TEXTE_V) as { etapes: Etape[] }).etapes.map((e) => e[
 
 /** Steps of a malformed form that changes nothing on either side: not replayed; admin/http-inputs-characterization.test.ts pins what the native layer answers. */
 const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
-  [13, "`url` a number: a 422, not a 500"],
-  [14, "body `[1]`: a 422, not a 500"],
-  [15, "body `null`: a 422, not a 500"],
   [26, "`section` outside the enum: a 422"],
   [28, "body `[1]`: a 422"],
   [63, "`content` a number: a 422"],
@@ -70,13 +67,11 @@ const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
   [87, "`with_token=abc`: a 422 in the native shape"],
 ]);
 
+/** Steps of the RAG service test, not replayed: the RAG is removed, and with it the route and its health probes. */
+const RAG_SERVICE_TEST = "/api/admin/rag-service/test";
+
 /** Steps of a malformed form Python coerced into an effect (a probe sent): replayed with the body a client sends for that effect. */
 const NATIVE_BODIES: ReadonlyMap<number, unknown> = new Map<number, unknown>([
-  [3, {}],
-  [8, { url: " {h}/r3 ", token: "5" }],
-  [9, { url: "{h}/r4", token: "", timeout: 0 }],
-  [10, { url: "{h}/r1", token: "2.0" }],
-  [11, { url: "{h}/r1", token: "True", timeout: 1e9 }],
   [19, {}],
   [20, {}],
   [25, { section: "tts", endpoint_url: "http://tts.lan/", format: "OpenAI" }],
@@ -128,9 +123,6 @@ const ENV = [
   "LOCAL_MCP_URL",
   "LOCAL_MCP_TOKEN",
   "LOCAL_MCP_TOOL_FAMILIES",
-  "RAG_SERVICE_URL",
-  "RAG_SERVICE_TOKEN",
-  "RAG_SERVICE_TIMEOUT",
   "APP_SKILLS_DIR",
 ] as const;
 const envAvant = Object.fromEntries(ENV.map((n) => [n, process.env[n]]));
@@ -143,9 +135,8 @@ afterAll(() => {
   oublierConfigurationAudit();
 });
 
-/** Écarts de message connus (statut identique) : erreur réseau d'undici, erreur de lecture JSON du manifeste. */
+/** Known message deviations (same status): the JSON read error of the manifest. */
 const ECARTS: Record<string, RegExp> = {
-  "/api/admin/rag-service/test": /^\{"ok":false,"error":"Network error: [^"]+"\}$/u,
   "/api/admin/mcp/manifest/reload":
     /^\{"ok":true,"source":"synthesized","errors":\["mcp\.json illisible : [^"]+"\],"warnings":\["sans mcp\.json, l'hôte d'outils ne sert plus les familles du compte \(chart, memory, skill, todo\) : \.\/elpis configure écrit mcp\.json, qui les fait servir par main"\],"servers":\["elpis-tools"\]\}$/u,
 };
@@ -398,20 +389,22 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     rmSync(d, { recursive: true, force: true });
   });
 
-  it("inventaire : 11 routes enregistrées et le retour au texte livré, sous la garde admin, rien dans main ; anonyme = 401", async () => {
+  it("inventaire : 10 routes enregistrées et le retour au texte livré, sous la garde admin, rien dans main ; anonyme = 401", async () => {
     const inventaire = JSON.parse(
       readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; module: string }[] };
     const attendues = inventaire.routes.filter(
       (r) =>
-        ["shared_infra/routes/admin/integrations.py", "shared_infra/routes/admin/system_prompts.py"].includes(
-          r.module,
-        ) ||
-        (r.module === "shared_infra/mcp/panel.py" && r.chemin.startsWith("/api/admin/")),
+        r.chemin !== RAG_SERVICE_TEST &&
+        ([
+          "shared_infra/routes/admin/integrations.py",
+          "shared_infra/routes/admin/system_prompts.py",
+        ].includes(r.module) ||
+          (r.module === "shared_infra/mcp/panel.py" && r.chemin.startsWith("/api/admin/"))),
     );
-    expect(attendues).toHaveLength(11);
+    expect(attendues).toHaveLength(10);
     const montees = app.elpis.routes.filter((r) => r.famille === "admin-integrations");
-    expect(montees).toHaveLength(12);
+    expect(montees).toHaveLength(11);
     const revert = montees.find(
       (x) => x.chemin === "/api/admin/system-prompts/:category" && x.methodes[0] === "DELETE",
     );
@@ -444,7 +437,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       for (const [i, [nom, methode, chemin, , statutTs]] of V.etapes.entries()) {
-        if (RETIRED_STEPS.has(i)) continue;
+        if (RETIRED_STEPS.has(i) || chemin === RAG_SERVICE_TEST) continue;
         const corps = NATIVE_BODIES.has(i) ? NATIVE_BODIES.get(i) : CORPS[i];
         vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
         if (["CONFIG", "MCP", "FICHIERS", "RENOMMER"].includes(methode)) {
@@ -476,7 +469,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     const recues = faux.requetes
       .filter((q) => q.url.pathname !== "/tokenize" && q.url.pathname !== "/manifest")
       .map((q) => [q.methode, `${q.url.pathname}${q.url.search}`, q.entetes["authorization"] ?? ""]);
-    expect(recues).toEqual(V.requetes);
+    expect(recues).toEqual(V.requetes.filter(([, url]) => !url.endsWith("/api/health")));
     const manifestes = faux.requetes.filter((q) => q.url.pathname === "/manifest");
     expect(
       manifestes.map((q) => [q.methode, q.entetes["authorization"], Boolean(q.entetes[IDENTITY_HEADER])]),

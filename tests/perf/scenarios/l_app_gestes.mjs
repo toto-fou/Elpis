@@ -198,7 +198,6 @@ const ONGLETS = [
 const PAGES_PLUS = [
   ["Studio", "studio", ".elpis-studio-page", ""],
   ["Agents", "agents", ".elpis-agents-page", ""],
-  ["RAG", "rag", ".elpis-rag-page", "services RAG (Qdrant, extracteur) absents : page vide ou en erreur"],
 ];
 
 /** Démarrages : page neuve (froid) ou rechargée (chaud), sondes armées dès la navigation. */

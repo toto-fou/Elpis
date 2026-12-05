@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 
 import Database from "better-sqlite3";
 
-import { pyJsonLoads, reprFlottant } from "@elpis/common";
+import { estDict, pyJsonLoads, reprFlottant } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { createUser } from "@elpis/auth";
 import { schemaCorpsCibleBase } from "@elpis/contracts";
@@ -75,6 +75,23 @@ const ROUTES_RETIRED: ReadonlyMap<number, { status: number; restore?: unknown }>
 ]);
 
 type Dict = Record<string, unknown>;
+
+/** A recorded transfer report, target or refusal without the 5 RAG tables, which a new database no longer has. */
+function withoutRagTables(recorded: unknown): unknown {
+  if (!estDict(recorded)) return recorded;
+  const out: Dict = { ...recorded };
+  const tables = out["tables"];
+  if (estDict(tables))
+    out["tables"] = Object.fromEntries(Object.entries(tables).filter(([k]) => !k.startsWith("rag_")));
+  if (typeof tables === "number") out["tables"] = tables - 5;
+  const names = out["_tables"];
+  if (Array.isArray(names))
+    out["_tables"] = names.filter((t: unknown) => typeof t !== "string" || !t.startsWith("rag_"));
+  const message = out["message"];
+  if (typeof message === "string")
+    out["message"] = message.replace(/\((\d+) tables\)/u, (_m, n: string) => `(${Number(n) - 5} tables)`);
+  return out;
+}
 type Code = { i?: string; f?: string; s?: string; x?: string; b?: boolean } | null;
 /** Vecteurs figés à la dernière migration Python : les migrations TS (numérotées à la suite) y sont ajoutées, sans dépendre du numéro de la plus récente. */
 function avecMigrationsTs(v: unknown): unknown {
@@ -326,16 +343,18 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
   it("transfert SQLite → SQLite : rapport, avancement, contenu, refus et reprise d'une copie interrompue", async () => {
     const T = V.transfert as Dict;
     const cible: Cible = { backend: "sqlite", path: join(dossier, "cible.db") };
-    expect(norm(await transferer(cibleActive(), cible, { dryRun: true }))).toEqual(T["dry_run"]);
+    expect(norm(await transferer(cibleActive(), cible, { dryRun: true }))).toEqual(
+      withoutRagTables(T["dry_run"]),
+    );
     unlinkSync(cible.path);
     const avancement: unknown[] = [];
     const rapport = await transferer(cibleActive(), cible, {
       freeze: true,
       progress: (t, d, n) => avancement.push([t, d, n]),
     });
-    expect(norm(rapport)).toEqual(T["rapport"]);
+    expect(norm(rapport)).toEqual(withoutRagTables(T["rapport"]));
     expect(avancement).toEqual(T["avancement"]);
-    expect(vider(cible.path)).toEqual(T["cible"]);
+    expect(vider(cible.path)).toEqual(withoutRagTables(T["cible"]));
     expect(existsSync(`${cible.path}-wal`)).toBe(false);
     const refus = async (f: () => Promise<unknown>): Promise<Dict> => {
       try {
@@ -344,7 +363,7 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
         return { erreur: (e as Error).name, message: (e as Error).message };
       }
     };
-    expect(await refus(() => transferer(cibleActive(), cible))).toEqual(T["non_vide"]);
+    expect(await refus(() => transferer(cibleActive(), cible))).toEqual(withoutRagTables(T["non_vide"]));
     expect(await refus(() => transferer(cibleActive(), cibleActive()))).toEqual(T["identiques"]);
     const db = new Database(cible.path);
     db.exec('CREATE TABLE "elpis_transfer_partiel" (n INTEGER)');
@@ -352,10 +371,10 @@ describe("transfert, bascule et routes (base semée, vecteurs)", () => {
     const verif = await checkTarget(cible);
     const { connect_ms: _c, query_ms: _q, version: _v, ...reste } = verif;
     expect({ ...reste, target: String(reste["target"]).replace(dossier, "<d>") }).toEqual(
-      T["partielle_check"],
+      withoutRagTables(T["partielle_check"]),
     );
-    expect(norm(await transferer(cibleActive(), cible))).toEqual(T["reprise"]);
-    expect(vider(cible.path)).toEqual(T["reprise_cible"]);
+    expect(norm(await transferer(cibleActive(), cible))).toEqual(withoutRagTables(T["reprise"]));
+    expect(vider(cible.path)).toEqual(withoutRagTables(T["reprise_cible"]));
     const vide = join(dossier, "vide.db");
     const v = new Database(vide);
     v.exec("CREATE TABLE schema_migrations(id INTEGER PRIMARY KEY, name TEXT, applied_at REAL)");

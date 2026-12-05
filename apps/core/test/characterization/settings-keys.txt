@@ -5,7 +5,6 @@ system_prompt <- "p" : put=200:{"ok":true} get="p"
 enable_editor <- 1 : put=422:{"detail":[{"type":"invalid_type","loc":["body","enable_editor"],"msg":"type invalide (booléen attendu)","input":null}]} get=undefined
 enable_preview <- 0 : put=422:{"detail":[{"type":"invalid_type","loc":["body","enable_preview"],"msg":"type invalide (booléen attendu)","input":null}]} get=undefined
 enable_mcp <- 1 : put=422:{"detail":[{"type":"invalid_type","loc":["body","enable_mcp"],"msg":"type invalide (booléen attendu)","input":null}]} get=true
-enable_rag <- 1 : put=422:{"detail":[{"type":"invalid_type","loc":["body","enable_rag"],"msg":"type invalide (booléen attendu)","input":null}]} get=undefined
 enable_model_selector <- true : put=200:{"ok":true} get=false
 enable_charts <- 1 : put=422:{"detail":[{"type":"invalid_type","loc":["body","enable_charts"],"msg":"type invalide (booléen attendu)","input":null}]} get=undefined
 editor_ratio <- 0.4 : put=200:{"ok":true} get=0.4

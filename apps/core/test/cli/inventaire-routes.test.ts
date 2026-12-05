@@ -86,6 +86,9 @@ const REMOTE_CODE: readonly string[] = [
   "GET /opencode.ps1",
 ];
 
+/** Routes of the RAG, retired after the inventory was recorded: their recorded state stays "ts". */
+const RAG_ROUTES: readonly string[] = ["POST /api/admin/rag-service/test", "GET /api/rag/collections"];
+
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
 const RETIREES: Readonly<Record<string, string>> = {
   "POST /api/mcp/upload":
@@ -95,6 +98,7 @@ const RETIREES: Readonly<Record<string, string>> = {
   "GET /api/cli/ca.crt": "CA locale servie par GET /api/desktop/ca.crt",
   "POST /api/admin/security/sessions/clear-user-revocation/{user_id}":
     "sans effet ni appelant : lever une coupure ne ressuscite jamais d'anciennes sessions",
+  ...Object.fromEntries(RAG_ROUTES.map((k) => [k, "the RAG is removed"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 
@@ -340,7 +344,9 @@ describe("inventaire des routes du Python sur l'app composée", () => {
     }
     expect(ecarts).toEqual([]);
 
-    const differences = inventaire.routes.filter((r) => etats.get(r) !== r.etat);
+    const differences = inventaire.routes.filter(
+      (r) => etats.get(r) !== (RAG_ROUTES.includes(cle(r)) && r.etat === "ts" ? "retiré" : r.etat),
+    );
     if (process.env["ELPIS_INVENTAIRE_ECRIRE"] === "1" && differences.length) {
       for (const r of inventaire.routes) r.etat = etats.get(r)!;
       const parEtat: Record<string, number> = {};

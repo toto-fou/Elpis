@@ -28,9 +28,6 @@ startup: échantillonneur du process
 abort listener: abort
 stop: moteur des métriques
 installerPublicationNotifications
-brancherIndexationRag
-startup: indexation RAG modes=main background
-stop: indexation RAG
 brancherJobs
 startup: réveilleur des tâches de fond modes=main
 stop: réveilleur des tâches de fond

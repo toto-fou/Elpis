@@ -41,7 +41,6 @@ admin-llm
 admin-executeurs
 admin-agents
 admin-integrations
-admin-rag
 usage
 metriques
 admin-cycle

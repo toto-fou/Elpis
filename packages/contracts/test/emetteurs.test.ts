@@ -49,7 +49,9 @@ function conforme(type: StreamEventType, cles: string[], ferme: boolean): boolea
   );
 }
 
-const surFil = releves.filter((r) => !r.hors_fil);
+/** Recorded emitters of event types that no longer exist, not replayed: `rag_sources` went with the RAG. */
+const RETIRED_TYPES: ReadonlySet<string> = new Set(["rag_sources"]);
+const surFil = releves.filter((r) => !r.hors_fil && !RETIRED_TYPES.has(r.type));
 
 describe("émetteurs Python", () => {
   it.each(surFil.map((r) => [`${r.type} ${r.fichier}:${r.ligne}`, r] as const))("%s", (_n, r) => {

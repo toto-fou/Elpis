@@ -84,7 +84,7 @@ const ROUTES: Readonly<Record<string, WriteRoute>> = {
     method: "POST",
     url: "/api/saved/chats/new",
     schema: schemaCorpsNouveauChat,
-    keysRead: ["plan_mode", "rag_collections"],
+    keysRead: ["plan_mode"],
     wrong: ['{"plan_mode":"true"}', "plan_mode", "type invalide (booléen attendu)"],
   },
   rename: {

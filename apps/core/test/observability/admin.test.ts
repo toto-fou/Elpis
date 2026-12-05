@@ -22,6 +22,7 @@ import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/obse
 import { ACTIONS_PROPRES_AU_TS, appTest } from "../aides";
 import { layoutTroisParts, masquerWidgets, verifierCorps } from "../ecart-cache-trois-parts";
 import { jsonInOneSpelling } from "../vecteurs-moteur";
+import { withoutRagWidgets } from "../without-rag";
 
 type Kw = Record<string, unknown>;
 
@@ -148,6 +149,19 @@ function nativeSpelling(body: string): string {
     return body.replace(
       /(^|[ ,])(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?=$|[,\r\n])/gmu,
       (_m, sep: string, n: string) => sep + String(Number(n)),
+    );
+  }
+}
+
+/** A recorded body in the spelling of `nativeSpelling`, without the RAG widgets and the gauge of its queries (the RAG is removed). */
+function withoutRag(body: string): string {
+  try {
+    return JSON.stringify(withoutRagWidgets(JSON.parse(body)));
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return body.replace(
+      /^# HELP elpis_rag_hits_24h .*\n# TYPE elpis_rag_hits_24h gauge\nelpis_rag_hits_24h .*\n/mu,
+      "",
     );
   }
 }
@@ -359,7 +373,7 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
       );
       const [masqueTs, masqueAttendu] = [
         nativeSpelling(masquerWidgets(corpsTs)),
-        nativeSpelling(masquerWidgets(attenduEcart)),
+        withoutRag(nativeSpelling(masquerWidgets(attenduEcart))),
       ];
       const [corpsObtenu, corpsAttendu] =
         moteur === "postgres" ? [canonPg(masqueTs), canonPg(masqueAttendu)] : [masqueTs, masqueAttendu];

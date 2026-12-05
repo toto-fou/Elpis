@@ -66,9 +66,9 @@ describe(
       ).toEqual(["configFile()", "maxRecentChats()"]);
       expect(
         await figes(
-          'import { configRag } from "@elpis/config";\nexport const _r = configRag().store_dir;\nexport function _s(): string { return configRag().qdrant_url; }',
+          'import { httpsEnabled } from "@elpis/config";\nexport const _r = httpsEnabled();\nexport function _s(): boolean { return httpsEnabled(); }',
         ),
-      ).toEqual(["configRag()"]);
+      ).toEqual(["httpsEnabled()"]);
     });
 
     it("clé affectée par la console hors de vivant.ts, fonction appelée sur place, assertion de type, espace de noms, clé en gabarit : refusés", async () => {

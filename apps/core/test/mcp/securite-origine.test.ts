@@ -16,7 +16,7 @@ afterAll(() => rmSync(DOSSIER, { recursive: true, force: true }));
 
 beforeAll(() => {
   for (const nom of Object.keys(process.env)) {
-    if (/^(APP_|LLAMA_|MCP_|LOCAL_MCP_|ELPIS_|RAG_)/.test(nom)) delete process.env[nom];
+    if (/^(APP_|LLAMA_|MCP_|LOCAL_MCP_|ELPIS_)/.test(nom)) delete process.env[nom];
   }
   mkdirSync(path.join(DOSSIER, "db"), { recursive: true });
   writeFileSync(path.join(DOSSIER, "config.json"), "{}");

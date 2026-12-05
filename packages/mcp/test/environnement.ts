@@ -12,7 +12,7 @@ export const DOSSIER_TEST = realpathSync(
 afterAll(() => rmSync(DOSSIER_TEST, { recursive: true, force: true }));
 
 for (const nom of Object.keys(process.env)) {
-  if (/^(APP_|LLAMA_|MCP_|LOCAL_MCP_|ELPIS_|RAG_)/.test(nom)) delete process.env[nom];
+  if (/^(APP_|LLAMA_|MCP_|LOCAL_MCP_|ELPIS_)/.test(nom)) delete process.env[nom];
 }
 mkdirSync(path.join(DOSSIER_TEST, "db"), { recursive: true });
 writeFileSync(path.join(DOSSIER_TEST, "config.json"), "{}");

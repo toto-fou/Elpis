@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { createUser, ligneUtilisateur } from "@elpis/auth";
-import { ErreurPython, HttpError } from "@elpis/common";
+import { ErreurPython, estDict, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -134,6 +134,23 @@ function asJson(text: string): string {
   }
 }
 
+/** A recorded overview without the rows of the RAG, which no longer exists (no `rag` service, no `svc-rag` alert); any other text unchanged. */
+function withoutRag(text: string): string {
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch (e) {
+    if (e instanceof SyntaxError) return text;
+    throw e;
+  }
+  if (!estDict(v) || !Array.isArray(v["services"])) return text;
+  const services = v["services"].filter((s: unknown) => !estDict(s) || s["id"] !== "rag");
+  const alerts = Array.isArray(v["alerts"])
+    ? v["alerts"].filter((a: unknown) => !estDict(a) || a["id"] !== "svc-rag")
+    : v["alerts"];
+  return JSON.stringify({ ...v, services, alerts });
+}
+
 function sondesDe(sc: Scenario, compteur?: { n: number }): Sondes {
   const sonde = (cle: keyof Sondes) => async (): Promise<Valeurs> => {
     if (cle === "llm" && compteur) compteur.n += 1;
@@ -145,7 +162,6 @@ function sondesDe(sc: Scenario, compteur?: { n: number }): Sondes {
     llm: sonde("llm"),
     connecteurs: sonde("connecteurs"),
     compression: sonde("compression"),
-    rag: sonde("rag"),
     vision: sonde("vision"),
     voix: sonde("voix"),
     images: sonde("images"),
@@ -173,7 +189,7 @@ describe("vue d'ensemble : aides et assemblage", () => {
   it("assemble alertes, services hérités et installation comme `_collect` (vecteurs)", async () => {
     for (const [i, sc] of V.scenarios.entries()) {
       const vue = await collecter(sondesDe(sc), faitsDe(sc), journalMuet, () => V.t0);
-      expect(JSON.stringify(vue), `scénario ${i}`).toBe(asJson(V.collectes[i] as string));
+      expect(JSON.stringify(vue), `scénario ${i}`).toBe(withoutRag(asJson(V.collectes[i] as string)));
     }
   });
 
@@ -210,9 +226,9 @@ describe("vue d'ensemble : aides et assemblage", () => {
 
   it("une sonde trop lente rend sa ligne de repli « Sonde sans réponse »", async () => {
     const lente = (): Promise<Dict> => new Promise((r) => setTimeout(() => r(svc("x", "x", "", "ok")), 200));
-    expect(await garde(lente, svc("rag", "RAG", "", "unknown", "", "rag"), journalMuet, 0.05)).toEqual(
-      svc("rag", "RAG", "", "unknown", "Sonde sans réponse", "rag"),
-    );
+    expect(
+      await garde(lente, svc("vision", "Vision", "", "unknown", "", "vision"), journalMuet, 0.05),
+    ).toEqual(svc("vision", "Vision", "", "unknown", "Sonde sans réponse", "vision"));
   });
 
   it("port joignable : vrai sur un port en écoute, faux sur un port fermé", async () => {
@@ -356,7 +372,7 @@ describe.each(MOTEURS)("vue d'ensemble : faits relus et routes (%s)", (moteur) =
       ).toEqual(
         recorded === null || recorded === undefined
           ? recorded
-          : { ...recorded, corps: asJson(LOG_BODIES[i] ?? recorded.corps) },
+          : { ...recorded, corps: withoutRag(asJson(LOG_BODIES[i] ?? recorded.corps)) },
       );
     }
   });

@@ -83,15 +83,6 @@ try {
         () => !/requête\(s\) en cours/.test((document.getElementById('app') || {}).textContent || ''),
         { timeout: 15000 });
     ok('le bandeau disparaît une fois le créneau obtenu', true);
-    // ════ 4 — Sources RAG du tour : pied de sources sous la réponse (passages lus, non cités) ════
-    // Pendant le flux le pied ne dit que « N passages lus » ; la fin du tour distingue cités et non cités.
-    await page.waitForFunction(() => /non cités?/.test((document.querySelector('#app [data-rag-sources]') || {}).textContent || ''), { timeout: 15000 }).catch(() => {});
-    const src = await page.evaluate(() => {
-        const el = document.querySelector('#app [data-rag-sources]');
-        return el ? { t: el.querySelector('.rag-sources__head').textContent.replace(/\s+/g, ' ').trim() } : null;
-    });
-    ok('sources RAG : pied « Aucune source citée · docs  2 passages lus, non cités » sous la réponse',
-       !!src && src.t === 'Aucune source citée · docs 2 passages lus, non cités');
     const vus = await page.evaluate(() => window.__bandeaux);
     ok('aucun bandeau « Chargement » ni « Téléchargement » sur tout le tour',
        vus.length > 0 && vus.every((b) => !/Chargement de|Téléchargement de/.test(b.t)));

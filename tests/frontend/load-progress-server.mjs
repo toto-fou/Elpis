@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Faux serveur du widget de file : `queue_status` de chargement (avec et sans pourcentage) puis d'attente de créneau, `queue_cleared`, sources RAG, journal tronqué, réponse.
+// Faux serveur du widget de file : `queue_status` de chargement (avec et sans pourcentage) puis d'attente de créneau, `queue_cleared`, journal tronqué, réponse.
 //   PERF_PORT=8931 node tests/frontend/load-progress-server.mjs
 import http from 'http';
 import fs from 'fs';
@@ -43,24 +43,11 @@ const SCRIPT = [
     // 2. Attente d'un créneau (slots saturés) : le bandeau, avec l'estimation animée.
     [600,  { type: 'queue_status', kind: 'waiting', model: M, position: 2, active: 3, est_ms: 9000 }],
     [1500, { type: 'queue_cleared' }],
-    // 3. Sources RAG du tour : mention sous la réponse.
-    [100,  { type: 'mode', text: 'RAG ON (docs)' }],
-    [100,  { type: 'rag_sources', sources: [sourceRag(1, 'guide.pdf'), sourceRag(2, 'notes.md')] }],
-    // 4. Journal du run plein (vu au rattachement ; même gestionnaire pour le flux d'envoi).
+    // 3. Journal du run plein (vu au rattachement ; même gestionnaire pour le flux d'envoi).
     [100,  { type: 'journal_truncated' }],
     [500,  { type: 'content_token', text: 'Modèle prêt, voici la réponse.' }],
     [200,  { type: 'final', content: 'Modèle prêt, voici la réponse.' }],
 ];
-
-// Source RAG conforme au contrat (passage numéroté [n] d'un document).
-function sourceRag(n, document) {
-    const id = '3f9a1c2e-5b7d-4e8f-9a0b-1c2d3e4f5a6b';
-    return {
-        n, cited: false, query: 'guide', rank: n, relevance: 1,
-        passage: { collection_id: id, collection_name: 'docs', owner: { id: 1, username: 'u', display_name: 'u' }, document_id: id, document_name: document,
-            rel_path: document, chunk_index: n, page: null, heading_path: '', text: 'extrait', score: 0.5, boxes: [] },
-    };
-}
 
 function streamScript(res) {
     res.statusCode = 200;

@@ -15,9 +15,9 @@ import {
 import { ouvrirBaseDeTest } from "../src/test";
 
 describe("DDL snapshots", () => {
-  it("table list: 51 tables, unique names", () => {
-    expect(TABLES).toHaveLength(51);
-    expect(new Set(TABLES.map((t) => t.name)).size).toBe(51);
+  it("table list: 46 tables, unique names", () => {
+    expect(TABLES).toHaveLength(46);
+    expect(new Set(TABLES.map((t) => t.name)).size).toBe(46);
   });
 
   it("every table exported by a domain file is in TABLES, exactly once", async () => {

@@ -16,7 +16,6 @@ const SAMPLES: Record<string, unknown> = {
   enable_editor: 1,
   enable_preview: 0,
   enable_mcp: 1,
-  enable_rag: 1,
   enable_model_selector: true,
   enable_charts: 1,
   editor_ratio: 0.4,

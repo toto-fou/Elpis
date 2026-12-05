@@ -54,7 +54,6 @@ const WRITABLE_DIRS: Readonly<Record<string, string>> = {
   ELPIS_CHAT_RUNS_DIR: "chat-runs",
   ELPIS_ENGINE_ACCESS_DIR: "engine-access",
   ELPIS_OFFICE_LOCK_DIR: "office-locks",
-  ELPIS_RAG_ACCESS_DIR: "rag-access",
   ELPIS_RUNTIME_DIR: "runtime",
   ELPIS_TASK_RESUME_DIR: "task-resume",
 };

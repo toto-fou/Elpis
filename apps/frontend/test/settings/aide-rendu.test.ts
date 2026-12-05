@@ -177,7 +177,7 @@ describe("découpe du guide", () => {
   });
 
   it("ancres d'un Markdown publié : chaque espace en tiret, ponctuation retirée, doublons suffixés sans collision", () => {
-    expect(ancreTitre("Vos **collections** (RAG)")).toBe("vos-collections-rag");
+    expect(ancreTitre("Vos **routines** (planifiées)")).toBe("vos-routines-planifiées");
     expect(ancreTitre("Compaction et élagage : tenir dans le contexte")).toBe(
       "compaction-et-élagage--tenir-dans-le-contexte",
     );

@@ -12,7 +12,6 @@ import { ecrireReglages, lireReglages } from "../../src/accounts/reglages";
 import { compactionActive, resolveMaxRounds, resolveThreshold } from "../../src/context/porte-compaction";
 import { enabledIn, toolEnabledIn } from "../../src/images/acces";
 import { profilReseauDesReglages } from "../../src/relay/identite";
-import { surchargeQuotaRag } from "../../src/rag/quotas";
 import { journalMuet } from "../aides";
 import { creerBanc } from "../jobs/aides";
 import type { Banc } from "../jobs/aides";
@@ -285,36 +284,6 @@ describe("other keys read through public functions", () => {
         "[]: pct=0/auto tokens=0/auto rounds=null",
         "NaN: pct=0/auto tokens=0/auto rounds=null",
         "9007199254740993: pct=100/pct tokens=4000000/tokens rounds=200",
-      ]
-    `);
-  });
-
-  it("rag_quota override: surchargeQuotaRag keeps the valid keys only", async () => {
-    const forms = [
-      '{"storage_mb": 10, "collections": 2}',
-      '{"storage_mb": 10.0}',
-      '{"storage_mb": "10"}',
-      '{"storage_mb": -1}',
-      '{"storage_mb": 1e9}',
-      "[]",
-      "null",
-      "5",
-    ];
-    const out: string[] = [];
-    for (const f of forms)
-      out.push(
-        `${f}: ${JSON.stringify(surchargeQuotaRag(await getUserSettings(t.base, await row(`{"rag_quota": ${f}}`))))}`,
-      );
-    expect(out).toMatchInlineSnapshot(`
-      [
-        "{"storage_mb": 10, "collections": 2}: {"storage_mb":10,"collections":2}",
-        "{"storage_mb": 10.0}: {"storage_mb":10}",
-        "{"storage_mb": "10"}: null",
-        "{"storage_mb": -1}: null",
-        "{"storage_mb": 1e9}: null",
-        "[]: null",
-        "null: null",
-        "5: null",
       ]
     `);
   });

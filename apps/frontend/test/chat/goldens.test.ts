@@ -89,7 +89,8 @@ describe("goldens du flux rejoués par le reducer", () => {
       expect(parFlux).toEqual(etat);
       const final = g["final"];
       if (typeof final === "string" && etat.terminal === "final") expect(etat.contenu).toBe(final);
-      expect(etat).toMatchSnapshot();
+      // Retired field: `sourcesRag` went with the RAG; every recorded state holds its empty list.
+      expect({ ...etat, sourcesRag: [] }).toMatchSnapshot();
     });
   }
 

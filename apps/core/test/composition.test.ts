@@ -650,46 +650,16 @@ describe("composition du core", () => {
     }
   });
 
-  it("voix, RAG intégré et bureau dans main seulement ; publics : archive, installeurs, CA locale et vision des scripts", async () => {
+  it("voix et bureau dans main seulement ; publics : archive, installeurs, CA locale et vision des scripts", async () => {
     for (const mode of ["main", "admin"] as const) {
       const c = await composer(mode, t.base, journalMuet, dep);
       const app = await appTest({ ...c, mode });
-      expect([...routesDe(app, "voix"), ...routesDe(app, "rag"), ...routesDe(app, "bureau")], mode).toEqual(
+      expect([...routesDe(app, "voix"), ...routesDe(app, "bureau")], mode).toEqual(
         mode === "main"
           ? [
               "GET /api/voice/status session",
               "POST /api/voice/transcribe session",
               "POST /api/voice/speak session",
-              "GET /api/rag/etat session",
-              "GET /api/rag/collections session",
-              "POST /api/rag/collections session",
-              "GET /api/rag/collections/:collection_id session",
-              "PATCH /api/rag/collections/:collection_id session",
-              "DELETE /api/rag/collections/:collection_id session",
-              "PUT /api/rag/collections/:collection_id/publication session",
-              "GET /api/rag/groupes-publication session",
-              "PUT /api/rag/collections/:collection_id/masquage session",
-              "GET /api/rag/collections/:collection_id/documents session",
-              "POST /api/rag/collections/:collection_id/documents session",
-              "GET /api/rag/collections/:collection_id/documents/:doc_id session",
-              "POST /api/rag/collections/:collection_id/import-sandbox session",
-              "DELETE /api/rag/collections/:collection_id/documents/:doc_id session",
-              "POST /api/rag/collections/:collection_id/vider session",
-              "POST /api/rag/collections/:collection_id/reindexer session",
-              "GET /api/rag/travaux session",
-              "POST /api/rag/travaux/:job_id/suspendre session",
-              "POST /api/rag/travaux/:job_id/reprendre session",
-              "POST /api/rag/travaux/:job_id/annuler session",
-              "POST /api/rag/collections/:collection_id/recherche session",
-              "GET /api/rag/collections/:collection_id/documents/:doc_id/passages session",
-              "GET /api/rag/collections/:collection_id/documents/:doc_id/pages/:n session",
-              "POST /api/rag/collections/:collection_id/documents/:doc_id/localiser session",
-              "GET /api/rag/collections/:collection_id/documents/:doc_id/original session",
-              "GET /api/rag/collections/:collection_id/documents/:doc_id/decoupage session",
-              "PUT /api/rag/collections/:collection_id/documents/:doc_id/decoupage session",
-              "POST /api/rag/collections/:collection_id/documents/:doc_id/apercu-decoupage session",
-              "GET /api/rag/collections/:collection_id/documents/:doc_id/passages/liste session",
-              "PUT /api/saved/chats/:chat_id/rag session",
               "GET /api/desktop/targets session",
               "GET /api/desktop/active-target session",
               "POST /api/desktop/active-target session",

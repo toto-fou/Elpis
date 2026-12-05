@@ -71,14 +71,6 @@ describe("contrats REST : conversations (core réel)", () => {
       messages,
     });
     expect(await core.appeler("GET", `/api/saved/chats/${b}`, { cookie })).toMatchObject({ plan_mode: true });
-    expect(
-      await core.appeler("PUT", `/api/saved/chats/${a}/rag`, { cookie, corps: { collections: [] } }),
-    ).toEqual({
-      ok: true,
-      rag: { collections: [], mode: "mixte", top_k: 8 },
-    });
-    await core.appeler("PUT", `/api/saved/chats/${a}/rag`, { cookie, corps: { collections: ["x"] } });
-    await core.appeler("PUT", `/api/saved/chats/inconnu/rag`, { cookie, corps: { collections: [] } });
     await core.appeler("GET", "/api/saved/chats/inconnu", { cookie });
     expect(await core.appeler("GET", "/api/saved/chats", { cookie })).toMatchObject({
       items: [{ id: a }, { id: b }],

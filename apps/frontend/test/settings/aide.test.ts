@@ -52,8 +52,8 @@ describe("chargement du guide", () => {
     let liberer: (r: Response) => void = () => {};
     const { a, appels } = aide([() => new Promise<Response>((r) => (liberer = r))]);
     const un = a.openHelp("chat");
-    const deux = a.openHelp("rag");
-    expect([appels(), a.isLoadingReadme.value, a.helpSection.value]).toEqual([1, true, "rag"]);
+    const deux = a.openHelp("agents");
+    expect([appels(), a.isLoadingReadme.value, a.helpSection.value]).toEqual([1, true, "agents"]);
     liberer(guide("## Titre")());
     await Promise.all([un, deux]);
     expect([appels(), a.readmeContent.value, a.isLoadingReadme.value]).toEqual([1, "## Titre", false]);
@@ -69,15 +69,15 @@ describe("section ouverte selon l'écran", () => {
     const { a } = aide([guide("## Titre")], () => ecran);
     await a.openHelp();
     expect(a.helpSection.value).toBe("routines");
-    ecran = "rag";
+    ecran = "studio";
     await a.openHelp(new MouseEvent("click"));
-    expect(a.helpSection.value).toBe("rag");
+    expect(a.helpSection.value).toBe("studio");
     await a.openHelp("faq");
     expect(a.helpSection.value).toBe("faq");
   });
 
   it("chaque page a sa section ; le chat ouvre l'éditeur s'il est déployé, le chat en conversation, rien sur l'accueil", () => {
-    expect(Object.keys(BLOCS_AIDE).sort()).toEqual(["agents", "rag", "routines", "studio"]);
+    expect(Object.keys(BLOCS_AIDE).sort()).toEqual(["agents", "routines", "studio"]);
     expect(cleAide("routines", true, true)).toBe("routines");
     expect(cleAide("inconnue", false, true)).toBe("");
     expect(cleAide("chat", true, true)).toBe("editeur");

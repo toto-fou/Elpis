@@ -23,14 +23,7 @@ afterAll(async () => {
 });
 
 describe("contrats REST : intégrations de la console (core réel)", () => {
-  it("essais du service RAG et de la voix : toujours un 200 avec `ok`", async () => {
-    expect(
-      await core.appeler("POST", "/api/admin/rag-service/test", {
-        cookie,
-        corps: { url: "http://127.0.0.1:1" },
-      }),
-    ).toMatchObject({ ok: false });
-    await core.appeler("POST", "/api/admin/rag-service/test", { cookie: cookieLou, corps: {} });
+  it("voice tests: always a 200 with `ok`", async () => {
     expect(await core.appeler("POST", "/api/admin/voice/test", { cookie, corps: {} })).toMatchObject({
       ok: false,
       enabled: false,

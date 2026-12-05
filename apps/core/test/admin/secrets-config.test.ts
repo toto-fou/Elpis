@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/admin/secrets-config.test.ts — secrets de config.json : masqués à la lecture par la console, préservés à l'écriture, absents de /api/config, jamais envoyés ailleurs par les essais du formulaire. */
-import { createServer } from "node:http";
-import type { Server } from "node:http";
 import { chmodSync, lstatSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +12,7 @@ import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import type { FastifyInstance } from "fastify";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { fusionVoix, ecartsVoix } from "../../src/admin/voix";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
@@ -51,7 +49,6 @@ describe("secrets de config.json", () => {
   let admin: FastifyInstance;
   let main: FastifyInstance;
   let cookieBob = "";
-  const serveurs: Server[] = [];
 
   const disque = (): Dict => JSON.parse(readFileSync(fichier, "utf8")) as Dict;
   const ecrire = (cfg: Dict): void => {
@@ -105,12 +102,6 @@ describe("secrets de config.json", () => {
   });
 
   beforeEach(() => ecrire(configAvecSecrets()));
-
-  afterEach(async () => {
-    for (const s of serveurs.splice(0)) await new Promise<void>((fini) => s.close(() => fini()));
-    delete process.env["RAG_SERVICE_URL"];
-    delete process.env["RAG_SERVICE_TOKEN"];
-  });
 
   it("lecture par la console : chaque secret non vide vaut le masque, les voisins et les secrets vides sont rendus tels quels", async () => {
     ecrire(configAvecSecrets(["rag.service_token"]));
@@ -358,47 +349,6 @@ describe("secrets de config.json", () => {
     plant(cfg, ["mcp", "local_client_tokens"], {});
     ecrire(cfg);
     expect(dig((await lire()).cfg, ["mcp", "local_client_tokens"])).toEqual([true, {}]);
-  });
-
-  it("essai de l'extracteur avec le masque : le jeton enregistré part à l'adresse enregistrée, jamais ailleurs", async () => {
-    const recus: { port: number; auth: string }[] = [];
-    const demarrer = async (): Promise<string> => {
-      const s = createServer((req, res) => {
-        recus.push({
-          port: (s.address() as { port: number }).port,
-          auth: String(req.headers["authorization"] ?? ""),
-        });
-        res.writeHead(200, { "content-type": "application/json" }).end('{"ok":true,"version":"x"}');
-      });
-      await new Promise<void>((fini) => s.listen(0, "127.0.0.1", () => fini()));
-      serveurs.push(s);
-      return `http://127.0.0.1:${(s.address() as { port: number }).port}`;
-    };
-    const enregistree = await demarrer();
-    const autre = await demarrer();
-    const cfg = configAvecSecrets();
-    plant(cfg, ["rag", "service_url"], enregistree);
-    plant(cfg, ["rag", "service_token"], "JETON-ENREGISTRE");
-    ecrire(cfg);
-    const essai = async (corps: Dict): Promise<Dict> =>
-      (
-        await admin.inject({
-          method: "POST",
-          url: "/api/admin/rag-service/test",
-          headers: { "content-type": "application/json" },
-          payload: JSON.stringify(corps),
-        })
-      ).json() as Dict;
-    expect(await essai({ url: enregistree, token: MASQUE_SECRET })).toMatchObject({ ok: true });
-    expect(await essai({ url: `${enregistree}/`, token: MASQUE_SECRET })).toMatchObject({ ok: true });
-    expect(await essai({ url: autre, token: MASQUE_SECRET })).toMatchObject({ ok: true });
-    expect(await essai({ url: autre, token: "saisi" })).toMatchObject({ ok: true });
-    expect(recus.map((r) => r.auth)).toEqual([
-      "Bearer JETON-ENREGISTRE",
-      "Bearer JETON-ENREGISTRE",
-      "",
-      "Bearer saisi",
-    ]);
   });
 
   it("essai du moteur vocal avec le masque : le jeton enregistré pour la même adresse seulement, aucun écart signalé", () => {

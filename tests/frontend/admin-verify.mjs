@@ -85,17 +85,17 @@ try {
     await page.waitForTimeout(400);
     const alertsTxt = await page.locator('.adm-ov__alerts').innerText().catch(() => '');
     ok('vue : « À traiter » liste les alertes', /Redémarrage nécessaire/.test(alertsTxt)
-       && /RAG injoignable/.test(alertsTxt) && /Aucune sauvegarde/.test(alertsTxt));
+       && /Voix injoignable/.test(alertsTxt) && /Aucune sauvegarde/.test(alertsTxt));
     ok('vue : redémarrage — pages concernées nommées (Inférence, Entretien, autres)',
        /Inférence/.test(alertsTxt) && /Entretien/.test(alertsTxt) && /autres réglages/.test(alertsTxt));
     ok('vue : chaque alerte porte son geste',
        await page.locator('.adm-ov__alert[data-level] button:has-text("Redémarrer")').isVisible()
        && await page.locator('.adm-ov__alert button:has-text("Télécharger une sauvegarde")').isVisible()
-       && await page.locator('.adm-ov__alert button[aria-label="Ouvrir : RAG injoignable"]').isVisible());
+       && await page.locator('.adm-ov__alert button[aria-label="Ouvrir : Voix injoignable"]').isVisible());
     ok('vue : compteur « À traiter » sur l’entrée de la barre latérale',
        (await page.locator('aside .adm-nav__count').innerText().catch(() => '')).startsWith('3'));
     const svcRows = page.locator('.adm-ov__svc tbody tr');
-    ok('vue : inventaire des services (9 lignes)', (await svcRows.count()) === 9);
+    ok('vue : inventaire des services (8 lignes)', (await svcRows.count()) === 8);
     ok('vue : état injoignable signalé en clair', /Injoignable/.test(await page.locator('.adm-status[data-state="down"]').innerText()));
     ok('vue : service désactivé neutre', (await page.locator('.adm-status[data-state="off"]').count()) === 1);
     ok('vue : dernières 24 h (actifs, tours, tokens, échecs, sauvegarde)',
@@ -114,9 +114,9 @@ try {
     const st1 = await page.evaluate(() => fetch('/__overview_stats').then(r => r.json()));
     ok('vue : « Tout tester » force une nouvelle tournée', st1.refresh === st0.refresh + 1);
     // Un service mène à la page qui le règle.
-    await page.locator('button[aria-label="Régler : RAG"]').click();
+    await page.locator('button[aria-label="Régler : Voix"]').click();
     await page.waitForTimeout(500);
-    ok('vue : un service ouvre sa page (RAG)', (await headTitle()) === 'RAG');
+    ok('vue : un service ouvre sa page (Voix)', (await headTitle()) === 'Voix');
     ok('vue : ailleurs, bandeau « Redémarrage nécessaire » avec son geste',
        await page.locator('.adm-restartbar').isVisible()
        && /3 réglages en attente/.test(await page.locator('.adm-restartbar').innerText())
@@ -718,7 +718,7 @@ try {
     await goPage('Modèles & services', 'Inférence');
     ok('inférence : titre et parent', (await headTitle()) === 'Inférence' && (await headParent()) === 'Modèles & services');
     ok('inférence : sous-pages du domaine',
-       await subVisible('Compression') && await subVisible('RAG') && await subVisible('Vision & machines')
+       await subVisible('Compression') && await subVisible('Vision & machines')
        && await subVisible('Voix') && await subVisible('Images') && await subVisible('Outils MCP') && await subVisible('Prompts'));
     // Sélecteur de moteur : intégré ↔ connecteur partagé.
     ok('inférence : sélecteur de moteur', await bodyHas(/Moteur à configurer/));
@@ -792,9 +792,6 @@ try {
     await page.waitForTimeout(800);
     ok('compression : enregistrée', await pageClean());
 
-    await goPage('Modèles & services', 'RAG');
-    ok('rag : valeur chargée depuis config.json',
-       (await page.locator('#cnx-rag-url').inputValue().catch(() => '')) === 'http://127.0.0.1:8000');
     await goPage('Modèles & services', 'Outils MCP');
     ok('mcp : dossier des serveurs chargé depuis config.json',
        (await page.locator('#cnx-mcp-dir').inputValue().catch(() => '')) === '../mcp_custom_servers');

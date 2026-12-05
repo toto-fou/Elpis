@@ -115,9 +115,7 @@ describe("POST /api/saved/chats/new: body forms", () => {
       planTrue: ["POST", "/api/saved/chats/new", '{"plan_mode":true,"extra":1}'],
       planText: ["POST", "/api/saved/chats/new", '{"plan_mode":"true"}'],
       planNull: ["POST", "/api/saved/chats/new", '{"plan_mode":null}'],
-      ragText: ["POST", "/api/saved/chats/new", '{"rag_collections":"x"}'],
-      ragNull: ["POST", "/api/saved/chats/new", '{"rag_collections":null}'],
-      ragNotUuid: ["POST", "/api/saved/chats/new", '{"rag_collections":["pas-un-uuid",1]}'],
+      ragCollectionsIgnored: ["POST", "/api/saved/chats/new", '{"rag_collections":["pas-un-uuid",1]}'],
     };
     const got: Record<string, unknown> = {};
     for (const [label, row] of Object.entries(rows)) {
@@ -190,54 +188,7 @@ describe("POST /api/saved/chats/new: body forms", () => {
         },
         null,
       ],
-      ragText: [
-        422,
-        {
-          detail: [
-            {
-              type: "invalid_type",
-              loc: ["body", "rag_collections"],
-              msg: "type invalide (liste attendu)",
-              input: null,
-            },
-          ],
-        },
-        null,
-      ],
-      ragNull: [
-        422,
-        {
-          detail: [
-            {
-              type: "invalid_type",
-              loc: ["body", "rag_collections"],
-              msg: "type invalide (liste attendu)",
-              input: null,
-            },
-          ],
-        },
-        null,
-      ],
-      ragNotUuid: [
-        422,
-        {
-          detail: [
-            {
-              type: "invalid_format",
-              loc: ["body", "rag_collections", 0],
-              msg: "valeur invalide",
-              input: null,
-            },
-            {
-              type: "invalid_type",
-              loc: ["body", "rag_collections", 1],
-              msg: "type invalide (texte attendu)",
-              input: null,
-            },
-          ],
-        },
-        null,
-      ],
+      ragCollectionsIgnored: [200, { id: "<id>" }, false],
     });
   });
 });

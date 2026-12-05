@@ -246,7 +246,7 @@ http.createServer(async (req, res) => {
             return;
         }
         if (url === '/api/settings') return json(res, {
-            enable_mcp: true, enable_editor: false, enable_rag: false,
+            enable_mcp: true, enable_editor: false,
             assistant_name: 'Elpis', assistant_icon: 'ph-robot',
             mcp_servers: [], active_mcp_ids: [],
             sandbox_path_display: '/home/alice/sandbox → /work',

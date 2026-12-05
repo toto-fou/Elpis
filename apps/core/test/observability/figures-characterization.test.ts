@@ -227,9 +227,6 @@ describe("totals, groups and the scrape text for rows the real writers produce",
       # HELP elpis_avg_latency_seconds Average LLM latency in seconds (1h)
       # TYPE elpis_avg_latency_seconds gauge
       elpis_avg_latency_seconds 0.5
-      # HELP elpis_rag_hits_24h RAG queries in last 24 hours
-      # TYPE elpis_rag_hits_24h gauge
-      elpis_rag_hits_24h 0
       # HELP elpis_tool_calls_24h Tool calls in last 24 hours
       # TYPE elpis_tool_calls_24h gauge
       elpis_tool_calls_24h 0

@@ -76,7 +76,7 @@ const RAPPORT_OK = { ok: true, erreurs: [], avertissements: [], contrastes: [{ p
 const CATS = [
     { name: 'fs',    label: 'Fichiers', icon: 'ph-folder',   color: 'amber',   visible: true },
     { name: 'shell', label: 'Shell',    icon: 'ph-terminal', color: 'slate',   visible: true },
-    { name: 'rag',   label: 'RAG',      icon: 'ph-books',    color: 'emerald', visible: true },
+    { name: 'chart', label: 'Graphiques', icon: 'ph-chart-bar', color: 'emerald', visible: true },
 ];
 
 http.createServer(async (req, res) => {
@@ -96,7 +96,7 @@ http.createServer(async (req, res) => {
         if (url === '/api/public-config') return json(res, { app_info: { name: 'Elpis' }, features: {} });
         if (url === '/api/me-lite') return json(res, { logged_in: true, id: 1, username: 'admin', is_admin: true, role: 'admin', avatar: null });
         if (url === '/api/settings') return json(res, {
-            enable_mcp: true, enable_editor: false, enable_rag: false,
+            enable_mcp: true, enable_editor: false,
             assistant_name: 'Elpis', assistant_icon: 'ph-robot',
             mcp_servers: [], active_mcp_ids: [],
             skin: STATE.skin, dark_mode: STATE.dark_mode,

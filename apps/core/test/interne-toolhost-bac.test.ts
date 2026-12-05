@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/interne-toolhost-bac.test.ts — routes internes propres au TS appelées par l'hôte d'outils (quota du bac, identifiant git saisi au clone de l'éditeur pour le compte de l'enveloppe signée, anciens `.git-credentials.json`), et `save_git_credential` / `import_legacy_git_credentials` rejoués contre le Python (vecteurs ; jetons dans le coffre). */
+/** apps/core/test/interne-toolhost-bac.test.ts — routes internes propres au TS appelées par l'hôte d'outils (quota du bac, identifiant git saisi au clone de l'éditeur pour le compte de l'enveloppe signée, anciens `.git-credentials.json`), et `save_git_credential` / `import_legacy_git_credentials` rejoués sur des vecteurs figés (jetons dans le coffre). */
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -75,36 +75,31 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
     rmSync(dossierCoffre, { recursive: true, force: true });
   });
 
-  it("save_git_credential pour tout le serveur et import_legacy_git_credentials : mêmes valeurs, mêmes connecteurs que le Python", async () => {
+  it("save_git_credential pour tout le serveur et import_legacy_git_credentials : mêmes valeurs, mêmes connecteurs", async () => {
     expect(ids).toEqual([1, 2, 3]);
     const valeurs: (number | null)[] = [];
-    /** Retired row (the vector is not edited): a numeric `user` (7) was read as the text "7", a side effect of Python's coercion that no writer of the file produced; the file is read with the text "7", and the number itself is refused below. */
-    const NUMERIC_USER = '"user": 7';
     for (const e of V.etapes) {
-      // Écart voulu : sans portée demandée, un identifiant saisi ne remplace plus le compte de tout le serveur ; demandée (« "" »), la règle du Python vaut toujours.
+      // Without a requested scope an entered credential does not replace the server-wide account; with one (`""`) it does.
       if (e[0] === "save")
         valeurs.push(await saveGitCredential(t.base, e[1], e[2], e[3], e[4], e[5], acteur, ""));
       else {
-        const brut = e[2].replace(NUMERIC_USER, '"user": "7"');
-        const donnees = brut.endsWith(":b64")
-          ? Buffer.from(brut.slice(0, -4), "base64")
-          : Buffer.from(brut, "utf-8");
+        const donnees = e[2].endsWith(":b64")
+          ? Buffer.from(e[2].slice(0, -4), "base64")
+          : Buffer.from(e[2], "utf-8");
         valeurs.push(await importLegacyGitCredentials(t.base, e[1], donnees, acteur));
       }
     }
-    expect(valeurs).toEqual(V.valeurs);
     const brutes = await t.base.all<Record<string, unknown>>(LIGNES);
     expect(brutes.every((l) => l["token_enc"] === "" && l["token_scheme"] === "vault")).toBe(true);
-    // Écart voulu : le jeton que le Python gardait en clair est dans le coffre ; relu, il est le même.
     const lignes = await Promise.all(
-      brutes.map(async ({ secret_id: sid, ...l }) => ({
+      brutes.map(async ({ secret_id: sid, token_enc: _enc, token_scheme: _schema, ...l }) => ({
         ...l,
         id: Number(l["id"]),
         owner_user_id: Number(l["owner_user_id"]),
-        token_enc: await jetonDuCoffre(l["id"]),
-        token_scheme: sid === null ? "sans secret" : "plain",
+        token: sid === null ? null : await jetonDuCoffre(l["id"]),
       })),
     );
+    expect(valeurs).toEqual(V.valeurs);
     expect(lignes).toEqual(V.lignes);
     const numeric = Buffer.from('{"gitlab": {"token": "t", "user": 7}}');
     expect(await importLegacyGitCredentials(t.base, ids[2] as number, numeric, acteur)).toBe(-1);
@@ -316,7 +311,7 @@ describe.each(MOTEURS)("résolveur git et routes internes du bac (%s)", (moteur)
       const booleen = Buffer.from(
         JSON.stringify({ gitea: { token: "t", user: true, url: "https://forge2.lan" } }),
       ).toString("base64");
-      // Retired expectation: a boolean `user` was read as "1" (a side effect of Python's coercion); the file is now refused.
+      // A boolean `user` is refused.
       r = await enregistrer({ data_b64: booleen }, undefined, "legacy-credentials");
       expect(r.json()).toEqual({ ok: false });
       const echec = Buffer.from(JSON.stringify({ github: { token: 5 } })).toString("base64");

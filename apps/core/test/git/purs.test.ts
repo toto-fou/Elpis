@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/purs.test.ts — détection d'hébergeur, hôte saisi, adresses d'API, appels des fournisseurs, ouverture de PR et URL de comparaison rejoués contre le Python (vecteurs). */
+/** apps/core/test/git/purs.test.ts — détection d'hébergeur, hôte saisi, adresses d'API, appels des fournisseurs, ouverture de PR et URL de comparaison rejoués sur des vecteurs figés. */
 import { readFileSync } from "node:fs";
 
-import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common";
-import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { defaultProviderType, detectProvider, normalizeHost } from "../../src/git/detection";
 import { compareUrlFor, getProvider, hostIsPrivate, providerTypes } from "../../src/git/fournisseurs";
 import type { DemandePr, OptionsAppel } from "../../src/git/fournisseurs";
+import type { Dict } from "@elpis/common";
 
-const V = pyJsonLoads(readFileSync(new URL("../vecteurs/git.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/git.json", import.meta.url), "utf-8")) as {
   types: string[];
   detections: [string, Dict | null][];
   saisies: [string, { hote?: string; erreur?: string }][];
@@ -39,48 +38,16 @@ const V = pyJsonLoads(readFileSync(new URL("../vecteurs/git.json", import.meta.u
   comparaisons: [string | null, string, string][];
 };
 
-const json = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
-
-const ITEM_RAISED = "an item that is not an object, or a link of the wrong type, raised an exception";
-/** Recorded listing rows retired (`provider reply-index`): they pin what the Python did with a malformed reply, a real forge never sends them; the readers' outcome for these forms is in provider-replies.test.ts. */
-const RETIRED_LISTINGS: ReadonlyMap<string, string> = new Map([
-  ...["github", "gitlab", "gitea"].flatMap((p) =>
-    [`${p} 2`, `${p} 10`].map((k) => [k, ITEM_RAISED] as const),
-  ),
-  ["bitbucket-cloud 11", ITEM_RAISED],
-  ["bitbucket-server 11", ITEM_RAISED],
-  ["bitbucket-server 8", ITEM_RAISED],
-  ["github 7", "a `private` of 0 was read as a public repository (a number read as a flag)"],
-  ["gitea 7", "a `private` of 0 was read as a public repository (a number read as a flag)"],
-]);
-/** Recorded pull request rows retired (`provider reply-index`), same rule. */
-const RETIRED_PRS: ReadonlyMap<string, string> = new Map([
-  ...["github", "gitlab", "bitbucket-cloud", "bitbucket-server", "gitea"].flatMap((p) =>
-    [`${p} 7`, `${p} 9`].map(
-      (k) =>
-        [k, "a reply body that is not text was copied raw into the error (now only a text body is)"] as const,
-    ),
-  ),
-  ...["github", "gitlab", "gitea"].map((p) => [`${p} 12`, ITEM_RAISED] as const),
-  ["gitea 13", ITEM_RAISED],
-  ["bitbucket-cloud 14", ITEM_RAISED],
-  ["bitbucket-cloud 15", ITEM_RAISED],
-  ["bitbucket-server 15", ITEM_RAISED],
-  ["bitbucket-server 16", ITEM_RAISED],
-  ["bitbucket-server 17", ITEM_RAISED],
-]);
-
 function typeErreur(e: unknown): string {
-  return e instanceof ErreurPython ? e.type : e instanceof Error ? e.name : String(e);
+  return e instanceof Error ? e.name : String(e);
 }
 
 describe("détection et saisie d'hôte (vecteurs)", () => {
   it("`detect_provider`, `default_provider_type`, `normalize_host`", () => {
-    for (const [url, attendu] of V.detections)
-      expect(json(detectProvider(url) ?? {}), url).toBe(json(attendu));
+    for (const [url, attendu] of V.detections) expect(detectProvider(url) ?? {}, url).toEqual(attendu);
     for (const [d, attendu] of V.defauts) expect(defaultProviderType(d), String(d)).toBe(attendu);
     for (const [s, attendu] of V.saisies) {
-      if (attendu.erreur !== undefined) expect(() => normalizeHost(s), s).toThrow();
+      if (attendu.erreur !== undefined) expect(() => normalizeHost(s), s).toThrow(attendu.erreur);
       else expect(normalizeHost(s), s).toBe(attendu.hote);
     }
   });
@@ -98,7 +65,6 @@ describe("fournisseurs (vecteurs)", () => {
 
   it("test de connexion et dépôts : mêmes appels, mêmes résultats, mêmes exceptions", async () => {
     for (const [t, i, jeton, login, methode, attendu] of V.appels) {
-      if (methode === "list_repos" && RETIRED_LISTINGS.has(`${t} ${i}`)) continue;
       const appels: unknown[] = [];
       const http = (url: string, options: { headers: Record<string, string> }): Promise<Dict> => {
         appels.push([url, options]);
@@ -116,8 +82,8 @@ describe("fournisseurs (vecteurs)", () => {
           (e: unknown) => typeErreur(e),
         );
         expect(erreur, cas).toBe(attendu.erreur);
-      } else expect(json(await appel()), cas).toBe(json(attendu.sortie));
-      expect(json(appels), cas).toBe(json(attendu.appels));
+      } else expect(await appel(), cas).toEqual(attendu.sortie);
+      expect(appels, cas).toEqual(attendu.appels);
     }
   });
 });
@@ -125,7 +91,6 @@ describe("fournisseurs (vecteurs)", () => {
 describe("ouverture de PR (vecteurs)", () => {
   it("`create_pr` : mêmes appels (URL, méthode, corps, en-têtes), mêmes résultats, mêmes exceptions", async () => {
     for (const [t, i, j, jeton, login, attendu] of V.prs) {
-      if (RETIRED_PRS.has(`${t} ${i}`)) continue;
       const reponses = V.pr_reponses[i] ?? [];
       const appels: unknown[] = [];
       const http = (url: string, options: OptionsAppel): Promise<Dict> => {
@@ -141,8 +106,8 @@ describe("ouverture de PR (vecteurs)", () => {
           (e: unknown) => ({ erreur: typeErreur(e), message: e instanceof Error ? e.message : String(e) }),
         );
       const { appels: _a, ...reste } = attendu;
-      expect(json(issue), cas).toBe(json(reste));
-      expect(json(appels), cas).toBe(json(attendu.appels));
+      expect(issue, cas).toEqual(reste);
+      expect(appels, cas).toEqual(attendu.appels);
     }
   });
 

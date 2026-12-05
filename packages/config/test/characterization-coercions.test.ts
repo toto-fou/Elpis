@@ -467,11 +467,11 @@ const LIVE: Rows = [
   ['true', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: true
   ['false', [false, 443, false, 86400, "mcpwebui_session", false, 100, 60, 30, 0.6, false, "", 2200]], // as_bool: false
   ['"true"', [true, 443, true, 86400, "true", true, 100, 60, 30, 0.6, true, "true", 2200]], // as_bool: true
-  ['"false"', [false, 443, false, 86400, "false", false, 100, 60, 30, 0.6, false, "false", 2200]], // as_bool: false
+  ['"false"', [true, 443, false, 86400, "false", false, 100, 60, 30, 0.6, false, "false", 2200]], // as_bool: false
   ['"1"', [true, 1, true, 1, "1", true, 1, 1, 5, 0.9, true, "1", 200]], // as_bool: true
-  ['"0"', [false, 0, false, 86400, "0", false, 1, 1, 5, 0.2, false, "0", 200]], // as_bool: false
+  ['"0"', [true, 0, false, 86400, "0", false, 1, 1, 5, 0.2, false, "0", 200]], // as_bool: false
   ['"on"', [true, 443, true, 86400, "on", true, 100, 60, 30, 0.6, true, "on", 2200]], // as_bool: true
-  ['"off"', [false, 443, false, 86400, "off", false, 100, 60, 30, 0.6, false, "off", 2200]], // as_bool: false
+  ['"off"', [true, 443, false, 86400, "off", false, 100, 60, 30, 0.6, false, "off", 2200]], // as_bool: false
   ['"oui"', [true, 443, true, 86400, "oui", true, 100, 60, 30, 0.6, true, "oui", 2200]], // as_bool: true
   ['""', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false
   ['null', [false, 443, false, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false

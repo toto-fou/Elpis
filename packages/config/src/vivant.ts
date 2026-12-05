@@ -149,8 +149,15 @@ export function featureEnabled(nom: string, defaut = true): boolean {
   return (Object.hasOwn(features, nom) ? features[nom] : undefined) ?? defaut;
 }
 
+/** Origins the web app answers cross-origin requests from (`app.cors_origins`, read at start-up): the texts of a list, as written; a text or another form: none. */
+export function corsOrigins(): string[] {
+  const origins = configFile().app.cors_origins;
+  return typeof origins === "string" ? [] : origins.filter((o): o is string => typeof o === "string");
+}
+
+/** The HTTPS switch: on for any value but absent, `null`, `false` or 0. */
 export function httpsEnabled(): boolean {
-  return configFile().security.https.enabled;
+  return configFile().security.https.enabled !== false;
 }
 
 /** Ports of the Caddy front end. */

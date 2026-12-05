@@ -168,13 +168,6 @@ export function manifestPath(): string {
   return brut ? underRoot(racineProjet(), brut) : path.posix.join(racineProjet(), "mcp.json");
 }
 
-const FINS_DE_LIGNE = new Set([0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029]);
-
-function premiereLigne(s: string): string {
-  for (let i = 0; i < s.length; i++) if (FINS_DE_LIGNE.has(s.charCodeAt(i))) return s.slice(0, i);
-  return s;
-}
-
 /** `p.read_text(encoding="utf-8")` : décodage strict, BOM conservé. */
 function lireTexteUtf8(p: string): string {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(p));
@@ -202,7 +195,7 @@ export function substitute(
     if (kind === "file") {
       try {
         const contenu = lireTexteUtf8(underRoot(root, arg));
-        return contenu ? premiereLigne(contenu).trim() : "";
+        return (contenu.split(/\r\n|\r|\n/u, 1)[0] ?? "").trim();
       } catch {
         warnings?.push(`fichier illisible : ${arg}`);
         return "";

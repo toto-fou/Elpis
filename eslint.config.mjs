@@ -135,6 +135,7 @@ const LECTEURS_CONFIG = [
   "configRag",
   "configuredSchedulingMode",
   "configView",
+  "corsOrigins",
   "featureEnabled",
   "getDesktopTarget",
   "getDesktopTargets",

@@ -108,6 +108,21 @@ function guardFlag(fallback: boolean, restrictive: boolean) {
   );
 }
 
+/** The HTTPS switch, read as the launcher reads it (a switch that closes something): `false` when absent, `null`, `false` or 0; `true` when written as JSON `true`; "on" for any other value, traced unless it is 1 or a true word. */
+function httpsSwitch() {
+  return failClosed(
+    z.preprocess(
+      (v) => (v === null || v === 0 ? false : v),
+      z
+        .union([z.boolean(), BOOLEAN_FORMS.pipe(z.literal(true)).transform((): "on" => "on")], {
+          error: "expected a JSON boolean, 0 or 1",
+        })
+        .default(false),
+    ),
+    "on",
+  );
+}
+
 /** `null` is an unset key; unlike `isUnset`, blank text stays a value (an empty list of families is no family). */
 export const absentWhenNull = (v: unknown): unknown => (v === null ? undefined : v);
 
@@ -376,20 +391,51 @@ const localServers = z.preprocess(
     .default(null),
 );
 
+/** Origins of a comma-separated text: each trimmed, blanks dropped. */
+const splitOrigins = (text: string): string[] =>
+  text
+    .split(",")
+    .map(trimWhiteSpace)
+    .filter((x) => x !== "");
+
 /** Origins allowed to call the MCP endpoints: a comma-separated text or a list of texts; an unreadable value allows no origin. */
 function originList() {
+  const forms = z.union([TEXT_FORM.transform(splitOrigins), list(TEXT_FORM, "expected text")]).default([]);
+  return failClosed(z.preprocess(absentWhenUnset, forms), []);
+}
+
+/** An origin list item that is neither text nor `null`, until the parse writes `UNREADABLE` in its place. */
+const NOT_TEXT = Symbol("origin item that is not text");
+const ORIGIN_ITEM = failClosed(
+  z.union([z.null(), TEXT_FORM, UNREADABLE_FORM, z.unknown().transform((): typeof NOT_TEXT => NOT_TEXT)]),
+  UNREADABLE,
+);
+
+/** Origins as written: a text, or a list of texts kept as written (a `null` item is skipped, another item is `UNREADABLE`, traced); absent, `null` or blank: an empty list; another form: an empty list, traced. Each reader takes the forms it accepts. */
+function originsAsWritten() {
   const forms = z
-    .union([
-      TEXT_FORM.transform((s) =>
-        s
-          .split(",")
-          .map(trimWhiteSpace)
-          .filter((x) => x !== ""),
-      ),
-      list(TEXT_FORM, "expected text"),
-    ])
+    .union([TEXT_FORM, z.array(ORIGIN_ITEM)], LIST_ERROR)
+    .superRefine((v, ctx) => {
+      if (Array.isArray(v))
+        for (const [i, item] of v.entries())
+          if (item === NOT_TEXT) ctx.addIssue({ code: "custom", message: "expected text", path: [i] });
+    })
+    .transform((v) =>
+      Array.isArray(v)
+        ? v.filter((item): item is string | typeof UNREADABLE => item !== null && item !== NOT_TEXT)
+        : v,
+    )
     .default([]);
   return failClosed(z.preprocess(absentWhenUnset, forms), []);
+}
+
+/** `app.cors_origins` as the parse gives it: the text or the list as written. */
+export type OriginsAsWritten = string | readonly (string | typeof UNREADABLE)[];
+
+/** The origins an as-written value names for the MCP endpoints: a text split at its commas; a list, its texts, or none when an item does not read. */
+export function namedOrigins(v: OriginsAsWritten): string[] {
+  if (typeof v === "string") return splitOrigins(v);
+  return v.every((item) => typeof item === "string") ? [...v] : [];
 }
 
 const llama = section({
@@ -586,7 +632,8 @@ const app = section({
   max_upload_mb: int(50),
   memory_dir: text(""),
   sandbox_dir: text("user_sandboxes"),
-  cors_origins: originList(),
+  /** Origins of cross-origin requests: the web app takes the list form only, the MCP endpoints a text or a list (`namedOrigins`). */
+  cors_origins: originsAsWritten(),
   session_secret: text(""),
   /** Legacy Fernet master key text, as written (its derivation trims it); a value that is not text is unreadable: the key is refused, never replaced by the key file. */
   encryption_key: unreadableMarked(textAsWritten(""), "expected text"),
@@ -687,7 +734,7 @@ const security = section({
     global_min_ts: failClosed(decimal(0), Number.MAX_SAFE_INTEGER),
   }),
   https: section({
-    enabled: guardFlag(false, true),
+    enabled: httpsSwitch(),
     main_port: int(443),
     admin_port: int(8443),
   }),

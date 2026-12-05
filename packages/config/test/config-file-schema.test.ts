@@ -307,13 +307,6 @@ describe("keys that guard a protection fail closed", () => {
       (f) => f.security.session.https_only,
     ],
     [
-      "security.https.enabled",
-      false,
-      true,
-      (v) => ({ security: { https: { enabled: v } } }),
-      (f) => f.security.https.enabled,
-    ],
-    [
       "desktop.disable_shell",
       false,
       true,
@@ -363,6 +356,37 @@ describe("keys that guard a protection fail closed", () => {
       }
     },
   );
+
+  it("security.https.enabled: off when absent, null, false or 0, true as JSON true, on for any other value (traced unless 1 or a true word)", () => {
+    const rows: [unknown, unknown, boolean][] = [
+      [undefined, false, false],
+      [null, false, false],
+      [true, true, false],
+      [false, false, false],
+      [0, false, false],
+      [1, "on", false],
+      ["oui", "on", false],
+      [" YES ", "on", false],
+      ["\u00a0on\u0085", "on", false],
+      ["off", "on", true],
+      ["false", "on", true],
+      ["0", "on", true],
+      ["", "on", true],
+      [" ", "on", true],
+      ["maybe", "on", true],
+      [2, "on", true],
+      [[], "on", true],
+      [{}, "on", true],
+      ["\ufefffalse", "on", true],
+      ["\ufefftrue", "on", true],
+    ];
+    const readSwitch = (v: unknown): [unknown, boolean] => {
+      const { file, fallbacks } = read({ security: { https: v === undefined ? {} : { enabled: v } } });
+      expect(fallbacks.every((f) => f.path === "security.https.enabled" && f.restrictive)).toBe(true);
+      return [file.security.https.enabled, fallbacks.length > 0];
+    };
+    expect(rows.map(([v]) => [v, ...readSwitch(v)])).toEqual(rows);
+  });
 
   it("database.tls: a JSON boolean is a mode, false no TLS and true encrypted", () => {
     expect(read({ database: { tls: false } })).toMatchObject({ fallbacks: [] });

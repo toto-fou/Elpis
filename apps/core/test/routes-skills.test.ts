@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routes-skills.test.ts — routes des skills rejouées contre le routeur Python (vecteurs, miroir sandbox après chaque étape), miroir hors verrou, réponses non finies. */
+/** apps/core/test/routes-skills.test.ts — skills routes replayed on the recording (sandbox mirror after each step), mirror outside the lock, non-finite replies. */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,7 +26,6 @@ import { comptesSkills, installerComptesSkills } from "../src/skills/ports";
 import { appTest, journalMuet } from "./aides";
 import { ecrireArbre, empreinteArbre, poserEnv } from "./skills/arbre";
 import type { ContenuArbre } from "./skills/arbre";
-import { nativeLayerReply } from "./native-layer-replies";
 
 type Reponse = {
   statut: number;
@@ -41,7 +40,7 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/routes-skills.json", impor
   global: Record<string, ContenuArbre>;
   perso_bob: Record<string, ContenuArbre>;
   borne: string;
-  etapes: [string, string, string, unknown, number?][];
+  etapes: [string, string, string, unknown][];
   ids: Record<string, number>;
   reponses: Reponse[];
   arbres_finaux: Record<string, string[][]>;
@@ -118,52 +117,6 @@ function appSkills(base: Base, dep: Partial<DependancesSkills>): Promise<Fastify
   });
 }
 
-/** Retired rows whose old reading changed the scenario's state: the body is sent in the JSON form the old layer read it as. */
-const NATIVE_BODIES: Readonly<Record<number, unknown>> = {
-  // Tags that are not text were their Python spelling.
-  40: { name: "Tags", body: "b", tags: ["1", "2.5", "True", "None", "{'a': 1}", " t ", ""] },
-};
-
-/** Replies of the native HTTP layer where the old one answered otherwise, by step (the mirror is the recording's). */
-const NATIVE_REPLIES: Readonly<Record<number, { statut: number; corps: string }>> = {
-  // A body that is not an object: the layer's 422.
-  32: {
-    statut: 422,
-    corps:
-      '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
-  },
-  // An unreadable body is the layer's one 400; it was read as an empty object.
-  33: { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
-  // A scope that is not text is a 422; it was a 500.
-  35: {
-    statut: 422,
-    corps:
-      '{"detail":[{"type":"invalid_type","loc":["body","scope"],"msg":"type invalide (texte attendu)","input":null}]}',
-  },
-  // A text part where a file is expected: the layer's 422 for an object.
-  70: {
-    statut: 422,
-    corps:
-      '{"detail":[{"type":"invalid_type","loc":["body","file"],"msg":"type invalide (objet attendu)","input":null}]}',
-  },
-  // The query is read before the form: its 422 comes alone.
-  ...Object.fromEntries(
-    [81, 82].map((i) => [
-      i,
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["query","overwrite"],"msg":"type invalide (booléen attendu)","input":null}]}',
-      },
-    ]),
-  ),
-  73: {
-    statut: 422,
-    corps:
-      '{"detail":[{"type":"invalid_type","loc":["query","overwrite"],"msg":"type invalide (booléen attendu)","input":null}]}',
-  },
-};
-
 function requete(nom: string, methode: string, chemin: string, corps: unknown) {
   const headers: Record<string, string> = { "x-uid": String(V.ids[nom]) };
   let payload: Buffer | undefined;
@@ -192,20 +145,14 @@ describe.each(MOTEURS)("routes des skills (%s)", (moteur) => {
   });
 
   it(
-    "rejoue les étapes : mêmes réponses au texte près, même miroir sandbox après chaque étape (vecteurs)",
+    "rejoue les étapes : réponses enregistrées au texte près, miroir sandbox après chaque étape",
     {
       timeout: 120_000,
     },
     async () => {
       const { app, racine } = banc;
-      for (const [i, [nom, methode, chemin, recordedBody, statutTs]] of V.etapes.entries()) {
-        const corps = Object.hasOwn(NATIVE_BODIES, i) ? NATIVE_BODIES[i] : recordedBody;
+      for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
         const r = await app.inject(requete(nom, methode, chemin, corps));
-        const attendu = V.reponses[i] as Reponse;
-        if (statutTs !== undefined) {
-          expect(r.statusCode, `étape ${i} (écart du socle) : ${methode} ${chemin}`).toBe(statutTs);
-          continue;
-        }
         const vu: Reponse = {
           statut: r.statusCode,
           miroir_bob: await empreinteArbre(join(racine, "sb", "bob", "skills")),
@@ -214,40 +161,17 @@ describe.each(MOTEURS)("routes des skills (%s)", (moteur) => {
           const zip = new ArchiveZip(r.rawPayload);
           vu.zip = zip.membres.map((m) => [m.nom, zip.lire(m).toString("utf8")]);
           vu.disposition = String(r.headers["content-disposition"]);
-        } else vu.corps = r.body.replaceAll(racine, "<R>").replace(ORIGIN_FIELD, "");
-        const recorded = withTextNumbers(attendu);
-        const native =
-          NATIVE_REPLIES[i] ??
-          (recorded.corps === undefined
-            ? undefined
-            : nativeLayerReply({ statut: recorded.statut, corps: recorded.corps }));
-        expect(vu, `étape ${i} : ${nom} ${methode} ${chemin}`).toEqual({ ...recorded, ...native });
+        } else vu.corps = r.body.replaceAll(racine, "<R>");
+        expect(vu, `étape ${i} : ${nom} ${methode} ${chemin}`).toEqual(V.reponses[i]);
       }
     },
   );
 
-  it("bibliothèque, magasins perso et miroirs finaux identiques au Python", async () => {
+  it("bibliothèque, magasins perso et miroirs finaux enregistrés", async () => {
     for (const [nom, attendu] of Object.entries(V.arbres_finaux))
       expect(await empreinteArbre(join(banc.racine, nom)), nom).toEqual(attendu);
   });
 });
-
-/** `origin` of the skill summaries is not in the recordings (it came with the shipped library); apps/core/test/skills/shipped-library.test.ts pins it. */
-const ORIGIN_FIELD = /,"origin":"(?:|shipped|modified|instance)"/gu;
-
-/** Retired rows: a frontmatter number beyond the double range (`1e999`) stays the text as written; Python's float() read it as infinity, sent as `null`. */
-const NUMBERS_PYTHON_READ_AS_INFINITY = [
-  ['"version":null', '"version":"1e999"'],
-  ['"moins":null', '"moins":"-1e999"'],
-] as const;
-
-/** The recorded reply with the frontmatter numbers that stay text. */
-function withTextNumbers(attendu: Reponse): Reponse {
-  if (typeof attendu.corps !== "string" || !attendu.corps.includes('"auteur":"équipe"')) return attendu;
-  let corps = attendu.corps;
-  for (const [python, now] of NUMBERS_PYTHON_READ_AS_INFINITY) corps = corps.replaceAll(python, now);
-  return { ...attendu, corps };
-}
 
 describe("miroir sandbox et réponses", () => {
   it("le miroir se synchronise après chaque mutation du magasin perso, hors du verrou d'écriture", async () => {

@@ -1,61 +1,74 @@
 {
-  "source": "migration-kit/vecteurs/skills_frontmatter.py",
   "valeurs": [
     {
       "brut": "",
-      "valeur": ""
+      "valeur": "",
+      "texte": ""
     },
     {
       "brut": "   ",
-      "valeur": ""
+      "valeur": "",
+      "texte": ""
     },
     {
       "brut": "true",
-      "valeur": true
+      "valeur": true,
+      "texte": "true"
     },
     {
       "brut": "True",
-      "valeur": true
+      "valeur": true,
+      "texte": "true"
     },
     {
       "brut": "TRUE",
-      "valeur": true
+      "valeur": true,
+      "texte": "true"
     },
     {
       "brut": "yes",
-      "valeur": true
+      "valeur": true,
+      "texte": "true"
     },
     {
       "brut": "Yes",
-      "valeur": true
+      "valeur": true,
+      "texte": "true"
     },
     {
       "brut": "false",
-      "valeur": false
+      "valeur": false,
+      "texte": "false"
     },
     {
       "brut": "no",
-      "valeur": false
+      "valeur": false,
+      "texte": "false"
     },
     {
       "brut": "NO",
-      "valeur": false
+      "valeur": false,
+      "texte": "false"
     },
     {
       "brut": "null",
-      "valeur": null
+      "valeur": null,
+      "texte": "null"
     },
     {
       "brut": "None",
-      "valeur": null
+      "valeur": null,
+      "texte": "null"
     },
     {
       "brut": "~",
-      "valeur": null
+      "valeur": null,
+      "texte": "null"
     },
     {
       "brut": " ~ ",
-      "valeur": null
+      "valeur": null,
+      "texte": "null"
     },
     {
       "brut": "[a, b, c]",
@@ -63,33 +76,39 @@
         "a",
         "b",
         "c"
-      ]
+      ],
+      "texte": "[\"a\",\"b\",\"c\"]"
     },
     {
       "brut": "[ 'a' , \"b\" , ]",
       "valeur": [
         "a",
         "b"
-      ]
+      ],
+      "texte": "[\"a\",\"b\"]"
     },
     {
       "brut": "[]",
-      "valeur": []
+      "valeur": [],
+      "texte": "[]"
     },
     {
       "brut": "[  ]",
-      "valeur": []
+      "valeur": [],
+      "texte": "[]"
     },
     {
       "brut": "[,]",
-      "valeur": []
+      "valeur": [],
+      "texte": "[]"
     },
     {
       "brut": "[a,,b]",
       "valeur": [
         "a",
         "b"
-      ]
+      ],
+      "texte": "[\"a\",\"b\"]"
     },
     {
       "brut": "['x,y', z]",
@@ -97,1183 +116,772 @@
         "x",
         "y",
         "z"
-      ]
+      ],
+      "texte": "[\"x\",\"y\",\"z\"]"
     },
     {
       "brut": "[[a]]",
       "valeur": [
         "[a]"
-      ]
+      ],
+      "texte": "[\"[a]\"]"
     },
     {
       "brut": "[a",
-      "valeur": "[a"
+      "valeur": "[a",
+      "texte": "[a"
     },
     {
       "brut": "a]",
-      "valeur": "a]"
+      "valeur": "a]",
+      "texte": "a]"
     },
     {
       "brut": "['''', \"\"]",
-      "valeur": []
+      "valeur": [],
+      "texte": "[]"
     },
     {
       "brut": "{a: b, c: d}",
       "valeur": {
-        "$dict": [
-          [
-            "a",
-            "b"
-          ],
-          [
-            "c",
-            "d"
-          ]
-        ]
-      }
+        "a": "b",
+        "c": "d"
+      },
+      "texte": "{\"a\":\"b\",\"c\":\"d\"}"
     },
     {
       "brut": "{}",
-      "valeur": {
-        "$dict": []
-      }
+      "valeur": {},
+      "texte": "{}"
     },
     {
       "brut": "{ }",
-      "valeur": {
-        "$dict": []
-      }
+      "valeur": {},
+      "texte": "{}"
     },
     {
       "brut": "{a}",
-      "valeur": {
-        "$dict": []
-      }
+      "valeur": {},
+      "texte": "{}"
     },
     {
       "brut": "{'k': 'v', \"n\": 2}",
       "valeur": {
-        "$dict": [
-          [
-            "k",
-            "v"
-          ],
-          [
-            "n",
-            2
-          ]
-        ]
-      }
+        "k": "v",
+        "n": 2
+      },
+      "texte": "{\"k\":\"v\",\"n\":2}"
     },
     {
       "brut": "{a: [1, 2]}",
       "valeur": {
-        "$dict": [
-          [
-            "a",
-            "[1"
-          ]
-        ]
-      }
+        "a": "[1"
+      },
+      "texte": "{\"a\":\"[1\"}"
     },
     {
       "brut": "{a: {b: c}}",
       "valeur": {
-        "$dict": [
-          [
-            "a",
-            {
-              "$dict": [
-                [
-                  "b",
-                  "c"
-                ]
-              ]
-            }
-          ]
-        ]
-      }
+        "a": {
+          "b": "c"
+        }
+      },
+      "texte": "{\"a\":{\"b\":\"c\"}}"
     },
     {
       "brut": "{a: true, b: null, c: 1.5, d: 1.0}",
       "valeur": {
-        "$dict": [
-          [
-            "a",
-            true
-          ],
-          [
-            "b",
-            null
-          ],
-          [
-            "c",
-            {
-              "$float": "1.5"
-            }
-          ],
-          [
-            "d",
-            {
-              "$float": "1.0"
-            }
-          ]
-        ]
-      }
+        "a": true,
+        "b": null,
+        "c": 1.5,
+        "d": 1
+      },
+      "texte": "{\"a\":true,\"b\":null,\"c\":1.5,\"d\":1}"
     },
     {
       "brut": "{:x}",
       "valeur": {
-        "$dict": [
-          [
-            "",
-            "x"
-          ]
-        ]
-      }
+        "": "x"
+      },
+      "texte": "{\"\":\"x\"}"
     },
     {
       "brut": "{a:}",
       "valeur": {
-        "$dict": [
-          [
-            "a",
-            ""
-          ]
-        ]
-      }
+        "a": ""
+      },
+      "texte": "{\"a\":\"\"}"
     },
     {
       "brut": "{a: b, a: c}",
       "valeur": {
-        "$dict": [
-          [
-            "a",
-            "c"
-          ]
-        ]
-      }
+        "a": "c"
+      },
+      "texte": "{\"a\":\"c\"}"
     },
     {
       "brut": "{2: x, 1: y}",
       "valeur": {
-        "$dict": [
-          [
-            "2",
-            "x"
-          ],
-          [
-            "1",
-            "y"
-          ]
-        ]
-      }
+        "1": "y",
+        "2": "x"
+      },
+      "texte": "{\"1\":\"y\",\"2\":\"x\"}"
     },
     {
       "brut": "42",
-      "valeur": 42
+      "valeur": 42,
+      "texte": "42"
     },
     {
       "brut": "-7",
-      "valeur": -7
+      "valeur": -7,
+      "texte": "-7"
     },
     {
       "brut": "+3",
-      "valeur": 3
+      "valeur": 3,
+      "texte": "3"
     },
     {
       "brut": "007",
-      "valeur": 7
+      "valeur": 7,
+      "texte": "7"
     },
     {
       "brut": "1_000",
-      "valeur": 1000
+      "valeur": "1_000",
+      "texte": "1_000"
     },
     {
       "brut": "1.5",
-      "valeur": {
-        "$float": "1.5"
-      }
+      "valeur": 1.5,
+      "texte": "1.5"
     },
     {
       "brut": ".5",
-      "valeur": {
-        "$float": "0.5"
-      }
+      "valeur": 0.5,
+      "texte": "0.5"
     },
     {
       "brut": "5.",
-      "valeur": {
-        "$float": "5.0"
-      }
+      "valeur": 5,
+      "texte": "5.0"
     },
     {
       "brut": "1e3",
-      "valeur": {
-        "$float": "1000.0"
-      }
+      "valeur": 1000,
+      "texte": "1000.0"
     },
     {
       "brut": "1E3",
-      "valeur": {
-        "$float": "1000.0"
-      }
+      "valeur": 1000,
+      "texte": "1000.0"
     },
     {
       "brut": "-1.5e-3",
-      "valeur": {
-        "$float": "-0.0015"
-      }
+      "valeur": -0.0015,
+      "texte": "-0.0015"
     },
     {
       "brut": "1e",
-      "valeur": "1e"
+      "valeur": "1e",
+      "texte": "1e"
     },
     {
       "brut": "e",
-      "valeur": "e"
+      "valeur": "e",
+      "texte": "e"
     },
     {
       "brut": "1.2.3",
-      "valeur": "1.2.3"
+      "valeur": "1.2.3",
+      "texte": "1.2.3"
     },
     {
       "brut": "inf",
-      "valeur": "inf"
+      "valeur": "inf",
+      "texte": "inf"
     },
     {
       "brut": "nan",
-      "valeur": "nan"
+      "valeur": "nan",
+      "texte": "nan"
     },
     {
       "brut": "Infinity",
-      "valeur": "Infinity"
+      "valeur": "Infinity",
+      "texte": "Infinity"
     },
     {
       "brut": "-inf",
-      "valeur": "-inf"
+      "valeur": "-inf",
+      "texte": "-inf"
     },
     {
       "brut": "1e999",
-      "valeur": {
-        "$float": "inf"
-      }
+      "valeur": "1e999",
+      "texte": "1e999"
     },
     {
       "brut": "-1e999",
-      "valeur": {
-        "$float": "-inf"
-      }
+      "valeur": "-1e999",
+      "texte": "-1e999"
     },
     {
       "brut": "0x10",
-      "valeur": "0x10"
+      "valeur": "0x10",
+      "texte": "0x10"
     },
     {
       "brut": "\u0661\u0662",
-      "valeur": 12
+      "valeur": "\u0661\u0662",
+      "texte": "\u0661\u0662"
     },
     {
       "brut": "\u0661\u066b\u0665",
-      "valeur": "\u0661\u066b\u0665"
+      "valeur": "\u0661\u066b\u0665",
+      "texte": "\u0661\u066b\u0665"
     },
     {
       "brut": "\u00b2",
-      "valeur": "\u00b2"
+      "valeur": "\u00b2",
+      "texte": "\u00b2"
     },
     {
       "brut": "1 000",
-      "valeur": "1 000"
+      "valeur": "1 000",
+      "texte": "1 000"
     },
     {
       "brut": "\"quoted\"",
-      "valeur": "quoted"
+      "valeur": "quoted",
+      "texte": "quoted"
     },
     {
       "brut": "'single'",
-      "valeur": "single"
+      "valeur": "single",
+      "texte": "single"
     },
     {
       "brut": "\"",
-      "valeur": ""
+      "valeur": "",
+      "texte": ""
     },
     {
       "brut": "'",
-      "valeur": ""
+      "valeur": "",
+      "texte": ""
     },
     {
       "brut": "\"unbalanced",
-      "valeur": "\"unbalanced"
+      "valeur": "\"unbalanced",
+      "texte": "\"unbalanced"
     },
     {
       "brut": "'mixed\"",
-      "valeur": "'mixed\""
+      "valeur": "'mixed\"",
+      "texte": "'mixed\""
     },
     {
       "brut": "\"a\" b \"c\"",
-      "valeur": "a\" b \"c"
+      "valeur": "a\" b \"c",
+      "texte": "a\" b \"c"
     },
     {
       "brut": "plain text",
-      "valeur": "plain text"
+      "valeur": "plain text",
+      "texte": "plain text"
     },
     {
       "brut": "  spaced  ",
-      "valeur": "spaced"
+      "valeur": "spaced",
+      "texte": "spaced"
     },
     {
       "brut": "\u00e9t\u00e9",
-      "valeur": "\u00e9t\u00e9"
+      "valeur": "\u00e9t\u00e9",
+      "texte": "\u00e9t\u00e9"
     },
     {
       "brut": "\ud83d\ude00",
-      "valeur": "\ud83d\ude00"
+      "valeur": "\ud83d\ude00",
+      "texte": "\ud83d\ude00"
     },
     {
       "brut": "TRUE1",
-      "valeur": "TRUE1"
+      "valeur": "TRUE1",
+      "texte": "TRUE1"
     },
     {
       "brut": "12345678901234567890",
-      "valeur": 12345678901234567890
+      "valeur": "12345678901234567890",
+      "texte": "12345678901234567890"
     },
     {
       "brut": "1_2.5",
-      "valeur": {
-        "$float": "12.5"
-      }
+      "valeur": "1_2.5",
+      "texte": "1_2.5"
     },
     {
       "brut": "1__2",
-      "valeur": "1__2"
+      "valeur": "1__2",
+      "texte": "1__2"
     },
     {
       "brut": "_1",
-      "valeur": "_1"
+      "valeur": "_1",
+      "texte": "_1"
     },
     {
       "brut": "1_",
-      "valeur": "1_"
+      "valeur": "1_",
+      "texte": "1_"
     },
     {
       "brut": "nan.0",
-      "valeur": "nan.0"
+      "valeur": "nan.0",
+      "texte": "nan.0"
     },
     {
       "brut": "-",
-      "valeur": "-"
+      "valeur": "-",
+      "texte": "-"
     },
     {
       "brut": "+",
-      "valeur": "+"
+      "valeur": "+",
+      "texte": "+"
     },
     {
       "brut": ".",
-      "valeur": "."
+      "valeur": ".",
+      "texte": "."
     },
     {
       "brut": "e5",
-      "valeur": "e5"
+      "valeur": "e5",
+      "texte": "e5"
     },
     {
       "brut": "5e",
-      "valeur": "5e"
+      "valeur": "5e",
+      "texte": "5e"
     },
     {
       "brut": "1.5e+3",
-      "valeur": {
-        "$float": "1500.0"
-      }
+      "valeur": 1500,
+      "texte": "1500.0"
     },
     {
       "brut": "true ",
-      "valeur": true
+      "valeur": true,
+      "texte": "true"
     },
     {
       "brut": "\u00a0true\u3000",
-      "valeur": true
+      "valeur": true,
+      "texte": "true"
     },
     {
       "brut": "1\u00a0",
-      "valeur": 1
+      "valeur": 1,
+      "texte": "1"
     },
     {
       "brut": "#comment",
-      "valeur": "#comment"
+      "valeur": "#comment",
+      "texte": "#comment"
     },
     {
       "brut": "a: b",
-      "valeur": "a: b"
+      "valeur": "a: b",
+      "texte": "a: b"
     },
     {
       "brut": "1.0",
-      "valeur": {
-        "$float": "1.0"
-      }
+      "valeur": 1,
+      "texte": "1.0"
     },
     {
       "brut": "-0.0",
-      "valeur": {
-        "$float": "-0.0"
-      }
+      "valeur": 0,
+      "texte": "-0.0"
     },
     {
       "brut": "0.0",
-      "valeur": {
-        "$float": "0.0"
-      }
+      "valeur": 0,
+      "texte": "0.0"
     },
     {
       "brut": "100.0",
-      "valeur": {
-        "$float": "100.0"
-      }
+      "valeur": 100,
+      "texte": "100.0"
     },
     {
       "brut": "1e16",
-      "valeur": {
-        "$float": "1e+16"
-      }
+      "valeur": 10000000000000000,
+      "texte": "1e+16"
     },
     {
       "brut": "1e15",
-      "valeur": {
-        "$float": "1000000000000000.0"
-      }
+      "valeur": 1000000000000000,
+      "texte": "1000000000000000.0"
     },
     {
       "brut": "0.0001",
-      "valeur": {
-        "$float": "0.0001"
-      }
+      "valeur": 0.0001,
+      "texte": "0.0001"
     },
     {
       "brut": "0.00001",
-      "valeur": {
-        "$float": "1e-05"
-      }
+      "valeur": 0.00001,
+      "texte": "1e-05"
     },
     {
       "brut": "123456789012345678.0",
-      "valeur": {
-        "$float": "1.2345678901234568e+17"
-      }
+      "valeur": 123456789012345680,
+      "texte": "1.2345678901234568e+17"
     },
     {
       "brut": "3.141592653589793238",
-      "valeur": {
-        "$float": "3.141592653589793"
-      }
+      "valeur": 3.141592653589793,
+      "texte": "3.141592653589793"
     },
     {
       "brut": "0.1",
-      "valeur": {
-        "$float": "0.1"
-      }
+      "valeur": 0.1,
+      "texte": "0.1"
     },
     {
       "brut": "-.5e-7",
-      "valeur": {
-        "$float": "-5e-08"
-      }
+      "valeur": -5e-8,
+      "texte": "-5e-08"
     },
     {
       "brut": "1\u20035",
-      "valeur": "1\u20035"
+      "valeur": "1\u20035",
+      "texte": "1\u20035"
     },
     {
       "brut": "1.5\u0085",
-      "valeur": {
-        "$float": "1.5"
-      }
+      "valeur": 1.5,
+      "texte": "1.5"
     },
     {
       "brut": "Yes\u0085",
-      "valeur": true
+      "valeur": "Yes\u0085",
+      "texte": "Yes\u0085"
     },
     {
       "brut": "1.5.",
-      "valeur": "1.5."
+      "valeur": "1.5.",
+      "texte": "1.5."
     },
     {
       "brut": "\u0661.\u0665",
-      "valeur": {
-        "$float": "1.5"
-      }
+      "valeur": "\u0661.\u0665",
+      "texte": "\u0661.\u0665"
     },
     {
       "brut": "{a: 1, b}",
       "valeur": {
-        "$dict": [
-          [
-            "a",
-            1
-          ]
-        ]
-      }
+        "a": 1
+      },
+      "texte": "{\"a\":1}"
     },
     {
       "brut": "[ ]",
-      "valeur": []
+      "valeur": [],
+      "texte": "[]"
     },
     {
       "brut": "[ , ]",
-      "valeur": []
+      "valeur": [],
+      "texte": "[]"
     }
   ],
   "blocs": [
     {
       "bloc": "name: x\ndescription: d",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "name": "x",
+        "description": "d"
       }
     },
     {
       "bloc": "  \n# comment\n  # indented comment\nname: x",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       }
     },
     {
       "bloc": "metadata:\n  author: me\n  version: \"1.0\"\nname: y",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "author",
-                  "me"
-                ],
-                [
-                  "version",
-                  "1.0"
-                ]
-              ]
-            }
-          ],
-          [
-            "name",
-            "y"
-          ]
-        ]
+        "metadata": {
+          "author": "me",
+          "version": "1.0"
+        },
+        "name": "y"
       }
     },
     {
       "bloc": "metadata:\n\tauthor: tab\n  k2: v2",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "author",
-                  "tab"
-                ],
-                [
-                  "k2",
-                  "v2"
-                ]
-              ]
-            }
-          ]
-        ]
+        "metadata": {
+          "author": "tab",
+          "k2": "v2"
+        }
       }
     },
     {
       "bloc": "key: \"\"\n  sub: 1",
       "frontmatter": {
-        "$dict": [
-          [
-            "key",
-            {
-              "$dict": [
-                [
-                  "sub",
-                  1
-                ]
-              ]
-            }
-          ]
-        ]
+        "key": {
+          "sub": 1
+        }
       }
     },
     {
       "bloc": "key: ''\n  sub: 1",
       "frontmatter": {
-        "$dict": [
-          [
-            "key",
-            {
-              "$dict": [
-                [
-                  "sub",
-                  1
-                ]
-              ]
-            }
-          ]
-        ]
+        "key": {
+          "sub": 1
+        }
       }
     },
     {
       "bloc": "key:\n  sub: 1\nkey:\n  other: 2",
       "frontmatter": {
-        "$dict": [
-          [
-            "key",
-            {
-              "$dict": [
-                [
-                  "other",
-                  2
-                ]
-              ]
-            }
-          ]
-        ]
+        "key": {
+          "other": 2
+        }
       }
     },
     {
       "bloc": "key: {}\n  sub: 1",
       "frontmatter": {
-        "$dict": [
-          [
-            "key",
-            {
-              "$dict": []
-            }
-          ]
-        ]
+        "key": {}
       }
     },
     {
       "bloc": "a: 1\n  orphan: 2",
       "frontmatter": {
-        "$dict": [
-          [
-            "a",
-            1
-          ]
-        ]
+        "a": 1
       }
     },
     {
       "bloc": "  leading: indented first line",
-      "frontmatter": {
-        "$dict": []
-      }
+      "frontmatter": {}
     },
     {
       "bloc": "no colon line\nname: z",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "z"
-          ]
-        ]
+        "name": "z"
       }
     },
     {
       "bloc": ": empty key\nname: w",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "w"
-          ]
-        ]
+        "name": "w"
       }
     },
     {
       "bloc": "name: a:b:c",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "a:b:c"
-          ]
-        ]
+        "name": "a:b:c"
       }
     },
     {
       "bloc": "url: http://x:8080/y",
       "frontmatter": {
-        "$dict": [
-          [
-            "url",
-            "http://x:8080/y"
-          ]
-        ]
+        "url": "http://x:8080/y"
       }
     },
     {
       "bloc": "tags: [a, b]\ntags: [c]",
       "frontmatter": {
-        "$dict": [
-          [
-            "tags",
-            [
-              "c"
-            ]
-          ]
+        "tags": [
+          "c"
         ]
       }
     },
     {
       "bloc": "b: 1\n2: x\na: 3\n10: y",
       "frontmatter": {
-        "$dict": [
-          [
-            "b",
-            1
-          ],
-          [
-            "2",
-            "x"
-          ],
-          [
-            "a",
-            3
-          ],
-          [
-            "10",
-            "y"
-          ]
-        ]
+        "2": "x",
+        "10": "y",
+        "b": 1,
+        "a": 3
       }
     },
     {
       "bloc": "__proto__: x\nconstructor: y\ntoString: z\nhasOwnProperty: 1",
       "frontmatter": {
-        "$dict": [
-          [
-            "__proto__",
-            "x"
-          ],
-          [
-            "constructor",
-            "y"
-          ],
-          [
-            "toString",
-            "z"
-          ],
-          [
-            "hasOwnProperty",
-            1
-          ]
-        ]
+        "__proto__": "x",
+        "constructor": "y",
+        "toString": "z",
+        "hasOwnProperty": 1
       }
     },
     {
       "bloc": "name: x   \r\ndescription: crlf\r\n",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ],
-          [
-            "description",
-            "crlf"
-          ]
-        ]
+        "name": "x",
+        "description": "crlf"
       }
     },
     {
       "bloc": "a: 1\u000bb: 2\fc: 3\u001cd: 4\u0085e: 5\u2028f: 6\u001dg: 7\u001eh: 8\ri: 9",
       "frontmatter": {
-        "$dict": [
-          [
-            "a",
-            1
-          ],
-          [
-            "b",
-            2
-          ],
-          [
-            "c",
-            3
-          ],
-          [
-            "d",
-            4
-          ],
-          [
-            "e",
-            5
-          ],
-          [
-            "f",
-            6
-          ],
-          [
-            "g",
-            7
-          ],
-          [
-            "h",
-            8
-          ],
-          [
-            "i",
-            9
-          ]
-        ]
+        "a": "1\u000bb: 2\fc: 3\u001cd: 4\u0085e: 5\u2028f: 6\u001dg: 7\u001eh: 8",
+        "i": 9
       }
     },
     {
       "bloc": "metadata:\n  : nokey\n  k:\n  nested: {a: b}",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "k",
-                  ""
-                ],
-                [
-                  "nested",
-                  {
-                    "$dict": [
-                      [
-                        "a",
-                        "b"
-                      ]
-                    ]
-                  }
-                ]
-              ]
-            }
-          ]
-        ]
+        "metadata": {
+          "k": "",
+          "nested": {
+            "a": "b"
+          }
+        }
       }
     },
     {
       "bloc": "metadata:\n  k: v\nother: \n  x: y",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "k",
-                  "v"
-                ]
-              ]
-            }
-          ],
-          [
-            "other",
-            {
-              "$dict": [
-                [
-                  "x",
-                  "y"
-                ]
-              ]
-            }
-          ]
-        ]
+        "metadata": {
+          "k": "v"
+        },
+        "other": {
+          "x": "y"
+        }
       }
     },
     {
       "bloc": "metadata:\n\n  k: v",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "k",
-                  "v"
-                ]
-              ]
-            }
-          ]
-        ]
+        "metadata": {
+          "k": "v"
+        }
       }
     },
     {
       "bloc": "metadata:\nno_colon\n  k: v",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "k",
-                  "v"
-                ]
-              ]
-            }
-          ]
-        ]
+        "metadata": {
+          "k": "v"
+        }
       }
     },
     {
       "bloc": "metadata:\n:\n  k: v",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "k",
-                  "v"
-                ]
-              ]
-            }
-          ]
-        ]
+        "metadata": {
+          "k": "v"
+        }
       }
     },
     {
       "bloc": "x: 1\nmetadata:\n  a: 1\n  b: [1, 2]\n  c: true\n  d: 1.0",
       "frontmatter": {
-        "$dict": [
-          [
-            "x",
-            1
+        "x": 1,
+        "metadata": {
+          "a": 1,
+          "b": [
+            "1",
+            "2"
           ],
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "a",
-                  1
-                ],
-                [
-                  "b",
-                  [
-                    "1",
-                    "2"
-                  ]
-                ],
-                [
-                  "c",
-                  true
-                ],
-                [
-                  "d",
-                  {
-                    "$float": "1.0"
-                  }
-                ]
-              ]
-            }
-          ]
-        ]
+          "c": true,
+          "d": 1
+        }
       }
     },
     {
       "bloc": "",
-      "frontmatter": {
-        "$dict": []
-      }
+      "frontmatter": {}
     },
     {
       "bloc": "\n\n",
-      "frontmatter": {
-        "$dict": []
-      }
+      "frontmatter": {}
     },
     {
       "bloc": "\u00c9T\u00c9: valeur\ncl\u00e9: \u00e9t\u00e9",
       "frontmatter": {
-        "$dict": [
-          [
-            "\u00c9T\u00c9",
-            "valeur"
-          ],
-          [
-            "cl\u00e9",
-            "\u00e9t\u00e9"
-          ]
-        ]
+        "\u00c9T\u00c9": "valeur",
+        "cl\u00e9": "\u00e9t\u00e9"
       }
     },
     {
       "bloc": "name:x",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       }
     },
     {
       "bloc": "name :x",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       }
     },
     {
       "bloc": " \t: x",
-      "frontmatter": {
-        "$dict": []
-      }
+      "frontmatter": {}
     },
     {
       "bloc": "version: 1.0\nratio: 0.5\nbig: 1e16\nneg: -0.0",
       "frontmatter": {
-        "$dict": [
-          [
-            "version",
-            {
-              "$float": "1.0"
-            }
-          ],
-          [
-            "ratio",
-            {
-              "$float": "0.5"
-            }
-          ],
-          [
-            "big",
-            {
-              "$float": "1e+16"
-            }
-          ],
-          [
-            "neg",
-            {
-              "$float": "-0.0"
-            }
-          ]
-        ]
+        "version": 1,
+        "ratio": 0.5,
+        "big": 10000000000000000,
+        "neg": 0
       }
     },
     {
       "bloc": "k: v # pas un commentaire\n# vraiment un commentaire: x",
       "frontmatter": {
-        "$dict": [
-          [
-            "k",
-            "v # pas un commentaire"
-          ]
-        ]
+        "k": "v # pas un commentaire"
       }
     },
     {
       "bloc": "a: 1\n\u00a0b: 2",
       "frontmatter": {
-        "$dict": [
-          [
-            "a",
-            1
-          ],
-          [
-            "b",
-            2
-          ]
-        ]
+        "a": 1,
+        "b": 2
       }
     },
     {
       "bloc": "a:\n\u00a0 b: 2",
       "frontmatter": {
-        "$dict": [
-          [
-            "a",
-            ""
-          ],
-          [
-            "b",
-            2
-          ]
-        ]
+        "a": "",
+        "b": 2
       }
     },
     {
       "bloc": "a:\n  b: 1\n  b: 2\n  c:\n  d: 3",
       "frontmatter": {
-        "$dict": [
-          [
-            "a",
-            {
-              "$dict": [
-                [
-                  "b",
-                  2
-                ],
-                [
-                  "c",
-                  ""
-                ],
-                [
-                  "d",
-                  3
-                ]
-              ]
-            }
-          ]
-        ]
+        "a": {
+          "b": 2,
+          "c": "",
+          "d": 3
+        }
       }
     },
     {
       "bloc": "metadata:   \n  author:    me   ",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "author",
-                  "me"
-                ]
-              ]
-            }
-          ]
-        ]
+        "metadata": {
+          "author": "me"
+        }
       }
     },
     {
       "bloc": "x: [a, b]\n  y: 1",
       "frontmatter": {
-        "$dict": [
-          [
-            "x",
-            [
-              "a",
-              "b"
-            ]
-          ]
+        "x": [
+          "a",
+          "b"
         ]
       }
     }
@@ -1282,16 +890,8 @@
     {
       "contenu": "---\nname: x\ndescription: d\n---\nbody\n",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "name": "x",
+        "description": "d"
       },
       "corps": "body\n",
       "validation": [
@@ -1301,12 +901,7 @@
     {
       "contenu": "---\nname: x\n---\n\n\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body",
       "validation": [
@@ -1317,12 +912,7 @@
     {
       "contenu": "\n\n---\nname: x\n---\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body",
       "validation": [
@@ -1332,9 +922,7 @@
     },
     {
       "contenu": "  ---\nname: x\n---\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "  ---\nname: x\n---\nbody",
       "validation": [
         "description : requise (non vide)"
@@ -1342,9 +930,7 @@
     },
     {
       "contenu": "no frontmatter\n---\nname: x\n---\n",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "no frontmatter\n---\nname: x\n---\n",
       "validation": [
         "description : requise (non vide)"
@@ -1352,9 +938,7 @@
     },
     {
       "contenu": "---\nname: x\n",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "---\nname: x\n",
       "validation": [
         "description : requise (non vide)"
@@ -1363,12 +947,7 @@
     {
       "contenu": "---\nname: x\n---",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "",
       "validation": [
@@ -1378,9 +957,7 @@
     },
     {
       "contenu": "---",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "---",
       "validation": [
         "description : requise (non vide)"
@@ -1388,9 +965,7 @@
     },
     {
       "contenu": "------\nname: x\n---\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "------\nname: x\n---\nbody",
       "validation": [
         "description : requise (non vide)"
@@ -1399,12 +974,7 @@
     {
       "contenu": "---   \nname: x\n---\t\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body",
       "validation": [
@@ -1415,12 +985,7 @@
     {
       "contenu": "---\r\nname: x\r\n---\r\nbody\r\n",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body\r\n",
       "validation": [
@@ -1431,12 +996,7 @@
     {
       "contenu": "---\n\n\nname: x\n---  \n\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body",
       "validation": [
@@ -1446,9 +1006,7 @@
     },
     {
       "contenu": "---\u0085name: x\n---\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "---\u0085name: x\n---\nbody",
       "validation": [
         "description : requise (non vide)"
@@ -1456,9 +1014,7 @@
     },
     {
       "contenu": "---\u2028name: x\n---\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "---\u2028name: x\n---\nbody",
       "validation": [
         "description : requise (non vide)"
@@ -1467,12 +1023,7 @@
     {
       "contenu": "---\nname: x\n---\nbody\n---\nmore: y\n---\nend",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body\n---\nmore: y\n---\nend",
       "validation": [
@@ -1483,12 +1034,7 @@
     {
       "contenu": "---\nname: x\n --- \n---\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body",
       "validation": [
@@ -1498,9 +1044,7 @@
     },
     {
       "contenu": "\ufeff---\nname: x\n---\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "\ufeff---\nname: x\n---\nbody",
       "validation": [
         "description : requise (non vide)"
@@ -1508,9 +1052,7 @@
     },
     {
       "contenu": "\u00a0---\nname: x\n---\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "\u00a0---\nname: x\n---\nbody",
       "validation": [
         "description : requise (non vide)"
@@ -1519,12 +1061,7 @@
     {
       "contenu": "---\nname: x\n---\n---\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "---\nbody",
       "validation": [
@@ -1535,12 +1072,7 @@
     {
       "contenu": "---x\n---\na: 1\n---\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "a",
-            1
-          ]
-        ]
+        "a": 1
       },
       "corps": "body",
       "validation": [
@@ -1549,9 +1081,7 @@
     },
     {
       "contenu": "---\n---\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "body",
       "validation": [
         "description : requise (non vide)"
@@ -1560,23 +1090,10 @@
     {
       "contenu": "---\nmetadata:\n  author: me\n  version: \"1.0\"\n---\nbody\n",
       "frontmatter": {
-        "$dict": [
-          [
-            "metadata",
-            {
-              "$dict": [
-                [
-                  "author",
-                  "me"
-                ],
-                [
-                  "version",
-                  "1.0"
-                ]
-              ]
-            }
-          ]
-        ]
+        "metadata": {
+          "author": "me",
+          "version": "1.0"
+        }
       },
       "corps": "body\n",
       "validation": [
@@ -1586,12 +1103,7 @@
     {
       "contenu": "---\nname: x\n---\n\n\n\n  indented body",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "  indented body",
       "validation": [
@@ -1602,26 +1114,13 @@
     {
       "contenu": "---\nname: [a, b]\ntags: {x: 1}\n---\nB",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            [
-              "a",
-              "b"
-            ]
-          ],
-          [
-            "tags",
-            {
-              "$dict": [
-                [
-                  "x",
-                  1
-                ]
-              ]
-            }
-          ]
-        ]
+        "name": [
+          "a",
+          "b"
+        ],
+        "tags": {
+          "x": 1
+        }
       },
       "corps": "B",
       "validation": [
@@ -1633,12 +1132,7 @@
     {
       "contenu": "---\nname: x\n---\u00a0\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body",
       "validation": [
@@ -1649,12 +1143,7 @@
     {
       "contenu": "---\nname: x\n---\u0085\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body",
       "validation": [
@@ -1665,12 +1154,7 @@
     {
       "contenu": "---\nname: x\n---\f\nbody",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "body",
       "validation": [
@@ -1681,12 +1165,7 @@
     {
       "contenu": "---\nname: x\n---\n\u0085body",
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ]
-        ]
+        "name": "x"
       },
       "corps": "\u0085body",
       "validation": [
@@ -1696,9 +1175,7 @@
     },
     {
       "contenu": "",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "",
       "validation": [
         "description : requise (non vide)"
@@ -1706,9 +1183,7 @@
     },
     {
       "contenu": "\n",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "\n",
       "validation": [
         "description : requise (non vide)"
@@ -1717,14 +1192,7 @@
     {
       "contenu": "---\nversion: 1.0\n---\n",
       "frontmatter": {
-        "$dict": [
-          [
-            "version",
-            {
-              "$float": "1.0"
-            }
-          ]
-        ]
+        "version": 1
       },
       "corps": "",
       "validation": [
@@ -1733,9 +1201,7 @@
     },
     {
       "contenu": "x\n---\nname: x\n---\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "x\n---\nname: x\n---\nbody",
       "validation": [
         "description : requise (non vide)"
@@ -1743,9 +1209,7 @@
     },
     {
       "contenu": "---\n\n---\n\nbody",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "body",
       "validation": [
         "description : requise (non vide)"
@@ -1753,9 +1217,7 @@
     },
     {
       "contenu": "--- \n---",
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "corps": "",
       "validation": [
         "description : requise (non vide)"
@@ -2137,6 +1599,7 @@
       "nom": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "dossier": null,
       "erreurs": [
+        "name : 66 > 64 caract\u00e8res",
         "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
       ]
     },
@@ -2144,6 +1607,7 @@
       "nom": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "dossier": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "erreurs": [
+        "name : 66 > 64 caract\u00e8res",
         "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
       ]
     },
@@ -2151,6 +1615,7 @@
       "nom": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "dossier": "autre",
       "erreurs": [
+        "name : 66 > 64 caract\u00e8res",
         "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
         "name doit \u00eatre identique au nom du dossier (\u00ab autre \u00bb)"
       ]
@@ -2159,6 +1624,7 @@
       "nom": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "dossier": "",
       "erreurs": [
+        "name : 66 > 64 caract\u00e8res",
         "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs",
         "name doit \u00eatre identique au nom du dossier (\u00ab  \u00bb)"
       ]
@@ -2608,12 +2074,14 @@
     {
       "description": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
       "erreurs": [
-        "description : 1025 > 1024 caract\u00e8res"
+        "description : 2050 > 1024 caract\u00e8res"
       ]
     },
     {
       "description": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
-      "erreurs": []
+      "erreurs": [
+        "description : 2048 > 1024 caract\u00e8res"
+      ]
     },
     {
       "description": "<b>",
@@ -2646,9 +2114,7 @@
   ],
   "frontmatters": [
     {
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "dossier": null,
       "erreurs": [
         "name : requis",
@@ -2656,9 +2122,7 @@
       ]
     },
     {
-      "frontmatter": {
-        "$dict": []
-      },
+      "frontmatter": {},
       "dossier": "dir-name",
       "erreurs": [
         "description : requise (non vide)"
@@ -2666,75 +2130,36 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "name": "x",
+        "description": "d"
       },
       "dossier": null,
       "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "name": "x",
+        "description": "d"
       },
       "dossier": "x",
       "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            5
-          ],
-          [
-            "description",
-            {
-              "$float": "1.0"
-            }
-          ]
-        ]
+        "name": 5,
+        "description": 1
       },
       "dossier": null,
       "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            [
-              "a"
-            ]
-          ],
-          [
-            "description",
-            {
-              "$dict": [
-                [
-                  "k",
-                  "v"
-                ]
-              ]
-            }
-          ]
-        ]
+        "name": [
+          "a"
+        ],
+        "description": {
+          "k": "v"
+        }
       },
       "dossier": null,
       "erreurs": [
@@ -2743,28 +2168,15 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            ""
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "name": "",
+        "description": "d"
       },
       "dossier": "dir-name",
       "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            null
-          ]
-        ]
+        "name": null
       },
       "dossier": "dir-name",
       "erreurs": [
@@ -2773,16 +2185,8 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            false
-          ],
-          [
-            "description",
-            false
-          ]
-        ]
+        "name": false,
+        "description": false
       },
       "dossier": null,
       "erreurs": [
@@ -2792,16 +2196,8 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "compatibility",
-            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "compatibility": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "description": "d"
       },
       "dossier": "c",
       "erreurs": [
@@ -2810,165 +2206,133 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "compatibility",
-            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "compatibility": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "description": "d"
       },
       "dossier": "c",
       "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "compatibility",
-            null
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "compatibility": null,
+        "description": "d"
       },
       "dossier": "c",
       "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "compatibility",
-            12345
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "compatibility": 12345,
+        "description": "d"
       },
       "dossier": "c",
       "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "compatibility",
-            [
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc",
-              "abc"
-            ]
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "compatibility": [
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc",
+          "abc"
+        ],
+        "description": "d"
       },
       "dossier": "c",
       "erreurs": [
@@ -2977,50 +2341,26 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "compatibility",
-            "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00"
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "compatibility": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+        "description": "d"
       },
       "dossier": "c",
-      "erreurs": []
+      "erreurs": [
+        "compatibility : > 500 caract\u00e8res"
+      ]
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            true
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "name": true,
+        "description": "d"
       },
       "dossier": null,
-      "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
-      ]
+      "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            "x"
-          ],
-          [
-            "description",
-            "<script>"
-          ]
-        ]
+        "name": "x",
+        "description": "<script>"
       },
       "dossier": "x",
       "erreurs": [
@@ -3029,17 +2369,21 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            {
-              "$float": "1.5"
-            }
-          ],
-          [
-            "description",
-            "1e16"
-          ]
+        "name": 1.5,
+        "description": "1e16"
+      },
+      "dossier": null,
+      "erreurs": [
+        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
+      ]
+    },
+    {
+      "frontmatter": {
+        "name": {
+          "a": 1
+        },
+        "description": [
+          ""
         ]
       },
       "dossier": null,
@@ -3049,47 +2393,8 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            {
-              "$dict": [
-                [
-                  "a",
-                  {
-                    "$float": "1.0"
-                  }
-                ]
-              ]
-            }
-          ],
-          [
-            "description",
-            [
-              ""
-            ]
-          ]
-        ]
-      },
-      "dossier": null,
-      "erreurs": [
-        "name : minuscules a-z, chiffres et '-' uniquement, sans '-' en t\u00eate/fin ni '--' cons\u00e9cutifs"
-      ]
-    },
-    {
-      "frontmatter": {
-        "$dict": [
-          [
-            "name",
-            0
-          ],
-          [
-            "description",
-            {
-              "$float": "0.0"
-            }
-          ]
-        ]
+        "name": 0,
+        "description": 0
       },
       "dossier": "zero",
       "erreurs": [
@@ -3098,34 +2403,16 @@
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "compatibility",
-            {
-              "$dict": []
-            }
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "compatibility": {},
+        "description": "d"
       },
       "dossier": "c",
       "erreurs": []
     },
     {
       "frontmatter": {
-        "$dict": [
-          [
-            "compatibility",
-            ""
-          ],
-          [
-            "description",
-            "d"
-          ]
-        ]
+        "compatibility": "",
+        "description": "d"
       },
       "dossier": "c",
       "erreurs": []

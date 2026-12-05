@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/skills/vecteurs-skill.ts — développement et résumé des valeurs des vecteurs Python des outils skill et ask_user. */
+/** apps/core/test/skills/vecteurs-skill.ts — expansion and summary of the recorded values of the skill and ask_user tools. */
 import { createHash } from "node:crypto";
-
-import { FlottantPy } from "@elpis/common";
 
 type Dict = Record<string, unknown>;
 
-/** `{"$rep": [texte, n]}`, `{"$cat": [...]}`, `{"$f": repr}` et `{"$i": texte}` des vecteurs : chaînes, flottant et entier long tels que reçus. */
+/** `{"$rep": [texte, n]}` and `{"$cat": [...]}` of the recording: long strings written compactly. */
 export function developper(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(developper);
   if (v !== null && typeof v === "object") {
     const o = v as Dict;
     const cles = Object.keys(o);
-    if (cles.length === 1 && cles[0] === "$f") return new FlottantPy(Number(o["$f"]));
-    if (cles.length === 1 && cles[0] === "$i") return BigInt(String(o["$i"]));
     if (cles.length === 1 && cles[0] === "$rep") {
       const [texte, n] = o["$rep"] as [string, number];
       return texte.repeat(n);
@@ -24,7 +20,7 @@ export function developper(v: unknown): unknown {
   return v;
 }
 
-/** Chaîne de plus de 2 000 caractères résumée comme `_compact` du générateur. */
+/** Chaîne de plus de 2 000 caractères summarised as a `$long` entry. */
 export function compacter(v: unknown): unknown {
   if (typeof v === "string" && v.length > 2000)
     return {

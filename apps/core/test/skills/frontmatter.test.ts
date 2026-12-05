@@ -1,96 +1,70 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/skills/frontmatter.test.ts — parseur de frontmatter et validation Agent Skills : vecteurs Python (valeurs, blocs, fichiers, erreurs). */
+/** apps/core/test/skills/frontmatter.test.ts — frontmatter parser and Agent Skills validation replayed on the recording; a mapping is an object and a decimal a number in it (`null` for a non-finite decimal), the decimal text is recorded beside it. */
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
-  FlottantPy,
   frontmatterEnObjet,
   parseFrontmatterBlock,
   parseValue,
   splitFrontmatter,
   strFrontmatter,
 } from "../../src/skills/frontmatter";
-import type { ValeurFrontmatter } from "../../src/skills/frontmatter";
 import { validateDescription, validateFrontmatter, validateName } from "../../src/skills/validation";
-import { astral, lireVecteurs } from "../vecteurs-moteur";
 
 interface Vecteurs {
-  valeurs: { brut: string; valeur: unknown }[];
-  blocs: { bloc: string; frontmatter: unknown }[];
-  contenus: { contenu: string; frontmatter: unknown; corps: string; validation: string[] }[];
+  valeurs: { brut: string; valeur: unknown; texte: string }[];
+  blocs: { bloc: string; frontmatter: Record<string, unknown> }[];
+  contenus: { contenu: string; frontmatter: Record<string, unknown>; corps: string; validation: string[] }[];
   noms: { nom: string | null; dossier: string | null; erreurs: string[] }[];
   descriptions: { description: string | null; erreurs: string[] }[];
-  frontmatters: { frontmatter: unknown; dossier: string | null; erreurs: string[] }[];
+  frontmatters: { frontmatter: Record<string, unknown>; dossier: string | null; erreurs: string[] }[];
 }
 
-const v = lireVecteurs<Vecteurs>("skills-frontmatter");
+const v = JSON.parse(
+  readFileSync(new URL("../vecteurs/skills-frontmatter.json", import.meta.url), "utf-8"),
+) as Vecteurs;
 
-const NON_FINIS: Readonly<Record<string, number>> = { inf: Infinity, "-inf": -Infinity, nan: Number.NaN };
+/** A parsed value as the JSON the code writes (a mapping is an object, a decimal a number, a non-finite decimal `null`). */
+const enJson = (x: unknown): unknown => JSON.parse(JSON.stringify(frontmatterEnObjet(x)));
 
-/** Valeur Python encodée (`$dict` ordonné, `$float` par son repr) → valeur TS ; `flottants` = en `FlottantPy`. */
-function versTs(x: unknown, flottants = false): unknown {
-  if (Array.isArray(x)) return x.map((y) => versTs(y, flottants));
-  if (typeof x === "object" && x !== null) {
-    const o = x as Record<string, unknown>;
-    if ("$dict" in o)
-      return new Map((o["$dict"] as [string, unknown][]).map(([k, y]) => [k, versTs(y, flottants)]));
-    if ("$float" in o) {
-      const repr = String(o["$float"]);
-      return flottants ? new FlottantPy(NON_FINIS[repr] ?? Number(repr)) : repr;
-    }
-  }
+/** A recorded object read back as the mappings the parser returns (every object of a frontmatter is a mapping). */
+function enMap(x: unknown): unknown {
+  if (Array.isArray(x)) return x.map(enMap);
+  if (typeof x === "object" && x !== null) return new Map(Object.entries(x).map(([k, y]) => [k, enMap(y)]));
   return x;
 }
 
-/** Valeur TS comparable à `versTs` : un flottant par son repr, l'ordre des dicts conservé. */
-function comparable(x: ValeurFrontmatter | unknown): unknown {
-  if (x instanceof FlottantPy) return x.toString();
-  if (x instanceof Map) return new Map([...x].map(([k, y]) => [k, comparable(y)]));
-  if (Array.isArray(x)) return x.map(comparable);
-  return x;
+const entierLike = (k: string): boolean => /^(?:0|[1-9]\d*)$/u.test(k);
+
+/** The parsed mapping equals the recorded object, keys in the recorded order (checked unless a key is a whole number, which an object always lists first). */
+function verifierDict(obtenu: unknown, attendu: Record<string, unknown>, contexte: string): void {
+  expect(enJson(obtenu), contexte).toEqual(attendu);
+  const cles = Object.keys(attendu);
+  if (!cles.some(entierLike)) expect([...(obtenu as Map<string, unknown>).keys()], contexte).toEqual(cles);
 }
 
-function verifierDict(obtenu: unknown, attendu: unknown, contexte: string): void {
-  const a = versTs(attendu);
-  expect(comparable(obtenu), contexte).toEqual(a);
-  if (a instanceof Map) expect([...(obtenu as Map<string, unknown>).keys()], contexte).toEqual([...a.keys()]);
-}
-
-describe("vecteurs Python de llm_core/_frontmatter.py", () => {
-  it("valeurs : textes, nombres (repr des flottants), booléens, listes et dicts en ligne", () => {
-    // Retired: number spellings only Python's int() and float() read (digit separators, digits of another script, a float beyond the double range, an integer beyond exact range) stay the text as written.
-    const TEXT_AS_WRITTEN = new Set([
-      "1_000",
-      "1_2.5",
-      "١٢",
-      "١.٥",
-      "1e999",
-      "-1e999",
-      "12345678901234567890",
-    ]);
+describe("frontmatter : lecture du YAML léger (enregistrement)", () => {
+  it("valeurs : textes, nombres (texte des décimaux), booléens, listes et dicts en ligne", () => {
     for (const c of v.valeurs) {
-      // Retired: Python strips U+0085 at the ends of a value, `trim()` does not; frontmatter text is never a stored key.
-      if (c.brut.includes("\u0085")) continue;
-      if (TEXT_AS_WRITTEN.has(c.brut)) {
-        expect(parseValue(c.brut), c.brut).toBe(c.brut);
-        continue;
-      }
       const obtenu = parseValue(c.brut);
-      expect(comparable(obtenu), JSON.stringify(c.brut)).toEqual(versTs(c.valeur));
-      if (typeof c.valeur === "object" && c.valeur !== null && "$float" in c.valeur)
-        expect(obtenu, JSON.stringify(c.brut)).toBeInstanceOf(FlottantPy);
+      expect(enJson(obtenu), JSON.stringify(c.brut)).toEqual(c.valeur);
+      expect(strFrontmatter(obtenu), JSON.stringify(c.brut)).toBe(c.texte);
     }
   });
 
   it("blocs : imbrication d'un niveau, commentaires, fins de ligne Unicode, ordre et clés quelconques", () => {
-    for (const c of v.blocs) {
-      // Retired: Python's splitlines also ends a line at \v, \f, U+001C..U+001E, U+0085, U+2028 and U+2029; a skill file's lines end with \n, \r\n or \r.
-      if ([..."\v\f\u001c\u001d\u001e\u0085\u2028\u2029"].some((fin) => c.bloc.includes(fin))) continue;
+    for (const c of v.blocs)
       verifierDict(parseFrontmatterBlock(c.bloc), c.frontmatter, JSON.stringify(c.bloc));
-    }
   });
 
-  it("fichiers : délimiteurs `---` au sens de re.MULTILINE, corps sans sauts de ligne de tête", () => {
+  it("clés entières : l'ordre d'insertion est gardé par le dict (un objet les rangerait en tête)", () => {
+    const fm = parseFrontmatterBlock("b: 1\n2: x\na: 3\n10: y");
+    expect([...fm.keys()]).toEqual(["b", "2", "a", "10"]);
+  });
+
+  it("fichiers : délimiteurs `---` multiligne, corps sans sauts de ligne de tête", () => {
     for (const c of v.contenus) {
       const [fm, corps] = splitFrontmatter(c.contenu);
       verifierDict(fm, c.frontmatter, JSON.stringify(c.contenu));
@@ -102,31 +76,27 @@ describe("vecteurs Python de llm_core/_frontmatter.py", () => {
   });
 });
 
-describe("vecteurs Python de llm_core/_skill_validate.py", () => {
+describe("validation Agent Skills (enregistrement)", () => {
   it("nom : longueur en unités UTF-16, motif, mots réservés, nom du dossier", () => {
-    for (const c of v.noms.filter((n) => !astral(n)))
+    for (const c of v.noms)
       expect(validateName(c.nom, { dirName: c.dossier }), JSON.stringify([c.nom, c.dossier])).toEqual(
         c.erreurs,
       );
   });
 
   it("description : requise, bornée, sans chevrons", () => {
-    for (const c of v.descriptions.filter((d) => !astral(d)))
+    for (const c of v.descriptions)
       expect(validateDescription(c.description), JSON.stringify(c.description)?.slice(0, 40)).toEqual(
         c.erreurs,
       );
   });
 
-  it("frontmatter : str() de Python sur les valeurs non textuelles, repli sur le nom du dossier", () => {
-    for (const c of v.frontmatters) {
-      if (astral(c.frontmatter)) continue;
-      const fm = versTs(c.frontmatter, true) as Map<string, unknown>;
-      // Retired: `name: true`, spelled « True » by Python (refused by the name pattern), is now « true ».
-      if (fm.get("name") === true) continue;
-      expect(validateFrontmatter(fm, { dirName: c.dossier }), JSON.stringify(c.frontmatter)).toEqual(
-        c.erreurs,
-      );
-    }
+  it("frontmatter : texte des valeurs non textuelles, repli sur le nom du dossier", () => {
+    for (const c of v.frontmatters)
+      expect(
+        validateFrontmatter(enMap(c.frontmatter) as Map<string, never>, { dirName: c.dossier }),
+        JSON.stringify(c.frontmatter),
+      ).toEqual(c.erreurs);
   });
 });
 

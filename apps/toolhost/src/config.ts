@@ -4,7 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { isErrno, realpathLenient, reprPy, warnThrottled, trimEndChars, trimWhiteSpace } from "@elpis/common";
+import { isErrno, realpathLenient, warnThrottled, trimEndChars, trimWhiteSpace } from "@elpis/common";
 import { config, envInt, envText, resolveRel } from "@elpis/config";
 import {
   compilerSchema,
@@ -175,7 +175,7 @@ function familles(env: NodeJS.ProcessEnv, file: ToolhostFile, warnings: string[]
       warnings.push(`${NOM_FICHIER}: families: ${declared.skippedItems} item(s) that are not text ignored`);
     const voulues = new Set(declared.names.map((x) => trimWhiteSpace(x).toLowerCase()));
     for (const u of [...voulues].filter((x) => !FAMILY_NAMES.includes(x)).sort())
-      warnings.push(`famille inconnue ignorée : ${reprPy(u)}`);
+      warnings.push(`famille inconnue ignorée : ${JSON.stringify(u)}`);
     return FAMILY_NAMES.filter((f) => voulues.has(f));
   }
   let servies: string[];

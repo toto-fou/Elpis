@@ -8,7 +8,7 @@ import { gzipSync } from "node:zlib";
 import { oublierOccupations } from "@elpis/sandbox";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { AgentClient } from "../src/files";
-import { interpreteurPython } from "@elpis/mcp";
+import { pythonInterpreter } from "@elpis/mcp";
 import { discoverSkillsBySource } from "@elpis/skills";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +19,7 @@ import { configTest, dossierTemporaire, entetes, hoteTest, journalMuet } from ".
 import type { HoteTest } from "./aides";
 
 /** Python du dépôt (ELPIS_PYTHON, sinon venv/) : ruff et python-docx pour les cas qui les demandent. */
-const PYTHON_DEPOT = interpreteurPython();
+const PYTHON_DEPOT = pythonInterpreter();
 
 let tmp = "";
 let nettoyer: () => void = () => undefined;

@@ -130,8 +130,10 @@ describe("vecteurs shell : fonctions pures", () => {
   });
 
   it("lignes ajoutées et retirées (_line_stats, statsLignes de changements.ts)", () => {
+    // Row retired by the rule "lines split as Python's splitlines": lines end at \r\n, \r or \n, so U+2028, U+000B, U+001C and U+0085 end none and the five lines are one.
+    const retiree = "YeKAqGILYxxkwoVl";
     for (const c of V["lignes"] as { avant: string; apres: string; sortie: [number, number] | null }[])
-      expect(statsLignes(b(c.avant), b(c.apres))).toEqual(c.sortie);
+      expect(statsLignes(b(c.avant), b(c.apres)), c.avant).toEqual(c.avant === retiree ? [5, 1] : c.sortie);
   });
 
   it("écart voulu au Python : pas de +/- au-delà de 4 000 lignes d'un côté (diff synchrone qui gelait l'hôte d'outils)", () => {

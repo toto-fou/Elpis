@@ -34,7 +34,7 @@ describe("configuration", () => {
       const tc = chargerConfig(p, {});
       expect(tc.source).toBe("file");
       expect(tc.warnings.filter((w) => w.startsWith("schéma : "))).toHaveLength(3);
-      expect(tc.warnings).toContain("famille inconnue ignorée : 'pirate'");
+      expect(tc.warnings).toContain('famille inconnue ignorée : "pirate"');
     } finally {
       nettoyer();
     }

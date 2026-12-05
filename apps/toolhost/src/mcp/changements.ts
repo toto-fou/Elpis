@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/changements.ts — fichiers modifiés par une commande (shell, script de skill, action git) : relevé avant/après par l'agent, historique de session et `files_changed` (llm_core/tools/_work_changes.py). */
-import { estDict, journalDe, splitlinesPy, unifiedDiff, warnThrottled, trimEndChars } from "@elpis/common";
+import { estDict, journalDe, unifiedDiff, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { safeSandboxName } from "@elpis/config";
 import {
@@ -81,9 +81,16 @@ export function statsLignes(avant: Uint8Array, apres: Uint8Array): [number, numb
     return null;
   }
   if (a.length + b.length > 4 * 1024 * 1024) return null;
-  const la = splitlinesPy(a);
-  const lb = splitlinesPy(b);
+  const la = lignes(a);
+  const lb = lignes(b);
   return la.length > MAX_LIGNES_DIFF || lb.length > MAX_LIGNES_DIFF ? null : compterDiff(la, lb);
+}
+
+/** Lines of a text ended by `\r\n`, `\r` or `\n`; no empty last line. */
+function lignes(texte: string): string[] {
+  const l = texte.split(/\r\n|\r|\n/u);
+  if (l.at(-1) === "") l.pop();
+  return l;
 }
 
 /** `+X/-Y` d'un `unified_diff(n=0)` : les en-têtes `+++`/`---` (et les lignes qui leur ressemblent) ne comptent pas. */

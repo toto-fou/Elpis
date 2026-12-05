@@ -18,7 +18,7 @@ export const schemaTrameTerminalServeur = z.discriminatedUnion("type", [
 ]);
 export type TrameTerminalServeur = z.infer<typeof schemaTrameTerminalServeur>;
 
-/** Contrôles du client en texte (1024 points de code au plus) ; le serveur accepte aussi `type` à la place de `op`. */
+/** Contrôles du client en texte (1024 points de code au plus), le verbe dans `op`. */
 export const schemaTerminalRedimensionnement = z.object({
   op: z.literal("resize"),
   rows: z.number().int().positive(),

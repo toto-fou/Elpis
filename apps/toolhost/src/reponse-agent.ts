@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 
 import { estErreurAgent } from "@elpis/sandbox";
-import { arrondiEntierPy, HttpError, reprFlottant, strPy } from "@elpis/common";
+import { HttpError, reprFlottant } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "./files";
 import type { AgentClient, StatEntry } from "./files";
 import { premierEntete } from "@elpis/http";
@@ -68,10 +68,10 @@ export function plage(
   return debut < t && debut < fin ? [Number(debut), Number(fin)] : "invalide";
 }
 
-/** `email.utils.formatdate(t, usegmt=True)` : secondes de `datetime.fromtimestamp` (µs arrondies au pair) ; hors des années 1 à 9999, lève comme Python. */
+/** `email.utils.formatdate(t, usegmt=True)` : secondes de `datetime.fromtimestamp` (µs arrondies, une demie vers la seconde suivante) ; hors des années 1 à 9999, lève comme Python. */
 export function dateHttp(t: number): string {
   let s = Math.trunc(t);
-  const us = arrondiEntierPy((t - s) * 1e6);
+  const us = Math.round((t - s) * 1e6);
   if (us >= 1_000_000) s += 1;
   else if (us < 0) s -= 1;
   if (!(s >= PREMIERE_SECONDE && s <= DERNIERE_SECONDE))
@@ -94,10 +94,10 @@ export function etagAgent(taille: number | bigint, mtimeNs: number | bigint, ino
 /** Ce que l'aperçu et serve lisent de l'agent du conteneur (signatures de files/agent). */
 export type AgentLecture = Pick<AgentClient, "stat" | "read">;
 
-/** `_rel_editeur` : chemin relatif au bac, sans lire le disque (`~` y est un nom, un non-texte lu par `str()`) ; hors du bac : 403. */
-export function relEditeur(racine: string, chemin: unknown): string {
+/** `_rel_editeur` : chemin relatif au bac, sans lire le disque (`~` y est un nom) ; hors du bac : 403. */
+export function relEditeur(racine: string, chemin: string): string {
   try {
-    return lexicalRel(racine, chemin === null || chemin === undefined ? "" : strPy(chemin), { tilde: false });
+    return lexicalRel(racine, chemin, { tilde: false });
   } catch (e) {
     if (e instanceof ErreurCheminBac) throw new HttpError(403, "Access denied");
     throw e;

@@ -355,26 +355,11 @@ export async function remoteUrls(
     maxOut: 1 << 16,
   });
   return r.ok
-    ? lignesPy(r.stdout)
+    ? r.stdout
+        .split(/\r\n|\r|\n/u)
         .map((x) => x.trim())
         .filter(Boolean)
     : [];
-}
-
-const FINS_DE_LIGNE = "\n\r\v\f\x1c\x1d\x1e\x85\u2028\u2029";
-
-/** `str.splitlines()` de Python. */
-function lignesPy(s: string): string[] {
-  const l: string[] = [];
-  let debut = 0;
-  for (let i = 0; i < s.length; i++) {
-    if (!FINS_DE_LIGNE.includes(s.charAt(i))) continue;
-    l.push(s.slice(debut, i));
-    if (s.charAt(i) === "\r" && s.charAt(i + 1) === "\n") i++;
-    debut = i + 1;
-  }
-  if (debut < s.length) l.push(s.slice(debut));
-  return l;
 }
 
 /** `remote_url` : URL unique du remote, sinon `RelayRefused` (absent, ou plusieurs URL : un dépôt par opération). */

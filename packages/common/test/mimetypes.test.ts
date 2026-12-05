@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { guessTypePy, TypesMime } from "../src/mimetypes";
+import { contentTypeOf, guessTypePy, TypesMime } from "../src/mimetypes";
 
 type Attendu = [string | null, string | null] | { erreur: string };
 
@@ -40,5 +40,17 @@ describe("mimetypes de CPython 3.13", () => {
   it("base du process : tables par défaut au moins", () => {
     expect(guessTypePy("a.html")[0]).toMatch(/html/u);
     expect(guessTypePy("a.inconnu-de-tous")).toEqual([null, null]);
+  });
+
+  it("contentTypeOf: the type of a file by the extension of its name, a name never read as a URL", () => {
+    expect(contentTypeOf("rapport.PDF")).toBe("application/pdf");
+    expect(contentTypeOf("notes.txt")).toBe("text/plain");
+    expect(contentTypeOf("a.tar.gz")).toBe("application/x-tar");
+    expect(contentTypeOf("a.svgz")).toBe("image/svg+xml");
+    expect(contentTypeOf("data:x,y.png")).toBe("image/png");
+    expect(contentTypeOf("ab:.png")).toBe("image/png");
+    expect(contentTypeOf("Makefile")).toBeNull();
+    expect(contentTypeOf(".bashrc")).toBeNull();
+    expect(contentTypeOf("a.inconnu-de-tous")).toBeNull();
   });
 });

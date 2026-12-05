@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/fichiers.ts — fichiers d'un upload de `pw_act` : chemins lus dans le `/work` du compte par l'agent de son bac (garde des outils fichiers), ou contenus base64 fournis ; le service navigateur ne reçoit que des contenus. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { guessTypePy } from "@elpis/common";
+import { contentTypeOf } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { errPw } from "@elpis/browser";
 import { toContainer } from "@elpis/security";
@@ -27,7 +27,7 @@ const CORRECTIF =
 
 /** Type MIME deviné du nom, `application/octet-stream` à défaut. */
 function typeDe(nom: string): string {
-  return guessTypePy(nom)[0] ?? "application/octet-stream";
+  return contentTypeOf(nom) ?? "application/octet-stream";
 }
 
 /** Un chemin du modèle lu dans le bac : refus hors de /work, absent, dossier, trop gros ou illisible. */

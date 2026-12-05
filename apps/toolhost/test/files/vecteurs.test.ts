@@ -22,7 +22,7 @@ import {
 import { archiveDoneSchema, archiveItemSchema } from "../../src/files/agent-frames-schema";
 import { agentHttp, validateRelPath } from "../../src/files/ecritures";
 import { MAX_FILE, MAX_VERSIONS, normRel, shaOf, SOURCES } from "../../src/files/historique";
-import { basicAuth, commandesPush, entierHexPy, montrer } from "../../src/files/relais-git";
+import { basicAuth, commandesPush, longueurPktLine, montrer } from "../../src/files/relais-git";
 import { lockName } from "../../src/files/verrou-ecriture";
 
 interface Vecteurs {
@@ -64,6 +64,18 @@ const V = pyJsonLoads(
 ) as Vecteurs;
 
 const hex = (h: string): Buffer => Buffer.from(h, "hex");
+
+/** pkt-line lengths retired by the rule "forms read only through Python's int(x, 16)" (blanks, sign, `0x`, `_`): git reads four hex digits and nothing else, the push is refused as malformed (a length written ` 05a` too). */
+const PKT_RETIREES = new Set([
+  "30783161",
+  "20316120",
+  "315f3030",
+  "2d303031",
+  "2b303031",
+  "0931610a",
+  "30785f31",
+  "30583146",
+]);
 
 async function* blocs(liste: string[]): AsyncGenerator<Buffer> {
   for (const h of liste) yield hex(h);
@@ -238,7 +250,9 @@ describe("relais Git (git_relay.py)", () => {
   it("basic_auth, _montrer, int(pkt-len, 16)", () => {
     for (const [u, t, s] of V.relais.basic_auth) expect(basicAuth(u, t)).toBe(s);
     for (const [url, base, s] of V.relais.montrer) expect(montrer(url, base), url).toBe(s);
-    for (const [h, n] of V.relais.hex4) expect(entierHexPy(hex(h)), h).toBe(n);
+    for (const [h, n] of V.relais.hex4)
+      expect(longueurPktLine(hex(h)), h).toBe(PKT_RETIREES.has(h) ? null : n);
+    expect(V.relais.hex4.filter(([h]) => PKT_RETIREES.has(h))).toHaveLength(PKT_RETIREES.size);
   });
 
   it("_commandes_push : refs permises seules, jamais de suppression, corps rendu tel quel", async () => {
@@ -253,7 +267,10 @@ describe("relais Git (git_relay.py)", () => {
         if (r.statut === undefined) throw e;
         sortie = { statut: r.statut, message: r.message };
       }
-      expect(sortie, JSON.stringify(c.blocs)).toEqual(c.sortie);
+      const retiree = c.blocs.join("") === "20303561";
+      expect(sortie, JSON.stringify(c.blocs)).toEqual(
+        retiree ? { statut: 400, message: "Relais Git : push mal formé" } : c.sortie,
+      );
     }
   });
 });

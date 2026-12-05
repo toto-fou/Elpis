@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/remplacement.ts — the editor's multi-file replace (routes_files.py `_replace_*`, `_remplacement*`): the person's pattern and template read as the model's tools read theirs (mcp/fs/pattern.ts), line by line, with samples. */
-import { matchesWildcard, splitlinesPy } from "@elpis/common";
+import { matchesWildcard } from "@elpis/common";
 
 import { compilePattern, escapeLiteral, parseTemplate, PatternError, substitute } from "../mcp/fs/pattern";
 import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
@@ -98,33 +98,9 @@ export function remplacerDansTexte(
   return [sortie.join(""), total, echantillons];
 }
 
-/** `str.splitlines(keepends=True)`. */
-export function lignesAvecFins(texte: string): string[] {
-  const sansFin = splitlinesPy(texte);
-  const lignes: string[] = [];
-  let pos = 0;
-  for (const l of sansFin) {
-    let fin = pos + l.length;
-    if (texte.charAt(fin) === "\r" && texte.charAt(fin + 1) === "\n") fin += 2;
-    else if (fin < texte.length) fin += 1;
-    lignes.push(texte.slice(pos, fin));
-    pos = fin;
-  }
-  return lignes;
-}
-
-/** Longueur en points de code (`len(str)`). */
-export function longueurPy(s: string): number {
-  let n = 0;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
-      const d = s.charCodeAt(i + 1);
-      if (d >= 0xdc00 && d <= 0xdfff) i++;
-    }
-    n++;
-  }
-  return n;
+/** Lines of `texte` with their ends, `\r\n`, `\r` or `\n` as the editor numbers them; no empty last line. */
+function lignesAvecFins(texte: string): string[] {
+  return texte.match(/[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/gu) ?? [];
 }
 
 /** Résultat de `_remplacement` : à remplacer, raison d'ignorer, ou rien. */
@@ -149,7 +125,7 @@ export function remplacement(
   }
   const [nouveau, n, echantillons] = remplacerDansTexte(texte, r);
   if (!n) return null;
-  if (longueurPy(nouveau) > GREP_MAX_FILE_BYTES) return "résultat trop gros";
+  if (nouveau.length > GREP_MAX_FILE_BYTES) return "résultat trop gros";
   return { texte, nouveau, n, echantillons };
 }
 

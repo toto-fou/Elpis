@@ -1,18 +1,24 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/apercu-reecriture.ts — références absolues-racine d'une page en aperçu (preview_rewrite.py) : réécrites vers le résolveur `~r/d<dossier>/<chemin>` du jeton. */
-import { BLANC_PY, motifPy, trimChars } from "@elpis/common";
+import { BLANC_PY, trimChars } from "@elpis/common";
 import { desechapper } from "@elpis/http";
 
 export const RESOLVER = "~r";
 export const MAX_REWRITE_BYTES = 4 * 1024 * 1024;
 
 const S = BLANC_PY;
-const ATTRIBUTS = ["href", "src", "action", "poster", "data", "formaction"].map(motifPy).join("|");
-// `\s`, `re.I` et `\b` de `re` (Unicode) : blancs de `str.isspace`, İ/ı/ſ/K, lettres et chiffres de toute écriture.
+
+/** A name of HTML or CSS, its ASCII letters in either case: how browsers match tag, attribute and at-rule names. */
+function sansCasse(nom: string): string {
+  return nom.replace(/[a-z]/gu, (c) => `[${c}${c.toUpperCase()}]`);
+}
+
+const ATTRIBUTS = ["href", "src", "action", "poster", "data", "formaction"].map(sansCasse).join("|");
+// `\s` et `\b` de `re` (Unicode) : blancs de `str.isspace`, lettres et chiffres de toute écriture.
 const ATTR = new RegExp(`(${S}(?:${ATTRIBUTS})${S}*=${S}*)(["']?)/(?![/\\\\])`, "gu");
-const CSS_URL = new RegExp(`(${motifPy("url")}\\(${S}*)(["']?)/(?![/\\\\])`, "gu");
-const CSS_IMPORT = new RegExp(`(@${motifPy("import")}${S}+)(["'])/(?![/\\\\])`, "gu");
-const DEBUT_TETE = new RegExp(`<${motifPy("head")}(?![\\p{L}\\p{N}_])`, "u");
+const CSS_URL = new RegExp(`(${sansCasse("url")}\\(${S}*)(["']?)/(?![/\\\\])`, "gu");
+const CSS_IMPORT = new RegExp(`(@${sansCasse("import")}${S}+)(["'])/(?![/\\\\])`, "gu");
+const DEBUT_TETE = new RegExp(`<${sansCasse("head")}(?![\\p{L}\\p{N}_])`, "u");
 
 const SHIM =
   "<script>(function(b){function f(u){return(typeof u==='string'&&u.charAt(0)==='/'" +

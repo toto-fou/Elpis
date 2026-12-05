@@ -141,7 +141,7 @@ describe("canal du worker Office", () => {
   it("rappels : opération, arguments et corps rendus au worker ; refus typé (RefusRappel) ou erreur quelconque traduits", async () => {
     const l = lanceur();
     const c = canal(l.lancer);
-    const vus: [string, Dict, string][] = [];
+    const vus: [string, unknown, string][] = [];
     const rappels: Rappels = async (op, args, corps) => {
       vus.push([op, args, corps.toString()]);
       if (op === "lire") return { valeur: { taille: 3 }, corps: Buffer.from("PK!") };

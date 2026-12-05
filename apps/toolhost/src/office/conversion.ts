@@ -23,7 +23,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { bwrap, which } from "@elpis/sandbox";
-import { isErrno, journalDe, realpathLenient, splitlinesPy, warnThrottled } from "@elpis/common";
+import { isErrno, journalDe, realpathLenient, warnThrottled } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import { redactedCause, warnUnlessAbsent } from "../redacted-cause";
 
@@ -449,7 +449,7 @@ export function readLogTail(chemin: string, limite = 400): string {
     return "";
   }
   const texte = data.subarray(Math.max(0, data.length - 4096)).toString("utf8");
-  const lignes = splitlinesPy(texte).filter((l) => !l.includes("javaldx") && l.trim());
+  const lignes = texte.split(/\r\n|\r|\n/u).filter((l) => !l.includes("javaldx") && l.trim());
   const tout = Array.from(lignes.join("\n"));
   return tout.slice(Math.max(0, tout.length - limite)).join("");
 }

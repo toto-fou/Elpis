@@ -11,7 +11,7 @@ import type { FauxDocker } from "@elpis/sandbox/test";
 import { ecrireZip } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { AgentClient } from "../../src/files";
-import { interpreteurPython } from "@elpis/mcp";
+import { pythonInterpreter } from "@elpis/mcp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { vi } from "vitest";
 
@@ -24,7 +24,7 @@ import { appelerHote, hoteTest, routesDuDomaine, verifierToolhost } from "./aide
 import type { HoteTest } from "./aides";
 
 /** Python du dépôt (ELPIS_PYTHON, sinon venv/) : ruff et python-docx pour les cas qui les demandent. */
-const PYTHON_DEPOT = interpreteurPython();
+const PYTHON_DEPOT = pythonInterpreter();
 
 let tmp = "";
 let nettoyer: () => void = () => undefined;

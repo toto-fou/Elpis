@@ -128,8 +128,8 @@ function racineProjet(): string {
   return surcharges.racine ?? config.PROJECT_ROOT;
 }
 
-/** `sys.executable` du core Python : `ELPIS_PYTHON`, sinon le venv du dépôt, sinon `python3` (le core TS n'a pas d'interpréteur). */
-export function interpreteurPython(): string {
+/** Interpreter of the Python services (Office worker, `python` entries of the manifest): `ELPIS_PYTHON`, else the venv of the repository, else `python3`. */
+export function pythonInterpreter(): string {
   if (surcharges.python !== null) return surcharges.python;
   const env = (process.env["ELPIS_PYTHON"] ?? "").trim();
   if (env) return env;
@@ -209,7 +209,7 @@ export function substitute(
         return "";
       }
     }
-    if (kind === "python") return interpreteurPython();
+    if (kind === "python") return pythonInterpreter();
     return root;
   });
 }

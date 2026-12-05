@@ -94,34 +94,6 @@ export async function procTrendChart(
   return { labels, datasets };
 }
 
-/** `_hourly_chart` : par heure du jour (repliée sur 24 h), compte ou moyenne des valeurs positives. */
-async function hourlyChart(
-  x: Executeur,
-  eventType: string,
-  label: string,
-  color: string,
-  hours = 24,
-  agg: "COUNT" | "AVG" = "COUNT",
-): Promise<Dict> {
-  const val = agg === "COUNT" ? "COUNT(*)" : roundSql("AVG(value)", 1, x.dialecte);
-  let q = `SELECT ${localStrftime("%H:00", "created_at", x.dialecte)} as h, ${val} as v
-                FROM metric_events WHERE event_type=? AND created_at>?`;
-  if (agg !== "COUNT") q += " AND value>0";
-  q += " GROUP BY h ORDER BY h ASC";
-  const rows = await x.valeurs(q, [eventType, maintenant() - hours * 3600]);
-  return {
-    labels: rows.map((r) => r[0]),
-    datasets: [
-      {
-        label,
-        data: rows.map((r) => (agg === "COUNT" ? storedCount(r[1], "chart count") : flottantOuNul(r[1]))),
-        backgroundColor: `rgba(${color},0.7)`,
-        borderRadius: 4,
-      },
-    ],
-  };
-}
-
 /** `_daily_chart` : compte par jour (`JJ/MM`) dans l'ordre chronologique, en barres ou en courbe. */
 async function dailyChart(
   x: Executeur,

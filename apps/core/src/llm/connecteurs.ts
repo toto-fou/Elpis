@@ -7,6 +7,7 @@ import type { Base, Executeur } from "@elpis/db";
 
 import type { Acteur } from "../secrets/stockage";
 import { ACTEUR_SYSTEME, ecrireCle, lireCle, lireLien, SELECT_CONNECTEUR, supprimerCle } from "./cle-coffre";
+import { readConnectorRow } from "./connector-row-schema";
 import { parseId } from "./identifiers";
 import type { ConnecteurPublic, ConnecteurSecret, PortConnecteurs } from "./ports";
 
@@ -99,22 +100,6 @@ export async function compteAdmin(base: Executeur, userId: number): Promise<bool
   }
 }
 
-const PUBLIC_COLS = [
-  "id",
-  "owner_user_id",
-  "scope",
-  "provider_type",
-  "wire",
-  "label",
-  "base_url",
-  "default_model",
-  "models_json",
-  "enabled",
-  "key_scheme",
-  "created_at",
-  "updated_at",
-  "last_used",
-] as const;
 const LIMIT_COLS = ["context_window", "max_models", "max_concurrency"] as const;
 
 /** A whole number above 0, else `null` (automatic discovery). */
@@ -123,46 +108,36 @@ export function posOrNone(v: unknown): number | null {
   return n !== null && n > 0 ? n : null;
 }
 
-/** Capacity settings (migration 0019); an absent column is `null`. */
-export function limitsOf(row: Dict): Dict {
-  const out: Dict = {};
-  for (const k of LIMIT_COLS) {
-    const v = Object.hasOwn(row, k) ? row[k] : null;
-    out[k] = v === null || v === undefined ? null : posOrNone(v);
-  }
-  return out;
-}
-
-/** A 0/1 column (or a boolean) as a boolean; anything else is not set. */
-function isSet(v: unknown): boolean {
-  return v === true || (typeof v === "number" && v !== 0) || (typeof v === "bigint" && v !== 0n);
-}
-
-function colonnesPubliques(row: Dict): Dict {
-  const d: Dict = {};
-  for (const k of PUBLIC_COLS) {
-    if (!Object.hasOwn(row, k)) throw new Error(`connector row has no column ${k}`);
-    d[k] = row[k];
-  }
-  return d;
-}
-
-/** Vue SANS clé (`_public`) : `has_key` vrai pour une clé du coffre déchiffrable avec la clé courante, sinon `key_error` dit pourquoi. */
-export function vuePublique(row: Dict): Dict {
-  const d = colonnesPubliques(row);
+/** The view without the key (`_public`): `has_key` true for a vault key the current vault key decrypts, else `key_error` says why; `null` for a row whose id does not read. */
+export function vuePublique(row: Dict): Dict | null {
+  const c = readConnectorRow(row);
+  if (c === null) return null;
+  const { context_window, max_models, max_concurrency, ...columns } = c;
   const { cle, erreur } = lireCle(row);
-  d["has_key"] = erreur === null && cle !== "";
-  d["key_error"] = erreur;
-  d["enabled"] = isSet(d["enabled"]);
-  return { ...d, ...limitsOf(row) };
+  return {
+    ...columns,
+    has_key: erreur === null && cle !== "",
+    key_error: erreur,
+    context_window,
+    max_models,
+    max_concurrency,
+  };
 }
 
-/** Vue AVEC clé déchiffrée du coffre (`_with_key`) : côté serveur seulement, jamais sérialisée vers HTTP ; clé inutilisable : `api_key` vide et `key_error`. */
-export function vueAvecCle(row: Dict): Dict {
-  const d = colonnesPubliques(row);
-  d["enabled"] = isSet(d["enabled"]);
+/** The view with the key the vault decrypts (`_with_key`), server side only, never sent over HTTP: an unusable key is an empty `api_key` and its `key_error`; `null` for a row whose id does not read. */
+export function vueAvecCle(row: Dict): Dict | null {
+  const c = readConnectorRow(row);
+  if (c === null) return null;
   const { cle, erreur } = lireCle(row);
-  return { ...d, ...limitsOf(row), api_key: cle, key_error: erreur };
+  return { ...c, api_key: cle, key_error: erreur };
+}
+
+/** The public views of the rows a query gives, a row without a readable id left out. */
+function publicViews(lignes: readonly Dict[]): Dict[] {
+  return lignes.flatMap((r) => {
+    const vue = vuePublique(r);
+    return vue === null ? [] : [vue];
+  });
 }
 
 export async function listUserConnectors(base: Executeur, ownerUserId: number): Promise<Dict[]> {
@@ -170,12 +145,12 @@ export async function listUserConnectors(base: Executeur, ownerUserId: number): 
     `${SELECT_CONNECTEUR} WHERE c.owner_user_id=? AND c.scope='user' ORDER BY c.label ASC, c.id ASC`,
     [ownerUserId],
   );
-  return lignes.map(vuePublique);
+  return publicViews(lignes);
 }
 
 export async function listSharedConnectors(base: Executeur): Promise<Dict[]> {
   const lignes = await base.all(`${SELECT_CONNECTEUR} WHERE c.scope='shared' ORDER BY c.label ASC, c.id ASC`);
-  return lignes.map(vuePublique);
+  return publicViews(lignes);
 }
 
 /** Vue publique d'un connecteur quelle que soit sa portée (réglages lus côté serveur, sans contrôle d'accès). */

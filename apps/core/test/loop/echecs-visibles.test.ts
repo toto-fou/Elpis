@@ -5,6 +5,7 @@ import "../moteur-environnement";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { installerCrochetJournal } from "../../src/journal";
 import { looksLikePureToolCallText } from "../../src/loop/analyse-appels";
 import { sansAlerteDisque } from "../../src/loop/dispatch-outils";
 import { isJsonReadError } from "../../src/loop/json-errors";
@@ -89,5 +90,17 @@ describe("expected non-JSON text", () => {
   it("a very deeply nested final text raises nothing", () => {
     expect(looksLikePureToolCallText("[".repeat(10_000))).toBe(false);
     expect(looksLikePureToolCallText("[".repeat(10_000) + "]".repeat(10_000))).toBe(true);
+  });
+
+  it("a very deeply nested text holding a long integer is read plainly, with a warning", () => {
+    const lines: string[] = [];
+    installerCrochetJournal((_level, message) => void lines.push(message));
+    try {
+      const text = "[".repeat(10_000) + "12345678901234567890" + "]".repeat(10_000);
+      expect(looksLikePureToolCallText(text)).toBe(true);
+    } finally {
+      installerCrochetJournal(null);
+    }
+    expect(lines.join("\n")).toContain("too deeply nested to keep the digits");
   });
 });

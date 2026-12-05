@@ -1008,7 +1008,9 @@ describe("a call written as text: an integer beyond 2^53 keeps its digits", () =
   it("GLM value, <tool_call> JSON and <function=…> parameter: the stored call and the tool get the digits as written", () => {
     expect([
       round("<tool_call>t <arg_key>id</arg_key><arg_value>12345678901234567890</arg_value></tool_call>"),
-      round('<tool_call>{"name": "t", "arguments": {"id": 12345678901234567890, "n": [9007199254740993]}}</tool_call>'),
+      round(
+        '<tool_call>{"name": "t", "arguments": {"id": 12345678901234567890, "n": [9007199254740993]}}</tool_call>',
+      ),
       round('{"name": "t", "arguments": "{\\"id\\": 12345678901234567890}"}'),
       round("<function=t><parameter=id>12345678901234567890</parameter></function>"),
     ]).toEqual([

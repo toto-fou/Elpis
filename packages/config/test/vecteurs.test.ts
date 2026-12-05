@@ -44,7 +44,6 @@ import {
   getDesktopTarget,
   httpsEnabled,
   httpsPorts,
-  liveConfigValue,
   maxRecentChats,
   reloadCompressionConfigFromDisk,
   reloadDesktopConfigFromDisk,
@@ -269,6 +268,9 @@ const RULES = {
     "a table key named __proto__ is not read (Zod's prototype guard); it is listed as a fallback",
   "local-tools":
     "the local-tools override is read by its schema (unset keys null, the port an integer); packages/mcp skips that entry",
+  "token line":
+    "the local token file's first line ends at CR, LF or CRLF, as the tool host reads the same file; other separators stay in the token",
+  quoting: "a value quoted in a message is written as JSON text (double quotes)",
 } as const;
 type Rule = keyof typeof RULES;
 
@@ -412,6 +414,7 @@ const SCHEMA_DEVIATIONS: Readonly<Record<string, Readonly<Record<string, readonl
   },
   mcp_local: {
     "boot reads": [["app.db_path", "mcp.local_client_tokens", "mcp.servers_dir"], "env decides"],
+    "LOCAL_MCP_TOKEN": ["jeton-fichier\u000bsuite", "token line"],
     "LOCAL_MCP_SERVERS_RAW": [{ "local-tools": { transport: " HTTP ", host: null, port: 9000, mount: null }, autre: {} }, "local-tools"],
     "functions.builtin_local_mcp": [{ valeur: { builtin: true, transport: "streamable-http", host: "127.0.0.1", port: 9000, mount: "/mcp" } }, "unset", "local-tools"],
   },
@@ -607,12 +610,7 @@ function verifierFonctions(attendu: Fonctions, j: [string, string][], libelle: s
     expectedFor("sandbox_import_max_pct", attendu.sandbox_import_max_pct),
   );
   expect(appel(dbPassword, j), `${libelle} db_password`).toEqual(attendu.db_password);
-  for (const [chemin, defaut, resultat] of attendu.live_config_value) {
-    expect(
-      appel(() => liveConfigValue(chemin, defaut), j),
-      `${libelle} live_config_value(${chemin})`,
-    ).toEqual(resultat);
-  }
+  // Retired: the `live_config_value` rows: no reader takes a raw value by dotted path, each reads its key through the typed view.
   const integre = attendu.builtin_local_mcp;
   expect(appel(builtinLocalMcp, j), `${libelle} builtin_local_mcp`).toEqual(
     expectedFor(
@@ -823,6 +821,12 @@ const PURES: Readonly<Record<string, (...args: unknown[]) => unknown>> = {
   retired_backend_message: (moteur) => retiredBackendMessage(moteur as string),
 };
 
+/** The recorded message of case `index` of retired_backend_message, its engine quoted as JSON text. */
+function quotedAsJson(index: number, engine: string): { valeur: unknown } {
+  const recorded = vecteurs.fonctions_pures["retired_backend_message"]?.[index]?.valeur;
+  return { valeur: typeof recorded === "string" ? recorded.replace(`'${engine}'`, JSON.stringify(engine)) : recorded };
+}
+
 /** Pure cases that read differently since config.json goes through its schema, by index: the value now and its rules. */
 // prettier-ignore
 const PURE_CASES_NOW: Readonly<Record<string, Readonly<Record<number, readonly [unknown, Rule, ...Rule[]]>>>> = {
@@ -832,6 +836,12 @@ const PURE_CASES_NOW: Readonly<Record<string, Readonly<Record<number, readonly [
   },
   parse_client_tokens: {
     10: [{ valeur: {} }, "prototype key"],
+  },
+  retired_backend_message: {
+    0: [quotedAsJson(0, "mysql"), "quoting"],
+    1: [quotedAsJson(1, "mariadb"), "quoting"],
+    3: [quotedAsJson(3, "é"), "quoting"],
+    4: [quotedAsJson(4, ""), "quoting"],
   },
   mcp_integre: {
     3: [{ valeur: [{ builtin: true, transport: "streamable-http", host: "h", port: 2, mount: "/mcp" }, { valeur: "http://h:2/mcp" }] }, "D-4"],

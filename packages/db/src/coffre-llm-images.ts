@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/coffre-llm-images.ts — migration 0028_vault_llm_images : clés des connecteurs LLM (Fernet ou en clair) et clé du moteur d'images (config.json) rangées dans le coffre par main (ports du contexte) ; une clé illisible est gardée et signalée, jamais perdue ; sans clé Fernet, rien n'est marqué et main réessaie. */
-import { configView } from "@elpis/config";
+import { configFile } from "@elpis/config";
 
 import type { Executeur } from "./base";
 import { MigrationDifferee } from "./migration";
@@ -158,13 +158,8 @@ export async function reprendreClesLlm(
 }
 
 /** `image.api_key_enc` de config.json (Fernet de `{k, o}` écrit par l'ancienne console), `""` s'il n'y en a pas. */
-export function cleImagesHeritee(vue: unknown = configView()): string {
-  const image = vue !== null && typeof vue === "object" ? (vue as Record<string, unknown>)["image"] : null;
-  const enc =
-    image !== null && typeof image === "object" && !Array.isArray(image)
-      ? (image as Record<string, unknown>)["api_key_enc"]
-      : null;
-  return typeof enc === "string" ? enc.trim() : "";
+export function cleImagesHeritee(): string {
+  return configFile().image.api_key_enc.trim();
 }
 
 /** Origine WHATWG d'une origine scellée (`schéma://hôte:port`, hôte IPv6 sans crochets) ; `null` si illisible. */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/part-compte.ts — plafond réglé par l'admin : requêtes simultanées au moteur par compte (`llm.max_requests_per_user`, relu à chaud, 0 = sans plafond) ; le surplus attend son tour, les appels interactifs d'abord. */
 import { raisonAnnulation } from "@elpis/common";
-import { liveConfigValue } from "@elpis/config";
+import { configFile } from "@elpis/config";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 interface Part {
@@ -20,11 +20,9 @@ export interface OptionsPart {
 const parts = new Map<string, Part>();
 const partTenue = new AsyncLocalStorage<string>();
 
-/** Plafond en vigueur ; absent, illisible, nul, négatif ou non entier : 0, sans plafond. */
+/** Cap in force: 0 (absent, unset, 0 or less) is no cap; a value that does not read caps at 1. */
 export function plafondRequetesParCompte(): number {
-  const brut = liveConfigValue("llm.max_requests_per_user", 0);
-  const v = typeof brut === "string" && brut.trim() ? Number(brut) : brut;
-  return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : 0;
+  return Math.max(0, configFile().llm.max_requests_per_user);
 }
 
 function aDeLaPlace(part: Part): boolean {

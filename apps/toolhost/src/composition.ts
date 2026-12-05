@@ -10,7 +10,7 @@ import {
   sandboxUsageBytes,
 } from "@elpis/sandbox";
 import type { IpConteneurApercu } from "@elpis/sandbox";
-import { liveConfigValue } from "@elpis/config";
+import { configFile } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { AgentClient, installerImportAncien } from "./files";
 import { commandeStdioHote } from "@elpis/mcp";
@@ -175,10 +175,8 @@ export function composer(tc: ToolhostConfig, o: OptionsComposition): Composition
     cycle.alArret("abonnement docker events", arreterReadinessCache);
     cycle.auDemarrage("autorité du relais du navigateur des bacs", () => {
       autoriteInstance();
-      if (
-        liveConfigValue("browser.mode", null) !== null ||
-        liveConfigValue("browser.sandbox_users", null) !== null
-      )
+      const { mode, sandbox_users: sandboxUsers } = configFile().browser;
+      if ((mode ?? null) !== null || (sandboxUsers ?? null) !== null)
         o.journal.info(
           "[browser] config.json: browser.mode and browser.sandbox_users are ignored, the browser always runs in each account's sandbox",
         );

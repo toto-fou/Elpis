@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { FlottantPy, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { configFileOf, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -549,7 +549,7 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
 
   it("un moteur trop lent rend VoiceTimeout (504) sans attendre au-delà du délai", async () => {
     lan.reponses = [{ statut: 200, octets: "UklGRg==", delaiMs: 3000 }];
-    const cfg = { ...configVoix({}).tts, endpoint_url: lan.url, timeout_sec: 0.2 };
+    const cfg = { ...configVoix(configFileOf({})).tts, endpoint_url: lan.url, timeout_sec: 0.2 };
     const debut = Date.now();
     await expect(synthesize("Bonjour.", cfg)).rejects.toBeInstanceOf(VoiceTimeout);
     expect(Date.now() - debut).toBeLessThan(2500);
@@ -557,14 +557,14 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
 
   it("un moteur qui coupe la connexion rend « Moteur vocal injoignable. » ; vitesse écrite en flottant", async () => {
     lan.reponses = [{ statut: 200, coupe: true }];
-    const cfg = { ...configVoix({}).stt, endpoint_url: lan.url };
+    const cfg = { ...configVoix(configFileOf({})).stt, endpoint_url: lan.url };
     await expect(transcribe(silenceWav(), cfg, 1000)).rejects.toMatchObject({
       statut: 502,
       message: "Moteur vocal injoignable.",
     });
     lan.reponses = [{ statut: 200, octets: "UklGRg==" }];
     lan.vues.length = 0;
-    await synthesize("x", { ...configVoix({}).tts, endpoint_url: lan.url, speed: 1 });
+    await synthesize("x", { ...configVoix(configFileOf({})).tts, endpoint_url: lan.url, speed: 1 });
     expect(Buffer.from(lan.vues[0]?.corps ?? "", "base64").toString()).toBe(
       '{"text":"x","voice":"fr_FR-siwis-medium","speed":1}',
     );
@@ -573,7 +573,7 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
 
   it("adresse sans schéma (« IP:port ») : « Moteur vocal injoignable. » (502) comme httpx, pas une panne 500", async () => {
     for (const adresse of ["192.0.2.10:8090", "vm-sans-schema", "localhost:8090"]) {
-      const cfg = { ...configVoix({}).stt, endpoint_url: adresse };
+      const cfg = { ...configVoix(configFileOf({})).stt, endpoint_url: adresse };
       await expect(transcribe(silenceWav(), cfg, 1000), adresse).rejects.toMatchObject({
         statut: 502,
         message: "Moteur vocal injoignable.",
@@ -585,11 +585,11 @@ describe("voix : client (délais, vérification TLS, panne)", () => {
     installerClientVoix(CLIENT_VOIX);
     try {
       expect(clientVoix()).toBe(CLIENT_VOIX);
-      await expect(clientVoix().sondeStt({ ...configVoix({}).stt, endpoint_url: "" })).rejects.toBeInstanceOf(
+      await expect(clientVoix().sondeStt({ ...configVoix(configFileOf({})).stt, endpoint_url: "" })).rejects.toBeInstanceOf(
         VoiceError,
       );
       lan.reponses = [{ statut: 200, json: { text: " ok " } }];
-      expect(await clientVoix().sondeStt({ ...configVoix({}).stt, endpoint_url: lan.url })).toMatchObject({
+      expect(await clientVoix().sondeStt({ ...configVoix(configFileOf({})).stt, endpoint_url: lan.url })).toMatchObject({
         text: "ok",
       });
     } finally {

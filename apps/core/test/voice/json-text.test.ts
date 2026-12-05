@@ -2,6 +2,8 @@
 /** apps/core/test/voice/json-text.test.ts — JSON the voice client reads from the engines (transcription replies, per byte form) and sends them (synthesis request), compared on values. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { configFileOf } from "@elpis/config";
+
 import { silenceWav, synthesize, transcribe } from "../../src/voice/client";
 import { configVoix } from "../../src/voice/config";
 import { FauxLan } from "../faux-lan";
@@ -30,7 +32,7 @@ describe("voice engines JSON (fake LAN engine)", () => {
     ["invalid UTF-8", b64('{"text": "a', [0xff], '"}'), '{"text": "a\ufffd"}'],
   ];
   it.each(FORMS)("transcription reply: %s", async (_name, bytes, text) => {
-    const cfg = { ...configVoix({}).stt, endpoint_url: lan.url };
+    const cfg = { ...configVoix(configFileOf({})).stt, endpoint_url: lan.url };
     lan.reponses = [{ statut: 200, octets: bytes, type: "application/json" }];
     expect((await transcribe(silenceWav(), cfg, 1000)).text).toBe(text);
   });
@@ -38,7 +40,7 @@ describe("voice engines JSON (fake LAN engine)", () => {
   it("synthesis request: the JSON of the text, voice and speed", async () => {
     lan.reponses = [{ statut: 200, octets: "UklGRg==" }];
     lan.vues.length = 0;
-    await synthesize("L'été, 日本.", { ...configVoix({}).tts, endpoint_url: lan.url, speed: 1.25 });
+    await synthesize("L'été, 日本.", { ...configVoix(configFileOf({})).tts, endpoint_url: lan.url, speed: 1.25 });
     expect(JSON.parse(Buffer.from(lan.vues[0]?.corps ?? "", "base64").toString())).toEqual({
       text: "L'été, 日本.",
       voice: "fr_FR-siwis-medium",
@@ -46,7 +48,7 @@ describe("voice engines JSON (fake LAN engine)", () => {
     });
     lan.reponses = [{ statut: 200, octets: "UklGRg==" }];
     lan.vues.length = 0;
-    await synthesize("x", { ...configVoix({}).tts, endpoint_url: lan.url, speed: 1 });
+    await synthesize("x", { ...configVoix(configFileOf({})).tts, endpoint_url: lan.url, speed: 1 });
     expect(Buffer.from(lan.vues[0]?.corps ?? "", "base64").toString()).toBe(
       '{"text":"x","voice":"fr_FR-siwis-medium","speed":1}',
     );

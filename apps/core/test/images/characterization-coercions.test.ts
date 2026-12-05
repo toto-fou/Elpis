@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { createUser } from "@elpis/auth";
 import type { Dict } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { configFileOf, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -44,7 +44,7 @@ function tab(rows: readonly unknown[]): string {
 
 /** The part of a config that the tables below look at. */
 function lu(section: unknown, ...cles: string[]): unknown[] {
-  const cfg = getImageConfig({ image: section }) as unknown as Dict;
+  const cfg = getImageConfig(configFileOf({ image: section })) as unknown as Dict;
   return cles.map((c) => cfg[c]);
 }
 
@@ -321,7 +321,7 @@ describe("image section: derived values", () => {
           { enabled: true },
           { enabled: "true", url: "http://h" },
           { url: "http://h" },
-        ].map((s) => [s, imageReady(getImageConfig({ image: s }))]),
+        ].map((s) => [s, imageReady(getImageConfig(configFileOf({ image: s })))]),
       ),
     ).toMatchInlineSnapshot(`
       "
@@ -665,7 +665,7 @@ describe("accounts, groups and stored rows", () => {
     ];
     const out: unknown[] = [];
     for (const groups of forms) {
-      const cfg = getImageConfig({ image: { enabled: true, url: "http://h", groups } });
+      const cfg = getImageConfig(configFileOf({ image: { enabled: true, url: "http://h", groups } }));
       out.push([
         groups,
         ...(await Promise.all(["alice", "admin"].map((n) => userAllowed(t.base, comptes[n] ?? 0, cfg)))),
@@ -691,7 +691,7 @@ describe("accounts, groups and stored rows", () => {
   });
 
   it("an unknown account is a member of nothing, an administrator row with another flag form", async () => {
-    const cfg = getImageConfig({ image: { enabled: true, url: "http://h", groups: [9999] } });
+    const cfg = getImageConfig(configFileOf({ image: { enabled: true, url: "http://h", groups: [9999] } }));
     expect(String(await userAllowed(t.base, 987654, cfg))).toMatchInlineSnapshot(`"false"`);
     await t.base.run("UPDATE users SET is_admin=? WHERE id=?", [2, comptes["alice"] ?? 0]);
     expect(String(await userAllowed(t.base, comptes["alice"] ?? 0, cfg))).toMatchInlineSnapshot(`"false"`);
@@ -713,7 +713,7 @@ describe("accounts, groups and stored rows", () => {
       { side: " 512 ", n: " 3 " },
       { ratio: "16:9\n" },
     ];
-    expect(tab(forms.map((v) => [v, cleanPrefs(v, getImageConfig({ image: { max_n: 4 } }))])))
+    expect(tab(forms.map((v) => [v, cleanPrefs(v, getImageConfig(configFileOf({ image: { max_n: 4 } })))])))
       .toMatchInlineSnapshot(`
         "
         {}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}

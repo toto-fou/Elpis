@@ -15,12 +15,12 @@ import {
 import {
   cheminCopieConfigJson,
   config,
-  configFileOf,
-  configView,
+  configFile,
   sousVerrouConfigJson,
   writeConfigJson,
   writeTextAtomic,
 } from "@elpis/config";
+import type { ConfigFile } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 export const PROVIDERS = ["sdcpp", "openai"] as const;
@@ -119,8 +119,8 @@ function sizeList(sizes: readonly string[]): string[] {
 }
 
 /** The `image` section of config.json through its schema, bounds applied at each read; sd-server: free sizes, one slot. */
-export function getImageConfig(vue: unknown = configView()): ConfigImage {
-  const s = configFileOf(vue).image;
+export function getImageConfig(file: ConfigFile = configFile()): ConfigImage {
+  const s = file.image;
   const provider = s.provider;
   const policy = provider === "sdcpp" ? "free" : s.size_policy;
   const maxSide = within(BORNES.max_side, s.max_side);

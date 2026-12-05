@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
-import { surchargerConfig } from "@elpis/config";
+import { configFileOf, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -38,7 +38,7 @@ const json = (v: unknown): { texte: string } => ({ texte: JSON.stringify(v) });
 const attendre = (ms: number): Promise<void> => new Promise((ok) => setTimeout(ok, ms));
 const sansSuivi = (): void => undefined;
 /** The engine configuration as the `image` section of config.json gives it. */
-const engine = (section: Record<string, unknown>) => getImageConfig({ image: section });
+const engine = (section: Record<string, unknown>) => getImageConfig(configFileOf({ image: section }));
 
 let moteur: FauxMoteur;
 beforeAll(async () => {

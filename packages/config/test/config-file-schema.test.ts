@@ -1359,11 +1359,12 @@ describe("backup keys read by the operations folder of the core", () => {
     ]);
   });
 
-  it("read database.pending.backend as text", () => {
-    expect(read({ database: { pending: { backend: "postgres" } } }).file.database.pending.backend).toBe(
+  it("read database.pending: a saved target, or none", () => {
+    expect(read({ database: { pending: { backend: "postgres" } } }).file.database.pending?.backend).toBe(
       "postgres",
     );
-    expect(read({ database: { pending: null } }).file.database.pending.backend).toBe("");
+    expect(read({ database: { pending: null } }).file.database.pending).toBeNull();
+    expect(read({ database: { pending: {} } }).file.database.pending).toBeNull();
   });
 });
 

@@ -6,11 +6,14 @@ import path from "node:path";
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 
+import { parseConfigFile } from "../src/config-file-schema";
+import { compressionHotSettings, desktopHotSettings, memoryHotSettings } from "../src/reglages";
+
 const RACINE = path.resolve(import.meta.dirname, "../../..");
 const eslint = new ESLint({ cwd: RACINE });
 const CIBLE = "apps/core/src/context/elagage.ts";
 
-/** Ce que la règle relève dans `rel` augmenté de `ajout` (« config.X », « liveConfigValue() »…). */
+/** Ce que la règle relève dans `rel` augmenté de `ajout` (« config.X », « configFile() »…). */
 async function figes(ajout: string, rel = CIBLE): Promise<string[]> {
   const fichier = path.join(RACINE, rel);
   const [r] = await eslint.lintText(`${readFileSync(fichier, "utf8")}\n${ajout}\n`, { filePath: fichier });
@@ -44,12 +47,23 @@ describe(
       ).toEqual(["config.VISION_MODEL"]);
     });
 
+    it("every key a hot reload assigns, read at load: refused", async () => {
+      const file = parseConfigFile({}).file;
+      const keys = [desktopHotSettings, compressionHotSettings, memoryHotSettings].flatMap((group) =>
+        Object.keys(group({}, file)),
+      );
+      expect(keys.length).toBe(34);
+      expect(await figes(`export const _all = [${keys.map((k) => `config.${k}`).join(", ")}];`)).toEqual(
+        keys.map((k) => `config.${k}`),
+      );
+    });
+
     it("lecteur vivant de config.json appelé au chargement : refusé, alias compris", async () => {
       expect(
         await figes(
-          'import { liveConfigValue as valeurVive, maxRecentChats } from "@elpis/config";\nexport const _e = [valeurVive("memory.enabled"), maxRecentChats()];',
+          'import { configFile as liveFile, maxRecentChats } from "@elpis/config";\nexport const _e = [liveFile().memory.enabled, maxRecentChats()];',
         ),
-      ).toEqual(["liveConfigValue()", "maxRecentChats()"]);
+      ).toEqual(["configFile()", "maxRecentChats()"]);
       expect(
         await figes(
           'import { configRag } from "@elpis/config";\nexport const _r = configRag().store_dir;\nexport function _s(): string { return configRag().qdrant_url; }',
@@ -75,9 +89,9 @@ describe(
       ]);
       expect(
         await figes(
-          'import * as reglages from "@elpis/config";\nexport const _m = [reglages.config.COMPRESSION_ENABLED, reglages.liveConfigValue("x")];',
+          'import * as reglages from "@elpis/config";\nexport const _m = [reglages.config.COMPRESSION_ENABLED, reglages.configuredSchedulingMode()];',
         ),
-      ).toEqual(["config.COMPRESSION_ENABLED", "liveConfigValue()"]);
+      ).toEqual(["config.COMPRESSION_ENABLED", "configuredSchedulingMode()"]);
     });
 
     it("lecteurs vivants de @elpis/sandbox (configuration des bacs relue à chaque appel) : refusés au chargement", async () => {

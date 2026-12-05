@@ -23,7 +23,6 @@ import {
   comparePointsDeCode,
   groupeDonnees,
   realpathLenient,
-  reprPy,
   trimEndChars,
   trimWhiteSpace,
 } from "@elpis/common";
@@ -34,7 +33,6 @@ import {
   isAbsence,
   withFallback,
   estErreurSysteme,
-  premiereLignePy,
   resolveConfigJsonPath,
   resolvePath,
   resolveRel,
@@ -139,7 +137,7 @@ export const DB_BACKENDS_RETIRED: readonly string[] = Object.freeze(["mysql", "m
 /** `retired_backend_message` : pourquoi une instance sur un moteur retiré ne démarre pas, et comment en sortir. */
 export function retiredBackendMessage(backend: string): string {
   return (
-    `moteur de base ${reprPy(backend)} (config.json › database.backend ou APP_DB_BACKEND) : ` +
+    `moteur de base ${JSON.stringify(backend)} (config.json › database.backend ou APP_DB_BACKEND) : ` +
     "MariaDB/MySQL n'est plus pris en charge. Revenir à la version précédente " +
     "d'Elpis, y quitter ce moteur (console › Base de données › « Revenir à SQLite », " +
     "ou « ./elpis db transfer » puis « ./elpis db use » vers PostgreSQL), puis " +
@@ -269,12 +267,14 @@ export function normaliserUrlCompression(url: string): string {
   return `${trimEndChars(url, "/")}/v1/chat/completions`;
 }
 
-/** `_read_local_mcp_token_file` : première ligne du fichier de jeton, `""` s'il manque ou se lit mal ; `trim()` natif suffit, le jeton est `ELPIS_` + hex écrit par deploy/configure.py. */
+/** First line of the local token file (CR, LF or CRLF ends it, as the tool host reads it), trimmed; `""` when it is missing or does not read. */
 export function lireJetonLocal(fichier: string): string {
   return withFallback(
     "[config] read local token file",
     () =>
-      statSync(fichier).isFile() ? premiereLignePy(STRICT_UTF8.decode(readFileSync(fichier))).trim() : "",
+      statSync(fichier).isFile()
+        ? (STRICT_UTF8.decode(readFileSync(fichier)).split(/\r\n|\r|\n/u, 1)[0] ?? "").trim()
+        : "",
     "",
     isAbsence,
   );
@@ -719,7 +719,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     trimWhiteSpace(envText(env, "APP_DB_BACKEND") ?? database.backend).toLowerCase() || "sqlite";
   DB_BACKEND = ALIAS_BASE.get(DB_BACKEND) ?? DB_BACKEND;
   if (!["sqlite", "postgres"].includes(DB_BACKEND) && !DB_BACKENDS_RETIRED.includes(DB_BACKEND)) {
-    process.stderr.write(`[config] database.backend=${reprPy(DB_BACKEND)} inconnu — SQLite utilisé.\n`);
+    process.stderr.write(`[config] database.backend=${JSON.stringify(DB_BACKEND)} inconnu — SQLite utilisé.\n`);
     DB_BACKEND = "sqlite";
   }
   const DB_HOST = envText(env, "APP_DB_HOST") ?? database.host;
@@ -791,7 +791,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const MAX_UPLOAD_BYTES = Math.max(1, MAX_UPLOAD_MB) * 1024 * 1024;
   const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
-  let LLM_SCHEDULING_MODE = (envText(env, "APP_LLM_SCHEDULING") ?? llm.scheduling_mode).toLowerCase();
+  let LLM_SCHEDULING_MODE = (envText(env, "APP_LLM_SCHEDULING") ?? llm.scheduling_mode ?? "auto").toLowerCase();
   if (!["auto", "classic", "optimized"].includes(LLM_SCHEDULING_MODE)) LLM_SCHEDULING_MODE = "auto";
 
   const compressionHot = compressionHotSettings(env, file);

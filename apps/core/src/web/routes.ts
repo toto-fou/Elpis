@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { join } from "node:path";
 
 import { HttpError, warnThrottled } from "@elpis/common";
-import { config, configView, httpsEnabled, httpsPorts } from "@elpis/config";
+import { config, configFile, configView, featureEnabled, httpsEnabled, httpsPorts } from "@elpis/config";
 import { Base64DecodeError, urlsafeB64Decode } from "@elpis/security";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
@@ -93,8 +93,8 @@ const LOGO_ELPIS = "static/elpis-256.png";
 const TYPES_LOGO = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml"]);
 
 /** `(mimetype, octets, empreinte)` d'une image stockée en data-URI (base64 décodé comme `b64decode`), ou rien. */
-function imageDataUri(brut: unknown): ImageStockee | undefined {
-  if (typeof brut !== "string" || !brut.startsWith("data:")) return undefined;
+function imageDataUri(brut: string): ImageStockee | undefined {
+  if (!brut.startsWith("data:")) return undefined;
   const virgule = brut.indexOf(",");
   if (virgule < 0) return undefined;
   const type = brut.slice(5, virgule).split(";")[0] || "image/png";
@@ -109,17 +109,18 @@ function imageDataUri(brut: unknown): ImageStockee | undefined {
 }
 
 function logoAccueil(): ImageStockee | undefined {
-  return imageDataUri(dict(configView()["welcome"])?.["image_b64"]);
+  return imageDataUri(configFile().welcome.image_b64);
 }
 
 /** Logo chargé par l'administrateur (`app_info.logo_b64`), d'un type d'image servi seulement ; c'est aussi l'avatar de l'assistant. */
 function logoApplication(): ImageStockee | undefined {
-  const logo = imageDataUri(dict(configView()["app_info"])?.["logo_b64"]);
+  const logo = imageDataUri(configFile().app_info.logo_b64);
   return logo && logo.octets.length > 0 && TYPES_LOGO.has(logo.type.toLowerCase()) ? logo : undefined;
 }
 
+/** Public configuration: the appearance sections as the console wrote them (relayed whole to the client) and the flags this process applies. */
 function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
-  const vue = configView() as Dict;
+  const vue = configView();
   const defautAccueil = {
     type: "image",
     icon: "ph-sparkle text-blue-500",
@@ -136,7 +137,6 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
     accueil["image_b64"] = defautAccueil.image_b64;
   const logo = logoAccueil();
   if (logo) accueil = { ...accueil, image_b64: `/api/welcome-image?v=${logo.empreinte}` };
-  const fonctions = dict(vue["features"]) ?? {};
   const [stt, tts] = drapeauxVoix();
   const logoApp = logoApplication();
   return {
@@ -179,7 +179,7 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
     app_mode: mode,
     features: {
       agents: Boolean(config.AGENTS_ENABLED),
-      office_preview: fonctions["office_preview"] !== false,
+      office_preview: featureEnabled("office_preview"),
       voice_stt: stt,
       voice_tts: tts,
     },

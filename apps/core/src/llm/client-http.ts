@@ -209,9 +209,9 @@ function decoderTexte(contenu: Uint8Array, headers: Headers): string {
   return new TextDecoder(encodage, { ignoreBOM: encodage === "utf-8" }).decode(contenu);
 }
 
-/** JSON of a UTF-8 body, a leading BOM skipped; text that is not JSON throws a SyntaxError. */
-function decodeJson(contenu: Uint8Array): unknown {
-  return parseStoredJson(new TextDecoder("utf-8").decode(contenu));
+/** JSON of a UTF-8 body read by `read` (`JSON.parse` by default), a leading BOM skipped; text that is not JSON throws a SyntaxError. */
+function decodeJson(contenu: Uint8Array, read?: (text: string) => unknown): unknown {
+  return parseStoredJson(new TextDecoder("utf-8").decode(contenu), read);
 }
 
 /** Réponse lue en entier (`httpx.Response`). */
@@ -244,8 +244,8 @@ export class ReponseHttp implements ReponseLisible {
     return this.texte;
   }
 
-  json(): unknown {
-    return decodeJson(this.content);
+  json(read?: (text: string) => unknown): unknown {
+    return decodeJson(this.content, read);
   }
 
   get isSuccess(): boolean {

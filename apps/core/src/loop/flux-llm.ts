@@ -7,7 +7,9 @@ import {
   bestEffort,
   estDict,
   estErreurAnnulation,
+  parseJsonLongInts,
   safeSlice,
+  stringifyExactInts,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -19,7 +21,7 @@ import { measuredRequestTokens } from "../context/tokens";
 import { currentTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { delais, HTTPStatusError, streamTimeoutForCtx } from "../llm/client-http";
-import type { ClientHttp, Delais, ReponseFlux } from "../llm/client-http";
+import type { ClientHttp, Delais, ReponseFlux, ReponseHttp } from "../llm/client-http";
 import { anthropicChatWithToolsStream } from "../llm/providers/anthropic";
 import { engineCaps } from "../llm/providers/llama-capacites";
 import {
@@ -46,7 +48,7 @@ import {
   sanitizeReasoningEffort,
 } from "../llm/parametres";
 import { disjoncteur } from "../llm/ports";
-import { contentText, textContent } from "../context/history-message";
+import { argumentsTooDeep, contentText, textContent } from "../context/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
 import {
@@ -334,6 +336,25 @@ function messageOf(choice: Dict): Dict {
   return estDict(message) ? message : {};
 }
 
+/** The `function` of each call of a reply message, `null` where a call has none. */
+function callFunctions(calls: unknown): (Dict | null)[] {
+  if (!Array.isArray(calls)) return [];
+  return calls.map((tc: unknown) => (estDict(tc) && estDict(tc["function"]) ? tc["function"] : null));
+}
+
+/** Arguments a non-stream reply sends as an object, written as their JSON text: read again exactly from the body, a long integer keeps its digits (one it cannot read exactly fails the step); arguments nested deeper than the loop runs stay decoded (the loop refuses them). */
+function objectArgumentsAsText(r: ReponseHttp, msg: Dict): void {
+  const fns = callFunctions(msg["tool_calls"]);
+  const written = fns.map(
+    (fn) => fn !== null && estDict(fn["arguments"]) && !argumentsTooDeep(fn["arguments"]),
+  );
+  if (!written.includes(true)) return;
+  const exact = callFunctions(messageOf(firstChoice(replyOf(r.json(parseJsonLongInts))))["tool_calls"]);
+  written.forEach((w, i) => {
+    if (w) fns[i]!["arguments"] = stringifyExactInts(exact[i]?.["arguments"]);
+  });
+}
+
 /** Repli d'un 500 sur flux + outils : sans flux avec outils, puis sans outils et appels lus dans le texte. */
 async function repli500(
   client: ClientHttp,
@@ -351,6 +372,7 @@ async function repli500(
     const data = replyOf(r.json());
     const msg = messageOf(firstChoice(data));
     assertToolCallsReadable(msg["tool_calls"]);
+    objectArgumentsAsText(r, msg);
     let rc = texteReflexion(msg).trim();
     if (rc && (typeof msg["reasoning_content"] !== "string" || msg["reasoning_content"] === ""))
       msg["reasoning_content"] = rc;

@@ -110,8 +110,8 @@ const LOG_TAILS: [log: string, tail: string][] = [
 const SNAPSHOT_FOLDERS: [name: string, folder: string][] = [
   ["alice", "alice"], ["bob-1_x", "bob-1_x"], ["Ab9", "Ab9"], ["\u00E9", "\u00E9"], ["a b", "ab"], ["a.b", "ab"],
   ["", "user_7"], ["_", "_"], ["x\u0662y", "x\u0662y"], ["x\u00B2y", "x\u00B2y"],
-  // behaviour change: a letter of a Unicode version newer than Python's 15.1 is kept (no account name holds one: names are [A-Za-z0-9_-])
-  ["x\u{10D50}y", "x\u{10D50}y"],
+  // the folder of existing snapshots does not move: a letter added after Unicode 15.1 (here U+10D50 of Unicode 16) is left out
+  ["x\u{10D50}y", "xy"],
 ];
 
 /** Whether the root-absolute reference of `html` was sent to the resolver (the redirect script left out). */

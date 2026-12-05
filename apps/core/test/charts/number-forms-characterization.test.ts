@@ -242,6 +242,7 @@ describe("chart types, references, user names and repeated calls", () => {
       `!0123456789ab then ${JSON.stringify(c)}`,
       [...refsGraphiques(`see !0123456789ab${c}`)],
     ]);
+    // A user name names the account's cache folder: letters and digits of Unicode 15.1 (U+10D50 and U+1C89, of Unicode 16, are left out).
     for (const n of ["alice", "\u{c9}lise", "a.b", "\u{10d50}x", "\u{1c89}", "", "--"])
       rows.push([`user name ${JSON.stringify(n)}`, nomSur(n)]);
     expect(table(rows)).toMatchInlineSnapshot(`
@@ -258,8 +259,8 @@ describe("chart types, references, user names and repeated calls", () => {
       user name "alice" → "alice"
       user name "Élise" → "\\u{c9}lise"
       user name "a.b" → "ab"
-      user name "𐵐x" → "\\u{10d50}x"
-      user name "Ᲊ" → "\\u{1c89}"
+      user name "𐵐x" → "x"
+      user name "Ᲊ" → "guest"
       user name "" → "guest"
       user name "--" → "--""
     `);

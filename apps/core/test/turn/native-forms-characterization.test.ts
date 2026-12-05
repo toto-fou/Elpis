@@ -358,13 +358,13 @@ describe("following a run", () => {
   });
 
   it("run ids keep letters and digits only", () => {
-    // F3.3: letters and digits of Unicode (\p{L}, \p{N}) as Node knows them.
+    // A run id names a folder of existing runs: letters and digits of Unicode 15.1 only (a letter added since, here U+1C89 of Unicode 16, is left out).
     const ids: unknown[] = ["abc-123", "é_ñ", "١٢", "\u1c89x", "\u{1F600}a", "a".repeat(40), 5, null, ["x"]];
     expect(ids.map((i) => `${dump(i)} -> ${dump(safeRunId(i))}`)).toStrictEqual([
       '"abc-123" -> "abc123"',
       '"é_ñ" -> "éñ"',
       '"١٢" -> "١٢"',
-      '"\u1c89x" -> "\u1c89x"',
+      '"\u1c89x" -> "x"',
       '"😀a" -> "a"',
       '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" -> "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"',
       '5 -> ""',

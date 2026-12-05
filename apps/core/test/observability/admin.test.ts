@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/admin.test.ts — routes de la console Métriques rejouées contre le routeur FastAPI (vecteurs) : statut, corps à l'octet, en-têtes, audit, config.json et base après coup. */
+/** apps/core/test/observability/admin.test.ts — routes de la console Métriques rejouées sur des vecteurs figés : statut, corps à l'octet, en-têtes, audit, config.json et base après coup. */
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -19,10 +19,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { creerFamilleMetriques, csvRow } from "../../src/observability/routes";
 import type { ContexteMetriques } from "../../src/observability/providers/base";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
-import { ACTIONS_PROPRES_AU_TS, appTest } from "../aides";
-import { layoutTroisParts, masquerWidgets, verifierCorps } from "../ecart-cache-trois-parts";
-import { jsonInOneSpelling } from "../vecteurs-moteur";
-import { withoutRagWidgets } from "../without-rag";
+import { appTest } from "../aides";
 
 type Kw = Record<string, unknown>;
 
@@ -42,61 +39,6 @@ const entier = (name: string) =>
   list422(item("invalid_type", ["query", name], "type invalide (entier attendu)"));
 const texte = (...loc: (string | number)[]) =>
   item("invalid_type", ["body", ...loc], "type invalide (texte attendu)");
-/**
- * Retired rows: a recorded form read by Python's coercion or swallowed (numeric text, 0/1, numbers in a text list, an
- * unreadable body taken as `{}`, a body that is not an object), or a 422 of the old validator; `native` is the same request
- * written in strict JSON types, replayed so the later steps see the recorded state.
- */
-const RETIRED_STEPS: ReadonlyMap<number, { reply: readonly [number, string]; native?: string }> = new Map([
-  [5, { reply: entier("scope_hours") }],
-  [9, { reply: entier("filter_user_id") }],
-  [15, { reply: list422(item("invalid_value", ["body", "action"], "valeur non permise")) }],
-  [16, { reply: NOT_OBJECT }],
-  [17, { reply: UNREADABLE, native: "{}" }],
-  [33, { reply: entier("days") }],
-  [41, { reply: NOT_OBJECT }],
-  [42, { reply: UNREADABLE }],
-  [44, { reply: list422(texte("targets", 1), texte("targets", 2), texte("targets", 4)) }],
-  [45, { reply: list422(texte("targets", 0)) }],
-  [46, { reply: list422(item("invalid_type", ["body", "from"], "type invalide (nombre attendu)")) }],
-  [
-    49,
-    {
-      reply: list422(
-        item("invalid_type", ["body", "dry_run"], "type invalide (booléen attendu)"),
-        item("invalid_type", ["body", "from"], "type invalide (nombre attendu)"),
-        texte("sources", 1),
-      ),
-      native:
-        '{"targets": ["tool_call_metrics", "usage_events", "usage_events"], "dry_run": false, "from": 1799222400.0, "sources": ["webhook", "7"]}',
-    },
-  ],
-  [60, { reply: UNREADABLE }],
-  [
-    61,
-    {
-      reply: list422(item("invalid_type", ["body", "enabled"], "type invalide (booléen attendu)")),
-      native: '{"enabled": true}',
-    },
-  ],
-  [63, { reply: NOT_OBJECT, native: "{}" }],
-  [65, { reply: NOT_OBJECT }],
-]);
-
-/** Écart voulu : les lectures du journal sont tracées par le TS (`admin.audit.search`), absentes des réponses de la référence. */
-function sansTracesTs(url: string, corps: string): string {
-  if (url.startsWith("/api/admin/observability/tool-failures")) {
-    // Écart voulu : `total` compte toutes les lignes des filtres, et la fenêtre (`offset`, `limit`) est renvoyée.
-    const lignes = (corps.match(/"tool_name":/gu) ?? []).length;
-    return corps.replace(/"total":\d+,"offset":\d+,"limit":\d+/u, `"total":${lignes}`);
-  }
-  if (!url.startsWith("/api/admin/observability/audit-recent")) return corps;
-  const j = JSON.parse(corps) as { items?: Kw[] };
-  if (!Array.isArray(j.items)) return corps;
-  const items = j.items.filter((e) => !ACTIONS_PROPRES_AU_TS.has(String(e["action"])));
-  return items.length === j.items.length ? corps : JSON.stringify({ ...j, items, total: items.length });
-}
-
 const { entrees: E, sorties: S } = JSON.parse(
   readFileSync(new URL("../vecteurs/observabilite-admin.json", import.meta.url), "utf8"),
 ) as {
@@ -108,7 +50,7 @@ const { entrees: E, sorties: S } = JSON.parse(
     runs: [number, string][];
     appels: [number, string, string, number, string | null, string | null][];
     chats: [string, number, number][];
-    etapes: [string | null, string, string, Record<string, string>, string | null][];
+    etapes: [string | null, string, string, Record<string, string>, string | null, string?][];
     systeme: {
       memoire: MemoireVirtuelle;
       disque: UsageDisque;
@@ -125,50 +67,30 @@ const { entrees: E, sorties: S } = JSON.parse(
   };
   sorties: {
     ids: Record<string, number>;
-    reponses: {
+    reponses: ({
       statut: number;
       corps: string;
       type: string | null;
       cache: string | null;
       fichier: string | null;
-    }[];
-    audit: string[];
-    config: string;
+    } | null)[];
+    refus: Record<string, [number, string]>;
+    audit: unknown[];
+    config: unknown;
     restants: Record<string, number>;
     notifications: unknown[][];
   };
 };
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
-/** A body in the spelling native code writes: JSON through `JSON.stringify`, the numbers of a text body (Prometheus, CSV) as JS writes them (Python wrote `12.0`, `1e-05`). */
-function nativeSpelling(body: string): string {
-  try {
-    return JSON.stringify(JSON.parse(body));
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    return body.replace(
-      /(^|[ ,])(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?=$|[,\r\n])/gmu,
-      (_m, sep: string, n: string) => sep + String(Number(n)),
-    );
-  }
-}
-
-/** A recorded body in the spelling of `nativeSpelling`, without the RAG widgets and the gauge of its queries (the RAG is removed). */
-function withoutRag(body: string): string {
-  try {
-    return JSON.stringify(withoutRagWidgets(JSON.parse(body)));
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    return body.replace(
-      /^# HELP elpis_rag_hits_24h .*\n# TYPE elpis_rag_hits_24h gauge\nelpis_rag_hits_24h .*\n/mu,
-      "",
-    );
-  }
+/** A body without the audit lines' machine name and boot id, which differ per run. */
+function steady(body: string): string {
+  return body.replace(/"boot":"[0-9a-f]+"/gu, '"boot":"-"').replace(/"host":"[^"]*"/gu, '"host":"-"');
 }
 
 const tzAvant = process.env["TZ"];
 
-/** PostgreSQL ordonne autrement les ex aequo d'un `GROUP BY … ORDER BY n DESC` (Python compris) : tableaux et lignes triés, données égales exigées. */
+/** PostgreSQL ordonne autrement les ex aequo d'un `GROUP BY … ORDER BY n DESC` : tableaux et lignes triés, données égales exigées. */
 function canonPg(corps: string): string {
   const trier = (v: unknown): unknown => {
     if (Array.isArray(v))
@@ -271,7 +193,7 @@ describe("csv.writer", () => {
   });
 });
 
-describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteur) => {
+describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
   let dossier = "";
@@ -337,7 +259,7 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
   });
 
   it("chaque étape : statut, corps, Content-Type, Cache-Control, Content-Disposition", async () => {
-    for (const [i, [nom, methode, url, entetes, recorded]] of E.etapes.entries()) {
+    for (const [i, [nom, methode, url, entetes, recorded, suite]] of E.etapes.entries()) {
       // Écart voulu : le journal de sécurité est réservé aux admins (ANSSI R27), rejoué ici en admin.
       const qui = nom === "modo" && url.startsWith("/api/admin/observability/audit-recent") ? "admin" : nom;
       const send = (corps: string | null) =>
@@ -346,7 +268,7 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
           url,
           headers: {
             ...entetes,
-            // Écart voulu : la lecture du journal exige l'en-tête de la console (jamais envoyé par la référence Python).
+            // Écart voulu : la lecture du journal exige l'en-tête de la console.
             ...(/^\/api\/admin\/(observability\/audit-recent|export-metrics)/u.test(url)
               ? { "x-elpis-console": "1" }
               : {}),
@@ -354,44 +276,29 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
           },
           ...(corps === null ? {} : { payload: corps }),
         });
-      const retired = RETIRED_STEPS.get(i);
-      if (retired !== undefined) {
+      const reponse = (r: Awaited<ReturnType<typeof send>>) => ({
+        statut: r.statusCode,
+        corps: steady(r.body),
+        type: String(r.headers["content-type"] ?? null),
+        cache: r.headers["cache-control"] ?? null,
+        fichier: r.headers["content-disposition"] ?? null,
+      });
+      const refus = S.refus[String(i)];
+      if (refus !== undefined) {
         const old = await send(recorded);
-        expect
-          .soft([old.statusCode, old.body], `étape ${i} (retired) : ${methode} ${url}`)
-          .toEqual(retired.reply);
-        if (retired.native === undefined) continue;
+        expect.soft([old.statusCode, old.body], `étape ${i} (refus) : ${methode} ${url}`).toEqual(refus);
+        if (suite === undefined) continue;
       }
-      const r = await send(retired?.native ?? recorded);
-      const attendu = S.reponses[i] as (typeof S.reponses)[0];
-      const corpsTs = sansTracesTs(url, r.body);
-      const attenduEcart = layoutTroisParts(attendu.corps);
-      verifierCorps(
-        corpsTs,
-        attenduEcart,
-        Number(new URL(url, "http://x").searchParams.get("scope_hours") || 24),
-      );
-      const [masqueTs, masqueAttendu] = [
-        nativeSpelling(masquerWidgets(corpsTs)),
-        withoutRag(nativeSpelling(masquerWidgets(attenduEcart))),
-      ];
-      const [corpsObtenu, corpsAttendu] =
-        moteur === "postgres" ? [canonPg(masqueTs), canonPg(masqueAttendu)] : [masqueTs, masqueAttendu];
+      const r = await send(suite ?? recorded);
+      const corpsObtenu = moteur === "postgres" ? canonPg(steady(r.body)) : steady(r.body);
+      const attendu = S.reponses[i];
       expect
-        .soft(
-          {
-            statut: r.statusCode,
-            corps: corpsObtenu,
-            type: String(r.headers["content-type"] ?? null).replace(
-              "application/json; charset=utf-8",
-              "application/json",
-            ),
-            cache: r.headers["cache-control"] ?? null,
-            fichier: r.headers["content-disposition"] ?? null,
-          },
-          `étape ${i} : ${methode} ${url}`,
-        )
-        .toEqual({ ...attendu, corps: corpsAttendu });
+        .soft({ ...reponse(r), corps: corpsObtenu }, `étape ${i} : ${methode} ${url}`)
+        .toEqual(
+          attendu === null || attendu === undefined
+            ? attendu
+            : { ...attendu, corps: moteur === "postgres" ? canonPg(attendu.corps) : attendu.corps },
+        );
     }
   });
 
@@ -429,33 +336,21 @@ describe.each(MOTEURS)("console Métriques rejouée contre FastAPI (%s)", (moteu
         details: expect.objectContaining({ source: "audit-recent", filters: { action: "admin." } }),
       }),
     );
-    const audit = toutes
-      // Les actions ajoutées par le TS sont un écart voulu à la référence Python.
-      .filter((r) => !ACTIONS_PROPRES_AU_TS.has(String(r["action"])))
-      .map((r) => [r["action"], r["details"], r["user_id"], r["username"]]);
-    // The purge of retired step 49 is replayed in strict JSON types: its audit line holds the native values.
-    const native = (l: string): unknown =>
-      l.includes('"from": "1799222400.0"')
-        ? JSON.parse(
-            l
-              .replace('"from": "1799222400.0"', '"from": 1799222400')
-              .replace('["webhook", 7]', '["webhook", "7"]'),
-          )
-        : JSON.parse(l);
-    expect(audit).toEqual(S.audit.map(native));
-    expect(jsonInOneSpelling(readFileSync(path.join(dossier, "config.json"), "utf8"))).toBe(
-      jsonInOneSpelling(S.config),
-    );
+    const audit = toutes.map((r) => [r["action"], r["details"], r["user_id"], r["username"]]);
+    const config: unknown = JSON.parse(readFileSync(path.join(dossier, "config.json"), "utf8"));
     const restants: Record<string, number> = {};
     for (const table of Object.keys(S.restants)) {
       const [n] = await t.base.valeurs(`SELECT COUNT(*) FROM ${table}`);
       restants[table] = Number(n?.[0]);
     }
-    expect(restants).toEqual(S.restants);
     const notifs = await t.base.valeurs(
       "SELECT owner_user_id, kind, title, ref_id FROM notifications ORDER BY id",
     );
-    expect(notifs.map(([a, b, c, d]) => [a, b, c, Number(d)])).toEqual(S.notifications);
+    const notifications = notifs.map(([a, b, c, d]) => [a, b, c, Number(d)]);
+    expect(audit).toEqual(S.audit);
+    expect(JSON.stringify(config)).toBe(JSON.stringify(S.config));
+    expect(restants).toEqual(S.restants);
+    expect(notifications).toEqual(S.notifications);
   });
 
   it("journal de sécurité récent : sans l'en-tête de la console ou venu d'un autre site, 403 et aucune trace écrite", async () => {

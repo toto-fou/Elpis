@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/interface.test.ts — pages, configuration publique, logo d'accueil, voix et hôte d'écoute (vecteurs Python). */
+/** apps/core/test/interface.test.ts — pages, public configuration, welcome logo, voice and listening host (recording). */
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,35 +41,23 @@ async function avecConfig(contenu: unknown, f: () => Promise<void>): Promise<voi
   }
 }
 
-describe("vecteurs Python : voix et hôte d'écoute", () => {
-  it("get_voice_config et voice_flags", () => {
-    // Retired: a fractional integer key is read as its integer part (299.5 and 3.5 gave 300 and 4 through Python's `round()`), a number or a list where an address is read is no address, and a boolean or `inf` where a number is read is no number: Python's `float()` and `str()` of a malformed value, and `enabled` written as text or 1 turns the voice on like the other boolean words.
-    const RETIRED = [
-      "299.5",
-      '"max_concurrent":3.5',
-      '"endpoint_url":12',
-      '"timeout_sec":true',
-      '"enabled":"true"',
-      '"enabled":1',
-    ];
+describe("recorded voice configurations and listening hosts", () => {
+  it("the voice configuration and its two flags", () => {
     for (const v of vecteurs.voix) {
       const cfg = configVoix(configFileOf({ voice: v.section }));
-      if (RETIRED.some((m) => JSON.stringify(v.section).includes(m))) continue;
       expect(cfg, JSON.stringify(v.section)).toEqual(v.config);
       expect(drapeauxVoix(cfg)).toEqual(v.drapeaux);
     }
   });
 
-  it("host_for", () => {
+  it("the address the console listens on, by configuration", () => {
     for (const h of vecteurs.hotes) {
-      // Retired rows: an empty list for `security` or `https` stood for "absent" through Python truthiness; no writer produces it and it now reads as an unreadable section.
-      if (JSON.stringify(h.config).includes("[]")) continue;
       if ("hote" in h) expect(hotePourConfig(h.config), JSON.stringify(h.config)).toBe(h.hote);
-      else expect(() => hotePourConfig(h.config), JSON.stringify(h.config)).toThrow();
+      else expect(() => hotePourConfig(h.config), JSON.stringify(h.config)).toThrow(h.erreur);
     }
   });
 
-  it("default_host selon le fichier", () => {
+  it("the default host by file", () => {
     for (const f of vecteurs.fichiers) {
       const chemin = join(dossier, `${f.cas}.json`);
       if (f.contenu !== null) writeFileSync(chemin, f.contenu);

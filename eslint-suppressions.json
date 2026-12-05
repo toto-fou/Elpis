@@ -117,26 +117,6 @@
       "count": 2
     }
   },
-  "apps/core/test/charts/frozen-office-options.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/charts/moteur-graphiques.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/test/charts/moteur-primitives.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/charts/vecteurs-moteur.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
   "apps/core/test/chats.test.ts": {
     "elpis/no-python-shim": {
       "count": 5
@@ -177,22 +157,7 @@
       "count": 2
     }
   },
-  "apps/core/test/graphiques.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/loop/harnais-boucle.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/mcp/chart-vecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/test/mcp/chart.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
     }
@@ -270,11 +235,6 @@
   "apps/core/test/vecteurs-moteur.ts": {
     "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/core/test/voice/voix.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
     }
   },
   "apps/frontend/src/features/chat/core/chat.ts": {

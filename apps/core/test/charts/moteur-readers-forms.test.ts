@@ -1,45 +1,23 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/charts/moteur-readers-forms.test.ts — characterization of the chart engine: for each form a model may write (number, date, flag, name, option, cell), the value or chart the engine gives back. */
-import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
 import { runChart } from "../../src/charts/moteur/index";
 import { monthKey, Notes, resolveKind, toDate, toNumber, toRecords } from "../../src/charts/moteur/normalise";
 import { fold } from "../../src/charts/moteur/readers";
-import { RULES } from "./retired-rows";
-import { decodeJson, ecrit } from "./vecteurs-moteur";
-import type { Rule } from "./retired-rows";
+import { dump, readRecording } from "../recorded-json";
 
-/** Section name -> [input as JSON text, rule, outcome] rows whose recorded outcome pinned a side effect of Python's coercion: the rule names it, the outcome is the one the readers give. */
-const CHANGES = JSON.parse(
-  readFileSync(new URL("./readers-forms-changes.json", import.meta.url), "utf-8"),
-) as Record<string, [string, Rule, string][]>;
-
-/** Section name -> [input as JSON text, outcome] rows: the recorded outcome of each form (the rows listed in CHANGES have another outcome). */
+/** Section name -> [input as JSON text, outcome as JSON text] rows: the outcome each form gives (a chart: its result and a digest of its option). */
 const FORMS = JSON.parse(readFileSync(new URL("./readers-forms.json", import.meta.url), "utf-8")) as Record<
   string,
   [string, string][]
 >;
 
-/** Option digest recorded while the engine wrote a whole float as `120.0` -> digest of the same option written with plain numbers (same values, checked once against the engine of the recording). */
-const DIGESTS = JSON.parse(
-  readFileSync(new URL("./readers-forms-digests.json", import.meta.url), "utf-8"),
-) as Record<string, string>;
-
-const OPTION_DIGEST = /"([0-9a-f]{8})"\]$/u;
-
-/** A recorded chart outcome with its option digest moved to the plain-number spelling. */
-function plainNumbers(recorded: string): string {
-  return recorded.replace(OPTION_DIGEST, (whole, d: string) => {
-    const now = DIGESTS[d];
-    return now === undefined ? whole : `"${now}"]`;
-  });
-}
-
-const dump = ecrit;
-const load = decodeJson;
+/** The JSON of a form: a non-finite number is written `{"number": "NaN"}` (see recorded-json.ts). */
+const load = readRecording;
 const digest = (text: string): string => createHash("sha1").update(text).digest("hex").slice(0, 8);
 
 function outcome(f: () => unknown): string {
@@ -144,42 +122,6 @@ describe("forms the chart engine reads", () => {
     it(`${section}: ${rows.length} forms`, () => {
       const run = RUNNERS[section];
       if (run === undefined) throw new Error(`no runner for ${section}`);
-      const changed = new Map((CHANGES[section] ?? []).map(([input, , outcome]) => [input, outcome]));
-      for (const [input, recorded] of rows)
-        expect(run(input), `${section} ${input}`).toBe(plainNumbers(changed.get(input) ?? recorded));
+      for (const [input, recorded] of rows) expect(run(input), `${section} ${input}`).toBe(recorded);
     });
-
-  it("every moved digest belongs to a recorded outcome", () => {
-    const outcomes = [
-      ...Object.values(FORMS).flatMap((rows) => rows.map(([, recorded]) => recorded)),
-      ...Object.values(CHANGES).flatMap((rows) => rows.map(([, , changed]) => changed)),
-    ];
-    const recorded = new Set(outcomes.map((o) => OPTION_DIGEST.exec(o)?.[1]));
-    expect(Object.keys(DIGESTS).filter((d) => !recorded.has(d))).toEqual([]);
-    expect(Object.keys(DIGESTS)).toHaveLength(275);
-  });
-
-  it("every changed outcome belongs to a rule, and the rows are counted per rule", () => {
-    const counts: Record<string, number> = {};
-    for (const [section, rows] of Object.entries(CHANGES))
-      for (const [input, rule] of rows) {
-        expect(Object.keys(RULES), `${section} ${input}`).toContain(rule);
-        expect(
-          FORMS[section]?.some(([recorded]) => recorded === input),
-          `${section} ${input}`,
-        ).toBe(true);
-        counts[rule] = (counts[rule] ?? 0) + 1;
-      }
-    expect(counts).toEqual({
-      "bool-as-count": 10,
-      "non-ascii-digits": 7,
-      "c0-separators": 1,
-      truthiness: 12,
-      "python-spelling": 85,
-      "flag-words": 34,
-      "unhashable-lists": 4,
-      "legend-names": 1,
-      "integer-keys-first": 6,
-    });
-  });
 });

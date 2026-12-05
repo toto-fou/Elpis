@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { pyJsonDumps } from "@elpis/common";
+import { stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
@@ -21,7 +21,7 @@ interface Table {
 
 /** Option as plain JSON; table column order is irrelevant, so each row becomes a column-keyed record. */
 function normalise(option: unknown): unknown {
-  const plain = JSON.parse(pyJsonDumps(option)) as { _elpis?: { table?: Table } };
+  const plain = JSON.parse(stringifyExactInts(option)) as { _elpis?: { table?: Table } };
   const table = plain._elpis?.table;
   if (table) {
     const rows = table.rows.map((row) => Object.fromEntries(table.columns.map((c, i) => [c, row[i]])));

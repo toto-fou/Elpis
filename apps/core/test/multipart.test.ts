@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/multipart.test.ts — formulaires multipart rejoués contre FastAPI (UploadFile, Form) : limites, 400, 422, copie plafonnée. */
+/** apps/core/test/multipart.test.ts — multipart forms replayed from the recording (uploaded file, form fields): limits, 400, 422, capped copy. */
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -59,25 +59,6 @@ function corps(c: Cas): Buffer {
   if (c.fin !== false) morceaux.push(Buffer.from(`--${V.boundary}--\r\n`));
   return Buffer.concat(morceaux);
 }
-
-const locs = (corps: unknown): unknown[] =>
-  (corps as { detail: { loc: unknown }[] }).detail.map((d) => d.loc);
-
-const manquant = (nom: string) => ({
-  type: "missing",
-  loc: ["body", nom],
-  msg: "Field required",
-  input: null,
-});
-
-/** Écarts connus de busboy : type absent = text/plain, nom non UTF-8 en U+FFFD, parties non form-data ignorées, préambule toléré, corps tronqué. */
-const ECARTS: Record<string, (c: Cas) => [number, unknown]> = {
-  mille_fichiers: (c) => [c.statut, { ...(c.reponse as object), content_type: "text/plain" }],
-  sans_fin_apres_partie_complete: () => [422, { detail: [manquant("file"), manquant("nom")] }],
-  nom_fichier_latin1: (c) => [c.statut, { ...(c.reponse as object), filename: "\ufffdt\ufffd.png" }],
-  attachment: () => [422, { detail: [manquant("file")] }],
-  preambule: () => [200, { filename: "a.png", content_type: "image/png", taille: 3, debut: "YWJj" }],
-};
 
 const formFichier = z.object({ file: receivedFile });
 const formFichierNom = z.object({ file: receivedFile, nom: z.string() });
@@ -156,20 +137,14 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("multipart : vecteurs FastAPI 0.136 / Starlette 1.0", () => {
+describe("multipart forms replayed from the recording", () => {
   it.each(V.cas.map((c) => [c.nom, c] as const))("%s", async (_n, c) => {
     const r = await app.inject({ method: "POST", url: c.url, headers: c.entetes, payload: corps(c) });
-    const [statut, reponse] = ECARTS[c.nom]?.(c) ?? [c.statut, c.reponse];
-    // 422: the native layer words the items its own way (D1); the failing fields stay the same.
-    if (statut === 422) {
-      expect([r.statusCode, locs(r.json())]).toEqual([422, locs(reponse)]);
-      return;
-    }
-    expect([r.statusCode, r.json()]).toEqual([statut, reponse]);
+    expect([r.statusCode, r.json()]).toEqual([c.statut, c.reponse]);
   });
 });
 
-describe("fichiers temporaires et copie plafonnée", () => {
+describe("temporary files and capped copy", () => {
   const fichier = (taille: number): Cas => ({
     nom: "copie",
     url: "/copie",
@@ -249,7 +224,7 @@ describe("fichiers temporaires et copie plafonnée", () => {
   });
 });
 
-describe("cohabitation avec le lecteur de corps", () => {
+describe("coexistence with the body reader", () => {
   const mp = { "content-type": `multipart/form-data; boundary=${V.boundary}` };
   const partie = (nom: string, valeur: string, ct = ""): Partie => ({
     nom,

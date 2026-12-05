@@ -98,6 +98,94 @@ async function capturer(f: () => unknown): Promise<Resultat> {
   }
 }
 
+describe("manifest refusals", () => {
+  it("objects without a prototype (as the JSON reader of a request gives) read like any object", () => {
+    const tokens = Object.setPrototypeOf({ light: Object.setPrototypeOf({ "--a": "1" }, null) }, null);
+    expect(
+      normalizeManifest({ id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"], tokens }).tokens,
+    ).toEqual({
+      light: { "--a": "1" },
+      dark: {},
+    });
+  });
+
+  const base = { id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"] };
+  it("the first refused token in object order is the one named", () => {
+    const light = { "--a": "}", "--b": "url(x)" };
+    expect(() => normalizeManifest({ ...base, tokens: { light } })).toThrow("Jetons clairs --a");
+  });
+});
+
+describe("validations pures (vecteurs)", () => {
+  it("noms d'images : ASCII seulement, extension et type", () => {
+    for (const c of V.noms_images) {
+      expect(ASSET_RE.test(c.nom), JSON.stringify(c.nom)).toBe(c.valide);
+      if (c.valide) expect(assetType(c.nom)).toBe(c.type);
+    }
+  });
+
+  it("valeurs de jetons", async () => {
+    for (const c of V.jetons) {
+      const { valeur, ...attendu } = c;
+      const vu = await capturer(() => checkTokenValue(valeur, "Jeton"));
+      expect(vu, JSON.stringify(valeur)).toEqual(attendu);
+    }
+  });
+
+  it("feuilles : refus, messages et réécriture des url()", async () => {
+    for (const c of V.css) {
+      const { texte, images, reecrit, ...attendu } = c;
+      const t = texteDe(texte);
+      const vu = await capturer(() => validateCss(t, images === null ? null : new Set(images)));
+      if (typeof texte === "object" && texte !== null && vu.resultat !== undefined)
+        vu.resultat = sha1(reecrireCss(t as string, "brume"));
+      expect(vu, JSON.stringify(texte).slice(0, 120)).toEqual(attendu);
+      if (reecrit !== undefined) {
+        const r = reecrireCss(t as string, "brume");
+        expect(typeof texte === "object" ? sha1(r) : r).toBe(reecrit);
+      }
+    }
+  });
+
+  it("manifestes normalisés (ordre des clés compris) ou refusés", async () => {
+    for (const c of V.manifestes) {
+      const { donnees, has_css, ...attendu } = c;
+      const vu = await capturer(() => validateManifest(donnees, { hasCss: has_css }));
+      expect(vu, JSON.stringify(donnees)).toEqual(attendu);
+    }
+  });
+
+  it("a stored skin whose label is 40 emoji still loads; a new import of it is refused", () => {
+    const astralCase = V.manifestes.find((c) => /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(c.donnees)));
+    if (astralCase === undefined) throw new Error("vector with an astral manifest not found");
+    const { donnees, has_css } = astralCase;
+    const label = (donnees as { label: string }).label;
+    expect(normalizeManifest(donnees, { hasCss: has_css }).label).toBe(label);
+    expect(() => validateManifest(donnees, { hasCss: has_css })).toThrow("Nom : 40 caractères au plus.");
+    const dossier = mkdtempSync(join(tmpdir(), "elpis-skin-stocke-"));
+    const restaurer = surchargerConfig({ SKINS_DIR: dossier });
+    try {
+      viderCachesSkins();
+      mkdirSync(join(dossier, "brume"));
+      writeFileSync(join(dossier, "brume", "skin.json"), JSON.stringify(donnees));
+      expect(pluginSkins().map((e) => e["label"])).toEqual([label]);
+    } finally {
+      restaurer();
+      viderCachesSkins();
+      rmSync(dossier, { recursive: true, force: true });
+    }
+  });
+
+  it("types d'images d'après les octets, blocs de jetons", () => {
+    for (const c of V.images) expect(detectImage(Buffer.from(c.tete, "hex")), c.tete).toBe(c.type);
+    expect([
+      blocJetons("body.x", { "--a": "1", "--radius": "2px" }),
+      blocJetons("body.x", { "--radius": "2px", "--radius-md": "3px" }),
+      blocJetons("body.x", { "--b": "c" }),
+    ]).toEqual(V.blocs);
+  });
+});
+
 /** Arbre de SKINS_DIR trié composant par composant, liens non suivis, fichiers par leur empreinte. */
 function arbre(racine: string): [string, string][] {
   const out: [string[], string][] = [];

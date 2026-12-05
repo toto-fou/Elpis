@@ -40,9 +40,6 @@ const V = parseJsonLongInts(
 };
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
-/** Écarts voulus : les clés héritées `uid` et `user` ne sont plus une identité, seul `user_id` compte. */
-const SESSIONS_SANS_USER_ID = new Set([11, 12, 13]);
-
 describe("uid de session (vecteurs)", () => {
   it("clé `user_id` seule, entier strictement positif ; `uid` et `user` hérités refusés", () => {
     for (const [i, s] of V.sessions.entries()) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/bascule-session.test.ts — cutover des sessions (décision 3, E80) : un vrai cookie du Python est refusé proprement par main et admin, sans trace au journal ; la reconnexion pose un cookie TS qui le remplace. */
+/** apps/core/test/bascule-session.test.ts — cutover des sessions (décision 3, E80) : un cookie de l'ancien format est refusé proprement par main et admin, sans trace au journal ; la reconnexion pose un cookie TS qui le remplace. */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,7 +23,9 @@ import type { LigneJournal } from "../src/events/systeme";
 import { journalAcces } from "../src/observability/journal-acces";
 import { appTest, journalMuet, lignesJournal } from "./aides";
 
-const V = JSON.parse(readFileSync(new URL("./vecteurs/legacy-session-cookie.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(
+  readFileSync(new URL("./vecteurs/legacy-session-cookie.json", import.meta.url), "utf-8"),
+) as {
   secret: string;
   t: number;
   set_cookie: string;
@@ -34,13 +36,13 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/legacy-session-cookie.json
 const NOM = "mcpwebui_session";
 const ANCIEN = `${NOM}=${V.valeur}`;
 const MOT_DE_PASSE = "mot-de-passe-de-la-bascule-1";
-/** Fragments du cookie du Python qui ne doivent apparaître dans aucun journal. */
+/** Fragments du cookie de l'ancien format qui ne doivent apparaître dans aucun journal. */
 const FRAGMENTS = [V.valeur, ...V.valeur.split(".").filter((f) => f.length >= 6)];
 
 /** Attributs d'un Set-Cookie, valeur retirée. */
 const attributs = (entete: string): string => entete.split(";").slice(1).join(";").trim();
 
-describe("cutover des sessions : cookie du Python présenté au core TS", () => {
+describe("cutover des sessions : cookie de l'ancien format présenté au core TS", () => {
   let dossier: string;
   let t: BaseDeTest;
   let restaurer: () => void;
@@ -167,7 +169,7 @@ describe("cutover des sessions : cookie du Python présenté au core TS", () => 
     );
   });
 
-  it("reconnexion : login-lite avec l'ancien cookie (même site) pose un cookie TS qui le remplace (même nom, chemin et attributs que le Python), session ouverte", async () => {
+  it("reconnexion : login-lite avec l'ancien cookie (même site) pose un cookie TS qui le remplace (même nom, chemin et attributs que l'ancien cookie), session ouverte", async () => {
     const rep: LightMyRequestResponse = await requete("main", "POST", "/api/login-lite", ANCIEN, {
       username: "alice",
       password: MOT_DE_PASSE,
@@ -198,7 +200,7 @@ describe("cutover des sessions : cookie du Python présenté au core TS", () => 
     expect([refus.statusCode, refus.json()]).toEqual([403, { detail: "Admin required" }]);
   });
 
-  it("journaux : ni le cookie du Python ni un fragment, aucune erreur ; les lignes d'accès de l'ancien cookie sont anonymes", () => {
+  it("journaux : ni le cookie de l'ancien format ni un fragment, aucune erreur ; les lignes d'accès de l'ancien cookie sont anonymes", () => {
     const journal = lignesJournal.slice(debutJournal);
     for (const ligne of [...journal, ...acces])
       for (const f of FRAGMENTS) expect(ligne.includes(f), ligne).toBe(false);

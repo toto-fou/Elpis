@@ -116,6 +116,10 @@ describe("agent JSON answers", () => {
     expect(lines).toEqual([
       "[files] sandbox agent out of date (stat of an old agent): Error: its stat integers arrive as JSON numbers: the sandbox must restart to run the agent of this version",
     ]);
+    expect(AGENT_PERIME).toBe(
+      "The sandbox agent is out of date: the sandbox must be restarted. Do not retry before; tell the user, " +
+        "who can ask their administrator if it persists.",
+    );
     expect(errAgent(e, "a.txt")).toMatchObject({ error: "sandbox_outdated", fix: AGENT_PERIME });
     expect(agentEnAnglais(e.code, e.message)).toBe(AGENT_PERIME);
     expect([agentHttp(e, "Lecture").statusCode, agentHttp(e, "Lecture").detail]).toEqual([

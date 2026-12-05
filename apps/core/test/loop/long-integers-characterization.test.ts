@@ -16,6 +16,8 @@ import {
   textOrJson,
 } from "../../src/loop/dispatch-outils";
 import type { PreparedCall } from "../../src/loop/prepared-call";
+import { installerCrochetJournal } from "../../src/journal";
+import { extractToolCalls, recoverToolCallsFromReasoning } from "../../src/loop/analyse-appels";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun, LoopDeps } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
@@ -164,6 +166,40 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
   });
 
   // Changed (F4.2b): each wrote the nearest double, or failed on a bigint (the sub-agent preview fell back to "[object Object]").
+  it("call written as text, nested too deeply for an exact reading: read plainly with a warning, then refused when converted", async () => {
+    const text = `<tool_call>{"name": "echo", "arguments": {"n": ${"[".repeat(10_000)}${LONG}${"]".repeat(10_000)}}}</tool_call>`;
+    const warnings: string[] = [];
+    installerCrochetJournal((_level, message) => void warnings.push(message));
+    let r: Awaited<ReturnType<typeof batch>>;
+    let recovered: unknown;
+    try {
+      r = await batch((ctx, rec, wm) =>
+        openTextRound(ctx, rec, wm, {
+          rawText: text,
+          calls: extractToolCalls(text) ?? [],
+          finish: "stop",
+          iteration: 0,
+        }),
+      );
+      try {
+        recovered = recoverToolCallsFromReasoning(text);
+      } catch (e) {
+        recovered = e instanceof Error ? e.name : String(e);
+      }
+    } finally {
+      installerCrochetJournal(null);
+    }
+    expect(warnings.filter((w) => w.includes("too deeply nested"))).toHaveLength(2);
+    expect([r.received, r.refusals]).toEqual([
+      [],
+      [
+        "the JSON arguments for 'echo' holds an integer of more than 4,300 digits, or nested too deeply to be read " +
+          "exactly — tool NOT executed; resend it with shorter numbers or less nesting",
+      ],
+    ]);
+    expect(recovered).toBe("RangeError");
+  });
+
   it("the loop's other writers of a call's arguments keep the digits", async () => {
     const echoed = await batch(
       (ctx, rec, wm) =>

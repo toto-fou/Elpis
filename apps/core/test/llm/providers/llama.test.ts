@@ -499,6 +499,29 @@ describe("flux SSE de llama-server", () => {
     }
   });
 
+  it("arguments streamed as an object holding an integer beyond 2^53: what the call's arguments text becomes", async () => {
+    const LONG = "12345678901234567890";
+    /** One chunk whose call carries `args` (JSON text) as an object; its outcome: the arguments text, or the error. */
+    const appel = async (args: string): Promise<unknown> => {
+      const ligne = `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"t","arguments":${args}}}]}}]}`;
+      const r = await consommer({
+        async *aiterLines() {
+          yield ligne;
+        },
+        aclose: () => Promise.resolve(),
+      });
+      if (r.erreur !== null) return r.erreur.type;
+      return ((r.resultat["outils"] as Dict[])[0]?.["function"] as Dict | undefined)?.["arguments"];
+    };
+    const deep = `${"[".repeat(10_000)}${LONG}${"]".repeat(10_000)}`;
+    expect([
+      await appel(`{"n": ${LONG}, "s": "x"}`),
+      await appel(`{"n": ${"9".repeat(4301)}}`),
+      await appel(`{"n": ${deep}}`),
+      await appel(`"{\\"n\\": ${LONG}}"`),
+    ]).toEqual(['{"n":12345678901234567000,"s":"x"}', '{"n":null}', "RangeError", `{"n": ${LONG}}`]);
+  });
+
   it("tool_call_delta porte le numéro d'Elpis (ordre d'ouverture), pas l'index du moteur", async () => {
     const r = await consommer(
       fluxOutils([

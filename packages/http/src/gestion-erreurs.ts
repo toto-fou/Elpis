@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/gestion-erreurs.ts — erreurs vers réponses : `{"detail"}`, 422, 400 (dont l'OverflowError de server/app.py), et 500 en texte brut comme Starlette. */
-import { estErreurPython } from "@elpis/common";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { Journal } from "./journal";
@@ -11,6 +10,11 @@ import { routeIntrouvable } from "./introuvable";
 // Seuls ces errno décrivent une entrée que le système de fichiers refuse : le reste est une panne (500).
 const CODES_ENTREE_INVALIDE = new Set(["ENAMETOOLONG", "ELOOP", "EINVAL", "EILSEQ"]);
 const ENTETES_GARDES = new Set(ENTETES_SECURITE.map(([nom]) => nom));
+
+/** An integer out of range in the frozen desktop zone, which its Python-shaped helpers throw typed "OverflowError": answered 400. */
+function isOverflowError(erreur: unknown): erreur is Error {
+  return erreur instanceof Error && "type" in erreur && erreur.type === "OverflowError";
+}
 
 function champ(erreur: unknown, nom: "code" | "statusCode" | "message"): unknown {
   return erreur !== null && typeof erreur === "object" ? (erreur as Record<string, unknown>)[nom] : undefined;
@@ -52,7 +56,7 @@ export function installerGestionErreurs(
       return reponse.code(erreur.statusCode).send({ detail: erreur.detail });
     }
     if (erreur instanceof ErreurValidation) return reponse.code(422).send({ detail: erreur.erreurs });
-    if (estErreurPython(erreur, "OverflowError")) {
+    if (isOverflowError(erreur)) {
       journal.warn(
         `[400] paramètre hors bornes sur ${cheminJournal(requete)} : OverflowError(${JSON.stringify(erreur.message)})`,
       );

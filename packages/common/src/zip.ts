@@ -2,8 +2,6 @@
 /** packages/common/src/zip.ts — archives .zip comme zipfile de Python 3.13 : lecture (répertoire central, zip64, noms cp437 ou UTF-8, CRC) et écriture deflate. */
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
-import { ErreurPython, reprPy } from "./python";
-
 /** Octets 0x80 à 0xFF du codec cp437 de Python (0x00 à 0x7F = ASCII). */
 const CP437_HAUT =
   "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»" +
@@ -237,14 +235,20 @@ export class ArchiveZip {
     if (m.drapeaux & 0x20) throw new ErreurZip("NotImplementedError", "compressed patched data (flag bit 5)");
     if (m.drapeaux & 0x40) throw new ErreurZip("NotImplementedError", "strong encryption (flag bit 6)");
     if (decoderNom(brut, (o.readUInt16LE(h + 6) & 0x800) !== 0) !== m.nomOrigine)
-      throw new ErreurZip("BadZipFile", `File name in directory ${reprPy(m.nomOrigine)} and header differ.`);
+      throw new ErreurZip(
+        "BadZipFile",
+        `File name in directory ${JSON.stringify(m.nomOrigine)} and header differ.`,
+      );
     const position = h + 30 + ln + lx;
     if (position + m.tailleCompressee > m.finDecalage && m.finDecalage !== m.decalage)
-      throw new ErreurZip("BadZipFile", `Overlapped entries: ${reprPy(m.nomOrigine)} (possible zip bomb)`);
+      throw new ErreurZip(
+        "BadZipFile",
+        `Overlapped entries: ${JSON.stringify(m.nomOrigine)} (possible zip bomb)`,
+      );
     if (m.drapeaux & 0x1)
       throw new ErreurZip(
         "RuntimeError",
-        `File ${reprPy(m.nom)} is encrypted, password required for extraction`,
+        `File ${JSON.stringify(m.nom)} is encrypted, password required for extraction`,
       );
     if (m.methode !== 0 && m.methode !== 8) {
       if (m.methode === 12 || m.methode === 14)
@@ -268,11 +272,14 @@ export class ArchiveZip {
       try {
         donnees = inflateRawSync(compresse, { maxOutputLength: Math.max(1, m.taille) }).subarray(0, m.taille);
       } catch (e) {
-        throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${reprPy(m.nom)} (${(e as Error).message})`);
+        throw new ErreurZip(
+          "BadZipFile",
+          `Bad CRC-32 for file ${JSON.stringify(m.nom)} (${(e as Error).message})`,
+        );
       }
     }
     if (crc32(donnees) >>> 0 !== m.crc)
-      throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${reprPy(m.nom)}`);
+      throw new ErreurZip("BadZipFile", `Bad CRC-32 for file ${JSON.stringify(m.nom)}`);
     return Buffer.from(donnees);
   }
 }
@@ -300,7 +307,7 @@ export function ecrireZip(entrees: readonly EntreeZipEcrite[]): Buffer {
   let decalage = 0;
   for (const e of entrees) {
     const [an, mois, jour, heure, minute, seconde] = e.dateHeure;
-    if (an < 1980) throw new ErreurPython("ValueError", "ZIP does not support timestamps before 1980");
+    if (an < 1980) throw new Error("ZIP does not support timestamps before 1980");
     const nom = Buffer.from(e.nom, "utf8");
     const drapeaux = /^\p{ASCII}*$/u.test(e.nom) ? 0 : 0x800;
     const methode = e.stocke ? 0 : 8;

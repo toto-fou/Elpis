@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/mimetypes.test.ts — `TypesMime` devine le type d'une URL comme `mimetypes.MimeTypes().guess_type` de CPython 3.13 (enregistrement). */
+/** packages/common/test/mimetypes.test.ts — `TypesMime` gives the type of a file name as CPython 3.13's `mimetypes.MimeTypes().guess_type` does (recording). */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { contentTypeOf, guessTypePy, TypesMime } from "../src/mimetypes";
+import { contentTypeOf, TypesMime } from "../src/mimetypes";
 
 type Attendu = [string | null, string | null] | { erreur: string };
 
@@ -12,37 +12,28 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/mimetypes.json", import.me
   lecture: { contenu: string; cas: { url: string; attendu: Attendu }[] };
 };
 
-function devine(db: TypesMime, url: string, strict: boolean): Attendu {
-  try {
-    return db.devinerType(url, strict);
-  } catch (e) {
-    if (e instanceof RangeError) return { erreur: "RangeError" };
-    throw e;
-  }
-}
+/** A recorded row with a scheme (`ab:`, `http:`, `data:`) reads a URL; only file names are read. */
+const isFileName = (url: string): boolean => !url.includes(":");
 
 describe("mimetypes de CPython 3.13", () => {
-  it("tables par défaut : toutes les extensions connues, suffixes, encodages, schémas et URL data:", () => {
+  it("default tables: every known extension, suffixes and encodings of a file name", () => {
     const db = new TypesMime();
-    const ecarts = V.defaut.filter(
-      (c) => JSON.stringify(devine(db, c.url, c.strict)) !== JSON.stringify(c.attendu),
+    const rows = V.defaut.filter((c) => isFileName(c.url));
+    const gaps = rows.filter(
+      (c) => JSON.stringify(db.typeDeFichier(c.url, c.strict)) !== JSON.stringify(c.attendu),
     );
-    expect(ecarts).toEqual([]);
-    expect(V.defaut.length).toBeGreaterThan(400);
+    expect(gaps).toEqual([]);
+    expect(rows.length).toBeGreaterThan(390);
   });
 
   it("fichier mime.types lu comme `read` : commentaires, sauts de ligne universels, extension remplacée", () => {
     const db = new TypesMime();
     db.lire(V.lecture.contenu);
-    for (const c of V.lecture.cas) expect(devine(db, c.url, true), c.url).toEqual(c.attendu);
-  });
-
-  it("base du process : tables par défaut au moins", () => {
-    expect(guessTypePy("a.html")[0]).toMatch(/html/u);
-    expect(guessTypePy("a.inconnu-de-tous")).toEqual([null, null]);
+    for (const c of V.lecture.cas) expect(db.typeDeFichier(c.url, true), c.url).toEqual(c.attendu);
   });
 
   it("contentTypeOf: the type of a file by the extension of its name, a name never read as a URL", () => {
+    expect(contentTypeOf("a.html")).toMatch(/html/u);
     expect(contentTypeOf("rapport.PDF")).toBe("application/pdf");
     expect(contentTypeOf("notes.txt")).toBe("text/plain");
     expect(contentTypeOf("a.tar.gz")).toBe("application/x-tar");

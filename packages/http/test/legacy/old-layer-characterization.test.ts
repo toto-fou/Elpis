@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/test/old-layer-characterization.test.ts — what the Python-compatible readers (`corpsJson`, `corpsJsonValeurs`, `entrees` with `py.*`) and replies give for the matrix of request forms. */
+/** packages/http/test/legacy/old-layer-characterization.test.ts — what the Python-compatible readers (`corpsJson`, `corpsJsonValeurs`, `entrees` with `py.*`) and replies give for the matrix of request forms. */
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe as group, expect, it } from "vitest";
 
+import { parametreChemin } from "../../src";
 // eslint-disable-next-line elpis/no-python-shim -- the Python-compatible layer is the subject of this characterization
-import { corpsJson, corpsJsonValeurs, entrees, parametreChemin, py, reponseJsonPy } from "../src";
+import { corpsJson, corpsJsonValeurs, entrees, py, reponseJsonPy } from "../../src/legacy";
 // eslint-disable-next-line elpis/no-python-shim -- the Python-compatible layer is the subject of this characterization
-import type { SchemaPy } from "../src";
+import type { SchemaPy } from "../../src/legacy";
 import {
   BODY_FORMS,
   describe,
@@ -22,8 +23,8 @@ import {
   QUERY_FORMS,
   REPLY_FORMS,
   route,
-} from "./http-matrix";
-import type { FieldKind } from "./http-matrix";
+} from "../http-matrix";
+import type { FieldKind } from "../http-matrix";
 
 const PY_KINDS: Readonly<Record<FieldKind, SchemaPy<unknown>>> = {
   int: py.int(),

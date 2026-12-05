@@ -9,15 +9,14 @@ import {
   resoudreJeton,
 } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
+import { estDict, HttpError } from "@elpis/common";
 import {
   arrondiEntierPy,
   arrondiPy,
   ErreurPython,
-  estDict,
   estFichierPy,
   floatPy,
   getPy,
-  HttpError,
   intPy,
   lowerPy,
   ouPy as ou,
@@ -27,7 +26,7 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 import { config, configView, getDesktopTargets } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -71,7 +70,8 @@ import { journal } from "../journal";
 import { createNotification } from "../notifications/stockage";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { corpsJsonValeurs, entrees, premierEntete, py, reponseFichier, reponseJsonPy } from "@elpis/http";
+import { premierEntete, reponseFichier } from "@elpis/http";
+import { corpsJsonValeurs, entrees, py, reponseJsonPy } from "@elpis/http/legacy";
 import type { Borne } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { getUser } from "@elpis/auth";

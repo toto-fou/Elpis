@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/desktop.ts — famille `desktop` servie par l'hôte : 13 outils de @elpis/bureau sur les définitions des goldens Python, ports du bureau branchés sur l'hôte (pixels, catalogue d'erreurs, rappels au core). */
 import { getUserSandbox, profilRetenu, racineTravail } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
-import { decoderUtf8Py } from "@elpis/common";
+import { decoderUtf8Py } from "@elpis/common/legacy";
 import {
   installerAncres,
   installerComptesBureau,
@@ -16,8 +16,8 @@ import {
 } from "@elpis/bureau";
 import type { AncreEpinglee, PortAncres, ServicesOutilsBureau } from "@elpis/bureau";
 import type { AgentClient } from "../files";
-import { py } from "@elpis/http";
-import type { SchemaPy } from "@elpis/http";
+import { py } from "@elpis/http/legacy";
+import type { SchemaPy } from "@elpis/http/legacy";
 import { dimensionsImage, recadrerCapture, reduireLargeur, signatureCapture } from "@elpis/images";
 import { err, getUsername, Heartbeat, outilDuGolden } from "@elpis/mcp-tools";
 import type { ContexteAppel, DefinitionOutil, Golden, ParametrePython } from "@elpis/mcp-tools";

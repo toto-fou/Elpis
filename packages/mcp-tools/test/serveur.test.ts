@@ -2,7 +2,7 @@
 /** packages/mcp-tools/test/serveur.test.ts — serveur des familles en mémoire : initialize, liste paginée, appel, middlewares, notifications, identité. */
 import { DecimalJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { py } from "@elpis/http";
+import { py } from "@elpis/http/legacy";
 import { avecIdentite, creerIdentite, current } from "@elpis/security";
 import { afterEach, describe, expect, it } from "vitest";
 

@@ -4,7 +4,14 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { chercher, compilerPy, ErreurPyRe, ErreurRe, RE_IGNORECASE, RegexNonGeree } from "@elpis/common";
+import {
+  chercher,
+  compilerPy,
+  ErreurPyRe,
+  ErreurRe,
+  RE_IGNORECASE,
+  RegexNonGeree,
+} from "@elpis/bureau/regex-py";
 
 interface Cas {
   motif: string;

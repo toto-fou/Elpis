@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { Famille } from "../src/routes";
 import { appTest } from "./aides";
-import { corpsJson, enregistrerBorne, lireFormulaire, parseInput, receivedFile } from "@elpis/http";
+import { enregistrerBorne, lireFormulaire, parseInput, readJsonBody, receivedFile } from "@elpis/http";
 import { z } from "zod";
 
 type Partie = {
@@ -111,7 +111,10 @@ const famille: Famille = {
       chemin: "/json",
       processus: ["main"],
       acces: "public",
-      traiter: (req) => ({ recu: corpsJson(req), octets: req.corpsBrut.length }),
+      traiter: (req) => {
+        const body = readJsonBody(req);
+        return { recu: body.present ? body.value : null, octets: req.corpsBrut.length };
+      },
     },
     {
       methode: "POST",
@@ -235,7 +238,7 @@ describe("coexistence with the body reader", () => {
     fois: 1,
   });
 
-  it("un corps JSON reste en octets ; un multipart envoyé à une route JSON donne le 400 de request.json()", async () => {
+  it("a JSON body stays as bytes; a multipart form sent to a route that reads JSON leaves it no body", async () => {
     const j = await app.inject({
       method: "POST",
       url: "/json",
@@ -249,8 +252,7 @@ describe("coexistence with the body reader", () => {
       headers: mp,
       payload: corps({ ...fichierVide, parties: [partie("a", "b")] }),
     });
-    expect(m.statusCode).toBe(400);
-    expect(m.json<{ detail: string }>().detail).toMatch(/^Corps JSON invalide/u);
+    expect([m.statusCode, m.json()]).toEqual([200, { recu: null, octets: 0 }]);
   });
 
   it("écarts de busboy : type de partie normalisé (IMAGE/PNG), Content-Length de partie ignoré par la copie plafonnée", async () => {

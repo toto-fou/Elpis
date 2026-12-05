@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { creerJeton, dependancesParDefaut, mergeUserSettings, revoquerOauthDuCompte } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { decoderUtf8Py, HttpError, messageErreurOs } from "@elpis/common";
+import { decoderUtf8, HttpError, messageErreurOs } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -92,8 +92,8 @@ describe("aides rejouées (vecteurs)", () => {
 
   it.each(V.decodages.map((c) => [c.hex, c] as const))("UTF-8 decoding %s", (_n, c) => {
     const o = Buffer.from(c.hex, "hex");
-    if (c.texte !== undefined) expect(decoderUtf8Py(o)).toBe(c.texte);
-    else expect(() => decoderUtf8Py(o)).toThrow(c.erreur);
+    if (c.texte !== undefined) expect(decoderUtf8(o)).toBe(c.texte);
+    else expect(() => decoderUtf8(o)).toThrow(c.erreur);
   });
 
   it.each(V.erreurs_os.map((c) => [c.code, c] as const))("system error message %s", (_n, c) => {

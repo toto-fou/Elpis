@@ -2,7 +2,7 @@
 /** packages/common/test/unicode.test.ts — full case folding and the letters of a folder name, pinned to Unicode 15.1 whatever Node's Unicode version. */
 import { describe, expect, it } from "vitest";
 
-import { caseFold, isFolderNameAlnum } from "../src/unicode";
+import { caseFold, isFolderNameAlnum, lowerUnicode15 } from "../src/unicode";
 
 describe("caseFold: the caseless form two texts are compared in", () => {
   it.each([
@@ -22,6 +22,14 @@ describe("caseFold: the caseless form two texts are compared in", () => {
     ["Ᲊ", "Ᲊ"],
   ])("%j", (text, folded) => {
     expect(caseFold(text)).toBe(folded);
+  });
+});
+
+describe("lowerUnicode15: lower case as Unicode 15.1 has it", () => {
+  it("lowers what Unicode 15.1 lowers and keeps a capital cased later", () => {
+    expect(lowerUnicode15("ÀÉİ")).toBe("àéi\u0307");
+    expect(lowerUnicode15("ΣΑΣ")).toBe("σας");
+    expect(lowerUnicode15("\u1c89A\u{16ea0}B")).toBe("\u1c89a\u{16ea0}b");
   });
 });
 

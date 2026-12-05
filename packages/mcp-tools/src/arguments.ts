@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/arguments.ts — arguments d'un outil validés comme `TypeAdapter(fonction).validate_python` (pydantic lax) et texte de la ValidationError. */
-import { estDict, FlottantPy, nomTypePy, reprPy } from "@elpis/common";
+import { estDict } from "@elpis/common";
+import { FlottantPy, nomTypePy, reprPy } from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
-import { validerPy } from "@elpis/http";
-import type { Champs, ErreurPy } from "@elpis/http";
+import { validerPy } from "@elpis/http/legacy";
+import type { Champs, ErreurPy } from "@elpis/http/legacy";
 
 /** Version de pydantic dans l'URL des erreurs (`errors.pydantic.dev/<x.y>`). */
 export const VERSION_PYDANTIC = "2.13";

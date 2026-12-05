@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/test/arguments.test.ts — arguments d'outils validés comme FastMCP (TypeAdapter de la fonction) : valeurs, erreurs et texte rejoués contre pydantic. */
-import { estDict, FlottantPy } from "@elpis/common";
+import { estDict } from "@elpis/common";
+import { FlottantPy } from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
-import { py } from "@elpis/http";
+import { py } from "@elpis/http/legacy";
 import { describe, expect, it } from "vitest";
 
 import { tronquerEntree, validerArguments } from "../src/arguments";

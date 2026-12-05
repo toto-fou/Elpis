@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it, onTestFinished } from "vitest";
 
-import { FlottantPy, pyJsonLoads } from "@elpis/common";
+import { FlottantPy, pyJsonLoads } from "@elpis/common/legacy";
 import { surchargerConfig } from "@elpis/config";
 
 import {

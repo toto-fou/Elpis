@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/test/aides.ts — client JSON-RPC brut sur un transport, famille d'outils de test. */
 import type { Dict } from "@elpis/common";
-import { py } from "@elpis/http";
+import { py } from "@elpis/http/legacy";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 

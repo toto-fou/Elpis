@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/git/routes.ts — `/api/git/connectors*` : comptes git du compte et leur portée (tout l'hôte, une organisation ou un dépôt), jeton en écriture seule dans le coffre « Secrets », test et dépôts côté serveur sous garde SSRF (shared_infra/git/routes.py). */
-import { HttpError, urlsplit, safeSlice, copieDict } from "@elpis/common";
+import { HttpError, urlsplit, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsAnalyseUrlGit,
@@ -321,7 +321,7 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
         if (!apiBase) return { ok: false, error: "no_api", repos: [] };
         if (motif) return { ok: false, error: `blocked: ${motif}`, repos: [] };
         const jeton = await jetonDuConnecteur(base, ligne, contexteUtilisateur(acteur(req, uid)));
-        const res = copieDict(await prov.listRepos(http, apiBase, jeton, ligne.username || ""));
+        const res: Dict = { ...(await prov.listRepos(http, apiBase, jeton, ligne.username || "")) };
         poserSiAbsent(res, "host", ligne.host);
         poserSiAbsent(res, "repos", []);
         res["repos"] = depotsCouverts(res["repos"], ligne);
@@ -344,7 +344,7 @@ export function creerFamilleGit(dep: DependancesGit): Famille {
         if (!apiBase) return { ok: false, error: "no_api" };
         if (motif) return { ok: false, error: `blocked: ${motif}` };
         const jeton = await jetonDuConnecteur(base, ligne, contexteUtilisateur(acteur(req, uid)));
-        const res = copieDict(await prov.testConnection(http, apiBase, jeton, ligne.username || ""));
+        const res: Dict = { ...(await prov.testConnection(http, apiBase, jeton, ligne.username || "")) };
         poserSiAbsent(res, "host", ligne.host);
         poserSiAbsent(res, "api_base", apiBase);
         if (res["ok"] !== true) {

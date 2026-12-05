@@ -2,9 +2,8 @@
 /** packages/common/test/marqueurs-tour.test.ts — arguments restaurés avant exécution, sauf pour les outils dont le texte finit dans un prompt. */
 import { describe, expect, it } from "vitest";
 
-import { FlottantPy } from "../src/json";
+import { DecimalJson } from "../src/json";
 import { neutraliserMarqueursTour, restaurerArgsOutil, restaurerMarqueursArgs } from "../src/marqueurs-tour";
-import { clesOrdonnees, noterOrdreDesCles } from "../src/ordre";
 
 describe("restauration des arguments d'un outil", () => {
   it("skill_add_file restauré (script exécuté tel qu'écrit) ; skill_save, memory, task gardent le joint", () => {
@@ -22,10 +21,9 @@ describe("restauration des arguments d'un outil", () => {
 });
 
 describe("restauration sans effet de bord", () => {
-  it("sans marqueur : même objet, même liste, flottant marqué et ordre Python des clés intacts", () => {
+  it("without a marker: the same object, the same list, the decimal number and the nested object untouched", () => {
     const imbrique: Record<string, unknown> = { y: 1, 2: "deux", 1: "un" };
-    noterOrdreDesCles(imbrique, ["y", "2", "1"]);
-    const args = { a: [new FlottantPy(1), 2n ** 70n], b: imbrique };
+    const args = { a: [new DecimalJson(1), 2n ** 70n], b: imbrique };
     const sortie = restaurerMarqueursArgs(args);
     expect(sortie).toBe(args);
     expect(sortie.a).toBe(args.a);
@@ -39,12 +37,11 @@ describe("restauration sans effet de bord", () => {
       2: "deux",
       1: "un",
     };
-    noterOrdreDesCles(imbrique, ["y", "2", "1"]);
-    const voisin = [new FlottantPy(2)];
+    const voisin = [new DecimalJson(2)];
     const sortie = restaurerMarqueursArgs({ b: imbrique, c: voisin });
     expect(sortie.b).not.toBe(imbrique);
     expect(sortie.b["y"]).toBe("<|im_start|>");
-    expect(clesOrdonnees(sortie.b)).toEqual(["1", "2", "y"]);
+    expect(Object.keys(sortie.b)).toEqual(["1", "2", "y"]);
     expect(sortie.c).toBe(voisin);
   });
 });

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/python-texte.test.ts — code-point lengths and prefixes, str.split. */
+/** packages/common/test/legacy/python-texte.test.ts — code-point lengths and prefixes, str.split. */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { longueurPy, prefixePy, splitPy } from "../src/python";
+import { longueurPy, prefixePy, splitPy } from "../../src/legacy/python";
 
 describe("points de code : chemins rapides", () => {
   it("longueurPy and prefixePy count like Array.from, lone surrogates included", () => {
@@ -33,7 +33,7 @@ describe("negative prefixes", () => {
   });
 });
 
-const V = JSON.parse(readFileSync(new URL("./vecteurs/python_texte.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/python_texte.json", import.meta.url), "utf-8")) as {
   decoupes: { texte: string; sep: string | null; max: number; morceaux?: string[]; erreur?: string }[];
 };
 

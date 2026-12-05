@@ -6,7 +6,8 @@
   "license": "MIT",
   "description": "HTTP base shared by the core and the tool host: Fastify app (errors, router, HEAD, WebSocket), bodies and forms, validation, replies, DNS pinning, process log",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./legacy": "./src/legacy/index.ts"
   },
   "dependencies": {
     "@elpis/common": "*",

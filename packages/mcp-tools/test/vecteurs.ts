@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/vecteurs.ts — lecture des vecteurs Python : `{"$f": repr}` → FlottantPy, `{"$i": texte}` → bigint. */
+/** packages/mcp-tools/test/vecteurs.ts — reading the Python vectors: `{"$f": repr}` → DecimalJson, `{"$i": text}` → bigint. */
 import { readFileSync } from "node:fs";
 
-import { FlottantPy, parseJsonLongInts } from "@elpis/common";
+import { DecimalJson, parseJsonLongInts } from "@elpis/common";
 
 export function detaguer(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(detaguer);
@@ -10,16 +10,16 @@ export function detaguer(v: unknown): unknown {
     const o = v as Record<string, unknown>;
     const cles = Object.keys(o);
     if (cles.length === 1 && cles[0] === "$f")
-      return new FlottantPy(Number(String(o["$f"]).replace("inf", "Infinity")));
+      return new DecimalJson(Number(String(o["$f"]).replace("inf", "Infinity")));
     if (cles.length === 1 && cles[0] === "$i") return BigInt(String(o["$i"]));
     return Object.fromEntries(cles.map((k) => [k, detaguer(o[k])]));
   }
   return v;
 }
 
-/** Valeur TS comparable au vecteur : FlottantPy et bigint retagués. */
+/** A TS value comparable with the vector: DecimalJson and bigint tagged again. */
 export function taguer(v: unknown): unknown {
-  if (v instanceof FlottantPy) return { $f: v.valeur };
+  if (v instanceof DecimalJson) return { $f: v.valeur };
   if (typeof v === "bigint") return { $i: v.toString() };
   if (Array.isArray(v)) return v.map(taguer);
   if (v !== null && typeof v === "object")

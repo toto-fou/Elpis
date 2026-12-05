@@ -2,7 +2,7 @@
 /** packages/mcp-tools/test/familles-test.ts — équivalents TS minimaux des familles Python todo et memory : définitions des goldens, signatures pydantic, traitements non portés. */
 import { readFileSync } from "node:fs";
 
-import { py } from "@elpis/http";
+import { py } from "@elpis/http/legacy";
 
 import type { Signature } from "../src/arguments";
 import { outilDuGolden } from "../src/goldens";

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/mimetypes.ts — `mimetypes` de CPython 3.13 : tables par défaut, fichiers `mime.types` du système lus comme `init()`, `guess_type`. */
+/** packages/common/src/mimetypes.ts — the content type of a file by its name: CPython 3.13's default tables, then the system's `mime.types` files. */
 import { readFileSync, statSync } from "node:fs";
 
 import { bestEffort, isErrno } from "./errors";
-import { lowerPy, splitPy } from "./python";
-import { urlparse } from "./url";
 
 // Tables de mimetypes (CPython 3.13.5)
 const SUFFIXES = new Map(Object.entries({ ".svgz": ".svg.gz", ".tgz": ".tar.gz", ".taz": ".tar.gz", ".tz": ".tar.gz", ".tbz2": ".tar.bz2", ".txz": ".tar.xz" })); // prettier-ignore
@@ -25,6 +23,9 @@ const FICHIERS_CONNUS: readonly string[] = [
   "/usr/local/etc/mime.types",
 ];
 
+/** White space between the words of a `mime.types` line. */
+const BLANCS = /\p{White_Space}+/u;
+
 /** `posixpath.splitext` : les points de tête du nom ne comptent pas. */
 function splitext(p: string): [string, string] {
   const barre = p.lastIndexOf("/");
@@ -43,7 +44,7 @@ export class TypesMime {
   /** `readfp` : `type ext…` par ligne (sauts de ligne universels), `#` ouvre un commentaire ; une extension connue change de type. */
   lire(contenu: string, strict = true): void {
     for (const ligne of contenu.split(/\r\n|\r|\n/u)) {
-      const mots = splitPy(ligne);
+      const mots = ligne.split(BLANCS).filter((m) => m !== "");
       const diese = mots.findIndex((m) => m.startsWith("#"));
       if (diese >= 0) mots.length = diese;
       const [type, ...suffixes] = mots;
@@ -52,26 +53,14 @@ export class TypesMime {
     }
   }
 
-  /** `guess_type(url, strict)` : `[type, encodage]` ; URL `data:` lue, schéma d'au moins deux lettres retiré (`urlparse`, qui lève `RangeError` comme Python `ValueError`). */
-  devinerType(url: string, strict = true): [string | null, string | null] {
-    const p = urlparse(url);
-    if (p.scheme.length <= 1) return this.typeDeFichier(url, strict);
-    if (p.scheme !== "data") return this.typeDeFichier(p.path, strict);
-    const virgule = p.path.indexOf(",");
-    if (virgule < 0) return [null, null];
-    const pv = p.path.indexOf(";");
-    const type = p.path.slice(0, pv >= 0 && pv < virgule ? pv : virgule);
-    return [type.includes("=") || !type.includes("/") ? "text/plain" : type, null];
-  }
-
   /** Type and encoding of a file by its name alone (no URL parsing). */
   typeDeFichier(chemin: string, strict: boolean): [string | null, string | null] {
     let [base, ext] = splitext(chemin);
-    for (let s = SUFFIXES.get(lowerPy(ext)); s !== undefined; s = SUFFIXES.get(lowerPy(ext)))
+    for (let s = SUFFIXES.get(ext.toLowerCase()); s !== undefined; s = SUFFIXES.get(ext.toLowerCase()))
       [base, ext] = splitext(base + s);
     const encodage = ENCODAGES.get(ext) ?? null;
     if (encodage !== null) [, ext] = splitext(base);
-    ext = lowerPy(ext);
+    ext = ext.toLowerCase();
     const type = this.strict.get(ext) ?? (strict ? undefined : this.courants.get(ext));
     return [type ?? null, encodage];
   }
@@ -96,11 +85,6 @@ function tableDuSysteme(): TypesMime {
     for (const f of FICHIERS_CONNUS) if (estFichier(f)) systeme.lire(readFileSync(f, "utf-8"));
   }
   return systeme;
-}
-
-/** `mimetypes.guess_type` : base du process, fichiers connus lus au premier appel comme `init()`. */
-export function guessTypePy(url: string, strict = true): [string | null, string | null] {
-  return tableDuSysteme().devinerType(url, strict);
 }
 
 /** Content type of a file served or uploaded, by its name: the type of its extension in the table of the process (strict), `null` when unknown. */

@@ -2,9 +2,9 @@
 /** packages/bureau/src/session.ts — bureau (computer-use) : propriété des trames, observations et ids stables, résolution d'éléments, cible active par compte. */
 import { mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 
+import { estDict } from "@elpis/common";
 import {
   ErreurPython,
-  estDict,
   exigerDict,
   floatPy,
   FlottantPy,
@@ -22,7 +22,7 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { journal } from "@elpis/http";

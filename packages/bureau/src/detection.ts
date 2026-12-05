@@ -3,12 +3,12 @@
 import { statSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { estDict } from "@elpis/common";
 import {
   arrondiEntierPy,
   arrondiPy,
   BLANC_PY,
   ErreurPython,
-  estDict,
   exigerDict,
   floatPy,
   FlottantPy,
@@ -27,7 +27,7 @@ import {
   stripPy,
   strPy,
   veritePy,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 import { promptFolders, promptSource, racineDepot } from "@elpis/config";
 import { journal } from "@elpis/http";

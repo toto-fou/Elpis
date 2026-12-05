@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 import { config, invalidateConfigCache, reloadDesktopConfigFromDisk, surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";

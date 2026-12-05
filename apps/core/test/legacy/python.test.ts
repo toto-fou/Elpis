@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/python.test.ts — aides texte et dict du moteur : Unicode de Python 3.13 vérifié point de code par point de code (vecteurs Python). */
+/** apps/core/test/legacy/python.test.ts — aides texte et dict du moteur : Unicode de Python 3.13 vérifié point de code par point de code (vecteurs Python). */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DecimalJson, estDict } from "@elpis/common";
 import {
-  DecimalJson,
-  estDict,
   longueurPy,
   lowerPy,
   lstripPy,
@@ -15,7 +14,7 @@ import {
   ErreurPython,
   intPy,
   floatPy,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 
 type Attendu = { valeur: unknown } | { erreur: string };
 
@@ -38,7 +37,7 @@ interface Vecteurs {
 }
 
 const v = JSON.parse(
-  readFileSync(new URL("./vecteurs/unicode-python.json", import.meta.url), "utf-8"),
+  readFileSync(new URL("../vecteurs/unicode-python.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
 
 /** Runs `f` and compares its result, or the `type` of the `ErreurPython` it throws, with the recorded row. */

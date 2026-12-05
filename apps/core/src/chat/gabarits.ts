@@ -30,14 +30,14 @@ export interface Gabarit {
 }
 
 /** A template as the request body gives it (the route contract checks the types). */
-export interface GabaritRecu {
+interface PostedTemplate {
   readonly name: string;
   readonly content: string;
   readonly title?: string | undefined;
 }
 
 /** `normalize` : champs reçus du client → valeurs validées, ErreurGabarit (400) sinon. */
-export function normaliser(data: GabaritRecu): Gabarit {
+export function normaliser(data: PostedTemplate): Gabarit {
   let name = data.name.trim().toLowerCase();
   if (name.startsWith("/")) name = name.slice(1);
   if (!NOM.test(name))
@@ -64,7 +64,7 @@ function doublon(name: string): ErreurGabarit {
 export async function createTemplate(
   base: Base,
   uid: number,
-  data: GabaritRecu,
+  data: PostedTemplate,
 ): Promise<Record<string, unknown>> {
   const t = normaliser(data);
   const quand = maintenant();
@@ -93,7 +93,7 @@ export async function updateTemplate(
   base: Base,
   uid: number,
   templateId: number,
-  data: GabaritRecu,
+  data: PostedTemplate,
 ): Promise<Ligne | null> {
   const t = normaliser(data);
   const quand = maintenant();

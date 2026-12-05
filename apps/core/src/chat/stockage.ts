@@ -462,12 +462,12 @@ export async function enforceRecentChatsCap(base: Base, uid: number): Promise<vo
 }
 
 /** A chat title as stored: trimmed, 60 characters at most. */
-function titreBorne(title: string): string {
+function storedTitle(title: string): string {
   return safeSlice(title.trim(), 0, 60);
 }
 
 export async function renameChat(x: Executeur, uid: number, chatId: string, title: string): Promise<boolean> {
-  const titre = titreBorne(title);
+  const titre = storedTitle(title);
   if (!titre) return false;
   const r = await x.run("UPDATE chats SET title=?, updated_at=? WHERE id=? AND user_id=?", [
     titre,
@@ -486,11 +486,11 @@ export async function setTitleIfDefault(
   title: string,
   provisoire = "",
 ): Promise<boolean> {
-  const titre = titreBorne(title);
+  const titre = storedTitle(title);
   if (!titre || titre === TITRE_PAR_DEFAUT) return false;
   const r = await x.run(
     "UPDATE chats SET title=? WHERE id=? AND user_id=? AND (title='' OR title='Nouveau chat' OR title=?)",
-    [titre, chatId, uid, titreBorne(provisoire) || TITRE_PAR_DEFAUT],
+    [titre, chatId, uid, storedTitle(provisoire) || TITRE_PAR_DEFAUT],
   );
   return r.changes > 0;
 }

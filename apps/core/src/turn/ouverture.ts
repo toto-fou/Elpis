@@ -70,9 +70,9 @@ export async function ouvrirTour(
     (await accesPerimeDe(dep.acces ?? {}, await ligneAcces(dep.base, uid), Date.now() / 1000))
   )
     throw new HttpError(403, "account_recheck");
-  const corps = parseTurnBody(data);
-  const chatId = await admettreTour(dep, uid, corps);
-  const [plan, res, base] = await prepareTurn({ base: dep.base }, corps, uid, chatId, reveil);
+  const turnBody = parseTurnBody(data);
+  const chatId = await admettreTour(dep, uid, turnBody);
+  const [plan, res, base] = await prepareTurn({ base: dep.base }, turnBody, uid, chatId, reveil);
   try {
     const passation: boolean[] = [];
     const jeton = await acquireGenPresence(uid, plan.chatId, passation);

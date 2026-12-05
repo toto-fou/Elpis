@@ -138,7 +138,7 @@ export const AGENTS: ReadonlyMap<string, AgentSpec> = new Map([
 ]);
 
 /** A text field of a posted agent entry, `""` when it is not text. */
-function texteDe(v: unknown): string {
+function textOf(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
@@ -190,7 +190,7 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
       );
     vus.add(name);
     const surcharge = AGENTS.has(name);
-    const prompt = texteDe(e["prompt"]).trim();
+    const prompt = textOf(e["prompt"]).trim();
     if (!prompt && !surcharge)
       throw new CustomAgentsError(
         `agent ${i} (${name}) : prompt système requis.`,
@@ -236,7 +236,7 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
       );
     const mcpIds: string[] = [];
     for (const s of mcpBrut as unknown[]) {
-      const sid = texteDe(s).trim();
+      const sid = textOf(s).trim();
       if (!sid || sid.length > 64) {
         log.warn(
           `[task_tool] agent « ${name} » : id de serveur MCP invalide ${typeof s === "string" ? `« ${s} »` : `(${typeof s})`} ignoré`,

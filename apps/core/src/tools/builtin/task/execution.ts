@@ -117,8 +117,8 @@ async function boucler(r: RunEnfant, signal: AbortSignal): Promise<void> {
     r.statut = "error";
   } else if (m["tool_limit_reached"]) {
     r.etat = "incomplete";
-    const raison = m["tool_limit_stop_reason"];
-    r.stopReason = typeof raison === "string" && raison !== "" ? raison : "steps";
+    const stopReasonText = m["tool_limit_stop_reason"];
+    r.stopReason = typeof stopReasonText === "string" && stopReasonText !== "" ? stopReasonText : "steps";
     r.statut =
       r.stopReason === "steps" || r.stopReason === "hard"
         ? "budget_exhausted"

@@ -157,16 +157,16 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
 const SEPARATEUR_JSON = new RegExp(`(?:${B}|;)*`, "uy");
 
 /** End of the object or array that opens at `debut` (one past its closing bracket, strings skipped), or `null` when it never closes. */
-function finDeValeur(texte: string, debut: number): number | null {
-  let profondeur = 0;
+function valueEnd(texte: string, debut: number): number | null {
+  let depth = 0;
   for (let i = debut; i < texte.length; i++) {
     const c = texte[i];
     if (c === '"') {
       for (i++; i < texte.length && texte[i] !== '"'; i++) if (texte[i] === "\\") i++;
-    } else if (c === "{" || c === "[") profondeur++;
+    } else if (c === "{" || c === "[") depth++;
     else if (c === "}" || c === "]") {
-      profondeur--;
-      if (profondeur === 0) return i + 1;
+      depth--;
+      if (depth === 0) return i + 1;
     }
   }
   return null;
@@ -183,7 +183,7 @@ function lireJsonEntier(text: string): { appels: AppelTexte[]; debutRate: boolea
     pos = SEPARATEUR_JSON.lastIndex;
     if (pos >= nu.length) return { appels, debutRate: false };
     if (nu[pos] !== "{" && nu[pos] !== "[") return { appels: [], debutRate: false };
-    const fin = finDeValeur(nu, pos);
+    const fin = valueEnd(nu, pos);
     const obj = fin === null ? undefined : jsonOrUndefined(nu.slice(pos, fin));
     if (fin === null || obj === undefined)
       return { appels: [], debutRate: DEBUT_APPEL_JSON.test(safeSlice(nu.slice(pos), 0, 40)) };

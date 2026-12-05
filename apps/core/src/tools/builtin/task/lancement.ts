@@ -122,7 +122,7 @@ function refusBudget(t: TourTaches, d: Demande, raison: string): Promise<string>
 }
 
 /** Calls the resumed agent had made, as its stored record counts them; 0 for a new agent. */
-function appelsRepris(resumed: Dict | null): number {
+function resumedCallCount(resumed: Dict | null): number {
   const n = resumed?.["tool_calls_total"];
   return typeof n === "number" && Number.isFinite(n) ? Math.trunc(n) : 0;
 }
@@ -163,7 +163,7 @@ function cadrer(t: TourTaches, d: Demande, s: AgentSpec, lus: TaskArguments, res
     echeanceDureMs,
     echeanceSoupleMs: echeanceDureMs - reserveS * 1000,
     travailS: dureeMax - reserveS,
-    appelsAvant: appelsRepris(resumed),
+    appelsAvant: resumedCallCount(resumed),
     signalTour,
     tourAnnule: d.fond ? null : o.isCancelled,
     compte: { username: o.username, userId: o.userId ?? null, chatId: o.chatId, signal: signalTour },

@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/turn-body-schema.ts — the request body of a chat turn (MESSAGE): flags, chat id and message list refused when malformed, the engine choice read with a traced fallback, lists and options handed to their own readers. */
-import { estDict, HttpError, integerFromText, trimWhiteSpace } from "@elpis/common";
+import { estDict, HttpError, integerFromText, trimWhiteSpace, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
-
-import { journal } from "../journal";
-
-const log = journal("uvicorn.error");
 
 /** A switch of the turn: a JSON boolean, absent or null meaning off. */
 const flag = (name: string) =>
@@ -21,7 +17,7 @@ const looseList = z
   .optional()
   .transform((v): unknown[] => (Array.isArray(v) ? v : []));
 
-/** The connector the turn asks for: a safe integer or integer text; null, false, "", 0 and "0" ask for none; any other form gives the default engine, traced. */
+/** The connector the turn asks for: a safe integer or integer text; null, false, "", 0 and "0" ask for none; any other form gives the default engine, traced once a minute per form. */
 function connectorIdOf(v: unknown): number | null {
   if (v === null || v === undefined || v === false || v === "") return null;
   const n =
@@ -33,13 +29,13 @@ function connectorIdOf(v: unknown): number | null {
         ? integerFromText(v)
         : undefined;
   if (n === undefined) {
-    log.warn(`[chat.connector] connector_id illisible (${typeof v}) : moteur par défaut`);
+    warnThrottled(`[chat.connector] connector_id unreadable (${typeof v}): default engine`, "default used");
     return null;
   }
   return n === 0 ? null : n;
 }
 
-export const turnBodySchema = z.object({
+const turnBodySchema = z.object({
   chat_id: z
     .string({ error: "chat_id doit être un texte" })
     .nullish()

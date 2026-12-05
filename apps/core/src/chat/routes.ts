@@ -42,8 +42,8 @@ async function streamer(dep: DependancesChat, req: FastifyRequest, rep: FastifyR
   const uid = utilisateur(req);
   const data = corpsDuTour(req);
   if (data["image_gen"] !== null && data["image_gen"] !== undefined) {
-    const corps = parseTurnBody(data);
-    return imageTurn(dep, rep, corps, uid, await admettreTour(dep, uid, corps), (surPerte) =>
+    const turnBody = parseTurnBody(data);
+    return imageTurn(dep, rep, turnBody, uid, await admettreTour(dep, uid, turnBody), (surPerte) =>
       surveillerSession(dep, uid, req, surPerte),
     );
   }

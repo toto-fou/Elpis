@@ -32,8 +32,8 @@ export const nomDe = (v: unknown): string => (typeof v === "string" ? v.trim().t
 
 /** Description sur UNE ligne (blancs repliés), bornée ; ce qui n'est pas du texte vaut "". */
 export function normDesc(raw: unknown): string {
-  const mots = typeof raw === "string" ? raw.split(/\p{White_Space}+/u).filter((m) => m !== "") : [];
-  return safeSlice(mots.join(" "), 0, CUSTOM_DESC_MAX);
+  const words = typeof raw === "string" ? raw.split(/\p{White_Space}+/u).filter((m) => m !== "") : [];
+  return safeSlice(words.join(" "), 0, CUSTOM_DESC_MAX);
 }
 
 /** Nom libre dérivé d'un nom devenu réservé. */

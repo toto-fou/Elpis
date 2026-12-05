@@ -52,13 +52,13 @@ export function strictItemSchema(schema: Dict): void {
 }
 
 /** A text field of an item, `""` when it is not text. */
-function texte(v: unknown): string {
+function textOf(v: unknown): string {
   return typeof v === "string" ? v : "";
 }
 
 /** `_norm_text` : NFC, repli de casse, blancs réduits à un espace, ponctuation finale ` .;:` retirée ; ce qui n'est pas du texte vaut "". */
 export function normText(s: unknown): string {
-  const t = casefoldPy(texte(s).normalize("NFC")).replace(SUITES_DE_BLANCS, " ");
+  const t = casefoldPy(textOf(s).normalize("NFC")).replace(SUITES_DE_BLANCS, " ");
   return trimEndChars(t.trim(), " .;:");
 }
 
@@ -72,7 +72,7 @@ export function similar(a: unknown, b: unknown): boolean {
 
 /** `_norm_status` : statut canonique (synonymes tolérés), `null` si absent ou inconnu. */
 export function normStatus(s: unknown): string | null {
-  const t = texte(s).trim().toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
+  const t = textOf(s).trim().toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
   if (!t) return null;
   if (VALID_STATUS.includes(t)) return t;
   return STATUS_SYNONYMS.get(t.replaceAll("_", "")) ?? STATUS_SYNONYMS.get(t) ?? null;
@@ -88,7 +88,7 @@ interface Brute {
 function brute(it: unknown): Brute | null {
   const d: unknown = typeof it === "string" ? { content: it } : it;
   if (!estDict(d)) return null;
-  const content = texte(d["content"]).trim();
+  const content = textOf(d["content"]).trim();
   if (!content) return null;
   return {
     content: safeSlice(content, 0, MAX_CONTENT_CHARS),
@@ -120,7 +120,7 @@ export function normalize(
     let status = normStatus(it.status);
     if (status === null) {
       const herite = normStatus(correspondance?.["status"]) ?? "pending";
-      const donne = texte(it.status).trim();
+      const donne = textOf(it.status).trim();
       const pourquoi = donne ? `unknown status '${donne}'` : "no status";
       notes.push(`Item ${i + 1}: ${pourquoi} — kept [${herite}]. Always send the status of every item.`);
       status = herite;
@@ -145,5 +145,5 @@ export function coerce(items: readonly unknown[] | null | undefined): TodoNormal
 
 /** `_signature` : couples (libellé normalisé, statut) des tâches dict, pour détecter une liste inchangée. */
 export function signature(todos: readonly unknown[]): [string, string][] {
-  return todos.filter(estDict).map((t): [string, string] => [normText(t["content"]), texte(t["status"])]);
+  return todos.filter(estDict).map((t): [string, string] => [normText(t["content"]), textOf(t["status"])]);
 }

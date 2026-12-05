@@ -271,25 +271,15 @@ class TransportSessionSse implements Transport {
   }
 }
 
-/** A message body read as UTF-8 JSON (a leading byte order mark dropped): its value and text, or what is wrong with it. */
-function decodeBody(
-  bytes: Uint8Array,
-):
-  | { readonly ok: true; readonly value: unknown; readonly text: string }
-  | { readonly ok: false; readonly problem: "encoding" | "syntax" } {
-  let text: string;
+/** A message body read as UTF-8 JSON (a leading byte order mark dropped): its value and text, or `null` when it is not UTF-8 JSON. */
+function decodeBody(bytes: Uint8Array): { readonly value: unknown; readonly text: string } | null {
   try {
-    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-  } catch (e) {
-    if (!(e instanceof TypeError)) throw e;
-    return { ok: false, problem: "encoding" };
-  }
-  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
     const value: unknown = JSON.parse(text);
-    return { ok: true, value, text };
+    return { value, text };
   } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    return { ok: false, problem: "syntax" };
+    if (!(e instanceof TypeError || e instanceof SyntaxError)) throw e;
+    return null;
   }
 }
 
@@ -519,13 +509,8 @@ export class ServiceMcpHttp {
       return null;
     }
     const body = decodeBody(octets);
-    if (!body.ok) {
-      if (body.problem === "syntax") erreurTransport(res, 400, "Parse error", { code: -32700, session });
-      else
-        erreurTransport(res, 500, "Error handling POST request: the body is not valid UTF-8", {
-          code: -32603,
-          session,
-        });
+    if (body === null) {
+      erreurTransport(res, 400, "Parse error", { code: -32700, session });
       return null;
     }
     const message = withArgumentForms(body.value, body.text);
@@ -784,7 +769,7 @@ export class ServiceMcpHttp {
       bytes = null;
     }
     const body = bytes === null ? null : decodeBody(bytes);
-    const message = body?.ok === true ? withArgumentForms(body.value, body.text) : null;
+    const message = body === null ? null : withArgumentForms(body.value, body.text);
     if (!estMessageJsonRpc(message)) {
       texte(res, 400, "Could not parse message");
       transport.erreurInterne();

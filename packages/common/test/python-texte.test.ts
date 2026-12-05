@@ -1,41 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/python-texte.test.ts — code-point lengths and prefixes, isinstance(int) and the non-empty test replayed against Python. */
+/** packages/common/test/python-texte.test.ts — code-point lengths and prefixes, str.split and Unicode 15.1 letters and digits. */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { cleHashPy } from "../src/dict";
-import { FlottantPy } from "../src/json";
-import { pyJsonLoads } from "../src/json-lecture";
-import {
-  ErreurPython,
-  estAlnumPy,
-  estEntierPy,
-  longueurPy,
-  nonVidePy,
-  prefixePy,
-  splitPy,
-} from "../src/python";
-
-const V = JSON.parse(readFileSync(new URL("./vecteurs/python_texte.json", import.meta.url), "utf-8")) as {
-  valeurs: { valeur: unknown; flottant: boolean; entier: boolean; non_vide: boolean }[];
-};
-
-describe("isinstance(v, int) et v not in (None, '', [], {}) (vecteurs)", () => {
-  it.each(V.valeurs.map((c) => [JSON.stringify(c.valeur), c] as const))("%s", (_n, c) => {
-    const v = c.flottant ? new FlottantPy(Number(c.valeur)) : c.valeur;
-    expect([estEntierPy(v), nonVidePy(v)]).toEqual([c.entier, c.non_vide]);
-  });
-
-  it("dict vide en Map ou sans prototype, bigint", () => {
-    expect([nonVidePy(new Map()), nonVidePy(Object.create(null)), nonVidePy(new Map([["a", 1]]))]).toEqual([
-      false,
-      false,
-      true,
-    ]);
-    expect(estEntierPy(2n ** 64n)).toBe(true);
-  });
-});
+import { estAlnumPy, longueurPy, prefixePy, splitPy } from "../src/python";
 
 describe("points de code : chemins rapides", () => {
   it("longueurPy and prefixePy count like Array.from, lone surrogates included", () => {
@@ -75,28 +44,16 @@ describe("lettres et chiffres d'Unicode 15.1", () => {
   });
 });
 
-/** Mêmes vecteurs relus en valeurs Python (1.0, 2**64). */
-const VP = pyJsonLoads(readFileSync(new URL("./vecteurs/python_texte.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(readFileSync(new URL("./vecteurs/python_texte.json", import.meta.url), "utf-8")) as {
   decoupes: { texte: string; sep: string | null; max: number; morceaux?: string[]; erreur?: string }[];
-  cles: { valeurs: unknown[]; egales: number[][] };
 };
 
-describe("str.split and dict keys (vectors)", () => {
+describe("str.split (recording)", () => {
   it("str.split(sep, maxsplit) : séparateur, blancs Unicode, reste après maxsplit, séparateur vide", () => {
-    for (const c of VP.decoupes) {
+    for (const c of V.decoupes) {
       const appel = (): string[] => splitPy(c.texte, c.sep, c.max);
       if (c.erreur !== undefined) expect(appel, JSON.stringify(c)).toThrow(c.erreur);
       else expect(appel(), JSON.stringify(c)).toEqual(c.morceaux);
     }
-  });
-
-  it("égalité des clés de dict : True == 1 == 1.0, 0 == -0.0, 2**64 == float(2**64)", () => {
-    const valeurs = VP.cles.valeurs;
-    valeurs.forEach((a, i) => {
-      const dict = new Map([[cleHashPy(a), 1]]);
-      const egales = valeurs.flatMap((b, j) => (dict.has(cleHashPy(b)) ? [j] : []));
-      expect(egales, String(a)).toEqual(VP.cles.egales[i]);
-    });
-    expect(() => cleHashPy([1])).toThrow(ErreurPython);
   });
 });

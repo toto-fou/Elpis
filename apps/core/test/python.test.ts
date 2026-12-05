@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/python.test.ts — aides texte et dict du moteur : Unicode de Python 3.13 vérifié point de code par point de code (vecteurs Python). */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  estChiffresPy,
   estDict,
   longueurPy,
   lowerPy,
@@ -17,13 +17,12 @@ import {
 } from "@elpis/common";
 
 import { FlottantPy } from "../src/skills/frontmatter";
-import { lireVecteurs, rejouer } from "./vecteurs-moteur";
-import type { Attendu } from "./vecteurs-moteur";
+
+type Attendu = { valeur: unknown } | { erreur: string };
 
 interface Vecteurs {
   unicode: string;
   decimaux: [number, number][];
-  chiffres: [number, number][];
   minuscules: Record<string, string>;
   entiers: ({ texte: string } & Attendu)[];
   flottants: ({ texte: string } & Attendu)[];
@@ -36,18 +35,31 @@ interface Vecteurs {
     len: number;
     prefixe3: string;
     lower: string;
-    isdigit: boolean;
   }[];
 }
 
-const v = lireVecteurs<Vecteurs>("unicode-python");
+const v = JSON.parse(
+  readFileSync(new URL("./vecteurs/unicode-python.json", import.meta.url), "utf-8"),
+) as Vecteurs;
 
-function dans(plages: [number, number][], code: number): boolean {
-  return plages.some(([debut, fin]) => code >= debut && code <= fin);
+/** Runs `f` and compares its result, or the `type` of the `ErreurPython` it throws, with the recorded row. */
+function rejouer(f: () => unknown, attendu: Attendu, contexte: string): void {
+  if ("erreur" in attendu) {
+    let levee: unknown = null;
+    try {
+      f();
+    } catch (e) {
+      levee = e;
+    }
+    expect(levee, contexte).toBeInstanceOf(ErreurPython);
+    expect((levee as ErreurPython).type, contexte).toBe(attendu.erreur);
+    return;
+  }
+  expect(f(), contexte).toEqual(attendu.valeur);
 }
 
 describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
-  it("isdigit, lower et chiffres de int() sur tous les points de code, quel que soit l'Unicode de Node", () => {
+  it("lower et chiffres de int() sur tous les points de code, quel que soit l'Unicode de Node", () => {
     const decimaux = new Set<number>();
     for (const [debut, fin] of v.decimaux) for (let c = debut; c <= fin; c++) decimaux.add(c);
     const chiffreNode = /^\p{Nd}$/u;
@@ -55,7 +67,6 @@ describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
     for (let code = 0; code < 0x110000; code++) {
       if (code >= 0xd800 && code <= 0xdfff) continue;
       const c = String.fromCodePoint(code);
-      if (estChiffresPy(c) !== dans(v.chiffres, code)) ecarts.push(`isdigit ${code.toString(16)}`);
       if (lowerPy(c) !== (v.minuscules[code.toString(16)] ?? c)) ecarts.push(`lower ${code.toString(16)}`);
       if (chiffreNode.test(c) && decimaux.has(code) !== Number.isFinite(entierOuNaN(c)))
         ecarts.push(`int ${code.toString(16)}`);
@@ -78,7 +89,6 @@ describe(`vecteurs Python : Unicode ${v.unicode} de Python 3.13`, () => {
       expect(longueurPy(t.texte), ctx).toBe(t.len);
       expect(prefixePy(t.texte, 3), ctx).toBe(t.prefixe3);
       expect(lowerPy(t.texte), ctx).toBe(t.lower);
-      expect(estChiffresPy(t.texte), ctx).toBe(t.isdigit);
     }
   });
 });

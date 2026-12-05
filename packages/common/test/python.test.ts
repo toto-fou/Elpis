@@ -19,11 +19,11 @@ const vecteurs = JSON.parse(
 
 const FLOTTANTS: Readonly<Record<string, number>> = { nan: Number.NaN, inf: Infinity, "-inf": -Infinity };
 
-/** `{"$flottant": "nan"}` redevient NaN (le JSON strict n'a pas de flottant non fini). */
+/** `{"nonFinite": "nan"}` redevient NaN (le JSON strict n'a pas de flottant non fini). */
 function decoder(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(decoder);
   if (v !== null && typeof v === "object") {
-    const special = (v as Record<string, unknown>)["$flottant"];
+    const special = (v as Record<string, unknown>)["nonFinite"];
     if (typeof special === "string") return FLOTTANTS[special];
     return Object.fromEntries(Object.entries(v).map(([cle, valeur]) => [cle, decoder(valeur)]));
   }

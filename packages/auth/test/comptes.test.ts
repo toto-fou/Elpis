@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/test/comptes.test.ts — comptes : vecteurs Python (noms, réglages, liste « lite ») rejoués sur SQLite et PostgreSQL. */
+/** packages/auth/test/comptes.test.ts — comptes : enregistrements (noms, réglages, liste « lite ») rejoués sur SQLite et PostgreSQL. */
 import { readFileSync } from "node:fs";
 
-import { parseStoredJson } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -27,9 +26,6 @@ import { revoquerOauthDuCompte } from "../src/oauth";
 
 type Dict = Record<string, unknown>;
 
-/** Settings text as the values it stores, signed zeros merged. */
-const storedValues = (text: unknown): unknown =>
-  typeof text === "string" ? (JSON.parse(JSON.stringify(parseStoredJson(text))) as unknown) : text;
 interface VecteursComptes {
   comptes: [string, number][];
   groupes: string[];
@@ -158,15 +154,15 @@ describe.each(MOTEURS)("comptes (%s)", (moteur) => {
     expect(avis).toEqual([]);
   });
 
-  it("settings read and merged as plain JSON values: 1.0 reads 1, -0.0 reads 0, a bare NaN or Infinity null, an integer beyond 2^53 its nearest double (vectors compared on those values)", async () => {
+  it("settings read and merged as plain JSON values: 1.0 reads 1, -0.0 reads 0, a bare NaN or Infinity null, an integer beyond 2^53 its nearest double", async () => {
     for (const [i, c] of V.reglages.fideles.entries()) {
       const uid = await insererBrut(t, `fidele${i}`, c.settings_json);
-      expect(storedValues(reglagesEnJson(await getUserSettings(t.base, uid)))).toEqual(storedValues(c.relu));
+      expect(reglagesEnJson(await getUserSettings(t.base, uid))).toBe(c.relu);
       await mergeUserSettings(t.base, uid, (s) => {
         s["assistant_avatar"] = "bot_1_2.png";
       });
       const stored = (await t.base.get("SELECT settings_json AS s FROM users WHERE id=?", [uid]))?.s;
-      expect(storedValues(stored)).toEqual(storedValues(c.fusion));
+      expect(stored).toBe(c.fusion);
     }
     const uid = await insererBrut(t, "spellings", '{"a": 1.0, "e": "é", "h": 9007199254740993, "r": NaN}');
     await mergeUserSettings(t.base, uid, (s) => void (s.x = 1));

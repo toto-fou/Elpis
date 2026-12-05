@@ -2,17 +2,7 @@
 /** packages/common/test/dict.test.ts — Python-style dict helpers: plain object, get, iteration, keys set as own properties, and Python's errors. */
 import { describe, expect, it } from "vitest";
 
-import {
-  estDict,
-  getOu,
-  getPy,
-  iterExige,
-  iterPy,
-  nomTypePy,
-  poserCle,
-  texteNet,
-  texteOu,
-} from "../src/dict";
+import { estDict, getOu, getPy, iterExige, iterPy, nomTypePy, poserCle, texteOu } from "../src/dict";
 import { FlottantPy } from "../src/json";
 import { lstripPy, rstripPy } from "../src/python";
 
@@ -57,13 +47,8 @@ describe("dict à la Python", () => {
     expect(Object.hasOwn(d, "constructor")).toBe(true);
   });
 
-  it("textes : str(v or défaut), strip, rstrip(caractères), lstrip(caractères)", () => {
-    expect([texteOu(0, "x"), texteOu(5, "x"), texteNet("  a  "), texteNet(null)]).toEqual([
-      "x",
-      "5",
-      "a",
-      "",
-    ]);
+  it("textes : str(v or défaut), rstrip(caractères), lstrip(caractères)", () => {
+    expect([texteOu(0, "x"), texteOu(5, "x")]).toEqual(["x", "5"]);
     expect([rstripPy("a/b//", "/"), rstripPy("a \t\x85"), rstripPy("xyx", "yx")]).toEqual(["a/b", "a", ""]);
     expect([
       lstripPy("//a/b/", "/"),

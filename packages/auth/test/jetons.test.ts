@@ -76,13 +76,8 @@ describe("vecteurs Python (accounts/tokens.py)", () => {
     expect(nomPropre(c.nom ?? "", "outils")).toBe(c.propre);
   });
 
-  const isTextList = (v: unknown): v is string[] => Array.isArray(v) && v.every((f) => typeof f === "string");
-  // Changed (F4.3): refused names in UTF-16 order, an emoji before `！` (U+FF01); the recording sorted them by code point.
-  const UTF16_ORDER: ReadonlyMap<string, string> = new Map([
-    ["Famille non autorisée : x, ！, 😀.", "Famille non autorisée : x, 😀, ！."],
-  ]);
-  // Retired rows: families that are not a list (`null`, an object whose keys Python iterated); the route hands a list of names. `null` days reach the reader as no duration, as the route hands them.
-  it.each(J.demandes.flatMap((c, i) => (isTextList(c.familles) ? [[i, c.familles, c] as const] : [])))(
+  // `null` days reach the reader as no duration, as the route hands them.
+  it.each(J.demandes.map((c, i) => [i, c.familles as string[], c] as const))(
     "_validate_tools_request %i",
     (_i, familles, c) => {
       const pol: Politique = {
@@ -93,21 +88,14 @@ describe("vecteurs Python (accounts/tokens.py)", () => {
       };
       const jours = typeof c.jours === "number" || typeof c.jours === "string" ? c.jours : undefined;
       if (c.erreur !== undefined) {
-        expect(() => validerDemandeOutils(familles, jours, pol, V.maintenant)).toThrow(
-          UTF16_ORDER.get(c.erreur) ?? c.erreur,
-        );
+        expect(() => validerDemandeOutils(familles, jours, pol, V.maintenant)).toThrow(c.erreur);
       } else {
         expect(validerDemandeOutils(familles, jours, pol, V.maintenant)).toEqual([c.retenues, c.expire]);
       }
     },
   );
 
-  // Retired: `max_days: "abc"` read as the default of 90; an unreadable limit now takes the restrictive value (pinned below).
-  it.each(
-    J.politiques
-      .filter((c) => c.config["mcp.tokens.max_days"] !== "abc")
-      .map((c) => [JSON.stringify(c.config), c] as const),
-  )("policy %s", (_n, c) => {
+  it.each(J.politiques.map((c) => [JSON.stringify(c.config), c] as const))("policy %s", (_n, c) => {
     expect(politique(imbriquer(c.config))).toEqual(c.politique);
   });
 

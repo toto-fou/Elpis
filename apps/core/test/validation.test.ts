@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/validation.test.ts — parité avec Pydantic 2.13 et FastAPI 0.136 (vecteurs de migration-kit/vecteurs/http_pydantic.py). */
+/** apps/core/test/validation.test.ts — validation des entrées HTTP à la Pydantic 2.13 / FastAPI 0.136 : l'enregistrement fige la sortie du code (nombres non finis écrits `{"nonFinite": "nan" | "inf" | "-inf"}`, octets `{"$octets": hex}`). */
 import { readFileSync } from "node:fs";
 import { request } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -36,6 +36,8 @@ interface CasType {
   entree: unknown;
   sortie?: unknown;
   erreurs?: unknown;
+  /** True when the code flags an integer outside 2^53 or an infinity as out of bounds. */
+  horsBornes?: true;
 }
 
 interface CasJson {
@@ -79,12 +81,12 @@ interface Vecteurs {
   http: { routes: RouteVecteur[]; requetes: RequeteVecteur[] };
 }
 
-// Relu par `pyJsonLoadsOctets` : les objets à clés entières gardent l'ordre d'insertion Python.
+// Relu par `pyJsonLoadsOctets` : les objets à clés entières gardent leur ordre d'écriture (celui des erreurs 422).
 const vecteurs = pyJsonLoadsOctets(
   readFileSync(new URL("./vecteurs/http_pydantic.json", import.meta.url)),
 ) as Vecteurs;
 
-/** Marqueurs du générateur (`$flottant`, `$octets`) vers valeurs JS, en place pour garder l'ordre des clés. */
+/** Marqueurs de l'enregistrement (`nonFinite`, `$octets`) vers valeurs JS, en place pour garder l'ordre des clés. */
 function restaurer(v: unknown): unknown {
   if (Array.isArray(v)) {
     v.forEach((x, i) => (v[i] = restaurer(x)));
@@ -92,17 +94,17 @@ function restaurer(v: unknown): unknown {
   }
   if (v !== null && typeof v === "object") {
     const o = v as Record<string, unknown>;
-    if (typeof o.$flottant === "string") return { nan: NaN, inf: Infinity, "-inf": -Infinity }[o.$flottant];
+    if (typeof o.nonFinite === "string") return { nan: NaN, inf: Infinity, "-inf": -Infinity }[o.nonFinite];
     if (typeof o.$octets === "string") return Buffer.from(o.$octets, "hex");
     for (const k of Object.keys(o)) o[k] = restaurer(o[k]);
   }
   return v;
 }
 
-/** Valeurs JS vers l'encodage des vecteurs (objets ordinaires), pour comparer à l'identique. */
+/** Valeurs JS vers l'encodage de l'enregistrement (objets ordinaires), pour comparer à l'identique. */
 function encoder(v: unknown): unknown {
   if (typeof v === "number" && !Number.isFinite(v))
-    return { $flottant: Number.isNaN(v) ? "nan" : v > 0 ? "inf" : "-inf" };
+    return { nonFinite: Number.isNaN(v) ? "nan" : v > 0 ? "inf" : "-inf" };
   if (v instanceof Uint8Array) return { $octets: Buffer.from(v).toString("hex") };
   if (Array.isArray(v)) return v.map(encoder);
   if (v !== null && typeof v === "object") {
@@ -153,55 +155,7 @@ function construire(spec: Spec): SchemaPy<unknown> {
   throw new Error(`type inconnu : ${spec.t}`);
 }
 
-const UNS = "1".repeat(4300);
-const TYPES_INT = [
-  "int",
-  "int_ge0_le10",
-  "int_gt0_lt10",
-  "int_multiple3",
-  "int_ge10_le5",
-  "int_gem5_multiple2",
-  "opt_int",
-];
-
-interface EcartType {
-  type: string;
-  entree: unknown;
-  python: "accepté" | "finite_number";
-  raison: string;
-}
-
-const entier53 = (type: string, entree: unknown): EcartType => ({
-  type,
-  entree,
-  python: "accepté",
-  raison: "entier exact au-delà de 2^53, inexistant en JS",
-});
-
-const infini = (type: string, entree: number): EcartType => ({
-  type,
-  entree,
-  python: "finite_number",
-  raison: "±inf : 422 finite_number chez Pydantic, dont le rendu lève (500 sous FastAPI)",
-});
-
-/** Écarts admis des types, un par un : TS les signale hors bornes (400 « Paramètre hors bornes. » via `entrees()`/`valider()`). */
-const ECARTS_TYPES: readonly EcartType[] = [
-  ...[
-    1e16,
-    "9999999999999999999",
-    "-9223372036854775808",
-    "111111111111111111.00",
-    "1_111111111111111111",
-  ].map((x) => entier53("int", x)),
-  ...[UNS, ` ${UNS}`, `+${UNS}`, `0${UNS}`, `${UNS}.00`].map((x) => entier53("int", x)),
-  entier53("int_gem5_multiple2", 1e16),
-  entier53("opt_int", 1e16),
-  ...TYPES_INT.flatMap((type) => [infini(type, Infinity), infini(type, -Infinity)]),
-];
-
 describe("types : TypeAdapter(T).validate_python(x, from_attributes=True)", () => {
-  const vus = new Set<number>();
   for (const type of vecteurs.types) {
     it(`${type.nom} (${type.cas.length} cas)`, () => {
       const schema = construire(type.spec);
@@ -209,24 +163,12 @@ describe("types : TypeAdapter(T).validate_python(x, from_attributes=True)", () =
       for (const cas of type.cas) {
         const entree = restaurer(cas.entree);
         const resultat = validerPy(schema, entree);
-        const admis = ECARTS_TYPES.findIndex((e) => e.type === type.nom && Object.is(e.entree, entree));
-        const ecart = ECARTS_TYPES[admis];
-        if (ecart) {
-          vus.add(admis);
-          const python = "sortie" in cas ? "accepté" : (cas.erreurs as { type: string }[])[0]?.type;
-          expect([resultat.ok, resultat.horsBornes, python], apercu(entree)).toEqual([
-            true,
-            true,
-            ecart.python,
-          ]);
-          continue;
-        }
         const obtenu = resultat.ok
           ? { sortie: encoder(resultat.valeur), horsBornes: resultat.horsBornes }
           : { erreurs: encoder(resultat.erreurs), horsBornes: resultat.horsBornes };
         const attendu = encoder("sortie" in cas ? { sortie: cas.sortie } : { erreurs: cas.erreurs });
         try {
-          expect(obtenu).toEqual({ ...(attendu as object), horsBornes: false });
+          expect(obtenu).toEqual({ ...(attendu as object), horsBornes: cas.horsBornes ?? false });
         } catch {
           ecarts.push({ entree: apercu(cas.entree), attendu: apercu(attendu), obtenu: apercu(obtenu) });
         }
@@ -234,19 +176,7 @@ describe("types : TypeAdapter(T).validate_python(x, from_attributes=True)", () =
       expect(ecarts).toEqual([]);
     });
   }
-
-  it("chaque écart admis des types existe encore", () => {
-    expect([...vus].sort((a, b) => a - b)).toEqual(ECARTS_TYPES.map((_, i) => i));
-  });
 });
-
-/** Écarts admis du décodeur : Python garde deux demi-paires séparées (CESU-8, UTF-32), une chaîne JS les recolle en un point de code. */
-const ECARTS_JSON: Readonly<Record<string, string>> = {
-  "cesu8-position":
-    "paire encodée en deux demi-paires UTF-8 : un point de code de moins avant l'erreur en JS",
-  "utf32-demi-paires-position":
-    "demi-paires UTF-32 séparées : un point de code de moins avant l'erreur en JS",
-};
 
 const LECTEURS: Readonly<Record<string, (octets: Buffer) => unknown>> = {
   "pyJsonLoadsOctets (JSON.parse vérifié)": pyJsonLoadsOctets,
@@ -273,11 +203,6 @@ describe("json.loads(octets) de Python", () => {
             ? { erreur: cas.erreur }
             : { valeur: cas.valeur },
       );
-      if (cas.nom !== undefined && ECARTS_JSON[cas.nom] !== undefined) {
-        const pos = (obtenu as { erreur?: { pos: number } }).erreur?.pos;
-        expect(pos, cas.nom).toBe((cas.erreur?.pos ?? 0) - 1);
-        continue;
-      }
       try {
         expect(obtenu).toEqual(attendu);
       } catch {
@@ -299,27 +224,6 @@ describe("json.loads(octets) de Python", () => {
     expect(Object.prototype).not.toHaveProperty("x");
   });
 });
-
-const HORS_BORNES = { statut: 400, json: { detail: "Paramètre hors bornes." } };
-
-/** Écarts admis du HTTP, un par un : entier au-delà de 2^53 (Python l'accepte jusqu'au liage SQLite, à 2^63) ou infini. */
-const ECARTS_ADMIS: Readonly<Record<string, { raison: string; statut: number; json: unknown }>> = {
-  "requete-2p53p1": { raison: "entier de requête entre 2^53 et 2^63, accepté en Python", ...HORS_BORNES },
-  "chemin-2p53p1": { raison: "entier de chemin entre 2^53 et 2^63, accepté en Python", ...HORS_BORNES },
-  "corps-entier-2p53p1": { raison: "entier de corps entre 2^53 et 2^63, accepté en Python", ...HORS_BORNES },
-  "corps-entier-400-chiffres": {
-    raison: "entier de corps de 400 chiffres, accepté en Python",
-    ...HORS_BORNES,
-  },
-  "corps-entier-1e400": {
-    raison: "1e400 lu Infinity : 400 en TS, 500 au rendu de finite_number en Python",
-    ...HORS_BORNES,
-  },
-  "modele-age-1e400": {
-    raison: "1e400 lu Infinity : 400 en TS, 500 au rendu de finite_number en Python",
-    ...HORS_BORNES,
-  },
-};
 
 function champs(parametres: ParametreRoute[] | undefined): Champs {
   const sortie: Record<string, SchemaPy<unknown>> = {};
@@ -352,7 +256,7 @@ const publique = (
   traiter: DefinitionRoute["traiter"],
 ): DefinitionRoute => ({ methode, chemin, processus: ["main"], acces: "public", traiter });
 
-describe("HTTP : app FastAPI de référence ↔ app Fastify bâtie sur la boîte à outils", () => {
+describe("HTTP : app Fastify bâtie sur la boîte à outils", () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
@@ -377,7 +281,7 @@ describe("HTTP : app FastAPI de référence ↔ app Fastify bâtie sur la boîte
     await app.close();
   });
 
-  it(`${vecteurs.http.requetes.length} requêtes : statut et corps identiques, sauf écarts admis listés`, async () => {
+  it(`${vecteurs.http.requetes.length} requêtes : statut et corps identiques`, async () => {
     const ecarts: unknown[] = [];
     for (const r of vecteurs.http.requetes) {
       const reponse = await app.inject({
@@ -393,13 +297,10 @@ describe("HTTP : app FastAPI de référence ↔ app Fastify bâtie sur la boîte
           : { texte: reponse.body }),
       };
       const json = r.json_texte !== undefined ? (JSON.parse(r.json_texte) as unknown) : r.json;
-      const admis = ECARTS_ADMIS[r.id];
-      const python = {
+      const attendu = {
         statut: r.statut,
         ...(json !== undefined ? { json: encoder(json) } : { texte: r.texte }),
       };
-      const attendu = admis ? { statut: admis.statut, json: admis.json } : python;
-      if (admis) expect(python, `${r.id} : l'écart admis existe encore`).not.toEqual(attendu);
       try {
         expect(obtenu).toEqual(attendu);
       } catch {

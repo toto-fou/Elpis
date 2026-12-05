@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/commun_json.py",
   "cas": [
     {
       "nom": "nul",

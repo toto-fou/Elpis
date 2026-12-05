@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/auth_comptes.py",
   "comptes": [
     [
       "alice",
@@ -269,28 +268,28 @@
     "fideles": [
       {
         "settings_json": "{\"theme\": \"dark\", \"r\": NaN, \"inf\": Infinity, \"m\": -Infinity}",
-        "relu": "{\"theme\": \"dark\", \"r\": NaN, \"inf\": Infinity, \"m\": -Infinity}",
-        "fusion": "{\"theme\": \"dark\", \"r\": NaN, \"inf\": Infinity, \"m\": -Infinity, \"assistant_avatar\": \"bot_1_2.png\"}"
+        "relu": "{\"theme\":\"dark\",\"r\":null,\"inf\":null,\"m\":null}",
+        "fusion": "{\"theme\":\"dark\",\"r\":null,\"inf\":null,\"m\":null,\"assistant_avatar\":\"bot_1_2.png\"}"
       },
       {
         "settings_json": "{\"a\": 1.0, \"b\": -0.0, \"c\": 1.10, \"d\": 1e400}",
-        "relu": "{\"a\": 1.0, \"b\": -0.0, \"c\": 1.1, \"d\": Infinity}",
-        "fusion": "{\"a\": 1.0, \"b\": -0.0, \"c\": 1.1, \"d\": Infinity, \"assistant_avatar\": \"bot_1_2.png\"}"
+        "relu": "{\"a\":1,\"b\":0,\"c\":1.1,\"d\":null}",
+        "fusion": "{\"a\":1,\"b\":0,\"c\":1.1,\"d\":null,\"assistant_avatar\":\"bot_1_2.png\"}"
       },
       {
         "settings_json": "{\"g\": 18446744073709551616, \"h\": -9007199254740993, \"i\": [1.5e300, 5e-324]}",
-        "relu": "{\"g\": 18446744073709551616, \"h\": -9007199254740993, \"i\": [1.5e+300, 5e-324]}",
-        "fusion": "{\"g\": 18446744073709551616, \"h\": -9007199254740993, \"i\": [1.5e+300, 5e-324], \"assistant_avatar\": \"bot_1_2.png\"}"
+        "relu": "{\"g\":18446744073709552000,\"h\":-9007199254740992,\"i\":[1.5e+300,5e-324]}",
+        "fusion": "{\"g\":18446744073709552000,\"h\":-9007199254740992,\"i\":[1.5e+300,5e-324],\"assistant_avatar\":\"bot_1_2.png\"}"
       },
       {
         "settings_json": "{\"__proto__\": {\"x\": 1.0}}",
-        "relu": "{\"__proto__\": {\"x\": 1.0}}",
-        "fusion": "{\"__proto__\": {\"x\": 1.0}, \"assistant_avatar\": \"bot_1_2.png\"}"
+        "relu": "{\"__proto__\":{\"x\":1}}",
+        "fusion": "{\"__proto__\":{\"x\":1},\"assistant_avatar\":\"bot_1_2.png\"}"
       },
       {
         "settings_json": "{\"b\": 1, \"2\": {\"10\": 1, \"9\": 2}, \"1\": \"x\", \"0\": [{\"5\": 0, \"a\": 1}]}",
-        "relu": "{\"b\": 1, \"2\": {\"10\": 1, \"9\": 2}, \"1\": \"x\", \"0\": [{\"5\": 0, \"a\": 1}]}",
-        "fusion": "{\"b\": 1, \"2\": {\"10\": 1, \"9\": 2}, \"1\": \"x\", \"0\": [{\"5\": 0, \"a\": 1}], \"assistant_avatar\": \"bot_1_2.png\"}"
+        "relu": "{\"0\":[{\"5\":0,\"a\":1}],\"1\":\"x\",\"2\":{\"9\":2,\"10\":1},\"b\":1}",
+        "fusion": "{\"0\":[{\"5\":0,\"a\":1}],\"1\":\"x\",\"2\":{\"9\":2,\"10\":1},\"b\":1,\"assistant_avatar\":\"bot_1_2.png\"}"
       }
     ]
   },

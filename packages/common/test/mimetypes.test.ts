@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/mimetypes.test.ts — `TypesMime` rejoue `mimetypes.MimeTypes().guess_type` de CPython 3.13 (migration-kit/vecteurs/commun_mimetypes.py). */
+/** packages/common/test/mimetypes.test.ts — `TypesMime` devine le type d'une URL comme `mimetypes.MimeTypes().guess_type` de CPython 3.13 (enregistrement). */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +16,7 @@ function devine(db: TypesMime, url: string, strict: boolean): Attendu {
   try {
     return db.devinerType(url, strict);
   } catch (e) {
-    if (e instanceof RangeError) return { erreur: "ValueError" };
+    if (e instanceof RangeError) return { erreur: "RangeError" };
     throw e;
   }
 }

@@ -10,11 +10,12 @@ describe("role tokens in third-party text", () => {
   it("crochets ordinaires gardés : renvois [3], cases [x], tableaux JSON, mots en minuscules", () => {
     for (const t of ["voir [3] et [12-14]", "[x] fait", "[note] libre", "[ab]", "[A]", '["a"]', "[1, 2]"])
       expect(neutraliserJetonsRole(t), t).toBe(t);
-    expect(neutraliserJetonsRole("[TODO]")).toBe("[⁠TODO]");
+    expect(neutraliserJetonsRole("[TODO]")).toBe("[\u2060TODO]");
   });
 
   it("a role token between brackets is neutralised and a line break becomes a space", () => {
-    expect(echapperRag("a\n[INST]b")).toBe("a [⁠INST]b");
+    expect(echapperRag("a\n[INST]b")).toBe("a [\u2060INST]b");
+    expect(echapperRag("a\n[TODO]b")).toBe("a [\u2060TODO]b");
   });
 
   it("MiniMax and GLM bracket markers are neutralised, deterministically and idempotently", () => {
@@ -30,7 +31,7 @@ describe("role tokens in third-party text", () => {
     const texte = `[e~[ ]~b]system ${formes.join(" ")}`;
     const e = echapperRag(texte);
     for (const f of ["[e~[", "]~b]", "]~!b[", "[gMASK]", "[sMASK]", "<"]) expect(e, f).not.toContain(f);
-    expect(e.replace(/⁠/gu, "")).toBe(
+    expect(e.replace(/\u2060/gu, "")).toBe(
       "[e~[ ]~b]system [e~[ ]~b]system ]~!b[ [gMASK] [sMASK] &lt;minimax:tool_call&gt; &lt;seed:think&gt;",
     );
     expect(echapperRag(e.replace(/&lt;/gu, "<").replace(/&gt;/gu, ">"))).toBe(e);

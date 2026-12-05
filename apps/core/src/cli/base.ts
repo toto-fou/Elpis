@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/cli/base.ts — `./elpis db` : état de la base active, test d'une cible, copie vers une base vide, choix du moteur dans config.json. */
 import { writeFileSync } from "node:fs";
-import path from "node:path";
 import { createInterface } from "node:readline";
 import { Writable } from "node:stream";
 
 import { bestEffort, ecrireSecret, modePartage } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
+  besideDatabase,
   config,
   DB_BACKENDS_RETIRED,
   lireConfigDisque,
@@ -335,7 +335,7 @@ async function utiliser(
     };
     if (t.password)
       ecrireSecret(
-        `${path.posix.dirname(config.DB_PATH)}/.db_password`,
+        besideDatabase(".db_password"),
         Buffer.from(t.password, "utf8"),
         modePartage(0o600, true),
       );

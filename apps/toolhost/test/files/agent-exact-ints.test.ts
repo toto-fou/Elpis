@@ -3,7 +3,11 @@
 import { describe, expect, it } from "vitest";
 
 import { AgentError, entreeValide, objetJson, parseFrame } from "../../src/files/agent";
-import { archiveItemSchema, statEntrySchema } from "../../src/files/agent-frames-schema";
+import { archiveItemSchema, readStatSchema, statEntrySchema } from "../../src/files/agent-frames-schema";
+import { agentHttp } from "../../src/files/ecritures";
+import { agentEnAnglais } from "../../src/mcp/anglais";
+import { errAgent } from "../../src/mcp/fs/acces";
+import { refusAgent } from "../../src/office/apercu";
 
 const bytes = (t: string): Uint8Array => Buffer.from(t, "utf8");
 const FRAME = '{"entry":"a.txt","kind":"file","size":"12","mtime_ns":"1764000000123456789","mode":420}';
@@ -63,6 +67,37 @@ describe("agent JSON answers", () => {
   it("refuses a bare NaN as an invalid frame (the agent is untrusted)", () => {
     expect(objetJson(bytes('{"a":NaN}'))).toBeNull();
     expect(objetJson(bytes('{"a":Infinity}'))).toBeNull();
+  });
+  it("a reply of an agent older than this host (stat integers as JSON numbers): refused as malformed, a generic text for model and user", () => {
+    const old =
+      '{"path":"a","link":false,"kind":"file","size":3,"mtime_ns":1764000000123456789,"mode":420,"ino":5,"dev":65}';
+    const refusal = (): AgentError => {
+      try {
+        parseFrame(statEntrySchema, objetJson(bytes(old)), "stat");
+      } catch (e) {
+        if (e instanceof AgentError) return e;
+        throw e;
+      }
+      throw new Error("accepted");
+    };
+    const e = refusal();
+    expect([e.code, e.message]).toEqual(["bad_response", "stat"]);
+    expect(() =>
+      parseFrame(readStatSchema, { size: 3, mtime_ns: "1", ino: "5", dev: 1, mode: 1 }, "read"),
+    ).toThrow(AgentError);
+    expect(errAgent(e, "a.txt")).toMatchObject({
+      error: "sandbox_unavailable",
+      fix: "The sandbox container could not be reached; retry in a moment.",
+    });
+    expect(agentEnAnglais(e.code, e.message)).toBe("malformed response from the sandbox agent");
+    expect([agentHttp(e, "Lecture").statusCode, agentHttp(e, "Lecture").detail]).toEqual([
+      502,
+      "Lecture : réponse invalide de l'environnement sandbox",
+    ]);
+    expect([refusAgent(e).status, refusAgent(e).message]).toEqual([
+      502,
+      "Réponse invalide de l'environnement sandbox",
+    ]);
   });
   it("decodes a UTF-8 BOM; refuses a UTF-16 frame (the agent writes UTF-8)", () => {
     expect(objetJson(Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), bytes('{"a":2}')]))).toEqual({ a: 2 });

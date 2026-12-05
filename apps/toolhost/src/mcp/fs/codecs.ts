@@ -73,8 +73,8 @@ function normaliser(nom: string): string {
   return sortie;
 }
 
-/** Nom du module de codec (`latin_1`, `utf_8`…) ; `LookupError` comme Python (inconnu, ou non textuel : `sens` = decode/encode). */
-export function codecPy(nom: string, sens: "decode" | "encode" = "decode"): string {
+/** Codec module of an encoding name (`latin_1`, `utf_8`…); an unknown or non-text codec is refused (`lookup`), the text naming the direction `sens`. */
+function codecName(nom: string, sens: "decode" | "encode" = "decode"): string {
   const n = normaliser(nom);
   const module = ALIAS[n] ?? ALIAS[n.replace(/\./gu, "_")] ?? n;
   if (NON_TEXTE.has(module))
@@ -207,9 +207,9 @@ function tableOctets(module: string): Uint16Array {
   return t;
 }
 
-/** `octets.decode(encodage, errors)` : `strict` lève `UnicodeDecodeError` (`start`), `replace` met U+FFFD. */
-export function decoderPy(b: Uint8Array, encodage: string, errors: "strict" | "replace" = "strict"): string {
-  const module = codecPy(encodage, "decode");
+/** Text of `b` in the named encoding: `strict` refuses the first undecodable byte (`start`), `replace` writes U+FFFD for it. */
+export function decodeText(b: Uint8Array, encodage: string, errors: "strict" | "replace" = "strict"): string {
+  const module = codecName(encodage, "decode");
   const strict = errors === "strict";
   switch (module) {
     case "utf_8":
@@ -318,9 +318,9 @@ function erreurEncodage(module: string, points: readonly string[], debut: number
   );
 }
 
-/** `texte.encode(encodage)` strict : `UnicodeEncodeError` (`start` en points de code) au premier caractère non représentable. */
-export function encoderPy(texte: string, encodage: string): Buffer {
-  const module = codecPy(encodage, "encode");
+/** Bytes of `texte` in the named encoding; the first character it cannot represent is refused (`start` in code points). */
+export function encodeText(texte: string, encodage: string): Buffer {
+  const module = codecName(encodage, "encode");
   const refus = (i: number): never => {
     throw erreurEncodage(module, Array.from(texte), i);
   };

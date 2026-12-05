@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/lecture.ts — `read_file` (fs_tools.py) : un fichier ou un lot, texte (modes, auto-troncature, JSON/YAML) ou binaire, gros texte lu en flux par plages de l'agent. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { poserCle, safeSlice, splitlinesPy, strPy, veritePy } from "@elpis/common";
+import { poserCle, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -10,9 +10,10 @@ import { toContainer } from "@elpis/security";
 import { SessionCalcul } from "../../files/calcul-execution";
 import { Espace } from "../espace";
 import { errAgentLien, HASH_MAX, mime, relDe, sha256, statEntree, strErreur } from "./acces";
-import { decoderPy } from "./codecs";
+import { decodeText } from "./codecs";
 import { errFs, estValueError, verifierRegexSure } from "./edition";
 import { compilePattern, PatternError } from "./pattern";
+import { textLines } from "./lines";
 import { conventions, encodageBom, estTexte, formaterLignes, tronquer, tronquerSur } from "./texte";
 import type { ReadFileArguments } from "./fs-arguments-schema";
 import { jsonView, yamlView } from "./structured-view";
@@ -231,7 +232,7 @@ async function lireGrosTexte(
     let fin = brut.length;
     while (fin > 0 && brut[fin - 1] === 10) fin--;
     while (fin > 0 && brut[fin - 1] === 13) fin--;
-    const txt = decoderPy(brut.subarray(0, fin), enc, "replace");
+    const txt = decodeText(brut.subarray(0, fin), enc, "replace");
     return reste > 0 ? `${txt} …[line cut: ${reste} more bytes]` : txt;
   };
 
@@ -446,7 +447,8 @@ async function lireGrosTexte(
   const rangsQueue = queue.liste();
   const omises = Math.max(0, total - garde.length - rangsQueue.length);
   let corps = rendre(garde);
-  if (omises) corps += `\n...[${omises} lines omitted — file is ${strPy(info["size"] ?? 0)} bytes]...\n`;
+  const taille = typeof info["size"] === "number" ? info["size"] : 0;
+  if (omises) corps += `\n...[${omises} lines omitted — file is ${taille} bytes]...\n`;
   corps += rendre(rangsQueue);
   return ok({
     ...info,
@@ -605,7 +607,7 @@ async function lireUn(
   }
   let text: string;
   try {
-    text = decoderPy(brut, enc, "replace");
+    text = decodeText(brut, enc, "replace");
   } catch (x) {
     return errFs(`decode_failed: ${strErreur(x)}`, "Try as_base64=True, or specify encoding=...", info);
   }
@@ -613,7 +615,7 @@ async function lireUn(
   Object.assign(info, conventions(brut, text, enc, Boolean(a.encoding)));
   if (a.as_base64) return ok({ ...info, format: "base64", b64: brut.toString("base64") });
   if (text.startsWith("\uFEFF")) text = text.slice(1);
-  const lignes = splitlinesPy(text);
+  const lignes = textLines(text);
   const total = lignes.length;
   info["total_lines"] = total;
   const longueur = text.length;
@@ -823,8 +825,8 @@ export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promis
       const fichiers: Dict = {};
       let reussis = 0;
       for (const c of chemins) {
-        if (typeof c !== "string" || !c) {
-          poserCle(fichiers, strPy(c), errFs("bad_path", "Each entry must be a non-empty string."));
+        if (!c) {
+          poserCle(fichiers, c, errFs("bad_path", "Each entry must be a non-empty string."));
           continue;
         }
         const r = await lireUn(c, a, plages, esp, fil).catch((e: unknown) => {
@@ -832,7 +834,7 @@ export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promis
           return errFs(e.message, "", { path: c });
         });
         poserCle(fichiers, c, r);
-        if (veritePy(r["ok"])) reussis++;
+        if (r["ok"] === true) reussis++;
       }
       return ok({
         action: "batch_read",

@@ -1,14 +1,24 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/navigation.ts — outil `code` (fs_tools.py) : plan d'un fichier ou d'un lot, symboles, définitions et références sous un dossier (préfiltre par l'agent, lectures groupées). */
 import { estErreurAgent } from "@elpis/sandbox";
-import { intPy, poserCle, strPy, veritePy } from "@elpis/common";
+import { poserCle } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";
-import { errAgent, errAgentLien, grepLots, lireLots, nomDe, PROFONDEUR, relDe, strErreur } from "./acces";
+import {
+  errAgent,
+  errAgentLien,
+  grepLots,
+  lireLots,
+  nomDe,
+  PROFONDEUR,
+  relDe,
+  sizeOf,
+  strErreur,
+} from "./acces";
 import {
   detecterLangage,
   EXTENSIONS_CODE,
@@ -18,7 +28,7 @@ import {
   trouverDefinition,
   trouverReferences,
 } from "./code";
-import { decoderPy } from "./codecs";
+import { decodeText } from "./codecs";
 import { errFs, estValueError } from "./edition";
 import type { CodeArguments } from "./fs-arguments-schema";
 import { MAX_EDIT_BYTES } from "./ecriture";
@@ -55,12 +65,12 @@ async function planDe(chemin: string, a: CodeArguments, esp: Espace): Promise<Di
   let texte: string;
   try {
     const e = await esp.stat(rel);
-    if (e["kind"] === "missing") return errFs("not_found", "", { path: pp });
-    if (e["kind"] === "dir") return errFs("is_directory", "outline expects a single file.", { path: pp });
-    const taille = intPy(e["size"] || 0);
+    if (e.kind === "missing") return errFs("not_found", "", { path: pp });
+    if (e.kind === "dir") return errFs("is_directory", "outline expects a single file.", { path: pp });
+    const taille = sizeOf(e);
     if (taille > MAX_EDIT_BYTES)
       return errFs("too_large", "File too large for outline.", { size: taille, max: MAX_EDIT_BYTES });
-    texte = decoderPy((await esp.lire(rel, { maxBytes: MAX_EDIT_BYTES })).data, "utf-8", "replace");
+    texte = decodeText((await esp.lire(rel, { maxBytes: MAX_EDIT_BYTES })).data, "utf-8", "replace");
   } catch (x) {
     if (estErreurAgent(x)) return await errAgentLien(esp, x, rel);
     throw x;
@@ -100,13 +110,13 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
         const fichiers: Dict = {};
         let reussis = 0;
         for (const rp of chemins) {
-          if (typeof rp !== "string" || !rp) {
-            poserCle(fichiers, strPy(rp), errFs("bad_path"));
+          if (!rp) {
+            poserCle(fichiers, rp, errFs("bad_path"));
             continue;
           }
           const r = await planDe(rp, a, esp);
           poserCle(fichiers, rp, r);
-          if (veritePy(r["ok"])) reussis++;
+          if (r["ok"] === true) reussis++;
         }
         return ok({
           action: "batch_outline",
@@ -126,7 +136,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
       const pp = toContainer(rel);
       let texte: string;
       try {
-        texte = decoderPy((await esp.lire(rel, { maxBytes: MAX_EDIT_BYTES })).data, "utf-8", "replace");
+        texte = decodeText((await esp.lire(rel, { maxBytes: MAX_EDIT_BYTES })).data, "utf-8", "replace");
       } catch (x) {
         if (estErreurAgent(x) && ["not_found", "is_dir", "not_file"].includes(x.code))
           return errFs("not_a_file", "", { path: pp });
@@ -152,7 +162,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
     const cap = Math.max(1, Math.min(a.max_results, 5000));
     const srel = a.scope ? relDe(esp.racine, a.scope) : "";
     lieu = srel;
-    if ((await esp.stat(srel))["kind"] !== "dir")
+    if ((await esp.stat(srel)).kind !== "dir")
       return errFs("scope_not_a_dir", "", { scope: toContainer(srel) });
     const liste = await esp.lister(srel, {
       depth: a.recursive ? PROFONDEUR : 1,
@@ -162,8 +172,8 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
     });
     const fichiers: [string, string, string][] = [];
     for (const x of liste.entries) {
-      if (x["kind"] !== "file" || intPy(x["size"] || 0) > MAX_EDIT_BYTES) continue;
-      const chemin = String(x["path"]);
+      if (x.kind !== "file" || Number(x.size) > MAX_EDIT_BYTES) continue;
+      const chemin = x.path;
       const rel = srel ? chemin.slice(srel.length + 1) : chemin;
       if (a.include_glob && !globMatch(rel, a.include_glob)) continue;
       const langage = detecterLangage(rel.slice(rel.lastIndexOf("/") + 1));
@@ -187,7 +197,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
         maxHits: lot.length,
         filesOnly: true,
       });
-      for (const t of trouves) retenus.add(String(t["file"]));
+      for (const t of trouves) retenus.add(t.file);
     }
     const parChemin = new Map(fichiers.filter((f) => retenus.has(f[1])).map((f) => [f[1], f] as const));
     const hits: Dict[] = [];
@@ -209,7 +219,7 @@ export async function codeOutil(a: CodeArguments, ctx: ContexteAppel): Promise<D
     for await (const [chemin, data] of lireLots(esp, [...parChemin.keys()], MAX_EDIT_BYTES)) {
       if (data === null) continue;
       const [rel, , langage] = parChemin.get(chemin) as [string, string, string];
-      const texte = decoderPy(data, "utf-8", "replace");
+      const texte = decodeText(data, "utf-8", "replace");
       const trouves =
         act === "definition"
           ? trouverDefinition(texte, langage, a.symbol)

@@ -8,11 +8,8 @@ import type { PortProfilRappel } from "@elpis/sandbox";
 import {
   clesOrdonnees,
   estDict,
-  intPy,
   messageErreurOs,
   realpathLenient,
-  reprPy,
-  veritePy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
@@ -136,7 +133,7 @@ function environnement(env: Dict | null): [Dict | null, Record<string, string>] 
     const cle = asStr(k);
     if (!SKILL_ENV_KEY_RE.test(cle) || SKILL_ENV_DENYLIST.has(cle) || cle.startsWith("LD_"))
       return [
-        enveloppe("skill_run_rejected", `env var rejected: ${reprPy(cle)}`, {
+        enveloppe("skill_run_rejected", `env var rejected: '${cle}'`, {
           fix: "UPPER_SNAKE_CASE only; PATH/HOME/IFS/ENV/BASH_ENV/SHELL/LD_* cannot be overridden.",
         }),
         retenu,
@@ -265,7 +262,7 @@ export async function skillRunScript(
   } finally {
     await wc.fin();
   }
-  const rc = Object.hasOwn(res, "returncode") ? intPy(res["returncode"]) : -1;
+  const rc = typeof res["returncode"] === "number" ? res["returncode"] : -1;
   await ctx.info(`skill_run_script: ${spec.name}/${rel} rc=${rc}`);
   return wc.attacher({
     ok: rc === 0,
@@ -274,7 +271,7 @@ export async function skillRunScript(
     returncode: rc,
     stdout: asStr(Object.hasOwn(res, "stdout") ? res["stdout"] : ""),
     stderr: asStr(Object.hasOwn(res, "stderr") ? res["stderr"] : ""),
-    truncated: veritePy(Object.hasOwn(res, "truncated") ? res["truncated"] : false),
+    truncated: res["truncated"] === true,
     note: noteDuCode(rc, delai),
   });
 }

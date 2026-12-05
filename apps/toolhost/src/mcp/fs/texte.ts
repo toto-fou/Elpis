@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/texte.ts — aides pures de fs_tools.py : texte ou binaire, encodage du BOM, conventions (fins de ligne, BOM, perte), troncature, numéros de ligne, diff unifié et statistiques +X/-Y. */
-import { comparePointsDeCode, safeSlice, splitlinesPy, unifiedDiff } from "@elpis/common";
+import { comparePointsDeCode, safeSlice, unifiedDiff } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { compterDiff } from "../changements";
-import { decoderPy, ErreurCodec } from "./codecs";
-import { splitlinesGarde } from "./edition";
+import { decodeText, ErreurCodec } from "./codecs";
+import { textLines, textLinesWithEnds } from "./lines";
 
 const TEXTE = new Set([7, 8, 9, 10, 11, 12, 13, 27]);
 
@@ -68,7 +68,7 @@ export function crlfDominant(t: string): boolean {
 export function conventions(brut: Uint8Array, texte: string, enc: string, explicite = false): Dict {
   const sortie: Dict = { line_endings: finsDeLigne(texte), bom: BOMS.some((b) => commencePar(brut, b)) };
   try {
-    decoderPy(brut, enc, "strict");
+    decodeText(brut, enc, "strict");
   } catch (e) {
     if (!(e instanceof ErreurCodec)) throw e;
     sortie["lossy"] = true;
@@ -112,7 +112,7 @@ export function nombreLignes(s: string): number {
 
 /** `_make_diff` : diff unifié `a/<rel>` → `b/<rel>`. */
 export function faireDiff(ancien: string, nouveau: string, rel: string, n = 3): string {
-  return unifiedDiff(splitlinesGarde(ancien), splitlinesGarde(nouveau), {
+  return unifiedDiff(textLinesWithEnds(ancien), textLinesWithEnds(nouveau), {
     fromfile: `a/${rel}`,
     tofile: `b/${rel}`,
     n,
@@ -122,7 +122,7 @@ export function faireDiff(ancien: string, nouveau: string, rel: string, n = 3): 
 /** `_line_diff_stats` : (ajoutées, retirées). */
 export function statsDiff(ancien: string, nouveau: string): [number, number] {
   if (ancien === nouveau) return [0, 0];
-  return compterDiff(splitlinesPy(ancien), splitlinesPy(nouveau));
+  return compterDiff(textLines(ancien), textLines(nouveau));
 }
 
 type Cle = [number, string][];

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/ecriture.ts — `git_write` (git_tools.py) : écrire ou remplacer dans un fichier de dépôt par l'agent du bac, sous le verrou partagé avec l'éditeur et fs, historique de session et `files_changed`. */
 import type { Dict } from "@elpis/common";
-import { intPy, Utf8EncodeError, warnThrottled } from "@elpis/common";
+import { Utf8EncodeError, warnThrottled } from "@elpis/common";
 import { AgentError, MAX_FILE, TOO_BIG } from "../../files";
 import type { ContenuHistorique } from "../../files";
 import { ok } from "@elpis/mcp-tools";
@@ -76,8 +76,8 @@ async function texteExact(esp: Espace, rel: string): Promise<string> {
 async function contenuHistorique(esp: Espace, rel: string): Promise<ContenuHistorique> {
   try {
     const e = await esp.stat(rel);
-    if (e["kind"] !== "file") return null;
-    if (intPy(e["size"] || 0) > MAX_FILE) return TOO_BIG;
+    if (e.kind !== "file") return null;
+    if (Number(e.size) > MAX_FILE) return TOO_BIG;
     return (await esp.lire(rel, { maxBytes: MAX_FILE })).data;
   } catch (e) {
     if (!(e instanceof AgentError && e.code === "not_found"))

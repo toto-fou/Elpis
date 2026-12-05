@@ -1684,92 +1684,32 @@
   },
   "apps/toolhost/src/mcp/fs/acces.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/toolhost/src/mcp/fs/code/autres.ts": {
     "elpis/no-python-shim": {
-      "count": 6
+      "count": 4
     }
   },
   "apps/toolhost/src/mcp/fs/code/expr-py.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/fs/code/index.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/fs/code/python.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/mcp/fs/ecriture.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/fs/edition.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/mcp/fs/gestion.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/toolhost/src/mcp/fs/lecture.ts": {
     "elpis/no-python-shim": {
-      "count": 5
+      "count": 1
     }
   },
   "apps/toolhost/src/mcp/fs/liste.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 2
     }
   },
   "apps/toolhost/src/mcp/fs/navigation.ts": {
     "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/toolhost/src/mcp/fs/texte.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/git/action.ts": {
-    "elpis/no-python-shim": {
       "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/git/commun.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/git/ecriture.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/git/requete.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/mcp/git/rf.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/mcp/git/travail.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
     }
   },
   "apps/toolhost/src/mcp/office/cadres.ts": {
@@ -1789,22 +1729,12 @@
   },
   "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/mcp/shell/outil.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
-  "apps/toolhost/src/mcp/skill-run/archive.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },
   "apps/toolhost/src/mcp/skill-run/outil.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "apps/toolhost/src/office/conversion.ts": {

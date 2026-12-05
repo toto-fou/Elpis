@@ -1,19 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/liste.ts — `list_files` (fs_tools.py) : liste, glob, recherche de texte par l'agent, métadonnées d'un fichier, filtre `since`, état Git et pagination par curseur. */
 import { estErreurAgent } from "@elpis/sandbox";
-import {
-  BLANC_PY,
-  clesOrdonnees,
-  comparePointsDeCode,
-  ErreurPython,
-  floatPy,
-  intPy,
-  poserCle,
-  splitlinesPy,
-  veritePy,
-  safeSlice,
-} from "@elpis/common";
+import { BLANC_PY, clesOrdonnees, comparePointsDeCode, poserCle, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import type { GrepHit, ListEntry, StatEntry } from "../../files";
 import { getUsername, globMatch, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
@@ -22,8 +12,9 @@ import { Espace } from "../espace";
 import {
   errAgent,
   errAgentLien,
-  grand,
   grepLots,
+  isOutsideLink,
+  linkTarget,
   mime,
   nomDe,
   PROFONDEUR,
@@ -32,10 +23,11 @@ import {
   strErreur,
 } from "./acces";
 import { suffixe } from "./code";
-import { decoderPy } from "./codecs";
+import { decodeText } from "./codecs";
 import { errFs, estValueError } from "./edition";
 import type { ListFilesArguments } from "./fs-arguments-schema";
 import { MAX_GREP } from "./lecture";
+import { textLines } from "./lines";
 import { cleParcours, comparerCles, encodageBom, estTexte } from "./texte";
 
 export const MAX_LIST = 4000;
@@ -47,9 +39,9 @@ export const DEFAULT_DEP_EXCLUDES = [
   ".mypy_cache", ".pytest_cache", ".ruff_cache", ".gradle", "vendor", "target",
 ] as const; // prettier-ignore
 
-const DUREE = new RegExp(`^(\\p{Nd}+)${BLANC_PY}*([smhdw])$`, "u");
+const DUREE = new RegExp(`^([0-9]+)${BLANC_PY}*([smhdw])$`, "u");
 const UNITES: Readonly<Record<string, number>> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
-const D = "\\p{Nd}";
+const D = "[0-9]";
 const JOUR = `(3[01]|[12]${D}|0[1-9]|[1-9]| [1-9])`;
 const DATE = `(${D}${D}${D}${D})-(1[0-2]|0[1-9]|[1-9])-${JOUR}`;
 const HEURE = `(2[0-3]|[01]${D}|${D}):([0-5]${D}|${D}):(6[01]|[0-5]${D}|${D})`;
@@ -75,21 +67,20 @@ function horodatageLocal(c: readonly number[]): number | null {
   return d.getTime() / 1000;
 }
 
+/** An epoch in seconds: a decimal number, sign and exponent allowed. */
+const EPOCH = /^[+-]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/u;
+
 /** `_parse_since` : epoch, durée relative (`1h`, `7d`, `30m`) ou date ISO locale ; `null` sinon. */
 export function parseSince(valeur: string, maintenant = Date.now() / 1000): number | null {
   if (!valeur) return null;
   const s = valeur.trim();
-  try {
-    return floatPy(s);
-  } catch (e) {
-    if (!(e instanceof ErreurPython && e.type === "ValueError")) throw e;
-  }
+  if (EPOCH.test(s)) return Number(s);
   const m = DUREE.exec(s.toLowerCase());
-  if (m) return maintenant - intPy(m[1]) * (UNITES[m[2] as string] as number);
+  if (m) return maintenant - Number(m[1]) * (UNITES[m[2] as string] as number);
   for (const f of FORMATS_ISO) {
     const r = f.exec(s);
     if (r === null || r[0].length !== s.length) continue;
-    const t = horodatageLocal(r.slice(1).map((x) => intPy(x)));
+    const t = horodatageLocal(r.slice(1).map(Number));
     if (t !== null) return t;
   }
   return null;
@@ -99,12 +90,11 @@ export function parseSince(valeur: string, maintenant = Date.now() / 1000): numb
 async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]> {
   const pourquoi = (r: { timed_out: boolean; stderr: string; returncode: number }): string => {
     if (r.timed_out) return "git status timed out";
-    const lignes = splitlinesPy((r.stderr || "").trim());
-    return safeSlice(
-      lignes.length ? (lignes[lignes.length - 1] as string) : `git exited with ${r.returncode}`,
-      0,
-      200,
-    );
+    const derniere = r.stderr
+      .trim()
+      .split(/\r\n|\r|\n/u)
+      .pop();
+    return safeSlice(derniere || `git exited with ${r.returncode}`, 0, 200);
   };
   let sortie: string;
   let prefixe: string;
@@ -120,7 +110,7 @@ async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]>
     throw e;
   }
   const carte: Dict = {};
-  for (const ligne of splitlinesPy(sortie)) {
+  for (const ligne of sortie.split(/\r\n|\r|\n/u)) {
     if (ligne.length < 4) continue;
     const code = safeSlice(ligne, 0, 2);
     let chemin = ligne.slice(safeSlice(ligne, 0, 3).length).trim();
@@ -135,10 +125,10 @@ async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]>
   return [carte, null];
 }
 
-type Entree = [string, Dict];
+type Entree = [string, ListEntry];
 
 /** `stat` groupé des liens d'une page, coupé en deux quand la réponse dépasse la borne du client. */
-async function statsLiens(esp: Espace, rels: readonly string[]): Promise<Dict[]> {
+async function statsLiens(esp: Espace, rels: readonly string[]): Promise<StatEntry[]> {
   try {
     return await esp.stats(rels);
   } catch (e) {
@@ -149,12 +139,11 @@ async function statsLiens(esp: Espace, rels: readonly string[]): Promise<Dict[]>
 }
 
 /** Cible d'un lien lue par l'agent (jamais suivi hors du bac) : `broken` vaut `null` quand la cible sort du bac. */
-function lienDe(e: Dict): Dict {
-  const cible = e["link"] === true && typeof e["target"] === "string" ? e["target"] : null;
-  if (cible !== null && veritePy(e["outside"]))
-    return { target: cible, target_in_sandbox: false, broken: null };
+function lienDe(e: StatEntry | undefined): Dict {
+  const cible = e === undefined || e.kind === "error" ? null : linkTarget(e);
   if (cible === null) return { target: null, target_in_sandbox: null, broken: null };
-  return { target: cible, target_in_sandbox: true, broken: e["kind"] === "link" };
+  if (e !== undefined && isOutsideLink(e)) return { target: cible, target_in_sandbox: false, broken: null };
+  return { target: cible, target_in_sandbox: true, broken: e?.kind === "link" };
 }
 
 /** `list_files` : enfants d'un dossier (ou arbre), glob, grep, ou métadonnées d'un fichier. */
@@ -168,16 +157,16 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
     relRacine = relDe(esp.racine, a.path);
     const racine = toContainer(relRacine);
     const eRacine = await esp.stat(relRacine);
-    if (eRacine["kind"] === "missing") return errFs("not_found", "", { path: racine });
+    if (eRacine.kind === "missing") return errFs("not_found", "", { path: racine });
     const cap = Math.max(1, Math.min(a.max_results, MAX_LIST));
 
-    if (eRacine["kind"] !== "dir") {
-      if (eRacine["kind"] !== "file")
+    if (eRacine.kind !== "dir") {
+      if (eRacine.kind !== "file")
         return errFs(
           "not_a_regular_file",
           "FIFOs, sockets, device files and symlinks leaving /work are not read.",
         );
-      const taille = intPy(eRacine["size"] || 0);
+      const taille = Number(eRacine.size);
       const tete = (await esp.lire(relRacine, { length: 8192, maxBytes: 8192 })).data;
       if (a.search_text) {
         const aiguille = a.ignore_case ? a.search_text.toLowerCase() : a.search_text;
@@ -186,14 +175,14 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
             "not_greppable",
             "Binary file or > 300 KB — use read_file(grep=…) or execute_shell grep.",
           );
-        const data = decoderPy(
+        const data = decodeText(
           (await esp.lire(relRacine, { maxBytes: 300_000 + (1 << 16) })).data,
           "utf-8",
           "replace",
         );
         const hits: Dict[] = [];
         const nom = nomDe(esp, relRacine);
-        const lignes = splitlinesPy(data);
+        const lignes = textLines(data);
         for (let i = 0; i < lignes.length; i++) {
           const ligne = lignes[i] as string;
           if (!(a.ignore_case ? ligne.toLowerCase() : ligne).includes(aiguille)) continue;
@@ -210,7 +199,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
         return ok({ action: "grep", path: racine, count: hits.length, hits, truncated: false });
       }
       const info = statEntree(esp, relRacine, eRacine);
-      if (eRacine["link"] === true) Object.assign(info, { symlink: true, target: eRacine["target"] });
+      if (eRacine.link) Object.assign(info, { symlink: true, target: eRacine.target });
       info["mime"] = mime(esp, relRacine, eRacine);
       const texte = estTexte(tete);
       info["content_type"] = texte ? "text" : "binary";
@@ -238,7 +227,7 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       ? {
           ...brute,
           entries: brute.entries.filter((x) => {
-            const nom = String(x["path"]).slice(String(x["path"]).lastIndexOf("/") + 1);
+            const nom = x.path.slice(x.path.lastIndexOf("/") + 1);
             if (!(DEFAULT_DEP_EXCLUDES as readonly string[]).includes(nom)) return true;
             nomsEcartes.add(nom);
             return false;
@@ -247,29 +236,29 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       : brute;
     const parcoursTronque = liste.truncated;
     const prefixe = relRacine ? `${relRacine}/` : "";
-    const entrees: Entree[] = liste.entries.map(
-      (x) => [String(x["path"]).slice(prefixe.length), x] as Entree,
-    );
-    const cles = new Map(entrees.map((rx) => [rx, cleParcours(rx[0], rx[1]["kind"] === "dir")]));
+    const entrees: Entree[] = liste.entries.map((x): Entree => [x.path.slice(prefixe.length), x]);
+    const cles = new Map(entrees.map((rx) => [rx, cleParcours(rx[0], rx[1].kind === "dir")]));
     entrees.sort((x, y) => comparerCles(cles.get(x) ?? [], cles.get(y) ?? []));
 
     if (a.search_text) {
       const fichiers = entrees
-        .filter(([r, x]) => x["kind"] === "file" && (!a.pattern || globMatch(r, a.pattern)))
+        .filter(([r, x]) => x.kind === "file" && (!a.pattern || globMatch(r, a.pattern)))
         .map(([r]) => prefixe + r);
       const [trouves, bilan] = await grepLots(esp, fichiers, a.search_text, {
         ignoreCase: a.ignore_case,
         maxFileBytes: SEARCH_MAX_BYTES,
         maxHits: Math.min(cap, MAX_GREP),
       });
-      const hits = trouves.map((h) => ({
-        file: String(h["file"]).slice(prefixe.length),
-        rel: String(h["file"]),
-        path: toContainer(String(h["file"])),
-        line: h["line"],
-        text: h["text"],
-      }));
-      if (veritePy(bilan["hits_truncated"]))
+      const hits = trouves
+        .filter((h): h is GrepHit => "line" in h)
+        .map((h) => ({
+          file: h.file.slice(prefixe.length),
+          rel: h.file,
+          path: toContainer(h.file),
+          line: h.line,
+          text: h.text,
+        }));
+      if (bilan.hits_truncated)
         return ok({
           action: "grep",
           path: racine,
@@ -279,8 +268,8 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
           hint: "Refine with pattern= or smaller search_text.",
         });
       const extra: Dict = {};
-      if (veritePy(bilan["skipped_large"])) extra["skipped_large"] = bilan["skipped_large"];
-      if (veritePy(bilan["skipped_binary"])) extra["skipped_binary"] = bilan["skipped_binary"];
+      if (bilan.skipped_large) extra["skipped_large"] = bilan.skipped_large;
+      if (bilan.skipped_binary) extra["skipped_binary"] = bilan.skipped_binary;
       if (parcoursTronque) extra["walk_truncated"] = true;
       if (Object.keys(extra).length)
         extra["hint"] =
@@ -298,19 +287,18 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
     const seuil = a.since ? parseSince(a.since) : null;
     const items = entrees.filter(
       ([r, x]) =>
-        (!a.pattern || globMatch(r, a.pattern)) &&
-        (seuil === null || Number(grand(x["mtime_ns"])) / 1e9 >= seuil),
+        (!a.pattern || globMatch(r, a.pattern)) && (seuil === null || Number(x.mtime_ns) / 1e9 >= seuil),
     );
-    const dossier = (x: Dict): boolean => x["kind"] === "dir";
+    const dossier = (x: ListEntry): boolean => x.kind === "dir";
     if (a.sort_by === "size") {
-      const cle = (x: Dict): bigint => (dossier(x) ? 0n : -grand(x["size"]));
+      const cle = (x: ListEntry): bigint => (dossier(x) ? 0n : -BigInt(x.size));
       items.sort((x, y) => {
         const [p, q] = [cle(x[1]), cle(y[1])];
         return p < q ? -1 : p > q ? 1 : 0;
       });
     } else if (a.sort_by === "mtime") {
       items.sort((x, y) => {
-        const [p, q] = [grand(x[1]["mtime_ns"]), grand(y[1]["mtime_ns"])];
+        const [p, q] = [BigInt(x[1].mtime_ns), BigInt(y[1].mtime_ns)];
         return p > q ? -1 : p < q ? 1 : 0;
       });
     } else {
@@ -332,14 +320,14 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
     const suivant = tronque && pageItems.length ? (pageItems[pageItems.length - 1] as Entree)[0] : "";
     const [git, erreurGit] = a.include_git_status ? await etatGit(esp, relRacine) : [{} as Dict, null];
 
-    const liensPage = pageItems.filter(([, x]) => x["kind"] === "link").map(([r]) => r);
+    const liensPage = pageItems.filter(([, x]) => x.kind === "link").map(([r]) => r);
     const liens = new Map<string, Dict>();
     if (liensPage.length) {
       const st = await statsLiens(
         esp,
         liensPage.map((r) => prefixe + r),
       );
-      liensPage.forEach((r, k) => liens.set(r, lienDe(st[k] ?? {})));
+      liensPage.forEach((r, k) => liens.set(r, lienDe(st[k])));
     }
     let sortie: unknown[];
     if (a.details)
@@ -357,8 +345,9 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       items: sortie,
       truncated: tronque,
     });
-    if (eRacine["link"] === true) Object.assign(resultat, { symlink: true, target: eRacine["target"] });
-    const speciaux = pageItems.filter(([, x]) => x["kind"] === "other").map(([r]) => r);
+    if (eRacine.kind === "dir" && eRacine.link)
+      Object.assign(resultat, { symlink: true, target: eRacine.target });
+    const speciaux = pageItems.filter(([, x]) => x.kind === "other").map(([r]) => r);
     if (!a.details && liens.size) resultat["symlinks"] = Object.fromEntries(liens);
     if (!a.details && speciaux.length) resultat["special_files"] = speciaux;
     if (nomsEcartes.size) {
@@ -397,11 +386,11 @@ export async function listFiles(a: ListFilesArguments, ctx: ContexteAppel): Prom
       let nSpeciaux = 0;
       for (const [r, x] of items) {
         if (dossier(x)) nDossiers++;
-        else if (x["kind"] === "link") nLiens++;
-        else if (x["kind"] !== "file") nSpeciaux++;
+        else if (x.kind === "link") nLiens++;
+        else if (x.kind !== "file") nSpeciaux++;
         else {
           nFichiers++;
-          octets += grand(x["size"]);
+          octets += BigInt(x.size);
           const ext = suffixe(r).toLowerCase() || "(none)";
           parExt.set(ext, (parExt.get(ext) ?? 0) + 1);
         }

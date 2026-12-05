@@ -3,7 +3,8 @@
 import type { Dict } from "@elpis/common";
 
 import { escapeLiteral } from "../pattern";
-import { FlottantPy, pyJsonLoads, reprFlottant, splitlinesPy, splitPy, clesOrdonnees } from "@elpis/common";
+import { textLines } from "../lines";
+import { FlottantPy, pyJsonLoads, reprFlottant, clesOrdonnees } from "@elpis/common";
 
 function groupe(c: RegExpExecArray, nom: string): string | undefined {
   return c.groups?.[nom];
@@ -175,7 +176,7 @@ export function outlineJs(texte: string): Dict[] {
   const lignes = new Lignes(texte);
   const items: Dict[] = [];
   const vues = new Set<number>();
-  const tete = splitlinesPy(texte).slice(0, 80).join("\n");
+  const tete = textLines(texte).slice(0, 80).join("\n");
   for (const c of tete.matchAll(JS_IMPORT)) {
     const mod = groupe(c, "mod") || groupe(c, "mod2") || groupe(c, "mod3");
     if (mod) items.push({ kind: "import", name: mod, line: lignes.de(c.index) });
@@ -282,7 +283,7 @@ export function outlineRobot(texte: string): Dict[] {
       item = null;
     }
   };
-  splitlinesPy(texte).forEach((ln, k) => {
+  textLines(texte).forEach((ln, k) => {
     const i = k + 1;
     const net = ln.trimEnd();
     if (!net) return;
@@ -320,7 +321,7 @@ export function outlineRobot(texte: string): Dict[] {
     } else if (courante === "variables" && debut) {
       (((noeud as Dict)["children"] ??= []) as Dict[]).push({
         kind: "variable",
-        name: net ? (splitPy(net, null, 1)[0] as string) : net,
+        name: net.trimStart().split(/\s/u, 1)[0] ?? "",
         line: i,
       });
     } else if (item !== null) (item as Dict)["end_line"] = i;
@@ -463,7 +464,7 @@ const MD_TITRE = new RegExp(String.raw`^(?<hash>#{1,6})\s+(?<text>.+?)\s*#*\s*$`
 export function outlineMarkdown(texte: string, maxDepth = 4, fidele = true): Dict[] {
   const plats: { niveau: number; kind: string; name: string; line: number }[] = [];
   let code = false;
-  splitlinesPy(texte).forEach((ln, k) => {
+  textLines(texte).forEach((ln, k) => {
     if (ln.trim().startsWith("```")) {
       code = !code;
       return;

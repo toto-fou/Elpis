@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/edition.ts — moteur d'édition de edit_file (fs_tools.py) : str_replace (repli tolérant), contexte, regex, lignes, ancres, indentation, lots `multi` ordonnés. */
-import {
-  BLANC_PY,
-  ErreurLecturePy,
-  ErreurPython,
-  getCloseMatches,
-  splitlinesPy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { BLANC_PY, getCloseMatches, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { err } from "@elpis/mcp-tools";
 import { ErreurCheminBac } from "@elpis/security";
@@ -17,6 +9,7 @@ import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
 import type { Edit } from "./fs-arguments-schema";
 import { compilePattern, PatternError } from "./pattern";
+import { textLines, textLinesWithEnds } from "./lines";
 import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 
@@ -57,12 +50,10 @@ function lignesMessage(d: Dict): string {
   return `lines ${occ.map((o) => o.line).join(", ")}${(d["total"] as number) > occ.length ? ", …" : ""}`;
 }
 
-/** A failure the fs tools answer with its message: a refusal, a coercion failure of a received value (intPy), an unreadable JSON, a codec error other than an unknown codec, a path that cannot be resolved. */
+/** A failure the fs tools answer with its message: a refusal, a codec error other than an unknown codec, a path that cannot be resolved. */
 export function estValueError(e: unknown): e is Error {
   return (
     e instanceof ToolRefusal ||
-    (e instanceof ErreurPython && e.type === "ValueError") ||
-    (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
     (e instanceof ErreurCodec && e.kind !== "lookup") ||
     e instanceof ErreurCheminBac
   );
@@ -233,21 +224,6 @@ export function verifierRegexSure(motif: string): void {
     });
 }
 
-/** `str.splitlines(keepends=True)` (fins de ligne de Python). */
-export function splitlinesGarde(s: string): string[] {
-  const nues = splitlinesPy(s);
-  const sortie: string[] = [];
-  let pos = 0;
-  for (const l of nues) {
-    let fin = pos + l.length;
-    if (s.charCodeAt(fin) === 0x0d && s.charCodeAt(fin + 1) === 0x0a) fin += 2;
-    else if (fin < s.length) fin += 1;
-    sortie.push(s.slice(pos, fin));
-    pos = fin;
-  }
-  return sortie;
-}
-
 /** `str.count(sous)` sans chevauchement. */
 export function compter(texte: string, sous: string): number {
   if (!sous) return texte.length + 1;
@@ -296,9 +272,9 @@ export function trouverAvecContexte(
       offs.push(j);
     return offs;
   }
-  const lignes = splitlinesPy(texte);
+  const lignes = textLines(texte);
   const debuts = [0];
-  for (const l of splitlinesGarde(texte)) debuts.push((debuts[debuts.length - 1] as number) + l.length);
+  for (const l of textLinesWithEnds(texte)) debuts.push((debuts[debuts.length - 1] as number) + l.length);
   const ligneDe = (off: number): number => {
     let [lo, hi] = [0, debuts.length - 1];
     while (lo < hi) {
@@ -402,12 +378,12 @@ export function decalerIndent(s: string, op: string, prefixe: string): string {
 /** `_nearest_candidate` : fenêtre du fichier la plus proche d'un `old_str` introuvable (vide si aucune). */
 export function candidatProche(texte: string, ancien: string): string {
   try {
-    const aiguilles = splitlinesPy(ancien)
+    const aiguilles = textLines(ancien)
       .map((x) => x.trim())
       .filter((l) => l)
       .sort((a, b) => b.length - a.length);
     if (!aiguilles.length) return "";
-    const lignes = splitlinesPy(texte);
+    const lignes = textLines(texte);
     const meilleur = getCloseMatches(
       aiguilles[0] as string,
       lignes.map((x) => x.trim()),
@@ -649,7 +625,7 @@ export async function appliquerEdition(
     if (contenu === "") throw new ErreurEdition("insert: content required");
     if (!contenu.endsWith("\n")) contenu += "\n";
     const debut = edit.start_line ?? -1;
-    const lignes = splitlinesGarde(ancien);
+    const lignes = textLinesWithEnds(ancien);
     if (debut === -1) {
       if (lignes.length && !(lignes[lignes.length - 1] as string).endsWith("\n"))
         lignes[lignes.length - 1] += "\n";
@@ -678,7 +654,7 @@ export async function appliquerEdition(
       throw new ErreurEdition(
         act === "delete" ? "delete: start_line required (1-based)" : "replace: start_line required",
       );
-    const lignes = splitlinesGarde(ancien);
+    const lignes = textLinesWithEnds(ancien);
     const total = lignes.length;
     const s = debut - 1;
     if (s >= total) throw new ErreurEdition(`${act}: start_line ${debut} > total ${total}`);
@@ -720,7 +696,7 @@ export async function appliquerEdition(
 }
 
 function indenter(ancien: string, debut: number, fin: number, delta: number): [string, Dict] {
-  const lignes = splitlinesGarde(ancien);
+  const lignes = textLinesWithEnds(ancien);
   const total = lignes.length;
   const s = debut - 1;
   if (s >= total) throw new ErreurEdition(`indent: start_line ${debut} > total ${total}`);

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/rf.ts — `git_rf` (git_tools.py) : bibliothèques Robot Framework d'un dépôt (Python lu comme `ast`, .robot/.resource par motifs), recherche d'un mot-clé, bloc *** Settings ***. */
 import type { Dict } from "@elpis/common";
-import { BLANC_PY, comparePointsDeCode, intPy, splitlinesPy, warnThrottled, safeSlice } from "@elpis/common";
+import { BLANC_PY, comparePointsDeCode, warnThrottled, safeSlice } from "@elpis/common";
 import { ok } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";
 import { lireLots, PROFONDEUR } from "../fs/acces";
-import { identPy, lireExpression, litteral, unparse } from "../fs/code/expr-py";
+import { pythonIdentifier, lireExpression, litteral, unparse } from "../fs/code/expr-py";
 import { ErreurSource } from "../fs/code/jetons-py";
 import type { Jeton } from "../fs/code/jetons-py";
 import { lireModule } from "../fs/code/python";
+import { textLines } from "../fs/lines";
 import { MAX_WALK } from "../fs/liste";
 import { depotSur, errGit, fichierDuDepot, strExc } from "./commun";
 import type { CompteGit } from "./commun";
@@ -72,16 +73,16 @@ async function* sources(esp: Espace, scan: string, rp: string): AsyncGenerator<[
     hidden: true,
     exclude: [...RF_IGNORE_DIRS].sort(),
   });
-  const fichiers = liste.entries.filter((e) => e["kind"] === "file");
+  const fichiers = liste.entries.filter((e) => e.kind === "file");
   const paquets = new Set(
     fichiers
-      .map((e) => String(e["path"]))
+      .map((e) => e.path)
       .filter((p) => base(p) === "__init__.py")
       .map(parent),
   );
   const cands = fichiers
-    .filter((e) => intPy(e["size"] || 0) <= MAX_LIB_FILE_BYTES && candidat(sansDepot(rp, String(e["path"]))))
-    .map((e) => String(e["path"]))
+    .filter((e) => Number(e.size) <= MAX_LIB_FILE_BYTES && candidat(sansDepot(rp, e.path)))
+    .map((e) => e.path)
     .sort(comparePointsDeCode);
   for await (const [rel, data] of lireLots(esp, cands, MAX_LIB_FILE_BYTES))
     if (data !== null)
@@ -107,8 +108,8 @@ const DIGRAMMES: Readonly<Record<string, string>> = {
   ǳ: "ǲ",
 };
 
-/** `str.title()` : première lettre de chaque suite casée en casse de titre, le reste en minuscules. */
-export function titrePy(s: string): string {
+/** Keyword name of a method name: the first letter of each cased run in title case, the others lower case (`my_kw2go` read as `my kw2go` gives `My Kw2Go`). */
+function titleCase(s: string): string {
   let sortie = "";
   let casePrec = false;
   for (const c of s) {
@@ -260,7 +261,7 @@ function* enLargeur(racine: Noeud): Generator<Noeud> {
 /** Nom d'une définition (`def`, `async def`, `class`), normalisé comme les identifiants de `ast`. */
 function nomDe(ins: Instr): string {
   const k = ins.jetons.findIndex((t) => t.type === "NAME" && (t.texte === "def" || t.texte === "class"));
-  return identPy(ins.jetons[k + 1]?.texte ?? "");
+  return pythonIdentifier(ins.jetons[k + 1]?.texte ?? "");
 }
 
 /** Découpe aux `,` de premier niveau. */
@@ -304,7 +305,7 @@ function parametres(entete: readonly Jeton[]): { args: string[]; defauts: Jeton[
       defauts.push(
         egal.slice(1).flatMap((x, n) => (n ? [{ ...t0, type: "OP", texte: "=" } as Jeton, ...x] : x)),
       );
-    if (barre < 0 || i > barre) args.push(identPy(t0.texte));
+    if (barre < 0 || i > barre) args.push(pythonIdentifier(t0.texte));
   });
   return { args, defauts };
 }
@@ -327,7 +328,7 @@ function motCle(ins: Instr): Dict {
     return info;
   });
   return {
-    name: titrePy(nom.replaceAll("_", " ")),
+    name: titleCase(nom.replaceAll("_", " ")),
     method: nom,
     args: infos,
     doc: safeSlice(docstring(ins.corps), 0, 300),
@@ -389,7 +390,7 @@ function motsClesRobot(relDepot: string, contenu: string): Dict | null {
     if (cur) kws.push(cur);
     cur = null;
   };
-  for (const brute of splitlinesPy(contenu)) {
+  for (const brute of textLines(contenu)) {
     const ligne = brute.trimEnd();
     if (SECTION_MC.test(ligne)) {
       section = "kw";

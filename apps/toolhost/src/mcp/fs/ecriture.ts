@@ -16,16 +16,16 @@ import {
   actuel,
   ecrireGarde,
   errAgent,
-  grand,
   refusDansGitReel,
   refusShaMalForme,
   relDe,
   sauvegarde,
   sha256,
+  sizeOf,
   strErreur,
 } from "./acces";
 import { suffixe } from "./code";
-import { decoderPy, encoderPy, ErreurCodec } from "./codecs";
+import { decodeText, encodeText, ErreurCodec } from "./codecs";
 import {
   appliquerEdition,
   errEdition,
@@ -106,7 +106,7 @@ export async function essayerFormat(
   contenu: string,
 ): Promise<[string, string, BilanFormat | null]> {
   const ext = suffixe(nom).toLowerCase();
-  const entree = (): Buffer => encoderPy(contenu, "utf-8");
+  const entree = (): Buffer => encodeText(contenu, "utf-8");
   const choix: readonly [string, readonly string[], string | undefined][] = [
     ["black", ["black", "--quiet", "--stdin-filename", nom, "-"], "/"],
     ["prettier", ["prettier", "--no-config", "--no-editorconfig", `--stdin-filepath=${nom}`], "/"],
@@ -143,7 +143,7 @@ export async function essayerFormat(
         message: `${outil} failed (invalid syntax or timeout); the file was left unformatted.`,
       },
     ];
-  const texte = decoderPy(r, "utf-8", "strict").replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+  const texte = decodeText(r, "utf-8", "strict").replaceAll("\r\n", "\n").replaceAll("\r", "\n");
   return [texte, outil, { tool: outil, status: "applied", message: `Formatted with ${outil}.` }];
 }
 
@@ -177,7 +177,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
     const etat = await actuel(esp, rel);
     const [e, ancienBrut, ancienSha] = etat;
     const gros = ancienBrut === TOO_BIG;
-    const avantN = ancienBrut !== null ? Number(grand(e["size"])) : 0;
+    const avantN = ancienBrut !== null ? sizeOf(e) : 0;
     if (ancienSha && a.expected_sha256 && a.expected_sha256 !== ancienSha)
       return errFs("hash_mismatch", HASH_PERIME, {
         expected: a.expected_sha256,
@@ -248,7 +248,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
     if (mode === "append" && ancienBrut !== null) {
       let ancien: string;
       try {
-        ancien = decoderPy(ancienBrut as Buffer, a.encoding, "strict");
+        ancien = decodeText(ancienBrut as Buffer, a.encoding, "strict");
       } catch (x) {
         if (!(x instanceof ErreurCodec)) throw x;
         const off = position(x);
@@ -270,7 +270,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
       const utf8 = ["utf-8", "utf8"].includes(a.encoding.toLowerCase().replaceAll("_", "-"));
       const bom = utf8 && brut.subarray(0, 3).equals(BOM_UTF8);
       try {
-        ancienTexte = decoderPy(brut, bom ? "utf-8-sig" : a.encoding, "strict");
+        ancienTexte = decodeText(brut, bom ? "utf-8-sig" : a.encoding, "strict");
       } catch (x) {
         if (!(x instanceof ErreurCodec)) throw x;
         const off = position(x);
@@ -297,7 +297,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
 
     let octets: Buffer;
     try {
-      octets = encoderPy(nouveau, encSortie);
+      octets = encodeText(nouveau, encSortie);
     } catch (x) {
       if (!(x instanceof ErreurCodec)) throw x;
       const pos = position(x);
@@ -384,9 +384,9 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
     const st = await esp.stat(rel);
     if (st["kind"] === "missing") return errFs("not_found", "Create with write_file first.", { path: p });
     if (st["kind"] === "dir") return errFs("is_directory", "", { path: p });
-    if (grand(st["size"]) > BigInt(MAX_EDIT_BYTES))
+    if (sizeOf(st) > MAX_EDIT_BYTES)
       return errFs("too_large", "Split the edit or use write_file to replace whole file.", {
-        size: Number(grand(st["size"])),
+        size: sizeOf(st),
         max: MAX_EDIT_BYTES,
       });
     const etat = await actuel(esp, rel, st, MAX_EDIT_BYTES);
@@ -401,7 +401,7 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
     const bom = brut.subarray(0, 3).equals(BOM_UTF8);
     let brutTexte: string;
     try {
-      brutTexte = decoderPy(brut, bom ? "utf-8-sig" : "utf-8", "strict");
+      brutTexte = decodeText(brut, bom ? "utf-8-sig" : "utf-8", "strict");
     } catch (x) {
       if (!(x instanceof ErreurCodec)) throw x;
       return errFs("not_utf8", "edit_file requires UTF-8. Use write_file(mode='b64') for binaries.");
@@ -519,7 +519,7 @@ export async function editFile(a: EditFileArguments, ctx: ContexteAppel): Promis
       [nouveau, formateur, bilanFormat] = await essayerFormat(rel.split("/").pop() ?? "", nouveau);
     const diff = faireDiff(ancien, nouveau, rel);
     const sortie = fichierCrlf ? nouveau.replaceAll("\n", "\r\n") : nouveau;
-    const octets = encoderPy(sortie, bom ? "utf-8-sig" : "utf-8");
+    const octets = encodeText(sortie, bom ? "utf-8-sig" : "utf-8");
     if (octets.length > MAX_EDIT_BYTES)
       return errFs("too_large_after_edit", "Edit would make file too large.", {
         size: octets.length,

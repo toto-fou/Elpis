@@ -117,6 +117,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
   });
 
   it("meta_json text forms: blank, not JSON, not an object, NaN inside", async () => {
+    // F3.3: the stored todo list is read item by item; an item that is not a written todo (here `1`) is skipped.
     const texts = ["", "not json", "[1]", "null", '"x"', '{"plan_mode": true, "n": NaN}', '{"todos": [1.0]}'];
     const out: string[] = [];
     for (const [i, text] of texts.entries()) {
@@ -142,7 +143,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
         "200 {"id":"t5","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":true,"todos":[],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
         "plan=true todos=0",
         "200 {"id":"t6","title":"T","updated_at":1700000000.25,"archived":false,"messages":[],"tools":null,"plan_mode":false,"todos":[1],"ctx_pruned_keys":[],"ctx_usage":null,"llm_user_suffixes":{}}",
-        "plan=false todos=1",
+        "plan=false todos=0",
       ]
     `);
   });
@@ -186,7 +187,7 @@ describe.each(ENGINES)("chat store rows and meta (%s)", (engine) => {
       ["getChatTodos", (u) => getChatTodos(t.base, u, "own")],
       ["setChatPlanMode", (u) => setChatPlanMode(t.base, u, "own", true)],
       ["setChatTools", (u) => setChatTools(t.base, u, "own", ["fs"])],
-      ["setChatTodos", (u) => setChatTodos(t.base, u, "own", [{ content: "c" }])],
+      ["setChatTodos", (u) => setChatTodos(t.base, u, "own", [{ content: "c", status: "", priority: "" }])],
       ["finalizeTurnMeta", (u) => finalizeTurnMeta(t.base, u, "own", { planModeOff: true })],
       ["setTitleIfDefault", (u) => setTitleIfDefault(t.base, u, "own", "New", "Mine")],
       ["renameChat", (u) => renameChat(t.base, u, "own", "Renamed")],

@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { HttpError } from "@elpis/common";
-import { surchargerConfig } from "@elpis/config";
+import { parseConfigFile, surchargerConfig } from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
@@ -30,6 +30,9 @@ import { blocHerite, traceDuTour } from "../../../../src/tools/builtin/task/brie
 import { buildTaskBuiltinTool } from "../../../../src/tools/builtin/task";
 import { installerManifesteMcp } from "../../../../src/tools/ports";
 
+/** The agents settings read from a config.json holding `agents`, through its schema. */
+const agentsSection = (agents: unknown) => reglagesAgentsDepuis(parseConfigFile({ agents }).file.agents);
+
 // SGLang avec parseur de réflexion : le seul cas où l'ancien code imposait « Raisonnement conservé ».
 vi.mock("../../../../src/llm/sonde-moteur", async (importOriginal) => {
   const reel = await importOriginal<typeof Sonde>();
@@ -44,7 +47,7 @@ const appel = (id: string, nom = "read_file"): Dict => ({
 
 describe("réglages de réflexion des sous-agents", () => {
   it("lecture : défauts par type, mode ou budget illisible retombe sur son défaut", () => {
-    expect(reglagesAgentsDepuis({}).thinking.defaults).toEqual({
+    expect(agentsSection({}).thinking.defaults).toEqual({
       explore: "off",
       implement: "on",
       verify: "on",
@@ -52,13 +55,13 @@ describe("réglages de réflexion des sous-agents", () => {
       pr: "off",
       custom: "inherit",
     });
-    const lu = reglagesAgentsDepuis({
+    const lu = agentsSection({
       thinking: { defaults: { explore: "on", verify: "toujours" } },
       thinking_budget_tokens: 100,
     });
     expect(lu.thinking.defaults).toMatchObject({ explore: "on", verify: "on" });
     expect(lu.thinking_budget_tokens).toBe(DEFAUTS_AGENTS.thinking_budget_tokens);
-    expect(reglagesAgentsDepuis({ thinking_budget_tokens: 2048 }).thinking_budget_tokens).toBe(2048);
+    expect(agentsSection({ thinking_budget_tokens: 2048 }).thinking_budget_tokens).toBe(2048);
   });
 
   it("écriture : clé absente gardée, type, mode ou budget invalide en 400", () => {
@@ -77,24 +80,19 @@ describe("réglages de réflexion des sous-agents", () => {
   });
 
   it("session web du compte permise : absente, oui ; booléen lu tel quel ; valeur illisible (« false » en chaîne), fermée", () => {
-    expect(reglagesAgentsDepuis({}).user_browser_session_allowed).toBe(true);
-    expect(reglagesAgentsDepuis({ user_browser_session_allowed: false }).user_browser_session_allowed).toBe(
-      false,
-    );
-    expect(reglagesAgentsDepuis({ user_browser_session_allowed: true }).user_browser_session_allowed).toBe(
-      true,
-    );
+    expect(agentsSection({}).user_browser_session_allowed).toBe(true);
+    expect(agentsSection({ user_browser_session_allowed: false }).user_browser_session_allowed).toBe(false);
+    expect(agentsSection({ user_browser_session_allowed: true }).user_browser_session_allowed).toBe(true);
     for (const v of ["false", "true", 0, 1, {}])
-      expect(
-        reglagesAgentsDepuis({ user_browser_session_allowed: v }).user_browser_session_allowed,
-        String(v),
-      ).toBe(false);
+      expect(agentsSection({ user_browser_session_allowed: v }).user_browser_session_allowed, String(v)).toBe(
+        false,
+      );
   });
 
   it("sous-agents en fond : délai 3600 s par défaut, valeur illisible ou hors bornes retombe sur son défaut, écriture bornée", () => {
     expect(DEFAUTS_AGENTS.background_timeout_s).toBe(3600);
-    expect(reglagesAgentsDepuis({ background_timeout_s: 7200 }).background_timeout_s).toBe(7200);
-    expect(reglagesAgentsDepuis({ background_timeout_s: "x" }).background_timeout_s).toBe(3600);
+    expect(agentsSection({ background_timeout_s: 7200 }).background_timeout_s).toBe(7200);
+    expect(agentsSection({ background_timeout_s: "x" }).background_timeout_s).toBe(3600);
     expect(assainirReglagesAgents({ background_timeout_s: 600 }, DEFAUTS_AGENTS).background_timeout_s).toBe(
       600,
     );
@@ -102,7 +100,7 @@ describe("réglages de réflexion des sous-agents", () => {
   });
 
   it("écart voulu : max_parallel et background_max encore dans config.json sont ignorés, sans erreur", () => {
-    expect(reglagesAgentsDepuis({ max_parallel: 4, background_max: 9 })).toEqual(DEFAUTS_AGENTS);
+    expect(agentsSection({ max_parallel: 4, background_max: 9 })).toEqual(DEFAUTS_AGENTS);
     expect(assainirReglagesAgents({ max_parallel: 99, background_max: "x" }, DEFAUTS_AGENTS)).toEqual(
       DEFAUTS_AGENTS,
     );

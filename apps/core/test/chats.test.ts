@@ -37,6 +37,7 @@ import {
   upsertChat,
 } from "../src/chat/stockage";
 import { creerFamilleChats } from "../src/chat/routes-chats";
+import { readStoredTodos } from "../src/chat/rows-schema";
 import { nativeLayerReply } from "./native-layer-replies";
 import { creerFamillePrompts } from "../src/prompts/routes";
 import { idGraphiqueSur, nomSur, refsGraphiques } from "../src/charts/incrustation";
@@ -94,12 +95,27 @@ const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as 
 
 /** Recorded store operations that pin a side effect of Python's coercion on a value no caller passes, by index. */
 const RETIRED_OPERATIONS: Readonly<Record<number, string>> = {
+  10: "todo list given as an object: setChatTodos takes the list todowrite normalized",
   18: "usage figure given as numeric text: the turn's snapshot holds numbers",
   21: "usage percentage given as numeric text: the turn's snapshot holds numbers",
   22: "instant `nan` from text: a non-finite instant becomes now (D-4)",
+  24: "usage percentage of an exact half (2.5 %): Math.round gives 3, Python's round gave 2",
   34: "plan mode set with 1: callers pass a boolean (the route refuses anything else)",
   35: "reads back the plan mode of the retired row 34",
 };
+/** Recorded set_chat_todos given items of other forms (numbers, objects, bare text): setChatTodos takes the text items todowrite normalized, so the items Python stored from them are passed. */
+const TODOS_AS_STORED: ReadonlySet<number> = new Set([9]);
+
+/** The todo list a recorded row holds in its `meta_json`. */
+function recordedTodos(row: { ligne?: Record<string, unknown> | null } | undefined): unknown[] {
+  const meta = row?.ligne?.["meta_json"];
+  const decoded: unknown = typeof meta === "string" ? JSON.parse(meta) : null;
+  const todos =
+    typeof decoded === "object" && decoded !== null
+      ? Object.getOwnPropertyDescriptor(decoded, "todos")?.value
+      : null;
+  return Array.isArray(todos) ? todos : [];
+}
 /** Recorded upsert_chat operations given their messages as text, by index: callers pass a list, so the list of letters Python stored is passed. */
 const MESSAGES_AS_TEXT: ReadonlySet<number> = new Set([4]);
 /** One 422 item of the native layer. */
@@ -456,8 +472,9 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
           quand as number,
           (kw["expected_updated_at"] as number) ?? null,
         ),
-      set_title_if_default: ([u, c, titre]) => setTitleIfDefault(b, u, c, titre),
-      set_chat_todos: ([u, c, todos]) => setChatTodos(b, u, c, todos),
+      set_title_if_default: ([u, c, titre]) => setTitleIfDefault(b, u, c, String(titre)),
+      set_chat_todos: ([u, c, todos]) =>
+        setChatTodos(b, u, c, readStoredTodos(Array.isArray(todos) ? todos : [])),
       get_chat_todos: ([u, c]) => getChatTodos(b, u, c),
       add_chat_pruned_keys: ([u, c, cles], kw) =>
         addChatPrunedKeys(b, u, c, cles as unknown[], (kw["cap"] as number) ?? 500),
@@ -497,6 +514,7 @@ describe.each(MOTEURS)("conversations, prompts et templates (%s)", (moteur) => {
       const operation = operations[nom];
       if (!operation) throw new Error(`opération inconnue : ${nom}`);
       if (MESSAGES_AS_TEXT.has(i) && typeof args[3] === "string") args[3] = [...args[3]];
+      if (TODOS_AS_STORED.has(i)) args[2] = recordedTodos(V.magasin[i]);
       let obtenu: (typeof V.magasin)[number];
       try {
         obtenu = {

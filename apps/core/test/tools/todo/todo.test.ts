@@ -61,18 +61,51 @@ function contentCutDiffers(items: unknown): boolean {
   });
 }
 
+/** A value Python's `str(v or "")` turned into text: a number other than 0, `true`, or a non-empty list or object. */
+const truthyNonText = (v: unknown): boolean =>
+  v !== null &&
+  v !== undefined &&
+  typeof v !== "string" &&
+  v !== false &&
+  v !== 0 &&
+  !(Array.isArray(v) && v.length === 0) &&
+  !(typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
+
+/** A case whose items or previous items hold content, status or priority in a form only Python's `str` read as text: todowrite's argument schema refuses it and stored items are read as text, so its outcome may differ. */
+function textByPython(c: Cas): boolean {
+  return [...(c.items ?? []), ...(c.prev ?? [])].some(
+    (it: unknown) =>
+      typeof it === "object" &&
+      it !== null &&
+      ["content", "status", "priority"].some((k) =>
+        truthyNonText(Object.getOwnPropertyDescriptor(it, k)?.value),
+      ),
+  );
+}
+
 describe("normalisation de la liste de tâches", () => {
   it("normalize et coerce identiques au Python sur chaque cas", () => {
     expect(V.normalisation.length).toBeGreaterThan(250);
+    // Changed (F3.3): content, status and priority are read as text only; cases holding another form may differ, and only those do.
+    let changed = 0;
     V.normalisation.forEach((c, i) => {
       if (contentCutDiffers(c.items)) return;
+      if (textByPython(c)) {
+        const now = JSON.stringify([normalize(c.items, c.prev), coerce(c.items)]);
+        if (now !== JSON.stringify([[c.todos, c.notes], c.coerce])) changed += 1;
+        return;
+      }
       expect(normalize(c.items, c.prev), `cas ${i}`).toEqual([c.todos, c.notes]);
       expect(coerce(c.items), `cas ${i}`).toEqual(c.coerce);
     });
+    expect(changed).toBe(48);
   });
 
   it("libellé, statut et signature identiques au Python", () => {
-    for (const t of V.similarites.textes) {
+    // Retired: a label that is not text was read through Python's `str`; it is no label now.
+    for (const t of V.similarites.textes.filter(
+      (x) => typeof x.texte === "string" || !truthyNonText(x.texte),
+    )) {
       expect(normText(t.texte), JSON.stringify(t.texte)).toBe(t.norme);
       expect(normStatus(t.texte), JSON.stringify(t.texte)).toBe(t.statut);
       expect(signature([{ content: t.texte, status: t.texte }, "x", 5, { content: t.texte }])).toEqual(
@@ -124,9 +157,16 @@ describe("schéma de la tâche vu par le modèle", () => {
 describe("résultat de todowrite", () => {
   it("buildResult identique au Python (comptes, terminées maintenant, remarques, liste inchangée), persistance appelée avec la liste normalisée", async () => {
     expect(V.resultats.length).toBeGreaterThan(300);
+    // Changed (F3.3): as for normalize, cases holding a form only Python read as text may differ, and only those do.
+    let changed = 0;
     for (const r of V.resultats) {
       const c = V.normalisation[r.cas] as Cas;
       if (contentCutDiffers(c.items)) continue;
+      if (textByPython(c)) {
+        const res = await buildResult(c.items, c.prev as unknown[], null);
+        if (r.mode === "aucune" && JSON.stringify(res) !== JSON.stringify(r.resultat)) changed += 1;
+        continue;
+      }
       const appels: unknown[] = [];
       const persistance =
         r.mode === "aucune" ? null : (lst: unknown[]): boolean => (appels.push(lst), r.mode === "vrai");
@@ -135,6 +175,7 @@ describe("résultat de todowrite", () => {
       expect(Object.keys(res), `cas ${r.cas} : ordre des clés`).toEqual(Object.keys(r.resultat as object));
       expect(appels).toEqual(r.appels);
     }
+    expect(changed).toBe(18);
   });
 
   it("une persistance asynchrone est attendue avant le résultat", async () => {

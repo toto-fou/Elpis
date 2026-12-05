@@ -241,7 +241,8 @@ describe.each(MOTEURS)("cache de prompt et RAG (%s)", (moteur) => {
       }),
     });
     expect(r.statusCode).toBe(200);
-    expect(r.body).toContain('"persisted": true');
+    // Changed: NDJSON lines are compact JSON.
+    expect(r.body).toContain('"persisted":true');
     expect(script).toHaveLength(0);
     return llama.requetes.slice(avant).filter((q) => q.chemin === "/v1/chat/completions");
   };

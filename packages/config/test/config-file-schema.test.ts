@@ -248,6 +248,7 @@ describe("keys that guard a protection fail closed", () => {
   const GUARDED: readonly (readonly [string, unknown, unknown, unknown])[] = [
     ["security.session.same_site", "lax", "strict", "laxiste"],
     ["database.tls", "off", "require", 5],
+    ["agents.user_browser_session_allowed", true, false, "yes"],
   ];
 
   const at = (dotted: string, value: unknown): Record<string, unknown> =>

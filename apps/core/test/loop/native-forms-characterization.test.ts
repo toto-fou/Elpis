@@ -42,7 +42,7 @@ const calls = (text: string): string => outcome(() => [extractToolCalls(text), L
 
 describe("tags of a call written as text, in any case", () => {
   it("tool_call, function, parameter and arg_key spelled with case variants", () => {
-    // F3.3: a tag spelled with İ or ı is no tag (JavaScript's case-insensitive matching does not fold them to i); ſ and K still fold to s and k.
+    // a tag spelled with İ or ı is no tag (JavaScript's case-insensitive matching does not fold them to i); ſ and K still fold to s and k.
     const texts: [string, string][] = [
       ["tool_call", '<tool_call>{"name": "a", "arguments": {"x": 1}}</tool_call>'],
       ["TOOL_CALL", '<TOOL_CALL>{"name": "a", "arguments": {"x": 1}}</TOOL_CALL>'],
@@ -76,7 +76,7 @@ describe("tags of a call written as text, in any case", () => {
   });
 
   it("the live text gate suspects markup in any case", () => {
-    // F3.3: a tag spelled with İ or ı is no tag for the gate either.
+    // a tag spelled with İ or ı is no tag for the gate either.
     const texts = [
       "<tool_call",
       "<TOOL_CALL",
@@ -114,7 +114,7 @@ describe("tags of a call written as text, in any case", () => {
   });
 
   it("think tags in any case", () => {
-    // F3.3: a think tag spelled with İ or ı is no tag; it stays in the answer.
+    // a think tag spelled with İ or ı is no tag; it stays in the answer.
     const texts = [
       "<think>r</think>answer",
       "<THINK>r</THINK>answer",
@@ -142,7 +142,7 @@ describe("tags of a call written as text, in any case", () => {
 
 describe("numbers and text of the arguments of a call written as text", () => {
   it("JSON numbers of each form, in a block, bare, and as GLM values", () => {
-    // F3.3: the arguments are read by JSON.parse like an engine reply: 1.0 is 1, 1e400 is Infinity, a bare NaN or Infinity is null. F4.2c: an integer above 2^53 is a bigint (it was kept as raw JSON text).
+    // the arguments are read by JSON.parse like an engine reply: 1.0 is 1, 1e400 is Infinity, a bare NaN or Infinity is null. An integer above 2^53 is a bigint.
     const numbers = [
       "1",
       "1.0",
@@ -203,7 +203,7 @@ describe("numbers and text of the arguments of a call written as text", () => {
   });
 
   it("the arguments text of calls recovered from reasoning", () => {
-    // F3.3: the arguments text is written by JSON.stringify (compact, 1.0 as 1); an integer above 2^53 keeps its digits.
+    // the arguments text is written by JSON.stringify (compact, 1.0 as 1); an integer above 2^53 keeps its digits.
     const reasoning = [
       '<tool_call>{"name": "a", "arguments": {"x": 1, "y": [1, 2], "s": "é", "o": {"k": null}}}</tool_call>',
       '<tool_call>{"name": "a", "arguments": {"f": 1.0, "g": 2.5, "n": 12345678901234567890}}</tool_call>',
@@ -221,7 +221,7 @@ describe("numbers and text of the arguments of a call written as text", () => {
   });
 
   it("the name of a GLM block ends at the first line break", () => {
-    // F3.3: only CR, LF and CRLF end the name line.
+    // only CR, LF and CRLF end the name line.
     const breaks = ["\n", "\r\n", "\r", "\u000b", "\u000c", "\u001c", "\u0085", "\u2028", "\u2029"];
     const rows = breaks.map(
       (b) =>
@@ -249,7 +249,7 @@ const decodedOne: unknown = ((): unknown => {
 
 describe("a value written as text", () => {
   it("text as written, anything else as JSON", () => {
-    // F3.3: compact JSON by JSON.stringify; the decoder gives plain numbers, so the float wrapper and long integer rows are gone.
+    // compact JSON by JSON.stringify; the decoder gives plain numbers.
     const values: unknown[] = [
       "x",
       "",
@@ -277,7 +277,7 @@ describe("a value written as text", () => {
 
 describe("rounding of the metrics of a reply", () => {
   it("duration to 2 decimals, speeds to 1, on exact halves", () => {
-    // F3.3: toFixed rounds an exact half up; Python's round() went to even.
+    // toFixed rounds an exact half up.
     const usage = {
       prompt_tokens: 1,
       completion_tokens: 1,

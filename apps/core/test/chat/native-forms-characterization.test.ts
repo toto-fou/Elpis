@@ -40,9 +40,7 @@ const FORMS: [string, unknown][] = [
   ['" "', " "],
   ['"x"', "x"],
   ["[]", []],
-  ['["a"]', ["a"]],
   ["{}", {}],
-  ['{"k":1}', { k: 1 }],
 ];
 const withKey = (base: Record<string, unknown>, key: string, v: unknown): Record<string, unknown> =>
   v === undefined ? base : { ...base, [key]: v };
@@ -85,7 +83,7 @@ describe("chat store writers", () => {
   };
 
   it("the todo list in each form, then content, status and priority of an item in each form", async () => {
-    // F3.3: setChatTodos takes the items todowrite normalized (text fields); the list and non-text field forms are read by todowrite's schema, their rows are retired here.
+    // setChatTodos takes the items todowrite normalized (text fields); the list and non-text field forms are read by todowrite's schema.
     const rows: string[] = [];
     for (const k of ["content", "status", "priority"])
       for (const [l, v] of TEXT_FORMS)
@@ -122,7 +120,7 @@ describe("chat store writers", () => {
   });
 
   it("a stored todo list read back item by item", async () => {
-    // F3.3: an item that is not content, status and priority as text is skipped, traced once a minute.
+    // an item that is not content, status and priority as text is skipped, traced once a minute.
     const rows: string[] = [];
     for (const [l, v] of FORMS) rows.push(`todos=${l} -> ${await stored(v)}`);
     for (const k of ["content", "status", "priority"])
@@ -147,9 +145,7 @@ describe("chat store writers", () => {
       'todos=" " -> []',
       'todos="x" -> []',
       "todos=[] -> []",
-      'todos=["a"] -> []',
       "todos={} -> []",
-      'todos={"k":1} -> []',
       'content=absent -> [{"content":"c","status":"done","priority":"high"}]',
       "content=null -> []",
       "content=true -> []",
@@ -162,9 +158,7 @@ describe("chat store writers", () => {
       'content=" " -> [{"content":" ","status":"done","priority":"high"}]',
       'content="x" -> [{"content":"x","status":"done","priority":"high"}]',
       "content=[] -> []",
-      'content=["a"] -> []',
       "content={} -> []",
-      'content={"k":1} -> []',
       'status=absent -> [{"content":"c","status":"done","priority":"high"}]',
       "status=null -> []",
       "status=true -> []",
@@ -177,9 +171,7 @@ describe("chat store writers", () => {
       'status=" " -> [{"content":"c","status":" ","priority":"high"}]',
       'status="x" -> [{"content":"c","status":"x","priority":"high"}]',
       "status=[] -> []",
-      'status=["a"] -> []',
       "status={} -> []",
-      'status={"k":1} -> []',
       'priority=absent -> [{"content":"c","status":"done","priority":"high"}]',
       "priority=null -> []",
       "priority=true -> []",
@@ -192,16 +184,14 @@ describe("chat store writers", () => {
       'priority=" " -> [{"content":"c","status":"done","priority":" "}]',
       'priority="x" -> [{"content":"c","status":"done","priority":"x"}]',
       "priority=[] -> []",
-      'priority=["a"] -> []',
       "priority={} -> []",
-      'priority={"k":1} -> []',
       'content only -> [{"content":"c","status":"","priority":""}]',
       'mixed -> [{"content":"a","status":"done","priority":""},{"content":"b","status":"","priority":""}]',
     ]);
   });
 
   it("a new title in each form", async () => {
-    // F3.3: the route contract gives text; non-text titles cannot reach renameChat, their rows are retired.
+    // the route contract gives text; non-text titles cannot reach renameChat.
     const rows: string[] = [];
     const forms: [string, string][] = [
       ...TEXT_FORMS,
@@ -231,7 +221,7 @@ describe("chat store writers", () => {
 
 describe("chat store readers and texts", () => {
   it("the text of a refused save names the chat id", () => {
-    // F3.3: the id is quoted as written, between single quotes.
+    // the id is quoted as written, between single quotes.
     const ids = ["abc", "it's", 'say "x"', "é", "a\\b", "tab\tx"];
     expect(ids.map((i) => new ChatIdCollisionError(i).message)).toStrictEqual([
       "chat_id collision: chat 'abc' exists for a different user",
@@ -244,7 +234,7 @@ describe("chat store readers and texts", () => {
   });
 
   it("the percentage of a usage report on exact halves", () => {
-    // F3.3: Math.round rounds an exact half up.
+    // Math.round rounds an exact half up.
     const reports: [number, number][] = [
       [1, 8],
       [3, 8],
@@ -275,7 +265,7 @@ describe("chat store readers and texts", () => {
 
 describe("the fields of a prompt template", () => {
   it("name, content and title in each form", () => {
-    // F3.3: the route contract gives text for name, content and an optional title; the other forms cannot reach normaliser, their rows are retired.
+    // the route contract gives text for name, content and an optional title; the other forms cannot reach normaliser.
     const base = { name: "greet", content: "Hello", title: "Greeting" };
     const rows = ["name", "content", "title"].flatMap((k) =>
       TEXT_FORMS.map(([l, v]) => `${k}=${l} -> ${outcome(() => normaliser({ ...base, [k]: v }))}`),

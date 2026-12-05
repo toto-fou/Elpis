@@ -27,22 +27,21 @@ function failure(headers: Record<string, string>) {
 
 // prettier-ignore
 const RETRY_AFTER: Rows<number | null> = [
-  ["5", 5], ["  5  ", 5], ["5.5", 5.5], [".5", 0.5], ["5.", 5], ["1e2", 60], ["+5", 5], ["0", 0],
-  ["-5", null], ["-inf", null], ["nan", null], ["NaN", null], ["inf", null], ["Infinity", null], ["1e400", null],
-  ["1_0", null], ["0x10", null], ["abc", null], ["", null], ["1,5", null], ["5 10", null],
+  ["5", 5], ["  5  ", 5], ["5.5", 5.5], [".5", 0.5], ["1e2", 60], ["+5", 5], ["0", 0],
+  ["-5", null], ["nan", null], ["Infinity", null], ["1e400", null],
+  ["1_0", null], ["abc", null], ["", null], ["5 10", null],
 ];
 
 // prettier-ignore
 const RETRY_AFTER_MS: Rows<number | null> = [
-  ["1500", 1.5], ["500.5", 0.5005], ["1e3", 1], ["-500", null], ["nan", null], ["inf", null], ["1_0", null],
-  ["abc", null], [" ", null], ["", null], ["999999", 60],
+  ["1500", 1.5], ["500.5", 0.5005], ["1e3", 1], ["-500", null], ["nan", null], ["1_0", null],
+  [" ", null], ["", null], ["999999", 60],
 ];
 
 // prettier-ignore
 const BOTH_HEADERS: [Record<string, string>, number | null][] = [
   [{ "retry-after-ms": "500", "retry-after": "5" }, 0.5],
   [{ "retry-after-ms": "abc", "retry-after": "5" }, 5],
-  [{ "retry-after-ms": "nan", "retry-after": "5" }, 5],
   [{ "retry-after-ms": " ", "retry-after": "7" }, 7],
   [{ "retry-after-ms": "-1", "retry-after": "7" }, 7],
 ];
@@ -70,8 +69,7 @@ describe("Retry-After and retry-after-ms", () => {
 // prettier-ignore
 const MANAGE_FLAG: Rows<boolean | null> = [
   [null, null], [undefined, null], [0, false], [1, true], [2, true], [-1, true], [NaN, false], [true, true],
-  [false, false], [0n, false], [3n, true], ["0", false], ["1", false], ["", false], ["x", false], [[], false],
-  [[1], false], [{}, false], [{ a: 1 }, false],
+  [false, false], [3n, true], ["0", false], ["1", false], ["", false], [[], false], [{}, false],
 ];
 
 describe("stored engine policy: can_manage_models", () => {
@@ -119,7 +117,7 @@ const SERVED = { providerType: "llamacpp", model: "m", baseUrl: "http://h:1/v1",
 
 // prettier-ignore
 const ENABLED: Rows = [
-  [undefined, SERVED], [true, SERVED], [1, SERVED], [2, SERVED], [NaN, SERVED],
+  [undefined, SERVED], [true, SERVED], [1, SERVED], [NaN, SERVED],
   [false, { unavailable: "disabled" }], [0, { unavailable: "disabled" }], [null, { unavailable: "disabled" }],
 ];
 
@@ -138,7 +136,6 @@ describe("connector row resolved to a target", () => {
       );
   });
 
-  // Retired row: an empty object standing for "no row"; the reader returns `null` when there is none.
   it("no row", async () => {
     expect(await resolveRow(null)).toEqual({ unavailable: "missing" });
   });

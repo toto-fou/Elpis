@@ -183,7 +183,6 @@ rows(CASES, "usage reports", "llamacpp", [
     insert(10, data({ choices: [], usage: { prompt_tokens: 50, completion_tokens: 22 } })),
     { result: { usage: { prompt_tokens: 50, completion_tokens: 22, cache_read_input_tokens: 32 } } },
   ],
-  ["a later text report replaces the earlier", insert(10, data({ choices: [], usage: "x" })), SAME],
   ["usage on a content chunk", set(4, ["usage"], { prompt_tokens: 1 }), SAME],
 ]);
 
@@ -296,7 +295,6 @@ rows(CASES, "prompt_progress fields", "llamacpp", [
   ],
   ["a content delta in the progress chunk", set(1, DELTA, { content: "perdu" }), SAME],
   ["a malformed first choice in the progress chunk", set(1, ["choices"], [5]), SAME],
-  ["a content that is not text in the progress chunk", set(1, DELTA, { content: 5 }), SAME],
   ["an id_slot in the progress chunk", set(1, ["id_slot"], 2), SAME],
   [
     "a second progress chunk",

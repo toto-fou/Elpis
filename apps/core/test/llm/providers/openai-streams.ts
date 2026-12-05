@@ -3,7 +3,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ThinkTagSplitter } from "../../../src/loop/balises-flux";
-import { nativeJsonSpelling } from "../../vecteurs-moteur";
 import { jetons, lignesSse } from "../faux-vllm-sglang";
 import { moteurFrais, urlLlama } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
@@ -130,7 +129,7 @@ const FORMS: Readonly<Record<string, unknown>> = {
   "Infinity literal": raw("Infinity"),
   "number beyond float range": raw("1e400"),
   "integer beyond 2^53": raw("9007199254740993"),
-  "own __proto__ key": raw('{"__proto__": {"a": 1}}'),
+  "own __proto__ key": raw('{"__proto__":{"a":1}}'),
 };
 
 export const HEAD = {
@@ -502,7 +501,7 @@ export const failsAtFirstChunk = (error: Failure): Expectation => ({
 export const CONTEXT_EXCEEDED: Failure = streamFailure(
   400,
   "the request exceeds the available context size",
-  '{"error": {"code": 400, "message": "the request exceeds the available context size", "type": "exceed_context_size_error"}}',
+  '{"error":{"code":400,"message":"the request exceeds the available context size","type":"exceed_context_size_error"}}',
 );
 /** The content chunk adds nothing; the rest of the stream reads as recorded. */
 export const CONTENT_SKIPPED: Expectation = { result: { content: "" }, events: splice("llamacpp", 3, 1) };
@@ -684,7 +683,7 @@ export function describeReplays(title: string, cases: readonly Case[]): void {
         const got = await replay(c.base, c.alter(BASES[c.base]));
         expect(got.result).toEqual({ ...base.result, ...c.expect.result });
         expect(got.events).toEqual(c.expect.events ?? base.events);
-        expect(nativeJsonSpelling(got.error)).toEqual(nativeJsonSpelling(c.expect.error ?? null));
+        expect(got.error).toEqual(c.expect.error ?? null);
         expect(got.slot).toEqual(c.expect.slot ?? null);
       });
   });

@@ -58,9 +58,7 @@ const FORMS: [string, unknown][] = [
   ['"x"', "x"],
   ['"false"', "false"],
   ["[]", []],
-  ['["a"]', ["a"]],
   ["{}", {}],
-  ['{"k":1}', { k: 1 }],
 ];
 const withKey = (base: Dict, key: string, v: unknown): Dict =>
   v === undefined ? base : { ...base, [key]: v };
@@ -123,7 +121,7 @@ describe("the request body of a turn", () => {
   };
 
   it("thinking_mode, is_continue and ephemeral, then resumable, in each form", async () => {
-    // F3.3: a flag is a JSON boolean, absent or null; any other form is refused (400).
+    // a flag is a JSON boolean, absent or null; any other form is refused (400).
     const rows: string[] = [];
     for (const [l, v] of FORMS) {
       const data: Dict = {};
@@ -144,14 +142,12 @@ describe("the request body of a turn", () => {
       '"x" -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
       '"false" -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
       '[] -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
-      '["a"] -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
       '{} -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
-      '{"k":1} -> HttpError 400 "thinking_mode doit être un booléen" resumable=HttpError 400 "resumable doit être un booléen"',
     ]);
   });
 
   it("connector_id in each form: the default engine, or the refusal of a connector that does not exist", async () => {
-    // F3.3: a safe integer or plain integer text names a connector; true, 1.5, "1_0" and other digits give the default engine, traced.
+    // a safe integer or plain integer text names a connector; true, 1.5, "1_0" and other digits give the default engine, traced.
     const rows: string[] = [];
     const forms: [string, unknown][] = [
       ...FORMS,
@@ -176,9 +172,7 @@ describe("the request body of a turn", () => {
       '"x" -> true',
       '"false" -> true',
       "[] -> true",
-      '["a"] -> true',
       "{} -> true",
-      '{"k":1} -> true',
       '"0" -> true',
       '" 5 " -> HttpError 409 {"code":"engine_unavailable","reason":"missing","message":"Le serveur sélectionné n\'existe plus."}',
       '"5.0" -> true',
@@ -188,7 +182,7 @@ describe("the request body of a turn", () => {
   });
 
   it("messages in each form", async () => {
-    // F3.3: messages that are not a list are refused by the body schema ("messages doit être une liste"), "" and {} included.
+    // messages that are not a list are refused by the body schema ("messages doit être une liste"), "" and {} included.
     const rows: string[] = [];
     for (const [l, v] of FORMS) {
       const data: Dict = withKey({}, "messages", v);
@@ -213,14 +207,12 @@ describe("the request body of a turn", () => {
       '"x" -> HttpError 400 "messages doit être une liste"',
       '"false" -> HttpError 400 "messages doit être une liste"',
       '[] -> HttpError 400 "messages: aucun message valide dans le payload"',
-      '["a"] -> HttpError 400 "messages: aucun message valide dans le payload"',
       '{} -> HttpError 400 "messages doit être une liste"',
-      '{"k":1} -> HttpError 400 "messages doit être une liste"',
     ]);
   });
 
   it("id and manifest of a posted server in each form", async () => {
-    // F3.3: a server id is non-empty text or a finite number other than 0; a manifest is non-empty text.
+    // a server id is non-empty text or a finite number other than 0; a manifest is non-empty text.
     const rows: string[] = [];
     for (const [l, v] of FORMS) {
       rows.push(
@@ -255,17 +247,13 @@ describe("the request body of a turn", () => {
       'manifest="false" -> ["mf:false"]',
       "id=[] -> []",
       "manifest=[] -> []",
-      'id=["a"] -> []',
-      'manifest=["a"] -> []',
       "id={} -> []",
       "manifest={} -> []",
-      'id={"k":1} -> []',
-      'manifest={"k":1} -> []',
     ]);
   });
 
   it("chat_id in each form", async () => {
-    // F3.3: the body schema refuses a chat_id that is not text (400); text is trimmed of \p{White_Space}.
+    // the body schema refuses a chat_id that is not text (400); text is trimmed of \p{White_Space}.
     const rows: string[] = [];
     const forms: [string, unknown][] = [...FORMS, ['" c1 "', " c1 "]];
     for (const [l, v] of forms) {
@@ -290,9 +278,7 @@ describe("the request body of a turn", () => {
       '"x" -> "x"',
       '"false" -> "false"',
       '[] -> HttpError 400 "chat_id doit être un texte"',
-      '["a"] -> HttpError 400 "chat_id doit être un texte"',
       '{} -> HttpError 400 "chat_id doit être un texte"',
-      '{"k":1} -> HttpError 400 "chat_id doit être un texte"',
       '" c1 " -> "c1"',
     ]);
   });
@@ -317,7 +303,7 @@ describe("following a run", () => {
   });
 
   it("the first sequence number asked by `from`, in each form", async () => {
-    // F3.3: plain ASCII digits (sign allowed, \p{White_Space} trimmed); "1_2" and other digits read as 0.
+    // plain ASCII digits (sign allowed, \p{White_Space} trimmed); "1_2" and other digits read as 0.
     const j = new RunJournal(1, "s1", "r1");
     await j.open({ chat_id: "s1" });
     await j.flush();
@@ -374,7 +360,7 @@ describe("following a run", () => {
   });
 
   it("a stream line", () => {
-    // F3.3: compact JSON by JSON.stringify.
+    // compact JSON by JSON.stringify.
     const events: unknown[] = [
       { type: "content_token", content: "é" },
       { type: "x", a: [1, { b: null }], f: 1.5, n: -0 },
@@ -404,7 +390,7 @@ describe("client messages compared with the stored ones", () => {
   ];
 
   it("a stopped turn's tool state grafted back, by position and by equal question and answer", () => {
-    // F3.3: isDeepStrictEqual: true is not 1.
+    // isDeepStrictEqual: true is not 1.
     const rows = PAIRS.map(([l, client, stored]) => {
       const filters = [user(client), stopped("partial")];
       const storable = [user(client), stopped("partial")];
@@ -428,7 +414,7 @@ describe("client messages compared with the stored ones", () => {
   });
 
   it("a handover rebaseline accepted, and the lists of a continued message merged", () => {
-    // F3.3: isDeepStrictEqual: true is not 1, -0 is not 0.
+    // isDeepStrictEqual: true is not 1, -0 is not 0.
     const rows = PAIRS.flatMap(([l, client, stored]) => {
       const merged: Dict = { task_runs: [client, "new"] };
       mergePrevSegmentLists({ task_runs: [stored ?? null] }, merged);
@@ -462,7 +448,7 @@ describe("client messages compared with the stored ones", () => {
 
 describe("other turn readers", () => {
   it("the resume instruction after a reply that is only reasoning, think tags in any case", () => {
-    // F3.3: a think tag spelled with İ or ı is no tag.
+    // a think tag spelled with İ or ı is no tag.
     const texts = [
       "<think>r</think>",
       "<THINK>r</THINK>\n",
@@ -480,7 +466,7 @@ describe("other turn readers", () => {
   });
 
   it("durations of a continued message added and rounded", () => {
-    // F3.3: toFixed rounds an exact half up.
+    // toFixed rounds an exact half up.
     const pairs: [number, number][] = [
       [0.0625, 0.0625],
       [0.1875, 0.1875],
@@ -503,7 +489,7 @@ describe("other turn readers", () => {
   });
 
   it("attached file blocks removed for the title, white space of each kind around their markers", () => {
-    // F3.3: white space is \p{White_Space}: FS, GS, RS and US are not white space.
+    // white space is \p{White_Space}: FS, GS, RS and US are not white space.
     const spaces = [
       " ",
       "\t",

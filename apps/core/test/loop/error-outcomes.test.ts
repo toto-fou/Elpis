@@ -5,7 +5,12 @@ import "../moteur-environnement";
 import { describe, expect, it } from "vitest";
 
 import { isJsonReadError } from "../../src/loop/json-errors";
-import { parseGlmToolBlock, recoverToolCallsFromReasoning } from "../../src/loop/analyse-appels";
+import {
+  callArgumentsText,
+  parseGlmToolBlock,
+  recoverToolCallsFromReasoning,
+  UnreadableArguments,
+} from "../../src/loop/analyse-appels";
 
 describe("a tool call written in the reasoning with an object as name", () => {
   const BLOCK = (name: string): string => `<tool_call>{"name": ${name}, "arguments": {}}</tool_call>`;
@@ -45,9 +50,12 @@ describe("the JSON read errors the loop treats as expected", () => {
     expect(isJsonReadError(new TypeError("x"))).toBe(false);
   });
 
-  // Changed: an integer of more than 4300 digits is a number that keeps its digits (Python's integer limit kept the text).
-  it("a GLM argument value that is such an integer reads as a number written with its digits", () => {
+  // Changed (F4.2c): such an integer cannot be read exactly, so the call's arguments are refused, kept as the value's JSON (it was a number kept as raw JSON text; Python's integer limit kept the text).
+  it("a GLM argument value that is such an integer makes the arguments unreadable", () => {
     const bloc = `lire <arg_key>n</arg_key><arg_value>${digits}</arg_value>`;
-    expect(JSON.stringify(parseGlmToolBlock(bloc))).toBe(`["lire",{"n":${digits}}]`);
+    const [name, args] = parseGlmToolBlock(bloc) ?? [];
+    expect(name).toBe("lire");
+    expect(args).toBeInstanceOf(UnreadableArguments);
+    expect(callArgumentsText(args)).toBe(digits);
   });
 });

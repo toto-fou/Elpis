@@ -6,7 +6,7 @@ import { AgentError } from "../files";
 
 /** What the model reads of a sandbox agent older than this host (the detail goes to the server log). */
 export const AGENT_PERIME =
-  "The sandbox agent is out of date: the sandbox must be restarted. Do not retry before; tell the user, " +
+  "The sandbox agent is out of date and the sandbox must restart. Do not retry until then; tell the user, " +
   "who can ask their administrator if it persists.";
 
 /** Texte anglais d'un code de refus de l'agent du bac. */

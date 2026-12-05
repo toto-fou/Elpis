@@ -16,6 +16,12 @@ import {
   textOrJson,
 } from "../../src/loop/dispatch-outils";
 import type { PreparedCall } from "../../src/loop/prepared-call";
+import { installerCrochetJournal } from "../../src/journal";
+import {
+  callArgumentsText,
+  extractToolCalls,
+  recoverToolCallsFromReasoning,
+} from "../../src/loop/analyse-appels";
 import { RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun, LoopDeps } from "../../src/loop/run";
 import { LiveText } from "../../src/loop/texte-direct";
@@ -161,6 +167,88 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
       "the JSON arguments for 'echo' holds an integer of more than 4,300 digits, or nested too deeply to be read " +
         "exactly — tool NOT executed; resend it with shorter numbers or less nesting",
     ]);
+  });
+
+  // Changed (F4.2c): refused with the native channel's correction, no warning (it was read plainly with a warning, and recovering it from the reasoning threw a RangeError).
+  it("call written as text, nested too deeply for an exact reading: refused like on the native channel", async () => {
+    const block = `{"name": "echo", "arguments": {"n": ${"[".repeat(10_000)}${LONG}${"]".repeat(10_000)}}}`;
+    const text = `<tool_call>${block}</tool_call>`;
+    const warnings: string[] = [];
+    installerCrochetJournal((_level, message) => void warnings.push(message));
+    let r: Awaited<ReturnType<typeof batch>>;
+    let recovered: ReturnType<typeof recoverToolCallsFromReasoning>;
+    let native: Awaited<ReturnType<typeof batch>>;
+    try {
+      r = await batch((ctx, rec, wm) =>
+        openTextRound(ctx, rec, wm, {
+          rawText: text,
+          calls: extractToolCalls(text) ?? [],
+          finish: "stop",
+          iteration: 0,
+        }),
+      );
+      recovered = recoverToolCallsFromReasoning(text);
+      const toolCalls = recovered;
+      native = await batch((ctx, rec, wm) =>
+        openNativeRound(ctx, rec, wm, {
+          live: new LiveText(null),
+          msg: {},
+          toolCalls,
+          iterClean: "",
+          iteration: 0,
+        }),
+      );
+    } finally {
+      installerCrochetJournal(null);
+    }
+    const refusal =
+      "the JSON arguments for 'echo' holds an integer of more than 4,300 digits, or nested too deeply to be read " +
+      "exactly — tool NOT executed; resend it with shorter numbers or less nesting";
+    expect(warnings.filter((w) => w.includes("nested"))).toEqual([]);
+    expect([r.received, r.refusals]).toEqual([[], [refusal]]);
+    expect((r.history[0]?.["tool_calls"] as Dict[])[0]).toMatchObject({ function: { arguments: "{}" } });
+    expect(recovered).toEqual([
+      { id: "call_0", type: "function", function: { name: "echo", arguments: block } },
+    ]);
+    expect([native.received, native.refusals]).toEqual([[], [refusal]]);
+  });
+
+  // Changed (F4.2c): the parser marks such arguments itself; refused as before, and a call made native (recovered from the reasoning, or read without tools) carries the JSON the integer was in.
+  it("call written as text in each form, holding an integer of 4,301 digits: refused, made native with the JSON it was in", async () => {
+    const huge = "9".repeat(4301);
+    const forms: [string, string][] = [
+      [
+        `<tool_call>{"name": "echo", "arguments": {"n": ${huge}}}</tool_call>`,
+        `{"name": "echo", "arguments": {"n": ${huge}}}`,
+      ],
+      [`<tool_call>{"name": "echo", "arguments": "{\\"n\\": ${huge}}"}</tool_call>`, `{"n": ${huge}}`],
+      [`<tool_call>echo <arg_key>n</arg_key><arg_value>${huge}</arg_value></tool_call>`, huge],
+      [`{"name": "echo", "arguments": {"n": ${huge}}}`, `{"name": "echo", "arguments": {"n": ${huge}}}`],
+      [`{"name": "echo", "parameters": "{\\"n\\": ${huge}}"}`, `{"n": ${huge}}`],
+      [
+        `{"tool_call": {"name": "echo", "arguments": {"n": ${huge}}}}`,
+        `{"tool_call": {"name": "echo", "arguments": {"n": ${huge}}}}`,
+      ],
+      [`[{"name": "echo", "arguments": {"n": ${huge}}}]`, `[{"name": "echo", "arguments": {"n": ${huge}}}]`],
+    ];
+    const refusal =
+      "the JSON arguments for 'echo' holds an integer of more than 4,300 digits, or nested too deeply to be read " +
+      "exactly — tool NOT executed; resend it with shorter numbers or less nesting";
+    for (const [text, json] of forms) {
+      const r = await batch((ctx, rec, wm) =>
+        openTextRound(ctx, rec, wm, {
+          rawText: text,
+          calls: extractToolCalls(text) ?? [],
+          finish: "stop",
+          iteration: 0,
+        }),
+      );
+      expect([r.received, r.refusals], text.slice(0, 40)).toEqual([[], [refusal]]);
+      expect(
+        (extractToolCalls(text) ?? []).map(([, args]) => callArgumentsText(args)),
+        text.slice(0, 40),
+      ).toEqual([json]);
+    }
   });
 
   // Changed (F4.2b): each wrote the nearest double, or failed on a bigint (the sub-agent preview fell back to "[object Object]").

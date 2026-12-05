@@ -250,6 +250,25 @@ describe("replis d'un 500", () => {
     });
   });
 
+  it("without tools: a call's long integer keeps its digits; one that cannot be read exactly keeps the JSON it was in", async () => {
+    const huge = "9".repeat(4301);
+    const argumentsOf = async (content: string): Promise<unknown> => {
+      installer(
+        new FauxClient(
+          [new FauxFlux([], { statut: 500 })],
+          [reponse(500), reponse(200, { choices: [{ finish_reason: "stop", message: { content } }] })],
+        ),
+      );
+      const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+      const calls = ((out["choices"] as Dict[])[0]!["message"] as Dict)["tool_calls"] as Dict[];
+      return (calls[0]!["function"] as Dict)["arguments"];
+    };
+    expect([
+      await argumentsOf('<tool_call>{"name": "a", "arguments": {"n": 12345678901234567890}}</tool_call>'),
+      await argumentsOf(`<tool_call>{"name": "a", "arguments": "{\\"n\\": ${huge}}"}</tool_call>`),
+    ]).toEqual(['{"n":12345678901234567890}', `{"n": ${huge}}`]);
+  });
+
   it("sans outils : une prose tronquée reste length", async () => {
     installer(
       new FauxClient(

@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llamacpp.ts — étages partagés des deux moteurs de flux : corps de requête llama.cpp et consommation du flux SSE (lu ligne à ligne). */
-import { estDict, parseStoredJson, warnThrottled } from "@elpis/common";
+import {
+  estDict,
+  parseJsonLongInts,
+  parseStoredJson,
+  stringifyExactInts,
+  warnThrottled,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -19,7 +25,7 @@ import { currentEngine } from "../moteurs";
 import { getPreserveReasoningSupport, getReasoningEffortValues } from "../parametres";
 import { executions } from "../ports";
 import { EFFORTS_DIALECTE_ETENDU } from "../profils";
-import { providerHttpError } from "../reprises";
+import { providerHttpError, ProviderEventError } from "../reprises";
 import type { ProviderError } from "../reprises";
 import { observerUsage } from "../sonde-moteur";
 import { engineCaps } from "./llama-capacites";
@@ -309,7 +315,10 @@ const NO_VALUE = Symbol("no value");
 /** An SSE field other than data (`event:`, `id:`, `retry:`, any `name:`): skipped. */
 const SSE_FIELD = /^[A-Za-z][A-Za-z_-]*:/u;
 
-/** The JSON value a line carries; an `error:` line throws its error; `[DONE]`, comments and other SSE fields carry none, and a data line that does not decode is skipped with a warning. */
+/** A data line where a call's arguments come as an object, not as text: read with its long integers kept. */
+const OBJECT_ARGUMENTS = /"arguments"\s*:\s*\{/u;
+
+/** The JSON value a line carries; an `error:` line throws its error, a call's integer that cannot be read exactly a ProviderEventError; `[DONE]`, comments and other SSE fields carry none, and a data line that does not decode is skipped with a warning. */
 function lineValue(line: string): unknown {
   if (!line || line.startsWith(":")) return NO_VALUE;
   if (line.startsWith("error:")) {
@@ -328,19 +337,24 @@ function lineValue(line: string): unknown {
   else if (SSE_FIELD.test(line)) return NO_VALUE;
   if (!payload || payload === "[DONE]") return NO_VALUE;
   try {
-    return parseStoredJson(payload);
+    return parseStoredJson(payload, OBJECT_ARGUMENTS.test(payload) ? parseJsonLongInts : undefined);
   } catch (e) {
+    if (e instanceof RangeError)
+      throw new ProviderEventError(
+        "OpenAI-compatible stream chunk holds a tool call integer that cannot be read exactly " +
+          "(more than 4,300 digits, or nested too deeply)",
+      );
     if (!(e instanceof SyntaxError)) throw e;
     warnThrottled("[llm] stream line is not JSON, skipped", e, log);
     return NO_VALUE;
   }
 }
 
-/** Text of a fragment's arguments: text as sent, an object as its JSON text, an empty object as nothing. */
+/** Text of a fragment's arguments: text as sent, an object as its JSON text (a long integer with its digits), an empty object as nothing. */
 function argumentsText(args: string | Readonly<Dict> | null | undefined): string {
   if (typeof args === "string") return args;
   if (args === null || args === undefined || Object.keys(args).length === 0) return "";
-  return JSON.stringify(args);
+  return stringifyExactInts(args);
 }
 
 /** One tool call fragment into its call (state machine of `appelPour`), shown as it arrives. */

@@ -4,7 +4,7 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import { parseStoredJson } from "@elpis/common";
+import { parseJsonLongInts, parseStoredJson, stringifyExactInts } from "@elpis/common";
 
 import * as A from "../../src/loop/analyse-appels";
 import { lireVecteurs } from "../vecteurs-moteur";
@@ -26,10 +26,10 @@ interface Cas {
 const V = lireVecteurs<{ cas: Cas[] }>("boucle-analyse");
 const CONNUS = new Set(["lire", "a", "f", "calc"]);
 
-/** JSON text read like an engine reply (a bare NaN or Infinity reads as null), or the text itself when it is no JSON. */
+/** JSON text read like an engine reply (an integer beyond 2^53 as a bigint, a bare NaN or Infinity as null), or the text itself when it is no JSON. */
 function readValue(s: string): unknown {
   try {
-    return parseStoredJson(s);
+    return parseStoredJson(s, parseJsonLongInts);
   } catch (e) {
     if (!(e instanceof SyntaxError)) throw e;
     return s;
@@ -48,9 +48,9 @@ function argumentsLus(v: unknown): unknown {
   );
 }
 
-/** A value as JSON carries it (what the arguments text stores and a tool receives): Infinity is null, -0 is 0. */
+/** A value as JSON carries it (what the arguments text stores and a tool receives): Infinity is null, -0 is 0, an integer beyond 2^53 keeps its digits. */
 function asJson(v: unknown): unknown {
-  return v === undefined ? v : JSON.parse(JSON.stringify(v));
+  return v === undefined ? v : parseJsonLongInts(stringifyExactInts(v));
 }
 
 /** What a function returns, for the comparison with a recorded row read by `attendu`. */
@@ -58,7 +58,7 @@ function obtenir(f: () => unknown): unknown {
   return { valeur: argumentsLus(asJson(f())) };
 }
 
-/** A recorded row read natively (M1): Python's JSON text parsed like an engine reply, so `1.0` is 1, NaN and Infinity are null, an integer above 2^53 is rounded, and arguments texts compare on values. */
+/** A recorded row read natively (M1): Python's JSON text parsed like an engine reply, so `1.0` is 1, NaN and Infinity are null, an integer above 2^53 keeps its digits, and arguments texts compare on values. */
 function attendu(r: Resultat): unknown {
   return "valeur" in r ? { valeur: argumentsLus(asJson(readValue(r.valeur))) } : r;
 }
@@ -99,7 +99,7 @@ const RETIRED_DOTTED_I = new Set([
 /** Recorded cases retired by index: VT, FF, U+001C..U+001E, U+0085, U+2028 or U+2029 ended the name line of a GLM block for Python's splitlines(); only CR, LF and CRLF end a line. */
 const RETIRED_BREAKS = new Set([162, 566, 779, 930, 1103, 1448, 1512, 1801, 1896]);
 
-/** Recorded cases retired by index: a GLM value that is an integer of more than 4300 digits stayed text under Python's integer limit; JSON.parse reads it as a number. */
+/** Recorded cases retired by index: a GLM value that is an integer of more than 4300 digits stayed text under Python's integer limit; it cannot be read exactly here, so the call's arguments are refused. */
 const RETIRED_DIGITS = new Set([41, 94]);
 
 /** Recorded cases retired by index: U+001C..U+001F between the JSON objects of a reply were white space for Python's `\s`; they are separators, so the reply is text. */

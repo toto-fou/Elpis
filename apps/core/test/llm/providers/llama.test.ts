@@ -499,6 +499,33 @@ describe("flux SSE de llama-server", () => {
     }
   });
 
+  // Changed (F4.2c): the digits are kept (they were rounded); an integer that cannot be read exactly fails the stream with a ProviderEventError (it ran as null, or failed with a RangeError).
+  it("arguments streamed as an object holding an integer beyond 2^53: what the call's arguments text becomes", async () => {
+    const LONG = "12345678901234567890";
+    /** One chunk whose call carries `args` (JSON text) as an object; its outcome: the arguments text, or the error. */
+    const appel = async (args: string): Promise<unknown> => {
+      const ligne = `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"t","arguments":${args}}}]}}]}`;
+      const r = await consommer({
+        async *aiterLines() {
+          yield ligne;
+        },
+        aclose: () => Promise.resolve(),
+      });
+      if (r.erreur !== null) return `${r.erreur.type}: ${r.erreur.message}`;
+      return ((r.resultat["outils"] as Dict[])[0]?.["function"] as Dict | undefined)?.["arguments"];
+    };
+    const deep = `${"[".repeat(10_000)}${LONG}${"]".repeat(10_000)}`;
+    const unreadable =
+      "ProviderEventError: OpenAI-compatible stream chunk holds a tool call integer that cannot be read exactly " +
+      "(more than 4,300 digits, or nested too deeply)";
+    expect([
+      await appel(`{"n": ${LONG}, "s": "x"}`),
+      await appel(`{"n": ${"9".repeat(4301)}}`),
+      await appel(`{"n": ${deep}}`),
+      await appel(`"{\\"n\\": ${LONG}}"`),
+    ]).toEqual([`{"n":${LONG},"s":"x"}`, unreadable, unreadable, `{"n": ${LONG}}`]);
+  });
+
   it("tool_call_delta porte le numéro d'Elpis (ordre d'ouverture), pas l'index du moteur", async () => {
     const r = await consommer(
       fluxOutils([

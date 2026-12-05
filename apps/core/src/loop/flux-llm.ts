@@ -9,7 +9,6 @@ import {
   estDict,
   estErreurAnnulation,
   safeSlice,
-  stringifyExactInts,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -63,7 +62,12 @@ import {
 } from "../llm/reprises";
 import { journal } from "../journal";
 import { sanitizeSchemaForGrammar } from "../tools/mcp/clients";
-import { extractToolCalls, recoverToolCallsFromReasoning, stripToolCallMarkup } from "./analyse-appels";
+import {
+  callArgumentsText,
+  extractToolCalls,
+  recoverToolCallsFromReasoning,
+  stripToolCallMarkup,
+} from "./analyse-appels";
 import { ThinkTagSplitter } from "./balises-flux";
 import { coalesceSystemMessages, extractThinking, http4xx } from "./chat-commun";
 import { captureLlmExchange } from "./journal-llm";
@@ -398,7 +402,7 @@ async function repli500(
               tool_calls: appels.map(([nom, args], i) => ({
                 id: `call_${i}`,
                 type: "function",
-                function: { name: nom, arguments: stringifyExactInts(args) },
+                function: { name: nom, arguments: callArgumentsText(args) },
               })),
             },
           },

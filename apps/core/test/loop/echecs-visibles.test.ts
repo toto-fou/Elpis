@@ -92,7 +92,8 @@ describe("expected non-JSON text", () => {
     expect(looksLikePureToolCallText("[".repeat(10_000) + "]".repeat(10_000))).toBe(true);
   });
 
-  it("a very deeply nested text holding a long integer is read plainly, with a warning", () => {
+  // Changed (F4.2c): it was read plainly with a warning; a call in such a text is now refused like on the native channel.
+  it("a very deeply nested text holding a long integer is JSON, with no warning", () => {
     const lines: string[] = [];
     installerCrochetJournal((_level, message) => void lines.push(message));
     try {
@@ -101,6 +102,6 @@ describe("expected non-JSON text", () => {
     } finally {
       installerCrochetJournal(null);
     }
-    expect(lines.join("\n")).toContain("too deeply nested to keep the digits");
+    expect(lines).toEqual([]);
   });
 });

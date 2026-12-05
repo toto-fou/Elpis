@@ -56,10 +56,10 @@ export function bigintsAsRawJson(args: Dict): Dict {
 const STRING_OR_LITERAL = /"(?:[^"\\]|\\[\s\S]?)*"?|-?Infinity\b|\bNaN\b/g;
 const BARE_NON_FINITE = /NaN|Infinity/;
 
-/** `JSON.parse` of a stored column in plain JS values (unsafe integers rounded, `1.0` read as 1: NOT a reader for the "values" mode that keeps floats and bigint); on a syntax error, one retry reads the bare `NaN`, `Infinity` and `-Infinity` of the old Python core as `null` (never inside a string); any other failure is rethrown. */
-export function parseStoredJson(text: string): unknown {
+/** A stored column or an engine's JSON read by `read`, by default `JSON.parse` in plain JS values (unsafe integers rounded, `1.0` read as 1: NOT a reader for the "values" mode that keeps floats and bigint); on a SyntaxError, one retry reads the bare `NaN`, `Infinity` and `-Infinity` of the old Python core as `null` (never inside a string); a RangeError of `read` is thrown as is, any other failure of the retry as the first SyntaxError. */
+export function parseStoredJson(text: string, read: (text: string) => unknown = plainJson): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    return read(text);
   } catch (first) {
     if (!(first instanceof SyntaxError) || !BARE_NON_FINITE.test(text)) throw first;
     let replaced = false;
@@ -70,11 +70,17 @@ export function parseStoredJson(text: string): unknown {
     });
     if (!replaced) throw first;
     try {
-      return JSON.parse(patched) as unknown;
-    } catch {
+      return read(patched);
+    } catch (e) {
+      if (e instanceof RangeError) throw e;
       throw first;
     }
   }
+}
+
+/** `JSON.parse` in plain JS values. */
+function plainJson(text: string): unknown {
+  return JSON.parse(text) as unknown;
 }
 
 /** Whitespace then a colon: what follows an object key. */

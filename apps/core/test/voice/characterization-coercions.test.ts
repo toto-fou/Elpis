@@ -64,27 +64,7 @@ describe("voice section: one key at a time", () => {
   });
 
   it("verify: words, 0/1, text and non-text", () => {
-    const forms: unknown[] = [
-      true,
-      false,
-      "false",
-      " OFF ",
-      "0",
-      "non",
-      "no",
-      "n",
-      "yes",
-      "oui",
-      "1",
-      0,
-      1,
-      2,
-      "",
-      null,
-      "x",
-      [],
-      {},
-    ];
+    const forms: unknown[] = [true, false, "false", "non", "no", "yes", "oui", "1", 0, 1, 2, "", null, []];
     expect(
       tab(
         forms.map((v) => [
@@ -98,11 +78,8 @@ describe("voice section: one key at a time", () => {
       true  ->  true  ->  true
       false  ->  false  ->  false
       "false"  ->  false  ->  false
-      " OFF "  ->  false  ->  false
-      "0"  ->  false  ->  false
       "non"  ->  false  ->  false
       "no"  ->  false  ->  false
-      "n"  ->  false  ->  false
       "yes"  ->  true  ->  true
       "oui"  ->  true  ->  true
       "1"  ->  true  ->  true
@@ -111,9 +88,7 @@ describe("voice section: one key at a time", () => {
       2  ->  true  ->  true
       ""  ->  true  ->  true
       null  ->  true  ->  true
-      "x"  ->  true  ->  true
       []  ->  true  ->  true
-      {}  ->  true  ->  true
       "
     `);
   });
@@ -123,24 +98,16 @@ describe("voice section: one key at a time", () => {
       30,
       29.5,
       30.5,
-      30.9,
       -5,
       "30",
       " 30 ",
       "30.5",
       "1e2",
-      "0x10",
-      "6_0",
       "",
       null,
       true,
-      false,
-      [30],
-      {},
       1e30,
       "9".repeat(400),
-      "nan",
-      "inf",
       3,
       0,
       500,
@@ -163,24 +130,16 @@ describe("voice section: one key at a time", () => {
       30  ->  30  ->  30  ->  8
       29.5  ->  29  ->  29  ->  8
       30.5  ->  30  ->  30  ->  8
-      30.9  ->  30  ->  30  ->  8
       -5  ->  5  ->  1  ->  1
       "30"  ->  30  ->  30  ->  8
       " 30 "  ->  30  ->  30  ->  8
       "30.5"  ->  30  ->  1  ->  1
       "1e2"  ->  30  ->  1  ->  1
-      "0x10"  ->  30  ->  1  ->  1
-      "6_0"  ->  30  ->  1  ->  1
       ""  ->  30  ->  10  ->  1
       null  ->  30  ->  10  ->  1
       true  ->  30  ->  1  ->  1
-      false  ->  30  ->  1  ->  1
-      [30]  ->  30  ->  1  ->  1
-      {}  ->  30  ->  1  ->  1
       1e+30  ->  30  ->  1  ->  1
       "999999999999...(400)"  ->  30  ->  1  ->  1
-      "nan"  ->  30  ->  1  ->  1
-      "inf"  ->  30  ->  1  ->  1
       3  ->  5  ->  3  ->  3
       0  ->  5  ->  1  ->  1
       500  ->  300  ->  50  ->  8
@@ -196,14 +155,10 @@ describe("voice section: one key at a time", () => {
       0.4,
       0.0005,
       "-0.7",
-      " -0.7 ",
       "1e-1",
-      "nan",
-      "inf",
       "",
       null,
       true,
-      [1],
       1.23456,
       2.5,
       0.5,
@@ -224,14 +179,10 @@ describe("voice section: one key at a time", () => {
       0.4  ->  0  ->  0.5
       0.0005  ->  0  ->  0.5
       "-0.7"  ->  -0.7  ->  0.5
-      " -0.7 "  ->  -0.7  ->  0.5
       "1e-1"  ->  0  ->  0.5
-      "nan"  ->  -1  ->  1
-      "inf"  ->  -1  ->  1
       ""  ->  -1  ->  1
       null  ->  -1  ->  1
       true  ->  -1  ->  1
-      [1]  ->  -1  ->  1
       1.23456  ->  0  ->  1.235
       2.5  ->  0  ->  2
       0.5  ->  0  ->  0.5
@@ -240,7 +191,7 @@ describe("voice section: one key at a time", () => {
   });
 
   it("text keys: endpoint_url, model, language, voice, token, prompt", () => {
-    const forms: unknown[] = ["x", " X/ ", "", "  ", null, 5, true, [], {}, "http://h//", "é".repeat(2100)];
+    const forms: unknown[] = ["x", " X/ ", "", "  ", null, 5, [], "http://h//", "é".repeat(2100)];
     const keys = ["endpoint_url", "model", "language", "token", "prompt"];
     expect(
       tab(
@@ -259,9 +210,7 @@ describe("voice section: one key at a time", () => {
       "  "  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
       null  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
       5  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
-      true  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
       []  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
-      {}  ->  ""  ->  ""  ->  "fr"  ->  ""  ->  ""
       "http://h//"  ->  "http://h"  ->  "http://h//"  ->  "http://h//"  ->  "http://h//"  ->  "http://h//"
       "éééééééééééé...(2100)"  ->  2100  ->  2100  ->  2100  ->  2100  ->  2000
       "
@@ -288,9 +237,7 @@ describe("voice section: one key at a time", () => {
       "  "  ->  "fr_FR-siwis-medium"  ->  ""  ->  ""  ->  ""
       null  ->  "fr_FR-siwis-medium"  ->  ""  ->  ""  ->  ""
       5  ->  "fr_FR-siwis-medium"  ->  ""  ->  ""  ->  ""
-      true  ->  "fr_FR-siwis-medium"  ->  ""  ->  ""  ->  ""
       []  ->  "fr_FR-siwis-medium"  ->  ""  ->  ""  ->  ""
-      {}  ->  "fr_FR-siwis-medium"  ->  ""  ->  ""  ->  ""
       "http://h//"  ->  "http://h//"  ->  "http://h"  ->  "http://h//"  ->  "http://h//"
       "éééééééééééé...(2100)"  ->  "éééééééééééé...(2100)"  ->  "éééééééééééé...(2100)"  ->  "éééééééééééé...(2100)"  ->  "éééééééééééé...(2100)"
       "

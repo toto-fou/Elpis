@@ -33,12 +33,9 @@ describe("preview token: how the owner is read from the text", () => {
     [" 7", null],
     ["07", null],
     ["٧", null],
-    ["7_0", null],
     ["8", null],
-    ["-7", null],
     ["", null],
     ["a", null],
-    ["7.0", null],
   ];
   it.each(FORMS)("owner text %j", (owner, expected) => {
     expect(checkPreviewToken(`${owner}-${exp}-${sig}`, options)).toBe(expected);

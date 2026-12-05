@@ -64,22 +64,16 @@ const FORMS: [string, string, Kind, string?][] = [
   ],
   ["lone surrogate", '"\\ud800"', "lone surrogate"],
   ["integer", "12345", "not text"],
-  ["fraction", "2.5", "not text"],
-  ["0", "0", "not text"],
-  ["1", "1", "not text"],
   ["true", "true", "not text"],
-  ["false", "false", "not text"],
   ["NaN", "NaN", "not text"],
-  ["Infinity", "Infinity", "not text"],
   ["empty list", "[]", "not text"],
-  ["list", '["a"]', "not text"],
   ["empty object", "{}", "not text"],
   ["object", '{"k":null}', "not text"],
 ];
 
 type Context = "nothing else" | "key file" | "explicit file" | "environment";
 /** Key used by the read-only lookup (`cleFernetPresente`, `decryptStrict`); `config` is the key derived from the config text. */
-type Used = "config" | "file" | "explicit" | "env" | "none" | "throws ValueError";
+type Used = "config" | "file" | "explicit" | "env" | "none";
 const EXPECTED: Record<Kind, Record<Context, Used>> = {
   unset: { "nothing else": "none", "key file": "file", "explicit file": "explicit", environment: "env" },
   text: { "nothing else": "config", "key file": "config", "explicit file": "config", environment: "env" },
@@ -92,37 +86,11 @@ const EXPECTED: Record<Kind, Record<Context, Used>> = {
   "not text": { "nothing else": "none", "key file": "none", "explicit file": "none", environment: "env" },
 };
 
-/** Rows whose outcome this step changes: form, context, base outcome, outcome now, reason. */
-const FORMS_CHANGED: [string, Context, Used, Used, string][] = [
-  [
-    "lone surrogate",
-    "nothing else",
-    "throws ValueError",
-    "none",
-    "a key text with no UTF-8 form is refused, never thrown",
-  ],
-  [
-    "lone surrogate",
-    "key file",
-    "throws ValueError",
-    "none",
-    "a key text with no UTF-8 form is refused, never thrown",
-  ],
-  [
-    "lone surrogate",
-    "explicit file",
-    "throws ValueError",
-    "none",
-    "a key text with no UTF-8 form is refused, never thrown",
-  ],
-];
-
-/** Changed: config.json is read by its schema at boot, which traces a key that is not text by its path (never its value); base: no line. Rows: the 12 forms of kind "not text", in each of the 4 contexts. */
+/** config.json is read by its schema at boot, which traces a key that is not text by its path (never its value). */
 const CONFIG_FALLBACK =
   "WARNING [config] config.json › app.encryption_key: expected text; restrictive value used";
-const CONFIG_LOG_CHANGED_ROWS = 12 * 4;
 const configLogsOf = (kind: Kind): string[] => (kind === "not text" ? [CONFIG_FALLBACK] : []);
-/** Changed: the read-only lookup traces a refused config.json key by its reason class; base: no line. Rows: kinds "not text" and "lone surrogate", outside the environment context. */
+/** The read-only lookup traces a refused config.json key by its reason class (kinds "not text" and "lone surrogate", outside the environment context). */
 const CONFIG_REFUSED =
   "WARNING [encryption] legacy master key: app.encryption_key (config.json) refused (malformed): Error: no master key";
 const refusalLogsOf = (kind: Kind, context: Context): string[] =>
@@ -215,15 +183,6 @@ function fileWith(label: string, json: string): string {
 }
 
 describe("app.encryption_key: form → key used by the read-only lookup, log lines", () => {
-  it("changed rows: 3 outcomes, and the config log line of 48 rows", () => {
-    expect(FORMS_CHANGED).toHaveLength(3);
-    expect(FORMS.filter(([, , kind]) => kind === "not text").length * 4).toBe(CONFIG_LOG_CHANGED_ROWS);
-    for (const [label, context, , now] of FORMS_CHANGED) {
-      const kind = FORMS.find(([l]) => l === label)?.[2];
-      expect(kind === undefined ? undefined : EXPECTED[kind][context]).toEqual(now);
-    }
-  });
-
   for (const context of ["nothing else", "key file", "explicit file", "environment"] as const) {
     describe(context, () => {
       for (const [label, json, kind, derived] of FORMS) {

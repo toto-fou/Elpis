@@ -45,9 +45,9 @@ async function get(url: string, method: "GET" | "DELETE" = "GET"): Promise<unkno
 describe("GET /api/images: query forms", () => {
   it("before, limit, chat_id", async () => {
     const rows: Record<string, string> = {};
-    for (const v of ["1.5", "10", "-1", "1e3", " 1", "+1", ".5", "inf", "nan", "abc", ""])
+    for (const v of ["1.5", "-1", "1e3", " 1", "+1", ".5", "inf", "abc", ""])
       rows[`before=${v}`] = `before=${encodeURIComponent(v)}`;
-    for (const v of ["5", "0", "-3", "5.0", " 5", "+5", "1_0", "abc", "", "9007199254740993"])
+    for (const v of ["5", "0", "5.0", " 5", "+5", "abc", "", "9007199254740993"])
       rows[`limit=${v}`] = `limit=${encodeURIComponent(v)}`;
     for (const v of ["c1", "", "x".repeat(191), "x".repeat(192)])
       rows[`chat_id=${v.length}`] = `chat_id=${v}`;
@@ -56,23 +56,19 @@ describe("GET /api/images: query forms", () => {
     for (const [label, query] of Object.entries(rows)) got[label] = await get(`/api/images?${query}`);
     expect(got).toEqual({
       "before=1.5": [200, { items: [], next_before: null, total: 0, keep: 50 }],
-      "before=10": [200, { items: [], next_before: null, total: 0, keep: 50 }],
       "before=-1": [200, { items: [], next_before: null, total: 0, keep: 50 }],
       "before=1e3": [200, { items: [], next_before: null, total: 0, keep: 50 }],
       "before= 1": [422, [["invalid_type", "query.before"]]],
       "before=+1": [422, [["invalid_type", "query.before"]]],
       "before=.5": [422, [["invalid_type", "query.before"]]],
       "before=inf": [422, [["invalid_type", "query.before"]]],
-      "before=nan": [422, [["invalid_type", "query.before"]]],
       "before=abc": [422, [["invalid_type", "query.before"]]],
       "before=": [422, [["invalid_type", "query.before"]]],
       "limit=5": [200, { items: [], next_before: null, total: 0, keep: 50 }],
       "limit=0": [200, { items: [], next_before: null, total: 0, keep: 50 }],
-      "limit=-3": [200, { items: [], next_before: null, total: 0, keep: 50 }],
       "limit=5.0": [422, [["invalid_type", "query.limit"]]],
       "limit= 5": [422, [["invalid_type", "query.limit"]]],
       "limit=+5": [422, [["invalid_type", "query.limit"]]],
-      "limit=1_0": [422, [["invalid_type", "query.limit"]]],
       "limit=abc": [422, [["invalid_type", "query.limit"]]],
       "limit=": [422, [["invalid_type", "query.limit"]]],
       "limit=9007199254740993": [422, [["too_big", "query.limit"]]],

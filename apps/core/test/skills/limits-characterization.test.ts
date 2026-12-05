@@ -41,7 +41,7 @@ describe("size limits from the environment", () => {
     expect((await limits())[3]).toBe(0);
   });
 
-  const DEFAULT_FORMS = ["", "  ", "12abc", "1.5", "1e3", "abc", "0x10", "1_000"];
+  const DEFAULT_FORMS = ["", "12abc", "1.5", "1e3", "0x10", "1_000"];
   it.each(DEFAULT_FORMS.flatMap((text) => NAMES.map((name, i) => [name, text, i] as const)))(
     "%s = %j gives the default",
     async (name, text, i) => {

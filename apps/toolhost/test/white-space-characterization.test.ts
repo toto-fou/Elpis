@@ -94,7 +94,16 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
     override async stats(rels: Iterable<string>) {
       return [...rels].map(
         (p) =>
-          ({ path: p, kind: "dir", link: false, size: 0, mtime_ns: 0, mode: 0o755, ino: 1, dev: 1 }) as const,
+          ({
+            path: p,
+            kind: "dir",
+            link: false,
+            size: "0",
+            mtime_ns: "0",
+            mode: 0o755,
+            ino: "1",
+            dev: 1,
+          }) as const,
       );
     }
 
@@ -102,8 +111,8 @@ describe("cells of a Robot Framework file (git_rf scan)", () => {
       const file = {
         path: "p/kw.robot",
         kind: "file",
-        size: this.data.length,
-        mtime_ns: 0,
+        size: String(this.data.length),
+        mtime_ns: "0",
         mode: 0o644,
       } as const;
       return { entries: [file], truncated: false, errors: 0 };

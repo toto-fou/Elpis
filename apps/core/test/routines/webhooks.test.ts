@@ -168,10 +168,7 @@ describe.each(MOTEURS)("livraison rejouée (%s)", (moteur) => {
             const r = await banc.app.inject({ method: "POST", url });
             compte[String(r.statusCode)] = (compte[String(r.statusCode)] ?? 0) + 1;
           }
-          expect({
-            statut: 0,
-            corps: JSON.stringify(compte).replaceAll(",", ", ").replaceAll(":", ": "),
-          }).toEqual(V.reponses[i]);
+          expect({ statut: 0, corps: JSON.stringify(compte) }).toEqual(V.reponses[i]);
           continue;
         }
         const [chemin, entetes, corps] = etape as Requete;

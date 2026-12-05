@@ -3,7 +3,7 @@
 import { clesOrdonnees } from "./ordre";
 
 /** `JSON.rawJSON` (Node 21+), absent des déclarations de TypeScript 6. */
-const rawJSON = (JSON as unknown as { rawJSON(texte: string): unknown }).rawJSON;
+export const rawJSON = (JSON as unknown as { rawJSON(texte: string): unknown }).rawJSON;
 
 export interface OptionsDumps {
   ensureAscii?: boolean;

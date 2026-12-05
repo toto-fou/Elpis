@@ -2,7 +2,14 @@
 /** packages/common/src/index.ts — point d'entrée des utilitaires partagés. */
 export { canonicalJson, suffixSignatureJson } from "./canonical-json";
 export { trimKeyText } from "./code-points";
-export { parseJsonExactInts, parseJsonNonFinite, parseStoredJson } from "./json-parse";
+export {
+  bigintsAsRawJson,
+  parseJsonExactInts,
+  parseJsonLongInts,
+  parseJsonNonFinite,
+  parseStoredJson,
+  stringifyExactInts,
+} from "./json-parse";
 export { comparePointsDeCode, FlottantPy, pyJsonDumps, reprFlottant, versFlottantPy } from "./json";
 export {
   chargerJsonPy,

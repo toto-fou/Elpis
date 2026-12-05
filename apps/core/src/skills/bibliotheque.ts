@@ -11,7 +11,6 @@ import {
   ecrireZip,
   ErreurZip,
   groupeDonnees,
-  BLANC_PY,
   trimChars,
   trimStartChars,
   bestEffort,
@@ -260,7 +259,7 @@ export const MAX_TAG_LEN = 40;
 /** Toute coupure de ligne au sens de `splitlines` (une valeur mono-ligne ne doit pas créer de fausse clé). */
 const FINS_DE_LIGNE = "\\r\\n\\v\\f\\x1c-\\x1f\\x85\\u2028\\u2029";
 const COUPURES = new RegExp(`[${FINS_DE_LIGNE}]+`, "g");
-const BLANCS_REPETES = new RegExp(`${BLANC_PY}{2,}`, "g");
+const BLANCS_REPETES = /\p{White_Space}{2,}/gu;
 const CROCHETS_VIRGULES = /[[\],]+/g;
 
 /** `_one_line` : valeur de frontmatter aplatie sur une ligne. */

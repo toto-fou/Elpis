@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/edition.ts — moteur d'édition de edit_file (fs_tools.py) : str_replace (repli tolérant), contexte, regex, lignes, ancres, indentation, lots `multi` ordonnés. */
-import { BLANC_PY, getCloseMatches, warnThrottled, safeSlice } from "@elpis/common";
+import { getCloseMatches, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { err } from "@elpis/mcp-tools";
 import { ErreurCheminBac } from "@elpis/security";
@@ -244,10 +244,10 @@ function remplacerN(texte: string, ancien: string, nouveau: string, n: number): 
   return sortie + texte.slice(pos);
 }
 
-const BLANCS_PY = new RegExp(`${BLANC_PY}+`, "gu");
+const WHITE_SPACE_RUN = /\p{White_Space}+/gu;
 
 function normCtx(s: string): string {
-  return s.replace(BLANCS_PY, " ").trim();
+  return s.replace(WHITE_SPACE_RUN, " ").trim();
 }
 
 /** `_find_str_with_context` : positions (unités UTF-16) de `cible` dont les lignes voisines correspondent au contexte. */

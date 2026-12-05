@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/normalisation.ts — normalisation de la liste de tâches du modèle (statuts, libellés, héritage de la liste précédente), port de llm_core/tools/todo_tools.py. */
-import { BLANC_PY, casefoldPy, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
+import { casefoldPy, estDict, ratio, safeSlice, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const VALID_STATUS: readonly string[] = ["pending", "in_progress", "completed", "cancelled"];
@@ -33,7 +33,7 @@ const STATUS_SYNONYMS: ReadonlyMap<string, string> = new Map([
   ["abandoned", "cancelled"],
 ]);
 
-const SUITES_DE_BLANCS = new RegExp(`${BLANC_PY}+`, "gu");
+const SUITES_DE_BLANCS = /\p{White_Space}+/gu;
 
 /** `_strict_item_schema` : schéma d'une tâche vu par le modèle (content et status obligatoires, status énuméré, aucune clé en plus) ; modifie `schema`. */
 export function strictItemSchema(schema: Dict): void {

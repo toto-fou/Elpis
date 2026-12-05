@@ -60,7 +60,7 @@ def test_ligne_tronquee_a_la_largeur():
 def ctx_env(tmp_path, monkeypatch):
     """Dépôt vierge (pas de config.json) ; droits admin selon le test."""
     root = tmp_path / "repo"
-    (root / "rag_app").mkdir(parents=True)
+    root.mkdir(parents=True)
     shutil.copy(REPO / "config.example.json", root / "config.example.json")
     monkeypatch.setattr(W, "ROOT", root)
     monkeypatch.setattr(W.C, "CONFIG", root / "config.json")
@@ -279,10 +279,10 @@ def test_assistant_refuse_une_base_mariadb_des_l_ouverture(ctx_env, tmp_path, mo
 
 def test_options_de_la_ligne_de_commande_pre_remplissent(ctx_env, monkeypatch):
     monkeypatch.setenv("ELPIS_WIZ_PRESET", json.dumps({"with_office": "0", "db_mode": "postgres-local"}))
-    monkeypatch.setenv("ELPIS_WIZ_CONFIGURE_ARGS", json.dumps(["--llm-url", "http://gpu:9000", "--rag", "off"]))
+    monkeypatch.setenv("ELPIS_WIZ_CONFIGURE_ARGS", json.dumps(["--llm-url", "http://gpu:9000", "--voice", "on"]))
     ctx, st, wiz = _wizard(monkeypatch=monkeypatch)
     assert "office" not in st["components"] and st["db_mode"] == "postgres-local"
-    assert st["llm_url"] == "http://gpu:9000" and st["rag"] is False
+    assert st["llm_url"] == "http://gpu:9000" and st["voice"] is True
 
 
 def test_reinstallation_reprend_la_configuration(ctx_env, monkeypatch):
@@ -417,7 +417,6 @@ def _assistant_vierge(tmp_path) -> Path:
     configurée, il afficherait d'autres écrans que ceux que le test pilote."""
     racine = tmp_path / "depot"
     (racine / "deploy").mkdir(parents=True)
-    (racine / "rag_app").mkdir()
     for nom in ("wizard.py", "configure.py", "tui.py"):
         shutil.copy(REPO / "deploy" / nom, racine / "deploy" / nom)
     shutil.copy(REPO / "config.example.json", racine / "config.example.json")
@@ -427,10 +426,10 @@ def _assistant_vierge(tmp_path) -> Path:
 def test_assistant_dans_un_terminal(tmp_path):
     out = tmp_path / "a.json"
     env = {"TERM": "xterm-256color", "LANG": "C.UTF-8", "ELPIS_WIZ_ADMIN": "1",
-           "ELPIS_WIZ_CONFIGURE_ARGS": json.dumps(["--llm-url", "http://127.0.0.1:9", "--rag", "off"])}
+           "ELPIS_WIZ_CONFIGURE_ARGS": json.dumps(["--llm-url", "http://127.0.0.1:9"])}
     keys = [b" ", b"\r", b"3", b"\r",         # navigateur décoché ; sandbox « Aucune »
             b"2", b"\r",                      # PostgreSQL sur cette machine
-            b"\t", b"\t", b"\t", b"\t",       # LLM, Accès, RAG, Voix
+            b"\t", b"\t", b"\t",             # LLM, Accès, Voix
             b"\t",                            # Admin (mot de passe généré)
             b"\r", b"\r"]                     # Démarrage : services ; Installer
     screen, code = _drive([sys.executable, str(_assistant_vierge(tmp_path)), "install", "--out", str(out)],

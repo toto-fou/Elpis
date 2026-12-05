@@ -81,7 +81,7 @@ host, local or remote, therefore updates together with the core** (like the brow
 service), otherwise an older host writes the invisible joiner into files,
 commands and pages. In the core,
 `executeSingleToolCall` also restores the arguments of **third-party MCP tools** and
-built-in ones (`rag_*`, `generate_image`, `ask_user`) before sending. Only
+built-in ones (`generate_image`, `ask_user`) before sending. Only
 `OUTILS_SANS_RESTAURATION` keep the joiner, because what they write ends up in
 another turn's prompt: `memory`, `skill_save` (skill body), `todowrite`
 (task reminder at the start of a turn), `task` (a subagent's brief), `task_send` (message to a
@@ -96,8 +96,7 @@ the mechanism cannot tell the two apart — that is the price of a stateless joi
 Results already recorded keep their text in the database; those of a chat predating
 neutralization are neutralized when the history is replayed to the model
 (`expandHistoryForLlm`, idempotent: a recent result keeps its bytes, an old one
-changes the cache prefix once). RAG keeps its own neutralization
-(`neutraliserJetonsRole`, wide brackets, escaped angle brackets).
+changes the cache prefix once).
 **Neutralization at render time**: argument restoration lets the stores the
 model fills through its arguments (or a page fills through its names) carry the raw
 text; every render that re-injects such a store into a prompt therefore neutralizes its
@@ -119,8 +118,7 @@ sent to the engine stay as it emitted them.
 the `<family>.golden.json` files next to each family's code, the single list of the ~55 tools. Not in that list,
 because the core builds them **per turn**: `task` (subagents), `ask_user` (questionnaire above the
 input bar; refused to subagents), `routine_save` (routine created paused, `routine_tool_enabled`
-setting), `agent_save` (personal agent saved disabled), and `rag_search`, `rag_read`,
-`rag_list` (only if a collection is active in the chat) and `rag_index` (write). `todowrite` is
+setting), `agent_save` (personal agent saved disabled). `todowrite` is
 in the **hidden** `task` category.
 
 ## Files (`fs`)
@@ -190,7 +188,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   double action); only idempotent endpoints are
   (`DESKTOP_TRANSPORT_RETRIES`).
 
-## Charts, memory, skills, todo, RAG
+## Charts, memory, skills, todo
 
 - **`chart`** — one tool per chart type (`chart_<type>`, 30 including
   `chart_table`), served by main. The model supplies rows;
@@ -230,9 +228,6 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   included automatically as soon as a tool server is active. An
   ephemeral `<todo_status>` is re-injected each turn while tasks are
   open.
-- **`rag`** (main) — `rag_search`, `rag_read`, `rag_list` over the chat's
-  active collections, `rag_index` into one of the account's collections
-  (`apps/core/src/rag/outils-chat.ts`, see [RAG mode](architecture.md#rag-mode)).
 
 ## Adding a tool
 

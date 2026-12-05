@@ -198,19 +198,19 @@ def test_fin_hors_bilan_vaut_echec(tmp_path):
 # Question à l'écran : terminal rendu (acquitté), rien d'écrit le temps de la question ; la suite rouvre l'écran avec le plan revu.
 def test_pause_le_temps_d_une_question(tmp_path):
     e = _suivi(tmp_path)
-    e.ecrire(R("Étapes : Base de données | Navigateur | Qdrant", "Étape : Base de données", "Question à l'écran (1)"))
+    e.ecrire(R("Étapes : Base de données | Navigateur | Image de la sandbox", "Étape : Base de données", "Question à l'écran (1)"))
     e.attendre(lambda v: (tmp_path / "ack-1").exists() and SORTIE in v)
     avant = len(e.lire())
     e.ecrire("[ warn  ] Base de données : refusée\n")
     time.sleep(0.4)
     assert len(e.lire()) == avant
-    e.ecrire(R("Suite de l'installation", "Étapes : Base de données | Qdrant", "Étape : Qdrant"))
+    e.ecrire(R("Suite de l'installation", "Étapes : Base de données | Image de la sandbox", "Étape : Image de la sandbox"))
     e.attendre(lambda v: v.count(ENTREE) == 2)
     e.ecrire(R("Bilan", "Fin (2)"))
     e.attendre(lambda v: (tmp_path / "ack-2").exists() and v.count(SORTIE) == 2)
     assert e.fermer() == 0
     fin = _apres(e.vu, SORTIE)
-    assert "✓ Base de données" in fin and "1 avertissement" in fin and "✓ Qdrant" in fin and "Navigateur" not in fin
+    assert "✓ Base de données" in fin and "1 avertissement" in fin and "✓ Image de la sandbox" in fin and "Navigateur" not in fin
 
 
 # Sans terminal (pas de /dev/tty) : lignes recopiées, étapes en titres, repères acquittés et jamais affichés.

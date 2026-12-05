@@ -202,7 +202,7 @@ def test_choix_premiere_forme_que_proposent_les_depots(faux_bin):
 def depot(tmp_path):
     d = tmp_path / "elpis"
     suivis = subprocess.run(["git", "ls-files", "deploy"], cwd=REPO, capture_output=True, text=True, check=True)
-    for f in ["install.sh", "requirements.txt", "requirements-rag.txt", *suivis.stdout.split()]:
+    for f in ["install.sh", "requirements.txt", *suivis.stdout.split()]:
         (d / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / f, d / f)
     return d
@@ -350,7 +350,7 @@ def test_dry_run_sans_question_sans_sudo_sans_rien_ecrire(depot, faux_bin, tmp_p
         assert "Prérequis système manquants (pas de droits administrateur) : rien ne serait installé." in r.stderr
         return
     assert etapes[1:3] == ["Docker", "Python"], etapes
-    assert ("Réseau requis : dépôts apt (ou miroir du LAN), PyPI, nodejs.org, registre npm, GitHub (Qdrant), "
+    assert ("Réseau requis : dépôts apt (ou miroir du LAN), PyPI, nodejs.org, registre npm, "
             "Docker Hub et dépôts Debian (image sandbox).") in r.stdout, r.stdout
     assert ("4 manquant(s), apt-get update puis apt-get install --no-install-recommends docker.io docker-cli xz-utils "
             "build-essential") in r.stdout, r.stdout
@@ -447,7 +447,7 @@ def test_install_skip_system_ne_verifie_rien(depot, faux_bin, tmp_path):
 @pytest.fixture
 def racine(tmp_path):
     r = tmp_path / "racine"
-    for d in ("deploy/node", "apps/core/dist", "venv/bin", "rag_app", "user_db/run"):
+    for d in ("deploy/node", "apps/core/dist", "venv/bin", "user_db/run"):
         (r / d).mkdir(parents=True)
     for f in ("elpis", "deploy/node/node.env", "deploy/prerequis-apt.sh", "deploy/prerequis-apt.txt"):
         shutil.copy2(REPO / f, r / f)

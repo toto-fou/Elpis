@@ -9,10 +9,9 @@ commands, conventions, known pitfalls. For the code map, read
 
 **Self-hosted** LLM assistant: agentic chat (MCP tools, subagents,
 memory, skills), code editor on a per-user Docker sandbox,
-routines, built-in RAG (document collections), admin console. Core (main, admin) and tool
+routines, admin console. Core (main, admin) and tool
 host in TypeScript (Node 24, Fastify); interface in TypeScript and Vue 3
-(SFCs compiled by Vite). Still in Python: the RAG extractor (`rag_app/`),
-the Office engine (`services/office/`, a tool host worker), `desktop-agent/`, the sandbox agent (`services/sandbox-agent/`) and
+(SFCs compiled by Vite). Still in Python: the Office engine (`services/office/`, a tool host worker), `desktop-agent/`, the sandbox agent (`services/sandbox-agent/`) and
 the installation (`deploy/configure.py`, `deploy/wizard.py`). Inference
 `llama-server` (llama.cpp) or any OpenAI-compatible engine. Interface in
 French, documentation in English. MIT license.
@@ -25,7 +24,7 @@ ARCHITECTURE.md.
 ```bash
 ./install.sh                                  # Debian 12/13, Ubuntu 24.04: Node 24 in node/, venv in venv/
 ./elpis start | stop | restart | status       # all services
-./elpis logs [qdrant|rag|toolhost|main|admin|browser] [-f]
+./elpis logs [toolhost|main|admin|browser] [-f]
 ./elpis doctor                                # diagnostics
 ./elpis db info | check TARGET | transfer --to TARGET | use sqlite|TARGET
 ```
@@ -42,8 +41,8 @@ ELPIS_RACINE=$PWD APP_MODE=admin LOCAL_MCP_URL=http://127.0.0.1:8765/mcp \
   node/bin/node apps/core/dist/main.mjs                                  # console :8002
 ```
 
-Default ports: main 8001, admin 8002, MCP tools (`toolhost`) 8765,
-RAG 8000, Qdrant 6333 (the browser has no port: it runs in each sandbox),
+Default ports: main 8001, admin 8002, MCP tools (`toolhost`) 8765
+(the browser has no port: it runs in each sandbox),
 `llama-server` 8080. The instance configuration is `config.json` at the root
 (not versioned; template: `config.example.json`). The `?v=` of the files
 the pages link is rewritten to each file's fingerprint (modification time
@@ -68,7 +67,7 @@ Work is integrated and tested there, with its tests. Pull requests target
 Describe in the pull request what you tried by hand (screen, command, edge
 case).
 
-Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`
+Remaining Python (Office engine, `deploy/`): `venv/bin/ruff check .`
 (rules in `pyproject.toml`, ruff is installed by `requirements.txt`).
 
 ## TypeScript
@@ -76,7 +75,7 @@ Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`
 npm workspace at the root: applications in `apps/` (`apps/core`:
 main and admin; `apps/toolhost`: tool host), shared packages in
 `packages/` (`@elpis/auth`, `browser`, `bureau`, `common`, `config`,
-`contracts`, `db`, `http`, `images`, `locks`, `mcp`, `mcp-tools`, `rag`,
+`contracts`, `db`, `http`, `images`, `locks`, `mcp`, `mcp-tools`,
 `sandbox`, `security`, `skills`), interface in
 `apps/frontend/` (workspace `@elpis/web`). The browser service
 (`services/browser/`, run only inside each sandbox) is typed with the same
@@ -162,7 +161,7 @@ fallback without narrowing and trace, `except: pass`, `|| true` or
 `2>/dev/null` in a script without a reason on the same line. ESLint and ruff
 enforce it, with a suppression baseline that only shrinks.
 
-**Python code** (remaining: RAG, Office engine, desktop-agent, sandbox agent, deploy)
+**Python code** (remaining: Office engine, desktop-agent, sandbox agent, deploy)
 
 <!-- REUSE-IgnoreStart -->
 
@@ -236,7 +235,7 @@ enforce it, with a suppression baseline that only shrinks.
 - Layout of `apps/frontend/src/`: `platform/` (HTTP client and `ApiResult`,
   NDJSON reader), `features/<domain>/` (logic and state in strict TS: auth,
   chat, editor, terminal, admin, agents, settings, routines, studio, images,
-  voice, mascot, skills, rag, secrets), `components/<domain>/` (SFCs
+  voice, mascot, skills, secrets), `components/<domain>/` (SFCs
   `<script setup lang="ts">`, checked by `vue-tsc`), `utils/` and `models/`
   (pure functions), `app/root/` (root: shared state, session, module
   mounting, keyboard).
@@ -324,7 +323,7 @@ short, a change must never:
 - Commit messages in English, subject `Area: summary` (`Db: …`, `Chat: …`,
   `Sandbox: …`, `Docs: …`), body in short bullets saying why.
 - Never version: `venv/`, `node/`, `node_modules/`, `config.json*`,
-  `.env`, `mcp.json`, `user_*/` (database, RAG store, session
+  `.env`, `mcp.json`, `user_*/` (database, session
   secrets, tokens, database password), `logs/`, `dist/`, archives.
 - Offline release: `./make_release.sh [VERSION]` produces
   `dist/elpis-offline-<version>-<arch>/` (and its `.tar`), installed by

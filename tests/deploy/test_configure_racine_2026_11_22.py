@@ -41,8 +41,7 @@ def test_b3_configure_sous_root_ne_suit_aucun_lien(conf_racine, tmp_path):
     victime.mkdir()
     (victime / "zz").write_text("intact", encoding="utf-8")
     db = tmp_path / "user_db"
-    for nom in (".local_mcp_token", ".rag_service_token"):
-        (db / nom).symlink_to(victime / "zz")
+    (db / ".local_mcp_token").symlink_to(victime / "zz")
     ailleurs = tmp_path / "ailleurs"
     ailleurs.mkdir()
     (ailleurs / ".session_secret").symlink_to(victime / "cree")

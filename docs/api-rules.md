@@ -28,7 +28,7 @@ CSRF, sessions and security headers: [Cross-cutting security](architecture.md#cr
   `1_000` are refused).
 - An unknown address, or one with a trailing slash, answers `404`: there is no
   `405` and no `307` redirect.
-- Some areas keep their own error shape, such as the vault and RAG routes
+- Some areas keep their own error shape, such as the vault routes
   (`{detail, code}`).
 
 ## Authentication
@@ -230,17 +230,6 @@ data: {"type": "code.event", ...}
 
 > ⚠ In headless mode, the `events` loop may return an **empty** stream: do not
 > conclude from this that the bus is broken.
-
-## RAG routes
-
-> Served by main (`apps/core/src/rag/routes*.ts`). Every route goes through
-> `apps/core/src/rag/acces.ts`: the account's RAG right (`rag.groups`), then its role
-> on the collection (`proprietaire` or `lecteur`). A collection that the account
-> cannot read answers **404**, like a missing collection; the admin has no implicit
-> role. Errors: `{detail, code}` (`CODES_ERREUR_ROUTES_RAG`,
-> `packages/contracts/src/rest/rag.ts`).
-
-Accepted formats: pdf, docx, pptx, xlsx, html, md, txt, csv, json, yaml.
 
 ## Administration
 

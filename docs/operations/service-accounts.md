@@ -8,15 +8,12 @@ password), so that a flaw in one service does not hand over the files of the oth
 | main | `elpis-main`, primary group `elpis-donnees` |
 | admin (console) | `elpis-admin`, primary group `elpis-donnees` |
 | toolhost | `elpis-toolhost`, primary group `elpis-donnees`, home `/var/lib/elpis-toolhost`; the only unit that gets the `docker` group (`SupplementaryGroups=docker`) |
-| rag | `elpis-rag`, primary group `elpis-rag`; cache in `/var/cache/elpis-rag` (`CacheDirectory=`); a static account, since `DynamicUser=` would impose `RestrictSUIDSGID=`, which bubblewrap does not survive |
-| qdrant | a dynamic account (`DynamicUser=yes`), storage in `/var/lib/elpis-qdrant` (`StateDirectory=`: systemd keeps it in `/var/lib/private/elpis-qdrant`, where `service install` moves `rag_app/qdrant/storage` once, the folder given back to root first so that systemd hands the whole tree to the dynamic account at the next start; back to one account, the storage returns to `rag_app/qdrant/storage`, to that account) |
 
 | Group | Members | For |
 |---|---|---|
 | `elpis-donnees` | `elpis-main`, `elpis-admin`, `elpis-toolhost`, the operator | shared state: database and `user_db/`, sandboxes, `logs/`, `/run/elpis` |
 | `elpis-cle` | `elpis-main`, `elpis-admin` | remote backup credentials; without [keys handed by systemd](platform-keys.md#platform-keys), also the vault key, legacy encryption key and session secret: never the tool host |
 | `elpis-journal` | `elpis-main`, `elpis-admin`, `elpis-toolhost` (writers), `syslog` (reader) | security journal, access log; without keys handed by systemd, also the signing key |
-| `elpis-rag` | `elpis-main`, `elpis-admin`; primary group of `elpis-rag` | RAG store (main and the console write it, the RAG reads it); without keys handed by systemd, also the RAG token |
 
 The **operator** is the account that administers Elpis: `ELPIS_USER`, otherwise the account
 that ran `sudo`, otherwise the owner of the installation. It owns the code, joins
@@ -26,7 +23,7 @@ application on the services' configuration: without their keys, the core would c
 next to the database. The commands that run it ask for `sudo` (`sudo ./elpis db info`,
 `sudo ./elpis backup`, `sudo ./elpis vault status`, `sudo ./elpis secret ls`, `sudo ./elpis audit
 verify`, `--key` included, `sudo ./elpis auth status`, `sudo ./elpis configure`); `./elpis doctor`
-skips the core's checks (file locks, database, LLM server, RAG, vault, SSO), which
+skips the core's checks (file locks, database, LLM server, vault, SSO), which
 `sudo ./elpis doctor` runs. The checks of the tool
 host bundle (`./elpis doctor`, the installer) run as the tool host does (`APP_SERVICE=toolhost`,
 which never reads nor creates the session secret), and the bubblewrap probe reads no
@@ -48,7 +45,7 @@ runs without the settings bubblewrap cannot live with); its
 environment goes through a file only root can read (`EnvironmentFile=`, removed afterwards), never
 through the unit's properties. Older systemd: `runuser -u elpis-admin`. Root reads no path from `config.json`: the data folders it prepares come
 from `.env` (or root's environment) and the installation's defaults, and the units fix them for
-the services (`APP_SANDBOX_DIR`, `APP_DB_PATH`, `RAG_STORE_DIR`, `APP_MEMORY_DIR`,
+the services (`APP_SANDBOX_DIR`, `APP_DB_PATH`, `APP_MEMORY_DIR`,
 `APP_SKILLS_DIR`, `APP_USER_SKILLS_DIR`, `APP_SKINS_DIR`, `MCP_SERVERS_DIR`,
 `APP_FILE_HISTORY_DIR`, `APP_OFFICE_CACHE_DIR`, `CHART_CACHE_DIR`), so that a path setting of
 `config.json` has no effect: `service install` and `./elpis doctor` warn about each one that
@@ -95,7 +92,7 @@ one of its parent folders (owner, write right of its group or of everyone, unles
 protects an entry that is not a service's), or if it is a mount point owned by a service; the
 walk never crosses into another file system and never enters the `work/` folder of a sandbox
 (owned by the sandboxes' user). Folders that overlap (the same, one inside the other) are
-refused, except the RAG store inside the database folder. Inside each folder, only entries of
+refused. Inside each folder, only entries of
 the operator and of former single accounts are taken over, plus root's folders: never a file of
 root or of a service account, which a service could have moved there. The sandboxes folder, the
 file history and the Office preview cache are the exception: only the tool host writes them, so
@@ -108,8 +105,6 @@ files aside). Every walk leaves the secrets, the relay authority, `run/chat_runs
 | `user_db/` (and the folder of `app.db_path`, when `APP_DB_PATH` in `.env` names it too) | `2771 root:elpis-donnees`; content group `elpis-donnees`, `g+rwX`, nothing for others |
 | `.vault.key`, `.encryption_key`, `.session_secret` (and their `.lock`) | `0640 root:elpis-cle`; with [keys handed by systemd](platform-keys.md#platform-keys), moved into `/etc/elpis/credentials/` (a fallback vault key kept for `vault rekey` stays here) |
 | `.local_mcp_token` | `0640 root:elpis-donnees` |
-| RAG token | moved from `user_db/.rag_service_token` (which `./elpis configure` may write again: it then wins at the next `service install` if it belongs to the operator, has one link and nobody else can write it; read through its descriptor, copied, then removed) to `/etc/elpis/rag.token`, `0440 root:elpis-rag` (`RAG_SERVICE_TOKEN_FILE` of main, the console and the RAG); with keys handed by systemd, to the key `rag.token`; a copy left in `user_db` (refused, or written again) is closed to its owner (`0600`), never shared |
-| RAG store (`user_db/rag` by default) | `2770 elpis-main:elpis-rag`, content group `elpis-rag`, `g+rwX`; read-only in the RAG unit |
 | `.db_password*` | `0640 elpis-admin:elpis-donnees` (the console rewrites it) |
 | `.backup_ssh_key`, `.backup_rsync_password` | `0640 elpis-admin:elpis-cle` (main runs the scheduled remote backups) |
 | `.backup_known_hosts` | `0660 elpis-admin:elpis-cle` (OpenSSH, run by main or the console, adds new hosts to it) |

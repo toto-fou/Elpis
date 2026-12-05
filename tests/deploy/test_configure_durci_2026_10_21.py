@@ -121,7 +121,7 @@ def test_aucun_sh_c_dans_configure():
 @pytest.fixture
 def racine(tmp_path):
     r = tmp_path / "elpis"
-    for d in ("deploy/node", "deploy/toolhost", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "rag_app", "user_db/run"):
+    for d in ("deploy/node", "deploy/toolhost", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run"):
         (r / d).mkdir(parents=True)
     for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/prerequis-apt.sh",
               "deploy/prerequis-apt.txt"):

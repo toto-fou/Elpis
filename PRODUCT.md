@@ -20,8 +20,7 @@ Technical teams that host their own LLM assistant: developers,
 operators, power users, and the instance administrator.
 
 - They talk with an **agentic chat** that calls tools (files,
-  shell, Git, browser, charts, memory), delegates to subagents and
-  consults their documents (RAG).
+  shell, Git, browser, charts, memory), delegates to subagents.
 - They edit code in the **built-in editor**, on a personal Docker
   sandbox with a terminal.
 - They schedule **routines** and plug in their own MCP servers.
@@ -61,7 +60,7 @@ Three words: **precise, calm, legible**.
   documentation.
 - **No emoji** in the interface. Only the signs ✓ ✗ ⚠ are tolerated.
 - Consistent vocabulary: "Save" for settings, "Backup" for
-  archives; "RAG" stays "RAG"; statuses in plain words ("Running",
+  archives; statuses in plain words ("Running",
   "Stopped"), never an internal code (`status=error`) on screen.
 - Actionable error messages: what happened, then what to do.
 

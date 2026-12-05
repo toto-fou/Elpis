@@ -40,11 +40,6 @@
     },
     "listen": "local"
   },
-  "rag": {
-    "enabled": true,
-    "service_url": "http://127.0.0.1:8000",
-    "service_token": ""
-  },
   "skins": {
     "dir": "user_skins",
     "enabled": { "kiki": false },

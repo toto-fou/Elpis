@@ -13,8 +13,7 @@
 #  UNE fois par poste/port et ne revoit plus d'avertissement.
 #
 #  Ports upstream : alignés avec config.json › security.https.* (garde
-#  anti-lockout du toggle admin) et les binds du core. L'extracteur du RAG
-#  (:8000) n'a pas de site : seul le core l'appelle, en local.
+#  anti-lockout du toggle admin) et les binds du core.
 #
 #  PAS de header HSTS et redirect :80 en 302 : le toggle admin permet
 #  de revenir en HTTP direct — un HSTS mémorisé rendrait ce retour

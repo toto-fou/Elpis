@@ -2,8 +2,6 @@
 """Installeur et choix de la base de données (lot F du chantier multi-moteurs).
 
 * ``install.sh`` : option ``--db``, récapitulatif, refus des valeurs inconnues ;
-* ``deploy/qdrant/`` versionné (install.sh le source ; la règle ``qdrant/`` du
-  .gitignore l'avalait, installeur cassé sur un clone neuf) ;
 * ``deploy/configure.py`` : étape « Base de données » (moteur, réglages, mot
   de passe hors de config.json, transfert des données SQLite existantes) ;
 * licences : chaque paquet des ``requirements*.txt`` figure dans
@@ -56,18 +54,6 @@ def test_install_alias_et_refus():
     for retire in ("mariadb", "mariadb-local", "mysql"):
         r = _install("--db", retire)
         assert r.returncode == 2 and "n'est plus pris en charge" in r.stderr, r.stderr
-
-
-def test_qdrant_versionne_et_verifie():
-    env = (REPO / "deploy/qdrant/qdrant.env").read_text(encoding="utf-8")
-    vals = dict(l.split("=", 1) for l in env.splitlines() if "=" in l and not l.startswith("#"))
-    assert re.fullmatch(r"\d+\.\d+\.\d+", vals["QDRANT_VERSION"])
-    for arch in ("x86_64", "aarch64"):
-        assert vals[f"QDRANT_ASSET_{arch}"].endswith(".tar.gz")
-        assert re.fullmatch(r"[0-9a-f]{64}", vals[f"QDRANT_SHA256_{arch}"])
-    assert (REPO / "deploy/qdrant/config.yaml").is_file()
-    r = subprocess.run(["git", "check-ignore", "-q", "deploy/qdrant/qdrant.env"], cwd=str(REPO))
-    assert r.returncode == 1, "deploy/qdrant/ ne doit pas être ignoré par git"
 
 
 # ── configure.py : étape base de données ─────────────────────────────────────

@@ -3,7 +3,7 @@
 [Unit]
 Description=Elpis — main
 PartOf=@PREFIX@.target
-After=@PREFIX@-toolhost.service @PREFIX@-rag.service caddy.service@AFTER_DB@
+After=@PREFIX@-toolhost.service caddy.service@AFTER_DB@
 @WANTS_DB@
 
 [Service]

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""tests/test_frontiere_python.py — frontière du Python restant (moteur Office, RAG, configuration, agents) : aucun import vers un module disparu (core, elpis-tools, llm_core), et les points d'entrée gardés démarrent vraiment."""
+"""tests/test_frontiere_python.py — frontière du Python restant (moteur Office, configuration, agents) : aucun import vers un module disparu (core, elpis-tools, llm_core), et les points d'entrée gardés démarrent vraiment."""
 from __future__ import annotations
 
 import ast
@@ -14,7 +14,7 @@ import pytest
 
 RACINE = Path(__file__).resolve().parents[1]
 PAQUETS = ("chatbot_app", "llm_core", "server", "shared_infra", "toolhost", "elpis_office")
-RACINES = sorted(str(p.relative_to(RACINE)) for d in ("services/office/elpis_office", "rag_app", "deploy")
+RACINES = sorted(str(p.relative_to(RACINE)) for d in ("services/office/elpis_office", "deploy")
                  for p in (RACINE / d).rglob("*.py")) + ["desktop-agent/server.py", "services/sandbox-agent/server.py"]
 DISPARUS = (RACINE / "tests/frontiere_python_disparus.txt").read_text(encoding="utf-8").split()
 MODULE_POINTE = re.compile(r"^(?:%s)(?:\.\w+)+(?<!\.json)(?<!\.db)$" % "|".join(PAQUETS))

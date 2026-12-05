@@ -38,12 +38,11 @@ USAGE = """usage : droits.py arbre DOSSIER GROUPE FICHIERS DOSSIERS [--proprio C
         droits.py secret DOSSIER NOM
           secret aléatoire (ELPIS_ et 64 chiffres hexadécimaux, 0600) créé dans DOSSIER s'il manque ou fait moins de
           40 caractères ; un lien ou un fichier spécial à ce nom est refusé
-        droits.py ranger BASE JETON [--magasin MAGASIN]
+        droits.py ranger BASE [--magasin MAGASIN]
           secrets de l'objet JSON de l'entrée standard (deploy/configure.py --ranger-secrets --garder) dans
-          BASE/.session_secret, BASE/.encryption_key et JETON (0600) s'ils diffèrent, ou avec --magasin, secret de session,
-          clé de chiffrement, jeton du RAG et clé d'API de Qdrant (sans fichier : laissée sinon) en clés de systemd posées
-          seulement si elles manquent (40 caractères pour le secret, 32 pour jetons et clés, clé Fernet ; clé en service
-          différente : gardée, valeur laissée) ; un lien ou un fichier spécial est refusé ; sortie : les clés de
+          BASE/.session_secret et BASE/.encryption_key (0600) s'ils diffèrent, ou avec --magasin, secret de session et
+          clé de chiffrement en clés de systemd posées seulement si elles manquent (40 caractères pour le secret, clé
+          Fernet ; clé en service différente : gardée, valeur laissée) ; un lien ou un fichier spécial est refusé ; sortie : les clés de
           config.json à retirer (écrites ou égales à la clé, ou sans valeur retenue), une par ligne
         droits.py memoire SANDBOXES MEMOIRE [PROPRIO GROUPE COMPTES]
           memory/ de chaque compte de SANDBOXES (et l'ancien .memory/ s'il n'y a pas de memory/) déplacé dans MEMOIRE/<compte>/
@@ -68,9 +67,6 @@ USAGE = """usage : droits.py arbre DOSSIER GROUPE FICHIERS DOSSIERS [--proprio C
           qui n'est ni un fichier ordinaire ni un dossier, et work ou .elpis-agent qui n'est pas un dossier dans un dossier de
           compte (mis de côté compris) : renommée à part (« .ecarte-<date>-<nom> », même dossier), jamais suivie,
           signalée ; une entrée en échec n'arrête pas les autres (code 1)
-        droits.py reprendre DOSSIER NOM COMPTE CIBLE
-          contenu de DOSSIER/NOM, fichier ordinaire de COMPTE à un seul lien que nul autre ne peut écrire, écrit dans
-          CIBLE (0600), puis NOM retiré ; code 2 si NOM est refusé
         droits.py retirer DOSSIER NOM...
           fichiers NOM de DOSSIER retirés (dossier atteint sans suivre de lien)
         droits.py sur FICHIER [--proprio A,B]
@@ -96,7 +92,7 @@ USAGE = """usage : droits.py arbre DOSSIER GROUPE FICHIERS DOSSIERS [--proprio C
           déchiffrée et comparée avant d'être renommée) : reprise de FICHIER (fichier ordinaire à un seul lien d'un des
           comptes, sans écriture d'autrui, N caractères au moins), qui est retiré ensuite ; FICHIER différent d'une clé en
           service : laissés tous deux ; sinon clé gardée, sinon créée sans FICHIER refusé (GENRE :
-          coffre, fernet, session, journal, jeton, qdrant) ; --copie : commande de copie hors de la machine affichée quand la clé change ;
+          coffre, fernet, session, journal) ; --copie : commande de copie hors de la machine affichée quand la clé change ;
           --garder-source : FICHIER chiffré mais laissé (unités qui le lisent encore)
         droits.py cle-rendre MAGASIN NOM CIBLE PROPRIO GROUPE MODE [--remplacer]
           clé NOM déchiffrée dans CIBLE (temporaire exclusif, PROPRIO:GROUPE, MODE octal, le même inode vérifié après le
@@ -118,10 +114,9 @@ CLAUSE = re.compile(r"([ugo]+)([+-])([rwxXs]+)")
 MDP_BASE = re.compile(r"[0-9a-f]{48}")
 NOM_CLE = re.compile(r"[a-z0-9][a-z0-9.-]{0,63}")
 # Secrets de config.json rangés en clés de systemd (ranger --magasin) ; les autres vont à leurs fichiers.
-VERS_CLES = {"app.session_secret": "session.secret", "app.encryption_key": "encryption.key", "rag.service_token": "rag.token",
-             "rag.qdrant_api_key": "qdrant.key"}
+VERS_CLES = {"app.session_secret": "session.secret", "app.encryption_key": "encryption.key"}
 # Noms des champs de config.json rangés à part (des noms, jamais leurs valeurs : ce sont eux que ranger écrit sur la sortie).
-CHAMPS_RANGES = ("app.session_secret", "app.encryption_key", "rag.service_token", "rag.qdrant_api_key")
+CHAMPS_RANGES = ("app.session_secret", "app.encryption_key")
 
 
 class Refus(Exception):
@@ -527,12 +522,11 @@ def secret(args: list[str]) -> bool:
 
 
 def ranger(args: list[str]) -> bool:
-    base, jeton, *reste = args
+    base, *reste = args
     magasin = (_options(reste, {"--magasin"}).get("--magasin") or [None])[-1]
     valeurs = json.loads(sys.stdin.read() or "{}")
     valeurs = valeurs if isinstance(valeurs, dict) else {}
-    cibles = {"app.session_secret": (base, ".session_secret"), "app.encryption_key": (base, ".encryption_key"),
-              "rag.service_token": os.path.split(jeton)}
+    cibles = {"app.session_secret": (base, ".session_secret"), "app.encryption_key": (base, ".encryption_key")}
     reussi, a_retirer = True, []
     for cle_config in CHAMPS_RANGES:
         valeur = valeurs.get(cle_config)
@@ -540,8 +534,6 @@ def ranger(args: list[str]) -> bool:
             a_retirer.append(cle_config)
             continue
         texte = valeur.strip() + "\n"
-        if cle_config not in cibles and not (magasin and cle_config in VERS_CLES):
-            continue
         try:
             if magasin and cle_config in VERS_CLES:
                 ecrit = _importer_cle(magasin, VERS_CLES[cle_config], texte.encode(), cle_config)
@@ -638,15 +630,14 @@ def _chiffrer(magasin: str, dfd: int, nom: str, clair: bytes) -> None:
 
 
 def _format_refuse(nom: str, clair: bytes) -> str:
-    """Motif du refus de CLAIR pour la clé NOM, vide s'il convient : secret de session de 40 caractères, jetons et clés de 32, clé Fernet."""
+    """Motif du refus de CLAIR pour la clé NOM, vide s'il convient : secret de session de 40 caractères, clé Fernet."""
     v = clair.strip()
     if nom == "encryption.key":
         try:
             return "" if len(v) == 44 and len(base64.b64decode(v, altchars=b"-_", validate=True)) == 32 else "pas une clé Fernet"
         except ValueError:
             return "pas une clé Fernet"
-    minimum = 40 if nom == "session.secret" else 32
-    return "" if len(v) >= minimum else f"moins de {minimum} caractères"
+    return "" if len(v) >= 40 else "moins de 40 caractères"
 
 
 def _importer_cle(magasin: str, nom: str, clair: bytes, cle_config: str) -> bool:
@@ -685,10 +676,9 @@ def _octets_cle() -> bytes:
     return octets
 
 
-# Clés créées au format que leur code crée : vault setup (base64), Fernet.generateKey(), secret de session et jeton du RAG (droits.py secret), audit setup ; clé d'API de Qdrant : 48 caractères aléatoires.
+# Clés créées au format que leur code crée : vault setup (base64), Fernet.generateKey(), secret de session (droits.py secret), audit setup.
 GENRES = {"coffre": lambda: base64.b64encode(_octets_cle()) + b"\n", "fernet": lambda: base64.urlsafe_b64encode(os.urandom(32)),
-          "session": lambda: b"ELPIS_" + secrets.token_hex(32).encode(), "journal": lambda: secrets.token_hex(32).encode(),
-          "jeton": lambda: b"ELPIS_" + secrets.token_hex(32).encode() + b"\n", "qdrant": lambda: secrets.token_hex(24).encode()}
+          "session": lambda: b"ELPIS_" + secrets.token_hex(32).encode(), "journal": lambda: secrets.token_hex(32).encode()}
 
 
 def _lire_source(chemin: str, proprios: set[int], minimum: int, taille: int = 65536):
@@ -1372,49 +1362,6 @@ def ecarter(args: list[str]) -> bool:
         os.close(sfd)
 
 
-def reprendre(args: list[str]) -> int:
-    """Code 0 : repris ; 2 : NOM refusé (signalé) ; 1 : échec."""
-    dossier_, nom, compte, cible = args
-    try:
-        dfd = ouvrir_dossier(_net(dossier_), strict=False)
-    except FileNotFoundError:
-        return 0
-    except (Refus, OSError) as e:
-        _refus(dossier_, e)
-        return 1
-    try:
-        try:
-            fd = os.open(nom, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
-        except FileNotFoundError:
-            return 0
-        except OSError:
-            _dire(f"[warn ] {os.path.join(dossier_, nom)} : lien ou fichier spécial : ignoré (à vérifier, puis à retirer).",
-                  file=sys.stderr)
-            return 2
-        with os.fdopen(fd, "rb") as f:
-            st = os.fstat(f.fileno())
-            attendu = _uids(compte)
-            if not (stat.S_ISREG(st.st_mode) and st.st_uid in attendu and st.st_nlink == 1 and not st.st_mode & 0o022
-                    and st.st_size <= 4096):
-                try:
-                    qui = pwd.getpwuid(st.st_uid).pw_name
-                except KeyError:
-                    qui = str(st.st_uid)
-                _dire(f"[warn ] {os.path.join(dossier_, nom)} ignoré (à {qui}, en {stat.S_IMODE(st.st_mode):o}, "
-                      f"{st.st_nlink} lien(s) : seul un fichier de {compte}, sans écriture d'autrui, remplace le jeton du "
-                      "RAG) : à vérifier, puis à retirer.", file=sys.stderr)
-                return 2
-            texte = f.read(4096).decode("utf-8", "replace").strip()
-        if not texte:
-            return 2
-        if not _poser_texte(*os.path.split(cible), lambda a, t=texte + "\n": None if a == t else t):
-            return 1
-        os.unlink(nom, dir_fd=dfd)
-        return 0
-    finally:
-        os.close(dfd)
-
-
 def retirer(args: list[str]) -> bool:
     dossier_, *noms = args
     try:
@@ -1726,7 +1673,7 @@ def mdp_base(args: list[str]) -> bool:
 
 if __name__ == "__main__":
     commandes = {"arbre": (arbre, 4), "dossier": (dossier, 4), "fichiers": (fichiers, 5), "secret": (secret, 2),
-                 "ranger": (ranger, 2), "reprendre": (reprendre, 4), "retirer": (retirer, 1), "sur": (sur, 1),
+                 "ranger": (ranger, 1), "retirer": (retirer, 1), "sur": (sur, 1),
                  "pid": (pid, 2), "mdp-base": (mdp_base, 3), "filtre": (filtre, 0), "journal": (journal, 1),
                  "cle": (cle, 2), "cle-rendre": (cle_rendre, 6), "cle-etat": (cle_etat, 1), "copier": (copier, 3),
                  "memoire": (memoire, 2), "skills": (skills, 2), "ecarter": (ecarter, 1),

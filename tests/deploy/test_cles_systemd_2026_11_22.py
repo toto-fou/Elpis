@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""tests/deploy/test_cles_systemd_2026_11_22.py — bloc 6, clés de la plateforme remises par systemd (un compte par service, systemd 250 ou plus) : systemd-creds et systemd-run simulés ; rendu par unité, rangement depuis les fichiers du bloc 5 (sources retirées après relecture, liens et autres comptes refusés), second passage, retour à un compte, systemd trop ancien, commandes de root par une unité transitoire, setup sans fichier en clair, config.json rangé en deux temps, jeton du RAG, clé et lanceur de Qdrant, doctor, commandes de l'opérateur sans le code qui lit la configuration des services."""
+"""tests/deploy/test_cles_systemd_2026_11_22.py — bloc 6, clés de la plateforme remises par systemd (un compte par service, systemd 250 ou plus) : systemd-creds et systemd-run simulés ; rendu par unité, rangement depuis les fichiers du bloc 5 (sources retirées après relecture, liens et autres comptes refusés), second passage, retour à un compte, systemd trop ancien, commandes de root par une unité transitoire, setup sans fichier en clair, config.json rangé en deux temps, doctor, commandes de l'opérateur sans le code qui lit la configuration des services."""
 from __future__ import annotations
 
 import base64
@@ -182,8 +182,6 @@ def _lignes(depot: Path, nom: str) -> list[str]:
 def _print(depot: Path, version: str = "257", **env: str) -> dict[str, str]:
     """Unités rendues par « service print » sous ce compte, systemd VERSION annoncé, magasin de l'arborescence factice."""
     node = _executable(depot / "faux-node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\nexit 0\n')
-    (depot / "rag_app/qdrant").mkdir(exist_ok=True)
-    _executable(depot / "rag_app/qdrant/qdrant", "#!/bin/sh\nexit 0\n")
     r = _harnais(depot, "dossier_ferme() { return 1; }\ncmd_service print", talons=f"version_systemd() {{ echo {version}; }}\n",
                  ELPIS_USER=MOI, ELPIS_NODE=str(node), **_faux(depot), **env)
     assert r.returncode == 0, r.stderr
@@ -207,7 +205,6 @@ def test_unites_ne_portent_que_leurs_cles_presentes(depot):
             assert f"LoadCredentialEncrypted={nom}:{m}/{nom}" in lignes and f'Environment="{var}=%d/{nom}"' in lignes, (s, nom)
     assert _credentials(u["elpis-toolhost.service"]) == {"audit.key"}
     assert not re.search(r'^Environment="(ELPIS_VAULT_KEY_PATH|APP_ENCRYPTION_KEY_PATH|APP_SESSION_SECRET_FILE)=', u["elpis-toolhost.service"], re.M)
-    assert not _credentials(u["elpis-rag.service"]) and not _credentials(u["elpis-qdrant.service"])
     (m / "vault.key").unlink()
     (m / "session.secret").unlink()
     assert _credentials(_print(depot)["elpis-main.service"]) == {"encryption.key", "audit.key"}
@@ -226,103 +223,14 @@ def test_cle_du_journal_absente_signalee_au_rendu(depot):
     assert "LoadCredentialEncrypted=audit.key" not in r.stdout
 
 
-def test_jeton_du_rag_remis_au_rag_seul(depot):
-    m = _poser(depot, vault_key=VAULT, audit_key=JOURNAL, rag_token="jeton\n")
-    u = _print(depot)
-    for s in ("main", "admin"):
-        lignes = u[f"elpis-{s}.service"].splitlines()
-        assert f"LoadCredentialEncrypted=rag.token:{m}/rag.token" in lignes and 'Environment="RAG_SERVICE_TOKEN_FILE=%d/rag.token"' in lignes
-        assert [l for l in lignes if "RAG_SERVICE_TOKEN_FILE" in l] == ['Environment="RAG_SERVICE_TOKEN_FILE=%d/rag.token"'], s
-    rag = u["elpis-rag.service"].splitlines()
-    assert _credentials(u["elpis-rag.service"]) == {"rag.token"}
-    assert [l for l in rag if "RAG_SERVICE_TOKEN_FILE" in l] == ['Environment="RAG_SERVICE_TOKEN_FILE=%d/rag.token"']
-    assert "rag.token" not in u["elpis-toolhost.service"] and "rag.token" not in u["elpis-qdrant.service"]
-
-
-def test_rag_exige_son_isolation_dans_tous_les_modes(depot):
-    _poser(depot, vault_key=VAULT, audit_key=JOURNAL)
-    unite = _print(depot)["elpis-rag.service"].splitlines()
-    assert not [l for l in unite if "RAG_ISOLATION" in l and l.startswith("Environment")]
-    assert [l for l in unite if l.startswith("ExecStart=")][0].startswith("ExecStart=/usr/bin/env RAG_ISOLATION=bwrap ")
-    r = _harnais(depot, 'RAG_STORE=/x; RAG_CACHE=/y; svc_spec rag; printf "%s\\n" "${SPEC_CMD[@]}"')
-    assert r.returncode == 0, r.stderr
-    assert r.stdout.splitlines()[:2] == ["/usr/bin/env", "RAG_ISOLATION=bwrap"]
-
-
-def test_jeton_du_rag_repris_de_ses_fichiers(depot):
-    etc, db = _sys(depot) / "etc/elpis", depot / "user_db"
-    etc.mkdir(parents=True)
-    (etc / "rag.token").write_text("jeton-bloc5\n", encoding="utf-8")
-    (etc / "rag.token").chmod(0o440)
-    corps = 'MODE_COMPTES=separes; BASE_DONNEES="$ROOT/user_db"; jeton_rag "$MOI"; echo "rc=$?"'
-    r = _harnais(depot, corps, CREDS, **_faux(depot))
-    assert "rc=0" in r.stdout and _clair(_magasin(depot) / "rag.token") == "jeton-bloc5\n", r.stdout + r.stderr
-    assert not (etc / "rag.token").exists()
-    # Autre jeton dans user_db (à l'opérateur) : le jeton en service est gardé, le fichier laissé et signalé ; égal, il est retiré.
-    (db / ".rag_service_token").write_text("jeton-configure\n", encoding="utf-8")
-    (db / ".rag_service_token").chmod(0o600)
-    r = _harnais(depot, corps, CREDS, **_faux(depot))
-    assert "rc=0" in r.stdout and _clair(_magasin(depot) / "rag.token") == "jeton-bloc5\n" and "laissés tous deux" in r.stderr
-    (db / ".rag_service_token").write_text("jeton-bloc5\n", encoding="utf-8")
-    r = _harnais(depot, corps, CREDS, **_faux(depot))
-    assert "rc=0" in r.stdout and not (db / ".rag_service_token").exists()
-    (_magasin(depot) / "rag.token").unlink()
-    r = _harnais(depot, corps, CREDS, **_faux(depot))
-    assert re.fullmatch(r"ELPIS_[0-9a-f]{64}\n", _clair(_magasin(depot) / "rag.token")), r.stderr
-
-
-def test_cle_de_qdrant_remise_a_qdrant_et_au_coeur(depot):
-    m = _poser(depot, qdrant_key="cle-qdrant")
-    u = _print(depot)
-    qdrant = u["elpis-qdrant.service"].splitlines()
-    assert _credentials(u["elpis-qdrant.service"]) == {"qdrant.key"} and not [l for l in qdrant if "%d/" in l]
-    assert next(l for l in qdrant if l.startswith("ExecStart=")).startswith(
-        f"ExecStart=/bin/sh {depot}/deploy/qdrant/lancer.sh {depot}/rag_app/qdrant/qdrant --config-path ")
-    for s in ("main", "admin"):
-        assert 'Environment="QDRANT_API_KEY_FILE=%d/qdrant.key"' in u[f"elpis-{s}.service"].splitlines(), s
-    assert "qdrant.key" not in u["elpis-toolhost.service"] + u["elpis-rag.service"]
-    (m / "qdrant.key").unlink()
-    qdrant = _print(depot)["elpis-qdrant.service"]
-    assert "lancer.sh" not in qdrant and f"ExecStart={depot}/rag_app/qdrant/qdrant --config-path " in qdrant
-
-
-def test_lanceur_de_qdrant(tmp_path):
-    lanceur = REPO / "deploy/qdrant/lancer.sh"
-    assert os.access(lanceur, os.X_OK)
-    creds = tmp_path / "creds"
-    creds.mkdir()
-    (creds / "qdrant.key").write_text("cle-sans-fin-de-ligne", encoding="utf-8")
-    sonde = ["sh", "-c", 'printf "%s|%s" "$QDRANT__SERVICE__API_KEY" "$*"', "x", "a b", "--config-path"]
-    lancer = lambda env: subprocess.run(["sh", str(lanceur), *sonde], capture_output=True, text=True, timeout=30,  # noqa: E731
-                                        env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"), **env})
-    r = lancer({"CREDENTIALS_DIRECTORY": str(creds)})
-    assert r.returncode == 0 and r.stdout == "cle-sans-fin-de-ligne|a b --config-path", r.stderr
-    (creds / "qdrant.key").write_text("", encoding="utf-8")
-    r = lancer({"CREDENTIALS_DIRECTORY": str(creds)})
-    assert r.returncode != 0 and "|" not in r.stdout and "clé d'API de Qdrant absente ou vide" in r.stderr
-    r = lancer({})
-    assert r.returncode != 0 and "|" not in r.stdout
-
-
-def test_cle_de_qdrant_sans_magasin_laissee_dans_config(tmp_path):
-    base = tmp_path / "base"
-    base.mkdir()
-    r = _droits("ranger", str(base), str(tmp_path / "rag.token"), entree='{"rag.qdrant_api_key": "k", "rag.service_token": "j"}')
-    assert r.returncode == 0 and "rag.qdrant_api_key" not in r.stdout.split() and "rag.service_token" in r.stdout.split()
-    assert sorted(os.listdir(base)) == []
-
-
-
-def test_doctor_de_l_operateur_sans_les_cles_du_rag(racine):
+def test_operator_doctor_leaves_the_office_preview_check_to_root(racine):
     systeme = racine.parent / "systeme"
     r, trace = _lt._elpis(racine, "doctor", ELPIS_PREFIXE_SYSTEME=str(systeme))
     assert [l for l in trace if "exploitation.mjs rag" in l], r.stdout + r.stderr
     (systeme / "etc/systemd/system").mkdir(parents=True)
-    (systeme / "etc/systemd/system/elpis-main.service").write_text(
-        '[Service]\nEnvironment="ELPIS_COMPTES=separes"\nLoadCredentialEncrypted=qdrant.key:/etc/elpis/credentials/qdrant.key\n',
-        encoding="utf-8")
+    (systeme / "etc/systemd/system/elpis-main.service").write_text('[Service]\nEnvironment="ELPIS_COMPTES=separes"\n', encoding="utf-8")
     r, trace = _lt._elpis(racine, "doctor", ELPIS_PREFIXE_SYSTEME=str(systeme))
-    assert "RAG : non vérifié par ce compte (configuration et clés des services : sudo ./elpis doctor)" in r.stdout + r.stderr
+    assert "aperçus Office : non vérifiés par ce compte (configuration et clés des services : sudo ./elpis doctor)" in r.stdout + r.stderr
     assert not [l for l in trace if "exploitation.mjs rag" in l]
 
 
@@ -331,8 +239,6 @@ def test_sans_cles_systemd_unites_du_bloc5(depot, version, env):
     _poser(depot, vault_key=VAULT, audit_key=JOURNAL)
     u = _print(depot, version, **env)
     assert not any(_credentials(t) or "%d/" in t for t in u.values()), version
-    if version == "249":
-        assert f'Environment="RAG_SERVICE_TOKEN_FILE={_sys(depot)}/etc/elpis/rag.token"' in u["elpis-main.service"].splitlines()
 
 
 # Rangement : chaque source du bloc 5 chiffrée par un tube, relue, puis retirée ; second passage sans rien changer.
@@ -342,15 +248,13 @@ def test_sources_du_bloc5_chiffrees_puis_retirees(depot):
     r = _harnais(depot, corps, CREDS, **_faux(depot))
     assert "rc=0" in r.stdout, r.stdout + r.stderr
     m = _magasin(depot)
-    assert _mode(m) == "700" and sorted(p.name for p in m.iterdir()) == ["audit.key", "encryption.key", "qdrant.key", "session.secret",
-                                                                        "vault.key"]
-    assert re.fullmatch(r"[0-9a-f]{48}", _clair(m / "qdrant.key"))
+    assert _mode(m) == "700" and sorted(p.name for p in m.iterdir()) == ["audit.key", "encryption.key", "session.secret", "vault.key"]
     for nom, clair in (("vault.key", VAULT), ("encryption.key", FERNET), ("session.secret", SESSION), ("audit.key", JOURNAL)):
         assert (m / nom).read_bytes() == _chiffre(nom, clair) and _mode(m / nom) == "600", nom
         assert not src[nom].exists(), nom
     trace = _lignes(depot, "creds.trace")
     chiffres = [l for l in trace if l.startswith("encrypt ")]
-    assert len(chiffres) == 5 and all(re.fullmatch(rf"encrypt --name=(\S+) --with-key=auto --tpm2-pcrs= - {re.escape(str(m))}/\.\1\.[0-9a-f]{{16}}", l)
+    assert len(chiffres) == 4 and all(re.fullmatch(rf"encrypt --name=(\S+) --with-key=auto --tpm2-pcrs= - {re.escape(str(m))}/\.\1\.[0-9a-f]{{16}}", l)
                                       for l in chiffres), chiffres
     assert all(v.strip() not in "\n".join(trace) for v in (VAULT, FERNET, SESSION, JOURNAL))
     assert "Copie hors de la machine (support hors ligne) : sudo sh -c 'umask 077; systemd-creds decrypt --name=vault.key" in r.stdout
@@ -374,7 +278,7 @@ def test_sources_liens_et_autres_comptes_refusees(depot):
     assert cible.read_text(encoding="utf-8") == "hôte" and src["encryption.key"].is_symlink()
     assert src["vault.key"].read_text(encoding="utf-8") == VAULT and src["session.secret"].exists()
     # Ni reprise ni clé neuve à la place d'une source refusée : rien ne remplace en silence la clé de l'opérateur.
-    assert [p.name for p in _magasin(depot).iterdir()] == ["qdrant.key"] and src["audit.key"].read_text(encoding="utf-8") == JOURNAL
+    assert [p.name for p in _magasin(depot).iterdir()] == [] and src["audit.key"].read_text(encoding="utf-8") == JOURNAL
 
 
 def test_cle_de_repli_seule_devient_la_cle(depot):
@@ -446,32 +350,11 @@ def test_installation_separee_range_les_cles_avant_les_unites(depot):
     assert r.returncode == 0, r.stdout + r.stderr
     t = _trace(depot)
     assert t.index(next(l for l in t if l.startswith("cmd_stop"))) < t.index(f"render separes {MOI}")
-    assert sorted(p.name for p in _magasin(depot).iterdir()) == ["audit.key", "encryption.key", "qdrant.key", "rag.token", "session.secret",
-                                                                  "vault.key"]
-    assert not any(p.exists() for p in src.values()) and _clair(_magasin(depot) / "rag.token") == "r" * 43 + "\n"
-    assert not (_sys(depot) / "etc/elpis/rag.token").exists() and not (depot / "user_db/.rag_service_token").exists()
+    assert sorted(p.name for p in _magasin(depot).iterdir()) == ["audit.key", "encryption.key", "session.secret", "vault.key"]
+    assert not any(p.exists() for p in src.values())
     avant = {p.name: p.stat().st_ctime_ns for p in _magasin(depot).iterdir()}
     r = _harnais(depot, INSTALLE_SEPARE, CREDS, **_faux(depot))
     assert r.returncode == 0 and {p.name: p.stat().st_ctime_ns for p in _magasin(depot).iterdir()} == avant
-
-
-def test_jeton_du_rag_aller_retour_par_le_compte_unique(depot):
-    _unite_bloc4(depot)
-    _etat(depot)
-    _sources(depot)
-    jeton, db = "r" * 43 + "\n", depot / "user_db"
-    assert _harnais(depot, INSTALLE_SEPARE, CREDS, **_faux(depot)).returncode == 0
-    assert _clair(_magasin(depot) / "rag.token") == jeton
-    (_sys(depot) / "etc/trace").write_text("", encoding="utf-8")
-    r = _harnais(depot, INSTALLE_SEPARE, CREDS + _cs.TRACE_DROITS, ELPIS_COMPTE_UNIQUE="1", **_faux(depot))
-    assert r.returncode == 0, r.stdout + r.stderr
-    # Là où le compte unique le lit, à lui : la reprise suivante l'accepte.
-    assert f"droits cle-rendre {_magasin(depot)} rag.token {db}/.rag_service_token {MOI} {GROUPE} 0600 --remplacer" in _trace(depot)
-    assert (db / ".rag_service_token").read_text(encoding="utf-8") == jeton and _mode(db / ".rag_service_token") == "600"
-    assert not (_sys(depot) / "etc/elpis/rag.token").exists() and not _magasin(depot).exists()
-    r = _harnais(depot, INSTALLE_SEPARE, CREDS, **_faux(depot))
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert _clair(_magasin(depot) / "rag.token") == jeton and not (db / ".rag_service_token").exists()
 
 
 def test_jeton_du_rag_en_service_remplace_le_fichier_au_retour(depot):
@@ -483,18 +366,6 @@ def test_jeton_du_rag_en_service_remplace_le_fichier_au_retour(depot):
     r = _harnais(depot, INSTALLE_SEPARE, CREDS, ELPIS_COMPTE_UNIQUE="1", **_faux(depot))
     assert r.returncode == 0 and "remplacé par elle" in r.stderr, r.stdout + r.stderr
     assert (db / ".rag_service_token").read_text(encoding="utf-8") == "jeton-en-service\n" and not _magasin(depot).exists()
-
-
-def test_jeton_du_rag_refuse_ferme_et_remplace(depot):
-    _unite_bloc4(depot)
-    _etat(depot)
-    _sources(depot)
-    db = depot / "user_db"
-    (db / ".rag_service_token").chmod(0o620)
-    r = _harnais(depot, INSTALLE_SEPARE, CREDS, **_faux(depot))
-    assert r.returncode == 0 and ".rag_service_token" in r.stderr, r.stdout + r.stderr
-    assert _mode(db / ".rag_service_token") == "600" and (db / ".rag_service_token").read_text(encoding="utf-8") == "r" * 43 + "\n"
-    assert re.fullmatch(r"ELPIS_[0-9a-f]{64}\n", _clair(_magasin(depot) / "rag.token"))
 
 
 # Retour à un compte et retrait des services : chaque clé rendue à son fichier du compte unique, magasin retiré.
@@ -525,7 +396,6 @@ def test_retrait_des_services_ferme_les_dossiers_avant_les_cles(depot):
     ferme = next(i for i, l in enumerate(t) if l.startswith(f"droits dossier {db} 00700 {MOI} "))
     assert ferme < next(i for i, l in enumerate(t) if l.startswith("droits cle-rendre ")), t
     assert _mode(db) == "700" and not _magasin(depot).exists()
-    assert (db / ".rag_service_token").read_text(encoding="utf-8") == "r" * 43 + "\n" and _mode(db / ".rag_service_token") == "600"
 
 
 def test_retrait_des_services_rend_les_cles_a_l_operateur(depot):
@@ -757,8 +627,8 @@ def test_operateur_sans_code_sur_la_configuration_des_services(racine):
         assert not [l for l in trace if l.startswith(("node ", "python "))], (args, trace)
     r, trace = _lt._elpis(racine, "doctor", **env)
     sortie = r.stdout + r.stderr
-    for saute in ("verrous de fichiers : non vérifiés", "base de données et serveur LLM : non vérifiés", "RAG : non vérifié",
-                  "coffre (Secrets) : secrets non vérifiés", "SSO OpenID Connect : non vérifié"):
+    for saute in ("verrous de fichiers : non vérifiés", "base de données et serveur LLM : non vérifiés",
+                  "aperçus Office : non vérifiés", "coffre (Secrets) : secrets non vérifiés", "SSO OpenID Connect : non vérifié"):
         assert f"{saute} par ce compte (configuration et clés des services : sudo ./elpis doctor)" in sortie, (saute, sortie)
     appels = [l for l in trace if l.startswith("node ")]
     assert any(l.endswith("exploitation.mjs bwrap | APP_SERVICE=") for l in appels), appels
@@ -835,36 +705,36 @@ def test_setup_sans_fichier_en_clair(depot):
 def test_config_json_range_en_deux_temps(depot):
     _unite(depot, "main", "elpis-main", "separes")
     shutil.copy2(REPO / "deploy/configure.py", depot / "deploy/configure.py")
-    valeurs = {"app": {"session_secret": "s" * 48, "encryption_key": FERNET},
-               "rag": {"service_token": "j" * 32, "qdrant_api_key": "q" * 32}}
+    valeurs = {"app": {"session_secret": "s" * 48, "encryption_key": FERNET}}
     (depot / "config.json").write_text(json.dumps(valeurs), encoding="utf-8")
     (depot / "config.json").chmod(0o600)
-    etc = _sys(depot) / "etc/elpis"
-    etc.mkdir(parents=True)
+    (_sys(depot) / "etc/elpis").mkdir(parents=True)
     corps = (f'PY="{sys.executable}"; MODE_COMPTES=separes; BASE_DONNEES="$ROOT/user_db"; magasin_cles\n'
-             f'ranger_secrets "{etc}/rag.token" elpis-admin; echo "rc=$?"')
+             'ranger_secrets elpis-admin; echo "rc=$?"')
     talons = CREDS.replace('ranger_secrets() { trace ranger_secrets "$@"; }\n', "")
     r = _harnais(depot, corps, talons, **{**_faux(depot), "FAUX_CREDS_ECHEC": "encrypt"})
     assert "rc=1" in r.stdout and "pas tous écrits" in r.stderr, r.stdout + r.stderr
     assert json.loads((depot / "config.json").read_text(encoding="utf-8")) == valeurs
-    assert not (etc / "rag.token").exists()
     r = _harnais(depot, corps, talons, **_faux(depot))
     assert "rc=0" in r.stdout, r.stdout + r.stderr
-    assert json.loads((depot / "config.json").read_text(encoding="utf-8")) == {"app": {}, "rag": {}}
+    assert json.loads((depot / "config.json").read_text(encoding="utf-8")) == {"app": {}}
     assert _clair(_magasin(depot) / "session.secret") == "s" * 48 + "\n" and _clair(_magasin(depot) / "encryption.key") == FERNET + "\n"
-    assert _clair(_magasin(depot) / "rag.token") == "j" * 32 + "\n" and not (etc / "rag.token").exists()
-    assert _clair(_magasin(depot) / "qdrant.key") == "q" * 32 + "\n"
     assert all("s" * 48 not in a and FERNET not in a for l in _lignes(depot, "run.trace") for a in json.loads(l)["argv"])
     # Clé déjà en service : une autre valeur ne la remplace pas et reste dans config.json ; trop courte ou hors format, refusée.
-    autres = {"app": {"session_secret": "t" * 48, "encryption_key": "pas-fernet"}, "rag": {"service_token": "court", "qdrant_api_key": "a"}}
+    autres = {"app": {"session_secret": "t" * 48, "encryption_key": "pas-fernet"}}
     (depot / "config.json").write_text(json.dumps(autres), encoding="utf-8")
-    (_magasin(depot) / "qdrant.key").unlink()
     r = _harnais(depot, corps, talons, **_faux(depot))
     assert "rc=1" in r.stdout and json.loads((depot / "config.json").read_text(encoding="utf-8")) == autres, r.stderr
     assert "app.session_secret de config.json : diffère de la clé en service" in r.stderr
     assert "app.encryption_key de config.json refusé (pas une clé Fernet)" in r.stderr
-    assert "rag.qdrant_api_key de config.json refusé (moins de 32 caractères)" in r.stderr
-    assert _clair(_magasin(depot) / "session.secret") == "s" * 48 + "\n" and not (_magasin(depot) / "qdrant.key").exists()
+    assert _clair(_magasin(depot) / "session.secret") == "s" * 48 + "\n"
+    # Too short: left in config.json, never put in the store, even when the store lacks the key.
+    (_magasin(depot) / "session.secret").unlink()
+    court = {"app": {"session_secret": "court"}}
+    (depot / "config.json").write_text(json.dumps(court), encoding="utf-8")
+    r = _harnais(depot, corps, talons, **_faux(depot))
+    assert "moins de 40 caractères" in r.stderr and json.loads((depot / "config.json").read_text(encoding="utf-8")) == court, r.stderr
+    assert not (_magasin(depot) / "session.secret").exists()
 
 
 # Doctor : version, clés lisibles, portées par les seules unités qui s'en servent, aucune copie en clair.
@@ -883,8 +753,8 @@ def test_doctor_des_cles_remises_par_systemd(depot):
     assert "clés de la plateforme remises par systemd 257" in sortie
     assert "clé audit.key illisible par systemd-creds" in sortie and "unité toolhost : clé vault.key remise à tort" in sortie
     assert "unité main sans la clé vault.key" in sortie and f"clé en clair restée : {depot}/user_db/.encryption_key" in sortie
-    # Clé illisible 1, jeton du RAG et clé de Qdrant absents 2, main et la console sans leurs 4 clés, l'hôte d'outils 2 (clé à tort, clé du journal absente), copie en clair 1.
-    assert re.search(r"bad=([0-9]+)", r.stdout)[1] == str(1 + 2 + 4 + 4 + 2 + 1), sortie
+    # Clé illisible 1, main et la console sans leurs 4 clés, l'hôte d'outils 2 (clé à tort, clé du journal absente), copie en clair 1.
+    assert re.search(r"bad=([0-9]+)", r.stdout)[1] == str(1 + 4 + 4 + 2 + 1), sortie
     r = _harnais(depot, corps, TALONS + "version_systemd() { echo 249; }\n", **_faux(depot))
     # systemd trop ancien (Ubuntu 22.04 : 249) : avertissement, pas un problème compté.
     assert "systemd 249 : 250 ou plus et systemd-creds" in r.stderr and "bad=0" in r.stdout
@@ -905,7 +775,7 @@ def _retirer(conf, monkeypatch, entree: bytes, *cles: str, terminal: bool = Fals
 
 
 def test_ranger_secrets_en_deux_temps(conf, tmp_path, monkeypatch, capfd):
-    cfg = {"app": {"session_secret": FORT, "encryption_key": "cle-heritee", "name": "x"}, "rag": {"service_token": "jeton-0123"}}
+    cfg = {"app": {"session_secret": FORT, "encryption_key": "cle-heritee", "name": "x"}}
     (tmp_path / "config.json").write_text(json.dumps(cfg), encoding="utf-8")
     (tmp_path / "config.json").chmod(0o640)
     bak = tmp_path / "config.json.bak"
@@ -913,17 +783,16 @@ def test_ranger_secrets_en_deux_temps(conf, tmp_path, monkeypatch, capfd):
     bak.chmod(0o600)
     avant = (tmp_path / "config.json").read_text(encoding="utf-8")
     code, sortie = ranger(conf, "--garder")
-    assert code == 0 and json.loads(sortie) == {"app.session_secret": FORT, "app.encryption_key": "cle-heritee",
-                                                "rag.service_token": "jeton-0123"}
+    assert code == 0 and json.loads(sortie) == {"app.session_secret": FORT, "app.encryption_key": "cle-heritee"}
     assert (tmp_path / "config.json").read_text(encoding="utf-8") == avant and json.loads(bak.read_text(encoding="utf-8")) == cfg
-    # Jeton changé entre les deux temps : il reste (code 1), la copie perd les clés données ; clé non donnée laissée, valeur d'exemple retirée.
+    # Value changed between the two steps: it stays (code 1), the copy loses the given keys; a key not given stays, an example value goes.
     change = json.loads(avant)
-    change["rag"]["service_token"] = "jeton-neuf"
+    change["app"]["encryption_key"] = "cle-neuve"
     (tmp_path / "config.json").write_text(json.dumps(change), encoding="utf-8")
-    code = _retirer(conf, monkeypatch, sortie.encode(), "app.session_secret", "app.encryption_key", "rag.service_token")
-    assert code == 1 and "rag.service_token a changé depuis son rangement" in capfd.readouterr().err
-    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"app": {"name": "x"}, "rag": {"service_token": "jeton-neuf"}}
-    assert json.loads(bak.read_text(encoding="utf-8")) == {"app": {"name": "x"}, "rag": {}}
+    code = _retirer(conf, monkeypatch, sortie.encode(), "app.session_secret", "app.encryption_key")
+    assert code == 1 and "app.encryption_key a changé depuis son rangement" in capfd.readouterr().err
+    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"app": {"name": "x", "encryption_key": "cle-neuve"}}
+    assert json.loads(bak.read_text(encoding="utf-8")) == {"app": {"name": "x"}}
     (tmp_path / "config.json").write_text(json.dumps({"app": {"session_secret": "changeme", "encryption_key": "k"}}), encoding="utf-8")
     assert _retirer(conf, monkeypatch, b"{}", "app.session_secret") == 0
     assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"app": {"encryption_key": "k"}}

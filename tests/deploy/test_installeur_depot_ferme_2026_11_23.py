@@ -18,7 +18,7 @@ from tests.deploy.test_installeur_racine_2026_11_22 import _fonctions_install
 pytestmark = pytest.mark.skipif(os.geteuid() == 0, reason="lancé en root")
 
 REPO = Path(__file__).resolve().parents[2]
-FICHIERS = ("install.sh", "elpis", "deploy/qdrant/qdrant.env", "deploy/node/node.env", "deploy/prerequis-apt.sh",
+FICHIERS = ("install.sh", "elpis", "deploy/node/node.env", "deploy/prerequis-apt.sh",
             "deploy/prerequis-apt.txt", "deploy/droits.py")
 SANS = ("--skip-system", "--no-sandbox", "--no-browser", "--no-office", "--no-caddy")
 ARRET = "Un compte par service impossible d'ici"

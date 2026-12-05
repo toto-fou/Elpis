@@ -302,8 +302,8 @@ core_cmd() {
         "config SKINS_DIR") echo /srv/skins ;; esac
 }
 lanceur() { printf 'toolhost\t/srv/apercus\nmain admin\t/mnt/sauvegardes\n'; }
-SERVICES=(qdrant rag toolhost main admin); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
-SANDBOX_DIR=/srv/bacs; RAG_STORE=/srv/rag; RAG_CACHE=/srv/rag-cache; CHART_DIR=/srv/graphiques; AUDIT_DIR_SYS=/var/lib/elpis/audit
+SERVICES=(toolhost main admin); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
+SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/graphiques; AUDIT_DIR_SYS=/var/lib/elpis/audit
 APPLOG_DIR_SYS=/var/log/elpis; NODE=/usr/bin/node
 """
     sortie = depot.parent / "unites"
@@ -319,7 +319,7 @@ APPLOG_DIR_SYS=/var/log/elpis; NODE=/usr/bin/node
 
 def test_unites_sans_la_cle_hors_de_main_et_admin(depot):
     u = _unites(depot)
-    for s in ("qdrant", "rag", "toolhost"):
+    for s in ("toolhost",):
         texte = u[f"elpis-{s}.service"]
         assert "UnsetEnvironment=ELPIS_VAULT_KEY ELPIS_VAULT_KEY_PATH" in texte, s
         assert "InaccessiblePaths=-/etc/elpis/vault.key" in texte, s
@@ -340,13 +340,13 @@ systemd_active() {{ return 1; }}; load_runtime() {{ :; }}; need_core() {{ :; }};
 svc_available() {{ :; }}; pid_of() {{ return 1; }}; tourner_journal() {{ :; }}; attendre() {{ :; }}
 attendre_sante() {{ :; }}; cmd_status() {{ :; }}; _https_enabled() {{ return 1; }}; svc_port() {{ echo 1; }}
 svc_spec() {{ SPEC_DIR="$ROOT"; SPEC_LANCEUR=(); SPEC_ENV=(A=1); SPEC_CMD=(sh {ecrire} "{vu}/$1"); }}
-SERVICES=(toolhost main rag); BIND_DEFAULT=127.0.0.1; MAIN_PORT=1; ADMIN_PORT=2
+SERVICES=(toolhost main admin); BIND_DEFAULT=127.0.0.1; MAIN_PORT=1; ADMIN_PORT=2
 mkdir -p "$ROOT/deploy/node" && : > "$ROOT/deploy/node/relance.sh"
 """
     r = _bash(depot, _fonctions("cmd_start"), talons + "cmd_start; wait", ELPIS_VAULT_KEY="cle-de-test")
     assert r.returncode == 0, r.stderr
     assert {f.name: f.read_text(encoding="utf-8") for f in vu.iterdir()} == {
-        "toolhost": "absente", "rag": "absente", "main": "cle-de-test"}
+        "toolhost": "absente", "main": "cle-de-test", "admin": "cle-de-test"}
 
 
 def test_doctor_session_sans_le_groupe_de_la_cle(depot, tmp_path):
@@ -394,10 +394,8 @@ def test_unites_dossiers_hors_du_depot_selon_le_service(depot):
 
 def test_unites_docker_et_cle_d_audit_inaccessibles(depot):
     u = _unites(depot)
-    for s in ("main", "admin", "rag", "qdrant"):
+    for s in ("main", "admin"):
         assert "InaccessiblePaths=-/run/docker.sock -/var/run/docker.sock" in u[f"elpis-{s}.service"].splitlines(), s
-    for s in ("rag", "qdrant"):
-        assert "InaccessiblePaths=-/etc/elpis/audit.key" in u[f"elpis-{s}.service"].splitlines(), s
     assert "docker.sock" not in u["elpis-toolhost.service"]
     for s in ("main", "admin"):
         assert "audit.key" not in u[f"elpis-{s}.service"]
@@ -411,7 +409,6 @@ def test_unites_journaux_de_tours_sur_disque_et_ipc_isolees(depot):
         assert f'Environment="ELPIS_TASK_RESUME_DIR={depot}/user_db/run/task_resume"' in lignes, s
         assert "RemoveIPC=yes" in lignes and "PrivateIPC=yes" in lignes, s
         assert "ReadWritePaths=/run/elpis" in lignes and f"ReadWritePaths=-{depot}/user_db" in lignes, s
-    assert "RemoveIPC=yes" in u["elpis-qdrant.service"] and "PrivateIPC=yes" in u["elpis-qdrant.service"]
     assert "ReadWritePaths=/run/elpis" in u["elpis-toolhost.service"].splitlines()
 
 
@@ -436,7 +433,7 @@ load_runtime() {{ :; }}; need_core() {{ :; }}; _db_local_unit() {{ :; }}; _https
 svc_available() {{ :; }}; chemin_etat_sur() {{ :; }}; base_sure() {{ printf '%s\n' "$1"; }}; svc_spec() {{ SPEC_DIR="$ROOT"; SPEC_CMD=(/bin/true); SPEC_ENV=(); }}
 core_cmd() {{ [ "$*" = "config MCP_SERVERS_DIR" ] && echo '{chemin}'; return 0; }}; lanceur() {{ :; }}
 SERVICES=(main); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
-SANDBOX_DIR=/srv/bacs; RAG_STORE=/srv/rag; RAG_CACHE=/srv/rag-cache; CHART_DIR=/srv/g; AUDIT_DIR_SYS=/a; APPLOG_DIR_SYS=/l; NODE=/n
+SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/g; AUDIT_DIR_SYS=/a; APPLOG_DIR_SYS=/l; NODE=/n
 """
     sortie = depot.parent / "unites-refus"
     sortie.mkdir()

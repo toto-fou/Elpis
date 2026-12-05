@@ -34,19 +34,6 @@ def mode(p: Path) -> int:
 
 
 
-def test_jeton_du_rag_non_cree_quand_systemd_le_remet(conf, tmp_path, monkeypatch):
-    unites = tmp_path / "sys/etc/systemd/system"
-    unites.mkdir(parents=True)
-    monkeypatch.setenv("ELPIS_PREFIXE_SYSTEME", str(tmp_path / "sys"))
-    (unites / "elpis-main.service").write_text("[Service]\nLoadCredentialEncrypted=rag.token:/etc/elpis/credentials/rag.token\n",
-                                                encoding="utf-8")
-    conf.step_secrets({}, False)
-    assert not (tmp_path / "user_db/.rag_service_token").exists() and (tmp_path / "user_db/.local_mcp_token").exists()
-    (unites / "elpis-main.service").write_text("[Service]\n", encoding="utf-8")
-    conf.step_secrets({}, False)
-    assert (tmp_path / "user_db/.rag_service_token").exists()
-
-
 def test_lien_suivi_droits_et_groupe_gardes(conf, tmp_path):
     reel = tmp_path / "etc" / "config.json"
     reel.parent.mkdir()
@@ -149,10 +136,8 @@ def ranger(conf, *options):
 
 def test_ranger_secrets(conf, tmp_path, capfd):
     cle = "cle-de-chiffrement-heritee-0123456789"
-    jeton = "jeton-du-rag-0123456789"
     (tmp_path / "config.json").write_text(json.dumps({
         "app": {"session_secret": FORT, "encryption_key": f" {cle} ", "name": "x"},
-        "rag": {"service_token": jeton, "service_url": "http://127.0.0.1:8000"},
     }), encoding="utf-8")
     os.chmod(tmp_path / "config.json", 0o640)
     bak = tmp_path / "config.json.bak"
@@ -161,12 +146,12 @@ def test_ranger_secrets(conf, tmp_path, capfd):
     avant = sorted(p.name for p in tmp_path.rglob("*"))
     code, sortie = ranger(conf)
     assert code == 0
-    assert json.loads(sortie) == {"app.session_secret": FORT, "app.encryption_key": cle, "rag.service_token": jeton}
+    assert json.loads(sortie) == {"app.session_secret": FORT, "app.encryption_key": cle}
     vu = capfd.readouterr()
-    for valeur in (FORT, cle, jeton, "ancien-"):
+    for valeur in (FORT, cle, "ancien-"):
         assert valeur not in vu.out + vu.err
     cfg = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-    assert cfg == {"app": {"name": "x"}, "rag": {"service_url": "http://127.0.0.1:8000"}}
+    assert cfg == {"app": {"name": "x"}}
     assert json.loads(bak.read_text(encoding="utf-8")) == {"app": {"name": "x"}}
     assert (mode(tmp_path / "config.json"), mode(bak)) == (0o640, 0o600)
     assert sorted(p.name for p in tmp_path.rglob("*")) == avant
@@ -176,9 +161,9 @@ def test_ranger_secrets(conf, tmp_path, capfd):
 
 
 def test_ranger_secrets_sortie_standard(conf, tmp_path, capfd):
-    (tmp_path / "config.json").write_text(json.dumps({"rag": {"service_token": "jeton-0123456789"}}), encoding="utf-8")
+    (tmp_path / "config.json").write_text(json.dumps({"app": {"session_secret": FORT}}), encoding="utf-8")
     assert conf.main(["--ranger-secrets", "--sortie", "-"]) == 0
-    assert json.loads(capfd.readouterr().out) == {"rag.service_token": "jeton-0123456789"}
+    assert json.loads(capfd.readouterr().out) == {"app.session_secret": FORT}
 
 
 def test_ranger_secrets_refus(conf, tmp_path, monkeypatch, capfd):
@@ -201,12 +186,14 @@ def test_ranger_secrets_cas_limites(conf, tmp_path, capfd):
     assert ranger(conf) == (0, "{}\n")
     (tmp_path / "config.json").write_text(json.dumps({
         "app": {"session_secret": "court-mais-a-moi", "encryption_key": 42},
-        "rag": {"service_token": ""},
     }), encoding="utf-8")
     assert ranger(conf) == (0, "{}\n")
     assert "court-mais-a-moi" not in "".join(capfd.readouterr())
     cfg = json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))
-    assert cfg == {"app": {"session_secret": "court-mais-a-moi", "encryption_key": 42}, "rag": {}}
+    assert cfg == {"app": {"session_secret": "court-mais-a-moi", "encryption_key": 42}}
+    (tmp_path / "config.json").write_text('{"app": {"encryption_key": ""}}', encoding="utf-8")
+    assert ranger(conf) == (0, "{}\n")
+    assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"app": {}}
     (tmp_path / "config.json").write_text('{"app": {"session_secret": "changeme"}}', encoding="utf-8")
     assert ranger(conf) == (0, "{}\n")
     assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8")) == {"app": {}}

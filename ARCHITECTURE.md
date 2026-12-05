@@ -12,7 +12,7 @@ flow) is in the git history.
 Elpis is a self-hosted **multi-process** application: the TypeScript core
 (Node, Fastify) serves the interface and orchestrates the LLM, a tool host
 runs the MCP tools, each user has their own Docker container (where the
-browser also runs), and satellite services (RAG, screen control, voice) are
+browser also runs), and satellite services (screen control, voice) are
 optional and linked by HTTP.
 
 | Process | Port | Entry | Role |
@@ -20,17 +20,15 @@ optional and linked by HTTP.
 | **main** | 8001 | `apps/core/dist/main.mjs` (Node, `APP_MODE=main`) | chat, editor, sandbox, routines, static files; one process |
 | **admin** | 8002 | `apps/core/dist/main.mjs` (Node, `APP_MODE=admin`) | admin console and `/api/admin/*`; one process |
 | **toolhost** | 8765 | `apps/toolhost/dist/main.mjs` (Node) | MCP tool host (streamable HTTP `/mcp[/<family>]`, SSE), sandbox and terminal API; its own database `user_db/toolhost.db`; serves its tool families itself, including Office (Python worker `services/office/`) |
-| **rag_app** | 8000 (loopback) | `rag_app/start.sh` | RAG extractor (FastAPI, stateless): text, pages, localization, OCR; the RAG itself (collections, permissions, indexing, search) is in the core, with Qdrant :6333 |
 | **Office worker** | — (stdin/stdout of the tool host) | `services/office/elpis_office/` (`python -m elpis_office`) | Word and PowerPoint tools (Python), started and fed by the tool host |
 | **sandbox agent** | — (Unix socket in each sandbox) | `services/sandbox-agent/server.py` | file operations on `/work`, run by each account's container, started on demand by the tool host |
 | **browser-service** | — (Unix socket in each sandbox) | `services/browser/src/main.ts` (bundle `dist/main.mjs`) | driven browser (Node + Playwright), started by the tool host inside each account's sandbox — optional |
-| **Qdrant** | 6333 (loopback) | `deploy/qdrant/` | vector store of the integrated RAG — optional |
 | **whisper.cpp / Piper** | 8090 / 8091 (loopback) | `deploy/voice/` | speech to text and text to speech — optional |
 | **desktop-agent** | 8765 (on the controlled machine) | `desktop-agent/` | Windows (pywinauto) / Linux (AT-SPI) screen control — optional |
 | **llama-server** | 8080 | llama.cpp, outside the repository | local inference; or any OpenAI-compatible engine, or a remote provider |
 | **Caddy** | 443 / 8443 | `deploy/caddy/` | HTTPS front end — optional |
 
-`./elpis start` launches qdrant, rag, toolhost, main and admin (the browser
+`./elpis start` launches toolhost, main and admin (the browser
 starts in each sandbox when its account first uses it);
 `sudo ./elpis service install` turns them into systemd services (`elpis.target`).
 
@@ -104,9 +102,8 @@ services/
   browser/        driven browser (Node + Playwright), runs in each sandbox
   office/         Word and PowerPoint engine (Python), started by the tool host
   sandbox-agent/  agent of each sandbox container (Python standard library)
-rag_app/        RAG extractor (Python, FastAPI); frozen
 desktop-agent/  screen-control agent for the controlled machines (Python); frozen
-deploy/         installer, Caddy, sandbox image, Qdrant, voice, systemd, remote tool host
+deploy/         installer, Caddy, sandbox image, voice, systemd, remote tool host
 tools/          repository tooling (version, scope check, Tailwind generator, demo)
 docs/           guides, configuration, operations (the `fr/` folder holds the French guide)
 tests/          maintainers' tests and fixtures (not published)
@@ -139,7 +136,7 @@ below. No service writes into a code folder.
   compression).
 - Tools and content: `tools/` (catalog, categories, MCP pool and in-process
   families, OpenAPI facade, built-in tools), `relay/` (to the tool host and
-  the MCP bridge), `memory/`, `skills/`, `charts/`, `images/`, `rag/`,
+  the MCP bridge), `memory/`, `skills/`, `charts/`, `images/`,
   `voice/`, `appearance/` (skins and mascots), `web/` (pages, static files).
 - Accounts and security: `accounts/` (sessions, personal tokens, settings),
   `identity/` (SSO, directory, rights), `secrets/` (vault, connectors'
@@ -163,7 +160,6 @@ below. No service writes into a code folder.
   - `mcp`: MCP client side (pool, `mcp.json` manifest, delegation);
   - `mcp-tools`: MCP server side for the tool families (toolkit, tokens, transports);
   - `skills`: reading of the shared skill library;
-  - `rag`: Qdrant client, chunking, BM25, embeddings, multi-collection search;
   - `images`: pixel handling without native modules;
   - `bureau`: screen-control agents of the LAN machines (frozen zone).
 - `apps/toolhost/`: tool host (`src/mcp/` the families: files, shell, git,
@@ -178,7 +174,7 @@ below. No service writes into a code folder.
   `<!-- @entree … -->` (manifest read by `apps/core/src/web/pages.ts`).
 - `src/platform/` (HTTP client, `ApiResult`, NDJSON reader),
   `src/features/<domain>/` (typed logic: auth, chat, editor, terminal,
-  admin, agents, settings, routines, studio, images, voice, mascot, skills, rag, secrets),
+  admin, agents, settings, routines, studio, images, voice, mascot, skills, secrets),
   `src/components/<domain>/` (SFCs), `src/utils/`, `src/models/`; network
   contracts validated by `@elpis/contracts` (Zod). Console: registry
   `features/admin/registre.ts`, Ctrl+K index = Vite virtual module `virtual:admin-fields`
@@ -200,10 +196,9 @@ below. No service writes into a code folder.
 - `apps/toolhost/`: tool host deployable on its own (MCP, sandbox, terminal;
   `deploy/toolhost/` for a remote machine), token
   `user_db/.local_mcp_token` + signed identity header.
-- `rag_app/`: RAG extractor, called by `apps/core/src/rag/`.
 - `services/browser/`, `desktop-agent/`: see the process table.
 - `deploy/`: Caddy, sandbox image (`docker/sandbox/` then `docker/sandbox-browser/`, `elpis/sandbox:1.8.0`),
-  Qdrant, remote toolhost, voice (whisper.cpp :8090, Piper :8091),
+  remote toolhost, voice (whisper.cpp :8090, Piper :8091),
   configuration wizard (`configure.py`, `wizard.py`, `tui.py`).
 - `install.sh`, `elpis` (operations CLI), `make_release.sh` (offline
   package), `tools/generate_tailwind_css.mts`.

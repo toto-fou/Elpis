@@ -133,8 +133,8 @@ wins; setup, backup and key change are in [operations.md](../operations/vault-ke
 
 - **Prefer the key file to `ELPIS_VAULT_KEY`.** A value in `.env` sits in a file of the repository
   that every unit reads. `main` and `admin` remove both variables from their environment as soon as
-  they have read them, so no child process inherits them. The other units (`toolhost`, `browser`,
-  `rag`, `qdrant`) unset them (`UnsetEnvironment=`) and cannot open the key files
+  they have read them, so no child process inherits them. The other units (`toolhost`, `browser`)
+  unset them (`UnsetEnvironment=`) and cannot open the key files
   (`InaccessiblePaths=`), as do the processes started by `./elpis start`. Even so, `.env` still
   travels with copies of the folder.
 - **A key file that exists but cannot be read** (permissions) or does not hold a valid key is an

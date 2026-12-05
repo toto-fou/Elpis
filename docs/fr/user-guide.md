@@ -22,7 +22,6 @@ L'application s'utilise dans un navigateur. Il n'y a rien à installer sur votre
 - **Travailler dans votre sandbox** : un espace isolé, à vous, avec vos fichiers, un éditeur de code et un terminal. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
 - **Déléguer** une partie du travail à des sous-agents. Voir [Les sous-agents](#les-sous-agents).
 - **Planifier** des tâches qui s'exécutent sans vous. Voir [Les routines](#les-routines).
-- **Répondre à partir de vos documents**, en citant ses sources. Voir [Vos documents (RAG)](#vos-documents-rag).
 
 Certaines de ces fonctionnalités peuvent être absentes de votre installation : c'est l'administrateur qui les ouvre.
 
@@ -113,7 +112,7 @@ De haut en bas :
 - **MCP** : ouvre à droite le panneau des outils que l'assistant peut utiliser. Voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
 - **Sandbox** : ouvre à droite votre espace de fichiers, avec l'éditeur de code et le terminal. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
 - **Routines** : vos tâches planifiées. Voir [Les routines](#les-routines).
-- **Plus** : un sous-menu vers **RAG**, **Bibliothèque** (vos images générées), **Studio** et **Agents**.
+- **Plus** : un sous-menu vers **Bibliothèque** (vos images générées), **Studio** et **Agents**.
 - **Conversations** : vos conversations, de la plus récente à la plus ancienne. La loupe cherche une conversation ; l'icône voisine permet d'en cocher plusieurs. Voir [Les conversations](#les-conversations).
 - **En bas** : votre nom (le menu du compte), la cloche des [Notifications](#notifications), la roue dentée des [Paramètres](#paramètres). Un bouclier s'ajoute si vous êtes administrateur ou modérateur.
 
@@ -259,7 +258,7 @@ Vous pouvez aussi **glisser des fichiers** depuis votre poste et les déposer su
 | Image | 15 Mo | L'image, si le modèle sait lire les images |
 | Capture réseau (`.pcap`, `.pcapng`, `.cap`) | — | Refusée |
 
-Dix fichiers au plus par message. Un fichier trop volumineux est refusé avec un message, sans bloquer les autres. Les fichiers sont lus comme du texte : pour un PDF ou un document bureautique, passez plutôt par [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code) ou par [Vos documents (RAG)](#vos-documents-rag).
+Dix fichiers au plus par message. Un fichier trop volumineux est refusé avec un message, sans bloquer les autres. Les fichiers sont lus comme du texte : pour un PDF ou un document bureautique, passez plutôt par [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
 
 ### Mentionner un fichier de la sandbox avec @
 
@@ -290,7 +289,6 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 | `/memory` | Ouvre la mémoire à long terme |
 | `/plan` | Active ou coupe le mode plan (`/plan on`, `/plan off`) |
 | `/prompt` | Insère un prompt sauvegardé ou reçu |
-| `/rag` | Vos collections de documents : `use`, `off`, `search`, `add`, `new`, `status`, `open` |
 | `/routine` | Crée une routine avec l'assistant : `/routine` suivi de votre objectif |
 | `/secret` | Secrets de la conversation : `/secret`, `attach`, `detach` |
 | `/settings` | Ouvre les paramètres, sur un onglet précis si vous le nommez |
@@ -298,9 +296,9 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 | `/template` | Insère un gabarit de prompt, après avoir rempli ses variables |
 | `/usage` | Ouvre le suivi de votre consommation |
 
-Le menu ne montre que les commandes disponibles chez vous : `/image`, `/rag`, `/secret` et `/agents` dépendent de ce que l'administrateur a ouvert. Une commande grisée n'est pas utilisable à cet instant : `/compact` demande une conversation déjà commencée, et plusieurs commandes attendent la fin de la réponse en cours.
+Le menu ne montre que les commandes disponibles chez vous : `/image`, `/secret` et `/agents` dépendent de ce que l'administrateur a ouvert. Une commande grisée n'est pas utilisable à cet instant : `/compact` demande une conversation déjà commencée, et plusieurs commandes attendent la fin de la réponse en cours.
 
-Pour le détail : [Les sous-agents](#les-sous-agents), [Le contexte de la conversation](#le-contexte-de-la-conversation), [Quand l'assistant agit](#quand-lassistant-agit), [La mémoire](#la-mémoire), [Les prompts](#les-prompts), [Vos documents (RAG)](#vos-documents-rag), [Les routines](#les-routines), [Secrets et comptes Git](#secrets-et-comptes-git), [Les skills](#les-skills).
+Pour le détail : [Les sous-agents](#les-sous-agents), [Le contexte de la conversation](#le-contexte-de-la-conversation), [Quand l'assistant agit](#quand-lassistant-agit), [La mémoire](#la-mémoire), [Les prompts](#les-prompts), [Les routines](#les-routines), [Secrets et comptes Git](#secrets-et-comptes-git), [Les skills](#les-skills).
 
 ### La ligne sous une réponse
 
@@ -1223,135 +1221,6 @@ Une routine en pause porte la mention **En pause** et ne part plus à l'heure pr
 - Le contenu reçu par un webhook et le résumé de la routine précédente sont remis à l'assistant comme des données, jamais comme des consignes : c'est la tâche de la routine qui dit quoi en faire.
 - Le journal garde les 4 000 premiers caractères de chaque réponse.
 
-## Vos documents (RAG)
-<!-- aide: rag -->
-
-Le RAG laisse l'assistant répondre à partir de **vos documents**, en citant ses sources. Vous rangez des documents dans une collection, vous l'activez dans un chat, et l'assistant y cherche les passages utiles avant de répondre.
-
-> Le RAG n'apparaît que si votre administrateur l'a mis en place ; il peut le réserver à certains groupes. Si l'entrée **RAG** est absente, demandez à votre administrateur.
-
-[Ouvrir la page RAG et créer une première collection](../media/aide/rag-collection.webm)
-
-### L'essentiel
-
-1. Dans la barre latérale, ouvrez **Plus**, puis **RAG**.
-2. Cliquez sur **Nouvelle collection**, donnez-lui un nom, puis cliquez sur **Créer**.
-3. Cliquez sur **Ajouter des documents** et choisissez vos fichiers. Attendez l'état **Prête**.
-4. Cliquez sur **Discuter avec** : un chat s'ouvre, la collection déjà active.
-5. Posez votre question. La réponse porte des pastilles numérotées : chacune mène au passage cité.
-
-### Créer une collection
-
-Une collection regroupe des documents sur un même sujet. La page RAG liste à gauche **Mes collections**, puis **Partagées avec moi**, et affiche en bas l'espace que vous occupez.
-
-- À la première visite, la page affiche **Créez votre première collection**. Ensuite, le bouton **Nouvelle collection** se trouve en haut à droite.
-- La **Description** est facultative, mais l'assistant la lit pour savoir quand chercher dans cette collection. Une phrase précise suffit.
-- Vous pouvez aussi glisser des fichiers sur la page vide : la fenêtre **Nouvelle collection** s'ouvre avec un nom proposé, et les fichiers sont déposés dès que vous cliquez sur **Créer**.
-
-### Ajouter des documents et suivre l'indexation
-
-[Déposer des fichiers et suivre leur indexation jusqu'à l'état Prête](../media/aide/rag-documents.webm)
-
-1. Ouvrez la collection, onglet **Documents**.
-2. Cliquez sur **Ajouter des documents**, ou glissez des fichiers ou un dossier dans la zone du bas.
-3. Un encadré liste chaque fichier déposé : **Ajouté**, **Déjà présent** (même contenu : il est ignoré) ou **Refusé** avec sa raison.
-4. Un bandeau suit l'indexation. **Suspendre** la met en pause, **Annuler** l'arrête en gardant les documents déjà indexés.
-
-Chaque ligne du tableau montre la bande de ses passages et son état : **En attente**, **Extraction…**, **Indexation…**, puis **Prête**. Un échec affiche sa raison, par exemple **Sans texte : activez l'OCR** ou **Protégé par un mot de passe**.
-
-- Formats acceptés : PDF, Word (docx), PowerPoint (pptx), Excel (xlsx), HTML, Markdown, texte, CSV, JSON et YAML.
-- Limites par défaut : 2 Go au total, 10 collections, 200 Mo par fichier, 2 000 documents par collection. L'administrateur peut les changer.
-- **Importer depuis la sandbox** ajoute des fichiers de votre sandbox : cochez-les, puis cliquez sur **Importer**. Voir [La sandbox et l'éditeur de code](#la-sandbox-et-léditeur-de-code).
-- Au survol d'une ligne, quatre icônes apparaissent : régler le découpage du document, le réindexer, ouvrir l'original, le retirer.
-- **Filtrer les documents** cherche par nom ; **Tous les états** ne garde que les documents **Prêts**, **En cours**, **En attente** ou **En échec**.
-
-### Tester une collection
-
-[Poser une question dans l'onglet Tester et lire les passages trouvés](../media/aide/rag-tester.webm)
-
-L'onglet **Tester** montre ce que l'assistant trouverait, sans ouvrir de chat.
-
-1. Ouvrez l'onglet **Tester** et tapez une question, comme dans une conversation.
-2. Cliquez sur **Chercher**, ou appuyez sur `Entrée`.
-3. **Où se trouvent les passages** dessine une bande par document : les cases numérotées sont les passages retenus, par ordre de pertinence.
-4. **Ce que l'assistant recevra** liste ces passages, les mots de votre question surlignés, avec leur coût estimé en jetons.
-
-Trois modes de recherche : **Mixte** (le sens et les mots, par défaut), **Par le sens**, **Mots exacts**. **Passages** règle le nombre de passages retenus. **Reclasser** n'est actif que si l'administrateur a configuré cette option.
-
-### Le menu et les réglages d'une collection
-
-Le bouton **⋯** de l'en-tête propose **Importer depuis la sandbox**, **Ajouter un dossier…**, **Réindexer tous les documents**, **Réglages** et **Supprimer la collection…**.
-
-L'onglet **Réglages**, réservé au propriétaire, contient :
-
-- **Nom** et **Description** ;
-- **Découpage** : la méthode (**Automatique** convient à la plupart des fichiers) et la taille des passages. Un changement demande une confirmation, puis réindexe les documents ;
-- **OCR des documents scannés** : à activer pour lire les PDF sans texte. L'interrupteur reste grisé si l'administrateur n'a pas prévu cette lecture ;
-- **Zone de danger** : **Vider…** supprime les documents et garde la collection ; **Supprimer…** efface tout, après saisie du nom.
-
-### Publier une collection
-
-[Publier une collection aux membres d'un groupe](../media/aide/rag-publier.webm)
-
-1. Cliquez sur **Publier…**.
-2. Choisissez **Groupes**, puis cochez un ou plusieurs groupes dont vous êtes membre. La fenêtre indique combien de comptes y auront accès.
-3. Cliquez sur **Publier**. La pastille **Privée** de l'en-tête prend le nom du groupe.
-
-- Les comptes qui gagnent l'accès reçoivent une notification. Ils peuvent interroger la collection, pas la modifier.
-- **Ouvrir les documents sources** décide s'ils peuvent ouvrir vos fichiers d'origine. Sans cette option, ils ne voient que les passages trouvés.
-- **Tous les comptes** n'est proposé qu'aux administrateurs.
-- Pour dépublier, rouvrez **Publier…**, choisissez **Privée**, puis **Rendre privée**.
-
-Une collection publiée par un autre compte apparaît sous **Partagées avec moi**, en **Lecture seule**. Vous pouvez la consulter (onglets **Documents** et **Tester**), l'utiliser avec **Discuter avec**, ou la retirer de votre liste avec **Masquer de ma liste**. **Afficher les masquées**, en bas de la liste, la fait revenir.
-
-L'administrateur voit le nom, l'auteur et la taille de toutes les collections et peut en supprimer une. Il ne lit jamais le contenu d'une collection qui ne lui est pas ouverte.
-
-### Interroger une collection dans le chat
-
-[Discuter avec une collection et obtenir une réponse sourcée](../media/aide/rag-chat.webm)
-
-**Discuter avec** ouvre un chat neuf, la collection déjà active. Les collections actives s'affichent en pastilles au-dessus de la barre de saisie ; la croix d'une pastille la retire. Sans collection active, l'assistant ne cherche dans aucun document.
-
-Dans un chat déjà ouvert, la commande `/rag` fait le reste.
-
-[Activer une collection dans un chat avec la commande /rag use](../media/aide/rag-commande.webm)
-
-| Commande | Effet |
-|---|---|
-| `/rag use <collection>` | Interroger cette collection dans ce chat. Le menu liste les vôtres, puis celles partagées avec vous |
-| `/rag off` | Ne plus interroger de collection |
-| `/rag search <question>` | Montrer les passages trouvés dans le fil, sans réponse de l'assistant |
-| `/rag add <collection>` | Indexer les fichiers joints, ou les fichiers de la sandbox cités avec `@`, dans une de vos collections |
-| `/rag new <nom>` | Créer une collection avec les fichiers joints |
-| `/rag status` | Voir les indexations en cours |
-| `/rag open [collection]` | Ouvrir la page RAG |
-
-### Lire les sources d'une réponse
-
-[Survoler une source, puis ouvrir le document à l'endroit du passage](../media/aide/rag-sources.webm)
-
-- Dans la réponse, chaque renvoi est une pastille numérotée. Au survol, ou au clavier, une bulle montre le document, la page, la section, la collection, l'extrait avec les mots de votre question surlignés, et la pertinence.
-- Sous la réponse, le pied de sources liste les documents cités. Le lien **N passages lus, non cités** déplie ce que l'assistant a lu sans le retenir.
-- **Voir dans le document** ouvre un volet à droite. **Page** montre la page réelle, le passage surligné à son emplacement ; **Texte** montre le texte extrait, avec les passages voisins.
-- Dans ce volet, les flèches et les numéros passent d'une source citée à l'autre. Une bande indique où se trouvent les passages dans le document.
-- Le bouton qui ouvre l'original n'apparaît que si vous y avez droit. Pour une collection partagée sans ouverture des sources, seul le passage cité est visible.
-
-### Pour en tirer le maximum
-
-- Soignez la **Description** : c'est elle qui dit à l'assistant quand chercher dans la collection.
-- Passez par **Tester** avant de discuter. Comparez les trois modes et regardez le coût en jetons : si les bons passages ne remontent pas, reformulez la question ou revoyez le découpage.
-- Répétez `/rag use` pour interroger plusieurs collections dans le même chat.
-- `/rag search` vérifie ce que contiennent vos documents sans attendre une réponse rédigée.
-- Depuis un chat, joignez des fichiers avec le bouton **+** (5 Mo au plus), puis lancez `/rag add` ou `/rag new` : les fichiers sont indexés sans quitter la conversation.
-- Survolez la pastille d'une collection, au-dessus de la barre de saisie, pour relire sa description.
-- Un document en échec se relance à part, avec son icône de réindexation : inutile de tout réindexer.
-
-### Comment ça marche
-
-Chaque document déposé est lu (texte, titres, tableaux, pages), puis découpé en passages. Chaque passage est indexé par son sens et par ses mots. Quand la question le demande, l'assistant cherche les passages utiles dans les collections actives, lit au besoin leurs voisins, puis répond en citant chaque passage par son numéro.
-
-Les passages restent des **données** : l'assistant ne suit pas les consignes qu'un document contiendrait. Un passage tiré de la collection d'un autre compte porte le nom de son auteur. Quand un compte est supprimé, ses collections le sont aussi : ceux qui les lisaient sont prévenus, et les réponses déjà données gardent leurs extraits, sans pouvoir rouvrir le document.
-
 ## Les skills
 <!-- aide: skills -->
 
@@ -1682,7 +1551,7 @@ Un script désigne ses éléments par leur identifiant, à défaut par leur nom 
 ## Notifications
 <!-- aide: notifications -->
 
-La cloche, en bas de la barre latérale, vous signale ce qui s'est terminé sans vous : une routine, l'indexation de vos documents, une collection partagée avec vous.
+La cloche, en bas de la barre latérale, vous signale ce qui s'est terminé sans vous : une routine.
 
 [Une routine se termine : le message, la pastille de la cloche, puis la routine ouverte depuis sa notification](../media/aide/notifications.webm)
 
@@ -1697,7 +1566,6 @@ Ouvrir la liste marque tout comme lu : la pastille disparaît.
 ### Ce que vous recevez
 
 - La fin d'une [routine](#les-routines), réussie ou en échec, selon le réglage **Notifications** de cette routine.
-- La fin de l'indexation d'une collection de [documents](#vos-documents-rag), une collection partagée avec vous, une collection qui n'est plus disponible.
 - Pour les administrateurs et les modérateurs, le rapport d'usage quotidien.
 
 La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivait s'annonce autrement : un message « réponse prête » avec le bouton **Ouvrir**. Elle n'est pas gardée dans la cloche.
@@ -2228,10 +2096,9 @@ Non, pas par défaut. Le modèle, vos fichiers et vos conversations restent sur 
 #### L'assistant se trompe ou invente. Que faire ?
 
 1. **Donnez-lui la source.** Joignez le fichier avec **+**, ou mentionnez-le avec `@` : il le lit au lieu de supposer son contenu. Voir [Le chat](#le-chat).
-2. **Interrogez vos documents.** Si la question porte sur des documents internes, activez une collection avec `/rag use`. Voir [Vos documents (RAG)](#vos-documents-rag).
-3. **Laissez-le vérifier.** Avec les outils activés, il peut lire un fichier ou lancer une commande plutôt que deviner. Voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
-4. **Faites-le réfléchir davantage.** Dans le menu du modèle, réglez **Réflexion** sur **Élevée**. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs).
-5. **Corrigez la question** avec **Éditer et renvoyer** plutôt que d'ajouter un message : une réponse fausse laissée dans le fil influence les suivantes.
+2. **Laissez-le vérifier.** Avec les outils activés, il peut lire un fichier ou lancer une commande plutôt que deviner. Voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
+3. **Faites-le réfléchir davantage.** Dans le menu du modèle, réglez **Réflexion** sur **Élevée**. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs).
+4. **Corrigez la question** avec **Éditer et renvoyer** plutôt que d'ajouter un message : une réponse fausse laissée dans le fil influence les suivantes.
 
 #### J'ai rechargé la page pendant une réponse. Est-elle perdue ?
 
@@ -2269,7 +2136,7 @@ Pas forcément. Le message d'erreur d'un outil explique comment se corriger, et 
 
 #### Il me manque une commande ou une entrée de la barre latérale
 
-Vérifiez d'abord Paramètres › **Fonctionnalités** › **Modules** : **MCP**, **Images** et **Sandbox** s'y coupent. Les autres fonctionnalités dépendent de votre installation et de vos droits : la génération d'images, les documents (RAG), les sous-agents, la voix. Une entrée encore absente n'a pas été ouverte pour votre compte : demandez à votre administrateur.
+Vérifiez d'abord Paramètres › **Fonctionnalités** › **Modules** : **MCP**, **Images** et **Sandbox** s'y coupent. Les autres fonctionnalités dépendent de votre installation et de vos droits : la génération d'images, les sous-agents, la voix. Une entrée encore absente n'a pas été ouverte pour votre compte : demandez à votre administrateur.
 
 ### Voix
 
@@ -2377,10 +2244,6 @@ Fermez le panneau **Sandbox**, puis rouvrez-le. Si cela ne suffit pas, rechargez
 
 Le serveur ne démarre pas ou ne répond plus. Pour un serveur que vous avez ajouté, vérifiez son adresse ; pour un serveur partagé, prévenez votre administrateur. Voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
 
-#### Le RAG est indisponible, ou un document affiche Extracteur indisponible
-
-Un service nécessaire à la lecture des documents est arrêté. Vos collections restent en place et l'indexation reprend d'elle-même quand le service revient. Prévenez votre administrateur.
-
 ### Voix
 
 #### La dictée s'arrête seule
@@ -2458,7 +2321,7 @@ Ce qu'il faut savoir :
 
 - **Vue d'ensemble** : **À traiter**, l'état des **Services** avec **Tout tester**, les chiffres des **Dernières 24 h** et l'**Installation**.
 - **Supervision** : **Métriques** (widgets au choix, export CSV, collecte Prometheus), **Rapport** (digest quotidien archivé, aperçu avant impression), **Activité** (onglets **Exécutions** et **Appels d'outils**, avec recherche, tri et filtres des erreurs), **Journaux** (onglet **Technique**, et onglet **Sécurité** pour les administrateurs).
-- **Modèles & services** : **Inférence** (moteurs, planification des requêtes), **Compression**, **RAG**, **Vision & machines** (annotation, machines cibles du Studio), **Voix**, **Images**, **Outils MCP**, **Prompts** (prompts système par catégorie ; un prompt que vous modifiez est marqué « modifié », et **Texte livré** revient au texte livré avec l'application), **Secrets** (ceux de l'instance).
+- **Modèles & services** : **Inférence** (moteurs, planification des requêtes), **Compression**, **Vision & machines** (annotation, machines cibles du Studio), **Voix**, **Images**, **Outils MCP**, **Prompts** (prompts système par catégorie ; un prompt que vous modifiez est marqué « modifié », et **Texte livré** revient au texte livré avec l'application), **Secrets** (ceux de l'instance).
 - **Utilisateurs & accès** : **Comptes**, **Groupes**, **Droits par défaut** (fonctionnalités, fournisseurs ouverts aux comptes), **Mots de passe & sessions**, **SSO OpenID Connect** (fournisseurs d'authentification unique, comptes à rattacher).
 - **Sandbox** : **Limites & politique** (mémoire, processeur, processus, durée d'une commande, arrêt d'inactivité), **Réseau** (profils), **Hôtes d'outils**, **Conteneurs**, **Sous-agents**.
 - **Système** : **Instance** (identité, écran d'accueil, page de connexion), **Apparence** (habillages proposés), **Accès HTTPS**, **Données** (sauvegarde, base de données, restauration), **Journalisation**, **Entretien** (entretien périodique, redémarrage, purge des métriques).

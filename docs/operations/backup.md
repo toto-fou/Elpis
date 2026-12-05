@@ -23,8 +23,7 @@ with the scope that holds it: an archive made by this version keeps it in `user_
 The full archive contains the database (SQLite snapshot, whatever the engine),
 `user_db/` (including the encryption key, the session secret and, while no vault
 key is set up, the fallback key of the secrets vault: protect them
-accordingly, the RAG store `user_db/rag`: uploaded documents and extracted
-texts, the instance skill library `user_db/global_skills` and the prompts edited in the console `user_db/systems`, and the accounts' memory `user_db/memoire`, also in the **Database** scope), the sandboxes, the MCP servers, the skins, the personal skills
+accordingly, the instance skill library `user_db/global_skills` and the prompts edited in the console `user_db/systems`, and the accounts' memory `user_db/memoire`, also in the **Database** scope), the sandboxes, the MCP servers, the skins, the personal skills
 store and the security journal (`audit/`, see
 [Security journal and log forwarding](security-journal.md#security-journal-and-log-forwarding)). In the sandboxes, only regular files are backed up; other entries are
 listed in `backup-warnings.txt`. The tool host's own folders at the root of the sandboxes folder
@@ -42,14 +41,10 @@ The browser's saved states (session cookies) are in each sandbox, under
 Not included, to be backed up separately: `config.json`, `.env`, `mcp.json`,
 the key of the secrets vault (`/etc/elpis/vault.key`, see
 [Secrets vault key](vault-key.md#secrets-vault-key)),
-a RAG store placed outside `user_db/` (`rag.store_dir`); what is specific to the machine
+what is specific to the machine
 (`.db_password`, state of a database switch); logs, PID files, the
-extractor cache and the editor's file history (`user_db/logs/`, `user_db/run/`, `user_db/rag-cache/`,
-`user_db/file_history/`), neither backed up nor restored. The Qdrant index (`rag_app/qdrant/storage/`, or
-`/var/lib/elpis-qdrant/storage/` with one account per service) is not
-there either: after a restore on another machine, Admin console › Models & services ›
-RAG › Embedding model change › "Reindex all collections" (checkbox "Even those
-already using this model") rebuilds it from the store's extracted texts.
+editor's file history (`user_db/logs/`, `user_db/run/`,
+`user_db/file_history/`), neither backed up nor restored.
 
 A restore from the console that replaces the database (**Full** or
 **Database** scope) cuts every session (global cut in `config.json`) as soon

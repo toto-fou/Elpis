@@ -13,7 +13,7 @@
   [operations.md](../operations/system-prerequisites.md#system-prerequisites-apt-packages).
 - `install.sh` installs the rest: the Python venv and its dependencies, Node.js
   24 without npm in `node/` (core and browser service) and the core bundle
-  (`apps/core/dist`), Qdrant (RAG), the Chromium headless shell, and the sandbox
+  (`apps/core/dist`), the Chromium headless shell, and the sandbox
   image.
 
 ## Inference engine

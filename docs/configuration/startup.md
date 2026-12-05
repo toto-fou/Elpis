@@ -10,11 +10,11 @@
 ./elpis doctor     # installation diagnostics
 ```
 
-`start` runs in sequence: Qdrant (6333) → RAG (8000) → MCP tool
+`start` runs in sequence: MCP tool
 host (8765) → main (8001) → admin (8002); the account's tools are served by
 main itself, and the browser is started by the tool host inside each account's sandbox. Main and admin
 listen according to [`security.listen`](#listening-securitylisten) (`127.0.0.1` behind
-Caddy in every case); the RAG extractor and Qdrant listen locally only.
+Caddy in every case).
 
 ## Listening (`security.listen`)
 
@@ -30,9 +30,7 @@ Without HTTPS, the listening address of main (8001) and admin (8002):
 | `BIND` variable | takes precedence (break-glass) |
 
 Single rule: `apps/core/src/ecoute.ts` (core), read by
-`./elpis › _bind_default` for its startup message. The RAG extractor
-listens on `127.0.0.1` whatever this setting says (`RAG_HOST` for a core on
-another machine). Writers: `./elpis configure` ("Access"
+`./elpis › _bind_default` for its startup message. Writers: `./elpis configure` ("Access"
 question on the Access page, `--listen local|lan`, `ELPIS_CFG_LISTEN`) and
 Admin console › System › HTTPS access › Listening (restarts the application;
 "local" is accepted there only from the machine itself, so you do not

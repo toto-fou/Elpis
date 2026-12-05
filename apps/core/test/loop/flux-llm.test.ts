@@ -347,7 +347,7 @@ describe("tool calls of a non-stream fallback reply", () => {
   it("object-form arguments: their JSON text, with the digits of a long integer", async () => {
     const argumentsOf = async (args: string): Promise<unknown> => {
       installer(new FauxClient([new FauxFlux([], { statut: 500 })], [withObjectArguments(args)]));
-      const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+      const out = await llamaChatWithToolsStream(Q, [outil("a")]);
       const message = (out["choices"] as Dict[])[0]!["message"] as Dict;
       return ((message["tool_calls"] as Dict[])[0]!["function"] as Dict)["arguments"];
     };
@@ -368,7 +368,7 @@ describe("tool calls of a non-stream fallback reply", () => {
         ],
       ),
     );
-    const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+    const out = await llamaChatWithToolsStream(Q, [outil("a")]);
     expect((out["choices"] as Dict[])[0]).toEqual({
       finish_reason: "stop",
       message: { role: "assistant", content: "texte" },

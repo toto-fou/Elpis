@@ -124,7 +124,7 @@ describe("HTTPS switch off: a session cookie that is SameSite=None goes back to 
     expect(got).toEqual(forms.map(([, kept]) => kept));
   });
 
-  it("keys the console does not write stay as stored; the retired rag_port goes", async () => {
+  it("keys the console does not write stay as stored, a leftover rag_port included", async () => {
     await post(
       "/api/admin/security/https",
       { enabled: true },
@@ -137,7 +137,7 @@ describe("HTTPS switch off: a session cookie that is SameSite=None goes back to 
       other: { a: [1, "2"] },
       security: {
         foo: 1,
-        https: { extra: "k", enabled: true, main_port: 443, admin_port: 8443 },
+        https: { rag_port: 9, extra: "k", enabled: true, main_port: 443, admin_port: 8443 },
         session: { cookie_name: "c", unknown: [], https_only: true },
       },
     });

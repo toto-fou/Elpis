@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/journal-llm.test.ts — journal des appels LLM : lignes `llm_calls` identiques à celles du Python (vecteurs sur une vraie base), anneau borné, capture best-effort. */
+/** apps/core/test/loop/journal-llm.test.ts — journal des appels LLM : lignes `llm_calls` enregistrées (sur une vraie base), anneau borné, capture best-effort. */
 import "../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
@@ -24,16 +26,17 @@ import {
 } from "../../src/loop/journal-llm";
 import type { EchangeLlm } from "../../src/loop/journal-llm";
 import { installerContexteUsage } from "../../src/loop/ports";
-import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 
 interface Vecteurs {
   comptes: [number, string][];
   reglages: Partial<Reglages>;
   captures: { kwargs_json: string; ctx: number | null; reglages: Partial<Reglages>; lignes: Dict[] }[];
-  durees: ({ timings: unknown } & ({ valeur: number | null } | { erreur: string }))[];
+  durees: { timings: unknown; valeur: number | null }[];
 }
 
-const V = lireVecteurs<Vecteurs>("boucle-journal");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/boucle-journal.json", import.meta.url), "utf-8"),
+) as Vecteurs;
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 /** Arguments nommés de `capture_llm_exchange` → champs de `captureLlmExchange`. */
@@ -192,42 +195,14 @@ describe("sérialisation bornée du journal (au plus `limite` unités UTF-16 éc
   });
 });
 
-const isRealTimings = (t: unknown): boolean =>
-  typeof t !== "object" ||
-  t === null ||
-  Object.values(t).every((v) => v === null || (typeof v === "number" && v >= 0));
-
-describe("durée tirée des timings (vecteurs Python : float(), chaînes, booléens, infini)", () => {
-  it("même durée en ms, ou même exception", () => {
-    for (const d of V.durees) {
-      // Retired: a duration written as text, a boolean, a list or a negative number, and the recorded errors on them (llama-server sends numbers).
-      if ("erreur" in d || !isRealTimings(d.timings)) continue;
+describe("durée tirée des timings (nombres, textes, booléens, listes)", () => {
+  it("même durée en ms", () => {
+    for (const d of V.durees)
       expect(durationMsFromTimings(d.timings), JSON.stringify(d.timings)).toBe(d.valeur);
-    }
   });
 });
 
-/** Recorded capture retired by index: its request JSON is cut at 1000 units around an astral character, the recorded cut is in code points. */
-const RETIRED_CAPTURE = 17;
-
-/** Captured rows whose request and response texts compare on parsed values (they differ from the recorded ones only by JSON spelling). */
-function textsRespelled(rows: unknown): unknown {
-  if (!Array.isArray(rows)) return rows;
-  return rows.map((r: unknown) =>
-    typeof r === "object" && r !== null && !Array.isArray(r)
-      ? {
-          ...r,
-          request_json: nativeJsonSpelling((r as Record<string, unknown>)["request_json"]),
-          response_json: nativeJsonSpelling((r as Record<string, unknown>)["response_json"]),
-        }
-      : r,
-  );
-}
-
-/** Recorded captures retired by index: an account id that is a boolean, a fraction, NaN, Infinity, decimal text or non-ASCII digits (9-13, 31, 32); token counts that are text, a fraction, a boolean or an object (19-21); durations that are text, negative or infinite (22, 23, 25, 26, 33); a finish reason or chat id that is a number (28). */
-const RETIRED_FORMS = new Set([9, 10, 11, 12, 13, 19, 20, 21, 22, 23, 25, 26, 28, 31, 32, 33]);
-
-describe("lignes llm_calls écrites par la capture : identiques au Python (SQLite des vecteurs)", () => {
+describe("lignes llm_calls écrites par la capture : enregistrées (SQLite)", () => {
   let t: BaseDeTest;
   let restaurer: () => void;
 
@@ -253,14 +228,12 @@ describe("lignes llm_calls écrites par la capture : identiques au Python (SQLit
 
   it(`${V.captures.length} captures dans l'ordre : compte résolu, JSON borné en unités UTF-16, affinités SQLite, cas sautés`, async () => {
     expect(V.captures.length).toBeGreaterThanOrEqual(30);
-    for (const c of V.captures.filter((_, i) => i !== RETIRED_CAPTURE && !RETIRED_FORMS.has(i))) {
+    for (const c of V.captures) {
       const remettre = surchargerConfig(c.reglages);
       ctx = c.ctx;
       const avant = await dernierId(t.base);
       await captureLlmExchange(echange(JSON.parse(c.kwargs_json) as Dict));
-      expect(textsRespelled(await lignesApres(t.base, avant)), c.kwargs_json.slice(0, 120)).toEqual(
-        textsRespelled(c.lignes),
-      );
+      expect(await lignesApres(t.base, avant), c.kwargs_json.slice(0, 120)).toEqual(c.lignes);
       remettre();
     }
   });

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/todo/todo.test.ts — logique de `todowrite` rejouée sur les vecteurs Python (migration-kit/vecteurs/outils_todo.py) et sur les cas des tests pytest. */
+/** apps/core/test/tools/todo/todo.test.ts — logique de `todowrite` rejouée sur les enregistrements et sur des cas écrits à la main. */
 import "../../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
@@ -9,8 +11,7 @@ import { ratio } from "@elpis/common";
 import {
   buildResult,
   coerce,
-  MAX_CONTENT_CHARS,
-  normalize,
+    normalize,
   normStatus,
   normText,
   signature,
@@ -20,11 +21,10 @@ import {
   todowrite,
 } from "../../../src/tools/todo";
 import type { DependancesTodo } from "../../../src/tools/todo";
-import { astral, lireVecteurs } from "../../vecteurs-moteur";
 
 type Cas = { items: unknown[] | null; prev: unknown[] | null };
 
-const V = lireVecteurs<{
+const V = JSON.parse(readFileSync(new URL("../../vecteurs/outils-todo.json", import.meta.url), "utf-8")) as {
   normalisation: (Cas & { todos: unknown[]; notes: string[]; coerce: unknown[] })[];
   resultats: { cas: number; mode: "aucune" | "vrai" | "faux"; resultat: unknown; appels: unknown[] }[];
   similarites: {
@@ -50,63 +50,19 @@ const V = lireVecteurs<{
       journal: unknown[][];
     }[];
   };
-}>("outils-todo");
-
-/** Retired vector cases: an item content with an astral character that is cut at 300 code points in the vector but at 300 UTF-16 units now. */
-function contentCutDiffers(items: unknown): boolean {
-  if (!Array.isArray(items)) return false;
-  return items.some((it: unknown) => {
-    const content = typeof it === "string" ? it : (it as { content?: unknown } | null)?.content;
-    return typeof content === "string" && content.trim().length > MAX_CONTENT_CHARS && astral(content);
-  });
-}
-
-/** A value Python's `str(v or "")` turned into text: a number other than 0, `true`, or a non-empty list or object. */
-const truthyNonText = (v: unknown): boolean =>
-  v !== null &&
-  v !== undefined &&
-  typeof v !== "string" &&
-  v !== false &&
-  v !== 0 &&
-  !(Array.isArray(v) && v.length === 0) &&
-  !(typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0);
-
-/** A case whose items or previous items hold content, status or priority in a form only Python's `str` read as text: todowrite's argument schema refuses it and stored items are read as text, so its outcome may differ. */
-function textByPython(c: Cas): boolean {
-  return [...(c.items ?? []), ...(c.prev ?? [])].some(
-    (it: unknown) =>
-      typeof it === "object" &&
-      it !== null &&
-      ["content", "status", "priority"].some((k) =>
-        truthyNonText(Object.getOwnPropertyDescriptor(it, k)?.value),
-      ),
-  );
-}
+};
 
 describe("normalisation de la liste de tâches", () => {
-  it("normalize et coerce identiques au Python sur chaque cas", () => {
+  it("normalize et coerce rendent l'enregistrement sur chaque cas", () => {
     expect(V.normalisation.length).toBeGreaterThan(250);
-    // Changed (F3.3): content, status and priority are read as text only; cases holding another form may differ, and only those do.
-    let changed = 0;
     V.normalisation.forEach((c, i) => {
-      if (contentCutDiffers(c.items)) return;
-      if (textByPython(c)) {
-        const now = JSON.stringify([normalize(c.items, c.prev), coerce(c.items)]);
-        if (now !== JSON.stringify([[c.todos, c.notes], c.coerce])) changed += 1;
-        return;
-      }
       expect(normalize(c.items, c.prev), `cas ${i}`).toEqual([c.todos, c.notes]);
       expect(coerce(c.items), `cas ${i}`).toEqual(c.coerce);
     });
-    expect(changed).toBe(48);
   });
 
-  it("libellé, statut et signature identiques au Python", () => {
-    // Retired: a label that is not text was read through Python's `str`; it is no label.
-    // Retired: `a\x1cb` was folded to `a b` by Python's `\s`; U+001C is a separator, not white space.
-    for (const t of V.similarites.textes.filter(
-      (x) => (typeof x.texte === "string" || !truthyNonText(x.texte)) && x.texte !== "a\x1cb",
-    )) {
+  it("libellé, statut et signature enregistrés", () => {
+    for (const t of V.similarites.textes) {
       expect(normText(t.texte), JSON.stringify(t.texte)).toBe(t.norme);
       expect(normStatus(t.texte), JSON.stringify(t.texte)).toBe(t.statut);
       expect(signature([{ content: t.texte, status: t.texte }, "x", 5, { content: t.texte }])).toEqual(
@@ -115,13 +71,13 @@ describe("normalisation de la liste de tâches", () => {
     }
   });
 
-  it("similarité identique au Python, autojunk des libellés de 200 caractères et plus compris", () => {
+  it("similarité enregistrée, autojunk des libellés de 200 caractères et plus compris", () => {
     expect(V.similarites.paires.some((p) => p.sim)).toBe(true);
     expect(V.similarites.paires.some((p) => !p.sim)).toBe(true);
     for (const p of V.similarites.paires) expect(similar(p.a, p.b), JSON.stringify([p.a, p.b])).toBe(p.sim);
   });
 
-  it("l'autojunk de Python change le résultat sur des libellés de 200 caractères et plus, et ratio(…, false) donne l'autre", () => {
+  it("l'autojunk change le résultat sur des libellés de 200 caractères et plus, et ratio(…, false) donne l'autre", () => {
     const decisives = V.similarites.paires.filter((p) => p.sim !== p.sans_autojunk);
     expect(decisives.length).toBeGreaterThanOrEqual(3);
     for (const p of V.similarites.paires) {
@@ -134,7 +90,7 @@ describe("normalisation de la liste de tâches", () => {
 });
 
 describe("schéma de la tâche vu par le modèle", () => {
-  it("strictItemSchema redonne le schéma final du Python depuis le schéma brut de pydantic", () => {
+  it("strictItemSchema redonne le schéma final enregistré depuis le schéma brut", () => {
     const brut = structuredClone(V.schema.brut);
     strictItemSchema(brut);
     expect(brut).toEqual(V.schema.final);
@@ -150,24 +106,16 @@ describe("schéma de la tâche vu par le modèle", () => {
     }
   });
 
-  it("todoItemDump garde content et status, comme TodoItem.model_dump()", () => {
+  it("todoItemDump garde content et status, comme l'enregistrement", () => {
     for (const d of V.dumps) expect(todoItemDump(d.entree)).toEqual(d.dump);
   });
 });
 
 describe("résultat de todowrite", () => {
-  it("buildResult identique au Python (comptes, terminées maintenant, remarques, liste inchangée), persistance appelée avec la liste normalisée", async () => {
+  it("buildResult rend l'enregistrement (comptes, terminées maintenant, remarques, liste inchangée), persistance appelée avec la liste normalisée", async () => {
     expect(V.resultats.length).toBeGreaterThan(300);
-    // Changed (F3.3): as for normalize, cases holding a form only Python read as text may differ, and only those do.
-    let changed = 0;
     for (const r of V.resultats) {
       const c = V.normalisation[r.cas] as Cas;
-      if (contentCutDiffers(c.items)) continue;
-      if (textByPython(c)) {
-        const res = await buildResult(c.items, c.prev as unknown[], null);
-        if (r.mode === "aucune" && JSON.stringify(res) !== JSON.stringify(r.resultat)) changed += 1;
-        continue;
-      }
       const appels: unknown[] = [];
       const persistance =
         r.mode === "aucune" ? null : (lst: unknown[]): boolean => (appels.push(lst), r.mode === "vrai");
@@ -176,7 +124,6 @@ describe("résultat de todowrite", () => {
       expect(Object.keys(res), `cas ${r.cas} : ordre des clés`).toEqual(Object.keys(r.resultat as object));
       expect(appels).toEqual(r.appels);
     }
-    expect(changed).toBe(18);
   });
 
   it("une persistance asynchrone est attendue avant le résultat", async () => {
@@ -187,7 +134,7 @@ describe("résultat de todowrite", () => {
     expect(r.persisted).toBe(true);
   });
 
-  it("une persistance qui lève propage l'erreur, comme en Python", async () => {
+  it("une persistance qui lève propage l'erreur", async () => {
     await expect(
       buildResult([{ content: "a" }], [], () => {
         throw new Error("boom");
@@ -220,7 +167,7 @@ type Flux = (typeof V)["flux"];
 type ScenarioFlux = Flux["scenarios"][number];
 
 describe("corps de todowrite", () => {
-  it("compte, liste précédente et enregistrement identiques au Python (appels et résultat), erreurs de port avalées", async () => {
+  it("compte, liste précédente et enregistrement enregistrés (appels et résultat), erreurs de port avalées", async () => {
     expect(V.flux.scenarios.length).toBeGreaterThan(10);
     for (const sc of V.flux.scenarios) {
       const journal: unknown[][] = [];

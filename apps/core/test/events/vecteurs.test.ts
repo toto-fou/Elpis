@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/events/vecteurs.test.ts — cron, journal staff, trames SSE, diffusion et redémarrage rejouent le Python. */
+/** apps/core/test/events/vecteurs.test.ts — cron, journal staff, trames SSE, diffusion et redémarrage rejoués sur des vecteurs figés. */
 import { readFileSync } from "node:fs";
 
-import { pyJsonDumps } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { cronMatches } from "../../src/events/cron";
@@ -20,10 +19,8 @@ import {
 import { encoderDonneeSse, tramePing } from "../../src/events/sse";
 import { CLIENT_CLOSED, SystemEvents } from "../../src/events/systeme";
 import type { ElementSysteme, Message } from "../../src/events/systeme";
-import { jsonInOneSpelling } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
-
 const V = JSON.parse(readFileSync(new URL("../vecteurs/evenements.json", import.meta.url), "utf-8")) as {
   cron: { expr: string; date: [number, number, number, number, number]; attendu: boolean }[];
   redemarrage: {
@@ -55,22 +52,15 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/evenements.json", import.
 
 function rendu(element: ElementSysteme): string {
   if (element === CLIENT_CLOSED) return "<FERME>";
-  return typeof element === "string" ? element : pyJsonDumps(element);
+  return typeof element === "string" ? element : JSON.stringify(element);
 }
 
 describe("_cron_matches", () => {
   it(`${V.cron.length} cas (expressions × dates locales)`, () => {
-    // Retired rows: a field written with non-ASCII digits or an underscore (`٥`, `1_0`) read as a number by Python's int(); fields separated by U+001C to U+001F, white space for Python alone; no scheduler writes them.
-    const retirees = /_|(?![0-9])\p{Nd}/u;
-    const pythonSeparator = (text: string): boolean =>
-      [...text].some((c) => (c.codePointAt(0) ?? 0) >= 0x1c && (c.codePointAt(0) ?? 0) <= 0x1f);
-    const ecarts = V.cron.filter(({ expr, date: [a, mo, j, h, mi], attendu }) => {
-      return (
-        !retirees.test(expr) &&
-        !pythonSeparator(expr) &&
-        cronMatches(expr, new Date(a, mo - 1, j, h, mi)) !== attendu
-      );
-    });
+    const ecarts = V.cron.filter(
+      ({ expr, date: [a, mo, j, h, mi], attendu }) =>
+        cronMatches(expr, new Date(a, mo - 1, j, h, mi)) !== attendu,
+    );
     expect(ecarts).toEqual([]);
   });
 });
@@ -89,7 +79,7 @@ describe("restart_pending", () => {
       for (const b of R.digest.slice(i + 1))
         expect(
           digest(a.valeur) === digest(b.valeur),
-          `${pyJsonDumps(a.valeur)} / ${pyJsonDumps(b.valeur)}`,
+          `${JSON.stringify(a.valeur)} / ${JSON.stringify(b.valeur)}`,
         ).toBe(a.attendu === b.attendu);
     for (const { cfg, chemin, attendu } of R.get) expect(getChemin(cfg, chemin), chemin).toEqual(attendu);
   });
@@ -115,24 +105,10 @@ describe("restart_pending", () => {
 
 describe("_log_record_to_event", () => {
   it("lignes du journal JSONL", () => {
-    // Retired rows: a service, category or message that is not text, and a `live` that is not a flag, were read through Python's str() and truthiness; such a line is not relayed.
-    const lisible = (rec: Message): boolean =>
-      ["service", "category", "message"].every((k) => rec[k] == null || typeof rec[k] === "string") &&
-      (rec["live"] === undefined ||
-        rec["live"] === null ||
-        typeof rec["live"] === "boolean" ||
-        rec["live"] === 0 ||
-        rec["live"] === 1);
     for (const { rec, attendu } of V.journal) {
       const ev = logRecordToEvent(rec);
-      const voulu =
-        !lisible(rec) || attendu === null
-          ? null
-          : rec["message"] === null
-            ? { ...attendu, message: "[?/?] " }
-            : attendu;
-      expect(ev, JSON.stringify(rec)).toEqual(voulu);
-      if (ev !== null && voulu !== null) expect(Object.keys(ev)).toEqual(Object.keys(voulu));
+      expect(ev, JSON.stringify(rec)).toEqual(attendu);
+      if (ev !== null && attendu !== null) expect(Object.keys(ev)).toEqual(Object.keys(attendu));
     }
   });
 });
@@ -158,28 +134,12 @@ describe("SystemEvents._fanout", () => {
         bus.clients.set(file, { staff, uid, journal: staff });
         return file;
       });
-      // Retired rows: an account-scoped event whose `user_id` is a boolean, a fraction or text was read as an integer by Python's int(); every producer sends a whole number.
-      const parCompte = new Set(["notification", "chat_job", "chat_wake"]);
-      const retire = (m: Message): boolean => {
-        const uid = (m["data"] as Message | undefined)?.["user_id"];
-        return (
-          parCompte.has(String(m["type"])) &&
-          uid !== undefined &&
-          !(typeof uid === "number" && Number.isSafeInteger(uid))
-        );
-      };
-      const retires = new Set(scenario.messages.filter(retire).map((m) => rendu(m)));
-      for (const m of scenario.messages) if (!retire(m)) bus.fanout(m);
+      for (const m of scenario.messages) bus.fanout(m);
       const obtenu = files.map((f) => ({
         inscrit: bus.clients.has(f),
-        elements: f.contenu().map(rendu).map(jsonInOneSpelling),
+        elements: f.contenu().map(rendu),
       }));
-      expect(obtenu).toEqual(
-        scenario.files.map((f) => ({
-          ...f,
-          elements: f.elements.filter((e) => !retires.has(e)).map(jsonInOneSpelling),
-        })),
-      );
+      expect(obtenu).toEqual(scenario.files);
     });
   }
 });

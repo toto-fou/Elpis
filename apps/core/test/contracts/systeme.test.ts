@@ -130,11 +130,6 @@ describe("contrat du SSE système (core réel)", () => {
     let n = 0;
     for (const { rec, attendu } of v.journal) {
       if (attendu === null) continue;
-      // Retired rows: a text field that is not text, or a null message (Python's "None"): see events/vecteurs.test.ts.
-      if (["service", "category", "message"].some((k) => rec[k] != null && typeof rec[k] !== "string"))
-        continue;
-      if (rec["message"] === null) continue;
-      if (rec["live"] === "non") continue;
       expect(schemaEvenementSysteme.parse(attendu)).toEqual(attendu);
       expect(logRecordToEvent(rec)).toEqual(attendu);
       n++;

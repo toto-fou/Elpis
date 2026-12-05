@@ -165,7 +165,7 @@ describe("pushSkillsMirror", () => {
     }
   });
 
-  it("hôte distant déclaré sans relais (`relay: false`) : rien n'est poussé, comme le Python", async () => {
+  it("hôte distant déclaré sans relais (`relay: false`) : rien n'est poussé", async () => {
     const distant = await new FauxToolhost().demarrer("127.0.0.2");
     try {
       banc.manifeste({ vm: { url: distant.url, token: JETON, relay: false } });

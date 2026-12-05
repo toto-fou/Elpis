@@ -170,7 +170,7 @@ describe("configuration (shared_infra/image/config.py)", () => {
       ).toBe(c["valeur"]);
   });
 
-  it("clé API scellée par Python (Fernet partagé) : rangée dans le coffre avec son origine, même clé et même état qu'avant", async () => {
+  it("clé API scellée (Fernet partagé) : rangée dans le coffre avec son origine, même clé et même état qu'avant", async () => {
     configurerChiffrement({ cleEnv: sous<string>("cle_fernet"), fichierCle: "/inexistant/.encryption_key" });
     const dossier = mkdtempSync(join(tmpdir(), "elpis-cle-images-"));
     configurerCoffre({

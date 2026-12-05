@@ -62,7 +62,7 @@ describe("cache des graphiques lu sans suivre les liens", () => {
     expect(lireCacheGraphique("bob", "ABCDEF012345")?.toString()).toBe('{"maj": 1}');
   });
 
-  it("identifiant non hexadécimal : cache jamais lu, même si le fichier existe (écart voulu au Python de référence)", () => {
+  it("identifiant non hexadécimal : cache jamais lu, même si le fichier existe", () => {
     for (const id of ["zzzzzz", "été٣", "abcdefg1"]) {
       writeFileSync(
         join(
@@ -138,20 +138,17 @@ describe("cache des graphiques lu sans suivre les liens", () => {
 
   it.skipIf(
     !existsSync("/tmp") || (lstatSync("/tmp").mode & 0o1002) !== 0o1002 || lstatSync("/tmp").uid !== 0,
-  )(
-    "base de root modifiable par tous, même à sticky bit (comme /tmp) : refusée (écart voulu au Python de référence)",
-    () => {
-      const nom = `elpis-test-${process.pid}`;
-      mkdirSync(join("/tmp", nom), { mode: 0o700 });
-      try {
-        writeFileSync(join("/tmp", nom, "aaaaaaaaaaaa.json"), '{"tmp": 1}');
-        vi.stubEnv("CHART_CACHE_DIR", "/tmp");
-        expect(lireCacheGraphique(nom, "aaaaaaaaaaaa")).toBeNull();
-      } finally {
-        rmSync(join("/tmp", nom), { recursive: true, force: true });
-      }
-    },
-  );
+  )("base de root modifiable par tous, même à sticky bit (comme /tmp) : refusée", () => {
+    const nom = `elpis-test-${process.pid}`;
+    mkdirSync(join("/tmp", nom), { mode: 0o700 });
+    try {
+      writeFileSync(join("/tmp", nom, "aaaaaaaaaaaa.json"), '{"tmp": 1}');
+      vi.stubEnv("CHART_CACHE_DIR", "/tmp");
+      expect(lireCacheGraphique(nom, "aaaaaaaaaaaa")).toBeNull();
+    } finally {
+      rmSync(join("/tmp", nom), { recursive: true, force: true });
+    }
+  });
 
   it("ancêtre de la base en lien symbolique : admis (seule la base et ce qu'elle contient sont jugés)", () => {
     const parent = `${ailleurs}-parent`;

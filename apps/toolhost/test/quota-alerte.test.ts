@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/quota-alerte.test.ts — alerte et refus de remplissage du bac (harnais N-08, écart voulu au Python qui n'alertait pas) : quota effectif du compte en pourcentage, volume de /work, seuils de config.json, cache de l'usage gardé, jamais d'erreur. */
+/** apps/toolhost/test/quota-alerte.test.ts — alerte et refus de remplissage du bac (harnais N-08) : quota effectif du compte en pourcentage, volume de /work, seuils de config.json, cache de l'usage gardé, jamais d'erreur. */
 import { renameSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 

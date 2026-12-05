@@ -84,7 +84,7 @@ describe("démarrage des process", () => {
     }
   });
 
-  it("entretien : runs de routines, livraisons webhook, ancres du bureau, images générées, verrous, tmp d'upload et cache Office balayés comme le Python", async () => {
+  it("entretien : runs de routines, livraisons webhook, ancres du bureau, images générées, verrous, tmp d'upload et cache Office balayés", async () => {
     const dossier = mkdtempSync(join(tmpdir(), "elpis-purges-"));
     for (const [nom, sous] of [
       ["ELPIS_CHAT_LOCK_DIR", "chat_locks"],

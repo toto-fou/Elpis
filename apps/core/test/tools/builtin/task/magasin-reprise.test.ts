@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/builtin/task/magasin-reprise.test.ts — store disque de reprise des sous-agents : chemins (oracle Python), écriture 0600 et mtime calée, plafond, TTL, fichier illisible, ramasse-miettes. */
+/** apps/core/test/tools/builtin/task/magasin-reprise.test.ts — store disque de reprise des sous-agents : chemins, écriture 0600 et mtime calée, plafond, TTL, fichier illisible, ramasse-miettes. */
 import { mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 describe("store de reprise des sous-agents", () => {
-  it("chemins : compte haché, child_id assaini en points de code et borné à 64 (oracle Python)", () => {
+  it("chemins : compte haché, child_id assaini en points de code et borné à 64", () => {
     const nom = (u: string, c: string): string => path.basename(cheminEnregistrement(u, c));
     expect(nom("alice", "t1-ab12")).toBe("2bd806c97f0e00af-t1-ab12.json");
     expect(nom("bob é", "../etc/passwd")).toBe("cc169bc9ba0df7d8-___etc_passwd.json");

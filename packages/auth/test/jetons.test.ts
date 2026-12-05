@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/test/jetons.test.ts — jetons personnels : vecteurs Python (préfixes, noms, demandes, politique) et cycle de vie sur SQLite et PostgreSQL. */
+/** packages/auth/test/jetons.test.ts — jetons personnels : enregistrements (préfixes, noms, demandes, politique) et cycle de vie sur SQLite et PostgreSQL. */
 import { readFileSync } from "node:fs";
 
 import { initialiserBase } from "@elpis/db";
@@ -61,7 +61,7 @@ function imbriquer(plat: Record<string, unknown>): Record<string, unknown> {
   return racine;
 }
 
-describe("vecteurs Python (accounts/tokens.py)", () => {
+describe("enregistrements (préfixes, noms, demandes, politique)", () => {
   it("préfixes et familles externes", () => {
     expect(PREFIXES).toEqual(J.prefixes);
     expect(FAMILLES_EXTERNES).toEqual(J.familles_externes);

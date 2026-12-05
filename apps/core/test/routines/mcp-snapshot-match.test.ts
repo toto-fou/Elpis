@@ -30,7 +30,7 @@ describe("a snapshot entry finds the stored entry by id, then address, then name
     }
   });
 
-  it('a stored entry with no usable id (0) is found by its address, not by id "0" (retired row: the id 0 was a key)', async () => {
+  it('a stored entry with no usable id (0) is found by its address, not by id "0"', async () => {
     const out = await rehydrateMcpSecrets(
       BASE,
       [{ id: "0", url: "https://docs.example/mcp", name: "", manifest: "" }],

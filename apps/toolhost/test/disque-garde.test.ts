@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/disque-garde.test.ts — garde de remplissage des outils qui écrivent (harnais N-08, écart voulu au Python qui n'alertait ni ne refusait) : disk_warning, refus disk_full_risk, suppressions libres, mesure jamais bloquante, seuils de config.json. */
+/** apps/toolhost/test/disque-garde.test.ts — garde de remplissage des outils qui écrivent (harnais N-08) : disk_warning, refus disk_full_risk, suppressions libres, mesure jamais bloquante, seuils de config.json. */
 import { existsSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -105,7 +105,7 @@ function seuils(warn_pct: number, refuse_pct: number): void {
 
 describe.skipIf(!PYTHON)("garde de remplissage des outils fichiers (harnais N-08)", () => {
   it("au-delà du refus : write_file et copy refusés (disk_full_risk + fix), rien d'écrit ; edit, mkdir, move alertés ; suppressions libres", async () => {
-    // écart voulu au Python (harnais N-08) : le Python écrivait sans regarder l'espace libre
+    // décidé (harnais N-08) : l'espace libre est regardé avant d'écrire
     const vus: string[] = [];
     const c = await clientFs(double({ alerte: ALERTE, refus: PLEIN }, vus));
     writeFileSync(travail("a.txt"), "a\n");
@@ -259,7 +259,7 @@ describe("garde de remplissage de execute_shell et shell_job (harnais N-08)", ()
   }
 
   it("execute_shell ordinaire jamais refusé, alerté ; détaché qui lancerait une tâche : refusé avant tout lancement", async () => {
-    // écart voulu au Python (harnais N-08) : le Python lançait sans regarder l'espace libre
+    // décidé (harnais N-08) : l'espace libre est regardé avant de lancer
     const c = await clientShell();
     const simple = await appeler(c, "execute_shell", { command: "du -sh ." });
     expect(simple).toMatchObject({ ok: true, stdout: "x", disk_warning: ALERTE });

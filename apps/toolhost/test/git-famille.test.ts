@@ -131,7 +131,7 @@ async function appeler(c: Client, outil: string, args: Dict): Promise<Dict> {
 const travail = (rel: string): string => path.join(bac.sandboxPath, rel);
 
 describe("famille git : définition", () => {
-  it("tools/list rend les définitions du golden Python, à l'identique et dans l'ordre", () => {
+  it("tools/list rend les définitions du golden, à l'identique et dans l'ordre", () => {
     const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     const fam = familleGit({});
     serveur.enregistrerFamille(fam.famille, fam.outils);
@@ -411,79 +411,74 @@ async function divergents(c: Client): Promise<string> {
   return br;
 }
 
-describe.skipIf(!PYTHON)(
-  "commande git en échec : jamais ok: true (écart voulu au Python, harnais N-13, GI-08)",
-  () => {
-    it("merge ff-only impossible : not_fast_forward, alternatives proposées, rien de changé ; conflit d'un no-ff listé", async () => {
-      const { c, fermer } = await client(faux().rappel);
-      try {
-        const br = await divergents(c);
-        const tete = git(travail("proj"), "rev-parse", "HEAD");
-        const r = await appeler(c, "git_action", { repo: "proj", action: "merge", branch: "main" });
-        expect(r).toMatchObject({
-          ok: false,
-          error: "not_fast_forward",
-          returncode: 128,
-          branch: "main",
-          current_branch: br,
-        });
-        expect(String(r["message"])).toMatch(/^not_fast_forward: fatal: Not possible to fast-forward/u);
-        expect(String(r["fix"])).toContain("strategy='no-ff'");
-        expect(String(r["fix"])).toContain("`git rebase main`");
-        expect(git(travail("proj"), "rev-parse", "HEAD")).toBe(tete);
-        const cf = await appeler(c, "git_action", {
-          repo: "proj",
-          action: "merge",
-          branch: "main",
-          strategy: "no-ff",
-        });
-        expect(cf).toMatchObject({ ok: false, error: "merge_conflict", returncode: 1, conflicts: ["f.txt"] });
-        expect(String(cf["fix"])).toContain("git reset --merge");
-        expect(cf["message"]).toBe("merge_conflict: CONFLICT (content): Merge conflict in f.txt");
-        git(travail("proj"), "merge", "--abort");
-      } finally {
-        await fermer();
-      }
-    });
+describe.skipIf(!PYTHON)("commande git en échec : jamais ok: true", () => {
+  it("merge ff-only impossible : not_fast_forward, alternatives proposées, rien de changé ; conflit d'un no-ff listé", async () => {
+    const { c, fermer } = await client(faux().rappel);
+    try {
+      const br = await divergents(c);
+      const tete = git(travail("proj"), "rev-parse", "HEAD");
+      const r = await appeler(c, "git_action", { repo: "proj", action: "merge", branch: "main" });
+      expect(r).toMatchObject({
+        ok: false,
+        error: "not_fast_forward",
+        returncode: 128,
+        branch: "main",
+        current_branch: br,
+      });
+      expect(String(r["message"])).toMatch(/^not_fast_forward: fatal: Not possible to fast-forward/u);
+      expect(String(r["fix"])).toContain("strategy='no-ff'");
+      expect(String(r["fix"])).toContain("`git rebase main`");
+      expect(git(travail("proj"), "rev-parse", "HEAD")).toBe(tete);
+      const cf = await appeler(c, "git_action", {
+        repo: "proj",
+        action: "merge",
+        branch: "main",
+        strategy: "no-ff",
+      });
+      expect(cf).toMatchObject({ ok: false, error: "merge_conflict", returncode: 1, conflicts: ["f.txt"] });
+      expect(String(cf["fix"])).toContain("git reset --merge");
+      expect(cf["message"]).toBe("merge_conflict: CONFLICT (content): Merge conflict in f.txt");
+      git(travail("proj"), "merge", "--abort");
+    } finally {
+      await fermer();
+    }
+  });
 
-    it("autres actions et requêtes en erreur : code stable, code de retour gardé ; grep sans résultat reste un succès", async () => {
-      const { c, fermer } = await client(faux().rappel);
-      try {
-        await divergents(c);
-        const echecs: [string, Dict, string][] = [
-          ["git_action", { action: "switch", branch: "absente" }, "switch_failed"],
-          ["git_action", { action: "stage", paths: ["absent.txt"] }, "stage_failed"],
-          ["git_action", { action: "restore", paths: ["absent.txt"] }, "restore_failed"],
-          ["git_action", { action: "stash_pop" }, "stash_pop_failed"],
-          ["git_action", { action: "merge", branch: "absente" }, "merge_failed"],
-          ["git_action", { action: "cherry_check", target: "absente" }, "cherry_check_failed"],
-          ["git_query", { action: "show", target: "absente" }, "unknown_ref"],
-          ["git_query", { action: "log", target: "absente" }, "unknown_ref"],
-          ["git_query", { action: "diff", target: "absente" }, "unknown_ref"],
-          ["git_query", { action: "blame", target: "absent.txt" }, "blame_failed"],
-          ["git_query", { action: "find_text", pattern: "re:(" }, "find_text_failed"],
-        ];
-        for (const [outil, args, code] of echecs) {
-          const r = await appeler(c, outil, { repo: "proj", ...args });
-          expect([outil, args, r]).toMatchObject([outil, args, { ok: false, error: code }]);
-          expect([outil, args, r["returncode"]]).not.toEqual([outil, args, 0]);
-          expect(String(r["message"]).startsWith(`${code}: `)).toBe(true);
-        }
-        expect(await appeler(c, "git_query", { repo: "proj", action: "grep", pattern: "zzz" })).toMatchObject(
-          {
-            ok: true,
-            returncode: 1,
-            stdout: "",
-          },
-        );
-      } finally {
-        await fermer();
+  it("autres actions et requêtes en erreur : code stable, code de retour gardé ; grep sans résultat reste un succès", async () => {
+    const { c, fermer } = await client(faux().rappel);
+    try {
+      await divergents(c);
+      const echecs: [string, Dict, string][] = [
+        ["git_action", { action: "switch", branch: "absente" }, "switch_failed"],
+        ["git_action", { action: "stage", paths: ["absent.txt"] }, "stage_failed"],
+        ["git_action", { action: "restore", paths: ["absent.txt"] }, "restore_failed"],
+        ["git_action", { action: "stash_pop" }, "stash_pop_failed"],
+        ["git_action", { action: "merge", branch: "absente" }, "merge_failed"],
+        ["git_action", { action: "cherry_check", target: "absente" }, "cherry_check_failed"],
+        ["git_query", { action: "show", target: "absente" }, "unknown_ref"],
+        ["git_query", { action: "log", target: "absente" }, "unknown_ref"],
+        ["git_query", { action: "diff", target: "absente" }, "unknown_ref"],
+        ["git_query", { action: "blame", target: "absent.txt" }, "blame_failed"],
+        ["git_query", { action: "find_text", pattern: "re:(" }, "find_text_failed"],
+      ];
+      for (const [outil, args, code] of echecs) {
+        const r = await appeler(c, outil, { repo: "proj", ...args });
+        expect([outil, args, r]).toMatchObject([outil, args, { ok: false, error: code }]);
+        expect([outil, args, r["returncode"]]).not.toEqual([outil, args, 0]);
+        expect(String(r["message"]).startsWith(`${code}: `)).toBe(true);
       }
-    });
-  },
-);
+      expect(await appeler(c, "git_query", { repo: "proj", action: "grep", pattern: "zzz" })).toMatchObject({
+        ok: true,
+        returncode: 1,
+        stdout: "",
+      });
+    } finally {
+      await fermer();
+    }
+  });
+});
 
-describe.skipIf(!PYTHON)("diff et show bornés (écart voulu au Python, harnais N-14, GI-12)", () => {
+describe.skipIf(!PYTHON)("diff et show bornés", () => {
   it("6 000 lignes : stat complet, début coupé sur une fin de ligne, taille totale et hint ; petit diff entier", async () => {
     const { c, fermer } = await client(faux().rappel);
     try {
@@ -541,7 +536,7 @@ describe.skipIf(!PYTHON)("diff et show bornés (écart voulu au Python, harnais 
 });
 
 describe.skipIf(!PYTHON)(
-  "git_action(merge) et git_action(pull, branch) refusent une branche protégée (écart voulu au Python, harnais N-12)",
+  "git_action(merge) et git_action(pull, branch) refusent une branche protégée",
   () => {
     it("main : ff-only, no-ff, squash et dry_run refusés, main intact ; release/* et .git-tool-policy.json suivis ; branche d'agent permise", async () => {
       const { c, fermer } = await client(faux().rappel);
@@ -613,86 +608,81 @@ describe.skipIf(!PYTHON)(
   },
 );
 
-describe.skipIf(!PYTHON)(
-  "git_abandon sauvegarde avant de jeter (écart voulu au Python, harnais N-16, GI-14)",
-  () => {
-    it("changements indexés, non indexés, non suivis et commit non fusionné : réfs de sauvegarde, commande de reprise qui rend tout", async () => {
-      const { c, fermer } = await client(faux().rappel);
-      try {
-        await appeler(c, "git_action", { repo: "proj", action: "init" });
-        await appeler(c, "git_write", { repo: "proj", action: "write", path: "a.txt", content: "a\n" });
-        await appeler(c, "git_commit", { repo: "proj", message: "a" });
-        const br = String(
-          (await appeler(c, "git_start_work", { repo: "proj", branch_intent: "abandon" }))["branch"],
-        );
-        await appeler(c, "git_write", { repo: "proj", action: "write", path: "b.txt", content: "b\n" });
-        await appeler(c, "git_commit", { repo: "proj", message: "commit b" });
-        writeFileSync(travail("proj/a.txt"), "a2\n");
-        await appeler(c, "git_action", { repo: "proj", action: "stage", paths: ["a.txt"] });
-        writeFileSync(travail("proj/b.txt"), "b2\n");
-        writeFileSync(travail("proj/c.txt"), "c\n");
-        const r = await appeler(c, "git_abandon", { repo: "proj" });
-        const prefixe = `refs/elpis/abandoned/${br}-`;
-        expect(r).toMatchObject({
-          ok: true,
-          returned_to: "main",
-          deleted_branch: br,
-          saved: {
-            changes: { files_total: 3, files: ["M  a.txt", " M b.txt", "?? c.txt"] },
-            branch: { unmerged_commits: 1 },
-          },
-        });
-        const saved = r["saved"] as { changes: Dict; branch: Dict };
-        expect(String(saved.branch["ref"])).toMatch(new RegExp(`^${prefixe}\\d{8}T\\d{6}Z$`, "u"));
-        expect(saved.changes["ref"]).toBe(`${String(saved.branch["ref"])}-changes`);
-        expect(r["recover"]).toBe(
-          `git switch -c ${br} ${String(saved.branch["ref"])} && git cherry-pick --no-commit ${String(saved.changes["ref"])}`,
-        );
-        expect(existsSync(travail("proj/c.txt"))).toBe(false);
-        expect(git(travail("proj"), "branch", "--list", br)).toBe("");
-        for (const cmd of String(r["recover"]).split(" && "))
-          git(travail("proj"), ...cmd.split(" ").slice(1));
-        expect(git(travail("proj"), "branch", "--show-current").trim()).toBe(br);
-        expect(git(travail("proj"), "log", "--format=%s").split("\n")).toContain("commit b");
-        for (const [f, v] of [
-          ["a.txt", "a2\n"],
-          ["b.txt", "b2\n"],
-          ["c.txt", "c\n"],
-        ])
-          expect([f, readFileSync(travail(`proj/${f}`), "utf-8")]).toEqual([f, v]);
-      } finally {
-        await fermer();
-      }
-    });
+describe.skipIf(!PYTHON)("git_abandon sauvegarde avant de jeter", () => {
+  it("changements indexés, non indexés, non suivis et commit non fusionné : réfs de sauvegarde, commande de reprise qui rend tout", async () => {
+    const { c, fermer } = await client(faux().rappel);
+    try {
+      await appeler(c, "git_action", { repo: "proj", action: "init" });
+      await appeler(c, "git_write", { repo: "proj", action: "write", path: "a.txt", content: "a\n" });
+      await appeler(c, "git_commit", { repo: "proj", message: "a" });
+      const br = String(
+        (await appeler(c, "git_start_work", { repo: "proj", branch_intent: "abandon" }))["branch"],
+      );
+      await appeler(c, "git_write", { repo: "proj", action: "write", path: "b.txt", content: "b\n" });
+      await appeler(c, "git_commit", { repo: "proj", message: "commit b" });
+      writeFileSync(travail("proj/a.txt"), "a2\n");
+      await appeler(c, "git_action", { repo: "proj", action: "stage", paths: ["a.txt"] });
+      writeFileSync(travail("proj/b.txt"), "b2\n");
+      writeFileSync(travail("proj/c.txt"), "c\n");
+      const r = await appeler(c, "git_abandon", { repo: "proj" });
+      const prefixe = `refs/elpis/abandoned/${br}-`;
+      expect(r).toMatchObject({
+        ok: true,
+        returned_to: "main",
+        deleted_branch: br,
+        saved: {
+          changes: { files_total: 3, files: ["M  a.txt", " M b.txt", "?? c.txt"] },
+          branch: { unmerged_commits: 1 },
+        },
+      });
+      const saved = r["saved"] as { changes: Dict; branch: Dict };
+      expect(String(saved.branch["ref"])).toMatch(new RegExp(`^${prefixe}\\d{8}T\\d{6}Z$`, "u"));
+      expect(saved.changes["ref"]).toBe(`${String(saved.branch["ref"])}-changes`);
+      expect(r["recover"]).toBe(
+        `git switch -c ${br} ${String(saved.branch["ref"])} && git cherry-pick --no-commit ${String(saved.changes["ref"])}`,
+      );
+      expect(existsSync(travail("proj/c.txt"))).toBe(false);
+      expect(git(travail("proj"), "branch", "--list", br)).toBe("");
+      for (const cmd of String(r["recover"]).split(" && ")) git(travail("proj"), ...cmd.split(" ").slice(1));
+      expect(git(travail("proj"), "branch", "--show-current").trim()).toBe(br);
+      expect(git(travail("proj"), "log", "--format=%s").split("\n")).toContain("commit b");
+      for (const [f, v] of [
+        ["a.txt", "a2\n"],
+        ["b.txt", "b2\n"],
+        ["c.txt", "c\n"],
+      ])
+        expect([f, readFileSync(travail(`proj/${f}`), "utf-8")]).toEqual([f, v]);
+    } finally {
+      await fermer();
+    }
+  });
 
-    it("rien à sauver sur un arbre propre sans commit ; keep_branch : branche gardée, changements sauvés quand même", async () => {
-      const { c, fermer } = await client(faux().rappel);
-      try {
-        await appeler(c, "git_action", { repo: "proj", action: "init" });
-        await appeler(c, "git_write", { repo: "proj", action: "write", path: "a.txt", content: "a\n" });
-        await appeler(c, "git_commit", { repo: "proj", message: "a" });
-        await appeler(c, "git_start_work", { repo: "proj", branch_intent: "vide" });
-        const vide = await appeler(c, "git_abandon", { repo: "proj" });
-        expect(vide).toMatchObject({ ok: true, saved: { changes: null, branch: null }, recover: null });
-        expect(String(vide["note"])).toContain("Nothing needed saving");
-        const br = String(
-          (await appeler(c, "git_start_work", { repo: "proj", branch_intent: "garde" }))["branch"],
-        );
-        writeFileSync(travail("proj/x.txt"), "x\n");
-        const r = await appeler(c, "git_abandon", { repo: "proj", keep_branch: true });
-        expect(r).toMatchObject({ ok: true, kept_branch: br, deleted_branch: null, saved: { branch: null } });
-        const chg = String((r["saved"] as { changes: Dict }).changes["ref"]);
-        expect(r["recover"]).toBe(`git switch ${br} && git cherry-pick --no-commit ${chg}`);
-        expect(existsSync(travail("proj/x.txt"))).toBe(false);
-        for (const cmd of String(r["recover"]).split(" && "))
-          git(travail("proj"), ...cmd.split(" ").slice(1));
-        expect(readFileSync(travail("proj/x.txt"), "utf-8")).toBe("x\n");
-      } finally {
-        await fermer();
-      }
-    });
-  },
-);
+  it("rien à sauver sur un arbre propre sans commit ; keep_branch : branche gardée, changements sauvés quand même", async () => {
+    const { c, fermer } = await client(faux().rappel);
+    try {
+      await appeler(c, "git_action", { repo: "proj", action: "init" });
+      await appeler(c, "git_write", { repo: "proj", action: "write", path: "a.txt", content: "a\n" });
+      await appeler(c, "git_commit", { repo: "proj", message: "a" });
+      await appeler(c, "git_start_work", { repo: "proj", branch_intent: "vide" });
+      const vide = await appeler(c, "git_abandon", { repo: "proj" });
+      expect(vide).toMatchObject({ ok: true, saved: { changes: null, branch: null }, recover: null });
+      expect(String(vide["note"])).toContain("Nothing needed saving");
+      const br = String(
+        (await appeler(c, "git_start_work", { repo: "proj", branch_intent: "garde" }))["branch"],
+      );
+      writeFileSync(travail("proj/x.txt"), "x\n");
+      const r = await appeler(c, "git_abandon", { repo: "proj", keep_branch: true });
+      expect(r).toMatchObject({ ok: true, kept_branch: br, deleted_branch: null, saved: { branch: null } });
+      const chg = String((r["saved"] as { changes: Dict }).changes["ref"]);
+      expect(r["recover"]).toBe(`git switch ${br} && git cherry-pick --no-commit ${chg}`);
+      expect(existsSync(travail("proj/x.txt"))).toBe(false);
+      for (const cmd of String(r["recover"]).split(" && ")) git(travail("proj"), ...cmd.split(" ").slice(1));
+      expect(readFileSync(travail("proj/x.txt"), "utf-8")).toBe("x\n");
+    } finally {
+      await fermer();
+    }
+  });
+});
 
 describe.skipIf(!PYTHON || !LAN)("réseau par le relais authentifiant", () => {
   it("clone avec le jeton du connecteur de l'hôte exact ; submit pousse la seule branche d'agent et demande la PR au core sans jeton", async () => {

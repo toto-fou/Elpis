@@ -68,7 +68,7 @@ describe("résolution d'un identifiant git : hôte exact du connecteur", () => {
     expect(await jeton("https://user@gitlab.acme.io/g/r")).toBe("glp");
   });
 
-  it("aucun repli par type : un hôte jamais enregistré n'obtient rien (écart voulu au Python de référence)", async () => {
+  it("aucun repli par type : un hôte jamais enregistré n'obtient rien", async () => {
     for (const url of [
       "https://gitlab.com/x/y",
       "https://gitlab.ailleurs.example/x/y",

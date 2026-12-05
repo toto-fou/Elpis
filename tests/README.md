@@ -71,15 +71,20 @@ venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
   disparu (`llm_core`, `server`, elpis-tools…) depuis le Python restant, `deploy/` et les scripts ; la liste des fichiers
   retirés est `tests/frontiere_python_disparus.txt`.
 
-## Goldens et vecteurs
+## Enregistrements et goldens
 
 - Goldens de la boucle, du flux de chat et des charges utiles (`tests/goldens/`) :
-  produits par l'ancien core Python, figés au tag `python-final`, rejoués par les
-  tests TypeScript ; une
-  réorganisation du code ne doit en changer aucun.
-- Vecteurs de parité : une fonction portée pure ou déterministe reçoit des
-  vecteurs (`packages/…/test/vecteurs/*.json`, figés : `tests/vecteurs-figes.md`) ;
-  le test TS les rejoue à l'identique.
+  JSON simple, dans la forme que rend le code TypeScript ; les tests les rejouent
+  et comparent la sortie valeur pour valeur (format : `tests/goldens/README.md`).
+- Enregistrements des fonctions pures ou déterministes
+  (`packages/…/test/vecteurs/*.json`, `apps/core/test/vecteurs/*.json`) : JSON
+  simple dans la même forme, rejoués par le test voisin avec `toEqual`.
+- Un fichier qui change se réécrit depuis la racine du dépôt (un test lancé d'un
+  sous-dossier saute `vitest.config.mts` et ses réglages d'environnement) : le
+  diff est relu avant d'être gardé. Une réorganisation du code ne doit en
+  changer aucun.
+- Exception gelée : `apps/core/test/bureau/` lit encore `vecteurs/bureau*.json`
+  par `apps/core/test/vecteurs-moteur.ts` ; les deux partent avec cette zone.
 
 ## Tests front historiques et bancs
 

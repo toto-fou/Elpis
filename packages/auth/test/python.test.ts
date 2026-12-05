@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/test/python.test.ts — CSRF, requête locale, session, require_user_id, flux, cookie et jeton de service rejouent les décisions du Python. */
+/** packages/auth/test/python.test.ts — CSRF, requête locale, session, require_user_id, flux, cookie et jeton de service rejouent les décisions enregistrées. */
 import { readFileSync } from "node:fs";
 
 import { HttpError } from "@elpis/common";

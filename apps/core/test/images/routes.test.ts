@@ -210,7 +210,7 @@ function legacyText(token: string): string {
   }
 }
 
-/** Bloc `image` de config.json, adresses des faux moteurs remplacées par leurs repères ; `api_key_enc` (`{k, o}` du Python) lu du secret `image-engine` du coffre, sinon de l'ancienne clé, sinon vide. */
+/** Bloc `image` de config.json, adresses des faux moteurs remplacées par leurs repères ; `api_key_enc` (`{k, o}`) lu du secret `image-engine` du coffre, sinon de l'ancienne clé, sinon vide. */
 async function disque(b: Base): Promise<unknown> {
   const inverse = (texte: string): string =>
     Object.entries(urls).reduce((s, [cle, url]) => s.replaceAll(url, cle), texte);

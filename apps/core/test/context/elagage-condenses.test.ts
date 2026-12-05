@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/elagage-condenses.test.ts — élagage du contexte long : fenêtre protégée et marques éparses (aligné sur le Python), condensé d'une ligne (H-03), arguments d'écriture condensés (H-04), stabilité pour le cache de préfixe. */
+/** apps/core/test/context/elagage-condenses.test.ts — élagage du contexte long : fenêtre protégée et marques éparses (enregistrements), condensé d'une ligne (H-03), arguments d'écriture condensés (H-04), stabilité pour le cache de préfixe. */
 import "../moteur-environnement";
 
 import { createHash } from "node:crypto";
@@ -75,7 +75,7 @@ function sha12(s: string): string {
   return createHash("sha256").update(s, "utf8").digest("hex").slice(0, 12);
 }
 
-describe("élagage aligné sur le Python : fenêtre protégée intacte, marques éparses reprises, lots entiers", () => {
+describe("élagage : fenêtre protégée intacte, marques éparses reprises, lots entiers", () => {
   const proteges = (): Dict[] => [
     ...pas("list_files", { path: "." }, "x"),
     ...pas("list_files", { path: "." }, "y"),

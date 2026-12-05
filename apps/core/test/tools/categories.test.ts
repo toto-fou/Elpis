@@ -218,7 +218,7 @@ describe("cache disque partagé avec l'admin", () => {
   });
 });
 
-describe("catégorie servie par deux services intégrés (écart au Python)", () => {
+describe("catégorie servie par deux services intégrés", () => {
   const outil = (nom: string, cat: string): Dict => ({ name: nom, _meta: { category: { name: cat } } });
 
   it("skill (familles du compte) et skill_run (hôte d'outils) : les outils des deux restent listés, quel que soit l'ordre", () => {

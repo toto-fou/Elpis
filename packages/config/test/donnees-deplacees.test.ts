@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/test/donnees-deplacees.test.ts — défauts des dossiers de données (MCP perso, skills perso, skins) : ceux du Python en installation standard, voisins de la base quand l'instance est déplacée ; env et config.json toujours prioritaires. */
+/** packages/config/test/donnees-deplacees.test.ts — défauts des dossiers de données (MCP perso, skills perso, skins) : ceux de l'installation standard, voisins de la base quand l'instance est déplacée ; env et config.json toujours prioritaires. */
 import {
   existsSync,
   mkdirSync,
@@ -46,7 +46,7 @@ function dossiers(r: ReturnType<typeof calculer>): Record<string, string> {
 }
 
 describe("dossiers de données par défaut", () => {
-  it("installation standard (base sous <racine>/user_db) : défauts du Python, rien créé près de la base", () => {
+  it("installation standard (base sous <racine>/user_db) : défauts d'origine, rien créé près de la base", () => {
     const r = calculer({});
     expect(dossiers(r)).toEqual({
       mcp: path.join(tmp, "mcp_custom_servers"),
@@ -103,7 +103,7 @@ describe("dossiers de données par défaut", () => {
     });
   });
 
-  it("base déplacée mais données déjà dans les dossiers du Python : conservées tant que le voisin de la base n'existe pas", () => {
+  it("base déplacée mais données déjà dans les dossiers d'origine : conservées tant que le voisin de la base n'existe pas", () => {
     const base = path.join(tmp, "donnees");
     const env = { APP_DB_PATH: path.join(base, "app.db") };
     mkdirSync(path.join(racine, "user_skills"));
@@ -120,7 +120,7 @@ describe("dossiers de données par défaut", () => {
     expect(dossiers(calculer(env)).skills).toBe(path.join(base, "user_skills"));
   });
 
-  it("réglage explicite égal au défaut du Python sur une base déplacée : respecté", () => {
+  it("réglage explicite égal au défaut d'origine sur une base déplacée : respecté", () => {
     const r = calculer(
       { APP_DB_PATH: path.join(tmp, "donnees", "app.db") },
       { skins: { dir: "user_skins" }, skills: { user_dir: "user_skills" } },

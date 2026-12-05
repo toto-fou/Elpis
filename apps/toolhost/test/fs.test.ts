@@ -89,7 +89,7 @@ async function appeler(c: Client, outil: string, args: Dict): Promise<Dict> {
 const travail = (rel: string): string => path.join(bac.sandboxPath, rel);
 
 describe("famille fs : définition et aides", () => {
-  it("tools/list rend les définitions du golden Python, à l'identique et dans l'ordre", () => {
+  it("tools/list rend les définitions du golden, à l'identique et dans l'ordre", () => {
     const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     const fam = familleFs({});
     serveur.enregistrerFamille(fam.famille, fam.outils);
@@ -184,7 +184,7 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
         content: "1\tcaf\ufffd",
       });
       expect(await appeler(c, "write_file", { path: "b.bin", mode: "b64", b64: "YWJ" })).toMatchObject({
-        error: "bad_b64", // écart voulu au Python : code stable sans donnée
+        error: "bad_b64", // code stable sans donnée
         message: "bad_b64: Incorrect padding",
       });
       const b = await appeler(c, "write_file", { path: "b.bin", mode: "b64", b64: "AAEC/w==" });
@@ -274,7 +274,7 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
         content: "a: 1\nb:\n  - x\n  - yes\n  - 1.5\nc:\n  d: null\n",
       });
       expect(await appeler(c, "read_file", { path: "l.txt", grep: "(a+)+" })).toMatchObject({
-        error: "bad_regex", // écart voulu au Python : code stable sans donnée
+        error: "bad_regex", // code stable sans donnée
       });
       const lot = await appeler(c, "read_file", { paths: ["l.txt", "absent.txt", "c.json"], head: 1 });
       expect(lot).toMatchObject({ action: "batch_read", count: 3, succeeded: 2, failed: 1 });
@@ -549,7 +549,7 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
         type: "symlink",
       });
       expect(await appeler(c, "manage_files", { action: "delete", path: "/work" })).toMatchObject({
-        error: "root_refused", // écart voulu au Python : code et texte en anglais
+        error: "root_refused", // code et texte en anglais
       });
       const lot = await appeler(c, "manage_files", {
         action: "batch_delete",
@@ -626,7 +626,7 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
 });
 
 describe("famille fs : codes stables, plages, type des liens, dossiers écartés", () => {
-  it("codes d'erreur stables et sans donnée (écart voulu au Python : plus de slug du message)", async () => {
+  it("codes d'erreur stables et sans donnée (jamais de slug tiré du message)", async () => {
     const { c, fermer } = await client();
     writeFileSync(travail("l.txt"), "a\nb\n");
     expect((await appeler(c, "read_file", { path: "/etc/passwd" }))["error"]).toBe("path_outside_sandbox");

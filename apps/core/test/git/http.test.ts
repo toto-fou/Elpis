@@ -169,7 +169,7 @@ describe("httpJson en POST (redirections d'urllib)", () => {
       ssrfAllowHosts: [`127.0.0.1:${port}`, `localhost:${port}`],
     });
 
-  it("corps en `json.dumps` (ASCII, séparateurs du Python), Content-Type JSON par défaut", async () => {
+  it("corps en `json.dumps` (ASCII, séparateurs de `json.dumps`), Content-Type JSON par défaut", async () => {
     recus.length = 0;
     expect(await poster("/creer")).toEqual({ ok: true, status: 201, body: { number: 3 } });
     expect(recus).toEqual([

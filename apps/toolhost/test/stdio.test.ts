@@ -144,7 +144,7 @@ describe("hôte d'outils en stdio (familles natives)", () => {
     expect(await codeDeLArret(client, { username: "alice" })).toBe("browser_sandbox_unavailable");
   }, 60_000);
 
-  it("desktop : outils exposés du golden, appel réel sans cible configurée (erreur du Python)", async () => {
+  it("desktop : outils exposés du golden, appel réel sans cible configurée (erreur rendue)", async () => {
     const { client } = await ouvrir("desktop");
     expect((await client.listTools()).tools.map((o) => o.name)).toEqual(nomsDuGolden("desktop"));
     const r = await client.callTool({ name: "desktop_session", arguments: {}, _meta: { username: "hugo" } });
@@ -152,7 +152,7 @@ describe("hôte d'outils en stdio (familles natives)", () => {
     expect(JSON.parse(texte(r))).toMatchObject({ ok: false, error: "no_target" });
   }, 60_000);
 
-  it("fs : les outils du golden, appel réel sans chemin (erreur du Python)", async () => {
+  it("fs : les outils du golden, appel réel sans chemin (erreur rendue)", async () => {
     const { client } = await ouvrir("fs");
     expect((await client.listTools()).tools.map((o) => o.name)).toEqual(nomsDuGolden("fs"));
     const r = await client.callTool({ name: "read_file", arguments: {}, _meta: { username: "hugo" } });

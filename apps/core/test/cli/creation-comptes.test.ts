@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 
 const RACINE = fileURLToPath(new URL("../../../../", import.meta.url));
 
-/** Insertions dont la table est une variable : copies de base entière, sans validation des noms comme le Python. */
+/** Insertions dont la table est une variable : copies de base entière, sans validation des noms. */
 const TABLE_VARIABLE: Readonly<Record<string, string>> = {
   "apps/core/src/ops/transfert.ts":
     "transfert SQLite → PostgreSQL (shared_infra/db/transfer.py) : base existante copiée telle quelle",

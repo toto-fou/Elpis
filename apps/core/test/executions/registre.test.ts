@@ -48,7 +48,7 @@ describe("mesures d'une exécution", () => {
     const e = new Execution({ id: "chat-x", kind: "chat" });
     e.addUsage({ source: "chat", status: " ", input_tokens: 12, output_tokens: 1.5, tool_tokens: -3 });
     e.addLlmCall({ prompt_ms: 12.7, predicted_ms: -5 });
-    // Retired rows: timings given as text or as a boolean ("12.7", true) are a report that does not read: the call counts, no duration.
+    // Timings given as text or as a boolean ("12.7", true) are a report that does not read: the call counts, no duration.
     e.addLlmCall({ prompt_ms: "abc", predicted_ms: true });
     e.addLlmCall([1]);
     e.addWait(40);

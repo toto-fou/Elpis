@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/mcp/chart-scenarios.ts — scénarios d'appel de la famille chart (30 types, lecture tolérante, refus, validation, ressource) rejoués sur le Python et le TS. */
+/** apps/core/test/mcp/chart-scenarios.ts — scénarios d'appel de la famille chart (30 types, lecture tolérante, refus, validation, ressource) rejoués sur le TS. */
 import type { Etape } from "@elpis/mcp-tools/test";
 
 type Dict = Record<string, unknown>;
 
-/** Identifiant du graphique de `bar-id-connu` (SHA-1 de son option, mesuré sur le Python). */
+/** Identifiant du graphique de `bar-id-connu` (SHA-1 de son option, valeur figée). */
 export const ID_CONNU = "abc53bd62331";
 export const SERVICE = "svc-chart-0123456789abcdef";
 export const A = { authorization: `Bearer ${SERVICE}` };

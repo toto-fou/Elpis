@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/mcp/familles-hote.test.ts — entrée de l'hôte d'outils à plusieurs familles : une connexion MCP par famille, outils fusionnés comme le tools/list agrégé du Python, identité, progression, battements et abandon par connexion, famille injoignable, muette ou à la session perdue sans effet sur les autres. */
+/** apps/core/test/tools/mcp/familles-hote.test.ts — entrée de l'hôte d'outils à plusieurs familles : une connexion MCP par famille, outils fusionnés (tools/list agrégé), identité, progression, battements et abandon par connexion, famille injoignable, muette ou à la session perdue sans effet sur les autres. */
 import { DOSSIER_MOTEUR } from "../../moteur-environnement";
 
 import { writeFileSync } from "node:fs";
@@ -96,7 +96,7 @@ const toolhost = (familles: readonly string[], url = `${hote.base}/mcp`): Dict =
 });
 
 describe("entrée de l'hôte d'outils à plusieurs familles", () => {
-  it("une connexion par famille ; outils fusionnés = tools/list agrégé du Python (goldens B3-00 : noms, ordre, définitions) = connexion unique à /mcp", async () => {
+  it("une connexion par famille ; outils fusionnés = tools/list agrégé (goldens B3-00 : noms, ordre, définitions) = connexion unique à /mcp", async () => {
     manifeste(toolhost([...FAMILY_NAMES].reverse()));
     const [client, outils] = await pool().getOrConnect(SENTINELLE, resoudreClientMcp);
     expect(client).toBeInstanceOf(ClientMcpParFamille);

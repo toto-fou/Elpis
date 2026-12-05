@@ -252,7 +252,7 @@ describe("validation (422 de Pydantic)", () => {
     );
   });
 
-  it("JSON illisible : json_invalid à la position Python (points de code), ctx.error", async () => {
+  it("JSON illisible : json_invalid à la position (points de code), ctx.error", async () => {
     const r = await app.inject({ method: "POST", url: "/modele", payload: '{"nom": "😀é",, }', headers: J });
     expect(r.statusCode).toBe(422);
     expect(detail(r)).toEqual([

@@ -194,7 +194,7 @@ describe("HTTP streamable", () => {
 describe("pool et exécution sur un vrai transport", () => {
   const cfg = (): ConfigMcp => marquerConfiance({ type: "http", name: "faux", url: `${srv.base}/mcp` });
 
-  it("succès, erreur de protocole (connexion gardée), erreur d'outil : rendus en JSON comme le Python", async () => {
+  it("succès, erreur de protocole (connexion gardée), erreur d'outil : rendus en JSON", async () => {
     const p = pool();
     const carte = new Map([
       ["echo", cfg()],
@@ -248,7 +248,7 @@ describe("pool et exécution sur un vrai transport", () => {
     }
   });
 
-  it("Stop : l'attente est abandonnée sans notification d'annulation au serveur (comme le Python)", async () => {
+  it("Stop : l'attente est abandonnée sans notification d'annulation au serveur", async () => {
     const p = pool();
     const ctl = new AbortController();
     const appel = p.callTool(
@@ -367,7 +367,7 @@ describe("authentification et messages", () => {
     await protege.fermer();
   });
 
-  it("en-têtes d'auth envoyés ; jeton refusé → message HTTP 401 du Python, jamais le jeton dans les journaux", async () => {
+  it("en-têtes d'auth envoyés ; jeton refusé → message HTTP 401, jamais le jeton dans les journaux", async () => {
     const ecrits: string[] = [];
     const espion = vi.spyOn(process.stderr, "write").mockImplementation((t: string | Uint8Array) => {
       ecrits.push(String(t));

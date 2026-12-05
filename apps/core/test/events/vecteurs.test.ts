@@ -130,7 +130,7 @@ describe("SystemEvents._fanout", () => {
       const bus = new SystemEvents({ peutVoirModeles: (uid) => uid !== 2 });
       const files = scenario.abonnes.map(([staff, uid, taille]) => {
         const file = new FileAttente<ElementSysteme>(taille);
-        // Le Python relayait le journal à tout staff : ici, chaque staff du vecteur est abonné au journal.
+        // Chaque staff du vecteur est abonné au journal.
         bus.clients.set(file, { staff, uid, journal: staff });
         return file;
       });

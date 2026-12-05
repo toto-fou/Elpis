@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/sante.test.ts — santé, appels courts, fenêtres et slots, inventaire et vision : vecteurs Python rejoués sur un faux llama-server. */
+/** apps/core/test/llm/sante.test.ts — santé, appels courts, fenêtres et slots, inventaire et vision : enregistrements rejoués sur un faux llama-server. */
 import { DOSSIER_MOTEUR } from "./environnement-fournisseurs";
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -319,7 +319,7 @@ describe("santé du serveur", () => {
     }
   });
 
-  it("directe : un magasin de CA illisible rend l'état « injoignable » au lieu de lever, comme Python", async () => {
+  it("directe : un magasin de CA illisible rend l'état « injoignable » au lieu de lever", async () => {
     process.env["SSL_CERT_FILE"] = "/nulle/part.pem";
     try {
       expect(await m.sante.getLlmHealthSync()).toEqual({

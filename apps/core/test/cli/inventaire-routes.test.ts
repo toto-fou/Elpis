@@ -271,8 +271,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
           ecarts.push(
             `toolhost ${k} : ajout ${ajout.ecart} en ${String(montee?.acces)}, relayé : ${isRelayedPath(chemin)}`,
           );
-      } else if (!duHote.has(canonique(k)))
-        ecarts.push(`toolhost ${k} : montée sans être servie par le Python`);
+      } else if (!duHote.has(canonique(k))) ecarts.push(`toolhost ${k} : montée sans être servie`);
     }
     for (const r of inventaire.routes) {
       const k = cle(r);
@@ -298,7 +297,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
           const montee = (trouvee?.store ?? null) as Montee | null;
           if (!servie) {
             if (montee !== null && montee.famille !== "relais" && !servies.has(`${mode} ${m} ${r.chemin}`))
-              ecarts.push(`${k} : montée dans ${mode} sans y être servie par le Python`);
+              ecarts.push(`${k} : montée dans ${mode} sans y être servie`);
             continue;
           }
           if (montee === null) {
@@ -405,7 +404,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
       ...(["main", "admin"] as const).flatMap((mode) =>
         chemins.flatMap((c) => (["GET", "HEAD"] as const).map((m) => `${mode} ${m} ${c} 404 ${corps(m)}`)),
       ),
-      // Hôte d'outils : 404 en texte du montage `/` du service MCP (porte.ts), comme le Python.
+      // Hôte d'outils : 404 en texte du montage `/` du service MCP (porte.ts).
       ...chemins.map((c) => `toolhost GET ${c} 404 Not Found`),
     ]);
   });

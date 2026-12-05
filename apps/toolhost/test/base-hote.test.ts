@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/base-hote.test.ts — base de l'hôte comme l'`init_db` du Python : schéma posé et idempotent, verrou de schéma partagé avec main (et avec un autre processus), verrou de nettoyage laissé à main, garde de génération, base en retard : hôte sans base. */
+/** apps/toolhost/test/base-hote.test.ts — base de l'hôte (`init_db`) : schéma posé et idempotent, verrou de schéma partagé avec main (et avec un autre processus), verrou de nettoyage laissé à main, garde de génération, base en retard : hôte sans base. */
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -89,7 +89,7 @@ describe("base de l'hôte", () => {
     );
   });
 
-  it("base en retard sur le Python : avertissement « init_db », hôte sans base (comme le Python qui démarre quand même)", async () => {
+  it("base en retard sur le schéma : avertissement « init_db », hôte sans base qui démarre quand même", async () => {
     const d = baseDans();
     const b = ouvrirBase({ backend: "sqlite", path: join(d, "toolhost.db") });
     await initialiserBase(b);

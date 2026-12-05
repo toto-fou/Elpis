@@ -128,7 +128,7 @@ describe("expansion vers le modèle", () => {
         userSuffixes: suffixes,
       });
     });
-    // Écart voulu au Python (H-03) : la sortie élaguée devient un condensé d'une ligne (outil, statut, taille).
+    // Décidé (H-03) : la sortie élaguée devient un condensé d'une ligne (outil, statut, taille).
     const attendu = structuredClone(S["expansions"]) as Dict[][];
     expect(attendu[1]![3]!["content"]).toBe(PRUNE_CLEARED_MARKER);
     attendu[1]![3]!["content"] =

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin/admin-integrations.test.ts — `/api/admin` des intégrations, des prompts système et du manifeste MCP rejoué contre le routeur admin Python (vecteurs, faux llama-server, faux client vocal) ; client vocal absent, invalidation du pool, écritures concurrentes. */
+/** apps/core/test/admin/admin-integrations.test.ts — `/api/admin` des intégrations, des prompts système et du manifeste MCP rejoué sur les enregistrements (faux llama-server, faux client vocal) ; client vocal absent, invalidation du pool, écritures concurrentes. */
 import { createHash } from "node:crypto";
 import {
   chmodSync,
@@ -399,7 +399,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     }
   });
 
-  it("client vocal non branché : erreur interne rendue comme le Python, toujours 200", async () => {
+  it("client vocal non branché : erreur interne rendue, toujours 200", async () => {
     installerClientVoix(null);
     const admin = V.ids["admin"] ?? 0;
     const test = await appel(admin, "POST", "/api/admin/voice/test", {});
@@ -467,7 +467,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       }
     });
 
-    it("lire puis réécrire un prompt le laisse identique (le Python retirait son \\n final à chaque enregistrement)", async () => {
+    it("lire puis réécrire un prompt le laisse identique (son \\n final n'est pas retiré à chaque enregistrement)", async () => {
       const avant = readFileSync(path.join(dossier(), "CHATBOT_SYSTEM.md"), "utf-8");
       expect(avant.endsWith("\n")).toBe(true);
       const lu = (await appel(V.ids["admin"] ?? 0, "GET", "/api/admin/system-prompts/CHATBOT_SYSTEM")).json<{
@@ -497,7 +497,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       );
     });
 
-    it("catégorie inconnue : 404 comme le GET (le Python la créait), aucun fichier créé, avant la lecture du corps", async () => {
+    it("catégorie inconnue : 404 comme le GET (rien n'est créé), aucun fichier créé, avant la lecture du corps", async () => {
       const avant = fichiers();
       for (const corps of [{ content: "créé" }, "<<{>>", [1], undefined]) {
         const r = await put("NOUVEAU", corps);

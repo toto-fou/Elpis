@@ -44,12 +44,12 @@ async function desktop(reglages: Record<string, boolean> = {}): Promise<Client> 
 }
 
 describe("famille desktop servie par l'hôte", () => {
-  it("tools/list : les 11 outils du golden Python, définitions identiques", async () => {
+  it("tools/list : les 11 outils du golden, définitions identiques", async () => {
     const c = await desktop();
     expect((await c.listTools()).tools).toEqual(golden("desktop"));
   });
 
-  it("DESKTOP_EXPOSE_RAW_TOOLS : desktop_screenshot et desktop_inspect en plus, comme le Python", async () => {
+  it("DESKTOP_EXPOSE_RAW_TOOLS : desktop_screenshot et desktop_inspect en plus", async () => {
     const c = await desktop({ DESKTOP_EXPOSE_RAW_TOOLS: true });
     expect((await c.listTools()).tools).toEqual([...golden("desktop"), ...golden("desktop-raw")]);
   });
@@ -73,7 +73,7 @@ describe("famille desktop servie par l'hôte", () => {
     expect((r.content as { text: string }[])[0]?.text).toContain("desktop tool not exposed: desktop_shell");
   });
 
-  it("appel réel pour le compte du `_meta` : sans cible configurée, l'erreur du Python", async () => {
+  it("appel réel pour le compte du `_meta` : sans cible configurée, l'erreur rendue", async () => {
     const c = await desktop();
     ouverts.push(surchargerConfig({ DESKTOP_TARGETS: [] }));
     const r = await c.callTool({ name: "desktop_session", arguments: {}, _meta: { username: "hugo" } });

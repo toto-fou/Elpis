@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/admin-base.test.ts — transfert, bascule et page « Base de données » rejoués contre le Python (vecteurs, SQLite). */
+/** apps/core/test/cli/admin-base.test.ts — transfert, bascule et page « Base de données » rejoués sur les enregistrements (SQLite). */
 import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";

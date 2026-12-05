@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/git/hote-non-resolu.test.ts — test et dépôts d'un connecteur dont l'hôte enregistré ne se résout pas : refus `blocked: unresolvable_host` du Python, sans requête vers l'API. */
+/** apps/core/test/git/hote-non-resolu.test.ts — test et dépôts d'un connecteur dont l'hôte enregistré ne se résout pas : refus `blocked: unresolvable_host`, sans requête vers l'API. */
 import { randomBytes } from "node:crypto";
 
 import { createUser } from "@elpis/auth";
@@ -61,7 +61,7 @@ describe("connecteur git dont l'hôte ne se résout pas", () => {
     await t.fermer();
   });
 
-  it("/test et /repos : `blocked: unresolvable_host` tel que le Python, aucune requête vers l'API ; résolu, la requête part", async () => {
+  it("/test et /repos : `blocked: unresolvable_host`, aucune requête vers l'API ; résolu, la requête part", async () => {
     const cree = await app.inject({
       method: "POST",
       url: "/api/git/connectors",

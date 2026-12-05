@@ -178,7 +178,7 @@ describe("writing the chart cache", () => {
     expect(readdirSync(d).filter((n) => n.endsWith(".json"))).toHaveLength(51);
   });
 
-  it("pruneCharts(d, 0) ne supprime rien, comme files[:-0] en Python", () => {
+  it("pruneCharts(d, 0) ne supprime rien, aucune tranche [:-0] ne vide la liste", () => {
     const d = chartsDir("bob");
     writeFileSync(path.join(d, "a.json"), "{}");
     pruneCharts(d, 0);

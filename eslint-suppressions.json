@@ -162,11 +162,6 @@
       "count": 8
     }
   },
-  "apps/core/test/vecteurs-moteur.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/frontend/src/features/chat/core/chat.ts": {
     "elpis/no-python-shim": {
       "count": 1

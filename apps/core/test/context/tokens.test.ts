@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/tokens.test.ts — compteur de tokens : repli estimé (vecteurs Python multilingues) et comptage exact sur un faux llama-server. */
+/** apps/core/test/context/tokens.test.ts — compteur de tokens : repli estimé (vecteurs multilingues enregistrés) et comptage exact sur un faux llama-server. */
 import "../llm/environnement-fournisseurs";
 
+import { readFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
 import { CHARS_PER_TOKEN } from "@elpis/config";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { estDict, longueurPy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import { lireVecteurs } from "../vecteurs-moteur";
 import { attendre, FauxServeur, fauxLlama, portFerme } from "../llm/faux-serveur";
 import type { RequeteRecue } from "../llm/faux-serveur";
 import { moteurFrais, urlLlama } from "../llm/moteur-frais";
@@ -22,7 +22,6 @@ interface VecteursJetons {
     pondere: number;
     est: number;
     empreinte: string;
-    outils_json: string;
   }[];
   larges: { n: number; pondere: number; mixte: number }[];
   stables: [number, number][];
@@ -53,7 +52,9 @@ interface VecteursJetons {
   }[];
 }
 
-const V = lireVecteurs<VecteursJetons>("moteur-jetons");
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/moteur-jetons.json", import.meta.url), "utf-8"),
+) as VecteursJetons;
 let m: Moteur;
 let s: FauxServeur;
 
@@ -95,41 +96,29 @@ function moteurVers(base: string, providerType = "llamacpp") {
   return new m.moteurs.EngineRef({ key: `url:${base}`, baseRoot: base, providerType });
 }
 
-describe("repli estimé (vecteurs Python)", () => {
-  it("constantes du compteur (ratio de @elpis/config, le même que le Python)", () => {
+describe("repli estimé (vecteurs enregistrés)", () => {
+  it("constantes du compteur (ratio de @elpis/config)", () => {
     expect(CHARS_PER_TOKEN).toBe(V.constantes.CHARS_PER_TOKEN);
     expect(m.tokens.MSG_OVERHEAD_TOKENS).toBe(V.constantes.MSG_OVERHEAD_TOKENS);
     expect(m.tokens.IMAGE_TOKEN_COST).toBe(V.constantes.IMAGE_TOKEN_COST);
   });
 
   it("textes multilingues : points de code, table des caractères larges, estimation", () => {
-    // Five wide characters weigh `Math.round(16.5)` = 17, one more than Python's round-half-even: these rows' new weight and estimate.
-    const moved = new Map([
-      ["\u{1100}\u{1101}\u{1102} \u{c790}\u{baa8}", [18, 5]],
-      ["\u{4f60}\u{597d}\u{ff0c}\u{4e16}\u{754c}", [17, 5]],
-      ["\u{10000}\u{1f600}\u{2a6d6}\u{e0001}\u{10ffff}", [17, 5]],
-      ["\u{1f600}".repeat(5), [17, 5]],
-    ]);
     for (const c of V.textes) {
-      const [pondere, est] = moved.get(c.texte) ?? [c.pondere, c.est];
-      expect(longueurPy(c.texte), c.texte).toBe(c.longueur);
-      expect(m.tokens.weightedLen(c.texte), c.texte).toBe(pondere);
-      expect(m.tokens.estTokensText(c.texte), c.texte).toBe(est);
+      expect(Array.from(c.texte).length, c.texte).toBe(c.longueur);
+      expect(m.tokens.weightedLen(c.texte), c.texte).toBe(c.pondere);
+      expect(m.tokens.estTokensText(c.texte), c.texte).toBe(c.est);
     }
     for (const c of V.larges) {
-      // `Math.round(n × 3.3)`: one more than Python's round-half-even when n × 3.3 ends in .5 (n ≡ 5 mod 20).
-      const moved = c.n % 20 === 5 ? 1 : 0;
-      expect(m.tokens.weightedLen("中".repeat(c.n))).toBe(c.pondere + moved);
-      expect(m.tokens.weightedLen(`ab${"😀".repeat(c.n)}é`)).toBe(c.mixte + moved);
+      expect(m.tokens.weightedLen("中".repeat(c.n))).toBe(c.pondere);
+      expect(m.tokens.weightedLen(`ab${"😀".repeat(c.n)}é`)).toBe(c.mixte);
     }
     for (const [n, chars] of V.stables) expect(m.tokens.tokensToCharsStable(n)).toBe(chars);
   });
 
   it("clé de /tokenize : sha256[:24] du texte en UTF-8", async () => {
-    // Retired: a lone surrogate was hashed as « ? »; Node's UTF-8 writes U+FFFD, and the key of this in-memory cache only has to be stable within the process.
-    const textes = V.textes.filter((x) => x.texte && x.texte.isWellFormed());
-    expect(V.textes.filter((x) => x.texte).length - textes.length).toBe(2);
-    for (const c of textes) {
+    // A lone surrogate is hashed as U+FFFD (UTF-8 of Node): the key of this in-memory cache only has to be stable within the process.
+    for (const c of V.textes.filter((x) => x.texte)) {
       m.tokens.tokenizeCache.clear();
       m.tokens.tokenizeCache.set(JSON.stringify(["m", c.empreinte, false]), 77);
       expect(await m.tokens.countTokensExact(c.texte, "m"), c.texte).toBe(77);
@@ -366,7 +355,7 @@ describe("comptage exact sur le faux llama-server", () => {
       "user\nabc".length + 4 + "assistant\nde".length + 4,
     );
     expect(await m.tokens.countTokensForMessages([])).toBe(0);
-    // An entry that is not an object is not counted (the Python `AttributeError` on `"x".get` is retired).
+    // An entry that is not an object is not counted.
     expect(await m.tokens.countTokensForMessages(["x"])).toBe(0);
     s.route("POST /tokenize", (req, rep) => {
       const ok = !(req.json() as { content: string }).content.includes("panne");
@@ -413,7 +402,7 @@ describe("comptage exact sur le faux llama-server", () => {
   it("outils : JSON compact envoyé tel quel", async () => {
     expect(await m.tokens.countToolsTokensEx([])).toEqual([0, false]);
     expect(await m.tokens.countToolsTokensEx(null)).toEqual([0, false]);
-    // Retired: the payload was Python's json.dumps spelling (a space after each separator, lone surrogates kept, so estimated); compact JSON escapes a lone surrogate and is always counted.
+    // Compact JSON escapes a lone surrogate, so every payload is counted.
     for (const c of V.textes) {
       const avant = s.sur("/tokenize").length;
       const r = await m.tokens.countToolsTokensEx([{ t: c.texte }], "m");

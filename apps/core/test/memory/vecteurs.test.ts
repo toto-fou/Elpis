@@ -1,25 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/memory/vecteurs.test.ts — mémoire Markdown rejouée sur les vecteurs Python (migration-kit/vecteurs/memoire.py), octets des fichiers compris. */
-import { createHash } from "node:crypto";
+/** apps/core/test/memory/vecteurs.test.ts — Markdown memory replayed on the recording, file bytes included. */
 import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import {
-  blocsCorrespondants,
-  casefoldPy,
-  FlottantPy,
-  nfcPy,
-  pyJsonDumps,
-  pyJsonLoads,
-  isErrno,
-} from "@elpis/common";
+import { blocsCorrespondants, isErrno } from "@elpis/common";
 
 import { CTX } from "../../src/context/config-contexte";
-import { sansCompteurs } from "./aides-astral";
-import { astral } from "../vecteurs-moteur";
 import {
   append,
   diff,
@@ -32,7 +21,6 @@ import {
   reglerJournalPourTests,
 } from "../../src/memory/journal";
 import type { Ecriture } from "../../src/memory/journal";
-import type { ErreurPython } from "@elpis/common";
 import {
   computeEntryId,
   decouperReecriture,
@@ -72,7 +60,7 @@ interface Vecteurs {
     texte: string;
     records: unknown[];
     get: Record<string, unknown>;
-    undone_by: Record<string, unknown>;
+    undone_by: Record<string, boolean>;
     diff: unknown[];
     origins: { store: string; entries: string[]; origins: unknown[] }[];
   };
@@ -85,25 +73,11 @@ interface Vecteurs {
     chemins: string[];
   }[];
   hash_portees: Record<string, string>;
-  empreintes: { casefold: string; nfc: string };
 }
 
-const V = pyJsonLoads(
-  readFileSync(new URL("../vecteurs/memoire.json", import.meta.url), "utf-8"),
-) as Vecteurs;
-/** A recorded value with its float wrappers as plain numbers: the recording spells a whole float `1.0`, the store writes `1`. */
-function plain(x: unknown): unknown {
-  if (x instanceof FlottantPy) return x.valeur;
-  if (Array.isArray(x)) return x.map(plain);
-  if (x !== null && typeof x === "object")
-    return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, plain(v)]));
-  return x;
-}
-/** JSON text compared on values (the recording is Python's spelling). */
-const json = (x: unknown): string => JSON.stringify(plain(x));
-/** The lines of a JSONL file compared on values, the final newline included. */
-const jsonLines = (text: string): string[] =>
-  text.split("\n").map((l) => (l === "" ? l : json(JSON.parse(l))));
+const V = JSON.parse(readFileSync(new URL("../vecteurs/memoire.json", import.meta.url), "utf-8")) as Vecteurs;
+/** A value as JSON text, for the failure messages and the key-order-sensitive comparisons. */
+const json = (x: unknown): string => JSON.stringify(x);
 const dossiers: string[] = [];
 
 async function dossierTemporaire(): Promise<string> {
@@ -136,8 +110,8 @@ function appliquer(store: MarkdownStore, op: unknown[]): Promise<StoreOpResult> 
   throw new Error(`opération inconnue ${nom}`);
 }
 
-describe("magasin : découpage, ids, normalisation (vecteurs Python)", () => {
-  it("découpe les documents comme parse_entries", () => {
+describe("magasin : découpage, ids, normalisation (enregistrement)", () => {
+  it("découpe les documents comme parseEntries", () => {
     for (const c of V.parse) expect(parseEntries(c.brut), json(c.brut)).toEqual(c.entrees);
   });
 
@@ -150,11 +124,7 @@ describe("magasin : découpage, ids, normalisation (vecteurs Python)", () => {
   });
 
   it("normalise les cibles (NFC, casefold, blancs, ellipses)", () => {
-    // Retired row: U+001C..U+001F were folded to a space by Python's `\s`; they are separators, so the comparison form keeps them.
-    const retired = new Set(["x\x1cy\x1dz\x1e\x1fw"]);
-    expect(V.normalisation.filter((c) => retired.has(c.texte))).toHaveLength(1);
-    for (const c of V.normalisation)
-      if (!retired.has(c.texte)) expect(normalizeForMatch(c.texte), json(c.texte)).toBe(c.norme);
+    for (const c of V.normalisation) expect(normalizeForMatch(c.texte), json(c.texte)).toBe(c.norme);
   });
 
   it("calcule les ids et allonge les seules collisions", () => {
@@ -201,31 +171,15 @@ describe("magasin : scénarios d'écriture (résultats et octets du fichier)", (
           (e: unknown) => e,
         );
         expect(levee, contexte).toBeInstanceOf(Error);
-        if (etape.erreur === "UnicodeEncodeError")
-          expect((levee as Error).message, contexte).toMatch(/surrogates not allowed/u);
-        else expect((levee as ErreurPython).type, contexte).toBe(etape.erreur);
+        expect((levee as Error).message, contexte).toBe(etape.erreur);
       } else {
         const obtenu = await appliquer(store, etape.op);
-        if (astral(sc))
-          expect(json(sansCompteurs(obtenu)), contexte).toBe(json(sansCompteurs(etape.resultat)));
-        else expect(json(obtenu), contexte).toBe(json(etape.resultat));
+        expect(json(obtenu), contexte).toBe(json(etape.resultat));
       }
       expect(await octets(chemin), contexte).toBe(etape.fichier);
     }
   });
 });
-
-/** Retired rows: templates with a format spec or a conversion. memory.header_template reads only {label}, {chars}, {limit}, {pct} and doubled braces, the forms its default and its documentation use, so these give the default header. */
-const SPEC_TEMPLATES: ReadonlySet<string> = new Set([
-  "{pct:.0f}|{chars:>6}|",
-  "{label!r} {limit:,}",
-  "{{label}} {label:*^12}",
-  "{pct:08.3f}",
-  "{chars:+d} {limit:x} {pct:e}",
-  "{pct} {pct:g} {pct:%}",
-  "{label:>3.2}",
-  "{chars:.2f}",
-]);
 
 describe("magasin : bloc du prompt système", () => {
   it("rend l'en-tête (gabarit compris) et les entrées préfixées", async () => {
@@ -234,16 +188,11 @@ describe("magasin : bloc du prompt système", () => {
       for (const c of V.rendus) {
         const chemin = path.join(await dossierTemporaire(), c.label);
         if (c.brut) await writeFile(chemin, c.brut, "utf8");
-        const renderWith = (template: string): Promise<string> => {
-          espion.mockImplementation((key: string, fallback = "") =>
-            key === "memory.header_template" ? template : fallback,
-          );
-          return new MarkdownStore(chemin, c.limite, { label: c.label }).renderBlock();
-        };
-        const rendu = await renderWith(c.gabarit);
-        if (SPEC_TEMPLATES.has(c.gabarit)) expect(rendu, json(c)).toBe(await renderWith(""));
-        else if (astral(c)) expect(sansCompteurs(rendu), json(c)).toBe(sansCompteurs(c.rendu));
-        else expect(rendu, json(c)).toBe(c.rendu);
+        espion.mockImplementation((key: string, fallback = "") =>
+          key === "memory.header_template" ? c.gabarit : fallback,
+        );
+        const rendu = await new MarkdownStore(chemin, c.limite, { label: c.label }).renderBlock();
+        expect(rendu, json(c)).toBe(c.rendu);
       }
     } finally {
       espion.mockRestore();
@@ -251,7 +200,7 @@ describe("magasin : bloc du prompt système", () => {
   });
 });
 
-describe("journal (vecteurs Python)", () => {
+describe("journal (enregistrement)", () => {
   it("écrit les lignes JSONL, ignore les écritures sans effet, rogne et purge", async () => {
     const d = await dossierTemporaire();
     const horloges = [1759830000.0, 1759830000.5, 1759830001.25, 1e9 + 0.1];
@@ -265,13 +214,10 @@ describe("journal (vecteurs Python)", () => {
       const ops: (string | null)[] = [];
       for (const a of V.journal_ecrit.ajouts) ops.push(await append(d, a as unknown as Ecriture));
       expect(ops).toEqual(V.journal_ecrit.ops);
-      expect(jsonLines(await readFile(journalPath(d), "utf8"))).toEqual(jsonLines(V.journal_ecrit.fichier));
+      expect(await readFile(journalPath(d), "utf8")).toBe(V.journal_ecrit.fichier);
       for (let i = 0; i < 251; i++)
         await append(d, { action: "add", store: "memory", before: [], after: [`n${i}`] });
-      // Retired rows: two entries hold U+0085 or U+2028 inside a string; the recorded run cut them into extra lines (so it trimmed two appends earlier), the journal is read by "\n" only.
-      expect(jsonLines(await readFile(journalPath(d), "utf8"))).toEqual(
-        jsonLines(V.journal_ecrit.rogne).slice(2),
-      );
+      expect(await readFile(journalPath(d), "utf8")).toBe(V.journal_ecrit.rogne);
       const purges = [await purge(d), await purge(d), await purge(path.join(d, "absent"))];
       expect(purges).toEqual(V.journal_ecrit.purge);
     } finally {
@@ -283,43 +229,12 @@ describe("journal (vecteurs Python)", () => {
     const d = await dossierTemporaire();
     const L = V.journal_lu;
     await writeFile(journalPath(d), L.texte, "utf8");
-    // Retired rows: a text or an object standing for the list of entries (Python `list(x)` of it); records joined by U+000B or U+2028 instead of a line feed. No writer produces them.
-    const retirees = new Set(["dddd4444", "eeee5555", "AAAA1111"]);
-    const lisible = (r: unknown): boolean => !retirees.has((r as { op: string }).op);
-    const vue = (r: unknown): string => {
-      const x = r as Record<string, unknown>;
-      return json({
-        op: x["op"],
-        ts: x["ts"] ?? null,
-        action: x["action"] ?? null,
-        store: x["store"] ?? null,
-        source: x["source"] ?? null,
-        title: x["title"] ?? null,
-        chat_id: x["chat_id"] ?? null,
-        before: x["before"] ?? [],
-        after: x["after"] ?? [],
-      });
-    };
     const recs = await records(d);
-    expect(recs.map(vue)).toEqual(L.records.filter(lisible).map(vue));
-    for (const [op, attendu] of Object.entries(L.get)) {
-      if (attendu !== null && !lisible(attendu)) continue;
-      const lu = await get(d, op);
-      expect(lu === null ? null : vue(lu), op).toBe(attendu === null ? null : vue(attendu));
-    }
-    for (const [op, attendu] of Object.entries(L.undone_by))
-      expect(await isUndone(d, op), op).toBe(attendu !== null);
-    expect(json(recs.map((r) => diff(r)))).toBe(json(L.diff.filter((_x, i) => lisible(L.records[i]))));
-    for (const o of L.origins) {
-      // Retired expectation: the vector's `user` case is fed by the one line with text for lists (`dddd4444`), which is skipped, so no entry has an origin.
-      const attendu = o.store === "user" ? o.entries.map(() => null) : o.origins;
-      const readOrigins = await origins(d, o.store, o.entries);
-      // Retired entries: those whose recorded origin is the record joined by U+000B.
-      const kept = attendu
-        .map((x, i) => ((x as { op?: string } | null)?.op === "AAAA1111" ? -1 : i))
-        .filter((i) => i >= 0);
-      expect(json(kept.map((i) => readOrigins[i])), o.store).toBe(json(kept.map((i) => attendu[i])));
-    }
+    expect(recs).toEqual(L.records);
+    for (const [op, attendu] of Object.entries(L.get)) expect(await get(d, op), op).toEqual(attendu);
+    for (const [op, attendu] of Object.entries(L.undone_by)) expect(await isUndone(d, op), op).toBe(attendu);
+    expect(recs.map((r) => diff(r))).toEqual(L.diff);
+    for (const o of L.origins) expect(await origins(d, o.store, o.entries), o.store).toEqual(o.origins);
   });
 });
 
@@ -335,32 +250,12 @@ describe("journal corrompu", () => {
   });
 });
 
-/** Retired rows: a root written `//sb` or `sb/../y` is joined natively (one leading slash, `..` applied); the roots that reach this code are resolved paths (configuration, `MCP_MEMORY_ROOT` resolved). */
-const RETIRED_ROOTS: ReadonlySet<string> = new Set(["//sb", "sb/../y"]);
-
 describe("portées et chemins par compte", () => {
-  it("résout les chemins et les noms sûrs comme pathlib", () => {
+  it("résout les chemins et les noms sûrs par compte", () => {
     for (const c of V.portees) {
       expect(safeUsername(c.username), json(c)).toBe(c.safe);
-      if (RETIRED_ROOTS.has(c.dossier)) continue;
       expect(resolvePaths(c.username, c.scope, c.dossier), json(c)).toEqual(c.chemins);
     }
     for (const [portee, h] of Object.entries(V.hash_portees)) expect(scopeHash(portee)).toBe(h);
-  });
-});
-
-describe("Unicode de Python 3.13 (tous les points de code)", () => {
-  const empreinte = (f: (s: string) => string): string => {
-    const valeurs: string[] = [];
-    for (let c = 0; c < 0x110000; c++) if (c < 0xd800 || c > 0xdfff) valeurs.push(f(String.fromCodePoint(c)));
-    return createHash("sha256").update(pyJsonDumps(valeurs), "ascii").digest("hex");
-  };
-
-  it("casefold", () => {
-    expect(empreinte(casefoldPy)).toBe(V.empreintes.casefold);
-  });
-
-  it("NFC", () => {
-    expect(empreinte(nfcPy)).toBe(V.empreintes.nfc);
   });
 });

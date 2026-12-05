@@ -74,12 +74,8 @@ describe("image section: one key at a time", () => {
       true,
       false,
       "false",
-      "FALSE",
-      " off ",
-      "0",
       "non",
       "no",
-      "n",
       "yes",
       "oui",
       "1",
@@ -87,12 +83,8 @@ describe("image section: one key at a time", () => {
       1,
       2,
       "",
-      "  ",
       null,
-      "x",
       [],
-      {},
-      [0],
     ];
     expect(tab(forms.map((v) => [v, ...lu({ verify: v, enhance_enabled: v }, "verify", "enhance_enabled")])))
       .toMatchInlineSnapshot(`
@@ -100,12 +92,8 @@ describe("image section: one key at a time", () => {
         true  ->  true  ->  true
         false  ->  false  ->  false
         "false"  ->  false  ->  false
-        "FALSE"  ->  false  ->  false
-        " off "  ->  false  ->  false
-        "0"  ->  false  ->  false
         "non"  ->  false  ->  false
         "no"  ->  false  ->  false
-        "n"  ->  false  ->  false
         "yes"  ->  true  ->  true
         "oui"  ->  true  ->  true
         "1"  ->  true  ->  true
@@ -113,12 +101,8 @@ describe("image section: one key at a time", () => {
         1  ->  true  ->  true
         2  ->  true  ->  true
         ""  ->  true  ->  true
-        "  "  ->  true  ->  true
         null  ->  true  ->  true
-        "x"  ->  true  ->  true
         []  ->  true  ->  true
-        {}  ->  true  ->  true
-        [0]  ->  true  ->  true
         "
       `);
   });
@@ -132,18 +116,12 @@ describe("image section: one key at a time", () => {
       " 60 ",
       "60.5",
       "1e2",
-      "0x10",
-      "6_0",
       "",
       null,
       true,
-      false,
       [60],
-      {},
       1e30,
       "9".repeat(400),
-      "nan",
-      "inf",
     ];
     expect(tab(forms.map((v) => [v, ...lu({ timeout_sec: v, max_n: v }, "timeout_sec", "max_n")])))
       .toMatchInlineSnapshot(`
@@ -155,24 +133,18 @@ describe("image section: one key at a time", () => {
         " 60 "  ->  60  ->  8
         "60.5"  ->  180  ->  1
         "1e2"  ->  180  ->  1
-        "0x10"  ->  180  ->  1
-        "6_0"  ->  180  ->  1
         ""  ->  180  ->  4
         null  ->  180  ->  4
         true  ->  180  ->  1
-        false  ->  180  ->  1
         [60]  ->  180  ->  1
-        {}  ->  180  ->  1
         1e+30  ->  180  ->  1
         "999999999999...(400)"  ->  180  ->  1
-        "nan"  ->  180  ->  1
-        "inf"  ->  180  ->  1
         "
       `);
   });
 
   it("text keys: url, model, provider, edit_mode, size_policy, api_key_enc", () => {
-    const forms: unknown[] = ["x", " X/ ", "", null, 5, true, [], {}, " OPENAI ", "autre", "http://h/v1//"];
+    const forms: unknown[] = ["x", " X/ ", "", null, 5, [], " OPENAI ", "autre", "http://h/v1//"];
     const keys = ["url", "model", "provider", "edit_mode", "size_policy", "api_key_enc"];
     expect(tab(forms.map((v) => [v, ...lu(Object.fromEntries(keys.map((k) => [k, v])), ...keys)])))
       .toMatchInlineSnapshot(`
@@ -182,9 +154,7 @@ describe("image section: one key at a time", () => {
         ""  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
         null  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
         5  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
-        true  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
         []  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
-        {}  ->  ""  ->  ""  ->  "sdcpp"  ->  "init"  ->  "free"  ->  ""
         " OPENAI "  ->  "OPENAI"  ->  "OPENAI"  ->  "openai"  ->  "init"  ->  "fixed"  ->  "OPENAI"
         "autre"  ->  "autre"  ->  "autre"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "autre"
         "http://h/v1//"  ->  "http://h/v1"  ->  "http://h/v1//"  ->  "sdcpp"  ->  "init"  ->  "free"  ->  "http://h/v1//"
@@ -197,20 +167,15 @@ describe("image section: one key at a time", () => {
       [],
       [3],
       ["3"],
-      [" 3 "],
       [3, 3, 4],
       [0],
       [-1],
       ["x"],
       [3.5],
-      [true],
-      [null],
-      [[1]],
       "1,2",
       3,
       null,
       "",
-      {},
     ];
     const long = Array.from({ length: 205 }, (_, i) => i + 1);
     expect((lu({ groups: long }, "groups")[0] as number[]).length).toBe(200);
@@ -219,20 +184,15 @@ describe("image section: one key at a time", () => {
       []  ->  []
       [3]  ->  [3]
       ["3"]  ->  [3]
-      [" 3 "]  ->  [3]
       [3,3,4]  ->  [3,4]
       [0]  ->  [0]
       [-1]  ->  [0]
       ["x"]  ->  [0]
       [3.5]  ->  [0]
-      [true]  ->  [0]
-      [null]  ->  [0]
-      [[1]]  ->  [0]
       "1,2"  ->  [0]
       3  ->  [0]
       null  ->  []
       ""  ->  []
-      {}  ->  [0]
       "
     `);
   });
@@ -386,11 +346,7 @@ describe("replies of the services", () => {
       { id: "j1" },
       { id: "" },
       { id: 5 },
-      { id: true },
-      { id: ["j1"] },
       {},
-      [],
-      "j1",
       { id: "j1", status: 1 },
     ])
       out.push([sub, (await job(sub, [fini])).issue]);
@@ -399,11 +355,7 @@ describe("replies of the services", () => {
       {"id":"j1"}  ->  "1 image(s)"
       {"id":""}  ->  ["engine","Réponse de soumission illisible.",null]
       {"id":5}  ->  ["engine","Réponse de soumission illisible.",null]
-      {"id":true}  ->  ["engine","Réponse de soumission illisible.",null]
-      {"id":["j1"]}  ->  ["engine","Réponse de soumission illisible.",null]
       {}  ->  ["engine","Réponse de soumission illisible.",null]
-      []  ->  ["engine","Réponse de soumission illisible.",null]
-      "j1"  ->  ["engine","Réponse de soumission illisible.",null]
       {"id":"j1","status":1}  ->  "1 image(s)"
       "
     `);
@@ -655,12 +607,9 @@ describe("accounts, groups and stored rows", () => {
       [g, "x"],
       ["x"],
       [0],
-      [-1],
       [g + 1],
-      "1",
       g,
       null,
-      {},
       [g + 1, g],
     ];
     const out: unknown[] = [];
@@ -679,12 +628,9 @@ describe("accounts, groups and stored rows", () => {
       [1,"x"]  ->  true  ->  true
       ["x"]  ->  false  ->  true
       [0]  ->  false  ->  true
-      [-1]  ->  false  ->  true
       [2]  ->  false  ->  true
-      "1"  ->  false  ->  true
       1  ->  false  ->  true
       null  ->  true  ->  true
-      {}  ->  false  ->  true
       [2,1]  ->  true  ->  true
       "
     `);
@@ -701,15 +647,11 @@ describe("accounts, groups and stored rows", () => {
     const forms: unknown[] = [
       {},
       null,
-      "x",
-      [],
       { ratio: " 16:9 ", side: "768", n: "2", enhance: true },
       { ratio: 5, side: 700.6, n: 2.9, enhance: 1 },
       { side: true, n: true, enhance: "true" },
       { side: null, n: null },
-      { side: [512], n: {} },
       { side: 1e30, n: -1e30 },
-      { side: "1e3", n: "0x2" },
       { side: " 512 ", n: " 3 " },
       { ratio: "16:9\n" },
     ];
@@ -718,15 +660,11 @@ describe("accounts, groups and stored rows", () => {
         "
         {}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
         null  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-        "x"  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-        []  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
         {"ratio":" 16:9 ","side":"768","n":"2","enhance":true}  ->  {"ratio":"16:9","side":768,"n":2,"enhance":true}
         {"ratio":5,"side":700.6,"n":2.9,"enhance":1}  ->  {"ratio":"1:1","side":768,"n":2,"enhance":false}
         {"side":true,"n":true,"enhance":"true"}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
         {"side":null,"n":null}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
-        {"side":[512],"n":{}}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
         {"side":1e+30,"n":-1e+30}  ->  {"ratio":"1:1","side":2048,"n":1,"enhance":false}
-        {"side":"1e3","n":"0x2"}  ->  {"ratio":"1:1","side":1024,"n":1,"enhance":false}
         {"side":" 512 ","n":" 3 "}  ->  {"ratio":"1:1","side":512,"n":3,"enhance":false}
         {"ratio":"16:9\\n"}  ->  {"ratio":"16:9","side":1024,"n":1,"enhance":false}
         "

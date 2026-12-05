@@ -509,11 +509,10 @@ export function fournisseursMoteur(): Fournisseur[] {
       category: "performance",
       getData: async (c, s) => {
         const hours = s ? Math.trunc(s) : 24;
-        // 'rag' / 'RAG': rows the removed RAG recorded; drop them from the filter once older than the longest window (30 days).
         const [row] = await c.base.valeurs(
           `SELECT model, COUNT(*) AS c FROM usage_events
-                   WHERE ts > ? AND model NOT IN ('', 'rag', 'RAG')
-                   GROUP BY model ORDER BY c DESC LIMIT 1`,
+                   WHERE ts > ? AND model <> ''
+                   GROUP BY model ORDER BY c DESC, model LIMIT 1`,
           [maintenant() - hours * 3600],
         );
         const brut = storedLabel(row?.[0], "");

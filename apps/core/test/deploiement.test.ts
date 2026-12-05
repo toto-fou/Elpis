@@ -333,6 +333,15 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
     expect(exploitation(dist, instance, "autre").code).toBe(2);
   });
 
+  it("rag, still called by the doctor of a 0.3.0 launcher, answers as office", () => {
+    const unisolated = path.join(dossier, "unisolated");
+    mkdirSync(unisolated);
+    writeFileSync(path.join(unisolated, "config.json"), '{"office_preview": {"isolation": "none"}}\n');
+    const office = exploitation(dist, unisolated, "office");
+    expect(office.code).toBe(1);
+    expect(exploitation(dist, unisolated, "rag")).toEqual(office);
+  });
+
   it("natif, empreinte et la sonde bubblewrap ne lisent pas la configuration : une instance vierge reste vide", () => {
     const vierge = path.join(dossier, "vierge");
     mkdirSync(vierge);

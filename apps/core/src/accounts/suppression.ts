@@ -72,6 +72,15 @@ async function purgerDossiersDuNom(nom: string): Promise<void> {
   }
 }
 
+/** Account folder in the removed RAG's store (originals, extracted texts, page images): drop once no install from before its removal is left. */
+async function removeRagFolder(uid: number): Promise<void> {
+  try {
+    await supprimerEntreeSous(path.join(path.dirname(config.DB_PATH), "rag", String(uid)));
+  } catch (e) {
+    log.error({ err: e }, "[users] removing the account's RAG folder failed");
+  }
+}
+
 /** `delete_user_full` : conversations, prompts, groupes, accès aux moteurs, jetons, OAuth, images, identifiants de sites et secrets du coffre dans une transaction, puis les fichiers. */
 export async function deleteUserFull(base: Base, uid: number): Promise<boolean> {
   let nom = "";
@@ -100,6 +109,7 @@ export async function deleteUserFull(base: Base, uid: number): Promise<boolean> 
   } catch (e) {
     log.error({ err: e }, "[users] purge des habillages personnels échouée");
   }
+  await removeRagFolder(uid);
   if (nom && (await nomSurExclusif(base, nom))) await purgerDossiersDuNom(nom);
   return true;
 }

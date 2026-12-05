@@ -23,7 +23,7 @@ export interface ValeurArgument {
   last?: boolean;
   /** Icône de la rangée (classe Phosphor) à la place du chevron. */
   icone?: string;
-  /** Argument attendu après la valeur, écrit entre parenthèses : `(collection)`. */
+  /** Argument expected after the value, written in parentheses: `(name)`. */
   indice?: string;
 }
 

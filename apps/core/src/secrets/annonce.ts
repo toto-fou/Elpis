@@ -69,15 +69,16 @@ export function blocSecrets(secrets: readonly Secret[]): string {
   return tete + corps + pied;
 }
 
-/** Selection announced by a stored suffix: block at the head, or right after a leading `<rag_context>` block (suffixes stored before the RAG removal: drop that branch once no install keeps one); `null` otherwise. */
+/** Stored question suffix without the leading `<rag_context>` block of suffixes stored before the RAG removal (drop once no install keeps one); `null` when nothing else is left. */
+export function withoutRagContext(suffix: string): string | null {
+  if (!suffix.startsWith("<rag_context")) return suffix;
+  const i = suffix.indexOf(FIN_RAG);
+  return (i < 0 ? "" : suffix.slice(i + FIN_RAG.length).replace(/^\n\n/u, "")) || null;
+}
+
+/** Selection announced by a stored suffix: block at its head, a legacy RAG block left out; `null` otherwise. */
 function selectionDuSuffixe(texte: string): string | null {
-  let t = texte;
-  if (t.startsWith("<rag_context")) {
-    const i = t.indexOf(FIN_RAG);
-    if (i < 0) return null;
-    t = t.slice(i + FIN_RAG.length).replace(/^\n\n/u, "");
-  }
-  return SELECTION.exec(t)?.[1] ?? null;
+  return SELECTION.exec(withoutRagContext(texte) ?? "")?.[1] ?? null;
 }
 
 /** Empreinte de la dernière annonce avant la question de rang `rang` (suffixes enregistrés), `null` sans annonce. */

@@ -68,4 +68,9 @@ describe("format des tâches de fond", () => {
     expect(texteEtape({ name: "task_status", args: { task_id: "t1-aa" } })).toBe("Regarde où en est l'agent");
     expect(toolIconFor("execute_shell")).toBe("ph-terminal");
   });
+
+  it("memory and todo tools have the database icon; a name that merely contains rag does not", () => {
+    expect([toolIconFor("memory"), toolIconFor("todo_add")]).toEqual(["ph-database", "ph-database"]);
+    expect([toolIconFor("rag_list"), toolIconFor("storage_quota")]).toEqual(["ph-gear", "ph-gear"]);
+  });
 });

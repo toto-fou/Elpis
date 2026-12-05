@@ -10,7 +10,7 @@ import {
   schemaCorpsInfill,
   schemaCorpsMajConnecteurLlm,
 } from "@elpis/contracts";
-import { arrondiPy, estDict, getPy, intPy, HttpError, strPy, veritePy, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
@@ -57,6 +57,7 @@ import {
 import type { ChampsMiseAJour } from "./connecteurs";
 import { waitForSlotsIdle, loadLlmModel, unloadLlmModel } from "./cycle-modeles";
 import { invalidateCache as oublierFenetres } from "./fenetre-contexte";
+import { parseModelList } from "./engine-replies-schema";
 import { decorate, fetchModels, testConnector } from "./providers/decouverte";
 import { engineCaps } from "./providers/llama-capacites";
 import { invalidateStatuses, modelStatuses, watchLoad } from "./providers/llama-modeles";
@@ -66,6 +67,7 @@ import { autoloadSuffix, getModelContextSize } from "./modeles";
 import { builtinEngine, resolveEngineForUser, useEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { LLMCircuitOpen, LLMQueueAborted } from "./scheduler";
+import type { StatsFile } from "./scheduler";
 import { avecLLM, occupation, oublierServeur, ordonnanceur, tenirModele } from "./scheduler/process";
 import { describeEffectiveParams, describeEffectiveParamsDegraded } from "./parametres";
 import { diffusion, ErreurPortAbsent } from "./ports";
@@ -113,42 +115,38 @@ async function autorises(base: Base, uid: number): Promise<string[]> {
 
 // ── File : instantané du serveur intégré et diffuseur partagé (routes_queue.py) ─
 
+/** `held / capacity` in thousandths, a tie going to the even thousandth (both are whole numbers). */
+function thousandths(held: number, capacity: number): number {
+  const scaled = held * 1000;
+  const whole = Math.floor(scaled / capacity);
+  const rest = scaled - whole * capacity;
+  const up = 2 * rest > capacity || (2 * rest === capacity && whole % 2 === 1);
+  return (whole + (up ? 1 : 0)) / 1000;
+}
+
 /** `_build_snapshot` : détenteurs (vus ici ou partagés), capacité (`/props` l'emporte), attentes non annulées, saturation arrondie à 3. */
-export function instantaneFile(stats: Dict, maintenant: number): Dict {
-  const actifs = (veritePy(stats["active_models"]) ? stats["active_models"] : []) as Dict[];
-  const attentes = (veritePy(stats["slot_waiters"]) ? stats["slot_waiters"] : []) as Dict[];
-  const totalProps = stats["total_slots_from_props"];
-  const repli = veritePy(stats["max_conversations_per_model_config_fallback"])
-    ? stats["max_conversations_per_model_config_fallback"]
-    : 1;
-  const parModele = new Map<unknown, number>();
-  for (const w of attentes) {
-    if (veritePy(getPy(w, "cancelled"))) continue;
-    const m = veritePy(getPy(w, "model")) ? getPy(w, "model") : "";
-    parModele.set(m, (parModele.get(m) ?? 0) + 1);
-  }
+export function instantaneFile(stats: StatsFile, maintenant: number): Dict {
+  const attentes = stats.slot_waiters.filter((w) => !w.cancelled);
+  const parModele = new Map<string, number>();
+  for (const w of attentes) parModele.set(w.model, (parModele.get(w.model) ?? 0) + 1);
   const modeles: Dict[] = [];
   let enCours = 0;
   let capacite = 0;
-  for (const m of actifs) {
-    const ent = (v: unknown): number => intPy(veritePy(v) ? v : 0);
-    const holders = Math.max(ent(getPy(m, "holders")), ent(getPy(m, "shared_busy")));
-    const max = intPy(veritePy(getPy(m, "effective_max_convs")) ? getPy(m, "effective_max_convs") : repli);
-    const nom = veritePy(getPy(m, "model")) ? getPy(m, "model") : "";
-    modeles.push({ model: nom, holders, max, waiters: parModele.get(nom) ?? 0 });
+  for (const m of stats.active_models) {
+    const holders = Math.max(m.holders, m.shared_busy);
+    const max = m.effective_max_convs;
+    modeles.push({ model: m.model, holders, max, waiters: parModele.get(m.model) ?? 0 });
     enCours += holders;
     capacite += max;
   }
-  if (typeof totalProps === "number" && Number.isInteger(totalProps) && totalProps > capacite)
-    capacite = totalProps;
-  const enAttente = attentes.filter((w) => !veritePy(getPy(w, "cancelled"))).length;
-  const saturation = capacite > 0 ? arrondiPy(enCours / capacite, 3) : 0.0;
+  const totalProps = stats.total_slots_from_props;
+  if (totalProps !== null && Number.isInteger(totalProps) && totalProps > capacite) capacite = totalProps;
   return {
     llm: {
       in_flight: enCours,
-      waiting: enAttente,
+      waiting: attentes.length,
       capacity: capacite,
-      saturation_ratio: saturation,
+      saturation_ratio: capacite > 0 ? thousandths(enCours, capacite) : 0.0,
       models: modeles,
     },
     chat: { active_estimate: enCours },
@@ -247,8 +245,8 @@ function estModeleLocal(modelId: string): boolean {
   if (!modelId) return false;
   if (CURRENT_LOADED_MODELS.has(modelId)) return true;
   const locaux = modelCache["models"];
-  if (!veritePy(locaux)) return true;
-  return Array.isArray(locaux) ? locaux.includes(modelId) : false;
+  if (!Array.isArray(locaux) || locaux.length === 0) return true;
+  return locaux.includes(modelId);
 }
 
 // ── Connecteurs du compte (routes_connectors.py) ───────────────────────────
@@ -353,8 +351,8 @@ async function testerConnecteur(dep: DependancesLlm, req: FastifyRequest): Promi
   auditer(
     req,
     "llm.connector.test",
-    { connector_id: cid, ok: veritePy(res["ok"]), status: res["status"] ?? null },
-    veritePy(res["ok"]),
+    { connector_id: cid, ok: res["ok"] === true, status: res["status"] ?? null },
+    res["ok"] === true,
   );
   return res;
 }
@@ -364,15 +362,14 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   const { path, query } = parseParams(req, { path: CONNECTOR_PATH, query: FRESH_QUERY });
   const cid = path.cid;
   const ligne = await getSecretForUser(dep.base, uid, cid);
-  if (!ligne || !veritePy(Object.hasOwn(ligne, "enabled") ? ligne["enabled"] : true))
-    throw new HttpError(404, "Connecteur introuvable");
+  if (!ligne || ligne["enabled"] !== true) throw new HttpError(404, "Connecteur introuvable");
   if (!(await exigerMoteurOuvert(dep.base, uid, connectorKey(cid))))
     throw new HttpError(403, "Serveur non autorisé");
-  const type = veritePy(ligne["provider_type"]) ? strPy(ligne["provider_type"]) : "";
+  const type = viewText(ligne, "provider_type");
   const profil = profilDe(type || "generic");
   const out: Dict = {
     connector_id: cid,
-    default_model: veritePy(ligne["default_model"]) ? ligne["default_model"] : "",
+    default_model: viewText(ligne, "default_model"),
     provider_type: type,
     router: false,
     statuses: {},
@@ -406,11 +403,29 @@ async function modelesDuConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   return { ...out, ...(await fetchModels(ligne)) };
 }
 
+/** A text column of a connector view, "" when it holds no text. */
+function viewText(view: Dict, column: string): string {
+  const v = view[column];
+  return typeof v === "string" ? v : "";
+}
+
 /** Identifiants des modèles annoncés par une santé agrégée (`models_loaded`). */
 function idsAnnonces(sante: Dict): string[] {
   const liste = sante["models_loaded"];
   if (!Array.isArray(liste)) return [];
-  return liste.map((m) => strPy(getPy(m, "id", ""))).filter((id) => id && id !== "?");
+  return liste.flatMap((m: unknown) => {
+    const id = estDict(m) ? m["id"] : undefined;
+    return typeof id === "string" && id !== "" && id !== "?" ? [id] : [];
+  });
+}
+
+/** Reachability and status of an aggregated health, as `getLlmHealth` writes them. */
+function healthState(health: Dict): { server_reachable: boolean; status: string } {
+  const status = health["status"];
+  return {
+    server_reachable: health["server_reachable"] === true,
+    status: typeof status === "string" ? status : "unreachable",
+  };
 }
 
 /** Modèles d'un connecteur vLLM ou SGLang lus sur le moteur lui-même : tous servis donc en mémoire, fenêtre, cache KV et charge. */
@@ -419,7 +434,7 @@ async function catalogueServi(uid: number, cid: number): Promise<Dict | null> {
   if (eng === null) return null;
   const sante = await getLlmHealth(eng);
   const ids = idsAnnonces(sante);
-  if (!veritePy(sante["server_reachable"]) || ids.length === 0) return null;
+  if (sante["server_reachable"] !== true || ids.length === 0) return null;
   const props = estDict(sante["props"]) ? sante["props"] : {};
   return {
     ok: true,
@@ -527,8 +542,7 @@ async function catalogueSansChargement(eng: EngineRef, vide: Dict): Promise<Dict
   const ids = idsAnnonces(sante);
   return {
     ...vide,
-    server_reachable: veritePy(sante["server_reachable"]),
-    status: strPy(sante["status"] ?? "unreachable"),
+    ...healthState(sante),
     models: ids,
     models_with_status: ids.map((id) => ({ id, status: "loaded" })),
     models_loaded: ids,
@@ -571,6 +585,16 @@ async function routeModele(dep: DependancesLlm, req: FastifyRequest, rep: Fastif
   throw new HttpError(404, "Not Found");
 }
 
+/** An engine reply that holds properties: an object with at least one key. */
+function holdsProperties(reply: unknown): reply is Dict {
+  return estDict(reply) && Object.keys(reply).length > 0;
+}
+
+/** The properties an engine reply holds, `null` when it holds none. */
+function propertiesOf(reply: unknown): Dict | null {
+  return holdsProperties(reply) ? reply : null;
+}
+
 async function proprietes(
   dep: DependancesLlm,
   req: FastifyRequest,
@@ -587,51 +611,45 @@ async function proprietes(
     const props = await llamaGet(`/props?model=${encodeURIComponent(modelId)}&autoload=false`, 5.0, {
       engine: eng,
     });
-    if (!veritePy(props)) throw new HttpError(404, "Could not retrieve model properties");
+    if (!holdsProperties(props)) throw new HttpError(404, "Could not retrieve model properties");
     return props;
   }
   if (!estModeleLocal(modelId))
     throw new HttpError(404, "Modèle non local (connecteur) — /props indisponible");
   const base = llamaBaseUrl();
   const client = getAdminClient();
-  let resultat: unknown = null;
+  let resultat: Dict | null = null;
   const sansCharger = (await autoloadSuffix()) !== "";
   const params: Record<string, string> = { model: modelId };
   if (sansCharger) params["autoload"] = "false";
   try {
     const r = await client.get(`${base}/props`, { timeout: 5.0, params });
-    if (r.statusCode === 200) resultat = r.json();
+    if (r.statusCode === 200) resultat = propertiesOf(r.json());
     else if (sansCharger && r.statusCode === 400) throw new HttpError(409, "Modèle non chargé");
   } catch (e) {
     if (e instanceof HttpError) throw e;
   }
-  if (!veritePy(resultat)) {
+  if (resultat === null) {
     try {
       const r = await client.get(`${base}/props`, { timeout: 5.0 });
-      if (r.statusCode === 200) resultat = r.json();
+      if (r.statusCode === 200) resultat = propertiesOf(r.json());
     } catch {
       resultat = null;
     }
   }
-  if (!veritePy(resultat)) {
+  if (resultat === null) {
     try {
       const r = await client.get(`${base}/v1/models`, { timeout: 5.0 });
       if (r.statusCode === 200) {
-        const modeles = getPy(r.json(), "data", []);
-        for (const m of Array.isArray(modeles) ? modeles : []) {
-          if (getPy(m, "id") === modelId) {
-            resultat = { openai_compat: true, ...(m as Dict) };
-            break;
-          }
-        }
-        if (!veritePy(resultat) && Array.isArray(modeles) && modeles.length > 0)
-          resultat = { openai_compat: true, ...(modeles[0] as Dict) };
+        const modeles = parseModelList(r.json()) ?? [];
+        const entree = modeles.find((m) => m.id === modelId) ?? modeles[0];
+        if (entree !== undefined && estDict(entree.raw)) resultat = { openai_compat: true, ...entree.raw };
       }
     } catch {
-      if (!veritePy(resultat)) resultat = null;
+      resultat = null;
     }
   }
-  if (!veritePy(resultat)) throw new HttpError(404, "Could not retrieve model properties");
+  if (resultat === null) throw new HttpError(404, "Could not retrieve model properties");
   return resultat;
 }
 
@@ -698,6 +716,11 @@ export async function avecReflexionRenvoyee(eng: EngineRef, d: Dict): Promise<Di
 
 // ── Cycle de vie ─────────────────────────────────────────────────────────────
 
+/** The error a load or unload result names: its text, or the engine's error object as JSON. */
+function errorText(error: unknown): string {
+  return typeof error === "string" ? error : (JSON.stringify(error) ?? "?");
+}
+
 async function chargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<Dict> {
   const uid = utilisateur(req);
   const nom = await nomDe(dep, uid);
@@ -722,13 +745,13 @@ async function chargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<
         "WARNING",
       );
     resultat = await loadLlmModel(modelPath);
-    if (veritePy(resultat["ok"])) {
+    if (resultat["ok"] === true) {
       CURRENT_LOADED_MODELS.add(modelPath);
       setLoadedModelCache(modelPath);
       await refreshModelsEverywhere();
       dep.logMetric?.("model_load", 1, { model: modelPath, user: nom });
       [message, niveau] = [`[LLM] Modèle chargé: ${modelPath}`, "INFO"];
-    } else [message, niveau] = [`[LLM] Échec: ${strPy(getPy(resultat, "error", "?"))}`, "ERROR"];
+    } else [message, niveau] = [`[LLM] Échec: ${errorText(resultat["error"])}`, "ERROR"];
   } finally {
     tenu.release();
   }
@@ -755,9 +778,9 @@ async function chargerSurConnecteur(
   }
   invalidateStatuses(eng);
   dep.journal.info(
-    `[LLM] chargement ${modelPath} sur ${eng.key} (par ${nom}) → ${veritePy(resultat["ok"]) ? "ok" : strPy(resultat["error"] ?? null)}`,
+    `[LLM] chargement ${modelPath} sur ${eng.key} (par ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
   );
-  if (veritePy(resultat["ok"]))
+  if (resultat["ok"] === true)
     dep.logMetric?.("model_load", 1, { model: modelPath, user: nom, engine: eng.key });
   return resultat;
 }
@@ -788,7 +811,7 @@ async function dechargerModele(dep: DependancesLlm, req: FastifyRequest): Promis
   if (!(await waitForSlotsIdle(300.0, 2.0)))
     diffuserLog(`[LLM] Timeout attente slots pour ${modelId} — déchargement forcé`, "WARNING");
   const resultat = await unloadLlmModel(modelId);
-  if (veritePy(resultat["ok"])) {
+  if (resultat["ok"] === true) {
     CURRENT_LOADED_MODELS.delete(modelId);
     setLoadedModelCache(null);
     await refreshModelsEverywhere();
@@ -834,9 +857,9 @@ async function dechargerSurConnecteur(
   });
   invalidateStatuses(eng);
   dep.journal.info(
-    `[LLM] déchargement ${modelId} sur ${eng.key} (par ${nom}) → ${veritePy(resultat["ok"]) ? "ok" : strPy(resultat["error"] ?? null)}`,
+    `[LLM] déchargement ${modelId} sur ${eng.key} (par ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
   );
-  if (veritePy(resultat["ok"]))
+  if (resultat["ok"] === true)
     dep.logMetric?.("model_unload", 1, { model: modelId, user: nom, engine: eng.key });
   return resultat;
 }
@@ -950,7 +973,7 @@ const ENTETES_FILE = {
 
 /** Instantané de la charge du serveur intégré (`LLM_SEMAPHORE.get_stats()`). */
 export function instantaneDuProcess(): Dict {
-  return instantaneFile(ordonnanceur().stats(BUILTIN_KEY) as unknown as Dict, Date.now() / 1000);
+  return instantaneFile(ordonnanceur().stats(BUILTIN_KEY), Date.now() / 1000);
 }
 
 async function fluxFile(

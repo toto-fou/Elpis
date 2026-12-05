@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/openai-compat.ts — transport OpenAI-compatible : endpoint, en-têtes, sampling distant validé, payload assaini hors llama.cpp (dialecte étendu de vLLM et SGLang gardé). */
-import {
-  integerFromText,
-  strPy,
-  urlsplit,
-  veritePy,
-  estDict,
-  trimEndChars,
-  warnThrottled,
-} from "@elpis/common";
+import { integerFromText, urlsplit, estDict, trimEndChars, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
@@ -164,7 +156,7 @@ const OPENAI_REASONING_RE = /^(?:[\p{L}\p{N}_.-]+\/)?(?:o\p{Nd}+(?:$|-)|gpt-5(?!
 
 /** o1/o3/o4-mini/gpt-5… (préfixe `openai/` des routeurs toléré) ; `gpt-5-chat-*` n'en est pas un. */
 export function isOpenaiReasoningModel(model: unknown): boolean {
-  return veritePy(model) && OPENAI_REASONING_RE.test(strPy(model).trim());
+  return typeof model === "string" && OPENAI_REASONING_RE.test(model.trim());
 }
 
 /** Retire en place les champs hors standard pour un fournisseur non llama.cpp (vLLM et SGLang gardent leur dialecte étendu) ; `max_completion_tokens` pour les modèles de raisonnement OpenAI. */
@@ -173,7 +165,8 @@ export function sanitizePayload(payload: Dict, target: Pick<CibleTransport, "pro
   const etendus = profilDuType(target.providerType).dialecte.champsEtendus;
   for (const k of Object.keys(payload))
     if (!OPENAI_STD_FIELDS.has(k) && !etendus.has(k)) Reflect.deleteProperty(payload, k);
-  const modele = veritePy(payload["model"]) ? payload["model"] : target.model;
+  const requested = payload["model"];
+  const modele = typeof requested === "string" && requested !== "" ? requested : target.model;
   if (isOpenaiReasoningModel(modele)) {
     if (Object.hasOwn(payload, "max_tokens")) {
       const mt = payload["max_tokens"];

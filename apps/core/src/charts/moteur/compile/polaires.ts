@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/polaires.ts — coordonnées parallèles, radar, barres polaires et tableau (port de _chart/compile_echarts.py). */
-import { versFlottantPy } from "@elpis/common";
 
 import { num } from "../normalise";
 import { cellKey, cellText, lg } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
-import { base, cartesian, label, legend, niceCeil, val } from "./commun";
-import type { Nb, Opt, Serie } from "./commun";
+import { base, cartesian, label, legend, niceCeil } from "./commun";
+import type { Opt, Serie } from "./commun";
 
 export function cParallel(spec: Spec): [Opt, string] {
   const m = spec.ys.length > 0 ? spec.ys : measures(spec.cols);
@@ -47,7 +46,7 @@ export function cParallel(spec: Spec): [Opt, string] {
     const g = group !== null ? cellText(lg(r, group.name)) : "lignes";
     const ligne = m.map((c) => {
       const v = num(lg(r, c.name));
-      return v === null ? null : versFlottantPy(v);
+      return v === null ? null : v;
     });
     const lignes = groups.get(g);
     if (lignes === undefined) groups.set(g, [ligne]);
@@ -83,12 +82,12 @@ export function cRadar(spec: Spec): [Opt, string] {
       name: ent !== null ? label(lg(r, ent.name)) : `#${i + 1}`,
       data: ys.map((c) => {
         const v = num(lg(r, c.name));
-        return v === null ? null : versFlottantPy(v);
+        return v === null ? null : v;
       }),
     }));
     spec.notes.fix("one row per entity: axes = numeric columns");
   } else [axes, series] = cartesian(spec);
-  const valeurs = series.flatMap((s) => s.data.filter((v): v is Nb => v !== null).map(val));
+  const valeurs = series.flatMap((s) => s.data.filter((v): v is number => v !== null));
   const mx = valeurs.length > 0 ? valeurs.reduce((a, b) => (b > a ? b : a)) : 1;
   const top = niceCeil(mx).sortie;
   const o = base(spec);

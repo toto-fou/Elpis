@@ -8,7 +8,6 @@ import type { Dispatcher } from "undici";
 import {
   CancelledError,
   estErreurAnnulation,
-  quotePy,
   bestEffort,
   parseStoredJson,
   trimEndChars,
@@ -425,16 +424,19 @@ export class ErreurEncodage extends Error {
   override name = "UnicodeEncodeError";
 }
 
-/** `urlencode` (`quote_plus`) des paramètres, ajoutés à l'URL comme httpx. */
+/** A query value as a form writes it: percent-encoded UTF-8, a space as `+`. */
+function formValue(text: string): string {
+  return encodeURIComponent(text).replaceAll("%20", "+");
+}
+
+/** Query parameters appended to the URL, each name and value encoded as a form. */
 export function avecParametres(
   url: string,
   params: Readonly<Record<string, string | number>> | undefined,
 ): string {
   if (!params || Object.keys(params).length === 0) return url;
   const requete = Object.entries(params)
-    .map(
-      ([k, v]) => `${quotePy(k, "").replaceAll("%20", "+")}=${quotePy(String(v), "").replaceAll("%20", "+")}`,
-    )
+    .map(([k, v]) => `${formValue(k)}=${formValue(String(v))}`)
     .join("&");
   return url + (url.includes("?") ? "&" : "?") + requete;
 }

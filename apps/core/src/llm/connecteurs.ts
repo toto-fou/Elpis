@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/connecteurs.ts — connecteurs LLM en base (`shared_infra/llm/connectors.py`) : clés rangées dans le coffre et jamais renvoyées, vues publiques, champs de création, port du moteur. */
-import {
-  ErreurPython,
-  getPy,
-  HttpError,
-  intPy,
-  reprPy,
-  strPy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { HttpError, integerFromText, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
@@ -125,16 +116,6 @@ const PUBLIC_COLS = [
   "last_used",
 ] as const;
 const LIMIT_COLS = ["context_window", "max_models", "max_concurrency"] as const;
-
-/** `int(v)` of a request body field; `null` where Python raised TypeError or ValueError. */
-function entierOuNul(v: unknown): number | null {
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) return null;
-    throw e;
-  }
-}
 
 /** A whole number above 0, else `null` (automatic discovery). */
 export function posOrNone(v: unknown): number | null {
@@ -450,9 +431,9 @@ export function portConnecteurs(base: Executeur): PortConnecteurs {
 
 export const MAX_CHAMP = 300;
 
-/** `_clean` : `str(s).strip()[:n]`, `None` = vide. */
-export function nettoyer(s: unknown, n = MAX_CHAMP): string {
-  return safeSlice((s === null || s === undefined ? "" : strPy(s)).trim(), 0, n);
+/** A text field of a body, trimmed and cut to `n` characters; absent or `null` is empty. */
+export function nettoyer(s: string | null | undefined, n = MAX_CHAMP): string {
+  return safeSlice((s ?? "").trim(), 0, n);
 }
 
 /** Presets montrés au navigateur (aucun secret). */
@@ -460,11 +441,27 @@ export function presetsPublics(): Record<string, Preset> {
   return Object.fromEntries(Object.entries(PROVIDER_PRESETS).map(([p, v]) => [p, { ...v }]));
 }
 
+/** The fields of a connector body that set its capacity, as the body contracts give them. */
+type LimitFields = Partial<Record<(typeof LIMIT_COLS)[number], number | string | null>>;
+
+/** The fields of a creation body this reader uses, as the body contracts of accounts and of the console give them. */
+interface CreationFields extends LimitFields {
+  readonly provider_type: string;
+  readonly base_url?: string | null;
+  readonly label?: string | null;
+  readonly default_model?: string | null;
+  readonly models_json?: string | null;
+}
+
 /** `_resolve_create_fields` : type, liste blanche et réservation admin, base_url verrouillée pour un compte. */
-export function champsDeCreation(data: unknown, admin: boolean, autorises: () => readonly string[]): Dict {
-  const ptype = nettoyer(getPy(data, "provider_type"));
+export function champsDeCreation(
+  data: CreationFields,
+  admin: boolean,
+  autorises: () => readonly string[],
+): Dict {
+  const ptype = nettoyer(data.provider_type);
   if (!Object.hasOwn(PROVIDER_PRESETS, ptype))
-    throw new HttpError(400, `provider_type invalide (${reprPy(Object.keys(PROVIDER_PRESETS))})`);
+    throw new HttpError(400, `provider_type invalide (${Object.keys(PROVIDER_PRESETS).join(", ")})`);
   const preset = PROVIDER_PRESETS[ptype] as Preset;
   if (!admin) {
     if (!autorises().includes(ptype))
@@ -472,17 +469,15 @@ export function champsDeCreation(data: unknown, admin: boolean, autorises: () =>
     if (preset.admin_only) throw new HttpError(403, "Connecteur réservé à l'administrateur");
   }
   const baseUrl =
-    !admin && preset.user_base_locked
-      ? preset.base_url
-      : nettoyer(getPy(data, "base_url"), 500) || preset.base_url;
+    !admin && preset.user_base_locked ? preset.base_url : nettoyer(data.base_url, 500) || preset.base_url;
   if (!baseUrl) throw new HttpError(400, "base_url requise (ex. http://llm.example.lan:8000/v1)");
   const out: Dict = {
     provider_type: ptype,
     wire: preset.wire,
     base_url: baseUrl,
-    label: nettoyer(getPy(data, "label")) || preset.label,
-    default_model: nettoyer(getPy(data, "default_model")),
-    models_json: nettoyer(getPy(data, "models_json"), 4000),
+    label: nettoyer(data.label) || preset.label,
+    default_model: nettoyer(data.default_model),
+    models_json: nettoyer(data.models_json, 4000),
   };
   return admin ? { ...out, ...champsDeLimites(data) } : out;
 }
@@ -493,18 +488,18 @@ const BORNES_LIMITES: readonly (readonly [(typeof LIMIT_COLS)[number], number])[
   ["max_concurrency", 256],
 ];
 
-/** `_limit_fields` (administration) : seules les clés présentes ; vide ou 0 = découverte automatique. */
-export function champsDeLimites(data: unknown): Dict {
+/** `_limit_fields`: capacity fields of a console body, only the keys present; empty or 0 means automatic discovery; an integer written as text is read in ASCII digits. */
+export function champsDeLimites(data: LimitFields): Dict {
   const out: Dict = {};
   for (const [k, max] of BORNES_LIMITES) {
-    if (!Object.hasOwn(data as object, k)) continue;
-    const brut = getPy(data, k);
+    const brut = data[k];
+    if (brut === undefined) continue;
     if (brut === null || brut === "") {
       out[k] = null;
       continue;
     }
-    const v = entierOuNul(brut);
-    if (v === null) throw new HttpError(400, `${k} doit être un entier`);
+    const v = typeof brut === "number" ? brut : integerFromText(brut, { unbounded: true });
+    if (v === undefined) throw new HttpError(400, `${k} doit être un entier`);
     if (v < 0 || v > max) throw new HttpError(400, `${k} hors bornes (0-${max})`);
     out[k] = v || null;
   }

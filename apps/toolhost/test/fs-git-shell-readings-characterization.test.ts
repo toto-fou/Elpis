@@ -23,7 +23,7 @@ import type { ExecuteShellArguments } from "../src/mcp/shell/shell-arguments-sch
 
 /** A folder entry as the sandbox agent sends it. */
 const folder = (p: string) =>
-  ({ path: p, kind: "dir", link: false, size: 0, mtime_ns: 0, mode: 0o755, ino: 1, dev: 1 }) as const;
+  ({ path: p, kind: "dir", link: false, size: "0", mtime_ns: "0", mode: 0o755, ino: "1", dev: 1 }) as const;
 
 /** A `/work` whose agent answers from a script: git replies by joined arguments, files by path, every other path a folder. */
 class ScriptedSpace extends Espace {
@@ -41,7 +41,7 @@ class ScriptedSpace extends Espace {
 
   override async stats(rels: Iterable<string>) {
     return [...rels].map((p) =>
-      p in this.files ? { ...folder(p), kind: "file" as const, size: 10 } : folder(p),
+      p in this.files ? { ...folder(p), kind: "file" as const, size: "10" } : folder(p),
     );
   }
 
@@ -54,7 +54,7 @@ class ScriptedSpace extends Espace {
     const f = this.files[rel] ?? new AgentError("not_found", "absent");
     if (f instanceof AgentError) throw f;
     const data = typeof f === "string" ? Buffer.from(f, "utf8") : f;
-    return { data, stat: { size: data.length, mtime_ns: 0, ino: 1, dev: 1, mode: 0o644 } };
+    return { data, stat: { size: String(data.length), mtime_ns: "0", ino: "1", dev: 1, mode: 0o644 } };
   }
 }
 
@@ -520,10 +520,10 @@ describe("fs: a stat entry of the agent as the tools show it", () => {
         path: "a",
         kind: "file",
         link: false,
-        size: 10,
-        mtime_ns: 1_700_000_000_123_456_789n,
+        size: "10",
+        mtime_ns: "1700000000123456789",
         mode: 0o100644,
-        ino: 1,
+        ino: "1",
         dev: 1,
       },
       { type: "file", size: 10, mtime: 1_700_000_000, mode: "0o644" },
@@ -533,16 +533,26 @@ describe("fs: a stat entry of the agent as the tools show it", () => {
         path: "a",
         kind: "file",
         link: false,
-        size: 9_007_199_254_740_993n,
-        mtime_ns: -1,
+        size: "9007199254740993",
+        mtime_ns: "-1",
         mode: 0o4755,
-        ino: 1,
+        ino: "1",
         dev: 1,
       },
       { type: "file", size: 9_007_199_254_740_992, mtime: -1, mode: "0o755" },
     ],
     [
-      { path: "d", kind: "dir", link: true, size: 0, mtime_ns: 0, mode: 0o755, ino: 1, dev: 1, target: "x" },
+      {
+        path: "d",
+        kind: "dir",
+        link: true,
+        size: "0",
+        mtime_ns: "0",
+        mode: 0o755,
+        ino: "1",
+        dev: 1,
+        target: "x",
+      },
       { type: "dir", size: 0, mtime: 0, mode: "0o755" },
     ],
     [
@@ -558,10 +568,10 @@ describe("fs: a stat entry of the agent as the tools show it", () => {
         path: "o",
         kind: "other",
         link: false,
-        size: 0,
-        mtime_ns: 5_000_000_000,
+        size: "0",
+        mtime_ns: "5000000000",
         mode: 0o644,
-        ino: 1,
+        ino: "1",
         dev: 1,
         special: "fifo",
       },

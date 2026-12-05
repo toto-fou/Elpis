@@ -212,10 +212,10 @@ describe("contrôles OOXML et PDF, pages, clés, formats pris en charge, manifes
     for (const c of V.cles) {
       const st = {
         size: c.size,
-        mtimeNs: BigInt(c.mtime_ns),
+        mtimeNs: String(c.mtime_ns),
         mtime: c.mtime,
-        dev: BigInt(c.dev),
-        ino: BigInt(c.ino),
+        dev: Number(c.dev),
+        ino: String(c.ino),
       };
       expect(cacheKey(c.uid, c.rel, st, c.version), c.rel).toBe(c.cle);
       expect(Number(st.mtimeNs) / 1e9).toBe(c.mtime);

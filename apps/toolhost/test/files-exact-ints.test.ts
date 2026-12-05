@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/files-exact-ints.test.ts — the exact integers of the sandbox agent (dates in ns, sizes, inodes) reach the agent unchanged as write and read preconditions, and two versions that differ by one nanosecond are two versions. Scripted agent, no container. */
+/** apps/toolhost/test/files-exact-ints.test.ts — the exact integers of the sandbox agent (dates in ns, sizes, inodes, as decimal text) reach the agent unchanged as write and read preconditions, and two versions that differ by one nanosecond are two versions. Scripted agent, no container. */
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configTest, dossierTemporaire, entetes, hoteTest } from "./aides";
 import type { HoteTest } from "./aides";
 
-const NS = 1764000000123456789n;
-const INO = 9007199254740993n;
+const NS = "1764000000123456789";
+const INO = "9007199254740993";
 
 type Entry = Record<string, unknown>;
 interface Scripted {
@@ -29,7 +29,7 @@ const fileEntry = (over: Entry = {}): Entry => ({
   path: "f.txt",
   kind: "file",
   link: false,
-  size: 5,
+  size: "5",
   mtime_ns: NS,
   mode: 0o644,
   ino: INO,
@@ -53,7 +53,13 @@ function scriptedAgent(s: Scripted): AgentClient {
     },
     write: async (_p: string, _d: Buffer, o: Record<string, unknown> = {}) => {
       s.writes.push(o);
-      return { size: 3, sha256: "0".repeat(64), mtime_ns: NS + 1n, created: false, written: 3 };
+      return {
+        size: "3",
+        sha256: "0".repeat(64),
+        mtime_ns: "1764000000123456790",
+        created: false,
+        written: 3,
+      };
     },
   } as unknown as AgentClient;
 }
@@ -75,12 +81,12 @@ beforeEach(async () => {
   });
   script = {
     stat: [fileEntry()],
-    readStat: { size: 5, mtime_ns: NS, ino: INO, dev: 1, mode: 0o644 },
+    readStat: { size: "5", mtime_ns: NS, ino: INO, dev: 1, mode: 0o644 },
     reads: [],
     writes: [],
     statByPath: {},
     fsops: [],
-    duReply: { ok: true, bytes: 5, entries: 1, complete: true },
+    duReply: { ok: true, bytes: "5", entries: 1, complete: true },
   };
   h = await hoteTest(configTest(), {
     bacFichiers: { racine: async () => path.join(tmp, "work"), agent: async () => scriptedAgent(script) },
@@ -118,7 +124,6 @@ describe("write preconditions", () => {
     expect(r.statusCode).toBe(200);
     expect(script.writes).toHaveLength(1);
     expect(script.writes[0]?.["ifMtimeNs"]).toBe(NS);
-    expect(typeof script.writes[0]?.["ifMtimeNs"]).toBe("bigint");
   });
 
   it("save with the content hash the agent gave sends that hash and no date", async () => {
@@ -149,18 +154,16 @@ describe("read preconditions", () => {
   it("serving a file asks the agent for exactly the size, date and inode it saw", async () => {
     const r = await call("GET", "/api/sandbox/serve/f.txt");
     expect(r.statusCode).toBe(200);
-    expect(script.reads[0]).toMatchObject({ expectSize: 5, expectMtimeNs: NS, expectIno: INO });
-    expect(typeof script.reads[0]?.["expectMtimeNs"]).toBe("bigint");
-    expect(typeof script.reads[0]?.["expectIno"]).toBe("bigint");
+    expect(script.reads[0]).toMatchObject({ expectSize: "5", expectMtimeNs: NS, expectIno: INO });
   });
 
   it("a download is stable only when the version read is the version listed, to the nanosecond", async () => {
     const same = await call("GET", "/api/sandbox/download?path=f.txt");
     expect(same.headers["x-sha256"]).toMatch(/^[0-9a-f]{64}$/u);
     for (const moved of [
-      { ...script.readStat, mtime_ns: NS + 1n },
-      { ...script.readStat, ino: INO + 1n },
-      { ...script.readStat, size: 6 },
+      { ...script.readStat, mtime_ns: "1764000000123456790" },
+      { ...script.readStat, ino: "9007199254740994" },
+      { ...script.readStat, size: "6" },
     ]) {
       script.readStat = moved;
       const r = await call("GET", "/api/sandbox/download?path=f.txt");
@@ -189,7 +192,7 @@ describe("replies of the agent that are not what it sends", () => {
     expect(r.statusCode).toBeGreaterThanOrEqual(500);
     expect(r.statusCode).not.toBe(500);
     expect(script.fsops.map(([op]) => op)).toEqual(["du"]);
-    script.duReply = { ok: true, bytes: 5, entries: 1, complete: true };
+    script.duReply = { ok: true, bytes: "5", entries: 1, complete: true };
     script.fsops = [];
     expect((await call("POST", "/api/sandbox/copy", { src: "a.txt", dst: "b.txt" })).statusCode).toBe(200);
     expect(script.fsops.map(([op]) => op)).toEqual(["du", "copy"]);

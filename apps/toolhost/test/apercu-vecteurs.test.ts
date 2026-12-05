@@ -74,14 +74,14 @@ describe("aperçu : vecteurs du Python", () => {
   });
 
   it("mtime au bit près, ETag, Last-Modified (années 1 à 9999, sinon erreur)", () => {
+    // The agent sends `mtime_ns` and `ino` as decimal text: the recorded integers are given as their digits.
     for (const v of V.versions) {
-      const nom = `${v.mtime_ns}`;
-      expect(reprFlottant(mtimeS(v.mtime_ns)), nom).toBe(v.mtime);
+      const ns = String(v.mtime_ns);
+      expect(reprFlottant(mtimeS(ns)), ns).toBe(v.mtime);
       // A version without an inode is not asserted: the agent always sends the inode of a file it read.
-      if (v.ino !== null) expect(etagAgent(v.taille, v.mtime_ns, v.ino), nom).toBe(v.etag);
-      if (typeof v.last_modified === "string")
-        expect(dateHttp(mtimeS(v.mtime_ns)), nom).toBe(v.last_modified);
-      else expect(() => dateHttp(mtimeS(v.mtime_ns)), nom).toThrow(RangeError);
+      if (v.ino !== null) expect(etagAgent(Number(v.taille), ns, String(v.ino)), ns).toBe(v.etag);
+      if (typeof v.last_modified === "string") expect(dateHttp(mtimeS(ns)), ns).toBe(v.last_modified);
+      else expect(() => dateHttp(mtimeS(ns)), ns).toThrow(RangeError);
     }
   });
 });

@@ -14,12 +14,12 @@ import { configTest, entetes, journalMuet } from "./aides";
 
 /** Agent en mémoire : fichiers `rel → octets`, version (mtime, inode) par fichier, refus `changed` programmables. */
 class AgentMemoire implements AgentLecture {
-  readonly fichiers = new Map<string, { octets: Buffer; ns: bigint; ino: number }>();
+  readonly fichiers = new Map<string, { octets: Buffer; ns: string; ino: string }>();
   readonly dossiers = new Set<string>(["site"]);
   changements = 0;
   lectures = 0;
 
-  ecrire(rel: string, contenu: string | Buffer, ns = 1_700_000_000_123_456_789n, ino = 42): void {
+  ecrire(rel: string, contenu: string | Buffer, ns = "1700000000123456789", ino = "42"): void {
     this.fichiers.set(rel, { octets: Buffer.from(contenu), ns, ino });
   }
 
@@ -31,21 +31,21 @@ class AgentMemoire implements AgentLecture {
           path: p,
           kind: "file",
           link: false,
-          size: f.octets.length,
+          size: String(f.octets.length),
           mtime_ns: f.ns,
           mode: 0o644,
           ino: f.ino,
           dev: 1,
         };
       return this.dossiers.has(p)
-        ? { path: p, kind: "dir", link: false, size: 0, mtime_ns: 0, mode: 0o755, ino: 0, dev: 1 }
+        ? { path: p, kind: "dir", link: false, size: "0", mtime_ns: "0", mode: 0o755, ino: "0", dev: 1 }
         : { path: p, kind: "missing" };
     });
   }
 
   async read(
     p: string,
-    o: { offset?: number; length?: number; maxBytes?: number; expectSize?: number | bigint } = {},
+    o: { offset?: number; length?: number; maxBytes?: number; expectSize?: string } = {},
   ): Promise<AgentRead> {
     this.lectures++;
     if (this.changements > 0) {
@@ -58,7 +58,7 @@ class AgentMemoire implements AgentLecture {
     const fin = o.length === undefined ? f.octets.length : debut + o.length;
     return {
       data: f.octets.subarray(debut, Math.min(fin, debut + (o.maxBytes ?? 64 << 20))),
-      stat: { size: f.octets.length, mtime_ns: f.ns, ino: f.ino, dev: 1, mode: 0o644 },
+      stat: { size: String(f.octets.length), mtime_ns: f.ns, ino: f.ino, dev: 1, mode: 0o644 },
     };
   }
 }
@@ -94,7 +94,7 @@ describe("aperçu des fichiers du bac (pv)", () => {
     expect(r.headers).toMatchObject({
       "content-type": "application/json",
       "content-length": "7",
-      etag: etagAgent(7, 1_700_000_000_123_456_789n, 42),
+      etag: etagAgent(7, "1700000000123456789", "42"),
       "last-modified": "Tue, 14 Nov 2023 22:13:20 GMT",
       "accept-ranges": "bytes",
       "cache-control": "no-cache, must-revalidate",
@@ -105,7 +105,7 @@ describe("aperçu des fichiers du bac (pv)", () => {
   });
 
   it("304 sur If-None-Match, 206 d'une plage, 416 hors du fichier, If-Range périmé : fichier entier", async () => {
-    const etag = etagAgent(7, 1_700_000_000_123_456_789n, 42);
+    const etag = etagAgent(7, "1700000000123456789", "42");
     const n = await app.inject({
       url: pv("data.json"),
       headers: { ...entetes(), "if-none-match": `"x", ${etag}` },

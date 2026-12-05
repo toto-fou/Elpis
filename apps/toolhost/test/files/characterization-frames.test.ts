@@ -141,24 +141,24 @@ const STAT_FILE: Base = [
   ["path", '"a"'],
   ["link", "false"],
   ["kind", '"file"'],
-  ["size", "3"],
-  ["mtime_ns", "1764000000123456789"],
+  ["size", '"3"'],
+  ["mtime_ns", '"1764000000123456789"'],
   ["mode", "420"],
-  ["ino", "9007199254740993"],
+  ["ino", '"9007199254740993"'],
   ["dev", "65"],
 ];
 const READ_STAT: Base = [
-  ["size", "5"],
-  ["mtime_ns", "1764000000123456789"],
-  ["ino", "9007199254740993"],
+  ["size", '"5"'],
+  ["mtime_ns", '"1764000000123456789"'],
+  ["ino", '"9007199254740993"'],
   ["dev", "65"],
   ["mode", "420"],
 ];
 const LIST_ENTRY: Base = [
   ["path", '"a"'],
   ["kind", '"file"'],
-  ["size", "1"],
-  ["mtime_ns", "1764000000123456789"],
+  ["size", '"1"'],
+  ["mtime_ns", '"1764000000123456789"'],
   ["mode", "420"],
 ];
 const LIST_END: Base = [
@@ -185,15 +185,15 @@ const READ_MANY_ITEM: Base = [
   ["b64", '"eA=="'],
 ];
 const WRITE_RESULT: Base = [
-  ["size", "1"],
+  ["size", '"1"'],
   ["sha256", '"ab"'],
-  ["mtime_ns", "1764000000999999999"],
+  ["mtime_ns", '"1764000000999999999"'],
   ["created", "false"],
   ["written", "1"],
 ];
 const FSOP_DU: Base = [
   ["ok", "true"],
-  ["bytes", "3"],
+  ["bytes", '"3"'],
   ["entries", "1"],
   ["complete", "true"],
 ];
@@ -296,8 +296,8 @@ const ARCHIVE_START_BASE: Base = [
 const ARCHIVE_ENTRY: Base = [
   ["entry", '"a.txt"'],
   ["kind", '"file"'],
-  ["size", "3"],
-  ["mtime_ns", "1764000000123456789"],
+  ["size", '"3"'],
+  ["mtime_ns", '"1764000000123456789"'],
   ["mode", "420"],
 ];
 const ARCHIVE_PROGRESS: Base = [
@@ -324,7 +324,7 @@ const ARCHIVE_END: Base = [
 const REFUSAL: Base = [
   ["error", '"changed"'],
   ["message", '"modified"'],
-  ["mtime_ns", "1764000000123456789"],
+  ["mtime_ns", '"1764000000123456789"'],
   ["sha256", '"ab"'],
   ["state", '"exited"'],
   ["limit", '"count"'],
@@ -414,7 +414,7 @@ describe("frames of the sandbox agent", () => {
       {
         label: "stat/missing-error-and-link-entries",
         reply: json(
-          '{"entries":[{"path":"a","kind":"missing"},{"path":"b","kind":"error","error":"denied","message":"m"},{"path":"c","link":true,"kind":"link","target":"t","outside":true},{"path":"d","link":true,"kind":"link","target":"t"},{"path":"e","link":true,"kind":"dir","target":"t","size":0,"mtime_ns":1,"mode":493,"ino":1,"dev":1}]}',
+          '{"entries":[{"path":"a","kind":"missing"},{"path":"b","kind":"error","error":"denied","message":"m"},{"path":"c","link":true,"kind":"link","target":"t","outside":true},{"path":"d","link":true,"kind":"link","target":"t"},{"path":"e","link":true,"kind":"dir","target":"t","size":"0","mtime_ns":"1","mode":493,"ino":"1","dev":1}]}',
         ),
         run: (c) => c.stat(["a", "b", "c", "d", "e"]),
       },
@@ -436,7 +436,7 @@ describe("frames of the sandbox agent", () => {
           route === "/v1/stat" ? json(`{"entries":[${text(STAT_FILE)}]}`) : json(text(WRITE_RESULT)),
         run: async (c) => {
           const [e] = await c.stat(["a"]);
-          const mtime = e !== undefined && "mtime_ns" in e ? e.mtime_ns : 0n;
+          const mtime = e !== undefined && "mtime_ns" in e ? e.mtime_ns : "0";
           const r = await c.write("a", Buffer.from("x"), { ifMtimeNs: mtime });
           return [mtime, last.query, r];
         },
@@ -481,7 +481,7 @@ describe("frames of the sandbox agent", () => {
     cases.push({
       label: "read-header/refusal-changed",
       reply: json(`{"error":"changed","message":"x","stat":${text(READ_STAT)}}`, 412),
-      run: (c) => c.read("a", { expectMtimeNs: 1n }),
+      run: (c) => c.read("a", { expectMtimeNs: "1" }),
     });
     await check("read", cases);
   });
@@ -689,7 +689,7 @@ describe("frames of the sandbox agent", () => {
       {
         label: "refusal/read-changed-with-stat",
         reply: json(`{"error":"changed","message":"x","stat":${text(READ_STAT)}}`, 412),
-        run: (c) => c.read("a", { expectSize: 1 }),
+        run: (c) => c.read("a", { expectSize: "1" }),
       },
     ];
     await check("refusal", cases);
@@ -698,7 +698,7 @@ describe("frames of the sandbox agent", () => {
   it("single-object frames: hello, write, append, fsop, extract, changes begin, jobs start and kill", async () => {
     const calls: [string, Base, (c: AgentClient) => Promise<unknown>][] = [
       ["write", WRITE_RESULT, (c) => c.write("a", Buffer.from("x"), {})],
-      ["append", [["size", "7"]], (c) => c.append("a", Buffer.from("x"), {})],
+      ["append", [["size", '"7"']], (c) => c.append("a", Buffer.from("x"), {})],
       ["fsop-du", FSOP_DU, (c) => c.fsop("du", { path: "a" })],
       [
         "extract",
@@ -748,7 +748,7 @@ describe("frames of the sandbox agent", () => {
       sandboxAppendChunk(c, "a.part", Buffer.from("x"), { truncate: false });
     await check(
       "append",
-      formCases("append-size", [["size", "7"]], "size", (t) => json(t), run),
+      formCases("append-size", [["size", '"7"']], "size", (t) => json(t), run),
     );
   });
 
@@ -771,7 +771,7 @@ describe("frames of the sandbox agent", () => {
       ...formCases("stat-mtime", STAT_FILE, "mtime_ns", (t) => json(`{"entries":[${t}]}`), run),
       ...["-1", "-1000000001", "1764000000123456789", "9007199254740993", "0"].map((v) => ({
         label: `stat-mtime/value/${v}`,
-        reply: json(`{"entries":[${withField(STAT_FILE, "mtime_ns", v)}]}`),
+        reply: json(`{"entries":[${withField(STAT_FILE, "mtime_ns", JSON.stringify(v))}]}`),
         run,
       })),
       {
@@ -793,8 +793,8 @@ describe("frames of the sandbox agent", () => {
     const base: Base = [
       ["path", '"p/.git"'],
       ["kind", '"dir"'],
-      ["size", "0"],
-      ["mtime_ns", "1764000000123456789"],
+      ["size", '"0"'],
+      ["mtime_ns", '"1764000000123456789"'],
       ["mode", "493"],
     ];
     const entry = (path: string, kind: string): string =>
@@ -1041,7 +1041,7 @@ describe("frames of the sandbox agent", () => {
         label: "archive/more-bytes-than-announced",
         reply: stream(
           frame("J", ARCHIVE_START),
-          frame("J", withField(ARCHIVE_ENTRY, "size", "2")),
+          frame("J", withField(ARCHIVE_ENTRY, "size", '"2"')),
           frame("D", "abc"),
         ),
         run: archive,
@@ -1140,14 +1140,18 @@ describe("frames of the sandbox agent", () => {
       ["size-no-limit-over-2^50", "1125899906842625", 0],
       ["size-huge", "9007199254740993", 0],
     ] as const)
-      note(`entry-limit/${label}`, () => checkEntry(read(withField(ARCHIVE_ENTRY, "size", size)), max));
+      note(`entry-limit/${label}`, () =>
+        checkEntry(read(withField(ARCHIVE_ENTRY, "size", JSON.stringify(size))), max),
+      );
     for (const [label, mtime] of [
       ["mtime-2^100", "1267650600228229401496703205376"],
       ["mtime-over-2^100", "1267650600228229401496703205377"],
       ["mtime-neg-2^100", "-1267650600228229401496703205376"],
       ["mtime-neg-over-2^100", "-1267650600228229401496703205377"],
     ] as const)
-      note(`entry-limit/${label}`, () => checkEntry(read(withField(ARCHIVE_ENTRY, "mtime_ns", mtime)), 100));
+      note(`entry-limit/${label}`, () =>
+        checkEntry(read(withField(ARCHIVE_ENTRY, "mtime_ns", JSON.stringify(mtime))), 100),
+      );
     for (const [label, mode] of [
       ["mode-7777", "4095"],
       ["mode-over", "4096"],
@@ -1188,7 +1192,7 @@ describe("frames of the sandbox agent", () => {
     expect(out).toEqual(EXPECTED["direct"]);
   });
 
-  it("JSON object reading: own __proto__ and constructor keys, exact integers", () => {
+  it("JSON object reading: own __proto__ and constructor keys, numbers as JSON.parse reads them", () => {
     const out: Record<string, string> = {};
     for (const t of [
       '{"__proto__":{"done":true}}',
@@ -1238,13 +1242,13 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/path/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/path/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/path/str":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"abc",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"abc",size:"3"}]',
     "stat-entry/path/numstr":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"7",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"7",size:"3"}]',
     "stat-entry/path/truetext":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"true",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"true",size:"3"}]',
     "stat-entry/path/emptystr":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"",size:"3"}]',
     "stat-entry/path/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/path/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/path/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
@@ -1272,9 +1276,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/link/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/link/intfloat": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/link/true":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:true,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:true,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/link/false":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/link/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/link/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/link/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
@@ -1304,23 +1308,19 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/size/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/size/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/numstr":
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"7"}]',
     "stat-entry/size/truetext": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/size/int":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:7}]',
+    "stat-entry/size/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/size/zero":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:0}]',
-    "stat-entry/size/one":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}]',
+    "stat-entry/size/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/size/one": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/size/intfloat":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:7}]',
+    "stat-entry/size/intfloat": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/size/big":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:9007199254740993n}]',
+    "stat-entry/size/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/size/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
@@ -1329,26 +1329,20 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/mtime_ns/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/mtime_ns/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/numstr":
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"7",path:"a",size:"3"}]',
     "stat-entry/mtime_ns/truetext": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/mtime_ns/int":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:7,path:"a",size:3}]',
-    "stat-entry/mtime_ns/neg":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:-3,path:"a",size:3}]',
-    "stat-entry/mtime_ns/zero":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:0,path:"a",size:3}]',
-    "stat-entry/mtime_ns/one":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1,path:"a",size:3}]',
+    "stat-entry/mtime_ns/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/one": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/mtime_ns/intfloat":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:7,path:"a",size:3}]',
+    "stat-entry/mtime_ns/intfloat": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/mtime_ns/big":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:9007199254740993n,path:"a",size:3}]',
-    "stat-entry/mtime_ns/negbig":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:-9007199254740993n,path:"a",size:3}]',
+    "stat-entry/mtime_ns/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/mtime_ns/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mtime_ns/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
@@ -1360,16 +1354,16 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/mode/truetext": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mode/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mode/int":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:7,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:7,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/mode/neg":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:-3,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:-3,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/mode/zero":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:0,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:0,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/mode/one":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:1,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:1,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/mode/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mode/intfloat":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:7,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:7,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/mode/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mode/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/mode/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
@@ -1381,23 +1375,19 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/ino/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/str": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/ino/numstr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/numstr":
+      'ok [{dev:65,ino:"7",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/ino/truetext": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/ino/int":
-      'ok [{dev:65,ino:7,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/ino/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/ino/zero":
-      'ok [{dev:65,ino:0,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
-    "stat-entry/ino/one":
-      'ok [{dev:65,ino:1,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/ino/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
+    "stat-entry/ino/one": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/ino/intfloat":
-      'ok [{dev:65,ino:7,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/ino/intfloat": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/ino/big":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/ino/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/ino/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
@@ -1410,19 +1400,18 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/dev/truetext": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/emptystr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/int":
-      'ok [{dev:7,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:7,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/dev/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/zero":
-      'ok [{dev:0,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:0,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/dev/one":
-      'ok [{dev:1,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:1,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/dev/float": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/intfloat":
-      'ok [{dev:7,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:7,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat-entry/dev/true": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/false": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
-    "stat-entry/dev/big":
-      'ok [{dev:9007199254740993n,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+    "stat-entry/dev/big": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/negbig": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/arr": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/dev/arr1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
@@ -1430,13 +1419,13 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/dev/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/sha256/null": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/sha256/str":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",sha256:"abc",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",sha256:"abc",size:"3"}]',
     "stat-entry/sha256/numstr":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",sha256:"7",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",sha256:"7",size:"3"}]',
     "stat-entry/sha256/truetext":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",sha256:"true",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",sha256:"true",size:"3"}]',
     "stat-entry/sha256/emptystr":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",sha256:"",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",sha256:"",size:"3"}]',
     "stat-entry/sha256/int": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/sha256/neg": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/sha256/zero": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
@@ -1452,22 +1441,22 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-entry/sha256/obj": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-entry/sha256/obj1": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-special/fifo":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3,special:"fifo"}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3",special:"fifo"}]',
     "stat-special/socket":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3,special:"socket"}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3",special:"socket"}]',
     "stat-special/char_device":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3,special:"char_device"}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3",special:"char_device"}]',
     "stat-special/block_device":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3,special:"block_device"}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3",special:"block_device"}]',
     "stat-special/other": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat-special/": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat/elements-not-objects": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",
     "stat/missing-error-and-link-entries":
-      'ok [{kind:"missing",path:"a"},{error:"denied",kind:"error",message:"m",path:"b"},{kind:"link",link:true,outside:true,path:"c",target:"t"},{kind:"link",link:true,path:"d",target:"t"},{dev:1,ino:1,kind:"dir",link:true,mode:493,mtime_ns:1,path:"e",size:0,target:"t"}]',
+      'ok [{kind:"missing",path:"a"},{error:"denied",kind:"error",message:"m",path:"b"},{kind:"link",link:true,outside:true,path:"c",target:"t"},{kind:"link",link:true,path:"d",target:"t"},{dev:1,ino:"1",kind:"dir",link:true,mode:493,mtime_ns:"1",path:"e",size:"0",target:"t"}]',
     "stat/own-__proto__":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat/own-constructor":
-      'ok [{dev:65,ino:9007199254740993n,kind:"file",link:false,mode:420,mtime_ns:1764000000123456789n,path:"a",size:3}]',
+      'ok [{dev:65,ino:"9007199254740993",kind:"file",link:false,mode:420,mtime_ns:"1764000000123456789",path:"a",size:"3"}]',
     "stat/not-an-object/[1]": "AgentError bad_response | objet JSON attendu | 0 | {}",
     'stat/not-an-object/"x"': "AgentError bad_response | objet JSON attendu | 0 | {}",
     "stat/not-an-object/1": "AgentError bad_response | objet JSON attendu | 0 | {}",
@@ -1478,43 +1467,38 @@ const EXPECTED: Record<string, Record<string, string>> = {
   },
   "write-precondition": {
     "write-precondition/exact":
-      'ok [1764000000123456789n,"path=a&max=1&if_mtime_ns=1764000000123456789",{created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:1}]',
+      'ok ["1764000000123456789","path=a&max=1&if_mtime_ns=1764000000123456789",{created:false,mtime_ns:"1764000000999999999",sha256:"ab",size:"1",written:1}]',
   },
   read: {
     "read-header/normal":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/absent": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/empty": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/array": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/scalar": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/null": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/invalid": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/float-ints":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+    "read-header/float-ints": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/nan": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/own-__proto__":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/forms": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/absent": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/null": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/str": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/size/numstr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/size/numstr":
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"7"}}',
     "read-header/size/truetext": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/emptystr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/size/int":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:7}}',
+    "read-header/size/int": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/neg": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/size/zero":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:0}}',
-    "read-header/size/one":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:1}}',
+    "read-header/size/zero": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/size/one": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/float": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/size/intfloat":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:7}}',
+    "read-header/size/intfloat": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/true": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/false": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/size/big":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:9007199254740993n}}',
+    "read-header/size/big": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/negbig": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/arr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/size/arr1": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
@@ -1523,26 +1507,20 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "read-header/mtime_ns/absent": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/null": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/str": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/mtime_ns/numstr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/mtime_ns/numstr":
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"7",size:"5"}}',
     "read-header/mtime_ns/truetext": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/emptystr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/mtime_ns/int":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:7,size:5}}',
-    "read-header/mtime_ns/neg":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:-3,size:5}}',
-    "read-header/mtime_ns/zero":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:0,size:5}}',
-    "read-header/mtime_ns/one":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1,size:5}}',
+    "read-header/mtime_ns/int": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/mtime_ns/neg": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/mtime_ns/zero": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/mtime_ns/one": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/float": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/mtime_ns/intfloat":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:7,size:5}}',
+    "read-header/mtime_ns/intfloat": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/true": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/false": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/mtime_ns/big":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:9007199254740993n,size:5}}',
-    "read-header/mtime_ns/negbig":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:-9007199254740993n,size:5}}',
+    "read-header/mtime_ns/big": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/mtime_ns/negbig": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/arr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/arr1": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mtime_ns/obj": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
@@ -1550,23 +1528,19 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "read-header/ino/absent": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/null": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/str": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/ino/numstr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/ino/numstr":
+      'ok {data:buf("hello"),stat:{dev:65,ino:"7",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/ino/truetext": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/emptystr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/ino/int":
-      'ok {data:buf("hello"),stat:{dev:65,ino:7,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+    "read-header/ino/int": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/neg": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/ino/zero":
-      'ok {data:buf("hello"),stat:{dev:65,ino:0,mode:420,mtime_ns:1764000000123456789n,size:5}}',
-    "read-header/ino/one":
-      'ok {data:buf("hello"),stat:{dev:65,ino:1,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+    "read-header/ino/zero": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
+    "read-header/ino/one": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/float": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/ino/intfloat":
-      'ok {data:buf("hello"),stat:{dev:65,ino:7,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+    "read-header/ino/intfloat": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/true": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/false": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/ino/big":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+    "read-header/ino/big": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/negbig": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/arr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/ino/arr1": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
@@ -1579,19 +1553,18 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "read-header/dev/truetext": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/dev/emptystr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/dev/int":
-      'ok {data:buf("hello"),stat:{dev:7,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:7,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/dev/neg": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/dev/zero":
-      'ok {data:buf("hello"),stat:{dev:0,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:0,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/dev/one":
-      'ok {data:buf("hello"),stat:{dev:1,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:1,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/dev/float": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/dev/intfloat":
-      'ok {data:buf("hello"),stat:{dev:7,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:7,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/dev/true": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/dev/false": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
-    "read-header/dev/big":
-      'ok {data:buf("hello"),stat:{dev:9007199254740993n,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+    "read-header/dev/big": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/dev/negbig": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/dev/arr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/dev/arr1": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
@@ -1604,16 +1577,16 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "read-header/mode/truetext": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mode/emptystr": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mode/int":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:7,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:7,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/mode/neg":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:-3,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:-3,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/mode/zero":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:0,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:0,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/mode/one":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:1,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:1,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/mode/float": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mode/intfloat":
-      'ok {data:buf("hello"),stat:{dev:65,ino:9007199254740993n,mode:7,mtime_ns:1764000000123456789n,size:5}}',
+      'ok {data:buf("hello"),stat:{dev:65,ino:"9007199254740993",mode:7,mtime_ns:"1764000000123456789",size:"5"}}',
     "read-header/mode/true": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mode/false": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mode/big": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
@@ -1623,7 +1596,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "read-header/mode/obj": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/mode/obj1": "AgentError bad_response | \u00e9tat de lecture invalide | 0 | {}",
     "read-header/refusal-changed":
-      "AgentError changed | x | 412 | {stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}",
+      'AgentError changed | x | 412 | {stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
   },
   list: {
     "list-end/done/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1639,7 +1612,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-end/done/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/done/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/done/true":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/done/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/done/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/done/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1660,9 +1633,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-end/truncated/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/truncated/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/truncated/true":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:true}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:true}',
     "list-end/truncated/false":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/truncated/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/truncated/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/truncated/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1676,15 +1649,15 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-end/errors/truetext": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/int":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:7,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:7,truncated:false}',
     "list-end/errors/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/zero":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/errors/one":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:1,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:1,truncated:false}',
     "list-end/errors/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/intfloat":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:7,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:7,truncated:false}',
     "list-end/errors/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/errors/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1700,15 +1673,15 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-end/undecodable/truetext": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/undecodable/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/undecodable/int":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/undecodable/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/undecodable/zero":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/undecodable/one":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/undecodable/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/undecodable/intfloat":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/undecodable/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/undecodable/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/undecodable/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1724,15 +1697,15 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-end/count/truetext": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/int":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/count/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/zero":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/count/one":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/count/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/intfloat":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-end/count/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-end/count/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1744,11 +1717,11 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-entry/path/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/path/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/path/str":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"abc",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"abc",size:"1"}],errors:0,truncated:false}',
     "list-entry/path/numstr":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"7",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"7",size:"1"}],errors:0,truncated:false}',
     "list-entry/path/truetext":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"true",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"true",size:"1"}],errors:0,truncated:false}',
     "list-entry/path/emptystr": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
     "list-entry/path/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/path/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1787,23 +1760,19 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-entry/size/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/size/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/numstr":
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"7"}],errors:0,truncated:false}',
     "list-entry/size/truetext": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/size/int":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:7}],errors:0,truncated:false}',
+    "list-entry/size/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/size/zero":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:0}],errors:0,truncated:false}',
-    "list-entry/size/one":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/size/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/size/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/size/intfloat":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:7}],errors:0,truncated:false}',
+    "list-entry/size/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/size/big":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:9007199254740993n}],errors:0,truncated:false}',
+    "list-entry/size/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/size/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1812,26 +1781,20 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-entry/mtime_ns/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/mtime_ns/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/numstr":
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"7",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-entry/mtime_ns/truetext": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/mtime_ns/int":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:7,path:"a",size:1}],errors:0,truncated:false}',
-    "list-entry/mtime_ns/neg":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:-3,path:"a",size:1}],errors:0,truncated:false}',
-    "list-entry/mtime_ns/zero":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:0,path:"a",size:1}],errors:0,truncated:false}',
-    "list-entry/mtime_ns/one":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/mtime_ns/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/mtime_ns/intfloat":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:7,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/mtime_ns/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "list-entry/mtime_ns/big":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:9007199254740993n,path:"a",size:1}],errors:0,truncated:false}',
-    "list-entry/mtime_ns/negbig":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:-9007199254740993n,path:"a",size:1}],errors:0,truncated:false}',
+    "list-entry/mtime_ns/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "list-entry/mtime_ns/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mtime_ns/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1843,16 +1806,16 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-entry/mode/truetext": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mode/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mode/int":
-      'ok {entries:[{kind:"file",mode:7,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:7,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-entry/mode/neg":
-      'ok {entries:[{kind:"file",mode:-3,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:-3,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-entry/mode/zero":
-      'ok {entries:[{kind:"file",mode:0,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:0,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-entry/mode/one":
-      'ok {entries:[{kind:"file",mode:1,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:1,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-entry/mode/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mode/intfloat":
-      'ok {entries:[{kind:"file",mode:7,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:7,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-entry/mode/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mode/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mode/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1862,7 +1825,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-entry/mode/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/mode/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/special/absent":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list-entry/special/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/special/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/special/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -1883,7 +1846,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-entry/special/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-entry/special/obj1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list-path/a/b":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a/b",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a/b",size:"1"}],errors:0,truncated:false}',
     "list-path//a": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
     "list-path/../a": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
     "list-path/a/../b": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
@@ -1891,9 +1854,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list-path/a/./b": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
     "list-path/": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
     "list-path/a\\u0000b":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a\\\\u0000b",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a\\\\u0000b",size:"1"}],errors:0,truncated:false}',
     "list-path/\u00e9":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"\u00e9",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"\u00e9",size:"1"}],errors:0,truncated:false}',
     "list/under-a-folder": "AgentError bad_response | chemin hors de la liste demand\u00e9e | 0 | {}",
     "list/ticks-and-done-lines": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "list/error-line": "AgentError denied | m | 0 | {}",
@@ -1903,11 +1866,11 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "list/line-not-an-object": "AgentError bad_response | ligne NDJSON invalide | 0 | {}",
     "list/line-not-json": "AgentError bad_response | ligne NDJSON invalide | 0 | {}",
     "list/own-__proto__-entry":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list/own-constructor-entry":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
     "list/end-with-own-__proto__":
-      'ok {entries:[{kind:"file",mode:420,mtime_ns:1764000000123456789n,path:"a",size:1}],errors:0,truncated:false}',
+      'ok {entries:[{kind:"file",mode:420,mtime_ns:"1764000000123456789",path:"a",size:"1"}],errors:0,truncated:false}',
   },
   grep: {
     "grep-end/done/absent": "AgentError bad_response | ligne de recherche invalide | 0 | {}",
@@ -2401,333 +2364,333 @@ const EXPECTED: Record<string, Record<string, string>> = {
   },
   refusal: {
     "refusal/error/absent":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/null":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/str":
-      'AgentError abc | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError abc | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/numstr":
-      'AgentError 7 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError 7 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/truetext":
-      'AgentError true | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError true | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/emptystr":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/int":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/neg":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/zero":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/one":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/float":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/intfloat":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/true":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/false":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/big":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/negbig":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/arr":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/arr1":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/obj":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/error/obj1":
-      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError http_412 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/absent":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/null":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/str":
-      'AgentError changed | abc | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | abc | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/numstr":
-      'AgentError changed | 7 | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | 7 | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/truetext":
-      'AgentError changed | true | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | true | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/emptystr":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/int":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/neg":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/zero":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/one":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/float":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/intfloat":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/true":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/false":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/big":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/negbig":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/arr":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/arr1":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/obj":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/message/obj1":
-      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed |  | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/absent":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/null":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/str":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/numstr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"7",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/truetext":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/emptystr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/int":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:7,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/neg":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:-3,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/zero":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:0,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/one":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/float":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/intfloat":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:7,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/true":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/false":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/big":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:9007199254740993n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/negbig":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:-9007199254740993n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/arr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/arr1":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/obj":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/mtime_ns/obj1":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/absent":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/null":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/str":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"abc",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"abc",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/numstr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"7",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"7",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/truetext":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"true",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"true",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/emptystr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/int":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/neg":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/zero":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/one":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/float":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/intfloat":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/true":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/false":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/big":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/negbig":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/arr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/arr1":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/obj":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/sha256/obj1":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/state/absent":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/null":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/str":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"abc"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"abc"}',
     "refusal/state/numstr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"7"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"7"}',
     "refusal/state/truetext":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"true"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"true"}',
     "refusal/state/emptystr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:""}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:""}',
     "refusal/state/int":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/neg":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/zero":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/one":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/float":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/intfloat":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/true":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/false":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/big":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/negbig":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/arr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/arr1":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/obj":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/state/obj1":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
     "refusal/limit/absent":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/null":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/str":
-      'AgentError changed | modified | 412 | {limit:"abc",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"abc",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/numstr":
-      'AgentError changed | modified | 412 | {limit:"7",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"7",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/truetext":
-      'AgentError changed | modified | 412 | {limit:"true",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"true",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/emptystr":
-      'AgentError changed | modified | 412 | {limit:"",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/int":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/neg":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/zero":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/one":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/float":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/intfloat":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/true":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/false":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/big":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/negbig":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/arr":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/arr1":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/obj":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/limit/obj1":
-      'AgentError changed | modified | 412 | {max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/absent":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/null":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/str":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/numstr":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/truetext":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/emptystr":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/int":
-      'AgentError changed | modified | 412 | {limit:"count",max:7,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:7,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/neg":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/zero":
-      'AgentError changed | modified | 412 | {limit:"count",max:0,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:0,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/one":
-      'AgentError changed | modified | 412 | {limit:"count",max:1,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:1,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/float":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/intfloat":
-      'AgentError changed | modified | 412 | {limit:"count",max:7,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:7,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/true":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/false":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/big":
-      'AgentError changed | modified | 412 | {limit:"count",max:9007199254740993n,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/negbig":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/arr":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/arr1":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/obj":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/max/obj1":
-      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/stat/absent":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/null":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/str":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/numstr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/truetext":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/emptystr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/int":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/neg":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/zero":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/one":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/float":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/intfloat":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/true":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/false":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/big":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/negbig":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/arr":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/arr1":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/obj":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/stat/obj1":
-      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",state:"exited"}',
+      'AgentError changed | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",state:"exited"}',
     "refusal/long-error/xxxx100":
-      'AgentError xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/long-error/__pr9":
-      'AgentError __proto__ | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError __proto__ | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/long-error/\u00e9\u00e9\u00e9\u00e970":
-      'AgentError \u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9 | modified | 412 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError \u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9 | modified | 412 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/long-message/600":
-      'AgentError changed | xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | 409 | {limit:"count",max:10,mtime_ns:1764000000123456789n,sha256:"ab",stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5},state:"exited"}',
+      'AgentError changed | xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx | 409 | {limit:"count",max:10,mtime_ns:"1764000000123456789",sha256:"ab",stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"},state:"exited"}',
     "refusal/body/": "AgentError http_500 |  | 500 | {}",
     "refusal/body/nope": "AgentError http_500 |  | 500 | {}",
     "refusal/body/[1]": "AgentError http_500 |  | 500 | {}",
@@ -2739,27 +2702,27 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "refusal/status-404-no-error": "AgentError http_404 | m | 404 | {}",
     "refusal/job-not-running-data": 'AgentError job_not_running | fini | 409 | {state:"exited"}',
     "refusal/read-changed-with-stat":
-      "AgentError changed | x | 412 | {stat:{dev:65,ino:9007199254740993n,mode:420,mtime_ns:1764000000123456789n,size:5}}",
+      'AgentError changed | x | 412 | {stat:{dev:65,ino:"9007199254740993",mode:420,mtime_ns:"1764000000123456789",size:"5"}}',
   },
   single: {
-    "single/write/complete": 'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:1}',
+    "single/write/complete":
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"ab",size:"1",written:1}',
     "single/write/size/absent": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/null": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/str": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/size/numstr": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "single/write/size/numstr":
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"ab",size:"7",written:1}',
     "single/write/size/truetext": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/emptystr": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/size/int": 'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:7,written:1}',
+    "single/write/size/int": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/neg": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/size/zero": 'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:0,written:1}',
-    "single/write/size/one": 'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:1}',
+    "single/write/size/zero": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "single/write/size/one": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/float": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/size/intfloat":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:7,written:1}',
+    "single/write/size/intfloat": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/true": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/false": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/size/big":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:9007199254740993n,written:1}',
+    "single/write/size/big": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/negbig": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/arr": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/size/arr1": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
@@ -2768,13 +2731,13 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/write/sha256/absent": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/sha256/null": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/sha256/str":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"abc",size:1,written:1}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"abc",size:"1",written:1}',
     "single/write/sha256/numstr":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"7",size:1,written:1}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"7",size:"1",written:1}',
     "single/write/sha256/truetext":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"true",size:1,written:1}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"true",size:"1",written:1}',
     "single/write/sha256/emptystr":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"",size:1,written:1}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"",size:"1",written:1}',
     "single/write/sha256/int": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/sha256/neg": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/sha256/zero": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
@@ -2794,23 +2757,23 @@ const EXPECTED: Record<string, Record<string, string>> = {
       "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/null": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/str": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/mtime_ns/numstr":
-      "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "single/write/mtime_ns/numstr": 'ok {created:false,mtime_ns:"7",sha256:"ab",size:"1",written:1}',
     "single/write/mtime_ns/truetext":
       "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/emptystr":
       "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/mtime_ns/int": 'ok {created:false,mtime_ns:7,sha256:"ab",size:1,written:1}',
-    "single/write/mtime_ns/neg": 'ok {created:false,mtime_ns:-3,sha256:"ab",size:1,written:1}',
-    "single/write/mtime_ns/zero": 'ok {created:false,mtime_ns:0,sha256:"ab",size:1,written:1}',
-    "single/write/mtime_ns/one": 'ok {created:false,mtime_ns:1,sha256:"ab",size:1,written:1}',
+    "single/write/mtime_ns/int": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "single/write/mtime_ns/neg": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "single/write/mtime_ns/zero": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
+    "single/write/mtime_ns/one": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/float": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/mtime_ns/intfloat": 'ok {created:false,mtime_ns:7,sha256:"ab",size:1,written:1}',
+    "single/write/mtime_ns/intfloat":
+      "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/true": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/false": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
-    "single/write/mtime_ns/big": 'ok {created:false,mtime_ns:9007199254740993n,sha256:"ab",size:1,written:1}',
+    "single/write/mtime_ns/big": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/negbig":
-      'ok {created:false,mtime_ns:-9007199254740993n,sha256:"ab",size:1,written:1}',
+      "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/arr": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/arr1": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/mtime_ns/obj": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
@@ -2831,9 +2794,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/write/created/intfloat":
       "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/created/true":
-      'ok {created:true,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:1}',
+      'ok {created:true,mtime_ns:"1764000000999999999",sha256:"ab",size:"1",written:1}',
     "single/write/created/false":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:1}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"ab",size:"1",written:1}',
     "single/write/created/big": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/created/negbig": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/created/arr": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
@@ -2849,15 +2812,15 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/write/written/emptystr":
       "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/written/int":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:7}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"ab",size:"1",written:7}',
     "single/write/written/neg": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/written/zero":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:0}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"ab",size:"1",written:0}',
     "single/write/written/one":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:1}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"ab",size:"1",written:1}',
     "single/write/written/float": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/written/intfloat":
-      'ok {created:false,mtime_ns:1764000000999999999n,sha256:"ab",size:1,written:7}',
+      'ok {created:false,mtime_ns:"1764000000999999999",sha256:"ab",size:"1",written:7}',
     "single/write/written/true": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/written/false": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
     "single/write/written/big": "AgentError bad_response | r\u00e9ponse d'\u00e9criture invalide | 0 | {}",
@@ -2876,22 +2839,22 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/write/junk-7": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "single/write/junk-8": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "single/write/junk-9": "AgentError bad_response | objet JSON attendu | 0 | {}",
-    "single/append/complete": "ok {size:7}",
+    "single/append/complete": 'ok {size:"7"}',
     "single/append/size/absent": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/null": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/str": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
-    "single/append/size/numstr": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
+    "single/append/size/numstr": 'ok {size:"7"}',
     "single/append/size/truetext": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/emptystr": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
-    "single/append/size/int": "ok {size:7}",
+    "single/append/size/int": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/neg": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
-    "single/append/size/zero": "ok {size:0}",
-    "single/append/size/one": "ok {size:1}",
+    "single/append/size/zero": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
+    "single/append/size/one": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/float": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
-    "single/append/size/intfloat": "ok {size:7}",
+    "single/append/size/intfloat": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/true": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/false": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
-    "single/append/size/big": "ok {size:9007199254740993n}",
+    "single/append/size/big": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/negbig": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/arr": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
     "single/append/size/arr1": "AgentError bad_response | r\u00e9ponse d'ajout invalide | 0 | {}",
@@ -2907,7 +2870,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/append/junk-7": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "single/append/junk-8": "AgentError bad_response | objet JSON attendu | 0 | {}",
     "single/append/junk-9": "AgentError bad_response | objet JSON attendu | 0 | {}",
-    "single/fsop-du/complete": "ok {bytes:3,complete:true,entries:1,ok:true}",
+    "single/fsop-du/complete": 'ok {bytes:"3",complete:true,entries:1,ok:true}',
     "single/fsop-du/ok/absent": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/ok/null": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/ok/str": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
@@ -2920,7 +2883,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/fsop-du/ok/one": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/ok/float": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/ok/intfloat": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/ok/true": "ok {bytes:3,complete:true,entries:1,ok:true}",
+    "single/fsop-du/ok/true": 'ok {bytes:"3",complete:true,entries:1,ok:true}',
     "single/fsop-du/ok/false": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/ok/big": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/ok/negbig": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
@@ -2931,28 +2894,28 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/fsop-du/bytes/absent": "ok {complete:true,entries:1,ok:true}",
     "single/fsop-du/bytes/null": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/str": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/bytes/numstr":
-      "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
+    "single/fsop-du/bytes/numstr": 'ok {bytes:"7",complete:true,entries:1,ok:true}',
     "single/fsop-du/bytes/truetext":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/emptystr":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/bytes/int": "ok {bytes:7,complete:true,entries:1,ok:true}",
+    "single/fsop-du/bytes/int": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/neg": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/bytes/zero": "ok {bytes:0,complete:true,entries:1,ok:true}",
-    "single/fsop-du/bytes/one": "ok {bytes:1,complete:true,entries:1,ok:true}",
+    "single/fsop-du/bytes/zero": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
+    "single/fsop-du/bytes/one": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/float": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/bytes/intfloat": "ok {bytes:7,complete:true,entries:1,ok:true}",
+    "single/fsop-du/bytes/intfloat":
+      "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/true": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/false": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/bytes/big": "ok {bytes:9007199254740993n,complete:true,entries:1,ok:true}",
+    "single/fsop-du/bytes/big": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/negbig":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/arr": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/arr1": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/obj": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/bytes/obj1": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/entries/absent": "ok {bytes:3,complete:true,ok:true}",
+    "single/fsop-du/entries/absent": 'ok {bytes:"3",complete:true,ok:true}',
     "single/fsop-du/entries/null":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/entries/str": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
@@ -2962,13 +2925,13 @@ const EXPECTED: Record<string, Record<string, string>> = {
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/entries/emptystr":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/entries/int": "ok {bytes:3,complete:true,entries:7,ok:true}",
+    "single/fsop-du/entries/int": 'ok {bytes:"3",complete:true,entries:7,ok:true}',
     "single/fsop-du/entries/neg": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/entries/zero": "ok {bytes:3,complete:true,entries:0,ok:true}",
-    "single/fsop-du/entries/one": "ok {bytes:3,complete:true,entries:1,ok:true}",
+    "single/fsop-du/entries/zero": 'ok {bytes:"3",complete:true,entries:0,ok:true}',
+    "single/fsop-du/entries/one": 'ok {bytes:"3",complete:true,entries:1,ok:true}',
     "single/fsop-du/entries/float":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/entries/intfloat": "ok {bytes:3,complete:true,entries:7,ok:true}",
+    "single/fsop-du/entries/intfloat": 'ok {bytes:"3",complete:true,entries:7,ok:true}',
     "single/fsop-du/entries/true":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/entries/false":
@@ -2982,7 +2945,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/fsop-du/entries/obj": "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/entries/obj1":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/complete/absent": "ok {bytes:3,entries:1,ok:true}",
+    "single/fsop-du/complete/absent": 'ok {bytes:"3",entries:1,ok:true}',
     "single/fsop-du/complete/null":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/complete/str":
@@ -3005,8 +2968,8 @@ const EXPECTED: Record<string, Record<string, string>> = {
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/complete/intfloat":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
-    "single/fsop-du/complete/true": "ok {bytes:3,complete:true,entries:1,ok:true}",
-    "single/fsop-du/complete/false": "ok {bytes:3,complete:false,entries:1,ok:true}",
+    "single/fsop-du/complete/true": 'ok {bytes:"3",complete:true,entries:1,ok:true}',
+    "single/fsop-du/complete/false": 'ok {bytes:"3",complete:false,entries:1,ok:true}',
     "single/fsop-du/complete/big":
       "AgentError bad_response | r\u00e9ponse d'op\u00e9ration invalide | 0 | {}",
     "single/fsop-du/complete/negbig":
@@ -3097,8 +3060,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok {bytes:7,conflict_paths:["x \u2192 x.1"],conflicts:1,dirs:0,files:1,omitted:0}',
     "single/extract/bytes/true": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
     "single/extract/bytes/false": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
-    "single/extract/bytes/big":
-      'ok {bytes:9007199254740993n,conflict_paths:["x \u2192 x.1"],conflicts:1,dirs:0,files:1,omitted:0}',
+    "single/extract/bytes/big": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
     "single/extract/bytes/negbig": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
     "single/extract/bytes/arr": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
     "single/extract/bytes/arr1": "AgentError bad_response | r\u00e9ponse d'extraction invalide | 0 | {}",
@@ -3444,9 +3406,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "single/jobs-start/started_at/false":
       "AgentError bad_response | r\u00e9ponse de lancement invalide | 0 | {}",
     "single/jobs-start/started_at/big":
-      "AgentError bad_response | r\u00e9ponse de lancement invalide | 0 | {}",
+      'ok {id:"j-0000000a",log:".bg/job-j-0000000a.log",pid:42,started_at:9007199254740992,state:"running",wake_on:["exit"]}',
     "single/jobs-start/started_at/negbig":
-      "AgentError bad_response | r\u00e9ponse de lancement invalide | 0 | {}",
+      'ok {id:"j-0000000a",log:".bg/job-j-0000000a.log",pid:42,started_at:-9007199254740992,state:"running",wake_on:["exit"]}',
     "single/jobs-start/started_at/arr":
       "AgentError bad_response | r\u00e9ponse de lancement invalide | 0 | {}",
     "single/jobs-start/started_at/arr1":
@@ -3730,20 +3692,21 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "append-size/size/absent": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/null": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/str": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
-    "append-size/size/numstr": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/numstr": "ok 7",
     "append-size/size/truetext":
       "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/emptystr":
       "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
-    "append-size/size/int": "ok 7",
+    "append-size/size/int": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/neg": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
-    "append-size/size/zero": "ok 0",
-    "append-size/size/one": "ok 1",
+    "append-size/size/zero": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
+    "append-size/size/one": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/float": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
-    "append-size/size/intfloat": "ok 7",
+    "append-size/size/intfloat":
+      "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/true": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/false": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
-    "append-size/size/big": "ok 9007199254740992",
+    "append-size/size/big": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/negbig": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/arr": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
     "append-size/size/arr1": "HttpError Upload (chunk) : r\u00e9ponse invalide de l'environnement sandbox",
@@ -3816,19 +3779,19 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "stat-mtime/mtime_ns/absent": "ok null",
     "stat-mtime/mtime_ns/null": "ok null",
     "stat-mtime/mtime_ns/str": "ok null",
-    "stat-mtime/mtime_ns/numstr": "ok null",
+    "stat-mtime/mtime_ns/numstr": "ok 7.000000000000001e-9",
     "stat-mtime/mtime_ns/truetext": "ok null",
     "stat-mtime/mtime_ns/emptystr": "ok null",
-    "stat-mtime/mtime_ns/int": "ok 7.000000000000001e-9",
-    "stat-mtime/mtime_ns/neg": "ok -2.9999999151542056e-9",
-    "stat-mtime/mtime_ns/zero": "ok 0",
-    "stat-mtime/mtime_ns/one": "ok 1e-9",
+    "stat-mtime/mtime_ns/int": "ok null",
+    "stat-mtime/mtime_ns/neg": "ok null",
+    "stat-mtime/mtime_ns/zero": "ok null",
+    "stat-mtime/mtime_ns/one": "ok null",
     "stat-mtime/mtime_ns/float": "ok null",
-    "stat-mtime/mtime_ns/intfloat": "ok 7.000000000000001e-9",
+    "stat-mtime/mtime_ns/intfloat": "ok null",
     "stat-mtime/mtime_ns/true": "ok null",
     "stat-mtime/mtime_ns/false": "ok null",
-    "stat-mtime/mtime_ns/big": "ok 9007199.254740993",
-    "stat-mtime/mtime_ns/negbig": "ok -9007199.254740993",
+    "stat-mtime/mtime_ns/big": "ok null",
+    "stat-mtime/mtime_ns/negbig": "ok null",
     "stat-mtime/mtime_ns/arr": "ok null",
     "stat-mtime/mtime_ns/arr1": "ok null",
     "stat-mtime/mtime_ns/obj": "ok null",
@@ -3889,18 +3852,18 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "repos/size/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/size/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/size/numstr": 'ok ["p"]',
     "repos/size/truetext": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/size/int": 'ok ["p"]',
+    "repos/size/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/size/zero": 'ok ["p"]',
-    "repos/size/one": 'ok ["p"]',
+    "repos/size/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/size/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/size/intfloat": 'ok ["p"]',
+    "repos/size/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/size/big": 'ok ["p"]',
+    "repos/size/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/size/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -3909,19 +3872,19 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "repos/mtime_ns/absent": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/null": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/str": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/mtime_ns/numstr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/mtime_ns/numstr": 'ok ["p"]',
     "repos/mtime_ns/truetext": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/emptystr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/mtime_ns/int": 'ok ["p"]',
-    "repos/mtime_ns/neg": 'ok ["p"]',
-    "repos/mtime_ns/zero": 'ok ["p"]',
-    "repos/mtime_ns/one": 'ok ["p"]',
+    "repos/mtime_ns/int": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/mtime_ns/neg": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/mtime_ns/zero": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/mtime_ns/one": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/float": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/mtime_ns/intfloat": 'ok ["p"]',
+    "repos/mtime_ns/intfloat": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/true": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/false": "AgentError bad_response | ligne de liste invalide | 0 | {}",
-    "repos/mtime_ns/big": 'ok ["p"]',
-    "repos/mtime_ns/negbig": 'ok ["p"]',
+    "repos/mtime_ns/big": "AgentError bad_response | ligne de liste invalide | 0 | {}",
+    "repos/mtime_ns/negbig": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/arr": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/arr1": "AgentError bad_response | ligne de liste invalide | 0 | {}",
     "repos/mtime_ns/obj": "AgentError bad_response | ligne de liste invalide | 0 | {}",
@@ -4109,7 +4072,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "git/duration-value/1e3":
       'ok {duration_ms:1000,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/duration-value/-0":
-      'ok {duration_ms:0,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
+      'ok {duration_ms:-0,returncode:0,stderr:"er",stdout:"ou",timed_out:false,truncated:false}',
     "git/duration-value/9007199254740993":
       "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
     "git/duration-value/1e400": "AgentError bad_response | r\u00e9sultat git mal form\u00e9 | 0 | {}",
@@ -4487,8 +4450,10 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:null,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:7,signal:null,started_at:1764000000.5,state:"running",wake_on:["exit"]}]',
     "jobs-card/runtime_s/true": "ok []",
     "jobs-card/runtime_s/false": "ok []",
-    "jobs-card/runtime_s/big": "ok []",
-    "jobs-card/runtime_s/negbig": "ok []",
+    "jobs-card/runtime_s/big":
+      'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:null,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:9007199254740992,signal:null,started_at:1764000000.5,state:"running",wake_on:["exit"]}]',
+    "jobs-card/runtime_s/negbig":
+      'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:null,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:-9007199254740992,signal:null,started_at:1764000000.5,state:"running",wake_on:["exit"]}]',
     "jobs-card/runtime_s/arr": "ok []",
     "jobs-card/runtime_s/arr1": "ok []",
     "jobs-card/runtime_s/obj": "ok []",
@@ -4678,8 +4643,10 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:null,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:1.5,signal:null,started_at:7,state:"running",wake_on:["exit"]}]',
     "jobs-card/started_at/true": "ok []",
     "jobs-card/started_at/false": "ok []",
-    "jobs-card/started_at/big": "ok []",
-    "jobs-card/started_at/negbig": "ok []",
+    "jobs-card/started_at/big":
+      'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:null,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:1.5,signal:null,started_at:9007199254740992,state:"running",wake_on:["exit"]}]',
+    "jobs-card/started_at/negbig":
+      'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:null,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:1.5,signal:null,started_at:-9007199254740992,state:"running",wake_on:["exit"]}]',
     "jobs-card/started_at/arr": "ok []",
     "jobs-card/started_at/arr1": "ok []",
     "jobs-card/started_at/obj": "ok []",
@@ -4705,8 +4672,10 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:7,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:1.5,signal:null,started_at:1764000000.5,state:"running",wake_on:["exit"]}]',
     "jobs-card/ended_at/true": "ok []",
     "jobs-card/ended_at/false": "ok []",
-    "jobs-card/ended_at/big": "ok []",
-    "jobs-card/ended_at/negbig": "ok []",
+    "jobs-card/ended_at/big":
+      'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:9007199254740992,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:1.5,signal:null,started_at:1764000000.5,state:"running",wake_on:["exit"]}]',
+    "jobs-card/ended_at/negbig":
+      'ok [{alive:true,disarmed:[{reason:"r",spec:"s"}],ended_at:-9007199254740992,exit_code:null,fired:[],id:"j-0000000a",last_line:"x",log_bytes:3,log_lines:1,pid:42,runtime_s:1.5,signal:null,started_at:1764000000.5,state:"running",wake_on:["exit"]}]',
     "jobs-card/ended_at/arr": "ok []",
     "jobs-card/ended_at/arr1": "ok []",
     "jobs-card/ended_at/obj": "ok []",
@@ -4790,8 +4759,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok {done:{last_seq:7,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-end/last_seq/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
     "watch-end/last_seq/false": "AgentError bad_response | ligne de veille invalide | 0 | {}",
-    "watch-end/last_seq/big":
-      'ok {done:{last_seq:9007199254740992,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+    "watch-end/last_seq/big": "AgentError bad_response | ligne de veille invalide | 0 | {}",
     "watch-end/last_seq/negbig": "AgentError bad_response | ligne de veille invalide | 0 | {}",
     "watch-end/last_seq/arr": "AgentError bad_response | ligne de veille invalide | 0 | {}",
     "watch-end/last_seq/arr1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
@@ -4915,9 +4883,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/ts/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:false}]}',
     "watch-event/ts/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:9007199254740993n}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:9007199254740992}]}',
     "watch-event/ts/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:-9007199254740993n}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:-9007199254740992}]}',
     "watch-event/ts/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:[]}]}',
     "watch-event/ts/arr1":
@@ -4979,9 +4947,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/spec/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:false,state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/spec/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:9007199254740993n,state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:9007199254740992,state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/spec/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:-9007199254740993n,state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:-9007199254740992,state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/spec/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:[],state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/spec/arr1":
@@ -5043,9 +5011,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/exit_code/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:false,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/exit_code/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:9007199254740993n,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:9007199254740992,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/exit_code/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:-9007199254740993n,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:-9007199254740992,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/exit_code/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:[],job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/exit_code/arr1":
@@ -5083,9 +5051,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/signal/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:false,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/signal/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:9007199254740993n,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:9007199254740992,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/signal/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:-9007199254740993n,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:-9007199254740992,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/signal/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:[],spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/signal/arr1":
@@ -5123,9 +5091,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/duration_s/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:false,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/duration_s/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:9007199254740993n,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:9007199254740992,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/duration_s/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:-9007199254740993n,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:-9007199254740992,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/duration_s/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:[],exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/duration_s/arr1":
@@ -5163,9 +5131,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/line/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:false,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/line/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:9007199254740993n,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:9007199254740992,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/line/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:-9007199254740993n,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:-9007199254740992,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/line/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:[],log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/line/arr1":
@@ -5203,9 +5171,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/context/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:false,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/context/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:9007199254740993n,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:9007199254740992,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/context/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:-9007199254740993n,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:-9007199254740992,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/context/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:[],duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/context/arr1":
@@ -5243,9 +5211,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/tail/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:false,trigger:"exit",ts:1764000001.5}]}',
     "watch-event/tail/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:9007199254740993n,trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:9007199254740992,trigger:"exit",ts:1764000001.5}]}',
     "watch-event/tail/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:-9007199254740993n,trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:-9007199254740992,trigger:"exit",ts:1764000001.5}]}',
     "watch-event/tail/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:[],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/tail/arr1":
@@ -5283,9 +5251,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/log_lines/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:false,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/log_lines/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:9007199254740993n,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:9007199254740992,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/log_lines/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:-9007199254740993n,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:-9007199254740992,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/log_lines/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:[],seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/log_lines/arr1":
@@ -5323,9 +5291,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/log_bytes/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:false,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/log_bytes/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:9007199254740993n,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:9007199254740992,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/log_bytes/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:-9007199254740993n,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:-9007199254740992,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/log_bytes/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:null,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:[],log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/log_bytes/arr1":
@@ -5363,9 +5331,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-event/by/false":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:false,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/by/big":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:9007199254740993n,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:9007199254740992,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/by/negbig":
-      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:-9007199254740993n,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
+      'ok {done:{last_seq:4,reset:false,running:1},events:[{by:-9007199254740992,context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/by/arr":
       'ok {done:{last_seq:4,reset:false,running:1},events:[{by:[],context:null,duration_s:1.5,exit_code:0,job_id:"j-0000000a",line:null,log_bytes:2,log_lines:1,seq:3,signal:null,spec:"exit",state:"exited",still_running:false,tail:["x"],trigger:"exit",ts:1764000001.5}]}',
     "watch-event/by/arr1":
@@ -5410,10 +5378,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "watch-seq/true": "ok {done:{last_seq:4,reset:false,running:1},events:[]}",
     "watch-last-seq/0": "ok {done:{last_seq:0,reset:false,running:1},events:[]}",
     "watch-last-seq/-1": "AgentError bad_response | ligne de veille invalide | 0 | {}",
-    "watch-last-seq/9007199254740993":
-      "ok {done:{last_seq:9007199254740992,reset:false,running:1},events:[]}",
+    "watch-last-seq/9007199254740993": "AgentError bad_response | ligne de veille invalide | 0 | {}",
     "watch-last-seq/123456789012345678901234567890":
-      "ok {done:{last_seq:1.2345678901234568e+29,reset:false,running:1},events:[]}",
+      "AgentError bad_response | ligne de veille invalide | 0 | {}",
     "watch-last-seq/4.0": "ok {done:{last_seq:4,reset:false,running:1},events:[]}",
     "watch-last-seq/4.5": "AgentError bad_response | ligne de veille invalide | 0 | {}",
     "watch-last-seq/true": "AgentError bad_response | ligne de veille invalide | 0 | {}",
@@ -5513,8 +5480,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[],start:{bytes:7,dirs:0,files:1,start:true,truncated:false}}',
     "archive-start/bytes/true": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/bytes/false": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
-    "archive-start/bytes/big":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[],start:{bytes:9007199254740993n,dirs:0,files:1,start:true,truncated:false}}',
+    "archive-start/bytes/big": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/bytes/negbig": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/bytes/arr": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
     "archive-start/bytes/arr1": "AgentError bad_response | d\u00e9but d'archive attendu | 0 | {}",
@@ -5545,11 +5511,11 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "archive-entry/entry/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/entry/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/entry/str":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"abc",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"abc",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/entry/numstr":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"7",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"7",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/entry/truetext":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"true",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"true",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/entry/emptystr": "AgentError bad_response | nom d'entr\u00e9e invalide | 0 | {}",
     "archive-entry/entry/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/entry/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
@@ -5588,20 +5554,19 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "archive-entry/size/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/size/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/numstr":
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"7"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/size/truetext": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/size/int":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:7},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+    "archive-entry/size/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/size/zero": "AgentError bad_response | plus d'octets que la taille annonc\u00e9e | 0 | {}",
-    "archive-entry/size/one": "AgentError bad_response | plus d'octets que la taille annonc\u00e9e | 0 | {}",
+    "archive-entry/size/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/size/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/size/intfloat":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:7},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+    "archive-entry/size/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/size/big": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
+    "archive-entry/size/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/size/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
@@ -5610,26 +5575,20 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "archive-entry/mtime_ns/absent": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/null": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/str": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/mtime_ns/numstr": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/numstr":
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:"7",size:"3"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/mtime_ns/truetext": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/mtime_ns/int":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:7,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
-    "archive-entry/mtime_ns/neg":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:-3,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
-    "archive-entry/mtime_ns/zero":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:0,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
-    "archive-entry/mtime_ns/one":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:1,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+    "archive-entry/mtime_ns/int": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/neg": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/zero": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/one": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/mtime_ns/intfloat":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:7,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+    "archive-entry/mtime_ns/intfloat": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-entry/mtime_ns/big":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:9007199254740993n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
-    "archive-entry/mtime_ns/negbig":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:420,mtime_ns:-9007199254740993n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+    "archive-entry/mtime_ns/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
+    "archive-entry/mtime_ns/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mtime_ns/obj": "AgentError bad_response | trame JSON invalide | 0 | {}",
@@ -5641,15 +5600,15 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "archive-entry/mode/truetext": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mode/emptystr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mode/int":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:7,mtime_ns:1764000000123456789n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:7,mtime_ns:"1764000000123456789",size:"3"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/mode/neg": "AgentError bad_response | valeur d'entr\u00e9e invalide | 0 | {}",
     "archive-entry/mode/zero":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:0,mtime_ns:1764000000123456789n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:0,mtime_ns:"1764000000123456789",size:"3"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/mode/one":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:1,mtime_ns:1764000000123456789n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:1,mtime_ns:"1764000000123456789",size:"3"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/mode/float": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mode/intfloat":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:7,mtime_ns:1764000000123456789n,size:3},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{entry:"a.txt",kind:"file",mode:7,mtime_ns:"1764000000123456789",size:"3"},buf("abc")],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-entry/mode/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mode/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-entry/mode/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
@@ -5745,8 +5704,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{bytes:7,current:"a",dirs:0,files:1,progress:true}],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-progress/bytes/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-progress/bytes/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-progress/bytes/big":
-      'ok {end:{bytes:3,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[{bytes:9007199254740993n,current:"a",dirs:0,files:1,progress:true}],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+    "archive-progress/bytes/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-progress/bytes/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-progress/bytes/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-progress/bytes/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
@@ -5935,8 +5893,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok {end:{bytes:7,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
     "archive-end/bytes/true": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/bytes/false": "AgentError bad_response | trame JSON invalide | 0 | {}",
-    "archive-end/bytes/big":
-      'ok {end:{bytes:9007199254740993n,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false},items:[],start:{bytes:3,dirs:0,files:1,start:true,truncated:false}}',
+    "archive-end/bytes/big": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/bytes/negbig": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/bytes/arr": "AgentError bad_response | trame JSON invalide | 0 | {}",
     "archive-end/bytes/arr1": "AgentError bad_response | trame JSON invalide | 0 | {}",
@@ -6067,9 +6024,9 @@ const EXPECTED: Record<string, Record<string, string>> = {
   direct: {
     "entry/entry/absent": "AgentError bad_response | trame JSON invalide",
     "entry/entry/null": "AgentError bad_response | trame JSON invalide",
-    "entry/entry/str": 'ok {entry:"abc",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
-    "entry/entry/numstr": 'ok {entry:"7",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
-    "entry/entry/truetext": 'ok {entry:"true",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
+    "entry/entry/str": 'ok {entry:"abc",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
+    "entry/entry/numstr": 'ok {entry:"7",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
+    "entry/entry/truetext": 'ok {entry:"true",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
     "entry/entry/emptystr": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry/entry/int": "AgentError bad_response | trame JSON invalide",
     "entry/entry/neg": "AgentError bad_response | trame JSON invalide",
@@ -6108,18 +6065,18 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "entry/size/absent": "AgentError bad_response | trame JSON invalide",
     "entry/size/null": "AgentError bad_response | trame JSON invalide",
     "entry/size/str": "AgentError bad_response | trame JSON invalide",
-    "entry/size/numstr": "AgentError bad_response | trame JSON invalide",
+    "entry/size/numstr": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"7"}',
     "entry/size/truetext": "AgentError bad_response | trame JSON invalide",
     "entry/size/emptystr": "AgentError bad_response | trame JSON invalide",
-    "entry/size/int": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:7}',
+    "entry/size/int": "AgentError bad_response | trame JSON invalide",
     "entry/size/neg": "AgentError bad_response | trame JSON invalide",
-    "entry/size/zero": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:0}',
-    "entry/size/one": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:1}',
+    "entry/size/zero": "AgentError bad_response | trame JSON invalide",
+    "entry/size/one": "AgentError bad_response | trame JSON invalide",
     "entry/size/float": "AgentError bad_response | trame JSON invalide",
-    "entry/size/intfloat": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:7}',
+    "entry/size/intfloat": "AgentError bad_response | trame JSON invalide",
     "entry/size/true": "AgentError bad_response | trame JSON invalide",
     "entry/size/false": "AgentError bad_response | trame JSON invalide",
-    "entry/size/big": "AgentError bad_response | valeur d'entr\u00e9e invalide",
+    "entry/size/big": "AgentError bad_response | trame JSON invalide",
     "entry/size/negbig": "AgentError bad_response | trame JSON invalide",
     "entry/size/arr": "AgentError bad_response | trame JSON invalide",
     "entry/size/arr1": "AgentError bad_response | trame JSON invalide",
@@ -6128,19 +6085,19 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "entry/mtime_ns/absent": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/null": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/str": "AgentError bad_response | trame JSON invalide",
-    "entry/mtime_ns/numstr": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/numstr": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:"7",size:"3"}',
     "entry/mtime_ns/truetext": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/emptystr": "AgentError bad_response | trame JSON invalide",
-    "entry/mtime_ns/int": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:7,size:3}',
-    "entry/mtime_ns/neg": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:-3,size:3}',
-    "entry/mtime_ns/zero": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:0,size:3}',
-    "entry/mtime_ns/one": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1,size:3}',
+    "entry/mtime_ns/int": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/neg": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/zero": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/one": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/float": "AgentError bad_response | trame JSON invalide",
-    "entry/mtime_ns/intfloat": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:7,size:3}',
+    "entry/mtime_ns/intfloat": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/true": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/false": "AgentError bad_response | trame JSON invalide",
-    "entry/mtime_ns/big": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:9007199254740993n,size:3}',
-    "entry/mtime_ns/negbig": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:-9007199254740993n,size:3}',
+    "entry/mtime_ns/big": "AgentError bad_response | trame JSON invalide",
+    "entry/mtime_ns/negbig": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/arr": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/arr1": "AgentError bad_response | trame JSON invalide",
     "entry/mtime_ns/obj": "AgentError bad_response | trame JSON invalide",
@@ -6151,12 +6108,12 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "entry/mode/numstr": "AgentError bad_response | trame JSON invalide",
     "entry/mode/truetext": "AgentError bad_response | trame JSON invalide",
     "entry/mode/emptystr": "AgentError bad_response | trame JSON invalide",
-    "entry/mode/int": 'ok {entry:"a.txt",kind:"file",mode:7,mtime_ns:1764000000123456789n,size:3}',
+    "entry/mode/int": 'ok {entry:"a.txt",kind:"file",mode:7,mtime_ns:"1764000000123456789",size:"3"}',
     "entry/mode/neg": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/mode/zero": 'ok {entry:"a.txt",kind:"file",mode:0,mtime_ns:1764000000123456789n,size:3}',
-    "entry/mode/one": 'ok {entry:"a.txt",kind:"file",mode:1,mtime_ns:1764000000123456789n,size:3}',
+    "entry/mode/zero": 'ok {entry:"a.txt",kind:"file",mode:0,mtime_ns:"1764000000123456789",size:"3"}',
+    "entry/mode/one": 'ok {entry:"a.txt",kind:"file",mode:1,mtime_ns:"1764000000123456789",size:"3"}',
     "entry/mode/float": "AgentError bad_response | trame JSON invalide",
-    "entry/mode/intfloat": 'ok {entry:"a.txt",kind:"file",mode:7,mtime_ns:1764000000123456789n,size:3}',
+    "entry/mode/intfloat": 'ok {entry:"a.txt",kind:"file",mode:7,mtime_ns:"1764000000123456789",size:"3"}',
     "entry/mode/true": "AgentError bad_response | trame JSON invalide",
     "entry/mode/false": "AgentError bad_response | trame JSON invalide",
     "entry/mode/big": "AgentError bad_response | trame JSON invalide",
@@ -6165,43 +6122,44 @@ const EXPECTED: Record<string, Record<string, string>> = {
     "entry/mode/arr1": "AgentError bad_response | trame JSON invalide",
     "entry/mode/obj": "AgentError bad_response | trame JSON invalide",
     "entry/mode/obj1": "AgentError bad_response | trame JSON invalide",
-    "entry-name/a1": 'ok {entry:"a",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
-    "entry-name/a/b3": 'ok {entry:"a/b",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
+    "entry-name/a1": 'ok {entry:"a",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
+    "entry-name/a/b3": 'ok {entry:"a/b",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
     "entry-name//a2": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/../a4": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/a/../b6": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/a//b4": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/0": "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/a\\u0008":
-      'ok {entry:"a\\\\u0000b",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
+      'ok {entry:"a\\\\u0000b",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
     "entry-name/\u00e9\u00e9\u00e9\u00e9\u00e9\u00e92049":
       "AgentError bad_response | nom d'entr\u00e9e invalide",
     "entry-name/\u00e9\u00e9\u00e9\u00e9\u00e9\u00e92048":
-      'ok {entry:"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
-    "entry-kind/dir": 'ok {entry:"a.txt",kind:"dir",mode:420,mtime_ns:1764000000123456789n,size:3}',
+      'ok {entry:"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
+    "entry-kind/dir": 'ok {entry:"a.txt",kind:"dir",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
     "entry-kind/link": "AgentError bad_response | trame JSON invalide",
     "entry-kind/other": "AgentError bad_response | trame JSON invalide",
     "entry-kind/File": "AgentError bad_response | trame JSON invalide",
     "entry-kind/missing": "AgentError bad_response | trame JSON invalide",
     "entry-limit/size-at-limit":
-      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:100}',
+      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"100"}',
     "entry-limit/size-over-limit": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/size-no-limit-2^50":
-      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:1125899906842624}',
+      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"1125899906842624"}',
     "entry-limit/size-no-limit-over-2^50": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/size-huge": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/mtime-2^100":
-      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1267650600228229401496703205376n,size:3}',
+      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:"1267650600228229401496703205376",size:"3"}',
     "entry-limit/mtime-over-2^100": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/mtime-neg-2^100":
-      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:-1267650600228229401496703205376n,size:3}',
+      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:"-1267650600228229401496703205376",size:"3"}',
     "entry-limit/mtime-neg-over-2^100": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry-limit/mode-7777": 'ok {entry:"a.txt",kind:"file",mode:4095,mtime_ns:1764000000123456789n,size:3}',
+    "entry-limit/mode-7777":
+      'ok {entry:"a.txt",kind:"file",mode:4095,mtime_ns:"1764000000123456789",size:"3"}',
     "entry-limit/mode-over": "AgentError bad_response | valeur d'entr\u00e9e invalide",
     "entry-limit/mode-neg": "AgentError bad_response | valeur d'entr\u00e9e invalide",
-    "entry/own-__proto__": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
+    "entry/own-__proto__": 'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
     "entry/extra-keys-dropped":
-      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:1764000000123456789n,size:3}',
+      'ok {entry:"a.txt",kind:"file",mode:420,mtime_ns:"1764000000123456789",size:"3"}',
     "end/done/absent": "AgentError bad_response | trame JSON invalide",
     "end/done/null": "AgentError bad_response | trame JSON invalide",
     "end/done/str": "AgentError bad_response | trame JSON invalide",
@@ -6289,8 +6247,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
       'ok {bytes:7,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
     "end/bytes/true": "AgentError bad_response | trame JSON invalide",
     "end/bytes/false": "AgentError bad_response | trame JSON invalide",
-    "end/bytes/big":
-      'ok {bytes:9007199254740993n,dirs:0,done:true,files:1,omitted:0,skipped:[{error:"changed",path:"p"}],truncated:false}',
+    "end/bytes/big": "AgentError bad_response | trame JSON invalide",
     "end/bytes/negbig": "AgentError bad_response | trame JSON invalide",
     "end/bytes/arr": "AgentError bad_response | trame JSON invalide",
     "end/bytes/arr1": "AgentError bad_response | trame JSON invalide",
@@ -6373,7 +6330,7 @@ const EXPECTED: Record<string, Record<string, string>> = {
     '{"constructor":{"x":1},"toString":2}': "{constructor:{x:1},toString:2} own-proto=false plain=true",
     '{"a":1,"a":2}': "{a:2} own-proto=false plain=true",
     '{"a":9007199254740993,"b":-9007199254740993,"c":9007199254740992,"d":1e21,"e":1.0,"f":-0.0,"g":1E2}':
-      "{a:9007199254740993n,b:-9007199254740993n,c:9007199254740992n,d:1e+21,e:1,f:-0,g:100} own-proto=false plain=true",
+      "{a:9007199254740992,b:-9007199254740992,c:9007199254740992,d:1e+21,e:1,f:-0,g:100} own-proto=false plain=true",
     '{"a":"\\ud800"}': '{a:"\\ud800"} own-proto=false plain=true',
     "[]": "null",
   },

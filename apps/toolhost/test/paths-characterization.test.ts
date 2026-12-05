@@ -76,12 +76,12 @@ describe("toolhost.json path keys: absolute kept as written (empty and `.` parts
   });
 });
 
-describe("dossierPersoDuCompte: the protected store when it exists, else the mirror `<P>/skills`, else the store (also when the store cannot be probed)", () => {
+describe("dossierPersoDuCompte: the protected store when it exists, else the mirror `<P>/skills`, else the store; a store that is a link loop is not there", () => {
   it.each([
     ["alice", "{T}/U/alice"],
     ["bob", "{T}/SB/bob/skills"],
     ["carol", "{T}/U/carol"],
-    ["dave", "{T}/U/dave"],
+    ["dave", "{T}/SB/dave/skills"],
     ["e/v\0e", "{T}/U/eve"],
   ])("%j → %j", (username, expected) => {
     mkdirSync(path.join(T, "U", "alice"), { recursive: true });

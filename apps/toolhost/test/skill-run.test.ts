@@ -213,15 +213,45 @@ describe("skills du compte : magasin, miroir, isolation", () => {
     ]);
   });
 
-  it("a script that is a link loop: the system error, as text; nothing runs", async () => {
+  it("a script that is a link loop is not found; nothing runs", async () => {
     ecrire(path.join(base, "skills", "loop", "SKILL.md"), MD("loop"));
     symlinkSync("run.py", path.join(base, "skills", "loop", "run.py"));
     const journal: unknown[] = [];
-    await expect(
-      skillRunScript(appel("loop", "run.py"), ctxTest({ username: "alice" }), appuis(journal)),
-    ).rejects.toThrow(
-      `ELOOP: too many symbolic links encountered, stat '${path.join(base, "skills", "loop", "run.py")}'`,
+    const r = await skillRunScript(appel("loop", "run.py"), ctxTest({ username: "alice" }), appuis(journal));
+    expect(r).toEqual({
+      ok: false,
+      error: "skill_script_not_found",
+      message: "script not found: run.py",
+      fix: "Use a path from `files` (skill_get) ending in .py/.sh/.js…",
+      next_action: null,
+      retryable: null,
+    });
+    expect(journal).toEqual([]);
+  });
+
+  it("a skill folder that became a link loop after the scan bundles no files; nothing runs", async () => {
+    const skillFolder = path.join(base, "skills", "gone");
+    ecrire(path.join(skillFolder, "SKILL.md"), MD("gone"));
+    ecrire(path.join(skillFolder, "run.py"), "x");
+    const journal: unknown[] = [];
+    const firstRun = await skillRunScript(
+      appel("gone", "run.py"),
+      ctxTest({ username: "alice" }),
+      appuis(journal),
     );
+    expect(firstRun).toMatchObject({ ok: true, name: "gone" });
+    rmSync(skillFolder, { recursive: true });
+    symlinkSync("gone", skillFolder);
+    journal.length = 0;
+    const r = await skillRunScript(appel("gone", "run.py"), ctxTest({ username: "alice" }), appuis(journal));
+    expect(r).toEqual({
+      ok: false,
+      error: "skill_no_files",
+      message: "this skill bundles no executable scripts.",
+      fix: "skill_get(name) renvoie le corps (SKILL.md) du skill.",
+      next_action: null,
+      retryable: null,
+    });
     expect(journal).toEqual([]);
   });
 

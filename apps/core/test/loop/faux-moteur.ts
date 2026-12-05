@@ -41,6 +41,16 @@ export class FauxFlux {
   }
 }
 
+/** A non-stream reply whose body is `text` as written (a long integer literal keeps its digits). */
+export function replyText(statut: number, text: string): ReponseHttp {
+  return new ReponseHttp({
+    statusCode: statut,
+    request: REQUETE,
+    text,
+    headers: { "content-type": "application/json" },
+  });
+}
+
 /** Réponse non streamée (replis) : `json` sérialisé, ou corps vide. */
 export function reponse(statut: number, json?: unknown): ReponseHttp {
   return new ReponseHttp({

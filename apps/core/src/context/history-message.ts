@@ -2,6 +2,7 @@
 /** apps/core/src/context/history-message.ts — readers of the model-facing history over the original objects, which stay what is serialised, pruned, signed and stored; none of them copies. */
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { nestedDeeperThan } from "@elpis/contracts";
 
 /** A history message: the original decoded object, keys the context code never reads included (provider fields, harness `_` keys). */
 export type HistoryMessage = Readonly<Dict>;
@@ -130,6 +131,20 @@ export function callType(tc: unknown): string | null {
 export function callArguments(tc: unknown): string | HistoryMessage | null {
   const args = callFunction(tc)?.["arguments"];
   return typeof args === "string" || estDict(args) ? args : null;
+}
+
+/** Deepest nesting of a call's decoded arguments the loop runs, the arguments object counted: the recursive walkers of the write path (marker restoring, the exact reader and writer) overflow from about 1,700 levels. */
+export const CALL_ARGUMENTS_MAX_DEPTH = 1_000;
+
+/** Whether decoded arguments nest deeper than `CALL_ARGUMENTS_MAX_DEPTH`. */
+export function argumentsTooDeep(args: unknown): boolean {
+  return nestedDeeperThan(args, CALL_ARGUMENTS_MAX_DEPTH);
+}
+
+/** The first top-level key of arguments nested too deep whose value is; `null` when the arguments are no object. */
+export function tooDeepArgument(args: unknown): string | null {
+  if (!estDict(args)) return null;
+  return Object.keys(args).find((k) => nestedDeeperThan(args[k], CALL_ARGUMENTS_MAX_DEPTH - 1)) ?? null;
 }
 
 /** Reasoning an assistant message gives back to the engine, when it is non-empty text. */

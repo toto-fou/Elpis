@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/long-integers-characterization.test.ts — an integer beyond 2^53 in a tool call of the core loop: what the tool, the events, the metrics, the history and the engine request get. */
+/** apps/core/test/loop/long-integers-characterization.test.ts — an integer beyond 2^53, or arguments nested deeper than the loop runs, in a tool call of the core loop: what the tool, the events, the metrics, the history and the engine request get. */
 import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
@@ -32,6 +32,10 @@ import { preview } from "../../src/tools/builtin/task/evenements";
 import { ligneNdjson } from "../../src/turn/ndjson";
 
 const LONG = "12345678901234567890";
+/** The refusal of arguments holding an integer of more than 4,300 digits, when the argument is not known. */
+const TOO_LONG =
+  "the arguments of 'echo' hold an integer of more than 4,300 digits, which cannot be read exactly — " +
+  "tool NOT executed; resend them with shorter numbers";
 
 function contexte(champs: Partial<ChampsRun> = {}): RunContext {
   return new RunContext({
@@ -116,7 +120,7 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
     expect((r.history[0]?.["tool_calls"] as Dict[])[0]).toMatchObject({ function: { arguments: text } });
   });
 
-  // Changed (F4.2b): refused with a correction (it ran with Infinity).
+  // Changed (F4.2b): refused with a correction (it ran with Infinity); F4-C1: the correction in correct English, naming what holds the integer.
   it("native call: an integer of 4,301 digits cannot be read exactly, the tool does not run", async () => {
     const r = await batch((ctx, rec, wm) =>
       openNativeRound(ctx, rec, wm, {
@@ -128,10 +132,7 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
       }),
     );
     expect(r.received).toEqual([]);
-    expect(r.refusals).toEqual([
-      "the JSON arguments for 'echo' holds an integer of more than 4,300 digits, or nested too deeply to be read " +
-        "exactly — tool NOT executed; resend it with shorter numbers or less nesting",
-    ]);
+    expect(r.refusals).toEqual([TOO_LONG]);
   });
 
   // Changed (F4.2b): the tool gets a bigint (it was a raw JSON value).
@@ -152,7 +153,7 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
     });
   });
 
-  // Changed (F4.2b): refused with the same correction as the native channel (the tool got a raw JSON value).
+  // Changed (F4.2b): refused with the same correction as the native channel (the tool got a raw JSON value); F4-C1: its new wording.
   it("call written as text: an integer of 4,301 digits cannot be read exactly, the tool does not run", async () => {
     const r = await batch((ctx, rec, wm) =>
       openTextRound(ctx, rec, wm, {
@@ -163,13 +164,10 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
       }),
     );
     expect(r.received).toEqual([]);
-    expect(r.refusals).toEqual([
-      "the JSON arguments for 'echo' holds an integer of more than 4,300 digits, or nested too deeply to be read " +
-        "exactly — tool NOT executed; resend it with shorter numbers or less nesting",
-    ]);
+    expect(r.refusals).toEqual([TOO_LONG]);
   });
 
-  // Changed (F4.2c): refused with the native channel's correction, no warning (it was read plainly with a warning, and recovering it from the reasoning threw a RangeError).
+  // Changed (F4.2c): refused with the native channel's correction, no warning (it was read plainly with a warning, and recovering it from the reasoning threw a RangeError); F4-C1: the correction says the nesting is too deep (it named a long integer or the nesting).
   it("call written as text, nested too deeply for an exact reading: refused like on the native channel", async () => {
     const block = `{"name": "echo", "arguments": {"n": ${"[".repeat(10_000)}${LONG}${"]".repeat(10_000)}}}`;
     const text = `<tool_call>${block}</tool_call>`;
@@ -202,8 +200,8 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
       installerCrochetJournal(null);
     }
     const refusal =
-      "the JSON arguments for 'echo' holds an integer of more than 4,300 digits, or nested too deeply to be read " +
-      "exactly — tool NOT executed; resend it with shorter numbers or less nesting";
+      "the arguments of 'echo' are nested more than 1,000 levels deep — tool NOT executed; resend them with " +
+      "less nesting";
     expect(warnings.filter((w) => w.includes("nested"))).toEqual([]);
     expect([r.received, r.refusals]).toEqual([[], [refusal]]);
     expect((r.history[0]?.["tool_calls"] as Dict[])[0]).toMatchObject({ function: { arguments: "{}" } });
@@ -213,28 +211,44 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
     expect([native.received, native.refusals]).toEqual([[], [refusal]]);
   });
 
-  // Changed (F4.2c): the parser marks such arguments itself; refused as before, and a call made native (recovered from the reasoning, or read without tools) carries the JSON the integer was in.
+  // Changed (F4.2c): the parser marks such arguments itself; refused as before, and a call made native (recovered from the reasoning, or read without tools) carries the JSON the integer was in; F4-C1: the correction of a GLM value names its argument.
   it("call written as text in each form, holding an integer of 4,301 digits: refused, made native with the JSON it was in", async () => {
     const huge = "9".repeat(4301);
-    const forms: [string, string][] = [
+    const forms: [string, string, string][] = [
       [
         `<tool_call>{"name": "echo", "arguments": {"n": ${huge}}}</tool_call>`,
         `{"name": "echo", "arguments": {"n": ${huge}}}`,
+        TOO_LONG,
       ],
-      [`<tool_call>{"name": "echo", "arguments": "{\\"n\\": ${huge}}"}</tool_call>`, `{"n": ${huge}}`],
-      [`<tool_call>echo <arg_key>n</arg_key><arg_value>${huge}</arg_value></tool_call>`, huge],
-      [`{"name": "echo", "arguments": {"n": ${huge}}}`, `{"name": "echo", "arguments": {"n": ${huge}}}`],
-      [`{"name": "echo", "parameters": "{\\"n\\": ${huge}}"}`, `{"n": ${huge}}`],
+      [
+        `<tool_call>{"name": "echo", "arguments": "{\\"n\\": ${huge}}"}</tool_call>`,
+        `{"n": ${huge}}`,
+        TOO_LONG,
+      ],
+      [
+        `<tool_call>echo <arg_key>n</arg_key><arg_value>${huge}</arg_value></tool_call>`,
+        huge,
+        "argument 'n' of 'echo' holds an integer of more than 4,300 digits, which cannot be read exactly — " +
+          "tool NOT executed; resend it with shorter numbers",
+      ],
+      [
+        `{"name": "echo", "arguments": {"n": ${huge}}}`,
+        `{"name": "echo", "arguments": {"n": ${huge}}}`,
+        TOO_LONG,
+      ],
+      [`{"name": "echo", "parameters": "{\\"n\\": ${huge}}"}`, `{"n": ${huge}}`, TOO_LONG],
       [
         `{"tool_call": {"name": "echo", "arguments": {"n": ${huge}}}}`,
         `{"tool_call": {"name": "echo", "arguments": {"n": ${huge}}}}`,
+        TOO_LONG,
       ],
-      [`[{"name": "echo", "arguments": {"n": ${huge}}}]`, `[{"name": "echo", "arguments": {"n": ${huge}}}]`],
+      [
+        `[{"name": "echo", "arguments": {"n": ${huge}}}]`,
+        `[{"name": "echo", "arguments": {"n": ${huge}}}]`,
+        TOO_LONG,
+      ],
     ];
-    const refusal =
-      "the JSON arguments for 'echo' holds an integer of more than 4,300 digits, or nested too deeply to be read " +
-      "exactly — tool NOT executed; resend it with shorter numbers or less nesting";
-    for (const [text, json] of forms) {
+    for (const [text, json, refusal] of forms) {
       const r = await batch((ctx, rec, wm) =>
         openTextRound(ctx, rec, wm, {
           rawText: text,
@@ -285,5 +299,123 @@ describe("an integer beyond 2^53 in a call of the core loop", () => {
     expect(bytes()).toContain(`"input":{"n":${LONG}}`);
     expect(bytes()).toBe(bytes());
     expect(corpsJsonSortant({ n: 1n }).toString("utf8")).toBe('{"n":1}');
+  });
+});
+
+describe("arguments nested deeper than the loop runs (1,000 levels, the arguments object included)", () => {
+  /** Arguments whose `n` holds `levels` nested arrays around `leaf`: `levels + 1` levels in all. */
+  const nestedArgs = (levels: number, leaf = "1"): string =>
+    `{"n": ${"[".repeat(levels)}${leaf}${"]".repeat(levels)}, "m": 2}`;
+  const refusal =
+    "argument 'n' of 'echo' is nested more than 1,000 levels deep — tool NOT executed; resend it with less nesting";
+  const native = (args: unknown): ReturnType<typeof batch> =>
+    batch((ctx, rec, wm) =>
+      openNativeRound(ctx, rec, wm, {
+        live: new LiveText(null),
+        msg: {},
+        toolCalls: [{ id: "c1", function: { name: "echo", arguments: args } }],
+        iterClean: "",
+        iteration: 0,
+      }),
+    );
+  const text = (args: unknown): ReturnType<typeof batch> =>
+    batch((ctx, rec, wm) =>
+      openTextRound(ctx, rec, wm, { rawText: "", calls: [["echo", args]], finish: "stop", iteration: 0 }),
+    );
+  /** The arguments text of the call the round keeps in the history. */
+  const keptArguments = (r: Awaited<ReturnType<typeof batch>>): unknown =>
+    ((r.history[0]?.["tool_calls"] as Dict[])[0]?.["function"] as Dict)["arguments"];
+  /** The stream line of a call that keeps no arguments. */
+  const emptyCallEvent = (id: string): string =>
+    `{"type":"tool_call","name":"echo","args":{},"call_id":"${id}"}\n`;
+
+  it("native call: 1,000 levels run; 1,001 are refused naming the argument, the history and the events keep no arguments", async () => {
+    const ok = await native(nestedArgs(999));
+    expect([ok.received.length, ok.refusals, keptArguments(ok)]).toEqual([1, [null], nestedArgs(999)]);
+    for (const args of [nestedArgs(1000), nestedArgs(1000, LONG), JSON.parse(nestedArgs(5000)) as unknown]) {
+      const r = await native(args);
+      const label = typeof args === "string" ? args.slice(-30) : "object";
+      expect([r.received, r.refusals, keptArguments(r), r.lines[0]], label).toEqual([
+        [],
+        [refusal],
+        "{}",
+        emptyCallEvent("c1"),
+      ]);
+    }
+  });
+
+  it("native call nested deeper than the exact reader can go: refused without naming an argument", async () => {
+    const r = await native(nestedArgs(10_000, LONG));
+    expect([r.received, r.refusals, keptArguments(r)]).toEqual([
+      [],
+      [
+        "the arguments of 'echo' are nested more than 1,000 levels deep — tool NOT executed; resend them with " +
+          "less nesting",
+      ],
+      "{}",
+    ]);
+  });
+
+  it("call written as text, in each form: the same bound and refusal, the history keeps no arguments", async () => {
+    const argsOf = (calls: ReturnType<typeof extractToolCalls>): unknown => calls?.[0]?.[1];
+    const glm = (levels: number): string =>
+      `<tool_call>echo <arg_key>n</arg_key><arg_value>${"[".repeat(levels)}1${"]".repeat(levels)}</arg_value></tool_call>`;
+    const forms = (levels: number): unknown[] => [
+      nestedArgs(levels),
+      argsOf(extractToolCalls(`<tool_call>{"name": "echo", "arguments": ${nestedArgs(levels)}}</tool_call>`)),
+      argsOf(extractToolCalls(`{"name": "echo", "arguments": ${nestedArgs(levels, LONG)}}`)),
+      argsOf(extractToolCalls(glm(levels))),
+    ];
+    for (const [i, args] of forms(999).entries()) {
+      const r = await text(args);
+      expect([r.received.length, r.refusals], String(i)).toEqual([1, [null]]);
+    }
+    for (const [i, args] of forms(1000).entries()) {
+      const r = await text(args);
+      expect([r.received, r.refusals, keptArguments(r), r.lines[0]], String(i)).toEqual([
+        [],
+        [refusal],
+        "{}",
+        emptyCallEvent("legacy_0_0"),
+      ]);
+    }
+  });
+
+  it("a call made native from the reasoning carries its own arguments and is refused the same way", async () => {
+    const toolCalls = recoverToolCallsFromReasoning(
+      `<tool_call>{"name": "echo", "arguments": ${nestedArgs(1000)}}</tool_call>`,
+    );
+    const r = await batch((ctx, rec, wm) =>
+      openNativeRound(ctx, rec, wm, {
+        live: new LiveText(null),
+        msg: {},
+        toolCalls,
+        iterClean: "",
+        iteration: 0,
+      }),
+    );
+    expect([r.received, r.refusals]).toEqual([[], [refusal]]);
+  });
+
+  // Changed (F4-C1): written as JSON.stringify writes it (the replacer of the exact writer overflowed from about 2,300 levels; a long integer made the input `{"_raw": …}`).
+  it("a stored call nested 3,000 levels: the request for an Anthropic engine is built with the call as JSON.parse reads it, the stream writes it", () => {
+    for (const leaf of ["1", LONG]) {
+      const args = nestedArgs(3000, leaf);
+      const history: Dict[] = [
+        { role: "user", content: "x" },
+        {
+          role: "assistant",
+          content: null,
+          tool_calls: [{ id: "t1", type: "function", function: { name: "echo", arguments: args } }],
+        },
+        { role: "tool", tool_call_id: "t1", content: "{}" },
+      ];
+      const plain: unknown = JSON.parse(args);
+      const body = corpsJsonSortant(toAnthropicMessages(history, { withTools: true })[1]).toString("utf8");
+      expect(body.includes(`"input":${JSON.stringify(plain)}`), leaf).toBe(true);
+      expect(ligneNdjson({ type: "history", args: plain }), leaf).toBe(
+        `${JSON.stringify({ type: "history", args: plain })}\n`,
+      );
+    }
   });
 });

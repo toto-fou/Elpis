@@ -22,7 +22,7 @@ import { SseStreamResult } from "../../src/llm/providers/llamacpp";
 import { continueFinalCache } from "../../src/llm/parametres";
 import { installerDisjoncteur } from "../../src/llm/ports";
 import { KIND_CONTEXT_OVERFLOW, LLMFailure } from "../../src/llm/reprises";
-import { data, FauxClient, FauxFlux, reponse } from "./faux-moteur";
+import { data, FauxClient, FauxFlux, replyText, reponse } from "./faux-moteur";
 import type {
   chatCompletionsUrl as chatCompletionsUrlReel,
   endpoint as endpointReel,
@@ -329,11 +329,50 @@ describe("tool calls of a non-stream fallback reply", () => {
       ],
     });
 
+  const withObjectArguments = (args: string): ReturnType<typeof replyText> =>
+    replyText(
+      200,
+      `{"choices":[{"finish_reason":"tool_calls","message":{"content":null,"tool_calls":` +
+        `[{"id":"c1","type":"function","function":{"name":"a","arguments":${args}}}]}}]}`,
+    );
+
   it("a text id passes unchanged", async () => {
     installer(new FauxClient([new FauxFlux([], { statut: 500 })], [withCall("n1")]));
     const out = await llamaChatWithToolsStream(Q, [outil("a")]);
     const message = (out["choices"] as Dict[])[0]!["message"] as Dict;
     expect((message["tool_calls"] as Dict[])[0]!["id"]).toBe("n1");
+  });
+
+  // Changed (F4-C1): arguments sent as an object reach the loop as their JSON text, a long integer with its digits (they stayed an object, the integer rounded).
+  it("object-form arguments: their JSON text, with the digits of a long integer", async () => {
+    const argumentsOf = async (args: string): Promise<unknown> => {
+      installer(new FauxClient([new FauxFlux([], { statut: 500 })], [withObjectArguments(args)]));
+      const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+      const message = (out["choices"] as Dict[])[0]!["message"] as Dict;
+      return ((message["tool_calls"] as Dict[])[0]!["function"] as Dict)["arguments"];
+    };
+    expect(await argumentsOf('{"id": 12345678901234567890}')).toBe('{"id":12345678901234567890}');
+    expect(await argumentsOf('"{\\"id\\": 12345678901234567890}"')).toBe('{"id": 12345678901234567890}');
+    expect(await argumentsOf("{}")).toBe("{}");
+    expect(typeof (await argumentsOf(`{"n": ${"[".repeat(1000)}1${"]".repeat(1000)}}`))).toBe("object");
+  });
+
+  // Changed (F4-C1): the step fails as the stream line fails (the call came with the integer rounded).
+  it("object-form arguments with an integer of more than 4,300 digits: the step fails and the next one answers", async () => {
+    installer(
+      new FauxClient(
+        [new FauxFlux([], { statut: 500 })],
+        [
+          withObjectArguments(`{"id": ${"9".repeat(4301)}}`),
+          reponse(200, { choices: [{ finish_reason: "stop", message: { content: "texte" } }] }),
+        ],
+      ),
+    );
+    const out = await F.llamaChatWithToolsStream(Q, [outil("a")]);
+    expect((out["choices"] as Dict[])[0]).toEqual({
+      finish_reason: "stop",
+      message: { role: "assistant", content: "texte" },
+    });
   });
 
   it("an integer id is refused like the stream refuses it: the step fails and the next one answers", async () => {

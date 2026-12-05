@@ -12,6 +12,7 @@ import type { Bilan } from "../../src/tools/builtin/task/bilan";
 import { rendreTache } from "../../src/tools/builtin/task/bilan";
 import { cheminEnregistrement, get, put } from "../../src/tools/builtin/task/magasin-reprise";
 import { executerOutilMcp, pickToolPayload, toolTimeoutJson } from "../../src/tools/mcp/clients";
+import type { ConfigMcp, PoolMcp } from "@elpis/mcp";
 
 const texte = (text: string): Parameters<typeof pickToolPayload>[0] => ({
   content: [{ type: "text", text }],
@@ -38,6 +39,42 @@ describe("MCP text result read as JSON", () => {
     });
     expect(pickToolPayload(texte('{"z": NaN}'))).toBe('{"z": NaN}');
     expect(pickToolPayload(texte("{"))).toBe("{");
+  });
+});
+
+describe("MCP result handed to the model", () => {
+  const map = new Map<string, ConfigMcp>([["t", { type: "http", name: "s", url: "http://127.0.0.1:1/mcp" }]]);
+  /** The text the model reads for a call whose result is `res`. */
+  const run = (res: unknown): Promise<string> =>
+    executerOutilMcp(
+      map,
+      "t",
+      {},
+      {
+        timeoutS: 1,
+        pool: { callTool: () => Promise.resolve(res) } as unknown as PoolMcp,
+      },
+    );
+
+  // Changed (F4-C1): the digits as the tool wrote them (the model read the nearest double).
+  it("an integer beyond 2^53 keeps its digits, in a result and in an error", async () => {
+    expect(await run(texte('{"id": 1234567890123456789, "f": 1.0}'))).toBe(
+      '{"id":1234567890123456789,"f":1}',
+    );
+    expect(
+      await run({
+        content: [{ type: "text", text: '{"error": "x", "id": 1234567890123456789}' }],
+        isError: true,
+      }),
+    ).toBe('{"error":"x","id":1234567890123456789,"ok":false}');
+  });
+
+  it("an integer that cannot be read exactly: the text as the tool wrote it, as for text that is not JSON", async () => {
+    const text = `{"id": ${"9".repeat(4301)}}`;
+    expect(await run(texte(text))).toBe(JSON.stringify(text));
+    expect(await run({ content: [{ type: "text", text }], isError: true })).toBe(
+      JSON.stringify({ ok: false, error: text.slice(0, 2000) }),
+    );
   });
 });
 

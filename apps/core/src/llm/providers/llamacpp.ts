@@ -10,7 +10,13 @@ import {
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
-import { isEmptyContent, messageText, reasoningContent, roleOf } from "../../context/history-message";
+import {
+  argumentsTooDeep,
+  isEmptyContent,
+  messageText,
+  reasoningContent,
+  roleOf,
+} from "../../context/history-message";
 import { journal } from "../../journal";
 import { CancelledError } from "../client-http";
 import {
@@ -201,12 +207,13 @@ export function sseError(event: unknown): ProviderError {
   });
 }
 
-/** Accumulateur d'un appel d'outil en cours de flux ; `idMoteur` : id annoncé par le moteur (`null` s'il n'en a pas donné). */
+/** A tool call being streamed; `idMoteur`: the id the engine announced (`null` when it gave none); `tooDeep`: arguments sent as an object nested deeper than the loop runs, handed over as decoded. */
 interface AppelEnCours {
   id: string;
   idMoteur: string | null;
   type: "function";
   function: { name: string; arguments_parts: string[] };
+  tooDeep: Readonly<Dict> | null;
 }
 
 /** Sortie brute de `consumeLlamaSse`, remplie en place (l'appelant voit le partiel même si le flux lève). */
@@ -245,7 +252,7 @@ export class SseStreamResult {
     return [...this.toolCallsAcc.values()].map((acc) => ({
       id: acc.id,
       type: "function",
-      function: { name: acc.function.name, arguments: acc.function.arguments_parts.join("") },
+      function: { name: acc.function.name, arguments: acc.tooDeep ?? acc.function.arguments_parts.join("") },
     }));
   }
 
@@ -269,6 +276,7 @@ export class SseStreamResult {
       idMoteur: idMoteur || null,
       type: "function",
       function: { name: "", arguments_parts: [] },
+      tooDeep: null,
     };
     this.toolCallsAcc.set(neuf, appel);
     this.slotParIndex.set(index, neuf);
@@ -357,7 +365,7 @@ function argumentsText(args: string | Readonly<Dict> | null | undefined): string
   return stringifyExactInts(args);
 }
 
-/** One tool call fragment into its call (state machine of `appelPour`), shown as it arrives. */
+/** One tool call fragment into its call (state machine of `appelPour`), shown as it arrives; arguments sent as an object nested deeper than the loop runs are handed over as decoded, never written (the loop refuses them). */
 async function applyToolFragment(
   r: SseStreamResult,
   fragment: ToolCallFragment,
@@ -374,7 +382,10 @@ async function applyToolFragment(
     );
   if (engineId && call.idMoteur === null) call.idMoteur = engineId;
   if (engineId) call.id = engineId;
-  const args = argumentsText(fragment.function?.arguments);
+  const sent = fragment.function?.arguments;
+  const tooDeep = estDict(sent) && argumentsTooDeep(sent);
+  if (tooDeep) call.tooDeep = sent;
+  const args = tooDeep ? "" : argumentsText(sent);
   if (name) call.function.name += name;
   if (args) call.function.arguments_parts.push(args);
   const onTool = o.onToolCallDelta;

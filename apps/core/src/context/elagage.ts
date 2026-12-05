@@ -2,7 +2,15 @@
 /** apps/core/src/context/elagage.ts — réduction du contexte : marques d'élagage, vision, émission, hygiène, budget dur. */
 import { createHash } from "node:crypto";
 
-import { safeSlice, suffixSignatureJson, utf8Remplace, estDict, bestEffort } from "@elpis/common";
+import {
+  safeSlice,
+  suffixSignatureJson,
+  utf8Remplace,
+  estDict,
+  bestEffort,
+  parseJsonLongInts,
+  stringifyExactInts,
+} from "@elpis/common";
 import { config } from "@elpis/config";
 import { contenuElide } from "@elpis/mcp-tools";
 import type { Dict } from "@elpis/common";
@@ -40,12 +48,12 @@ function keyEdges(s: string): { length: number; head: string; tail: string } {
   return { length: pts.length, head: pts.slice(0, 48).join(""), tail: pts.slice(-48).join("") };
 }
 
-/** JSON of a history text without throwing: `{ok: false}` for a text that is not JSON. */
+/** JSON of a history text without throwing, an integer beyond 2^53 as a `bigint`: `{ok: false}` for a text that is not JSON or that `parseJsonLongInts` cannot read exactly, which the model reads as written. */
 export function chargerJson(texte: string): { ok: true; valeur: unknown } | { ok: false } {
   try {
-    return { ok: true, valeur: JSON.parse(texte) as unknown };
+    return { ok: true, valeur: parseJsonLongInts(texte) };
   } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
+    if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
     return { ok: false };
   }
 }
@@ -223,7 +231,7 @@ export function condenseWriteArguments(args: string): string {
   const lu = chargerJson(args);
   if (!lu.ok || !estDict(lu.valeur)) return JSON.stringify({ content: contenuElide(args) });
   eliderChamps(lu.valeur);
-  return JSON.stringify(lu.valeur);
+  return stringifyExactInts(lu.valeur);
 }
 
 /** tool_calls dont les arguments marqués sont condensés ; le tableau d'origine si rien ne change. */
@@ -580,8 +588,15 @@ export function neutraliserResultat(outil: string, texte: string): string {
     : neutraliserBalisesHarnais(texte);
 }
 
+/** Whether a call's arguments are JSON text, even one whose integers cannot all be read exactly. */
 function argumentsValides(args: string): boolean {
-  return chargerJson(args).ok;
+  try {
+    JSON.parse(args);
+    return true;
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return false;
+  }
 }
 
 /** Hygiène structurelle : tool_calls réparés, résultats orphelins ou en double retirés, appels sans réponse retirés, ancre `user`. */
@@ -604,7 +619,7 @@ export function sanitizeMessageHistory(messages: unknown[]): unknown[] {
         if (!estDict(tc) || fn === null || name === null) continue;
         const args = fn["arguments"];
         const argsText = estDict(args)
-          ? JSON.stringify(args)
+          ? stringifyExactInts(args)
           : typeof args === "string" && argumentsValides(args)
             ? args
             : "{}";

@@ -8,14 +8,19 @@ const INTEGER_LITERAL = /^-?\d+$/;
 /** Python refuses to convert an integer literal of more than 4300 digits. */
 const MAX_INTEGER_DIGITS = 4300;
 
-/** `JSON.parse` where an integer literal outside the safe range comes back as a `bigint` (`-0` as `0`), else a plain JS value; an integer literal of more than 4300 digits throws a RangeError, and `1.0` or `1e3` is accepted as the plain number 1 or 1000. Read where such an integer must keep its digits: the arguments of a tool call, the frames of the Office worker. */
+/** The refusal of an integer literal of more than 4300 digits by `parseJsonExactInts`; any other RangeError of a reader with a reviver is nesting too deep for it. */
+export class IntegerTooLongError extends RangeError {
+  override name = "IntegerTooLongError";
+}
+
+/** `JSON.parse` where an integer literal outside the safe range comes back as a `bigint` (`-0` as `0`), else a plain JS value; an integer literal of more than 4300 digits throws an IntegerTooLongError, and `1.0` or `1e3` is accepted as the plain number 1 or 1000. Read where such an integer must keep its digits: the arguments of a tool call, the frames of the Office worker. */
 export function parseJsonExactInts(text: string): unknown {
   return JSON.parse(text, (_key: string, value: unknown, context?: { source?: string }) => {
     if (typeof value !== "number" || context?.source === undefined) return value;
     const source = context.source;
     if (!INTEGER_LITERAL.test(source)) return value;
     if (source.length - (source.startsWith("-") ? 1 : 0) > MAX_INTEGER_DIGITS) {
-      throw new RangeError("integer literal of more than 4300 digits");
+      throw new IntegerTooLongError("integer literal of more than 4300 digits");
     }
     return Number.isSafeInteger(value) ? value + 0 : BigInt(source);
   }) as unknown;
@@ -29,13 +34,19 @@ export function parseJsonLongInts(text: string): unknown {
   return LONG_DIGITS.test(text) ? parseJsonExactInts(text) : (JSON.parse(text) as unknown);
 }
 
-/** `JSON.stringify` where a `bigint` is written as its digits, which `parseJsonExactInts` reads back; `space` indents as in `JSON.stringify`. */
+/** A `bigint` as a raw JSON value of its digits, any other value as it is. */
+function bigintDigits(_key: string, v: unknown): unknown {
+  return typeof v === "bigint" ? rawJSON(v.toString()) : v;
+}
+
+/** `JSON.stringify` where a `bigint` is written as its digits, which `parseJsonExactInts` reads back; `space` indents as in `JSON.stringify`. A value without one is written by `JSON.stringify` alone (a replacer lowers the nesting it can write); one with a bigint throws a TypeError there and is written again with the replacer, which throws any other TypeError again. */
 export function stringifyExactInts(value: unknown, space?: number): string {
-  return JSON.stringify(
-    value,
-    (_key, v: unknown) => (typeof v === "bigint" ? rawJSON(v.toString()) : v),
-    space,
-  );
+  try {
+    return JSON.stringify(value, null, space);
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
+    return JSON.stringify(value, bigintDigits, space);
+  }
 }
 
 /** `v` with each `bigint` replaced by a raw JSON value of its digits; a part without one is shared, not copied. */

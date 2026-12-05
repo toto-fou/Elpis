@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/utf8-strict.test.ts — the strict UTF-8 encoder refuses a lone surrogate instead of writing U+FFFD. */
+/** packages/common/test/utf8-strict.test.ts — the strict UTF-8 encoder refuses a lone surrogate instead of writing U+FFFD; the lossy one writes it `?`. */
 import { describe, expect, it } from "vitest";
 
-import { encodeUtf8Strict, Utf8EncodeError } from "../src";
+import { encodeUtf8Strict, Utf8EncodeError, utf8Lossy } from "../src";
 
 describe("encodeUtf8Strict", () => {
   it("refuses to encode a lone surrogate instead of writing U+FFFD", () => {
@@ -21,5 +21,13 @@ describe("encodeUtf8Strict", () => {
   it("carries a message given by the caller", () => {
     const e = new Utf8EncodeError("position 3");
     expect([e.name, e.message]).toEqual(["Utf8EncodeError", "position 3"]);
+  });
+});
+
+describe("utf8Lossy", () => {
+  it("writes each lone surrogate as `?` and a surrogate pair as its four bytes", () => {
+    expect(utf8Lossy("a\ud800b\udfff")).toEqual(Buffer.from("a?b?"));
+    expect(utf8Lossy("\udfff\u{1f600}\ud83d").toString("hex")).toBe("3ff09f98803f");
+    expect(utf8Lossy("\ufeffé").toString("hex")).toBe("efbbbfc3a9");
   });
 });

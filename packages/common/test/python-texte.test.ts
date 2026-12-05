@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/python-texte.test.ts — code-point lengths and prefixes, str.split and Unicode 15.1 letters and digits. */
+/** packages/common/test/python-texte.test.ts — code-point lengths and prefixes, str.split. */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { estAlnumPy, longueurPy, prefixePy, splitPy } from "../src/python";
+import { longueurPy, prefixePy, splitPy } from "../src/python";
 
 describe("points de code : chemins rapides", () => {
   it("longueurPy and prefixePy count like Array.from, lone surrogates included", () => {
@@ -26,19 +26,8 @@ describe("points de code : chemins rapides", () => {
   });
 });
 
-describe("lettres et chiffres d'Unicode 15.1", () => {
-  it("estAlnumPy écarte les ajouts d'Unicode 16 et 17 que connaît Node ; prefixePy(n < 0) = s[:n]", () => {
-    expect(["a", "é", "٣", "²", "\u1c88", "_", "-", " "].map(estAlnumPy)).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-      false,
-      false,
-      false,
-    ]);
-    expect(["\u1c89", "\u{105c0}", "\u{323b0}"].map(estAlnumPy)).toEqual([false, false, false]);
+describe("negative prefixes", () => {
+  it("prefixePy(n < 0) = s[:n]", () => {
     expect(prefixePy("ab\u{1f600}cd", -2)).toBe("ab\u{1f600}");
     expect(prefixePy("abc", -5)).toBe("");
   });

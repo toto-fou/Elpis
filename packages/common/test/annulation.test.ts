@@ -9,7 +9,7 @@ import {
   estErreurAnnulation,
   raisonAnnulation,
 } from "../src/annulation";
-import { encoderUtf8Py, ErreurPython, estErreurPython, utf8Remplace } from "../src/python";
+import { encoderUtf8Py, ErreurPython, estErreurPython } from "../src/python";
 
 const abandonne = (raison?: unknown): AbortSignal => {
   const ctl = new AbortController();
@@ -54,11 +54,9 @@ describe("annulation", () => {
 });
 
 describe("aides UTF-8 et erreurs Python", () => {
-  it("encode('utf-8') strict, encode('utf-8', 'replace') et tri des erreurs", () => {
+  it("strict encode('utf-8') and the sorting of the errors", () => {
     expect(encoderUtf8Py("é")).toEqual(Buffer.from([0xc3, 0xa9]));
     expect(() => encoderUtf8Py("a\ud800")).toThrow(ErreurPython);
-    expect(utf8Remplace("a\ud800b\udfff")).toEqual(Buffer.from("a?b?"));
-    expect(utf8Remplace("😀")).toEqual(Buffer.from("\u{1f600}"));
     expect(estErreurPython(new ErreurPython("ValueError", "x"), "TypeError", "ValueError")).toBe(true);
     expect(estErreurPython(new ErreurPython("OverflowError", "x"), "TypeError", "ValueError")).toBe(false);
     expect(estErreurPython(new Error("x"), "ValueError")).toBe(false);

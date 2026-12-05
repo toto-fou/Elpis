@@ -26,6 +26,7 @@ const CASES: [string, number, unknown, string][] = [
   ],
   ["float", 1, { a: 1.5, b: [0.1, 1e-7, 2.0], c: 12345678901234567000 }, "1:6ab58d24ac47063b"],
   ["nan", 1, { a: NaN, b: Infinity }, "1:e89a66ef11165968"],
+  ["lone surrogate", 4, "a\ud800b", "4:c644e1a4ff342fc6"],
 ];
 
 it.each(CASES)("signature of %s", (_name, index, content, expected) => {

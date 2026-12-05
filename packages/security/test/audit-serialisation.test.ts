@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { canonicalJson, floatLiteral } from "@elpis/common";
+import { canonicalJson, DecimalJson, floatLiteral } from "@elpis/common";
 
 import {
   auditEvent,
@@ -422,4 +422,34 @@ describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
     expect(perdues).toBeGreaterThan(100);
     expect(tronquees).toBeGreaterThan(100);
   }, 120_000);
+});
+
+describe("a decimal of the frozen zones in the details", () => {
+  it("is written `1.0` on the fast and the slow path, `null` when it is not finite", () => {
+    const details = { a: new DecimalJson(1), b: new DecimalJson(2.5), c: new DecimalJson(NaN) };
+    expect(jsonDetailsRapide(details)).toBe('{"a":1.0,"b":2.5,"c":null}');
+    const audit = join(dossier, "decimals");
+    configureAudit({
+      service: "main",
+      auditDir: audit,
+      hmacKeyPath: join(dossier, "absente"),
+      hote: HOTE,
+      maintenant: () => T,
+    });
+    auditEvent({ userId: 1, username: "u", action: "x", details });
+    // An integer key keeps these details off the fast path.
+    auditEvent({
+      userId: 1,
+      username: "u",
+      action: "x",
+      details: { "1": new DecimalJson(1), z: new DecimalJson(-Infinity) },
+    });
+    expect(etatEcritureAudit().echecs).toBe(0);
+    const lignes = readFileSync(join(audit, readdirSync(audit)[0] ?? ""), "utf8").split("\n");
+    expect(lignes.map((l) => /"details":(\{[^}]*\})/u.exec(l)?.[1])).toEqual([
+      '{"a":1.0,"b":2.5,"c":null}',
+      '{"1":1.0,"z":null}',
+      undefined,
+    ]);
+  });
 });

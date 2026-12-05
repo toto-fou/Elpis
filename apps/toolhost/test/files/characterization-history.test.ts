@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { brancherJournal, journalStderr } from "@elpis/common";
+import { brancherJournal, DecimalJson, journalStderr } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -97,10 +97,7 @@ function seed(indexRaw: string | Buffer | null, sessionRaw = `{"id": "${SID}", "
 function dump(v: unknown): string {
   if (typeof v === "bigint") return String(v);
   if (typeof v === "number") return String(v);
-  if (v !== null && typeof v === "object" && v.constructor.name === "FlottantPy") {
-    const n = (v as { valeur: number }).valeur;
-    return Number.isInteger(n) ? `${n}.0` : String(n);
-  }
+  if (v instanceof DecimalJson) return Number.isInteger(v.valeur) ? `${v.valeur}.0` : String(v.valeur);
   if (Array.isArray(v)) return `[${v.map(dump).join(", ")}]`;
   if (v !== null && typeof v === "object")
     return `{${Object.entries(v)

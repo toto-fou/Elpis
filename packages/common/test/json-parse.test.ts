@@ -173,6 +173,20 @@ describe("parseJsonNonFinite", () => {
     });
   });
 
+  it("hands every other value to the reviver with its source text, with or without a bare literal", () => {
+    const sources = (_key: string, value: unknown, context?: { source?: string }): unknown =>
+      typeof value === "number" ? `source ${context?.source ?? "?"}` : value;
+    expect(parseJsonNonFinite('{"a": 1.0, "b": [2, 1e3]}', sources)).toEqual({
+      a: "source 1.0",
+      b: ["source 2", "source 1e3"],
+    });
+    expect(parseJsonNonFinite('{"a": 1.0, "b": [NaN, -0], "c": "NaN"}', sources)).toEqual({
+      a: "source 1.0",
+      b: [Number.NaN, "source -0"],
+      c: "NaN",
+    });
+  });
+
   it("never touches a string: the text NaN, its marker or an escaped spelling stay text", () => {
     expect(
       parseJsonNonFinite('{"s": "NaN", "t": "non-finite:NaN", "u": "\\u006eon-finite:Infinity", "a": NaN}'),

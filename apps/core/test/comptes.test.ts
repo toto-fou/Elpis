@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/comptes.test.ts — routes de comptes : aides rejouées contre le Python, puis scénarios de bout en bout sur SQLite et PostgreSQL. */
+/** apps/core/test/comptes.test.ts — routes de comptes : aides rejouées (vecteurs), puis scénarios de bout en bout sur SQLite et PostgreSQL. */
 import { execFileSync } from "node:child_process";
 import { pbkdf2Sync } from "node:crypto";
 import {
@@ -34,8 +34,7 @@ import {
   validerMotDePasse,
 } from "../src/accounts/aides";
 import { composer } from "../src/composition";
-import { appTest, effacementUnifie, journalMuet, lignesAuditRecentes, lignesJournal } from "./aides";
-import { REFUS_AVATAR_ASSISTANT } from "./ecart-avatar-assistant";
+import { appTest, journalMuet, lignesAuditRecentes, lignesJournal } from "./aides";
 import { configDeTest, oidcValide } from "./identity/aides";
 
 type Dict = Record<string, unknown>;
@@ -63,46 +62,41 @@ function issue(fn: () => void): { ok: true } | { statut: number; detail: unknown
   }
 }
 
-describe("aides rejouées contre le Python", () => {
+describe("aides rejouées (vecteurs)", () => {
   it.each(V.inter_site.map((c) => [JSON.stringify(c.entetes), c] as const))(
-    "_reject_cross_site %s",
+    "cross-site refusal %s",
     (_n, c) => {
       const r = issue(() => rejeterInterSite((nom) => c.entetes[nom], "serveur:8000"));
       expect("statut" in r).toBe(c.refus);
     },
   );
 
-  it.each(V.effacements.map((c) => [c.attributs.cookie_name, c] as const))(
-    "delete_cookie %s (forme unique du TS)",
-    (_n, c) => {
-      expect(enteteSuppressionCookie({ ...c.attributs, max_age: 1 }, V.maintenant)).toBe(
-        effacementUnifie(c.entete),
-      );
-    },
-  );
+  it.each(V.effacements.map((c) => [c.attributs.cookie_name, c] as const))("delete_cookie %s", (_n, c) => {
+    expect(enteteSuppressionCookie({ ...c.attributs, max_age: 1 }, V.maintenant)).toBe(c.entete);
+  });
 
-  it.each(V.images.map((c) => [c.tete, c] as const))("_detect_image_type %s", (_n, c) => {
+  it.each(V.images.map((c) => [c.tete, c] as const))("image type %s", (_n, c) => {
     expect(extensionImage(Buffer.from(c.tete, "hex"))).toBe(c.extension);
   });
 
-  it.each(V.mots_de_passe.map((c, i) => [i, c] as const))("validate_password %i", (_i, c) => {
+  it.each(V.mots_de_passe.map((c, i) => [i, c] as const))("password policy %i", (_i, c) => {
     const r = issue(() => validerMotDePasse(c.mot, { security: { password_policy: c.politique } }));
     expect(r).toEqual(c.ok ? { ok: true } : { statut: c.statut, detail: c.detail });
   });
 
-  it.each(V.bases.map((c) => [c.url, c] as const))("_SAFE_BASE_RE %j", (_n, c) => {
+  it.each(V.bases.map((c) => [c.url, c] as const))("base URL %j", (_n, c) => {
     const [schema = "", hote = ""] = c.url.split("://");
     const requete = { protocol: schema, headers: { host: hote }, socket: {} } as unknown as FastifyRequest;
     expect("ok" in issue(() => urlDeBase(requete))).toBe(c.valide);
   });
 
-  it.each(V.decodages.map((c) => [c.hex, c] as const))("bytes.decode('utf-8') %s", (_n, c) => {
+  it.each(V.decodages.map((c) => [c.hex, c] as const))("UTF-8 decoding %s", (_n, c) => {
     const o = Buffer.from(c.hex, "hex");
     if (c.texte !== undefined) expect(decoderUtf8Py(o)).toBe(c.texte);
     else expect(() => decoderUtf8Py(o)).toThrow(c.erreur);
   });
 
-  it.each(V.erreurs_os.map((c) => [c.code, c] as const))("str(OSError) %s", (_n, c) => {
+  it.each(V.erreurs_os.map((c) => [c.code, c] as const))("system error message %s", (_n, c) => {
     expect(messageErreurOs({ code: c.code }, "/a/b")).toBe(c.message);
   });
 });
@@ -457,7 +451,7 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
     expect(brut).not.toContain('"fantome"');
   });
 
-  it("changement de mot de passe : même politique que la création de compte ; sans politique configurée (défaut du Python) 5 caractères passent", async () => {
+  it("changement de mot de passe : même politique que la création de compte ; sans politique configurée 5 caractères passent", async () => {
     await login("admin", "ancien", "127.0.0.1");
     let c = cookie(await login("admin", "ancien"));
     let actuel = "ancien";
@@ -605,7 +599,13 @@ describe.each(MOTEURS)("routes de comptes (%s)", (moteur) => {
       expect((await app.inject({ method: "GET", url })).statusCode).toBe(statut);
     // Écart voulu : l'avatar de l'assistant est le logo de l'application, l'envoi est refusé sans rien écrire.
     const bot = await poster(formulaire(PNG), "/api/settings/assistant-avatar");
-    expect([bot.statusCode, bot.json()]).toEqual([403, { detail: REFUS_AVATAR_ASSISTANT }]);
+    expect([bot.statusCode, bot.json()]).toEqual([
+      403,
+      {
+        detail:
+          "L'avatar de l'assistant est le logo de l'application, réglé par l'administrateur dans la console.",
+      },
+    ]);
     expect(readdirSync(dossier).filter((n) => n.startsWith("bot_"))).toEqual([]);
     const reglages = (await t.base.get("SELECT settings_json AS s FROM users WHERE id=1"))?.s;
     expect(JSON.parse(String(reglages || "{}"))).toEqual({});

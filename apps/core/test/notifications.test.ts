@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/notifications.test.ts — centre de notifications : routes et envoi rejoués contre le Python (vecteurs), rétention, pagination, cloisonnement, bus. */
+/** apps/core/test/notifications.test.ts — centre de notifications : routes et envoi rejoués (vecteurs), rétention, pagination, cloisonnement, bus. */
 import { readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
-import { HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -33,22 +33,18 @@ import {
   pruneRefNotifications,
 } from "../src/notifications/stockage";
 import { appTest } from "./aides";
-import { astral } from "./vecteurs-moteur";
-import { nativeLayerReply } from "./native-layer-replies";
 
 type Envoi = [string, string, string, string, string, number | string | null, boolean, number];
 
-const V = pyJsonLoads(readFileSync(new URL("./vecteurs/notifications.json", import.meta.url), "utf-8"), {
-  mode: "natif",
-}) as {
+const V = JSON.parse(readFileSync(new URL("./vecteurs/notifications.json", import.meta.url), "utf-8")) as {
   comptes: [string, number][];
   envois: Envoi[];
-  etapes: [string | null, string, string, number?][];
+  etapes: [string | null, string, string][];
   operations: [string, unknown[]][];
   ids: Record<string, number>;
   envoyes: { id: number | null; evenements: Record<string, unknown>[] }[];
   reponses: { statut: number; corps: string }[];
-  magasin: { resultat?: string; erreur?: string; message?: string }[];
+  magasin: unknown[];
 };
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
@@ -69,30 +65,7 @@ async function baseAvecComptes(moteur: "sqlite" | "postgres"): Promise<BaseDeTes
   return t;
 }
 
-/** The recording spells notification instants as Python floats (`1.0`); the store serves numbers (`1`). */
-const instantSpelling = (json: string): string =>
-  json.replace(/("(?:created_at|read_at)": ?)(-?\d+)\.0(?=[,}])/gu, "$1$2");
-
-const recordedStoreResult = (
-  r: { resultat?: string; erreur?: string; message?: string } | undefined,
-): typeof r => (r?.resultat === undefined ? r : { ...r, resultat: instantSpelling(r.resultat) });
-
-/** Steps whose answer changed: a reference like "²" made the whole listing fail (the vector's 500); the row is served with the text it holds. */
-const CHANGED_STEPS: Readonly<Record<number, { statut: number; corps: string }>> = {
-  // Retired row: a query integer written "+3" is not ASCII digits (Python's int() read it).
-  13: {
-    statut: 422,
-    corps:
-      '{"detail":[{"type":"invalid_type","loc":["query","limit"],"msg":"type invalide (entier attendu)","input":null}]}',
-  },
-  43: {
-    statut: 200,
-    corps:
-      '{"items":[{"id":11,"kind":"x","title":"Exposant","body":"","ref_type":"doc","ref_id":"²","read_at":null,"created_at":1800000070}],"unread":1}',
-  },
-};
-
-describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur) => {
+describe.each(MOTEURS)("routes et envoi rejoués (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
 
@@ -124,39 +97,19 @@ describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur
       });
       const attendu = V.envoyes[i];
       expect(nid, `envoi ${i}`).toBe(attendu?.id);
-      if (!astral([title, body]))
-        expect(
-          evenements.slice(avant).map((e) => pyJsonDumps(e)),
-          `envoi ${i}`,
-        ).toEqual((attendu?.evenements ?? []).map((e) => pyJsonDumps(e)));
+      expect(evenements.slice(avant), `envoi ${i}`).toEqual(attendu?.evenements ?? []);
       ids.push(nid ?? 0);
     }
-    for (const [i, [nom, methode, chemin, recordedStatus]] of V.etapes.entries()) {
+    for (const [i, [nom, methode, chemin]] of V.etapes.entries()) {
       vi.setSystemTime((1_900_000_000 + 10 * i) * 1000);
-      // Step 20: an integer beyond 2^53 is the layer's 422 "hors bornes", no longer the old declared 400.
-      const statutTs = i === 20 ? 422 : recordedStatus;
       const url = ids.reduce((s, id, k) => s.replaceAll(`{n${k}}`, String(id)), chemin);
       const r = await app.inject({
         method: methode as "GET",
         url,
         headers: nom ? { "x-uid": String(V.ids[nom]) } : {},
       });
-      // Retired row: a reference written with Arabic-Indic digits ("١٢") was read as the number 12 by Python's int(); it stays the text it is.
-      const attenduVecteur = CHANGED_STEPS[i] ?? V.reponses[i];
-      const attendu = attenduVecteur && {
-        ...attenduVecteur,
-        corps: instantSpelling(attenduVecteur.corps).replaceAll(
-          '"title":"Arabes","body":"","ref_type":"doc","ref_id":12',
-          '"title":"Arabes","body":"","ref_type":"doc","ref_id":"\u0661\u0662"',
-        ),
-      };
-      if (statutTs !== undefined) {
-        expect(r.statusCode, `étape ${i} : ${methode} ${chemin} (écart déclaré)`).toBe(statutTs);
-        continue;
-      }
-      if (astral(attendu)) continue;
       expect({ statut: r.statusCode, corps: r.body }, `étape ${i} : ${methode} ${chemin}`).toEqual(
-        attendu && nativeLayerReply(attendu),
+        V.reponses[i],
       );
     }
     if (moteur !== "sqlite") return;
@@ -172,11 +125,8 @@ describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur
           rt as string,
           ri as number,
         ),
-      // Retired rows: a retention cap given as text (`"x"`, `"1"`) or `null` was read through Python's int(); the routines pass a number.
-      prune_ref_notifications: async ([u, rt, ri, keep]) =>
-        typeof keep === "number" || (typeof keep === "string" && /^[0-9]+$/u.test(keep))
-          ? pruneRefNotifications(b, u as number, rt as string, ri as number, Number(keep))
-          : 0,
+      prune_ref_notifications: ([u, rt, ri, keep]) =>
+        pruneRefNotifications(b, u as number, rt as string, ri as number, keep as number),
       list_notifications: ([u, limite, avant]) =>
         listNotifications(b, u as number, limite as number, avant as number | null),
       mark_read: ([u, n]) => markRead(b, u as number, n as number),
@@ -191,10 +141,9 @@ describe.each(MOTEURS)("routes et envoi rejoués contre le Python (%s)", (moteur
       const f = operations[fonction];
       if (!f) throw new Error(`opération inconnue : ${fonction}`);
       const resultat = await f([V.ids[args[0] as string], ...args.slice(1)]);
-      expect(
-        { resultat: pyJsonDumps(resultat, { ensureAscii: false }) },
-        `magasin ${i} : ${fonction}`,
-      ).toEqual(recordedStoreResult(V.magasin[i]));
+      expect(JSON.parse(JSON.stringify(resultat ?? null)), `magasin ${i} : ${fonction}`).toEqual(
+        V.magasin[i],
+      );
     }
   });
 });

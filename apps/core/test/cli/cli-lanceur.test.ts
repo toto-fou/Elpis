@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/cli-lanceur.test.ts — réglages que ./elpis lisait par des scripts Python intégrés (vecteurs des scripts figés), contrôles fs-local et réglages du doctor. */
+/** apps/core/test/cli/cli-lanceur.test.ts — réglages lus par le lanceur (réponse de chaque question pour chaque config.json, environnement et unité), contrôles fs-local et réglages du doctor. */
 import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cheminsDeDonnees, fsLocal, reglage } from "../../src/cli/diagnostic";
 import { chemins, ecritures, QUESTIONS, repondre } from "../../src/cli/lanceur";
 
-/** Questions du lanceur tirées d'un script Python figé (`ecritures` et `chemins` sont nées en TypeScript). */
+/** Questions enregistrées (`ecritures` et `chemins` ont leurs propres tests plus bas). */
 const FIGEES = QUESTIONS.filter((q) => q !== "ecritures" && q !== "chemins");
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/lanceur.json", import.meta.url), "utf-8")) as {
@@ -19,7 +19,7 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/lanceur.json", import.met
     config: number;
     env: Record<string, string>;
     unites: string[];
-    reponses: Record<string, { code: number; sortie: string }>;
+    reponses: Record<string, string>;
   }[];
 };
 
@@ -33,19 +33,10 @@ afterAll(() => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
-/** The config holding a bare NaN. */
-const NAN_CONFIG = 39;
-
-/** Réponse attendue d'après le script Python : sortie pour l'écoute et l'unité, code de sortie pour les autres. */
-function attendue(q: string, r: { code: number; sortie: string }): string {
-  if (q === "ecoute" || q === "unite-base") return r.sortie.trim();
-  return r.code === 0 ? "oui" : "non";
-}
-
-describe("réglages du lanceur (scripts Python figés)", () => {
+describe("réglages du lanceur", () => {
   it("toutes les questions ont leurs vecteurs", () => {
     expect(V.cas.length).toBeGreaterThan(400);
-    expect(V.configs[NAN_CONFIG]).toContain(": NaN}");
+    expect(V.configs.some((c) => c?.includes(": NaN}"))).toBe(true);
     for (const c of V.cas) expect(Object.keys(c.reponses).sort()).toEqual([...FIGEES].sort());
   });
 
@@ -54,29 +45,16 @@ describe("réglages du lanceur (scripts Python figés)", () => {
     const ecarts: unknown[] = [];
     for (const c of V.cas) {
       const contenu = V.configs[c.config];
-      // Retired rows: a section written as `[]` or `0` (Python's falsy values) stood for an absent one; it is not an object and the question takes its fallback answer.
-      if (
-        /"(?:security|database|backup|https|remote)": (?:\[\]|0(?![\d.]))|"enabled": \[\]/u.test(
-          contenu ?? "",
-        )
-      )
-        continue;
       const sources = {
         env: { APP_CONFIG_PATH: chemin, ...c.env },
         existe: (p: string) => (p.endsWith(".service") ? c.unites.includes(p) : existsSync(p)),
       };
-      // A bare NaN in config.json answers as the same file with a finite number there.
-      const finite = new Map<string, string>();
-      if (c.config === NAN_CONFIG) {
-        writeFileSync(chemin, (contenu ?? "").replace(": NaN}", ": 0}"), "utf-8");
-        for (const q of FIGEES) finite.set(q, repondre(q, sources));
-      }
       if (contenu === null || contenu === undefined) {
         if (existsSync(chemin)) unlinkSync(chemin);
       } else writeFileSync(chemin, contenu, "utf-8");
       for (const q of FIGEES) {
         const obtenue = repondre(q, sources);
-        const voulue = finite.get(q) ?? attendue(q, c.reponses[q] as { code: number; sortie: string });
+        const voulue = c.reponses[q];
         if (obtenue !== voulue)
           ecarts.push({ config: contenu, env: c.env, unites: c.unites, q, obtenue, voulue });
       }

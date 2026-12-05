@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/entretien.test.ts — passe d'entretien quotidienne (vecteurs du Python), purges inscrites, journaux de runs balayés, boucle et digest. */
+/** apps/core/test/cli/entretien.test.ts — passe d'entretien quotidienne (vecteurs), purges inscrites, journaux de runs balayés, boucle et digest. */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -66,7 +66,7 @@ afterEach(async () => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
-describe("passe d'entretien (vecteurs du Python)", () => {
+describe("passe d'entretien (vecteurs)", () => {
   it("mêmes nombres dans le même ordre, exécutions purgées et perdues marquées, trace maintenance_pass", async () => {
     for (const [rid, age, statut] of V.graines) {
       await t.base.run(
@@ -109,7 +109,7 @@ describe("purges inscrites et balayages", () => {
     expect(appels.map(([n]) => n)).not.toContain("metric_events");
   });
 
-  it("une purge des usages en échec interrompt la passe comme en Python (hors try)", async () => {
+  it("une purge des usages en échec interrompt la passe (hors try)", async () => {
     inscrirePurge("usage_events", () => {
       throw new Error("base indisponible");
     });

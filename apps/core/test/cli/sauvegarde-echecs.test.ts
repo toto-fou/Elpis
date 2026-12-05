@@ -22,7 +22,6 @@ import { join } from "node:path";
 
 import Database from "better-sqlite3";
 
-import { pyJsonDumps } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { CONFIG_ILLISIBLE, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
@@ -731,7 +730,7 @@ describe("envoi distant : verrou et planificateur", () => {
     };
     writeFileSync(join(R, "config.json"), JSON.stringify(cfg, null, 2));
     invalidateConfigCache();
-    const vu = (): Dict => JSON.parse(pyJsonDumps(getRemoteConfig()["last_send"])) as Dict;
+    const vu = (): Dict => JSON.parse(JSON.stringify(getRemoteConfig()["last_send"])) as Dict;
     expect(vu()).toMatchObject({ at: 1000, ok: true, filename: "a.zip" });
     const avant = readFileSync(join(R, "config.json"), "utf8");
     await recordLastSend(false, "", "panne", "schedule");

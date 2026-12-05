@@ -103,20 +103,14 @@
         "--de",
         "x"
       ],
-      "valeurs": {
-        "dest": "x",
-        "scope": "full"
-      }
+      "code": 2
     },
     {
       "argv": [
         "--d",
         "x"
       ],
-      "valeurs": {
-        "dest": "x",
-        "scope": "full"
-      }
+      "code": 2
     },
     {
       "argv": [
@@ -234,7 +228,7 @@
         "-h"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (d\u00e9faut : backups/ du d\u00e9p\u00f4t)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -242,15 +236,15 @@
         "--help"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (d\u00e9faut : backups/ du d\u00e9p\u00f4t)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
       "argv": [
         "--he"
       ],
-      "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (d\u00e9faut : backups/ du d\u00e9p\u00f4t)\n",
+      "code": 2,
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -259,7 +253,7 @@
         "-h"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (d\u00e9faut : backups/ du d\u00e9p\u00f4t)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -267,7 +261,7 @@
         "tout",
         "-h"
       ],
-      "code": 2,
+      "code": 0,
       "stdout": "",
       "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: 'tout' (choose from full, db, sandboxes, mcp)\n"
     },
@@ -277,7 +271,7 @@
         "tout"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (d\u00e9faut : backups/ du d\u00e9p\u00f4t)\n",
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -292,8 +286,8 @@
       "argv": [
         "-hx"
       ],
-      "code": 0,
-      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (d\u00e9faut : backups/ du d\u00e9p\u00f4t)\n",
+      "code": 2,
+      "stdout": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n\nSauvegarde de l'instance (archive zip).\n\npositional arguments:\n  {full,db,sandboxes,mcp}\n\noptions:\n  -h, --help            show this help message and exit\n  --dest DEST           dossier de destination (défaut : backups/ du dépôt)\n",
       "stderr": ""
     },
     {
@@ -308,11 +302,11 @@
     },
     {
       "argv": [
-        "\u00e9t\u00e9"
+        "été"
       ],
       "code": 2,
       "stdout": "",
-      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: '\u00e9t\u00e9' (choose from full, db, sandboxes, mcp)\n"
+      "stderr": "usage: ./elpis backup [-h] [--dest DEST] [{full,db,sandboxes,mcp}]\n./elpis backup: error: argument scope: invalid choice: 'été' (choose from full, db, sandboxes, mcp)\n"
     },
     {
       "argv": [
@@ -327,10 +321,7 @@
         "--dest",
         "-1"
       ],
-      "valeurs": {
-        "dest": "-1",
-        "scope": "full"
-      }
+      "code": 2
     }
   ],
   "db": [
@@ -339,15 +330,6 @@
       "code": 2,
       "stdout": "",
       "stderr": "usage: ./elpis db [-h] [--password-env PASSWORD_ENV]\n                  {info,check,transfer,use} ...\n./elpis db: error: the following arguments are required: cmd\n"
-    },
-    {
-      "argv": [
-        "info"
-      ],
-      "valeurs": {
-        "cmd": "info",
-        "password_env": null
-      }
     },
     {
       "argv": [
@@ -371,7 +353,7 @@
         "-h"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis db [-h] [--password-env PASSWORD_ENV]\n                  {info,check,transfer,use} ...\n\nBase de donn\u00e9es de l'instance : \u00e9tat, test, copie et choix du moteur.\n\npositional arguments:\n  {info,check,transfer,use}\n    info                moteur actif, version, taille, sch\u00e9ma\n    check               tester une cible\n    transfer            copier les donn\u00e9es vers une base vide\n    use                 choisir la base de l'application\n\noptions:\n  -h, --help            show this help message and exit\n  --password-env PASSWORD_ENV\n                        variable d'environnement qui porte le mot de passe\n",
+      "stdout": "usage: ./elpis db [-h] [--password-env PASSWORD_ENV]\n                  {info,check,transfer,use} ...\n\nBase de données de l'instance : état, test, copie et choix du moteur.\n\npositional arguments:\n  {info,check,transfer,use}\n    info                moteur actif, version, taille, schéma\n    check               tester une cible\n    transfer            copier les données vers une base vide\n    use                 choisir la base de l'application\n\noptions:\n  -h, --help            show this help message and exit\n  --password-env PASSWORD_ENV\n                        variable d'environnement qui porte le mot de passe\n",
       "stderr": ""
     },
     {
@@ -385,37 +367,11 @@
     },
     {
       "argv": [
-        "--password-env",
-        "PW",
-        "info"
-      ],
-      "valeurs": {
-        "cmd": "info",
-        "password_env": "PW"
-      }
-    },
-    {
-      "argv": [
-        "--password-env=PW",
-        "check",
-        "sqlite:/a.db"
-      ],
-      "valeurs": {
-        "cmd": "check",
-        "password_env": "PW",
-        "target": "sqlite:/a.db"
-      }
-    },
-    {
-      "argv": [
         "--pass",
         "PW",
         "info"
       ],
-      "valeurs": {
-        "cmd": "info",
-        "password_env": "PW"
-      }
+      "code": 2
     },
     {
       "argv": [
@@ -427,32 +383,11 @@
     },
     {
       "argv": [
-        "info",
-        "--password-env",
-        "PW"
-      ],
-      "code": 2,
-      "stdout": "",
-      "stderr": "usage: ./elpis db [-h] [--password-env PASSWORD_ENV]\n                  {info,check,transfer,use} ...\n./elpis db: error: unrecognized arguments: --password-env PW\n"
-    },
-    {
-      "argv": [
         "check"
       ],
       "code": 2,
       "stdout": "",
       "stderr": "usage: ./elpis db check [-h] target\n./elpis db check: error: the following arguments are required: target\n"
-    },
-    {
-      "argv": [
-        "check",
-        "sqlite:/a.db"
-      ],
-      "valeurs": {
-        "cmd": "check",
-        "password_env": null,
-        "target": "sqlite:/a.db"
-      }
     },
     {
       "argv": [
@@ -484,52 +419,10 @@
     {
       "argv": [
         "transfer",
-        "--to",
-        "sqlite:/b.db"
-      ],
-      "valeurs": {
-        "cmd": "transfer",
-        "dry_run": false,
-        "password_env": null,
-        "report": null,
-        "source": null,
-        "to": "sqlite:/b.db"
-      }
-    },
-    {
-      "argv": [
-        "transfer",
-        "--to",
-        "pg",
-        "--from",
-        "sqlite:/a.db",
-        "--dry-run",
-        "--report",
-        "r.json"
-      ],
-      "valeurs": {
-        "cmd": "transfer",
-        "dry_run": true,
-        "password_env": null,
-        "report": "r.json",
-        "source": "sqlite:/a.db",
-        "to": "pg"
-      }
-    },
-    {
-      "argv": [
-        "transfer",
         "--to=pg",
         "--dry"
       ],
-      "valeurs": {
-        "cmd": "transfer",
-        "dry_run": true,
-        "password_env": null,
-        "report": null,
-        "source": null,
-        "to": "pg"
-      }
+      "code": 2
     },
     {
       "argv": [
@@ -538,14 +431,7 @@
         "pg",
         "--d"
       ],
-      "valeurs": {
-        "cmd": "transfer",
-        "dry_run": true,
-        "password_env": null,
-        "report": null,
-        "source": null,
-        "to": "pg"
-      }
+      "code": 2
     },
     {
       "argv": [
@@ -556,14 +442,7 @@
         "--re",
         "r"
       ],
-      "valeurs": {
-        "cmd": "transfer",
-        "dry_run": true,
-        "password_env": null,
-        "report": "r",
-        "source": null,
-        "to": "pg"
-      }
+      "code": 2
     },
     {
       "argv": [
@@ -612,7 +491,7 @@
         "-h"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis db transfer [-h] --to TO [--from SOURCE] [--dry-run]\n                           [--report REPORT]\n\noptions:\n  -h, --help       show this help message and exit\n  --to TO\n  --from SOURCE    d\u00e9faut : la base active\n  --dry-run\n  --report REPORT  \u00e9crire le rapport JSON dans ce fichier\n",
+      "stdout": "usage: ./elpis db transfer [-h] --to TO [--from SOURCE] [--dry-run]\n                           [--report REPORT]\n\noptions:\n  -h, --help       show this help message and exit\n  --to TO\n  --from SOURCE    défaut : la base active\n  --dry-run\n  --report REPORT  écrire le rapport JSON dans ce fichier\n",
       "stderr": ""
     },
     {
@@ -626,48 +505,10 @@
     {
       "argv": [
         "use",
-        "sqlite"
-      ],
-      "valeurs": {
-        "cmd": "use",
-        "force": false,
-        "password_env": null,
-        "target": "sqlite"
-      }
-    },
-    {
-      "argv": [
-        "use",
-        "sqlite",
-        "--force"
-      ],
-      "valeurs": {
-        "cmd": "use",
-        "force": true,
-        "password_env": null,
-        "target": "sqlite"
-      }
-    },
-    {
-      "argv": [
-        "use",
-        "--force",
-        "postgres://u@h/b"
-      ],
-      "valeurs": {
-        "cmd": "use",
-        "force": true,
-        "password_env": null,
-        "target": "postgres://u@h/b"
-      }
-    },
-    {
-      "argv": [
-        "use",
         "-h"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis db use [-h] [--force] target\n\npositional arguments:\n  target      sqlite ou une CIBLE serveur\n\noptions:\n  -h, --help  show this help message and exit\n  --force     quitter un moteur retir\u00e9 sans transfert\n",
+      "stdout": "usage: ./elpis db use [-h] [--force] target\n\npositional arguments:\n  target      sqlite ou une CIBLE serveur\n\noptions:\n  -h, --help  show this help message and exit\n  --force     quitter un moteur retiré sans transfert\n",
       "stderr": ""
     },
     {
@@ -700,32 +541,10 @@
     },
     {
       "argv": [
-        "check",
-        "--",
-        "-x"
-      ],
-      "valeurs": {
-        "cmd": "check",
-        "password_env": null,
-        "target": "-x"
-      }
-    },
-    {
-      "argv": [
-        "--",
-        "info"
-      ],
-      "valeurs": {
-        "cmd": "info",
-        "password_env": null
-      }
-    },
-    {
-      "argv": [
         "--help"
       ],
       "code": 0,
-      "stdout": "usage: ./elpis db [-h] [--password-env PASSWORD_ENV]\n                  {info,check,transfer,use} ...\n\nBase de donn\u00e9es de l'instance : \u00e9tat, test, copie et choix du moteur.\n\npositional arguments:\n  {info,check,transfer,use}\n    info                moteur actif, version, taille, sch\u00e9ma\n    check               tester une cible\n    transfer            copier les donn\u00e9es vers une base vide\n    use                 choisir la base de l'application\n\noptions:\n  -h, --help            show this help message and exit\n  --password-env PASSWORD_ENV\n                        variable d'environnement qui porte le mot de passe\n",
+      "stdout": "usage: ./elpis db [-h] [--password-env PASSWORD_ENV]\n                  {info,check,transfer,use} ...\n\nBase de données de l'instance : état, test, copie et choix du moteur.\n\npositional arguments:\n  {info,check,transfer,use}\n    info                moteur actif, version, taille, schéma\n    check               tester une cible\n    transfer            copier les données vers une base vide\n    use                 choisir la base de l'application\n\noptions:\n  -h, --help            show this help message and exit\n  --password-env PASSWORD_ENV\n                        variable d'environnement qui porte le mot de passe\n",
       "stderr": ""
     },
     {

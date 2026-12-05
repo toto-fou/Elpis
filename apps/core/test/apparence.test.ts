@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/apparence.test.ts — moteur des skins et routes /api/skins rejoués contre le Python (vecteurs), verrou de config.json, ordre des gardes. */
+/** apps/core/test/apparence.test.ts — moteur des skins et routes /api/skins rejoués (vecteurs), verrou de config.json, ordre des gardes. */
 import { createHash } from "node:crypto";
 import {
   lstatSync,
@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser } from "@elpis/auth";
-import { ArchiveZip, HttpError, pyJsonDumps, pyJsonLoads, isErrno } from "@elpis/common";
+import { ArchiveZip, HttpError, isErrno, parseJsonLongInts } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
@@ -52,18 +52,13 @@ import {
   viderCachesSkins,
 } from "../src/appearance/skins";
 import { creerFamilleApparence } from "../src/appearance/routes";
+import { withoutBuiltinSkins } from "./appearance/without-builtin-skins";
 import { appTest } from "./aides";
-import { astral } from "./vecteurs-moteur";
-import { sansEnteteSpdx } from "./ecart-spdx-css";
-import { sansContrasteAA } from "./ecart-contraste-skins";
-import { configSansFusion, sansFusion, texteSansFusion } from "./ecart-fusion-skins";
 
-type Resultat = { resultat?: string; erreur?: string; message?: string };
+type Resultat = { resultat?: unknown; erreur?: string; message?: string };
 
-/** Feuille servie ramenée à la forme du Python : sans en-tête SPDX, jetons d'avant le relèvement AA. */
-const cssPython = (css: Buffer): Buffer => sansContrasteAA(sansEnteteSpdx(css));
-
-const V = pyJsonLoads(readFileSync(new URL("./vecteurs/skins.json", import.meta.url), "utf-8")) as {
+/** Read with `parseJsonLongInts`: a recorded input may hold an integer beyond 2^53. */
+const V = parseJsonLongInts(readFileSync(new URL("./vecteurs/skins.json", import.meta.url), "utf-8")) as {
   noms_images: { nom: string; valide: boolean; type: string | null }[];
   jetons: ({ valeur: unknown } & Resultat)[];
   css: ({ texte: unknown; images: string[] | null; reecrit?: string } & Resultat)[];
@@ -74,17 +69,6 @@ const V = pyJsonLoads(readFileSync(new URL("./vecteurs/skins.json", import.meta.
   ids: Record<string, number>;
   sortie: (Resultat & { config: string; arbre: [string, string][] })[];
 };
-
-/** A config.json text in one spelling (compact native JSON), so the recording and the native writer compare on values; a text that is not JSON is kept. */
-function configSpelling(text: string | null): string | null {
-  if (text === null) return null;
-  try {
-    return JSON.stringify(JSON.parse(text));
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    return text;
-  }
-}
 
 function sha1(octets: Buffer | string): string {
   return createHash("sha1").update(octets).digest("hex");
@@ -98,44 +82,20 @@ function texteDe(v: unknown): unknown {
   return v;
 }
 
-/** Écart voulu avec le Python : le lien vers la feuille d'éditeur d'un skin (editeur.css) lui est inconnu. */
-const sansFeuilleEditeur = (json: string): string => json.replace(/,\s*"editor_css_url":\s*"[^"]*"/gu, "");
-
-/** Révision d'un skin juste écrit : elle suit la date réelle des fichiers, figée seulement après l'opération. */
-function sansRevision(r: Resultat): Resultat {
-  return r.resultat === undefined
-    ? r
-    : { ...r, resultat: sansFeuilleEditeur(r.resultat).replace(/\?v=[0-9a-f]{10}/gu, "?v=<rev>") };
+/** The value as JSON data, each revision `?v=<10 hex>` (it follows the real date of the files) replaced by a marker. */
+function sansRevision(v: unknown): unknown {
+  const texte = JSON.stringify(v ?? null).replace(/\?v=[0-9a-f]{10}/gu, "?v=<rev>");
+  return JSON.parse(texte) as unknown;
 }
 
-/** Résultat ou refus au format des vecteurs (`json.dumps(…, ensure_ascii=False)` ou `type(e).__name__`). */
+/** Résultat (en JSON) ou refus (nom et message de l'erreur). */
 async function capturer(f: () => unknown): Promise<Resultat> {
   try {
-    return { resultat: pyJsonDumps((await f()) ?? null, { ensureAscii: false }) };
+    return { resultat: sansRevision(await f()) };
   } catch (e) {
-    // Écart voulu avec le Python : editeur.css fait partie des fichiers admis d'un paquet.
-    if (e instanceof SkinError)
-      return { erreur: e.name, message: e.message.replace("skin.css, editeur.css,", "skin.css,") };
+    if (e instanceof SkinError) return { erreur: e.name, message: e.message };
     throw e;
   }
-}
-
-/** A manifest whose `darkBase` is text or a list: the form only Python truthiness accepted. */
-function darkBaseTruthy(donnees: unknown): boolean {
-  if (typeof donnees !== "object" || donnees === null || !("darkBase" in donnees)) return false;
-  const v = donnees.darkBase;
-  return typeof v === "string" || Array.isArray(v);
-}
-
-/** The recorded refusal texts quote a name with Python's `repr` (single quotes); the code quotes it as JSON. */
-function nativeSpelling<T>(recorded: T): T {
-  const text = JSON.stringify(recorded);
-  if (text === undefined) return recorded;
-  const quoted = text.replace(
-    /(url\(\) refusée \(|nom de jeton invalide |Chemin d'archive dangereux : |l'identifiant )'([^']*)'/gu,
-    (_m, head: string, name: string) => `${head}\\"${name}\\"`,
-  );
-  return JSON.parse(quoted) as T;
 }
 
 describe("manifest refusals", () => {
@@ -166,24 +126,20 @@ describe("validations pures (vecteurs)", () => {
 
   it("valeurs de jetons", async () => {
     for (const c of V.jetons) {
-      // Retired: 200 emoji were accepted at 200 code points, they are 400 UTF-16 units now.
-      if (astral(c.valeur) && !("erreur" in c)) continue;
       const { valeur, ...attendu } = c;
-      expect(await capturer(() => checkTokenValue(valeur, "Jeton")), JSON.stringify(valeur)).toEqual(attendu);
+      const vu = await capturer(() => checkTokenValue(valeur, "Jeton"));
+      expect(vu, JSON.stringify(valeur)).toEqual(attendu);
     }
   });
 
   it("feuilles : refus, messages et réécriture des url()", async () => {
     for (const c of V.css) {
       const { texte, images, reecrit, ...attendu } = c;
-      // Retired: the recorded message quotes an argument that holds a single quote with Python's double-quote `repr` form.
-      const quotedArgument = /refusée \((.*)\) — seules/u.exec(String(attendu["message"]))?.[1];
-      if (quotedArgument !== undefined && /["'\\]/u.test(quotedArgument.slice(1, -1))) continue;
       const t = texteDe(texte);
       const vu = await capturer(() => validateCss(t, images === null ? null : new Set(images)));
       if (typeof texte === "object" && texte !== null && vu.resultat !== undefined)
         vu.resultat = sha1(reecrireCss(t as string, "brume"));
-      expect(vu, JSON.stringify(texte).slice(0, 120)).toEqual(nativeSpelling(attendu));
+      expect(vu, JSON.stringify(texte).slice(0, 120)).toEqual(attendu);
       if (reecrit !== undefined) {
         const r = reecrireCss(t as string, "brume");
         expect(typeof texte === "object" ? sha1(r) : r).toBe(reecrit);
@@ -193,30 +149,18 @@ describe("validations pures (vecteurs)", () => {
 
   it("manifestes normalisés (ordre des clés compris) ou refusés", async () => {
     for (const c of V.manifestes) {
-      // Retired here, covered by the stored-skin test below: 40 emoji are 80 UTF-16 units, over the editor's cap.
-      if (astral(c.donnees) && !("erreur" in c)) continue;
-      // Retired: a text or list `darkBase` was accepted by truthiness; it is refused ("darkBase : booléen attendu.").
-      if (darkBaseTruthy(c.donnees)) {
-        expect(() => validateManifest(c.donnees, { hasCss: c.has_css })).toThrow(
-          "darkBase : booléen attendu.",
-        );
-        continue;
-      }
       const { donnees, has_css, ...attendu } = c;
-      expect(
-        await capturer(() => validateManifest(donnees, { hasCss: has_css })),
-        JSON.stringify(donnees),
-      ).toEqual(nativeSpelling(attendu));
+      const vu = await capturer(() => validateManifest(donnees, { hasCss: has_css }));
+      expect(vu, JSON.stringify(donnees)).toEqual(attendu);
     }
   });
 
-  it("a stored skin whose label is 40 code points still loads; a new import of it is refused", () => {
-    const astralCase = V.manifestes.find((c) => astral(c.donnees) && !("erreur" in c));
+  it("a stored skin whose label is 40 emoji still loads; a new import of it is refused", () => {
+    const astralCase = V.manifestes.find((c) => /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(c.donnees)));
     if (astralCase === undefined) throw new Error("vector with an astral manifest not found");
-    const { donnees, has_css, ...attendu } = astralCase;
-    expect(pyJsonDumps(normalizeManifest(donnees, { hasCss: has_css }), { ensureAscii: false })).toBe(
-      attendu.resultat,
-    );
+    const { donnees, has_css } = astralCase;
+    const label = (donnees as { label: string }).label;
+    expect(normalizeManifest(donnees, { hasCss: has_css }).label).toBe(label);
     expect(() => validateManifest(donnees, { hasCss: has_css })).toThrow("Nom : 40 caractères au plus.");
     const dossier = mkdtempSync(join(tmpdir(), "elpis-skin-stocke-"));
     const restaurer = surchargerConfig({ SKINS_DIR: dossier });
@@ -224,7 +168,7 @@ describe("validations pures (vecteurs)", () => {
       viderCachesSkins();
       mkdirSync(join(dossier, "brume"));
       writeFileSync(join(dossier, "brume", "skin.json"), JSON.stringify(donnees));
-      expect(pluginSkins().map((e) => e["label"])).toEqual([(donnees as { label: string }).label]);
+      expect(pluginSkins().map((e) => e["label"])).toEqual([label]);
     } finally {
       restaurer();
       viderCachesSkins();
@@ -242,7 +186,7 @@ describe("validations pures (vecteurs)", () => {
   });
 });
 
-/** Arbre de SKINS_DIR comme `sorted(rglob("*"))` : composants comparés un à un, liens non suivis, CSS sans sa ligne SPDX. */
+/** Arbre de SKINS_DIR trié composant par composant, liens non suivis, fichiers par leur empreinte. */
 function arbre(racine: string): [string, string][] {
   const out: [string[], string][] = [];
   const parcourir = (dossier: string, parties: string[]): void => {
@@ -251,9 +195,7 @@ function arbre(racine: string): [string, string][] {
       const st = lstatSync(chemin);
       const rel = [...parties, nom];
       if (st.isSymbolicLink()) out.push([rel, `-> ${readlinkSync(chemin)}`]);
-      else if (nom === "editeur.css") continue;
-      else if (st.isFile())
-        out.push([rel, sha1(nom.endsWith(".css") ? cssPython(readFileSync(chemin)) : readFileSync(chemin))]);
+      else if (st.isFile()) out.push([rel, sha1(readFileSync(chemin))]);
       else if (st.isDirectory()) parcourir(chemin, rel);
     }
   };
@@ -273,7 +215,7 @@ function arbre(racine: string): [string, string][] {
   return out.map(([p, v]) => [p.join("/"), v]);
 }
 
-/** Dates de skin.json et skin.css figées, comme `figer()` du générateur (la révision `rev` en dépend). */
+/** Dates de skin.json et skin.css figées (la révision `rev` en dépend). */
 function figer(racine: string): void {
   let dossiers: string[];
   try {
@@ -301,34 +243,20 @@ interface RouteVue {
   sha1: string;
 }
 
-const SOCLE: Readonly<Record<string, string>> = {
-  "x-content-type-options": "nosniff",
-  "content-security-policy": "frame-ancestors 'self'",
-};
-
-/** Réponse au format des vecteurs ; un en-tête de sécurité posé par défaut par le socle (absent de l'app FastAPI nue) est écarté. */
-function vueRoute(
-  statut: number,
-  entetes: Record<string, unknown>,
-  brut: Buffer,
-  attendus: Record<string, string>,
-): RouteVue {
-  if (String(entetes["content-type"] ?? "").startsWith("application/json"))
-    brut = Buffer.from(sansFeuilleEditeur(brut.toString("utf-8")));
-  const corps = String(entetes["content-type"] ?? "").startsWith("text/css") ? cssPython(brut) : brut;
-  if (corps !== brut && entetes["etag"] === `"${sha1(brut).slice(0, 20)}"`)
-    entetes = { ...entetes, etag: `"${sha1(corps).slice(0, 20)}"` };
-  const type = String(entetes["content-type"] ?? "").replace(
-    "application/json; charset=utf-8",
-    "application/json",
-  );
+/** Réponse au format des vecteurs : statut, en-têtes de contenu et de sécurité, corps lisible, taille et empreinte. */
+function vueRoute(statut: number, entetes: Record<string, unknown>, corps: Buffer): RouteVue {
   const garde: Record<string, string> = {};
-  if (entetes["content-type"] !== undefined) garde["content-type"] = type;
-  for (const k of ["etag", "cache-control", "x-content-type-options", "content-security-policy"]) {
+  for (const k of [
+    "content-type",
+    "etag",
+    "cache-control",
+    "x-content-type-options",
+    "content-security-policy",
+  ]) {
     const v = entetes[k];
-    if (v === undefined || (SOCLE[k] === String(v) && !(k in attendus))) continue;
-    garde[k] = String(v);
+    if (v !== undefined) garde[k] = String(v);
   }
+  const type = String(garde["content-type"] ?? "");
   const image =
     corps.subarray(0, 4).equals(Buffer.from("89504e47", "hex")) ||
     corps.subarray(0, 3).equals(Buffer.from("GIF"));
@@ -383,11 +311,8 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
   it("chaque opération rend le même résultat, le même config.json et les mêmes fichiers", async () => {
     let etag: string | undefined;
     const exportsTs = new Map<string, Buffer>();
-    for (const [i, [nom, brut]] of V.operations.entries()) {
+    for (const [i, [nom, args]] of V.operations.entries()) {
       const attendu = V.sortie[i];
-      // Écart voulu : un ancien id fusionné se résout vers son skin (test dédié ci-dessous).
-      if (nom === "resolve_user_skin" && brut[0] === "parchemin") continue;
-      const args = sansFusion(brut) as typeof brut;
       if (!attendu) throw new Error(`sortie ${i} absente`);
       let vu: Resultat;
       switch (nom) {
@@ -405,12 +330,9 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
             const [n, octets] = exportZip(args[0] as string);
             exportsTs.set(args[0] as string, octets);
             const zf = new ArchiveZip(octets);
-            return {
-              nom: n,
-              entrees: zf.membres
-                .filter((m) => !m.nom.endsWith("/editeur.css"))
-                .map((m) => [m.nom, sha1(m.nom.endsWith(".css") ? cssPython(zf.lire(m)) : zf.lire(m))]),
-            };
+            const entrees = zf.membres.map((m) => [m.nom, sha1(zf.lire(m))]);
+            // The built-in skin's own files belong to the registry: only its names are recorded.
+            return { nom: n, entrees: args[0] === "elpis" ? entrees.map(([f]) => f) : entrees };
           });
           break;
         case "asset_path":
@@ -422,62 +344,39 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
         case "fichier":
           mkdirSync(join(racine, args[0] as string, ".."), { recursive: true });
           writeFileSync(join(racine, args[0] as string), Buffer.from(args[1] as string, "hex"));
-          vu = { resultat: "null" };
+          vu = { resultat: null };
           break;
         case "lien":
           symlinkSync(args[1] as string, join(racine, args[0] as string));
-          vu = { resultat: "null" };
+          vu = { resultat: null };
           break;
         case "route": {
-          const [qui, chemin, inm, ts] = args as [string | null, string, string | null, number?];
+          const [qui, chemin, inm] = args as [string | null, string, string | null];
           const entetes: Record<string, string> = qui ? { "x-uid": String(V.ids[qui]) } : {};
           if (inm !== null) entetes["if-none-match"] = inm === "@etag" ? (etag ?? "") : inm;
           const r = await app.inject({ method: "GET", url: chemin, headers: entetes });
           if (r.headers.etag) etag = String(r.headers.etag);
-          const libelle = `opération ${i} : GET ${chemin}`;
           if (chemin === "/api/skins/elpis/skin.css") {
-            // Écart voulu : la feuille d'Elpis porte désormais ses palettes, le statut seul reste comparé.
-            expect(r.statusCode, libelle).toBe(200);
-          } else if (ts !== undefined) {
-            expect(r.statusCode, `${libelle} (écart E15)`).toBe(ts);
-          } else if (chemin.endsWith("/assets/alias.png")) {
-            // Écart voulu : une image qui est un lien n'est jamais ouverte.
-            expect(r.statusCode, libelle).toBe(404);
-          } else {
-            const py = pyJsonLoads(attendu.resultat ?? "{}", { mode: "natif" }) as RouteVue;
-            // Écart voulu : les images d'un skin s'ouvrent aussi en bac à sable (`sandbox`).
-            if (py.entetes["content-security-policy"] === "default-src 'none'")
-              py.entetes["content-security-policy"] = "default-src 'none'; sandbox";
-            const vue = vueRoute(r.statusCode, r.headers, r.rawPayload, py.entetes);
-            // Écart voulu : la liste des skins suit la fusion (taille comprise).
-            const net = (v: RouteVue): RouteVue =>
-              chemin === "/api/skins" && v.statut === 200
-                ? { ...v, corps: texteSansFusion(v.corps as string), taille: 0, sha1: "" }
-                : v;
-            expect(net(vue), libelle).toEqual(net(py));
-          }
-          vu = { resultat: "route" };
+            // The built-in sheet is covered by the registry tests: only the status is recorded.
+            vu = { resultat: { statut: r.statusCode } };
+          } else if (chemin === "/api/skins" && r.statusCode === 200) {
+            // The list holds the built-in entries and its etag follows them: both are left out.
+            const corps = Buffer.from(JSON.stringify(withoutBuiltinSkins(r.json())));
+            const { etag: _etag, ...entetesVue } = vueRoute(r.statusCode, r.headers, corps).entetes;
+            vu = { resultat: { ...vueRoute(r.statusCode, r.headers, corps), entetes: entetesVue } };
+          } else vu = { resultat: vueRoute(r.statusCode, r.headers, r.rawPayload) };
           break;
         }
         default: {
           const fonctions: Record<string, (...a: unknown[]) => unknown> = {
-            list_skins: (inclure) => listSkins(inclure as boolean),
+            list_skins: (inclure) => withoutBuiltinSkins(listSkins(inclure as boolean)),
             default_skin: () => defaultSkin(),
             mascots_catalogue: () => mascotsCatalogue(),
             resolve_user_skin: (v) => resolveUserSkin(v),
-            render_css: (id) => {
-              const css: unknown = renderCss(id as string);
-              return typeof css === "string" ? cssPython(Buffer.from(css)).toString("utf-8") : css;
-            },
+            render_css: (id) => renderCss(id as string),
             skin_detail: (id) => skinDetail(id as string),
             set_state: (en, d) => setState(en, d),
-            // Retired form: `css: 0` stood for no CSS through Python truthiness; it is sent as no `css` here.
-            save_from_editor: (p) =>
-              saveFromEditor(
-                typeof p === "object" && p !== null && "css" in p && p.css === 0
-                  ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== "css"))
-                  : p,
-              ),
+            save_from_editor: (p) => saveFromEditor(p),
           };
           const f = fonctions[nom];
           if (!f) throw new Error(`opération inconnue : ${nom}`);
@@ -486,32 +385,12 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
       }
       figer(racine);
       const libelle = `opération ${i} : ${nom} ${JSON.stringify(args).slice(0, 80)}`;
-      if (vu.resultat !== "route") {
-        const { config: _config, arbre: _arbre, ...resultat } = attendu;
-        // Révision (taille du CSS comprise) d'une copie de skin intégré : décalée par la ligne SPDX (écart voulu).
-        const ecrit = ["import_zip", "reimporter", "save_from_editor", "list_skins", "skin_detail"].includes(
-          nom,
-        );
-        const net = (r: Resultat): Resultat => {
-          if (r.resultat === undefined) return r;
-          // Écart voulu : l'export d'Elpis suit sa feuille et sa description, seuls les noms de fichiers restent comparés.
-          if (nom === "export_zip" && args[0] === "elpis") {
-            const { nom: n, entrees } = JSON.parse(r.resultat) as {
-              nom: string;
-              entrees: [string, string][];
-            };
-            return { ...r, resultat: JSON.stringify({ nom: n, entrees: entrees.map(([f]) => f) }) };
-          }
-          return { ...r, resultat: texteSansFusion(r.resultat) };
-        };
-        expect(net(ecrit ? sansRevision(vu) : vu), libelle).toEqual(
-          nativeSpelling(net(ecrit ? sansRevision(resultat) : resultat)),
-        );
-      }
-      expect(configSpelling(readFileSync(config, "utf-8")), `${libelle} : config.json`).toBe(
-        configSpelling(configSansFusion(attendu.config)),
-      );
-      expect(arbre(racine), `${libelle} : fichiers`).toEqual(attendu.arbre);
+      const obtenu = {
+        ...vu,
+        config: readFileSync(config, "utf-8"),
+        arbre: arbre(racine),
+      };
+      expect(obtenu, libelle).toEqual(attendu);
     }
   });
 });

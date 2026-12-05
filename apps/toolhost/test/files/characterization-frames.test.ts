@@ -1212,7 +1212,7 @@ describe("frames of the sandbox agent", () => {
 });
 
 /** Outcome of every case. A row changes only where a frame schema refuses what the agent cannot send. */
-// Changed (F4.2b): a whole JSON number in a field the agent writes as decimal text (size, mtime_ns, ino, bytes) is the form of an older agent, refused as `agent_outdated` (it was `bad_response`); the editor's HTTP refusal then sends the user to the administrator.
+// A whole JSON number in a field the agent writes as decimal text (size, mtime_ns, ino, bytes) is the form of an older agent, refused as `agent_outdated`; the editor's HTTP refusal then sends the user to the administrator.
 const EXPECTED: Record<string, Record<string, string>> = {
   stat: {
     "stat/entries/absent": "AgentError bad_response | r\u00e9ponse de stat invalide | 0 | {}",

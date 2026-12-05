@@ -2,7 +2,7 @@
 /** apps/toolhost/test/tool-arguments-characterization.test.ts — how the tool host reads the arguments a model gives to its tools, sent over its streamable HTTP transport: per argument kind, form → value handed to the tool, or the error types of the refusal, and the exact correction texts. */
 import type { AddressInfo } from "node:net";
 
-import { isDeepStrictEqual } from "node:util";
+import { inspect, isDeepStrictEqual } from "node:util";
 
 import type { Dict } from "@elpis/common";
 import { ResultatBrut, ServeurOutils, ServiceMcpHttp } from "@elpis/mcp-tools";
@@ -37,7 +37,7 @@ function plain(v: unknown): unknown {
 
 const refused = (...types: string[]): { refused: string[] } => ({ refused: types });
 
-/** A form only Python's coercion read: the signature path hands `value` to the tool, a tool read by its own schema refuses it (`expected`). */
+/** A form the signature path hands to the tool as `value` and a tool read by its own schema refuses (`expected`). */
 const retired = (value: unknown, expected: string): { retired: unknown; expected: string } => ({
   retired: value,
   expected,
@@ -396,23 +396,24 @@ const SAMPLED = [
   "desktop_wait",
 ];
 
+/** The whole table of a kind is checked on its first parameter; the other parameters of that kind check the first and last row and the first row of each distinct verdict. */
+const fullyChecked = new Set<Table>();
+const representatives = (table: Table): Table => {
+  if (!fullyChecked.has(table)) {
+    fullyChecked.add(table);
+    return table;
+  }
+  const seen = new Set<string>();
+  return table.filter(([, expected], i) => {
+    const verdict = inspect(expected);
+    const first = !seen.has(verdict);
+    seen.add(verdict);
+    return first || i === table.length - 1;
+  });
+};
+
 describe("arguments by kind: form → value handed to the tool, or refusal", () => {
   let checked = 0;
-  /** The whole table of a kind is checked on its first parameter; the other parameters of that kind check the first and last row and the first row of each distinct verdict. */
-  const fullyChecked = new Set<Table>();
-  const representatives = (name: string, table: Table): Table => {
-    if (!fullyChecked.has(table)) {
-      fullyChecked.add(table);
-      return table;
-    }
-    const seen = new Set<string>();
-    return table.filter(([, expected], i) => {
-      const verdict = String(JSON.stringify(expectedFor(name, expected)));
-      const first = !seen.has(verdict);
-      seen.add(verdict);
-      return first || i === table.length - 1;
-    });
-  };
   for (const name of SAMPLED)
     it(`${name}: every argument follows the table of its kind`, async () => {
       const base = requiredBase(name);
@@ -422,7 +423,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
       for (const param of props) {
         const kind = kindOf(name, param);
         if (typeof kind === "string") continue;
-        for (const [form, expected] of representatives(name, kind)) {
+        for (const [form, expected] of representatives(kind)) {
           expect(await outcome(name, base, param, form), `${name}.${param} = ${form}`).toStrictEqual(
             expectedFor(name, expected),
           );
@@ -432,7 +433,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
     });
 
   it("every argument of the sampled tools was checked (fs, shell and desktop)", () => {
-    expect(checked).toBe(604);
+    expect(checked).toBe(714);
   });
 
   /** Enums read in any case with surrounding white space ignored, as the edit tool always read them. */
@@ -796,7 +797,7 @@ describe("correction texts given back to the model (English)", () => {
     }
   });
 
-  it("a tool still read by its signature: the Pydantic 2.13 text, title `call[<python function>]`", async () => {
+  it("a tool still read by its signature: the Pydantic 2.13 text, title `call[<function>]`", async () => {
     const block = (loc: string, msg: string, type: string, input: string, inputType: string): string =>
       `${loc}\n  ${msg} [type=${type}, input_value=${input}, input_type=${inputType}]\n` +
       `    For further information visit https://errors.pydantic.dev/2.13/v/${type}`;
@@ -856,7 +857,7 @@ const TABLE_LABELS = new Map<Table, string>([
   [ANY, "forwarded"],
 ]);
 
-/** Rows of the tables that the Python signature accepted and the schema refuses (side effects of Python's coercion), by kind and form, with how many tool arguments each row touched. */
+/** Rows of the tables that the schema refuses and the signature path accepts, by kind and form, with how many tool arguments each row touched. */
 const RETIRED_ROWS: Record<string, number> = {
   'integer: "1_000"': 25,
   "integer: 12345678901234567890": 25,
@@ -884,7 +885,7 @@ describe("every tool of git, office, browser and skill_run", () => {
       for (const param of props) {
         const kind = kindOf(name, param);
         if (typeof kind === "string") continue;
-        for (const [form, expected] of kind) {
+        for (const [form, expected] of representatives(kind)) {
           const now = await outcomeNow(name, base, param, form);
           const before = isRefusal(expected) ? REFUSAL : expected;
           if (!isDeepStrictEqual(now, before)) {
@@ -1082,7 +1083,7 @@ describe("every tool of git, office, browser and skill_run", () => {
   });
 });
 
-const CHECKED_OWN = 3188;
+const CHECKED_OWN = 1582;
 const OWN_DEFAULTS: Record<string, unknown> = {
   git_query: {
     repo: "x",

@@ -14,7 +14,7 @@ const SMILE = "\u{1F600}";
 const ROWS: [route: string, body: Record<string, unknown>, outcome: number | string][] = [
   ["grep", { query: "a".repeat(1000) }, 200],
   ["grep", { query: "a".repeat(1001) }, "Query trop longue (max 1000 caractères)"],
-  // behaviour change: limits count UTF-16 units (a character beyond U+FFFF counts 2; Python counted code points)
+  // behaviour change: limits count UTF-16 units (a character beyond U+FFFF counts 2)
   ["grep", { query: SMILE.repeat(600) }, "Query trop longue (max 1000 caractères)"],
   ["grep", { query: SMILE.repeat(500) }, 200],
   ["grep", { query: SMILE.repeat(1001) }, "Query trop longue (max 1000 caractères)"],

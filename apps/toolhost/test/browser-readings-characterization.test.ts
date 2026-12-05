@@ -96,7 +96,7 @@ const STEPS: [step: Dict, sent: Dict][] = [
 const VIEWPORTS: [string, Dict | "absent"][] = [
   ["+1280x-720", { width: 1280, height: -720 }], ["0x0", { width: 0, height: 0 }], ["abcx720", "absent"],
   ["1280x720x3", "absent"],
-  // behaviour change: `_` between digits and non-ASCII digits are no integer (were read by Python's int())
+  // behaviour change: `_` between digits and non-ASCII digits are no integer
   ["1_280x720", "absent"], ["\u0661\u0662\u0668\u0660x720", "absent"],
 ];
 
@@ -111,7 +111,7 @@ const WAIT_MAX: [string | null, number][] = [
 const WAIT_ERRORS: [Dict | string, string][] = [
   [{ error: "boom" }, "boom"], [{ error: "" }, "wait failed (500)"], [{}, "wait failed (500)"],
   [{ error: null }, "wait failed (500)"], ["text body", "text body"], [{ error: "x", code: "c", fix: "f" }, "x"],
-  // behaviour change: an `error` that is not text (the service always sends text) is not printed in Python's spelling
+  // behaviour change: an `error` that is not text (the service always sends text) is not printed
   [{ error: 5 }, "wait failed (500)"], [{ error: true }, "wait failed (500)"], [{ error: { a: 1 } }, "wait failed (500)"],
   [{ error: ["a"] }, "wait failed (500)"],
 ];
@@ -213,7 +213,7 @@ const START_REPLIES: [reply: [number, Dict | string], id: string, owner: string 
   [[200, { session_id: "st5", error: "boom" }], "st5", null, "boom"],
   [[200, { session_id: "st6", ok: false }], "st6", null, null],
   [[409, { error: "open", code: "session_options_need_new_session", session_id: "st7" }], "st7", null, "session_options_need_new_session"],
-  // behaviour change: a reply that does not read records no owner and says so (was read through Python's str() and truthiness, or passed as it came)
+  // behaviour change: a reply that does not read records no owner and says so
   [[200, { session_id: 71 }], "71", null, "invalid_response"],
   [[200, { session_id: "st8", error: null }], "st8", null, "invalid_response"],
   [[200, { session_id: "st9", ok: "no" }], "st9", null, "invalid_response"],
@@ -246,7 +246,7 @@ const item = (id: string, autres: Dict): Dict => ({ session_id: id, tabs: 1, act
 const LISTED: [sessions: unknown, outcome: Dict | string][] = [
   [[item("a", { url: "https://shop.example/x" }), item("b", { url: "https://other.example/" })], { kept: ["a"], count: 1 }],
   [[item("c", { url: "?", origin: "https://Shop.example" })], { kept: ["c"], count: 1 }],
-  // behaviour change: a session that does not read is left out and the list says it is not complete (an odd one failed the call with Python's text, or was kept)
+  // behaviour change: a session that does not read is left out and the list says it is not complete
   [[5, item("a", { url: "https://shop.example/" })], { kept: ["a"], count: 1, complete: false }],
   [[item("d", { url: 5 })], { kept: [], count: 0, complete: false }],
   [[item("e", { url: null, origin: "https://shop.example" })], { kept: [], count: 0, complete: false }],
@@ -289,7 +289,7 @@ const TAB_REPLIES: [reply: [number, Dict], hint: unknown[] | null][] = [
   [tab({ tabs: 2, active_tab: 1, url: "https://u.example/" }), ["1", "2", "https://u.example/", 1, 2]],
   [tab({ tabs: 1, active_tab: 0, url: "https://u.example/" }), null],
   [[200, { sessions: [{ session_id: "sessCCCC3333", tabs: 2, active_tab: 1, url: "https://u.example/" }] }], null],
-  // behaviour change: a session that does not read recalls no tab (its fields were printed in Python's spelling)
+  // behaviour change: a session that does not read recalls no tab
   [tab({ tabs: "3", active_tab: 1, url: "https://u.example/" }), null],
   [tab({ tabs: 3, active_tab: "1", url: "https://u.example/" }), null],
   [tab({ tabs: 3, active_tab: 1, url: 5 }), null],

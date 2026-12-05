@@ -90,7 +90,7 @@ describe.skipIf(!PYTHON)("maps keyed by a path", () => {
 });
 
 describe.skipIf(!PYTHON)("outline of a JSON file", () => {
-  // Changed (F4.3): integer-like keys first, numbers in JavaScript's spelling (F4-C2: an integral float loses its `.0`).
+  // Integer-like keys first, numbers in JavaScript's spelling (an integral float loses its `.0`).
   it("top-level keys in JavaScript's order, each number spelled from the value read", async () => {
     file("o.json", '{"b": 1, "2": 0.00001, "a": 1.0, "c": 1.5e-7, "d": 2.50}');
     const r = await call("code", { action: "outline", path: "o.json" });

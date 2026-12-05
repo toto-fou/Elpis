@@ -32,7 +32,7 @@ const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
 const LINE_STATS: [before: string, after: string, stats: [number, number] | null][] = [
   ["a\n", "a\nb\n", [1, 0]], ["a", "a\n", [0, 0]], ["a\r\nb", "a\nb", [0, 0]], ["a\rb", "a\rc", [1, 1]],
   ["", "x", [1, 0]], ["x\n\n", "x\n", [0, 1]], ["a\fb", "a\fc", [1, 1]], ["a\x1db\x1ec", "a\x1db\x1ec\n", [0, 0]],
-  // behaviour change: lines end at \r\n, \r or \n only (U+000B, U+000C, U+001C, U+0085, U+2028, U+2029 ended one, as in Python's splitlines)
+  // behaviour change: lines end at \r\n, \r or \n only (U+000B, U+000C, U+001C, U+0085, U+2028, U+2029 do not end one)
   ["a\fb", "a\fb\fc", [1, 1]], ["a\vb", "a\vb\vc", [1, 1]], ["a\u2028b", "a\u2028b\u2029c", [1, 1]],
   ["a\x85b", "a\x85b\x1cc", [1, 1]],
 ];
@@ -45,7 +45,7 @@ const REPLACED_LINES: [text: string, outcome: [string, number, [number, string, 
   ["a\r\r\nb", ["[a]\r\r\n[b]", 2, [[1, "a", "[a]"], [3, "b", "[b]"]]]],
   ["x\n\n", ["[x]\n\n", 1, [[1, "x", "[x]"]]]],
   ["\n", ["\n", 0, []]],
-  // behaviour change: one line where Python's splitlines saw several (the editor numbers lines at \r\n, \r and \n)
+  // behaviour change: one line (the editor numbers lines at \r\n, \r and \n)
   ["a\fb", ["[a]\f[b]", 2, [[1, "a\fb", "[a]\f[b]"]]]],
   ["a\vb", ["[a]\v[b]", 2, [[1, "a\vb", "[a]\v[b]"]]]],
   ["a\x1cb\x1dc\x1ed", ["[a]\x1c[b]\x1d[c]\x1e[d]", 4, [[1, "a\x1cb\x1dc\x1ed", "[a]\x1c[b]\x1d[c]\x1e[d]"]]]],
@@ -65,7 +65,7 @@ function push(length: string): AsyncIterable<Uint8Array> {
 const PKT_LENGTHS: [length: string, outcome: string][] = [
   ["0066", "relayed"], ["zzzz", "400 Relais Git : push mal formé"], ["    ", "400 Relais Git : push mal formé"],
   ["-065", "400 Relais Git : push mal formé"], ["0064", "403 Relais Git : push vers refs/heads/mai hors de l'opération autorisée"],
-  // behaviour change: four hex digits as git reads them; blanks, a sign, `0x` or `_` (read by Python's int(x, 16)) make the push malformed, and so does a length one short whose line end then starts the next length
+  // behaviour change: four hex digits as git reads them; blanks, a sign, `0x` or `_` make the push malformed, and so does a length one short whose line end then starts the next length
   ["0065", "400 Relais Git : push mal formé"], [" 066", "400 Relais Git : push mal formé"], ["066 ", "400 Relais Git : push mal formé"],
   ["+066", "400 Relais Git : push mal formé"], ["\t066", "400 Relais Git : push mal formé"], ["0x66", "400 Relais Git : push mal formé"],
   ["0X66", "400 Relais Git : push mal formé"], ["0_66", "400 Relais Git : push mal formé"],
@@ -129,7 +129,7 @@ const HTML: [html: string, rewritten: boolean][] = [
   ['<img\x85src="/a.png">', true],
   // U+001C..U+001F are separators, not white space (HTML reads them as part of the tag name)
   ['<img\x1csrc="/a.png">', false],
-  // behaviour change: names compared in ASCII case as browsers do (Python's re.I also took U+017F for s, U+0130 and U+0131 for i)
+  // behaviour change: names compared in ASCII case as browsers do (U+017F, U+0130 and U+0131 do not fold to s or i)
   ['<img \u017Frc="/a.png">', false], ['<video po\u017Fter="/p.png">', false],
   ['<form act\u0130on="/s">', false], ['<form act\u0131on="/s">', false], ['<button formact\u0131on="/f">', false],
 ];
@@ -154,7 +154,7 @@ const HEADS: [html: string, before: string][] = [
 // prettier-ignore
 const UPSTREAM_TARGETS: [path: string, outcome: string][] = [
   ["a/b c", "/a/b%20c"], ["a\u009fb", "/a%C2%9Fb"],
-  // behaviour change: the character is named by its code point (it was quoted in Python's spelling)
+  // behaviour change: the character is named by its code point
   ["a\x01b", "Invalid non-printable ASCII character in URL: U+0001"],
   ["a\x7fb", "Invalid non-printable ASCII character in URL: U+007F"],
   ["a\tb", "Invalid non-printable ASCII character in URL: U+0009"],

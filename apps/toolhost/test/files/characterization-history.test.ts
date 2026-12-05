@@ -28,7 +28,7 @@ const MASKS: readonly [string, string][] = [
 ];
 const mask = (t: string): string => MASKS.reduce((s, [h, m]) => s.split(h).join(m), t);
 
-// ── complete real shapes, as `noterEcriture` and the Python service wrote them ──────────
+// ── complete real shapes, as `noterEcriture` writes them ──────────
 const snapshot = (over: Record<string, string | undefined> = {}): string => {
   const fields: Record<string, string> = {
     exists: "true",
@@ -93,7 +93,7 @@ function seed(indexRaw: string | Buffer | null, sessionRaw = `{"id": "${SID}", "
   if (indexRaw !== null) writeFileSync(indexPath(), indexRaw);
 }
 
-/** JSON text as the Python service writes it (`, ` and `: ` separators, whole floats as `1.0`, bigint exact, NaN and Infinity bare). */
+/** JSON text as the history service writes it (`, ` and `: ` separators, whole floats as `1.0`, bigint exact, NaN and Infinity bare). */
 function dump(v: unknown): string {
   if (typeof v === "bigint") return String(v);
   if (typeof v === "number") return String(v);
@@ -109,7 +109,7 @@ function dump(v: unknown): string {
   return JSON.stringify(v);
 }
 
-/** Deterministic text of a result: Python JSON, thrown errors as `throws Name: message`. */
+/** Deterministic text of a result: JSON, thrown errors as `throws Name: message`. */
 async function shown(f: () => Promise<unknown>): Promise<string> {
   try {
     const v = await f();
@@ -981,7 +981,7 @@ describe("paths as keys and the order of the file", () => {
     check("keys", "recordWrite", { [JSON.stringify({ keys, listed, found })]: ["all"] });
   });
 
-  it("a moved key takes the place of Python order; collisions and prefixes", async () => {
+  it("a moved key takes the place of the original order; collisions and prefixes", async () => {
     seed(index(["d/a", GOOD], ["d/b", GOOD], ["db", GOOD], ["e/a", GOOD], ["z", GOOD]));
     await recordMove(1, "d", "e");
     const out = mask(readFileSync(indexPath(), "utf-8"));

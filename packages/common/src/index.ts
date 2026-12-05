@@ -9,7 +9,6 @@ export {
   parseJsonLongInts,
   parseJsonNonFinite,
   parseStoredJson,
-  parseToolJson,
   stringifyExactInts,
 } from "./json-parse";
 export { FlottantPy, pyJsonDumps, versFlottantPy } from "./json";

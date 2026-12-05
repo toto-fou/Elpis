@@ -13,7 +13,6 @@ import {
   formatGabarit,
   parseJsonLongInts,
   parseStoredJson,
-  parseToolJson,
   safeSlice,
   stringifyExactInts,
   trimChars,
@@ -590,9 +589,9 @@ export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
   let d: unknown;
   try {
-    d = parseStoredJson(resultat, parseToolJson);
+    d = parseStoredJson(resultat, parseJsonLongInts);
   } catch (e) {
-    if (!isJsonReadError(e)) throw e;
+    if (!(isJsonReadError(e) || e instanceof RangeError)) throw e;
     return resultat;
   }
   if (!estDict(d) || !Object.hasOwn(d, "disk_warning")) return resultat;

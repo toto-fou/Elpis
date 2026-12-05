@@ -2,7 +2,6 @@
 /** packages/common/src/json-parse.ts — JSON readers and writers for exact integers, and readers for rows written by the old Python core. */
 import { estDict } from "./dict";
 import type { Dict } from "./dict";
-import { journalDe } from "./journal";
 import { rawJSON } from "./json";
 
 const INTEGER_LITERAL = /^-?\d+$/;
@@ -33,17 +32,6 @@ const LONG_DIGITS = /[0-9]{16}/u;
 /** `JSON.parse`, or `parseJsonExactInts` when the text holds a run of 16 digits: an integer beyond 2^53 comes back as a `bigint`; a RangeError when it cannot be read exactly (more than 4300 digits, nesting too deep for the reviver). */
 export function parseJsonLongInts(text: string): unknown {
   return LONG_DIGITS.test(text) ? parseJsonExactInts(text) : (JSON.parse(text) as unknown);
-}
-
-/** JSON a tool wrote (a result, a call's arguments), read for the model: `parseJsonLongInts`, or `JSON.parse` when an integer cannot be read exactly (its digits rounded, a debug line logged); a text that is not JSON throws a SyntaxError. */
-export function parseToolJson(text: string): unknown {
-  try {
-    return parseJsonLongInts(text);
-  } catch (e) {
-    if (!(e instanceof RangeError)) throw e;
-    journalDe("json").debug(`[json] tool JSON read with its long integers rounded: ${e.name}: ${e.message}`);
-    return JSON.parse(text) as unknown;
-  }
 }
 
 /** A `bigint` as a raw JSON value of its digits, any other value as it is. */

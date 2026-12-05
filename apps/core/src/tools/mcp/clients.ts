@@ -13,7 +13,7 @@ import {
   estDict,
   fixedText,
   hostname as urlHostname,
-  parseToolJson,
+  parseJsonLongInts,
   port as urlPort,
   safeSlice,
   stringifyExactInts,
@@ -1299,12 +1299,12 @@ function jsonOuNul(texte: string, read: (text: string) => unknown): unknown {
   try {
     return read(texte);
   } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
+    if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
     return null;
   }
 }
 
-/** Payload of a `CallToolResult`: a protocol error as `{ok: false}`, a single text block decoded as JSON by `read` (`parseToolJson` for the text the model reads), several blocks joined. */
+/** Payload of a `CallToolResult`: a protocol error as `{ok: false}`, a single text block decoded as JSON by `read` (`parseJsonLongInts` for the text the model reads; a text it cannot read exactly stays text), several blocks joined. */
 export function pickToolPayload(
   resultat: ToolCallResult,
   read: (text: string) => unknown = (text) => JSON.parse(text) as unknown,
@@ -1329,7 +1329,7 @@ export function pickToolPayload(
     try {
       return read(first.text);
     } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
+      if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
       return first.text;
     }
   }
@@ -1389,7 +1389,7 @@ export async function executerOutilMcp(
       queueTimeoutS: options.queueTimeoutS ?? TOOL_QUEUE_WAIT_S,
       signal: options.signal,
     });
-    return stringifyExactInts(pickToolPayload(res, parseToolJson));
+    return stringifyExactInts(pickToolPayload(res, parseJsonLongInts));
   } catch (e) {
     if (estAnnulation(e, options.signal)) throw e;
     if (e instanceof DelaiDepasse) return toolTimeoutJson(toolName, options.timeoutS);

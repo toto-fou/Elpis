@@ -5,7 +5,7 @@ import {
   CancelledError,
   estDict,
   estErreurAnnulation,
-  parseToolJson,
+  parseJsonLongInts,
   warnThrottled,
   safeSlice,
   stringifyExactInts,
@@ -61,6 +61,18 @@ const octetsUtf8 = (s: string): number => Buffer.byteLength(s, "utf8");
 /** A thrown value is an `Error`: anything else is wrapped, its original kept as `cause`. */
 function enErreur(e: unknown): Error {
   return e instanceof Error ? e : new Error("non-error value thrown by a tool", { cause: e });
+}
+
+/** The todo list of a `todowrite` result, its long integers kept; `null` for a result that holds none or that `parseJsonLongInts` cannot read exactly (the model reads it as written). */
+function todoList(r: string): Dict | null {
+  let charge: unknown;
+  try {
+    charge = parseJsonLongInts(r);
+  } catch (e) {
+    if (!(isJsonReadError(e) || e instanceof RangeError)) throw e;
+    return null;
+  }
+  return estDict(charge) && Array.isArray(charge["todos"]) ? charge : null;
 }
 
 function chargerDict(texte: string): Dict | null {
@@ -373,23 +385,21 @@ export async function executeToolBatch(
       const tele = Promise.resolve().then(() => bestEffort("[loop] tool call telemetry", ecrire));
       await Promise.race([tele, attendreMs(TELEMETRY_WAIT_S * 1000)]);
 
-      if (nom === "todowrite" && statut === "ok") {
+      const charge = nom === "todowrite" && statut === "ok" ? todoList(r) : null;
+      if (charge !== null) {
         try {
-          const charge: unknown = parseToolJson(r);
-          if (estDict(charge) && Array.isArray(charge["todos"])) {
-            await emit(o.onEvent, {
-              type: "todo_updated",
-              todos: charge["todos"],
-              remaining: charge["remaining"] ?? null,
-            });
-            if (Object.hasOwn(charge, "checklist")) {
-              const mince = Object.fromEntries(Object.entries(charge).filter(([k]) => k !== "todos"));
-              resultats.set(idx, stringifyExactInts(mince));
-            }
+          await emit(o.onEvent, {
+            type: "todo_updated",
+            todos: charge["todos"],
+            remaining: charge["remaining"] ?? null,
+          });
+          if (Object.hasOwn(charge, "checklist")) {
+            const mince = Object.fromEntries(Object.entries(charge).filter(([k]) => k !== "todos"));
+            resultats.set(idx, stringifyExactInts(mince));
           }
         } catch (e) {
           if (estErreurAnnulation(e)) throw e;
-          if (!isJsonReadError(e)) warnThrottled("[loop] todo update event", e);
+          warnThrottled("[loop] todo update event", e);
         }
       }
     } catch (e) {

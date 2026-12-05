@@ -90,11 +90,11 @@ export function parseSince(valeur: string, maintenant = Date.now() / 1000): numb
 async function etatGit(esp: Espace, rel: string): Promise<[Dict, string | null]> {
   const pourquoi = (r: { timed_out: boolean; stderr: string; returncode: number }): string => {
     if (r.timed_out) return "git status timed out";
-    const derniere = r.stderr
+    const lastLine = r.stderr
       .trim()
       .split(/\r\n|\r|\n/u)
       .pop();
-    return safeSlice(derniere || `git exited with ${r.returncode}`, 0, 200);
+    return safeSlice(lastLine || `git exited with ${r.returncode}`, 0, 200);
   };
   let sortie: string;
   let prefixe: string;

@@ -447,8 +447,8 @@ async function lireGrosTexte(
   const rangsQueue = queue.liste();
   const omises = Math.max(0, total - garde.length - rangsQueue.length);
   let corps = rendre(garde);
-  const taille = typeof info["size"] === "number" ? info["size"] : 0;
-  if (omises) corps += `\n...[${omises} lines omitted — file is ${taille} bytes]...\n`;
+  const fileSize = typeof info["size"] === "number" ? info["size"] : 0;
+  if (omises) corps += `\n...[${omises} lines omitted — file is ${fileSize} bytes]...\n`;
   corps += rendre(rangsQueue);
   return ok({
     ...info,

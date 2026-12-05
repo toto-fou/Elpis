@@ -349,8 +349,8 @@ export async function executeShell(
       const lignes = textOf(result["stdout"])
         .trim()
         .split(/\r\n|\r|\n/u);
-      const ligne = lignes.reverse().find((l) => /^[0-9]+$/u.test(l.trim()));
-      const pid = ligne === undefined ? null : Number(ligne.trim());
+      const pidLine = lignes.reverse().find((l) => /^[0-9]+$/u.test(l.trim()));
+      const pid = pidLine === undefined ? null : Number(pidLine.trim());
       if (result["ok"] !== true || pid === null)
         return errShell("background_launch_failed", "Detached launch failed — read stderr.", {
           stderr: clipMarked(result["stderr"]),

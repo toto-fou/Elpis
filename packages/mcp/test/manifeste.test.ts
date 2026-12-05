@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp/test/manifeste.test.ts — mcp.json : substitutions, entrées, schéma et scénarios complets rejoués sur les vecteurs Python. */
+/** packages/mcp/test/manifeste.test.ts — mcp.json : substitutions, entrées, schéma et scénarios complets rejoués sur les vecteurs enregistrés. */
 import "./environnement";
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -7,18 +7,15 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { ErreurPython } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import type { Reglages } from "@elpis/config";
 
 import {
   builtinClientCfg,
-  APP_FAMILIES,
   builtinClientCfgs,
   exportServers,
   normalizeEntry,
   oublierManifeste,
-  parseFamilies,
   reglerEnvironnementManifeste,
   reload,
   resolveExternalCfg,
@@ -34,54 +31,7 @@ type Issue = { valeur: unknown } | { erreur: string };
 
 const NODE = "/usr/bin/node-elpis";
 
-/** Écart voulu (elpis-tools retiré) : manifeste synthétisé, repli stdio sur `main.mjs --stdio` de l'hôte et familles du compte signalées. */
-function sansElpisTools(v: unknown, familles: readonly string[]): unknown {
-  if (Array.isArray(v)) return v.map((x) => sansElpisTools(x, familles));
-  if (typeof v !== "object" || v === null) return v;
-  const d = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sansElpisTools(x, familles)])) as Dict;
-  const args = d["args"];
-  if (Array.isArray(args) && args.length === 1 && args[0] === "<RACINE>/server/local_mcp_server.py")
-    return {
-      ...d,
-      command: NODE,
-      args: ["<RACINE>/apps/toolhost/dist/main.mjs", "--stdio", "--families", familles.join(",")],
-    };
-  const compte = familles.filter((f) => (APP_FAMILIES as readonly string[]).includes(f));
-  if (d["source"] === "synthesized" && Array.isArray(d["warnings"]) && compte.length > 0)
-    return {
-      ...d,
-      warnings: [
-        ...(d["warnings"] as unknown[]),
-        `sans mcp.json, l'hôte d'outils ne sert plus les familles du compte (${compte.join(", ")}) : ./elpis configure écrit mcp.json, qui les fait servir par main`,
-      ],
-    };
-  return d;
-}
-/** The family names of the warnings are spelled as JSON (the vector holds Python reprs). */
-const FAMILY_WARNING = /(famille d'outils inconnue ignorée : |aucune famille connue dans )'([^'"\\]*)'/gu;
-function jsonFamilyNames(v: unknown): unknown {
-  if (typeof v === "string") return v.replace(FAMILY_WARNING, '$1"$2"');
-  if (Array.isArray(v)) return v.map(jsonFamilyNames);
-  if (typeof v === "object" && v !== null)
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, jsonFamilyNames(x)]));
-  return v;
-}
-
-/** Écart B2-06 : repli stdio dérivé = `main.mjs --stdio` de l'hôte TS, plus `python -m toolhost --stdio`. */
-function replisDeLHote(v: unknown, python: unknown): unknown {
-  if (Array.isArray(v)) return v.map((x) => replisDeLHote(x, python));
-  if (typeof v !== "object" || v === null) return v;
-  const d = v as Dict;
-  const a = d["args"];
-  if (d["command"] === python && Array.isArray(a) && a.slice(0, 3).join(" ") === "-m toolhost --stdio")
-    return { ...d, command: NODE, args: ["<RACINE>/apps/toolhost/dist/main.mjs", ...a.slice(2)] };
-  const out: Dict = {};
-  for (const [k, x] of Object.entries(d))
-    Object.defineProperty(out, k, { value: replisDeLHote(x, python), enumerable: true, writable: true });
-  return out;
-}
-const BRUT = lireVecteurs<Dict>("mcp-manifeste");
-const V = replisDeLHote(BRUT, BRUT["python"]) as Dict;
+const V = lireVecteurs<Dict>("mcp-manifeste");
 const ENV_MCP = [
   "LOCAL_MCP_URL",
   "LOCAL_MCP_TOKEN",
@@ -140,18 +90,11 @@ function sansRacine(v: unknown, racine: string): unknown {
   return v;
 }
 
-/** Classe Python de l'erreur : `RangeError` d'`urlsplit` = `ValueError` (convention de @elpis/common). */
-function classePy(e: unknown): string {
-  if (e instanceof ErreurPython) return e.type;
-  if (e instanceof RangeError) return "ValueError";
-  return e instanceof Error ? e.name : typeof e;
-}
-
 function appel(racine: string, f: () => unknown): Issue {
   try {
     return { valeur: sansRacine(f(), racine) };
   } catch (e) {
-    return { erreur: classePy(e) };
+    return { erreur: e instanceof Error ? e.constructor.name : typeof e };
   }
 }
 
@@ -183,7 +126,7 @@ function vueEntree(e: ServerEntry | null, racine: string): unknown {
   return sansRacine({ ...out, is_builtin: e.isBuiltin, is_network: e.isNetwork, token: e.token }, racine);
 }
 
-/** Clé JSON d'un dict Python : `None` sérialisé en `"null"`. */
+/** A recorded key `"null"` stands for the absent host name. */
 function cle(k: string): string | null {
   return k === "null" ? null : k;
 }
@@ -260,138 +203,6 @@ function scenario(m: Manifest, racine: string, attendu: Dict): Dict {
   };
 }
 
-/** Entry rows the manifest schema lot changes on purpose (vector data untouched): refused entries, or the same entry with the schema's warning. */
-const ENTRY_LOT: Record<string, { refused?: true; warnings: string[] }> = {
-  cmd: {
-    refused: true,
-    warnings: [
-      "cmd : entry skipped — cmd/args/3 : expected text or a number; cmd/args/4 : expected text or a number; cmd/args/5 : expected text or a number",
-    ],
-  },
-  "args-texte": {
-    refused: true,
-    warnings: [
-      "args-texte : entry skipped — args-texte/args : Invalid input: expected array, received string",
-    ],
-  },
-  "args-int": {
-    refused: true,
-    warnings: ["args-int : entry skipped — args-int/args : Invalid input: expected array, received number"],
-  },
-  "type-alias": { warnings: ["type-alias/type : read in lower case"] },
-  "type-inconnu": {
-    warnings: [
-      'type-inconnu/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
-    ],
-  },
-  "role-inconnu": {
-    warnings: [
-      "role-inconnu/x-elpis/role : read in lower case",
-      'role-inconnu/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
-    ],
-  },
-  "role-maj": { warnings: ["role-maj/x-elpis/role : read in lower case"] },
-  identite: {
-    warnings: [
-      "identite/x-elpis/identity : read in lower case",
-      "identite : identity=meta refusée pour un serveur externe → token",
-    ],
-  },
-  "identite-inconnue": {
-    warnings: [
-      'identite-inconnue/x-elpis/identity : ignored (Invalid option: expected one of "meta"|"token")',
-    ],
-  },
-  "familles-nombre": { warnings: ["familles-nombre/x-elpis/families : ignored (Invalid input)"] },
-  "familles-dict": { warnings: ["familles-dict/x-elpis/families : ignored (Invalid input)"] },
-  "repli-sans-cmd": { warnings: ["repli-sans-cmd/x-elpis/fallback : ignored (Invalid input)"] },
-  "repli-texte": { warnings: ["repli-texte/x-elpis/fallback : ignored (Invalid input)"] },
-  divers: {
-    refused: true,
-    warnings: [
-      "divers/headers/1 : pair ignored (expected a text name and a text, number or empty value)",
-      "divers/headers : pair list read as a table",
-      "divers : entry skipped — divers/env/L : Invalid input; divers/enabled : Invalid input: expected boolean, received number",
-    ],
-  },
-  "xelpis-pas-dict": {
-    refused: true,
-    warnings: [
-      "xelpis-pas-dict : entry skipped — xelpis-pas-dict/x-elpis : Invalid input: expected object, received array",
-    ],
-  },
-};
-
-/** Scenario rows the manifest schema lot changes on purpose (vector data untouched): each patches what the vector expects. */
-function setMessages(v: Dict, warnings: string[], errors: string[]): void {
-  const pub = v["public"] as Dict;
-  pub["warnings"] = warnings;
-  pub["errors"] = errors;
-}
-function withoutServePort(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(withoutServePort);
-  if (typeof v !== "object" || v === null) return v;
-  return Object.fromEntries(
-    Object.entries(v).map(([k, x]) => [
-      k,
-      k === "serve" && JSON.stringify(x) === '{"port":70000}' ? {} : withoutServePort(x),
-    ]),
-  );
-}
-const SCHEMA_LOT: Record<string, (v: Dict) => Dict> = {
-  sans_fichier_sse_extras: (v) => {
-    const pub = v["public"] as Dict;
-    pub["warnings"] = [
-      ...(pub["warnings"] as string[]),
-      "mcp.local_servers/casse : ignored (not an object)",
-      "meteo : unknown key ignored (expose_opencode)",
-    ];
-    return v;
-  },
-  fichier_monolithique: (v) => {
-    setMessages(
-      v,
-      [
-        "local/env : pair list read as a table",
-        'remote/x-elpis/role : ignored (Invalid option: expected one of "toolhost"|"app"|"external")',
-        "remote : identity=meta refusée pour un serveur externe → token",
-        "casse : entrée ignorée (pas un objet)",
-      ],
-      [],
-    );
-    return v;
-  },
-  fichier_invalide_schema: (v) => {
-    const out = withoutServePort(v) as Dict;
-    setMessages(
-      out,
-      [
-        'x/type : ignored (Invalid option: expected one of "http"|"streamable-http"|"streamable_http"|"streamablehttp"|"sse"|"stdio"|"inprocess"|"in-process"|"remote"|"local")',
-        "x/x-elpis/fallback : ignored (Invalid input)",
-        "x/x-elpis : unknown key ignored (extra)",
-        'x : famille d\'outils inconnue ignorée : "nope"',
-        "mcpServers/nom invalide ! : name outside the published pattern",
-        "toolHosts/m/serve/port : ignored (Too big: expected number to be <=65535)",
-      ],
-      [],
-    );
-    return out;
-  },
-  fichier_servers_vscode: (v) => {
-    const pub = v["public"] as Dict;
-    setMessages(
-      v,
-      [...(pub["warnings"] as string[]), "version : whole number written as text, read as a number"],
-      [],
-    );
-    return v;
-  },
-  fichier_les_deux_cles: (v) => {
-    setMessages(v, [], ["(racine) : mcpServers and servers are both present, servers is ignored"]);
-    return v;
-  },
-};
-
 let restaurerRacine: () => void = () => undefined;
 afterAll(() => restaurerRacine());
 
@@ -417,9 +228,7 @@ describe("fonctions isolées", () => {
     for (const c of cas) {
       const avert: string[] = [];
       const out = substitute(c["valeur"], { root: racine, warnings: avert });
-      // Retired case: Python keeps a leading BOM of a `${file:…}` value, `trim()` drops it (better: a BOM is no part of a secret).
-      const voulu = c["valeur"] === "${file:bom.txt}" ? String(c["out"]).replace(/^\uFEFF/, "") : c["out"];
-      expect(sansRacine(out, racine), JSON.stringify(c["valeur"])).toEqual(voulu);
+      expect(sansRacine(out, racine), JSON.stringify(c["valeur"])).toEqual(c["out"]);
       expect(avert, JSON.stringify(c["valeur"])).toEqual(c["warnings"]);
     }
   });
@@ -438,9 +247,8 @@ describe("fonctions isolées", () => {
     for (const c of cas) {
       const avert: string[] = [];
       const out = appel(racine, () => vueEntree(normalizeEntry(c["nom"] as string, c["raw"], avert), racine));
-      const lot = ENTRY_LOT[c["nom"] as string];
-      expect(out, c["nom"] as string).toEqual(lot?.refused ? { valeur: null } : c["out"]);
-      expect(avert, c["nom"] as string).toEqual(lot ? lot.warnings : jsonFamilyNames(c["warnings"]));
+      expect(out, c["nom"] as string).toEqual(c["out"]);
+      expect(avert, c["nom"] as string).toEqual(c["warnings"]);
     }
   });
 });
@@ -458,28 +266,19 @@ describe("scénarios complets", () => {
       oublierManifeste();
       journal.length = 0;
       try {
-        const brut = String((sc["reglages"] as Dict | null)?.["LOCAL_MCP_TOOL_FAMILIES"] ?? "") || "all";
-        const attendu = jsonFamilyNames(
-          sansElpisTools(
-            sc["out"],
-            parseFamilies(brut, () => undefined),
-          ),
-        ) as Issue;
-        const patch = SCHEMA_LOT[sc["nom"] as string];
-        if (patch !== undefined && "valeur" in attendu) attendu.valeur = patch(attendu.valeur as Dict);
+        const attendu = sc["out"] as Issue;
         let obtenu: Issue;
         try {
           obtenu = {
             valeur: scenario(reload(), racine, "valeur" in attendu ? (attendu.valeur as Dict) : {}),
           };
         } catch (e) {
-          if (sc["nom"] === "fichier_liste") {
-            // The vector records Python's AttributeError; the code raises a plain Error with a sentence.
+          if (sc["nom"] === "fichier_liste")
             expect((e as Error).message).toBe("the manifest must hold an object, got a list");
-            obtenu = { erreur: "AttributeError" };
-          } else obtenu = { erreur: classePy(e) };
+          obtenu = { erreur: e instanceof Error ? e.constructor.name : typeof e };
         }
         if (sc["nom"] === "fichier_json_casse" && "valeur" in obtenu && "valeur" in attendu) {
+          // The wording of a parse error depends on the Node version: only what precedes the detail is compared.
           const pub = (obtenu.valeur as Dict)["public"] as Dict;
           const errAttendues = ((attendu.valeur as Dict)["public"] as Dict)["errors"] as string[];
           expect((pub["errors"] as string[]).map((e) => e.split(" : ")[0])).toEqual(

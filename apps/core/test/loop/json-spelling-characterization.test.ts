@@ -50,6 +50,25 @@ describe("a todo list update the model reads (its todos go to the console)", () 
     });
     expect(r.get(0)).toBe('{"ok":true,"remaining":1,"checklist":"[ ] 1","n":12345678901234567890}');
   });
+
+  it("an integer that cannot be read exactly: the result stays as written, no todo event", async () => {
+    const text = `{"ok": true, "todos": [{"t": 1}], "remaining": 1, "checklist": "[ ] 1", "n": ${"9".repeat(4301)}}`;
+    const events: unknown[] = [];
+    const r = await executeToolBatch([{ call_id: "c", tool_name: "todowrite", final_args: {}, meta: null }], {
+      executeSingle: () => Promise.resolve(text),
+      recordMetric: () => undefined,
+      isToolFailure: () => false,
+      onEvent: (e) => void events.push(e),
+      username: "u",
+      chatId: null,
+      onCancelSnapshot: () => Promise.resolve(),
+      iteration: 0,
+    });
+    expect([r.get(0), events.filter((e) => (e as { type?: unknown }).type === "todo_updated")]).toEqual([
+      text,
+      [],
+    ]);
+  });
 });
 
 describe("failure of a result", () => {

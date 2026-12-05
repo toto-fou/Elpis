@@ -123,8 +123,21 @@ describe("JSON read of a history text", () => {
     expect(chargerJson("{").ok).toBe(false);
   });
 
-  it("an integer that cannot be read exactly is read as JSON.parse reads it", () => {
-    const n = chargerJson(`{"n": ${"9".repeat(4301)}, "m": 12345678901234567890}`);
-    expect(n).toEqual({ ok: true, valeur: { n: Infinity, m: 12345678901234567000 } });
+  it("an integer that cannot be read exactly makes no JSON: a result stays as written, call arguments stay valid", () => {
+    const huge = "9".repeat(4301);
+    expect(chargerJson(`{"n": ${huge}, "m": 12345678901234567890}`)).toEqual({ ok: false });
+    const result = `{"ok": true, "diff": "@@", "lines_added": 1, "n": ${huge}}`;
+    expect(prepareToolResultForModel("edit_file", result)).toBe(result);
+    const out = sanitizeMessageHistory([
+      { role: "user", content: "q" },
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [{ id: "c1", type: "function", function: { name: "t", arguments: `{"n": ${huge}}` } }],
+      },
+      { role: "tool", tool_call_id: "c1", content: "ok" },
+    ]) as Record<string, unknown>[];
+    const calls = out[1]?.["tool_calls"] as { function: { arguments: string } }[];
+    expect(calls[0]?.function.arguments).toBe(`{"n": ${huge}}`);
   });
 });

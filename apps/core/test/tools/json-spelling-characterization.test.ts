@@ -68,6 +68,14 @@ describe("MCP result handed to the model", () => {
       }),
     ).toBe('{"error":"x","id":1234567890123456789,"ok":false}');
   });
+
+  it("an integer that cannot be read exactly: the text as the tool wrote it, as for text that is not JSON", async () => {
+    const text = `{"id": ${"9".repeat(4301)}}`;
+    expect(await run(texte(text))).toBe(JSON.stringify(text));
+    expect(await run({ content: [{ type: "text", text }], isError: true })).toBe(
+      JSON.stringify({ ok: false, error: text.slice(0, 2000) }),
+    );
+  });
 });
 
 describe("task summary block", () => {

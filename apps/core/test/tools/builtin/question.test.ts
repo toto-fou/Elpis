@@ -18,7 +18,9 @@ import { compacter, developper } from "../../skills/vecteurs-skill";
 type Dict = Record<string, unknown>;
 
 /** Read with `parseJsonLongInts`: an argument holds an integer beyond 2^53, sent with its digits. */
-const V = parseJsonLongInts(readFileSync(new URL("../../vecteurs/outils-skill.json", import.meta.url), "utf-8")) as {
+const V = parseJsonLongInts(
+  readFileSync(new URL("../../vecteurs/outils-skill.json", import.meta.url), "utf-8"),
+) as {
   constantes: Record<string, number>;
   scenarios: { nom: string; etapes: { outil: string; args: Dict; resultat: unknown }[] }[];
 };

@@ -26,10 +26,9 @@ import { readToolDescriptors } from "../../../src/tools/tool-descriptor-schema";
 type Dict = Record<string, unknown>;
 type Issue = { valeur: unknown } | { erreur: string };
 
-const V = JSON.parse(readFileSync(new URL("../../vecteurs/outils-mcp.json", import.meta.url), "utf-8")) as Record<
-  string,
-  unknown
->;
+const V = JSON.parse(
+  readFileSync(new URL("../../vecteurs/outils-mcp.json", import.meta.url), "utf-8"),
+) as Record<string, unknown>;
 
 /** A server error with the given message. */
 function erreurDeServeur(message: string): Error {
@@ -75,10 +74,9 @@ describe("schémas d'outils pour le LLM", () => {
     for (const c of cas) {
       // A descriptor without a readable name (absent, null, empty) is not a tool: it is skipped.
       const [d] = readToolDescriptors([c["outil"]], "vectors");
-      expect(
-        d === undefined ? null : appel(() => mcpToolToOpenai(d)),
-        JSON.stringify(c["outil"]),
-      ).toEqual(c["out"]);
+      expect(d === undefined ? null : appel(() => mcpToolToOpenai(d)), JSON.stringify(c["outil"])).toEqual(
+        c["out"],
+      );
     }
   });
 });
@@ -132,7 +130,9 @@ describe("en-têtes et routage", () => {
 describe("messages et charge utile", () => {
   it("friendlyMcpError", () => {
     for (const c of V["friendly"] as Dict[])
-      expect(friendlyMcpError(erreurDeServeur(c["message"] as string)), c["message"] as string).toBe(c["out"]);
+      expect(friendlyMcpError(erreurDeServeur(c["message"] as string)), c["message"] as string).toBe(
+        c["out"],
+      );
   });
 
   it("pickToolPayload et contentBlockText (jamais la charge base64)", () => {

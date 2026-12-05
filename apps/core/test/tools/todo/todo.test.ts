@@ -11,7 +11,7 @@ import { ratio } from "@elpis/common";
 import {
   buildResult,
   coerce,
-    normalize,
+  normalize,
   normStatus,
   normText,
   signature,

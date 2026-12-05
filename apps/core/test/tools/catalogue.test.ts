@@ -16,10 +16,9 @@ import { executerOutilMcp, masquerAdresse, TOOL_QUEUE_WAIT_S } from "../../src/t
 
 type Dict = Record<string, unknown>;
 
-const V = JSON.parse(readFileSync(new URL("../vecteurs/outils-mcp.json", import.meta.url), "utf-8")) as Record<
-  string,
-  unknown
->;
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/outils-mcp.json", import.meta.url), "utf-8"),
+) as Record<string, unknown>;
 const MANIFESTES = V["manifestes"] as Record<string, Dict>;
 const REPONSES = V["reponses"] as Record<string, Dict>;
 const BUILTINS = V["builtins"] as Record<string, Dict>;

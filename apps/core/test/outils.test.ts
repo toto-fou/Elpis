@@ -69,7 +69,9 @@ describe("POST /api/tools/extract-text", () => {
       if (attendu?.corps !== undefined) expect(r.body, `étape ${i}`).toBe(attendu.corps);
       else {
         expect(r.rawPayload.length, `étape ${i}`).toBe(attendu?.taille);
-        expect(createHash("sha256").update(r.rawPayload).digest("hex"), `étape ${i}`).toBe(attendu?.empreinte);
+        expect(createHash("sha256").update(r.rawPayload).digest("hex"), `étape ${i}`).toBe(
+          attendu?.empreinte,
+        );
       }
     }
   });

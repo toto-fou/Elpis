@@ -36,7 +36,8 @@ type Dict = Record<string, unknown>;
 type Paire<T> = [T, unknown];
 
 interface Etat {
-  etape: "initial" | ["ingest", unknown[], string | null] | ["cache", string] | ["manifeste", string[] | "leve"];
+  etape:
+    "initial" | ["ingest", unknown[], string | null] | ["cache", string] | ["manifeste", string[] | "leve"];
   retour?: unknown;
   registre: unknown;
   categories: unknown;
@@ -146,7 +147,8 @@ describe("registre des catégories et traits des outils (enregistrements)", () =
 
   it("traits d'un objet de list_tools()", () => {
     reinitialiserRegistre({ cheminCache: path.join(DOSSIER_MOTEUR, "traits", "cache.json") });
-    for (const t of v.traits_objets) expect(traits(t.nom, t.outil), JSON.stringify(t.outil)).toEqual(t.valeur);
+    for (const t of v.traits_objets)
+      expect(traits(t.nom, t.outil), JSON.stringify(t.outil)).toEqual(t.valeur);
   });
 
   for (const scenario of v.scenarios) {

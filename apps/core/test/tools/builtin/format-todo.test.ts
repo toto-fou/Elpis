@@ -8,7 +8,9 @@ import { describe, expect, it } from "vitest";
 
 import { counts, currentTask, renderChecklist } from "../../../src/tools/builtin/format-todo";
 
-const V = JSON.parse(readFileSync(new URL("../../vecteurs/outils-format-todo.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(
+  readFileSync(new URL("../../vecteurs/outils-format-todo.json", import.meta.url), "utf-8"),
+) as {
   cas: { todos: unknown[] | null; checklist: string; counts: unknown; current: string | null }[];
 };
 

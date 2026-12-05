@@ -242,11 +242,6 @@
       "count": 2
     }
   },
-  "apps/core/test/mcp/en-processus.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/memory/outil.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -343,16 +338,6 @@
     }
   },
   "apps/core/test/skills/frontmatter.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/skills/vecteurs-skill.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/tools/mcp/vecteurs.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }

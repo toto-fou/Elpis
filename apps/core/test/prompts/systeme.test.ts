@@ -127,8 +127,8 @@ function entrees(e: Record<string, unknown>): EntreesSysteme {
 }
 
 // Recorded with Python's line set, which cut this description at U+2028; a line now ends only at CR, LF or CRLF.
-const lineRule = (s: string): string =>
-  s.replaceAll("- **unicode** — Desc 😀 avec\n", "- **unicode** — Desc 😀 avec \u2028 séparateur\n");
+const lineRule = (s: string | null): string | null =>
+  s?.replaceAll("- **unicode** — Desc 😀 avec\n", "- **unicode** — Desc 😀 avec \u2028 séparateur\n") ?? null;
 
 describe("assemblage du message système", () => {
   // Retired: cases with astral text (skill budget counted in code points) or U+0085 (stripped by Python only).

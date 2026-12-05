@@ -49,7 +49,7 @@ export type ProfileBody = z.infer<typeof profileSchema>;
 
 function refusal(prefix: string, error: z.ZodError): HttpError {
   const issue = error.issues[0];
-  const path = String(issue?.path[0] ?? "");
+  const path = (issue?.path ?? []).filter((p) => typeof p === "string").join(".");
   return new HttpError(400, `${prefix}${path === "" ? "" : `${path} `}${issue?.message ?? "invalide"}`);
 }
 

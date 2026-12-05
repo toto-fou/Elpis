@@ -169,7 +169,7 @@ const SCHEMA_DIFFERENCES: {
       "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
     ],
     42: [
-      { statut: 400, corps: '{"detail":"limits doit être un entier"}' },
+      { statut: 400, corps: '{"detail":"limits.cpu_quota_pct doit être un entier"}' },
       "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
     ],
     24: [

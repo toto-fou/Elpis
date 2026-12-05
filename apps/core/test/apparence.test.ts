@@ -52,6 +52,7 @@ import {
   viderCachesSkins,
 } from "../src/appearance/skins";
 import { creerFamilleApparence } from "../src/appearance/routes";
+import { withoutBuiltinSkins } from "./appearance/without-builtin-skins";
 import { appTest } from "./aides";
 
 type Resultat = { resultat?: unknown; erreur?: string; message?: string };
@@ -96,111 +97,6 @@ async function capturer(f: () => unknown): Promise<Resultat> {
     throw e;
   }
 }
-
-/** The ids of the built-in skins: their entries, files and sheets belong to the registry, not to these rows. */
-const idsIntegres = (): Set<string> => new Set(builtinSkins().map((e) => e.id));
-
-/** The value without the list entries that are built-in skins (an object with a built-in `id`). */
-function sansIntegres(v: unknown): unknown {
-  if (Array.isArray(v))
-    return v
-      .filter(
-        (x) =>
-          !(x !== null && typeof x === "object" && idsIntegres().has(String((x as { id?: unknown }).id))),
-      )
-      .map(sansIntegres);
-  if (v !== null && typeof v === "object")
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sansIntegres(x)]));
-  return v;
-}
-
-describe("manifest refusals", () => {
-  it("objects without a prototype (as the JSON reader of a request gives) read like any object", () => {
-    const tokens = Object.setPrototypeOf({ light: Object.setPrototypeOf({ "--a": "1" }, null) }, null);
-    expect(
-      normalizeManifest({ id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"], tokens }).tokens,
-    ).toEqual({
-      light: { "--a": "1" },
-      dark: {},
-    });
-  });
-
-  const base = { id: "brume", label: "Brume", swatch: ["#1", "#2", "#3"] };
-  it("the first refused token in object order is the one named", () => {
-    const light = { "--a": "}", "--b": "url(x)" };
-    expect(() => normalizeManifest({ ...base, tokens: { light } })).toThrow("Jetons clairs --a");
-  });
-});
-
-describe("validations pures (vecteurs)", () => {
-  it("noms d'images : ASCII seulement, extension et type", () => {
-    for (const c of V.noms_images) {
-      expect(ASSET_RE.test(c.nom), JSON.stringify(c.nom)).toBe(c.valide);
-      if (c.valide) expect(assetType(c.nom)).toBe(c.type);
-    }
-  });
-
-  it("valeurs de jetons", async () => {
-    for (const c of V.jetons) {
-      const { valeur, ...attendu } = c;
-      const vu = await capturer(() => checkTokenValue(valeur, "Jeton"));
-      expect(vu, JSON.stringify(valeur)).toEqual(attendu);
-    }
-  });
-
-  it("feuilles : refus, messages et réécriture des url()", async () => {
-    for (const c of V.css) {
-      const { texte, images, reecrit, ...attendu } = c;
-      const t = texteDe(texte);
-      const vu = await capturer(() => validateCss(t, images === null ? null : new Set(images)));
-      if (typeof texte === "object" && texte !== null && vu.resultat !== undefined)
-        vu.resultat = sha1(reecrireCss(t as string, "brume"));
-      expect(vu, JSON.stringify(texte).slice(0, 120)).toEqual(attendu);
-      if (reecrit !== undefined) {
-        const r = reecrireCss(t as string, "brume");
-        expect(typeof texte === "object" ? sha1(r) : r).toBe(reecrit);
-      }
-    }
-  });
-
-  it("manifestes normalisés (ordre des clés compris) ou refusés", async () => {
-    for (const c of V.manifestes) {
-      const { donnees, has_css, ...attendu } = c;
-      const vu = await capturer(() => validateManifest(donnees, { hasCss: has_css }));
-      expect(vu, JSON.stringify(donnees)).toEqual(attendu);
-    }
-  });
-
-  it("a stored skin whose label is 40 emoji still loads; a new import of it is refused", () => {
-    const astralCase = V.manifestes.find((c) => /[\u{10000}-\u{10FFFF}]/u.test(JSON.stringify(c.donnees)));
-    if (astralCase === undefined) throw new Error("vector with an astral manifest not found");
-    const { donnees, has_css } = astralCase;
-    const label = (donnees as { label: string }).label;
-    expect(normalizeManifest(donnees, { hasCss: has_css }).label).toBe(label);
-    expect(() => validateManifest(donnees, { hasCss: has_css })).toThrow("Nom : 40 caractères au plus.");
-    const dossier = mkdtempSync(join(tmpdir(), "elpis-skin-stocke-"));
-    const restaurer = surchargerConfig({ SKINS_DIR: dossier });
-    try {
-      viderCachesSkins();
-      mkdirSync(join(dossier, "brume"));
-      writeFileSync(join(dossier, "brume", "skin.json"), JSON.stringify(donnees));
-      expect(pluginSkins().map((e) => e["label"])).toEqual([label]);
-    } finally {
-      restaurer();
-      viderCachesSkins();
-      rmSync(dossier, { recursive: true, force: true });
-    }
-  });
-
-  it("types d'images d'après les octets, blocs de jetons", () => {
-    for (const c of V.images) expect(detectImage(Buffer.from(c.tete, "hex")), c.tete).toBe(c.type);
-    expect([
-      blocJetons("body.x", { "--a": "1", "--radius": "2px" }),
-      blocJetons("body.x", { "--radius": "2px", "--radius-md": "3px" }),
-      blocJetons("body.x", { "--b": "c" }),
-    ]).toEqual(V.blocs);
-  });
-});
 
 /** Arbre de SKINS_DIR trié composant par composant, liens non suivis, fichiers par leur empreinte. */
 function arbre(racine: string): [string, string][] {
@@ -377,7 +273,7 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
             vu = { resultat: { statut: r.statusCode } };
           } else if (chemin === "/api/skins" && r.statusCode === 200) {
             // The list holds the built-in entries and its etag follows them: both are left out.
-            const corps = Buffer.from(JSON.stringify(sansIntegres(r.json())));
+            const corps = Buffer.from(JSON.stringify(withoutBuiltinSkins(r.json())));
             const { etag: _etag, ...entetesVue } = vueRoute(r.statusCode, r.headers, corps).entetes;
             vu = { resultat: { ...vueRoute(r.statusCode, r.headers, corps), entetes: entetesVue } };
           } else vu = { resultat: vueRoute(r.statusCode, r.headers, r.rawPayload) };
@@ -385,7 +281,7 @@ describe("scénario du moteur et routes /api/skins (vecteurs)", () => {
         }
         default: {
           const fonctions: Record<string, (...a: unknown[]) => unknown> = {
-            list_skins: (inclure) => sansIntegres(listSkins(inclure as boolean)),
+            list_skins: (inclure) => withoutBuiltinSkins(listSkins(inclure as boolean)),
             default_skin: () => defaultSkin(),
             mascots_catalogue: () => mascotsCatalogue(),
             resolve_user_skin: (v) => resolveUserSkin(v),

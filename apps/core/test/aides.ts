@@ -53,18 +53,6 @@ export function enTetesSeules(
   });
 }
 
-/** Écart voulu : les deux effacements du Python (route Starlette, middleware de session) ramenés à la forme unique du TS (HttpOnly, Max-Age=0). */
-export function effacementUnifie(python: string): string {
-  const route = /^([^=]+)=""; expires=([^;]+); Max-Age=0; Path=\/; SameSite=(\w+)(; Secure)?$/u.exec(python);
-  if (route !== null)
-    return `${route[1]}=""; path=/; expires=${route[2]}; Max-Age=0; httponly; samesite=${route[3]}${route[4] ? "; secure" : ""}`;
-  const session = /^([^=]+)=null; path=\/; (expires=Thu, 01 Jan 1970 00:00:00 GMT); (httponly; .*)$/u.exec(
-    python,
-  );
-  if (session !== null) return `${session[1]}=""; path=/; ${session[2]}; Max-Age=0; ${session[3]}`;
-  return python;
-}
-
 /** Lignes du journal de sécurité configuré (tous ses fichiers), plus récentes d'abord ; `actionPrefix` et `limit` (100) comme l'ancien `readRecentAuditLines`. */
 export function lignesAuditRecentes(
   f: { limit?: number; actionPrefix?: string } = {},

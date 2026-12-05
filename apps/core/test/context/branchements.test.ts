@@ -43,9 +43,7 @@ import { sessionIndexMessages } from "../../src/memory/sessions";
 import type { MessageAIndexer } from "../../src/memory/sessions";
 
 type Dict = Record<string, unknown>;
-const V = JSON.parse(
-  readFileSync(new URL("../vecteurs/contexte-ports.json", import.meta.url), "utf-8"),
-) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/contexte-ports.json", import.meta.url), "utf-8")) as {
   comptes: [string, string | null][];
   ax: Record<string, Dict[]>;
   config_ax: Dict;

@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/elagage.test.ts — élagage, hygiène et budget dur rejoués sur les vecteurs Python (historiques générés). */
+/** apps/core/test/context/elagage.test.ts — élagage, hygiène et budget dur rejoués sur les vecteurs enregistrés (historiques générés). */
+import { readFileSync } from "node:fs";
+
 import { surchargerConfig } from "@elpis/config";
 import { describe, expect, it, vi } from "vitest";
 import type { Dict } from "@elpis/common";
 
 import {
-  AppelsParId,
-  PRUNE_CLEARED_MARKER,
   VISION_KEEP,
   VISION_SEUIL,
   atomicGroups,
-  condensePrunedOutput,
   effectiveKeepRecent,
   enforceContextBudget,
   fitContext,
@@ -32,13 +31,11 @@ import {
   compactDesktopElements,
   emitCapChars,
   emitCapTokens,
-  noteCoupeEmission,
   prepareToolResultForModel,
 } from "../../src/context/tool-result-view";
 import { assainirCharge, rendreEvenement } from "../../src/jobs/rendu";
 import { rendreTache } from "../../src/tools/builtin/task/bilan";
 import type { Bilan } from "../../src/tools/builtin/task/bilan";
-import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 
 vi.mock("../../src/context/tokens", async (importOriginal) => {
   const reel = await importOriginal<object>();
@@ -53,7 +50,6 @@ vi.mock("../../src/context/tokens", async (importOriginal) => {
   };
 });
 
-type Ref = { $i: number };
 interface Budget {
   messages: unknown[];
   ctx: number;
@@ -107,57 +103,13 @@ interface Vecteurs {
   };
 }
 
-const V = lireVecteurs<Vecteurs>("contexte-elagage");
-
-function estRef(x: unknown): x is Ref {
-  return typeof x === "object" && x !== null && Object.keys(x).length === 1 && "$i" in x;
-}
-
-/** Sortie décompactée : `{"$i": j}` = message j de l'entrée. */
-function deplier(entree: readonly unknown[], sortie: readonly unknown[]): unknown[] {
-  return sortie.map((x) => (estRef(x) ? entree[x.$i] : x));
-}
-
-// Écart voulu au Python (H-03) : le marqueur fixe devient le condensé de la sortie effacée (appel qui la précède).
-function avecCondenses(entree: readonly unknown[], sortie: readonly unknown[]): unknown[] {
-  const appels = new AppelsParId();
-  const condenses = entree.map((m) => {
-    appels.noter(m);
-    return (m as Dict)["role"] === "tool" ? appels.marqueur(m as Dict) : null;
-  });
-  let j = -1;
-  return sortie.map((x) => {
-    j = estRef(x) ? x.$i : j + 1;
-    if (estRef(x) || (x as Dict)["content"] !== PRUNE_CLEARED_MARKER) return estRef(x) ? entree[x.$i] : x;
-    return { ...(x as Dict), content: condenses[j] };
-  });
-}
-
-// Écart voulu au Python : une sortie déjà marquée est sautée au lieu d'arrêter le parcours (le Python rendait [] ici).
-const SELECTIONS_MARQUES_EPARSES = new Set([4, 12, 13, 22, 39, 40]);
-
-// Python-only forms of the vectors, read natively: an id that is neither text nor a non-zero integer is no id (Python matched `True == 1`), a harness flag counts only when `true`, nothing writes `_pinned`, and a question content that is neither text nor parts brings nothing before the suffix.
-const EPHEMERAL_NOT_TRUE = new Set([2]);
-const SANITIZE_NON_TEXT_IDS = new Set([13]);
-const GROUPS_PINNED = new Set([7]);
-const GROUPS_BOOLEAN_IDS = new Set([12]);
-const SUFFIXES_NOT_TEXT = new Set([6, 7, 8, 9, 12]);
-
-/** Vue rechargée : les sorties marquées portent leur condensé au lieu d'être nommées par `alreadyMarked`. */
-function rechargee(messages: readonly unknown[], deja: readonly string[]): unknown[] {
-  return messages.map((m) =>
-    (m as Dict)["role"] === "tool" && deja.includes(pruneKey(m as Dict) ?? "")
-      ? { ...(m as Dict), content: condensePrunedOutput((m as Dict)["content"] as string, null) }
-      : m,
-  );
-}
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/contexte-elagage.json", import.meta.url), "utf-8"),
+) as Vecteurs;
 
 describe("fonctions pures", () => {
   it("coupe tête + queue", () => {
-    // Retired: head/tail cuts of astral text are recorded in code points; they are UTF-16 units now.
-    for (const [i, limite, raison, attendu] of V.purs.coupes.filter(
-      ([i]) => !/[\u{10000}-\u{10ffff}]/u.test(V.purs.textes[i]!),
-    )) {
+    for (const [i, limite, raison, attendu] of V.purs.coupes) {
       expect([i, limite, raison, truncateHeadTail(V.purs.textes[i]!, limite, raison)]).toEqual([
         i,
         limite,
@@ -169,13 +121,11 @@ describe("fonctions pures", () => {
 
   it("clés d'élagage, suffixes de question, éphémères", () => {
     for (const [m, cle] of V.purs.cles) expect(pruneKey(m)).toBe(cle);
-    for (const [i, [contenu, fusion, sigs]] of V.purs.suffixes.entries()) {
-      if (!SUFFIXES_NOT_TEXT.has(i))
-        expect(mergeUserSuffix(contenu, "<todo_status>x</todo_status>")).toStrictEqual(fusion);
+    for (const [contenu, fusion, sigs] of V.purs.suffixes) {
+      expect(mergeUserSuffix(contenu, "<todo_status>x</todo_status>")).toStrictEqual(fusion);
       expect([0, 3, 12].map((i) => userSuffixSig(i, contenu))).toStrictEqual(sigs);
     }
-    for (const [i, [m, attendu]] of V.purs.ephemeres.entries())
-      if (!EPHEMERAL_NOT_TRUE.has(i)) expect(isEphemeral(m)).toBe(attendu);
+    for (const [m, attendu] of V.purs.ephemeres) expect(isEphemeral(m)).toBe(attendu);
     expect(
       stripInternalKeys([
         { role: "user", _e: 1, content: "a" },
@@ -188,23 +138,16 @@ describe("fonctions pures", () => {
   });
 
   it("perception desktop et images", () => {
-    // Retired: states that are not text were spelled by Python's `str()` (`True`, `None`); the desktop agent writes text states, any other value is shown as JSON.
-    for (const [entree, sortie] of V.purs.desktop) {
-      const attendu = nativeJsonSpelling(sortie);
-      expect(nativeJsonSpelling(compactDesktopElements(entree))).toBe(
-        typeof attendu === "string"
-          ? attendu.replace('"states":["a","1","None","True",', '"states":["a","1","null","true",')
-          : attendu,
-      );
-    }
+    for (const [entree, sortie] of V.purs.desktop)
+      expect(compactDesktopElements(entree)).toStrictEqual(sortie);
     for (const img of V.purs.images) {
       for (const [keep, sortie] of img.sorties) {
-        expect(pruneOldVisionFrames(img.messages, keep)).toStrictEqual(deplier(img.messages, sortie));
+        expect(pruneOldVisionFrames(img.messages, keep)).toStrictEqual(sortie);
       }
     }
   });
 
-  it("images par paliers : rien jusqu'à 5, puis les 2 dernières (écart voulu au Python, préfixe stable entre deux paliers)", () => {
+  it("images par paliers : rien jusqu'à 5, puis les 2 dernières (préfixe stable entre deux paliers)", () => {
     const capture = (i: number): Dict => ({
       role: "user",
       content: [{ type: "image_url", image_url: { url: `data:image/png;base64,${i}` } }],
@@ -218,7 +161,7 @@ describe("fonctions pures", () => {
     expect(JSON.stringify(six.slice(-2))).toContain("base64,5");
   });
 
-  it("résultat coupé à l'émission : la note dit que c'est le harnais et comment lire le reste (écart voulu au Python)", () => {
+  it("résultat coupé à l'émission : la note dit que c'est le harnais et comment lire le reste", () => {
     const fichier = JSON.stringify({ ok: true, content: "ligne\n".repeat(20_000) });
     const vu = String(prepareToolResultForModel("read_file", fichier, 8192));
     expect(vu).toMatch(
@@ -277,38 +220,15 @@ describe("fonctions pures", () => {
   });
 
   it("cap d'émission et vue modèle d'un résultat d'outil", () => {
-    // Écart voulu : la note Python « [result truncated, N chars omitted] » devient celle de `noteCoupeEmission`.
     for (const [ctx, tok, chars] of V.purs.caps)
       expect([emitCapTokens(ctx), emitCapChars(ctx)]).toEqual([tok, chars]);
-    for (const [nom, i, ctx, attendu] of V.purs.outils) {
-      const entree = V.purs.sorties_outils[i];
-      const vu = prepareToolResultForModel(nom, entree, ctx);
-      const attendu2 =
-        typeof attendu === "object" && attendu !== null && "$meme" in attendu
-          ? entree
-          : typeof attendu === "string"
-            ? attendu.replace(/\n…\[result truncated, (\d+) chars omitted\]$/u, (_, n: string) =>
-                noteCoupeEmission(nom, Number(n)),
-              )
-            : attendu;
-      // Retired: a line count written `2.0` was no integer for Python; read natively it is the count 2.
-      // Retired: a line count `true` was the integer 1 for Python (`+True/-0`); a boolean is no count.
-      // Retired: U+2028 ended a diff line for Python's splitlines(); only CR, LF and CRLF end one.
-      const attendu3 =
-        i === 3 && typeof attendu2 === "string"
-          ? attendu2
-              .replace('"c (modified)"', '"c (modified, +2/-0)"')
-              .replace("from old.md, +True/-0)", "from old.md)")
-          : i === 1 && typeof attendu2 === "string"
-            ? attendu2.replace('"3 diff lines"', '"2 diff lines"')
-            : attendu2;
-      expect([nom, i, ctx, nativeJsonSpelling(vu)]).toStrictEqual([
+    for (const [nom, i, ctx, attendu] of V.purs.outils)
+      expect([nom, i, ctx, prepareToolResultForModel(nom, V.purs.sorties_outils[i], ctx)]).toStrictEqual([
         nom,
         i,
         ctx,
-        nativeJsonSpelling(attendu3),
+        attendu,
       ]);
-    }
   });
 
   it("files_changed vu par le modèle : lien (cible, ancienne cible) et fichier spécial gardent leur type (harnais B-10)", () => {
@@ -340,20 +260,17 @@ describe("fonctions pures", () => {
   });
 
   it("hygiène structurelle (idempotente)", () => {
-    for (const [i, [entree, sortie]] of V.purs.sanitize.entries()) {
-      if (SANITIZE_NON_TEXT_IDS.has(i)) continue;
-      const attendu = deplier(entree, sortie);
+    for (const [entree, attendu] of V.purs.sanitize) {
       const vu = sanitizeMessageHistory(entree);
-      expect(nativeJsonSpelling(vu)).toStrictEqual(nativeJsonSpelling(attendu));
+      expect(vu).toStrictEqual(attendu);
       expect(sanitizeMessageHistory(vu)).toStrictEqual(vu);
     }
   });
 
   it("groupes atomiques, ancre de tâche, indices protégés, queue protégée", () => {
-    for (const [i, g] of V.purs.groupes.entries()) {
-      if (!GROUPS_BOOLEAN_IDS.has(i)) expect(atomicGroups(g.messages)).toStrictEqual(g.groupes);
+    for (const g of V.purs.groupes) {
+      expect(atomicGroups(g.messages)).toStrictEqual(g.groupes);
       expect(taskAnchorIndex(g.messages)).toBe(g.ancre);
-      if (GROUPS_PINNED.has(i)) continue;
       expect([...protectedIndices(g.messages)].sort((a, b) => a - b)).toStrictEqual(g.proteges);
       const lourds = g.messages.map(() => 10 ** 6);
       expect([...protectedIndices(g.messages, lourds, 1000)].sort((a, b) => a - b)).toStrictEqual(
@@ -361,48 +278,6 @@ describe("fonctions pures", () => {
       );
     }
     for (const [n, k] of V.purs.garde) expect(effectiveKeepRecent(n)).toBe(k);
-  });
-
-  it("Python-only forms of the vectors: boolean ids, flags that are not true, contents that are not text, _pinned", () => {
-    expect(V.purs.ephemeres[2]).toStrictEqual([{ _ephemeral: 1 }, true]);
-    expect(isEphemeral(V.purs.ephemeres[2]![0])).toBe(false);
-    const spelled = [...SUFFIXES_NOT_TEXT].map((i) => V.purs.suffixes[i]!);
-    expect(spelled.map(([, fusion]) => fusion)).toStrictEqual([
-      "5\n\n<todo_status>x</todo_status>",
-      "1.5\n\n<todo_status>x</todo_status>",
-      "True\n\n<todo_status>x</todo_status>",
-      "{'b': 1, 'a': 'é'}\n\n<todo_status>x</todo_status>",
-      "{'z': [1, {'y': None}]}\n\n<todo_status>x</todo_status>",
-    ]);
-    for (const [contenu] of spelled)
-      expect(mergeUserSuffix(contenu, "<todo_status>x</todo_status>")).toBe("<todo_status>x</todo_status>");
-    const [entree] = V.purs.sanitize[13]!;
-    expect(sanitizeMessageHistory(entree)).toStrictEqual([
-      entree[0],
-      {
-        role: "assistant",
-        content: null,
-        tool_calls: [
-          { id: "hist_1_0", type: "function", function: { name: "f", arguments: "{}" } },
-          { id: "hist_1_1", type: "function", function: { name: "g", arguments: "{}" } },
-        ],
-      },
-      { role: "tool", tool_call_id: "hist_1_0", content: "r1" },
-      { role: "tool", tool_call_id: "hist_1_1", content: "r0" },
-    ]);
-    const booleans = V.purs.groupes[12]!;
-    expect(booleans.groupes).toStrictEqual([[0], [1, 2, 3, 4]]);
-    expect(atomicGroups(booleans.messages)).toStrictEqual([[0], [1, 3, 4], [2]]);
-    const g = V.purs.groupes[7]!;
-    expect([g.proteges, g.proteges_lourde]).toStrictEqual([[0, 1], [1]]);
-    expect([...protectedIndices(g.messages)]).toStrictEqual([0]);
-    expect([
-      ...protectedIndices(
-        g.messages,
-        g.messages.map(() => 10 ** 6),
-        1000,
-      ),
-    ]).toStrictEqual([]);
   });
 });
 
@@ -415,7 +290,7 @@ describe("budget dur, sélection des marques, pipeline par itération", () => {
       statsOut: stats,
       dropFloor: b.plancher,
     });
-    expect(vu).toStrictEqual(deplier(b.messages, b.sortie));
+    expect(vu).toStrictEqual(b.sortie);
     expect(stats).toStrictEqual(b.stats);
   });
 
@@ -425,20 +300,7 @@ describe("budget dur, sélection des marques, pipeline par itération", () => {
       const restaurer = surchargerConfig(s.reglages as Parameters<typeof surchargerConfig>[0]);
       try {
         const cles = await selectPruneKeys(b.messages, { ctxSize: b.ctx, alreadyMarked: s.deja });
-        if (!SELECTIONS_MARQUES_EPARSES.has(n)) {
-          expect([n, s.reglages, cles]).toStrictEqual([n, s.reglages, s.cles]);
-          continue;
-        }
-        expect(cles.length, `${n} : les anciennes sont reprises`).toBeGreaterThan(0);
-        expect(
-          cles.filter((k) => s.deja!.includes(k)),
-          `${n} : rien de déjà marqué`,
-        ).toStrictEqual([]);
-        const vue = rechargee(b.messages, s.deja!);
-        expect(
-          await selectPruneKeys(vue, { ctxSize: b.ctx }),
-          `${n} : même choix au rechargement`,
-        ).toStrictEqual(cles);
+        expect([n, s.reglages, cles]).toStrictEqual([n, s.reglages, s.cles]);
       } finally {
         restaurer();
       }
@@ -460,7 +322,7 @@ describe("budget dur, sélection des marques, pipeline par itération", () => {
       pruneKeys: f.marques,
       dropFloor: b.plancher,
     });
-    expect(vu).toStrictEqual(avecCondenses(b.messages, f.sortie));
+    expect(vu).toStrictEqual(f.sortie);
     expect(stats).toStrictEqual(f.stats);
   });
 

@@ -192,7 +192,8 @@ describe("assemblage du contexte opérationnel", () => {
   });
 
   it("manifeste des outils actifs", () => {
-    for (const [noms, attendu] of V.manifestes) expect(buildActiveToolsManifest(noms as string[])).toBe(attendu);
+    for (const [noms, attendu] of V.manifestes)
+      expect(buildActiveToolsManifest(noms as string[])).toBe(attendu);
   });
 
   it("fold du bloc opérationnel (porteurs exclus, contenu multimodal)", () => {

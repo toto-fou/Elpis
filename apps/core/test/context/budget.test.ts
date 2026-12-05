@@ -29,7 +29,11 @@ const settingsOf = (raw: Record<string, unknown>) => parseStoredSettings(raw).se
 type Instance = Record<string, number>;
 
 interface Vecteurs {
-  budgets: { brut: Record<string, unknown>; valeurs: Record<keyof ValeursBudget, number>; calculs: unknown[][] }[];
+  budgets: {
+    brut: Record<string, unknown>;
+    valeurs: Record<keyof ValeursBudget, number>;
+    calculs: unknown[][];
+  }[];
   clamps: { valeur: number; pct: number; tokens: number; maxRounds: number }[];
   runs: [number | null, number | null, number][];
   seuils: { pct: number; tokens: number; mode: string; isSet: boolean; cibles: [number, number][] }[];
@@ -78,7 +82,8 @@ describe("budget de la fenêtre", () => {
 
   it.each(V.budgets.map((b, i) => [i, b] as const))("surcharges budgets n° %i", (_i, b) => {
     const budget = new ContextBudget(windowBudget(parseContextConfig({ budgets: b.brut }).file));
-    for (const [cle, valeur] of Object.entries(b.valeurs)) expect(budget[cle as keyof ValeursBudget]).toBe(valeur);
+    for (const [cle, valeur] of Object.entries(b.valeurs))
+      expect(budget[cle as keyof ValeursBudget]).toBe(valeur);
     for (const [ctx, cap, surcout, reserve, dispo] of b.calculs) {
       expect(budget.reserveTokens(ctx as number, cap as number | null)).toBe(reserve);
       expect(budget.promptBudget(ctx as number, cap as number | null, (surcout ?? 0) as number)).toBe(dispo);

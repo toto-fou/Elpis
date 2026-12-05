@@ -192,16 +192,6 @@
       "count": 1
     }
   },
-  "apps/core/test/context/budget.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/context/tokens.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/ecart-cache-trois-parts.ts": {
     "elpis/no-python-shim": {
       "count": 2

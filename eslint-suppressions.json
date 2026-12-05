@@ -1127,16 +1127,6 @@
       "count": 2
     }
   },
-  "apps/toolhost/src/mcp/browser/appel.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/toolhost/src/mcp/browser/session.ts": {
-    "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
   "apps/toolhost/src/mcp/desktop.ts": {
     "elpis/no-python-shim": {
       "count": 4

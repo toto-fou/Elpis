@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/lecture.ts — `read_file` (fs_tools.py) : un fichier ou un lot, texte (modes, auto-troncature, JSON/YAML) ou binaire, gros texte lu en flux par plages de l'agent. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { poserCle, safeSlice, splitlinesPy, strPy, veritePy } from "@elpis/common";
+import { poserCle, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -10,9 +10,10 @@ import { toContainer } from "@elpis/security";
 import { SessionCalcul } from "../../files/calcul-execution";
 import { Espace } from "../espace";
 import { errAgentLien, HASH_MAX, mime, relDe, sha256, statEntree, strErreur } from "./acces";
-import { decoderPy } from "./codecs";
+import { decodeText } from "./codecs";
 import { errFs, estValueError, verifierRegexSure } from "./edition";
 import { compilePattern, PatternError } from "./pattern";
+import { textLines } from "./lines";
 import { conventions, encodageBom, estTexte, formaterLignes, tronquer, tronquerSur } from "./texte";
 import type { ReadFileArguments } from "./fs-arguments-schema";
 import { jsonView, yamlView } from "./structured-view";
@@ -65,6 +66,23 @@ function noterCoupes(r: Dict): Dict {
 /** Au-delà, un fichier texte n'est jamais chargé en entier : lu en flux. */
 export const STREAM_READ_OVER = 16 * 1024 * 1024;
 const BLOC_FLUX = 4 << 20;
+const LF = 10;
+const CR = 13;
+
+/** Line ends (`\n`, `\r`, `\r\n` counted once) in `b`; `afterCr`: the byte before `b` was a `\r`. */
+function lineEnds(b: Buffer, afterCr: boolean): number {
+  let n = 0;
+  for (let k = b.indexOf(CR); k >= 0; k = b.indexOf(CR, k + 1)) n++;
+  for (let k = b.indexOf(LF); k >= 0; k = b.indexOf(LF, k + 1)) if (k > 0 ? b[k - 1] !== CR : !afterCr) n++;
+  return n;
+}
+
+/** Length of the line end that closes `b`: 2 for `\r\n`, 1 for `\n` or `\r`, 0 when it has none. */
+function endLength(b: Buffer): number {
+  const last = b[b.length - 1];
+  if (last === LF) return b.length > 1 && b[b.length - 2] === CR ? 2 : 1;
+  return last === CR ? 1 : 0;
+}
 
 /** `{n:,}`. */
 export function milliers(n: number): string {
@@ -87,6 +105,9 @@ class Flux {
   private tampon: Buffer = Buffer.alloc(0);
   private i = 0;
   private fini = false;
+  /** Next `\n` and next `\r` of `tampon` at or after `i` (`tampon.length`: none); below `i`: to look up again. */
+  private lf = -1;
+  private cr = -1;
 
   private readonly taille: number;
 
@@ -114,6 +135,8 @@ class Flux {
     this.pos += d.length;
     this.tampon = d;
     this.i = 0;
+    this.lf = -1;
+    this.cr = -1;
     return true;
   }
 
@@ -125,19 +148,44 @@ class Flux {
     return b;
   }
 
-  /** `readline(limite)` : jusqu'au premier `\n` compris, au plus `limite` octets. */
+  /** Index in `tampon` of the next `\n` or `\r` at or after `i`, `tampon.length` when there is none. */
+  private nextLineEnd(): number {
+    if (this.lf < this.i) {
+      const k = this.tampon.indexOf(LF, this.i);
+      this.lf = k < 0 ? this.tampon.length : k;
+    }
+    if (this.cr < this.i) {
+      const k = this.tampon.indexOf(CR, this.i);
+      this.cr = k < 0 ? this.tampon.length : k;
+    }
+    return Math.min(this.lf, this.cr);
+  }
+
+  /** The next byte, left in place; `undefined` at the end. */
+  private async peek(): Promise<number | undefined> {
+    if (this.i >= this.tampon.length && !(await this.remplir())) return undefined;
+    return this.tampon[this.i];
+  }
+
+  /** `readline(limite)`: through the first line end (`\n`, `\r`, or `\r\n` read as one), at most `limite` bytes before it. */
   async ligne(limite: number): Promise<Buffer> {
     const morceaux: Buffer[] = [];
     let n = 0;
     while (n < limite) {
       if (this.i >= this.tampon.length && !(await this.remplir())) break;
-      const dispo = this.tampon.subarray(this.i, this.i + (limite - n));
-      const nl = dispo.indexOf(10);
-      const pris = nl >= 0 ? dispo.subarray(0, nl + 1) : dispo;
-      morceaux.push(pris);
-      n += pris.length;
-      this.i += pris.length;
-      if (nl >= 0) break;
+      const end = this.nextLineEnd();
+      const cap = Math.min(this.tampon.length, this.i + (limite - n));
+      const upTo = end < cap ? end + 1 : cap;
+      morceaux.push(this.tampon.subarray(this.i, upTo));
+      n += upTo - this.i;
+      this.i = upTo;
+      if (end < cap) {
+        if (this.tampon[end] === CR && (await this.peek()) === LF) {
+          morceaux.push(this.tampon.subarray(this.i, this.i + 1));
+          this.i++;
+        }
+        break;
+      }
     }
     return morceaux.length === 1 ? (morceaux[0] as Buffer) : Buffer.concat(morceaux);
   }
@@ -203,35 +251,30 @@ async function lireGrosTexte(
   const f0 = new Flux(esp, rel);
   for (let b = await f0.bloc(); b.length; b = await f0.bloc()) {
     h.update(b);
-    for (let k = b.indexOf(10); k >= 0; k = b.indexOf(10, k + 1)) total++;
+    total += lineEnds(b, dernier === CR);
     dernier = b[b.length - 1] as number;
   }
-  if (dernier >= 0 && dernier !== 10) total++;
+  if (dernier >= 0 && dernier !== LF && dernier !== CR) total++;
   info["sha256"] = h.digest("hex");
   info["total_lines"] = total;
   const maxChars = Math.max(1, Math.min(a.max_chars, MAX_READ_CHARS));
   const plafond = maxChars + 4;
 
-  /** Une ligne lue au seul `\n`, coupée au plafond (le reste compté), décodée avec remplacement ; `null` à la fin. */
+  /** One line read through its end (`\n`, `\r`, `\r\n`), cut at the cap (the rest counted), decoded with replacement; `null` at the end. */
   const lireLigne = async (fb: Flux): Promise<string | null> => {
     const brut = await fb.ligne(plafond);
     if (!brut.length) return null;
     let reste = 0;
-    if (brut[brut.length - 1] !== 10) {
+    if (!endLength(brut)) {
       for (;;) {
         const plus = await fb.ligne(1 << 20);
         if (!plus.length) break;
-        reste += plus.length;
-        if (plus[plus.length - 1] === 10) {
-          reste -= 1;
-          break;
-        }
+        const end = endLength(plus);
+        reste += plus.length - end;
+        if (end) break;
       }
     }
-    let fin = brut.length;
-    while (fin > 0 && brut[fin - 1] === 10) fin--;
-    while (fin > 0 && brut[fin - 1] === 13) fin--;
-    const txt = decoderPy(brut.subarray(0, fin), enc, "replace");
+    const txt = decodeText(brut.subarray(0, brut.length - endLength(brut)), enc, "replace");
     return reste > 0 ? `${txt} …[line cut: ${reste} more bytes]` : txt;
   };
 
@@ -446,7 +489,8 @@ async function lireGrosTexte(
   const rangsQueue = queue.liste();
   const omises = Math.max(0, total - garde.length - rangsQueue.length);
   let corps = rendre(garde);
-  if (omises) corps += `\n...[${omises} lines omitted — file is ${strPy(info["size"] ?? 0)} bytes]...\n`;
+  const fileSize = typeof info["size"] === "number" ? info["size"] : 0;
+  if (omises) corps += `\n...[${omises} lines omitted — file is ${fileSize} bytes]...\n`;
   corps += rendre(rangsQueue);
   return ok({
     ...info,
@@ -605,7 +649,7 @@ async function lireUn(
   }
   let text: string;
   try {
-    text = decoderPy(brut, enc, "replace");
+    text = decodeText(brut, enc, "replace");
   } catch (x) {
     return errFs(`decode_failed: ${strErreur(x)}`, "Try as_base64=True, or specify encoding=...", info);
   }
@@ -613,7 +657,7 @@ async function lireUn(
   Object.assign(info, conventions(brut, text, enc, Boolean(a.encoding)));
   if (a.as_base64) return ok({ ...info, format: "base64", b64: brut.toString("base64") });
   if (text.startsWith("\uFEFF")) text = text.slice(1);
-  const lignes = splitlinesPy(text);
+  const lignes = textLines(text);
   const total = lignes.length;
   info["total_lines"] = total;
   const longueur = text.length;
@@ -823,8 +867,8 @@ export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promis
       const fichiers: Dict = {};
       let reussis = 0;
       for (const c of chemins) {
-        if (typeof c !== "string" || !c) {
-          poserCle(fichiers, strPy(c), errFs("bad_path", "Each entry must be a non-empty string."));
+        if (!c) {
+          poserCle(fichiers, c, errFs("bad_path", "Each entry must be a non-empty string."));
           continue;
         }
         const r = await lireUn(c, a, plages, esp, fil).catch((e: unknown) => {
@@ -832,7 +876,7 @@ export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promis
           return errFs(e.message, "", { path: c });
         });
         poserCle(fichiers, c, r);
-        if (veritePy(r["ok"])) reussis++;
+        if (r["ok"] === true) reussis++;
       }
       return ok({
         action: "batch_read",

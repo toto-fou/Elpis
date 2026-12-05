@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/python.ts — plan d'un fichier Python sans `ast` : instructions et blocs lus sur les jetons, docstrings, signatures, décorateurs et bases réécrits comme `ast.unparse`, références par `tokenize`. */
 import type { Dict } from "@elpis/common";
-import { splitlinesPy, safeSlice } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 
 import { compilePattern, escapeLiteral, matcher } from "../pattern";
-import { identPy, lireBases, lireExpression, litteral, unparse } from "./expr-py";
-import { decouperPy, ErreurSource } from "./jetons-py";
+import { textLines } from "../lines";
+import { pythonIdentifier, lireBases, lireExpression, litteral, unparse } from "./expr-py";
+import { pythonTokens, ErreurSource } from "./jetons-py";
 import type { Jeton } from "./jetons-py";
 
 /** Une instruction : simple (jetons) ou composée (en-tête jusqu'aux deux-points, corps). */
@@ -162,7 +163,7 @@ function simples(l: readonly Jeton[]): Instr[] {
 
 /** Module lu (lève `ErreurSource` comme `ast.parse`). */
 export function lireModule(texte: string): Instr[] {
-  const jetons = decouperPy(texte);
+  const jetons = pythonTokens(texte);
   return new Lecteur(jetons, /[\n\r]$/u.test(texte)).bloc();
 }
 
@@ -214,7 +215,7 @@ function docstring(corps: readonly Instr[]): string {
   if (lus.some((l) => l.octets !== null)) return "";
   const doc = etendreTabs(lus.map((l) => l.texte).join(""));
   const ligne =
-    splitlinesPy(doc)
+    textLines(doc)
       .map((x) => x.trim())
       .find((x) => x) ?? "";
   return safeSlice(ligne, 0, 120);
@@ -241,10 +242,10 @@ function signatureDef(entete: readonly Jeton[], async: boolean, nom: string): st
     parts.forEach((p, i) => {
       if (avantBarre >= 0 && i <= avantBarre) return;
       const t0 = p[0] as Jeton;
-      if (t0.texte === "**") params.push(`**${identPy(p[1]?.texte ?? "")}`);
+      if (t0.texte === "**") params.push(`**${pythonIdentifier(p[1]?.texte ?? "")}`);
       else if (t0.texte === "*") {
-        if (p[1]?.type === "NAME") params.push(`*${identPy(p[1].texte)}`);
-      } else if (t0.type === "NAME") params.push(identPy(t0.texte));
+        if (p[1]?.type === "NAME") params.push(`*${pythonIdentifier(p[1].texte)}`);
+      } else if (t0.type === "NAME") params.push(pythonIdentifier(t0.texte));
     });
   }
   return `${async ? "async def " : "def "}${nom}(${params.join(", ")})`;
@@ -299,7 +300,7 @@ function signatureFidele(entete: readonly Jeton[], async: boolean, nom: string):
       const [gauche, ...defaut] = decouperParam(p, "=");
       const [nomJetons, ...annot] = decouperParam(gauche as Jeton[], ":");
       const brut = (nomJetons as Jeton[])
-        .map((t) => (t.type === "NAME" ? identPy(t.texte) : t.texte))
+        .map((t) => (t.type === "NAME" ? pythonIdentifier(t.texte) : t.texte))
         .join("");
       const note = annot.length ? annotation(annot.flat()) : "";
       const val = defaut.length ? unparse(lireExpression(defaut.flat())) : "";
@@ -337,7 +338,7 @@ function constantes(i: Instr): string[] {
   if (decouperA(cibles[0] as Jeton[], ":").length > 1) return [];
   return cibles
     .filter((c) => c.length === 1 && c[0]?.type === "NAME")
-    .map((c) => identPy((c[0] as Jeton).texte))
+    .map((c) => pythonIdentifier((c[0] as Jeton).texte))
     .filter((n) => estMajuscule(n) && Array.from(n).length > 1);
 }
 
@@ -348,7 +349,7 @@ function importation(i: Instr): string | null {
       .map((p) => {
         const as = p.findIndex((t) => t.type === "NAME" && t.texte === "as");
         return (as >= 0 ? p.slice(0, as) : p)
-          .map((t) => (t.type === "NAME" ? identPy(t.texte) : t.texte))
+          .map((t) => (t.type === "NAME" ? pythonIdentifier(t.texte) : t.texte))
           .join("");
       })
       .join(", ");
@@ -359,7 +360,7 @@ function importation(i: Instr): string | null {
     while (k < imp && j[k]?.type === "OP" && (j[k]?.texte === "." || j[k]?.texte === "...")) k++;
     const module = j
       .slice(k, imp)
-      .map((t) => (t.type === "NAME" ? identPy(t.texte) : t.texte))
+      .map((t) => (t.type === "NAME" ? pythonIdentifier(t.texte) : t.texte))
       .join("");
     const liste = j.slice(imp + 1).filter((t) => !(t.type === "OP" && (t.texte === "(" || t.texte === ")")));
     const n = decouperA(liste, ",")
@@ -368,7 +369,7 @@ function importation(i: Instr): string | null {
         const as = p.findIndex((t) => t.type === "NAME" && t.texte === "as");
         return noms(
           (as >= 0 ? p.slice(0, as) : p).map((t) =>
-            t.type === "NAME" ? { ...t, texte: identPy(t.texte) } : t,
+            t.type === "NAME" ? { ...t, texte: pythonIdentifier(t.texte) } : t,
           ),
         );
       })
@@ -378,8 +379,8 @@ function importation(i: Instr): string | null {
   return null;
 }
 
-/** `_outline_python` : plan hiérarchique (fonctions, méthodes, tests, classes, imports et constantes de premier niveau). */
-export function outlinePython(texte: string, maxDepth = 4, fidele = true): Dict[] {
+/** Outline of a Python source: functions, methods, tests, classes, imports and top-level constants, nested. */
+export function pythonOutline(texte: string, maxDepth = 4, fidele = true): Dict[] {
   let module: Instr[];
   try {
     module = lireModule(texte);
@@ -401,7 +402,7 @@ export function outlinePython(texte: string, maxDepth = 4, fidele = true): Dict[
     for (const i of corps) {
       if (i.genre === "def") {
         const async = i.jetons[0]?.texte === "async";
-        const nom = identPy((i.jetons[async ? 2 : 1] as Jeton).texte);
+        const nom = pythonIdentifier((i.jetons[async ? 2 : 1] as Jeton).texte);
         let kind = parent === "class" ? "method" : "function";
         if (kind === "function" && nom.startsWith("test_")) kind = "test";
         const item: Dict = {
@@ -419,7 +420,7 @@ export function outlinePython(texte: string, maxDepth = 4, fidele = true): Dict[
         if (!(item["children"] as Dict[]).length) delete item["children"];
         sortie.push(item);
       } else if (i.genre === "class") {
-        const nom = identPy((i.jetons[1] as Jeton).texte);
+        const nom = pythonIdentifier((i.jetons[1] as Jeton).texte);
         for (const d of i.decorateurs) lireExpression(d);
         const item: Dict = {
           kind: "class",
@@ -457,12 +458,12 @@ export function outlinePython(texte: string, maxDepth = 4, fidele = true): Dict[
   }
 }
 
-/** `_find_references_python` : jetons NAME égaux à `nom` (f-strings comprises), une entrée par ligne ; source illisible par tokenize : `\bnom\b` ligne à ligne. */
-export function referencesPython(texte: string, nom: string, max: number): Dict[] {
-  const lignes = splitlinesPy(texte);
+/** Lines where `nom` is a NAME token of a Python source (f-strings included), one entry per line; a source the tokenizer refuses is searched for `\bnom\b` line by line. */
+export function pythonReferences(texte: string, nom: string, max: number): Dict[] {
+  const lignes = textLines(texte);
   let jetons: Jeton[];
   try {
-    jetons = decouperPy(texte);
+    jetons = pythonTokens(texte);
   } catch (e) {
     if (!(e instanceof ErreurSource)) throw e;
     const trouve = matcher(compilePattern(`\\b${escapeLiteral(nom)}\\b`));

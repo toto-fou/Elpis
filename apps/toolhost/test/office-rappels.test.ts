@@ -72,7 +72,16 @@ describe("rappel lister", () => {
 describe("rappel ecrire", () => {
   const ecrire = async (taille: number) => {
     vi.mocked(actuel).mockResolvedValue([
-      { kind: "file", size: taille },
+      {
+        path: "decks/comite.pptx",
+        kind: "file",
+        link: false,
+        size: taille,
+        mtime_ns: 0,
+        mode: 0o644,
+        ino: 1,
+        dev: 1,
+      },
       Buffer.from("ancien"),
       "sha-ancien",
     ]);

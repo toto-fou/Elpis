@@ -28,7 +28,7 @@ import { Espace, installerFabriqueEspace } from "../src/mcp/espace";
 import { errAgent, ERREURS_AGENT, INJOIGNABLE, typeAffiche } from "../src/mcp/fs/acces";
 import { CODES_MESSAGE, enrichirErreur, errFs, PHRASES } from "../src/mcp/fs/edition";
 import { familleFs, outilsFs } from "../src/mcp/fs/famille";
-import { parseSince } from "../src/mcp/fs/liste";
+import { parseSince } from "../src/mcp/fs/since";
 import { plusLongFragment } from "../src/mcp/fs/navigation";
 import { b64Strict } from "../src/mcp/fs/texte";
 
@@ -308,6 +308,39 @@ describe.skipIf(!PYTHON)("outils fs : vrai agent, sans conteneur", () => {
       expect(await appeler(c, "read_file", { path: "gros.log", format: "json" })).toMatchObject({
         error: "too_large_for_mode",
       });
+    } finally {
+      await fermer();
+    }
+  }, 60_000);
+
+  it("streamed read_file ends lines at \\r\\n, \\r and \\n; a \\r\\n across a block boundary is one end", async () => {
+    const block = 4 << 20;
+    const ends = ["\n", "\r", "\r\n"];
+    const pad = "x".repeat(40);
+    const parts = [`${"a".repeat(block - 1)}\r\n`];
+    const count = 300_001;
+    for (let i = 2; i <= count; i++) parts.push(`line ${i} ${pad}${ends[i % 3] as string}`);
+    parts.push("last\fline\u2028end");
+    writeFileSync(travail("ends.log"), parts.join(""));
+    const { c, fermer } = await client();
+    try {
+      const t = await appeler(c, "read_file", { path: "ends.log", tail: 1, with_line_numbers: false });
+      expect(t).toMatchObject({
+        streamed: true,
+        total_lines: count + 1,
+        format: "tail",
+        start_line: count + 1,
+      });
+      expect(t["content"]).toBe("last\fline\u2028end");
+      const g = await appeler(c, "read_file", { path: "ends.log", grep: "line 200000 " });
+      expect(g).toMatchObject({ format: "grep", matches: 1, content: `200000:line 200000 ${pad}` });
+      const r = await appeler(c, "read_file", {
+        path: "ends.log",
+        start_line: 2,
+        end_line: 3,
+        with_line_numbers: false,
+      });
+      expect(r["content"]).toBe(`line 2 ${pad}\nline 3 ${pad}`);
     } finally {
       await fermer();
     }
@@ -838,9 +871,12 @@ describe("famille fs : lot 2 (lignes longues, binaires, .git, ergonomie, anglais
     expect(
       (await appeler(c, "list_files", { path: "d", pattern: "*.py", recursive: true }))["hint"],
     ).toBeUndefined();
-    const w = await appeler(c, "list_files", { path: "d", since: "bogus" });
-    expect(w["ok"]).toBe(true);
-    expect(String(w["warning"])).toMatch(/not understood.*30m, 1h, 7d, 2w/su);
+    expect(await appeler(c, "list_files", { path: "d", since: "bogus" })).toMatchObject({
+      ok: false,
+      error: "invalid_argument",
+      message:
+        'list_files: since: expected a relative duration (30m, 1h, 7d, 2w), a date (2025-01-01 or 2025-01-01 12:30:00) or an epoch in seconds, got "bogus"',
+    });
     expect((await appeler(c, "list_files", { path: "d", since: "1h" }))["warning"]).toBeUndefined();
     writeFileSync(travail("l.txt"), Array.from({ length: 20 }, (_, k) => `line${k + 1}`).join("\n") + "\n");
     const m = await appeler(c, "edit_file", {

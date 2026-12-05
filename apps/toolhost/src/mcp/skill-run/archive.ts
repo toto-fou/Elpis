@@ -4,7 +4,6 @@ import { constants } from "node:fs";
 import { lstat, open, readdir, readlink, stat } from "node:fs/promises";
 
 import {
-  arrondiEntierPy,
   comparePointsDeCode,
   finishTarArchive,
   paxRecord,
@@ -72,7 +71,7 @@ function entete(e: Entete): Buffer {
   octal(b, 116, 8, e.gid <= MAX8 ? e.gid : 0n);
   octal(b, 124, 12, e.taille);
   // beyond the 12-digit field the mtime lives in the pax record only (header 0, like tarfile)
-  const mtime = Math.max(0, arrondiEntierPy(e.mtime));
+  const mtime = Math.max(0, Math.round(e.mtime));
   octal(b, 136, 12, mtime <= MAX12 ? mtime : 0);
   b.fill(0x20, 148, 156);
   b.write(e.type, 156, 1, "latin1");

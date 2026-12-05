@@ -118,3 +118,41 @@ describe("outline Python fidèle : signatures à lambda et `*Ts` (relecture des 
     expect(plan.map((x) => x["kind"])).toStrictEqual(["function", "function"]);
   });
 });
+
+describe("outline Python: string defaults written as Python's ast.unparse writes them", () => {
+  // Expected signatures produced by CPython's ast.unparse on the same headers.
+  const ROWS: readonly [string, string][] = [
+    ['def f(a="x"):', "def f(a='x')"],
+    ['def f(a="it\'s"):', 'def f(a="it\'s")'],
+    ["def f(a='say \"hi\" it\\'s'):", "def f(a='say \"hi\" it\\'s')"],
+    ['def f(a="\\\\"):', "def f(a='\\\\')"],
+    ['def f(a="\\t\\n\\r\\x00\\x1f\\x7f"):', "def f(a='\\t\\n\\r\\x00\\x1f\\x7f')"],
+    [
+      'def f(a="\\xa0\\xad\\u2028\\u3000\\ue000\\U0001f600\\u00e9\\ud800"):',
+      "def f(a='\\xa0\\xad\\u2028\\u3000\\ue000\ud83d\ude00\u00e9\\ud800')",
+    ],
+    ['def f(a=u"x"):', "def f(a=u'x')"],
+  ];
+  it.each(ROWS)("%s", (header, signature) => {
+    const plan = outline(`${header}\n    pass\n`, "python");
+    expect(plan.map((x) => x["signature"])).toStrictEqual([signature]);
+  });
+});
+
+describe("code tool: lines ended by \\r count like the other ends", () => {
+  it("a \\r inside a comment still ends its line for the references", () => {
+    const src = "/* a\rb */ foo();\rconst s = 'x\\\ry';\rfoo();\r";
+    expect(trouverReferences(src, "javascript", "foo")).toEqual([
+      { line: 2, text: "b */ foo();" },
+      { line: 5, text: "foo();" },
+    ]);
+  });
+
+  it("JavaScript outline lines and block ends", () => {
+    const plan = outline("function a() {\r}\r// c\rfunction b() {\r  return 1;\r}\r", "javascript");
+    expect(plan.map((x) => [x["name"], x["line"], x["end_line"]])).toEqual([
+      ["a", 1, 2],
+      ["b", 4, 6],
+    ]);
+  });
+});

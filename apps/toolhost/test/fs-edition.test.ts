@@ -79,6 +79,14 @@ const REFUSED_EDITS: readonly Dict[] = [
 /** Recorded batches the argument boundary refuses: start_line "x", end_line "y", an item that is no object. */
 const REFUSED_BATCHES = [5, 6, 8];
 
+/** Separators Python's `splitlines` ended a line on and the editor convention (`\r\n`, `\r`, `\n`) does not. */
+const PYTHON_ONLY_BREAKS = ["\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"];
+const LINE_NUMBERED = new Set(["insert", "delete", "replace", "indent"]);
+
+/** Retired rows: an edit addressed by line numbers on a text holding one of `PYTHON_ONLY_BREAKS`, where Python counted more lines. */
+const retired = (texte: string, edit: Dict): boolean =>
+  LINE_NUMBERED.has(String(edit["action"])) && PYTHON_ONLY_BREAKS.some((b) => texte.includes(b));
+
 async function sortieTs(texte: string, edit: Edit): Promise<Sortie> {
   try {
     return { ok: await appliquerEdition(texte, edit, fil) };
@@ -107,7 +115,7 @@ describe("_apply_one_edit (vecteurs)", () => {
     "%i %s",
     async (_i, _n, c) => {
       const edit = readEdits([c.edit])?.[0];
-      if (edit === undefined) return;
+      if (edit === undefined || retired(c.texte, c.edit)) return;
       const sortie = await sortieTs(c.texte, edit);
       const python =
         ("erreur" in c.sortie && ["PatternError", "IndexError"].includes(c.sortie.erreur)) ||
@@ -206,5 +214,38 @@ describe("aides pures (vecteurs)", () => {
       }
       expect(m).toBe(c.erreur);
     }
+  });
+});
+
+describe("edits count the lines of a file ended by \\r\\n, \\r or \\n", () => {
+  const one = (edit: Dict): Edit => {
+    const edits = readEdits([edit]);
+    if (edits?.[0] === undefined) throw new Error("edit refused");
+    return edits[0];
+  };
+
+  it("an anchor inserts after the line it is on", async () => {
+    const edit = one({ action: "anchor", anchor_str: "one", position: "after", content: "new" });
+    expect(await appliquerEdition("one\rtwo\nthree", edit, fil)).toEqual([
+      "one\rnew\ntwo\nthree",
+      { action: "anchor", position: "after", anchor_line: 1, occurrence: 1 },
+    ]);
+  });
+
+  it("the occurrences of an ambiguous old_str carry their line numbers", async () => {
+    const edit = one({ action: "str_replace", old_str: "x", new_str: "y", count: 1 });
+    const refusal = await appliquerEdition("x\rx\r\nx", edit, fil).then(
+      () => null,
+      (e: unknown) => (e instanceof Error ? errEdition(e) : null),
+    );
+    expect(refusal).toMatchObject({
+      error: "old_str_ambiguous",
+      occurrences: [
+        { line: 1, text: "x" },
+        { line: 2, text: "x" },
+        { line: 3, text: "x" },
+      ],
+      total: 3,
+    });
   });
 });

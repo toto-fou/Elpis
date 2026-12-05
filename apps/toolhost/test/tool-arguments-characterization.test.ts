@@ -271,6 +271,22 @@ const TEXT: Table = [
   ['{"a": 1}', refused("string_type")],
 ];
 
+/** `list_files.since`: a text in one of the forms it reads (a duration, a date, an epoch); any other text is refused, the forms named. */
+const SINCE_FORMS =
+  "a relative duration (30m, 1h, 7d, 2w), a date (2025-01-01 or 2025-01-01 12:30:00) or an epoch in seconds";
+const SINCE: Table = [
+  ['"1h"', "1h"],
+  ['""', ""],
+  ['" 7d "', " 7d "],
+  ['"2025-01-01"', "2025-01-01"],
+  ['"a.txt"', refused(SINCE_FORMS)],
+  ['"\\"1h\\""', refused(SINCE_FORMS)],
+  ["5", refused("string_type")],
+  ["true", refused("string_type")],
+  ["null", refused("string_type")],
+  ['["a"]', refused("string_type")],
+];
+
 const TEXT_LIST: Table = [
   ['["a", "b"]', ["a", "b"]],
   ["[]", []],
@@ -347,6 +363,7 @@ function kindOf(name: string, param: string): Table | "enum" | "other" {
   const d = DEFINITIONS.get(name);
   if (d === undefined) throw new Error(name);
   if (d.famille === "office") return ANY;
+  if (name === "list_files" && param === "since") return SINCE;
   const p = ((d.definition["inputSchema"] as Dict)["properties"] as Dict)[param] as Dict;
   if (Array.isArray(p["enum"])) return "enum";
   const any = JSON.stringify(p["anyOf"] ?? null);

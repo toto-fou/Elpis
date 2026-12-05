@@ -4,6 +4,8 @@ import { trimWhiteSpace } from "@elpis/common";
 import { boolean, choice, forwarded, integer, list, text } from "@elpis/mcp-tools";
 import { z } from "zod";
 
+import { parseSince, SINCE_FORMS } from "./since";
+
 const texts = () => list(text()).default(() => []);
 
 export const readFileArgumentsSchema = z.strictObject({
@@ -129,7 +131,12 @@ export const listFilesArgumentsSchema = z.strictObject({
   include_hidden: boolean().default(false),
   summary: boolean().default(false),
   cursor: text().default(""),
-  since: text().default(""),
+  since: text()
+    .default("")
+    .superRefine((v, ctx) => {
+      if (v && parseSince(v) === null)
+        ctx.addIssue({ code: "custom", message: SINCE_FORMS, params: { received: v } });
+    }),
   include_git_status: boolean().default(false),
 });
 export type ListFilesArguments = z.output<typeof listFilesArgumentsSchema>;

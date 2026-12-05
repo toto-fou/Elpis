@@ -4,17 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
-import {
-  estChiffresPy,
-  intPy,
-  safeSlice,
-  splitlinesPy,
-  strPy,
-  trimChars,
-  trimEndChars,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { safeSlice, trimChars, trimEndChars, warnThrottled } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
 import { AgentError } from "../../files";
 import { err, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
@@ -139,7 +129,7 @@ export function errShell(message: string, hint = "", kw: Dict = {}): Dict {
 
 /** `_clip_marked` : champ de diagnostic borné AVEC marque. */
 export function clipMarked(s: unknown, cap = 2000): string {
-  const t = veritePy(s) ? strPy(s) : "";
+  const t = typeof s === "string" ? s : "";
   if (t.length <= cap) return t;
   const gardee = safeSlice(t, 0, cap);
   return `${gardee}… [+${t.length - gardee.length} chars omitted]`;
@@ -163,11 +153,16 @@ function relBac(chemin: string, racine: string, quoi = "path"): string {
   }
 }
 
+/** A text field of an entry or a result, `""` when it holds no text. */
+function textOf(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
 /** `Espace.stat` : une entrée ; `kind: error` levé en `AgentError`. */
 async function statUne(a: AppuisShell, username: string, racine: string, rel: string): Promise<Dict> {
   const e = (await a.stats(username, racine, [rel]))[0];
   if (e === undefined) throw new Error("list index out of range");
-  if (e["kind"] === "error") throw new AgentError(strPy(e["error"] || "io_error"), strPy(e["message"] || ""));
+  if (e["kind"] === "error") throw new AgentError(textOf(e["error"]) || "io_error", textOf(e["message"]));
   return e;
 }
 
@@ -187,7 +182,7 @@ async function resoudreCwd(
     if (estErreurAgent(ex) && ex.code === "outside_root") throw new ValeurRefusee("cwd outside sandbox");
     throw ex;
   }
-  if (veritePy(e["outside"])) throw new ValeurRefusee("cwd outside sandbox");
+  if (e["outside"] === true) throw new ValeurRefusee("cwd outside sandbox");
   if (e["kind"] !== "dir") throw new ValeurRefusee(`cwd not a directory: ${toContainer(rel)}`);
   return rel;
 }
@@ -351,15 +346,12 @@ export async function executeShell(
       return errShell(`executor unavailable: ${strErreurAnglais(e)}`, REDEMARRER, { cmd: cmdEcho });
     }
     if (args.background) {
-      const lignes = splitlinesPy((veritePy(result["stdout"]) ? strPy(result["stdout"]) : "").trim());
-      let pid: number | null = null;
-      for (const l of lignes.reverse()) {
-        if (estChiffresPy(l.trim())) {
-          pid = intPy(l.trim());
-          break;
-        }
-      }
-      if (!veritePy(result["ok"]) || pid === null)
+      const lignes = textOf(result["stdout"])
+        .trim()
+        .split(/\r\n|\r|\n/u);
+      const pidLine = lignes.reverse().find((l) => /^[0-9]+$/u.test(l.trim()));
+      const pid = pidLine === undefined ? null : Number(pidLine.trim());
+      if (result["ok"] !== true || pid === null)
         return errShell("background_launch_failed", "Detached launch failed — read stderr.", {
           stderr: clipMarked(result["stderr"]),
           stdout: clipMarked(result["stdout"]),
@@ -385,11 +377,11 @@ export async function executeShell(
       wc.attacher(result);
     }
     result["cmd"] = cmdEcho;
-    const reduit = veritePy(result["apercu"]);
+    const reduit = result["apercu"] === true;
     delete result["apercu"];
     let autoSauve = false;
     if (!(saveRel !== null && Object.hasOwn(result, "saved_bytes"))) {
-      autoSauve = veritePy(result["auto_saved"]);
+      autoSauve = result["auto_saved"] === true;
       delete result["auto_saved"];
     }
     const lireLeReste = (ct: string, quoi: string): string =>
@@ -398,22 +390,19 @@ export async function executeShell(
     if (saveRel !== null && Object.hasOwn(result, "saved_bytes")) {
       result["saved_to"] = toContainer(saveRel);
       if (reduit)
-        result["hint"] = (
-          (veritePy(result["hint"]) ? strPy(result["hint"]) : "") +
-          lireLeReste(toContainer(saveRel), "stdout")
-        ).trim();
+        result["hint"] = (textOf(result["hint"]) + lireLeReste(toContainer(saveRel), "stdout")).trim();
     } else if (autoSauve && autoSpill !== null) {
       const ct = toContainer(autoSpill);
       result["saved_to"] = ct;
       const phrase = reduit
         ? lireLeReste(ct, "output")
-        : veritePy(result["stdout_binary"]) || veritePy(result["stderr_binary"])
+        : result["stdout_binary"] === true || result["stderr_binary"] === true
           ? ""
-          : veritePy(result["truncated"])
+          : result["truncated"] === true
             ? ` Output truncated — the FULL output was saved to ${ct}. Use read_file with grep/tail on it; do not ` +
               `re-run the command just to see more.`
             : ` Full output also saved to ${ct} (the stdout below is COMPLETE — no need to read the file).`;
-      result["hint"] = ((veritePy(result["hint"]) ? strPy(result["hint"]) : "") + phrase).trim();
+      result["hint"] = (textOf(result["hint"]) + phrase).trim();
     }
     const rc = result["returncode"];
     if (rc === 127 && !Object.hasOwn(result, "fix")) {
@@ -421,11 +410,10 @@ export async function executeShell(
         ? "`python` does not exist in the container: use `python3` (or `pip3`)."
         : "Command not found (127). Check the name, or install it (`pip install --user …` / `npm install -g …`).";
     } else if (result["error"] === "timeout" && sousAgent !== null) {
-      result["fix"] =
-        `${veritePy(result["hint"]) ? strPy(result["hint"]) : ""} Killed after ${timeout}s. ${FIX_SOUS_AGENT}`.trim();
+      result["fix"] = `${textOf(result["hint"])} Killed after ${timeout}s. ${FIX_SOUS_AGENT}`.trim();
     } else if (result["error"] === "timeout") {
       result["fix"] = (
-        (veritePy(result["hint"]) ? strPy(result["hint"]) : "") +
+        textOf(result["hint"]) +
         ' For a server or a long-running process, use shell_job(action="start") instead (immediate return, ' +
         'woken when it ends, no polling), or retry with on_timeout="detach_and_wake": the command then ' +
         "keeps running past the timeout and wakes you when it exits."

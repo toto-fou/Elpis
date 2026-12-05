@@ -276,15 +276,17 @@ describe.skipIf(!PYTHON)("fs tools: codecs and the since filter", () => {
     }
   });
 
-  it("an unreadable since value is ignored with a warning, a duration sets a cutoff", async () => {
+  it("an unreadable since value is refused as an argument, a duration sets a cutoff", async () => {
     writeFileSync(work("a.txt"), "x\n");
     const s = await session("fs");
     try {
-      const ignored = JSON.parse((await s.call("list_files", { path: ".", since: "hier" })).text) as Dict;
-      expect(ignored["warning"]).toBe(
-        'since="hier" was not understood and the time filter was ignored. Accepted: a relative duration (30m, 1h, 7d, 2w), a date (2025-01-01 or 2025-01-01 12:30:00) or an epoch in seconds.',
-      );
-      expect("since_cutoff" in ignored).toBe(false);
+      const refused = JSON.parse((await s.call("list_files", { path: ".", since: "hier" })).text) as Dict;
+      expect(refused).toMatchObject({
+        ok: false,
+        error: "invalid_argument",
+        message:
+          'list_files: since: expected a relative duration (30m, 1h, 7d, 2w), a date (2025-01-01 or 2025-01-01 12:30:00) or an epoch in seconds, got "hier"',
+      });
       const duration = JSON.parse((await s.call("list_files", { path: ".", since: "2h" })).text) as Dict;
       expect(typeof duration["since_cutoff"]).toBe("number");
       expect("warning" in duration).toBe(false);

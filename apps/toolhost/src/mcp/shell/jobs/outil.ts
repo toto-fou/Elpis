@@ -4,15 +4,7 @@ import { setTimeout as attendre } from "node:timers/promises";
 
 import { decoderRemplace, erreurAgent, estErreurAgent } from "@elpis/sandbox";
 import type { AgentBac } from "@elpis/sandbox";
-import {
-  clesOrdonnees,
-  estDict,
-  estErreurAnnulation,
-  safeSlice,
-  strPy,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { clesOrdonnees, estDict, estErreurAnnulation, safeSlice, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { err, getUsername, readMetaField } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -230,7 +222,7 @@ export function verifierDeclencheurs(brut: readonly string[], racine: string): s
 export function environnementJob(env: Readonly<Record<string, string>>): Record<string, string> {
   const rendu: Record<string, string> = { ...ENV_BASE, GIT_TERMINAL_PROMPT: "0" };
   for (const k of clesOrdonnees(env)) {
-    const v = strPy(env[k]);
+    const v = env[k] ?? "";
     if (k.length > 64 || v.length > 4000 || v.includes("\0"))
       throw invalide("env: key 64 characters max, value 4000 characters max, no NUL");
     if (!CLE_ENV.test(k)) throw invalide(`env: key '${safeSlice(k, 0, 64)}' must match [A-Z_][A-Z0-9_]*`);
@@ -296,7 +288,7 @@ async function dossierDeTravail(
   }
   if (!rel) return "";
   const e = (await a.stats(username, racine, [rel]))[0] ?? {};
-  if (veritePy(e["outside"]) || (e["kind"] === "error" && e["error"] === "outside_root"))
+  if (e["outside"] === true || (e["kind"] === "error" && e["error"] === "outside_root"))
     throw new Refus(
       "path_outside_sandbox",
       "cwd outside sandbox",
@@ -472,7 +464,10 @@ export async function lancer(
     const pid = typeof lance["pid"] === "number" ? lance["pid"] : null;
     await poserEtat(a, compte, { job_id: jobId, state: "running", pid });
     veilleur?.veiller(compte, [jobId]);
-    const armes = Array.isArray(lance["wake_on"]) ? (lance["wake_on"] as unknown[]).map(strPy) : wakeOn;
+    const echo: unknown = lance["wake_on"];
+    const armes = Array.isArray(echo)
+      ? echo.filter((w: unknown): w is string => typeof w === "string")
+      : wakeOn;
     return { jobId, pid, armes, reg };
   } finally {
     liberer();
@@ -726,7 +721,7 @@ async function chercher(agent: AgentJobs, rel: string, aiguille: string): Promis
   let octets = 0;
   let tronque = trouves.length >= TAIL_MAX || bilan["hits_truncated"] === true || bilan["timed_out"] === true;
   for (const t of trouves) {
-    const [texte, coupe] = vue(strPy(t["text"] ?? ""));
+    const [texte, coupe] = vue(typeof t["text"] === "string" ? t["text"] : "");
     const m = { line: t["line"] ?? null, text: texte };
     const n = Buffer.byteLength(JSON.stringify(m), "utf8");
     if (octets + n > LOGS_OCTETS) {

@@ -1,29 +1,26 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/contrat-resultat.test.ts — échec d'un résultat d'outil et échec de l'outil lui-même (vecteurs Python). */
+/** apps/core/test/loop/contrat-resultat.test.ts — échec d'un résultat d'outil et échec de l'outil lui-même (enregistrement). */
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { resultIsError, resultIsToolFailure } from "../../src/loop/contrat-resultat";
-import { lireVecteurs } from "../vecteurs-moteur";
 
-const v = lireVecteurs<{ cas: { entree: unknown; erreur: boolean; echec_outil: boolean }[] }>(
-  "contrat-resultat",
-);
+const v = JSON.parse(
+  readFileSync(new URL("../vecteurs/contrat-resultat.json", import.meta.url), "utf-8"),
+) as { cas: { entree: unknown; erreur: boolean; echec_outil: boolean }[] };
 
-describe("vecteurs Python de llm_core/engine/result_contract.py", () => {
+describe("classement enregistré des résultats d'outil", () => {
   it("couvre tous les cas générés", () => {
     expect(v.cas.length).toBeGreaterThan(70);
   });
 
-  it("même classement que json.loads de Python (NaN, Infinity, doublons)", () => {
-    // Retired: an integer of more than 4 300 digits made Python's int() fail (no object); read natively it is a number in an object.
-    const overDigitLimit = (e: unknown): boolean => typeof e === "string" && /\d{4301}/u.test(e);
+  it("même classement que l'enregistrement (NaN, Infinity, doublons, entiers très longs)", () => {
     for (const c of v.cas) {
       const contexte = JSON.stringify(c.entree)?.slice(0, 80) ?? String(c.entree);
-      if (overDigitLimit(c.entree)) continue;
       expect(resultIsError(c.entree), contexte).toBe(c.erreur);
       expect(resultIsToolFailure(c.entree), contexte).toBe(c.echec_outil);
     }
-    expect(v.cas.filter((c) => overDigitLimit(c.entree)).length).toBeGreaterThan(0);
   });
 });
 

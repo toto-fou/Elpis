@@ -1,58 +1,38 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/run.test.ts — état d'un run : historique d'outils borné, raisonnement cumulé, lot interrompu (vecteurs Python), instantané sur annulation. */
+/** apps/core/test/loop/run.test.ts — état d'un run : historique d'outils borné, raisonnement cumulé, lot interrompu (enregistrement), instantané sur annulation. */
 import "../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
 import { surchargerConfig } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
-import {
-  capRunToolHistory,
-  clipThinkingHistory,
-  RunContext,
-  RunRecord,
-  SENTINELLE,
-} from "../../src/loop/run";
+import { capRunToolHistory, clipThinkingHistory, RunContext, RunRecord } from "../../src/loop/run";
 import type { ChampsRun } from "../../src/loop/run";
-import { lireVecteurs, nativeJsonSpelling } from "../vecteurs-moteur";
 import { deplier } from "./aides";
 
-/** Écart voulu au Python (sentinelle sans attribution, en anglais pour le modèle) : la sentinelle des vecteurs ramenée au TS. */
-function sentinelleTs<T>(v: T): T {
-  const py =
-    "interrompu par l'utilisateur avant la fin — exécution NON confirmée (l'outil a pu agir en partie) : vérifier l'état avant de le relancer";
-  return JSON.parse(
-    JSON.stringify(v).replaceAll(py, (JSON.parse(SENTINELLE) as { error: string }).error),
-  ) as T;
-}
-
-/** Recorded cases retired by index: an astral character sits where the recorded cut or count falls, and the recorded numbers are in code points (UTF-16 units now). */
-const RETIRED_BORNES = new Set([66, 87, 157, 183, 230, 232, 233, 245, 246]);
-/** Recorded bounds retired by index: a content or arguments that are not text weigh the length of their compact JSON (the vector weighed the json.dumps spelling). */
-const RETIRED_COMPACT = new Set([8, 20, 51, 86, 131, 159, 166, 181, 224, 225, 235, 239, 247]);
-const RETIRED_PENSEES = new Set([74, 92, 135, 139, 161, 182, 186, 224, 225, 264, 265, 266, 271, 277, 296]);
-
-const V = deplier(sentinelleTs(lireVecteurs<unknown>("boucle-run"))) as {
+const V = deplier(
+  JSON.parse(readFileSync(new URL("../vecteurs/boucle-run.json", import.meta.url), "utf-8")),
+) as {
   bornes: { hist: Dict[]; max: number; sortie: Dict[] }[];
   pensees: { max: number; parts: string[]; sortie: string[] }[];
   lots: {
     depart: Dict[];
-    prepared: { call_id: string | null }[];
+    prepared: { call_id: string }[];
     etapes: { partiel: Record<string, string>; historique: Dict[]; delta: Dict[]; dernier_texte: string }[];
   }[];
 };
 
 describe("état d'un run", () => {
   it("historique d'outils borné : vieux résultats puis vieux arguments élagués", () => {
-    for (const b of V.bornes.filter((_, i) => !RETIRED_BORNES.has(i) && !RETIRED_COMPACT.has(i)))
-      expect(nativeJsonSpelling(capRunToolHistory(structuredClone(b.hist), b.max))).toStrictEqual(
-        nativeJsonSpelling(b.sortie),
-      );
+    for (const b of V.bornes)
+      expect(capRunToolHistory(structuredClone(b.hist), b.max)).toStrictEqual(b.sortie);
   });
 
   it("raisonnement cumulé borné en place (suffixe, marqueur)", () => {
-    for (const p of V.pensees.filter((_, i) => !RETIRED_PENSEES.has(i))) {
+    for (const p of V.pensees) {
       const r = surchargerConfig({ THINKING_HISTORY_MAX_CHARS: p.max });
       try {
         const parts = [...p.parts];
@@ -65,18 +45,17 @@ describe("état d'un run", () => {
   });
 
   it("lot interrompu matérialisé (sentinelle puis vrai résultat), delta et dernier texte", () => {
-    // Retired: batches holding a call without an id (the loop always gives a prepared call one).
-    for (const l of V.lots.filter((l) => l.prepared.every((p) => p.call_id))) {
+    for (const l of V.lots) {
       const rec = new RunRecord();
       rec.runToolHistory = structuredClone(l.depart);
       const partiel = rec.ouvrirLot(
-        l.prepared.map((p) => ({ call_id: p.call_id ?? "", tool_name: "t", final_args: {}, meta: null })),
+        l.prepared.map((p) => ({ call_id: p.call_id, tool_name: "t", final_args: {}, meta: null })),
       );
       for (const e of l.etapes) {
         for (const [k, v] of Object.entries(e.partiel)) partiel.set(Number(k), v);
         rec.materializeInterruptedBatch();
-        expect(nativeJsonSpelling(rec.runToolHistory)).toStrictEqual(nativeJsonSpelling(e.historique));
-        expect(nativeJsonSpelling(rec.deltaSnapshot())).toStrictEqual(nativeJsonSpelling(e.delta));
+        expect(rec.runToolHistory).toStrictEqual(e.historique);
+        expect(rec.deltaSnapshot()).toStrictEqual(e.delta);
         expect(rec.lastAssistantText()).toBe(e.dernier_texte);
       }
     }

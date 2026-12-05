@@ -182,11 +182,6 @@
       "count": 1
     }
   },
-  "apps/core/test/loop/balises-flux.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/loop/harnais-boucle.ts": {
     "elpis/no-python-shim": {
       "count": 2

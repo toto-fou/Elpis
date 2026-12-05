@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OptionsRun } from "../../src/loop/orchestrateur";
 import type { SortieRun } from "../../src/loop/sortie";
-import { neutraliserBalisesHarnais, prepareToolResultForModel } from "../../src/context/elagage";
+import { neutraliserBalisesHarnais } from "../../src/context/elagage";
+import { prepareToolResultForModel } from "../../src/context/tool-result-view";
 import * as R from "../../src/routines/magasin";
 import * as P from "../../src/routines/planificateur";
 import type { Routine } from "../../src/routines/rows-schema";

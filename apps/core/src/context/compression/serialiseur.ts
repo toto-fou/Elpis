@@ -5,7 +5,8 @@ import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
 import { toolTraits } from "../../tools/traits";
-import { chargerJson, figureText, sansJalonHarnais, truncateHeadTail } from "../elagage";
+import { chargerJson, sansJalonHarnais, truncateHeadTail } from "../elagage";
+import { figureText } from "../tool-result-view";
 import {
   callArguments,
   callFunction,

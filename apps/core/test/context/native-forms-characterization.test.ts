@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildActiveToolsManifest, buildRuntimeSandboxContext } from "../../src/context/assemblage";
 import { extractTargetPath, parseLedgerLines } from "../../src/context/compression/serialiseur";
 import { CTX } from "../../src/context/config-contexte";
-import { emitCapTokens, prepareToolResultForModel } from "../../src/context/elagage";
+import { emitCapTokens, prepareToolResultForModel } from "../../src/context/tool-result-view";
 import { clampMaxRounds, clampThresholdPct, clampThresholdTokens } from "../../src/context/porte-compaction";
 
 const dump = (v: unknown): string => JSON.stringify(v) ?? "undefined";

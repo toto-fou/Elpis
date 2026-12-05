@@ -15,7 +15,7 @@ import { tachesSimultanees } from "../../../../src/tools/builtin/task";
 import type { OptionsRun } from "../../../../src/loop/orchestrateur";
 import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
 import type { SortieRun } from "../../../../src/loop/sortie";
-import { prepareToolResultForModel } from "../../../../src/context/elagage";
+import { prepareToolResultForModel } from "../../../../src/context/tool-result-view";
 import * as T from "../../../../src/tools/builtin/task";
 import { installerManifesteMcp, installerTachesFond } from "../../../../src/tools/ports";
 import type { FinFond, PortTachesFond } from "../../../../src/tools/ports";

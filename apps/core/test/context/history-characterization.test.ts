@@ -18,7 +18,6 @@ import {
   argsPruneKey,
   atomicGroups,
   condensePrunedOutput,
-  emitCapTokens,
   enforceContextBudget,
   ensureUserAnchor,
   fitContext,
@@ -34,6 +33,7 @@ import {
   truncateHeadTail,
   userSuffixSig,
 } from "../../src/context/elagage";
+import { emitCapTokens } from "../../src/context/tool-result-view";
 import {
   installerMemoireAx,
   installerProfilReseau,

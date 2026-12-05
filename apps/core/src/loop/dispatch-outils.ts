@@ -36,13 +36,8 @@ import {
   roleOf,
   toolCallsOf,
 } from "../context/history-message";
-import {
-  ephemeral,
-  prepareToolResultForModel,
-  pruneOldVisionFrames,
-  VISION_KEEP,
-  VISION_SEUIL,
-} from "../context/elagage";
+import { ephemeral, pruneOldVisionFrames, VISION_KEEP, VISION_SEUIL } from "../context/elagage";
+import { prepareToolResultForModel } from "../context/tool-result-view";
 import { currentEngine } from "../llm/moteurs";
 import { reflexionDuTourRendue } from "../llm/parametres";
 import type { ReportedUsage } from "../llm/usage";

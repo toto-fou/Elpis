@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { modePartage, bestEffort, isErrno } from "@elpis/common";
+import { modePartage, bestEffort, isErrno, suffixSignatureJson } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
 import { ChartDataError } from "./errors";
@@ -89,10 +89,15 @@ function optionJson(cfg: unknown): string {
   });
 }
 
-/** `_save_chart_config` : écrit l'option (si absente) et rend son identifiant, les 12 premiers hexa du SHA-1 de son texte JSON ; ChartDataError (nombre non fini, texte non encodable) ou erreur du système de fichiers. */
+/** Id of an option: the first 12 hexadecimal digits of the SHA-1 of its JSON text with sorted keys and the separators `", "` and `": "`, the bytes chart ids have always been computed from (the same option keeps its cache file). */
+function chartIdOf(cfg: unknown): string {
+  return createHash("sha1").update(suffixSignatureJson(cfg), "utf8").digest("hex").slice(0, 12);
+}
+
+/** `_save_chart_config`: writes the option as JSON text (when its file is absent) and returns its id; ChartDataError (a number that is not finite, a text that is not valid Unicode) or a file system error. */
 export function saveChartConfig(cfg: unknown, username: string | null | undefined): string {
   const payload = optionJson(cfg);
-  const chartId = createHash("sha1").update(payload, "utf8").digest("hex").slice(0, 12);
+  const chartId = chartIdOf(cfg);
   const d = chartsDir(username);
   const chemin = path.join(d, `${chartId}.json`);
   if (!existsSync(chemin)) {

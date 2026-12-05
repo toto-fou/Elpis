@@ -107,10 +107,8 @@ read the way OpenSSL does: the `SSL_CERT_FILE` file (by default
 `/etc/ssl/certs`). The inference engine client takes `SSL_CERT_FILE` alone,
 otherwise `SSL_CERT_DIR` (hashed names; an `a:b` list is still read, but
 reported in the log), otherwise this same default store. On the Python side,
-the default `httpx` client (inference) takes `SSL_CERT_FILE`, otherwise
-`SSL_CERT_DIR`, otherwise certifi; clients that build their own TLS context
-(images, Git relays) start from the system store, which `SSL_CERT_FILE` also
-replaces. Both variables come from `.env`, read by `./elpis` and by the
+the probes of `./elpis configure` (standard library) read both variables the
+way OpenSSL does. Both variables come from `.env`, read by `./elpis` and by the
 systemd units. For all these clients to see the same authorities, set
 `SSL_CERT_FILE`, or a single `SSL_CERT_DIR` folder with hashed names
 (`openssl rehash <folder>`).

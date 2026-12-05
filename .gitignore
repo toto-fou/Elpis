@@ -38,6 +38,10 @@ Mo/
 .code/
 .load-instance
 bin/
+# Installs from before the RAG removal keep these folders (Qdrant binary and storage, RAG wheels).
+/rag_app/qdrant/
+/qdrant/
+rag_app/wheels-rag/
 
 # ---- Service navigateur ----
 services/browser/.token

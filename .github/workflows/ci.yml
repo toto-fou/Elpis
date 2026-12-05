@@ -70,6 +70,7 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: pipx install pip-audit
       - run: pip-audit -r requirements.txt
+      - run: pip-audit -r requirements-dev.txt
 
   # Non bloquant : conformité REUSE (en-têtes SPDX et REUSE.toml).
   reuse:

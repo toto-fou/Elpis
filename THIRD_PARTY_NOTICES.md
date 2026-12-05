@@ -372,6 +372,7 @@ built by `make_release.sh` redistributes the Python packages of
 files in its `*.dist-info`, and `wheels/LICENCES-PYTHON.txt` (generated) sums
 up their names, versions and license texts. The exact list
 and pinned versions are in `requirements.txt`, `services/office/requirements.txt`,
+`requirements-dev.txt` (tests, never installed by `./install.sh`),
 `desktop-agent/requirements-*.txt` and `services/browser/package.json`. The browser service's
 bundle (`services/browser/dist/main.mjs`) includes Express, express-rate-limit and their
 dependencies, and uuid; their license texts are written next to it in
@@ -381,12 +382,7 @@ dependencies, and uuid; their license texts are written next to it in
 
 | Package | License |
 |---|---|
-| fastapi | MIT |
-| starlette | BSD-3-Clause |
 | pydantic | MIT |
-| uvicorn (+ uvloop, httptools, websockets, watchfiles, python-dotenv) | BSD-3-Clause / MIT / Apache-2.0 |
-| PyYAML | MIT |
-| httpx | BSD-3-Clause |
 | Pillow | MIT-CMU (HPND) |
 | python-docx | MIT |
 | python-pptx | MIT |
@@ -395,12 +391,15 @@ dependencies, and uuid; their license texts are written next to it in
 | markdown-it-py | MIT |
 | ruff | MIT |
 | pytest, pytest-asyncio, pytest-xdist (tests) | MIT / Apache-2.0 / MIT |
+| httpx (tests; fastapi and starlette below) | BSD-3-Clause |
 | mypy, mypy-extensions, librt, ast-serialize, typing-extensions, pathspec (typage, développement) | MIT / MIT / MIT / MIT / PSF-2.0 / MPL-2.0 |
 
 ### Python — desktop agent (optional, installed on the controlled machine)
 
 | Package | License |
 |---|---|
+| fastapi, starlette (also the tests' client and the text-to-speech service) | MIT / BSD-3-Clause |
+| uvicorn (+ uvloop, httptools, websockets, watchfiles, python-dotenv, PyYAML; also the text-to-speech service) | BSD-3-Clause / MIT / Apache-2.0 |
 | mss | MIT |
 | pyautogui (installed with `--no-deps`, without its optional GPL dependencies mouseinfo and pymsgbox) | BSD-3-Clause |
 | pyscreeze, pytweening (pyautogui dependencies, installed explicitly) | MIT |

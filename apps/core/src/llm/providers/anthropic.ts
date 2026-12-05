@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
 import {
+  bigintsAsRawJson,
   estDict,
   parseJsonLongInts,
   parseStoredJson,
@@ -129,14 +130,16 @@ function idOrEmpty(v: unknown): unknown {
   return idText(v) === null ? "" : v;
 }
 
-/** Arguments of a call: JSON text decoded, an integer beyond 2^53 kept with its digits, except in arguments nested deeper than the loop runs, read by `JSON.parse` so that no replacer has to write them; blank text is no argument; text that is not JSON, or holds an integer that cannot be read exactly, is kept under `_raw`; any other value as written. */
+/** Arguments of a call: JSON text decoded, an integer beyond 2^53 as a raw JSON value of its digits (the request holds no `bigint`, so `JSON.stringify` writes it whatever its nesting), except in arguments nested deeper than the loop runs, read by `JSON.parse`; blank text is no argument; text that is not JSON, or holds an integer that cannot be read exactly, is kept under `_raw`; any other value as written. */
 function callArgumentsOf(fn: Readonly<Dict> | null): unknown {
   const args = fn?.["arguments"];
   if (typeof args !== "string") return args;
   if (!args.trim()) return {};
   try {
     const plain: unknown = JSON.parse(args);
-    return argumentsTooDeep(plain) ? plain : parseJsonLongInts(args);
+    if (argumentsTooDeep(plain)) return plain;
+    const exact = parseJsonLongInts(args);
+    return estDict(exact) ? bigintsAsRawJson(exact) : exact;
   } catch (e) {
     if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
     return { _raw: args };

@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/appels-uniques.ts — appels LLM uniques sans outils (E23) : résumé du compresseur, titre d'un chat neuf, enrichissement d'un prompt d'image. */
 import { config } from "@elpis/config";
-import {
-  CancelledError,
-  estErreurAnnulation,
-  splitlinesPy,
-  safeSlice,
-  trimChars,
-  trimEndChars,
-} from "@elpis/common";
+import { CancelledError, estErreurAnnulation, safeSlice, trimChars, trimEndChars } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -252,7 +245,7 @@ export async function generateChatTitle(
       clearTimeout(minuterie);
       o.signal?.removeEventListener("abort", relais);
     }
-    const lignes = splitlinesPy((r[1] || "").trim());
+    const lignes = (r[1] || "").trim().split(/\r\n|\n|\r/u);
     if (!lignes.length) {
       log.info(
         `[chat_title] sortie vide (finish=${String(r[2]["finish_reason"] ?? "")}${r[0] ? ", raisonnement seul" : ""}) — fallback tronqué`,

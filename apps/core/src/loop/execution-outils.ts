@@ -5,8 +5,6 @@ import {
   CancelledError,
   estDict,
   estErreurAnnulation,
-  pyJsonDumps,
-  utf8Remplace,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
@@ -55,9 +53,8 @@ export interface RappelsOutil {
 
 export type ExecuteSingle = (toolName: string, finalArgs: Dict, o: RappelsOutil) => Promise<unknown>;
 
-/** Octets de `utf8Remplace(s)` sans copier le texte quand il n'a pas de demi-paire (cas courant). */
-const octetsUtf8 = (s: string): number =>
-  s.isWellFormed() ? Buffer.byteLength(s, "utf8") : utf8Remplace(s).length;
+/** UTF-8 bytes of a text (a lone surrogate counts as the three bytes of U+FFFD). */
+const octetsUtf8 = (s: string): number => Buffer.byteLength(s, "utf8");
 
 /** A thrown value is an `Error`: anything else is wrapped, its original kept as `cause`. */
 function enErreur(e: unknown): Error {
@@ -352,7 +349,7 @@ export async function executeToolBatch(
       );
       const ecrire = (): void => {
         logMetric("tool_call", 1, { tool: nom, user: o.username, status: statut });
-        const argsTxt = pyJsonDumps(p.final_args, { ensureAscii: false });
+        const argsTxt = JSON.stringify(p.final_args);
         o.recordMetric(o.username, o.chatId, nom, etat, duree, {
           errorShort: etat !== "success" ? safeSlice(r, 0, 500) : null,
           callId: p.call_id,

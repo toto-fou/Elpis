@@ -13,6 +13,7 @@ import { ligneNdjson } from "../turn/ndjson";
 import { imageTurn } from "../turn/image";
 import { admettreTour, ouvrirTour } from "../turn/ouverture";
 import type { DependancesOuverture } from "../turn/ouverture";
+import { parseTurnBody } from "../turn/turn-body-schema";
 import { utilisateur } from "../accounts/routes";
 import { ouvrirFlux, readJsonBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
@@ -40,10 +41,12 @@ export function corpsDuTour(req: Pick<FastifyRequest, "corpsBrut">): Dict {
 async function streamer(dep: DependancesChat, req: FastifyRequest, rep: FastifyReply): Promise<void> {
   const uid = utilisateur(req);
   const data = corpsDuTour(req);
-  if (data["image_gen"] !== null && data["image_gen"] !== undefined)
-    return imageTurn(dep, rep, data, uid, await admettreTour(dep, uid, data), (surPerte) =>
+  if (data["image_gen"] !== null && data["image_gen"] !== undefined) {
+    const turnBody = parseTurnBody(data);
+    return imageTurn(dep, rep, turnBody, uid, await admettreTour(dep, uid, turnBody), (surPerte) =>
       surveillerSession(dep, uid, req, surPerte),
     );
+  }
   const tour = await ouvrirTour(dep, uid, data);
   const sortie = ouvrirFlux(rep, { "content-type": "application/x-ndjson; charset=utf-8" }, dep.arret);
   const coupure = new AbortController();

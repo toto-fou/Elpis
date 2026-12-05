@@ -8,9 +8,7 @@ import {
   comparePointsDeCode,
   estDict,
   estErreurAnnulation,
-  pyJsonDumps,
   safeSlice,
-  strPy,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -399,7 +397,7 @@ async function repli500(
               tool_calls: appels.map(([nom, args], i) => ({
                 id: `call_${i}`,
                 type: "function",
-                function: { name: nom, arguments: pyJsonDumps(args, { ensureAscii: false }) },
+                function: { name: nom, arguments: JSON.stringify(args) },
               })),
             },
           },
@@ -437,8 +435,9 @@ function outilsPourEnvoi(toolsPayload: readonly unknown[]): Dict[] {
     return t as Dict;
   });
   const nom = (t: unknown): string => {
-    const fn = estDict(t) ? t["function"] || {} : {};
-    return strPy((estDict(fn) ? fn["name"] : null) || "");
+    const fn = estDict(t) ? t["function"] : null;
+    const name = estDict(fn) ? fn["name"] : null;
+    return typeof name === "string" ? name : "";
   };
   const tries = normalises
     .map((t, i) => [t, i] as const)

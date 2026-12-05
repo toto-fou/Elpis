@@ -2,14 +2,7 @@
 /** apps/core/src/loop/orchestrateur.ts — la boucle agentique (seule fonction de chat, E23) : prélude, itérations LLM ↔ outils, budgets, sorties. */
 import type { ConfigMcp } from "@elpis/mcp";
 import { config } from "@elpis/config";
-import {
-  bestEffort,
-  CancelledError,
-  estDict,
-  estErreurAnnulation,
-  safeSlice,
-  pyJsonDumps,
-} from "@elpis/common";
+import { bestEffort, CancelledError, estDict, estErreurAnnulation, safeSlice } from "@elpis/common";
 
 import { ephemeral, mergeUserSuffix } from "../context/elagage";
 import { assembleOperationalContext } from "../context/assemblage";
@@ -320,10 +313,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       `[run_chat_multi_mcp] max_tool_iterations override : ${maxIter} (défaut ${LLAMA_MAX_TOOL_ITERATIONS})`,
     );
   const toolsPayloadChars = toolsPayload.length
-    ? (bestEffort(
-        "[loop] tools payload size",
-        () => pyJsonDumps(toolsPayload, { ensureAscii: false }).length,
-      ) ?? 0)
+    ? (bestEffort("[loop] tools payload size", () => JSON.stringify(toolsPayload).length) ?? 0)
     : 0;
   try {
     rec.ctxSize = await resolveContextWindow(model || config.LLAMA_MODEL || "");

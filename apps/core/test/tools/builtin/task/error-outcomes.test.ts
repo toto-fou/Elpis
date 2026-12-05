@@ -4,6 +4,7 @@ import "../../../moteur-environnement";
 
 import { brancherJournal, JSONDecodeError, jsonLoads, resetWarnThrottle } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { parseConfigFile } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { installerCrochetJournal } from "../../../../src/journal";
@@ -12,6 +13,9 @@ import { traceDuTour } from "../../../../src/tools/builtin/task/brief";
 import { agentsRoster } from "../../../../src/tools/builtin/task/roster";
 import { normMaxIters } from "../../../../src/tools/builtin/task/fiche-agent";
 import { DEFAUTS_AGENTS, reglagesAgentsDepuis } from "../../../../src/tools/builtin/task/reglages";
+
+/** The agents settings read from a config.json holding `agents`, through its schema. */
+const agentsSection = (agents: unknown) => reglagesAgentsDepuis(parseConfigFile({ agents }).file.agents);
 
 let lines: string[] = [];
 const warnings = vi.fn();
@@ -93,9 +97,12 @@ describe("a stored custom agent that does not read", () => {
     ]);
     expect(roster.has("good-agent")).toBe(true);
     expect([...roster.keys()].filter((k) => /bad|ok-agent|5/iu.test(k))).toEqual([]);
+    // Changed (F3.3): an entry that is no object is skipped by the stored entry reader, with one throttled trace.
+    expect(warnings.mock.calls.map((c) => String(c[0]))).toEqual(
+      expect.arrayContaining([expect.stringContaining("custom_agents[0] skipped (expected an object)")]),
+    );
     expect(lines).toEqual(
       expect.arrayContaining([
-        expect.stringContaining("agent custom ignoré : entrée non-objet"),
         expect.stringContaining("agent custom ignoré : nom invalide/réservé/dupliqué : 'bad name!'"),
         expect.stringContaining("agent custom ignoré : prompt vide : 'ok-agent'"),
       ]),
@@ -108,7 +115,10 @@ describe("a stored custom agent that does not read", () => {
       readOnlyUser: true,
       maxIters: agentsRoster([{ name: "agent-b", prompt: PROMPT }]).get("agent-b")?.maxIters,
     });
-    expect(warnings.mock.calls.filter((c) => String(c[0]).includes("max_iters ignored"))).toHaveLength(1);
+    // Changed (F3.3): the stored entry reader takes no infinite number; its trace names the field.
+    expect(
+      warnings.mock.calls.filter((c) => String(c[0]).includes("custom_agents[0].max_iters unreadable")),
+    ).toHaveLength(1);
   });
 
   it("an infinite max_iters on the override of a built-in agent keeps every other field of the override", () => {
@@ -133,10 +143,10 @@ describe("a stored custom agent that does not read", () => {
 describe("a stored agents setting that does not read", () => {
   it("background_timeout_s: text, infinity, NaN, list and null give the default; a value out of bounds too", () => {
     for (const v of ["x", Infinity, Number.NaN, [], null, 10, 10 ** 9])
-      expect(reglagesAgentsDepuis({ background_timeout_s: v }).background_timeout_s, String(v)).toBe(
+      expect(agentsSection({ background_timeout_s: v }).background_timeout_s, String(v)).toBe(
         DEFAUTS_AGENTS.background_timeout_s,
       );
-    expect(reglagesAgentsDepuis({ background_timeout_s: "7200" }).background_timeout_s).toBe(7200);
-    expect(reglagesAgentsDepuis({ background_timeout_s: 7200.9 }).background_timeout_s).toBe(7200);
+    expect(agentsSection({ background_timeout_s: "7200" }).background_timeout_s).toBe(7200);
+    expect(agentsSection({ background_timeout_s: 7200.9 }).background_timeout_s).toBe(7200);
   });
 });

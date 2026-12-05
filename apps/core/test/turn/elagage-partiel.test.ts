@@ -84,7 +84,7 @@ const poster = (corps: object) =>
 describe("élagage d'un tour interrompu (index session_search sans doublon)", () => {
   it("Stop après un élagage en cours de run : le partiel est sauvé avec les clés, qui ne seront plus reprises", async () => {
     const r = await poster({ chat_id: "c1", messages: [{ role: "user", content: "q" }] });
-    expect(r.body).toContain('"cancelled": true');
+    expect(r.body).toContain('"cancelled":true');
     expect((await getChat(t.base, 1, "c1"))?.["ctx_pruned_keys"]).toEqual(["c1|9|abc|abc"]);
     expect(vues[0]?.ephemeral).toBe(false);
   });

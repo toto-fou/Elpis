@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/roster.ts — types d'agents livrés, agents du compte (validation, roster effectif, gabarits) et outils refusés à un enfant. */
-import { estDict, strPy, texteOu, veritePy, safeSlice } from "@elpis/common";
+import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { CustomAgentsError } from "../../../erreur-bilingue";
@@ -15,6 +15,8 @@ import {
 } from "../../../llm/constantes";
 import { loadAgentPersona } from "../../../prompts/systeme";
 import { toolsDeniedFor } from "../../categories";
+import { readCustomAgents } from "./custom-agent-schema";
+import type { StoredCustomAgent } from "./custom-agent-schema";
 import {
   AGENT_NAME_RE,
   CAT_SLUG_RE,
@@ -135,12 +137,14 @@ export const AGENTS: ReadonlyMap<string, AgentSpec> = new Map([
   ],
 ]);
 
+/** A text field of a posted agent entry, `""` when it is not text. */
+function textOf(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
 /** Trimmed prompts of the agents already stored for the account. */
 function storedPrompts(stored: unknown): Set<string> {
-  const out = new Set<string>();
-  if (Array.isArray(stored))
-    for (const e of stored as unknown[]) if (estDict(e)) out.add(texteOu(e["prompt"], "").trim());
-  return out;
+  return new Set(readCustomAgents(Array.isArray(stored) ? stored : []).map((e) => e.prompt.trim()));
 }
 
 /** Canonical `custom_agents` list for PUT /api/settings (`ValueError` on typed faults); the prompt cap applies to new or edited prompts, not to one identical to a `stored` prompt. */
@@ -186,7 +190,7 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
       );
     vus.add(name);
     const surcharge = AGENTS.has(name);
-    const prompt = texteOu(e["prompt"], "").trim();
+    const prompt = textOf(e["prompt"]).trim();
     if (!prompt && !surcharge)
       throw new CustomAgentsError(
         `agent ${i} (${name}) : prompt système requis.`,
@@ -197,7 +201,7 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
         `agent ${i} (${name}) : prompt trop long (${prompt.length} > ${CUSTOM_PROMPT_MAX} caractères).`,
         `agent ${i} (${name}): prompt too long (${prompt.length} > ${CUSTOM_PROMPT_MAX} characters).`,
       );
-    const catsBrut = veritePy(e["tool_categories"]) ? e["tool_categories"] : [];
+    const catsBrut = e["tool_categories"] ?? [];
     if (!Array.isArray(catsBrut))
       throw new CustomAgentsError(
         `agent ${i} (${name}) : tool_categories doit être une liste.`,
@@ -212,12 +216,14 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
     for (const c of catsBrut as unknown[]) {
       const slug = nomDe(c);
       if (!CAT_SLUG_RE.test(slug)) {
-        log.warn(`[task_tool] agent « ${name} » : catégorie invalide ${strPy(c)} ignorée`);
+        log.warn(
+          `[task_tool] agent « ${name} » : catégorie invalide ${typeof c === "string" ? `« ${c} »` : `(${typeof c})`} ignorée`,
+        );
         continue;
       }
       if (!cats.includes(slug)) cats.push(slug);
     }
-    const mcpBrut = veritePy(e["mcp_server_ids"]) ? e["mcp_server_ids"] : [];
+    const mcpBrut = e["mcp_server_ids"] ?? [];
     if (!Array.isArray(mcpBrut))
       throw new CustomAgentsError(
         `agent ${i} (${name}) : mcp_server_ids doit être une liste.`,
@@ -230,9 +236,11 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
       );
     const mcpIds: string[] = [];
     for (const s of mcpBrut as unknown[]) {
-      const sid = texteOu(s, "").trim();
+      const sid = textOf(s).trim();
       if (!sid || sid.length > 64) {
-        log.warn(`[task_tool] agent « ${name} » : id de serveur MCP invalide ${strPy(s)} ignoré`);
+        log.warn(
+          `[task_tool] agent « ${name} » : id de serveur MCP invalide ${typeof s === "string" ? `« ${s} »` : `(${typeof s})`} ignoré`,
+        );
         continue;
       }
       if (!mcpIds.includes(sid)) mcpIds.push(sid);
@@ -288,21 +296,17 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
 }
 
 /** Agents personnalisés (défensif : une entrée invalide est sautée, un nom réservé renommé). */
-function specsFromCustom(customAgents: readonly unknown[] | null | undefined): Map<string, AgentSpec> {
+function specsFromCustom(agents: readonly StoredCustomAgent[]): Map<string, AgentSpec> {
   const sortie = new Map<string, AgentSpec>();
-  const demandes = new Set((customAgents ?? []).filter(estDict).map((e) => nomDe(e["name"])));
+  const demandes = new Set(agents.map((e) => nomDe(e.name)));
   const ignore = (reason: string): void => log.warn(`[task_tool] agent custom ignoré : ${reason}`);
-  for (const entry of customAgents ?? []) {
-    if (!estDict(entry)) {
-      ignore("entrée non-objet");
-      continue;
-    }
-    let name = nomDe(entry["name"]);
+  for (const entry of agents) {
+    let name = nomDe(entry.name);
     if (AGENTS.has(name)) continue;
-    if (entry["enabled"] === false) continue;
+    if (!entry.enabled) continue;
     if (AGENT_NAME_RE.test(name) && RESERVED_AGENT_NAMES.has(name))
       name = freeAgentName(name, new Set([...sortie.keys(), ...demandes]));
-    const prompt = texteOu(entry["prompt"], "").trim();
+    const prompt = entry.prompt.trim();
     if (!AGENT_NAME_RE.test(name) || RESERVED_AGENT_NAMES.has(name) || sortie.has(name)) {
       ignore(`nom invalide/réservé/dupliqué : '${name}'`);
       continue;
@@ -311,21 +315,21 @@ function specsFromCustom(customAgents: readonly unknown[] | null | undefined): M
       ignore(`prompt vide : '${name}'`);
       continue;
     }
-    let cats = catsOf(entry["tool_categories"]);
-    const mcpIds = mcpIdsOf(entry["mcp_server_ids"]);
+    let cats = catsOf(entry.tool_categories);
+    const mcpIds = mcpIdsOf(entry.mcp_server_ids);
     if (!cats.length && !mcpIds.length) cats = customDefaultCategories();
     sortie.set(name, {
       personaStem: "",
-      summary: normDesc(entry["description"]) || "custom agent",
+      summary: normDesc(entry.description) || "custom agent",
       filterCategories: cats,
       allowedToolNames: null,
-      maxIters: normMaxIters(entry["max_iters"]) || TASK_MAX_ITERS_CUSTOM,
+      maxIters: normMaxIters(entry.max_iters) || TASK_MAX_ITERS_CUSTOM,
       denyExtra: new Set(),
       personaText: safeSlice(prompt, 0, CUSTOM_PROMPT_MAX),
       mcpServerIds: mcpIds,
-      readOnlyUser: typeof entry["read_only"] === "boolean" ? entry["read_only"] : null,
-      thinkingUser: modeReflexionLu(entry["thinking"]),
-      userBrowser: entry["user_browser_session"] === true,
+      readOnlyUser: entry.read_only,
+      thinkingUser: entry.thinking,
+      userBrowser: entry.user_browser_session,
     });
   }
   return sortie;
@@ -333,32 +337,32 @@ function specsFromCustom(customAgents: readonly unknown[] | null | undefined): M
 
 /** Roster effectif d'un compte : intégrés (surchargés en place, retirés si désactivés), puis agents personnalisés. */
 export function agentsRoster(customAgents: readonly unknown[] | null | undefined): Map<string, AgentSpec> {
+  const agents = readCustomAgents(customAgents ?? []);
   const roster = new Map(AGENTS);
-  for (const entry of customAgents ?? []) {
-    if (!estDict(entry)) continue;
-    const name = nomDe(entry["name"]);
+  for (const entry of agents) {
+    const name = nomDe(entry.name);
     const base = AGENTS.get(name);
     if (base === undefined) continue;
-    if (entry["enabled"] === false) {
+    if (!entry.enabled) {
       roster.delete(name);
       continue;
     }
-    const prompt = safeSlice(texteOu(entry["prompt"], "").trim(), 0, CUSTOM_PROMPT_MAX);
-    const cats = catsOf(entry["tool_categories"]);
-    const mcpIds = mcpIdsOf(entry["mcp_server_ids"]);
+    const prompt = safeSlice(entry.prompt.trim(), 0, CUSTOM_PROMPT_MAX);
+    const cats = catsOf(entry.tool_categories);
+    const mcpIds = mcpIdsOf(entry.mcp_server_ids);
     roster.set(name, {
       ...base,
       personaText: prompt || null,
-      summary: normDesc(entry["description"]) || base.summary,
+      summary: normDesc(entry.description) || base.summary,
       filterCategories: cats.length ? cats : base.filterCategories,
-      maxIters: normMaxIters(entry["max_iters"]) || base.maxIters,
+      maxIters: normMaxIters(entry.max_iters) || base.maxIters,
       mcpServerIds: mcpIds.length ? mcpIds : null,
-      readOnlyUser: typeof entry["read_only"] === "boolean" ? entry["read_only"] : null,
-      thinkingUser: modeReflexionLu(entry["thinking"]),
-      userBrowser: entry["user_browser_session"] === true,
+      readOnlyUser: entry.read_only,
+      thinkingUser: entry.thinking,
+      userBrowser: entry.user_browser_session,
     });
   }
-  for (const [k, v] of specsFromCustom(customAgents)) roster.set(k, v);
+  for (const [k, v] of specsFromCustom(agents)) roster.set(k, v);
   return roster;
 }
 

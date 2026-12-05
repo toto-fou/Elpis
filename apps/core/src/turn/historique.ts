@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/historique.ts — l'historique du chat entre le client, la base et le modèle : normalisation du payload, champs portés par les messages, greffe d'un tour stoppé, « Continuer », expansion vers le format OpenAI (chatbot_app/turn/history.py). */
-import { egalPy, estDict, motifPy, safeSlice } from "@elpis/common";
+import { isDeepStrictEqual } from "node:util";
+
+import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
 
@@ -76,7 +78,7 @@ export function taskRunsForPersist(runs: unknown): Dict[] {
     .map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => k !== "tools")));
 }
 
-const THINK_ONLY_RE = new RegExp(`^\\s*${motifPy("<think>")}[\\s\\S]*${motifPy("</think>")}\\s*\\n?$`, "u");
+const THINK_ONLY_RE = /^\s*(?i:<think>)[\s\S]*(?i:<\/think>)\s*\n?$/u;
 
 export const CANCEL_PLACEHOLDER = "_(génération interrompue)_";
 
@@ -241,7 +243,7 @@ export function mergePrevSegmentLists(prev: Dict, msg: Dict): void {
     const anc = Array.isArray(prev[k]) ? (prev[k] as unknown[]) : [];
     if (!anc.length) continue;
     const neuf = Array.isArray(msg[k]) ? (msg[k] as unknown[]) : [];
-    msg[k] = [...anc, ...neuf.filter((x) => !anc.some((a) => egalPy(a, x)))];
+    msg[k] = [...anc, ...neuf.filter((x) => !anc.some((a) => isDeepStrictEqual(a, x)))];
   }
   if (Array.isArray(prev["rag_sources"]) && prev["rag_sources"].length)
     msg["rag_sources"] = fusionnerSourcesRag(prev["rag_sources"], msg["rag_sources"]);
@@ -304,11 +306,11 @@ export function graftStoppedTurnState(filtres: Dict[], persistables: Dict[], dbM
       continue;
     const prevC = filtres[i - 1]!;
     const prevD: unknown = dbMsgs[i - 1];
-    if (!(estDict(prevD) && egalPy(prevC["role"] ?? null, prevD["role"] ?? null))) continue;
-    if (!egalPy(prevC["content"] ?? null, prevD["content"] ?? null)) continue;
+    if (!(estDict(prevD) && isDeepStrictEqual(prevC["role"] ?? null, prevD["role"] ?? null))) continue;
+    if (!isDeepStrictEqual(prevC["content"] ?? null, prevD["content"] ?? null)) continue;
     const mc = m["content"];
     if (!(
-      egalPy(mc ?? null, d["content"] ?? null) ||
+      isDeepStrictEqual(mc ?? null, d["content"] ?? null) ||
       mc === "" ||
       mc === null ||
       mc === undefined ||
@@ -339,7 +341,7 @@ export function greffeSourcesRag(persistables: Dict[], dbMsgs: unknown): number 
       d["role"] !== "assistant"
     )
       return;
-    if (!egalPy(m["content"] ?? null, d["content"] ?? null)) return;
+    if (!isDeepStrictEqual(m["content"] ?? null, d["content"] ?? null)) return;
     const sources = sourcesRagPropres(d["rag_sources"]);
     if (!sources.length) return;
     m["rag_sources"] = sources;

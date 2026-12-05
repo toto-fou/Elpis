@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/run.ts — état d'un run de la boucle : dépendances injectées, constantes du run, trace (historique d'outils borné, lot en cours, usage). */
 import { config, envInt } from "@elpis/config";
-import { bestEffort, estDict, estErreurAnnulation, pyJsonDumps } from "@elpis/common";
+import { bestEffort, estDict, estErreurAnnulation } from "@elpis/common";
 
 import { callFunction, contentText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { estTokensText, toolPromptTokens } from "../context/tokens";
@@ -53,7 +53,7 @@ export const RUN_TOOL_HISTORY_MAX_BYTES = Math.max(
 );
 
 function poidsJson(v: unknown): number {
-  return bestEffort("[loop] json weight", () => pyJsonDumps(v, { ensureAscii: false }).length) ?? 0;
+  return bestEffort("[loop] json weight", () => JSON.stringify(v).length) ?? 0;
 }
 
 /** Poids des `tool_calls` d'un message (noms + arguments). */
@@ -306,7 +306,7 @@ export class RunRecord {
       if (this.toolDefsTokens === null) {
         if (this.toolsTokCounted) this.toolDefsTokens = Math.trunc(this.toolsTokCounted[0]);
         else if (toolsPayload && toolsPayload.length)
-          this.toolDefsTokens = estTokensText(pyJsonDumps(toolsPayload, { ensureAscii: false }));
+          this.toolDefsTokens = estTokensText(JSON.stringify(toolsPayload));
         else this.toolDefsTokens = 0;
       }
       const p = Math.max(0, promptTokens);

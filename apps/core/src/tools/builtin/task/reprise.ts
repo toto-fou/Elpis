@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/reprise.ts — reprises par `task_id` : enregistrements en mémoire (TTL, plafonds) relus contre le magasin disque, points de reprise d'un enfant en cours, état gardé à sa fin. */
-import { estDict, strPy, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { toolMsgWeight } from "../../../loop/run";
@@ -27,7 +27,11 @@ function tailleReprise(rec: Dict): number {
   if (memo !== undefined) return memo;
   let n = 256;
   for (const m of Array.isArray(rec["messages"]) ? rec["messages"] : [])
-    n += 64 + (estDict(m) ? toolMsgWeight(m) + strPy(m["reasoning_content"] ?? "").length : 0);
+    n +=
+      64 +
+      (estDict(m)
+        ? toolMsgWeight(m) + (typeof m["reasoning_content"] === "string" ? m["reasoning_content"].length : 0)
+        : 0);
   TAILLES.set(rec, n);
   return n;
 }

@@ -154,7 +154,7 @@ describe("gardes avant le flux", () => {
   it("tour complet par HTTP : verrou rendu à la fin, réponse en base", async () => {
     const r = await poster('{"chat_id": "c1", "messages": [{"role": "user", "content": "q"}]}');
     expect(r.statusCode).toBe(200);
-    expect(r.body.trim().split("\n").at(-1)).toContain('"type": "final"');
+    expect(r.body.trim().split("\n").at(-1)).toContain('"type":"final"');
     expect(verrousChat.isHeld("gen", 1, "c1")).toBe(false);
     expect(((await getChat(t.base, 1, "c1"))!["messages"] as unknown[]).length).toBe(2);
   });

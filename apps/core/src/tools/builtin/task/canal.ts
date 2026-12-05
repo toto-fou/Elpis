@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/canal.ts — outils du parent sur un enfant en fond de sa conversation : `task_status` (lire), `task_wait` (attendre son rapport), `task_send` (lui parler, le faire conclure). */
-import { CancelledError, strPy } from "@elpis/common";
+import { CancelledError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseToolArguments } from "@elpis/mcp-tools";
 
@@ -81,7 +81,7 @@ function etatFond(taskId: string, e: EnFond): Dict {
     job_id: e.jobId,
     agent: e.agent,
     label: e.label,
-    state: e.actif ? "running" : strPy(d["state"] ?? "finished"),
+    state: e.actif ? "running" : typeof d["state"] === "string" ? d["state"] : "finished",
     elapsed_s: Math.round(ecoule),
     queued_s: Math.round(typeof d["queued_s"] === "number" ? d["queued_s"] : maintenant - e.debut),
     ...garde,

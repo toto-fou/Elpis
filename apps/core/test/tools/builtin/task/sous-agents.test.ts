@@ -19,7 +19,7 @@ import { estFinDeBudget, harnessStatusLine } from "../../../../src/loop/orchestr
 import type { OptionsRun } from "../../../../src/loop/orchestrateur";
 import { installerTokenHex } from "../../../../src/loop/ports";
 import type { SortieRun } from "../../../../src/loop/sortie";
-import { prepareToolResultForModel } from "../../../../src/context/elagage";
+import { prepareToolResultForModel } from "../../../../src/context/tool-result-view";
 import { collectMcpTools } from "../../../../src/tools/catalogue";
 import { debutBoucle, oublierTraces } from "../../../../src/tools/builtin/task/concurrence";
 import { RAPPORT_MAX, SuiviOutils } from "../../../../src/tools/builtin/task/bilan";

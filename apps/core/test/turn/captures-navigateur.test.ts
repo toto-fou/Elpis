@@ -12,6 +12,7 @@ import { invalidateCache } from "../../src/llm/acces-moteurs";
 import { prepareTurn } from "../../src/turn/preparation";
 import type { DependancesTour } from "../../src/turn/preparation";
 import { journalMuet } from "../aides";
+import { parseTurnBody } from "../../src/turn/turn-body-schema";
 
 describe("prepareTurn : captures d'étape du navigateur", () => {
   let t: BaseDeTest;
@@ -36,7 +37,7 @@ describe("prepareTurn : captures d'étape du navigateur", () => {
     (
       await prepareTurn(
         { base: t.base } as unknown as DependancesTour,
-        { messages: [{ role: "user", content: "bonjour" }] },
+        parseTurnBody({ messages: [{ role: "user", content: "bonjour" }] }),
         ALICE,
         "c".repeat(24),
       )

@@ -19,6 +19,7 @@ import { profilReseauDesReglages } from "../../src/relay/identite";
 import { prepareTurn } from "../../src/turn/preparation";
 import type { DependancesTour } from "../../src/turn/preparation";
 import { journalMuet } from "../aides";
+import { parseTurnBody } from "../../src/turn/turn-body-schema";
 
 let t: BaseDeTest;
 let folder: string;
@@ -91,7 +92,7 @@ describe("the readers apply the gates", () => {
     (
       await prepareTurn(
         { base: t.base } as unknown as DependancesTour,
-        { messages: [{ role: "user", content: "bonjour" }] },
+        parseTurnBody({ messages: [{ role: "user", content: "bonjour" }] }),
         uid,
         "c".repeat(24),
       )

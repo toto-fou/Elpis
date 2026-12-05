@@ -8,7 +8,7 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { estDict, pyJsonDumps } from "@elpis/common";
+import { estDict, parseStoredJson, pyJsonDumps } from "@elpis/common";
 import { extractPwScreenshotUrl, extractPwVisionCapture, pwVerbOf } from "@elpis/browser";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -235,23 +235,40 @@ describe("fonctions pures du dispatch (vecteurs Python)", () => {
         finish: "stop",
         iteration: 4,
       });
-      const seen = { prepared: prep2, message: wm[wm.length - 1] };
-      if (text === undefined) expect(pyJsonDumps(seen, { ensureAscii: false })).toBe(r.texte);
-      else {
-        const want = JSON.parse(r.texte) as { prepared: Dict[] };
-        want.prepared[0]!["args_error"] = correction(text);
-        expect(JSON.parse(pyJsonDumps(seen)), JSON.stringify(r.brut)).toStrictEqual(want);
-      }
+      const seen = decodedArguments(
+        JSON.parse(JSON.stringify({ prepared: prep2, message: wm[wm.length - 1] })),
+      );
+      // Changed (M1): the text channel reads arguments with JSON.parse (NaN and Infinity as null) and writes them with JSON.stringify, so the recorded round compares on values.
+      const recorded = decodedArguments(parseStoredJson(r.texte));
+      if (text === undefined) expect(seen, JSON.stringify(r.brut)).toStrictEqual(recorded);
+      else if (estDict(recorded) && Array.isArray(recorded["prepared"]) && estDict(recorded["prepared"][0])) {
+        recorded["prepared"][0]["args_error"] = correction(text);
+        expect(seen, JSON.stringify(r.brut)).toStrictEqual(recorded);
+      } else throw new Error(`recorded text round without a prepared call: ${r.texte}`);
     }
   });
 });
+
+/** A value whose `arguments` texts are read like an engine reply (a bare NaN or Infinity is null), then carried as JSON carries them. */
+function decodedArguments(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(decodedArguments);
+  if (!estDict(v)) return v;
+  return Object.fromEntries(
+    Object.entries(v).map(([k, x]) => [
+      k,
+      k === "arguments" && typeof x === "string"
+        ? JSON.parse(JSON.stringify(parseStoredJson(x)))
+        : decodedArguments(x),
+    ]),
+  );
+}
 
 function deps(): LoopDeps {
   return { stream: async () => ({}), recordMetric: () => undefined, llamaChat: async () => ["", {}] };
 }
 
 describe("exécution d'un lot", () => {
-  it("octets d'arguments et de résultat : UTF-8, demi-paire comptée comme « ? »", async () => {
+  it("octets d'arguments et de résultat : UTF-8, demi-paire comptée comme U+FFFD", async () => {
     const vus: Dict[] = [];
     await executeToolBatch(
       ["é", "a\ud800"].map((_t, i) => ({
@@ -271,9 +288,10 @@ describe("exécution d'un lot", () => {
         iteration: 0,
       },
     );
+    // Changed: a lone surrogate counts the three bytes Node writes for it (U+FFFD), not Python's « ? ».
     expect(vus.map((v) => [v["argsBytes"], v["resultBytes"]]).sort()).toEqual([
       [2, 2],
-      [2, 2],
+      [2, 4],
     ]);
   });
 

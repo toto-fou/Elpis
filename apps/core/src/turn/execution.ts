@@ -3,7 +3,6 @@
 import { performance } from "node:perf_hooks";
 
 import {
-  arrondiEntierPy,
   CancelledError,
   dormirMs,
   estDict,
@@ -244,7 +243,7 @@ export async function ctxUsageSnapshot(
   return {
     used,
     total,
-    pct: Math.min(100, arrondiEntierPy((used / total) * 100)),
+    pct: Math.min(100, Math.round((used / total) * 100)),
     model: safeSlice(model || "", 0, 120),
     ts: Date.now() / 1000,
   };

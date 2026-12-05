@@ -110,12 +110,19 @@ describe("budget de la fenêtre", () => {
 
 describe("porte de compaction", () => {
   it("coercitions des réglages (int() Python)", () => {
+    let retired = 0;
     for (const c of V.clamps) {
       const x = decoder(c.valeur);
+      // Retired: text, booleans, lists, objects, null and NaN went through Python's `int()`; the settings contract only lets a finite number through.
+      if (typeof x !== "number" || !Number.isFinite(x)) {
+        retired++;
+        continue;
+      }
       expect([c.valeur, appel(() => G.clampThresholdPct(x))]).toEqual([c.valeur, c.pct]);
       expect([c.valeur, appel(() => G.clampThresholdTokens(x))]).toEqual([c.valeur, c.tokens]);
       expect([c.valeur, appel(() => G.clampMaxRounds(x))]).toEqual([c.valeur, c.max_rounds]);
     }
+    expect(retired).toBe(17);
   });
 
   it("budget de compactions d'un run", () => {

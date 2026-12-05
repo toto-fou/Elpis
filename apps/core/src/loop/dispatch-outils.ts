@@ -12,11 +12,8 @@ import {
   estDict,
   estErreurAnnulation,
   formatGabarit,
-  jsonLoads,
   parseStoredJson,
   poserCle,
-  pyJsonDumps,
-  strPy,
   safeSlice,
   trimChars,
 } from "@elpis/common";
@@ -36,13 +33,8 @@ import {
   roleOf,
   toolCallsOf,
 } from "../context/history-message";
-import {
-  ephemeral,
-  prepareToolResultForModel,
-  pruneOldVisionFrames,
-  VISION_KEEP,
-  VISION_SEUIL,
-} from "../context/elagage";
+import { ephemeral, pruneOldVisionFrames, VISION_KEEP, VISION_SEUIL } from "../context/elagage";
+import { prepareToolResultForModel } from "../context/tool-result-view";
 import { currentEngine } from "../llm/moteurs";
 import { reflexionDuTourRendue } from "../llm/parametres";
 import type { ReportedUsage } from "../llm/usage";
@@ -148,9 +140,9 @@ async function populateDesktopFrame(
   evt["screenshot_url"] = df["url"];
   evt["screenshot_step"] = df["step"];
   evt["screenshot_session"] = df["session_id"];
-  await bestEffort("[loop] desktop frame owner", () =>
-    port.registerDesktopFrameOwner(strPy(df["token"]), username),
-  );
+  const token = df["token"];
+  if (typeof token === "string")
+    await bestEffort("[loop] desktop frame owner", () => port.registerDesktopFrameOwner(token, username));
   const ret: Dict = {
     type: "annotation_frame",
     image_url: df["url"],
@@ -161,9 +153,9 @@ async function populateDesktopFrame(
     sig: df["sig"] || "",
     ts: Date.now(),
   };
-  if (modelHasVision) {
+  if (modelHasVision && typeof token === "string") {
     bestEffort("[loop] desktop frame vision track", () => {
-      const chemin = port.desktopFramePath(strPy(df["token"]));
+      const chemin = port.desktopFramePath(token);
       if (existsSync(chemin)) ret["_vision_track"] = [chatKey, chemin];
     });
   }
@@ -559,8 +551,8 @@ async function prefetchDesktopFrame(
     "[loop] desktop frame token",
     () => port.extractDesktopFrame(toolName, null, resultStr)?.["token"],
   );
-  if (!tok) return;
-  await ensureLocalAsset(userId, port.desktopFramePath(strPy(tok)), `/api/desktop/frame/${strPy(tok)}`);
+  if (typeof tok !== "string" || !tok) return;
+  await ensureLocalAsset(userId, port.desktopFramePath(tok), `/api/desktop/frame/${tok}`);
 }
 
 /** `_meta` d'un appel d'outil LOCAL (identité hors des arguments, captures demandées au navigateur) ; `null` pour un serveur externe. */
@@ -732,11 +724,11 @@ export const TEXTE: ChannelSpec = Object.freeze({
     "approach.",
 });
 
-/** A value as text: text as written, anything else as JSON text by the serializer paired with the decoder of arguments (long integers and float wrappers included); nothing is lost and nothing throws. */
+/** A value as text: text as written, nothing for `undefined`, any other JSON value as compact JSON text. */
 export function textOrJson(v: unknown): string {
   if (typeof v === "string") return v;
   if (v === undefined) return "";
-  return pyJsonDumps(v, { ensureAscii: false, separators: [",", ":"] });
+  return JSON.stringify(v);
 }
 
 /** Arguments sans `_username`/`_chat_id` (l'identité voyage dans le `_meta`), ordre des clés gardé. */
@@ -994,18 +986,17 @@ export function openTextRound(
     let args: unknown = brut;
     if (typeof args === "string") {
       try {
-        args = jsonLoads(args);
+        args = parseStoredJson(args);
       } catch (e) {
         if (!isJsonReadError(e)) throw e;
         args = { value: brut };
       }
     }
     const argsError = estDict(args) || args === undefined ? null : notAnObject(toolName, args);
-    if (!estDict(args)) args = {};
     prepared.push({
       call_id: callId,
       tool_name: toolName,
-      final_args: sansIdentite(args as Dict),
+      final_args: sansIdentite(estDict(args) ? args : {}),
       meta: buildCallMeta({
         isLocal: isLocalTool(ctx.c.toolCfgMap, toolName),
         username: ctx.c.username,
@@ -1027,7 +1018,7 @@ export function openTextRound(
     tool_calls: prepared.map((p) => ({
       id: p.call_id,
       type: "function",
-      function: { name: p.tool_name, arguments: pyJsonDumps(p.final_args, { ensureAscii: false }) },
+      function: { name: p.tool_name, arguments: JSON.stringify(p.final_args) },
     })),
   };
   workingMessages.push(round);

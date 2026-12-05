@@ -181,7 +181,7 @@ describe("brancherBoucle", () => {
     await createUser(t.base, "alice", "mdp-alice", { isAdmin: 0 });
     const uid = Number((await getUser(t.base, "alice"))!.id);
     await upsertChat(t.base, uid, "c1", "Titre", [], 1_700_000_000);
-    await setChatTodos(t.base, uid, "c1", [{ content: "a", status: "in_progress" }]);
+    await setChatTodos(t.base, uid, "c1", [{ content: "a", status: "in_progress", priority: "" }]);
     let lecturesComptes = 0;
     const compteur = new Proxy(t.base, {
       get(cible, nom, recepteur) {

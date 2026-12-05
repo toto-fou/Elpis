@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import { strPy, veritePy, estDict, lire, splitlinesPy, safeSlice } from "@elpis/common";
+import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
 import { toolTraits } from "../../tools/traits";
 import { chargerJson, sansJalonHarnais, truncateHeadTail } from "../elagage";
+import { figureText } from "../tool-result-view";
 import {
   callArguments,
   callFunction,
@@ -44,22 +45,16 @@ export function extractTargetPath(args: unknown): string {
     a = lu.valeur;
   }
   if (!estDict(a)) return "";
-  let path: unknown = [lire(a, "path"), lire(a, "filename"), lire(a, "target")].find(veritePy) ?? "";
-  if (!veritePy(path)) {
-    const paths = lire(a, "paths");
-    if (Array.isArray(paths) && paths.length) {
-      const first = strPy(veritePy(paths[0]) ? paths[0] : "");
-      path = paths.length > 1 ? `${first} (+${paths.length - 1})` : first;
-    }
+  let path = figureText(a["path"]) ?? figureText(a["filename"]) ?? figureText(a["target"]) ?? "";
+  const paths = a["paths"];
+  if (!path && Array.isArray(paths) && paths.length) {
+    const first = figureText(paths[0]) ?? "";
+    path = paths.length > 1 ? `${first} (+${paths.length - 1})` : first;
   }
-  if (!veritePy(path)) {
-    const nom = lire(a, "name");
-    path = strPy(veritePy(nom) ? nom : "");
-  }
-  const repo = lire(a, "repo");
-  if (veritePy(repo) && veritePy(path)) return `${strPy(repo)}:${strPy(path)}`;
-  if (veritePy(repo)) return strPy(repo);
-  return strPy(veritePy(path) ? path : "");
+  if (!path) path = figureText(a["name"]) ?? "";
+  const repo = figureText(a["repo"]);
+  if (repo === null) return path;
+  return path ? `${repo}:${path}` : repo;
 }
 
 /** Budget en tokens par message : la moitié du n_ctx du résumeur répartie, bornée [600, 6000] ; plancher si inconnu. */
@@ -167,7 +162,10 @@ export function parseLedgerLines(text: string | null | undefined): string[] {
   const debut = text.indexOf(LEDGER_START);
   const fin = debut < 0 ? -1 : text.indexOf(LEDGER_END, debut + LEDGER_START.length);
   if (fin < 0) return [];
-  return splitlinesPy(text.slice(debut + LEDGER_START.length, fin)).filter((l) => l.trim().startsWith("- "));
+  return text
+    .slice(debut + LEDGER_START.length, fin)
+    .split(/\r\n|\n|\r/u)
+    .filter((l) => l.trim().startsWith("- "));
 }
 
 const NON_BLANC = "\\S";

@@ -54,6 +54,33 @@ function jetonsReunis(v: unknown): unknown {
   return { ...d, [cle]: sortie };
 }
 
+/** Token estimates fed by the tools payload, counted as compact JSON (the recorded goldens counted the json.dumps spelling): tool tokens, compaction token totals, and an estimated reasoning split. */
+function estimation(record: Record<string, unknown>, cle: string): boolean {
+  if (cle === "tool_input_tokens" || cle === "tokens_before" || cle === "tokens_after") return true;
+  if (cle === "tokens") return record["type"] === "compression_start";
+  return (
+    (cle === "thinking_tokens" || cle === "response_tokens") && record["thinking_tokens_estimated"] === true
+  );
+}
+
+/** The value without its estimates, and those estimates by path, compared within 10 % (the JSON spaces are a larger share of a short tools payload). */
+function withoutEstimates(v: unknown): [unknown, Map<string, number>] {
+  const seen = new Map<string, number>();
+  const walk = (x: unknown, chemin: string): unknown => {
+    if (Array.isArray(x)) return x.map((y, i) => walk(y, `${chemin}/${i}`));
+    if (typeof x !== "object" || x === null) return x;
+    const record = Object.fromEntries(Object.entries(x));
+    return Object.fromEntries(
+      Object.entries(record).flatMap(([k, y]): [string, unknown][] => {
+        if (typeof y !== "number" || !estimation(record, k)) return [[k, walk(y, `${chemin}/${k}`)]];
+        seen.set(`${chemin}/${k}`, y);
+        return [];
+      }),
+    );
+  };
+  return [walk(v, ""), seen];
+}
+
 const etat = vi.hoisted(() => ({
   client: null as unknown,
   ctx: 0,
@@ -183,7 +210,14 @@ describe("goldens du harnais boucle", () => {
       const n = normaliser(obtenu);
       const dossier = process.env["GOLDEN_DIFF"];
       if (dossier) writeFileSync(path.join(dossier, `golden-ts-${nom}.json`), JSON.stringify(n, null, 2));
-      expect(nativeJsonSpelling(jetonsReunis(n))).toStrictEqual(nativeJsonSpelling(jetonsReunis(attendu)));
+      const [vu, estimes] = withoutEstimates(nativeJsonSpelling(jetonsReunis(n)));
+      const [prevu, prevus] = withoutEstimates(nativeJsonSpelling(jetonsReunis(attendu)));
+      expect(vu).toStrictEqual(prevu);
+      expect([...estimes.keys()].sort()).toStrictEqual([...prevus.keys()].sort());
+      for (const [chemin, v] of estimes) {
+        const p = prevus.get(chemin) ?? 0;
+        expect(Math.abs(v - p), `${nom} ${chemin}`).toBeLessThanOrEqual(Math.max(1, Math.ceil(p * 0.1)));
+      }
     },
     30_000,
   );

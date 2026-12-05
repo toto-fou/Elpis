@@ -153,7 +153,8 @@ describe("argument text of a native tool call", () => {
   it("text channel: the call's arguments decoded the same way, unreadable text kept under `value`; JSON that is no object refused", () => {
     const refused = (got: string): string => `t: arguments: expected an object, got ${got}`;
     const table: readonly (readonly [unknown, string, string?])[] = [
-      ['{"n": 5.0}', '{"n":5.0}'],
+      // Changed (F3.3): text-channel arguments are read by JSON.parse, as the native channel will be: `5.0` is the number 5.
+      ['{"n": 5.0}', '{"n":5}'],
       [{ n: 1.5 }, '{"n":1.5}'],
       ["{bad", '{"value":"{bad"}'],
       ["", '{"value":""}'],

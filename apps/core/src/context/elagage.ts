@@ -4,23 +4,14 @@ import { createHash } from "node:crypto";
 
 import {
   clesOrdonnees,
-  estEntierPy,
-  intPy,
-  nonVidePy,
-  poserCle,
   safeSlice,
   suffixSignatureJson,
-  strPy,
   utf8Remplace,
-  veritePy,
   estDict,
-  lire,
-  splitlinesPy,
   bestEffort,
 } from "@elpis/common";
 import { config } from "@elpis/config";
 import { contenuElide } from "@elpis/mcp-tools";
-import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -45,12 +36,7 @@ import {
   toolCallsOf,
 } from "./history-message";
 import type { HistoryMessage } from "./history-message";
-import {
-  countMessagesTokensPerMsg,
-  measuredPromptTokens,
-  tokensToChars,
-  tokensToCharsStable,
-} from "./tokens";
+import { countMessagesTokensPerMsg, measuredPromptTokens, tokensToCharsStable } from "./tokens";
 
 const log = journal("uvicorn.error");
 
@@ -268,13 +254,8 @@ function eliderAppels(tcs: readonly unknown[], ks: ReadonlySet<string>): readonl
 }
 
 /** Politique `prune` d'un outil (registre), vide si illisible. */
-function politiqueElagage(toolName: string): string {
-  return (
-    bestEffort("[context] prune policy", () => {
-      const p = lire(toolPolicy(toolName), "prune");
-      return strPy(veritePy(p) ? p : "");
-    }) ?? ""
-  );
+export function politiqueElagage(toolName: string): string {
+  return bestEffort("[context] prune policy", () => toolPolicy(toolName).prune ?? "") ?? "";
 }
 
 function estOutilEcriture(nom: unknown): boolean {
@@ -546,32 +527,6 @@ function appelsAEliderDe(
   return out;
 }
 
-const DESKTOP_EL_KEEP = ["id", "label", "role", "center", "auto_id", "value", "do"];
-const DESKTOP_FRAME_DROP = new Set(["frame_token", "img_w", "img_h", "sig", "vision_used", "tree_used"]);
-
-/** Perception desktop réduite à l'essentiel par élément ; original si non parsable ou sans `elements`. */
-export function compactDesktopElements(contentStr: unknown): unknown {
-  if (typeof contentStr !== "string" || !contentStr.includes('"elements"')) return contentStr;
-  const lu = chargerJson(contentStr);
-  if (!lu.ok || !estDict(lu.valeur) || !Array.isArray(lu.valeur["elements"])) return contentStr;
-  const data = lu.valeur;
-  const slim: Dict[] = [];
-  for (const e of data["elements"] as unknown[]) {
-    if (!estDict(e)) continue;
-    const se: Dict = {};
-    for (const k of DESKTOP_EL_KEEP) if (Object.hasOwn(e, k) && nonVidePy(e[k])) se[k] = e[k];
-    const v = se["value"];
-    if (typeof v === "string" && v.length > 300) se["value"] = safeSlice(v, 0, 300) + "…";
-    const st = lire(e, "states");
-    if (Array.isArray(st) && st.length) se["states"] = st.map(strPy).slice(0, 6);
-    slim.push(se);
-  }
-  const out: Dict = {};
-  for (const k of clesOrdonnees(data)) if (!DESKTOP_FRAME_DROP.has(k)) poserCle(out, k, data[k]);
-  out["elements"] = slim;
-  return JSON.stringify(out);
-}
-
 const VISION_FRAME_PLACEHOLDER =
   "[previous screenshot elided to save context — call desktop_observe to see the current screen]";
 
@@ -610,91 +565,6 @@ export function pruneOldVisionFrames(messages: unknown[], keep = 2, seuil = keep
   });
 }
 
-/** Cap d'émission d'un résultat d'outil en tokens : clamp(plancher, ratio × n_ctx, plafond). */
-export function emitCapTokens(ctxTokens: number | null | undefined): number {
-  if (ctxTokens && ctxTokens > 0) {
-    return Math.min(
-      BUDGET.emitCapMaxTokens,
-      Math.max(BUDGET.emitCapMinTokens, intPy(ctxTokens * BUDGET.emitCapRatio)),
-    );
-  }
-  return BUDGET.emitCapMinTokens;
-}
-
-/** Cap d'émission en chars (ratio mesuré), borné sous le filet de l'hygiène. */
-export function emitCapChars(ctxTokens: number | null | undefined, modelId: string | null = null): number {
-  const cap = tokensToChars(emitCapTokens(ctxTokens), modelId);
-  const filet = tokensToCharsStable(BUDGET.sanitizeToolMaxTokens);
-  return Math.max(200, Math.min(cap, filet - 5_000));
-}
-
-/** Diff unifié retiré du résultat vu par le modèle (stats et sha gardés) ; inchangé si non JSON ou sans `diff`. */
-function stripModelDiff(content: string): string {
-  const lu = chargerJson(content);
-  if (!lu.ok || !estDict(lu.valeur) || !Object.hasOwn(lu.valeur, "diff")) return content;
-  const d = lu.valeur;
-  const diff = d["diff"];
-  delete d["diff"];
-  const added = lire(d, "lines_added");
-  const removed = lire(d, "lines_removed");
-  if ((added !== null && added !== undefined) || (removed !== null && removed !== undefined)) {
-    poserCle(
-      d,
-      "diff_stat",
-      `+${strPy(veritePy(added) ? added : 0)}/-${strPy(veritePy(removed) ? removed : 0)} lines`,
-    );
-  } else {
-    poserCle(d, "diff_stat", `${splitlinesPy(strPy(diff)).length} diff lines`);
-  }
-  poserCle(d, "diff_note", "full diff shown to the user; re-read the file if you need the exact content");
-  return JSON.stringify(d);
-}
-
-/** Lien ou fichier spécial relevé (harnais B-10) : `symlink -> cible`, et ce qu'il était (`was …`). */
-function bitsAutre(e: Dict): string[] {
-  const type = lire(e, "type");
-  if (typeof type !== "string" || !type || type === "file" || type === "dir") return [];
-  const cible = (t: unknown): string => (typeof t === "string" ? ` -> ${t}` : "");
-  const bits = [`${type}${cible(e["target"])}`];
-  const avant = lire(e, "old_type");
-  if (typeof avant === "string" || typeof lire(e, "old_target") === "string")
-    bits.push(`was ${typeof avant === "string" ? avant : type}${cible(e["old_target"])}`);
-  return bits;
-}
-
-/** `files_changed` vu par le modèle : une ligne courte par fichier. */
-function compactFilesChanged(content: string): string {
-  if (!content.includes('"files_changed"')) return content;
-  const lu = chargerJson(content);
-  if (!lu.ok) return content;
-  const d = lu.valeur;
-  const fc = estDict(d) ? d["files_changed"] : undefined;
-  if (!estDict(d) || !Array.isArray(fc)) return content;
-  const out: string[] = [];
-  for (const e of fc) {
-    if (!estDict(e) || !veritePy(lire(e, "path"))) continue;
-    const change = lire(e, "change");
-    const bits = [strPy(veritePy(change) ? change : "modified"), ...bitsAutre(e)];
-    if (veritePy(lire(e, "from"))) bits.push(`from ${strPy(e["from"])}`);
-    if (estEntierPy(lire(e, "lines_added"))) {
-      const rem = lire(e, "lines_removed");
-      bits.push(`+${strPy(e["lines_added"])}/-${strPy(veritePy(rem) ? rem : 0)}`);
-    }
-    out.push(`${strPy(e["path"])} (${bits.join(", ")})`);
-  }
-  d["files_changed"] = out;
-  return JSON.stringify(d);
-}
-
-/** Note d'un résultat coupé à l'émission : qui coupe, combien, et comment lire le reste (écart voulu au Python, qui ne donnait que le nombre de caractères omis). */
-export function noteCoupeEmission(outil: string, omis: number): string {
-  const suite =
-    outil === "read_file"
-      ? "read the rest in smaller parts with start_line/end_line, line_ranges or grep"
-      : "ask for a smaller output (a filter, a range or fewer items)";
-  return `\n…[result truncated by the harness to fit the model's context: ${omis} chars omitted; ${suite}]`;
-}
-
 /** Balises que seul le harnais écrit (jalons, brief, règles et messages du parent d'un enfant, annonces, tâches ouvertes, événements de job et de routine, bloc `<task>`, notes de sites) rendues inertes dans un texte tiers. */
 export function neutraliserBalisesHarnais(texte: string): string {
   return texte.replace(
@@ -715,37 +585,6 @@ export function neutraliserResultat(outil: string, texte: string): string {
   return tache
     ? tache[1]! + neutraliserBalisesHarnais(tache[2]!) + tache[3]!
     : neutraliserBalisesHarnais(texte);
-}
-
-/** Vue modèle d'un résultat d'outil à l'émission : desktop compacté, diff retiré, marqueurs de tour et balises du harnais rendus inertes (page, fichier, sortie ou rapport tiers), cap dérivé du n_ctx. */
-export function prepareToolResultForModel(
-  toolName: string,
-  content: unknown,
-  ctxTokens: number | null = null,
-  modelId: string | null = null,
-): unknown {
-  if (typeof content !== "string") return content;
-  let texte = compactFilesChanged(content);
-  let cap = emitCapChars(ctxTokens, modelId);
-  const prune = politiqueElagage(toolName);
-  if (prune === "desktop" || (!prune && (toolName || "").startsWith("desktop_"))) {
-    texte = compactDesktopElements(texte) as string;
-    const dkTokens = config.DESKTOP_TOOL_RESULT_MAX_TOKENS;
-    const dkFloor = dkTokens > 0 ? tokensToCharsStable(dkTokens) : config.DESKTOP_TOOL_RESULT_MAX_CHARS;
-    cap = Math.max(cap, dkFloor);
-  } else if (prune === "diff" || (!prune && (toolName === "edit_file" || toolName === "write_file"))) {
-    texte = stripModelDiff(texte);
-  }
-  texte = neutraliserResultat(toolName, neutraliserMarqueursTour(texte));
-  if (texte.length > cap) {
-    if (prune === "head_tail" || toolName === "task" || (!prune && toolName === "execute_shell")) {
-      texte = truncateHeadTail(texte, cap, "result truncated at emission, tail preserved");
-    } else {
-      const gardee = safeSlice(texte, 0, cap);
-      texte = gardee + noteCoupeEmission(toolName, texte.length - gardee.length);
-    }
-  }
-  return texte;
 }
 
 function argumentsValides(args: string): boolean {

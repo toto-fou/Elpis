@@ -7,11 +7,7 @@ import {
   bestEffortDetached,
   estDict,
   estErreurAnnulation,
-  getOu,
   HttpError,
-  intPy,
-  strPy,
-  veritePy,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -56,6 +52,7 @@ import { RunJournal } from "./journal-run";
 import { ligneNdjson } from "./ndjson";
 import { persistTurn } from "./persistance";
 import type { Persister } from "./persistance";
+import type { TurnBody } from "./turn-body-schema";
 import { ouvrirFlux } from "@elpis/http";
 import type { SortieFlux } from "@elpis/http";
 
@@ -123,19 +120,11 @@ function erreurHttp(exc: ImageError): HttpError {
 }
 
 /** Cible du modèle qui enrichit la description : celle du chat, avec les mêmes droits qu'un tour texte (409 sinon). */
-async function resolveEnhanceTarget(base: Base, uid: number, data: Dict): Promise<LlmTarget> {
-  const brut = data["connector_id"] ?? null;
-  let cid: number | null;
-  try {
-    cid = [null, "", 0, "0", false].includes(brut as never) ? null : intPy(brut);
-  } catch {
-    cid = null;
-  }
+async function resolveEnhanceTarget(base: Base, uid: number, data: TurnBody): Promise<LlmTarget> {
+  const cid = data.connector_id;
   let cible: LlmTarget;
   try {
-    cible = await resolveLlmTarget(uid, cid, typeof data["model"] === "string" ? data["model"] : null, {
-      strict: true,
-    });
+    cible = await resolveLlmTarget(uid, cid, data.model, { strict: true });
   } catch (e) {
     if (e instanceof EngineUnavailable)
       throw new HttpError(409, { code: "engine_unavailable", reason: e.reason, message: e.message });
@@ -183,7 +172,7 @@ interface ContexteTourImage {
   readonly caps: Dict;
   readonly req: ImageRequest;
   readonly prompt: string;
-  readonly data: Dict;
+  readonly data: TurnBody;
   readonly msgs: Dict[];
   readonly rawCount: number;
   readonly persist: Persister;
@@ -202,7 +191,7 @@ interface ContexteTourImage {
 export async function imageTurn(
   dep: DependancesTourImage,
   rep: FastifyReply,
-  data: Dict,
+  data: TurnBody,
   uid: number,
   chatIdDemande: string,
   surveiller?: SurveillanceSession,
@@ -212,10 +201,9 @@ export async function imageTurn(
     throw new HttpError(503, { code: "unavailable", message: "Aucun moteur d'images n'est configuré." });
   const refus = await accessCheck(dep.base, uid, cfg);
   if (refus) throw new HttpError(403, { code: "forbidden", message: refus });
-  const opts = data["image_gen"];
+  const opts = data.image_gen;
   if (!estDict(opts)) throw new HttpError(400, "image_gen doit être un objet");
-  const brut = veritePy(data["messages"]) ? data["messages"] : [];
-  if (!Array.isArray(brut)) throw new HttpError(400, "messages doit être une liste");
+  const brut = data.messages;
   if (chatIdDemande && chatIdDemande.length > CHAT_ID_MAX) throw new HttpError(400, "Conversation invalide.");
   const [messages, msgs] = normalizeClientMessages(brut);
   if (!msgs.length || msgs.at(-1)!["role"] !== "user")
@@ -241,7 +229,7 @@ export async function imageTurn(
   const enhanceTarget =
     opts["enhance"] === true && cfg.enhance_enabled ? await resolveEnhanceTarget(dep.base, uid, data) : null;
 
-  const ephemeral = veritePy(getOu(data, "ephemeral", false));
+  const ephemeral = data.ephemeral;
   const persist: Persister = ephemeral
     ? async () => null
     : (u, c, titre, m, ts, attendu) => upsertChat(dep.base, u, c, titre, m, ts, attendu);
@@ -301,7 +289,7 @@ export async function imageTurn(
       log.debug(`[image.handover_rebaseline] ${String(e)}`);
     }
   reserverVerrou(uid, chatId, jeton);
-  const resumable = veritePy(getOu(data, "resumable", false)) && !ephemeral;
+  const resumable = data.resumable && !ephemeral;
   if (resumable && titleGenerated && existing)
     try {
       await setTitleIfDefault(dep.base, uid, chatId, title);
@@ -506,10 +494,9 @@ class TourImage {
   private async enrichir(): Promise<string> {
     this.tracker.update("enhancing");
     await this.emit(this.tracker.event());
-    const modele = this.c.data["model"];
     const { prompt: revised, raison } = await useLlmTarget(this.c.enhanceTarget, () =>
       enhancePrompt(this.c.prompt, {
-        model: veritePy(modele) ? strPy(modele) : null,
+        model: this.c.data.model || null,
         chatId: this.c.chatId,
         signal: this.controleur.signal,
       }),

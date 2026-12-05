@@ -4,12 +4,8 @@ import "../moteur-environnement";
 
 import { describe, expect, it } from "vitest";
 
-import {
-  chargerJson,
-  condenseWriteArguments,
-  prepareToolResultForModel,
-  sanitizeMessageHistory,
-} from "../../src/context/elagage";
+import { chargerJson, condenseWriteArguments, sanitizeMessageHistory } from "../../src/context/elagage";
+import { prepareToolResultForModel } from "../../src/context/tool-result-view";
 
 describe("condensed write arguments (rebuilt at each turn from the stored history)", () => {
   it("kept fields: non-ASCII, a float written 1.0, a long integer", () => {

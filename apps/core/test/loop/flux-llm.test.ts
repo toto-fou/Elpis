@@ -245,7 +245,8 @@ describe("replis d'un 500", () => {
     expect(((ch["message"] as Dict)["tool_calls"] as Dict[])[0]).toEqual({
       id: "call_0",
       type: "function",
-      function: { name: "write_file", arguments: '{"path": "a.py", "content": "def f("}' },
+      // Changed (M1): the arguments text is written by JSON.stringify.
+      function: { name: "write_file", arguments: '{"path":"a.py","content":"def f("}' },
     });
   });
 

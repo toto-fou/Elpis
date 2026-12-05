@@ -2,16 +2,7 @@
 /** apps/core/src/turn/preparation.ts — préparation d'un tour : payload client → plan (cible, serveurs MCP résolus côté serveur, interrupteurs du compte, historique, titre, secrets attachés avant le flux), ressources et base de l'enregistrement optimiste (chatbot_app/turn/preparation.py). */
 import { getUsernameById, ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import type { StoredSettings } from "@elpis/auth";
-import {
-  bestEffortDetached,
-  estDict,
-  getOu,
-  HttpError,
-  intPy,
-  strPy,
-  veritePy,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { ReglageRagChat, SourceCiteeRag } from "@elpis/contracts";
 import { config } from "@elpis/config";
@@ -73,6 +64,7 @@ import { retirerFichiersJoints } from "./fichiers-joints";
 import type { Persister } from "./persistance";
 import { jobsTour } from "./ports-jobs";
 import type { OrigineReveil } from "./ports-jobs";
+import type { TurnBody } from "./turn-body-schema";
 
 const log = journal("uvicorn.error");
 
@@ -214,16 +206,25 @@ const EN_MONTHS = [
   "November",
   "December",
 ];
-const egal0 = (v: unknown): boolean =>
-  v === null || v === undefined || v === "" || v === "0" || v === false || (nombre(v) ?? 1) === 0;
-const nombre = (v: unknown): number | null => (typeof v === "number" ? v : null);
+/** The id of a requested server: non-empty text or a finite number other than 0; `null` for anything else. */
+function serverId(srv: Dict): string | number | null {
+  const id = srv["id"];
+  if (typeof id === "string") return id === "" ? null : id;
+  return typeof id === "number" && Number.isFinite(id) && id !== 0 ? id : null;
+}
+
+/** The manifest name of a requested server, non-empty text, or `null`. */
+function manifestName(srv: Dict): string | null {
+  const m = srv["manifest"];
+  return typeof m === "string" && m !== "" ? m : null;
+}
 
 /** Serveurs MCP actifs résolus CÔTÉ SERVEUR (jamais repris du client), secrets lus au coffre à chaque tour (une fois par tour : `cache`), catégories demandées gardées. */
 async function resoudreServeurs(
   base: Base,
   uid: number,
   settings: StoredSettings,
-  actifs: unknown[],
+  actifs: readonly unknown[],
   cache: CacheSecretsMcp,
 ): Promise<ConfigMcp[]> {
   const enConfiance = await confianceDe(base, uid);
@@ -240,22 +241,24 @@ async function resoudreServeurs(
       if (cats !== null && cats !== undefined) cfg.filter_categories = cats;
       return cfg;
     };
-    if (!veritePy(srv["id"])) {
+    const id = serverId(srv);
+    if (id === null) {
       const ref = clientBuiltinRef(srv);
+      const manifeste = manifestName(srv);
       if (ref !== null) resolus.push(ref);
-      else if (veritePy(srv["manifest"])) {
-        const cfg = resolveExternalCfg(strPy(srv["manifest"]));
+      else if (manifeste !== null) {
+        const cfg = resolveExternalCfg(manifeste);
         if (cfg) resolus.push(avecCats(cfg));
       }
       continue;
     }
-    const rid = sharedId(srv["id"]);
+    const rid = sharedId(id);
     let cfg: ConfigMcp | null;
     if (rid !== null) {
-      if (!visibles.has(strPy(srv["id"]))) continue;
+      if (!visibles.has(String(id))) continue;
       cfg = await resolveConfig(base, rid, { cache });
     } else
-      cfg = await resolvePersonal(base, uid, settings, srv["id"], {
+      cfg = await resolvePersonal(base, uid, settings, id, {
         confiance: enConfiance,
         contexte: { cache },
       });
@@ -265,15 +268,16 @@ async function resoudreServeurs(
 }
 
 /** Références des serveurs MCP demandés, sans adresse ni secret : id, manifeste ou outils locaux, et catégories. */
-function refsServeurs(actifs: unknown): Dict[] {
+function refsServeurs(actifs: readonly unknown[]): Dict[] {
   const refs: Dict[] = [];
-  for (const srv of Array.isArray(actifs) ? (actifs as unknown[]) : []) {
+  for (const srv of actifs) {
     if (!estDict(srv)) continue;
     const ref: Dict = {};
+    const id = serverId(srv);
     if (srv["command"] === "DEFAULT_LOCAL_PYTHON") {
       ref["command"] = "DEFAULT_LOCAL_PYTHON";
       if (typeof srv["name"] === "string") ref["name"] = srv["name"];
-    } else if (veritePy(srv["id"])) ref["id"] = srv["id"];
+    } else if (id !== null) ref["id"] = id;
     else if (typeof srv["manifest"] === "string") ref["manifest"] = srv["manifest"];
     else continue;
     if (Array.isArray(srv["filter_categories"])) ref["filter_categories"] = srv["filter_categories"];
@@ -290,7 +294,7 @@ export function suffixeDeQuestion(...blocs: (string | null | undefined)[]): stri
 /** Secrets du tour : l'ensemble envoyé par le composeur (`secrets`) remplace celui de la conversation AVANT le flux (outils et sous-agents du tour le lisent ; chat neuf créé vierge), puis le bloc `<secrets>` s'il change ou si la compaction l'a résumé ; une panne n'empêche pas le tour. */
 async function secretsDuTour(
   base: Base,
-  data: Dict,
+  data: TurnBody,
   o: {
     uid: number;
     username: string;
@@ -303,7 +307,7 @@ async function secretsDuTour(
   },
 ): Promise<string | null> {
   try {
-    const demandes = idsDemandes(data["secrets"]);
+    const demandes = idsDemandes(data.secrets);
     const acteur = { userId: o.uid, username: o.username, ip: null };
     const remplaces =
       demandes === null
@@ -340,39 +344,34 @@ function joindreALaQuestion(msgs: Dict[], texte: string): void {
 /** Prépare le tour ; lève HttpError (400, 409) avant que rien ne parte au client. */
 export async function prepareTurn(
   dep: DependancesTour,
-  data: Dict,
+  data: TurnBody,
   uid: number,
   chatIdDemande: string,
   reveil: OrigineReveil | null = null,
 ): Promise<[TurnPlan, TurnResources, PersistBaseline]> {
   const base = dep.base;
-  const brut = veritePy(data["messages"]) ? data["messages"] : [];
-  const actifs = "active_mcp_servers" in data ? data["active_mcp_servers"] : [];
+  const brut = data.messages;
+  const actifs = data.active_mcp_servers;
   let uiToolCats: string[] = [];
   let uiExtIds: string[] = [];
-  for (const srv of Array.isArray(actifs) ? (actifs as unknown[]) : []) {
+  for (const srv of actifs) {
     if (!estDict(srv)) continue;
-    if (srv["command"] === "DEFAULT_LOCAL_PYTHON" && Array.isArray(srv["filter_categories"])) {
-      if (!uiToolCats.length)
-        uiToolCats = (srv["filter_categories"] as unknown[]).filter(
-          (c): c is string => typeof c === "string",
-        );
-    } else if (veritePy(srv["id"])) uiExtIds.push("ext:" + strPy(srv["id"]));
-    else if (veritePy(srv["manifest"])) uiExtIds.push("mf:" + strPy(srv["manifest"]));
+    const cats = srv["filter_categories"];
+    const id = serverId(srv);
+    const manifeste = manifestName(srv);
+    if (srv["command"] === "DEFAULT_LOCAL_PYTHON" && Array.isArray(cats)) {
+      if (!uiToolCats.length) uiToolCats = cats.filter((c): c is string => typeof c === "string");
+    } else if (id !== null) uiExtIds.push(`ext:${id}`);
+    else if (manifeste !== null) uiExtIds.push(`mf:${manifeste}`);
   }
-  let uiExcl = (Array.isArray(data["excluded_tools"]) ? (data["excluded_tools"] as unknown[]) : [])
+  let uiExcl = data.excluded_tools
     .filter((t): t is string => typeof t === "string" && t.trim() !== "")
     .map((t) => safeSlice(t.trim(), 0, 64))
     .slice(0, 96);
   const exclusDemandes = [...uiExcl];
-  const selectedModel = typeof data["model"] === "string" ? data["model"] : null;
-  const thinkingMode = veritePy(getOu(data, "thinking_mode", false));
-  let cidInt: number | null;
-  try {
-    cidInt = egal0(data["connector_id"]) ? null : intPy(data["connector_id"]);
-  } catch {
-    cidInt = null;
-  }
+  const selectedModel = data.model;
+  const thinkingMode = data.thinking_mode;
+  const cidInt = data.connector_id;
   let target: LlmTarget;
   try {
     target = await resolveLlmTarget(uid, cidInt, selectedModel, { strict: true });
@@ -398,11 +397,11 @@ export async function prepareTurn(
       reason: "forbidden",
       message: "Ce serveur ne vous est pas ouvert.",
     });
-  const ephemeral = veritePy(getOu(data, "ephemeral", false));
+  const ephemeral = data.ephemeral;
   const persistChat: Persister = ephemeral
     ? async () => null
     : (u, c, titre, messages, ts, attendu) => upsertChat(base, u, c, titre, messages, ts, attendu);
-  const samplingOverride = estDict(data["sampling_override"]) ? data["sampling_override"] : null;
+  const samplingOverride = data.sampling_override;
   if (
     target.isDefault &&
     target.profil.capacites.chargement &&
@@ -416,8 +415,8 @@ export async function prepareTurn(
   const settings = await readUserSettings(base, uid);
   const username = (await getUsernameById(base, uid)) || `user_${uid}`;
   const secretsMcp: CacheSecretsMcp = new Map();
-  let activeMcpServers: ConfigMcp[] = veritePy(actifs)
-    ? await resoudreServeurs(base, uid, settings, Array.isArray(actifs) ? actifs : [], secretsMcp)
+  let activeMcpServers: ConfigMcp[] = actifs.length
+    ? await resoudreServeurs(base, uid, settings, actifs, secretsMcp)
     : [];
   const memoryOn = Boolean(config.MEMORY_ENABLED) && settings.memory_enabled;
   let agentsOn = Boolean(config.AGENTS_ENABLED) && settings.agents_enabled;
@@ -486,7 +485,6 @@ export async function prepareTurn(
   const userSys = settings.system_prompt.trim();
   const customSys = baseSys && userSys ? `${baseSys}\n\n---\n\n${userSys}` : baseSys || userSys;
 
-  if (!Array.isArray(brut)) throw new HttpError(400, "messages doit être une liste");
   const [messages, msgs] = normalizeClientMessages(brut);
   if (!messages.length) throw new HttpError(400, "messages: aucun message valide dans le payload");
   if (existingChat && !chatReadFailed) {
@@ -499,13 +497,13 @@ export async function prepareTurn(
   }
   if (messages.every((m) => m["role"] === "notice"))
     throw new HttpError(400, "messages: aucun message valide dans le payload");
-  const isContinue = veritePy(getOu(data, "is_continue", false));
+  const isContinue = data.is_continue;
   const derniereQuestion = lastUserText(messages);
-  const resumable = veritePy(getOu(data, "resumable", false)) && !ephemeral;
+  const resumable = data.resumable && !ephemeral;
   const runId = tokenHex(8);
   const execId = `chat-${runId}`;
   const skillQuery = recentUserText(messages, 3);
-  const epingles = Array.isArray(data["pinned_skills"]) ? (data["pinned_skills"] as unknown[]) : [];
+  const epingles = data.pinned_skills.filter((s): s is string => typeof s === "string" && s !== "");
 
   let memoryBlock = "";
   let memManager: MemoryManager | null = null;
@@ -536,7 +534,7 @@ export async function prepareTurn(
       customSys,
       lastUserText: skillQuery,
       userId: uid,
-      pinnedSkills: epingles.filter(veritePy).map(strPy),
+      pinnedSkills: epingles,
       memoryBlock,
       today,
       skillsEnabled: skillsOn,
@@ -725,7 +723,7 @@ export async function prepareTurn(
       model: selectedModel,
       connector_id: cidInt,
       thinking_mode: thinkingMode,
-      active_mcp_servers: refsServeurs(data["active_mcp_servers"]),
+      active_mcp_servers: refsServeurs(data.active_mcp_servers),
       excluded_tools: exclusDemandes,
       sampling_override: samplingOverride,
       plan_mode: planMode,

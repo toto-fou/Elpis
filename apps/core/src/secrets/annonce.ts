@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import type { Secret } from "@elpis/contracts";
 
 import { userSuffixSig } from "../context/elagage";
-import { echapperRag } from "../rag/chat";
+import { inertInTaggedBlock } from "./inert-text";
 import { origines } from "./portee";
 
 const OUVERTURE = "<secrets";
@@ -27,7 +27,9 @@ function ligne(s: Secret): string {
     o.slice(0, ORIGINES_MONTREES).join(" ") +
     (o.length > ORIGINES_MONTREES ? ` (+${o.length - ORIGINES_MONTREES} more)` : "");
   const id =
-    s.username === null ? "(none)" : Array.from(echapperRag(s.username)).slice(0, IDENTIFIANT_MAX).join("");
+    s.username === null
+      ? "(none)"
+      : Array.from(inertInTaggedBlock(s.username)).slice(0, IDENTIFIANT_MAX).join("");
   return `- ${s.name}  ${s.kind}  ${vues}  user=${id}${s.policy.subagents ? "" : "  (not for sub-agents)"}`;
 }
 

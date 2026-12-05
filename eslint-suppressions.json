@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "apps/core/src/events/journal-commun.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/familles/bureau.ts": {
     "elpis/no-python-shim": {
       "count": 19

@@ -22,17 +22,6 @@ export type EntreeEtat = {
   dureeChargement: number;
 };
 
-/** `sum()` de Python ≥ 3.12 sur des flottants (compensation de Neumaier) : moyennes identiques au bit près. */
-export function sommePython(valeurs: readonly number[]): number {
-  let [somme, compensation] = [0 + (valeurs[0] ?? 0), 0];
-  for (const x of valeurs.slice(1)) {
-    const t = somme + x;
-    compensation += Math.abs(somme) >= Math.abs(x) ? somme - t + x : x - t + somme;
-    somme = t;
-  }
-  return compensation && Number.isFinite(compensation) ? somme + compensation : somme;
-}
-
 /** `record_llm_duration` : fenêtre glissante des 20 dernières durées strictement positives, par modèle. */
 export function ajouterDuree(fenetres: Map<string, number[]>, model: string, dureeMs: number): void {
   const fenetre = fenetres.get(model) ?? fenetres.set(model, []).get(model) ?? [];
@@ -43,7 +32,7 @@ export function ajouterDuree(fenetres: Map<string, number[]>, model: string, dur
 /** `estimate_single_run_ms` : moyenne de la fenêtre majorée de 20 %, 15 s sans mesure. */
 export function estimerDuree(fenetre: readonly number[]): number {
   if (fenetre.length === 0) return DEFAULT_ESTIMATE_MS;
-  return Math.trunc((sommePython(fenetre) / fenetre.length) * 1.2);
+  return Math.trunc((fenetre.reduce((sum, x) => sum + x, 0) / fenetre.length) * 1.2);
 }
 
 /** `resolve_scheduling_mode` : `llm.scheduling_mode`, « auto » par défaut, suit alors le mode recommandé. */

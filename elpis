@@ -2317,7 +2317,7 @@ cmd_doctor() {
         info "paquets apt : dpkg-query absent, prérequis non vérifiés (deploy/prerequis-apt.txt)"
     fi
     check "venv Python" "./install.sh" test -x "$PY"
-    check "dépendances Python" "./install.sh" app_cmd "$PY" -c 'import fastapi, httpx, uvicorn'
+    check "dépendances Python (ruff, lint de l'éditeur)" "./install.sh" app_cmd "$PY" -m ruff --version
     local v_runtime="NODE_RUNTIME_SHA256_$(uname -m)" runtime_attendu
     runtime_attendu="${!v_runtime:-absente}"
     if [ "$NODE" = "$NODE_DIR/bin/node" ]; then
@@ -2347,7 +2347,7 @@ cmd_doctor() {
         check "autorités de confiance (${SSL_CERT_FILE:-SSL_CERT_DIR=$SSL_CERT_DIR})" \
             "fichier PEM, ou un seul dossier aux noms hachés (openssl rehash) : ./elpis configure --ca-file systeme|<fichier PEM>|aucun" ca_ok
     else
-        info "autorités de confiance : magasins par défaut (core : Node et /etc/ssl/certs ; httpx : certifi) ; PKI interne : ./elpis configure --ca-file systeme"
+        info "autorités de confiance : magasins par défaut (core : Node et /etc/ssl/certs) ; PKI interne : ./elpis configure --ca-file systeme"
     fi
     check "moteur Office (worker de l'hôte d'outils)" "venv/bin/pip install -r requirements.txt" doctor_office
     if [ -L "$ROOT/config.json" ] && [ ! -f "$ROOT/config.json" ]; then

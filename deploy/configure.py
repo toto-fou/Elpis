@@ -855,7 +855,7 @@ def step_ca(a: argparse.Namespace, env: Dict[str, str]) -> None:
         choice = "systeme"
     if choice.lower() in ("aucun", "none", "off"):
         update_env_file({"SSL_CERT_FILE": None, "SSL_CERT_DIR": None})
-        ok("Autorités de confiance : magasins par défaut ; une PKI interne n'est reconnue par le core que via /etc/ssl/certs, et pas par httpx.")
+        ok("Autorités de confiance : magasins par défaut ; une PKI interne n'est reconnue par le core que via /etc/ssl/certs.")
         return
     if choice.lower() in ("systeme", "système", "system"):
         path = next((f for f in SYSTEM_CA_FILES if Path(f).is_file()), "")

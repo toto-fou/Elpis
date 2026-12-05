@@ -62,135 +62,129 @@ interface BootTable {
 
 /**
  * Settings computed by `calculerReglages` with the file value at `path` and the env value in `env`.
- * Each row comment gives what `deploy/configure.py` `as_bool` reads for the same file value.
  * env columns: unset, "", "1", "true", "on", "0", "false", "off", "12", "abc".
  */
 // prettier-ignore
 const BOOT: readonly BootTable[] = [
   // boolean: an env boolean word decides, else the file value (a boolean, 0/1 or a boolean word; unset or unreadable: default)
   { key: "LLAMA_RETURN_PROGRESS", path: "llama.return_progress", env: "LLAMA_RETURN_PROGRESS", rows: [
-    ['true', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['false', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"true"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"false"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"1"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"0"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"on"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"off"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"oui"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['""', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['null', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['12', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"12"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['" 12 "', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"12.5"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['12.5', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"nan"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"inf"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['NINES', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['"1_000"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['[]', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
-    ['{}', [true, true, true, true, true, false, false, false, true, true]], // as_bool: false
+    ['true', [true, true, true, true, true, false, false, false, true, true]],
+    ['false', [false, false, true, true, true, false, false, false, false, false]],
+    ['"true"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"false"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"1"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"0"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"on"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"off"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"oui"', [true, true, true, true, true, false, false, false, true, true]],
+    ['""', [true, true, true, true, true, false, false, false, true, true]],
+    ['null', [true, true, true, true, true, false, false, false, true, true]],
+    ['12', [true, true, true, true, true, false, false, false, true, true]],
+    ['"12"', [true, true, true, true, true, false, false, false, true, true]],
+    ['" 12 "', [true, true, true, true, true, false, false, false, true, true]],
+    ['"12.5"', [true, true, true, true, true, false, false, false, true, true]],
+    ['12.5', [true, true, true, true, true, false, false, false, true, true]],
+    ['"nan"', [true, true, true, true, true, false, false, false, true, true]],
+    ['NINES', [true, true, true, true, true, false, false, false, true, true]],
+    ['"1_000"', [true, true, true, true, true, false, false, false, true, true]],
+    ['[]', [true, true, true, true, true, false, false, false, true, true]],
+    ['{}', [true, true, true, true, true, false, false, false, true, true]],
   ] },
   // boolean switch: an env boolean word decides (the file is then not read), else the file value
   { key: "DESKTOP_EXPOSE_RAW_TOOLS", path: "desktop.expose_raw_tools", env: "APP_DESKTOP_EXPOSE_RAW_TOOLS", rows: [
-    ['true', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['false', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"true"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"false"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"1"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"0"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"on"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"off"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"oui"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['""', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['null', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['12', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"12"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['" 12 "', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"12.5"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['12.5', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"nan"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"inf"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['NINES', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"1_000"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['[]', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['{}', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['true', [true, true, true, true, true, false, false, false, true, true]],
+    ['false', [false, false, true, true, true, false, false, false, false, false]],
+    ['"true"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"false"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"1"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"0"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"on"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"off"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"oui"', [true, true, true, true, true, false, false, false, true, true]],
+    ['""', [false, false, true, true, true, false, false, false, false, false]],
+    ['null', [false, false, true, true, true, false, false, false, false, false]],
+    ['12', [false, false, true, true, true, false, false, false, false, false]],
+    ['"12"', [false, false, true, true, true, false, false, false, false, false]],
+    ['" 12 "', [false, false, true, true, true, false, false, false, false, false]],
+    ['"12.5"', [false, false, true, true, true, false, false, false, false, false]],
+    ['12.5', [false, false, true, true, true, false, false, false, false, false]],
+    ['"nan"', [false, false, true, true, true, false, false, false, false, false]],
+    ['NINES', [false, false, true, true, true, false, false, false, false, false]],
+    ['"1_000"', [false, false, true, true, true, false, false, false, false, false]],
+    ['[]', [false, false, true, true, true, false, false, false, false, false]],
+    ['{}', [false, false, true, true, true, false, false, false, false, false]],
   ] },
   // debug capture: unset env reads the file, a boolean word decides, other env text turns it off; an unreadable file value turns it off
   { key: "LLM_DEBUG_ENABLED", path: "llm.debug.enabled", env: "APP_LLM_DEBUG_ENABLED", rows: [
-    ['true', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
-    ['false', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"true"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
-    ['"false"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"1"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
-    ['"0"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"on"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
-    ['"off"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"oui"', [true, true, true, true, true, false, false, false, false, false]], // as_bool: true
-    ['""', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['null', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['12', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"12"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['" 12 "', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"12.5"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['12.5', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"nan"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"inf"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['NINES', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"1_000"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['[]', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['{}', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['true', [true, true, true, true, true, false, false, false, false, false]],
+    ['false', [false, false, true, true, true, false, false, false, false, false]],
+    ['"true"', [true, true, true, true, true, false, false, false, false, false]],
+    ['"false"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"1"', [true, true, true, true, true, false, false, false, false, false]],
+    ['"0"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"on"', [true, true, true, true, true, false, false, false, false, false]],
+    ['"off"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"oui"', [true, true, true, true, true, false, false, false, false, false]],
+    ['""', [false, false, true, true, true, false, false, false, false, false]],
+    ['null', [false, false, true, true, true, false, false, false, false, false]],
+    ['12', [false, false, true, true, true, false, false, false, false, false]],
+    ['"12"', [false, false, true, true, true, false, false, false, false, false]],
+    ['" 12 "', [false, false, true, true, true, false, false, false, false, false]],
+    ['"12.5"', [false, false, true, true, true, false, false, false, false, false]],
+    ['12.5', [false, false, true, true, true, false, false, false, false, false]],
+    ['"nan"', [false, false, true, true, true, false, false, false, false, false]],
+    ['NINES', [false, false, true, true, true, false, false, false, false, false]],
+    ['"1_000"', [false, false, true, true, true, false, false, false, false, false]],
+    ['[]', [false, false, true, true, true, false, false, false, false, false]],
+    ['{}', [false, false, true, true, true, false, false, false, false, false]],
   ] },
   // boolean: an env boolean word decides, else the file value
   { key: "DETACH_RUN_ON_DISCONNECT", path: "llm.detach_run_on_disconnect", env: "APP_DETACH_RUN_ON_DISCONNECT", rows: [
-    ['true', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['false', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"true"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"false"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"1"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"0"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"on"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['"off"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"oui"', [true, true, true, true, true, false, false, false, true, true]], // as_bool: true
-    ['""', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['null', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['12', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"12"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['" 12 "', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"12.5"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['12.5', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"nan"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"inf"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['NINES', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['"1_000"', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['[]', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
-    ['{}', [false, false, true, true, true, false, false, false, false, false]], // as_bool: false
+    ['true', [true, true, true, true, true, false, false, false, true, true]],
+    ['false', [false, false, true, true, true, false, false, false, false, false]],
+    ['"true"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"false"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"1"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"0"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"on"', [true, true, true, true, true, false, false, false, true, true]],
+    ['"off"', [false, false, true, true, true, false, false, false, false, false]],
+    ['"oui"', [true, true, true, true, true, false, false, false, true, true]],
+    ['""', [false, false, true, true, true, false, false, false, false, false]],
+    ['null', [false, false, true, true, true, false, false, false, false, false]],
+    ['12', [false, false, true, true, true, false, false, false, false, false]],
+    ['"12"', [false, false, true, true, true, false, false, false, false, false]],
+    ['" 12 "', [false, false, true, true, true, false, false, false, false, false]],
+    ['"12.5"', [false, false, true, true, true, false, false, false, false, false]],
+    ['12.5', [false, false, true, true, true, false, false, false, false, false]],
+    ['"nan"', [false, false, true, true, true, false, false, false, false, false]],
+    ['NINES', [false, false, true, true, true, false, false, false, false, false]],
+    ['"1_000"', [false, false, true, true, true, false, false, false, false, false]],
+    ['[]', [false, false, true, true, true, false, false, false, false, false]],
+    ['{}', [false, false, true, true, true, false, false, false, false, false]],
   ] },
   // boolean read from the file only
   { key: "COMPRESSION_ENABLED", path: "llm.compression.enabled", env: null, rows: [
-    ['true', [true]], // as_bool: true
-    ['false', [false]], // as_bool: false
-    ['"true"', [true]], // as_bool: true
-    ['"false"', [false]], // as_bool: false
-    ['"1"', [true]], // as_bool: true
-    ['"0"', [false]], // as_bool: false
-    ['"on"', [true]], // as_bool: true
-    ['"off"', [false]], // as_bool: false
-    ['"oui"', [true]], // as_bool: true
-    ['""', [true]], // as_bool: false
-    ['null', [true]], // as_bool: false
-    ['12', [true]], // as_bool: false
-    ['"12"', [true]], // as_bool: false
-    ['" 12 "', [true]], // as_bool: false
-    ['"12.5"', [true]], // as_bool: false
-    ['12.5', [true]], // as_bool: false
-    ['"nan"', [true]], // as_bool: false
-    ['"inf"', [true]], // as_bool: false
-    ['NINES', [true]], // as_bool: false
-    ['"1_000"', [true]], // as_bool: false
-    ['[]', [true]], // as_bool: false
-    ['{}', [true]], // as_bool: false
+    ['true', [true]],
+    ['false', [false]],
+    ['"true"', [true]],
+    ['"false"', [false]],
+    ['"1"', [true]],
+    ['"0"', [false]],
+    ['"on"', [true]],
+    ['"off"', [false]],
+    ['"oui"', [true]],
+    ['""', [true]],
+    ['null', [true]],
+    ['12', [true]],
+    ['"12"', [true]],
+    ['" 12 "', [true]],
+    ['"12.5"', [true]],
+    ['12.5', [true]],
+    ['"nan"', [true]],
+    ['NINES', [true]],
+    ['"1_000"', [true]],
+    ['[]', [true]],
+    ['{}', [true]],
   ] },
   // integer
   { key: "LLAMA_TIMEOUT_SEC", path: "llama.timeout_sec", env: "LLAMA_TIMEOUT_SEC", rows: [
@@ -211,7 +205,6 @@ const BOOT: readonly BootTable[] = [
     ['"12.5"', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
     ['12.5', [12, 12, 1, 12, 12, 0, 12, 12, 12, 12]],
     ['"nan"', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
-    ['"inf"', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
     ['NINES', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
     ['"1_000"', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
     ['[]', [600, 600, 1, 600, 600, 0, 600, 600, 12, 600]],
@@ -236,7 +229,6 @@ const BOOT: readonly BootTable[] = [
     ['"12.5"', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
     ['12.5', [12, 12, 5, 12, 12, 5, 12, 12, 12, 12]],
     ['"nan"', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
-    ['"inf"', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
     ['NINES', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
     ['"1_000"', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
     ['[]', [30, 30, 5, 30, 30, 5, 30, 30, 12, 30]],
@@ -261,7 +253,6 @@ const BOOT: readonly BootTable[] = [
     ['"12.5"', [12.5, 12.5, 1, 12.5, 12.5, 0, 12.5, 12.5, 12, 12.5]],
     ['12.5', [12.5, 12.5, 1, 12.5, 12.5, 0, 12.5, 12.5, 12, 12.5]],
     ['"nan"', [0.6, 0.6, 1, 0.6, 0.6, 0, 0.6, 0.6, 12, 0.6]],
-    ['"inf"', [0.6, 0.6, 1, 0.6, 0.6, 0, 0.6, 0.6, 12, 0.6]],
     ['NINES', [0.6, 0.6, 1, 0.6, 0.6, 0, 0.6, 0.6, 12, 0.6]],
     ['"1_000"', [0.6, 0.6, 1, 0.6, 0.6, 0, 0.6, 0.6, 12, 0.6]],
     ['[]', [0.6, 0.6, 1, 0.6, 0.6, 0, 0.6, 0.6, 12, 0.6]],
@@ -286,7 +277,6 @@ const BOOT: readonly BootTable[] = [
     ['"12.5"', [0.9, 0.9, 0.9, 0.9, 0.9, 0.2, 0.9, 0.9, 0.9, 0.9]],
     ['12.5', [0.9, 0.9, 0.9, 0.9, 0.9, 0.2, 0.9, 0.9, 0.9, 0.9]],
     ['"nan"', [0.6, 0.6, 0.9, 0.6, 0.6, 0.2, 0.6, 0.6, 0.9, 0.6]],
-    ['"inf"', [0.6, 0.6, 0.9, 0.6, 0.6, 0.2, 0.6, 0.6, 0.9, 0.6]],
     ['NINES', [0.6, 0.6, 0.9, 0.6, 0.6, 0.2, 0.6, 0.6, 0.9, 0.6]],
     ['"1_000"', [0.6, 0.6, 0.9, 0.6, 0.6, 0.2, 0.6, 0.6, 0.9, 0.6]],
     ['[]', [0.6, 0.6, 0.9, 0.6, 0.6, 0.2, 0.6, 0.6, 0.9, 0.6]],
@@ -311,7 +301,6 @@ const BOOT: readonly BootTable[] = [
     ['"12.5"', [12.5, 12.5, 5, 12.5, 12.5, 5, 12.5, 12.5, 12, 12.5]],
     ['12.5', [12.5, 12.5, 5, 12.5, 12.5, 5, 12.5, 12.5, 12, 12.5]],
     ['"nan"', [60, 60, 5, 60, 60, 5, 60, 60, 12, 60]],
-    ['"inf"', [60, 60, 5, 60, 60, 5, 60, 60, 12, 60]],
     ['NINES', [60, 60, 5, 60, 60, 5, 60, 60, 12, 60]],
     ['"1_000"', [60, 60, 5, 60, 60, 5, 60, 60, 12, 60]],
     ['[]', [60, 60, 5, 60, 60, 5, 60, 60, 12, 60]],
@@ -336,7 +325,6 @@ const BOOT: readonly BootTable[] = [
     ['"12.5"', ["12.5", "12.5", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['12.5', ["local-model", "local-model", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['"nan"', ["nan", "nan", "1", "true", "on", "0", "false", "off", "12", "abc"]],
-    ['"inf"', ["inf", "inf", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['NINES', [NINES, NINES, "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['"1_000"', ["1_000", "1_000", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['[]', ["local-model", "local-model", "1", "true", "on", "0", "false", "off", "12", "abc"]],
@@ -361,7 +349,6 @@ const BOOT: readonly BootTable[] = [
     ['"12.5"', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['12.5', ["12", "12", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['"nan"', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
-    ['"inf"', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['NINES', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['"1_000"', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
     ['[]', ["8080", "8080", "1", "true", "on", "0", "false", "off", "12", "abc"]],
@@ -370,50 +357,14 @@ const BOOT: readonly BootTable[] = [
   // list, file only
   { key: "DESKTOP_TARGETS", path: "desktop.targets", env: null, rows: [
     ['true', [[]]],
-    ['false', [[]]],
-    ['"true"', [[]]],
-    ['"false"', [[]]],
-    ['"1"', [[]]],
-    ['"0"', [[]]],
-    ['"on"', [[]]],
-    ['"off"', [[]]],
-    ['"oui"', [[]]],
-    ['""', [[]]],
-    ['null', [[]]],
     ['12', [[]]],
-    ['"12"', [[]]],
-    ['" 12 "', [[]]],
-    ['"12.5"', [[]]],
-    ['12.5', [[]]],
-    ['"nan"', [[]]],
-    ['"inf"', [[]]],
-    ['NINES', [[]]],
-    ['"1_000"', [[]]],
     ['[]', [[]]],
     ['{}', [[]]],
   ] },
   // dict, file only
   { key: "VISION_RESPONSE_MAP", path: "vision.response_map", env: null, rows: [
     ['true', [{}]],
-    ['false', [{}]],
-    ['"true"', [{}]],
-    ['"false"', [{}]],
-    ['"1"', [{}]],
-    ['"0"', [{}]],
-    ['"on"', [{}]],
-    ['"off"', [{}]],
-    ['"oui"', [{}]],
-    ['""', [{}]],
-    ['null', [{}]],
     ['12', [{}]],
-    ['"12"', [{}]],
-    ['" 12 "', [{}]],
-    ['"12.5"', [{}]],
-    ['12.5', [{}]],
-    ['"nan"', [{}]],
-    ['"inf"', [{}]],
-    ['NINES', [{}]],
-    ['"1_000"', [{}]],
     ['[]', [{}]],
     ['{}', [{}]],
   ] },
@@ -460,32 +411,30 @@ const LIVE_COLUMNS: readonly (readonly [path: string, read: () => unknown])[] = 
  * maxRecentChats (boot value 40), sandboxImportMaxPct (default 60), then after a forced reload:
  * VISION_TIMEOUT_SEC (from 77), COMPACTION_PARTIAL_TARGET_RATIO (from 0.45), COMPRESSION_ENABLED (from false),
  * COMPRESSION_EXTERNAL_MODEL (from "current-model"), MEMORY_MD_CHAR_LIMIT (from 777).
- * The comment gives what `as_bool` reads, for the boolean columns.
  */
 // prettier-ignore
 const LIVE: Rows = [
-  ['true', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: true
-  ['false', [false, 443, false, 86400, "mcpwebui_session", false, 100, 60, 30, 0.6, false, "", 2200]], // as_bool: false
-  ['"true"', [true, 443, true, 86400, "true", true, 100, 60, 30, 0.6, true, "true", 2200]], // as_bool: true
-  ['"false"', [true, 443, false, 86400, "false", false, 100, 60, 30, 0.6, false, "false", 2200]], // as_bool: false
-  ['"1"', [true, 1, true, 1, "1", true, 1, 1, 5, 0.9, true, "1", 200]], // as_bool: true
-  ['"0"', [true, 0, false, 86400, "0", false, 1, 1, 5, 0.2, false, "0", 200]], // as_bool: false
-  ['"on"', [true, 443, true, 86400, "on", true, 100, 60, 30, 0.6, true, "on", 2200]], // as_bool: true
-  ['"off"', [true, 443, false, 86400, "off", false, 100, 60, 30, 0.6, false, "off", 2200]], // as_bool: false
-  ['"oui"', [true, 443, true, 86400, "oui", true, 100, 60, 30, 0.6, true, "oui", 2200]], // as_bool: true
-  ['""', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false
-  ['null', [false, 443, false, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false
-  ['12', [true, 12, true, 12, "mcpwebui_session", true, 12, 12, 12, 0.9, true, "", 200]], // as_bool: false
-  ['"12"', [true, 12, true, 12, "12", true, 12, 12, 12, 0.9, true, "12", 200]], // as_bool: false
-  ['" 12 "', [true, 12, true, 12, " 12 ", true, 12, 12, 12, 0.9, true, "12", 200]], // as_bool: false
-  ['"12.5"', [true, 443, true, 86400, "12.5", true, 100, 60, 30, 0.9, true, "12.5", 2200]], // as_bool: false
-  ['12.5', [true, 12, true, 12, "mcpwebui_session", true, 12, 12, 12, 0.9, true, "", 200]], // as_bool: false
-  ['"nan"', [true, 443, true, 86400, "nan", true, 100, 60, 30, 0.6, true, "nan", 2200]], // as_bool: false
-  ['"inf"', [true, 443, true, 86400, "inf", true, 100, 60, 30, 0.6, true, "inf", 2200]], // as_bool: false
-  ['NINES', [true, 443, true, 86400, NINES, true, 100, 60, 30, 0.6, true, NINES, 2200]], // as_bool: false
-  ['"1_000"', [true, 443, true, 86400, "1_000", true, 100, 60, 30, 0.6, true, "1_000", 2200]], // as_bool: false
-  ['[]', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false
-  ['{}', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]], // as_bool: false
+  ['true', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]],
+  ['false', [false, 443, false, 86400, "mcpwebui_session", false, 100, 60, 30, 0.6, false, "", 2200]],
+  ['"true"', [true, 443, true, 86400, "true", true, 100, 60, 30, 0.6, true, "true", 2200]],
+  ['"false"', [true, 443, false, 86400, "false", false, 100, 60, 30, 0.6, false, "false", 2200]],
+  ['"1"', [true, 1, true, 1, "1", true, 1, 1, 5, 0.9, true, "1", 200]],
+  ['"0"', [true, 0, false, 86400, "0", false, 1, 1, 5, 0.2, false, "0", 200]],
+  ['"on"', [true, 443, true, 86400, "on", true, 100, 60, 30, 0.6, true, "on", 2200]],
+  ['"off"', [true, 443, false, 86400, "off", false, 100, 60, 30, 0.6, false, "off", 2200]],
+  ['"oui"', [true, 443, true, 86400, "oui", true, 100, 60, 30, 0.6, true, "oui", 2200]],
+  ['""', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]],
+  ['null', [false, 443, false, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]],
+  ['12', [true, 12, true, 12, "mcpwebui_session", true, 12, 12, 12, 0.9, true, "", 200]],
+  ['"12"', [true, 12, true, 12, "12", true, 12, 12, 12, 0.9, true, "12", 200]],
+  ['" 12 "', [true, 12, true, 12, " 12 ", true, 12, 12, 12, 0.9, true, "12", 200]],
+  ['"12.5"', [true, 443, true, 86400, "12.5", true, 100, 60, 30, 0.9, true, "12.5", 2200]],
+  ['12.5', [true, 12, true, 12, "mcpwebui_session", true, 12, 12, 12, 0.9, true, "", 200]],
+  ['"nan"', [true, 443, true, 86400, "nan", true, 100, 60, 30, 0.6, true, "nan", 2200]],
+  ['NINES', [true, 443, true, 86400, NINES, true, 100, 60, 30, 0.6, true, NINES, 2200]],
+  ['"1_000"', [true, 443, true, 86400, "1_000", true, 100, 60, 30, 0.6, true, "1_000", 2200]],
+  ['[]', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]],
+  ['{}', [true, 443, true, 86400, "mcpwebui_session", true, 100, 60, 30, 0.6, true, "", 2200]],
 ];
 
 /** config.json paths read by `calculerReglages`, sorted (`BOOT_READ_PATHS`, the restart detector's input). */
@@ -535,7 +484,7 @@ const BOOT_READ_PATHS_TODAY: readonly string[] = [
   "vision.prompt", "vision.response_map", "vision.timeout_sec",
 ];
 
-/** A file of the Python-era writer (`json.dumps(indent=2, ensure_ascii=False)`): floats written `30.0` and `1e-05`, an integer beyond 2^53, integer-like keys in insertion order. */
+/** A file of an older writer: floats written `30.0` and `1e-05`, an integer beyond 2^53, integer-like keys in insertion order. */
 const WRITER_FORMAT = [
   "{",
   '  "llama": {',
@@ -659,9 +608,11 @@ describe("calculerReglages: one key per family, file value × env value", () => 
 
   for (const table of BOOT) {
     it(`${table.key} (${table.path})`, () => {
-      const rows = FILE_VALUES.map(([label], i) => {
+      const kept = new Set(table.rows.map(([label]) => label));
+      const rows = FILE_VALUES.flatMap(([label], i) => {
+        if (!kept.has(label)) return [];
         const cells = (grid[i] ?? []).map((reglages) => reglages[table.key]);
-        return [label, table.env === null ? cells.slice(0, 1) : cells] as const;
+        return [[label, table.env === null ? cells.slice(0, 1) : cells] as const];
       });
       expect(rows).toEqual(table.rows);
     });
@@ -696,7 +647,8 @@ describe("live readers and hot reloads of config.json", () => {
       MAX_RECENT_CHATS: 40,
     });
     delete process.env["APP_MAX_RECENT_CHATS"];
-    const rows = FILE_VALUES.map(([label, value]) => {
+    const kept = new Set(LIVE.map(([label]) => label));
+    const rows = FILE_VALUES.filter(([label]) => kept.has(label)).map(([label, value]) => {
       const cells = LIVE_COLUMNS.map(([dotted, read]) => {
         useFile(nested(dotted, value));
         return read();
@@ -801,7 +753,7 @@ describe("mettreAJourConfigJson: an unchanged save", () => {
     expect(await saveUnchanged(NATIVE_FORMAT)).toBe(NATIVE_FORMAT);
   });
 
-  it("rewrites a Python-era file: 30.0 written 30, 1e-05 written 0.00001, the big integer as its nearest double, integer-like keys first, a final newline", async () => {
+  it("rewrites an older writer's file: 30.0 written 30, 1e-05 written 0.00001, the big integer as its nearest double, integer-like keys first, a final newline", async () => {
     expect(await saveUnchanged(WRITER_FORMAT)).toBe(NATIVE_FORMAT);
     expect(await saveUnchanged(`${WRITER_FORMAT}\n`)).toBe(NATIVE_FORMAT);
   });

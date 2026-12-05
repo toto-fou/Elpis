@@ -9,7 +9,7 @@ import { surchargerConfig } from "@elpis/config";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { assainirSeuilsDisque, DEFAUTS_DISQUE, seuilsDisque } from "../src";
-import { seuilsDisqueDepuis } from "../src/test";
+import { seuilsDisqueDepuis } from "./raw-readers";
 
 let dossier = "";
 let restaurer: () => void = () => undefined;

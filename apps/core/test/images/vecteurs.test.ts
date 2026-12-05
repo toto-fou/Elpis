@@ -110,6 +110,18 @@ function sansIdsPython(v: unknown): unknown {
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sansIdsPython(x)]));
   return v;
 }
+/** Changed (F4.3): model ids in UTF-16 order, an emoji before U+FFFF; the recording sorted them by code point. Lists of ids, or of models with an `id`, are sorted that way. */
+function inUtf16Order(v: unknown): unknown {
+  const id = (x: unknown): unknown => (typeof x === "object" && x !== null ? (x as V)["id"] : x);
+  if (Array.isArray(v) && v.every((x) => typeof id(x) === "string"))
+    return v
+      .map((x) => [String(id(x)), x] as const)
+      .sort(([p], [q]) => (p < q ? -1 : p > q ? 1 : 0))
+      .map(([, x]) => x);
+  if (typeof v === "object" && v !== null && !Array.isArray(v))
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, inUtf16Order(x)]));
+  return v;
+}
 const RATIOS_PYTHON_SEULEMENT = new Set(["1_6:9", "١٦:٩", "inf:1", "1:inf"]);
 const vecteurs = lireVecteurs<V>("images");
 const sous = <T = V>(chemin: string): T =>
@@ -612,10 +624,10 @@ describe("moteurs : charges, avancée, scénarios rejoués", () => {
       const p = new OpenAIProvider(moteur.url + "/v1", { model: "m", apiKey: "k" });
       // Retired: a model id that is a number or a boolean is read as Python's `str()` of it (`"5"`, `"True"`, `"1.0"`); only text ids are models.
       expect(await issueAsync(() => p.listModels()), c["reponse"] as string).toEqual(
-        sansIdsPython(c["modeles"]),
+        inUtf16Order(sansIdsPython(c["modeles"])),
       );
       expect(await issueAsync(() => p.capabilities()), c["reponse"] as string).toEqual(
-        sansIdsPython(c["capacites"]),
+        inUtf16Order(sansIdsPython(c["capacites"])),
       );
       expect(vues(depuis)).toEqual(sansHote(c["requetes"] as V[]));
     }

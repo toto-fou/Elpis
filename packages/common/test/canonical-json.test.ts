@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/test/canonical-json.test.ts — expected bytes are literals captured from the previous serializer. */
 import { describe, expect, it } from "vitest";
-import { canonicalJson, suffixSignatureJson } from "../src";
+import { canonicalJson, floatLiteral, suffixSignatureJson } from "../src";
+import { compareCodePoints } from "../src/canonical-json";
 
 describe("canonicalJson", () => {
   it("sorts keys by code point, not by UTF-16 unit", () => {
@@ -129,6 +130,32 @@ describe("depth and float wrappers", () => {
     expect(suffixSignatureJson(parts)).toBe(
       '[{"h": 2.0, "text": "h\u00e9llo \u4e16\u754c \u{1F600}", "type": "text", "w": 1.5}]',
     );
+  });
+});
+
+describe("floatLiteral", () => {
+  it("writes a float literal: integral values with .0, zero with its sign, the exponent from 1e16 and below 1e-4", () => {
+    const cases: [number, string][] = [
+      [1, "1.0"],
+      [0, "0.0"],
+      [-0, "-0.0"],
+      [1759780000, "1759780000.0"],
+      [9999999999999998, "9999999999999998.0"],
+      [1e16, "1e+16"],
+      [1.2345678901234567e19, "1.2345678901234567e+19"],
+      [0.0001, "0.0001"],
+      [1e-5, "1e-05"],
+      [-1.5, "-1.5"],
+    ];
+    for (const [x, expected] of cases) expect(floatLiteral(x), String(x)).toBe(expected);
+  });
+});
+
+describe("compareCodePoints", () => {
+  it("orders by code point: a character above U+FFFF after U+E000", () => {
+    expect(["\u{1F600}", "\uE000", "a"].sort(compareCodePoints)).toEqual(["a", "\uE000", "\u{1F600}"]);
+    expect(compareCodePoints("ab", "a")).toBeGreaterThan(0);
+    expect(compareCodePoints("a", "a")).toBe(0);
   });
 });
 

@@ -21,6 +21,10 @@
     ["false", "truthiness", "[null, {}, null]"],
     ["[\"bar\"]", "python-spelling", "[\"bar\", {}, \"type '[\\\"bar\\\"]' read as 'bar'\"]"]
   ],
+  "toRecords": [
+    ["{\"2023\": 1, \"b\": 2, \"2022\": 3}", "integer-keys-first", "[[[[\"libellé\", \"2022\"], [\"valeur\", 3]], [[\"libellé\", \"2023\"], [\"valeur\", 1]], [[\"libellé\", \"b\"], [\"valeur\", 2]]], [\"{label: value} converted to rows\"], []]"],
+    ["[{\"2023\": 1, \"b\": 2, \"2022\": 3}]", "integer-keys-first", "[[[[\"2022\", 3], [\"2023\", 1], [\"b\", 2]]], [], []]"]
+  ],
   "option stack": [
     ["[\"a\"]", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"unknown stack '[\\\"a\\\"]' (none | stacked | percent): ignored\"]}, \"39c9c2c0\"]"],
     ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"warnings\": [\"unknown stack '{\\\"a\\\":1}' (none | stacked | percent): ignored\"]}, \"39c9c2c0\"]"]
@@ -222,10 +226,14 @@
     ["{\"a\": 1}", "python-spelling", "[{\"ok\": true, \"summary\": \"boxplot · 2 groups · medians: {\\\"a\\\":1} 2, z 4,5\", \"chart_type\": \"boxplot\"}, \"77d7f84a\"]"]
   ],
   "data forms": [
-    ["[true, null]", "bool-as-count", "[{\"ok\": false, \"error\": \"invalid_chart_spec\", \"message\": \"no numeric column to plot (columns: valeur)\", \"fix\": \"add a column of numbers, or name it with y=[\\\"column\\\"]\", \"example\": {\"data\": [{\"category\": \"A\", \"value\": 12}, {\"category\": \"B\", \"value\": 7}]}}, null]"]
+    ["[true, null]", "bool-as-count", "[{\"ok\": false, \"error\": \"invalid_chart_spec\", \"message\": \"no numeric column to plot (columns: valeur)\", \"fix\": \"add a column of numbers, or name it with y=[\\\"column\\\"]\", \"example\": {\"data\": [{\"category\": \"A\", \"value\": 12}, {\"category\": \"B\", \"value\": 7}]}}, null]"],
+    ["{\"2023\": 1, \"b\": 2, \"2022\": 3}", "integer-keys-first", "[{\"ok\": true, \"summary\": \"bar · x=libellé (3) · series: valeur\", \"chart_type\": \"bar\", \"fixes\": [\"{label: value} converted to rows\"]}, \"d43bd7e4\"]"],
+    ["[{\"2023\": 1, \"b\": 2, \"2022\": 3}]", "integer-keys-first", "[{\"ok\": true, \"summary\": \"bar · x=row number (1) · series: 2022, 2023, b\", \"chart_type\": \"bar\"}, \"e7d0efe2\"]"]
   ],
   "data forms auto": [
-    ["[true, null]", "bool-as-count", "[{\"ok\": false, \"error\": \"invalid_chart_spec\", \"message\": \"no numeric column to plot (columns: valeur)\", \"fix\": \"add a column of numbers, or name it with y=[\\\"column\\\"]\", \"example\": {\"data\": [{\"category\": \"A\", \"value\": 12}, {\"category\": \"B\", \"value\": 7}]}}, null]"]
+    ["[true, null]", "bool-as-count", "[{\"ok\": false, \"error\": \"invalid_chart_spec\", \"message\": \"no numeric column to plot (columns: valeur)\", \"fix\": \"add a column of numbers, or name it with y=[\\\"column\\\"]\", \"example\": {\"data\": [{\"category\": \"A\", \"value\": 12}, {\"category\": \"B\", \"value\": 7}]}}, null]"],
+    ["{\"2023\": 1, \"b\": 2, \"2022\": 3}", "integer-keys-first", "[{\"ok\": true, \"summary\": \"bar · x=libellé (3) · series: valeur\", \"chart_type\": \"bar\", \"fixes\": [\"{label: value} converted to rows\", \"type auto chose 'bar'\"]}, \"d43bd7e4\"]"],
+    ["[{\"2023\": 1, \"b\": 2, \"2022\": 3}]", "integer-keys-first", "[{\"ok\": true, \"summary\": \"kpi · 2022 3 · 2023 1 · b 2\", \"chart_type\": \"kpi\", \"fixes\": [\"type auto chose 'kpi'\"]}, \"9897858a\"]"]
   ],
   "type forms": [
     ["0", "truthiness", "[{\"ok\": true, \"summary\": \"bar · x=c (3) · series: v\", \"chart_type\": \"bar\", \"fixes\": [\"type auto chose 'bar'\"], \"warnings\": [\"unknown type '0': chosen automatically\"]}, \"39c9c2c0\"]"],

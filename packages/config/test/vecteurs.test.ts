@@ -20,7 +20,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { comparePointsDeCode, ErreurPython } from "@elpis/common";
+import { ErreurPython } from "@elpis/common";
 
 import { readJsonFile, resolveConfigJsonPath } from "../src/brut";
 import { parseConfigFile } from "../src/config-file-schema";
@@ -164,7 +164,7 @@ function normaliser(v: unknown, j: [string, string][]): unknown {
   if (typeof v === "number" && !Number.isFinite(v)) {
     return { $flottant: Number.isNaN(v) ? "nan" : v > 0 ? "inf" : "-inf" };
   }
-  if (v instanceof Set) return [...v].map((x) => normaliser(x, j) as string).sort(comparePointsDeCode);
+  if (v instanceof Set) return [...v].map((x) => normaliser(x, j) as string).sort();
   if (Array.isArray(v)) return v.map((x) => normaliser(x, j));
   if (v !== null && typeof v === "object") {
     return Object.fromEntries(Object.entries(v).map(([cle, valeur]) => [cle, normaliser(valeur, j)]));
@@ -660,10 +660,8 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
   const lecturesAttendues = [
     ...vecteurs.reference.lectures.filter((l) => !enMoins.has(l) && !LECTURES_RETIREES.includes(l)),
     ...(attendu.lectures?.en_plus ?? []),
-  ].sort(comparePointsDeCode);
-  expect([...lectures].sort(comparePointsDeCode), `${scenario.nom} › BOOT_READ_PATHS`).toEqual(
-    lecturesAttendues,
-  );
+  ].sort();
+  expect([...lectures].sort(), `${scenario.nom} › BOOT_READ_PATHS`).toEqual(lecturesAttendues);
   expect(avertissements(capture), `${scenario.nom} › avertissements`).toEqual(
     withDeviation(scenario.nom, "warnings", attendu.avertissements),
   );

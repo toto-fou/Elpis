@@ -90,14 +90,15 @@ describe.skipIf(!PYTHON)("maps keyed by a path", () => {
 });
 
 describe.skipIf(!PYTHON)("outline of a JSON file", () => {
-  it("top-level keys in the order of the file, each number spelled from the value read", async () => {
+  // Changed (F4.3): integer-like keys first, numbers in JavaScript's spelling (an integral float keeps its `.0`).
+  it("top-level keys in JavaScript's order, each number spelled from the value read", async () => {
     file("o.json", '{"b": 1, "2": 0.00001, "a": 1.0, "c": 1.5e-7, "d": 2.50}');
     const r = await call("code", { action: "outline", path: "o.json" });
     expect(r["outline"] ?? r).toEqual([
+      { kind: "key", name: "2", line: 1, type: "float (0.00001)" },
       { kind: "key", name: "b", line: 1, type: "int (1)" },
-      { kind: "key", name: "2", line: 1, type: "float (1e-05)" },
       { kind: "key", name: "a", line: 1, type: "float (1.0)" },
-      { kind: "key", name: "c", line: 1, type: "float (1.5e-07)" },
+      { kind: "key", name: "c", line: 1, type: "float (1.5e-7)" },
       { kind: "key", name: "d", line: 1, type: "float (2.5)" },
     ]);
   });

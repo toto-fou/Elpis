@@ -215,7 +215,7 @@
   },
   "apps/core/test/cli/admin-base.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/cli/admin-cycle.test.ts": {
@@ -643,7 +643,7 @@
   },
   "apps/core/test/reglages.test.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/core/test/relay/vecteurs.test.ts": {
@@ -697,11 +697,6 @@
     }
   },
   "apps/core/test/routines/vecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/scheduler/etat.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -971,7 +966,7 @@
   },
   "apps/toolhost/test/apercu-vecteurs.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/test/browser-actions.test.ts": {
@@ -1314,7 +1309,7 @@
   },
   "packages/common/test/json.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/common/test/marqueurs-tour.test.ts": {
@@ -1804,7 +1799,7 @@
   },
   "packages/security/test/audit-serialisation.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 2
     }
   },
   "packages/security/test/outils.test.ts": {

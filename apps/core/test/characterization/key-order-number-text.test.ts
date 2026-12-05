@@ -226,23 +226,25 @@ describe("shared log line", () => {
     );
   });
 
+  // Changed (F4.3): JSON's own spellings (null for non-finite, JavaScript digits, an escaped lone surrogate).
   it("values the line spells its own way: non-finite, very small and very large numbers, a lone surrogate", () => {
     const head = `{"ts": 1700000000.25, "service": "main", "level": "INFO", "category": "http", "message": "GET /x — été", "logger": "http", "pid": ${process.pid}, "extras": `;
-    expect(line({ nan: Number.NaN, inf: -Infinity })).toBe(`${head}{"nan": NaN, "inf": -Infinity}}\n`);
+    expect(line({ nan: Number.NaN, inf: -Infinity })).toBe(`${head}{"nan": null, "inf": null}}\n`);
     expect(line({ tiny: 0.00001, tinier: 1.5e-7, huge: 1e21 })).toBe(
-      `${head}{"tiny": 1e-05, "tinier": 1.5e-07, "huge": 1000000000000000000000}}\n`,
+      `${head}{"tiny": 0.00001, "tinier": 1.5e-7, "huge": 1e+21}}\n`,
     );
     expect(line(null, "a\ud800b")).toBe(
-      `{"ts": 1700000000.25, "service": "main", "level": "INFO", "category": "http", "message": "a?b", "logger": "http", "pid": ${process.pid}}\n`,
+      `{"ts": 1700000000.25, "service": "main", "level": "INFO", "category": "http", "message": "a\\ud800b", "logger": "http", "pid": ${process.pid}}\n`,
     );
   });
 });
 
 describe("sorted lists", () => {
-  it("restart paths: text above U+FFFF and text in U+E000–U+FFFF in code point order", () => {
+  // Changed (F4.3): UTF-16 order, which puts text above U+FFFF before text in U+E000–U+FFFF.
+  it("restart paths: text above U+FFFF and text in U+E000–U+FFFF in UTF-16 order", () => {
     const paths = restartPaths(["llm.\u{1F600}", "llm.ａ", "llm.a"], [], []).filter((p) =>
       p.startsWith("llm."),
     );
-    expect(paths).toEqual(["llm.a", "llm.ａ", "llm.\u{1F600}"]);
+    expect(paths).toEqual(["llm.a", "llm.\u{1F600}", "llm.ａ"]);
   });
 });

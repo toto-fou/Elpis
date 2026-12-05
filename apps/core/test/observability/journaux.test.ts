@@ -101,10 +101,12 @@ describe("journal commun rejoué contre le Python", () => {
     );
     // Deviation: a message is cut at 2000 UTF-16 units, the recording cut at 2000 code points; only the all-astral message differs.
     // The recording spells a whole-second timestamp as a Python float (`1.0`); the line writes it as an integer.
+    // Changed (F4.3): a lone surrogate in a message is escaped in the line (read back here as the surrogate itself); the recording wrote `?`.
     const cutInUnits = (ligne: string): string =>
       ligne
         .replace(/[\u{10000}-\u{10ffff}]{1001,}/gu, (run) => safeSlice(run, 0, 2000))
-        .replace(/^\{"ts": (-?\d+)\.0,/u, '{"ts": $1,');
+        .replace(/^\{"ts": (-?\d+)\.0,/u, '{"ts": $1,')
+        .replace('"message": "a?b"', '"message": "a\ud800b"');
     expect(lignes.map(normaliser)).toEqual(S.evenements.map(cutInUnits));
   });
 

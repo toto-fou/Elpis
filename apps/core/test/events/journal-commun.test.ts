@@ -48,7 +48,8 @@ describe("journal commun (write_event)", () => {
     ]);
   });
 
-  it("a whole-second timestamp is written as an integer, a lone surrogate as « ? », with the separators the rsyslog filter matches", () => {
+  // Changed (F4.3): a lone surrogate is escaped (`\ud800`), the line stays valid UTF-8 and JSON; it was replaced by « ? ».
+  it("a whole-second timestamp is written as an integer, a lone surrogate escaped, with the separators the rsyslog filter matches", () => {
     const chemin = cheminJournalCommun(racineTemporaire());
     const horloge = vi.spyOn(Date, "now").mockReturnValue(1_759_843_045_000);
     try {
@@ -65,7 +66,7 @@ describe("journal commun (write_event)", () => {
       horloge.mockRestore();
     }
     expect(readFileSync(chemin, "utf8")).toBe(
-      `{"ts": 1759843045, "service": "main", "level": "INFO", "category": "app", "message": "a?b 😀", "logger": "system_events", "pid": ${process.pid}}\n`,
+      `{"ts": 1759843045, "service": "main", "level": "INFO", "category": "app", "message": "a\\ud800b 😀", "logger": "system_events", "pid": ${process.pid}}\n`,
     );
   });
 

@@ -6,7 +6,6 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { comparePointsDeCode } from "@elpis/common";
 import { CHARS_PER_TOKEN, config, isTextPath, readJsonFile } from "@elpis/config";
 
 import {
@@ -261,12 +260,7 @@ describe("vecteurs Python de llm_core/context_config.py", () => {
       for (const [p, a] of c.override.filter(([p]) => isTextPath(p)))
         row(label, `override ${p}`, () => (isTextPath(p) ? cfg.override(p, "FALLBACK") : null), a);
       for (const [n, a] of c.tool_enabled) row(label, `tool_enabled ${n}`, () => cfg.toolEnabled(n), a);
-      row(
-        c.nom,
-        "disabled_tools",
-        () => [...cfg.disabledTools()].sort(comparePointsDeCode),
-        c.disabled_tools,
-      );
+      row(c.nom, "disabled_tools", () => [...cfg.disabledTools()].sort(), c.disabled_tools);
       for (const [n, a] of c.tool_description)
         row(label, `tool_description ${n}`, () => cfg.toolDescription(n, "DOC"), a);
       // Retired: the raw `budgets` accessor (the typed window budget is replayed by budget.test.ts).

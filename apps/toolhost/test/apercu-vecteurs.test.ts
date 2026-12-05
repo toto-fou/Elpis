@@ -2,7 +2,7 @@
 /** apps/toolhost/test/apercu-vecteurs.test.ts — vecteurs du vrai Python (migration-kit/vecteurs/toolhost_apercu.py) : réécriture HTML/CSS, résolveur, plage `Range`, mtime, ETag et Last-Modified. */
 import { readFileSync } from "node:fs";
 
-import { pyJsonLoads, reprFlottant } from "@elpis/common";
+import { pyJsonLoads, floatLiteral } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -85,7 +85,7 @@ describe("aperçu : vecteurs du Python", () => {
     // The agent sends `mtime_ns` and `ino` as decimal text: the recorded integers are given as their digits.
     for (const v of V.versions) {
       const ns = String(v.mtime_ns);
-      expect(reprFlottant(mtimeS(ns)), ns).toBe(v.mtime);
+      expect(floatLiteral(mtimeS(ns)), ns).toBe(v.mtime);
       // A version without an inode is not asserted: the agent always sends the inode of a file it read.
       if (v.ino !== null) expect(etagAgent(Number(v.taille), ns, String(v.ino)), ns).toBe(v.etag);
       if (typeof v.last_modified === "string") expect(dateHttp(mtimeS(ns)), ns).toBe(v.last_modified);

@@ -24,6 +24,16 @@ describe("entetesStat", () => {
         etag: '"253613418740e4b17f3b1307ee07bf69"',
       },
     ],
+    // A whole-second mtime keeps its `.0` in the hashed text, so an ETag a client holds stays valid.
+    [
+      1700000000000000000n,
+      5,
+      {
+        "content-length": "5",
+        "last-modified": "Tue, 14 Nov 2023 22:13:20 GMT",
+        etag: '"566ac90eb3f60063615e7901edfbe068"',
+      },
+    ],
     [
       -1500000000250000000n,
       7,

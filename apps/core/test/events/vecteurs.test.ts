@@ -2,7 +2,7 @@
 /** apps/core/test/events/vecteurs.test.ts — cron, journal staff, trames SSE, diffusion et redémarrage rejouent le Python. */
 import { readFileSync } from "node:fs";
 
-import { comparePointsDeCode, pyJsonDumps } from "@elpis/common";
+import { pyJsonDumps } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { cronMatches } from "../../src/events/cron";
@@ -80,7 +80,7 @@ describe("restart_pending", () => {
 
   it("constantes", () => {
     expect(MISSING).toBe(R.missing);
-    expect([...EXTRA_BOOT_PATHS].sort(comparePointsDeCode)).toEqual(R.extra_boot_paths);
+    expect([...EXTRA_BOOT_PATHS].sort()).toEqual(R.extra_boot_paths);
   });
 
   it("_digest et _get", () => {

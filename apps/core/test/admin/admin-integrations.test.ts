@@ -23,7 +23,7 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import { comparePointsDeCode, longueurPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { longueurPy, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -195,7 +195,7 @@ function cookie(uid: number): string {
 /** Le faux client vocal du script Python : champs texte et booléens renvoyés (jamais le jeton), pannes selon l'adresse. */
 function vu(cfg: Dict): Dict {
   const out: Dict = {};
-  for (const k of Object.keys(cfg).sort(comparePointsDeCode)) {
+  for (const k of Object.keys(cfg).sort()) {
     const v = cfg[k];
     if ((typeof v === "string" || typeof v === "boolean") && k !== "token") out[k] = v;
   }
@@ -480,7 +480,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
     for (const name of existsSync(overrides) ? readdirSync(overrides) : [])
       effective.set(name, path.join(overrides, name));
     const fichiers: Record<string, string> = {};
-    for (const [nom, p] of [...effective].sort(([a], [b]) => comparePointsDeCode(a, b))) {
+    for (const [nom, p] of [...effective].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
       const octets = lstatSync(p).isSymbolicLink() ? null : readFileSync(p);
       fichiers[nom] =
         octets === null
@@ -537,7 +537,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       );
     const put = (categorie: string, corps: unknown): Promise<LightMyRequestResponse> =>
       appel(V.ids["admin"] ?? 0, "PUT", `/api/admin/system-prompts/${categorie}`, corps);
-    const fichiers = (): string[] => readdirSync(dossier()).sort(comparePointsDeCode);
+    const fichiers = (): string[] => readdirSync(dossier()).sort();
 
     it("écritures concurrentes : temporaires distincts, contenu entier de l'une d'elles, aucun reste", async () => {
       const contenus = Array.from({ length: 8 }, (_, i) => `version ${i} `.repeat(500));
@@ -620,7 +620,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       expect(fichiers()).toEqual(avant);
       mkdirSync(path.join(dossier(), "dossier.md"));
       expect((await put("dossier", { content: "x" })).json()).toEqual({ detail: "dossier.md not found" });
-      expect(fichiers()).toEqual([...avant, "dossier.md"].sort(comparePointsDeCode));
+      expect(fichiers()).toEqual([...avant, "dossier.md"].sort());
     });
 
     it("écriture confinée au dossier : lien vers l'extérieur refusé (cible intacte, rien d'écrit à côté), lien interne suivi", async () => {

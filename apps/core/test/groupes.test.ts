@@ -23,7 +23,7 @@ import {
   setUserGroups,
   updateGroup,
 } from "@elpis/auth";
-import { comparePointsDeCode, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { ErreurIntegrite, initialiserBase } from "@elpis/db";
@@ -78,7 +78,7 @@ function sansOrdreAgrege(texte: string): string {
   if (!Array.isArray(v)) return texte;
   for (const u of v as Dict[]) {
     if (typeof u["group_names"] === "string")
-      u["group_names"] = u["group_names"].split(", ").sort(comparePointsDeCode).join(", ");
+      u["group_names"] = u["group_names"].split(", ").sort().join(", ");
     if (Array.isArray(u["group_ids"]))
       u["group_ids"] = [...(u["group_ids"] as number[])].sort((a, b) => a - b);
   }
@@ -132,7 +132,7 @@ describe.each(MOTEURS)("groupes et suppression d'un compte (%s)", (moteur) => {
       out[k] = (await t.base.valeurs(sql)).map((l) =>
         l.map((c) => (typeof c === "string" && /^\d+$/u.test(c) && k !== "chats" ? Number(c) : c)),
       );
-    out["dossiers"] = existsSync(racineImages()) ? readdirSync(racineImages()).sort(comparePointsDeCode) : [];
+    out["dossiers"] = existsSync(racineImages()) ? readdirSync(racineImages()).sort() : [];
     return out;
   }
 

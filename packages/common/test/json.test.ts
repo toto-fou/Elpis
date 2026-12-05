@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { canonicalJson } from "../src";
-import { comparePointsDeCode, pyJsonDumps, reprFlottant } from "../src/json";
+import { pyJsonDumps } from "../src/json";
 import type { OptionsDumps } from "../src/json";
 
 interface OptionsPython {
@@ -56,22 +56,6 @@ describe("vecteurs Python de json.dumps", () => {
 });
 
 describe("pyJsonDumps hors vecteurs", () => {
-  it("reprFlottant écrit repr(float), entier et zéro négatif compris", () => {
-    const cas: [number, string][] = [
-      [1, "1.0"],
-      [0, "0.0"],
-      [-0, "-0.0"],
-      [1759780000, "1759780000.0"],
-      [9999999999999998, "9999999999999998.0"],
-      [1e16, "1e+16"],
-      [1.2345678901234567e19, "1.2345678901234567e+19"],
-      [0.0001, "0.0001"],
-      [1e-5, "1e-05"],
-      [-1.5, "-1.5"],
-    ];
-    for (const [x, attendu] of cas) expect(reprFlottant(x)).toBe(attendu);
-  });
-
   it("écrit NaN et les infinis comme Python, ou refuse avec allowNan=false", () => {
     expect(pyJsonDumps([Number.NaN, Infinity, -Infinity])).toBe("[NaN, Infinity, -Infinity]");
     expect(() => pyJsonDumps(Number.NaN, { allowNan: false })).toThrow(RangeError);
@@ -97,11 +81,5 @@ describe("pyJsonDumps hors vecteurs", () => {
   it("accepte une même valeur à deux endroits (pas une boucle)", () => {
     const partage = { x: 1 };
     expect(pyJsonDumps([partage, partage], { separators: [",", ":"] })).toBe('[{"x":1},{"x":1}]');
-  });
-
-  it("trie par point de code : un caractère astral passe après U+E000", () => {
-    expect(["😀", "", "a"].sort(comparePointsDeCode)).toEqual(["a", "", "😀"]);
-    expect(comparePointsDeCode("ab", "a")).toBeGreaterThan(0);
-    expect(comparePointsDeCode("a", "a")).toBe(0);
   });
 });

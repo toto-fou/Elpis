@@ -126,6 +126,10 @@ function entrees(e: Record<string, unknown>): EntreesSysteme {
   };
 }
 
+// Recorded with Python's line set, which cut this description at U+2028; a line now ends only at CR, LF or CRLF.
+const lineRule = (s: string): string =>
+  s.replaceAll("- **unicode** — Desc 😀 avec\n", "- **unicode** — Desc 😀 avec \u2028 séparateur\n");
+
 describe("assemblage du message système", () => {
   // Retired: cases with astral text (skill budget counted in code points) or U+0085 (stripped by Python only).
   it.each(
@@ -141,7 +145,7 @@ describe("assemblage du message système", () => {
   it.each(V.apercus.map((c, i) => [i, c] as const))("aperçu %i", async (_i, cas) => {
     const { entrees: e, apercu, ...reste } = cas;
     contexte(reste);
-    expect(await preview(entrees(e)), json(cas)).toBe(apercu);
+    expect(await preview(entrees(e)), json(cas)).toBe(lineRule(apercu));
   });
 });
 
@@ -201,7 +205,7 @@ describe("fragments conjoints", () => {
 describe("blocs de skills hors du chat, catégories et personas", () => {
   it("index seul et skills attachés (paquet étendu à ses sous-skills)", async () => {
     contexte({});
-    for (const c of V.index) expect(await buildSkillsIndexBlock(c.uid), json(c.uid)).toBe(c.bloc);
+    for (const c of V.index) expect(await buildSkillsIndexBlock(c.uid), json(c.uid)).toBe(lineRule(c.bloc));
     // Retired row: a null list of identifiers (callers always pass a list).
     for (const c of V.attaches.filter((c) => c.ids !== null))
       expect(await buildAttachedSkillsBlock(c.uid, c.ids as string[]), json(c)).toBe(c.bloc);

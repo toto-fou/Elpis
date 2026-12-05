@@ -140,14 +140,7 @@ describe("magasin : découpage, ids, normalisation (vecteurs Python)", () => {
   });
 
   it("normalise les cibles (NFC, casefold, blancs, ellipses)", () => {
-    // Retired rows: letters that Python's case folding spells otherwise than lower case does (ligatures, Cherokee, Greek symbols and iota forms, the micro sign, the long s, `ŉ`, `ǰ`, `ΐ`) or that Unicode 16 added.
-    for (const c of V.normalisation)
-      if (
-        !/[\uFB00-\uFB06\uFB13-\uFB17\u13A0-\u13F5\uAB70-\uABBF\u1F80-\u1FAF\u0149\u00B5\u017F\u03D0-\u03F5\u0390\u01F0\u1C89\uA7CB]/u.test(
-          c.texte,
-        )
-      )
-        expect(normalizeForMatch(c.texte), json(c.texte)).toBe(c.norme);
+    for (const c of V.normalisation) expect(normalizeForMatch(c.texte), json(c.texte)).toBe(c.norme);
   });
 
   it("calcule les ids et allonge les seules collisions", () => {

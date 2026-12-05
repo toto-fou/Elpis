@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/sessions.ts — index plein texte de l'historique des sessions : écriture, recherche (messages entiers, extraits, lecture par référence) en FTS5 et PostgreSQL (shared_infra/memory/store.py). */
-import { readEach, readOne, warnThrottled, safeSlice } from "@elpis/common";
+import { casefoldPy, readEach, readOne, warnThrottled, safeSlice } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
 
@@ -176,10 +176,10 @@ function replier(texte: string): string {
 /** `_manual_excerpt` : repli sans plein texte, ~220 caractères autour de la première occurrence (positions de la forme repliée appliquées au texte, comme Python). */
 export function manualExcerpt(content: string, tokens: readonly string[]): string {
   const text = replier(content);
-  const low = text.toLowerCase();
+  const low = casefoldPy(text);
   let pos = -1;
   for (const t of tokens) {
-    pos = low.indexOf(t.toLowerCase());
+    pos = low.indexOf(casefoldPy(t));
     if (pos >= 0) break;
   }
   if (pos < 0) pos = 0;

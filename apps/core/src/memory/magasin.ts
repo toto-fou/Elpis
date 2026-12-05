@@ -6,6 +6,7 @@ import path from "node:path";
 
 import {
   blocsCorrespondants,
+  casefoldPy,
   formatGabarit,
   trimKeyText,
   BLANC_PY,
@@ -112,11 +113,9 @@ export function decouperReecriture(content: string): string[] {
     .filter((p) => p !== "");
 }
 
-/** Comparison form of a target: NFC, lower case (`ß` as `ss`, final sigma as `σ`), white space folded, edge ellipses removed. */
+/** Comparison form of a target: NFC, full case folding, white space folded, edge ellipses removed. */
 export function normalizeForMatch(s: string | null | undefined): string {
-  let t = trimKeyText(
-    (s ?? "").normalize("NFC").toLowerCase().replaceAll("ß", "ss").replaceAll("ς", "σ").replace(BLANCS, " "),
-  );
+  let t = trimKeyText(casefoldPy((s ?? "").normalize("NFC")).replace(BLANCS, " "));
   let change = true;
   while (change && t) {
     change = false;

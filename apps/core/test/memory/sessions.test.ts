@@ -67,9 +67,9 @@ describe("termes et SQL de la recherche de sessions (vecteurs Python)", () => {
   });
 
   it("_manual_excerpt (repli sans plein texte) identique, positions de la forme repliée appliquées au texte comme Python", () => {
-    // Rows whose content is not text (a number, a list…) are retired: the rows read come from a text column; so are rows with a ligature or "ß", which Python's case folding spells with more letters (the positions of the folded form move).
+    // Rows whose content is not text (a number, a list…) are retired: the rows read come from a text column.
     for (const c of V.extraits)
-      if (typeof c.contenu === "string" && !astral(c.contenu) && !/[\uFB00-\uFB06ß]/u.test(c.contenu))
+      if (typeof c.contenu === "string" && !astral(c.contenu))
         expect(manualExcerpt(c.contenu, c.tokens), JSON.stringify(c.contenu).slice(0, 60)).toBe(c.extrait);
   });
 

@@ -33,6 +33,7 @@ import {
   normMaxIters,
   normMaxItersStrict,
   RESERVED_AGENT_NAMES,
+  serverIdOf,
 } from "./fiche-agent";
 import { modeReflexionLu, MODES_REFLEXION, reglagesAgents } from "./reglages";
 import type { ModeReflexion, ReglagesAgents } from "./reglages";
@@ -236,8 +237,13 @@ export function validateCustomAgents(raw: unknown, stored: unknown): Dict[] {
       );
     const mcpIds: string[] = [];
     for (const s of mcpBrut as unknown[]) {
-      const sid = textOf(s).trim();
-      if (!sid || sid.length > 64) {
+      const sid = serverIdOf(s);
+      if (sid === undefined)
+        throw new CustomAgentsError(
+          `agent ${i} (${name}) : mcp_server_ids : identifiant de serveur MCP illisible (texte ou nombre entier attendu).`,
+          `agent ${i} (${name}): mcp_server_ids: unreadable MCP server id (text or a whole number expected).`,
+        );
+      if (sid === null) {
         log.warn(
           `[task_tool] agent « ${name} » : id de serveur MCP invalide ${typeof s === "string" ? `« ${s} »` : `(${typeof s})`} ignoré`,
         );
@@ -316,8 +322,8 @@ function specsFromCustom(agents: readonly StoredCustomAgent[]): Map<string, Agen
       continue;
     }
     let cats = catsOf(entry.tool_categories);
-    const mcpIds = mcpIdsOf(entry.mcp_server_ids);
-    if (!cats.length && !mcpIds.length) cats = customDefaultCategories();
+    const { ids: mcpIds, unread } = mcpIdsOf(entry.mcp_server_ids, name);
+    if (!cats.length && !mcpIds.length && !unread) cats = customDefaultCategories();
     sortie.set(name, {
       personaStem: "",
       summary: normDesc(entry.description) || "custom agent",
@@ -349,7 +355,7 @@ export function agentsRoster(customAgents: readonly unknown[] | null | undefined
     }
     const prompt = safeSlice(entry.prompt.trim(), 0, CUSTOM_PROMPT_MAX);
     const cats = catsOf(entry.tool_categories);
-    const mcpIds = mcpIdsOf(entry.mcp_server_ids);
+    const { ids: mcpIds } = mcpIdsOf(entry.mcp_server_ids, name);
     roster.set(name, {
       ...base,
       personaText: prompt || null,

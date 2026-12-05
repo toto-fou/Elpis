@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/session.ts — `pw_session` : ouverture (garde de l'adresse ; quand un secret attaché couvre l'origine, session ordinaire ouverte pour lui avec le TLS de sa politique et un `http-auth` appliqué, liée à ce secret et reprise pour lui ensuite ; propriété posée par l'outil), arrêt, état, liste, nettoyage ; aucun identifiant n'est accepté ni retenu. */
-import { estDict, integerFromText, nomTypePy, strPy, veritePy } from "@elpis/common";
+import { estDict, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { randomBytes } from "node:crypto";
 
-import { errPw, origineExacte, pwOwner, recordPwSessionOwner } from "@elpis/browser";
+import { errPw, origineExacte, parseStartReply, pwOwner, recordPwSessionOwner } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import type { SecretApplicable } from "../../rappel";
-import { minusculesPy, ouvrirAppel, refusUrlAppel } from "./appel";
+import { listeDesSessions, ouvrirAppel, refusUrlAppel } from "./appel";
 import type { Appel, ServicesBrowser } from "./appel";
 import { lier, oublier, oublierProprietaire, sessionDuSecret } from "./liaisons";
 import { dureeLiaisonMs, lierAuRelais, oublierAuRelais } from "./bac";
@@ -98,7 +98,7 @@ function optionsDeCreation(a: SessionArgs): string[] {
   return [...noms.filter((k) => a[k]), ...(typeof a.touch === "boolean" ? ["touch"] : [])];
 }
 
-/** Session déjà ouverte par ce propriétaire pour le même secret, la même origine et le même TLS : l'adresse s'y ouvre (ni nouvelle session, ni usage du secret) ; `null` s'il n'y en a pas ou si elle n'existe plus. */
+/** Session déjà ouverte par ce propriétaire pour le même secret, la même origine et le même TLS : l'adresse s'y ouvre (ni nouvelle session, ni usage du secret) ; `null` s'il n'y en a pas ou si elle n'existe plus ; avec des options de création, une liste des sessions illisible ou incomplète ne prouve pas son absence : refus, rien d'ouvert. */
 async function reprendreSession(
   client: Appel["client"],
   choix: SecretDeSession,
@@ -109,14 +109,17 @@ async function reprendreSession(
   if (sid === null) return null;
   if (sansEffet.length) {
     const vivantes = await client.req("GET", "/sessions");
-    const ouverte =
-      estDict(vivantes) &&
-      Array.isArray(vivantes["sessions"]) &&
-      vivantes["sessions"].some((x) => estDict(x) && x["session_id"] === sid);
-    if (ouverte)
+    if (estDict(vivantes) && vivantes["ok"] === false) return vivantes;
+    const liste = listeDesSessions(vivantes);
+    if (liste?.sessions.some((x) => x.fields.session_id === sid))
       return errPw("session_options_need_new_session", "", {
         message: `The session already open for secret '${choix.secret.name}' is reused (one per secret): ${sansEffet.join(", ")} can only be set when a session is created, so they were NOT applied and nothing was opened.`,
         fix: `Close that session first (pw_session action='stop', session_id='${sid}') and start again with these options, or drop ${sansEffet.join(", ")} to open the url in a new tab of the existing session.`,
+      });
+    if (liste === null || !liste.complete)
+      return errPw("invalid_response", "", {
+        message: `The list of open browser sessions could not be read whole, so whether the session opened for secret '${choix.secret.name}' is still open is unknown: nothing was opened and ${sansEffet.join(", ")} were not applied.`,
+        fix: `Retry; if this comes back, close that session first (pw_session action='stop', session_id='${sid}') and start again with these options.`,
       });
   }
   const r = await client.req("POST", "/action", { json: { session_id: sid, type: "goto", url } });
@@ -218,29 +221,33 @@ async function demarrer(
   if (a.touch !== null) corps["touch"] = a.touch;
   for (const k of ["isolated", "trace", "record_video"] as const)
     if (a[k] && !(k === "isolated" && portee === "compte-delegue")) corps[k] = true;
-  const resultat = await client.req("POST", "/start", { json: corps });
-  if (estDict(resultat)) {
-    const sid = veritePy(resultat["session_id"]) ? resultat["session_id"] : resultat["sid"];
-    const ouverte = !veritePy(resultat["error"]) && resultat["ok"] !== false;
-    if (veritePy(sid) && username && ouverte)
-      await bestEffortQuiet("browser: recording the session owner", () =>
-        recordPwSessionOwner(strPy(sid), username),
-      );
-    if (choix !== null && ouverte && veritePy(sid)) {
-      lier(client.owner, strPy(sid), {
-        secret: choix.secret.name,
-        kind: choix.secret.kind,
-        origines: choix.secret.origins.length ? choix.secret.origins : [choix.origine],
-        tls,
-        sousAgents: choix.secret.subagents,
-        ...(relais ? { relais } : {}),
-      });
-      resultat["secret"] = choix.secret.name;
-      if (choix.secret.kind === "web-login") resultat["secret_note"] = noteConnexion(choix.secret.name);
-    }
-    if (coffre.avis && ouverte) resultat["secret_warning"] = coffre.avis;
-    if (relais && !(choix !== null && ouverte && veritePy(sid))) oublierAuRelais(relais.compte, relais.ids);
-  } else if (relais) oublierAuRelais(relais.compte, relais.ids);
+  const depart = parseStartReply(await client.req("POST", "/start", { json: corps }));
+  if (depart === null) {
+    if (relais) oublierAuRelais(relais.compte, relais.ids);
+    return errPw("invalid_response", "", {
+      message: "The browser service's reply to start could not be read, so no session was recorded for you.",
+      fix: "Retry pw_session(action='start', ...).",
+    });
+  }
+  const resultat = depart.raw;
+  const sid = depart.fields.session_id || depart.fields.sid;
+  const ouverte = !depart.fields.error && depart.fields.ok !== false;
+  if (sid && username && ouverte)
+    await bestEffortQuiet("browser: recording the session owner", () => recordPwSessionOwner(sid, username));
+  if (choix !== null && ouverte && sid) {
+    lier(client.owner, sid, {
+      secret: choix.secret.name,
+      kind: choix.secret.kind,
+      origines: choix.secret.origins.length ? choix.secret.origins : [choix.origine],
+      tls,
+      sousAgents: choix.secret.subagents,
+      ...(relais ? { relais } : {}),
+    });
+    resultat["secret"] = choix.secret.name;
+    if (choix.secret.kind === "web-login") resultat["secret_note"] = noteConnexion(choix.secret.name);
+  }
+  if (coffre.avis && ouverte) resultat["secret_warning"] = coffre.avis;
+  if (relais && !(choix !== null && ouverte && sid)) oublierAuRelais(relais.compte, relais.ids);
   return resultat;
 }
 
@@ -271,16 +278,19 @@ export function pwSession(s: ServicesBrowser) {
       return client.req("POST", `/${action}`, { json: { session_id: sid } });
     if (action === "list") {
       const r = await client.req("GET", "/sessions");
-      const filtre = a.url_filter;
-      if (estDict(r) && filtre && Array.isArray(r["sessions"])) {
-        const f = filtre.toLowerCase();
-        const retenues = (r["sessions"] as unknown[]).filter((x) => {
-          if (!estDict(x)) throw new TypeError(`'${nomTypePy(x)}' object has no attribute 'get'`);
-          return minusculesPy(x["url"] ?? "").includes(f) || minusculesPy(x["origin"] ?? "").includes(f);
-        });
-        return { ...r, sessions: retenues, filtered_count: retenues.length };
-      }
-      return r;
+      const f = a.url_filter.toLowerCase();
+      const liste = f ? listeDesSessions(r) : null;
+      if (liste === null || !estDict(r)) return r;
+      const retenues = liste.sessions
+        .filter(({ fields }) => [fields.url, fields.origin ?? ""].some((t) => t.toLowerCase().includes(f)))
+        .map((s) => s.raw);
+      // A session that does not read is left out: `complete: false` says the list may lack it.
+      return {
+        ...r,
+        sessions: retenues,
+        filtered_count: retenues.length,
+        ...(liste.complete ? {} : { complete: false }),
+      };
     }
     if (action === "cleanup" || (action === "cleanup_own" && appel.appel.portee === "isolee"))
       oublierProprietaire(client.owner);

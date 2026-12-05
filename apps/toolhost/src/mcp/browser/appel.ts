@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/appel.ts — appel d'un outil pw_* : compte, refus d'une session d'autrui ou, pour un sous-agent, d'une session ouverte pour un secret qui exclut les sous-agents, client du service au propriétaire du compte, mémoire AX de la base de l'hôte. */
-import { estDict, nomTypePy, strPy, veritePy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import type { Base } from "@elpis/db";
@@ -9,6 +9,7 @@ import {
   errPw,
   jugeRelaisBac,
   parsePageState,
+  parseSessionsList,
   pwOwner,
   pwOwnerEnfant,
   rappelOnglet,
@@ -143,11 +144,9 @@ export function borne(v: number, bas: number, haut: number): number {
   return Math.max(bas, Math.min(v, haut));
 }
 
-/** `(v or "").lower()` de Python : une valeur non textuelle lève comme l'AttributeError. */
-export function minusculesPy(v: unknown): string {
-  if (!veritePy(v)) return "";
-  if (typeof v !== "string") throw new TypeError(`'${nomTypePy(v)}' object has no attribute 'lower'`);
-  return v.toLowerCase();
+/** The sessions a `/sessions` reply lists (see `parseSessionsList`); `null` for a reply without a list, or for an error of the service, which is no list and is not traced as one. */
+export function listeDesSessions(reponse: unknown): ReturnType<typeof parseSessionsList> {
+  return estDict(reponse) && reponse["ok"] === false ? null : parseSessionsList(reponse);
 }
 
 /** URL de la page après l'action : `url` du résultat, sinon celle du service. */
@@ -160,7 +159,7 @@ export async function urlApres(
   return u || client.axGetCurrentUrl(sessionId);
 }
 
-/** Délai dépassé sur une session à plusieurs onglets : l'onglet actif rappelé (lu sur `/sessions`, qui ne prend pas le verrou de la session occupée). */
+/** Délai dépassé sur une session à plusieurs onglets : l'onglet actif rappelé (lu sur `/sessions`, qui ne prend pas le verrou de la session occupée) ; session absente de ce qui se lit : aucun rappel. */
 export async function rappelOngletActif(
   client: ClientNavigateur,
   sessionId: string,
@@ -170,13 +169,12 @@ export async function rappelOngletActif(
   const message = typeof resultat["message"] === "string" ? resultat["message"] : "";
   const code = typeof resultat["error"] === "string" ? resultat["error"] : "";
   if (!/timeout/iu.test(`${code} ${message}`) || message.includes("Actions run on tab")) return resultat;
-  const liste = await client.req("GET", "/sessions");
-  const sessions = estDict(liste) && Array.isArray(liste["sessions"]) ? (liste["sessions"] as unknown[]) : [];
-  const s = sessions.find((x) => estDict(x) && x["session_id"] === sessionId);
-  if (!estDict(s) || !(Number(s["tabs"]) > 1)) return resultat;
-  const indice = `Actions run on tab index ${strPy(s["active_tab"])} of ${strPy(s["tabs"])} tabs (${strPy(s["url"])}): pw_page(action="tabs") lists them, pw_page(action="tab_switch", index=N) switches.`;
+  const liste = listeDesSessions(await client.req("GET", "/sessions"));
+  const s = liste?.sessions.find((x) => x.fields.session_id === sessionId)?.fields;
+  if (s === undefined || s.tabs <= 1) return resultat;
+  const indice = `Actions run on tab index ${s.active_tab} of ${s.tabs} tabs (${s.url}): pw_page(action="tabs") lists them, pw_page(action="tab_switch", index=N) switches.`;
   return {
     ...resultat,
-    ...rappelOnglet({ tab_hint: indice, active_tab: s["active_tab"], total_tabs: s["tabs"] }, message),
+    ...rappelOnglet({ tab_hint: indice, active_tab: s.active_tab, total_tabs: s.tabs }, message),
   };
 }

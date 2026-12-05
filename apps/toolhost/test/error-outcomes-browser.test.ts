@@ -91,13 +91,10 @@ describe("pw_session list with a url filter", () => {
     expect(r["filtered_count"]).toBe(1);
   });
 
-  it("a listed session that is not an object fails the call with the engine's text for an unexpected failure", async () => {
+  it("a listed session that is not an object is left out, the list says it is not complete (behaviour change: it failed the call with Python's text)", async () => {
     const b = await makeClient();
     fake.imposees.set("GET /sessions", [[200, { sessions: [5] }]]);
-    const r = await b.call("pw_session", { action: "list", url_filter: "x" }, { username: "bob" });
-    expect(r["isError"]).toBe(true);
-    expect(((r["content"] as Dict[])[0] as Dict)["text"]).toBe(
-      "Error calling tool 'pw_session': 'int' object has no attribute 'get'",
-    );
+    const r = result(await b.call("pw_session", { action: "list", url_filter: "x" }, { username: "bob" }));
+    expect(r).toMatchObject({ sessions: [], filtered_count: 0, complete: false });
   });
 });

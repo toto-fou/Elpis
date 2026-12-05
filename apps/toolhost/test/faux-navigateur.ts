@@ -195,8 +195,14 @@ export class FauxNavigateur {
         200,
         {
           sessions: [
-            { session_id: SESSION, url: `${SITE}/PRODUITS`, origin: SITE, owner: "bob" },
-            { session_id: "sessBBBB2222", url: "https://autre.example/", origin: null, owner: "alice" },
+            { session_id: SESSION, owner: "bob", url: `${SITE}/PRODUITS`, tabs: 1, active_tab: 0 },
+            {
+              session_id: "sessBBBB2222",
+              owner: "alice",
+              url: "https://autre.example/",
+              tabs: 1,
+              active_tab: 0,
+            },
           ],
         },
       ];

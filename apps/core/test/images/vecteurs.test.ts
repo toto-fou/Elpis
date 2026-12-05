@@ -743,7 +743,10 @@ describe("service (imagegen/service.py) et enrichissement", () => {
   });
 
   it("enrichissement : nettoyage de la sortie du modèle", () => {
-    for (const c of sous<V[]>("enrichissement.nettoyage"))
+    // Retired: U+001C..U+001F are not white space (Unicode White_Space); Python's split() took them for blanks.
+    const hasC0Separator = (text: string): boolean =>
+      [...text].some((ch) => (ch.codePointAt(0) ?? 0) >= 0x1c && (ch.codePointAt(0) ?? 0) <= 0x1f);
+    for (const c of sous<V[]>("enrichissement.nettoyage").filter((c) => !hasC0Separator(String(c["sortie"]))))
       expect(clean(c["sortie"] as string, c["original"] as string), c["sortie"] as string).toBe(c["valeur"]);
     expect([FALLBACK, PROMPT_NAME]).toEqual([sous("enrichissement.repli"), sous("enrichissement.nom")]);
   });

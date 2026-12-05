@@ -103,14 +103,14 @@ describe("Anthropic: history messages", () => {
       user text part text null → ["",[]]
       system text part text 0 → ["",[]]
       user text part text 0 → ["",[]]
-      system text part text 5 → throws 'number' object has no attribute 'strip'
-      user text part text 5 → throws 'number' object has no attribute 'strip'
+      system text part text 5 → ["",[]]
+      user text part text 5 → ["",[]]
       system text part text [] → ["",[]]
       user text part text [] → ["",[]]
       system text part text {} → ["",[]]
       user text part text {} → ["",[]]
-      system text part text ['x'] → throws 'object' object has no attribute 'strip'
-      user text part text ['x'] → throws 'object' object has no attribute 'strip'
+      system text part text ['x'] → ["",[]]
+      user text part text ['x'] → ["",[]]
       system image data url → ["",[]]
       user image data url → ["",[{"role":"user","content":[{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"QUJD"}}]}]]
       system image http url → ["",[]]
@@ -118,13 +118,13 @@ describe("Anthropic: history messages", () => {
       system image url null → ["",[]]
       user image url null → ["",[]]
       system image url 5 → ["",[]]
-      user image url 5 → ["",[{"role":"user","content":[{"type":"image","source":{"type":"url","url":5}}]}]]
+      user image url 5 → ["",[]]
       system image_url {} → ["",[]]
       user image_url {} → ["",[]]
       system image_url null → ["",[]]
       user image_url null → ["",[]]
-      system image_url text → throws 'str' object has no attribute 'get'
-      user image_url text → throws 'str' object has no attribute 'get'
+      system image_url text → ["",[]]
+      user image_url text → ["",[]]
       system image_url absent → ["",[]]
       user image_url absent → ["",[]]"
     `);
@@ -142,10 +142,10 @@ describe("Anthropic: history messages", () => {
       ["no messages", outcome(() => m.anthropic.toAnthropicMessages(null))],
     ];
     expect(table(rows)).toMatchInlineSnapshot(`
-      "text item → throws 'str' object has no attribute 'get'
-      number item → throws 'int' object has no attribute 'get'
-      null item → throws 'NoneType' object has no attribute 'get'
-      list item → throws 'list' object has no attribute 'get'
+      "text item → ["",[]]
+      number item → ["",[]]
+      null item → ["",[]]
+      list item → ["",[]]
       no role → ["",[{"role":"user","content":[{"type":"text","text":"x"}]}]]
       role developer → ["",[{"role":"user","content":[{"type":"text","text":"x"}]}]]
       role 5 → ["",[{"role":"user","content":[{"type":"text","text":"x"}]}]]
@@ -193,10 +193,10 @@ describe("Anthropic: history messages", () => {
       only id → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"x","content":"ok"}]}]]
       only id 0 → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"","content":"ok"}]}]]
       no id → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"","content":"ok"}]}]]
-      tool_call_id 1.5 → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":1.5,"content":"ok"}]}]]
-      tool_call_id true → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":true,"content":"ok"}]}]]
-      tool_call_id ['a'] → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":["a"],"content":"ok"}]}]]
-      tool_call_id {a:1} → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":{"a":1},"content":"ok"}]}]]
+      tool_call_id 1.5 → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"","content":"ok"}]}]]
+      tool_call_id true → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"","content":"ok"}]}]]
+      tool_call_id ['a'] → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"","content":"ok"}]}]]
+      tool_call_id {a:1} → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"","content":"ok"}]}]]
       content text → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}]]
       content object → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"{\\"a\\":1}"}]}]]
       content null → ["",[{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"null"}]}]]
@@ -226,8 +226,8 @@ describe("Anthropic: history messages", () => {
       "name text → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil read]\\nok"}]}]]
       name empty → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ]\\nok"}]}]]
       name null → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ]\\nok"}]}]]
-      name 5 → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil 5]\\nok"}]}]]
-      name ['a'] → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ['a']]\\nok"}]}]]
+      name 5 → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ]\\nok"}]}]]
+      name ['a'] → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ]\\nok"}]}]]
       no name → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil ]\\nok"}]}]]
       content blank → ["",[]]
       content object → ["",[{"role":"user","content":[{"type":"text","text":"[r\\u{e9}sultat d'outil n]\\n{\\"a\\":1}"}]}]]
@@ -297,16 +297,16 @@ describe("Anthropic: history messages", () => {
       name empty, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] {}"}]}]]
       name null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
       name null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] {}"}]}]]
-      name 5, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":5,"input":{}}]}]]
-      name 5, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil 5] {}"}]}]]
+      name 5, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
+      name 5, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] {}"}]}]]
       function null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
       function null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] null"}]}]]
       function {}, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
       function {}, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] null"}]}]]
-      function text, tools → throws 'str' object has no attribute 'get'
-      function text, no tools → throws 'str' object has no attribute 'get'
-      function list, tools → throws 'list' object has no attribute 'get'
-      function list, no tools → throws 'list' object has no attribute 'get'
+      function text, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
+      function text, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] null"}]}]]
+      function list, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"c1","name":"","input":{}}]}]]
+      function list, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil ] null"}]}]]
       id integer, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":3,"name":"read","input":{"a":1}}]}]]
       id integer, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
       id 0, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"","name":"read","input":{"a":1}}]}]]
@@ -315,24 +315,24 @@ describe("Anthropic: history messages", () => {
       id empty, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
       id null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"","name":"read","input":{"a":1}}]}]]
       id null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
-      id 1.5, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":1.5,"name":"read","input":{"a":1}}]}]]
+      id 1.5, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"tool_use","id":"","name":"read","input":{"a":1}}]}]]
       id 1.5, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"},{"type":"text","text":"[appel d'outil read] {\\"a\\":1}"}]}]]
-      call text, tools → throws 'str' object has no attribute 'get'
-      call text, no tools → throws 'str' object has no attribute 'get'
-      call null, tools → throws 'NoneType' object has no attribute 'get'
-      call null, no tools → throws 'NoneType' object has no attribute 'get'
+      call text, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      call text, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      call null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      call null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
       tool_calls [], tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
       tool_calls [], no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
       tool_calls null, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
       tool_calls null, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
-      tool_calls text, tools → throws 'str' object has no attribute 'get'
-      tool_calls text, no tools → throws 'str' object has no attribute 'get'
-      tool_calls object, tools → throws 'str' object has no attribute 'get'
-      tool_calls object, no tools → throws 'str' object has no attribute 'get'
-      tool_calls 5, tools → throws 'int' object is not iterable
-      tool_calls 5, no tools → throws 'int' object is not iterable
-      tool_calls true, tools → throws 'bool' object is not iterable
-      tool_calls true, no tools → throws 'bool' object is not iterable"
+      tool_calls text, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      tool_calls text, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      tool_calls object, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      tool_calls object, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      tool_calls 5, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      tool_calls 5, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      tool_calls true, tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]
+      tool_calls true, no tools → ["",[{"role":"assistant","content":[{"type":"text","text":"x"}]}]]"
     `);
   });
 
@@ -420,17 +420,17 @@ describe("Anthropic: tool definitions, request body and cache points", () => {
       "function → [{"name":"f","description":"d","input_schema":{"type":"object","properties":{"a":{}}}}]
       no description, parameters {} → [{"name":"f","description":"","input_schema":{"type":"object","properties":{}}}]
       description null, parameters null → [{"name":"f","description":"","input_schema":{"type":"object","properties":{}}}]
-      description 5, parameters text → [{"name":"f","description":5,"input_schema":"x"}]
-      parameters list → [{"name":"f","description":"","input_schema":[1]}]
+      description 5, parameters text → [{"name":"f","description":"","input_schema":{"type":"object","properties":{}}}]
+      parameters list → [{"name":"f","description":"","input_schema":{"type":"object","properties":{}}}]
       name empty → []
-      name 5 → [{"name":5,"description":"","input_schema":{"type":"object","properties":{}}}]
+      name 5 → []
       name null → []
       bare tool → [{"name":"g","description":"d","input_schema":{"type":"object","properties":{}}}]
-      function {} → [{"name":"g","description":"","input_schema":{"type":"object","properties":{}}}]
+      function {} → []
       function null → [{"name":"g","description":"","input_schema":{"type":"object","properties":{}}}]
-      function text → throws 'str' object has no attribute 'get'
-      tool text → throws 'str' object has no attribute 'get'
-      tool null → throws 'NoneType' object has no attribute 'get'"
+      function text → [{"name":"g","description":"","input_schema":{"type":"object","properties":{}}}]
+      tool text → []
+      tool null → []"
     `);
   });
 
@@ -452,7 +452,7 @@ describe("Anthropic: tool definitions, request body and cache points", () => {
       ["override text", body([{ role: "user", content: "u" }], "x")],
     ];
     expect(table(rows)).toMatchInlineSnapshot(`
-      "system only → throws 'NoneType' object has no attribute 'get'
+      "system only → {"model":"claude-opus-4-7","messages":[],"max_tokens":8192,"stream":true,"system":[{"type":"text","text":"s","cache_control":{"type":"ephemeral"}}]}
       one user → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":8192,"stream":true}
       max_tokens 100 → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":100,"stream":true}
       max_tokens true → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":1,"stream":true}
@@ -491,9 +491,9 @@ describe("llama.cpp: history text and continuation", () => {
       parts → [{"role":"user","content":"u"},{"role":"assistant","content":"first\\n\\nb"}]
       null → [{"role":"user","content":"u"},{"role":"assistant","content":"first"}]
       absent → [{"role":"user","content":"u"},{"role":"assistant","content":"first"}]
-      number → [{"role":"user","content":"u"},{"role":"assistant","content":"first\\n\\n5"}]
-      object → [{"role":"user","content":"u"},{"role":"assistant","content":"first\\n\\n{'a': 1}"}]
-      true → [{"role":"user","content":"u"},{"role":"assistant","content":"first\\n\\nTrue"}]"
+      number → [{"role":"user","content":"u"},{"role":"assistant","content":"first"}]
+      object → [{"role":"user","content":"u"},{"role":"assistant","content":"first"}]
+      true → [{"role":"user","content":"u"},{"role":"assistant","content":"first"}]"
     `);
   });
 
@@ -546,10 +546,10 @@ describe("llama.cpp: history text and continuation", () => {
       reasoning r, content 'x' → [null,null]
       reasoning r, content null → [true,false]
       reasoning r, content [] → [true,false]
-      reasoning r, content [1] → throws 'list' object has no attribute 'strip'
-      reasoning r, content {} → [true,false]
-      reasoning r, content 0 → [true,false]
-      reasoning r, content 5 → throws 'list' object has no attribute 'strip'
+      reasoning r, content [1] → throws the last assistant message holds no text to continue
+      reasoning r, content {} → throws the last assistant message holds no text to continue
+      reasoning r, content 0 → throws the last assistant message holds no text to continue
+      reasoning r, content 5 → throws the last assistant message holds no text to continue
       reasoning empty, content '' → [null,null]
       reasoning empty, content ' ' → [null,null]
       reasoning empty, content 'x' → [null,null]
@@ -568,24 +568,24 @@ describe("llama.cpp: history text and continuation", () => {
       reasoning null, content {} → [null,null]
       reasoning null, content 0 → [null,null]
       reasoning null, content 5 → [null,null]
-      reasoning 5, content '' → [true,false]
-      reasoning 5, content ' ' → [true,false]
+      reasoning 5, content '' → [null,null]
+      reasoning 5, content ' ' → [null,null]
       reasoning 5, content 'x' → [null,null]
-      reasoning 5, content null → [true,false]
-      reasoning 5, content [] → [true,false]
-      reasoning 5, content [1] → throws 'list' object has no attribute 'strip'
-      reasoning 5, content {} → [true,false]
-      reasoning 5, content 0 → [true,false]
-      reasoning 5, content 5 → throws 'list' object has no attribute 'strip'
-      reasoning ['x'], content '' → [true,false]
-      reasoning ['x'], content ' ' → [true,false]
+      reasoning 5, content null → [null,null]
+      reasoning 5, content [] → [null,null]
+      reasoning 5, content [1] → [null,null]
+      reasoning 5, content {} → [null,null]
+      reasoning 5, content 0 → [null,null]
+      reasoning 5, content 5 → [null,null]
+      reasoning ['x'], content '' → [null,null]
+      reasoning ['x'], content ' ' → [null,null]
       reasoning ['x'], content 'x' → [null,null]
-      reasoning ['x'], content null → [true,false]
-      reasoning ['x'], content [] → [true,false]
-      reasoning ['x'], content [1] → throws 'list' object has no attribute 'strip'
-      reasoning ['x'], content {} → [true,false]
-      reasoning ['x'], content 0 → [true,false]
-      reasoning ['x'], content 5 → throws 'list' object has no attribute 'strip'
+      reasoning ['x'], content null → [null,null]
+      reasoning ['x'], content [] → [null,null]
+      reasoning ['x'], content [1] → [null,null]
+      reasoning ['x'], content {} → [null,null]
+      reasoning ['x'], content 0 → [null,null]
+      reasoning ['x'], content 5 → [null,null]
       reasoning {}, content '' → [null,null]
       reasoning {}, content ' ' → [null,null]
       reasoning {}, content 'x' → [null,null]
@@ -641,7 +641,7 @@ describe("OpenAI-compatible: model names", () => {
       payload model o3, target o1 → {"model":"o3","max_completion_tokens":9}
       payload model empty, target o1 → {"model":"","max_completion_tokens":9}
       payload model null, target o1 → {"model":null,"max_completion_tokens":9}
-      payload model 5, target o1 → {"max_tokens":9,"model":5}
+      payload model 5, target o1 → {"model":5,"max_completion_tokens":9}
       payload model absent, target o1 → {"max_completion_tokens":9}"
     `);
   });
@@ -650,7 +650,7 @@ describe("OpenAI-compatible: model names", () => {
 describe("connector fields of the console and of accounts", () => {
   it("capacity limits: forms of each value", async () => {
     const { champsDeLimites } = await import("../../../src/llm/connecteurs");
-    const forms: [string, unknown][] = [
+    const forms: [string, number | string | null][] = [
       ["12", 12],
       ["0", 0],
       ["-1", -1],
@@ -689,8 +689,8 @@ describe("connector fields of the console and of accounts", () => {
       max_models ' 12 ' → {"max_models":12}
       max_models '+12' → {"max_models":12}
       max_models '-0' → {"max_models":null}
-      max_models '1_0' → {"max_models":10}
-      max_models '１２' (fullwidth) → {"max_models":12}
+      max_models '1_0' → throws max_models doit \\u{ea}tre un entier
+      max_models '１２' (fullwidth) → throws max_models doit \\u{ea}tre un entier
       max_models '12.0' → throws max_models doit \\u{ea}tre un entier
       max_models '1e1' → throws max_models doit \\u{ea}tre un entier
       max_models '0x10' → throws max_models doit \\u{ea}tre un entier
@@ -708,7 +708,7 @@ describe("connector fields of the console and of accounts", () => {
       ["unknown type", outcome(() => champsDeCreation({ provider_type: "x" }, true, () => []))],
       [
         "type with blanks",
-        outcome(() => champsDeCreation({ provider_type: " openai ", api_key: "k" }, false, () => ["openai"])),
+        outcome(() => champsDeCreation({ provider_type: " openai " }, false, () => ["openai"])),
       ],
       [
         "admin generic, texts and limits",
@@ -732,7 +732,7 @@ describe("connector fields of the console and of accounts", () => {
       ["clean cut", outcome(() => nettoyer("abcdef", 3))],
     ];
     expect(table(rows)).toMatchInlineSnapshot(`
-      "unknown type → throws provider_type invalide (['anthropic', 'openai', 'mistral', 'groq', 'openrouter', 'deepseek', 'moonshot', 'opencode', 'llamacpp', 'vllm', 'sglang', 'generic'])
+      "unknown type → throws provider_type invalide (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)
       type with blanks → {"provider_type":"openai","wire":"openai","base_url":"https://api.openai.com/v1","label":"OpenAI (GPT)","default_model":"","models_json":""}
       admin generic, texts and limits → {"provider_type":"generic","wire":"openai","base_url":"http://h/v1","label":"OpenAI-compatible (custom)","default_model":"m","models_json":"","max_concurrency":4}
       clean text → "a b"
@@ -750,11 +750,11 @@ describe("query parameters and session ids", () => {
       outcome(() => m.client.avecParametres("http://h:1/p", { model: v, from: 3 })),
     ]);
     expect(table(rows)).toMatchInlineSnapshot(`
-      ""a!b'c(d)e*f~g" → "http://h:1/p?model=a%21b%27c%28d%29e%2Af~g&from=3"
+      ""a!b'c(d)e*f~g" → "http://h:1/p?model=a!b'c(d)e*f~g&from=3"
       "x y+z" → "http://h:1/p?model=x+y%2Bz&from=3"
       "é/?&=#" → "http://h:1/p?model=%C3%A9%2F%3F%26%3D%23&from=3"
       "" → "http://h:1/p?model=&from=3"
-      "lone \\ud83d" → throws 'utf-8' codec can't encode character: surrogates not allowed"
+      "lone \\ud83d" → throws URI malformed"
     `);
   });
 

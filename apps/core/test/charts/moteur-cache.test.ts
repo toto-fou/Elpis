@@ -15,7 +15,6 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { pyJsonLoads } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { lireCacheGraphique } from "../../src/charts/incrustation";
@@ -36,34 +35,63 @@ afterEach(() => {
   rmSync(racine, { recursive: true, force: true });
 });
 
+/** JSON text written again from its parsed value: `-0.0` and `5.0` are read as the numbers JSON gives. */
+const values = (text: string): string => JSON.stringify(JSON.parse(text));
+
+/** An option holding an integer beyond the double range (Python wrote it exactly): JSON reads it as Infinity and the engine refuses that chart now. */
+function beyondDoubles(text: string): boolean {
+  let found = false;
+  JSON.parse(text, (_k, v: unknown) => {
+    if (typeof v === "number" && !Number.isFinite(v)) found = true;
+    return v;
+  });
+  return found;
+}
+
 /** Une option dont on connaît l'identifiant écrit par `_save_chart_config`. */
 const exemples = (V.graphiques as any[]).filter(
   (e) => typeof e.id === "string" && !String(e.args.type).toLowerCase().startsWith("gantt"),
 );
 
 describe("écriture du cache des graphiques", () => {
-  it("identifiant et fichier identiques à _save_chart_config (SHA-1 de la forme triée, JSON non trié sur disque)", () => {
+  // The id is the SHA-1 of the JSON text written, no longer of Python's sorted spelling: the recorded ids are not compared (the cache is rebuilt).
+  it("the file holds the recorded option values as JSON text, named by an id of 12 hexadecimal digits", () => {
     expect(exemples.length).toBeGreaterThan(500);
-    for (const e of exemples) {
-      const option = pyJsonLoads(e.option);
-      const id = saveChartConfig(option, "bob");
-      expect(id, e.nom).toBe(e.id);
-      expect(readFileSync(path.join(racine, "bob", `${id}.json`), "utf-8"), e.nom).toBe(e.option);
+    const finite = exemples.filter((e) => !beyondDoubles(e.option));
+    expect(exemples.length - finite.length).toBe(1);
+    const ids = new Set<string>();
+    for (const e of finite) {
+      const id = saveChartConfig(JSON.parse(e.option), "bob");
+      expect(id, e.nom).toMatch(/^[0-9a-f]{12}$/u);
+      expect(values(readFileSync(path.join(racine, "bob", `${id}.json`), "utf-8")), e.nom).toBe(
+        values(e.option),
+      );
+      ids.add(id);
     }
+    expect(ids.size).toBe(new Set(finite.map((e) => e.id)).size);
+  });
+
+  it("id: the first 12 hexadecimal digits of the SHA-1 of the UTF-8 JSON text, keys in the order written", () => {
+    expect(saveChartConfig({ b: [1.5, "é"], a: 1 }, "bob")).toBe("966a5e860097");
+    expect(readFileSync(path.join(racine, "bob", "966a5e860097.json"), "utf-8")).toBe(
+      '{"b":[1.5,"é"],"a":1}',
+    );
   });
 
   it("droits privés (0700 pour la base et le compte, 0600 pour le fichier) et relecture par le lecteur du core", () => {
     const e = exemples[0];
-    const id = saveChartConfig(pyJsonLoads(e.option), "alice");
+    const id = saveChartConfig(JSON.parse(e.option), "alice");
     expect(statSync(racine).mode & 0o777).toBe(0o700);
     expect(statSync(path.join(racine, "alice")).mode & 0o777).toBe(0o700);
     expect(statSync(path.join(racine, "alice", `${id}.json`)).mode & 0o777).toBe(0o600);
-    expect(lireCacheGraphique("alice", id)?.toString("utf-8")).toBe(e.option);
-    expect(chartResource("alice", id)).toBe(e.option);
+    const written = readFileSync(path.join(racine, "alice", `${id}.json`), "utf-8");
+    expect(values(written)).toBe(values(e.option));
+    expect(lireCacheGraphique("alice", id)?.toString("utf-8")).toBe(written);
+    expect(chartResource("alice", id)).toBe(written);
   });
 
   it("un même contenu n'est pas réécrit", () => {
-    const option = pyJsonLoads(exemples[1].option);
+    const option = JSON.parse(exemples[1].option) as unknown;
     const id = saveChartConfig(option, "bob");
     const fichier = path.join(racine, "bob", `${id}.json`);
     utimesSync(fichier, 1_000, 1_000);

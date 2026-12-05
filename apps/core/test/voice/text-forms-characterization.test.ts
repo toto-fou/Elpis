@@ -48,8 +48,8 @@ describe("voice: speakable text and transcription noise", () => {
       arabic-indic digit → true
       superscript two → true
       roman numeral → true
-      Unicode 16 Garay letter → false
-      Unicode 16 Cyrillic letter → false
+      Unicode 16 Garay letter → true
+      Unicode 16 Cyrillic letter → true
       combining acute alone → false
       enclosing circle → false
       underscore → false
@@ -98,8 +98,8 @@ describe("voice: speakable text and transcription noise", () => {
       two arabic-indic digit → false
       two superscript two → false
       two roman numeral → false
-      two Unicode 16 Garay letter → true
-      two Unicode 16 Cyrillic letter → true
+      two Unicode 16 Garay letter → false
+      two Unicode 16 Cyrillic letter → false
       two combining acute alone → true
       two enclosing circle → true
       two underscore → true
@@ -117,8 +117,8 @@ describe("voice: speakable text and transcription noise", () => {
       you fullwidth, doubtful signal → true
       YOU fullwidth, clear signal → true
       YOU fullwidth, doubtful signal → true
-      you with an enclosing mark, clear signal → false
-      you with an enclosing mark, doubtful signal → false
+      you with an enclosing mark, clear signal → true
+      you with an enclosing mark, doubtful signal → true
       thank you with ligature-free text, clear signal → true
       thank you with ligature-free text, doubtful signal → true
       formula, clear signal → false

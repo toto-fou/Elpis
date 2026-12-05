@@ -2,7 +2,7 @@
 /** apps/core/test/mcp/chart-vecteurs.test.ts — outils chart_<type> et ressource chart:// rejoués contre les vecteurs du Python (résultat, exceptions, fichiers de cache écrits). */
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { ErreurPython, pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -100,6 +100,30 @@ function asJson(text: string): string {
   }
 }
 
+/** Recorded chart id (SHA-1 of Python's sorted spelling) -> id written now (SHA-1 of the JSON text): the same option, matched by its values. */
+const ids = new Map<string, string>();
+const CHART_FILE = /([0-9a-f]{12})\.json$/u;
+
+function learnIds(recorded: Record<string, string>, written: Record<string, string>): void {
+  for (const [file, text] of Object.entries(recorded)) {
+    const twin = Object.keys(written).find(
+      (w) => dirname(w) === dirname(file) && asJson(written[w] ?? "") === asJson(text),
+    );
+    const before = CHART_FILE.exec(file)?.[1];
+    const now = twin === undefined ? undefined : CHART_FILE.exec(twin)?.[1];
+    if (before !== undefined && now !== undefined) ids.set(before, now);
+  }
+}
+
+const withIds = (text: string): string => text.replace(/\b[0-9a-f]{12}\b/gu, (id) => ids.get(id) ?? id);
+
+function filesAsJson(
+  files: Record<string, string>,
+  rename: (file: string) => string,
+): Record<string, string> {
+  return Object.fromEntries(Object.entries(files).map(([file, text]) => [rename(file), asJson(text)]));
+}
+
 describe("outils chart_<type> et ressource chart:// rejoués contre le Python", () => {
   it("le fichier de vecteurs couvre les 30 types, les échecs et la ressource", () => {
     const noms = V.cas.filter((c) => c.type === "outil").map((c) => c.outil);
@@ -112,14 +136,19 @@ describe("outils chart_<type> et ressource chart:// rejoués contre le Python", 
     it(`${c.type} ${c.nom}`, () => {
       if (c.type === "ressource") {
         vi.stubEnv("CHART_CACHE_DIR", join(racine, "cache"));
-        const lu = ressourcesChart()[0]?.lire({ username: c.username ?? "", chart_id: c.chart_id ?? "" });
-        expect(typeof lu === "string" ? asJson(lu) : lu, c.nom).toBe(asJson(c.resultat));
+        const lu = ressourcesChart()[0]?.lire({
+          username: c.username ?? "",
+          chart_id: withIds(c.chart_id ?? ""),
+        });
+        expect(typeof lu === "string" ? asJson(lu) : lu, c.nom).toBe(asJson(withIds(c.resultat)));
         return;
       }
       const o = rejouer(c);
+      learnIds(c.fichiers ?? {}, o.fichiers);
       // The engine's data errors carry the text of the recorded exception, not its Python class name.
       const recorded = c.resultat.replace(/^\{"exception": "\w+Error"/, '{"exception": "ChartDataError"');
-      expect(o.resultat).toBe(recorded.replaceAll("<RACINE>", racine));
-      expect(o.fichiers).toEqual(c.fichiers);
+      expect(o.resultat).toBe(withIds(recorded.replaceAll("<RACINE>", racine)));
+      // The option is written as JSON text (`120`, no blank after `,` and `:`): files compared by their values.
+      expect(filesAsJson(o.fichiers, (file) => file)).toEqual(filesAsJson(c.fichiers ?? {}, withIds));
     });
 });

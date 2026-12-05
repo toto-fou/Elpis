@@ -39,7 +39,13 @@ function attendueEchappee(texte: string): string {
 }
 
 /** Rows of the recorded vectors retired per rule (see retired-rows.ts). */
-const RETIRED_CHARTS = { "bool-as-count": 12, "flag-words": 5, "non-ascii-digits": 34, "python-spelling": 4 };
+const RETIRED_CHARTS = {
+  "bool-as-count": 12,
+  "flag-words": 5,
+  "non-ascii-digits": 34,
+  "python-spelling": 4,
+  "int-digit-limit": 1,
+};
 const RETIRED_GANTT = {};
 
 /** A null name is empty, so the Gantt series that had no group is named by its default; the recorded texts are rewritten at these keys, everything else is compared. */
@@ -56,6 +62,11 @@ function sansNone(texte: string): string {
   return reecrit.replace(/"legend": \{"data": \[[^\]]*\]/g, (legende) =>
     legende.replaceAll('"None"', '"Tâches"').replaceAll('""', '"Tâches"'),
   );
+}
+
+/** JSON text written again from its parsed value: the spelling of each number (`5.0`, `-0.0`, `1e+16`) is that of `JSON.stringify`. */
+function parsedJson(text: string): string {
+  return JSON.stringify(JSON.parse(text));
 }
 
 type Obtenu = { exception: string } | { resultat: unknown; option: Opt | null; type: string | null };
@@ -87,7 +98,7 @@ function verifier(e: any, obtenu: Obtenu): void {
   const yExplicite =
     (e.args as { y?: unknown }).y !== undefined &&
     texteTs.includes("non-numeric value(s)") &&
-    ecrit(sansEcartsVoulus(obtenu.resultat)) !== enAnglais(ecrit(e.resultat));
+    parsedJson(ecrit(sansEcartsVoulus(obtenu.resultat))) !== parsedJson(enAnglais(ecrit(e.resultat)));
   // écart voulu au Python : moyenne mobile sur moins de 5 bougies annoncée en warning, plus en fix (B-29).
   const moyenne = texteTs.includes("at least 5 candles");
   if (entonnoir || sauve || yExplicite || moyenne) {
@@ -95,7 +106,10 @@ function verifier(e: any, obtenu: Obtenu): void {
     if (entonnoir) expect(e.type).toBe("funnel");
     return;
   }
-  expect(ecrit(sansEcartsVoulus(obtenu.resultat)), e.nom).toBe(sansNone(enAnglais(ecrit(e.resultat))));
+  // Results hold plain numbers too (an example row of a refusal writes `104`, Python wrote `104.0`): compared on their parsed values.
+  expect(parsedJson(ecrit(sansEcartsVoulus(obtenu.resultat))), e.nom).toBe(
+    parsedJson(sansNone(enAnglais(ecrit(e.resultat)))),
+  );
   expect(obtenu.type, e.nom).toBe(e.type);
   if (e.option === null) {
     if (e.nonfini !== undefined) {
@@ -107,8 +121,11 @@ function verifier(e: any, obtenu: Obtenu): void {
   }
   // écart voulu au Python : un highlight inconnu ne grise plus rien (B-27), l'option diffère donc.
   if (texteTs.includes("nothing greyed out")) return;
-  const texte = pyJsonDumps(obtenu.option, { ensureAscii: false, allowNan: false });
-  const attendu = sansNone(attendueEchappee(e.option));
+  // The option holds plain numbers: a whole float of the Python option (`5.0`) is the number 5, so options are compared on their parsed values.
+  const texte = parsedJson(
+    JSON.stringify(obtenu.option, (_k, x: unknown) => (typeof x === "bigint" ? Number(x) : x)),
+  );
+  const attendu = parsedJson(sansNone(attendueEchappee(e.option)));
   if (texte !== attendu) throw new Error(`${e.nom} : option différente ${difference(texte, attendu)}`);
 }
 

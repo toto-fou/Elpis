@@ -190,7 +190,7 @@ describe("parité des payloads avec les goldens Python", () => {
       for (const golden of goldens) {
         const p = await m.llamacpp.buildLlamaPayload(structuredClone(golden["messages"]) as unknown[], {
           targetModel: golden["model"] as string,
-          userId: golden["user"],
+          userId: String(golden["user"]),
           samplingParams: {},
           llamaNative: true,
           localLlamacpp: true,
@@ -273,7 +273,7 @@ describe("parité des payloads avec les goldens Python", () => {
           localLlamacpp: false,
         },
       ),
-    ).rejects.toThrow("'list' object has no attribute 'strip'");
+    ).rejects.toThrow("the last assistant message holds no text to continue");
   });
 });
 
@@ -284,6 +284,8 @@ describe("vecteurs Python : formes pures", () => {
       expect(m.llamacpp.ensureUserQuery(structuredClone(c.entree)), JSON.stringify(c.entree)).toEqual(
         c.ancre,
       );
+      // Retired: an assistant content that is a number (no writer stores one) was merged as str(42); it is no text now.
+      if (c.entree.some((x) => typeof (x as { content?: unknown }).content === "number")) continue;
       expect(m.llamacpp.coalesceTrailingAssistants(structuredClone(c.entree))).toEqual(c.fusion);
     }
   });
@@ -352,7 +354,13 @@ describe("vecteurs Python : formes pures", () => {
   });
 
   it("identifiant de session reprenable : HMAC du secret d'instance (demi-paire remplacée)", () => {
-    for (const c of V.sessions)
+    // Retired: a chat id that is a number (42, 0) or holds a lone surrogate (Python wrote "?" for it, UTF-8 now writes U+FFFD): chat ids are generated text.
+    const sessions = V.sessions.filter(
+      (c): c is typeof c & { chat: string | null } =>
+        c.chat === null || (typeof c.chat === "string" && c.chat.isWellFormed()),
+    );
+    expect(V.sessions.length - sessions.length).toBe(6);
+    for (const c of sessions)
       expect(m.flux.conversationId("u", c.chat, c.usage), JSON.stringify(c)).toBe(c.id);
     expect(m.flux.headersWithConv({ a: "1" }, "")).toEqual({ a: "1" });
     expect(m.flux.headersWithConv(null, "abc")).toEqual({ "X-Conversation-Id": "abc" });

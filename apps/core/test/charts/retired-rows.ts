@@ -15,12 +15,15 @@ export const RULES = {
   truthiness: "0 and false read as 'nothing'; a number other than 1 read as yes",
   "unhashable-lists": "a list or object cell that stopped the engine with a TypeError",
   "messages-not-a-list": "a stored chat whose messages are not a list",
+  "int-digit-limit":
+    "an integer of more than 4300 digits in data sent as JSON text: Python's int() refused it, JSON reads it as Infinity",
 } as const;
 
 export type Rule = keyof typeof RULES;
 
 const NON_ASCII_DIGIT = /(?![0-9])\p{Nd}/u;
 const C0_SEPARATOR = new RegExp(`[${String.fromCharCode(0x1c)}-${String.fromCharCode(0x1f)}]`);
+const OVER_DIGIT_LIMIT = /\d{4301}/u;
 
 /** Where the rules look in a recorded call: the rows, the reference lines, `top` and the highlights. */
 /** Options that are yes/no flags. */
@@ -74,6 +77,8 @@ function isFloat(x: unknown): boolean {
 export function ruleOfCall(args: unknown): Rule | null {
   const seen: Seen = { nonAsciiDigits: false, c0: false, booleans: false, spelled: false, flagWords: false };
   if (args !== null && typeof args === "object" && !Array.isArray(args)) {
+    const data = (args as { data?: unknown }).data;
+    if (typeof data === "string" && OVER_DIGIT_LIMIT.test(data)) return "int-digit-limit";
     for (const [k, v] of Object.entries(args)) {
       walk(v, seen, VALUE_KEYS.has(k));
       if (FLAG_KEYS.has(k) && typeof v !== "boolean" && v !== null) seen.flagWords = true;

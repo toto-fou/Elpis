@@ -147,21 +147,21 @@ describe("_finish", () => {
     const r = finish("bar", { data: VENTES, title: "T" }, ctx({ username: "alice", chat_id: "c1" }));
     expect(r).toEqual({
       ok: true,
-      ref: "!abc53bd62331",
-      chart_id: "abc53bd62331",
+      ref: "!ff8288ae06cb",
+      chart_id: "ff8288ae06cb",
       summary: "bar · x=m (2) · series: v",
       chart_type: "bar",
     });
     expect(Object.keys(r)).toEqual(["ok", "ref", "chart_id", "summary", "chart_type"]);
-    expect(fichiers("alice")).toEqual(["abc53bd62331.json"]);
+    expect(fichiers("alice")).toEqual(["ff8288ae06cb.json"]);
     const option = pyJsonLoads(
-      readFileSync(join(racine, "cache", "alice", "abc53bd62331.json"), "utf8"),
+      readFileSync(join(racine, "cache", "alice", "ff8288ae06cb.json"), "utf8"),
     ) as Dict;
     expect((option["title"] as Dict)["text"]).toBe("T");
     expect(statSync(join(racine, "cache", "alice")).mode & 0o777).toBe(0o700);
-    expect(statSync(join(racine, "cache", "alice", "abc53bd62331.json")).mode & 0o777).toBe(0o600);
+    expect(statSync(join(racine, "cache", "alice", "ff8288ae06cb.json")).mode & 0o777).toBe(0o600);
     expect(finish("bar", { data: VENTES, title: "T" }, ctx({ username: "alice" }))["chart_id"]).toBe(
-      "abc53bd62331",
+      "ff8288ae06cb",
     );
   });
 
@@ -207,6 +207,17 @@ describe("_finish", () => {
       },
       null,
     );
+    expect(r).toEqual({
+      ok: false,
+      error: "invalid_chart_spec",
+      message: "chart contains non-finite numbers (NaN/Infinity)",
+      fix: "All numeric values must be finite.",
+    });
+    expect(fichiers("guest")).toEqual([]);
+  });
+
+  it("a value near the largest double: its rounded-up axis maximum is beyond doubles, refused as non-finite (Python wrote a 309-digit integer)", () => {
+    const r = finish("radar", { data: [{ s: "A", x: 1.7976931348623157e308, y: 1, z: 2 }] }, null);
     expect(r).toEqual({
       ok: false,
       error: "invalid_chart_spec",

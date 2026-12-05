@@ -55,7 +55,7 @@ import { ecrit, nombre, sansEcartsVoulus, V } from "./vecteurs-moteur";
 const RETIRED_FOLD = { truthiness: 2 };
 const RETIRED_NUMBERS = { "bool-as-count": 2, "non-ascii-digits": 27 };
 const RETIRED_DATES = { "non-ascii-digits": 3 };
-const RETIRED_SPECS = { "bool-as-count": 2, "python-spelling": 1 };
+const RETIRED_SPECS = { "bool-as-count": 2, "python-spelling": 1, "int-digit-limit": 1 };
 
 /** The message of the error `f` raises, "aucune" when it raises none. */
 function exceptionMessage(f: () => unknown): string {

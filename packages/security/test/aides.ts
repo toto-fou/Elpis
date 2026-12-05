@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/aides.ts — vecteurs Python, catégorie des erreurs levées et journal capturé. */
+/** packages/security/test/aides.ts — recorded vectors, class of the errors thrown and captured log. */
 import { readFileSync } from "node:fs";
 
 import { parseConfigFile } from "@elpis/config";
 import type { UNREADABLE } from "@elpis/config";
 
-import { Base64DecodeError } from "../src/base64";
-import { InvalidToken } from "../src/chiffrement";
-import { MissingServiceTokenError } from "../src/identite";
-import { Utf8EncodeError } from "@elpis/common";
 import { brancherJournal } from "../src/ports";
 import type { Journal } from "../src/ports";
 
@@ -33,13 +29,12 @@ export interface Vecteurs {
       nom: string;
       cle: string;
       jeton: string;
-      module: { clair: string; journal: string[][] };
     } & Resultat<string>)[];
     ttl: ({
       nom: string;
       cle: string;
       jeton: string;
-      ttl: string | null;
+      ttl: string;
       maintenant: string;
     } & Resultat<string>)[];
     derivation: Cas<string, string>[];
@@ -52,13 +47,7 @@ export interface Vecteurs {
     config: unknown;
     fichier: string | null;
     fichier_octets: boolean;
-    erreur?: string;
-    cle?: string | null;
-    genere?: boolean;
-    journal?: string[];
-    mode?: string;
-    longueur?: number;
-    fichier_apres_egal_cle?: boolean;
+    cle: string | null;
   }[];
   mots_de_passe: ({ mot_de_passe: string; sel: string } & Resultat<string>)[];
   hex: Cas<string, string>[];
@@ -69,7 +58,10 @@ export interface Vecteurs {
     signatures: {
       identite: Dict;
       cle: string;
-      now: number | { $flottant: string };
+      /** A finite time, or the text of a non-finite one ("NaN", "Infinity", "-Infinity"). */
+      now: number | string;
+      /** Whether the TypeScript signer writes this identity at this time (it refuses a non-finite time and an ill-formed name). */
+      signe: boolean;
       entete: string;
       verifications: { ecart: number; skew?: number; sortie: Dict | null }[];
     }[];
@@ -91,8 +83,8 @@ export interface Vecteurs {
     registre: {
       plage: [number, number];
       suite: Dict[];
-      ids: unknown[];
-      noms: unknown[];
+      ids: number[];
+      noms: string[];
       courant: Dict;
       hors_contexte: Requetes;
       dans_le_contexte: Requetes;
@@ -112,21 +104,16 @@ export const vecteurs = JSON.parse(
   readFileSync(new URL("./vecteurs/securite.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
 
-/** Refusals the old core raised as Python's `ValueError`, which the recorded vectors name (until step 4.g replaces them). */
-const RECORDED_AS_VALUE_ERROR = [Base64DecodeError, Utf8EncodeError, MissingServiceTokenError];
-
 /** `app.encryption_key` as the config.json schema reads a raw value of the file. */
 export function keyFromConfig(raw: unknown): string | typeof UNREADABLE {
   return parseConfigFile({ app: { encryption_key: raw } }).file.app.encryption_key;
 }
 
 export function categorie(e: unknown): string {
-  if (e instanceof InvalidToken) return "InvalidToken";
-  if (RECORDED_AS_VALUE_ERROR.some((c) => e instanceof c)) return "ValueError";
-  return e instanceof Error ? e.name : typeof e;
+  return e instanceof Error ? e.constructor.name : typeof e;
 }
 
-/** `_essai` du générateur : `{sortie}` ou `{erreur: catégorie}`. */
+/** `{sortie}` or `{erreur: class name}`, the form of a recorded result. */
 export function essai<T>(fn: () => T): Resultat<T> {
   try {
     return { sortie: fn() };
@@ -143,21 +130,14 @@ export async function essaiAsync<T>(fn: () => Promise<T>): Promise<Resultat<T>> 
   }
 }
 
-/** Le résultat Python attendu, réduit aux clés présentes (`sortie` peut valoir `null`). */
+/** The recorded result, reduced to the keys present (`sortie` may be `null`). */
 export function attendu<T>(r: Resultat<T>): Resultat<T> {
   return r.erreur !== undefined ? { erreur: r.erreur } : { sortie: r.sortie as T };
 }
 
-/** `{"$flottant": "nan"|"inf"|"-inf"}` du générateur → nombre JS. */
-export function flottant(v: unknown): unknown {
-  if (typeof v !== "object" || v === null || !("$flottant" in v)) return v;
-  const texte = (v as { $flottant: string }).$flottant;
-  return texte === "nan" ? Number.NaN : texte.startsWith("-") ? -Infinity : Infinity;
-}
-
 const NIVEAUX = { debug: "DEBUG", info: "INFO", warn: "WARNING", error: "ERROR", fatal: "CRITICAL" } as const;
 
-/** Branche un journal qui note `[niveau, "[domaine] message"]`, comme `record.levelname` / `getMessage()`. */
+/** Branche un journal qui note `[niveau, "[domaine] message"]`, as `[level, "[domain] message"]`. */
 export function capturerJournal(): string[][] {
   const lignes: string[][] = [];
   brancherJournal((domaine) => {

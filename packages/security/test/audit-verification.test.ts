@@ -223,7 +223,7 @@ describe("verifierJournalAudit", () => {
     expect(r.ecrivains[0]?.arretPropre).toBe(false);
   });
 
-  it("lignes v0 des vecteurs Python : signatures valides ; une ligne retouchée est rejetée ; illisible signalée", async () => {
+  it("recorded v0 lines : signatures valides ; une ligne retouchée est rejetée ; illisible signalée", async () => {
     const e = V.ecritures.find(
       (x) => x.cle && Buffer.from(x.cle, "base64").toString("latin1").trim().length >= 32,
     );

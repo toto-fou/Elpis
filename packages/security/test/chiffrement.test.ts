@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/chiffrement.test.ts — Fernet et clé maître rejouent `cryptography` et encryption.py. */
+/** packages/security/test/chiffrement.test.ts — Fernet and the master key replay the recorded vectors. */
 import {
   chmodSync,
   existsSync,
@@ -30,7 +30,6 @@ import {
 } from "../src/chiffrement";
 import type { SourceCle } from "../src/chiffrement";
 import { attendu, essai, keyFromConfig, vecteurs } from "./aides";
-import type { Resultat } from "./aides";
 
 const dossiers: string[] = [];
 
@@ -59,7 +58,7 @@ describe("encryption not configured", () => {
   });
 });
 
-describe("vecteurs Fernet de cryptography (IV et heure imposés)", () => {
+describe("recorded Fernet vectors (IV and time imposed)", () => {
   for (const [i, cas] of vecteurs.fernet.jetons.entries()) {
     it(`${i} : ${cas.clair_hex.length / 2} octets, heure ${cas.heure}`, () => {
       const clair = Buffer.from(cas.clair_hex, "hex");
@@ -69,33 +68,16 @@ describe("vecteurs Fernet de cryptography (IV et heure imposés)", () => {
   }
 });
 
-/** Retired at the Fernet level: Python split an undecodable token between `InvalidToken` and a `ValueError` for non-ASCII text; the decoder has one refusal, so the class refuses it as `InvalidToken` too (the module result is unchanged). */
-const FERNET_LEVEL_RETIRED: ReadonlyMap<string, Resultat> = new Map([
-  ["non_ascii", { erreur: "InvalidToken" }],
-]);
-
-describe("altered tokens: the same refusals as Python at the Fernet level", () => {
-  it("each retired row names a recorded case", () => {
-    for (const nom of FERNET_LEVEL_RETIRED.keys())
-      expect(vecteurs.fernet.alteres.some((c) => c.nom === nom)).toBe(true);
-  });
-
+describe("altered tokens: the refusals at the Fernet level", () => {
   for (const cas of vecteurs.fernet.alteres) {
     it(cas.nom, () => {
-      expect(essai(() => new Fernet(cas.cle).decrypt(cas.jeton).toString("hex"))).toEqual(
-        FERNET_LEVEL_RETIRED.get(cas.nom) ?? attendu(cas),
-      );
+      expect(essai(() => new Fernet(cas.cle).decrypt(cas.jeton).toString("hex"))).toEqual(attendu(cas));
     });
   }
 });
 
 describe("durée de vie (decrypt_at_time)", () => {
-  it("retired: the row without a ttl (the signature of decryptAtTime requires one)", () => {
-    expect(vecteurs.fernet.ttl.filter((c) => c.ttl === null).map((c) => c.nom)).toEqual(["ttl_absent"]);
-  });
-
   for (const cas of vecteurs.fernet.ttl) {
-    if (cas.ttl === null) continue;
     const ttl = BigInt(cas.ttl);
     it(cas.nom, () => {
       const obtenu = essai(() =>
@@ -164,21 +146,7 @@ describe("chemin de la clé à côté de la base", () => {
   }
 });
 
-/** Écarts voulus : jamais de clé dérivée d'un non-texte. */
-const REFUS_TS = new Set([
-  "env_vide_config_entier",
-  "config_vrai",
-  "config_liste",
-  "config_dict",
-  "config_flottant",
-]);
-
-describe("key source: environment, config.json, key file (vectors of _load_or_create_key), read-only lookup", () => {
-  it("chaque écart voulu désigne un vecteur existant", () => {
-    const noms = new Set(vecteurs.source_cle.map((c) => c.nom));
-    for (const nom of REFUS_TS) expect(noms.has(nom)).toBe(true);
-  });
-
+describe("key source: environment, config.json, key file, read-only lookup (recorded vectors)", () => {
   for (const cas of vecteurs.source_cle) {
     it(cas.nom, () => {
       const fichierCle = join(dossierTemporaire(), "base", ".encryption_key");
@@ -194,7 +162,7 @@ describe("key source: environment, config.json, key file (vectors of _load_or_cr
         ...(cas.config === "$absent" ? {} : { cleConfig: keyFromConfig(cas.config) }),
         fichierCle,
       };
-      expectReadKey(source, REFUS_TS.has(cas.nom) || cas.genere ? null : (cas.cle ?? null));
+      expectReadKey(source, cas.cle);
       expect(existsSync(fichierCle) ? readFileSync(fichierCle) : null).toEqual(avant);
     });
   }

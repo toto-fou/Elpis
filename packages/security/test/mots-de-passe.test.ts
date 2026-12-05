@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/mots-de-passe.test.ts — PBKDF2 (format versionné, format historique du Python), empreintes, compare_digest ; file de hachage. */
+/** packages/security/test/mots-de-passe.test.ts — PBKDF2 (versioned format, legacy format), digests, compare_digest ; file de hachage. */
 import { pbkdf2Sync } from "node:crypto";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -33,26 +33,17 @@ afterEach(() => {
   shutdownPasswordPool();
 });
 
-describe("vecteurs Python de _hash_password (format historique : 150 000 itérations, empreinte seule)", () => {
-  it("nouveaux hachages à 600 000 itérations (écart voulu au Python d'avant)", () => {
+describe("recorded legacy digests (150 000 iterations, digest alone)", () => {
+  it("new hashes use 600 000 iterations", () => {
     expect(PASSWORD_ITERATIONS).toBe(600_000);
   });
 
-  it("retired: the salt written with white space (bytes.fromhex read it; `.hex()` never writes it)", () => {
-    expect(
-      vecteurs.mots_de_passe.filter((c) => /\s/u.test(c.sel) && c.sortie !== undefined).map((c) => c.sel),
-    ).toEqual([" 00 11\t22\n"]);
-  });
-
   for (const [i, cas] of vecteurs.mots_de_passe.entries()) {
-    if (/\s/u.test(cas.sel) && cas.sortie !== undefined) continue;
     it(`${i} salt ${JSON.stringify(cas.sel)}: legacy digest still verified, to rehash; refusals kept`, async () => {
       if (cas.sortie === undefined) {
-        // Changed: a salt that is not hexadecimal makes hashing a RangeError and the check a refusal (false), never an exception.
-        const saltRefused = hexBytes(cas.sel) === null;
-        expect(await essaiAsync(() => hashPassword(cas.mot_de_passe, cas.sel))).toEqual(
-          saltRefused ? { erreur: "RangeError" } : attendu(cas),
-        );
+        // A salt that is not hexadecimal makes hashing a RangeError and the check a refusal (false), never an exception.
+        expect(hexBytes(cas.sel)).toBeNull();
+        expect(await essaiAsync(() => hashPassword(cas.mot_de_passe, cas.sel))).toEqual(attendu(cas));
         expect(await essaiAsync(() => verifyPassword(cas.mot_de_passe, cas.sel, "00"))).toEqual({
           sortie: false,
         });
@@ -124,20 +115,10 @@ describe("verifyPassword (le calcul de verify_user)", () => {
   });
 });
 
-describe("stored hex, compare_digest and tokens.digest", () => {
-  /** Retired: white space that bytes.fromhex skipped; salts and digests are written by `.hex()`, which never writes it. */
-  const WHITE_SPACE_RETIRED = (text: string): boolean => /[ \t\n\v\f\r]/u.test(text);
-  it("retired rows: 8, each holding white space", () => {
-    expect(vecteurs.hex.filter((c) => WHITE_SPACE_RETIRED(c.entree) && c.sortie !== undefined)).toHaveLength(
-      8,
-    );
-  });
-
+describe("stored hex, compare_digest and token digests", () => {
   for (const cas of vecteurs.hex) {
     it(`hex ${JSON.stringify(cas.entree)}`, () => {
-      const read = hexBytes(cas.entree);
-      if (WHITE_SPACE_RETIRED(cas.entree)) expect(read).toBeNull();
-      else expect(read?.toString("hex") ?? null).toBe(cas.sortie ?? null);
+      expect(hexBytes(cas.entree)?.toString("hex") ?? null).toBe(cas.sortie ?? null);
     });
   }
 
@@ -166,10 +147,7 @@ describe("secrets.token_hex / token_urlsafe", () => {
 });
 
 describe("file de hachage (passwd.py)", () => {
-  // Retired: Unicode digits and an underscore between digits; the variable is read as plain ASCII digits and anything else gives the default of one.
-  for (const cas of vecteurs.pwhash_threads.filter(
-    (c) => c.entree !== "\u0661\u0662" && c.entree !== "1_0",
-  )) {
+  for (const cas of vecteurs.pwhash_threads) {
     it(`APP_PWHASH_THREADS=${JSON.stringify(cas.entree)} → ${cas.sortie} (pool libuv large)`, () => {
       const env = {
         UV_THREADPOOL_SIZE: "64",

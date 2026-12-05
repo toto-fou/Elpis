@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/audit.test.ts — journal de sécurité : lignes v1 signées et numérotées (appels des vecteurs Python), jamais d'exception. */
+/** packages/security/test/audit.test.ts — journal de sécurité : lignes v1 signées et numérotées (recorded calls), jamais d'exception. */
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import {
@@ -129,7 +129,7 @@ const CHAMPS_V1 = [
   "details",
 ];
 
-describe("écriture v1 (appels des vecteurs Python : mêmes événements, nouveau format)", () => {
+describe("v1 writing (recorded calls: same events, new format)", () => {
   it.each(V.ecritures.map((e) => [`${e.service} ${e.cle ? "avec" : "sans"} clé`, e] as const))(
     "%s",
     (_n, e) => {

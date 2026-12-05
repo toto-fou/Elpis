@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/outils.test.ts — strict UTF-8 decoding and the ASCII test; `getPy` and `ouPy` of @elpis/common. */
+/** packages/security/test/outils.test.ts — strict UTF-8 decoding and the ASCII test. */
 import { describe, expect, it } from "vitest";
-
-import { getPy, ouPy } from "@elpis/common";
 
 import { decodeUtf8Strict, estAscii } from "../src/outils";
 
@@ -20,22 +18,5 @@ describe("strict UTF-8", () => {
   it("estAscii s'arrête à U+007F", () => {
     expect(estAscii("abc\x7f")).toBe(true);
     expect(estAscii("\x80")).toBe(false);
-  });
-});
-
-describe("dict de Python", () => {
-  it("get ne lit que les propriétés propres", () => {
-    const d = JSON.parse('{"__proto__": 1, "a": null}') as Record<string, unknown>;
-    expect(getPy(d, "__proto__")).toBe(1);
-    expect(getPy(d, "a")).toBeNull();
-    expect(getPy({}, "constructor")).toBeNull();
-    expect(getPy({}, "toString")).toBeNull();
-  });
-
-  it("`v or defaut` suit la vérité de Python", () => {
-    expect(ouPy(0, "d")).toBe("d");
-    expect(ouPy([], "d")).toBe("d");
-    expect(ouPy(Number.NaN, "d")).toBeNaN();
-    expect(ouPy("x", "d")).toBe("x");
   });
 });

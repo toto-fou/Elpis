@@ -51,10 +51,10 @@ describe("a switch written in another form than a boolean, 0, 1 or a boolean wor
     key: string,
     question: (s: Parameters<typeof httpsActif>[0]) => unknown,
   ): string {
-    const chemin = join(dossier, "config.json");
-    writeFileSync(chemin, JSON.stringify(file));
+    const configPath = join(dossier, "config.json");
+    writeFileSync(configPath, JSON.stringify(file));
     warns.length = 0;
-    const answer = question({ env: { APP_CONFIG_PATH: chemin } });
+    const answer = question({ env: { APP_CONFIG_PATH: configPath } });
     const named = warns.filter((w) => w.includes(`config.json › ${key}`));
     if (named.some((w) => w.includes("maybe"))) return "value written in the warning";
     return `${String(answer)}${named.length ? " traced" : ""}`;

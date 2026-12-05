@@ -32,7 +32,7 @@ export interface DiffConfig {
   more?: number;
 }
 
-/** Text a value is measured and fingerprinted by: sorted keys and spaced separators, the text every entry of the log was computed from. */
+/** Text a value is measured and fingerprinted by: sorted keys and spaced separators, so a fingerprint compares with those of the stored entries. */
 const fingerprintText = (v: unknown): string => suffixSignatureJson(v);
 const octets = (v: unknown): number => Buffer.byteLength(JSON.stringify(v), "utf8");
 

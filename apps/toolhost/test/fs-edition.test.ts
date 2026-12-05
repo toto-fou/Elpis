@@ -233,14 +233,14 @@ describe("edits count the lines of a file ended by \\r\\n, \\r or \\n", () => {
   });
 
   it("a whitespace-tolerant str_replace finds its block in a file whose lines end with \\r alone", async () => {
-    const texte = "def f():\r    return 1\r\rx = 2\r";
-    expect(blocsSouples(texte, "def f():  \n    return 1\n")).toEqual([[0, 22, "", ""]]);
+    const text = "def f():\r    return 1\r\rx = 2\r";
+    expect(blocsSouples(text, "def f():  \n    return 1\n")).toEqual([[0, 22, "", ""]]);
     const edit = one({
       action: "str_replace",
       old_str: "def f():  \n    return 1\n",
       new_str: "def g():\n    return 2\n",
     });
-    expect(await appliquerEdition(texte, edit, fil)).toEqual([
+    expect(await appliquerEdition(text, edit, fil)).toEqual([
       "def g():\n    return 2\n\rx = 2\r",
       {
         action: "str_replace",

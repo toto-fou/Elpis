@@ -24,6 +24,7 @@ import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
 import {
   fixedText,
   decoderUtf8,
+  estAlnumPy,
   HttpError,
   journalDe,
   messageErreurOs,
@@ -73,11 +74,11 @@ function plafonds(): { membre: number; total: number } {
   };
 }
 
-/** `_safe_username` : nom du compte réduit aux alphanumériques Unicode, `-` et `_` (≠ safe_sandbox_name). */
+/** `_safe_username`: the account name reduced to letters and digits of Unicode 15.1 (the folder of existing snapshots does not move), `-` and `_` (≠ safe_sandbox_name). */
 export function nomDossierInstantanes(brut: string, uid: number): string {
   return (
     Array.from(brut)
-      .filter((c) => /[\p{L}\p{N}_-]/u.test(c))
+      .filter((c) => estAlnumPy(c) || c === "-" || c === "_")
       .join("") || `user_${uid}`
   );
 }

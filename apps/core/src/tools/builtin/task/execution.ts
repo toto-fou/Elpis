@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/execution.ts — le run d'un enfant, de sa boucle (file du moteur, délai dur) à son enveloppe : issue lue sur ses métriques ou son exception, navigateur privé fermé, usage du tour, état repris. */
-import { CancelledError, estErreurAnnulation, intPy, safeSlice, strPy, texteOu } from "@elpis/common";
+import { CancelledError, estErreurAnnulation, intPy, safeSlice, strPy } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -100,9 +100,9 @@ async function boucler(r: RunEnfant, signal: AbortSignal): Promise<void> {
       genre: "subagent",
       userId: o.userId ?? null,
       chatId: r.childChatId || r.childId,
-      model: texteOu(o.model, ""),
+      model: o.model || "",
       engine: currentEngine().key,
-      parentId: texteOu(o.chatId, ""),
+      parentId: o.chatId || "",
     },
     () =>
       file

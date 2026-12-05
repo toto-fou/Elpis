@@ -10,6 +10,7 @@ import {
   estErreurAnnulation,
   bestEffort,
   parseStoredJson,
+  stringifyExactInts,
   trimEndChars,
 } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -412,9 +413,9 @@ function contexteTls(autorites: readonly string[]): tls.SecureContext {
 /** The escape `JSON.stringify` writes for a lone surrogate (a well-formed pair is written as is), after an even run of backslashes. */
 const LONE_SURROGATE_ESCAPE = /(?<!\\)(?:\\\\)*\\ud[89a-f][0-9a-f]{2}/u;
 
-/** Request body: compact JSON in UTF-8 (a non-finite number is written `null`); a lone surrogate is refused, as UTF-8 cannot carry it. */
+/** Request body: compact JSON in UTF-8 (a non-finite number is written `null`, a long integer with its digits); a lone surrogate is refused, as UTF-8 cannot carry it. */
 export function corpsJsonSortant(valeur: unknown): Buffer {
-  const texte = JSON.stringify(valeur);
+  const texte = stringifyExactInts(valeur);
   if (LONE_SURROGATE_ESCAPE.test(texte))
     throw new ErreurEncodage("'utf-8' codec can't encode character: surrogates not allowed");
   return Buffer.from(texte, "utf-8");

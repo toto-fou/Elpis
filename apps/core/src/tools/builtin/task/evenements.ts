@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/evenements.ts — événements d'un enfant : relevé de ses appels, texte, messages du parent, consommation rapportée par le moteur, étapes vers l'interface (finale comprise). */
-import { estErreurAnnulation, safeSlice, warnThrottled } from "@elpis/common";
+import { estErreurAnnulation, safeSlice, stringifyExactInts, warnThrottled } from "@elpis/common";
 import { masquerSecretsTexte, neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -21,7 +21,7 @@ const log = journal("outils.taches-agents");
 export function preview(args: unknown, maxlen = 120): string {
   let s: string;
   try {
-    s = typeof args === "string" ? args : ((JSON.stringify(args) as string | undefined) ?? String(args));
+    s = typeof args === "string" ? args : ((stringifyExactInts(args) as string | undefined) ?? String(args));
   } catch {
     s = String(args);
   }

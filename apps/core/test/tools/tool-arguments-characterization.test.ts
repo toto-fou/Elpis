@@ -95,14 +95,14 @@ const notObject = (got: string): { args: string; error: string } => ({
 });
 
 describe("argument text of a native tool call", () => {
-  // Changed: arguments are read by JSON.parse: `5.0` is the number 5, a long integer the nearest double, NaN and Infinity no JSON.
-  it("decoded by JSON.parse: a float written with a point is a number, a long integer the nearest double", async () => {
+  // Changed: arguments are read by JSON.parse: `5.0` is the number 5, NaN and Infinity no JSON; (F4.2b) a long integer is a bigint with its digits (it was the nearest double).
+  it("decoded by JSON.parse: a float written with a point is a number, a long integer a bigint", async () => {
     const table: readonly (readonly [string, unknown])[] = [
       ['{"n": 5}', decoded('{"n":5}')],
       ['{"n": 5.0}', decoded('{"n":5}')],
       ['{"n": 5.5}', decoded('{"n":5.5}')],
       ['{"n": -0.0}', decoded('{"n":0}')],
-      ['{"n": 12345678901234567890}', decoded('{"n":12345678901234567000}')],
+      ['{"n": 12345678901234567890}', decoded('{"n":"12345678901234567890n"}')],
       ['{"n": NaN}', invalidJson("not valid JSON")],
       ['{"n": Infinity}', invalidJson("not valid JSON")],
       ['{"a": "\\ud800"}', decoded('{"a":"\\ud800"}')],

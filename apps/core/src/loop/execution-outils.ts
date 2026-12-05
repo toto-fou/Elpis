@@ -7,6 +7,7 @@ import {
   estErreurAnnulation,
   warnThrottled,
   safeSlice,
+  stringifyExactInts,
 } from "@elpis/common";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -191,10 +192,10 @@ export const NON_DEMARRE = JSON.stringify({
   message: "interrupted before starting: the tool was NOT run and nothing changed; run it again if needed",
 });
 
-/** A tool's result as the text the model reads: text as returned, any other value as its JSON (a value JSON cannot write throws). */
+/** A tool's result as the text the model reads: text as returned, any other value as its JSON (a long integer as its digits; a value JSON cannot write throws). */
 function resultText(r: unknown): string {
   if (typeof r === "string") return r;
-  const texte: string | undefined = JSON.stringify(r);
+  const texte: string | undefined = stringifyExactInts(r);
   if (texte === undefined) throw new TypeError("tool result is not JSON");
   return texte;
 }
@@ -349,7 +350,7 @@ export async function executeToolBatch(
       );
       const ecrire = (): void => {
         logMetric("tool_call", 1, { tool: nom, user: o.username, status: statut });
-        const argsTxt = JSON.stringify(p.final_args);
+        const argsTxt = stringifyExactInts(p.final_args);
         o.recordMetric(o.username, o.chatId, nom, etat, duree, {
           errorShort: etat !== "success" ? safeSlice(r, 0, 500) : null,
           callId: p.call_id,

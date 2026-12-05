@@ -150,6 +150,17 @@ describe("sérialiseur du résumeur", () => {
     }
   });
 
+  it("object arguments (older histories): an integer beyond 2^53 is counted with its digits", () => {
+    const appel = { name: "write_file", arguments: { path: "a.txt", n: 12345678901234567890n } };
+    const conversation = [
+      { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: appel }] },
+      { role: "tool", tool_call_id: "c1", content: '{"ok": true}' },
+    ];
+    expect(S.extractArtifactLedger(conversation).map((e) => [e.path, e.sizeChars, e.ok])).toEqual([
+      ["a.txt", '{"path":"a.txt","n":12345678901234567890}'.length, true],
+    ]);
+  });
+
   it("registre relu : premier bloc fermé retenu, bloc non fermé ignoré, ouvrants en nombre en temps linéaire", () => {
     const bloc = "[ARTIFACTS v=1]\n- a.py edit (3 chars) ok\nautre\n[/ARTIFACTS]";
     expect(S.parseLedgerLines(`avant\n${bloc}\n${bloc.replace("a.py", "b.py")}`)).toEqual([

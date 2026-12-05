@@ -9,6 +9,7 @@ import {
   estDict,
   estErreurAnnulation,
   safeSlice,
+  stringifyExactInts,
   warnThrottled,
   trimEndChars,
 } from "@elpis/common";
@@ -397,7 +398,7 @@ async function repli500(
               tool_calls: appels.map(([nom, args], i) => ({
                 id: `call_${i}`,
                 type: "function",
-                function: { name: nom, arguments: JSON.stringify(args) },
+                function: { name: nom, arguments: stringifyExactInts(args) },
               })),
             },
           },

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
-import { estDict, parseStoredJson, warnThrottled, trimEndChars } from "@elpis/common";
+import {
+  estDict,
+  parseJsonLongInts,
+  parseStoredJson,
+  stringifyExactInts,
+  warnThrottled,
+  trimEndChars,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -111,9 +118,9 @@ function imageUrl(imageUrlField: unknown): string {
   return typeof url === "string" ? url : "";
 }
 
-/** JSON text of a value; `undefined` is written `null`. */
+/** JSON text of a value; `undefined` is written `null`, a long integer with its digits. */
 function jsonText(v: unknown): string {
-  return JSON.stringify(v === undefined ? null : v);
+  return stringifyExactInts(v === undefined ? null : v);
 }
 
 /** An id as written when it is one (text or a whole number), else "". */
@@ -121,15 +128,15 @@ function idOrEmpty(v: unknown): unknown {
   return idText(v) === null ? "" : v;
 }
 
-/** Arguments of a call: JSON text decoded (blank text is no argument, text that is not JSON is kept under `_raw`), any other value as written. */
+/** Arguments of a call: JSON text decoded, an integer beyond 2^53 kept with its digits (blank text is no argument; text that is not JSON, or holds an integer that cannot be read exactly, is kept under `_raw`), any other value as written. */
 function callArgumentsOf(fn: Readonly<Dict> | null): unknown {
   const args = fn?.["arguments"];
   if (typeof args !== "string") return args;
   if (!args.trim()) return {};
   try {
-    return JSON.parse(args) as unknown;
+    return parseJsonLongInts(args);
   } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
+    if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
     return { _raw: args };
   }
 }

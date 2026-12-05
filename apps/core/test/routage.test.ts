@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routage.test.ts — apps main et admin composées contre les vraies apps Python (vecteurs http_routage.py) ; D5 : les lignes à 307 ou 405 (barre finale, autre méthode) sont retirées, la réponse native est un 404. */
+/** apps/core/test/routage.test.ts — apps main et admin composées, réponses rejouées sur des vecteurs figés (une barre finale ou une autre méthode donnent un 404). */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { connect } from "node:net";
 import type { AddressInfo } from "node:net";
@@ -36,47 +36,7 @@ const V = JSON.parse(
   readFileSync(new URL("./vecteurs/http_routage.json", import.meta.url), "utf8"),
 ) as Record<ModeApp, Mesure[]>;
 
-/** Écarts admis (processus:identifiant), avec la réponse du core. */
-const STATIQUE_BARRE = {
-  raison:
-    "fichier statique suivi d'une barre : StaticFiles le sert (os.path.normpath), @fastify/send non (statiques, hors routeur)",
-  statut: 404,
-  json: { detail: "Not Found" },
-};
-const ABSOLUE_SANS_CHEMIN = {
-  raison: "cible en forme absolue sans chemin (`GET http://t`) : 400 d'uvicorn (httptools), 404 du core",
-  statut: 404,
-  json: { detail: "Not Found" },
-};
-const SAUT_DE_LIGNE_FINAL = {
-  raison:
-    "`$` des regex de Starlette accepte un saut de ligne final (`/api/health%0A` = 200) ; pas le routeur de Fastify",
-  statut: 404,
-  json: { detail: "Not Found" },
-};
-const GARDE_AVANT_404 = {
-  raison:
-    "a /api/llm/models/ path no route serves: the native router no longer narrows the wildcard before the session guard, an unauthenticated caller meets the guard (401); signed in, the route answers its 404",
-  statut: 401,
-  json: { detail: "not logged in" },
-};
-const ECARTS: Readonly<Record<string, { raison: string } & Reponse>> = {
-  "main:llm-modeles-barre": GARDE_AVANT_404,
-  "main:llm-charger-get": GARDE_AVANT_404,
-  "main:llm-modele-get": GARDE_AVANT_404,
-  "main:llm-props-barre": GARDE_AVANT_404,
-  "main:statique-fichier-barre": STATIQUE_BARRE,
-  "admin:statique-fichier-barre": STATIQUE_BARRE,
-  "main:cible-absolue-sans-chemin": ABSOLUE_SANS_CHEMIN,
-  "admin:cible-absolue-sans-chemin": ABSOLUE_SANS_CHEMIN,
-  "main:sante-saut-de-ligne": SAUT_DE_LIGNE_FINAL,
-  "admin:sante-saut-de-ligne": SAUT_DE_LIGNE_FINAL,
-};
-
-/** D5 (decisions-4.8): Starlette's 307 (trailing-slash alias) and 405 (+ Allow) have no native form; the vector rows are retired, the route answers the 404 JSON. */
-const RETIRE_D5 = new Set([307, 405]);
-
-/** Ligne de requête envoyée octet pour octet ; mêmes champs relevés que le générateur Python. */
+/** Ligne de requête envoyée octet pour octet . */
 function requeteBrute(port: number, m: Mesure): Promise<Reponse> {
   return new Promise((resoudre, rejeter) => {
     const socket = connect(port, "127.0.0.1");
@@ -152,38 +112,15 @@ afterAll(async () => {
   rmSync(dossier, { recursive: true, force: true });
 });
 
-describe("routage comme Starlette : apps main et admin contre les vraies apps Python", () => {
-  it.each(["main", "admin"] as const)(
-    "%s : statut, Location, Allow et corps identiques, sauf écarts admis",
-    async (mode) => {
-      const ecarts: unknown[] = [];
-      const vus = new Set<string>();
-      let retirees = 0;
-      const { port } = apps[mode] as { port: number };
-      for (const m of V[mode]) {
-        const { id, methode: _m, cible: _c, entetes: _e, ...python } = m;
-        const obtenu = await requeteBrute(port, m);
-        const cle = `${mode}:${id}`;
-        const admis = ECARTS[cle];
-        let attendu: Reponse = python;
-        if (admis) {
-          vus.add(cle);
-          const { raison: _r, ...reponse } = admis;
-          expect(python, `${cle} : l'écart admis existe encore`).not.toEqual(reponse);
-          attendu = reponse;
-        } else if (RETIRE_D5.has(python.statut)) {
-          retirees++;
-          attendu = m.methode === "HEAD" ? { statut: 404 } : { statut: 404, json: { detail: "Not Found" } };
-        }
-        if (!isDeepStrictEqual(obtenu, attendu)) ecarts.push({ cle, attendu, obtenu });
-      }
-      expect(ecarts).toEqual([]);
-      expect(retirees).toBeGreaterThan(0);
-      expect([...vus].sort()).toEqual(
-        Object.keys(ECARTS)
-          .filter((c) => c.startsWith(`${mode}:`))
-          .sort(),
-      );
-    },
-  );
+describe("routage : apps main et admin", () => {
+  it.each(["main", "admin"] as const)("%s : statut, Location, Allow et corps", async (mode) => {
+    const { port } = apps[mode] as { port: number };
+    const ecarts: unknown[] = [];
+    for (const m of V[mode]) {
+      const { id, methode: _m, cible: _c, entetes: _e, ...attendu } = m;
+      const obtenu = await requeteBrute(port, m);
+      if (!isDeepStrictEqual(obtenu, attendu)) ecarts.push({ id, attendu, obtenu });
+    }
+    expect(ecarts).toEqual([]);
+  });
 });

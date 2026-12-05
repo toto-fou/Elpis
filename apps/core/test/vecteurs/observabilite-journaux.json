@@ -1,19 +1,11 @@
 {
-  "source": "migration-kit/vecteurs/observabilite_journaux.py",
   "entrees": {
     "evenements": [
-      [
-        "INFO",
-        "app",
-        "simple",
-        "app",
-        null,
-        true
-      ],
+      ["INFO", "app", "simple", "app", null, true],
       [
         "WARNING",
         "security",
-        "\u00e9\u4e2d\ud83d\ude00 \"q\" \\ \n\t",
+        "é中😀 \"q\" \\ \n\t",
         "x.y",
         {},
         true
@@ -26,13 +18,9 @@
         {
           "n": 1,
           "f": 2.5,
-          "e": 1.0,
-          "s": "\u00e9",
-          "l": [
-            1,
-            null,
-            true
-          ],
+          "e": 1,
+          "s": "é",
+          "l": [1, null, true],
           "d": {
             "k": "v"
           }
@@ -42,7 +30,7 @@
       [
         "DEBUG",
         "http",
-        "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00fin",
+        "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀fin",
         "http",
         {
           "vide": "",
@@ -57,7 +45,7 @@
         "",
         {
           "grand": 100000000000000000000,
-          "neg": -0.0
+          "neg": 0
         },
         true
       ]
@@ -85,11 +73,8 @@
         "xxxxxxxxxx",
         true,
         {
-          "a": [
-            1,
-            2
-          ],
-          "b": "\u00fc"
+          "a": [1, 2],
+          "b": "ü"
         }
       ]
     ],
@@ -311,46 +296,20 @@
       ]
     ],
     "lectures": [
+      [500, null, null, null, null],
+      [2, null, null, null, null],
+      [0, null, null, null, null],
       [
         500,
-        null,
-        null,
-        null,
-        null
-      ],
-      [
-        2,
-        null,
-        null,
-        null,
-        null
-      ],
-      [
-        0,
-        null,
+        ["MAIN"],
         null,
         null,
         null
       ],
       [
         500,
-        [
-          "MAIN"
-        ],
-        null,
-        null,
-        null
-      ],
-      [
-        500,
-        [
-          "admin",
-          "main"
-        ],
-        [
-          "warning",
-          "error"
-        ],
+        ["admin", "main"],
+        ["warning", "error"],
         null,
         null
       ],
@@ -358,21 +317,14 @@
         500,
         null,
         null,
-        [
-          "HTTP"
-        ],
-        1800000003.0
+        ["HTTP"],
+        1800000003
       ],
       [
         500,
         null,
-        [
-          "debug"
-        ],
-        [
-          "http",
-          "app"
-        ],
+        ["debug"],
+        ["http", "app"],
         null
       ],
       [
@@ -386,122 +338,122 @@
   },
   "sorties": {
     "evenements": [
-      "{\"ts\": 1800000000.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"app\", \"message\": \"simple\", \"logger\": \"app\", \"pid\": 4242}",
-      "{\"ts\": 1800000000.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"security\", \"message\": \"\u00e9\u4e2d\ud83d\ude00 \\\"q\\\" \\\\ \\n\\t\", \"logger\": \"x.y\", \"pid\": 4242}",
-      "{\"ts\": 1800000000.5, \"service\": \"main\", \"level\": \"ERROR\", \"category\": 3, \"message\": \"a?b\", \"logger\": \"app\", \"pid\": 4242, \"live\": false, \"extras\": {\"n\": 1, \"f\": 2.5, \"e\": 1.0, \"s\": \"\u00e9\", \"l\": [1, null, true], \"d\": {\"k\": \"v\"}}}",
-      "{\"ts\": 1800000000.75, \"service\": \"main\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"vide\": \"\", \"nul\": null}}",
-      "{\"ts\": 1800000001.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": null, \"message\": \"\", \"logger\": \"\", \"pid\": 4242, \"extras\": {\"grand\": 100000000000000000000, \"neg\": -0.0}}",
+      "{\"ts\": 1800000000, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"app\", \"message\": \"simple\", \"logger\": \"app\", \"pid\": 4242}",
+      "{\"ts\": 1800000000.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"security\", \"message\": \"é中😀 \\\"q\\\" \\\\ \\n\\t\", \"logger\": \"x.y\", \"pid\": 4242}",
+      "{\"ts\": 1800000000.5, \"service\": \"main\", \"level\": \"ERROR\", \"category\": 3, \"message\": \"a\\ud800b\", \"logger\": \"app\", \"pid\": 4242, \"live\": false, \"extras\": {\"n\": 1, \"f\": 2.5, \"e\": 1, \"s\": \"é\", \"l\": [1, null, true], \"d\": {\"k\": \"v\"}}}",
+      "{\"ts\": 1800000000.75, \"service\": \"main\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"vide\": \"\", \"nul\": null}}",
+      "{\"ts\": 1800000001, \"service\": \"main\", \"level\": \"INFO\", \"category\": null, \"message\": \"\", \"logger\": \"\", \"pid\": 4242, \"extras\": {\"grand\": 100000000000000000000, \"neg\": 0}}",
       "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"admin\", \"message\": \"User 12 deleted\", \"logger\": \"app\", \"pid\": 4242, \"extras\": {\"user_id\": 42}}",
       "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"login\", \"logger\": \"app\", \"pid\": 4242, \"live\": false}",
-      "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"system\", \"message\": \"xxxxxxxxxx\", \"logger\": \"app\", \"pid\": 4242, \"extras\": {\"a\": [1, 2], \"b\": \"\u00fc\"}}"
+      "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"system\", \"message\": \"xxxxxxxxxx\", \"logger\": \"app\", \"pid\": 4242, \"extras\": {\"a\": [1, 2], \"b\": \"ü\"}}"
     ],
     "requetes": [
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok \u2192 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok → 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok \u2192 200 (0ms) uid=12 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": 12, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok → 200 (0ms) uid=12 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": 12, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok \u2192 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok → 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok \u2192 200 (0ms) uid=7 ip=10.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": 7, \"ip\": \"10.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok → 200 (0ms) uid=7 ip=10.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": 7, \"ip\": \"10.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok \u2192 200 (0ms) uid=- ip=10.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"10.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok → 200 (0ms) uid=- ip=10.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"10.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok \u2192 200 (0ms) uid=- ip=203.0.113.9\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"203.0.113.9\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok → 200 (0ms) uid=- ip=203.0.113.9\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"203.0.113.9\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok \u2192 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"GET /api/ok → 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/ok\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"POST /api/login-lite \u2192 200 (0ms) uid=7 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"POST\", \"path\": \"/api/login-lite\", \"status\": 200, \"duration_ms\": 0, \"user_id\": 7, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"POST /api/login-lite → 200 (0ms) uid=7 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"POST\", \"path\": \"/api/login-lite\", \"status\": 200, \"duration_ms\": 0, \"user_id\": 7, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"POST /api/logout-lite \u2192 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"POST\", \"path\": \"/api/logout-lite\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"POST /api/logout-lite → 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"POST\", \"path\": \"/api/logout-lite\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"GET /api/me-lite \u2192 200 (0ms) uid=5 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/me-lite\", \"status\": 200, \"duration_ms\": 0, \"user_id\": 5, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"GET /api/me-lite → 200 (0ms) uid=5 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/me-lite\", \"status\": 200, \"duration_ms\": 0, \"user_id\": 5, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 500,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"http\", \"message\": \"GET /api/boom \u2192 500 (0ms) uid=- ip=127.0.0.1 err=RuntimeError('boom')\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/boom\", \"status\": 500, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"http\", \"message\": \"GET /api/boom → 500 (0ms) uid=- ip=127.0.0.1 err=RuntimeError(\\\"boom\\\")\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/boom\", \"status\": 500, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 500,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"http\", \"message\": \"GET /api/vide \u2192 500 (0ms) uid=3 ip=127.0.0.1 err=ValueError()\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/vide\", \"status\": 500, \"duration_ms\": 0, \"user_id\": 3, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"http\", \"message\": \"GET /api/vide → 500 (0ms) uid=3 ip=127.0.0.1 err=ValueError()\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/vide\", \"status\": 500, \"duration_ms\": 0, \"user_id\": 3, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 403,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/interdit \u2192 403 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/interdit\", \"status\": 403, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/interdit → 403 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/interdit\", \"status\": 403, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"DEBUG\", \"category\": \"admin\", \"message\": \"GET /api/admin/stats \u2192 404 (0ms) uid=1 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/admin/stats\", \"status\": 404, \"duration_ms\": 0, \"user_id\": 1, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"DEBUG\", \"category\": \"admin\", \"message\": \"GET /api/admin/stats → 404 (0ms) uid=1 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/admin/stats\", \"status\": 404, \"duration_ms\": 0, \"user_id\": 1, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"DEBUG\", \"category\": \"admin\", \"message\": \"GET /api/admin/inconnu \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/admin/inconnu\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"DEBUG\", \"category\": \"admin\", \"message\": \"GET /api/admin/inconnu → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/admin/inconnu\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/llm/models \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/llm/models\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/llm/models → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/llm/models\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/a b\u00e9 \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/a b\u00e9\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/a bé → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/a bé\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/\ufffd/x \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/\ufffd/x\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/�/x → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/�/x\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
@@ -531,49 +483,49 @@
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/healthz \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/healthz\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"main\", \"level\": \"WARNING\", \"category\": \"http\", \"message\": \"GET /api/healthz → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/healthz\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /api/llm/models \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/llm/models\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /api/llm/models → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/llm/models\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /api/chat/x \u2192 404 (0ms) uid=2 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/chat/x\", \"status\": 404, \"duration_ms\": 0, \"user_id\": 2, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /api/chat/x → 404 (0ms) uid=2 ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/chat/x\", \"status\": 404, \"duration_ms\": 0, \"user_id\": 2, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 200,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"INFO\", \"category\": \"admin\", \"message\": \"GET /api/admin/stats \u2192 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/admin/stats\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"INFO\", \"category\": \"admin\", \"message\": \"GET /api/admin/stats → 200 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/admin/stats\", \"status\": 200, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /api/prompts \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/prompts\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /api/prompts → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/prompts\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /api/promptsX \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/promptsX\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /api/promptsX → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/api/promptsX\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /ws/terminal \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/ws/terminal\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"DEBUG\", \"category\": \"http\", \"message\": \"GET /ws/terminal → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"live\": false, \"extras\": {\"method\": \"GET\", \"path\": \"/ws/terminal\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       },
       {
         "statut": 404,
         "lignes": [
-          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"WARNING\", \"category\": \"admin\", \"message\": \"GET /api/admin/inconnu \u2192 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/admin/inconnu\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}"
+          "{\"ts\": 1800000001.25, \"service\": \"admin\", \"level\": \"WARNING\", \"category\": \"admin\", \"message\": \"GET /api/admin/inconnu → 404 (0ms) uid=- ip=127.0.0.1\", \"logger\": \"http\", \"pid\": 4242, \"extras\": {\"method\": \"GET\", \"path\": \"/api/admin/inconnu\", \"status\": 404, \"duration_ms\": 0, \"user_id\": null, \"ip\": \"127.0.0.1\"}}\n"
         ]
       }
     ],
@@ -582,14 +534,256 @@
       "tourne": "{\"ts\": 1800000000.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"n0\", \"logger\": \"app\", \"pid\": 4242}\n{\"ts\": 1800000001.0, \"service\": \"admin\", \"level\": \"WARNING\", \"category\": \"app\", \"message\": \"n1\", \"logger\": \"app\", \"pid\": 4242}\n{\"ts\": 1800000002.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"http\", \"message\": \"n2\", \"logger\": \"app\", \"pid\": 4242}\n{\"ts\": 1800000003.0, \"service\": \"Admin\", \"level\": \"DEBUG\", \"category\": \"HTTP\", \"message\": \"n3\", \"logger\": \"app\", \"pid\": 4242}\n{\"ts\": 1800000004.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"n4\", \"logger\": \"app\", \"pid\": 4242}\n{\"ts\": 1800000005.0, \"service\": \"admin\", \"level\": \"debug\", \"category\": \"app\", \"message\": \"n5\", \"logger\": \"app\", \"pid\": 4242}\npas du json\n\n{\"ts\": 1800000006.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"dernier\", \"logger\": \"app\", \"pid\": 4242}\n"
     },
     "lectures": [
-      "[{\"ts\": 1800000000.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"n0\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000001.0, \"service\": \"admin\", \"level\": \"WARNING\", \"category\": \"app\", \"message\": \"n1\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000002.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"http\", \"message\": \"n2\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000003.0, \"service\": \"Admin\", \"level\": \"DEBUG\", \"category\": \"HTTP\", \"message\": \"n3\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000004.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"n4\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000005.0, \"service\": \"admin\", \"level\": \"debug\", \"category\": \"app\", \"message\": \"n5\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000006.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"dernier\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000010.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"system\", \"message\": \"courant\", \"logger\": \"app\", \"pid\": 4242}]",
-      "[{\"ts\": 1800000006.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"dernier\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000010.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"system\", \"message\": \"courant\", \"logger\": \"app\", \"pid\": 4242}]",
-      "[{\"ts\": 1800000010.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"system\", \"message\": \"courant\", \"logger\": \"app\", \"pid\": 4242}]",
-      "[{\"ts\": 1800000000.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"n0\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000002.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"http\", \"message\": \"n2\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000004.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"auth\", \"message\": \"n4\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000006.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"dernier\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000010.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"system\", \"message\": \"courant\", \"logger\": \"app\", \"pid\": 4242}]",
-      "[{\"ts\": 1800000001.0, \"service\": \"admin\", \"level\": \"WARNING\", \"category\": \"app\", \"message\": \"n1\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000002.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"http\", \"message\": \"n2\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000010.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"system\", \"message\": \"courant\", \"logger\": \"app\", \"pid\": 4242}]",
-      "[{\"ts\": 1800000003.0, \"service\": \"Admin\", \"level\": \"DEBUG\", \"category\": \"HTTP\", \"message\": \"n3\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000006.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"dernier\", \"logger\": \"app\", \"pid\": 4242}]",
-      "[{\"ts\": 1800000003.0, \"service\": \"Admin\", \"level\": \"DEBUG\", \"category\": \"HTTP\", \"message\": \"n3\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000005.0, \"service\": \"admin\", \"level\": \"debug\", \"category\": \"app\", \"message\": \"n5\", \"logger\": \"app\", \"pid\": 4242}]",
-      "[{\"ts\": 1800000005.0, \"service\": \"admin\", \"level\": \"debug\", \"category\": \"app\", \"message\": \"n5\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000006.0, \"service\": \"main\", \"level\": \"INFO\", \"category\": \"http\", \"message\": \"dernier\", \"logger\": \"app\", \"pid\": 4242}, {\"ts\": 1800000010.0, \"service\": \"main\", \"level\": \"ERROR\", \"category\": \"system\", \"message\": \"courant\", \"logger\": \"app\", \"pid\": 4242}]"
+      [
+        {
+          "ts": 1800000000,
+          "service": "main",
+          "level": "INFO",
+          "category": "http",
+          "message": "n0",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000001,
+          "service": "admin",
+          "level": "WARNING",
+          "category": "app",
+          "message": "n1",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000002,
+          "service": "main",
+          "level": "ERROR",
+          "category": "http",
+          "message": "n2",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000003,
+          "service": "Admin",
+          "level": "DEBUG",
+          "category": "HTTP",
+          "message": "n3",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000004,
+          "service": "main",
+          "level": "INFO",
+          "category": "auth",
+          "message": "n4",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000005,
+          "service": "admin",
+          "level": "debug",
+          "category": "app",
+          "message": "n5",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000006,
+          "service": "main",
+          "level": "INFO",
+          "category": "http",
+          "message": "dernier",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000010,
+          "service": "main",
+          "level": "ERROR",
+          "category": "system",
+          "message": "courant",
+          "logger": "app",
+          "pid": 4242
+        }
+      ],
+      [
+        {
+          "ts": 1800000006,
+          "service": "main",
+          "level": "INFO",
+          "category": "http",
+          "message": "dernier",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000010,
+          "service": "main",
+          "level": "ERROR",
+          "category": "system",
+          "message": "courant",
+          "logger": "app",
+          "pid": 4242
+        }
+      ],
+      [
+        {
+          "ts": 1800000010,
+          "service": "main",
+          "level": "ERROR",
+          "category": "system",
+          "message": "courant",
+          "logger": "app",
+          "pid": 4242
+        }
+      ],
+      [
+        {
+          "ts": 1800000000,
+          "service": "main",
+          "level": "INFO",
+          "category": "http",
+          "message": "n0",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000002,
+          "service": "main",
+          "level": "ERROR",
+          "category": "http",
+          "message": "n2",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000004,
+          "service": "main",
+          "level": "INFO",
+          "category": "auth",
+          "message": "n4",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000006,
+          "service": "main",
+          "level": "INFO",
+          "category": "http",
+          "message": "dernier",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000010,
+          "service": "main",
+          "level": "ERROR",
+          "category": "system",
+          "message": "courant",
+          "logger": "app",
+          "pid": 4242
+        }
+      ],
+      [
+        {
+          "ts": 1800000001,
+          "service": "admin",
+          "level": "WARNING",
+          "category": "app",
+          "message": "n1",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000002,
+          "service": "main",
+          "level": "ERROR",
+          "category": "http",
+          "message": "n2",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000010,
+          "service": "main",
+          "level": "ERROR",
+          "category": "system",
+          "message": "courant",
+          "logger": "app",
+          "pid": 4242
+        }
+      ],
+      [
+        {
+          "ts": 1800000003,
+          "service": "Admin",
+          "level": "DEBUG",
+          "category": "HTTP",
+          "message": "n3",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000006,
+          "service": "main",
+          "level": "INFO",
+          "category": "http",
+          "message": "dernier",
+          "logger": "app",
+          "pid": 4242
+        }
+      ],
+      [
+        {
+          "ts": 1800000003,
+          "service": "Admin",
+          "level": "DEBUG",
+          "category": "HTTP",
+          "message": "n3",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000005,
+          "service": "admin",
+          "level": "debug",
+          "category": "app",
+          "message": "n5",
+          "logger": "app",
+          "pid": 4242
+        }
+      ],
+      [
+        {
+          "ts": 1800000005,
+          "service": "admin",
+          "level": "debug",
+          "category": "app",
+          "message": "n5",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000006,
+          "service": "main",
+          "level": "INFO",
+          "category": "http",
+          "message": "dernier",
+          "logger": "app",
+          "pid": 4242
+        },
+        {
+          "ts": 1800000010,
+          "service": "main",
+          "level": "ERROR",
+          "category": "system",
+          "message": "courant",
+          "logger": "app",
+          "pid": 4242
+        }
+      ]
     ]
   }
 }

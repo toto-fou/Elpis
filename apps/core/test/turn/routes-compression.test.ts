@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/routes-compression.test.ts — compression manuelle : état du bouton et refus contre la vraie app FastAPI (vecteurs, SQLite et PostgreSQL) ; compaction persistée (état en tête, jalon en queue) et conflit avec un tour concurrent. */
+/** apps/core/test/turn/routes-compression.test.ts — compression manuelle : état du bouton et refus sur des vecteurs figés (SQLite et PostgreSQL) ; compaction persistée (état en tête, jalon en queue) et conflit avec un tour concurrent. */
 import "../moteur-environnement";
 
 import { readFileSync } from "node:fs";
 
 import { mergeUserSettings } from "@elpis/auth";
-import { pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -31,7 +30,7 @@ interface Chat {
   verrou?: string;
   elagage?: boolean;
 }
-const V = pyJsonLoads(
+const V = JSON.parse(
   readFileSync(new URL("../vecteurs/chat-compression.json", import.meta.url), "utf-8"),
 ) as {
   entrees: {
@@ -45,10 +44,6 @@ const V = pyJsonLoads(
   };
 };
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
-// Écart voulu au Python (H-03) : la sortie élaguée du chat « outils » devient un condensé, plus long que le marqueur fixe.
-const ECARTS_H03: Record<number, [string, string]> = {
-  5: ['"tokens_estimate":276', '"tokens_estimate":282'],
-};
 const RESUME = "## Contexte\n- tâche en cours\n## Fait\n- fichiers lus\n## Suite\n- écrire le rapport";
 
 describe.each(MOTEURS)("compression manuelle (%s)", (moteur) => {
@@ -98,7 +93,7 @@ describe.each(MOTEURS)("compression manuelle (%s)", (moteur) => {
     }
   }
 
-  it("réponses identiques au routeur Python (statut, corps à l'octet près, en-têtes)", async () => {
+  it("réponses : statut, corps, en-têtes", async () => {
     await poserChats();
     for (const [i, [uid, method, url, corps]] of V.entrees.requetes.entries()) {
       const r = await app.inject({
@@ -107,15 +102,15 @@ describe.each(MOTEURS)("compression manuelle (%s)", (moteur) => {
         headers: { "x-uid": String(uid), ...(corps === null ? {} : { "content-type": "application/json" }) },
         ...(corps === null ? {} : { payload: corps }),
       });
-      const attendu = V.sorties.reponses[i]!;
-      const ecart = ECARTS_H03[i];
-      if (ecart) expect(attendu.corps, `${i} : l'écart H-03 existe encore`).toContain(ecart[0]);
-      const corpsAttendu = ecart ? attendu.corps.replace(ecart[0], ecart[1]) : attendu.corps;
-      expect([r.statusCode, r.body], `${method} ${url}`).toEqual([attendu.statut, corpsAttendu]);
-      expect(String(r.headers["content-type"]).replace("; charset=utf-8", "")).toBe(
-        attendu.entetes["content-type"],
-      );
-      expect(r.headers["cache-control"] ?? null).toBe(attendu.entetes["cache-control"]);
+      const obtenu = {
+        statut: r.statusCode,
+        corps: r.body,
+        entetes: {
+          "content-type": String(r.headers["content-type"]).replace("; charset=utf-8", ""),
+          "cache-control": r.headers["cache-control"] ?? null,
+        },
+      };
+      expect(obtenu, `${method} ${url}`).toEqual(V.sorties.reponses[i]);
     }
   });
 

@@ -14,12 +14,10 @@ import {
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
-import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { verrousChat, viderEtatPourTests } from "../../src/turn/etat";
-import { nativeJsonSpelling } from "../vecteurs-moteur";
 import {
   currentRun,
   isEnded,
@@ -47,7 +45,6 @@ interface Obtenu {
   courant: string | null;
   fichiers: string[] | null;
 }
-// Read as native JSON, as the journal reader reads its lines.
 const V = JSON.parse(readFileSync(new URL("../vecteurs/tour-journal.json", import.meta.url), "utf-8")) as {
   debut: Dict;
   journaux: Cas[];
@@ -81,49 +78,32 @@ afterEach(() => {
 
 const lire = (p: string): string | null => (existsSync(p) ? readFileSync(p, "utf-8") : null);
 
-/** Retired: events of the merge vector that give `iter` as 1.0 or true and `n` as text, by index; the loop writes integers, as Python read these. */
-const WRITER_FORMS: Readonly<Record<number, Dict>> = { 6: { iter: 1 }, 7: { iter: 1 }, 14: { n: 2 } };
-const writerForm = (ev: unknown, k: number): unknown =>
-  Object.hasOwn(WRITER_FORMS, k) && estDict(ev) ? { ...ev, ...WRITER_FORMS[k] } : ev;
-
-/** Journal lines spelled as JSON.stringify writes them: the journal writes compact JSON, Python wrote json.dumps spacing. */
-function nativeLines(contenu: unknown): unknown {
-  return typeof contenu === "string" ? contenu.split("\n").map(nativeJsonSpelling) : contenu;
-}
-
-describe("écriture du journal (vecteurs Python)", () => {
-  // Retired: the cap of this vector counts code points of astral text; the journal cap counts bytes now.
-  it.each(V.journaux.map((c, i) => [c.nom, i] as const).filter(([nom]) => nom !== "plafond_points_de_code"))(
-    "%s",
-    async (_nom, i) => {
-      const cas = V.journaux[i]!;
-      const attendu = V.journaux_obtenus[i]!;
-      reglerJournalPourTests({ maxBytes: attendu.plafond ? () => attendu.plafond! : null });
-      const j = new RunJournal(1, `chat${i}`, cas.run_id, cas.meta ?? {});
-      for (const nom of cas.prealables ?? []) {
-        mkdirSync(j.dir, { recursive: true, mode: 0o700 });
-        writeFileSync(join(j.dir, nom), "ancien\n");
-      }
-      const ouvert = await j.open({ ...V.debut });
-      for (const [k, op] of cas.ops.entries()) {
-        if ("ajout" in op) j.append(cas.nom === "fusion" ? writerForm(op.ajout, k) : op.ajout);
-        else await j.flush();
-      }
-      if ("statut" in cas) await j.close(cas.statut as string);
+describe("écriture du journal (vecteurs)", () => {
+  it.each(V.journaux.map((c, i) => [c.nom, i] as const))("%s", async (_nom, i) => {
+    const cas = V.journaux[i]!;
+    const attendu = V.journaux_obtenus[i]!;
+    reglerJournalPourTests({ maxBytes: attendu.plafond ? () => attendu.plafond! : null });
+    const j = new RunJournal(1, `chat${i}`, cas.run_id, cas.meta ?? {});
+    for (const nom of cas.prealables ?? []) {
+      mkdirSync(j.dir, { recursive: true, mode: 0o700 });
+      writeFileSync(join(j.dir, nom), "ancien\n");
+    }
+    const ouvert = await j.open({ ...V.debut });
+    for (const op of cas.ops) {
+      if ("ajout" in op) j.append(op.ajout);
       else await j.flush();
-      expect({
-        ouvert,
-        plafond: attendu.plafond,
-        contenu: j.runId ? nativeLines(lire(j.path)) : null,
-        courant: nativeJsonSpelling(lire(join(j.dir, "current.json"))),
-        fichiers: existsSync(j.dir) ? readdirSync(j.dir).sort() : null,
-      }).toEqual({
-        ...attendu,
-        contenu: nativeLines(attendu.contenu),
-        courant: nativeJsonSpelling(attendu.courant),
-      });
-    },
-  );
+    }
+    if ("statut" in cas) await j.close(cas.statut as string);
+    else await j.flush();
+    const obtenu = {
+      ouvert,
+      plafond: attendu.plafond,
+      contenu: j.runId ? lire(j.path) : null,
+      courant: lire(join(j.dir, "current.json")),
+      fichiers: existsSync(j.dir) ? readdirSync(j.dir).sort() : null,
+    };
+    expect(obtenu).toEqual(attendu);
+  });
 
   it("l'objet de l'émetteur n'est jamais modifié par la fusion", async () => {
     const j = new RunJournal(1, "c", "r1");
@@ -172,7 +152,7 @@ describe("écriture du journal (vecteurs Python)", () => {
   });
 });
 
-describe("relecture, identifiants, dossiers (vecteurs Python)", () => {
+describe("relecture, identifiants, dossiers (vecteurs)", () => {
   it("lignes entières, CR/LF/CRLF, lignes vides ou invalides écartées, ligne plus longue qu'un bloc", () => {
     for (const [i, c] of V.lectures.entries()) {
       const p = join(dossier, `lecture${i}.jsonl`);
@@ -183,10 +163,7 @@ describe("relecture, identifiants, dossiers (vecteurs Python)", () => {
   });
 
   it("identifiant de run : lettres et chiffres Unicode, 32 au plus, `str(x or '')`", () => {
-    /** Recorded ids that are not text: they pin Python's str() spelling (`1.5`, `True`, `['a']`), by index. */
-    const retired = new Set([12, 20, 23]);
-    const kept = (_v: unknown, i: number): boolean => !retired.has(i);
-    expect(V.identifiants.filter(kept).map(safeRunId)).toEqual(V.identifiants_surs.filter(kept));
+    expect(V.identifiants.map(safeRunId)).toEqual(V.identifiants_surs);
     expect([1.5, true, ["a"]].map(safeRunId)).toEqual(["", "", ""]);
   });
 

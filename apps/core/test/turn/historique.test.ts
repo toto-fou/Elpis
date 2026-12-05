@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/historique.test.ts — fonctions pures du tour contre les vecteurs Python : payload client, greffe, expansion vers le modèle, messages persistés (complet, partiel, « Continuer »), admission, drain coalescé, champs « image ». */
+/** apps/core/test/turn/historique.test.ts — fonctions pures du tour sur des vecteurs figés : payload client, greffe, expansion vers le modèle, messages persistés (complet, partiel, « Continuer »), admission, drain coalescé, champs « image ». */
 import { readFileSync } from "node:fs";
 
 import { estDict } from "@elpis/common";
@@ -49,42 +49,9 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/tour-historique.json", im
 const E = V.entrees as Record<string, Dict[] & unknown[]>;
 const S = V.sorties;
 
-/** Recorded text rows whose content is not text: they pin Python's `str()` spelling (`5`, `{'a': 1}`), by index. */
-const RETIRED_TEXT_ROWS: Readonly<Record<number, string>> = {
-  3: "a number as content: Python's str() spelling; a content is text or parts",
-  4: "an object as content: Python's str() spelling; a content is text or parts",
-};
-/** Cells of the first recorded payload that pin Python truthiness of a flag (`1`, `"oui"`); the interface sends `true`. */
-const RETIRED_FLAG_CELLS = ["tool_history_delta", "thinkingTruncated"] as const;
-
-/** Retired: an image height `512.0` and a seed `3.0` were floats for Python (dropped); read natively they are the integers the interface sends, kept. */
-function withWholeFloats(m: Dict, j: number): Dict {
-  const images = m["generated_images"];
-  if (j === 2 && Array.isArray(images) && estDict(images[0]))
-    return { ...m, generated_images: [{ ...images[0], height: 512 }, ...images.slice(1)] };
-  const request = m["image_request"];
-  if (j === 4 && estDict(request)) return { ...m, image_request: { ...request, seed: 3 } };
-  return m;
-}
-
 describe("payload client et greffe d'un tour stoppé", () => {
   it("normalisation : rôles et contenus valides, copies aux champs bornés (fichiers, jalons, pied, images)", () => {
-    const expected = (S["normalises"] as [Dict[], Dict[]][]).map(([filtered, persisted], i) => [
-      filtered,
-      persisted.map((m, j) =>
-        i === 0 && j === 2
-          ? withWholeFloats(
-              Object.fromEntries(
-                Object.entries(m).filter(([k]) => !(RETIRED_FLAG_CELLS as readonly string[]).includes(k)),
-              ),
-              j,
-            )
-          : i === 0
-            ? withWholeFloats(m, j)
-            : m,
-      ),
-    ]);
-    expect(E["payloads"]!.map((p) => normalizeClientMessages(p))).toStrictEqual(expected);
+    expect(E["payloads"]!.map((p) => normalizeClientMessages(p))).toStrictEqual(S["normalises"]);
   });
 
   it("greffe : même position, même question, même texte ou marqueur ; sinon rien", () => {
@@ -219,16 +186,11 @@ describe("expansion vers le modèle", () => {
   });
 
   it("consigne de reprise : raisonnement seul (casse Unicode de re.IGNORECASE) ou réponse entamée", () => {
-    // Retired row 1: a think tag spelled with U+0130 (İ) matched under Python's IGNORECASE; JavaScript's case-insensitive matching does not fold it to i.
-    const keptRow = (_: unknown, i: number): boolean => i !== 1;
-    expect((E["reprises"] as unknown[]).filter(keptRow).map(resumeInstruction)).toStrictEqual(
-      (S["reprises"] as unknown[]).filter(keptRow),
-    );
+    expect((E["reprises"] as unknown[]).map(resumeInstruction)).toStrictEqual(S["reprises"]);
   });
 
   it("texte d'un message, dernière question, questions récentes", () => {
-    const rows = (E["textes"] as unknown[]).filter((_t, i) => !Object.hasOwn(RETIRED_TEXT_ROWS, i));
-    const obtenu = rows.map((t) => [
+    const obtenu = (E["textes"] as unknown[]).map((t) => [
       msgText(t),
       lastUserText([{ role: "user", content: t }]),
       recentUserText(
@@ -240,7 +202,7 @@ describe("expansion vers le modèle", () => {
         3,
       ),
     ]);
-    expect(obtenu).toStrictEqual(S["textes"]!.filter((_t, i) => !Object.hasOwn(RETIRED_TEXT_ROWS, i)));
+    expect(obtenu).toStrictEqual(S["textes"]);
   });
 });
 

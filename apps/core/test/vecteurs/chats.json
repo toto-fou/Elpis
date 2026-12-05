@@ -1,36 +1,18 @@
 {
-  "source": "migration-kit/vecteurs/core_chats.py",
   "comptes": [
-    [
-      "admin",
-      1
-    ],
-    [
-      "bob",
-      0
-    ],
-    [
-      "carol",
-      0
-    ],
-    [
-      "dave",
-      0
-    ]
+    ["admin", 1],
+    ["bob", 0],
+    ["carol", 0],
+    ["dave", 0]
   ],
   "groupes": [
     [
       "g1",
-      [
-        "bob",
-        "carol"
-      ]
+      ["bob", "carol"]
     ],
     [
       "g2",
-      [
-        "dave"
-      ]
+      ["dave"]
     ]
   ],
   "graphiques": {
@@ -40,18 +22,8 @@
     }
   },
   "etapes": [
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/new",
-      null
-    ],
+    ["bob", "GET", "/api/saved/chats", null],
+    ["bob", "POST", "/api/saved/chats/new", null],
     [
       "bob",
       "POST",
@@ -68,36 +40,16 @@
         "plan_mode": "oui"
       }
     ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/new",
-      "<<{>>"
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/{c1}",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/inconnu",
-      null
-    ],
+    ["bob", "POST", "/api/saved/chats/new", "<<{>>"],
+    ["bob", "GET", "/api/saved/chats", null],
+    ["bob", "GET", "/api/saved/chats/{c1}", null],
+    ["bob", "GET", "/api/saved/chats/inconnu", null],
     [
       "bob",
       "PATCH",
       "/api/saved/chats/{c0}",
       {
-        "title": "  Un titre bien plus long que soixante caract\u00e8res, avec un \u00e9moji \ud83d\ude00 \u00e0 la fin !  "
+        "title": "  Un titre bien plus long que soixante caractères, avec un émoji 😀 à la fin !  "
       }
     ],
     [
@@ -120,16 +72,9 @@
       "bob",
       "PATCH",
       "/api/saved/chats/{c0}",
-      [
-        1
-      ]
+      [1]
     ],
-    [
-      "bob",
-      "PATCH",
-      "/api/saved/chats/{c0}",
-      "<<{\"title\": >>"
-    ],
+    ["bob", "PATCH", "/api/saved/chats/{c0}", "<<{\"title\": >>"],
     [
       "bob",
       "PUT",
@@ -140,7 +85,7 @@
           "-edit_file",
           " ",
           "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-          "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+          "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
         ]
       }
     ],
@@ -157,10 +102,7 @@
       "PUT",
       "/api/saved/chats/{c0}/tools",
       {
-        "tools": [
-          "fs",
-          1
-        ]
+        "tools": ["fs", 1]
       }
     ],
     [
@@ -201,12 +143,7 @@
       "/api/saved/chats/{c0}/save-messages",
       "<<{\"title\": \"\", \"messages\": [{\"role\": \"user\", \"content\": \"Bonjour, le monde\"}, {\"role\": \"assistant\", \"content\": \"Voici le graphique :\\n!abcdef123456\\net !0123456789ab et !ABCDEF123456x\", \"thinking\": \"je pense\", \"metrics\": {\"thinking\": \"long\", \"tps\": 2.0, \"n\": 18446744073709551616, \"9\": 1, \"a\": 2}}]}>>"
     ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/{c0}",
-      null
-    ],
+    ["bob", "GET", "/api/saved/chats/{c0}", null],
     [
       "bob",
       "PUT",
@@ -245,12 +182,7 @@
         ]
       }
     ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/{c0}",
-      null
-    ],
+    ["bob", "GET", "/api/saved/chats/{c0}", null],
     [
       "bob",
       "PUT",
@@ -287,15 +219,10 @@
       "/api/saved/chats/{c1}/save-messages",
       {
         "messages": "abc",
-        "title": "Titre pos\u00e9"
+        "title": "Titre posé"
       }
     ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/{c1}",
-      null
-    ],
+    ["bob", "GET", "/api/saved/chats/{c1}", null],
     [
       "bob",
       "PUT",
@@ -304,7 +231,7 @@
         "messages": [
           {
             "role": "system",
-            "content": "[COMPRESSION_META v=1 round=2 covered_turns=3]\n[COMPRESSED_SUMMARY_V1]\n<summary>r\u00e9sum\u00e9 des trois premiers tours</summary>\n[/COMPRESSED_SUMMARY_V1]"
+            "content": "[COMPRESSION_META v=1 round=2 covered_turns=3]\n[COMPRESSED_SUMMARY_V1]\n<summary>résumé des trois premiers tours</summary>\n[/COMPRESSED_SUMMARY_V1]"
           },
           {
             "role": "user",
@@ -326,12 +253,7 @@
         ]
       }
     ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/{c1}",
-      null
-    ],
+    ["bob", "GET", "/api/saved/chats/{c1}", null],
     [
       "bob",
       "PUT",
@@ -340,82 +262,23 @@
         "messages": 5
       }
     ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/search?q=TITRE",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/search?q=monde&deep=1",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/search?q=mo&deep=1",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/search?q=",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/search",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats/search?q=x&archived=abc",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/{c1}/archive",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats?archived=1",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/{c1}/unarchive",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/inconnu/archive",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/inconnu/unarchive",
-      null
-    ],
+    ["bob", "GET", "/api/saved/chats/search?q=TITRE", null],
+    ["bob", "GET", "/api/saved/chats/search?q=monde&deep=1", null],
+    ["bob", "GET", "/api/saved/chats/search?q=mo&deep=1", null],
+    ["bob", "GET", "/api/saved/chats/search?q=", null],
+    ["bob", "GET", "/api/saved/chats/search", null],
+    ["bob", "GET", "/api/saved/chats/search?q=x&archived=abc", null],
+    ["bob", "POST", "/api/saved/chats/{c1}/archive", null],
+    ["bob", "GET", "/api/saved/chats?archived=1", null],
+    ["bob", "POST", "/api/saved/chats/{c1}/unarchive", null],
+    ["bob", "POST", "/api/saved/chats/inconnu/archive", null],
+    ["bob", "POST", "/api/saved/chats/inconnu/unarchive", null],
     [
       "bob",
       "POST",
       "/api/saved/chats/archive-batch",
       {
-        "ids": [
-          "{c0}",
-          "nope",
-          5
-        ]
+        "ids": ["{c0}", "nope", 5]
       }
     ],
     [
@@ -426,46 +289,17 @@
         "ids": "{c0}"
       }
     ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats?archived=1",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/new",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/new",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/new",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats",
-      null
-    ],
+    ["bob", "GET", "/api/saved/chats?archived=1", null],
+    ["bob", "POST", "/api/saved/chats/new", null],
+    ["bob", "POST", "/api/saved/chats/new", null],
+    ["bob", "POST", "/api/saved/chats/new", null],
+    ["bob", "GET", "/api/saved/chats", null],
     [
       "bob",
       "POST",
       "/api/saved/chats/delete-batch",
       {
-        "ids": [
-          "{c2}",
-          "x",
-          null
-        ]
+        "ids": ["{c2}", "x", null]
       }
     ],
     [
@@ -476,36 +310,16 @@
         "ids": 3
       }
     ],
-    [
-      "bob",
-      "DELETE",
-      "/api/saved/chats/{c3}",
-      null
-    ],
-    [
-      "bob",
-      "DELETE",
-      "/api/saved/chats/{c3}",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/saved/chats/clear-all",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/saved/chats",
-      null
-    ],
+    ["bob", "DELETE", "/api/saved/chats/{c3}", null],
+    ["bob", "DELETE", "/api/saved/chats/{c3}", null],
+    ["bob", "POST", "/api/saved/chats/clear-all", null],
+    ["bob", "GET", "/api/saved/chats", null],
     [
       "bob",
       "POST",
       "/api/prompts",
       {
-        "content": "  Un long prompt de plus de trente caract\u00e8res ici  "
+        "content": "  Un long prompt de plus de trente caractères ici  "
       }
     ],
     [
@@ -533,21 +347,14 @@
         "content": 5
       }
     ],
-    [
-      "bob",
-      "GET",
-      "/api/prompts",
-      null
-    ],
+    ["bob", "GET", "/api/prompts", null],
     [
       "bob",
       "POST",
       "/api/prompts/share",
       {
         "prompt_id": 1,
-        "user_ids": [
-          3
-        ]
+        "user_ids": [3]
       }
     ],
     [
@@ -556,14 +363,7 @@
       "/api/prompts/share",
       {
         "prompt_id": 1,
-        "user_ids": [
-          4,
-          3,
-          9,
-          8,
-          7,
-          6
-        ]
+        "user_ids": [4, 3, 9, 8, 7, 6]
       }
     ],
     [
@@ -590,9 +390,7 @@
       "/api/prompts/share",
       {
         "prompt_id": 1,
-        "user_ids": [
-          "x"
-        ]
+        "user_ids": ["x"]
       }
     ],
     [
@@ -601,11 +399,7 @@
       "/api/prompts/share",
       {
         "prompt_id": 1,
-        "user_ids": [
-          "3",
-          3.7,
-          true
-        ]
+        "user_ids": ["3", 3.7, true]
       }
     ],
     [
@@ -1125,9 +919,7 @@
       "/api/prompts/share",
       {
         "prompt_id": 1,
-        "user_ids": [
-          2
-        ]
+        "user_ids": [2]
       }
     ],
     [
@@ -1144,10 +936,7 @@
       "/api/prompts/share",
       {
         "prompt_id": 3,
-        "user_ids": [
-          99,
-          2
-        ]
+        "user_ids": [99, 2]
       }
     ],
     [
@@ -1156,97 +945,35 @@
       "/api/prompts/share",
       {
         "prompt_id": 3,
-        "user_ids": [
-          2,
-          3,
-          1
-        ]
+        "user_ids": [2, 3, 1]
       }
     ],
-    [
-      "carol",
-      "GET",
-      "/api/inbox/count",
-      null
-    ],
-    [
-      "carol",
-      "GET",
-      "/api/prompts/shared",
-      null
-    ],
-    [
-      "carol",
-      "DELETE",
-      "/api/prompts/shared/abc",
-      null
-    ],
-    [
-      "carol",
-      "DELETE",
-      "/api/prompts/shared/1",
-      null
-    ],
-    [
-      "carol",
-      "DELETE",
-      "/api/prompts/shared/1",
-      null
-    ],
+    ["carol", "GET", "/api/inbox/count", null],
+    ["carol", "GET", "/api/prompts/shared", null],
+    ["carol", "DELETE", "/api/prompts/shared/abc", null],
+    ["carol", "DELETE", "/api/prompts/shared/1", null],
+    ["carol", "DELETE", "/api/prompts/shared/1", null],
     [
       "carol",
       "POST",
       "/api/prompts/shared/delete-batch",
       {
-        "ids": [
-          99,
-          "4"
-        ]
+        "ids": [99, "4"]
       }
     ],
-    [
-      "carol",
-      "DELETE",
-      "/api/prompts/shared/all",
-      null
-    ],
-    [
-      "carol",
-      "GET",
-      "/api/inbox/count",
-      null
-    ],
-    [
-      "bob",
-      "DELETE",
-      "/api/prompts/2",
-      null
-    ],
-    [
-      "bob",
-      "DELETE",
-      "/api/prompts/2",
-      null
-    ],
-    [
-      "bob",
-      "DELETE",
-      "/api/prompts/abc",
-      null
-    ],
-    [
-      "bob",
-      "GET",
-      "/api/prompt-templates",
-      null
-    ],
+    ["carol", "DELETE", "/api/prompts/shared/all", null],
+    ["carol", "GET", "/api/inbox/count", null],
+    ["bob", "DELETE", "/api/prompts/2", null],
+    ["bob", "DELETE", "/api/prompts/2", null],
+    ["bob", "DELETE", "/api/prompts/abc", null],
+    ["bob", "GET", "/api/prompt-templates", null],
     [
       "bob",
       "POST",
       "/api/prompt-templates",
       {
         "name": " /Resume ",
-        "content": "R\u00e9sume : {x}",
+        "content": "Résume : {x}",
         "title": "  Mon \t titre  "
       }
     ],
@@ -1299,16 +1026,9 @@
       "bob",
       "POST",
       "/api/prompt-templates",
-      [
-        1
-      ]
+      [1]
     ],
-    [
-      "bob",
-      "POST",
-      "/api/prompt-templates",
-      "<<{>>"
-    ],
+    ["bob", "POST", "/api/prompt-templates", "<<{>>"],
     [
       "bob",
       "PUT",
@@ -1346,37 +1066,11 @@
         "content": "y"
       }
     ],
-    [
-      "bob",
-      "GET",
-      "/api/prompt-templates",
-      null
-    ],
-    [
-      "bob",
-      "DELETE",
-      "/api/prompt-templates/2",
-      null
-    ],
-    [
-      "bob",
-      "DELETE",
-      "/api/prompt-templates/2",
-      null
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/prompt-templates",
-      "<<{\"name\": 1.0, \"content\": \"x\"}>>"
-    ],
-    [
-      "bob",
-      "POST",
-      "/api/prompt-templates",
-      "<<{\"name\": \"num\", \"content\": 1.0, \"title\": 18446744073709551617}>>",
-      200
-    ],
+    ["bob", "GET", "/api/prompt-templates", null],
+    ["bob", "DELETE", "/api/prompt-templates/2", null],
+    ["bob", "DELETE", "/api/prompt-templates/2", null],
+    ["bob", "POST", "/api/prompt-templates", "<<{\"name\": 1.0, \"content\": \"x\"}>>"],
+    ["bob", "POST", "/api/prompt-templates", "<<{\"name\": \"num\", \"content\": 1.0, \"title\": 18446744073709551617}>>", 200],
     [
       "bob",
       "POST",
@@ -1384,60 +1078,25 @@
       "<<{\"name\": \"liste\", \"content\": 1e16, \"title\": [1, 2.0, {\"a\": null, \"1\": true}, -0.0]}>>",
       200
     ],
-    [
-      "dave",
-      "GET",
-      "/api/saved/chats",
-      null
-    ],
-    [
-      "dave",
-      "POST",
-      "/api/saved/chats/archive-batch",
-      "<<{\"ids\": [1.0]}>>"
-    ],
-    [
-      "dave",
-      "POST",
-      "/api/saved/chats/delete-batch",
-      "<<{\"ids\": [1e16, 18446744073709551617]}>>"
-    ],
-    [
-      "dave",
-      "GET",
-      "/api/saved/chats",
-      null
-    ],
-    [
-      "dave",
-      "GET",
-      "/api/saved/chats?archived=1",
-      null
-    ],
+    ["dave", "GET", "/api/saved/chats", null],
+    ["dave", "POST", "/api/saved/chats/archive-batch", "<<{\"ids\": [1.0]}>>"],
+    ["dave", "POST", "/api/saved/chats/delete-batch", "<<{\"ids\": [1e16, 18446744073709551617]}>>"],
+    ["dave", "GET", "/api/saved/chats", null],
+    ["dave", "GET", "/api/saved/chats?archived=1", null],
     [
       "dave",
       "PUT",
       "/api/saved/chats/1/save-messages",
       "<<{\"messages\": [{\"role\": \"user\", \"content\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"extra\": [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1.0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}]}>>"
     ],
-    [
-      "dave",
-      "GET",
-      "/api/saved/chats/1",
-      null
-    ],
+    ["dave", "GET", "/api/saved/chats/1", null],
     [
       "dave",
       "PUT",
       "/api/saved/chats/1/save-messages",
       "<<{\"messages\": [{\"role\": \"user\", \"content\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\", \"v\": NaN}]}>>"
     ],
-    [
-      "dave",
-      "GET",
-      "/api/saved/chats/1",
-      null
-    ],
+    ["dave", "GET", "/api/saved/chats/1", null],
     [
       "dave",
       "PUT",
@@ -1445,13 +1104,7 @@
       "<<{\"title\": 5, \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>",
       200
     ],
-    [
-      "dave",
-      "GET",
-      "/api/saved/chats?archived=0",
-      null,
-      200
-    ],
+    ["dave", "GET", "/api/saved/chats?archived=0", null, 200],
     [
       "dave",
       "PUT",
@@ -1459,13 +1112,7 @@
       "<<{\"title\": true, \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>",
       200
     ],
-    [
-      "dave",
-      "GET",
-      "/api/saved/chats?archived=0",
-      null,
-      200
-    ],
+    ["dave", "GET", "/api/saved/chats?archived=0", null, 200],
     [
       "dave",
       "PUT",
@@ -1473,13 +1120,7 @@
       "<<{\"title\": 1.0, \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>",
       200
     ],
-    [
-      "dave",
-      "GET",
-      "/api/saved/chats?archived=0",
-      null,
-      200
-    ],
+    ["dave", "GET", "/api/saved/chats?archived=0", null, 200],
     [
       "dave",
       "PUT",
@@ -1489,22 +1130,10 @@
     ]
   ],
   "prealables": [
-    [
-      4,
-      "1.0"
-    ],
-    [
-      4,
-      "1e+16"
-    ],
-    [
-      4,
-      "18446744073709551617"
-    ],
-    [
-      4,
-      "1"
-    ]
+    [4, "1.0"],
+    [4, "1e+16"],
+    [4, "18446744073709551617"],
+    [4, "1"]
   ],
   "operations": [
     [
@@ -1520,7 +1149,7 @@
             "thinking": "t"
           }
         ],
-        100.0
+        100
       ],
       {},
       "m1"
@@ -1532,10 +1161,10 @@
         "m1",
         "T2",
         [],
-        200.0
+        200
       ],
       {
-        "expected_updated_at": 150.0
+        "expected_updated_at": 150
       },
       "m1"
     ],
@@ -1548,15 +1177,15 @@
         [
           {
             "metrics": {
-              "thinking": "x",
-              "9": 1
+              "9": 1,
+              "thinking": "x"
             }
           }
         ],
-        200.0
+        200
       ],
       {
-        "expected_updated_at": 100.0
+        "expected_updated_at": 100
       },
       "m1"
     ],
@@ -1567,7 +1196,7 @@
         "m1",
         "x",
         [],
-        1.0
+        1
       ],
       {},
       null
@@ -1578,49 +1207,33 @@
         4,
         "m2",
         "Nouveau chat",
-        "ab",
-        300.0
+        ["a", "b"],
+        300
       ],
       {},
       "m2"
     ],
     [
       "set_title_if_default",
-      [
-        4,
-        "m1",
-        "  Autre  "
-      ],
+      [4, "m1", "  Autre  "],
       {},
       "m1"
     ],
     [
       "set_title_if_default",
-      [
-        4,
-        "m2",
-        "  Mon sujet  "
-      ],
+      [4, "m2", "  Mon sujet  "],
       {},
       "m2"
     ],
     [
       "set_title_if_default",
-      [
-        4,
-        "m2",
-        "Encore"
-      ],
+      [4, "m2", "Encore"],
       {},
       "m2"
     ],
     [
       "set_title_if_default",
-      [
-        4,
-        "m2",
-        "Nouveau chat"
-      ],
+      [4, "m2", "Nouveau chat"],
       {},
       null
     ],
@@ -1631,41 +1244,29 @@
         "m1",
         [
           {
-            "content": "  a "
+            "content": "  a ",
+            "status": "pending",
+            "priority": "medium"
           },
           {
-            "content": ""
-          },
-          "x",
-          {
-            "content": 5,
-            "status": null,
-            "priority": "tr\u00e8s-haute"
+            "content": "5",
+            "status": "pending",
+            "priority": "très-hau"
           },
           {
-            "content": {
-              "k": 1
-            }
+            "content": "{'k': 1}",
+            "status": "pending",
+            "priority": "medium"
           },
           {
-            "content": "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9"
+            "content": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+            "status": "pending",
+            "priority": "medium"
           }
         ]
       ],
       {},
       "m1"
-    ],
-    [
-      "set_chat_todos",
-      [
-        4,
-        "m1",
-        {
-          "a": 1
-        }
-      ],
-      {},
-      null
     ],
     [
       "set_chat_todos",
@@ -1679,19 +1280,13 @@
     ],
     [
       "get_chat_todos",
-      [
-        4,
-        "m1"
-      ],
+      [4, "m1"],
       {},
       null
     ],
     [
       "get_chat_todos",
-      [
-        4,
-        "inconnu"
-      ],
+      [4, "inconnu"],
       {},
       null
     ],
@@ -1700,13 +1295,7 @@
       [
         4,
         "m1",
-        [
-          "k1",
-          "k2",
-          "k1",
-          5,
-          ""
-        ]
+        ["k1", "k2", "k1", 5, ""]
       ],
       {
         "cap": 3
@@ -1718,10 +1307,7 @@
       [
         4,
         "m1",
-        [
-          "k3",
-          "k4"
-        ]
+        ["k3", "k4"]
       ],
       {
         "cap": 3
@@ -1753,18 +1339,6 @@
       "clean_ctx_usage",
       [
         {
-          "used": "200",
-          "total": 100,
-          "pct": 150
-        }
-      ],
-      {},
-      null
-    ],
-    [
-      "clean_ctx_usage",
-      [
-        {
           "used": 0,
           "total": 100
         }
@@ -1778,20 +1352,6 @@
         {
           "used": "x",
           "total": 1
-        }
-      ],
-      {},
-      null
-    ],
-    [
-      "clean_ctx_usage",
-      [
-        {
-          "used": 3.9,
-          "total": 7,
-          "pct": "42",
-          "model": "mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm",
-          "ts": 5
         }
       ],
       {},
@@ -1847,22 +1407,15 @@
     ],
     [
       "clean_ctx_usage",
-      [
-        "x"
-      ],
+      ["x"],
       {},
       null
     ],
     [
       "finalize_turn_meta",
-      [
-        4,
-        "m1"
-      ],
+      [4, "m1"],
       {
-        "pruned_keys": [
-          "p1"
-        ],
+        "pruned_keys": ["p1"],
         "tools": [
           "fs",
           "fs",
@@ -1943,10 +1496,10 @@
           "total": 10
         },
         "user_suffixes": {
+          "9": "n",
           "1:a": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
           "2:b": null,
           "3:c": "s",
-          "9": "n",
           "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": "long"
         }
       },
@@ -1954,10 +1507,7 @@
     ],
     [
       "finalize_turn_meta",
-      [
-        4,
-        "m1"
-      ],
+      [4, "m1"],
       {
         "user_suffixes": {
           "4:d": "y"
@@ -1968,10 +1518,7 @@
     ],
     [
       "finalize_turn_meta",
-      [
-        4,
-        "m1"
-      ],
+      [4, "m1"],
       {
         "user_suffixes": {
           "5:q": "v",
@@ -2025,10 +1572,7 @@
     ],
     [
       "finalize_turn_meta",
-      [
-        4,
-        "m1"
-      ],
+      [4, "m1"],
       {
         "ctx_usage": {
           "used": 0
@@ -2038,10 +1582,7 @@
     ],
     [
       "finalize_turn_meta",
-      [
-        4,
-        "inconnu"
-      ],
+      [4, "inconnu"],
       {
         "tools": []
       },
@@ -2260,38 +1801,13 @@
     ],
     [
       "clear_chat_ctx_usage",
-      [
-        4,
-        "m1"
-      ],
-      {},
-      "m1"
-    ],
-    [
-      "set_chat_plan_mode",
-      [
-        4,
-        "m1",
-        1
-      ],
+      [4, "m1"],
       {},
       "m1"
     ],
     [
       "get_chat_plan_mode",
-      [
-        4,
-        "m1"
-      ],
-      {},
-      null
-    ],
-    [
-      "get_chat_plan_mode",
-      [
-        4,
-        ""
-      ],
+      [4, ""],
       {},
       null
     ],
@@ -2299,54 +1815,30 @@
       "delete_for_chats",
       [
         4,
-        [
-          "m1",
-          "",
-          "m9"
-        ]
+        ["m1", "", "m9"]
       ],
       {},
       null
     ],
     [
       "delete_chat",
-      [
-        4,
-        "m1"
-      ],
+      [4, "m1"],
       {},
       null
     ]
   ],
   "images": [
-    [
-      "a1",
-      "m1",
-      "4/a.png",
-      "4/a_t.webp"
-    ],
-    [
-      "a2",
-      "m1",
-      "../hors.png",
-      ""
-    ],
-    [
-      "a3",
-      "m2",
-      "4/b.png",
-      ""
-    ]
+    ["a1", "m1", "4/a.png", "4/a_t.webp"],
+    ["a2", "m1", "../hors.png", ""],
+    ["a3", "m2", "4/b.png", ""]
   ],
   "refs": [
     {
       "texte": "!abcdef123456",
-      "ids": [
-        "abcdef123456"
-      ]
+      "ids": ["abcdef123456"]
     },
     {
-      "texte": "!abcdef123456\u00e9",
+      "texte": "!abcdef123456é",
       "ids": []
     },
     {
@@ -2355,9 +1847,7 @@
     },
     {
       "texte": "!abcdef123456-",
-      "ids": [
-        "abcdef123456"
-      ]
+      "ids": ["abcdef123456"]
     },
     {
       "texte": "!abcdef1234567",
@@ -2365,32 +1855,26 @@
     },
     {
       "texte": "x!ABCDEF123456.",
-      "ids": [
-        "abcdef123456"
-      ]
+      "ids": ["abcdef123456"]
     },
     {
-      "texte": "!abcdef123456\u0663",
+      "texte": "!abcdef123456٣",
       "ids": []
     },
     {
-      "texte": "!abcdef123456\u00b2",
+      "texte": "!abcdef123456²",
       "ids": []
     },
     {
       "texte": "```chart-ref\nabcdef\n```",
-      "ids": [
-        "abcdef"
-      ]
+      "ids": ["abcdef"]
     },
     {
-      "texte": "```chart-ref \u001c\n\u0085abc123 \n```",
-      "ids": [
-        "abc123"
-      ]
+      "texte": "```chart-ref \u001c\nabc123 \n```",
+      "ids": []
     },
     {
-      "texte": "```chart-ref\ufeff\nabcdef\n```",
+      "texte": "```chart-ref﻿\nabcdef\n```",
       "ids": []
     },
     {
@@ -2403,10 +1887,7 @@
     },
     {
       "texte": "deux !abcdef123456 et !ABCDEF123456 !0123456789ab",
-      "ids": [
-        "0123456789ab",
-        "abcdef123456"
-      ]
+      "ids": ["0123456789ab", "abcdef123456"]
     },
     {
       "texte": null,
@@ -2428,9 +1909,9 @@
       "graphique": "bob"
     },
     {
-      "nom": "Jos\u00e9 2",
-      "utilisateur": "Jos\u00e92",
-      "graphique": "Jos\u00e92"
+      "nom": "José 2",
+      "utilisateur": "José2",
+      "graphique": "José2"
     },
     {
       "nom": "a/../b",
@@ -2443,17 +1924,17 @@
       "graphique": ""
     },
     {
-      "nom": "\u0663\u00b2_-",
-      "utilisateur": "\u0663\u00b2_-",
-      "graphique": "\u0663\u00b2"
+      "nom": "٣²_-",
+      "utilisateur": "٣²_-",
+      "graphique": "٣²"
     },
     {
-      "nom": "e\u0301",
+      "nom": "é",
       "utilisateur": "e",
       "graphique": "e"
     },
     {
-      "nom": "\ud83d\ude00",
+      "nom": "😀",
       "utilisateur": "guest",
       "graphique": ""
     },
@@ -2469,14 +1950,7 @@
     "carol": 3,
     "dave": 4
   },
-  "crees": [
-    "000000000000000000000001",
-    "000000000000000000000002",
-    "000000000000000000000003",
-    "000000000000000000000004",
-    "000000000000000000000005",
-    "000000000000000000000006"
-  ],
+  "crees": ["{c0}", "{c1}", "{c2}", "{c3}", "{c4}", "{c5}"],
   "reponses": [
     {
       "statut": 200,
@@ -2487,34 +1961,34 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000001\"}",
+      "corps": "{\"id\":\"{c0}\"}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000002\"}",
+      "corps": "{\"id\":\"{c1}\"}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":\"plan_mode doit \u00eatre un bool\u00e9en\"}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"plan_mode\"],\"msg\":\"type invalide (booléen attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000003\"}",
+      "corps": "{\"id\":\"{c2}\"}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"000000000000000000000003\",\"title\":\"Nouveau chat\",\"updated_at\":1800000040.0,\"archived\":false},{\"id\":\"000000000000000000000002\",\"title\":\"Nouveau chat\",\"updated_at\":1800000020.0,\"archived\":false},{\"id\":\"000000000000000000000001\",\"title\":\"Nouveau chat\",\"updated_at\":1800000010.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"{c2}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000040,\"archived\":false},{\"id\":\"{c1}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000020,\"archived\":false},{\"id\":\"{c0}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000010,\"archived\":false}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000002\",\"title\":\"Nouveau chat\",\"updated_at\":1800000020.0,\"archived\":false,\"messages\":[],\"tools\":null,\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
+      "corps": "{\"id\":\"{c1}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000020,\"archived\":false,\"messages\":[],\"tools\":null,\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
       "entetes": {
         "cache-control": "no-cache, no-store, must-revalidate",
         "pragma": "no-cache",
@@ -2537,18 +2011,18 @@
       "entetes": {}
     },
     {
-      "statut": 500,
-      "corps": "Internal Server Error",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
-      "statut": 500,
-      "corps": "Internal Server Error",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON invalide : Expecting value: line 1 column 11 (char 10)\"}",
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
       "entetes": {}
     },
     {
@@ -2558,12 +2032,12 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":\"tools doit \u00eatre une liste de noms de cat\u00e9gories\"}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"tools\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":\"tools doit \u00eatre une liste de noms de cat\u00e9gories\"}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"tools\",1],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2578,7 +2052,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":\"plan_mode doit \u00eatre un bool\u00e9en\"}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"plan_mode\"],\"msg\":\"type invalide (booléen attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2593,7 +2067,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000001\",\"title\":\"Un titre bien plus long que soixante caract\u00e8res, avec un \u00e9mo\",\"updated_at\":1800000200.0,\"archived\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Bonjour, le monde\"},{\"role\":\"assistant\",\"content\":\"Voici le graphique :\\n!abcdef123456\\net !0123456789ab et !ABCDEF123456x\",\"metrics\":{\"tps\":2.0,\"n\":18446744073709551616,\"9\":1,\"a\":2},\"charts\":{\"abcdef123456\":{\"a\":1.0,\"2\":\"x\",\"1\":[1e-05,1e+16]}}}],\"tools\":[\"fs\",\"-edit_file\",\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\"],\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
+      "corps": "{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000200,\"archived\":false,\"messages\":[{\"role\":\"user\",\"content\":\"Bonjour, le monde\"},{\"role\":\"assistant\",\"content\":\"Voici le graphique :\\n!abcdef123456\\net !0123456789ab et !ABCDEF123456x\",\"metrics\":{\"9\":1,\"tps\":2,\"n\":18446744073709552000,\"a\":2},\"charts\":{\"abcdef123456\":{\"1\":[0.00001,10000000000000000],\"2\":\"x\",\"a\":1}}}],\"tools\":[\"fs\",\"-edit_file\",\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"],\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
       "entetes": {
         "cache-control": "no-cache, no-store, must-revalidate",
         "pragma": "no-cache",
@@ -2612,7 +2086,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000001\",\"title\":\"Un titre bien plus long que soixante caract\u00e8res, avec un \u00e9mo\",\"updated_at\":1800000230.0,\"archived\":false,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Bonjour, le monde !!\"},{\"type\":\"image_url\"}]},{\"role\":\"assistant\",\"content\":\"Voici le graphique :\\n!abcdef123456\\net !0123456789ab et !ABCDEF123456x\",\"charts\":{\"abcdef123456\":{\"a\":1.0,\"2\":\"x\",\"1\":[1e-05,1e+16]}}}],\"tools\":[\"fs\",\"-edit_file\",\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\"],\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
+      "corps": "{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":false,\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"Bonjour, le monde !!\"},{\"type\":\"image_url\"}]},{\"role\":\"assistant\",\"content\":\"Voici le graphique :\\n!abcdef123456\\net !0123456789ab et !ABCDEF123456x\",\"charts\":{\"abcdef123456\":{\"1\":[0.00001,10000000000000000],\"2\":\"x\",\"a\":1}}}],\"tools\":[\"fs\",\"-edit_file\",\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"],\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
       "entetes": {
         "cache-control": "no-cache, no-store, must-revalidate",
         "pragma": "no-cache",
@@ -2630,8 +2104,8 @@
       "entetes": {}
     },
     {
-      "statut": 409,
-      "corps": "{\"detail\":\"chat_id already exists for another user\"}",
+      "statut": 400,
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
       "entetes": {}
     },
     {
@@ -2641,7 +2115,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000002\",\"title\":\"Titre pos\u00e9\",\"updated_at\":1800000280.0,\"archived\":false,\"messages\":[\"a\",\"b\",\"c\"],\"tools\":null,\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
+      "corps": "{\"id\":\"{c1}\",\"title\":\"Titre posé\",\"updated_at\":1800000280,\"archived\":false,\"messages\":[\"a\",\"b\",\"c\"],\"tools\":null,\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
       "entetes": {
         "cache-control": "no-cache, no-store, must-revalidate",
         "pragma": "no-cache",
@@ -2660,7 +2134,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000002\",\"title\":\"Titre pos\u00e9\",\"updated_at\":1800000310.0,\"archived\":false,\"messages\":[{\"role\":\"system\",\"content\":\"[COMPRESSION_META v=1 round=2 covered_turns=3]\\n[COMPRESSED_SUMMARY_V1]\\n<summary>r\u00e9sum\u00e9 des trois premiers tours</summary>\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 3 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\"},{\"role\":\"user\",\"content\":\"suite et fin\"}],\"tools\":null,\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
+      "corps": "{\"id\":\"{c1}\",\"title\":\"Titre posé\",\"updated_at\":1800000310,\"archived\":false,\"messages\":[{\"role\":\"system\",\"content\":\"[COMPRESSION_META v=1 round=2 covered_turns=3]\\n[COMPRESSED_SUMMARY_V1]\\n<summary>résumé des trois premiers tours</summary>\\n[/COMPRESSED_SUMMARY_V1]\\n\\n(Compressed memory of 3 earlier turns. The facts above are the source of truth for that period. The messages that follow are the most recent, up-to-date ones.)\"},{\"role\":\"user\",\"content\":\"suite et fin\"}],\"tools\":null,\"plan_mode\":true,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
       "entetes": {
         "cache-control": "no-cache, no-store, must-revalidate",
         "pragma": "no-cache",
@@ -2668,23 +2142,23 @@
       }
     },
     {
-      "statut": 500,
-      "corps": "Internal Server Error",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"messages\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"000000000000000000000002\",\"title\":\"Titre pos\u00e9\",\"updated_at\":1800000310.0,\"archived\":false},{\"id\":\"000000000000000000000001\",\"title\":\"Un titre bien plus long que soixante caract\u00e8res, avec un \u00e9mo\",\"updated_at\":1800000230.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"{c1}\",\"title\":\"Titre posé\",\"updated_at\":1800000310,\"archived\":false},{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":false}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"000000000000000000000001\",\"title\":\"Un titre bien plus long que soixante caract\u00e8res, avec un \u00e9mo\",\"updated_at\":1800000230.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":false}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"000000000000000000000001\",\"title\":\"Un titre bien plus long que soixante caract\u00e8res, avec un \u00e9mo\",\"updated_at\":1800000230.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":false}]}",
       "entetes": {}
     },
     {
@@ -2694,12 +2168,12 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"missing\",\"loc\":[\"query\",\"q\"],\"msg\":\"Field required\",\"input\":null}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"q\"],\"msg\":\"champ requis\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"query\",\"archived\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"query\",\"archived\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2709,7 +2183,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"000000000000000000000002\",\"title\":\"Titre pos\u00e9\",\"updated_at\":1800000310.0,\"archived\":true}]}",
+      "corps": "{\"items\":[{\"id\":\"{c1}\",\"title\":\"Titre posé\",\"updated_at\":1800000310,\"archived\":true}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
@@ -2735,35 +2209,35 @@
       "entetes": {}
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"ids doit \u00eatre une liste\"}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"000000000000000000000001\",\"title\":\"Un titre bien plus long que soixante caract\u00e8res, avec un \u00e9mo\",\"updated_at\":1800000230.0,\"archived\":true}]}",
+      "corps": "{\"items\":[{\"id\":\"{c0}\",\"title\":\"Un titre bien plus long que soixante caractères, avec un émo\",\"updated_at\":1800000230,\"archived\":true}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000004\"}",
+      "corps": "{\"id\":\"{c3}\"}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000005\"}",
+      "corps": "{\"id\":\"{c4}\"}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"000000000000000000000006\"}",
+      "corps": "{\"id\":\"{c5}\"}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"000000000000000000000006\",\"title\":\"Nouveau chat\",\"updated_at\":1800000500.0,\"archived\":false},{\"id\":\"000000000000000000000005\",\"title\":\"Nouveau chat\",\"updated_at\":1800000490.0,\"archived\":false},{\"id\":\"000000000000000000000004\",\"title\":\"Nouveau chat\",\"updated_at\":1800000480.0,\"archived\":false},{\"id\":\"000000000000000000000002\",\"title\":\"Titre pos\u00e9\",\"updated_at\":1800000310.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"{c5}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000500,\"archived\":false},{\"id\":\"{c4}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000490,\"archived\":false},{\"id\":\"{c3}\",\"title\":\"Nouveau chat\",\"updated_at\":1800000480,\"archived\":false},{\"id\":\"{c1}\",\"title\":\"Titre posé\",\"updated_at\":1800000310,\"archived\":false}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
@@ -2774,8 +2248,8 @@
       "entetes": {}
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"ids doit \u00eatre une liste\"}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2816,13 +2290,13 @@
       "entetes": {}
     },
     {
-      "statut": 500,
-      "corps": "Internal Server Error",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":2,\"user_id\":2,\"title\":\"T\",\"content\":\"court\",\"created_at\":1800000590.0},{\"id\":1,\"user_id\":2,\"title\":\"Un long prompt de plus de tren...\",\"content\":\"Un long prompt de plus de trente caract\u00e8res ici\",\"created_at\":1800000580.0}]}",
+      "corps": "{\"items\":[{\"id\":2,\"user_id\":2,\"title\":\"T\",\"content\":\"court\",\"created_at\":1800000590},{\"id\":1,\"user_id\":2,\"title\":\"Un long prompt de plus de tren...\",\"content\":\"Un long prompt de plus de trente caractères ici\",\"created_at\":1800000580}]}",
       "entetes": {}
     },
     {
@@ -2832,27 +2306,27 @@
     },
     {
       "statut": 403,
-      "corps": "{\"detail\":\"Destinataire(s) hors de votre p\u00e9rim\u00e8tre : [4, 9, 8, 7, 6]\"}",
+      "corps": "{\"detail\":\"Destinataire(s) hors de votre périmètre : [4, 9, 8, 7, 6]\"}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Donn\u00e9es manquantes\"}",
+      "corps": "{\"detail\":\"Données manquantes\"}",
       "entetes": {}
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"user_ids doit \u00eatre une liste\"}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"user_ids doit contenir uniquement des entiers\"}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",0],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
-      "statut": 403,
-      "corps": "{\"detail\":\"Destinataire(s) hors de votre p\u00e9rim\u00e8tre : [1]\"}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",0],\"msg\":\"type invalide (nombre attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",1],\"msg\":\"type invalide (entier attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"user_ids\",2],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2887,12 +2361,12 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":3,\"title\":\"Prompt de l'admin\",\"content\":\"Prompt de l'admin\",\"created_at\":1800000730.0,\"from_username\":\"admin\"},{\"id\":1,\"title\":\"Un long prompt de plus de tren...\",\"content\":\"Un long prompt de plus de trente caract\u00e8res ici\",\"created_at\":1800000630.0,\"from_username\":\"bob\"}]}",
+      "corps": "{\"items\":[{\"id\":3,\"title\":\"Prompt de l'admin\",\"content\":\"Prompt de l'admin\",\"created_at\":1800000730,\"from_username\":\"admin\"},{\"id\":1,\"title\":\"Un long prompt de plus de tren...\",\"content\":\"Un long prompt de plus de trente caractères ici\",\"created_at\":1800000630,\"from_username\":\"bob\"}]}",
       "entetes": {}
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"prompt_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"prompt_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2902,12 +2376,12 @@
     },
     {
       "statut": 404,
-      "corps": "{\"detail\":\"Prompt partag\u00e9 introuvable\"}",
+      "corps": "{\"detail\":\"Prompt partagé introuvable\"}",
       "entetes": {}
     },
     {
-      "statut": 200,
-      "corps": "{\"ok\":true,\"deleted\":0}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",1],\"msg\":\"type invalide (nombre attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2932,7 +2406,7 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"prompt_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"prompt_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
@@ -2942,22 +2416,22 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"item\":{\"id\":1,\"name\":\"resume\",\"title\":\"Mon titre\",\"content\":\"R\u00e9sume : {x}\",\"created_at\":1800000860.0,\"updated_at\":1800000860.0}}",
+      "corps": "{\"ok\":true,\"item\":{\"id\":1,\"name\":\"resume\",\"title\":\"Mon titre\",\"content\":\"Résume : {x}\",\"created_at\":1800000860,\"updated_at\":1800000860}}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"item\":{\"id\":2,\"name\":\"sans-titre\",\"title\":\"sans-titre\",\"content\":\"x\",\"created_at\":1800000870.0,\"updated_at\":1800000870.0}}",
+      "corps": "{\"ok\":true,\"item\":{\"id\":2,\"name\":\"sans-titre\",\"title\":\"sans-titre\",\"content\":\"x\",\"created_at\":1800000870,\"updated_at\":1800000870}}",
       "entetes": {}
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"Un template s'appelle d\u00e9j\u00e0 \u00ab resume \u00bb.\"}",
+      "corps": "{\"detail\":\"Un template s'appelle déjà « resume ».\"}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caract\u00e8res au plus), sans espace.\"}",
+      "corps": "{\"detail\":\"Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.\"}",
       "entetes": {}
     },
     {
@@ -2967,27 +2441,27 @@
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Contenu trop long (20000 caract\u00e8res au plus).\"}",
+      "corps": "{\"detail\":\"Contenu trop long (20000 caractères au plus).\"}",
+      "entetes": {}
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON attendu.\"}",
-      "entetes": {}
-    },
-    {
-      "statut": 400,
-      "corps": "{\"detail\":\"Corps JSON attendu.\"}",
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
       "entetes": {}
     },
     {
       "statut": 409,
-      "corps": "{\"detail\":\"Un template s'appelle d\u00e9j\u00e0 \u00ab sans-titre \u00bb.\"}",
+      "corps": "{\"detail\":\"Un template s'appelle déjà « sans-titre ».\"}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"item\":{\"id\":1,\"name\":\"resume-2\",\"title\":\"T\",\"content\":\"y\",\"created_at\":1800000860.0,\"updated_at\":1800000950.0}}",
+      "corps": "{\"ok\":true,\"item\":{\"id\":1,\"name\":\"resume-2\",\"title\":\"T\",\"content\":\"y\",\"created_at\":1800000860,\"updated_at\":1800000950}}",
       "entetes": {}
     },
     {
@@ -2997,12 +2471,12 @@
     },
     {
       "statut": 422,
-      "corps": "{\"detail\":[{\"type\":\"int_parsing\",\"loc\":[\"path\",\"template_id\"],\"msg\":\"Input should be a valid integer, unable to parse string as an integer\",\"input\":\"abc\"}]}",
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"path\",\"template_id\"],\"msg\":\"type invalide (entier attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":1,\"name\":\"resume-2\",\"title\":\"T\",\"content\":\"y\",\"created_at\":1800000860.0,\"updated_at\":1800000950.0},{\"id\":2,\"name\":\"sans-titre\",\"title\":\"sans-titre\",\"content\":\"x\",\"created_at\":1800000870.0,\"updated_at\":1800000870.0}]}",
+      "corps": "{\"items\":[{\"id\":1,\"name\":\"resume-2\",\"title\":\"T\",\"content\":\"y\",\"created_at\":1800000860,\"updated_at\":1800000950},{\"id\":2,\"name\":\"sans-titre\",\"title\":\"sans-titre\",\"content\":\"x\",\"created_at\":1800000870,\"updated_at\":1800000870}]}",
       "entetes": {}
     },
     {
@@ -3016,23 +2490,23 @@
       "entetes": {}
     },
     {
-      "statut": 400,
-      "corps": "{\"detail\":\"Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caract\u00e8res au plus), sans espace.\"}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"name\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "entetes": {}
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "entetes": {}
+    },
+    {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"content\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":true,\"item\":{\"id\":3,\"name\":\"num\",\"title\":\"18446744073709551617\",\"content\":\"1.0\",\"created_at\":1800001020.0,\"updated_at\":1800001020.0}}",
-      "entetes": {}
-    },
-    {
-      "statut": 200,
-      "corps": "{\"ok\":true,\"item\":{\"id\":4,\"name\":\"liste\",\"title\":\"[1, 2.0, {'a': None, '1': True}, -0.0]\",\"content\":\"1e+16\",\"created_at\":1800001030.0,\"updated_at\":1800001030.0}}",
-      "entetes": {}
-    },
-    {
-      "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"Pr\u00e9alable 1\",\"updated_at\":1700000003.0,\"archived\":false},{\"id\":\"18446744073709551617\",\"title\":\"Pr\u00e9alable 18446744073709551617\",\"updated_at\":1700000002.0,\"archived\":false},{\"id\":\"1e+16\",\"title\":\"Pr\u00e9alable 1e+16\",\"updated_at\":1700000001.0,\"archived\":false},{\"id\":\"1.0\",\"title\":\"Pr\u00e9alable 1.0\",\"updated_at\":1700000000.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"Préalable 1\",\"updated_at\":1700000003,\"archived\":false},{\"id\":\"18446744073709551617\",\"title\":\"Préalable 18446744073709551617\",\"updated_at\":1700000002,\"archived\":false},{\"id\":\"1e+16\",\"title\":\"Préalable 1e+16\",\"updated_at\":1700000001,\"archived\":false},{\"id\":\"1.0\",\"title\":\"Préalable 1.0\",\"updated_at\":1700000000,\"archived\":false}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
@@ -3049,26 +2523,26 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"Pr\u00e9alable 1\",\"updated_at\":1700000003.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"Préalable 1\",\"updated_at\":1700000003,\"archived\":false}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"1.0\",\"title\":\"Pr\u00e9alable 1.0\",\"updated_at\":1700000000.0,\"archived\":true}]}",
+      "corps": "{\"items\":[{\"id\":\"1.0\",\"title\":\"Préalable 1.0\",\"updated_at\":1700000000,\"archived\":true}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
     },
     {
-      "statut": 200,
-      "corps": "{\"ok\":true}",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"too_big\",\"loc\":[\"body\"],\"msg\":\"hors bornes\",\"input\":null}]}",
       "entetes": {}
     },
     {
       "statut": 200,
-      "corps": "{\"id\":\"1\",\"title\":\"Pr\u00e9alable 1\",\"updated_at\":1800001090.0,\"archived\":false,\"messages\":[{\"role\":\"user\",\"content\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"extra\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1.0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}],\"tools\":null,\"plan_mode\":false,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
+      "corps": "{\"id\":\"1\",\"title\":\"Préalable 1\",\"updated_at\":1700000003,\"archived\":false,\"messages\":[],\"tools\":null,\"plan_mode\":false,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
       "entetes": {
         "cache-control": "no-cache, no-store, must-revalidate",
         "pragma": "no-cache",
@@ -3081,9 +2555,13 @@
       "entetes": {}
     },
     {
-      "statut": 500,
-      "corps": "Internal Server Error",
-      "entetes": {}
+      "statut": 200,
+      "corps": "{\"id\":\"1\",\"title\":\"Préalable 1\",\"updated_at\":1800001110,\"archived\":false,\"messages\":[{\"role\":\"user\",\"content\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\",\"v\":null}],\"tools\":null,\"plan_mode\":false,\"todos\":[],\"ctx_pruned_keys\":[],\"ctx_usage\":null,\"llm_user_suffixes\":{}}",
+      "entetes": {
+        "cache-control": "no-cache, no-store, must-revalidate",
+        "pragma": "no-cache",
+        "expires": "0"
+      }
     },
     {
       "statut": 200,
@@ -3092,7 +2570,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"5\",\"updated_at\":1800001130.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"5\",\"updated_at\":1800001130,\"archived\":false}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
@@ -3104,7 +2582,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"1\",\"updated_at\":1800001150.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"1\",\"updated_at\":1800001150,\"archived\":false}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
@@ -3116,241 +2594,331 @@
     },
     {
       "statut": 200,
-      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"1.0\",\"updated_at\":1800001170.0,\"archived\":false}]}",
+      "corps": "{\"items\":[{\"id\":\"1\",\"title\":\"1.0\",\"updated_at\":1800001170,\"archived\":false}]}",
       "entetes": {
         "cache-control": "no-cache"
       }
     },
     {
-      "statut": 500,
-      "corps": "Internal Server Error",
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
       "entetes": {}
     }
   ],
   "magasin": [
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "Titre",
         "meta_json": "{}",
-        "messages_json": "[{\"role\": \"user\", \"content\": \"a\"}]",
-        "updated_at": 100.0
+        "messages_json": "[{\"role\":\"user\",\"content\":\"a\"}]",
+        "updated_at": 100
       }
     },
     {
-      "resultat": "false",
+      "resultat": false,
       "ligne": {
         "title": "Titre",
         "meta_json": "{}",
-        "messages_json": "[{\"role\": \"user\", \"content\": \"a\"}]",
-        "updated_at": 100.0
+        "messages_json": "[{\"role\":\"user\",\"content\":\"a\"}]",
+        "updated_at": 100
       }
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
         "meta_json": "{}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "erreur": "ValueError",
+      "erreur": "ChatIdCollisionError",
       "message": "chat_id collision: chat 'm1' exists for a different user"
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "Nouveau chat",
         "meta_json": "{}",
-        "messages_json": "[\"a\", \"b\"]",
-        "updated_at": 300.0
+        "messages_json": "[\"a\",\"b\"]",
+        "updated_at": 300
       }
     },
     {
-      "resultat": "false",
+      "resultat": false,
       "ligne": {
         "title": "T2",
         "meta_json": "{}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "Mon sujet",
         "meta_json": "{}",
-        "messages_json": "[\"a\", \"b\"]",
-        "updated_at": 300.0
+        "messages_json": "[\"a\",\"b\"]",
+        "updated_at": 300
       }
     },
     {
-      "resultat": "false",
+      "resultat": false,
       "ligne": {
         "title": "Mon sujet",
         "meta_json": "{}",
-        "messages_json": "[\"a\", \"b\"]",
-        "updated_at": 300.0
+        "messages_json": "[\"a\",\"b\"]",
+        "updated_at": 300
       }
     },
     {
-      "resultat": "false"
+      "resultat": false
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}]}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}]}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "erreur": "KeyError",
-      "message": "slice(None, 50, None)"
+      "resultat": false
     },
     {
-      "resultat": "false"
+      "resultat": [
+        {
+          "content": "  a ",
+          "status": "pending",
+          "priority": "medium"
+        },
+        {
+          "content": "5",
+          "status": "pending",
+          "priority": "très-hau"
+        },
+        {
+          "content": "{'k': 1}",
+          "status": "pending",
+          "priority": "medium"
+        },
+        {
+          "content": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+          "status": "pending",
+          "priority": "medium"
+        }
+      ]
     },
     {
-      "resultat": "[{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}]"
+      "resultat": []
     },
     {
-      "resultat": "[]"
-    },
-    {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k1\", \"k2\"]}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}],\"ctx_pruned_keys\":[\"k1\",\"k2\"]}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k2\", \"k3\", \"k4\"]}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}],\"ctx_pruned_keys\":[\"k2\",\"k3\",\"k4\"]}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "true"
+      "resultat": true
     },
     {
-      "resultat": "{\"used\": 50, \"total\": 100, \"pct\": 50, \"model\": \"\", \"ts\": 1900000170.0}"
+      "resultat": {
+        "used": 50,
+        "total": 100,
+        "pct": 50,
+        "model": "",
+        "ts": 1900000160
+      }
     },
     {
-      "resultat": "{\"used\": 200, \"total\": 100, \"pct\": 100, \"model\": \"\", \"ts\": 1900000180.0}"
+      "resultat": null
     },
     {
-      "resultat": "null"
+      "resultat": null
     },
     {
-      "resultat": "null"
+      "resultat": {
+        "used": 1,
+        "total": 3,
+        "pct": 33,
+        "model": "",
+        "ts": 1900000190
+      }
     },
     {
-      "resultat": "{\"used\": 3, \"total\": 7, \"pct\": 42, \"model\": \"mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm\", \"ts\": 5.0}"
+      "resultat": {
+        "used": 5,
+        "total": 10,
+        "pct": 50,
+        "model": "",
+        "ts": 1900000200
+      }
     },
     {
-      "resultat": "{\"used\": 1, \"total\": 3, \"pct\": 33, \"model\": \"\", \"ts\": NaN}"
+      "resultat": {
+        "used": 25,
+        "total": 1000,
+        "pct": 3,
+        "model": "",
+        "ts": 1900000210
+      }
     },
     {
-      "resultat": "{\"used\": 5, \"total\": 10, \"pct\": 50, \"model\": \"\", \"ts\": 1900000230.0}"
+      "resultat": {
+        "used": 35,
+        "total": 1000,
+        "pct": 4,
+        "model": "",
+        "ts": 1900000220
+      }
     },
     {
-      "resultat": "{\"used\": 25, \"total\": 1000, \"pct\": 2, \"model\": \"\", \"ts\": 1900000240.0}"
+      "resultat": null
     },
     {
-      "resultat": "{\"used\": 35, \"total\": 1000, \"pct\": 4, \"model\": \"\", \"ts\": 1900000250.0}"
-    },
-    {
-      "resultat": "null"
-    },
-    {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k2\", \"k3\", \"k4\", \"p1\"], \"tools\": [\"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\"], \"plan_mode\": false, \"ctx_usage\": {\"used\": 5, \"total\": 10, \"pct\": 50, \"model\": \"\", \"ts\": 1900000270.0}, \"llm_user_suffixes\": {\"1:a\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"3:c\": \"s\", \"9\": \"n\", \"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\": \"long\"}}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}],\"ctx_pruned_keys\":[\"k2\",\"k3\",\"k4\",\"p1\"],\"tools\":[\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\"],\"plan_mode\":false,\"ctx_usage\":{\"used\":5,\"total\":10,\"pct\":50,\"model\":\"\",\"ts\":1900000240},\"llm_user_suffixes\":{\"9\":\"n\",\"1:a\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"3:c\":\"s\",\"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\":\"long\"}}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k2\", \"k3\", \"k4\", \"p1\"], \"tools\": [\"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\"], \"plan_mode\": false, \"ctx_usage\": {\"used\": 5, \"total\": 10, \"pct\": 50, \"model\": \"\", \"ts\": 1900000270.0}, \"llm_user_suffixes\": {\"1:a\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\": \"long\", \"4:d\": \"y\"}}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}],\"ctx_pruned_keys\":[\"k2\",\"k3\",\"k4\",\"p1\"],\"tools\":[\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\"],\"plan_mode\":false,\"ctx_usage\":{\"used\":5,\"total\":10,\"pct\":50,\"model\":\"\",\"ts\":1900000240},\"llm_user_suffixes\":{\"1:a\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk\":\"long\",\"4:d\":\"y\"}}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k2\", \"k3\", \"k4\", \"p1\"], \"tools\": [\"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\"], \"plan_mode\": false, \"ctx_usage\": {\"used\": 5, \"total\": 10, \"pct\": 50, \"model\": \"\", \"ts\": 1900000270.0}, \"llm_user_suffixes\": {\"10:q\": \"v\", \"11:q\": \"v\", \"12:q\": \"v\", \"13:q\": \"v\", \"14:q\": \"v\", \"15:q\": \"v\", \"16:q\": \"v\", \"17:q\": \"v\", \"18:q\": \"v\", \"19:q\": \"v\", \"20:q\": \"v\", \"21:q\": \"v\", \"22:q\": \"v\", \"23:q\": \"v\", \"24:q\": \"v\", \"25:q\": \"v\", \"26:q\": \"v\", \"27:q\": \"v\", \"28:q\": \"v\", \"29:q\": \"v\", \"30:q\": \"v\", \"31:q\": \"v\", \"32:q\": \"v\", \"33:q\": \"v\", \"34:q\": \"v\", \"35:q\": \"v\", \"36:q\": \"v\", \"37:q\": \"v\", \"38:q\": \"v\", \"39:q\": \"v\", \"40:q\": \"v\", \"41:q\": \"v\", \"42:q\": \"v\", \"43:q\": \"v\", \"44:q\": \"v\", \"45:q\": \"v\", \"46:q\": \"v\", \"47:q\": \"v\", \"48:q\": \"v\", \"49:q\": \"v\"}}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}],\"ctx_pruned_keys\":[\"k2\",\"k3\",\"k4\",\"p1\"],\"tools\":[\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\"],\"plan_mode\":false,\"ctx_usage\":{\"used\":5,\"total\":10,\"pct\":50,\"model\":\"\",\"ts\":1900000240},\"llm_user_suffixes\":{\"10:q\":\"v\",\"11:q\":\"v\",\"12:q\":\"v\",\"13:q\":\"v\",\"14:q\":\"v\",\"15:q\":\"v\",\"16:q\":\"v\",\"17:q\":\"v\",\"18:q\":\"v\",\"19:q\":\"v\",\"20:q\":\"v\",\"21:q\":\"v\",\"22:q\":\"v\",\"23:q\":\"v\",\"24:q\":\"v\",\"25:q\":\"v\",\"26:q\":\"v\",\"27:q\":\"v\",\"28:q\":\"v\",\"29:q\":\"v\",\"30:q\":\"v\",\"31:q\":\"v\",\"32:q\":\"v\",\"33:q\":\"v\",\"34:q\":\"v\",\"35:q\":\"v\",\"36:q\":\"v\",\"37:q\":\"v\",\"38:q\":\"v\",\"39:q\":\"v\",\"40:q\":\"v\",\"41:q\":\"v\",\"42:q\":\"v\",\"43:q\":\"v\",\"44:q\":\"v\",\"45:q\":\"v\",\"46:q\":\"v\",\"47:q\":\"v\",\"48:q\":\"v\",\"49:q\":\"v\"}}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k2\", \"k3\", \"k4\", \"p1\"], \"tools\": [\"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\", \"fs\"], \"plan_mode\": false, \"ctx_usage\": {\"used\": 5, \"total\": 10, \"pct\": 50, \"model\": \"\", \"ts\": 1900000270.0}, \"llm_user_suffixes\": {\"10:q\": \"v\", \"11:q\": \"v\", \"12:q\": \"v\", \"13:q\": \"v\", \"14:q\": \"v\", \"15:q\": \"v\", \"16:q\": \"v\", \"17:q\": \"v\", \"18:q\": \"v\", \"19:q\": \"v\", \"20:q\": \"v\", \"21:q\": \"v\", \"22:q\": \"v\", \"23:q\": \"v\", \"24:q\": \"v\", \"25:q\": \"v\", \"26:q\": \"v\", \"27:q\": \"v\", \"28:q\": \"v\", \"29:q\": \"v\", \"30:q\": \"v\", \"31:q\": \"v\", \"32:q\": \"v\", \"33:q\": \"v\", \"34:q\": \"v\", \"35:q\": \"v\", \"36:q\": \"v\", \"37:q\": \"v\", \"38:q\": \"v\", \"39:q\": \"v\", \"40:q\": \"v\", \"41:q\": \"v\", \"42:q\": \"v\", \"43:q\": \"v\", \"44:q\": \"v\", \"45:q\": \"v\", \"46:q\": \"v\", \"47:q\": \"v\", \"48:q\": \"v\", \"49:q\": \"v\"}}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}],\"ctx_pruned_keys\":[\"k2\",\"k3\",\"k4\",\"p1\"],\"tools\":[\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\",\"fs\"],\"plan_mode\":false,\"ctx_usage\":{\"used\":5,\"total\":10,\"pct\":50,\"model\":\"\",\"ts\":1900000240},\"llm_user_suffixes\":{\"10:q\":\"v\",\"11:q\":\"v\",\"12:q\":\"v\",\"13:q\":\"v\",\"14:q\":\"v\",\"15:q\":\"v\",\"16:q\":\"v\",\"17:q\":\"v\",\"18:q\":\"v\",\"19:q\":\"v\",\"20:q\":\"v\",\"21:q\":\"v\",\"22:q\":\"v\",\"23:q\":\"v\",\"24:q\":\"v\",\"25:q\":\"v\",\"26:q\":\"v\",\"27:q\":\"v\",\"28:q\":\"v\",\"29:q\":\"v\",\"30:q\":\"v\",\"31:q\":\"v\",\"32:q\":\"v\",\"33:q\":\"v\",\"34:q\":\"v\",\"35:q\":\"v\",\"36:q\":\"v\",\"37:q\":\"v\",\"38:q\":\"v\",\"39:q\":\"v\",\"40:q\":\"v\",\"41:q\":\"v\",\"42:q\":\"v\",\"43:q\":\"v\",\"44:q\":\"v\",\"45:q\":\"v\",\"46:q\":\"v\",\"47:q\":\"v\",\"48:q\":\"v\",\"49:q\":\"v\"}}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "false"
+      "resultat": false
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k2\", \"k3\", \"k4\", \"p1\"], \"tools\": [\"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\"], \"plan_mode\": false, \"ctx_usage\": {\"used\": 5, \"total\": 10, \"pct\": 50, \"model\": \"\", \"ts\": 1900000270.0}, \"llm_user_suffixes\": {\"10:q\": \"v\", \"11:q\": \"v\", \"12:q\": \"v\", \"13:q\": \"v\", \"14:q\": \"v\", \"15:q\": \"v\", \"16:q\": \"v\", \"17:q\": \"v\", \"18:q\": \"v\", \"19:q\": \"v\", \"20:q\": \"v\", \"21:q\": \"v\", \"22:q\": \"v\", \"23:q\": \"v\", \"24:q\": \"v\", \"25:q\": \"v\", \"26:q\": \"v\", \"27:q\": \"v\", \"28:q\": \"v\", \"29:q\": \"v\", \"30:q\": \"v\", \"31:q\": \"v\", \"32:q\": \"v\", \"33:q\": \"v\", \"34:q\": \"v\", \"35:q\": \"v\", \"36:q\": \"v\", \"37:q\": \"v\", \"38:q\": \"v\", \"39:q\": \"v\", \"40:q\": \"v\", \"41:q\": \"v\", \"42:q\": \"v\", \"43:q\": \"v\", \"44:q\": \"v\", \"45:q\": \"v\", \"46:q\": \"v\", \"47:q\": \"v\", \"48:q\": \"v\", \"49:q\": \"v\"}}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}],\"ctx_pruned_keys\":[\"k2\",\"k3\",\"k4\",\"p1\"],\"tools\":[\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\"],\"plan_mode\":false,\"ctx_usage\":{\"used\":5,\"total\":10,\"pct\":50,\"model\":\"\",\"ts\":1900000240},\"llm_user_suffixes\":{\"10:q\":\"v\",\"11:q\":\"v\",\"12:q\":\"v\",\"13:q\":\"v\",\"14:q\":\"v\",\"15:q\":\"v\",\"16:q\":\"v\",\"17:q\":\"v\",\"18:q\":\"v\",\"19:q\":\"v\",\"20:q\":\"v\",\"21:q\":\"v\",\"22:q\":\"v\",\"23:q\":\"v\",\"24:q\":\"v\",\"25:q\":\"v\",\"26:q\":\"v\",\"27:q\":\"v\",\"28:q\":\"v\",\"29:q\":\"v\",\"30:q\":\"v\",\"31:q\":\"v\",\"32:q\":\"v\",\"33:q\":\"v\",\"34:q\":\"v\",\"35:q\":\"v\",\"36:q\":\"v\",\"37:q\":\"v\",\"38:q\":\"v\",\"39:q\":\"v\",\"40:q\":\"v\",\"41:q\":\"v\",\"42:q\":\"v\",\"43:q\":\"v\",\"44:q\":\"v\",\"45:q\":\"v\",\"46:q\":\"v\",\"47:q\":\"v\",\"48:q\":\"v\",\"49:q\":\"v\"}}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "true",
+      "resultat": true,
       "ligne": {
         "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k2\", \"k3\", \"k4\", \"p1\"], \"tools\": [\"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\"], \"plan_mode\": false, \"llm_user_suffixes\": {\"10:q\": \"v\", \"11:q\": \"v\", \"12:q\": \"v\", \"13:q\": \"v\", \"14:q\": \"v\", \"15:q\": \"v\", \"16:q\": \"v\", \"17:q\": \"v\", \"18:q\": \"v\", \"19:q\": \"v\", \"20:q\": \"v\", \"21:q\": \"v\", \"22:q\": \"v\", \"23:q\": \"v\", \"24:q\": \"v\", \"25:q\": \"v\", \"26:q\": \"v\", \"27:q\": \"v\", \"28:q\": \"v\", \"29:q\": \"v\", \"30:q\": \"v\", \"31:q\": \"v\", \"32:q\": \"v\", \"33:q\": \"v\", \"34:q\": \"v\", \"35:q\": \"v\", \"36:q\": \"v\", \"37:q\": \"v\", \"38:q\": \"v\", \"39:q\": \"v\", \"40:q\": \"v\", \"41:q\": \"v\", \"42:q\": \"v\", \"43:q\": \"v\", \"44:q\": \"v\", \"45:q\": \"v\", \"46:q\": \"v\", \"47:q\": \"v\", \"48:q\": \"v\", \"49:q\": \"v\"}}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
+        "meta_json": "{\"todos\":[{\"content\":\"  a \",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"5\",\"status\":\"pending\",\"priority\":\"très-hau\"},{\"content\":\"{'k': 1}\",\"status\":\"pending\",\"priority\":\"medium\"},{\"content\":\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\",\"status\":\"pending\",\"priority\":\"medium\"}],\"ctx_pruned_keys\":[\"k2\",\"k3\",\"k4\",\"p1\"],\"tools\":[\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\",\"a\"],\"plan_mode\":false,\"llm_user_suffixes\":{\"10:q\":\"v\",\"11:q\":\"v\",\"12:q\":\"v\",\"13:q\":\"v\",\"14:q\":\"v\",\"15:q\":\"v\",\"16:q\":\"v\",\"17:q\":\"v\",\"18:q\":\"v\",\"19:q\":\"v\",\"20:q\":\"v\",\"21:q\":\"v\",\"22:q\":\"v\",\"23:q\":\"v\",\"24:q\":\"v\",\"25:q\":\"v\",\"26:q\":\"v\",\"27:q\":\"v\",\"28:q\":\"v\",\"29:q\":\"v\",\"30:q\":\"v\",\"31:q\":\"v\",\"32:q\":\"v\",\"33:q\":\"v\",\"34:q\":\"v\",\"35:q\":\"v\",\"36:q\":\"v\",\"37:q\":\"v\",\"38:q\":\"v\",\"39:q\":\"v\",\"40:q\":\"v\",\"41:q\":\"v\",\"42:q\":\"v\",\"43:q\":\"v\",\"44:q\":\"v\",\"45:q\":\"v\",\"46:q\":\"v\",\"47:q\":\"v\",\"48:q\":\"v\",\"49:q\":\"v\"}}",
+        "messages_json": "[{\"metrics\":{\"9\":1}}]",
+        "updated_at": 200
       }
     },
     {
-      "resultat": "true",
-      "ligne": {
-        "title": "T2",
-        "meta_json": "{\"todos\": [{\"content\": \"  a \", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"5\", \"status\": \"pending\", \"priority\": \"tr\u00e8s-hau\"}, {\"content\": \"{'k': 1}\", \"status\": \"pending\", \"priority\": \"medium\"}, {\"content\": \"\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\", \"status\": \"pending\", \"priority\": \"medium\"}], \"ctx_pruned_keys\": [\"k2\", \"k3\", \"k4\", \"p1\"], \"tools\": [\"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\", \"a\"], \"plan_mode\": true, \"llm_user_suffixes\": {\"10:q\": \"v\", \"11:q\": \"v\", \"12:q\": \"v\", \"13:q\": \"v\", \"14:q\": \"v\", \"15:q\": \"v\", \"16:q\": \"v\", \"17:q\": \"v\", \"18:q\": \"v\", \"19:q\": \"v\", \"20:q\": \"v\", \"21:q\": \"v\", \"22:q\": \"v\", \"23:q\": \"v\", \"24:q\": \"v\", \"25:q\": \"v\", \"26:q\": \"v\", \"27:q\": \"v\", \"28:q\": \"v\", \"29:q\": \"v\", \"30:q\": \"v\", \"31:q\": \"v\", \"32:q\": \"v\", \"33:q\": \"v\", \"34:q\": \"v\", \"35:q\": \"v\", \"36:q\": \"v\", \"37:q\": \"v\", \"38:q\": \"v\", \"39:q\": \"v\", \"40:q\": \"v\", \"41:q\": \"v\", \"42:q\": \"v\", \"43:q\": \"v\", \"44:q\": \"v\", \"45:q\": \"v\", \"46:q\": \"v\", \"47:q\": \"v\", \"48:q\": \"v\", \"49:q\": \"v\"}}",
-        "messages_json": "[{\"metrics\": {\"9\": 1}}]",
-        "updated_at": 200.0
-      }
+      "resultat": false
     },
     {
-      "resultat": "true"
+      "resultat": 2
     },
     {
-      "resultat": "false"
-    },
-    {
-      "resultat": "2"
-    },
-    {
-      "resultat": "true"
+      "resultat": true
     }
   ],
-  "fichiers_restants": [
-    "4/b.png"
-  ]
+  "fichiers_restants": ["4/b.png"],
+  "refus": {
+    "4": {
+      "statut": 400,
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "suite": {}
+    },
+    "28": {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"messages\"],\"msg\":\"type invalide (liste attendu)\",\"input\":null}]}",
+      "suite": {
+        "messages": ["a", "b", "c"],
+        "title": "Titre posé"
+      }
+    },
+    "45": {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",2],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "suite": {
+        "ids": ["{c0}", "nope", "5"]
+      }
+    },
+    "52": {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",2],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "suite": {
+        "ids": ["{c2}", "x", "None"]
+      }
+    },
+    "105": {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "suite": {
+        "ids": ["1.0"]
+      }
+    },
+    "106": {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",0],\"msg\":\"type invalide (texte attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"ids\",1],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "suite": {
+        "ids": ["1e+16", "18446744073709551617"]
+      }
+    },
+    "111": {
+      "statut": 400,
+      "corps": "{\"detail\":\"Corps JSON invalide.\"}",
+      "suite": "<<{\"messages\": [{\"role\": \"user\", \"content\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\", \"v\": null}]}>>"
+    },
+    "113": {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "suite": "<<{\"title\": \"5\", \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>"
+    },
+    "115": {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "suite": "<<{\"title\": \"1\", \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>"
+    },
+    "117": {
+      "statut": 422,
+      "corps": "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"title\"],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}",
+      "suite": "<<{\"title\": \"1.0\", \"messages\": [{\"role\": \"user\", \"content\": \"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\"}]}>>"
+    }
+  }
 }

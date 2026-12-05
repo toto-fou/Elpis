@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/http_routage.py",
   "main": [
     {
       "id": "sante",
@@ -13,42 +12,43 @@
       "methode": "GET",
       "cible": "/api/health/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-barres",
       "methode": "GET",
       "cible": "/api/health///",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-head",
       "methode": "HEAD",
       "cible": "/api/health",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET"
+      "statut": 404
     },
     {
       "id": "sante-head-barre",
       "methode": "HEAD",
       "cible": "/api/health/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404
     },
     {
       "id": "sante-post",
       "methode": "POST",
       "cible": "/api/health",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -56,18 +56,19 @@
       "methode": "POST",
       "cible": "/api/health/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-options",
       "methode": "OPTIONS",
       "cible": "/api/health",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -75,40 +76,50 @@
       "methode": "GET",
       "cible": "/api/health/?a=1&b=%20x&c=\"q\"",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health?a=1&b=%20x&c=%22q%22"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-requete-vide",
       "methode": "GET",
       "cible": "/api/health/?",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-fragment",
       "methode": "GET",
       "cible": "/api/health/#f",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-encode",
       "methode": "GET",
       "cible": "/api/heal%74h/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-barre-encodee",
       "methode": "GET",
       "cible": "/api/health%2F",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-casse",
@@ -127,8 +138,10 @@
       "entetes": {
         "Host": "exemple.lan:8443"
       },
-      "statut": 307,
-      "location": "http://exemple.lan:8443/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-proto-boucle",
@@ -137,8 +150,10 @@
       "entetes": {
         "X-Forwarded-Proto": "https"
       },
-      "statut": 307,
-      "location": "https://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-proto-invalide",
@@ -147,16 +162,20 @@
       "entetes": {
         "X-Forwarded-Proto": "javascript"
       },
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "config-publique-barre",
       "methode": "GET",
       "cible": "/api/public-config/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/public-config"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "racine",
@@ -180,18 +199,16 @@
       "methode": "HEAD",
       "cible": "/",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET"
+      "statut": 404
     },
     {
       "id": "racine-post",
       "methode": "POST",
       "cible": "/",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -215,24 +232,27 @@
       "methode": "GET",
       "cible": "/admin//",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/admin"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "admin-head",
       "methode": "HEAD",
       "cible": "/admin",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET"
+      "statut": 404
     },
     {
       "id": "statique-sans-barre",
       "methode": "GET",
       "cible": "/static",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/static/"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "statique-barre",
@@ -256,7 +276,10 @@
       "methode": "GET",
       "cible": "/static/elpis-256.png/",
       "entetes": {},
-      "statut": 200
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "statique-head",
@@ -270,9 +293,9 @@
       "methode": "POST",
       "cible": "/static/elpis-256.png",
       "entetes": {},
-      "statut": 405,
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -300,16 +323,20 @@
       "methode": "GET",
       "cible": "/api/skills/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/skills"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "skills-nom-barre",
       "methode": "GET",
       "cible": "/api/skills/x/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/skills/x"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "skills-nom-put",
@@ -326,48 +353,57 @@
       "methode": "HEAD",
       "cible": "/api/skills/x",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET"
+      "statut": 404
     },
     {
       "id": "skills-nom-interrogation",
       "methode": "GET",
       "cible": "/api/skills/a%3Fb/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/skills/a?b"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "skills-nom-utf8",
       "methode": "GET",
       "cible": "/api/skills/%C3%A9t%C3%A9/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/skills/%C3%A9t%C3%A9"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "skills-nom-guillemet",
       "methode": "GET",
       "cible": "/api/skills/a%20b%22%3C/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/skills/a%20b%22%3C"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "skills-nom-pourcent",
       "methode": "GET",
       "cible": "/api/skills/%25/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/skills/%"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "skills-nom-octet-invalide",
       "methode": "GET",
       "cible": "/api/skills/%ff/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/skills/%EF%BF%BD"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "skills-nom-barre-encodee",
@@ -384,24 +420,30 @@
       "methode": "GET",
       "cible": "/api/skills/x/export/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/skills/x/export"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "chats-barre",
       "methode": "GET",
       "cible": "/api/saved/chats/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/saved/chats"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "chats-id-barre",
       "methode": "GET",
       "cible": "/api/saved/chats/12/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/saved/chats/12"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "chats-id-patch",
@@ -418,18 +460,19 @@
       "methode": "GET",
       "cible": "/api/tokens/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/tokens"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "jetons-id-get",
       "methode": "GET",
       "cible": "/api/tokens/3",
       "entetes": {},
-      "statut": 405,
-      "allow": "DELETE",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -437,26 +480,29 @@
       "methode": "GET",
       "cible": "/avatars/a.png/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/avatars/a.png"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "me-lite-barre",
       "methode": "GET",
       "cible": "/api/me-lite/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/me-lite"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "login-lite-get",
       "methode": "GET",
       "cible": "/api/login-lite",
       "entetes": {},
-      "statut": 405,
-      "allow": "POST",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -464,8 +510,10 @@
       "methode": "POST",
       "cible": "/api/login-lite/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/login-lite"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "admin-api-barre",
@@ -519,24 +567,27 @@
       "methode": "HEAD",
       "cible": "/api/mcp-bridge/git",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET, DELETE, POST"
+      "statut": 404
     },
     {
       "id": "pont-mcp-barre",
       "methode": "GET",
       "cible": "/api/mcp-bridge/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/mcp-bridge"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "oauth-decouverte-barre",
       "methode": "GET",
       "cible": "/.well-known/oauth-authorization-server/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/.well-known/oauth-authorization-server"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "inconnu",
@@ -563,18 +614,19 @@
       "methode": "GET",
       "cible": "/api/llm/models/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/llm/models"
+      "statut": 401,
+      "json": {
+        "detail": "not logged in"
+      }
     },
     {
       "id": "llm-charger-get",
       "methode": "GET",
       "cible": "/api/llm/models/load",
       "entetes": {},
-      "statut": 405,
-      "allow": "POST",
+      "statut": 401,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "not logged in"
       }
     },
     {
@@ -582,9 +634,9 @@
       "methode": "GET",
       "cible": "/api/llm/models/x",
       "entetes": {},
-      "statut": 404,
+      "statut": 401,
       "json": {
-        "detail": "Not Found"
+        "detail": "not logged in"
       }
     },
     {
@@ -612,18 +664,19 @@
       "methode": "GET",
       "cible": "/api/llm/models/x/props/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/llm/models/x/props"
+      "statut": 401,
+      "json": {
+        "detail": "not logged in"
+      }
     },
     {
       "id": "llm-props-delete",
       "methode": "DELETE",
       "cible": "/api/llm/models/x/props",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -631,8 +684,7 @@
       "methode": "HEAD",
       "cible": "/api/llm/models/x/effective-params",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET"
+      "statut": 404
     },
     {
       "id": "llm-progression",
@@ -649,10 +701,9 @@
       "methode": "POST",
       "cible": "/api/llm/models/load-progress",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -670,24 +721,29 @@
       "methode": "GET",
       "cible": "http://t",
       "entetes": {},
-      "statut": 400
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "cible-absolue",
       "methode": "GET",
       "cible": "http://t/api/health/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "statique-trace",
       "methode": "TRACE",
       "cible": "/static/elpis-256.png",
       "entetes": {},
-      "statut": 405,
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -695,9 +751,9 @@
       "methode": "PROPFIND",
       "cible": "/static/elpis-256.png",
       "entetes": {},
-      "statut": 405,
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -705,15 +761,20 @@
       "methode": "POST",
       "cible": "/static",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/static/"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-saut-de-ligne",
       "methode": "GET",
       "cible": "/api/health%0A",
       "entetes": {},
-      "statut": 200
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     }
   ],
   "admin": [
@@ -729,42 +790,43 @@
       "methode": "GET",
       "cible": "/api/health/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-barres",
       "methode": "GET",
       "cible": "/api/health///",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-head",
       "methode": "HEAD",
       "cible": "/api/health",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET"
+      "statut": 404
     },
     {
       "id": "sante-head-barre",
       "methode": "HEAD",
       "cible": "/api/health/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404
     },
     {
       "id": "sante-post",
       "methode": "POST",
       "cible": "/api/health",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -772,18 +834,19 @@
       "methode": "POST",
       "cible": "/api/health/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-options",
       "methode": "OPTIONS",
       "cible": "/api/health",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -791,40 +854,50 @@
       "methode": "GET",
       "cible": "/api/health/?a=1&b=%20x&c=\"q\"",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health?a=1&b=%20x&c=%22q%22"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-requete-vide",
       "methode": "GET",
       "cible": "/api/health/?",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-fragment",
       "methode": "GET",
       "cible": "/api/health/#f",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-encode",
       "methode": "GET",
       "cible": "/api/heal%74h/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-barre-encodee",
       "methode": "GET",
       "cible": "/api/health%2F",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-casse",
@@ -843,8 +916,10 @@
       "entetes": {
         "Host": "exemple.lan:8443"
       },
-      "statut": 307,
-      "location": "http://exemple.lan:8443/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-proto-boucle",
@@ -853,8 +928,10 @@
       "entetes": {
         "X-Forwarded-Proto": "https"
       },
-      "statut": 307,
-      "location": "https://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-proto-invalide",
@@ -863,16 +940,20 @@
       "entetes": {
         "X-Forwarded-Proto": "javascript"
       },
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "config-publique-barre",
       "methode": "GET",
       "cible": "/api/public-config/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/public-config"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "racine",
@@ -896,18 +977,16 @@
       "methode": "HEAD",
       "cible": "/",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET"
+      "statut": 404
     },
     {
       "id": "racine-post",
       "methode": "POST",
       "cible": "/",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -929,24 +1008,27 @@
       "methode": "GET",
       "cible": "/admin//",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/admin"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "admin-head",
       "methode": "HEAD",
       "cible": "/admin",
       "entetes": {},
-      "statut": 405,
-      "allow": "GET"
+      "statut": 404
     },
     {
       "id": "statique-sans-barre",
       "methode": "GET",
       "cible": "/static",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/static/"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "statique-barre",
@@ -970,7 +1052,10 @@
       "methode": "GET",
       "cible": "/static/elpis-256.png/",
       "entetes": {},
-      "statut": 200
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "statique-head",
@@ -984,9 +1069,9 @@
       "methode": "POST",
       "cible": "/static/elpis-256.png",
       "entetes": {},
-      "statut": 405,
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -1171,26 +1256,29 @@
       "methode": "GET",
       "cible": "/avatars/a.png/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/avatars/a.png"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "me-lite-barre",
       "methode": "GET",
       "cible": "/api/me-lite/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/me-lite"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "login-lite-get",
       "methode": "GET",
       "cible": "/api/login-lite",
       "entetes": {},
-      "statut": 405,
-      "allow": "POST",
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -1198,8 +1286,10 @@
       "methode": "POST",
       "cible": "/api/login-lite/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/login-lite"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "admin-api-barre",
@@ -1407,24 +1497,29 @@
       "methode": "GET",
       "cible": "http://t",
       "entetes": {},
-      "statut": 400
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "cible-absolue",
       "methode": "GET",
       "cible": "http://t/api/health/",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/api/health"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "statique-trace",
       "methode": "TRACE",
       "cible": "/static/elpis-256.png",
       "entetes": {},
-      "statut": 405,
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -1432,9 +1527,9 @@
       "methode": "PROPFIND",
       "cible": "/static/elpis-256.png",
       "entetes": {},
-      "statut": 405,
+      "statut": 404,
       "json": {
-        "detail": "Method Not Allowed"
+        "detail": "Not Found"
       }
     },
     {
@@ -1442,15 +1537,20 @@
       "methode": "POST",
       "cible": "/static",
       "entetes": {},
-      "statut": 307,
-      "location": "http://t/static/"
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     },
     {
       "id": "sante-saut-de-ligne",
       "methode": "GET",
       "cible": "/api/health%0A",
       "entetes": {},
-      "statut": 200
+      "statut": 404,
+      "json": {
+        "detail": "Not Found"
+      }
     }
   ]
 }

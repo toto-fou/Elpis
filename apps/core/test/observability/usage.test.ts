@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/usage.test.ts — contexte et registre d'usage, événements, appels d'outils et `/api/usage/me` rejoués contre le Python (vecteurs), ports de la boucle. */
+/** apps/core/test/observability/usage.test.ts — contexte et registre d'usage, événements, appels d'outils et `/api/usage/me` rejoués sur des vecteurs figés (vecteurs), ports de la boucle. */
 import { readFileSync } from "node:fs";
 
 import { createUser } from "@elpis/auth";
-import { estDict, HttpError, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import type { Executeur } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -62,14 +62,12 @@ import {
 } from "../../src/observability/usage-registre";
 import type { FiltresUsage, LigneUsage } from "../../src/observability/usage-registre";
 import { appTest } from "../aides";
-import { decoupeTroisParts } from "../ecart-cache-trois-parts";
-import { avecRequetes } from "../ecart-usage-requetes";
 
 type Kw = Record<string, unknown>;
 type Op = ["lire"] | ["set", string, Kw] | ["scope", string, Kw, Op[]];
 
 const TEXTE = readFileSync(new URL("../vecteurs/observabilite-usage.json", import.meta.url), "utf-8");
-const FICHIER = pyJsonLoads(TEXTE, { mode: "natif" }) as {
+const FICHIER = JSON.parse(TEXTE) as {
   entrees: unknown;
   sorties: Record<string, unknown>;
 };
@@ -90,13 +88,8 @@ const V = FICHIER.entrees as {
   messages: [number, string, string][];
   runs: [number, string, string, number | null, number | null, number][];
 };
-const VALEURS = (
-  pyJsonLoads(TEXTE) as { entrees: { evenements: [number, string, number, Kw | null, number | null][] } }
-).entrees;
 const R = (cle: string): unknown => FICHIER.sorties[cle];
 const IDS = R("ids") as Record<string, number>;
-
-const RETIRED_NORMALISATIONS = new Set([7, 8, 9, 15, 16]);
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
@@ -206,38 +199,26 @@ async function baseAvecComptes(moteur: "sqlite" | "postgres"): Promise<BaseDeTes
   for (const [nom, admin] of V.comptes) await createUser(t.base, nom, `mdp-${nom}`, { isAdmin: admin });
   return t;
 }
-/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0` and spaced separators), or the text itself when it is not JSON. */
-function asJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text));
-  } catch (e) {
-    if (e instanceof SyntaxError) return text;
-    throw e;
-  }
-}
 
-describe("fonctions pures rejouées contre le Python", () => {
+describe("fonctions pures rejouées", () => {
   it("normalize_usage", () => {
-    const sortie = R("normalisations") as string[];
+    const sortie = R("normalisations") as unknown[];
     V.normalisations.forEach((u, i) => {
-      // Retired: counts written as text, as a float, as a boolean or with "_" (int() side effects; the engines send integers).
-      if (RETIRED_NORMALISATIONS.has(i)) return;
-      expect(pyJsonDumps(normalizeUsage(u)), `cas ${i}`).toBe(sortie[i]);
+      expect(normalizeUsage(u), `cas ${i}`).toEqual(sortie[i]);
     });
   });
 
   it("token_breakdown", () => {
-    const sortie = R("decoupes") as string[];
-    V.decoupes.forEach(([args, kw], i) => {
-      // Retired: a boolean read as the count 1 (int(True)).
-      if (i === 7) return;
-      const r = tokenBreakdown(args[0], args[1], {
+    const sortie = R("decoupes") as unknown[];
+    const decouper = ([args, kw]: [unknown[], Kw]) =>
+      tokenBreakdown(args[0], args[1], {
         cacheReadTokens: kw["cache_read_tokens"],
         cacheCreationTokens: kw["cache_creation_tokens"],
         thinkingTokens: kw["thinking_tokens"],
         toolTokens: kw["tool_tokens"],
       });
-      expect(JSON.stringify(r), `cas ${i}`).toBe(asJson(decoupeTroisParts(sortie[i] as string)));
+    V.decoupes.forEach((d, i) => {
+      expect(decouper(d), `cas ${i}`).toEqual(sortie[i]);
     });
   });
 
@@ -292,7 +273,7 @@ describe("contexte d'usage à travers l'asynchrone", () => {
   });
 });
 
-describe.each(MOTEURS)("registre et magasins rejoués contre le Python (%s)", (moteur) => {
+describe.each(MOTEURS)("registre et magasins rejoués (%s)", (moteur) => {
   let t: BaseDeTest;
 
   beforeAll(async () => {
@@ -320,8 +301,7 @@ describe.each(MOTEURS)("registre et magasins rejoués contre le Python (%s)", (m
       resultats.push(await isolerUsage(emboite));
     }
     expect(resultats).toEqual(R("tours_resultats"));
-    const usages = V.tours.filter((_t, i) => resultats[i]).map(([, , kw]) => kw["usage"]);
-    expect(await lignes(t.base, "usage_events")).toEqual(avecRequetes(R("tours") as Kw[], usages));
+    expect(await lignes(t.base, "usage_events")).toEqual(R("tours"));
     await t.base.run("DELETE FROM usage_events");
   });
 
@@ -332,19 +312,19 @@ describe.each(MOTEURS)("registre et magasins rejoués contre le Python (%s)", (m
       resultats.push(await recordUsage(t.base, ligne(kw)));
     }
     expect(resultats).toEqual(R("lignes_resultats"));
-    expect(await lignes(t.base, "usage_events")).toEqual(avecRequetes(R("lignes") as Kw[], null));
+    expect(await lignes(t.base, "usage_events")).toEqual(R("lignes"));
   });
 
   it("agrégats, regroupements et purges", async () => {
     horloge(1_800_000_500);
-    const attendus = R("agregats") as string[];
+    const attendus = R("agregats") as unknown[];
     for (const [i, [nom, args, kw]] of V.agregats.entries()) {
       const r = await agreger(t.base, nom, args, kw);
       if (moteur === "postgres" && nom === "usage_group") {
-        const tri = (v: unknown): string[] => (v as unknown[]).map((l) => pyJsonDumps(l)).sort();
-        expect(tri(r), `agrégat ${i}`).toEqual(tri(JSON.parse(attendus[i] ?? "[]")));
+        const tri = (v: unknown): string[] => (v as unknown[]).map((l) => JSON.stringify(l)).sort();
+        expect(tri(r), `agrégat ${i}`).toEqual(tri(attendus[i]));
       } else {
-        expect(pyJsonDumps(r), `agrégat ${i}`).toBe(attendus[i]);
+        expect(r, `agrégat ${i}`).toEqual(attendus[i]);
       }
     }
     const purges = [
@@ -357,21 +337,13 @@ describe.each(MOTEURS)("registre et magasins rejoués contre le Python (%s)", (m
     expect(purges).toEqual(R("purges"));
   });
 
-  it("log_metric: tags as JSON (compared as values), account from the user tag", async () => {
+  it("log_metric: tags as JSON, account from the user tag", async () => {
     viderCacheNomsMetriques();
-    for (const [quand, type, valeur, tags, uid] of VALEURS.evenements) {
+    for (const [quand, type, valeur, tags, uid] of V.evenements) {
       horloge(quand);
       await logMetric(t.base, type, Number(valeur), tags, uid);
     }
-    const tagsAsJson = (rows: unknown): unknown =>
-      Array.isArray(rows)
-        ? rows.map((r: unknown) =>
-            estDict(r) && typeof r["tags_json"] === "string"
-              ? { ...r, tags_json: asJson(r["tags_json"]) }
-              : r,
-          )
-        : rows;
-    expect(tagsAsJson(await lignes(t.base, "metric_events"))).toEqual(tagsAsJson(R("evenements")));
+    expect(await lignes(t.base, "metric_events")).toEqual(R("evenements"));
     horloge(1_800_000_203.5 + 86400);
     expect(await purgeOldMetrics(t.base, 1)).toBe(4);
     await t.base.run("DELETE FROM metric_events");
@@ -415,7 +387,7 @@ const gardes = {
   },
 };
 
-describe.each(MOTEURS)("GET /api/usage/me rejoué contre FastAPI (%s)", (moteur) => {
+describe.each(MOTEURS)("GET /api/usage/me rejoué (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
 
@@ -437,7 +409,7 @@ describe.each(MOTEURS)("GET /api/usage/me rejoué contre FastAPI (%s)", (moteur)
     for (const [ts, role, nom] of V.messages)
       await t.base.run(
         "INSERT INTO metric_events(event_type, value, tags_json, created_at) VALUES (?,?,?,?)",
-        ["message_sent", 1, pyJsonDumps({ role, user: nom }), ts],
+        ["message_sent", 1, JSON.stringify({ role, user: nom }), ts],
       );
     await t.base.run(
       "INSERT INTO editor_routines(id, owner_user_id, name, cron_expr, task_prompt, enabled, created_at, updated_at) " +
@@ -469,18 +441,14 @@ describe.each(MOTEURS)("GET /api/usage/me rejoué contre FastAPI (%s)", (moteur)
         url: chemin,
         headers: nom ? { "x-uid": String(IDS[nom]) } : {},
       });
-      expect(
-        { statut: r.statusCode, corps: asJson(r.body), cache: r.headers["cache-control"] ?? null },
-        `étape ${i} : ${chemin}`,
-      ).toEqual(
-        attendues[i] === undefined ? undefined : { ...attendues[i], corps: asJson(attendues[i].corps) },
-      );
+      const obtenu = { statut: r.statusCode, corps: r.body, cache: r.headers["cache-control"] ?? null };
+      expect(obtenu, `étape ${i} : ${chemin}`).toEqual(attendues[i]);
     }
   });
 });
 
 describe.each(MOTEURS)(
-  "/api/usage/me : messages comptés par compte, écart au Python : user_id et non tags.user (%s)",
+  "/api/usage/me : messages comptés par compte : user_id et non tags.user (%s)",
   (moteur) => {
     let t: BaseDeTest;
     let alice: number;
@@ -490,7 +458,7 @@ describe.each(MOTEURS)(
     const ajouter = async (role: string, nom: string, uid: number | null): Promise<void> => {
       await t.base.run(
         "INSERT INTO metric_events(event_type, value, tags_json, created_at, user_id) VALUES (?,?,?,?,?)",
-        ["message_sent", 1, pyJsonDumps({ role, user: nom }), Date.now() / 1000 - 60, uid],
+        ["message_sent", 1, JSON.stringify({ role, user: nom }), Date.now() / 1000 - 60, uid],
       );
     };
 

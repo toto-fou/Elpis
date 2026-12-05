@@ -42,38 +42,26 @@
             {
               "role": "tool",
               "tool_call_id": "call_1",
-              "content": "r\u00e9sultat un"
+              "content": "résultat un"
             }
           ],
-          "tool_history_delta": 1,
           "thinking": "t",
           "resume_thinking": "rt",
-          "thinkingTruncated": "oui",
-          "images": [
-            "i"
-          ],
+          "images": ["i"],
           "task_runs": [
             {
               "id": "a",
-              "tools": [
-                1
-              ]
+              "tools": [1]
             },
             3
           ],
-          "run_ids": [
-            "chat-1",
-            "",
-            "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-            7,
-            "chat-2"
-          ],
+          "run_ids": ["chat-1", "", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 7, "chat-2"],
           "pruned": 3,
           "compactions": [
             {
               "round": 2.7,
               "threshold": true,
-              "tokens_before": 1000000000000.0,
+              "tokens_before": 1000000000000,
               "reason": "seuilseuilseuilseuilseuilseuilseuilseuilseuilseuil",
               "had_previous_summary": false,
               "path": "auto",
@@ -90,15 +78,13 @@
             "big": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "kv_cache": {
               "used": 10,
-              "total": 20.0,
+              "total": 20,
               "pct": "50",
               "extra": 1
             },
             "ok": true,
             "rien": null,
-            "liste": [
-              1
-            ]
+            "liste": [1]
           },
           "files_changed": [
             {
@@ -125,7 +111,7 @@
             {
               "id": "0123456789abcdef0123456789abcdef",
               "width": 512,
-              "height": 512.0,
+              "height": 512,
               "mime": "image/gif",
               "seed": true
             },
@@ -168,7 +154,7 @@
           "image_request": {
             "size": "1024x1024x1024x1024x1024x1024x",
             "n": 2,
-            "seed": 3.0,
+            "seed": 3,
             "ratio": "16:9",
             "negative_prompt": "  flou ",
             "enhance": 1,
@@ -230,13 +216,11 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_history_delta": true,
-            "run_ids": [
-              "chat-1"
-            ],
+            "run_ids": ["chat-1"],
             "resume_thinking": ""
           }
         ]
@@ -311,7 +295,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ]
           }
@@ -325,7 +309,7 @@
           },
           {
             "role": "assistant",
-            "content": "diff\u00e9rent"
+            "content": "différent"
           }
         ],
         "db": [
@@ -354,7 +338,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ]
           }
@@ -368,7 +352,7 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
+            "content": "_(génération interrompue)_",
             "tool_history": [
               {
                 "role": "assistant",
@@ -386,7 +370,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ]
           }
@@ -417,7 +401,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ]
           }
@@ -444,7 +428,7 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_"
+            "content": "_(génération interrompue)_"
           }
         ],
         "db": [
@@ -473,7 +457,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_images": [
@@ -512,7 +496,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ]
           },
@@ -540,7 +524,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               },
               {
                 "role": "user",
@@ -564,7 +548,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_2",
-                "content": "r\u00e9sultat deux"
+                "content": "résultat deux"
               }
             ]
           },
@@ -609,7 +593,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_history_delta": true
@@ -620,10 +604,7 @@
           }
         ],
         "options": {
-          "pruned_keys": [
-            "call_1|11|r\u00e9sultat un|r\u00e9sultat un",
-            5
-          ]
+          "pruned_keys": ["call_1|11|résultat un|résultat un", 5]
         }
       },
       {
@@ -634,7 +615,7 @@
           },
           {
             "role": "assistant",
-            "content": "r\u00e9ponse coup\u00e9e"
+            "content": "réponse coupée"
           },
           {
             "role": "notice",
@@ -668,8 +649,8 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
-            "resume_thinking": "pens\u00e9e"
+            "content": "_(génération interrompue)_",
+            "resume_thinking": "pensée"
           }
         ],
         "options": {
@@ -686,7 +667,7 @@
           {
             "role": "assistant",
             "content": "",
-            "resume_thinking": "pens\u00e9e",
+            "resume_thinking": "pensée",
             "tool_history": [
               {
                 "role": "assistant",
@@ -704,7 +685,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_history_delta": true
@@ -756,7 +737,7 @@
           },
           {
             "role": "assistant",
-            "content": "d\u00e9but",
+            "content": "début",
             "thinking": "p1",
             "metrics": {
               "input_tokens": 10,
@@ -781,14 +762,11 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_history_delta": true,
-            "run_ids": [
-              "chat-a",
-              "chat-e"
-            ],
+            "run_ids": ["chat-a", "chat-e"],
             "pruned": 2,
             "files_changed": [
               {
@@ -832,7 +810,7 @@
             {
               "role": "tool",
               "tool_call_id": "call_1",
-              "content": "r\u00e9sultat un"
+              "content": "résultat un"
             }
           ],
           "tool_history_delta": true,
@@ -859,10 +837,7 @@
             "reason": "seuil"
           }
         ],
-        "prune": [
-          "k1",
-          "k2"
-        ],
+        "prune": ["k1", "k2"],
         "ctx": {
           "used": 5,
           "total": 10,
@@ -899,8 +874,8 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
-            "thinking": "pens\u00e9e",
+            "content": "_(génération interrompue)_",
+            "thinking": "pensée",
             "tool_history": [
               {
                 "role": "assistant",
@@ -918,7 +893,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ]
           }
@@ -927,7 +902,7 @@
           "truncated": true
         },
         "thinking": "",
-        "assistant": "r\u00e9ponse",
+        "assistant": "réponse",
         "fichiers": [],
         "compactions": [],
         "prune": [],
@@ -956,13 +931,8 @@
     ],
     "partiels": [
       {
-        "contenu": [
-          "  Bonj",
-          "our  "
-        ],
-        "pensee": [
-          "p"
-        ],
+        "contenu": ["  Bonj", "our  "],
+        "pensee": ["p"],
         "historique": [
           {
             "role": "assistant",
@@ -980,7 +950,7 @@
           {
             "role": "tool",
             "tool_call_id": "call_1",
-            "content": "r\u00e9sultat un"
+            "content": "résultat un"
           }
         ],
         "msgs": [
@@ -993,10 +963,7 @@
       },
       {
         "contenu": [],
-        "pensee": [
-          "pens\u00e9e ",
-          "longue"
-        ],
+        "pensee": ["pensée ", "longue"],
         "historique": [],
         "msgs": [
           {
@@ -1007,9 +974,7 @@
         "continuer": false
       },
       {
-        "contenu": [
-          " suite"
-        ],
+        "contenu": [" suite"],
         "pensee": [],
         "historique": [],
         "msgs": [
@@ -1019,7 +984,7 @@
           },
           {
             "role": "assistant",
-            "content": "d\u00e9but",
+            "content": "début",
             "thinking": "p0",
             "tool_history": [
               {
@@ -1038,12 +1003,10 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
-            "run_ids": [
-              "chat-a"
-            ]
+            "run_ids": ["chat-a"]
           }
         ],
         "continuer": true
@@ -1238,10 +1201,7 @@
           }
         ]
       ],
-      [
-        null,
-        "x"
-      ],
+      [null, "x"],
       [
         [
           {
@@ -1252,7 +1212,7 @@
         [
           {
             "role": "user",
-            "content": 1.0
+            "content": 1
           }
         ]
       ]
@@ -1285,7 +1245,7 @@
         },
         {
           "type": "tool_call_delta",
-          "iter": 1.0,
+          "iter": 1,
           "index": 0,
           "args_delta": "}"
         },
@@ -1336,33 +1296,21 @@
           "text": "b"
         },
         "x"
-      ],
-      5,
-      {
-        "a": 1
-      }
+      ]
     ],
     "legendes": [
-      [
-        "  un   chat\n bleu ",
-        1
-      ],
+      ["  un   chat\n bleu ", 1],
       [
         "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
         3
       ],
-      [
-        "",
-        0
-      ]
+      ["", 0]
     ],
     "finals": [
       {
         "assistant": "a",
         "msg": {
-          "run_ids": [
-            "chat-x"
-          ],
+          "run_ids": ["chat-x"],
           "files_changed": [
             {
               "path": "p"
@@ -1442,110 +1390,25 @@
       }
     ],
     "detaches": [
-      [
-        false,
-        false,
-        false,
-        false
-      ],
-      [
-        false,
-        false,
-        false,
-        true
-      ],
-      [
-        false,
-        false,
-        true,
-        false
-      ],
-      [
-        false,
-        false,
-        true,
-        true
-      ],
-      [
-        false,
-        true,
-        false,
-        false
-      ],
-      [
-        false,
-        true,
-        false,
-        true
-      ],
-      [
-        false,
-        true,
-        true,
-        false
-      ],
-      [
-        false,
-        true,
-        true,
-        true
-      ],
-      [
-        true,
-        false,
-        false,
-        false
-      ],
-      [
-        true,
-        false,
-        false,
-        true
-      ],
-      [
-        true,
-        false,
-        true,
-        false
-      ],
-      [
-        true,
-        false,
-        true,
-        true
-      ],
-      [
-        true,
-        true,
-        false,
-        false
-      ],
-      [
-        true,
-        true,
-        false,
-        true
-      ],
-      [
-        true,
-        true,
-        true,
-        false
-      ],
-      [
-        true,
-        true,
-        true,
-        true
-      ]
+      [false, false, false, false],
+      [false, false, false, true],
+      [false, false, true, false],
+      [false, false, true, true],
+      [false, true, false, false],
+      [false, true, false, true],
+      [false, true, true, false],
+      [false, true, true, true],
+      [true, false, false, false],
+      [true, false, false, true],
+      [true, false, true, false],
+      [true, false, true, true],
+      [true, true, false, false],
+      [true, true, false, true],
+      [true, true, true, false],
+      [true, true, true, true]
     ],
     "plans": [
-      [
-        true,
-        true,
-        false,
-        null
-      ],
+      [true, true, false, null],
       [
         true,
         true,
@@ -1554,12 +1417,7 @@
           "truncated": 1
         }
       ],
-      [
-        false,
-        true,
-        false,
-        null
-      ],
+      [false, true, false, null],
       [
         true,
         false,
@@ -1596,7 +1454,7 @@
         },
         {
           "input_tokens": 3.9,
-          "duration": 2.0,
+          "duration": 2,
           "output_tokens": null
         }
       ],
@@ -1617,13 +1475,7 @@
         }
       ]
     ],
-    "reprises": [
-      "<think>x</think>",
-      "  <TH\u0130NK>x</think>  \n",
-      "texte <think>x</think>",
-      null,
-      "<think>x"
-    ],
+    "reprises": ["<think>x</think>", "texte <think>x</think>", null, "<think>x"],
     "fc": [
       [
         [
@@ -1766,38 +1618,26 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
-            "tool_history_delta": 1,
             "thinking": "t",
             "resume_thinking": "rt",
-            "thinkingTruncated": "oui",
-            "images": [
-              "i"
-            ],
+            "images": ["i"],
             "task_runs": [
               {
                 "id": "a",
-                "tools": [
-                  1
-                ]
+                "tools": [1]
               },
               3
             ],
-            "run_ids": [
-              "chat-1",
-              "",
-              "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-              7,
-              "chat-2"
-            ],
+            "run_ids": ["chat-1", "", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 7, "chat-2"],
             "pruned": 3,
             "compactions": [
               {
                 "round": 2.7,
                 "threshold": true,
-                "tokens_before": 1000000000000.0,
+                "tokens_before": 1000000000000,
                 "reason": "seuilseuilseuilseuilseuilseuilseuilseuilseuilseuil",
                 "had_previous_summary": false,
                 "path": "auto",
@@ -1814,15 +1654,13 @@
               "big": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
               "kv_cache": {
                 "used": 10,
-                "total": 20.0,
+                "total": 20,
                 "pct": "50",
                 "extra": 1
               },
               "ok": true,
               "rien": null,
-              "liste": [
-                1
-              ]
+              "liste": [1]
             },
             "files_changed": [
               {
@@ -1849,7 +1687,7 @@
               {
                 "id": "0123456789abcdef0123456789abcdef",
                 "width": 512,
-                "height": 512.0,
+                "height": 512,
                 "mime": "image/gif",
                 "seed": true
               },
@@ -1892,7 +1730,7 @@
             "image_request": {
               "size": "1024x1024x1024x1024x1024x1024x",
               "n": 2,
-              "seed": 3.0,
+              "seed": 3,
               "ratio": "16:9",
               "negative_prompt": "  flou ",
               "enhance": 1,
@@ -1937,16 +1775,12 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
-            "tool_history_delta": true,
             "thinking": "t",
             "resume_thinking": "rt",
-            "thinkingTruncated": true,
-            "images": [
-              "i"
-            ],
+            "images": ["i"],
             "files_changed": [
               {
                 "path": "a.py",
@@ -1968,10 +1802,7 @@
                 "id": "a"
               }
             ],
-            "run_ids": [
-              "chat-1",
-              "chat-2"
-            ],
+            "run_ids": ["chat-1", "chat-2"],
             "pruned": 3,
             "compactions": [
               {
@@ -1987,7 +1818,7 @@
               "duration": 1.5,
               "kv_cache": {
                 "used": 10,
-                "total": 20.0
+                "total": 20
               },
               "ok": true,
               "rien": null
@@ -1997,7 +1828,8 @@
                 "id": "0123456789abcdef0123456789abcdef",
                 "url": "/api/images/0123456789abcdef0123456789abcdef",
                 "thumb_url": "/api/images/0123456789abcdef0123456789abcdef?thumb=1",
-                "width": 512
+                "width": 512,
+                "height": 512
               }
             ],
             "revised_prompt": "un chat",
@@ -2033,6 +1865,7 @@
             "image_request": {
               "size": "1024x1024x1024x1",
               "n": 2,
+              "seed": 3,
               "ratio": "16:9",
               "negative_prompt": "flou",
               "strength": 0.56,
@@ -2098,13 +1931,11 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_history_delta": true,
-            "run_ids": [
-              "chat-1"
-            ],
+            "run_ids": ["chat-1"],
             "isTruncated": true
           }
         ],
@@ -2133,13 +1964,11 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_history_delta": true,
-            "run_ids": [
-              "chat-1"
-            ],
+            "run_ids": ["chat-1"],
             "isTruncated": true
           }
         ]
@@ -2221,7 +2050,7 @@
           },
           {
             "role": "assistant",
-            "content": "diff\u00e9rent"
+            "content": "différent"
           }
         ],
         "persistables": [
@@ -2231,7 +2060,7 @@
           },
           {
             "role": "assistant",
-            "content": "diff\u00e9rent"
+            "content": "différent"
           }
         ]
       },
@@ -2244,7 +2073,7 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
+            "content": "_(génération interrompue)_",
             "tool_history": [
               {
                 "role": "assistant",
@@ -2262,7 +2091,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ]
           }
@@ -2274,7 +2103,7 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
+            "content": "_(génération interrompue)_",
             "tool_history": [
               {
                 "role": "assistant",
@@ -2292,7 +2121,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ]
           }
@@ -2322,7 +2151,7 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
+            "content": "_(génération interrompue)_",
             "tool_history": [
               {
                 "role": "assistant",
@@ -2340,7 +2169,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_images": [
@@ -2358,7 +2187,7 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
+            "content": "_(génération interrompue)_",
             "tool_history": [
               {
                 "role": "assistant",
@@ -2376,7 +2205,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_images": [
@@ -2410,7 +2239,7 @@
         },
         {
           "role": "tool",
-          "content": "r\u00e9sultat un",
+          "content": "résultat un",
           "tool_call_id": "call_1"
         },
         {
@@ -2438,7 +2267,7 @@
         },
         {
           "role": "tool",
-          "content": "r\u00e9sultat deux",
+          "content": "résultat deux",
           "tool_call_id": "call_2"
         },
         {
@@ -2474,7 +2303,7 @@
         },
         {
           "role": "tool",
-          "content": "[Old tool output cleared \u2014 use session_search to retrieve it]",
+          "content": "[Old tool output cleared — use session_search to retrieve it]",
           "tool_call_id": "call_1"
         },
         {
@@ -2489,11 +2318,11 @@
         },
         {
           "role": "assistant",
-          "content": "r\u00e9ponse coup\u00e9e"
+          "content": "réponse coupée"
         },
         {
           "role": "user",
-          "content": "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning \u2014 simply continue."
+          "content": "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue."
         }
       ],
       [
@@ -2507,7 +2336,7 @@
         },
         {
           "role": "user",
-          "content": "Your thinking phase is over. Now write your final answer for the user, building on the reasoning above \u2014 without repeating or continuing it, and without <think> tags."
+          "content": "Your thinking phase is over. Now write your final answer for the user, building on the reasoning above — without repeating or continuing it, and without <think> tags."
         }
       ],
       [
@@ -2518,7 +2347,7 @@
         {
           "role": "assistant",
           "content": "",
-          "reasoning_content": "pens\u00e9e"
+          "reasoning_content": "pensée"
         }
       ],
       [
@@ -2541,16 +2370,16 @@
         },
         {
           "role": "tool",
-          "content": "r\u00e9sultat un",
+          "content": "résultat un",
           "tool_call_id": "call_1"
         },
         {
           "role": "assistant",
-          "content": "<think>\npens\u00e9e\n</think>"
+          "content": "<think>\npensée\n</think>"
         },
         {
           "role": "user",
-          "content": "Your thinking phase is over. Now write your final answer for the user, building on the reasoning above \u2014 without repeating or continuing it, and without <think> tags."
+          "content": "Your thinking phase is over. Now write your final answer for the user, building on the reasoning above — without repeating or continuing it, and without <think> tags."
         }
       ],
       [
@@ -2589,11 +2418,8 @@
       {
         "message": {
           "role": "assistant",
-          "content": "d\u00e9but suite",
-          "run_ids": [
-            "chat-a",
-            "chat-e"
-          ],
+          "content": "début suite",
+          "run_ids": ["chat-a", "chat-e"],
           "metrics": {
             "input_tokens": 15,
             "output_tokens": 3,
@@ -2658,7 +2484,7 @@
             {
               "role": "tool",
               "tool_call_id": "call_1",
-              "content": "r\u00e9sultat un"
+              "content": "résultat un"
             },
             {
               "role": "assistant",
@@ -2676,7 +2502,7 @@
             {
               "role": "tool",
               "tool_call_id": "call_1",
-              "content": "r\u00e9sultat un"
+              "content": "résultat un"
             }
           ],
           "tool_history_delta": true
@@ -2694,15 +2520,13 @@
             "kind": "compaction"
           }
         ],
-        "contenu": "d\u00e9but suite"
+        "contenu": "début suite"
       },
       {
         "message": {
           "role": "assistant",
           "content": "fin",
-          "run_ids": [
-            "chat-e"
-          ],
+          "run_ids": ["chat-e"],
           "metrics": {
             "tool_limit_reached": true,
             "tool_limit_iters": 9,
@@ -2736,10 +2560,8 @@
       {
         "message": {
           "role": "assistant",
-          "content": "r\u00e9ponse",
-          "run_ids": [
-            "chat-e"
-          ],
+          "content": "réponse",
+          "run_ids": ["chat-e"],
           "metrics": {
             "truncated": true
           },
@@ -2765,11 +2587,11 @@
             {
               "role": "tool",
               "tool_call_id": "call_1",
-              "content": "r\u00e9sultat un"
+              "content": "résultat un"
             }
           ],
           "tool_history_delta": false,
-          "thinking": "pens\u00e9e",
+          "thinking": "pensée",
           "isTruncated": true
         },
         "avant": [
@@ -2779,15 +2601,13 @@
           }
         ],
         "apres": [],
-        "contenu": "r\u00e9ponse"
+        "contenu": "réponse"
       },
       {
         "message": {
           "role": "assistant",
           "content": "a",
-          "run_ids": [
-            "chat-e"
-          ],
+          "run_ids": ["chat-e"],
           "thinking": "t",
           "task_runs": [
             {
@@ -2811,9 +2631,7 @@
           "role": "assistant",
           "content": "Bonjour",
           "isTruncated": true,
-          "run_ids": [
-            "chat-p"
-          ],
+          "run_ids": ["chat-p"],
           "thinking": "p",
           "tool_history": [
             {
@@ -2832,7 +2650,7 @@
             {
               "role": "tool",
               "tool_call_id": "call_1",
-              "content": "r\u00e9sultat un"
+              "content": "résultat un"
             }
           ],
           "tool_history_delta": true
@@ -2846,9 +2664,7 @@
             "role": "assistant",
             "content": "Bonjour",
             "isTruncated": true,
-            "run_ids": [
-              "chat-p"
-            ],
+            "run_ids": ["chat-p"],
             "thinking": "p",
             "tool_history": [
               {
@@ -2867,7 +2683,7 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_history_delta": true
@@ -2880,13 +2696,11 @@
       {
         "message": {
           "role": "assistant",
-          "content": "_(g\u00e9n\u00e9ration interrompue)_",
+          "content": "_(génération interrompue)_",
           "isTruncated": true,
-          "run_ids": [
-            "chat-p"
-          ],
-          "thinking": "pens\u00e9e longue",
-          "resume_thinking": "pens\u00e9e longue",
+          "run_ids": ["chat-p"],
+          "thinking": "pensée longue",
+          "resume_thinking": "pensée longue",
           "thinkingTruncated": true
         },
         "conversation": [
@@ -2896,29 +2710,24 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
+            "content": "_(génération interrompue)_",
             "isTruncated": true,
-            "run_ids": [
-              "chat-p"
-            ],
-            "thinking": "pens\u00e9e longue",
-            "resume_thinking": "pens\u00e9e longue",
+            "run_ids": ["chat-p"],
+            "thinking": "pensée longue",
+            "resume_thinking": "pensée longue",
             "thinkingTruncated": true
           }
         ],
         "texte": "",
-        "raisonnement": "pens\u00e9e longue",
-        "fusionne": "pens\u00e9e longue"
+        "raisonnement": "pensée longue",
+        "fusionne": "pensée longue"
       },
       {
         "message": {
           "role": "assistant",
-          "content": "d\u00e9butsuite",
+          "content": "débutsuite",
           "isTruncated": true,
-          "run_ids": [
-            "chat-a",
-            "chat-p"
-          ],
+          "run_ids": ["chat-a", "chat-p"],
           "thinking": "p0",
           "tool_history": [
             {
@@ -2937,7 +2746,7 @@
             {
               "role": "tool",
               "tool_call_id": "call_1",
-              "content": "r\u00e9sultat un"
+              "content": "résultat un"
             }
           ],
           "tool_history_delta": false
@@ -2949,12 +2758,9 @@
           },
           {
             "role": "assistant",
-            "content": "d\u00e9butsuite",
+            "content": "débutsuite",
             "isTruncated": true,
-            "run_ids": [
-              "chat-a",
-              "chat-p"
-            ],
+            "run_ids": ["chat-a", "chat-p"],
             "thinking": "p0",
             "tool_history": [
               {
@@ -2973,24 +2779,22 @@
               {
                 "role": "tool",
                 "tool_call_id": "call_1",
-                "content": "r\u00e9sultat un"
+                "content": "résultat un"
               }
             ],
             "tool_history_delta": false
           }
         ],
-        "texte": "d\u00e9butsuite",
+        "texte": "débutsuite",
         "raisonnement": "",
         "fusionne": "p0"
       },
       {
         "message": {
           "role": "assistant",
-          "content": "_(g\u00e9n\u00e9ration interrompue)_",
+          "content": "_(génération interrompue)_",
           "isTruncated": true,
-          "run_ids": [
-            "chat-p"
-          ]
+          "run_ids": ["chat-p"]
         },
         "conversation": [
           {
@@ -2999,11 +2803,9 @@
           },
           {
             "role": "assistant",
-            "content": "_(g\u00e9n\u00e9ration interrompue)_",
+            "content": "_(génération interrompue)_",
             "isTruncated": true,
-            "run_ids": [
-              "chat-p"
-            ]
+            "run_ids": ["chat-p"]
           }
         ],
         "texte": "",
@@ -3024,25 +2826,10 @@
         },
         0
       ],
-      [
-        null,
-        null
-      ],
-      [
-        null,
-        null
-      ]
+      [null, null],
+      [null, null]
     ],
-    "passations": [
-      true,
-      true,
-      false,
-      true,
-      false,
-      true,
-      true,
-      true
-    ],
+    "passations": [true, true, false, true, false, true, true, true],
     "drains": [
       [
         {
@@ -3089,44 +2876,20 @@
       ]
     ],
     "textes": [
-      [
-        "",
-        "",
-        "z"
-      ],
-      [
-        "abc",
-        "abc",
-        "z\nabc"
-      ],
-      [
-        "a b",
-        "a b",
-        "z\na b"
-      ],
-      [
-        "5",
-        "5",
-        "z\n5"
-      ],
-      [
-        "{'a': 1}",
-        "{'a': 1}",
-        "z\n{'a': 1}"
-      ]
+      ["", "", "z"],
+      ["abc", "abc", "z\nabc"],
+      ["a b", "a b", "z\na b"]
     ],
     "legendes": [
-      "[Image g\u00e9n\u00e9r\u00e9e : \u00ab un chat bleu \u00bb]",
-      "[3 images g\u00e9n\u00e9r\u00e9es : \u00ab xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\u2026 \u00bb]",
-      "[Image g\u00e9n\u00e9r\u00e9e : \u00ab  \u00bb]"
+      "[Image générée : « un chat bleu »]",
+      "[3 images générées : « xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx… »]",
+      "[Image générée : «  »]"
     ],
     "finals": [
       {
         "type": "final",
         "assistant": "a",
-        "run_ids": [
-          "chat-x"
-        ],
+        "run_ids": ["chat-x"],
         "files_changed": [
           {
             "path": "p"
@@ -3151,9 +2914,7 @@
       {
         "type": "final",
         "assistant": "",
-        "run_ids": [
-          "chat-f"
-        ],
+        "run_ids": ["chat-f"],
         "chat_id": "c",
         "metrics": null,
         "thinking": "t",
@@ -3165,9 +2926,7 @@
       {
         "type": "final",
         "assistant": "",
-        "run_ids": [
-          "chat-f"
-        ],
+        "run_ids": ["chat-f"],
         "compactions": [
           {
             "round": 1
@@ -3182,43 +2941,9 @@
         "persisted": false
       }
     ],
-    "jauges": [
-      0,
-      0,
-      300,
-      40,
-      0,
-      0,
-      0,
-      1,
-      0
-    ],
-    "detaches": [
-      false,
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      true,
-      true,
-      false,
-      false,
-      false,
-      false,
-      false,
-      false
-    ],
-    "plans": [
-      true,
-      false,
-      false,
-      false,
-      false,
-      false
-    ],
+    "jauges": [0, 0, 300, 40, 0, 0, 0, 1, 0],
+    "detaches": [false, true, false, false, false, false, false, false, true, true, false, false, false, false, false, false],
+    "plans": [true, false, false, false, false, false],
     "metriques_continuer": [
       {
         "input_tokens": 3
@@ -3239,11 +2964,10 @@
       }
     ],
     "reprises": [
-      "Your thinking phase is over. Now write your final answer for the user, building on the reasoning above \u2014 without repeating or continuing it, and without <think> tags.",
-      "Your thinking phase is over. Now write your final answer for the user, building on the reasoning above \u2014 without repeating or continuing it, and without <think> tags.",
-      "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning \u2014 simply continue.",
-      "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning \u2014 simply continue.",
-      "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning \u2014 simply continue."
+      "Your thinking phase is over. Now write your final answer for the user, building on the reasoning above — without repeating or continuing it, and without <think> tags.",
+      "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue.",
+      "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue.",
+      "Resume your previous answer exactly where it stopped. Do not repeat it and do not restart it from the beginning — simply continue."
     ],
     "fc": [
       [

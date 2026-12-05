@@ -6,9 +6,7 @@ import path from "node:path";
 
 import {
   blocsCorrespondants,
-  casefoldPy,
   formatGabarit,
-  nfcPy,
   trimKeyText,
   BLANC_PY,
   bestEffort,
@@ -114,9 +112,9 @@ export function decouperReecriture(content: string): string[] {
     .filter((p) => p !== "");
 }
 
-/** Forme de comparaison d'une cible : NFC, casefold, blancs repliés, ellipses de bord retirées. */
+/** Forme de comparaison d'une cible : NFC, minuscules (« ß » en « ss », sigma final en « σ »), blancs repliés, ellipses de bord retirées. */
 export function normalizeForMatch(s: string | null | undefined): string {
-  let t = trimKeyText(casefoldPy(nfcPy(s || "")).replace(BLANCS, " "));
+  let t = trimKeyText((s ?? "").normalize("NFC").toLowerCase().replaceAll("ß", "ss").replaceAll("ς", "σ").replace(BLANCS, " "));
   let change = true;
   while (change && t) {
     change = false;

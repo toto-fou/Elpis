@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { brancherJournal } from "@elpis/common";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { ecoute, httpsActif } from "../../src/cli/lanceur";
+import { ecoute, httpsActif, sauvegardeSsh } from "../../src/cli/lanceur";
 
 const warns: string[] = [];
 let dossier = "";
@@ -41,5 +41,95 @@ describe("launcher settings", () => {
     const s = { env: { APP_CONFIG_PATH: join(dossier, "absent.json") } };
     expect(ecoute(s)).toBe("127.0.0.1");
     expect(warns).toEqual([]);
+  });
+});
+
+describe("a switch written in another form than a boolean, 0, 1 or a boolean word", () => {
+  /** Answer of `question` for a config.json holding `file`, and whether a warning named `key` without the value. */
+  function read(file: unknown, key: string, question: typeof httpsActif): string {
+    const chemin = join(dossier, "config.json");
+    writeFileSync(chemin, JSON.stringify(file));
+    warns.length = 0;
+    const answer = question({ env: { APP_CONFIG_PATH: chemin } });
+    const named = warns.filter((w) => w.includes(`config.json › ${key}`));
+    if (named.some((w) => w.includes("maybe"))) return "value written in the warning";
+    return `${String(answer)}${named.length ? " traced" : ""}`;
+  }
+
+  it("HTTPS: an odd form reads as on (the closed side) with one warning naming the key, never the value", () => {
+    const forms: [string, unknown][] = [
+      ["absent", undefined],
+      ["null", null],
+      ["false", false],
+      ["0", 0],
+      ["true", true],
+      ["1", 1],
+      ['"yes"', "yes"],
+      ['""', ""],
+      ["[]", []],
+      ["{}", {}],
+      ['"maybe"', "maybe"],
+      ['"false"', "false"],
+      ["2", 2],
+    ];
+    const rows = forms.map(
+      ([label, v]) =>
+        `${label} -> ${read({ security: { https: { enabled: v } } }, "security.https.enabled", httpsActif)}`,
+    );
+    expect(rows).toEqual([
+      "absent -> false",
+      "null -> false",
+      "false -> false",
+      "0 -> false",
+      "true -> true",
+      "1 -> true",
+      '"yes" -> true',
+      '"" -> true traced',
+      "[] -> true traced",
+      "{} -> true traced",
+      '"maybe" -> true traced',
+      '"false" -> true traced',
+      "2 -> true traced",
+    ]);
+    expect(read({ security: { https: { enabled: [] } } }, "security.https.enabled", (s) => ecoute(s))).toBe(
+      "127.0.0.1 traced",
+    );
+  });
+
+  it("remote backup: an odd form reads as off (the closed side) with one warning naming the key, never the value", () => {
+    const forms: [string, unknown][] = [
+      ["absent", undefined],
+      ["null", null],
+      ["false", false],
+      ["0", 0],
+      ['"non"', "non"],
+      ["true", true],
+      ["1", 1],
+      ['"oui"', "oui"],
+      ['"maybe"', "maybe"],
+      ["2", 2],
+      ['""', ""],
+      ["[]", []],
+      ["{}", {}],
+    ];
+    const rows = forms.map(
+      ([label, v]) =>
+        `${label} -> ${read({ backup: { remote: { enabled: v } } }, "backup.remote.enabled", sauvegardeSsh)}`,
+    );
+    expect(rows).toEqual([
+      "absent -> false",
+      "null -> false",
+      "false -> false",
+      "0 -> false",
+      '"non" -> false',
+      "true -> true",
+      "1 -> true",
+      '"oui" -> true',
+      '"maybe" -> false traced',
+      "2 -> false traced",
+      '"" -> false traced',
+      "[] -> false traced",
+      "{} -> false traced",
+    ]);
   });
 });

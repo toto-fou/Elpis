@@ -15,7 +15,6 @@ import { join } from "node:path";
 
 import Database from "better-sqlite3";
 
-import { pyJsonLoads } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase, tableNames, TABLES } from "@elpis/db";
 import { PG_DE_TEST } from "@elpis/db/test";
@@ -377,7 +376,7 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL : bases jetables", () => {
       true,
       1,
     ]);
-    const cfg = pyJsonLoads(readFileSync(join(dossier, "config.json"), "utf-8"), { mode: "natif" }) as Dict;
+    const cfg = JSON.parse(readFileSync(join(dossier, "config.json"), "utf-8")) as Dict;
     expect(cfg["database"]).toEqual({
       host: pgA.host,
       port: pgA.port,
@@ -420,7 +419,7 @@ describe.skipIf(!PG_DE_TEST)("PostgreSQL : bases jetables", () => {
     expect(startJob("sqlite", { backend: "sqlite" } as Cible & Dict, dep)).toEqual({ ok: true });
     const fin2 = await attendreFin();
     expect([fin2["state"], (fin2["report"] as Dict)["ok"], recharges]).toEqual(["done", true, 2]);
-    const cfg2 = pyJsonLoads(readFileSync(join(dossier, "config.json"), "utf-8"), { mode: "natif" }) as Dict;
+    const cfg2 = JSON.parse(readFileSync(join(dossier, "config.json"), "utf-8")) as Dict;
     expect((cfg2["database"] as Dict)["backend"]).toBe("sqlite");
     expect((cfg2["database"] as Dict)["generation"]).toBe(2);
     expect(compter(live, "chats")).toBe(4);

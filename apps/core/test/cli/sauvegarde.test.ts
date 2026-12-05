@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/sauvegarde.test.ts — sauvegarde, restauration et envoi distant rejoués contre le Python (vecteurs, arbre semé, binaires ssh/scp/rsync factices). */
+/** apps/core/test/cli/sauvegarde.test.ts — sauvegarde, restauration et envoi distant rejoués (vecteurs, arbre semé, binaires ssh/scp/rsync factices). */
 import {
   chmodSync,
   existsSync,
@@ -21,7 +21,7 @@ import { execFileSync } from "node:child_process";
 
 import Database from "better-sqlite3";
 
-import { ecrireZip, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { ecrireZip } from "@elpis/common";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -46,22 +46,20 @@ import {
   validateRemoteConfig,
 } from "../../src/ops/sauvegarde-distante";
 import { LecteurZip } from "../../src/ops/zip-disque";
-import { jsonInOneSpelling } from "../vecteurs-moteur";
 import { appTest, journalMuet } from "../aides";
 import { journalDeTest } from "../audit-log/aides-journal";
 import { formulaire, gardesDeTest } from "./aides";
 
 type Dict = Record<string, unknown>;
 type Entree = [string, string | { db: [number, string][] }];
-const V = pyJsonLoads(readFileSync(new URL("../vecteurs/sauvegarde.json", import.meta.url), "utf-8"), {
-  mode: "natif",
-}) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/sauvegarde.json", import.meta.url), "utf-8")) as {
   entree: {
     now: number;
     arbre: unknown[][];
     scopes: Portee[];
     restaurations: [Portee, Entree[]][];
-    routes: [string, string, unknown, Record<string, string> | null][];
+    /** Method, path, body, environment and, for a refused request, the body that is sent next. */
+    routes: [string, string, unknown, Record<string, string> | null, string?][];
     binaires: Record<string, string>;
     normalisations: unknown[];
     validations: Dict[];
@@ -107,39 +105,6 @@ function norm(s: string): string {
     .replace(zipTemporaire(), "<zip>");
 }
 
-/** Recorded lines Elpis writes otherwise: a system error reads with its Node message, without Python's class name and strerror (recorded line → line written). */
-const NODE_TEXTS: Readonly<Record<string, string>> = {
-  "<R>/sb/alice/illisible — PermissionError: [Errno 13] Permission denied: '/proc/self/fd/N'":
-    "<R>/sb/alice/illisible — EACCES: permission denied, open '/proc/self/fd/N'",
-  "<R>/user_db/illisible — PermissionError: [Errno 13] Permission denied: '<R>/user_db/illisible'":
-    "<R>/user_db/illisible — EACCES: permission denied, open '<R>/user_db/illisible'",
-  "<R>/user_db/fifo — OSError: fichier spécial ou lien mort":
-    "<R>/user_db/fifo — fichier spécial ou lien mort",
-  "<R>/user_db/lien-mort — OSError: fichier spécial ou lien mort":
-    "<R>/user_db/lien-mort — fichier spécial ou lien mort",
-  "<R>/user_db/lien-fichier — OSError: lien symbolique, non suivi":
-    "<R>/user_db/lien-fichier — lien symbolique, non suivi",
-  "user_db/secret.key/x: [Errno 17] File exists: '<R>/user_db/secret.key'":
-    "user_db/secret.key/x: EEXIST: file already exists, mkdir '<R>/user_db/secret.key'",
-};
-
-/** The path refusals quote their value as JSON ("x"); the recording quoted it as a Python repr ('x'). */
-const PATH_REFUSALS = /(symlink or special file refused: |symlink or non-directory on the path: )'(.*)'$/u;
-
-/** A recorded text, its lines found in `NODE_TEXTS` replaced by the lines Elpis writes. */
-function nodeTexts(text: string): string {
-  return text
-    .split("\n")
-    .map((l) => NODE_TEXTS[l] ?? l.replace(PATH_REFUSALS, '$1"$2"'))
-    .join("\n");
-}
-
-/** A recorded restoration, its errors passed through `nodeTexts`. */
-function restorationAsWritten(recorded: Dict | undefined): Dict | undefined {
-  const errors = recorded?.["errors"];
-  return Array.isArray(errors) ? { ...recorded, errors: errors.map((x) => nodeTexts(String(x))) } : recorded;
-}
-
 /** Avertissements dans l'ordre de `readdir`, qui varie d'un arbre semé à l'autre : comparés triés, en-tête en tête. */
 function lignesTriees(textes: Dict): Dict {
   const out: Dict = {};
@@ -173,7 +138,7 @@ async function membres(chemin: string): Promise<[Dict[], Dict, Dict | null]> {
     const textes: Dict = {};
     let baseLue: Dict | null = null;
     for (const m of zf.membres) {
-      // Journal de sécurité archivé (écart voulu à la référence Python) : vérifié par son propre test.
+      // Journal de sécurité archivé : vérifié par son propre test.
       if (m.nom.startsWith("audit/")) continue;
       const d: Dict = {
         nom: m.nom,
@@ -338,66 +303,7 @@ afterAll(async () => {
   rmSync(racine, { recursive: true, force: true });
 });
 
-const RETIRED_NORMALISATIONS = new Set([5, 6]);
-
-/** Console routes whose recorded outcome the native HTTP layer refuses (D1, D3): reason, new status and reply, and the empty form a client sends to leave the state the recording left. */
-const REFUS_NATIFS: Readonly<
-  Record<number, { raison: string; attendu: [number, unknown]; rejoue?: string }>
-> = {
-  3: {
-    raison: "restore without a file field: the 422 list (was a Pydantic 'missing')",
-    attendu: [
-      422,
-      { detail: [{ type: "invalid_type", loc: ["body", "file"], msg: "champ requis", input: null }] },
-    ],
-  },
-  14: {
-    raison: "body that is not an object: 422 (Python read [] as an empty form and reset the settings)",
-    attendu: [
-      422,
-      {
-        detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
-      },
-    ],
-    rejoue: "{}",
-  },
-  15: {
-    raison: "unreadable body: the one 400 text",
-    attendu: [400, { detail: "Corps JSON invalide." }],
-  },
-  17: {
-    raison: "key body that is not an object: 422 (was 500)",
-    attendu: [
-      422,
-      {
-        detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
-      },
-    ],
-  },
-  19: {
-    raison: "password is a text: the 422 list (was a 400 text)",
-    attendu: [
-      422,
-      {
-        detail: [
-          {
-            type: "invalid_type",
-            loc: ["body", "password"],
-            msg: "type invalide (texte attendu)",
-            input: null,
-          },
-        ],
-      },
-    ],
-  },
-  33: {
-    raison: "unreadable body: the one 400 text (was swallowed and sent the default scope)",
-    attendu: [400, { detail: "Corps JSON invalide." }],
-    rejoue: "{}",
-  },
-};
-
-describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () => {
+describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
   it("archives des quatre périmètres : mêmes membres, dates, droits, avertissements, base, nom et traces", async () => {
     for (const scope of V.entree.scopes) {
       metriques = [];
@@ -420,14 +326,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           ]),
         },
         scope,
-      ).toEqual({
-        ...attendu,
-        textes: lignesTriees(
-          Object.fromEntries(
-            Object.entries(attendu?.textes ?? {}).map(([k, v]) => [k, nodeTexts(String(v))]),
-          ),
-        ),
-      });
+      ).toEqual(attendu);
     }
   });
 
@@ -456,7 +355,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
         base,
         journalMuet,
       );
-      // Écart voulu : une base remplacée coupe toutes les sessions (coupure globale de config.json), ce que la référence Python ne faisait pas.
+      // A replaced database cuts every session (a global cut in config.json).
       const cfg = JSON.parse(readFileSync(join(racine, "config.json"), "utf8")) as {
         security?: { session?: { global_min_ts?: number } };
       };
@@ -481,7 +380,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           arbre: arbre(),
         },
         `restauration ${i}`,
-      ).toEqual(restorationAsWritten(V.restaurations[i]));
+      ).toEqual(V.restaurations[i]);
       rmSync(z);
     }
     rmSync(cible);
@@ -506,7 +405,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
         for (const k of Object.keys(env)) delete env[k];
         Object.assign(env, envEtape ?? {});
         const headers: Record<string, string> = { "x-uid": "2" };
-        // Écart voulu : les lectures tracées de la console exigent son en-tête (jamais envoyé par la référence Python).
+        // The console's traced reads need its header.
         if (methode === "GET" && /^\/api\/admin\/backup(\?|$)/u.test(chemin))
           headers["x-elpis-console"] = "1";
         let payload: Buffer | string | undefined;
@@ -526,7 +425,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           payload = f.payload;
           Object.assign(headers, f.headers);
         } else if (corps !== null) {
-          payload = typeof corps === "string" ? corps : pyJsonDumps(corps).replaceAll("<R>", R);
+          payload = typeof corps === "string" ? corps : JSON.stringify(corps).replaceAll("<R>", R);
           headers["content-type"] = "application/json";
         }
         const configAvant = readFileSync(join(racine, "config.json"), "utf8");
@@ -537,14 +436,16 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           headers,
           ...(payload === undefined ? {} : { payload }),
         });
-        const refus = REFUS_NATIFS[i];
-        if (refus !== undefined) {
-          expect([r.statusCode, r.json()], `route ${i} : ${refus.raison}`).toEqual(refus.attendu);
+        const attendu = V.routes[i] ?? {};
+        const { premiere, ...suite } = attendu;
+        if (premiere !== undefined) {
+          expect([r.statusCode, r.json()], `route ${i} : refused`).toEqual(premiere);
           expect(readFileSync(join(racine, "config.json"), "utf8"), `route ${i} : config intacte`).toBe(
             configAvant,
           );
-          if (refus.rejoue === undefined) continue;
-          r = await app.inject({ method: methode as "GET", url: chemin, headers, payload: refus.rejoue });
+          const rejoue = V.entree.routes[i]?.[4];
+          if (rejoue === undefined) continue;
+          r = await app.inject({ method: methode as "GET", url: chemin, headers, payload: rejoue });
         }
         const entetes: Record<string, string> = {};
         for (const k of ["content-type", "content-disposition", "x-backup-incomplete", "cache-control"]) {
@@ -573,7 +474,7 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
             corpsLu = norm(r.body);
           }
         }
-        // Écart voulu : une base remplacée coupe toutes les sessions (`sessions_closed`, coupure globale de config.json), ce que la référence Python ne faisait pas.
+        // A replaced database cuts every session (`sessions_closed`, a global cut in config.json).
         if (
           chemin === "/api/admin/restore" &&
           r.statusCode === 200 &&
@@ -604,24 +505,9 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
           faux: lireJournal(),
           depot: [...new Set(readdirSync(join(R, "dest")).map(norm))].toSorted(),
           fichiers,
-          config: jsonInOneSpelling(norm(readFileSync(join(racine, "config.json"), "utf8"))),
+          config: norm(readFileSync(join(racine, "config.json"), "utf8")),
         };
-        // Deviation: APP_MAX_RESTORE_MB that is not an integer is no override (the default ceiling applies, warned): the upload is read, and this one is not a ZIP.
-        const enregistres = V.routes[i]?.["entetes"];
-        const entetesEnregistres = typeof enregistres === "object" && enregistres !== null ? enregistres : {};
-        const attendu =
-          envEtape?.["APP_MAX_RESTORE_MB"] === "abc"
-            ? {
-                ...V.routes[i],
-                statut: 400,
-                entetes: { ...entetesEnregistres, "content-type": "application/json" },
-                corps: { detail: "Fichier ZIP invalide" },
-              }
-            : V.routes[i];
-        expect(vu, `route ${i} : ${methode} ${chemin}`).toEqual({
-          ...attendu,
-          config: jsonInOneSpelling(String(attendu?.["config"])),
-        });
+        expect(vu, `route ${i} : ${methode} ${chemin}`).toEqual(suite);
       }
       // Journal de sécurité : une ligne par action, aucun secret saisi (mot de passe rsync, clé privée).
       const vus = new Set(jDeTest.lignes().map((l) => l.action));
@@ -685,8 +571,6 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
 
   it("configuration distante : normalisation, validation, échéances, messages ssh et commandes", () => {
     V.entree.normalisations.forEach((brut, i) => {
-      // Retired: a setting written with another type than its own (a number for a path or an address, a boolean for a user: Python str()).
-      if (RETIRED_NORMALISATIONS.has(i)) return;
       let vu: Dict;
       try {
         vu = { ok: JSON.parse(norm(JSON.stringify(normalizeRemoteConfig(brut)))) as unknown };
@@ -698,9 +582,9 @@ describe("sauvegarde, restauration et envoi distant (vecteurs du Python)", () =>
     expect(V.entree.validations.map((c) => validateRemoteConfig(normalizeRemoteConfig(c)))).toEqual(
       V.validations,
     );
-    // Retired: 5 (`incomplete`, dropped by the normalization every caller applies) and 6 (a text number and 0 for false: Python side effects).
-    const echeances = V.entree.echeances.map((c) => nextRunAt(normalizeRemoteConfig(c), V.entree.now));
-    expect(echeances.slice(0, 5)).toEqual(V.echeances.slice(0, 5));
+    expect(V.entree.echeances.map((c) => nextRunAt(normalizeRemoteConfig(c), V.entree.now))).toEqual(
+      V.echeances,
+    );
     expect(V.entree.erreurs_ssh.map(sshError)).toEqual(V.erreurs_ssh);
     const cfg = normalizeRemoteConfig({ host: "h", user: "u", remote_path: "/srv/b/", port: 2200 });
     expect(

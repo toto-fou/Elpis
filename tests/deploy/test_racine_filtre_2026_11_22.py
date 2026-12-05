@@ -120,12 +120,12 @@ def test_conf_json_lit_une_grande_configuration_entiere(depot):
 
 def test_journaux_sous_root_bornes_et_filtres(depot):
     logs = depot / "logs"
-    os.mkfifo(logs / "rag.log")
+    os.mkfifo(logs / "toolhost.log")
     (logs / "main.log").write_text("".join(f"l{i}\n" for i in range(80)) + "\x1b]52;c;QQ==\x07fin\n", encoding="utf-8")
     talons = 'systemd_active() { return 1; }\nid() { [ "$*" = -u ] && echo 0 || command id "$@"; }'
     r = _harnais(depot, "cmd_logs", talons=talons)
     assert "l29" not in r.stdout and "l79" in r.stdout and "fin" in r.stdout and "\x1b]" not in r.stdout, r.stdout
-    assert "rag.log : absent, lien ou fichier spécial" in r.stderr
+    assert "toolhost.log : absent, lien ou fichier spécial" in r.stderr
     # Un seul compte, sans sudo : comme avant (tail).
     r = _harnais(depot, "cmd_logs main", talons="systemd_active() { return 1; }", FAUX_UID="1000")
     assert "\x1b]52" in r.stdout

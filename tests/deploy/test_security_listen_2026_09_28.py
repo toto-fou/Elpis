@@ -29,7 +29,7 @@ import wizard as W  # noqa: E402
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     root = tmp_path / "repo"
-    (root / "rag_app").mkdir(parents=True)
+    root.mkdir(parents=True)
     shutil.copy(REPO / "config.example.json", root / "config.example.json")
     monkeypatch.setattr(W, "ROOT", root)
     monkeypatch.setattr(W.C, "CONFIG", root / "config.json")

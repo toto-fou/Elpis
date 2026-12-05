@@ -38,8 +38,6 @@ INJECTION = '/srv/x"\nExecStartPre=+/bin/sh -c "id > /root/pwned"\nEnvironment="
 def _print(depot: Path, node: str, **env: str) -> subprocess.CompletedProcess:
     """« ./elpis service print » avec un faux Node (FAUX_NODE : son script)."""
     n = _executable(depot / "faux-node", node)
-    (depot / "rag_app/qdrant").mkdir(exist_ok=True)
-    _executable(depot / "rag_app/qdrant/qdrant", "#!/bin/sh\nexit 0\n")
     e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(depot), "LANG": "C.UTF-8", "ELPIS_USER": MOI,
          "ELPIS_NODE": str(n), **env}
     return subprocess.run(["bash", str(depot / "elpis"), "service", "print"], env=e, capture_output=True, text=True,
@@ -184,9 +182,7 @@ def test_i1_auth_sous_root_lit_env_seulement_apres_sa_verification(depot):
 
 
 # I2 — dossiers de .env qui se chevauchent : refusés, ni secrets ni autorité ni journaux privés ouverts au groupe.
-@pytest.mark.parametrize("env", ["RAG_STORE_DIR={r}/user_db", "RAG_STORE_DIR={r}/user_db/browser-relay-ca",
-                                 "RAG_STORE_DIR={r}/user_db/run/chat_runs", "APP_SANDBOX_DIR={r}/user_db",
-                                 "APP_SANDBOX_DIR={r}/user_db/run/chat_runs"])
+@pytest.mark.parametrize("env", ["APP_SANDBOX_DIR={r}/user_db", "APP_SANDBOX_DIR={r}/user_db/run/chat_runs"])
 def test_i2_dossiers_qui_se_chevauchent_refuses(depot, env):
     _unite_bloc4(depot)
     _etat(depot)
@@ -194,7 +190,7 @@ def test_i2_dossiers_qui_se_chevauchent_refuses(depot, env):
     (depot / ".env").chmod(0o600)
     r = _harnais(depot, INSTALLE_SEPARE)
     assert r.returncode == 0, r.stdout + r.stderr
-    assert "refusé" in r.stderr and ("chevauche" in r.stderr or "réservé" in r.stderr), r.stderr
+    assert "refusé" in r.stderr and "chevauche" in r.stderr, r.stderr
     attendus = {"user_db/.session_secret": "640", "user_db/browser-relay-ca/ca.key": "600",
                 "user_db/run/chat_runs": "700", "user_db/run/chat_runs/tour.json": "600", "user_db": "2771"}
     assert {p: _mode(depot / p) for p in attendus} == attendus
@@ -203,29 +199,14 @@ def test_i2_dossiers_qui_se_chevauchent_refuses(depot, env):
 def test_i2_chemins_de_config_json_sans_effet_sous_un_compte_par_service(depot):
     _unite_bloc4(depot)
     _etat(depot)
-    (depot / "config.json").write_text(json.dumps({"rag": {"store_dir": f"{depot}/user_db"}}), encoding="utf-8")
+    (depot / "config.json").write_text(json.dumps({"app": {"sandbox_dir": f"{depot}/user_db"}}), encoding="utf-8")
     r = _harnais(depot, INSTALLE_SEPARE)
     assert r.returncode == 0, r.stdout + r.stderr
     assert {p: _mode(depot / p) for p in ("user_db/.session_secret", "user_db/browser-relay-ca/ca.key")} == {
         "user_db/.session_secret": "640", "user_db/browser-relay-ca/ca.key": "600"}
 
 
-# Mineurs — jeton du RAG de l'opérateur seul, --prive et entrées des seuls comptes admis, install.sh hors des dossiers des services.
-def test_jeton_du_rag_repris_de_l_operateur_seul(tmp_path):
-    src, cible = tmp_path / "user_db", tmp_path / "etc"
-    src.mkdir()
-    cible.mkdir()
-    (src / ".rag_service_token").write_text("jeton-operateur\n", encoding="utf-8")
-    (src / ".rag_service_token").chmod(0o600)
-    autre = next((u for u in ("nobody", "daemon", "bin") if u != MOI), "nobody")
-    r = _droits("reprendre", str(src), ".rag_service_token", autre, str(cible / "rag.token"))
-    assert r.returncode == 2 and "ignoré" in r.stderr and not (cible / "rag.token").exists()
-    assert (src / ".rag_service_token").exists()
-    r = _droits("reprendre", str(src), ".rag_service_token", MOI, str(cible / "rag.token"))
-    assert r.returncode == 0 and (cible / "rag.token").read_text(encoding="utf-8") == "jeton-operateur\n"
-    assert not (src / ".rag_service_token").exists() and _mode(cible / "rag.token") == "600"
-
-
+# Mineurs — --prive et entrées des seuls comptes admis, install.sh hors des dossiers des services.
 def test_prive_et_comptes_seules_les_entrees_des_comptes_admis(tmp_path):
     d = tmp_path / "d"
     (d / "p").mkdir(parents=True)

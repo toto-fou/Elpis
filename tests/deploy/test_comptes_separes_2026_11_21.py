@@ -67,7 +67,7 @@ rm() { case " $* " in *" /etc/"*|*" /run/"*) trace rm "$@" ;; *) command rm "$@"
 find() { case "${1:-}" in /etc/*|/run/*) trace find "$@" ;; *) command find "$@" ;; esac; }
 setsid() { [ "${1:-}" = -w ] && shift; "$@"; }; sysctl() { trace sysctl "$@"; }
 install() { trace install "$@"; }; sudo() { :; }; docker() { :; }
-load_runtime() { SANDBOX_DIR="$ROOT/user_sandboxes"; RAG_STORE="$ROOT/user_db/rag"; RAG_CACHE="$ROOT/user_db/rag-cache"; CHART_DIR="$ROOT/user_db/run/charts"; NODE=/bin/true; }
+load_runtime() { SANDBOX_DIR="$ROOT/user_sandboxes"; CHART_DIR="$ROOT/user_db/run/charts"; NODE=/bin/true; }
 need_core() { :; }
 node_bin() { echo /bin/true; }
 _render_units() {
@@ -88,14 +88,13 @@ dossier_sur() { dossier_sur_vrai "$1" "$2" "$3" "$4" "${5:-} $MOI"; }
 @pytest.fixture
 def depot(tmp_ouvert):
     r = tmp_ouvert / "elpis"
-    for d in ("deploy/node", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "rag_app", "user_db/run", "logs"):
+    for d in ("deploy/node", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run", "logs"):
         (r / d).mkdir(parents=True)
     for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh", "deploy/prerequis-apt.sh",
               "deploy/prerequis-apt.txt", "deploy/droits.py"):
         shutil.copy2(REPO / f, r / f)
     shutil.copytree(REPO / "deploy/systemd", r / "deploy/systemd")
     (r / "venv/bin/python").symlink_to(sys.executable)
-    _executable(r / "venv/bin/uvicorn", "#!/bin/sh\nexit 0\n")
     (r / "config.json").write_text("{}", encoding="utf-8")
     for f in ("apps/core/dist/main.mjs", "apps/toolhost/dist/main.mjs"):
         (r / f).write_text("", encoding="utf-8")
@@ -154,11 +153,6 @@ def _etat(depot: Path) -> None:
                 ".db_password"):
         (db / nom).write_text("x", encoding="utf-8")
         (db / nom).chmod(0o600)
-    (db / ".rag_service_token").write_text("r" * 43 + "\n", encoding="utf-8")
-    (db / ".rag_service_token").chmod(0o600)
-    (db / "rag/source").mkdir(parents=True)
-    (db / "rag/source/texte.txt").write_text("t", encoding="utf-8")
-    (db / "rag/source/texte.txt").chmod(0o600)
     (db / "browser-relay-ca").mkdir(mode=0o700)
     (db / "browser-relay-ca/ca.key").write_text("k", encoding="utf-8")
     (db / "browser-relay-ca/ca.key").chmod(0o600)
@@ -199,14 +193,13 @@ def test_installation_separee_comptes_groupes_et_droits(depot):
     r = _harnais(depot, INSTALLE_SEPARE)
     assert r.returncode == 0, r.stdout + r.stderr
     t = _trace(depot)
-    for g in ("elpis-donnees", "elpis-cle", "elpis-journal", "elpis-rag"):
+    for g in ("elpis-donnees", "elpis-cle", "elpis-journal"):
         assert f"groupadd --system {g}" in t
     for s, maison in (("main", "/nonexistent"), ("admin", "/nonexistent"), ("toolhost", "/var/lib/elpis-toolhost")):
         assert (f"useradd --system --gid elpis-donnees --home-dir {maison} --no-create-home --shell /usr/sbin/nologin "
                 f"elpis-{s}") in t
         assert f"usermod -aG elpis-journal elpis-{s}" in t
-    assert "useradd --system --gid elpis-rag --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin elpis-rag" in t
-    assert "gpasswd -M elpis-admin,elpis-main elpis-cle" in t and "gpasswd -M elpis-admin,elpis-main elpis-rag" in t
+    assert "gpasswd -M elpis-admin,elpis-main elpis-cle" in t
     assert f"usermod -aG elpis-donnees {MOI}" in t
     assert not any(l.startswith("usermod -aG docker") for l in t), t
     assert f"render separes {MOI}" in t and "audit_setup elpis-main separes" in t
@@ -221,16 +214,13 @@ def test_installation_separee_comptes_groupes_et_droits(depot):
                 "user_db/browser-relay-ca": "700", "user_db/browser-relay-ca/ca.key": "600", "user_sandboxes": "2750",
                 "user_sandboxes/alice": "2750", "user_sandboxes/alice/skills/s.md": "640",
                 "user_sandboxes/alice/work/projet/f": "600", "user_sandboxes/alice/.elpis-agent": "1707", "logs": "2770",
-                "backups": "700", "mcp.json": "640", "config.json": "640", "user_db/rag": "2770",
-                "user_db/rag/source": "2770", "user_db/rag/source/texte.txt": "660"}
+                "backups": "700", "mcp.json": "640", "config.json": "640"}
     assert {p: _mode(depot / p) for p in attendus} == attendus
     assert _mode(depot.parent / "cible") == "644" and (db / "lien").is_symlink()
     conf = _sys(depot) / "etc/elpis/config"
     assert (depot / "config.json").is_symlink() and os.readlink(depot / "config.json") == str(conf / "config.json")
     assert _mode(conf) == "2750" and _mode(conf / "config.json") == "640"
-    jeton = _sys(depot) / "etc/elpis/rag.token"
-    assert f"ranger_secrets {jeton} elpis-admin" in t and not (db / ".rag_service_token").exists()
-    assert jeton.read_text(encoding="utf-8") == "r" * 43 + "\n" and _mode(jeton) == "440"
+    assert "ranger_secrets elpis-admin" in t
     secret = (db / ".session_secret").read_text(encoding="utf-8")
     assert re.fullmatch(r"ELPIS_[0-9a-f]{64}", secret), secret
     assert _mode(_sys(depot) / "var/lib/elpis-toolhost") == "700"
@@ -242,8 +232,7 @@ def test_reinstallation_separee_ne_change_rien(depot):
     _etat(depot)
     assert _harnais(depot, INSTALLE_SEPARE).returncode == 0
     contenu = [depot / p for p in ("user_db/app.db", "user_db/.session_secret", "user_db/browser-relay-ca/ca.key",
-                                   "user_sandboxes/alice/skills/s.md", "mcp.json", "user_db/rag/source/texte.txt")]
-    contenu.append(_sys(depot) / "etc/elpis/rag.token")
+                                   "user_sandboxes/alice/skills/s.md", "mcp.json")]
     avant = {p: p.stat().st_ctime_ns for p in contenu}
     (_sys(depot) / "etc/trace").write_text("", encoding="utf-8")
     r = _harnais(depot, INSTALLE_SEPARE)
@@ -285,7 +274,7 @@ def test_compte_unique_choisi_sans_avertissement(depot):
     conf = _sys(depot) / "etc/elpis/config"
     assert (depot / "config.json").is_symlink() and _mode(conf) == "700" and _mode(conf / "config.json") == "600"
     assert f"install -d -m 700 -o {MOI} {depot}/backups" not in t
-    assert f"ranger_secrets {depot}/user_db/.rag_service_token {MOI}" in t
+    assert f"ranger_secrets {MOI}" in t
 
 
 def test_config_deja_rangee_puis_fichier_remis_a_sa_place(depot):
@@ -303,17 +292,6 @@ def test_config_deja_rangee_puis_fichier_remis_a_sa_place(depot):
     assert r.returncode == 0, r.stdout + r.stderr
     assert "a remplacé son lien (modifié en place, il l'emporte)" in r.stderr
     assert (depot / "config.json").is_symlink() and (conf / "config.json").read_text() == '{"modifie": true}'
-
-
-def test_jeton_du_rag_ecrivable_par_d_autres_ignore(depot):
-    _unite_bloc4(depot)
-    _etat(depot)
-    (depot / "user_db/.rag_service_token").chmod(0o620)
-    r = _harnais(depot, INSTALLE_SEPARE)
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert f"{depot}/user_db/.rag_service_token ignoré (à {MOI}, en 620" in r.stderr
-    assert (_sys(depot) / "etc/elpis/rag.token").read_text(encoding="utf-8") != "r" * 43 + "\n"
-    assert _mode(depot / "user_db/.rag_service_token") == "600"
 
 
 def test_secret_de_session_garde_si_donne_par_l_environnement(depot):
@@ -340,18 +318,17 @@ with open(os.environ["JOURNAL"], "a", encoding="utf-8") as f:
     f.write(" ".join(sys.argv[1:]) + "\\n")
 if os.environ.get("CODE"):
     sys.exit(int(os.environ["CODE"]))
-print(json.dumps({"app.session_secret": "s" * 48, "app.encryption_key": "cle", "rag.service_token": "jeton"}))
+print(json.dumps({"app.session_secret": "s" * 48, "app.encryption_key": "cle"}))
 """
 
 
 def test_secrets_de_config_ecrits_par_root_sans_lien_suivi(depot):
     (depot / "deploy/configure.py").write_text(FAUX_CONFIGURE, encoding="utf-8")
     (depot / "config.json.bak").write_text('{"app": {"session_secret": "ancien"}}', encoding="utf-8")
-    journal, cible, etc = depot.parent / "journal", depot.parent / "cible", _sys(depot) / "etc/elpis"
-    etc.mkdir(parents=True)
+    journal, cible = depot.parent / "journal", depot.parent / "cible"
     cible.write_text("hôte", encoding="utf-8")
     corps = (f'PY="{sys.executable}"; MODE_COMPTES=separes; BASE_DONNEES="$ROOT/user_db"\n'
-             f'ranger_secrets "{etc}/rag.token" elpis-admin; echo "rc=$?"')
+             'ranger_secrets elpis-admin; echo "rc=$?"')
     talons = TALONS.replace('ranger_secrets() { trace ranger_secrets "$@"; }\n', "")
     # Sous la console (app_console), seul l'environnement construit passe : .env compris.
     (depot / ".env").write_text(f"JOURNAL={journal}\n", encoding="utf-8")
@@ -361,11 +338,11 @@ def test_secrets_de_config_ecrits_par_root_sans_lien_suivi(depot):
     db = depot / "user_db"
     assert {f: (db / f).read_text(encoding="utf-8") for f in (".session_secret", ".encryption_key")} == {
         ".session_secret": "s" * 48 + "\n", ".encryption_key": "cle\n"}
-    assert (etc / "rag.token").read_text(encoding="utf-8") == "jeton\n" and _mode(db / ".encryption_key") == "600"
+    assert _mode(db / ".encryption_key") == "600"
     # En deux temps : valeurs données sans être retirées, puis retirées une fois écrites et vérifiées par root.
     assert journal.read_text(encoding="utf-8").splitlines() == [
         "--ranger-secrets --sortie - --garder",
-        "--ranger-secrets --retirer app.session_secret app.encryption_key rag.service_token rag.qdrant_api_key"]
+        "--ranger-secrets --retirer app.session_secret app.encryption_key"]
     assert any(l.startswith("runuser -u elpis-admin -- ") for l in _trace(depot)) and not (depot / "config.json.bak").exists()
     (db / ".encryption_key").unlink()
     (db / ".encryption_key").symlink_to(cible)
@@ -384,59 +361,6 @@ def test_lien_de_config_illisible_message_clair(depot):
     (depot / "config.json").symlink_to(depot.parent / "absent/config.json")
     r = _harnais(depot, "charger_instance", talons="")
     assert r.returncode != 0 and "config.json illisible pour ce compte" in r.stderr and "elpis-donnees" in r.stderr
-
-
-def _qdrant(depot: Path) -> Path:
-    (depot / "rag_app/qdrant").mkdir(parents=True, exist_ok=True)
-    _executable(depot / "rag_app/qdrant/qdrant", "#!/bin/sh\nexit 0\n")
-    stockage = depot / "rag_app/qdrant/storage/collections/c"
-    stockage.mkdir(parents=True)
-    (stockage / "segment").write_text("vecteurs", encoding="utf-8")
-    return depot / "rag_app/qdrant/storage"
-
-
-def test_stockage_de_qdrant_vers_son_dossier_d_etat_une_fois(depot):
-    _unite_bloc4(depot)
-    stockage = _qdrant(depot)
-    r = _harnais(depot, INSTALLE_SEPARE)
-    assert r.returncode == 0, r.stdout + r.stderr
-    etat = _sys(depot) / "var/lib/private/elpis-qdrant"
-    assert not stockage.exists() and (etat / "storage/collections/c/segment").read_text() == "vecteurs"
-    assert _mode(etat) == "700" and _mode(etat.parent) == "700" and "Stockage de Qdrant déplacé" in r.stdout
-    assert not (_sys(depot) / "var/lib/elpis-qdrant").exists()
-    r = _harnais(depot, INSTALLE_SEPARE)
-    assert r.returncode == 0 and "Qdrant" not in r.stdout + r.stderr
-    (stockage / "x").mkdir(parents=True)
-    r = _harnais(depot, INSTALLE_SEPARE)
-    assert "Stockage de Qdrant : " in r.stderr and (etat / "storage/collections/c/segment").exists()
-
-
-def test_stockage_de_qdrant_ramene_sous_un_compte_unique(depot):
-    _unite_bloc4(depot)
-    stockage = _qdrant(depot)
-    prive = _sys(depot) / "var/lib/private/elpis-qdrant"
-    prive.mkdir(parents=True)
-    os.rename(stockage, prive / "storage")
-    r = _harnais(depot, INSTALLE_SEPARE, ELPIS_COMPTE_UNIQUE="1")
-    assert r.returncode == 0, r.stdout + r.stderr
-    assert (stockage / "collections/c/segment").exists() and not (prive / "storage").exists()
-    assert f"chown -R {MOI} {stockage}" in _trace(depot)
-
-
-def test_stockage_de_qdrant_aller_retour_rendu_au_compte_dynamique(depot):
-    _unite_bloc4(depot)
-    stockage = _qdrant(depot)
-    etat = _sys(depot) / "var/lib/private/elpis-qdrant"
-    assert _harnais(depot, INSTALLE_SEPARE).returncode == 0 and (etat / "storage").is_dir()
-    r = _harnais(depot, INSTALLE_SEPARE, ELPIS_COMPTE_UNIQUE="1")
-    assert r.returncode == 0 and f"chown -R {MOI} {stockage}" in _trace(depot), r.stdout + r.stderr
-    assert (stockage / "collections/c/segment").exists() and etat.is_dir() and not (etat / "storage").exists()
-    (_sys(depot) / "etc/trace").write_text("", encoding="utf-8")
-    r = _harnais(depot, INSTALLE_SEPARE, TALONS + TRACE_DROITS)
-    assert r.returncode == 0, r.stdout + r.stderr
-    # Haut du dossier d'état (resté au compte dynamique) remis à root : systemd rend tout l'arbre déplacé au démarrage.
-    assert f"droits dossier {etat} 0700 root root --admis {MOI} {os.getuid()}" in _trace(depot)
-    assert (etat / "storage/collections/c/segment").read_text(encoding="utf-8") == "vecteurs" and not stockage.exists()
 
 
 def test_dossier_ferme_premier_dossier_sans_traversee(tmp_path):
@@ -492,9 +416,8 @@ def test_comptes_et_mode_des_unites_installees(depot):
     assert "[] []" in r.stdout
     for s in ("main", "admin", "toolhost"):
         _unite(depot, s, f"elpis-{s}", "separes")
-    _unite(depot, "rag", MOI, None)
     r = _harnais(depot, 'echo "[$(compte_services)] [$(mode_installe)] [$(compte_unique)]"')
-    assert f"[elpis-main elpis-admin elpis-toolhost {MOI}] [separes] []" in r.stdout
+    assert "[elpis-main elpis-admin elpis-toolhost] [separes] []" in r.stdout
     _unite_bloc4(depot)
     r = _harnais(depot, 'echo "[$(mode_installe)] [$(compte_unique)]"')
     assert f"[ancien] [{MOI}" in r.stdout
@@ -590,8 +513,6 @@ def test_audit_setup_du_mode_separe(depot, tmp_path):
 
 def _unites(depot: Path, **env: str) -> dict[str, str]:
     node = _executable(depot / "faux-node", '#!/bin/sh\n[ "$1" = -v ] && { echo v24.21.0; exit 0; }\nexit 0\n')
-    (depot / "rag_app/qdrant").mkdir(exist_ok=True)
-    _executable(depot / "rag_app/qdrant/qdrant", "#!/bin/sh\nexit 0\n")
     e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(depot), "LANG": "C.UTF-8", "ELPIS_USER": MOI,
          "ELPIS_NODE": str(node), **env}
     r = subprocess.run(["bash", str(depot / "elpis"), "service", "print"], env={k: v for k, v in e.items() if v != ""},
@@ -621,18 +542,6 @@ def test_unites_du_mode_separe(depot):
         assert f"ReadWritePaths=-{depot}/backups" not in lignes, s
         assert ("ReadWritePaths=-/etc/elpis/config" in lignes) is (s == "admin"), s
         assert not any(l in (f"ReadWritePaths={depot}", f"ReadWritePaths=-{depot}") for l in lignes), s
-    for s in ("rag", "qdrant"):
-        lignes = u[f"elpis-{s}.service"].splitlines()
-        assert "UMask=0077" in lignes and not any("ELPIS_COMPTES" in l or "GROUPE_DONNEES" in l for l in lignes), s
-    rag = u["elpis-rag.service"].splitlines()
-    assert {"User=elpis-rag", "CacheDirectory=elpis-rag", 'Environment="RAG_CACHE_DIR=/var/cache/elpis-rag"',
-            'Environment="RAG_SERVICE_TOKEN_FILE=/etc/elpis/rag.token"'} <= set(rag)
-    assert not any(l.startswith("ReadWritePaths") for l in rag) and not any("RestrictSUIDSGID" in l or "DynamicUser" in l for l in rag)
-    qdrant = u["elpis-qdrant.service"].splitlines()
-    assert {"DynamicUser=yes", "StateDirectory=elpis-qdrant", "WorkingDirectory=/var/lib/elpis-qdrant",
-            'Environment="QDRANT__STORAGE__STORAGE_PATH=/var/lib/elpis-qdrant/storage"',
-            'Environment="QDRANT__STORAGE__SNAPSHOTS_PATH=/var/lib/elpis-qdrant/storage/snapshots"'} <= set(qdrant)
-    assert not any(l.startswith(("User=", "ReadWritePaths", "ReadOnlyPaths")) for l in qdrant)
     assert u["tmpfiles.d/elpis.conf"].strip().splitlines()[-1] == "d /run/elpis 2770 root elpis-donnees -"
     assert f"InaccessiblePaths=-{depot}/user_db/.session_secret -{depot}/user_db/.encryption_key" \
         in u["elpis-toolhost.service"].splitlines()
@@ -640,7 +549,7 @@ def test_unites_du_mode_separe(depot):
 
 def test_unites_du_compte_unique_choisi(depot):
     u = _unites(depot, ELPIS_COMPTE_UNIQUE="1")
-    for s, umask in (("main", "0027"), ("admin", "0027"), ("toolhost", "0022"), ("rag", "0027"), ("qdrant", "0077")):
+    for s, umask in (("main", "0027"), ("admin", "0027"), ("toolhost", "0022")):
         lignes = u[f"elpis-{s}.service"].splitlines()
         assert f"User={MOI}" in lignes and f"UMask={umask}" in lignes, s
         assert not any("SupplementaryGroups" in l or "ELPIS_GROUPE_" in l for l in lignes), s
@@ -707,7 +616,7 @@ def test_dossiers_d_etat_acceptes_ou_refuses_pour_root(depot):
     passwd = _sys(depot) / "etc/passwd"
     passwd.write_text(passwd.read_text(encoding="utf-8").replace(f"/nonexistent-{MOI}", str(maison)), encoding="utf-8")
     # D'après le seul chemin (rien n'est lu sur le disque) : chemin_etat_sur.
-    attendus = {f"{depot}": "non", f"{depot}/deploy": "non", f"{depot}/user_db/rag": "oui", f"{depot}/logs": "oui",
+    attendus = {f"{depot}": "non", f"{depot}/deploy": "non", f"{depot}/user_db/memoire": "oui", f"{depot}/logs": "oui",
                 f"{depot.parent}": "non", "/": "non", f"{maison}": "non", f"{_sys(depot)}/etc/elpis/config": "non",
                 f"{depot}/user_db/../deploy": "non", f"{depot.parent}/lien": "oui", f"{hors}": "oui",
                 f"{depot.parent}/absent": "oui", f"{srv}": "oui"}
@@ -726,7 +635,7 @@ def test_dossiers_d_etat_acceptes_ou_refuses_pour_root(depot):
 
 
 def test_ecritures_des_unites_sans_dossier_refuse(depot):
-    corps = ('MODE_COMPTES=separes; SANDBOX_DIR="$ROOT/user_sandboxes"; RAG_STORE="$ROOT/user_db/rag"; CHART_DIR="$ROOT/user_db/run/charts"\n'
+    corps = ('MODE_COMPTES=separes; SANDBOX_DIR="$ROOT/user_sandboxes"; CHART_DIR="$ROOT/user_db/run/charts"\n'
              '_ecritures_du_service main "$(printf \'main admin\\t%s\' "$ROOT/deploy")"')
     lignes = _harnais(depot, corps).stdout.splitlines()
     assert f"ReadWritePaths=-{depot}/user_db" in lignes and not any(f"{depot}/deploy" in l for l in lignes), lignes
@@ -772,7 +681,7 @@ def test_retour_au_compte_unique_rend_les_dossiers_d_etat(depot):
     assert _harnais(depot, INSTALLE_SEPARE).returncode == 0
     r = _harnais(depot, INSTALLE_SEPARE, ELPIS_COMPTE_UNIQUE="1")
     assert r.returncode == 0, r.stdout + r.stderr
-    attendus = {"user_db": "700", "user_db/rag": "700", "user_db/.session_secret": "600",
+    attendus = {"user_db": "700", "user_db/.session_secret": "600",
                 "user_sandboxes": "700", "user_sandboxes/alice": "750", "user_sandboxes/alice/.elpis-agent": "1707",
                 "user_sandboxes/alice/work/projet/f": "600", "logs": "700", "user_db/run/chat_runs": "700"}
     assert {p: _mode(depot / p) for p in attendus} == attendus
@@ -794,7 +703,7 @@ def test_retour_au_compte_unique_rend_les_dossiers_d_abord(depot):
     t = _trace(depot)
     rendus = [i for i, l in enumerate(t) if l.startswith(f"droits dossier {depot}/user_db 00700 {MOI} ")]
     assert len(rendus) == 2 and rendus[0] < t.index(f"audit_setup {MOI} unique") < t.index(f"render unique {MOI}") < rendus[1], t
-    assert _mode(depot / "user_db") == "700" and _mode(depot / "user_db/rag") == "700"
+    assert _mode(depot / "user_db") == "700"
 
 
 def test_installeur_garde_les_dossiers_d_etat_sous_des_unites_separees(tmp_path):
@@ -915,7 +824,7 @@ def test_dossier_de_root_cede_sous_un_parent_du_seul_compte(tmp_path, monkeypatc
     finally:
         sys.path.pop(0)
     parent = tmp_path / "depot"
-    (parent / "user_db/rag").mkdir(parents=True)
+    (parent / "user_db/run").mkdir(parents=True)
     parent.chmod(mode)
     moi, vrai = droits.pwd.getpwnam(MOI), droits.pwd.getpwuid
     # Rôle de root simulé : user_db « à root », groupe du dépôt privé à ce compte, sauf MEMBRES.
@@ -988,14 +897,14 @@ def test_droits_ranger_ecrit_les_secrets_sans_suivre_de_lien(tmp_path):
     base.mkdir()
     cible.write_text("hôte", encoding="utf-8")
     (base / ".encryption_key").symlink_to(cible)
-    valeurs = '{"app.session_secret": "%s", "app.encryption_key": "cle", "rag.service_token": "jeton", "autre": "x"}' % ("s" * 48)
-    r = _droits("ranger", str(base), str(tmp_path / "rag.token"), entree=valeurs)
+    valeurs = '{"app.session_secret": "%s", "app.encryption_key": "cle", "autre": "x"}' % ("s" * 48)
+    r = _droits("ranger", str(base), entree=valeurs)
     assert r.returncode == 1 and "lien ou fichier spécial" in r.stderr and cible.read_text(encoding="utf-8") == "hôte"
     assert (base / ".session_secret").read_text(encoding="utf-8") == "s" * 48 + "\n" and _mode(base / ".session_secret") == "600"
-    assert (tmp_path / "rag.token").read_text(encoding="utf-8") == "jeton\n" and sorted(os.listdir(base)) == [".encryption_key", ".session_secret"]
+    assert sorted(os.listdir(base)) == [".encryption_key", ".session_secret"]
     avant = (base / ".session_secret").stat().st_ctime_ns
     (base / ".encryption_key").unlink()
-    assert _droits("ranger", str(base), str(tmp_path / "rag.token"), entree=valeurs).returncode == 0
+    assert _droits("ranger", str(base), entree=valeurs).returncode == 0
     assert (base / ".session_secret").stat().st_ctime_ns == avant and (base / ".encryption_key").read_text(encoding="utf-8") == "cle\n"
 
 

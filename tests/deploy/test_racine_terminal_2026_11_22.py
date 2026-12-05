@@ -131,8 +131,6 @@ def test_2_unite_de_la_base_hors_de_la_liste_refusee(depot):
     depot.parent.chmod(0o711)
     node = _executable(depot / "faux-node", FAUX_NODE_UNITE)
     (depot / "apps/core/dist/exploitation.mjs").write_text("", encoding="utf-8")
-    (depot / "rag_app/qdrant").mkdir(exist_ok=True)
-    _executable(depot / "rag_app/qdrant/qdrant", "#!/bin/sh\nexit 0\n")
     env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(depot), "LANG": "C.UTF-8", "ELPIS_USER": MOI,
            "ELPIS_NODE": str(node)}
     r = subprocess.run(["bash", str(depot / "elpis"), "service", "print"], env=env, capture_output=True, text=True,
@@ -190,7 +188,7 @@ svc_available() { :; }; chemin_etat_sur() { :; }; base_sure() { printf '%s\\n' "
 svc_spec() { SPEC_DIR="$ROOT"; SPEC_CMD=(+/bin/sh -c id); SPEC_ENV=(); }
 core_cmd() { :; }; lanceur() { :; }
 SERVICES=(main); VAULT_KEY_SYS=/etc/elpis/vault.key; AUDIT_KEY_SYS=/etc/elpis/audit.key; CONFIG_SYS=/etc/elpis/config
-SANDBOX_DIR=/srv/bacs; RAG_STORE=/srv/rag; RAG_CACHE=/srv/rag-cache; CHART_DIR=/srv/g; AUDIT_DIR_SYS=/a; APPLOG_DIR_SYS=/l; NODE=/n
+SANDBOX_DIR=/srv/bacs; CHART_DIR=/srv/g; AUDIT_DIR_SYS=/a; APPLOG_DIR_SYS=/l; NODE=/n
 """
     sortie = depot.parent / "unites-plus"
     sortie.mkdir()

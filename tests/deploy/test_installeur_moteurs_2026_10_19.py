@@ -236,11 +236,9 @@ def test_check_llm_cle_par_l_environnement(moteur, tmp_path):
     assert r.returncode == 0 and "clé API envoyée" in r.stdout and CLE not in r.stdout
 
 
-def test_check_llm_injoignable_et_port_du_rag():
+def test_check_llm_unreachable():
     r = _configure("--check-llm", "--engine", "vllm", "--llm-url", "http://127.0.0.1:1")
     assert r.returncode == 1 and r.stdout.startswith("vLLM sur http://127.0.0.1:1 : ")
-    assert "service RAG" in W.C.rag_port_clash("http://localhost:8000")
-    assert W.C.rag_port_clash("http://gpu.lan:8000") is None
 
 
 def test_conseils_de_lancement(tmp_path):
@@ -269,7 +267,7 @@ def test_conseils_de_lancement(tmp_path):
 @pytest.fixture
 def depot(tmp_path, monkeypatch):
     root = tmp_path / "repo"
-    (root / "rag_app").mkdir(parents=True)
+    root.mkdir(parents=True)
     shutil.copy(REPO / "config.example.json", root / "config.example.json")
     monkeypatch.setattr(W, "ROOT", root)
     monkeypatch.setattr(W.C, "CONFIG", root / "config.json")
@@ -312,15 +310,14 @@ def test_assistant_quatre_moteurs_et_port_par_defaut(depot):
     assert st["llm_url"] == "http://127.0.0.1:30000"
 
 
-def test_assistant_conseils_et_port_du_rag_affiches(depot):
+def test_assistant_engine_flags_shown(depot):
     _ctx, st, wiz, llm = _assistant()
     st["engine"] = "vllm"
     wiz.normalize()
-    assert "RAG" in _champ(llm, "_llm_clash").text(st) and "8000" in _champ(llm, "_llm_clash").text(st)
     assert "--enable-prompt-tokens-details" in _champ(llm, "_llm_flags").text(st)
     st["engine"] = "llamacpp"
     wiz.normalize()
-    assert _champ(llm, "_llm_clash").text(st) is None and _champ(llm, "_llm_flags").text(st) is None
+    assert _champ(llm, "_llm_flags").text(st) is None
     for w, h in ((80, 24), (50, 14)):
         wiz.page_i = wiz.pages.index(llm)
         st["engine"] = "sglang"
@@ -411,7 +408,7 @@ from tests.deploy.test_lanceur_exploitation_ts import FAUX_NODE, FAUX_PY, _elpis
 @pytest.fixture
 def racine_doctor(tmp_path):
     r = tmp_path / "elpis"
-    for d in ("deploy/node", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "rag_app", "user_db/run", "logs"):
+    for d in ("deploy/node", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run", "logs"):
         (r / d).mkdir(parents=True)
     for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh",
               "deploy/prerequis-apt.sh", "deploy/prerequis-apt.txt", "deploy/configure.py"):
@@ -490,10 +487,9 @@ def test_assistant_dans_un_terminal_vllm_et_cle(tmp_path):
             b"\r",                            # SQLite
             b"2", b"\r", b"\r",               # vLLM ; adresse proposée gardée
             cle.encode(), b"\r",              # clé du serveur
-            b"\t", b"\t", b"\t", b"\t", b"\t",  # Accès, RAG, Voix, Admin, Résumé
+            b"\t", b"\t", b"\t", b"\t",       # Accès, Voix, Admin, Résumé
             b"\r", b"\r"]                     # Démarrage ; Installer
-    env = {"TERM": "xterm-256color", "LANG": "C.UTF-8", "ELPIS_WIZ_ADMIN": "1",
-           "ELPIS_WIZ_CONFIGURE_ARGS": json.dumps(["--rag", "off"])}
+    env = {"TERM": "xterm-256color", "LANG": "C.UTF-8", "ELPIS_WIZ_ADMIN": "1"}
     screen, code = _drive([sys.executable, str(_assistant_vierge(tmp_path)), "install", "--out", str(out)], keys, env)
     assert code == 0, screen[-2000:]
     data = json.loads(out.read_text())

@@ -127,7 +127,6 @@ réglages d'opencode et défaut `expose_opencode` retirés avec Remote code), `p
 | `outils_categories` | `apps/core/test/vecteurs/outils-categories.json` |
 | `outils_mcp` | `apps/core/test/vecteurs/outils-mcp.json` |
 | `outils_taches` | `apps/core/test/vecteurs/outils-taches.json` |
-| `rag_client` | `apps/core/test/vecteurs/rag.json` |
 | `relais` | `apps/core/test/vecteurs/relais.json` |
 | `routes_bureau` | `apps/core/test/vecteurs/routes-bureau.json` |
 | `routines` | `apps/core/test/vecteurs/routines.json` |

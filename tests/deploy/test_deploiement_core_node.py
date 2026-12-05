@@ -21,15 +21,13 @@ DIST = REPO / "apps" / "core" / "dist"
 @pytest.fixture
 def racine(tmp_ouvert):
     r = tmp_ouvert / "elpis"
-    for d in ("deploy/node", "deploy/toolhost", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "rag_app",
-              "user_db/run"):
+    for d in ("deploy/node", "deploy/toolhost", "apps/core/dist", "apps/toolhost/dist", "venv/bin", "user_db/run"):
         (r / d).mkdir(parents=True)
     for f in ("elpis", "deploy/node/node.env", "deploy/node/runtime.sh", "deploy/node/relance.sh",
               "deploy/prerequis-apt.sh", "deploy/prerequis-apt.txt"):
         shutil.copy2(REPO / f, r / f)
     shutil.copytree(REPO / "deploy/systemd", r / "deploy/systemd")
     (r / "venv/bin/python").symlink_to(sys.executable)
-    _executable(r / "venv/bin/uvicorn", "#!/bin/sh\nexit 0\n")
     (r / "config.json").write_text("{}", encoding="utf-8")
     (r / "apps/core/dist/main.mjs").write_text("", encoding="utf-8")
     (r / "apps/toolhost/dist/main.mjs").write_text("", encoding="utf-8")
@@ -70,15 +68,12 @@ def test_unites_du_core_node(racine):
                          'Environment="LOCAL_MCP_URL=http://127.0.0.1:8765/mcp"', f"EnvironmentFile=-{racine}/.env",
                          f"WorkingDirectory={racine}", "Restart=always", "SuccessExitStatus=75", "KillMode=mixed",
                          "KillSignal=SIGTERM", "TimeoutStopSec=310",
-                         "After=elpis-toolhost.service elpis-rag.service caddy.service"):
+                         "After=elpis-toolhost.service caddy.service"):
             assert attendue in lignes, (mode, attendue)
         assert "gunicorn" not in unites[f"elpis-{mode}.service"]
         assert "relance.sh" not in unites[f"elpis-{mode}.service"]
     assert 'Environment="ENABLE_CLI=1"' in unites["elpis-main.service"].splitlines()
     assert not any("APP_NODE_BIN" in ligne for ligne in unites["elpis-toolhost.service"].splitlines())
-    lignes = unites["elpis-rag.service"].splitlines()
-    assert "TimeoutStopSec=30" in lignes and "Restart=on-failure" in lignes
-    assert not any(ligne.startswith("KillSignal") for ligne in lignes)
     assert {"elpis-main.service", "elpis-admin.service", "elpis-toolhost.service"} \
         <= set(unites["elpis.target"].split("Wants=")[1].split())
     for retire in ("elpis-appmcp.service", "elpis-tools.service", "elpis-browser.service"):
@@ -93,8 +88,7 @@ def test_elpis_appmcp_python_ignore(racine):
     unites = _unites(r.stdout)
     assert "elpis-appmcp.service" not in unites and "elpis-appmcp.service" not in unites["elpis.target"]
     for mode in ("main", "admin"):
-        assert "After=elpis-toolhost.service elpis-rag.service caddy.service" \
-            in unites[f"elpis-{mode}.service"].splitlines()
+        assert "After=elpis-toolhost.service caddy.service" in unites[f"elpis-{mode}.service"].splitlines()
 
 
 def test_hote_d_outils_ts_sans_elpis_tools(racine):
@@ -195,7 +189,7 @@ COMMUN = ("NoNewPrivileges=yes", "CapabilityBoundingSet=", "ProtectSystem=strict
           "ProtectKernelModules=yes", "ProtectControlGroups=yes", "ProtectClock=yes",
           "ProtectProc=invisible", "RestrictRealtime=yes", "LockPersonality=yes",
           "SystemCallArchitectures=native")
-# Prison bubblewrap (aperçus Office, conversions du RAG) : espaces de noms et /proc neuf ; Node (V8) : mémoire W+X.
+# Prison bubblewrap (aperçus Office) : espaces de noms et /proc neuf ; Node (V8) : mémoire W+X.
 SANS_PRISON = ("RestrictNamespaces=yes", "ProtectKernelTunables=yes", "ProtectKernelLogs=yes", "ProtectHostname=yes",
                "RestrictSUIDSGID=yes")
 
@@ -205,21 +199,19 @@ def _directives(corps: str) -> list[str]:
 
 
 def test_unites_durcies(racine):
-    (racine / "rag_app/qdrant").mkdir()
-    _executable(racine / "rag_app/qdrant/qdrant", "#!/bin/sh\nexit 0\n")
     r = _elpis(racine, "service", "print", node=_faux_node(racine))
     assert r.returncode == 0, r.stderr
     unites = _unites(r.stdout)
-    for s in ("qdrant", "rag", "toolhost", "main", "admin"):
+    for s in ("toolhost", "main", "admin"):
         lignes = _directives(unites[f"elpis-{s}.service"])
         for attendue in COMMUN:
             assert attendue in lignes, (s, attendue)
         assert any(ligne.startswith("MemoryMax=") for ligne in lignes) and any(ligne.startswith("TasksMax=") for ligne in lignes), s
         assert not any(ligne.startswith("PrivateUsers") for ligne in lignes), s
         for d in SANS_PRISON:
-            assert (d in lignes) is (s in ("qdrant", "main", "admin")), (s, d)
-        assert ("MemoryDenyWriteExecute=yes" in lignes) is (s == "qdrant"), s
-        assert any(ligne.startswith("SystemCallFilter=") for ligne in lignes) is (s == "qdrant"), s
+            assert (d in lignes) is (s in ("main", "admin")), (s, d)
+        assert "MemoryDenyWriteExecute=yes" not in lignes, s
+        assert not any(ligne.startswith("SystemCallFilter=") for ligne in lignes), s
     for s in ("main", "admin"):
         lignes = _directives(unites[f"elpis-{s}.service"])
         assert "ReadWritePaths=/run/elpis" in lignes and "UMask=0007" in lignes, s
@@ -231,16 +223,8 @@ def test_unites_durcies(racine):
     assert f"ReadWritePaths=-{racine}/user_sandboxes" in lignes
     assert not any(ligne in (f"ReadWritePaths={racine}", f"ReadWritePaths=-{racine}") for ligne in lignes)
     assert "RuntimeDirectory=elpis-toolhost" in lignes and "RuntimeDirectoryMode=0700" in lignes
-    lignes = _directives(unites["elpis-qdrant.service"])
-    assert {"DynamicUser=yes", "StateDirectory=elpis-qdrant", "WorkingDirectory=/var/lib/elpis-qdrant", "UMask=0077"} <= set(lignes)
-    assert "IPAddressDeny=any" in lignes and "IPAddressAllow=localhost" in lignes
-    assert not any(ligne.startswith(("ReadWritePaths", "ReadOnlyPaths", "User=")) for ligne in lignes)
     assert unites["tmpfiles.d/elpis.conf"].strip().splitlines()[-1] == "d /run/elpis 2770 root elpis-donnees -"
     unites = _unites(_elpis(racine, "service", "print", node=_faux_node(racine), ELPIS_COMPTE_UNIQUE="1").stdout)
-    lignes = _directives(unites["elpis-qdrant.service"])
-    assert f"ReadWritePaths={racine}/rag_app/qdrant" in lignes and "UMask=0077" in lignes
-    assert f"ReadOnlyPaths=-{racine}/rag_app/qdrant/qdrant -{racine}/rag_app/qdrant/config.yaml" in lignes
-    assert f"WorkingDirectory={racine}/rag_app/qdrant" in lignes and "DynamicUser=yes" not in lignes
     assert unites["tmpfiles.d/elpis.conf"].strip().splitlines()[-1] == f"d /run/elpis 0700 {getpass.getuser()} {grp.getgrgid(os.getgid()).gr_name} -"
 
 

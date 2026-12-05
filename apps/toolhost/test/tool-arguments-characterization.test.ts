@@ -224,7 +224,6 @@ const INTEGER: Table = [
   ["null", refused("int_type")],
   ["[5]", refused("int_type")],
   ['{"v": 5}', refused("int_type")],
-  // Retired rows: a bare NaN or Infinity is not JSON; the transport refuses the message (Parse error) before any tool.
 ];
 
 const BOOLEAN: Table = [
@@ -495,11 +494,7 @@ describe("arguments by kind: form → value handed to the tool, or refusal", () 
     for (const [form, expected] of raw)
       expect(await rawOutcome("read_file", "{}", "max_chars", form), form).toStrictEqual(expected);
     const office = '{"path": "x", "content": "x"}';
-    const forwarded: Table = [
-      ...raw,
-      ["12345678901234567890", '"12345678901234567890n"'],
-      // Retired rows: a bare NaN or -Infinity is not JSON; the transport refuses the message (Parse error).
-    ];
+    const forwarded: Table = [...raw, ["12345678901234567890", '"12345678901234567890n"']];
     for (const [form, expected] of forwarded)
       expect(await rawOutcome("docx_create", office, "toc", form), form).toStrictEqual(expected);
   });

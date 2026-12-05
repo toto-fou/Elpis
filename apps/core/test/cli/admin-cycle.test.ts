@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/admin-cycle.test.ts — /api/admin/restart, restart-self et cache/invalidate rejoués contre le routeur admin Python (vecteurs), rechargement par le cycle de vie. */
+/** apps/core/test/cli/admin-cycle.test.ts — /api/admin/restart, restart-self et cache/invalidate rejoués (vecteurs), rechargement par le cycle de vie. */
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";
 
-import { pyJsonLoads } from "@elpis/common";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -32,7 +31,7 @@ import { journalDeTest } from "../audit-log/aides-journal";
 import { comptesDeTest, gardesDeTest, SECRET } from "./aides";
 
 type Vue = { statut: number; corps: unknown };
-const V = pyJsonLoads(readFileSync(new URL("../vecteurs/admin-cycle.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(readFileSync(new URL("../vecteurs/admin-cycle.json", import.meta.url), "utf-8")) as {
   reponses_main: ([number, string] | null)[];
   ids: Record<string, number>;
   sortie: {
@@ -83,7 +82,7 @@ function vue(r: { statusCode: number; body: string; headers: Record<string, unkn
   return { statut: r.statusCode, corps: json ? JSON.parse(r.body) : r.body };
 }
 
-describe("routes de redémarrage (vecteurs du routeur admin Python)", () => {
+describe("routes de redémarrage (vecteurs)", () => {
   let t: BaseDeTest;
   let app: FastifyInstance;
   let main: FauxMain;
@@ -136,7 +135,7 @@ describe("routes de redémarrage (vecteurs du routeur admin Python)", () => {
     expect(main.recues).toEqual([]);
   });
 
-  it("/api/admin/restart : chaque réponse de main traduite comme en Python, jeton interne envoyé (E18)", async () => {
+  it("/api/admin/restart : chaque réponse de main traduite, jeton interne envoyé (E18)", async () => {
     const jDeTest = journalDeTest("admin");
     env["MAIN_INTERNAL_URL"] = `http://127.0.0.1:${port}//`;
     for (const [i, cas] of V.sortie.restart.entries()) {

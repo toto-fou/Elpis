@@ -18,15 +18,7 @@ import path from "node:path";
 
 import { signerSession } from "@elpis/auth";
 import type { DependancesAuth, DependancesJetons } from "@elpis/auth";
-import {
-  ErreurCle,
-  ErreurPython,
-  HttpError,
-  messageErreurOs,
-  pyJsonDumps,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { HttpError, messageErreurOs } from "@elpis/common";
 import { schemaCorpsServeurPartage } from "@elpis/contracts";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
@@ -47,19 +39,15 @@ import { appTest, journalMuet } from "../aides";
 import { FauxServeur, portFerme } from "../llm/faux-serveur";
 import { demarrerFauxServeur } from "../tools/mcp/faux-serveur";
 import type { FauxServeur as FauxMcp } from "../tools/mcp/faux-serveur";
-import { lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
 type Methode = "GET" | "POST" | "PUT" | "DELETE";
 type Issue = { valeur: unknown } | { http: [number, unknown] } | { erreur: string };
 
-const V = lireVecteurs<{
-  arbres: { arbre: Record<string, string>; commande: string }[];
-  noms: { nom: string; assaini: string }[];
-  chemins: { chemin: string; parties: string[]; absolu: boolean }[];
-  corps: ({ corps: Dict } & Issue)[];
+const V = JSON.parse(readFileSync(new URL("../vecteurs/mcp-panneau.json", import.meta.url), "utf-8")) as {
+  corps: { corps: Dict; sortie: { refus: string[] } | Issue }[];
   erreurs_os: { code: string; message: string }[];
-}>("mcp-panneau");
+};
 
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 const T = 1_791_331_200;
@@ -70,9 +58,6 @@ const NON_ADMIN = { detail: "Admin required" };
 const NOT_OBJECT = {
   detail: [{ type: "invalid_type", loc: ["body"], msg: "type invalide (objet attendu)", input: null }],
 };
-/** Retired rows: a recorded `_shared_payload` input that the console never writes (a number, list or object for a text, 0 or `null` for a boolean, pairs that are not a list of objects) is refused by the body schema before the route reads it. */
-const RETIRED_PAYLOADS: ReadonlySet<number> = new Set([13, 14, 16, 17, 18, 19, 20, 21]);
-
 let dossier: string;
 const envAvant = {
   ELPIS_AUDIT_DIR: process.env["ELPIS_AUDIT_DIR"],
@@ -105,32 +90,20 @@ function issue(f: () => unknown): Issue {
     return { valeur: f() };
   } catch (e) {
     if (e instanceof HttpError) return { http: [e.statusCode, e.detail] };
-    if (e instanceof ErreurPython || e instanceof ErreurCle) return { erreur: e.name };
-    // The vector records Python's TypeError for a pair list that is not a list; the code raises a plain Error with a sentence.
-    if (e instanceof Error && e.message.startsWith("a list of pairs is expected, got "))
-      return { erreur: "TypeError" };
+    if (e instanceof Error) return { erreur: e.message };
     throw e;
   }
 }
 
-describe("panneau rejoué contre le Python", () => {
-  it.each(V.corps.map((c, i) => [i, c] as const))("_shared_payload %i (stdio refusé : E22)", (i, c) => {
-    const parsed = schemaCorpsServeurPartage.safeParse(c.corps);
-    expect(parsed.success, "retired row").toBe(!RETIRED_PAYLOADS.has(i));
-    if (!parsed.success) return;
-    const type = c.corps["type"];
-    const stdio =
-      strPy(veritePy(type) ? type : "")
-        .trim()
-        .toLowerCase() === "stdio";
-    const attendu: Issue = stdio
-      ? { http: [400, STDIO_REFUSE] }
-      : "valeur" in c
-        ? { valeur: c.valeur }
-        : "http" in c
-          ? { http: c.http }
-          : { erreur: c.erreur };
-    expect(issue(() => champsPartage(parsed.data))).toEqual(attendu);
+describe("panneau (vecteurs)", () => {
+  it("_shared_payload : corps refusés par le schéma ou lus en champs (stdio refusé : E22)", () => {
+    const vus = V.corps.map((c) => {
+      const parsed = schemaCorpsServeurPartage.safeParse(c.corps);
+      if (!parsed.success)
+        return { refus: parsed.error.issues.map(({ code, path: p }) => `${code} ${p.join(".")}`) };
+      return issue(() => champsPartage(parsed.data));
+    });
+    expect(vus).toEqual(V.corps.map((c) => c.sortie));
   });
 
   it.each(V.erreurs_os.map((c) => [c.code, c] as const))("str(OSError) %s", (_c, c) => {
@@ -503,7 +476,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
         username: "admin",
       });
       await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
-        pyJsonDumps({ mcp_servers: [stocke] }),
+        JSON.stringify({ mcp_servers: [stocke] }),
         ADMIN,
       ]);
       const ok = await tester(ADMIN, {
@@ -607,7 +580,7 @@ describe.each(MOTEURS)("famille /api/mcp (%s)", (moteur) => {
           username: "admin",
         });
         await t.base.run("UPDATE users SET settings_json=? WHERE id=?", [
-          pyJsonDumps({ mcp_servers: [stocke] }),
+          JSON.stringify({ mcp_servers: [stocke] }),
           ADMIN,
         ]);
         const perso = await tester(ADMIN, {

@@ -420,7 +420,7 @@ db.close();
 `;
 
 describe("licences des paquets livrés", () => {
-  it("licenceConforme rejoue licence_conforme du kit (vecteurs Python)", () => {
+  it("licenceConforme sur les cas enregistrés (vecteurs)", () => {
     expect(VECTEURS.cas.length).toBeGreaterThan(30);
     for (const c of VECTEURS.cas)
       expect(licenceConforme(c.expression, VECTEURS.autorisees), c.expression).toBe(c.conforme);

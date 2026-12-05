@@ -4,8 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { ErreurPython, percentDecode, safeSlice, urlsplit } from "@elpis/common";
-import { parseJsonPy } from "@elpis/config";
+import { parseJsonNonFinite, percentDecode } from "@elpis/common";
 import type { HostDescriptor } from "@elpis/mcp";
 import { identityToDict } from "@elpis/security";
 import { initialiserBase } from "@elpis/db";
@@ -100,6 +99,11 @@ interface Vecteurs {
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/relais.json", import.meta.url), "utf-8")) as Vecteurs;
 
+/** A section as the code gives it, through JSON (NaN and undefined as the recording holds them), against the recorded one. */
+function verifier(section: string, vu: unknown, recorded: unknown): void {
+  expect(JSON.parse(JSON.stringify(vu)), section).toEqual(recorded);
+}
+
 function aplatir(paires: Paires): string[] {
   return paires.flat();
 }
@@ -108,9 +112,7 @@ function resultat<T>(fn: () => T): Resultat<T> {
   try {
     return { valeur: fn() };
   } catch (e) {
-    return {
-      erreur: e instanceof ErreurPython ? e.type : e instanceof RangeError ? "ValueError" : String(e),
-    };
+    return { erreur: e instanceof Error ? e.message : String(e) };
   }
 }
 
@@ -129,7 +131,7 @@ function parNom(paires: Paires): Map<string, string[]> {
 }
 
 describe("constantes du relais", () => {
-  it("préfixes, aperçus, chemins servis par main, en-têtes retirés et retenus identiques au Python", () => {
+  it("préfixes, aperçus, chemins servis par main, en-têtes retirés et retenus enregistrés", () => {
     expect([...RELAY_PREFIXES]).toEqual(V.prefixes);
     expect([...PREVIEW_PREFIXES]).toEqual(V.prefixes_apercu);
     expect([...SERVIS_PAR_MAIN]).toEqual(V.servis_par_main);
@@ -163,9 +165,11 @@ describe("chemins : décodage, refus et URL amont", () => {
     expect(percentDecode(u.entree)).toBe(u.sortie);
   });
 
-  it.each(V.cibles.map((c) => [c.cible, c] as const))("cible %s (httptools.parse_url)", (_nom, c) => {
-    expect(resultat(() => decouperCible(c.cible))).toEqual(
-      "valeur" in c ? { valeur: c.valeur } : { erreur: c.erreur },
+  it("cibles de requête (httptools.parse_url)", () => {
+    verifier(
+      "cibles",
+      V.cibles.map((c) => ({ cible: c.cible, ...resultat(() => decouperCible(c.cible)) })),
+      V.cibles,
     );
   });
 });
@@ -179,27 +183,21 @@ describe("jeton d'aperçu", () => {
     }
   });
 
-  // Retired rows: an owner or expiry field the signature does not cover as written (`+7`, ` 7`, `07`, non-ASCII digits) was read by Python's int(); no issued token has that form.
-  const canonicalFields = (jeton: string): boolean =>
-    jeton
-      .split("-")
-      .slice(0, 2)
-      .every((f) => /^(?:0|[1-9][0-9]*)$/u.test(f));
-  it.each(
-    V.apercu.controles
-      .filter((c) => !("valeur" in c && c.valeur !== null) || canonicalFields(c.jeton))
-      .map((c) => [`${c.jeton} @${c.maintenant}`, c] as const),
-  )("contrôle %s", (_n, c) => {
-    const r = resultat(() => checkPreviewToken(c.jeton, options(c.maintenant)));
-    // Recorded TypeError rows: Python's compare_digest raised on a non-ASCII signature; such a signature is a plain refusal.
-    expect(r).toEqual("valeur" in c ? { valeur: c.valeur } : { valeur: null });
+  it("contrôle d'un jeton", () => {
+    const vu = V.apercu.controles.map((c) => ({
+      jeton: c.jeton,
+      maintenant: c.maintenant,
+      ...resultat(() => checkPreviewToken(c.jeton, options(c.maintenant))),
+    }));
+    verifier("apercu.controles", vu, V.apercu.controles);
   });
 
   it("propriétaire d'un chemin d'aperçu", () => {
-    for (const c of V.apercu.chemins) {
-      const r = resultat(() => previewPathUid(c.chemin, options(V.apercu.maintenant)));
-      expect(r, c.chemin).toEqual("valeur" in c ? { valeur: c.valeur } : { erreur: c.erreur });
-    }
+    const vu = V.apercu.chemins.map((c) => ({
+      chemin: c.chemin,
+      ...resultat(() => previewPathUid(c.chemin, options(V.apercu.maintenant))),
+    }));
+    verifier("apercu.chemins", vu, V.apercu.chemins);
   });
 });
 
@@ -248,52 +246,36 @@ describe("fermeture WebSocket", () => {
 describe("hôtes d'outils", () => {
   it("URL WebSocket, boucle locale, entrée d'hôte, origine d'une URL MCP, profil réseau", () => {
     for (const w of V.ws_url) expect(wsUrl(w.url)).toBe(w.ws);
-    // Écart voulu : une URL illisible n'est plus prise pour locale (le Python répondait vrai).
-    const illisible = (url: string): boolean => {
-      try {
-        urlsplit(url);
-        return false;
-      } catch (e) {
-        if (e instanceof RangeError || e instanceof ErreurPython) return true;
-        throw e;
-      }
-    };
-    for (const l of V.loopback) expect(isLoopback(l.url), l.url).toBe(illisible(l.url) ? false : l.loopback);
-    // Retired rows (4): a url or token that is not text, and a relay that is not a boolean, were read through Python's str() and truthiness; the manifest reader refuses such a host.
-    const readable = (s: { spec: Record<string, unknown> }): boolean =>
-      ["url", "token"].every(
-        (k) => s.spec[k] === undefined || s.spec[k] === null || typeof s.spec[k] === "string",
-      ) &&
-      (s.spec["relay"] === undefined || typeof s.spec["relay"] === "boolean");
-    for (const s of V.specs.filter(readable)) {
-      const url = typeof s.spec["url"] === "string" ? s.spec["url"] : "";
-      const attendu =
-        illisible(url) && typeof s.spec["relay"] !== "boolean" && s.hote !== null
-          ? { ...s.hote, relay: true }
-          : s.hote;
-      const spec: HostDescriptor = {
-        ...(typeof s.spec["url"] === "string" ? { url: s.spec["url"] } : {}),
-        ...(typeof s.spec["token"] === "string" ? { token: s.spec["token"] } : {}),
-        ...(typeof s.spec["relay"] === "boolean" ? { relay: s.spec["relay"] } : {}),
-      };
-      expect(hostFromSpec("h", spec), JSON.stringify(s.spec)).toEqual(attendu);
-    }
-    for (const s of V.strip_mcp_path) {
-      expect(resultat(() => stripMcpPath(s.url))).toEqual(
-        "valeur" in s ? { valeur: s.valeur } : { erreur: s.erreur },
-      );
-    }
-    // Rows the stored settings schema reads differently from the Python reading: a profile id that is not text.
-    const UNREADABLE: Record<number, string> = {
-      5: "isolated",
-      6: "isolated",
-      7: "isolated",
-      12: "isolated",
-    };
-    for (const [i, p] of V.profils.entries())
-      expect(resolveNetworkProfileId(parseStoredSettings(p.reglages).settings), `profil ${i}`).toBe(
-        UNREADABLE[i] ?? p.profil,
-      );
+    verifier(
+      "loopback",
+      V.loopback.map((l) => ({ url: l.url, loopback: isLoopback(l.url) })),
+      V.loopback,
+    );
+    verifier(
+      "specs",
+      V.specs.map((s) => {
+        const spec: HostDescriptor = {
+          ...(typeof s.spec["url"] === "string" ? { url: s.spec["url"] } : {}),
+          ...(typeof s.spec["token"] === "string" ? { token: s.spec["token"] } : {}),
+          ...(typeof s.spec["relay"] === "boolean" ? { relay: s.spec["relay"] } : {}),
+        };
+        return { spec: s.spec, hote: hostFromSpec("h", spec) };
+      }),
+      V.specs,
+    );
+    verifier(
+      "strip_mcp_path",
+      V.strip_mcp_path.map((s) => ({ url: s.url, ...resultat(() => stripMcpPath(s.url)) })),
+      V.strip_mcp_path,
+    );
+    verifier(
+      "profils",
+      V.profils.map((p) => ({
+        reglages: p.reglages,
+        profil: resolveNetworkProfileId(parseStoredSettings(p.reglages).settings),
+      })),
+      V.profils,
+    );
   });
 
   describe("manifeste", () => {
@@ -326,36 +308,28 @@ describe("hôtes d'outils", () => {
       rmSync(dossier, { recursive: true, force: true });
     });
 
-    it.each(V.manifestes.map((m) => [m.nom, m] as const))("%s", async (nom, m) => {
-      const chemin = join(dossier, `${nom}.json`);
-      writeFileSync(chemin, m.texte.replaceAll("<dossier>", dossier), "utf-8");
-      for (const v of variables) delete process.env[v];
-      Object.assign(process.env, m.env, { APP_MCP_MANIFEST: chemin });
-      oublierManifeste();
-      const declares = lireHotes();
-      const remplacer = (v: unknown): unknown =>
-        JSON.parse(JSON.stringify(v).replaceAll(dossier, "<dossier>"));
-      // Deviation: the first line of a `${file:…}` is read with `trim()`, which drops a leading U+FEFF; the recording kept it.
-      const withoutBom = (v: unknown): unknown => JSON.parse(JSON.stringify(v).replaceAll("\ufeff", ""));
-      // Deviation: the manifest keeps the keys of a host it knows (url, token, relay, families, serve); the recording kept every key.
-      const knownKeys = new Set(["url", "token", "relay", "families", "serve"]);
-      const knownOnly = (hotes: unknown): unknown =>
-        (hotes as [string, Record<string, unknown>][]).map(([id, spec]) => [
-          id,
-          Object.fromEntries(Object.entries(spec).filter(([k]) => knownKeys.has(k))),
-        ]);
-      expect(remplacer(sansNaN([...declares.hotes].map(([id, spec]) => [id, { ...spec }])))).toEqual(
-        knownOnly(withoutBom(m.hotes ?? [])),
-      );
-      // Deviation: a whole-number `placement.host` is read as its digits.
-      const placement = m.placement ?? {};
-      expect({ ...declares.placement }).toEqual(
-        typeof placement["host"] === "number" ? { ...placement, host: String(placement["host"]) } : placement,
-      );
-      const hote = await sandboxHostFor(null);
-      // Deviation: a host declared as something else than an object stops the resolution of the default host.
-      const voulu = nom === "hotes_non_objets" ? null : m.hote;
-      expect(hote === null ? null : { ...hote, ws: wsUrl(hote.url) }).toEqual(voulu);
+    it("manifestes : hôtes déclarés, placement et hôte par défaut", async () => {
+      const vus: unknown[] = [];
+      for (const m of V.manifestes) {
+        const chemin = join(dossier, `${m.nom}.json`);
+        writeFileSync(chemin, m.texte.replaceAll("<dossier>", dossier), "utf-8");
+        for (const v of variables) delete process.env[v];
+        Object.assign(process.env, m.env, { APP_MCP_MANIFEST: chemin });
+        oublierManifeste();
+        const declares = lireHotes();
+        const remplacer = (v: unknown): unknown =>
+          JSON.parse(JSON.stringify(v).replaceAll(dossier, "<dossier>"));
+        const hote = await sandboxHostFor(null);
+        vus.push({
+          nom: m.nom,
+          texte: m.texte,
+          env: m.env,
+          hotes: remplacer(sansNaN([...declares.hotes].map(([id, spec]) => [id, { ...spec }]))),
+          placement: { ...declares.placement },
+          hote: hote === null ? null : { ...hote, ws: wsUrl(hote.url) },
+        });
+      }
+      verifier("manifestes", vus, V.manifestes);
     });
   });
 
@@ -401,209 +375,6 @@ describe("hôtes d'outils", () => {
   });
 });
 
-/** Rules of step 4.4 that explain a difference with the Python recording of the executors section (decisions-4.4.md). */
-const SECTION_RULES = {
-  shape: "a section or a sub-section that is not an object takes its defaults; nothing throws",
-  unset: "null or blank text means unset: the default",
-  "D-2a": "a config.json boolean is a JSON boolean, 0/1 or a boolean word; any other value takes the default",
-  "D-4":
-    "an integer is a safe integer or integer text: a fraction, a boolean, 1_000, NaN or Infinity takes the default",
-  "D-5":
-    "a text key holds text: a number or a boolean takes the default (an id that is neither text nor an integer: the entry is not a profile)",
-  "integer port":
-    "a port is a safe integer or integer text: any other element is left out; ports written as anything but a list close the profile",
-  lists:
-    "a list key holds a list of text: anything else is empty, an element that is not text is left out (traced by the config reader, not by the sandbox)",
-  "unreadable isolation":
-    "runtime or extra_run_args that does not read keeps no option and is listed in unreadableKeys: no container is created",
-  entries: "an entry without an id or a name, and an unknown mode, are warned",
-  "named by id":
-    "an entry whose id reads stays a profile when its name is a value other than text, named by its id; an integer id reads as its digits",
-  "built-in isolated":
-    "the network of the built-in profile isolated is fixed (no network): the network settings of its entry are not read, with a warning",
-} as const;
-
-interface SectionDifference {
-  readonly rules: readonly (keyof typeof SECTION_RULES)[];
-  readonly warningsRemoved?: readonly string[];
-  readonly warningsAdded?: readonly string[];
-  readonly settings?: Readonly<Record<string, unknown>>;
-  /** Ids of the profiles read now, in order. */
-  readonly ids?: readonly string[];
-  /** Fields that differ in the profile of that id (`id#n`: its n-th duplicate); a profile not recorded is compared with an empty one. */
-  readonly profiles?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
-  readonly lookups?: readonly (readonly [string, string])[];
-}
-
-/** Recorded executors cases read differently since the section goes through the config schema, by case index; every case also carries `unreadableKeys` (empty unless listed). */
-// prettier-ignore
-const SECTION_DIFFERENCES: Readonly<Record<number, SectionDifference>> = {
-  // "x"
-  5: { rules: ["shape"] },
-  // 5
-  6: { rules: ["shape"] },
-  // [1]
-  7: { rules: ["shape"] },
-  // {"limits": [1]}
-  9: { rules: ["shape"] },
-  // {"limits": {"memory_mb": "4096", "cpu_quota_pct": 50.9, "pids_max": true, "timeout_s": " 7_0 "}, "id
-  10: { rules: ["D-4","D-2a","unreadable isolation"], warningsRemoved: ["[sandbox] executors.extra_run_args : --a 5 (option non permise) ignoré","[sandbox] executors.extra_run_args : ['x'] None (option non permise) ignoré"], settings: {"pids_max":512,"timeout_s":600,"force_user_docker":false,"unreadableKeys":["executors.extra_run_args"]} },
-  // {"limits": {"memory_mb": "abc"}}
-  11: { rules: ["D-4"] },
-  // {"limits": {"timeout_s": null}}
-  12: { rules: ["unset"] },
-  // {"idle_kill_hours": null}
-  13: { rules: ["unset"] },
-  // {"limits": {"pids_max": Infinity}}
-  14: { rules: ["D-4"] },
-  // {"limits": {"pids_max": NaN}}
-  15: { rules: ["D-4"] },
-  // {"exec_user": 0, "runtime": 5}
-  16: { rules: ["unreadable isolation"], settings: {"runtime":"","unreadableKeys":["executors.runtime"]} },
-  // {"extra_run_args": "--x"}
-  17: { rules: ["unreadable isolation"], warningsRemoved: ["[sandbox] executors.extra_run_args : - (option non permise) ignoré","[sandbox] executors.extra_run_args : - x (option non permise) ignoré"], settings: {"unreadableKeys":["executors.extra_run_args"]} },
-  // {"extra_run_args": 3}
-  18: { rules: ["unreadable isolation"], settings: {"unreadableKeys":["executors.extra_run_args"]} },
-  // {"network_profiles": [{"id": "lan", "name": "LAN", "mode": "allowlist_ip", "ips": ["10.0.0.0/24", " 
-  20: { rules: ["integer port","lists"], warningsRemoved: ["[sandbox] profil réseau 'lan' : ips '7' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips '1.5' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips 'None' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips 'False' ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips \"['a']\" ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : ips \"{'k': 1}\" ignoré (IPv4 attendue)","[sandbox] profil réseau 'lan' : domaine '5' ignoré (invalide)","[sandbox] profil réseau 'lan' : domaine 'none' ignoré (invalide)"], profiles: {"lan":{"ports":[443,80,22]}} },
-  // {"network_profiles": [{"id": "a", "name": "A", "ports": [Infinity]}]}
-  21: { rules: ["integer port"], warningsAdded: ["[sandbox] network profile 'a': no valid port, no destination kept"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
-  // {"network_profiles": [{"id": "a", "name": "A", "ports": "443", "ips": "10.1", "dns": {"x": 1}}]}
-  22: { rules: ["integer port","lists"], warningsRemoved: ["[sandbox] profil réseau 'a' : ips '1' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : ips '0' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : ips '.' ignoré (IPv4 attendue)","[sandbox] profil réseau 'a' : dns 'x' ignoré (IPv4 attendue)"], warningsAdded: ["[sandbox] network profile 'a': no valid port, no destination kept"], profiles: {"a":{"ports":[]}} },
-  // {"network_profiles": [{"id": "a", "name": "A", "ports": 5}]}
-  23: { rules: ["integer port"], warningsAdded: ["[sandbox] network profile 'a': no valid port, no destination kept"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
-  // {"network_profiles": [{"id": "a", "name": "A", "ips": true}]}
-  24: { rules: ["lists"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
-  // {"network_profiles": [{"id": "a", "name": "A", "domains": "a.com"}]}
-  25: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'a' : domaine 'a' ignoré (invalide)","[sandbox] profil réseau 'a' : domaine 'c' ignoré (invalide)","[sandbox] profil réseau 'a' : domaine 'o' ignoré (invalide)","[sandbox] profil réseau 'a' : domaine 'm' ignoré (invalide)"] },
-  // {"network_profiles": [{"id": "a", "name": "A", "domains": 7}]}
-  26: { rules: ["lists"], ids: ["isolated","a"], profiles: {"a":{"name":"A"}} },
-  // {"network_profiles": [{"id": "Lan", "name": "L"}, {"id": " lan ", "name": " Le LAN ", "mode": "BRIDG
-  27: { rules: ["D-5","entries","named by id"], warningsRemoved: ["[sandbox] profil réseau ignoré : identifiant de profil invalide : 'True'"], warningsAdded: ["[sandbox] network profile 'lan': unknown mode 'BRIDGE', no network","[sandbox] network profile ignored: no id or no name"], ids: ["isolated","lan","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","5","lan","a","web"], profiles: {"5":{"name":"5"}} },
-  // {"network_profiles": [{"id": "isolated", "name": "Isol\u00e9 maison", "mode": "bridge"}, {"id": "z", "name": "Z"}]}
-  28: { rules: ["built-in isolated"], warningsAdded: ["[sandbox] config.json › executors.network_profiles: the network of the built-in profile isolated is fixed (no network), these keys of its entry are not read: mode"], profiles: {"isolated":{"mode":"none"}} },
-  // {"network_profiles": 4}
-  31: { rules: ["lists"] },
-  // {"network_mode": "bridge", "network_allowlist": ["1.2.3.4", 5, null]}
-  32: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'legacy' : ips '5' ignoré (IPv4 attendue)","[sandbox] profil réseau 'legacy' : ips 'None' ignoré (IPv4 attendue)"] },
-  // {"network_allowlist": "10.0.0.1"}
-  33: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'legacy' : ips '1' ignoré (IPv4 attendue)","[sandbox] profil réseau 'legacy' : ips '0' ignoré (IPv4 attendue)","[sandbox] profil réseau 'legacy' : ips '.' ignoré (IPv4 attendue)"], ids: ["isolated"], lookups: [["legacy","isolated"]] },
-  // {"network_mode": 7}
-  35: { rules: ["D-5"], ids: ["isolated"], lookups: [["legacy","isolated"]] },
-  // {"network_allowlist": 5}
-  36: { rules: ["lists"] },
-  // {"network_allowlist": {"a": 1}, "network_mode": ""}
-  37: { rules: ["lists"], warningsRemoved: ["[sandbox] profil réseau 'legacy' : ips 'a' ignoré (IPv4 attendue)"], ids: ["isolated"], lookups: [["legacy","isolated"]] },
-};
-
-/** A profile with nothing set, the base of a profile the recording does not hold. */
-function emptyProfile(id: string): Record<string, unknown> {
-  return {
-    id,
-    name: "",
-    mode: "none",
-    ips: [],
-    description: "",
-    domains: [],
-    ports: [],
-    dns: [],
-    block_metadata: false,
-    block_lan: false,
-    block_host: false,
-    git_access: "all",
-    git_servers: [],
-  };
-}
-
-/** What a recorded executors case gives now: its recording (a recorded error: the defaults of case 0), changed where `SECTION_DIFFERENCES` says. */
-function sectionNow(
-  c: Vecteurs["config_bac"][number],
-  i: number,
-): {
-  warnings: string[];
-  warningsInAnyOrder: boolean;
-  config: Record<string, unknown>;
-  lookups?: [string, string][];
-} {
-  const d = SECTION_DIFFERENCES[i];
-  const defaults = V.config_bac[0];
-  if (defaults === undefined || !("config" in defaults)) throw new Error("case 0 holds the defaults");
-  if ("erreur" in c && d === undefined) throw new Error(`case ${i}: a recorded error must be listed`);
-  const recorded = profileTextCutInUnits("config" in c ? c.config : defaults.config);
-  const listed = recorded["network_profiles"];
-  const profiles = Array.isArray(listed)
-    ? listed.filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null)
-    : [];
-  const seen = new Map<string, number>();
-  const ids = d?.ids ?? profiles.map((p) => String(p["id"]));
-  const network_profiles = ids.map((id) => {
-    const n = seen.get(id) ?? 0;
-    seen.set(id, n + 1);
-    const base = profiles.filter((p) => p["id"] === id)[n] ?? emptyProfile(id);
-    return { ...base, ...d?.profiles?.[n === 0 ? id : `${id}#${n}`] };
-  });
-  const removed = (d?.warningsRemoved ?? []).map(inSandboxWords);
-  const lookups = c.profils?.map(([id, p]): [string, string] => [
-    id,
-    d?.lookups?.find(([x]) => x === id)?.[1] ?? p,
-  ]);
-  return {
-    warnings: [
-      ...c.avertissements.map(inSandboxWords).filter((w) => !removed.includes(w)),
-      ...(d?.warningsAdded ?? []).map(asJsonQuoted),
-    ],
-    warningsInAnyOrder: removed.length > 0 || (d?.warningsAdded ?? []).length > 0,
-    config: { ...recorded, unreadableKeys: [], ...d?.settings, network_profiles },
-    ...(lookups === undefined ? {} : { lookups }),
-  };
-}
-
-/** The recording's profile warnings in the words the sandbox writes them (English). */
-const RECORDED_WORDS: readonly (readonly [RegExp, string])[] = [
-  [
-    /^\[sandbox\] profil réseau ignoré : identifiant de profil invalide : (.*)$/su,
-    "[sandbox] network profile ignored: invalid profile id $1",
-  ],
-  [
-    /^\[sandbox\] profil réseau (.*?) : (ips|dns) (.*) ignoré \(IPv4 attendue\)$/su,
-    "[sandbox] network profile $1: $2 $3 ignored (IPv4 expected)",
-  ],
-  [
-    /^\[sandbox\] profil réseau (.*?) : domaine (.*) ignoré \(invalide\)$/su,
-    "[sandbox] network profile $1: domain $2 ignored (invalid)",
-  ],
-  [
-    /^\[sandbox\] profil réseau (.*?) : aucun port valide, aucune destination gardée$/su,
-    "[sandbox] network profile $1: no valid port, no destination kept",
-  ],
-  [
-    /^\[sandbox\] profil réseau (.*?) : git_access (.*) illisible, serveurs listés seuls$/su,
-    "[sandbox] network profile $1: git_access $2 unreadable, listed servers only",
-  ],
-  [
-    /^\[sandbox\] profil réseau (.*?) : serveur Git (.*) ignoré \(hôte\[:port\]\[\/organisation\] attendu\)$/su,
-    "[sandbox] network profile $1: Git server $2 ignored (host[:port][/organization] expected)",
-  ],
-];
-/** The sandbox quotes a value as JSON ("x"); the recording quoted it as a Python repr ('x'). */
-const asJsonQuoted = (text: string): string =>
-  text.replace(/'((?:[^'\\]|\\.)*)'/gsu, (_all, inner: string) => `"${inner.replaceAll('"', '\\"')}"`);
-const inSandboxWords = (w: string): string =>
-  asJsonQuoted(RECORDED_WORDS.reduce((text, [french, english]) => text.replace(french, english), w));
-
-/** Deviation: a profile name is cut at 60 UTF-16 units and a description at 200, the recording cut in code points; only astral text differs. */
-function profileTextCutInUnits(config: Record<string, unknown>): Record<string, unknown> {
-  const profiles = config["network_profiles"] as { name: string; description: string }[];
-  return {
-    ...config,
-    network_profiles: profiles.map((p) => ({
-      ...p,
-      name: safeSlice(p.name, 0, 60),
-      description: safeSlice(p.description, 0, 200),
-    })),
-  };
-}
-
 describe("profils réseau revérifiés à la lecture (7867257, 4c76244)", () => {
   it("règles de la console : identifiant, domaine en IGNORECASE ASCII", () => {
     for (const r of V.regles_profils) {
@@ -614,25 +385,23 @@ describe("profils réseau revérifiés à la lecture (7867257, 4c76244)", () => 
     }
   });
 
-  it.each(V.config_bac.map((c, i) => [c.texte.slice(0, 70), c, i] as const))("executors %s", (_nom, c, i) => {
-    const avertis: string[] = [];
-    const r = resultat(() =>
-      configBacDepuis(executorsSection(parseJsonPy(c.texte)), (m) => avertis.push(`[sandbox] ${m}`)),
-    );
-    const now = sectionNow(c, i);
-    const warnings = [...new Set(avertis)];
-    if (now.warningsInAnyOrder) expect([...warnings].sort()).toEqual([...now.warnings].sort());
-    else expect(warnings).toEqual(now.warnings);
-    if (!("valeur" in r)) throw new Error(`erreur inattendue : ${r.erreur}`);
-    expect(r.valeur).toEqual(now.config);
-    expect(now.lookups?.map(([id]) => [id, profilParId(r.valeur, id).id])).toEqual(now.lookups);
-  });
-
-  it("each difference with the recording names a recorded case and documented rules", () => {
-    for (const [i, d] of Object.entries(SECTION_DIFFERENCES)) {
-      expect(V.config_bac[Number(i)], `case ${i}`).toBeDefined();
-      for (const rule of d.rules) expect(SECTION_RULES[rule], `case ${i}`).toMatch(/\w/u);
-    }
+  it("sections d'exécuteurs : avertissements, configuration lue et profils retrouvés", () => {
+    const vu = V.config_bac.map((c) => {
+      const avertis: string[] = [];
+      const r = resultat(() =>
+        configBacDepuis(executorsSection(parseJsonNonFinite(c.texte)), (m) => avertis.push(`[sandbox] ${m}`)),
+      );
+      if (!("valeur" in r)) return { texte: c.texte, erreur: r.erreur };
+      return {
+        texte: c.texte,
+        avertissements: [...new Set(avertis)],
+        config: r.valeur,
+        ...(c.profils === undefined
+          ? {}
+          : { profils: c.profils.map(([id]) => [id, profilParId(r.valeur, id).id]) }),
+      };
+    });
+    verifier("config_bac", vu, V.config_bac);
   });
 });
 
@@ -642,6 +411,7 @@ describe("identité du relais (_identity_for) : profil effectif et imposition tr
     try {
       await initialiserBase(t.base);
       remplacerBase(t.base);
+      const vus: unknown[] = [];
       for (const [i, cas] of V.identites_relais.entries()) {
         const uid = 100 + i;
         await t.base.run(
@@ -649,20 +419,9 @@ describe("identité du relais (_identity_for) : profil effectif et imposition tr
           [uid, `hugo${i}`, JSON.stringify(cas.reglages)],
         );
         const obtenu = identityToDict(await identiteRelais(uid));
-        // Rows whose profile id is not text (a `null` imposition included): the stored settings schema gives the isolated profile, and an imposition that is not text imposes it.
-        const DIFFERENCES: Record<number, Record<string, string>> = {
-          5: { network_profile_id: "isolated" },
-          6: { network_profile_id: "isolated", forced_network_profile_id: "isolated" },
-          7: { network_profile_id: "isolated" },
-          9: { forced_network_profile_id: "isolated" },
-          11: { forced_network_profile_id: "isolated" },
-          12: { network_profile_id: "isolated", forced_network_profile_id: "isolated" },
-        };
-        expect({ ...obtenu, user_id: 7, username: "hugo" }, JSON.stringify(cas.reglages)).toEqual({
-          ...cas.identite,
-          ...DIFFERENCES[i],
-        });
+        vus.push({ reglages: cas.reglages, identite: { ...obtenu, user_id: 7, username: "hugo" } });
       }
+      verifier("identites_relais", vus, V.identites_relais);
     } finally {
       remplacerBase(undefined);
       await t.fermer();

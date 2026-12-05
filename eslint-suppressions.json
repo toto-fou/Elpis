@@ -92,41 +92,6 @@
       "count": 1
     }
   },
-  "apps/core/test/admin-comptes.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/admin-config.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/admin-vue.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/admin/admin-executeurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/admin/admin-integrations.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "apps/core/test/admin/admin-llm.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/test/bureau/agent-lan.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/bureau/lan.test.ts": {
     "elpis/no-python-shim": {
       "count": 4
@@ -175,16 +140,6 @@
   "apps/core/test/chats.test.ts": {
     "elpis/no-python-shim": {
       "count": 5
-    }
-  },
-  "apps/core/test/cli/admin-base.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/test/cli/admin-cycle.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/core/test/comptes.test.ts": {
@@ -262,11 +217,6 @@
       "count": 2
     }
   },
-  "apps/core/test/interne-toolhost.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/test/llm/acces-moteurs.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -337,11 +287,6 @@
       "count": 1
     }
   },
-  "apps/core/test/mcp/routes-mcp.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 5
-    }
-  },
   "apps/core/test/memory/outil.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -382,11 +327,6 @@
       "count": 2
     }
   },
-  "apps/core/test/openapi.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/parite/capture.test.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -397,11 +337,6 @@
       "count": 10
     }
   },
-  "apps/core/test/pont-mcp.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/test/prompts/systeme.test.ts": {
     "elpis/no-python-shim": {
       "count": 3
@@ -410,11 +345,6 @@
   "apps/core/test/python.test.ts": {
     "elpis/no-python-shim": {
       "count": 12
-    }
-  },
-  "apps/core/test/relay/vecteurs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
     }
   },
   "apps/core/test/reponses-py.test.ts": {

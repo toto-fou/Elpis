@@ -26,7 +26,7 @@ import {
   plagesRefusees,
   RUN_SPEC,
 } from "@elpis/sandbox";
-import { adresseIpOuNul, pyJsonDumps, pyJsonLoads } from "@elpis/common";
+import { adresseIpOuNul } from "@elpis/common";
 import type { AdresseIp } from "@elpis/common";
 import { DEFAUTS_SEUILS_DISQUE } from "@elpis/contracts";
 import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
@@ -74,334 +74,12 @@ vi.mock("node:dns/promises", async (original) => {
   };
 });
 
-/** Écarts propres au TS (tâches de fond `shell_job`, seuils disque du harnais N-08) : la vue GET des exécuteurs porte les sections `jobs` et `disk`, défauts compris. */
-function avecSectionJobs(
-  methode: string,
-  chemin: string,
-  attendu: { statut: number; corps: string } | null | undefined,
-): unknown {
-  // Deviation: a host's `relay` that is not a boolean is left out of the manifest, so the host list shows it unset.
-  if (attendu !== null && attendu !== undefined)
-    attendu = { ...attendu, corps: attendu.corps.replaceAll('"relay":"oui"', '"relay":null') };
-  if (methode !== "GET" || chemin !== "/api/admin/executors" || attendu?.statut !== 200) return attendu;
-  return {
-    ...attendu,
-    corps: attendu.corps.replace(
-      '},"image":',
-      `,"allow_sudo":true,"jobs":${JSON.stringify(DEFAUTS_JOBS)},"disk":${JSON.stringify(DEFAUTS_DISQUE)}},"image":`,
-    ),
-  };
-}
-/** Recorded cases read differently since the executors section goes through the config schema (decisions-4.4.md): what they give now and why. */
-/** The recorded 400 messages about a profile quote a value as a Python repr ('a', None); they now quote it as JSON text ("a", null). */
-function jsonSpelledProfileError(r: unknown): unknown {
-  if (
-    r === null ||
-    typeof r !== "object" ||
-    !("corps" in r) ||
-    typeof r.corps !== "string" ||
-    !("statut" in r)
-  )
-    return r;
-  const warnings = r.corps.replace(/(Profil )'([^'\\]*)'/gu, '$1\\"$2\\"');
-  if (r.statut !== 400 || !/rofil/u.test(r.corps)) return { ...r, corps: warnings };
-  return { ...r, corps: r.corps.replace(/'([^'\\]*)'/gu, '\\"$1\\"').replace(/ None\b/gu, " null") };
-}
-
-const SCHEMA_DIFFERENCES: {
-  readonly hashes: Readonly<Record<string, readonly [hash: string, rule: string]>>;
-  readonly images: Readonly<Record<string, readonly [image: string, rule: string]>>;
-  readonly steps: Readonly<
-    Record<number, readonly [response: { statut: number; corps: string }, rule: string]>
-  >;
-  /** Calls of the vector the code no longer makes, by their index in the recorded list. */
-  readonly skippedDockerCalls: readonly { readonly at: readonly number[]; readonly rule: string }[];
-  readonly dockerCalls: readonly {
-    readonly at: number;
-    readonly calls: readonly string[];
-    readonly rule: string;
-  }[];
-} = {
-  hashes: {
-    b: ["2c827aa49932", "a port is a safe integer or integer text: 3.9 is not read and is left out"],
-  },
-  images: {
-    "5": ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
-    "1.0": ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
-    True: ["elpis/sandbox:1.8.0", "an image is text: a number or a boolean takes the shipped image"],
-  },
-  steps: {
-    54: [
-      { statut: 400, corps: '{"detail":"runtime invalide (lettres, chiffres, . _ - uniquement)"}' },
-      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion (was: numbers in text fields reach the reader as plain JSON numbers: 1.0 is 1, 1e+16 is 10000000000000000)",
-    ],
-    53: [
-      { statut: 400, corps: '{"detail":"extra_run_args doit être une liste de chaînes"}' },
-      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
-    ],
-    49: [
-      {
-        statut: 200,
-        corps:
-          '{"config":{"limits":{"memory_mb":1024,"cpu_quota_pct":50,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":6,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.0.0.0/8"],"description":"","domains":["pypi.org"],"ports":[443],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
-      },
-      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion (was: the stored section was not rewritten by the refused save)",
-    ],
-    47: [
-      {
-        statut: 200,
-        corps:
-          '{"config":{"limits":{"memory_mb":1024,"cpu_quota_pct":50,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":6,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.0.0.0/8"],"description":"","domains":["pypi.org"],"ports":[443],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
-      },
-      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion (was: the view shows the typed section: every limit, every key of each profile entry, extra_run_args and exec_user as the sandbox applies them)",
-    ],
-    46: [
-      { statut: 400, corps: '{"detail":"Profil \\"web\\" : port invalide 80.9"}' },
-      "a field of another form (a number, a boolean, a fraction for a port, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion (was: extra_run_args holding a number or a blank text is unreadable: a request that does not name it writes it back as stored)",
-    ],
-    44: [
-      { statut: 400, corps: '{"detail":"idle_kill_hours doit être un entier"}' },
-      "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
-    ],
-    43: [
-      { statut: 400, corps: '{"detail":"limits doit être un objet"}' },
-      "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
-    ],
-    42: [
-      { statut: 400, corps: '{"detail":"limits.cpu_quota_pct doit être un entier"}' },
-      "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
-    ],
-    24: [
-      { statut: 400, corps: '{"detail":"Profil \\"a\\" : ips doit être une liste de textes"}' },
-      "a field of another form (a number or a boolean for a text, a text for a list) is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
-    ],
-    17: [
-      { statut: 400, corps: '{"detail":"network_profiles[0] : id doit être du texte"}' },
-      "a malformed field is refused with a 400 naming it, instead of an internal error or a Python-spelled coercion",
-    ],
-    16: [
-      { statut: 400, corps: '{"detail":"network_profiles doit être une liste"}' },
-      "a profile list that is not a list is refused (400), not an internal error",
-    ],
-    89: [
-      { statut: 200, corps: '{"ok":true,"stopped":["elpis-sb-carol","elpis-sb-vide"]}' },
-      "a container whose account label is not one folder name (here empty) has no work folder to date: idle, stopped",
-    ],
-    13: [
-      { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
-      "an unreadable body: the one 400 of the native reader",
-    ],
-    14: [
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
-      },
-      "a body that is not an object: a 422 of the contract schema",
-    ],
-    15: [
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["body","executors"],"msg":"type invalide (objet attendu)","input":null}]}',
-      },
-      "`executors` that is not an object: a 422 of the contract schema",
-    ],
-    80: [
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["path","user_id"],"msg":"type invalide (entier attendu)","input":null}]}',
-      },
-      "path id `abc`: a 422 in the native shape",
-    ],
-    95: [
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["path","user_id"],"msg":"type invalide (entier attendu)","input":null}]}',
-      },
-      "path id `abc`: a 422 in the native shape",
-    ],
-    97: [
-      { statut: 400, corps: '{"detail":"Corps JSON invalide."}' },
-      "an unreadable body: the one 400 of the native reader",
-    ],
-    98: [
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
-      },
-      "a body that is not an object: a 422, not a 500",
-    ],
-    99: [
-      {
-        statut: 422,
-        corps: '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"champ requis","input":null}]}',
-      },
-      "an absent body: a 422 `champ requis`",
-    ],
-    100: [
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}',
-      },
-      "a null body: a 422, not an unknown empty host",
-    ],
-    112: [
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["path","user_id"],"msg":"type invalide (entier attendu)","input":null}]}',
-      },
-      "path id `x`: a 422 in the native shape",
-    ],
-    114: [
-      {
-        statut: 422,
-        corps:
-          '{"detail":[{"type":"invalid_type","loc":["path","user_id"],"msg":"type invalide (entier attendu)","input":null}]}',
-      },
-      "path id `abc`: a 422 in the native shape",
-    ],
-    71: [
-      { statut: 200, corps: '{"containers":[],"count":0}' },
-      "a docker listing line without a container name is skipped with a trace instead of failing the whole listing (docker always prints the name)",
-    ],
-    73: [
-      { statut: 200, corps: '{"containers":[],"count":0}' },
-      "a docker listing line that is not an object is skipped with a trace instead of failing the whole listing",
-    ],
-    75: [
-      { statut: 200, corps: '{"containers":[],"count":0}' },
-      "a docker listing line whose name is not text is skipped with a trace instead of failing the whole listing",
-    ],
-    48: [
-      { statut: 400, corps: '{"detail":"extra_run_args doit être une liste de chaînes"}' },
-      "the options stored in a form the sandbox cannot read are not emptied by the empty list the screen showed: the save is refused",
-    ],
-    2: [
-      {
-        statut: 200,
-        corps:
-          '{"config":{"limits":{"memory_mb":1024,"cpu_quota_pct":50,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":6,"network_profiles":[{"id":"isolated","name":"Isolé","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"web","name":"Web","mode":"allowlist_ip","ips":["10.0.0.0/8"],"description":"","domains":["pypi.org"],"ports":[443],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]},{"id":"lan","name":"LAN","mode":"bridge","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"1000:1000","runtime":"runsc","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"registre.lan:5000/outils/bac:2"}',
-      },
-      "the view shows the typed section: every limit, every key of each profile entry, extra_run_args and exec_user as the sandbox applies them",
-    ],
-    51: [
-      {
-        statut: 200,
-        corps:
-          '{"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"network_profiles":[{"id":"isolated","name":"Isolé total","mode":"none","ips":[],"description":"Aucun accès réseau. Sécurité maximale.","domains":[],"ports":[],"dns":[]}],"exec_user":"0:0","runtime":"","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"elpis/sandbox:1.8.0"}',
-      },
-      "the view shows the typed section: a stored extra_run_args that is not a list of texts is shown as the empty list the sandbox applies",
-    ],
-    52: [
-      {
-        statut: 200,
-        corps:
-          '{"ok":true,"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"exec_user":"0:0","runtime":"","extra_run_args":"pas une liste","allow_sudo":true,"network_profiles":[]},"warnings":[],"stale_containers":[]}',
-      },
-      "a stored extra_run_args that is not a list is written back as stored when the request does not name it, instead of failing the request",
-    ],
-    56: [
-      {
-        statut: 200,
-        corps:
-          '{"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"network_profiles":[{"id":"isolated","name":"Isolé total","mode":"none","ips":[],"description":"Aucun accès réseau. Sécurité maximale.","domains":[],"ports":[],"dns":[]}],"exec_user":"10001:10001","runtime":"","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"elpis/sandbox:1.8.0"}',
-      },
-      "an executors section that is not an object reads as the defaults: the view answers instead of failing",
-    ],
-    58: [
-      {
-        statut: 200,
-        corps:
-          '{"daemon_ok":true,"server_version":"27.1.1","image":"elpis/sandbox:1.8.0","image_loaded":true,"archive_available":false,"archive_path":null,"image_load_state":{"status":"not_checked","image":null,"archive_path":null,"progress_msg":""}}',
-      },
-      "an executors section that is not an object reads as the defaults: the health check answers instead of failing",
-    ],
-    60: [
-      {
-        statut: 200,
-        corps:
-          '{"config":{"limits":{"memory_mb":2048,"cpu_quota_pct":100,"pids_max":512,"timeout_s":600},"force_user_docker":false,"idle_kill_hours":24,"network_profiles":[{"id":"Mauvais","name":"m","mode":"none","ips":[],"description":"","domains":[],"ports":[],"dns":[],"block_metadata":false,"block_lan":false,"block_host":false,"git_access":"all","git_servers":[]}],"exec_user":"10001:10001","runtime":"","extra_run_args":[],"allow_sudo":true,"jobs":{"max_per_chat":3,"max_per_user":5,"max_depth":5,"wakes_per_hour":12,"max_runtime_h":24,"event_max_bytes":3072,"wake_max_bytes":8192,"wake_concurrency":1,"retention_days":7},"disk":{"warn_pct":85,"refuse_pct":97}},"image":"elpis/sandbox:1.8.0"}',
-      },
-      "the view shows the typed section: limits.memory_mb that is not an integer shows its default",
-    ],
-    94: [
-      {
-        statut: 200,
-        corps:
-          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":1},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Unexpected token \'p\', \\"pas du json\\" is not valid JSON","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"}]}',
-      },
-      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict; one that is not JSON: the message of the JSON parser of the core",
-    ],
-    104: [
-      {
-        statut: 200,
-        corps:
-          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":3},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Unexpected token \'p\', \\"pas du json\\" is not valid JSON","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":4,"host_id":"a","created_at":1800001010.5,"updated_at":1800001010.5,"username":"carol"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"},{"user_id":99,"host_id":"a","created_at":1800001020.5,"updated_at":1800001020.5,"username":""}]}',
-      },
-      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict; one that is not JSON: the message of the JSON parser of the core",
-    ],
-    116: [
-      {
-        statut: 200,
-        corps:
-          '{"ok":true,"hosts":[{"id":"a","url":"{h}/a","has_token":true,"relay":true,"reachable":true,"health":{"families":["fs","shell"],"tools":12,"uptime_s":12.0,"auth":"token","service":"elpis-tools"},"accounts":2},{"id":"b","url":"{h}/b","has_token":true,"relay":true,"reachable":false,"health":null,"accounts":1},{"id":"l","url":"{h}/l","has_token":false,"relay":true,"reachable":false,"health":null,"error":"the health reply is not an object","accounts":0},{"id":"t","url":"{h}/t","has_token":false,"relay":null,"reachable":false,"health":null,"error":"Unexpected token \'p\', \\"pas du json\\" is not valid JSON","accounts":0},{"id":"mort","url":"http://127.0.0.1:1","has_token":false,"relay":true,"reachable":false,"health":null,"error":"All connection attempts failed","accounts":0},{"id":"vide","url":"","has_token":true,"relay":null,"reachable":null,"health":null,"accounts":0}],"placement":{"strategy":"by_user","host":"a"},"placements":[{"user_id":3,"host_id":"b","created_at":1700000000.5,"updated_at":1700000001.25,"username":"bob"},{"user_id":5,"host_id":"a","created_at":1700000002.0,"updated_at":1700000003.0,"username":"Jean.Dupont"},{"user_id":99,"host_id":"a","created_at":1800001020.5,"updated_at":1800001020.5,"username":""}]}',
-      },
-      "a health reply that is not an object: the error text is the one of the reader, not of the Python dict; one that is not JSON: the message of the JSON parser of the core",
-    ],
-    61: [
-      {
-        statut: 200,
-        corps:
-          '{"daemon_ok":true,"server_version":"27.1.1","image":"elpis/sandbox:1.8.0","image_loaded":true,"archive_available":false,"archive_path":null,"image_load_state":{"status":"not_checked","image":null,"archive_path":null,"progress_msg":""}}',
-      },
-      "limits.memory_mb that is not an integer takes its default: the health check answers instead of failing",
-    ],
-    62: [
-      { statut: 200, corps: '{"ok":true}' },
-      "the same section no longer fails the request: the container is stopped",
-    ],
-  },
-  skippedDockerCalls: [
-    {
-      at: [7, 8, 9],
-      rule: "the containers listing that follows a save: steps 46, 53 and 54 are refused now (a fraction for a port, a number among the options, a number for the runtime) before the listing",
-    },
-  ],
-  dockerCalls: [
-    {
-      at: 10,
-      calls: [
-        "version --format {{.Server.Version}}",
-        "image inspect elpis/sandbox:1.8.0",
-        "version --format {{.Server.Version}}",
-        "image inspect elpis/sandbox:1.8.0",
-        "stop -t 5 elpis-sb-bob",
-      ],
-      rule: "the calls of steps 58 and 61 (health checks that answer) and 62, which now run; the containers listing of step 48 (a save that is now refused) is replaced by the one of step 52 (a save that no longer fails)",
-    },
-    {
-      at: 26,
-      calls: ["stop -t 5 elpis-sb-vide"],
-      rule: "step 89: a container whose account label is not one folder name (here empty) has no work folder to date: idle, stopped",
-    },
-  ],
-};
-
 /** [compte, méthode (ou CONFIG, DOCKER, MTIME, MCP), chemin, corps, statut TS si écart]. */
-type Etape = [string, string, string, unknown, number?];
+type Etape = [string, string, string, unknown];
 
-const TEXTE_V = readFileSync(new URL("../vecteurs/admin-executeurs.json", import.meta.url), "utf-8");
-/** Valeurs Python relues sans perte (`1.0` reste un flottant) : entrées des fonctions pures, corps des étapes. */
-const SANS_PERTE = pyJsonLoads(TEXTE_V) as { fonctions: { images: [unknown, string][] }; etapes: Etape[] };
-const IMAGES = SANS_PERTE.fonctions.images;
-const CORPS = SANS_PERTE.etapes.map((e) => e[3]);
-const V = JSON.parse(TEXTE_V) as {
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/admin-executeurs.json", import.meta.url), "utf-8"),
+) as {
   comptes: [string, number][];
   reglages: Record<string, Dict>;
   placements: [number, string, number, number][];
@@ -411,7 +89,7 @@ const V = JSON.parse(TEXTE_V) as {
   etapes: Etape[];
   fonctions: { profils: [Dict, string][]; images: [unknown, string][] };
   ids: Record<string, number>;
-  reponses: ({ statut: number; corps: string } | null)[];
+  reponses: { statut: number; corps: string }[];
   config_finale: string;
   appels_docker: string[];
   placements_finaux: unknown[][];
@@ -445,35 +123,14 @@ function cookie(uid: number): string {
   return `mcpwebui_session=${signerSession({ user_id: uid, _login_ts: T - 10 }, SECRET, T)}`;
 }
 
-/** A JSON text as `JSON.stringify` writes it (Python wrote a whole float `1.0`), or the text itself when it is not JSON. */
-function asJson(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text));
-  } catch (e) {
-    if (e instanceof SyntaxError) return text;
-    throw e;
-  }
-}
-
-/** A recorded reply with its body compared as a value. */
-function withJsonBody<T>(reply: T): T {
-  if (reply === null || typeof reply !== "object" || !("corps" in reply) || typeof reply.corps !== "string")
-    return reply;
-  return { ...reply, corps: asJson(reply.corps) };
-}
-
 describe("exécuteurs : fonctions pures (vecteurs)", () => {
   it("netcfg_hash de profils variés (relus par NetworkProfile.from_dict) et configured_image", () => {
-    for (const [profil, attendu] of V.fonctions.profils) {
-      const id = String(profil["id"]);
-      expect(netcfgHash(profilReseauDepuis(profil, () => undefined)), id).toBe(
-        SCHEMA_DIFFERENCES.hashes[id]?.[0] ?? attendu,
-      );
-    }
-    for (const [valeur, attendu] of IMAGES)
-      expect(configuredImage(valeur), String(valeur)).toBe(
-        SCHEMA_DIFFERENCES.images[attendu]?.[0] ?? attendu,
-      );
+    const profils = V.fonctions.profils.map(([profil]) => [
+      profil,
+      netcfgHash(profilReseauDepuis(profil, () => undefined)),
+    ]);
+    const images = V.fonctions.images.map(([valeur]) => [valeur, configuredImage(valeur)]);
+    expect({ profils, images }).toEqual(V.fonctions);
   });
 
   it("exec_user et domaines : chiffres et lettres ASCII seulement, chaîne entière (676e766, 8f8d5c6)", () => {
@@ -575,16 +232,14 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     let payload: Buffer | undefined;
     if (typeof corps === "string" && corps.startsWith("<<"))
       payload = Buffer.from(corps.slice(2, -2), "utf8");
-    else if (corps !== undefined && corps !== null)
-      payload = Buffer.from(pyJsonDumps(corps, { ensureAscii: false }), "utf8");
+    else if (corps !== undefined && corps !== null) payload = Buffer.from(JSON.stringify(corps), "utf8");
     if (payload !== undefined) entetes["content-type"] = "application/json";
     return app.inject({ method: method as "GET", url, headers: entetes, ...(payload ? { payload } : {}) });
   }
 
   /** Préparations rejouées comme le script Python : config.json, état du faux docker, dates d'activité, manifeste. */
   function preparer(methode: string, corps: unknown): void {
-    if (methode === "CONFIG")
-      writeFileSync(path.join(d, "config.json"), pyJsonDumps(corps, { ensureAscii: false, indent: 2 }));
+    if (methode === "CONFIG") writeFileSync(path.join(d, "config.json"), JSON.stringify(corps, null, 2));
     else if (methode === "DOCKER") {
       for (const [fichier, contenu] of Object.entries(corps as Record<string, string | null>)) {
         const p = path.join(d, "docker", fichier);
@@ -736,47 +391,29 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
 
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs) ; docker, hôtes et base dans le même état", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    for (const [i, [nom, methode, chemin, , statutTs]] of V.etapes.entries()) {
-      const corps = CORPS[i];
+    for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
       vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
       if (["CONFIG", "DOCKER", "MTIME", "MCP"].includes(methode)) {
         preparer(methode, corps);
         continue;
       }
       const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
-      if (statutTs !== undefined && statutTs !== null) {
-        expect(r.statusCode, `étape ${i} (écart) : ${methode} ${chemin}`).toBe(statutTs);
-        continue;
-      }
       expect(
-        { statut: r.statusCode, corps: asJson(r.body.replaceAll(hotes.url, "{h}").replaceAll(d, "<R>")) },
-        `étape ${i} : ${methode} ${chemin}`,
-      ).toEqual(
-        withJsonBody(
-          SCHEMA_DIFFERENCES.steps[i]?.[0] ??
-            jsonSpelledProfileError(avecSectionJobs(methode, chemin, V.reponses[i])),
-        ),
-      );
+        { statut: r.statusCode, corps: r.body.replaceAll(hotes.url, "{h}").replaceAll(d, "<R>") },
+        `step ${i}: ${methode} ${chemin}`,
+      ).toEqual(V.reponses[i]);
       for (const jeton of ["jeton-a", "jeton-b"]) expect(r.body).not.toContain(jeton);
     }
-    const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "admin." }).map((l) => pyJsonDumps(l));
+    const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "admin." });
     vi.useRealTimers();
-    expect(readFileSync(path.join(d, "config.json"), "utf-8")).toBe(V.config_finale);
-    const appels = readFileSync(path.join(d, "docker", "appels.log"), "utf-8")
+    const configFinale = readFileSync(path.join(d, "config.json"), "utf-8");
+    const appelsDocker = readFileSync(path.join(d, "docker", "appels.log"), "utf-8")
       .split("\n")
       .filter((l) => l);
-    const skipped = new Set(SCHEMA_DIFFERENCES.skippedDockerCalls.flatMap((d) => d.at));
-    const attendus = V.appels_docker.flatMap((appel, i) => [
-      ...SCHEMA_DIFFERENCES.dockerCalls.filter((d) => d.at === i).flatMap((d) => d.calls),
-      ...(skipped.has(i) ? [] : [appel]),
-    ]);
-    expect(appels).toEqual(attendus);
-    expect(
-      await t.base.valeurs(
-        "SELECT user_id, host_id, created_at, updated_at FROM sandbox_placements ORDER BY user_id",
-      ),
-    ).toEqual(V.placements_finaux);
-    const recues = hotes.requetes
+    const placementsFinaux = await t.base.valeurs(
+      "SELECT user_id, host_id, created_at, updated_at FROM sandbox_placements ORDER BY user_id",
+    );
+    const requetesHotes = hotes.requetes
       .map((q) => [
         q.methode,
         q.url.pathname,
@@ -784,21 +421,27 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
         Boolean(q.entetes["x-elpis-identity"]),
       ])
       .sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
-    expect(recues).toEqual(V.requetes_hotes);
+    expect(configFinale).toBe(V.config_finale);
+    expect(appelsDocker).toEqual(V.appels_docker);
+    expect(placementsFinaux).toEqual(V.placements_finaux);
+    expect(requetesHotes).toEqual(V.requetes_hotes);
     expect(miroirs).toEqual([4]);
     expect(
-      audit.some((l) => l.includes('"admin.sandbox.stop"') && l.includes('"target_username": "Jean.Dupont"')),
+      audit.some(
+        (l) =>
+          l["action"] === "admin.sandbox.stop" &&
+          (l["details"] as Dict | undefined)?.["target_username"] === "Jean.Dupont",
+      ),
     ).toBe(true);
     expect(
       audit.some(
         (l) =>
-          l.includes('"admin.toolhosts.migrate"') &&
-          l.includes(
-            '"details": {"bytes": 9, "files": 7, "from": "a", "moved": true, "to": "b", "user_id": 4}',
-          ),
+          l["action"] === "admin.toolhosts.migrate" &&
+          JSON.stringify(l["details"]) ===
+            '{"bytes":9,"files":7,"from":"a","moved":true,"to":"b","user_id":4}',
       ),
     ).toBe(true);
-    for (const jeton of ["jeton-a", "jeton-b"]) expect(audit.join("\n")).not.toContain(jeton);
+    for (const jeton of ["jeton-a", "jeton-b"]) expect(JSON.stringify(audit)).not.toContain(jeton);
   });
 
   it("migration d'un compte sans affectation : export depuis l'hôte par défaut du placement (pas de bac à sable local en TS)", async () => {

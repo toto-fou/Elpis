@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/journal-run.test.ts — journal des runs : lignes à l'octet près, fusion et plafond, fichiers, relecture, identifiants et dossiers (vecteurs Python) ; balayage, racine privée, écriture par lots. */
+/** apps/core/test/turn/journal-run.test.ts — journal des runs : lignes à l'octet près, fusion et plafond, fichiers, relecture, identifiants et dossiers (enregistrements) ; balayage, racine privée, écriture par lots. */
 import {
   chmodSync,
   existsSync,

@@ -106,14 +106,14 @@ describe("fichiers statiques", () => {
 });
 
 describe("pages", () => {
-  it("BUILD_ID sûr pris littéralement ; CRLF lu comme Python", () => {
+  it("BUILD_ID sûr pris littéralement ; CRLF lu en \\n", () => {
     writeFileSync(join(frontend, "p.html"), '<head></head>\r\n<script src="static/x.js?v=1"></script>\r');
     const html = new Pages(frontend, "B-1.2_x").rendre("p.html");
     expect(html).toContain('x.js?v=B-1.2_x"');
     expect(html).not.toContain("\r");
   });
 
-  it("BUILD_ID hors forme sûre jamais injecté : identifiant neuf (écart voulu au Python de référence)", () => {
+  it("BUILD_ID hors forme sûre jamais injecté : identifiant neuf", () => {
     mkdirSync(join(frontend, "pire"), { recursive: true });
     writeFileSync(
       join(frontend, "pire", "p.html"),

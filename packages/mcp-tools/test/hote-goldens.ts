@@ -37,7 +37,7 @@ export interface HoteGoldens {
   arreter(): Promise<void>;
 }
 
-/** Paramètres du golden sans contrainte de type, défauts du Python : seule la liste publiée compte ici. */
+/** Paramètres du golden sans contrainte de type, défauts d'origine : seule la liste publiée compte ici. */
 function signatureLibre(golden: Golden, nom: string): DefinitionOutil["signature"] {
   return Object.fromEntries(
     (golden.fonctions[nom]?.parametres ?? []).map((p) => [

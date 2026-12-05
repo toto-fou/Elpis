@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { DecodeurCadres, encoderCadre, ErreurCadre } from "../src/mcp/office/cadres";
 
-/** Cadre écrit à la main comme `Sortie.envoyer` du Python : longueur, en-tête JSON, longueur, corps. */
+/** Cadre écrit à la main comme `Sortie.envoyer` de l'agent Office : longueur, en-tête JSON, longueur, corps. */
 function cadrePython(json: string, corps: Buffer = Buffer.alloc(0)): Buffer {
   const entete = Buffer.from(json, "utf8");
   const n = Buffer.alloc(4);

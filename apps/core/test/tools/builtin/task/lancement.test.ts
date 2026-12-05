@@ -94,7 +94,7 @@ function construire(runner: Runner, extra: Partial<OptionsTache> = {}) {
 }
 
 describe("handler task", () => {
-  it("étape finale : une annulation levée par le relais traverse (except Exception du Python), une autre erreur est tue", async () => {
+  it("étape finale : une annulation levée par le relais traverse (l'annulation n'est pas une Exception), une autre erreur est tue", async () => {
     for (const [erreur, leve] of [
       [new CancelledError("stop"), true],
       [new Error("relais cassé"), false],

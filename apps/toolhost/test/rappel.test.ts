@@ -84,7 +84,7 @@ describe("client de rappel", () => {
     expect(await inactif.compteRefuse("sam")).toBe(false);
   });
 
-  it("formes du Python, jeton de service en Bearer, paramètres en requête, cache court", async () => {
+  it("formes d'origine, jeton de service en Bearer, paramètres en requête, cache court", async () => {
     const c0 = await core({
       "/api/internal/tokens/introspect": [
         200,

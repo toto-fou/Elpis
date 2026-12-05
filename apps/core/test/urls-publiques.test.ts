@@ -74,7 +74,7 @@ describe("vecteurs des URL publiques", () => {
   }
 });
 
-describe("frontal HTTPS d'un core en boucle locale (écart voulu au Python)", () => {
+describe("frontal HTTPS d'un core en boucle locale", () => {
   const viaCaddy = (hote: string): RequetePublique => ({
     entete: (n) => ({ host: hote, "x-forwarded-proto": "https" })[n],
     hoteClient: "192.0.2.20",

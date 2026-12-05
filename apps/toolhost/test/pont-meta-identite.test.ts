@@ -156,7 +156,7 @@ describe("pont core → hôte d'outils : `_meta` de l'appel d'outil", () => {
     expect(demandes).toEqual([]);
   });
 
-  it("jeton de service = core de confiance : user_id du `_meta` pris tel quel (comme IdentityCapture du Python) ; outil d'un serveur externe : aucun `_meta`, compte invité", async () => {
+  it("jeton de service = core de confiance : user_id du `_meta` pris tel quel ; outil d'un serveur externe : aucun `_meta`, compte invité", async () => {
     demandes.length = 0;
     const [confiance, externe] = await vues(urlCoeur, [
       meta({ username: "bob", userId: 3, chatId: "c9" }),

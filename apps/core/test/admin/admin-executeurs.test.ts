@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin/admin-executeurs.test.ts — `/api/admin` des exécuteurs et des hôtes d'outils rejoué contre le routeur admin Python (vecteurs, faux docker, faux hôtes) sur SQLite et PostgreSQL ; empreintes netcfg, images, verrou de cycle de vie, délais Docker, migration sans affectation. */
+/** apps/core/test/admin/admin-executeurs.test.ts — `/api/admin` des exécuteurs et des hôtes d'outils rejoué sur les enregistrements (faux docker, faux hôtes) sur SQLite et PostgreSQL ; empreintes netcfg, images, verrou de cycle de vie, délais Docker, migration sans affectation. */
 import {
   chmodSync,
   existsSync,
@@ -465,7 +465,7 @@ describe.each(MOTEURS)("famille /api/admin des exécuteurs et hôtes d'outils (%
     expect(hotes.requetes[1]?.corps).toContain('name="archive"; filename="work.tar.gz"');
   });
 
-  it("config.json illisible : enregistrement refusé (500) et fichier intact, au lieu de repartir de {} comme le Python", async () => {
+  it("config.json illisible : enregistrement refusé (500) et fichier intact, au lieu de repartir de {}", async () => {
     const chemin = path.join(d, "config.json");
     for (const brut of ['{"executors": {', Buffer.from([0x7b, 0xff, 0x7d])]) {
       writeFileSync(chemin, brut);

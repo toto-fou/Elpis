@@ -32,7 +32,7 @@ export class HorlogeLogique {
     return new Promise((fin) => this.planifier(delaiS, fin));
   }
 
-  /** Comme la boucle asyncio du harnais Python : les rappels d'un même instant d'abord, puis ce qu'ils ont réveillé. */
+  /** Comme la boucle asyncio : les rappels d'un même instant d'abord, puis ce qu'ils ont réveillé. */
   async avancer(jusqua = Infinity): Promise<void> {
     await vider();
     for (;;) {

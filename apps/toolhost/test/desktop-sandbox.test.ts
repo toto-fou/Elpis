@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/desktop-sandbox.test.ts — `desktop_run_automation` sans `code` dans l'hôte : `automations/<slug>.py` lu par l'agent du bac du compte (profil réseau effectif, 4 Mio, UTF-8 strict) puis poussé à l'agent bureau ; compte inconnu, panne ou octets invalides = « script vide » comme le Python. */
+/** apps/toolhost/test/desktop-sandbox.test.ts — `desktop_run_automation` sans `code` dans l'hôte : `automations/<slug>.py` lu par l'agent du bac du compte (profil réseau effectif, 4 Mio, UTF-8 strict) puis poussé à l'agent bureau ; compte inconnu, panne ou octets invalides = « script vide ». */
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

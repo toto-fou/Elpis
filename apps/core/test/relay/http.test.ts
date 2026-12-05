@@ -207,7 +207,7 @@ describe("relais HTTP : identité et en-têtes", () => {
   });
 });
 
-describe("relais HTTP : refus au format du Python", () => {
+describe("relais HTTP : refus au format FastAPI", () => {
   it("sans session, session révoquée, mot de passe à changer : 401 « not logged in »", async () => {
     await banc.base.base.run("INSERT INTO revoked_sessions(sid, revoked_at, user_id) VALUES ('sid-2', 0, 2)");
     const revoque = await banc.connecter(2);
@@ -260,7 +260,7 @@ describe("relais HTTP : refus au format du Python", () => {
     expect(lignes.some((l) => l.includes("[sandbox-relay] hôte main injoignable"))).toBe(true);
   });
 
-  it("CORS de l'app (cors_origins) : jamais sur les chemins relayés, préflight laissé au relais comme en Python", async () => {
+  it("CORS de l'app (cors_origins) : jamais sur les chemins relayés, préflight laissé au relais", async () => {
     await banc.fermer();
     banc = await monterBanc({}, { corsOrigines: ["http://outil.lan:3000"] });
     banc.manifeste({ main: { url: hote.url, token: JETON } });

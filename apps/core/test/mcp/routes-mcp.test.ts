@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/mcp/routes-mcp.test.ts — famille `/api/mcp` : panneau rejoué contre le Python (commande détectée, noms, chemins, corps partagés), dossiers déposés, catégories, manifeste, bibliothèque partagée (stdio refusé, secrets jamais rendus, invalidation), bouton « Tester » contre de faux serveurs MCP ; SQLite et PostgreSQL. */
+/** apps/core/test/mcp/routes-mcp.test.ts — famille `/api/mcp` : panneau rejoué sur les enregistrements (commande détectée, noms, chemins, corps partagés), dossiers déposés, catégories, manifeste, bibliothèque partagée (stdio refusé, secrets jamais rendus, invalidation), bouton « Tester » contre de faux serveurs MCP ; SQLite et PostgreSQL. */
 import "../llm/environnement-fournisseurs";
 
 import { randomBytes } from "node:crypto";

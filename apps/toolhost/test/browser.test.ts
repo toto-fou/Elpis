@@ -56,7 +56,7 @@ const contenu = (r: Dict): Dict => r["structuredContent"] as Dict;
 const texte = (r: Dict): string => ((r["content"] as Dict[])[0] as Dict)["text"] as string;
 
 describe("famille browser servie par l'hôte", () => {
-  it("les 14 outils du golden Python, dans l'ordre d'enregistrement, définitions identiques", async () => {
+  it("les 14 outils du golden, dans l'ordre d'enregistrement, définitions identiques", async () => {
     const b = await client();
     const liste = ((await b.requete("tools/list"))["result"] as Dict)["tools"] as Dict[];
     expect(liste.map((t) => t["name"])).toEqual(Object.keys(goldenBrowser.fonctions));
@@ -194,7 +194,7 @@ describe("famille browser servie par l'hôte", () => {
     expect(faux.vues).toEqual([]);
   });
 
-  it("pw_page tab_new : switch=true transmis au service ; sans lui, le corps du Python (url seule)", async () => {
+  it("pw_page tab_new : switch=true transmis au service ; sans lui, le corps d'origine (url seule)", async () => {
     const b = await client();
     await b.appeler("pw_session", { action: "start", url: `${SITE}/` }, { username: "bob" });
     faux.vues.length = 0;

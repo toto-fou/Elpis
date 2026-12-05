@@ -111,7 +111,7 @@ describe("ReadinessCache (test_readiness_cache.py)", () => {
     }
   });
 
-  it("écart voulu au Python : TTL de 5 min par défaut (15 s en Python, un inspect par commande espacée)", () => {
+  it("TTL de 5 min par défaut (un inspect par commande espacée)", () => {
     vi.stubEnv("SANDBOX_READINESS_CACHE", "1");
     const h = horloge();
     const c = new ReadinessCache(undefined, h.f);

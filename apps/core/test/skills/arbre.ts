@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/skills/arbre.ts — arbres de skills des vecteurs Python : écriture, empreinte (comme le générateur) et chemins relatifs. */
+/** apps/core/test/skills/arbre.ts — arbres de skills des enregistrements : écriture, empreinte (comme le générateur) et chemins relatifs. */
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, readlink, symlink, writeFile } from "node:fs/promises";
 

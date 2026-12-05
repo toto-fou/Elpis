@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { DOSSIER_MOTEUR } from "../moteur-environnement";
 
-/** Secret d'instance des vecteurs Python (identifiants de session des flux reprenables). */
+/** Secret d'instance des enregistrements (identifiants de session des flux reprenables). */
 export const SECRET_VECTEURS = "secret-de-vecteurs-0123456789abcdef";
 
 process.env["APP_SESSION_SECRET"] = SECRET_VECTEURS;

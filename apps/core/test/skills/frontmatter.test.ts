@@ -113,7 +113,7 @@ describe("comportements des tests pytest", () => {
     expect(corps.trim()).toBe("body");
   });
 
-  it("un flottant garde son repr Python (`version: 1.0` reste « 1.0 »)", () => {
+  it("un flottant garde son écriture (`version: 1.0` reste « 1.0 »)", () => {
     expect(strFrontmatter(parseValue("1.0"))).toBe("1.0");
     expect(strFrontmatter(parseValue("1e16"))).toBe("1e+16");
     // An inline dict is written as its JSON (Python wrote its repr, `{'a': 1.0, 'b': 'x'}`).

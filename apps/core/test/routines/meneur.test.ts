@@ -100,7 +100,7 @@ describe("leader des planificateurs", () => {
     expect(readFileSync(verrou, "utf8")).toBe(avant);
   });
 
-  it("ancien fichier du verrou flock de Python (un PID nu) : repris comme illisible", async () => {
+  it("ancien fichier du verrou flock d'origine (un PID nu) : repris comme illisible", async () => {
     writeFileSync(verrou, "12345");
     const vieux = Date.now() / 1000 - 60;
     utimesSync(verrou, vieux, vieux);

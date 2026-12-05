@@ -329,7 +329,7 @@ describe("skills du compte : magasin, miroir, isolation", () => {
 });
 
 describe("famille", () => {
-  it("un seul outil, défini par le golden ; runner du Python (staging hors de /work, script lancé depuis /work)", () => {
+  it("un seul outil, défini par le golden ; runner (staging hors de /work, script lancé depuis /work)", () => {
     const f = familleSkillRun({});
     expect(f.famille).toBe("skill_run");
     expect(f.outils.map((o) => o.nom)).toEqual(["skill_run_script"]);

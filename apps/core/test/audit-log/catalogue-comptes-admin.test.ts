@@ -111,7 +111,7 @@ describe("journal de sécurité : comptes et groupes de la console", () => {
       target_id: 999,
       new_password: "Secret-Reset-3",
     });
-    // Compte inexistant : `ok` comme le Python, mais aucune ligne de succès.
+    // Compte inexistant : `ok`, mais aucune ligne de succès.
     expect(absent.json()).toEqual({ ok: true });
     expect(j.de("admin.user.password_reset")).toHaveLength(reinitialisations);
 

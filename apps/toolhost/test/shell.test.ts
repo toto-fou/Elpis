@@ -225,7 +225,7 @@ async function appeler(c: Client, args: Dict, meta: Dict = META): Promise<{ r: D
 }
 
 describe("famille shell : définition", () => {
-  it("tools/list rend la définition du golden Python, à l'identique", async () => {
+  it("tools/list rend la définition du golden, à l'identique", async () => {
     const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     serveur.enregistrerFamille("shell", outilsShell(appuisParDefaut(new PontExec())));
     const liste = serveur.lister({ jeton: null, famille: "shell" });
@@ -365,7 +365,7 @@ describe.skipIf(!PYTHON)("famille shell : bac local et vrai agent", () => {
     const { c, fermer } = await client();
     try {
       const { r } = await appeler(c, { command: "seq 1 3000; echo fin >&2" });
-      // écart voulu au Python (harnais B-04) : sortie sauvée, seules sa tête et sa queue sont injectées
+      // décidé (harnais B-04) : sortie sauvée, seules sa tête et sa queue sont injectées
       expect(r["truncated"]).toBe(true);
       expect(String(r["saved_to"])).toMatch(/^\/work\/\.tool-output\/shell-\d+-[0-9a-f]{6}\.log$/u);
       const sortie = String(r["stdout"]);
@@ -512,7 +512,7 @@ describe.skipIf(!PYTHON)("famille shell : bac local et vrai agent", () => {
       expect(isError).toBe(true);
       expect(r).toMatchObject({
         error: "executor_unavailable",
-        // écart voulu au Python (harnais B-13) : panne du bac rendue en anglais
+        // décidé (harnais B-13) : panne du bac rendue en anglais
         message: "executor unavailable: container elpis-sb-test could not start",
         cmd: "ls",
       });
@@ -600,7 +600,7 @@ describe.skipIf(!PYTHON)("strict=true : set -euo pipefail (harnais B-22)", () =>
 });
 
 describe("strict=true en mode détaché (harnais B-22)", () => {
-  it("la commande détachée tourne aussi sous bash -euo pipefail ; sans strict, l'enveloppe reste celle du Python", async () => {
+  it("la commande détachée tourne aussi sous bash -euo pipefail ; sans strict, l'enveloppe reste inchangée", async () => {
     const vus: string[][] = [];
     const appuis: AppuisShell = {
       racine: async () => "/sb/alice/work",
@@ -1013,7 +1013,7 @@ describe("sortie non textuelle : détection (harnais N-18)", () => {
 
 describe.skipIf(!PYTHON)("sortie non textuelle d'execute_shell (harnais N-18)", () => {
   it("stdout binaire : résumé, hexdump des 512 premiers octets, sortie complète sauvée, hint vers read_file", async () => {
-    // écart voulu au Python (harnais N-18) : le Python injectait la sortie binaire décodée telle quelle
+    // décidé (harnais N-18) : la sortie binaire n'est pas injectée décodée telle quelle
     const { c, fermer } = await client();
     try {
       const { r } = await appeler(c, { command: "head -c 3000 /dev/urandom" });
@@ -1085,7 +1085,7 @@ describe.skipIf(!PYTHON)("sortie non textuelle d'execute_shell (harnais N-18)", 
 
 describe.skipIf(!PYTHON)("files_changed d'appels parallèles (harnais N-10)", () => {
   it("fenêtres chevauchées : note et attribution incertaine sur chaque résultat, renommage visible ; en séquentiel, liste exacte sans l'une ni l'autre", async () => {
-    // écart voulu au Python (harnais N-10) : le Python attribuait les changements sans signaler le chevauchement
+    // décidé (harnais N-10) : le chevauchement des changements est signalé
     writeFileSync(path.join(test.sandboxPath, "r1.txt"), "r\n");
     const { c, fermer } = await client();
     try {
@@ -1121,7 +1121,7 @@ describe.skipIf(!PYTHON)("files_changed d'appels parallèles (harnais N-10)", ()
 
 describe.skipIf(!PYTHON)("alerte de remplissage dans execute_shell (harnais N-08)", () => {
   it("disk_warning seulement au-delà du seuil ; mesure lente ou en panne : rien, sans retarder la commande", async () => {
-    // écart voulu au Python (harnais N-08) : le Python n'alertait jamais
+    // décidé (harnais N-08) : l'alerte de remplissage existe
     const vus: [number, string][] = [];
     let reponse: () => Promise<string | null> = async () =>
       "Disk space low: the disk holding /work is 93% full.";

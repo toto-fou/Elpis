@@ -45,7 +45,7 @@ describe("BUILD_ID", () => {
     expect(buildIdDepuis(undefined)).toMatch(NEUF);
   });
 
-  it("APP_BUILD_ID hors forme sûre ignoré par les réglages (écart voulu au Python de référence)", () => {
+  it("APP_BUILD_ID hors forme sûre ignoré par les réglages", () => {
     const base = realpathSync(mkdtempSync(path.join(DOSSIER_TEST, "build-")));
     const env = { APP_DB_PATH: path.join(base, "app.db"), MCP_SERVERS_DIR: path.join(base, "mcp") };
     const avec = (v: string) =>

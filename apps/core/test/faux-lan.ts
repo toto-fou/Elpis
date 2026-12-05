@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/faux-lan.ts — faux service du LAN des vecteurs Python : réponses scriptées consommées dans l'ordre, requêtes notées (frontière multipart neutralisée, échéance X-Elpis-Timeout), port fermé. */
+/** apps/core/test/faux-lan.ts — faux service du LAN des enregistrements (sert les tests gelés du bureau) : réponses scriptées consommées dans l'ordre, requêtes notées (frontière multipart neutralisée, échéance X-Elpis-Timeout), port fermé. */
 import { createServer } from "node:http";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { AddressInfo, Socket } from "node:net";

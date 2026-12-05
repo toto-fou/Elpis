@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/executions/routes-runs.test.ts — /api/runs rejouées sur des vecteurs figés : ligne et filles, chronologie, export masqué, 404 sans oracle ; masquage et argument principal ; SQLite et PostgreSQL. */
+/** apps/core/test/executions/routes-runs.test.ts — /api/runs rejouées sur un enregistrement figé : ligne et filles, chronologie, export masqué, 404 sans oracle ; masquage et argument principal ; SQLite et PostgreSQL. */
 import "../moteur-environnement";
+
+import { readFileSync } from "node:fs";
 
 import { initialiserBase } from "@elpis/db";
 import type { Base, Valeur } from "@elpis/db";
@@ -13,10 +15,11 @@ import { upsertChat } from "../../src/chat/stockage";
 import { argumentPrincipal, masquer } from "../../src/executions/chronologie";
 import { creerFamilleExecutions } from "../../src/executions/routes";
 import { appTest } from "../aides";
-import { lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
-const V = lireVecteurs<{
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/executions-chronologie.json", import.meta.url), "utf-8"),
+) as {
   runs: Dict[];
   usage: Dict[];
   outils: Dict[];
@@ -27,7 +30,7 @@ const V = lireVecteurs<{
   reponses: { statut: number; corps: string; entetes: Record<string, string | null> }[];
   masques: string[];
   arguments_principaux: string[];
-}>("executions-chronologie");
+};
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 async function peupler(base: Base): Promise<void> {

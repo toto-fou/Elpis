@@ -64,7 +64,7 @@ const nonPorte = (): never => {
   throw new Error("traitement non porté (B3-00 : socle seulement)");
 };
 
-/** Familles todo et memory du socle, dans l'ordre d'enregistrement Python (memory avant todo). */
+/** Familles todo et memory du socle, dans l'ordre d'enregistrement (memory avant todo). */
 export function famillesTodoMemory(): [string, DefinitionOutil[]][] {
   const outils = (famille: string): DefinitionOutil[] =>
     lireGolden(famille).outils.map((d) =>

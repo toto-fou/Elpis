@@ -2912,7 +2912,7 @@ export const EXIGENCES: readonly Exigence[] = [
     [
       [
         "packages/security/test/mots-de-passe.test.ts",
-        "ont la forme de Python (sel de 16 octets, jeton personnel de 30 octets)",
+        "ont la forme attendue (sel de 16 octets, jeton personnel de 30 octets)",
       ],
       ["apps/core/test/conformite/securite-oidc-client.test.ts", "ANSSI-PA-080 R11 et R15"],
     ],
@@ -3090,7 +3090,7 @@ export const EXIGENCES: readonly Exigence[] = [
   ex("ANSSI-PG-078", "R28", "Utiliser un sel aléatoire long", true, null, [
     [
       "packages/security/test/mots-de-passe.test.ts",
-      "ont la forme de Python (sel de 16 octets, jeton personnel de 30 octets)",
+      "ont la forme attendue (sel de 16 octets, jeton personnel de 30 octets)",
     ],
   ]),
   ex(

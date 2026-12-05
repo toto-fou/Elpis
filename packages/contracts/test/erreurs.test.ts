@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/test/erreurs.test.ts — les formes d'erreur décrivent les réponses réelles de FastAPI (vecteurs Python). */
+/** packages/contracts/test/erreurs.test.ts — les formes d'erreur décrivent les réponses réelles de FastAPI (enregistrements). */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 

@@ -1125,7 +1125,7 @@ describe("sous-agents et compaction : withLLM imbriqué (règle de B1-20)", () =
 });
 
 describe("état du widget et stats", () => {
-  it("valeurs mesurées sur le Python (py_statut.py) : 1 créneau, un tour actif, trois en attente", async () => {
+  it("valeurs figées : 1 créneau, un tour actif, trois en attente", async () => {
     const { q } = fileDeTest();
     await prendre(q, "m");
     for (let i = 0; i < 3; i += 1) void prendre(q, "m");

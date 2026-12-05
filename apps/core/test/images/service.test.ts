@@ -410,7 +410,7 @@ describe("enrichissement de la description", () => {
     }
   });
 
-  it("prompt édité en console avec des fins de ligne CRLF : lu comme Python (\\n)", () => {
+  it("prompt édité en console avec des fins de ligne CRLF : lu en \\n", () => {
     const avant = process.env["ELPIS_RACINE"];
     const d = mkdtempSync(join(tmpdir(), "elpis-fragments-"));
     onTestFinished(() => rmSync(d, { recursive: true, force: true }));

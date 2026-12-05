@@ -231,7 +231,7 @@ describe.each(MOTEURS)("console : sécurité et configuration (%s)", (moteur) =>
     expect(await etat()).not.toHaveProperty("service_accounts");
   });
 
-  it("config.json illisible : jamais écrasé par les écrivains de la console (écart voulu au Python)", async () => {
+  it("config.json illisible : jamais écrasé par les écrivains de la console", async () => {
     const brut = "{ pas du json";
     writeFileSync(configJson, brut);
     invalidateConfigCache();

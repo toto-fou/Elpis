@@ -353,7 +353,7 @@ describe.each(MOTEURS)("familles todo et memory servies en processus (%s)", (mot
     expect(toolTraits("session_search")).toMatchObject({ readOnly: true, mutates: false });
   });
 
-  it("façade OpenAPI : todo et memory (role app) restent hors de la façade, comme en Python", () => {
+  it("façade OpenAPI : todo et memory (role app) restent hors de la façade", () => {
     expect(familyCfg("memory")).toBeNull();
     expect(familyCfg("todo")).toBeNull();
   });

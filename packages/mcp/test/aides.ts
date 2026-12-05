@@ -16,7 +16,7 @@ export type Issue = { valeur: unknown } | { erreur: string; message: string };
 /** Erreurs du domaine : leur message, montré à l'utilisateur, est comparé à l'identique. */
 const DOMAINE = new Set(["InvalidPair", "StdioRefused", "UrlNotAllowed"]);
 
-export function nomErreur(e: unknown): string {
+function nomErreur(e: unknown): string {
   return e instanceof Error ? e.constructor.name : typeof e;
 }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/test/annulation.test.ts — annulation coopérative, annulation demandée par l'appelant, attente annulable. */
+/** packages/common/test/annulation.test.ts — cooperative cancellation, cancellation the caller asked for, a cancellable wait. */
 import { describe, expect, it } from "vitest";
 
 import {

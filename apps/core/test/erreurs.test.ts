@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/erreurs.test.ts — format des erreurs : `{"detail"}`, 400, 413, 500 texte. */
+/** apps/core/test/erreurs.test.ts — error replies: `{"detail"}`, 400, 413 and a plain-text 500. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FastifyInstance } from "fastify";
 

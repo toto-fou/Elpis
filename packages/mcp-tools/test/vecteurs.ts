@@ -2,7 +2,7 @@
 /** packages/mcp-tools/test/vecteurs.ts — lecture des vecteurs Python : `{"$f": repr}` → FlottantPy, `{"$i": texte}` → bigint. */
 import { readFileSync } from "node:fs";
 
-import { FlottantPy } from "@elpis/common";
+import { FlottantPy, parseJsonLongInts } from "@elpis/common";
 
 export function detaguer(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(detaguer);
@@ -29,4 +29,9 @@ export function taguer(v: unknown): unknown {
 
 export function lireVecteurs<T>(nom: string): T {
   return JSON.parse(readFileSync(new URL(`./vecteurs/${nom}.json`, import.meta.url), "utf-8")) as T;
+}
+
+/** A recording as plain JSON: an integer beyond 2^53 reads as a `bigint`. */
+export function lireEnregistrement<T>(nom: string): T {
+  return parseJsonLongInts(readFileSync(new URL(`./vecteurs/${nom}.json`, import.meta.url), "utf-8")) as T;
 }

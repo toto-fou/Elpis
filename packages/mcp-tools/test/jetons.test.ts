@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/jetons.test.ts — jetons du service d'outils : table, délégation et portée (vecteurs Python), vérificateur (cache, introspection, `dlg_`). */
+/** packages/mcp-tools/test/jetons.test.ts — jetons du service d'outils : table, délégation et portée (vecteurs enregistrés), vérificateur (cache, introspection, `dlg_`). */
 import type { Dict } from "@elpis/common";
 import { delegationToken, FAMILY_NAMES } from "@elpis/mcp";
 import { describe, expect, it, vi } from "vitest";
@@ -16,23 +16,23 @@ import type { IdentiteJeton } from "../src/jetons";
 import { familleDuChemin, famillesCachees } from "../src/portee";
 import { delegatedGrantSchema, tokenClaimsSchema } from "../src/token-claims-schema";
 import type { TokenClaims } from "../src/token-claims-schema";
-import { lireVecteurs } from "./vecteurs";
+import { lireEnregistrement } from "./vecteurs";
 
-const V = lireVecteurs<{
+const V = lireEnregistrement<{
   tables: {
     entree: { service: string; clients: Record<string, string>; familles: Record<string, string[]> };
     table: Record<string, Dict>;
     erreur: string | null;
   }[];
-  delegations: { entree: Dict; client_id: string; scopes: string[]; claims: Dict }[];
-  cachees: { claims: Dict | null; famille: string | null; cachees: string[] }[];
+  delegations: ({ entree: Dict; refuse?: true } & { client_id?: string; scopes?: string[]; claims?: Dict })[];
+  cachees: { claims: Dict | null; famille: string | null; cachees?: string[]; refuse?: true }[];
   liaisons: { hote: string; jetons: boolean; ok: boolean }[];
   familles: string[];
 }>("jetons");
 
 const SERVICE = "svc-0123456789abcdef";
 
-describe("table, délégation, portée, liaison (vecteurs local_mcp_server.py)", () => {
+describe("table, delegation, scope, binding (recorded vectors)", () => {
   it("familles connues", () => {
     expect([...FAMILY_NAMES]).toEqual(V.familles);
   });
@@ -46,25 +46,32 @@ describe("table, délégation, portée, liaison (vecteurs local_mcp_server.py)",
 
   it("delegated_access_token", () => {
     for (const d of V.delegations) {
-      // Retired rows: a grant whose sub, uid, kind or families is null, absent or of another type was read through Python's str() and int(); `delegationToken` always signs the four, typed.
       const grant = delegatedGrantSchema.safeParse(d.entree);
-      if (!grant.success) continue;
+      // A grant whose sub, uid, kind or families is null, absent or of another type is refused: `delegationToken` always signs the four, typed.
+      if (d.refuse) {
+        expect(grant.success, JSON.stringify(d.entree)).toBe(false);
+        continue;
+      }
+      if (!grant.success) throw new Error(JSON.stringify(d.entree));
       const j = jetonDelegue("dlg_x", grant.data);
       expect({ client_id: j.client_id, scopes: j.scopes, claims: j.claims }).toEqual({
         client_id: d.client_id,
         scopes: d.scopes,
         claims: d.claims,
       });
-      expect(Object.keys(j.claims)).toEqual(Object.keys(d.claims));
+      expect(Object.keys(j.claims)).toEqual(Object.keys(d.claims ?? {}));
     }
   });
 
   it("hidden_families_for_current_client (jeton × portée par l'URL)", () => {
     for (const c of V.cachees) {
-      // Retired rows: claims whose families is not a list (the text "git") were read as "no restriction"; the verifier only builds typed claims.
       const claims: TokenClaims | null =
         c.claims === null ? null : (tokenClaimsSchema.safeParse(c.claims).data ?? null);
-      if (c.claims !== null && claims === null) continue;
+      // Claims whose families is not a list (the text "git") are not typed claims: the verifier never builds them.
+      if (c.refuse) {
+        expect(claims, JSON.stringify(c.claims)).toBeNull();
+        continue;
+      }
       expect([...famillesCachees(claims, c.famille)].sort(), JSON.stringify([c.claims, c.famille])).toEqual(
         c.cachees,
       );

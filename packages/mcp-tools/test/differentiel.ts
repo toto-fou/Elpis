@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/differentiel.ts — harnais différentiel Python ↔ TS : runner des étapes (le même que outils_mcp_protocole.py), service TS lancé sur un port libre, comparaison aux réponses enregistrées du Python. */
+/** packages/mcp-tools/test/differentiel.ts — step runner, tool service started on a free port, comparison with the recorded responses. */
 import { createServer, request } from "node:http";
 import type { IncomingHttpHeaders, Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -196,7 +196,7 @@ async function lireBlocs(flux: Flux, n: number): Promise<string[]> {
   return flux.blocs.splice(0, n);
 }
 
-/** Rejoue les étapes sur `base` et rend les réponses normalisées (mêmes règles que le runner Python). */
+/** Rejoue les étapes sur `base` et rend les réponses normalisées (the recording's rules). */
 export async function rejouer(etapes: readonly Etape[], base: string): Promise<Dict[]> {
   const sids = new Map<string, string>();
   const flux = new Map<string, Flux>();
@@ -237,7 +237,7 @@ export async function rejouer(etapes: readonly Etape[], base: string): Promise<D
   return sortie;
 }
 
-/** Service TS seul sur un port libre (comme `python server/local_mcp_server.py` : porte d'origine sur tous les chemins). */
+/** Service TS seul sur un port libre (the origin gate on every path). */
 export async function demarrerTs(o: {
   serveur: ServeurOutils;
   verificateur: VerificateurJetons | null;
@@ -269,7 +269,7 @@ export async function demarrerTs(o: {
   };
 }
 
-/** Key order of a JSON-RPC message as compared (the recording wrote pydantic's, the service writes the SDK's). */
+/** Key order of a JSON-RPC message as compared (the SDK's). */
 const JSONRPC_KEYS = ["jsonrpc", "id", "method", "params", "result", "error"];
 
 /** Offset a page cursor carries, read apart from the service (the cursor is opaque: its bytes may change). */
@@ -283,7 +283,7 @@ function cursorOffset(cursor: string): string {
   }
 }
 
-/** A response as compared: JSON-RPC messages in one key order, page cursors as their offset, `Parse error` without Python's decoder detail. */
+/** A response as compared: JSON-RPC messages in one key order, page cursors as their offset, `Parse error` without the parser's detail. */
 function comparable(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(comparable);
   if (v === null || typeof v !== "object") return v;
@@ -308,15 +308,15 @@ function comparable(v: unknown): unknown {
 /** Écarts entre deux suites de réponses normalisées (indice, étape, attendu, obtenu). */
 export function ecarts(
   etapes: readonly Etape[],
-  python: readonly unknown[],
-  ts: readonly unknown[],
+  recorded: readonly unknown[],
+  obtained: readonly unknown[],
 ): string[] {
   const sortie: string[] = [];
-  for (let i = 0; i < Math.max(python.length, ts.length); i++) {
-    const a = JSON.stringify(comparable(python[i]));
-    const b = JSON.stringify(comparable(ts[i]));
+  for (let i = 0; i < Math.max(recorded.length, obtained.length); i++) {
+    const a = JSON.stringify(comparable(recorded[i]));
+    const b = JSON.stringify(comparable(obtained[i]));
     if (a !== b)
-      sortie.push(`#${i} ${JSON.stringify(etapes[i]).slice(0, 120)}\n  python : ${a}\n  ts     : ${b}`);
+      sortie.push(`#${i} ${JSON.stringify(etapes[i]).slice(0, 120)}\n  recorded : ${a}\n  obtained : ${b}`);
   }
   return sortie;
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/identite.test.ts — enveloppes Python vérifiées, reproduites à l'octet près du type ajouté ; audience refusée ; registre. */
+/** packages/security/test/identite.test.ts — recorded envelopes verified and signed again, audience refused, registry. */
 import { createHmac } from "node:crypto";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -31,7 +31,7 @@ import {
 import type { ChampsIdentite, Identity } from "../src/identite";
 import { brancherComptes } from "../src/ports";
 import type { ComptesEnBase } from "../src/ports";
-import { attendu, essai, flottant, vecteurs } from "./aides";
+import { attendu, essai, vecteurs } from "./aides";
 
 const NOW = vecteurs.maintenant;
 
@@ -42,30 +42,18 @@ function versDict(identite: Identity | null): Record<string, unknown> | null {
 /** Charge (JSON) d'une enveloppe `<charge b64>.<signature>`. */
 const charge = (e: string): string => Buffer.from(e.split(".")[0] ?? "", "base64url").toString("utf8");
 
-/** Vrai si la charge porte une audience : enveloppe de revendications, refusée par `verify` (écart voulu). */
-function porteAudience(e: string): boolean {
-  try {
-    const corps: unknown = JSON.parse(charge(e));
-    return typeof corps === "object" && corps !== null && Object.hasOwn(corps, "aud");
-  } catch (e) {
-    if (e instanceof SyntaxError) return false;
-    throw e;
-  }
-}
-
 afterEach(() => {
   forgetAll();
   brancherComptes(null);
 });
 
-describe("enveloppes x-elpis-identity signées par Python (relues telles quelles ; signées en TS avec leur type)", () => {
+describe("recorded x-elpis-identity envelopes (read as they are, signed again with their type)", () => {
   for (const [i, cas] of vecteurs.identite.signatures.entries()) {
     const nom = `${i} ${JSON.stringify(cas.identite["username"])} clé ${cas.cle.length} ts ${JSON.stringify(cas.now)}`;
     it(nom, () => {
-      const now = flottant(cas.now) as number;
+      const now = Number(cas.now);
       const identite = creerIdentite(cas.identite as unknown as ChampsIdentite);
-      // Retired: the old core's signer bytes (ASCII escapes, `N.0` times, `NaN`, lone surrogates) are no longer written; its envelopes are still read.
-      if (Number.isFinite(now) && identite.username.isWellFormed())
+      if (cas.signe)
         expect(versDict(verify(sign(identite, cas.cle, { now }), cas.cle, { now }))).toEqual(
           versDict(verify(cas.entete, cas.cle, { now })),
         );
@@ -88,79 +76,20 @@ describe("enveloppes x-elpis-identity signées par Python (relues telles quelles
   }
 
   it("un `ts` NaN (jamais émis par sign) : JSON.parse refuse le corps côté TS", () => {
-    const entete = vecteurs.identite.signatures.find((c) => Number.isNaN(flottant(c.now)))?.entete ?? "";
+    const entete = vecteurs.identite.signatures.find((c) => Number.isNaN(Number(c.now)))?.entete ?? "";
     expect(entete).not.toBe("");
     expect(verify(entete, "svc", { now: NOW })).toBeNull();
   });
 });
 
-describe("en-têtes forgés, altérés ou exotiques : même verdict que verify() (audience refusée, écart voulu)", () => {
-  // Retired: forged bodies whose `ts` is a numeric string; the verifier now reads only a finite number.
-  // `nom_bom` is pinned separately below: its verdict changed on purpose.
-  const RETIRED = new Set(["ts_texte", "ts_texte_blancs", "ts_souligne", "ts_texte_nan", "nom_bom"]);
-  // Retired too: forged bodies whose fields have a form no sender writes (a number or text for the account id, a flag that is not a boolean, a list that is not a list of texts, a name or a profile that is not text); each is refused (pinned below).
-  const FORMS_NO_SENDER_WRITES = new Set([
-    "uid_texte",
-    "uid_texte_blancs",
-    "uid_flottant",
-    "uid_unicode",
-    "uid_vrai",
-    "uid_infini",
-    "nom_entier",
-    "nom_vrai",
-    "nom_flottant",
-    "nom_liste",
-    "nom_dict",
-    "roles_texte",
-    "roles_dict",
-    "roles_mixtes",
-    "admin_1",
-    "admin_2",
-    "admin_texte",
-    "admin_flottant",
-    "admin_zero",
-    "profil_zero",
-    "profil_entier",
-    "chat_faux",
-    "impose_zero",
-    "impose_faux",
-    "impose_vrai",
-    "impose_entier",
-    "impose_flottant",
-    "impose_liste",
-    "impose_dict",
-  ]);
-  // Changed: a service token holding a lone surrogate has no UTF-8 form; the envelope is refused with a warning instead of an exception.
-  const REFUSED_WITHOUT_THROW = new Set(["cle_demi_paire"]);
-  for (const cas of vecteurs.identite.verifications.filter(
-    (c) => !RETIRED.has(c.nom) && !FORMS_NO_SENDER_WRITES.has(c.nom) && !REFUSED_WITHOUT_THROW.has(c.nom),
-  )) {
+describe("forged, altered or unusual headers: the verdict of verify() (audience refused)", () => {
+  for (const cas of vecteurs.identite.verifications) {
     it(cas.nom, () => {
-      const voulu = porteAudience(cas.entete) ? { sortie: null } : attendu(cas);
-      expect(essai(() => versDict(verify(cas.entete, cas.cle, { now: NOW })))).toEqual(voulu);
+      expect(essai(() => versDict(verify(cas.entete, cas.cle, { now: NOW })))).toEqual(attendu(cas));
     });
   }
 
-  for (const nom of [...FORMS_NO_SENDER_WRITES, ...REFUSED_WITHOUT_THROW]) {
-    it(`${nom} : refused`, () => {
-      const cas = vecteurs.identite.verifications.find((c) => c.nom === nom);
-      if (cas === undefined) throw new Error(`recorded case ${nom} is missing`);
-      expect(verify(cas.entete, cas.cle, { now: NOW })).toBeNull();
-    });
-  }
-
-  it("nom_bom : un nom d'utilisateur à BOM initial se résout au nom simple (trim() retire U+FEFF, que Python gardait ; sûr, l'enveloppe est signée par le core avec des noms ASCII validés)", () => {
-    const cas = vecteurs.identite.verifications.find((c) => c.nom === "nom_bom");
-    expect(cas).toBeDefined();
-    const voulu = attendu(cas as NonNullable<typeof cas>) as { sortie: { username: string } };
-    expect(voulu.sortie.username).toBe("\ufeffbob");
-    const obtenu = essai(() =>
-      versDict(verify((cas as NonNullable<typeof cas>).entete, "svc", { now: NOW })),
-    );
-    expect(obtenu).toEqual({ sortie: { ...voulu.sortie, username: "bob" } });
-  });
-
-  it("corps signé qui porte une audience, ou un autre type : jamais une identité ; sans type (Python, hôte ancien) : accepté", () => {
+  it("corps signé qui porte une audience, ou un autre type : jamais une identité", () => {
     const delegation = signClaims({ user_id: 7, username: "hugo" }, "svc", {
       aud: DELEGATION_AUDIENCE,
       now: NOW,
@@ -187,7 +116,6 @@ describe("revendications (x-elpis-mcp-client, consentement OAuth)", () => {
   for (const [i, cas] of vecteurs.identite.revendications.entries()) {
     it(cas.nom ?? `${i} aud ${cas.aud}`, () => {
       if (cas.revendications !== undefined && cas.cle !== undefined && cas.now !== undefined) {
-        // Retired: the old core's claim bytes; the new signer's claims are read back instead.
         const signed = signClaims(cas.revendications, cas.cle, { aud: cas.aud, now: cas.now });
         const read = (e: string): string =>
           JSON.stringify(verifyClaims(e, cas.cle, { aud: cas.aud, now: cas.now }));
@@ -200,27 +128,18 @@ describe("revendications (x-elpis-mcp-client, consentement OAuth)", () => {
           };
           expect(verifyClaims(cas.entete, cas.cle, options)).toEqual(v.sortie);
         }
-        expect(versDict(verify(cas.entete, cas.cle, { now: cas.now }))).toEqual(
-          porteAudience(cas.entete) ? null : cas.verify,
-        );
+        expect(versDict(verify(cas.entete, cas.cle, { now: cas.now }))).toEqual(cas.verify);
         return;
       }
       expect(verifyClaims(cas.entete, "svc", { aud: cas.aud, now: NOW })).toEqual(cas.sortie);
       if (cas.verify !== undefined)
-        expect(versDict(verify(cas.entete, "svc", { now: NOW }))).toEqual(
-          porteAudience(cas.entete) ? null : cas.verify,
-        );
+        expect(versDict(verify(cas.entete, "svc", { now: NOW }))).toEqual(cas.verify);
     });
   }
 });
 
-describe("Identity.from_dict et from_meta", () => {
-  // Retired: case 28, a username padded with U+001C..U+001E (only Python strip() blanks them; accounts are ASCII names).
-  // Retired too: payloads whose fields have a form no sender writes; `identityFromDict` refuses each of them (pinned below).
-  const FROM_DICT_REFUSED = [1, 3, 4, 7, 8, 9, 10, 11, 13, 16, 24, 27, 33, 34, 35, 36];
-  for (const [i, cas] of [...vecteurs.identite.depuis_dict.entries()].filter(
-    ([i]) => i !== 28 && !FROM_DICT_REFUSED.includes(i),
-  )) {
+describe("identityFromDict and fromMeta", () => {
+  for (const [i, cas] of vecteurs.identite.depuis_dict.entries()) {
     it(`from_dict ${i} ${JSON.stringify(cas.entree).slice(0, 50)}`, () => {
       const obtenu = essai(() => {
         const r = identityFromDict(cas.entree);
@@ -230,60 +149,31 @@ describe("Identity.from_dict et from_meta", () => {
     });
   }
 
-  it("from_dict: payloads with a form no sender writes are refused", () => {
-    for (const i of FROM_DICT_REFUSED)
-      expect(identityFromDict(vecteurs.identite.depuis_dict[i]?.entree)).toBeNull();
-  });
-
-  // Retired too: `_meta` fields whose form the core never sends. A name or a profile that is not text is refused; an account id that is not an integer reads 0 (the host asks the core for it by name).
-  const FROM_META_REFUSED = [15, 16, 23];
-  const FROM_META_ID_ZERO = [10, 11, 18];
-  it("from_meta: a name or a profile that is not text is refused", () => {
-    for (const i of FROM_META_REFUSED) expect(fromMeta(vecteurs.identite.depuis_meta[i]?.entree)).toBeNull();
-  });
-  it("from_meta: an account id that is not an integer reads 0", () => {
-    for (const i of FROM_META_ID_ZERO)
-      expect(fromMeta(vecteurs.identite.depuis_meta[i]?.entree)?.user_id).toBe(0);
-  });
-
-  for (const [i, cas] of [...vecteurs.identite.depuis_meta.entries()].filter(
-    ([i]) => !FROM_META_REFUSED.includes(i) && !FROM_META_ID_ZERO.includes(i),
-  )) {
+  for (const [i, cas] of vecteurs.identite.depuis_meta.entries()) {
     it(`from_meta ${i} ${JSON.stringify(cas.entree)}`, () => {
       expect(essai(() => versDict(fromMeta(cas.entree)))).toEqual(attendu(cas));
     });
   }
 });
 
-describe("registre et identité courante (vecteurs)", () => {
+describe("registry and current identity (recorded vectors)", () => {
   it("rejoue la plage de remember, les évictions et les requêtes avec et sans contexte", () => {
     const r = vecteurs.identite.registre;
     for (let i = r.plage[0]; i <= r.plage[1]; i++) {
       remember(creerIdentite({ user_id: i, username: `u${i}`, network_profile_id: i % 3 === 0 ? "np" : "" }));
     }
     for (const d of r.suite) remember(creerIdentite(d as unknown as ChampsIdentite));
-    // The lookups take a number or a text: the recorded requests with another type are left out, as are fractional ids (no account has one).
-    const idRows = r.ids.flatMap((u, i) =>
-      typeof u === "number" && Number.isInteger(u) ? [[u, i] as const] : [],
-    );
-    const nameRows = r.noms.flatMap((n, i) => (typeof n === "string" ? [[n, i] as const] : []));
     const requetes = (): unknown => ({
-      usernames: idRows.map(([u]) => essai(() => resolveUsername(u))),
-      utilisateurs: nameRows.map(([n]) => essai(() => resolveUser(n)?.user_id ?? null)),
-      profils: idRows.map(([u]) => essai(() => resolveNetworkProfileId(u))),
-      imposes: idRows.map(([u]) => essai(() => resolveForcedNetworkProfileId(u))),
+      usernames: r.ids.map((u) => essai(() => resolveUsername(u))),
+      utilisateurs: r.noms.map((n) => essai(() => resolveUser(n)?.user_id ?? null)),
+      profils: r.ids.map((u) => essai(() => resolveNetworkProfileId(u))),
+      imposes: r.ids.map((u) => essai(() => resolveForcedNetworkProfileId(u))),
     });
-    const expectedFor = (e: typeof r.hors_contexte): unknown => ({
-      usernames: idRows.map(([, i]) => e.usernames[i]),
-      utilisateurs: nameRows.map(([, i]) => e.utilisateurs[i]),
-      profils: idRows.map(([, i]) => e.profils[i]),
-      imposes: idRows.map(([, i]) => e.imposes[i]),
-    });
-    expect(requetes()).toEqual(expectedFor(r.hors_contexte));
+    expect(requetes()).toEqual(r.hors_contexte);
     avecIdentite(creerIdentite(r.courant as unknown as ChampsIdentite), () => {
-      expect(requetes()).toEqual(expectedFor(r.dans_le_contexte));
+      expect(requetes()).toEqual(r.dans_le_contexte);
     });
-    expect(requetes()).toEqual(expectedFor(r.apres_contexte));
+    expect(requetes()).toEqual(r.apres_contexte);
   });
 });
 

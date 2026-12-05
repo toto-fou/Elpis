@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/audit-serialisation.test.ts — lignes v1 écrites à l'octet comme l'ancien chemin (`pyJsonDumps` champ par champ) : cas limites, 20 000 événements aléatoires à graine fixe, chemin rapide effectivement pris pour les détails simples. */
+/** packages/security/test/audit-serialisation.test.ts — lignes v1 écrites à l'octet comme le chemin de référence (`canonicalJson` champ par champ) : cas limites, 20 000 événements aléatoires à graine fixe, chemin rapide effectivement pris pour les détails simples. */
 import { createHash, createHmac } from "node:crypto";
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { FlottantPy, pyJsonDumps, floatLiteral } from "@elpis/common";
+import { canonicalJson, floatLiteral } from "@elpis/common";
 
 import {
   auditEvent,
@@ -23,27 +23,25 @@ const T = 1_762_600_000.123;
 const HOTE = "hôte\u{1F600}";
 
 /** Référence : `json` de 649f086e. */
-const jsonPy = (v: unknown): string =>
-  pyJsonDumps(v, { ensureAscii: false, sortKeys: true, separators: [",", ":"], allowNan: false });
+const jsonText = (v: unknown): string => canonicalJson(v);
 
 /** Référence : `propre` de 649f086e. */
-function proprePy(v: unknown, profondeur = 0): unknown {
+function cleaned(v: unknown, profondeur = 0): unknown {
   if (typeof v === "string") return v.isWellFormed() ? v : v.toWellFormed();
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? v : null;
   if (v === null || typeof v !== "object") return v;
   if (profondeur >= 16) return "[…]";
-  if (Array.isArray(v)) return v.map((x) => proprePy(x, profondeur + 1));
+  if (Array.isArray(v)) return v.map((x) => cleaned(x, profondeur + 1));
   if (Object.getPrototypeOf(v) !== Object.prototype && Object.getPrototypeOf(v) !== null) return v;
   const sortie: Record<string, unknown> = {};
   for (const [k, x] of Object.entries(v))
-    sortie[k.isWellFormed() ? k : k.toWellFormed()] = proprePy(x, profondeur + 1);
+    sortie[k.isWellFormed() ? k : k.toWellFormed()] = cleaned(x, profondeur + 1);
   return sortie;
 }
 
 /** Reference summary of an oversized line: the first 500 code points of the details as the line writes them. */
 function summaryOf(details: unknown): string {
-  const s = jsonPy(details);
+  const s = jsonText(details);
   let fin = 0;
   for (let n = 0; n < 500 && fin < s.length; n++) fin += (s.codePointAt(fin) ?? 0) > 0xffff ? 2 : 1;
   return s.slice(0, fin);
@@ -62,24 +60,24 @@ interface Ancien {
   details: unknown;
 }
 
-/** Référence : `corpsV1` et `ligneV1` de 649f086e (14 couples joints, chaque valeur par `jsonPy`). */
+/** Référence : `corpsV1` et `ligneV1` de 649f086e (14 couples joints, chaque valeur par `jsonText`). */
 function ancienneLigneV1(r: Ancien, cle: Buffer | null): Buffer {
   const kid = cle ? createHash("sha256").update(cle).digest("hex").slice(0, 8) : null;
   const champs: [string, string][] = [
     ["v", "1"],
-    ["time", jsonPy(r.time)],
+    ["time", jsonText(r.time)],
     ["ts", floatLiteral(r.ts)],
-    ["host", jsonPy(HOTE)],
-    ["service", jsonPy("main")],
-    ["boot", jsonPy(r.boot)],
+    ["host", jsonText(HOTE)],
+    ["service", jsonText("main")],
+    ["boot", jsonText(r.boot)],
     ["seq", String(r.seq)],
-    ["action", jsonPy(r.action)],
-    ["outcome", jsonPy(r.outcome)],
-    ["user_id", jsonPy(r.userId)],
-    ["username", jsonPy(r.username)],
-    ["ip", jsonPy(r.ip)],
-    ["details", jsonPy(r.details)],
-    ...(kid === null ? [] : ([["kid", jsonPy(kid)]] as [string, string][])),
+    ["action", jsonText(r.action)],
+    ["outcome", jsonText(r.outcome)],
+    ["user_id", jsonText(r.userId)],
+    ["username", jsonText(r.username)],
+    ["ip", jsonText(r.ip)],
+    ["details", jsonText(r.details)],
+    ...(kid === null ? [] : ([["kid", jsonText(kid)]] as [string, string][])),
   ];
   const corps = `{${champs.map(([k, v]) => `"${k}":${v}`).join(",")}}`;
   if (!corps.isWellFormed()) throw new Error("demi-paire UTF-16 : ligne non encodable en UTF-8");
@@ -105,7 +103,7 @@ function ancienneLigne(e: EvenementAudit, seq: number, boot: string, cle: Buffer
   };
   let octets: Buffer;
   try {
-    r.details = proprePy(e.details ?? {});
+    r.details = cleaned(e.details ?? {});
     octets = ancienneLigneV1(r, cle);
     if (octets.length > 4096) {
       r.details = { _truncated: true, _orig_len: octets.length, summary: summaryOf(r.details) };
@@ -148,11 +146,6 @@ class Instance {
   a = 2;
 }
 class Tableau extends Array<unknown> {}
-class FlottantAutre extends FlottantPy {
-  override toJSON(): unknown {
-    return "remplacé";
-  }
-}
 
 const profond = (n: number): unknown => {
   let o: unknown = { fin: 1 };
@@ -184,13 +177,6 @@ const LIMITES: unknown[] = [
     s60: -(2 ** 60),
     sur: Number.MAX_SAFE_INTEGER,
     sous: -Number.MAX_SAFE_INTEGER,
-  },
-  { fl: new FlottantPy(1), nan: new FlottantPy(NaN), z: new FlottantPy(-0), x: new FlottantPy(2.5) },
-  {
-    propre: Object.assign(new FlottantPy(1.5), { toJSON: () => "remplacé" }),
-    sous: new FlottantAutre(2),
-    nan: new FlottantAutre(NaN),
-    liste: [new FlottantAutre(-0)],
   },
   repli({ "10": 1, "2": 2, a: 3 }),
   repli({ "4294967294": 1, "4294967295": 2, "01": 3, "-1": 4, "1.5": 5, " 1": 6 }),
@@ -293,8 +279,6 @@ function aleatoires(n: number): EvenementAudit[] {
     "\u0000\u001f\u007f",
     'q"b\\',
     "x".repeat(Math.floor(alea() * 300)),
-    new FlottantPy(1),
-    new FlottantPy(NaN),
     12n,
     () => 1,
     new Date(0),
@@ -417,7 +401,7 @@ describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
     const rapide = LIMITES.map((d) => [d, jsonDetailsRapide(d ?? {})] as const);
     const mal = rapide.flatMap(([d, r], i) => ((r === null) !== HORS_DOMAINE.has(d) ? [[i, r]] : []));
     expect(mal).toEqual([]);
-    for (const [d, r] of rapide) if (r !== null) expect(r).toBe(jsonPy(proprePy(d ?? {})));
+    for (const [d, r] of rapide) if (r !== null) expect(r).toBe(jsonText(cleaned(d ?? {})));
     const evenements = aleatoires(20_000);
     let pris = 0;
     let ecarts = 0;
@@ -426,7 +410,7 @@ describe("lignes v1 : mêmes octets que l'ancien chemin", () => {
       const r = jsonDetailsRapide(d);
       if (r === null) continue;
       pris += 1;
-      if (r !== jsonPy(proprePy(d))) ecarts += 1;
+      if (r !== jsonText(cleaned(d))) ecarts += 1;
     }
     expect(ecarts).toBe(0);
     // Part mesurée à 68 % pour cette graine : un chemin rapide qui lèverait toujours ferait échouer ce test.

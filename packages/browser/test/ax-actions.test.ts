@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/test/ax-actions.test.ts — mémoire AX écrite par les outils pw_* : scénarios du vrai Python (horloge fixée) rejoués sur SQLite et PostgreSQL, résultats et tables comparés. */
+/** packages/browser/test/ax-actions.test.ts — mémoire AX écrite par les outils pw_* : scénarios enregistrés (horloge fixée) rejoués sur SQLite et PostgreSQL, résultats et tables comparés. */
 import { readFileSync } from "node:fs";
 
 import type { Dict } from "@elpis/common";
@@ -10,8 +10,7 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { findPath, recordAction, recordInspection, searchNodes } from "../src/ax-actions";
-import { echapperDsl, parseTargetDsl } from "../src/client";
-import type { InspectedNodes } from "../src/client";
+import { parseTargetDsl } from "../src/client";
 
 type Op = [string, ...unknown[]];
 const V = JSON.parse(readFileSync(new URL("./vecteurs/navigateur_ax.json", import.meta.url), "utf-8")) as {
@@ -26,8 +25,6 @@ const TABLES: Record<string, string> = {
     "node_id, strategy, value, success_count, failure_count, last_ok, last_fail FROM ax_selectors ORDER BY id",
   ax_transitions:
     "site, from_path, action_node_id, to_path, verified_count, last_ok FROM ax_transitions ORDER BY id",
-  ax_credentials:
-    "owner, site, username, password, last_ok, use_count FROM ax_credentials ORDER BY owner, site",
 };
 
 /** Tables relues comme le générateur : identifiants des nœuds renumérotés dans l'ordre d'insertion. */
@@ -45,51 +42,6 @@ async function tables(b: Base): Promise<Record<string, Dict[]>> {
   return out;
 }
 
-/** Wanted deviation: the vectors give nodes of free forms; `recordInspection` takes the `{role, name}` that `axExtractNodesFromInspect` reads from a service reply. */
-function inspectionNodes(raw: unknown): InspectedNodes {
-  const text = (v: unknown): string => (typeof v === "string" ? v : "");
-  const nodes = (Array.isArray(raw) ? raw : []).flatMap((n: unknown) => {
-    const d = typeof n === "object" && n !== null ? (n as Dict) : {};
-    return text(d["role"])
-      ? [{ role: text(d["role"]), name: text(d["name"]) || text(d["accessible_name"]) || text(d["text"]) }]
-      : [];
-  });
-  return { nodes, complete: true };
-}
-
-/** Wanted deviation: the service sends `tag`, `role` and `name` (texts) for every ancestor; the vectors give free forms, brought back to that one. */
-function serviceAncestors(raw: unknown): unknown {
-  if (!Array.isArray(raw)) return raw;
-  const text = (v: unknown): string => (typeof v === "string" ? v : "");
-  return raw.flatMap((n: unknown) =>
-    typeof n === "object" && n !== null && !Array.isArray(n)
-      ? [{ tag: text((n as Dict)["tag"]), role: text((n as Dict)["role"]), name: text((n as Dict)["name"]) }]
-      : [],
-  );
-}
-
-const TOTAL = 73;
-const SKIPPED = 18;
-
-/** Operations of the vectors that are not replayed, each with its reason (one line each). */
-const NOT_REPLAYED: ((op: Op) => string | null)[] = [
-  // The credential store left the AX memory (secrets vault): `save` and `get` have nothing to do.
-  (op) => (op[0] === "save" || op[0] === "get" ? "credentials left the AX memory" : null),
-  // Odd ancestors (`["x", 5]`) are skipped one by one now; the Python quirk "a node under a null parent is never found again" needs them to count.
-  (op) => {
-    const anc = op[0] === "action" ? (op[1] as Dict)["ancestors"] : null;
-    return Array.isArray(anc) &&
-      anc.length > 0 &&
-      anc.every((n) => typeof n !== "object" || n === null || Array.isArray(n))
-      ? "ancestors without any object"
-      : null;
-  },
-];
-const notReplayed = (op: Op): boolean => NOT_REPLAYED.some((why) => why(op) !== null);
-
-/** Results that change because an operation above was not replayed (`scenario:operation`): the stale node that inspection would delete came from the skipped actions. */
-const CHANGED_RESULTS = new Map<string, unknown>([["1:14", { revived: 0, deleted: 0 }]]);
-
 async function jouer(b: Base, op: Op): Promise<unknown> {
   const [genre, ...a] = op;
   if (genre === "action") {
@@ -101,49 +53,19 @@ async function jouer(b: Base, op: Op): Promise<unknown> {
       result: x["result"],
       locatorKw: x["locator_kw"] as Dict | null,
       urlBefore: x["url_before"] as string | null,
-      ancestors: serviceAncestors(x["ancestors"]),
+      ancestors: x["ancestors"],
     });
   }
-  if (genre === "inspection") return recordInspection(b, a[0] as string, inspectionNodes(a[1]));
+  if (genre === "inspection")
+    return recordInspection(b, a[0] as string, {
+      nodes: a[1] as { role: string; name: string }[],
+      complete: true,
+    });
   if (genre === "search") return searchNodes(b, a[0] as string, a[1] as string, a[2] as number);
   return findPath(b, a[0] as string, a[1] as string, a[2] as string | null, a[3] as number);
 }
 
-/** Écart voulu au Python (ecarts-python.md de la v0.1.2, outils web) : `find_path` donne la cible DSL de chaque étape et, sans départ, ne rend plus le trajet vide vers une page déjà source. */
-function ecartChemin(op: Op, attendu: unknown): unknown {
-  if (op[0] !== "path" || typeof attendu !== "object" || attendu === null) return attendu;
-  const r = attendu as Dict;
-  if (op[3] === null && r["found"] === true && r["depth"] === 0)
-    return { found: false, site: r["site"], from_path: null, to_path: r["to_path"], depth: 0, steps: [] };
-  const cible = (sel: Dict | null): string | null => {
-    if (!sel) return null;
-    const v = String(sel["value"]);
-    if (sel["strategy"] !== "role_name") return `${String(sel["strategy"])}=${v}`;
-    const [role, ...nom] = v.split("|");
-    return nom.join("|") ? `role=${String(role)}|name=${echapperDsl(nom.join("|"))}` : `role=${String(role)}`;
-  };
-  const steps = (r["steps"] as Dict[]).map((e) => {
-    const { verified_count: vc, ...debut } = e;
-    return { ...debut, action_target: cible(e["action_selector"] as Dict | null), verified_count: vc };
-  });
-  return { ...r, steps };
-}
-
-/** The tables the vectors expect, without the credentials the AX memory no longer keeps. */
-function withoutCredentials(
-  expected: Record<string, Dict[]> | undefined,
-): Record<string, Dict[]> | undefined {
-  return expected === undefined ? expected : { ...expected, ax_credentials: [] };
-}
-
-describe("Python vectors of the written AX memory: what is replayed", () => {
-  it("replays every operation except the credential ones and the ancestors without any object", () => {
-    const all = V.scenarios.flat();
-    expect([all.length, all.filter(notReplayed).length]).toEqual([TOTAL, SKIPPED]);
-  });
-});
-
-describe.each(MOTEURS)("vecteurs Python de la mémoire AX écrite (%s)", (moteur) => {
+describe.each(MOTEURS)("recorded vectors of the written AX memory (%s)", (moteur) => {
   let t: BaseDeTest;
   beforeEach(async () => {
     t = ouvrirBaseDeTest(moteur);
@@ -157,24 +79,14 @@ describe.each(MOTEURS)("vecteurs Python de la mémoire AX écrite (%s)", (moteur
 
   it.each(V.scenarios.map((s, k) => [k, s] as const))("scenario %i", async (k, scenario) => {
     const results: unknown[] = [];
-    const kept: number[] = [];
     for (const [i, op] of scenario.entries()) {
-      if (notReplayed(op)) continue;
       vi.setSystemTime((1_800_000_000 + 1000 * k + 10 * i + 0.25) * 1000);
       results.push(await jouer(t.base, op));
-      kept.push(i);
     }
     const expected = V.sorties[k];
-    const expectedResults = kept.map((i) =>
-      CHANGED_RESULTS.has(`${k}:${i}`)
-        ? CHANGED_RESULTS.get(`${k}:${i}`)
-        : ecartChemin(scenario[i] as Op, expected?.resultats[i]),
-    );
-    expect(results).toEqual(expectedResults);
-    expect(JSON.stringify(results)).toBe(JSON.stringify(expectedResults));
-    // The tables only compare when every operation that is not a credential one was replayed.
-    if (scenario.every((op) => !notReplayed(op) || op[0] === "save" || op[0] === "get"))
-      expect(await tables(t.base)).toEqual(withoutCredentials(expected?.tables));
+    expect(results).toEqual(expected?.resultats);
+    expect(JSON.stringify(results)).toBe(JSON.stringify(expected?.resultats));
+    expect(await tables(t.base)).toEqual(expected?.tables);
   });
 });
 
@@ -229,7 +141,7 @@ describe.each(MOTEURS)("find_path propre au TS (%s)", (moteur) => {
     ]);
   });
 
-  it("navigations directes d'une base Python (goto, back) ignorées", async () => {
+  it("direct navigations (goto, back) ignored", async () => {
     await geste("/", "/secure", "navigation", "goto https://s.example/secure", {
       text: "https://s.example/secure",
     });

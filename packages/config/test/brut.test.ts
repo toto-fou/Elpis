@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/test/brut.test.ts — emplacement de config.json (et son repli), lecture tolérante, JSON et chemins à la Python. */
+/** packages/config/test/brut.test.ts — emplacement de config.json (et son repli), tolerant reading, JSON and paths. */
 import { DOSSIER_TEST } from "./environnement";
 
 import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -8,7 +8,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import { realpathLenient, UnresolvablePathError } from "@elpis/common";
 
-import { isDecodeError, parseJsonPy, readJsonFile, resolveConfigJsonPath, STRICT_UTF8 } from "../src/brut";
+import { isDecodeError, readJsonFile, resolveConfigJsonPath, STRICT_UTF8 } from "../src/brut";
 
 afterAll(() => {
   rmSync(DOSSIER_TEST, { recursive: true, force: true });
@@ -104,39 +104,6 @@ describe("lecture tolérante de config.json", () => {
     expect(donnees["a"]).toBe(2);
     expect(Object.hasOwn(donnees, "__proto__")).toBe(true);
     expect(Object.getPrototypeOf(donnees)).toBe(Object.prototype);
-  });
-});
-
-describe("analyseur JSON de Python (repli de JSON.parse)", () => {
-  it("NaN, Infinity et -Infinity seulement en position de valeur", () => {
-    expect(parseJsonPy("[NaN, Infinity, -Infinity]")).toEqual([Number.NaN, Infinity, -Infinity]);
-    for (const texte of [
-      "{NaN: 1}",
-      "[-NaN]",
-      "[infinity]",
-      "[1, NaN,]",
-      '{"a": NaN,}',
-      "[NaN] x",
-      "[01, NaN]",
-    ]) {
-      expect(() => parseJsonPy(texte), texte).toThrow(SyntaxError);
-    }
-  });
-
-  it("échappements, demi-paires et caractères de contrôle comme json.loads", () => {
-    const resultat = parseJsonPy('[NaN, "a\\u00e9\\n\\"b\\"\\/\\ud83d\\ude00", "\\ud800"]') as unknown[];
-    expect(resultat[1]).toBe(`aé\n"b"/${String.fromCodePoint(0x1f600)}`);
-    expect(resultat[2]).toBe(String.fromCharCode(0xd800));
-    expect(() => parseJsonPy('[NaN, "a\tb"]')).toThrow(SyntaxError);
-    expect(() => parseJsonPy('[NaN, "\\x41"]')).toThrow(SyntaxError);
-  });
-
-  it("objets et listes imbriqués, blancs JSON seulement", () => {
-    expect(parseJsonPy(' \r\n{"a": [1, {"b": -Infinity}], "c": {}}\t')).toEqual({
-      a: [1, { b: -Infinity }],
-      c: {},
-    });
-    expect(() => parseJsonPy(" {}")).toThrow(SyntaxError);
   });
 });
 

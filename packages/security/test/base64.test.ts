@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/base64.test.ts — décodage tolérant : rejoue `base64.urlsafe_b64decode`. */
+/** packages/security/test/base64.test.ts — the tolerant decoder replays the recorded cases. */
 import { randomBytes } from "node:crypto";
 
 import { describe, expect, it } from "vitest";
@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { urlsafeB64Decode, urlsafeB64Encode, urlsafeB64EncodeSansRembourrage } from "../src/base64";
 import { attendu, essai, vecteurs } from "./aides";
 
-describe("vecteurs Python de urlsafe_b64decode", () => {
+describe("recorded vectors of the decoder", () => {
   it("couvre les cas écrits à la main et les tirages", () => {
     expect(vecteurs.base64.length).toBeGreaterThan(150);
   });

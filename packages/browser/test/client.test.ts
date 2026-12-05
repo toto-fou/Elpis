@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/test/client.test.ts — client du service navigateur : vecteurs Python (fonctions pures, points d'entrée), transport contre un faux service sur un socket unix, propriétaire imposé. */
+/** packages/browser/test/client.test.ts — client du service navigateur : vecteurs enregistrés (fonctions pures, points d'entrée), transport contre un faux service sur un socket unix, propriétaire imposé. */
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 
@@ -53,20 +52,20 @@ interface Recu {
   type: string | null;
 }
 const VECTOR_TEXT = readFileSync(new URL("./vecteurs/navigateur_client.json", import.meta.url), "utf-8");
-const v = pyJsonLoads(VECTOR_TEXT) as {
+const v = JSON.parse(VECTOR_TEXT) as {
   budget: number;
   timeout: number;
-  erreurs: { msg: unknown; kw: Dict; valeur: Dict }[];
+  erreurs: { msg: string; kw: Dict; valeur: Dict }[];
   dsl: { target: string; parse: Dict; selecteur: string; by: Dict }[];
-  waits: { v: unknown; valeur: Dict }[];
-  clamps: { v: unknown; defaut?: number; valeur: number }[];
+  waits: { v: string; valeur: Dict }[];
+  clamps: { v: number; defaut?: number; valeur: number }[];
   firsts: { v: unknown[]; valeur: string }[];
   merges: { v: unknown[]; valeur: string }[];
   targets: { target: string; selector: string; valeur: string }[];
   verbes: { outil: string; args: unknown; valeur: string }[];
   locateurs: { kw: Locateur; valeur: [Dict, Dict] }[];
   captures: { r: unknown; kw: { full_page?: unknown; target?: string }; valeur: unknown }[];
-  inspections: { r: unknown; valeur: Dict[] }[];
+  inspections: { r: unknown; valeur: Dict[] | null }[];
   clips: { obj: unknown; valeur: unknown }[];
   proprietaires: {
     owner: string;
@@ -80,13 +79,7 @@ const v = pyJsonLoads(VECTOR_TEXT) as {
   script: Record<string, [number, string, string, number]>;
   transport: Record<"req" | "req_status", { appel: Appel; resultat: unknown; recu: Recu[] }[]>;
 };
-/** Transport rows read as plain JSON values, as the client reads replies: `1.0` reads 1, an integer beyond 2^53 its nearest double. */
-const transportRows = (JSON.parse(VECTOR_TEXT) as typeof v).transport;
-
-/** Recorded clip rows retired with the native measure of the budget. */
-const BUDGET_MOVED_CLIPS: ReadonlySet<number> = new Set([1]);
-
-/** The parser's wording for an unreadable reply is not compared (the recording holds Python's): only that there is one. */
+/** The parser's wording for an unreadable reply depends on the Node version and is not compared: only that there is one. */
 function withoutParserMessage(r: unknown): unknown {
   if (r === null || typeof r !== "object" || Array.isArray(r) || (r as Dict)["error"] !== "invalid_response")
     return r;
@@ -95,61 +88,11 @@ function withoutParserMessage(r: unknown): unknown {
   return rest;
 }
 
-/** Écart voulu (ecarts-python.md de la v0.1.2, « Outils web ») : code fixe à la place du slug Python d'un message porteur de données. */
-const CODES_TS: Readonly<Record<string, string>> = {
-  playwright_error_500: "service_error",
-  playwright_error_503: "service_error",
-  expecting_value_line_1_column_1_char_0: "invalid_response",
-  navigation_chou_e_vers_x_net_err_name: "navigation_failed",
-  timeout_0_3s: "timeout",
-};
-
-/** Écart voulu (ecarts-python.md de la v0.1.2, « Outils web ») : un `|` qui n'annonce pas une clé reste dans la valeur (le Python coupait toute cible sur `|`). */
-const DSL_TS: Readonly<Record<string, { parse: Dict; selecteur: string; by: Dict }>> = {
-  "text=a|b": {
-    parse: { text: "a|b" },
-    selecteur: "a|b",
-    by: {
-      by_role: null,
-      by_name: null,
-      by_text: "a|b",
-      by_label: null,
-      by_placeholder: null,
-      by_test_id: null,
-      by_css: null,
-      by_xpath: null,
-      by_alt: null,
-      by_title: null,
-      ref: null,
-      nth: null,
-    },
-  },
-};
-
-/** Résultat Python attendu ramené à l'écart voulu du TS (codes d'erreur). */
-function versTs(r: unknown): unknown {
-  if (r === null || typeof r !== "object" || Array.isArray(r)) return r;
-  const e = (r as Dict)["error"];
-  return typeof e === "string" && Object.hasOwn(CODES_TS, e) ? { ...(r as Dict), error: CODES_TS[e] } : r;
-}
-
-/** Retired rows: the recorded `partial` text is Python's repr of the clipped result, which the model reads and nothing parses; it is now JSON text, so only its presence as a JSON text is compared. */
-function withoutPartial(r: unknown): unknown {
-  if (r === null || typeof r !== "object" || Array.isArray(r) || !("partial" in r)) return r;
-  const { partial, ...rest } = r as Dict;
-  expect(typeof partial === "string" && partial.startsWith("{")).toBe(true);
-  return rest;
-}
-
-describe("vecteurs Python de firefox_tools", () => {
+describe("recorded vectors of the browser client", () => {
   it("_err : code dérivé du message, message, correctif (indice ou fix) ; code fixe pour un message porteur de données (écart)", () => {
     for (const c of v.erreurs) {
-      // Retired row: the vector's number message was turned into text by Python's str().
-      if (typeof c.msg !== "string") continue;
       const { hint, ...reste } = c.kw;
-      expect(errPw(c.msg, hint === undefined ? "" : (hint as string | null), reste), String(c.msg)).toEqual(
-        versTs(c.valeur),
-      );
+      expect(errPw(c.msg, hint === undefined ? "" : (hint as string | null), reste), c.msg).toEqual(c.valeur);
     }
   });
 
@@ -165,7 +108,7 @@ describe("vecteurs Python de firefox_tools", () => {
 
   it("DSL des cibles : analyse, sélecteur unique, paramètres by_*", () => {
     for (const c0 of v.dsl) {
-      const c = { ...c0, ...DSL_TS[c0.target] };
+      const c = c0;
       expect(parseTargetDsl(c.target), c.target).toEqual(c.parse);
       expect(dslToSelector(c.target), c.target).toBe(c.selecteur);
       expect(dslToByKw(c.target), c.target).toEqual(c.by);
@@ -192,12 +135,8 @@ describe("vecteurs Python de firefox_tools", () => {
   });
 
   it("attente, bornes, synonymes, cible fusionnée, verbe", () => {
-    // Retired rows: a wait that is not text (`wait_after` is the text the model wrote) and an item cap that is not a number (the tool arguments give a whole number).
-    for (const c of v.waits)
-      if (typeof c.v === "string") expect(waitPayload(c.v), JSON.stringify(c.v)).toEqual(c.valeur);
-    for (const c of v.clamps)
-      if (typeof c.v === "number")
-        expect(clampItems(c.v, c.defaut ?? 25), JSON.stringify(c.v)).toBe(c.valeur);
+    for (const c of v.waits) expect(waitPayload(c.v), JSON.stringify(c.v)).toEqual(c.valeur);
+    for (const c of v.clamps) expect(clampItems(c.v, c.defaut ?? 25), JSON.stringify(c.v)).toBe(c.valeur);
     for (const c of v.firsts) expect(first(...c.v)).toBe(c.valeur);
     for (const c of v.merges) expect(mergeValue(...c.v)).toBe(c.valeur);
     for (const c of v.targets) expect(mergeTarget(c.target, c.selector)).toBe(c.valeur);
@@ -206,30 +145,21 @@ describe("vecteurs Python de firefox_tools", () => {
 
   it("charge du locateur, capture d'écran, nœuds AX", () => {
     for (const c of v.locateurs) expect(buildLocatorPayload(c.kw), JSON.stringify(c.kw)).toEqual(c.valeur);
-    // Wanted deviations: a screenshot reply that is not a service reply gives the `invalid_response` envelope (cases 3 to 5 of the vectors), and none of the vector shapes of an inspection is a service reply (it has no `interactives`), so none is readable.
-    const unreadable = {
-      ok: false,
-      error: "invalid_response",
-      message: "The browser service sent a screenshot reply that could not be read.",
-    };
-    v.captures.forEach((c, i) =>
+    for (const c of v.captures)
       expect(
         screenshotResult(c.r, {
           fullPage: typeof c.kw.full_page === "boolean" ? c.kw.full_page : undefined,
           target: c.kw.target,
         }),
         JSON.stringify(c.r),
-      ).toEqual([3, 4, 5].includes(i) ? unreadable : c.valeur),
-    );
-    for (const c of v.inspections) expect(axExtractNodesFromInspect(c.r), JSON.stringify(c.r)).toBeNull();
+      ).toEqual(c.valeur);
+    // None of the recorded shapes of an inspection is a service reply (no `interactives`): none is readable.
+    for (const c of v.inspections)
+      expect(axExtractNodesFromInspect(c.r), JSON.stringify(c.r)).toEqual(c.valeur);
   });
 
   it(`résultats rognés au budget (${v.budget} caractères JSON), enveloppe partielle au-delà du double`, () => {
-    v.clips.forEach((c, i) => {
-      // Retired rows: the budget counted Python's spelling (an é as six characters, spaced separators); measured as JSON text, these results clip differently.
-      if (BUDGET_MOVED_CLIPS.has(i)) return;
-      expect(withoutPartial(clipResult(c.obj)), String(i)).toEqual(withoutPartial(c.valeur));
-    });
+    v.clips.forEach((c, i) => expect(clipResult(c.obj), String(i)).toEqual(c.valeur));
   });
 
   it("clipResult measures the result as JSON text: non-ASCII text counts one character, the partial text is that JSON", () => {
@@ -257,38 +187,22 @@ describe("vecteurs Python de firefox_tools", () => {
     );
   });
 
-  /** The query is the platform's form encoding (`~` escaped, `*` kept; a boolean spelled `true`), the recorded one was Python's: the query now sent, by recorded query. A float wrapper is no parameter the tool host sends (its values are text and whole numbers): it is left out of that row. */
-  const FORM_ENCODING: Readonly<Record<string, string>> = {
-    "a=x+y%2Fz&%C3%A9=%C3%BC%26%3D%3F%23&n=1&f=1.5&f0=1.0&b=True":
-      "a=x+y%2Fz&%C3%A9=%C3%BC%26%3D%3F%23&n=1&f=1.5&b=true",
-    "l=1&l=a+b&t=~%2A%27%28%29%21.-_&vide=": "l=1&l=a+b&t=%7E*%27%28%29%21.-_&vide=",
-  };
-
   it("paramètres de requête encodés comme requests (urlencode doseq, quote_plus, None omis)", () => {
-    for (const c of v.params) {
-      const params = Object.fromEntries(Object.entries(c.params).filter(([k]) => k !== "f0"));
-      expect(encoderParams(params), JSON.stringify(c.params)).toBe(FORM_ENCODING[c.valeur] ?? c.valeur);
-    }
+    for (const c of v.params) expect(encoderParams(c.params), JSON.stringify(c.params)).toBe(c.valeur);
   });
 
-  it("points d'entrée : la liste du paquet est celle du source Python", () => {
+  it("points d'entrée : la liste du paquet est celle enregistrée", () => {
     expect(POINTS_D_ENTREE.map(([m, e]) => [m, e])).toEqual(v.points_d_entree);
   });
 
-  it("propriétaire : ajouté au corps (POST) ou aux paramètres (GET) ; IMPOSÉ quand l'appelant en donne un autre (écart)", () => {
+  it("propriétaire : ajouté au corps (POST) ou aux paramètres (GET) ; IMPOSÉ quand l'appelant en donne un autre", () => {
     for (const c of v.proprietaires) {
-      const attendu = c.valeur;
-      const dejaLa =
-        (c.methode === "GET" && c.params !== null && "owner" in c.params) ||
-        (c.methode !== "GET" && typeof c.json === "object" && c.json !== null && "owner" in c.json);
-      const r = avecProprietaire(c.owner, c.json, c.params, c.methode);
-      if (!dejaLa) expect(r, JSON.stringify(c)).toEqual(attendu);
-      else expect(c.methode === "GET" ? r[1]?.["owner"] : (r[0] as Dict)["owner"]).toBe(c.owner);
+      expect(avecProprietaire(c.owner, c.json, c.params, c.methode), JSON.stringify(c)).toEqual(c.valeur);
     }
   });
 });
 
-/** Réponses du service absentes des vecteurs Python : code stable hors 404 (écart voulu, ecarts-python.md de la v0.1.2 « Outils web »). */
+/** Replies of the service that are not in the recording: a stable code outside 404. */
 const SCRIPT_TS: Record<string, [number, string, string, number]> = {
   "/nav-code": [
     502,
@@ -318,14 +232,6 @@ const SCRIPT_TS: Record<string, [number, string, string, number]> = {
     }),
     0,
   ],
-};
-
-/** Service absent : enveloppe du TS (écart voulu : le service est celui du bac, relancé au prochain outil). */
-const SERVICE_ABSENT = {
-  ok: false,
-  error: "browser_service_unreachable",
-  message: "The browser service of your sandbox did not answer.",
-  fix: "Retry: the next pw_* call starts it again. If it keeps failing, tell the user to ask their administrator.",
 };
 
 describe("transport contre un faux service navigateur", () => {
@@ -387,42 +293,28 @@ describe("transport contre un faux service navigateur", () => {
     expect(bodies[0]).toContain('"amount":12345678901234567890}');
   });
 
-  it("req : mêmes résultats et mêmes requêtes reçues que _req (propriétaire imposé)", async () => {
-    for (const [i, c] of v.transport.req.entries()) {
-      // Retired row: `/ok-gros` was clipped by the budget counted in Python's spelling (see BUDGET_MOVED_CLIPS).
-      if (c.appel.e === "/ok-gros") continue;
+  it("req: the recorded results and the requests the service received (owner imposed)", async () => {
+    for (const c of v.transport.req) {
       recu = [];
       const r = await client(c.appel).req(c.appel.m, c.appel.e, {
         json: c.appel.json,
         params: c.appel.params,
         timeout: c.appel.timeout,
       });
-      expect(withoutParserMessage(withoutPartial(r)), JSON.stringify(c.appel)).toEqual(
-        c.appel.ferme
-          ? SERVICE_ABSENT
-          : withoutParserMessage(withoutPartial(versTs(transportRows.req[i]?.resultat))),
-      );
-      // A boolean parameter is spelled `true` (Python spelled it `True`).
-      const attendu = c.recu.map((x) =>
-        typeof x.json === "object" && x.json !== null
-          ? { ...x, json: { ...(x.json as Dict), owner: "alice" } }
-          : Array.isArray(x.query)
-            ? { ...x, query: x.query.map(([k, q]) => [k, k === "b" && q === "True" ? "true" : q]) }
-            : x,
-      );
-      expect(recu, JSON.stringify(c.appel)).toEqual(attendu);
+      expect(withoutParserMessage(r), JSON.stringify(c.appel)).toEqual(withoutParserMessage(c.resultat));
+      expect(recu, JSON.stringify(c.appel)).toEqual(c.recu);
     }
   }, 30_000);
 
   it("req_status : statut et corps bruts, -1 sur échec de transport", async () => {
-    for (const [i, c] of v.transport.req_status.entries()) {
+    for (const c of v.transport.req_status) {
       recu = [];
       const r = await client(c.appel).reqStatus(c.appel.m, c.appel.e, {
         json: c.appel.json,
         params: c.appel.params,
         timeout: c.appel.timeout,
       });
-      expect(r, JSON.stringify(c.appel)).toEqual(transportRows.req_status[i]?.resultat);
+      expect(r, JSON.stringify(c.appel)).toEqual(c.resultat);
       expect(recu, JSON.stringify(c.appel)).toEqual(c.recu);
     }
   }, 30_000);
@@ -477,7 +369,7 @@ describe("transport contre un faux service navigateur", () => {
     const illisible = (await c.req("GET", "/ok", { params: { filter: { a: 1 } } })) as Dict;
     expect(illisible["ok"]).toBe(false);
     expect((await c.reqStatus("GET", "/ok", { params: { filter: { a: 1 } } }))[0]).toBe(-1);
-    // A lone surrogate is sent as U+FFFD (the platform's form encoding); Python refused to encode it.
+    // A lone surrogate is sent as U+FFFD (the platform's form encoding).
     expect(encoderParams({ filter: "\ud800" })).toBe("filter=%EF%BF%BD");
     const message =
       "Attempted to set connect timeout to 0, but the timeout cannot be set to a value less than or equal to 0.";
@@ -499,7 +391,7 @@ describe("transport contre un faux service navigateur", () => {
     expect(classerErreur(avecCode("UND_ERR_HEADERS_TIMEOUT")).genre).toBe("delai");
   });
 
-  it("code stable du service rendu à tout statut (écart : Python ne le lisait qu'en 404) ; sans code, code fixe sans donnée (écart) ; onglet actif rappelé (tab_hint)", async () => {
+  it("code stable du service rendu à tout statut ; sans code, code fixe sans donnée ; onglet actif rappelé (tab_hint)", async () => {
     const c = new ClientNavigateur({ owner: "alice", service: service() });
     expect(await c.req("POST", "/nav-code", { json: { session_id: "s1" } })).toEqual({
       ok: false,

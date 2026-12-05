@@ -123,7 +123,7 @@ afterEach(async () => {
 });
 
 describe("délais", () => {
-  it("bornes identiques au Python (inactivité, nettoyage, poignée de main, drainage, exclusivité)", () => {
+  it("recorded bounds (inactivité, nettoyage, poignée de main, drainage, exclusivité)", () => {
     expect(IDLE_TIMEOUT_SEC).toBe(DELAIS["IDLE_TIMEOUT_SEC"]);
     expect(CLEANUP_INTERVAL_SEC).toBe(DELAIS["CLEANUP_INTERVAL_SEC"]);
     expect(MCP_HANDSHAKE_TIMEOUT_S).toBe(DELAIS["MCP_HANDSHAKE_TIMEOUT_S"]);
@@ -215,7 +215,7 @@ describe("connexion et cache d'outils", () => {
     ).toBe(true);
   });
 
-  it("poignée de main bornée : message Python (raison vide sur délai), client fermé", async () => {
+  it("poignée de main bornée : message (raison vide sur délai), client fermé", async () => {
     const p = pool({ delaiPoigneeS: 0.03 });
     const c = new FauxClient();
     c.surConnexion = (s) => jamais(s);

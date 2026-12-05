@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/protocole.test.ts — scénarios protocolaires enregistrés sur local_mcp_server.py (vecteurs) rejoués sur le service TS (le Python d'origine est retiré). */
+/** packages/mcp-tools/test/protocole.test.ts — recorded protocol scenarios replayed on the tool service. */
 import { existsSync, readdirSync } from "node:fs";
 
 import { FAMILY_NAMES } from "@elpis/mcp";
@@ -21,13 +21,13 @@ const V = lireVecteurs<{
   reponses: { http: unknown[]; sse: unknown[] };
 }>("protocole");
 
-/** Service TS configuré comme le Python des vecteurs : familles todo et memory, pages de 2, jetons clients, délégations datées. */
+/** Service configured as the recording: families todo and memory, pages of 2, client tokens, dated delegations. */
 const VERSION_ENREGISTREE = "0.1.0";
 
 function serveurTs(): { serveur: ServeurOutils; verificateur: VerificateurJetons } {
   const serveur = new ServeurOutils({
     nom: "local-tools",
-    // Scénarios enregistrés sur le Python 0.1.0 : la version annoncée est celle de l'enregistrement, pas celle du dépôt.
+    // The version announced is the recording's, not the repository's.
     version: VERSION_ENREGISTREE,
     taillePage: Number(V.env["LOCAL_MCP_LIST_PAGE_SIZE"]),
   });
@@ -66,7 +66,7 @@ describe("goldens tools/list des familles", () => {
     expect(vus.size).toBe(89);
   });
 
-  it("signatures TS de todowrite, memory et session_search conformes au Python ; écart signalé sinon", () => {
+  it("signatures TS de todowrite, memory et session_search conformes aux goldens ; écart signalé sinon", () => {
     for (const [nom, sig] of Object.entries(SIGNATURES_REELLES))
       expect(
         ecartsSignature(lireGolden(nom === "todowrite" ? "todo" : "memory"), nom, sig.parametres),
@@ -79,7 +79,7 @@ describe("goldens tools/list des familles", () => {
   });
 });
 
-describe("scénarios protocolaires enregistrés sur le Python, rejoués sur le TS", () => {
+describe("recorded protocol scenarios", () => {
   beforeAll(() => {
     vi.stubEnv("LOCAL_MCP_ALLOWED_ORIGINS", V.env["LOCAL_MCP_ALLOWED_ORIGINS"] ?? "");
   });
@@ -89,7 +89,7 @@ describe("scénarios protocolaires enregistrés sur le Python, rejoués sur le T
   });
 
   for (const transport of ["http", "sse"] as const)
-    it(`${transport} : mêmes statuts, en-têtes, corps et événements (${V.etapes[transport].length} étapes)`, async () => {
+    it(`${transport} : same statuses, headers, bodies and events (${V.etapes[transport].length} étapes)`, async () => {
       const { serveur, verificateur } = serveurTs();
       const cible = await demarrerTs({ serveur, verificateur, transport });
       try {

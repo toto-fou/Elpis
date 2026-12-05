@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/test/ssrf.test.ts — ipaddress de CPython 3.13 et garde SSRF rejoués contre les vecteurs Python. */
+/** packages/security/test/ssrf.test.ts — IP address parsing and the SSRF guard replayed against the recorded vectors. */
 import { readFileSync } from "node:fs";
 
 import {
@@ -23,7 +23,7 @@ type Garde = { url: string; options: Options; motif?: string | null; erreur?: st
 
 const V = JSON.parse(readFileSync(new URL("./vecteurs/ssrf.json", import.meta.url), "utf-8")) as {
   adresses: (
-    | { texte: string; erreur: string }
+    | { texte: string; invalide: true }
     | ({ texte: string; str: string; version: number } & Record<string, unknown>)
   )[];
   resolutions: Record<string, string[]>;
@@ -49,16 +49,16 @@ async function garde(c: Garde, figee: boolean): Promise<{ motif?: string | null;
     });
     return { motif };
   } catch (e) {
-    if (e instanceof RangeError) return { erreur: "ValueError" };
+    if (e instanceof RangeError) return { erreur: "RangeError" };
     throw e;
   }
 }
 
-describe("ipaddress (vecteurs)", () => {
-  it("analyse, str et prédicats de CPython 3.13, IPv4 encapsulée comprise", () => {
+describe("IP addresses (recorded vectors)", () => {
+  it("parsing, text and predicates, mapped IPv4 included", () => {
     for (const c of V.adresses) {
       const a = adresseIpOuNul(c.texte);
-      if ("erreur" in c) {
+      if ("invalide" in c) {
         expect(a, c.texte).toBeNull();
         continue;
       }
@@ -85,7 +85,7 @@ describe("ipaddress (vecteurs)", () => {
   });
 });
 
-describe("block_remote_url_reason (vecteurs)", () => {
+describe("blockRemoteUrlReason (recorded vectors)", () => {
   it("schémas, identifiants, hôtes internes, adresses littérales et résolues, hôtes permis, mode critique", async () => {
     for (const c of V.gardes) {
       const obtenu = await garde(c, true);

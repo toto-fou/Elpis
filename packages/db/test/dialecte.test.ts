@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/db/test/dialecte.test.ts — dialectes, découpage SQL, `?` → `$n` et SQLSTATE rejouent les vecteurs Python. */
+/** packages/db/test/dialecte.test.ts — dialectes, découpage SQL, `?` → `$n` et SQLSTATE rejouent les vecteurs enregistrés. */
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -54,7 +54,7 @@ const V = JSON.parse(readFileSync(new URL("./vecteurs/dialecte.json", import.met
   decoupage: { script: string; instructions: string[] }[];
   parametres: { sql: string; postgres: string }[];
   premier_mot: { sql: string; mot: string }[];
-  sqlstate: { code: string; classe: string; base: string; message: string; rompue: boolean }[];
+  sqlstate: { code: string; classe: string; message: string; rompue: boolean }[];
 };
 
 const s = (x: string | number | undefined): string => String(x);
@@ -78,13 +78,6 @@ const APPELS: Record<string, (f: Fragment) => string> = {
   local_part_int: (f) => localPartInt(s(f.args[0]) as "%H", s(f.args[1]), f.dialecte),
 };
 
-const NOMS_PY: Record<string, string> = {
-  ErreurIntegrite: "IntegrityError",
-  ErreurOperation: "OperationalError",
-  ErreurDonnees: "DataError",
-  ErreurBase: "DatabaseError",
-};
-
 describe("fragments SQL", () => {
   it.each(V.fragments.map((f) => [`${f.fonction}(${f.args.join(", ")}) ${f.dialecte}`, f] as const))(
     "%s",
@@ -92,6 +85,7 @@ describe("fragments SQL", () => {
       const appel = APPELS[f.fonction];
       if (!appel) throw new Error(`fonction sans correspondance : ${f.fonction}`);
       if (f.erreur) expect(() => appel(f)).toThrow(ErreurDialecte);
+      if (f.erreur) expect(f.erreur).toBe(ErreurDialecte.name);
       else expect(appel(f)).toBe(f.sortie);
     },
   );
@@ -137,7 +131,7 @@ describe("SQL", () => {
 
   it.each(V.sqlstate.map((c) => [c.code || "(aucun)", c] as const))("SQLSTATE %s", (_n, c) => {
     const r = classerSqlstate(c.code, c.code ? "message du serveur" : "sans code");
-    expect(NOMS_PY[r.classe.name]).toBe(c.base);
+    expect(r.classe.name).toBe(c.classe);
     expect(r.message).toBe(c.message);
     expect(r.rompue).toBe(c.rompue);
   });

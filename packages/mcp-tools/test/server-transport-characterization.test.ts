@@ -3,6 +3,7 @@
 import { request } from "node:http";
 import type { IncomingHttpHeaders } from "node:http";
 
+import { stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -19,7 +20,6 @@ import type { ToolArgumentsSchema } from "../src/tool-arguments-schema";
 import { ClientBrut } from "./aides";
 import { demarrerTs } from "./differentiel";
 import type { Cible } from "./differentiel";
-import { detaguer, taguer } from "./vecteurs";
 
 const definition = (name: string): Dict => ({
   name,
@@ -27,9 +27,9 @@ const definition = (name: string): Dict => ({
   inputSchema: { type: "object", properties: {}, additionalProperties: true },
 });
 
-/** Arguments as the `raw` tool received them (float wrappers and long integers tagged `$f` and `$i`). */
+/** Arguments as the `raw` tool received them (a long integer written with its digits). */
 const received: unknown[] = [];
-const tag = (v: unknown): string => JSON.stringify(taguer(v));
+const tag = (v: unknown): string => stringifyExactInts(v);
 
 class Shown {
   toString(): string {
@@ -37,12 +37,12 @@ class Shown {
   }
 }
 
-/** Values a handler returns, by name (`$f`: float wrapper of the "valeurs" decoding, `$i`: long integer). */
+/** Values a handler returns, by name. */
 const RESULTS: Readonly<Record<string, unknown>> = {
   undefinedMember: { ok: true, a: undefined, b: [undefined, 1] },
   bigint: { n: 2n ** 70n, m: -(2n ** 64n) },
-  floatWrapper: detaguer({ a: { $f: "1.0" }, b: { $f: "1e+16" }, c: { $f: "-0.0" } }),
-  nonFinite: { nan: NaN, inf: Infinity, w: detaguer({ $f: "-inf" }) },
+  wholeFloats: { a: 1, b: 1e16, c: -0 },
+  nonFinite: { nan: NaN, inf: Infinity, w: -Infinity },
   smallFractions: [0.00001, 0.000015, 1e-7, 0.0001, 0.5, 1e21, 123456789.125],
   loneSurrogate: { t: "a\ud800b" },
   controls: { t: '\u0000\u001f\u007f\u2028é"\\' },
@@ -52,7 +52,7 @@ const RESULTS: Readonly<Record<string, unknown>> = {
   text: "plain text",
   topBigint: 12345678901234567890n,
   envelope: err("bad_path", "chemin — é", { fix: "relatif" }),
-  envelopeNumbers: err("bad", "m", { n: detaguer({ $f: "2.0" }), big: 2n ** 60n, nan: NaN }),
+  envelopeNumbers: err("bad", "m", { n: 2, big: 2n ** 60n, nan: NaN }),
 };
 
 function tool<S extends ToolArgumentsSchema>(
@@ -223,7 +223,7 @@ describe("message bodies posted to the streamable HTTP transport", () => {
       call('{"a":[1.0,12345678901234567890,2.5,100.0]}'),
       200,
       OK_EVENT,
-      '{"a":[1,{"$i":"12345678901234567890"},2.5,100]}',
+      '{"a":[1,12345678901234567890,2.5,100]}',
     ],
     [
       "long integer in arguments nested deeper than the reviver reads",
@@ -412,7 +412,7 @@ describe("tool results and errors as the client reads them", () => {
       false,
       '{"n":1.1805916207174113e+21,"m":-18446744073709552000}',
     ],
-    ["floatWrapper", '{"a":1.0,"b":1e+16,"c":-0.0}', false, '{"a":1,"b":10000000000000000,"c":0}'],
+    ["wholeFloats", '{"a":1,"b":10000000000000000,"c":0}', false, '{"a":1,"b":10000000000000000,"c":0}'],
     ["nonFinite", '{"nan":null,"inf":null,"w":null}', false, '{"nan":null,"inf":null,"w":null}'],
     ["smallFractions", "[0.00001,0.000015,1e-7,0.0001,0.5,1e+21,123456789.125]", false, undefined],
     ["loneSurrogate", '{"t":"a\\ud800b"}', false, '{"t":"a\\ud800b"}'],
@@ -435,7 +435,7 @@ describe("tool results and errors as the client reads them", () => {
     ["envelope", '{"ok":false,"error":"bad_path","message":"chemin — é","fix":"relatif"}', true, undefined],
     [
       "envelopeNumbers",
-      '{"ok":false,"error":"bad","message":"m","n":2.0,"big":1152921504606846976,"nan":null}',
+      '{"ok":false,"error":"bad","message":"m","n":2,"big":1152921504606846976,"nan":null}',
       true,
       undefined,
     ],
@@ -501,8 +501,8 @@ describe("text of a tool value", () => {
     ["false", false, "false"],
     ["zero", 0, "0"],
     ["negative integer", -3, "-3"],
-    ["float wrapper 5.0", detaguer({ $f: "5.0" }), "5.0"],
-    ["float wrapper 5.5", detaguer({ $f: "5.5" }), "5.5"],
+    ["whole float 5.0", 5.0, "5"],
+    ["fraction 5.5", 5.5, "5.5"],
     ["long integer", 2n ** 70n, "1180591620717411303424"],
     ["list", [1, "a"], '[1,"a"]'],
     ["empty list", [], "[]"],

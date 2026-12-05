@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/browser/test/session.test.ts — sessions Playwright : vecteurs Python (propriétaire, verbes, captures, suivi, pose par l'outil) et fichiers compagnons. */
+/** packages/browser/test/session.test.ts — sessions Playwright : vecteurs enregistrés (propriétaire, verbes, captures, suivi, pose par l'outil) et fichiers compagnons. */
 import {
   chmodSync,
   existsSync,
@@ -37,7 +37,6 @@ type Etape = {
   outil: string;
   args: unknown;
   resultat: unknown;
-  memoire: [string, string][];
   fichiers: Record<string, string>;
   proprietaires: Record<string, string | null>;
 };
@@ -45,7 +44,7 @@ const v = JSON.parse(readFileSync(new URL("./vecteurs/navigateur.json", import.m
   proprietaires: { nom: string | null; pw_owner: string; proprietaire: string }[];
   verbes: { outil: string; args: unknown; valeur: string }[];
   captures: { outil: unknown; args: unknown; resultat: unknown; valeur: Dict | null }[];
-  chemins: { sid: unknown; valeur: string | null }[];
+  chemins: { sid: string; valeur: string | null }[];
   suivis: Etape[][];
   enregistrements: {
     sid: string;
@@ -56,23 +55,6 @@ const v = JSON.parse(readFileSync(new URL("./vecteurs/navigateur.json", import.m
   alias: Record<string, string[]>;
   constantes: { max: number; ttl: number };
 };
-
-/** Wanted deviations (the service sends a positive safe integer, written `3`): a boolean step or one outside the safe range is no capture; `3.0` reads as `3`. */
-const CAPTURE_DEVIATIONS = new Map<unknown, unknown>([
-  ['{"screenshot_step": true}', null],
-  ['{"screenshot_step": 12345678901234567890}', null],
-  [
-    '{"screenshot_step": 3.0}',
-    {
-      url: "/api/playwright/screenshot/step_sessAAAA1111_3.jpg?t=1700000000123",
-      step: 3,
-      session_id: "sessAAAA1111",
-    },
-  ],
-]);
-
-/** The old synonym `sid` of a start result: the service sends `session_id` only, so such a result registers nothing. */
-const LEGACY_SID_RESULT = /^\{("session_id": "", )?"sid": "([^"]+)"/u;
 
 const avant = process.env["PW_OWNERS_DIR"];
 afterEach(() => {
@@ -87,7 +69,7 @@ function dossierPrive(): string {
   return d;
 }
 
-describe("vecteurs Python de _pw_session", () => {
+describe("recorded vectors of the session owner", () => {
   it("propriétaire transmis au service : nom sûr ou empreinte, après safe_sandbox_name", () => {
     for (const c of v.proprietaires) {
       expect(pwOwner(c.nom), String(c.nom)).toBe(c.pw_owner);
@@ -100,15 +82,7 @@ describe("vecteurs Python de _pw_session", () => {
     for (const c of v.verbes) expect(pwVerbOf(c.outil, c.args), JSON.stringify(c)).toBe(c.valeur);
     for (const c of v.captures) {
       const r = extractPwScreenshotUrl(c.outil, c.args, c.resultat, 1_700_000_000.123);
-      const named =
-        typeof c.args === "object" &&
-        c.args !== null &&
-        "session_id" in c.args &&
-        typeof c.args.session_id === "string" &&
-        c.args.session_id !== "";
-      // Wanted deviation: a call that names its session by `sid` only (`session_id` absent or empty) names none.
-      const expected = CAPTURE_DEVIATIONS.has(c.resultat) ? CAPTURE_DEVIATIONS.get(c.resultat) : c.valeur;
-      expect(r, JSON.stringify(c)).toEqual(named ? expected : null);
+      expect(r, JSON.stringify(c)).toEqual(c.valeur);
     }
   });
 
@@ -187,45 +161,32 @@ describe("vecteurs Python de _pw_session", () => {
 
   it("chemins des fichiers compagnons : aucune traversée", () => {
     process.env["PW_OWNERS_DIR"] = "/srv/proprietaires";
-    // A session id is text: the vectors with another type (null, a number) are no longer a call of this function.
-    for (const c of v.chemins)
-      if (typeof c.sid === "string") expect(pwOwnerPath(c.sid), c.sid).toBe(c.valeur);
+    for (const c of v.chemins) expect(pwOwnerPath(c.sid), c.sid).toBe(c.valeur);
   });
 
   it("suivi start/stop/cleanup : même mémoire, mêmes fichiers, mêmes propriétaires", async () => {
     for (const seq of v.suivis) {
       const dossier = dossierPrive();
-      const legacy = new Set<string>();
       for (const e of seq) {
-        const found = typeof e.resultat === "string" ? LEGACY_SID_RESULT.exec(e.resultat) : null;
-        if (found?.[2] !== undefined) legacy.add(found[2]);
         await trackPwSessionOwnership(e.outil, e.args, e.resultat, e.utilisateur);
         const files = Object.fromEntries(
           readdirSync(dossier)
             .sort()
             .map((n) => [n, readFileSync(join(dossier, n), "utf-8")]),
         );
-        // The sessions registered only through the old synonym are not registered any more: their files and owners drop out.
-        const expectedFiles = Object.fromEntries(
-          Object.entries(e.fichiers).filter(([n]) => !legacy.has(n.replace(/\.owner$/u, ""))),
-        );
-        expect(files, JSON.stringify(e.args)).toEqual(expectedFiles);
+        expect(files, JSON.stringify(e.args)).toEqual(e.fichiers);
         const owners: Record<string, string | null> = {};
         for (const sid of Object.keys(e.proprietaires)) owners[sid] = await getPwSessionOwner(sid);
-        const expectedOwners = Object.fromEntries(
-          Object.entries(e.proprietaires).map(([sid, owner]) => [sid, legacy.has(sid) ? null : owner]),
-        );
-        expect(owners, JSON.stringify(e.args)).toEqual(expectedOwners);
+        expect(owners, JSON.stringify(e.args)).toEqual(e.proprietaires);
       }
       for (const e of seq)
-        for (const sid of [...e.memoire.map(([s]) => s), ...Object.keys(e.proprietaires)])
-          await unregisterPwSessionOwner(sid);
+        for (const sid of Object.keys(e.proprietaires)) await unregisterPwSessionOwner(sid);
     }
   });
 });
 
 describe("pose par l'outil pw_session (record_pw_session_owner)", () => {
-  it("vecteurs Python : vides ignorés, compagnon écrit si le sid est sûr, mémoire sinon, dernier propriétaire gagnant", async () => {
+  it("recorded vectors: vides ignorés, compagnon écrit si le sid est sûr, mémoire sinon, dernier propriétaire gagnant", async () => {
     const dossier = dossierPrive();
     for (const e of v.enregistrements) {
       await recordPwSessionOwner(e.sid, e.utilisateur);

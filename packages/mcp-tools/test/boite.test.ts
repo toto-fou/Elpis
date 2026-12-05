@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/test/boite.test.ts — boîte à outils des familles rejouée contre _toolkit.py (vecteurs), plus identité, battement et jumeaux. */
-import { ErreurPython } from "@elpis/common";
+/** packages/mcp-tools/test/boite.test.ts — boîte à outils des familles rejouée contre les vecteurs enregistrés, plus identité, battement et jumeaux. */
 import type { Dict } from "@elpis/common";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -26,53 +25,41 @@ import { jsonText, parseRelayedJson } from "../src/json-text";
 import { ouvrirEnMemoire } from "../src/memoire";
 import { ServeurOutils } from "../src/serveur";
 import { ClientBrut } from "./aides";
-import { detaguer, lireVecteurs, taguer } from "./vecteurs";
+import { lireEnregistrement } from "./vecteurs";
 
 type Essai = { ok: unknown } | { erreur: string; message: string };
 
-const V = lireVecteurs<{
+const V = lireEnregistrement<{
   budgets: { texte: number; liste: number };
   ok: unknown[];
   err: unknown[];
   clip: ({ texte: unknown; max: number | null; label: string } & Essai)[];
-  head_tail: ({ texte: unknown; tete: number; queue: number } & Essai)[];
-  page: ({ items: unknown[]; offset: unknown; limit: unknown } & Essai)[];
-  quelconques: {
-    v: unknown;
-    unquote: Essai;
-    as_str: Essai;
-    as_int: Essai;
-    as_int_none: Essai;
-    as_bool: Essai;
-    as_bool_vrai: Essai;
-    as_list: Essai;
-    as_enum: Essai[];
-    as_enum_strict: Essai[];
-  }[];
-  politiques: ({ politique: Record<string, unknown> } & Record<string, Essai>)[];
-  tag_kw: unknown;
+  quelconques: { v: unknown; unquote?: Essai; as_str?: Essai; as_list: Essai }[];
   glob: { rel: string; motif: string; ok: boolean }[];
   replis: { nom: string; pli: string }[];
   jumeaux: { paires: [string, string][]; message: string | null }[];
   titres: { nom: string; titre: string }[];
-  chats: { v: unknown; id: string }[];
+  chats: { v: string; id: string }[];
   json: { v: unknown; texte: string }[];
 }>("boite");
 
-/** Rejoue `f` et compare au vecteur : valeur (FlottantPy et bigint retagués) ou type d'erreur Python et message. */
+/** Replays `f` and compares with the vector: the value, or the error class and message. */
 function rejouer(f: () => unknown, attendu: Essai, titre: string): void {
   let obtenu: Essai;
   try {
-    obtenu = { ok: taguer(f()) };
+    obtenu = { ok: f() };
   } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
-    obtenu = { erreur: e.type, message: e.message };
+    obtenu = {
+      erreur: e instanceof Error ? e.constructor.name : typeof e,
+      message: e instanceof Error ? e.message : String(e),
+    };
   }
-  const voulu = "ok" in attendu ? { ok: taguer(detaguer(attendu.ok)) } : attendu;
-  expect(obtenu, titre).toEqual(voulu);
+  expect(obtenu, titre).toEqual(
+    "ok" in attendu ? { ok: attendu.ok } : { erreur: attendu.erreur, message: attendu.message },
+  );
 }
 
-describe("enveloppes et budgets (vecteurs _toolkit.py)", () => {
+describe("envelopes and budgets (recorded vectors)", () => {
   it("default text budget", () => {
     expect(clipText("x".repeat(V.budgets.texte + 100)).indexOf("\n…[")).toBe(V.budgets.texte);
   });
@@ -105,16 +92,9 @@ describe("enveloppes et budgets (vecteurs _toolkit.py)", () => {
     }
   });
 
-  // Recorded cases retired by index: the text mixes astral characters and the recorded cut and counts are in code points (UTF-16 units now).
-  const RETIRED_CLIPS = new Set([32, 33, 34, 35, 36, 37, 38, 39]);
-  // A non-text value was turned into text by Python's str(); the text is the caller's to give.
-  const isText = (c: { texte: unknown }): boolean => typeof detaguer(c.texte) === "string";
-  it.each(V.clip.map((c, i) => [i, c] as const).filter(([i, c]) => !RETIRED_CLIPS.has(i) && isText(c)))(
-    "clip_text %i",
-    (_i, c) => {
-      rejouer(() => clipText(detaguer(c.texte) as string, c.max, { label: c.label }), c, JSON.stringify(c));
-    },
-  );
+  it.each(V.clip.map((c, i) => [i, c] as const))("clip_text %i", (_i, c) => {
+    rejouer(() => clipText(c.texte as string, c.max, { label: c.label }), c, JSON.stringify(c));
+  });
 
   it("clip_text counts and cuts in UTF-16 units, never inside a surrogate pair", () => {
     // 'a' + 3 emoji = 7 units: a limit of 2 falls inside the first pair, so only 'a' is kept.
@@ -129,21 +109,13 @@ describe("enveloppes et budgets (vecteurs _toolkit.py)", () => {
   });
 });
 
-/** A boolean, list or object of the vectors (not a tagged float or long integer). */
-const nonText = (v: unknown): boolean =>
-  typeof v === "boolean" ||
-  Array.isArray(v) ||
-  (v !== null && typeof v === "object" && !("$f" in v || "$i" in v));
-
-describe("tolérance d'entrée (vecteurs)", () => {
-  it.each(V.quelconques.map((q) => [JSON.stringify(q.v), q] as const))("%s", (_n, q) => {
-    const v = detaguer(q.v);
-    // Retired rows: a boolean, list or object was turned into text by Python's str().
-    if (!nonText(q.v)) {
-      rejouer(() => unquote(v), q.unquote, "unquote");
-      rejouer(() => asStr(v, "def"), q.as_str, "as_str");
-    }
-    rejouer(() => asList(v), q.as_list, "as_list");
+describe("input tolerance (recorded vectors)", () => {
+  it.each(
+    V.quelconques.map((q) => [String(typeof q.v === "object" ? JSON.stringify(q.v) : q.v), q] as const),
+  )("%s", (_n, q) => {
+    if (q.unquote) rejouer(() => unquote(q.v), q.unquote, "unquote");
+    if (q.as_str) rejouer(() => asStr(q.v, "def"), q.as_str, "as_str");
+    rejouer(() => asList(q.v), q.as_list, "as_list");
   });
 });
 
@@ -219,16 +191,12 @@ describe("glob, folds, twins, titles, chat ids, JSON (vectors)", () => {
   });
 
   it("_safe_chat_id", () => {
-    // Retired rows: a non-text chat id was turned into text by Python's str().
     for (const c of V.chats)
-      if (typeof c.v === "string")
-        expect(getChatId({ meta: { chat_id: c.v } }, "default"), JSON.stringify(c.v)).toBe(c.id);
+      expect(getChatId({ meta: { chat_id: c.v } }, "default"), JSON.stringify(c.v)).toBe(c.id);
   });
 
-  it("pydantic_core.to_json: the text of a tool result", () => {
-    // Retired rows: NaN and infinities are written null, a float wrapper writes Python's repr (`1e-07`).
-    const retired = (text: string): boolean => /NaN|Infinity|e-[1-9](?![0-9])/u.test(text);
-    for (const j of V.json) if (!retired(j.texte)) expect(jsonText(detaguer(j.v)), j.texte).toBe(j.texte);
+  it("jsonText: the text of a tool result", () => {
+    for (const j of V.json) expect(jsonText(j.v), j.texte).toBe(j.texte);
     expect(jsonText({ a: ["x\udfff"] })).toBe('{"a":["x\\udfff"]}');
   });
 

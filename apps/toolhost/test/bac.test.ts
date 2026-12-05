@@ -660,7 +660,7 @@ describe("/api/sandbox/snapshots", () => {
     });
   });
 
-  it("nom du dossier des instantanés : vecteurs Python de `_safe_username`", () => {
+  it("nom du dossier des instantanés : recorded vectors", () => {
     const v = JSON.parse(
       readFileSync(new URL("../../../packages/sandbox/test/vecteurs/bac.json", import.meta.url), "utf-8"),
     ) as { noms_instantanes: { nom: string; dossier: string }[] };

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { decoderPy, encoderPy, ErreurCodec } from "../src/mcp/fs/codecs";
+import { decodeText, encodeText, ErreurCodec } from "../src/mcp/fs/codecs";
 
 type Resultat = { texte: string } | { hex: string } | { erreur: string; start?: number; message?: string };
 
@@ -29,7 +29,7 @@ const RECORDED_NAME = {
 
 function dec(b: Buffer, enc: string, errors: "strict" | "replace"): Resultat {
   try {
-    return { texte: decoderPy(b, enc, errors) };
+    return { texte: decodeText(b, enc, errors) };
   } catch (e) {
     if (!(e instanceof ErreurCodec)) throw e;
     return e.kind === "lookup"
@@ -40,7 +40,7 @@ function dec(b: Buffer, enc: string, errors: "strict" | "replace"): Resultat {
 
 function enc(t: string, e: string): Resultat {
   try {
-    return { hex: encoderPy(t, e).toString("hex") };
+    return { hex: encodeText(t, e).toString("hex") };
   } catch (x) {
     if (!(x instanceof ErreurCodec)) throw x;
     return x.kind === "lookup"
@@ -129,7 +129,7 @@ const ROWS: readonly Row[] = [
 /** Text of a strict decoding, or the offset of its failure. */
 function strict(bytes: Buffer, encoding: string): string | number {
   try {
-    return decoderPy(bytes, encoding, "strict");
+    return decodeText(bytes, encoding, "strict");
   } catch (e) {
     if (!(e instanceof ErreurCodec) || e.kind !== "decode" || e.start === null) throw e;
     return e.start;
@@ -146,7 +146,7 @@ describe("UTF-16 decoding: BOM read, unpaired surrogates, odd byte counts", () =
     ] as const;
     for (const [encoding, [failure, text]] of cases) {
       expect(strict(bytes, encoding), encoding).toBe(failure);
-      expect(decoderPy(bytes, encoding, "replace"), encoding).toBe(text);
+      expect(decodeText(bytes, encoding, "replace"), encoding).toBe(text);
     }
   });
 });

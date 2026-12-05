@@ -5,8 +5,9 @@ import { describe, expect, it } from "vitest";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
 import { AgentError, GitResult } from "../src/files";
-import type { AgentClient, StatEntry } from "../src/files";
+import type { AgentClient } from "../src/files";
 import { Espace } from "../src/mcp/espace";
+import type { FoundEntry } from "../src/mcp/espace";
 import { statEntree } from "../src/mcp/fs/acces";
 import { outline, trouverReferences } from "../src/mcp/fs/code";
 import { trouverAvecContexte } from "../src/mcp/fs/edition";
@@ -65,7 +66,7 @@ const account = (s: Espace): CompteGit =>
   });
 
 /** Characters Python's `str.splitlines` ends a line on; U+001F is not one. */
-const BREAKS = ["\n", "\r\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", " ", " "];
+const BREAKS = ["\n", "\r\n", "\r", "\v", "\f", "\x1c", "\x1d", "\x1e", "\x85", "\u2028", "\u2029"];
 
 describe("line breaks of a file's text (read, edit, diff, code)", () => {
   it.each(BREAKS)("break %j: lines numbered as separate lines", (b) => {
@@ -146,14 +147,14 @@ describe("line breaks of a file's text (read, edit, diff, code)", () => {
       ],
     ],
     [
-      " ",
+      "\u2028",
       [
         { line: 2, text: "foo(x)" },
         { line: 3, text: "y = foo" },
       ],
     ],
     [
-      " ",
+      "\u2029",
       [
         { line: 2, text: "foo(x)" },
         { line: 3, text: "y = foo" },
@@ -175,13 +176,13 @@ describe("line breaks of a file's text (read, edit, diff, code)", () => {
     ["-", 0],
     ["a.b", 0],
     ["été", 1],
-    ["Ᲊx", 0],
+    ["\u1c89x", 1],
     ["x١", 1],
     ["a$b", 0],
     ["²", 1],
   ];
   it.each(NAMES)("references of %j: %i hit", (name, hits) => {
-    const text = "foo a_b a-b ab été Ᲊx x١ a$b ²\n";
+    const text = "foo a_b a-b ab été \u1c89x x١ a$b ²\n";
     expect(trouverReferences(text, "javascript", name)).toHaveLength(hits);
   });
 });
@@ -195,13 +196,13 @@ describe("list_files since=", () => {
     ["1e9", 1_000_000_000],
     ["+5", 5],
     ["-5", -5],
-    ["1_000", 1000],
-    ["nan", Number.NaN],
-    ["NaN", Number.NaN],
-    ["inf", Infinity],
-    ["-inf", -Infinity],
-    ["Infinity", Infinity],
-    ["١٢٣", 123],
+    ["1_000", null],
+    ["nan", null],
+    ["NaN", null],
+    ["inf", null],
+    ["-inf", null],
+    ["Infinity", null],
+    ["١٢٣", null],
     ["1h", NOW - 3600],
     ["7d", NOW - 7 * 86400],
     ["30m", NOW - 1800],
@@ -209,10 +210,10 @@ describe("list_files since=", () => {
     ["5s", NOW - 5],
     ["1 h", NOW - 3600],
     ["1H", NOW - 3600],
-    ["1 h", NOW - 3600],
-    [" 1h", NOW - 3600],
-    ["١h", NOW - 3600],
-    ["１h", NOW - 3600],
+    ["1\u00a0h", NOW - 3600],
+    ["\u00a01h", NOW - 3600],
+    ["١h", null],
+    ["１h", null],
     ["abc", null],
     ["0x10", null],
     ["12abc", null],
@@ -237,13 +238,13 @@ describe("git tools: outputs of git", () => {
   const COUNTS: readonly [string, number, number][] = [
     ["2\t3\n", 3, 2],
     [" 2 \t 3 \n", 3, 2],
-    ["+2\t-0\n", -0, 2],
-    ["1_0\t3\n", 3, 10],
+    ["+2\t-0\n", 0, 0],
+    ["1_0\t3\n", 0, 0],
     ["١\t3\n", 0, 0],
     ["2 3 4\n", 0, 0],
     ["\n", 0, 0],
-    ["2 3\n", 3, 2],
-    ["2\x1c3\n", 3, 2],
+    ["2\u00a03\n", 3, 2],
+    ["2\x1c3\n", 0, 0],
   ];
   it.each(COUNTS)("git_inspect ahead/behind of %j", async (out, ahead, behind) => {
     const r = await gitInspect(account(new ScriptedSpace({ [AHEAD_BEHIND]: { out } })), { repo: "p" });
@@ -259,7 +260,7 @@ describe("git tools: outputs of git", () => {
         { sha: "bbbbbbbb", subject: "s", author: "b", when: "c" },
       ],
     ],
-    ["aaaaaaaaaa|a b|me|now\n", []],
+    ["aaaaaaaaaa|a\u2028b|me|now\n", [{ sha: "aaaaaaaa", subject: "a\u2028b", author: "me", when: "now" }]],
     [
       "aaaaaaaaaa|a\rb|me|now\r\nbbbbbbbbbb|x|y|z\r\n",
       [{ sha: "bbbbbbbb", subject: "x", author: "y", when: "z" }],
@@ -286,18 +287,7 @@ describe("git tools: outputs of git", () => {
         ],
       },
     ],
-    [
-      " M a b\n",
-      {
-        staged: 1,
-        unstaged: 1,
-        untracked: 0,
-        files: [
-          { xy: " M", path: "a" },
-          { xy: "b", path: "" },
-        ],
-      },
-    ],
+    [" M a\u2028b\n", { staged: 0, unstaged: 1, untracked: 0, files: [{ xy: " M", path: "a\u2028b" }] }],
     ["M  a\r\n", { staged: 1, unstaged: 0, untracked: 0, files: [{ xy: "M ", path: "a" }] }],
   ];
   it.each(STATUS)("git_inspect dirty state of %j", async (out, expected) => {
@@ -315,8 +305,8 @@ describe("git tools: outputs of git", () => {
         { name: "up", url: "x" },
       ],
     ],
-    ["o u\n", [{ name: "o", url: "u" }]],
-    ["a\x1cb c\n", [{ name: "b", url: "c" }]],
+    ["o\u00a0u\n", [{ name: "o", url: "u" }]],
+    ["a\x1cb c\n", [{ name: "a\x1cb", url: "c" }]],
   ];
   it.each(REMOTES)("git_inspect remotes of %j", async (out, expected) => {
     const r = await gitInspect(account(new ScriptedSpace({ "remote -v": { out } })), { repo: "p" });
@@ -345,14 +335,8 @@ describe("git tools: outputs of git", () => {
         { file: "b.py", line: 3, text: "x = foo" },
       ],
     ],
-    [
-      "a.py:+3:foo\na.py:1_0:foo\na.py:١:foo\na:b:c\nnocolon\n",
-      [
-        { file: "a.py", line: 3, text: "foo" },
-        { file: "a.py", line: 10, text: "foo" },
-      ],
-    ],
-    ["a.py:2:foo bar\n", [{ file: "a.py", line: 2, text: "foo" }]],
+    ["a.py:+3:foo\na.py:1_0:foo\na.py:١:foo\na:b:c\nnocolon\n", []],
+    ["a.py:2:foo\u2028bar\n", [{ file: "a.py", line: 2, text: "foo\u2028bar" }]],
     [
       "a.py:2:foo\r\nb.py:4:foo\r\n",
       [
@@ -372,7 +356,7 @@ describe("git tools: outputs of git", () => {
 
   const CONFLICTS: readonly [string, string[]][] = [
     ["a\n\n b \nc", ["a", " b ", "c"]],
-    ["x y\n", ["x", "y"]],
+    ["x\u2028y\n", ["x\u2028y"]],
     ["", []],
   ];
   it.each(CONFLICTS)("git_query conflicts of %j", async (out, expected) => {
@@ -384,7 +368,7 @@ describe("git tools: outputs of git", () => {
   });
 
   const READS: readonly [string, number, string][] = [
-    ["a\nb\r\nc\rd\ve\ff\x1cg\x85h i j\x1fk\n", 10, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\x1fk"],
+    ["a\nb\r\nc\rd\ve\ff\x1cg\x85h\u2028i\u2029j\x1fk\n", 10, "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\x1fk"],
     ["", 0, ""],
     ["\n\n", 2, "\n"],
     ["x", 1, "x"],
@@ -409,8 +393,8 @@ describe("git tools: outputs of git", () => {
     [{ stderr: "hint: a\r\nhint: b\r\nerror: oops\r\n", stdout: "", returncode: 1 }, "error: oops"],
     [{ stderr: "", stdout: "line one\nline two\n", returncode: 1 }, "line one"],
     [{ stderr: "   \n\n", stdout: "", returncode: 2 }, "exit code 2"],
-    [{ stderr: "a fatal: x", stdout: "", returncode: 2 }, "fatal: x"],
-    [{ stderr: "warn\fCONFLICT (content): x", stdout: "", returncode: 1 }, "CONFLICT (content): x"],
+    [{ stderr: "a\u2028fatal: x", stdout: "", returncode: 2 }, "a\u2028fatal: x"],
+    [{ stderr: "warn\fCONFLICT (content): x", stdout: "", returncode: 1 }, "warn\fCONFLICT (content): x"],
     [{ stderr: 5, stdout: null, returncode: 3 }, "exit code 3"],
   ];
   it.each(FAILURES)("failure line of %j", (r, expected) => {
@@ -425,12 +409,12 @@ describe("git tools: outputs of git", () => {
     ["a\x1cb", false],
     ["a\x1fb", false],
     ["a\x85b", false],
-    ["a　b", false],
-    ["a b", false],
-    ["a﻿b", true],
-    ["a\x00b", true],
-    ["a\x7fb", true],
-    ["a​b", true],
+    ["a\u3000b", false],
+    ["a\u2028b", false],
+    ["a\ufeffb", true],
+    ["a\x00b", false],
+    ["a\x7fb", false],
+    ["a\u200bb", true],
     ["-a", false],
     ["a..b", false],
     ["a~b", false],
@@ -478,7 +462,7 @@ describe("git tools: the branch policy file .git-tool-policy.json", () => {
     ['{"protected_branches": ["x"], "protected_branches": 3}', PROTECTED, PREFIXES],
     ['{"x": NaN, "protected_branches": ["keep"]}', [...PROTECTED, "keep"], PREFIXES],
     ['{"x": -Infinity, "allowed_agent_prefixes": ["ai/"]}', PROTECTED, ["ai/"]],
-    ['﻿{"protected_branches": ["keep"]}', PROTECTED, PREFIXES],
+    ['\ufeff{"protected_branches": ["keep"]}', PROTECTED, PREFIXES],
     ['["keep"]', PROTECTED, PREFIXES],
     ["null", PROTECTED, PREFIXES],
     ["not json", PROTECTED, PREFIXES],
@@ -529,8 +513,8 @@ describe("shell: a detached launch reads the pid bash prints", () => {
     ["12345\n", 12345],
     ["noise\n678\n", 678],
     ["", "background_launch_failed"],
-    ["١٢\n", 12],
-    ["²\n", "invalid_literal_for_int_with_base_10"],
+    ["١٢\n", "background_launch_failed"],
+    ["²\n", "background_launch_failed"],
     [" 42 \n", 42],
     ["12\n34x\n", 12],
     ["1_0\n", "background_launch_failed"],
@@ -555,13 +539,13 @@ describe("shell: a detached launch reads the pid bash prints", () => {
     ["", ""],
     ["abc", "abc"],
     [0, ""],
-    [5, "5"],
-    [true, "True"],
+    [5, ""],
+    [true, ""],
     [false, ""],
     [[], ""],
-    [[1], "[1]"],
+    [[1], ""],
     [{}, ""],
-    [{ a: 1 }, "{'a': 1}"],
+    [{ a: 1 }, ""],
   ];
   it.each(CLIPS)("diagnostic field %j", (v, expected) => {
     expect(clipMarked(v)).toBe(expected);
@@ -569,7 +553,7 @@ describe("shell: a detached launch reads the pid bash prints", () => {
 });
 
 describe("fs: a stat entry of the agent as the tools show it", () => {
-  const STATS: readonly [StatEntry, Record<string, unknown>][] = [
+  const STATS: readonly [FoundEntry, Record<string, unknown>][] = [
     [
       {
         path: "a",

@@ -1845,11 +1845,6 @@
       "count": 2
     }
   },
-  "apps/toolhost/test/fs-codecs.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/toolhost/test/fs-edition.test.ts": {
     "elpis/no-python-shim": {
       "count": 1

@@ -100,7 +100,7 @@ the tool host), the sandbox agent (**`services/sandbox-agent/`**), the configura
 |---|---|
 | Backend | Core and tool host: Node 24, TypeScript, Fastify; Office engine, configuration: Python 3.11+ |
 | Database | SQLite 3 (WAL) by default; PostgreSQL optional (better-sqlite3, pg) |
-| HTTP client | undici (core, LLM calls); httpx (Python) |
+| HTTP client | undici (core, LLM calls); Python standard library (`./elpis configure` probes) |
 | Tool protocol | `@modelcontextprotocol/sdk` (TS): stdio + SSE + HTTP |
 | Encryption at rest | Secrets vault, AES-256-GCM (`node:crypto`: LLM connector and image engine keys, Git tokens and routine webhook secrets, MCP server secrets, website logins); Fernet only read to move the former values in |
 | Frontend | Vue 3.5 + strict TypeScript, SFCs compiled by Vite (`@elpis/web`, `apps/frontend/dist`), Zod contracts (`@elpis/contracts`), Vitest tests; SFC roots `App.vue` / `AppConsole.vue` |

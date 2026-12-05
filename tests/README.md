@@ -36,7 +36,7 @@ node tests/frontend/reel/run-all.mjs      # parcours réels : core TS réel + Ch
 ## Python restant
 
 ```bash
-venv/bin/pip install -r requirements-dev.txt   # une fois : pytest, pytest-asyncio, pytest-xdist, mypy
+venv/bin/pip install -r requirements-dev.txt   # une fois : pytest, pytest-asyncio, pytest-xdist, mypy, fastapi, httpx
 venv/bin/pytest                                # toute la suite, en parallèle (-n auto)
 venv/bin/pytest -n0 tests/deploy               # en série
 venv/bin/pytest -o addopts="" --pdb tests/x.py::test_y

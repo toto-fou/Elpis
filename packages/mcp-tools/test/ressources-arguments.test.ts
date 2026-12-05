@@ -223,7 +223,7 @@ describe("arguments d'un appel", () => {
 });
 
 describe("messages SSE", () => {
-  it("corps refusé comme model_validate_json : BOM, UTF-8 invalide, demi-paire → 400 « Could not parse message » ; NaN accepté", async () => {
+  it("a body read as UTF-8 JSON: a byte order mark dropped, a lone surrogate escape read; invalid UTF-8 or NaN → 400 « Could not parse message »", async () => {
     const s = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     s.enregistrerFamille("todo", [outilBrut([])]);
     const cible = await demarrerTs({ serveur: s, verificateur: null, transport: "sse" });
@@ -242,12 +242,12 @@ describe("messages SSE", () => {
       };
       const ping = '{"jsonrpc":"2.0","id":7,"method":"ping"}';
       expect(await poster(ping)).toEqual([202, "Accepted"]);
-      expect(await poster("\ufeff" + ping)).toEqual([400, "Could not parse message"]);
+      expect(await poster("\ufeff" + ping)).toEqual([202, "Accepted"]);
       expect(await poster(new Uint8Array([0x7b, 0xff, 0x7d]))).toEqual([400, "Could not parse message"]);
-      expect(await poster(ping.replace("ping", "x\\ud800"))).toEqual([400, "Could not parse message"]);
+      expect(await poster(ping.replace("ping", "x\\ud800"))).toEqual([202, "Accepted"]);
       const avecNan =
         '{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"forme","arguments":{"a":NaN}}}';
-      expect(await poster(avecNan)).toEqual([202, "Accepted"]);
+      expect(await poster(avecNan)).toEqual([400, "Could not parse message"]);
       await lecteur.cancel();
     } finally {
       await cible.arreter();
@@ -259,12 +259,12 @@ describe("arguments reçus par HTTP", () => {
   const H = { "content-type": "application/json", accept: "application/json, text/event-stream" };
   const S = { ...H, "mcp-session-id": "$sid:s", "mcp-protocol-version": "2025-06-18" };
 
-  it("tools/call et messages SSE : 1.0, 100.0, entiers longs et NaN arrivent en forme Python, NaN en null ; le reste de la requête reste ordinaire", async () => {
+  it("tools/call over HTTP and SSE: 1.0, 100.0 and long integers arrive in their number forms, keys in the order sent", async () => {
     const brutes: Dict[] = [];
     const s = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     s.enregistrerFamille("todo", [outilBrut(brutes)]);
     const corps = (id: number): string =>
-      `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"forme","arguments":{"a":[1.0,100.0,12345678901234567890,9007199254740993,1e2,NaN,2.5,-0.0],"b":{"2":1.0,"1":2}},"_meta":{"x":1.0}}}`;
+      `{"jsonrpc":"2.0","id":${id},"method":"tools/call","params":{"name":"forme","arguments":{"a":[1.0,100.0,12345678901234567890,9007199254740993,1e2,2.5,-0.0],"b":{"2":1.0,"1":2}},"_meta":{"x":1.0}}}`;
     const init = {
       jsonrpc: "2.0",
       id: 1,
@@ -308,7 +308,7 @@ describe("arguments reçus par HTTP", () => {
                   ? "null"
                   : `n${String(v)}`,
           ),
-        ).toEqual(["f1", "f100", "i12345678901234567890", "i9007199254740993", "f100", "null", "n2.5", "f0"]);
+        ).toEqual(["f1", "f100", "i12345678901234567890", "i9007199254740993", "f100", "n2.5", "f0"]);
         expect(clesOrdonnees(brutes[0]?.["b"] as Dict)).toEqual(["2", "1"]);
       } finally {
         await cible.arreter();

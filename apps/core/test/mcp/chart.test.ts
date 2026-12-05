@@ -423,7 +423,7 @@ describe("service MCP en mémoire", () => {
 describe("arguments reçus par HTTP", () => {
   const S = { ...J, ...A, "mcp-session-id": "$sid:c", "mcp-protocol-version": "2025-06-18" };
 
-  it("1.0 et 1 donnent deux graphiques, NaN vaut null, l'ordre des clés entières est celui de l'appel", async () => {
+  it("1.0 and 1 give two charts, a non-finite number reads as null, integer keys keep the order of the call", async () => {
     const serveur = new ServeurOutils({ limiteDebit: null, limiteConcurrence: null });
     serveur.enregistrerFamille("chart", outilsChart(), ressourcesChart());
     const cible = await demarrerTs({ serveur, verificateur: null, transport: "http" });
@@ -466,7 +466,8 @@ describe("arguments reçus par HTTP", () => {
             m: "POST",
             u: "/mcp/chart",
             h: S,
-            corps: brut(4, '{"data":[{"m":"a","v":NaN},{"m":"b","v":2}]}'),
+            // A bare NaN is not JSON (the transport refuses it): a number beyond the doubles is the non-finite value here.
+            corps: brut(4, '{"data":[{"m":"a","v":1e999},{"m":"b","v":2}]}'),
           },
           {
             m: "POST",

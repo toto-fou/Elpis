@@ -3,20 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 
-import {
-  ErreurJsonPy,
-  ErreurLecturePy,
-  estDict,
-  FlottantPy,
-  journalDe,
-  objetNu,
-  pyJsonDumps,
-  pyJsonLoads,
-  pyJsonLoadsOctets,
-  texteJsonPy,
-  trimEndChars,
-  trimStartChars,
-} from "@elpis/common";
+import { estDict, journalDe, pyJsonLoads, trimEndChars, trimStartChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { analyserRequete, decouperCible, desechapper } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
@@ -144,32 +131,6 @@ function erreurTransport(
   json(res, statut, corps, { ...(o.entetes ?? {}), ...(o.session ? { "mcp-session-id": o.session } : {}) });
 }
 
-/** Message JSON-RPC sérialisé dans l'ordre des champs pydantic (réponse : jsonrpc, id, result ; notification : method, params, jsonrpc). */
-export function serialiserMessage(m: JSONRPCMessage): string {
-  const o = m as Dict;
-  let ordonne: Dict;
-  if ("id" in o && ("result" in o || "error" in o))
-    ordonne = {
-      jsonrpc: o["jsonrpc"],
-      id: o["id"],
-      ...("result" in o ? { result: o["result"] } : { error: o["error"] }),
-    };
-  else if ("id" in o)
-    ordonne = {
-      method: o["method"],
-      ...("params" in o ? { params: o["params"] } : {}),
-      jsonrpc: o["jsonrpc"],
-      id: o["id"],
-    };
-  else
-    ordonne = {
-      method: o["method"],
-      ...("params" in o ? { params: o["params"] } : {}),
-      jsonrpc: o["jsonrpc"],
-    };
-  return JSON.stringify(ordonne);
-}
-
 /** Flux d'événements à la sse-starlette : lignes `\r\n`, commentaire `: ping` périodique, client trop lent coupé. */
 export class FluxSse {
   private readonly res: ServerResponse;
@@ -183,7 +144,7 @@ export class FluxSse {
     this.minuterie =
       pingMs > 0
         ? setInterval(() => {
-            if (!res.writableNeedDrain) this.brut(`: ping - ${horodatagePing()}\r\n\r\n`);
+            if (!res.writableNeedDrain) this.brut(`: ping - ${new Date().toISOString()}\r\n\r\n`);
           }, pingMs)
         : null;
     this.minuterie?.unref();
@@ -209,13 +170,6 @@ export class FluxSse {
     if (this.minuterie !== null) clearInterval(this.minuterie);
     if (!this.res.destroyed && !this.res.writableEnded) this.res.end();
   }
-}
-
-/** `str(datetime.now(timezone.utc))` : `2026-10-09 20:35:05.123456+00:00`. */
-function horodatagePing(): string {
-  const d = new Date();
-  const iso = d.toISOString();
-  return `${iso.slice(0, 10)} ${iso.slice(11, 23)}000+00:00`;
 }
 
 type Aiguillage = { authInfo?: MessageExtraInfo["authInfo"] };
@@ -257,7 +211,7 @@ class TransportSessionHttp implements Transport {
     const lie = reponse ? o["id"] : options?.relatedRequestId;
     const cle = lie === undefined || lie === null ? null : String(lie as string | number);
     const cible = cle === null ? this.fluxGet : (this.flux.get(cle) ?? null);
-    if (cible !== null && !cible.ferme) cible.evenement("message", serialiserMessage(message));
+    if (cible !== null && !cible.ferme) cible.evenement("message", JSON.stringify(message));
     if (reponse && cle !== null && cible !== null) {
       cible.fermer();
       this.flux.delete(cle);
@@ -294,7 +248,7 @@ class TransportSessionSse implements Transport {
   }
 
   async send(message: JSONRPCMessage): Promise<void> {
-    this.flux.evenement("message", serialiserMessage(message));
+    this.flux.evenement("message", JSON.stringify(message));
     return Promise.resolve();
   }
 
@@ -317,58 +271,41 @@ class TransportSessionSse implements Transport {
   }
 }
 
-/** Valeurs JSON ordinaires pour le SDK : flottants marqués et entiers longs rendus en nombres. */
-function ordinaire(v: unknown): unknown {
-  if (v instanceof FlottantPy) return v.valeur;
-  if (typeof v === "bigint") return Number(v);
-  if (Array.isArray(v)) return v.map(ordinaire);
-  if (estDict(v)) {
-    const copie: Dict = objetNu();
-    for (const [k, x] of Object.entries(v)) copie[k] = ordinaire(x);
-    return copie;
-  }
-  return v;
-}
-
-/** Message pour le SDK : valeurs ordinaires, sauf les arguments de `tools/call` repris de la lecture « valeurs » (`1.0`, entiers longs gardés). */
-function versSdk(brut: unknown, valeurs: () => unknown): unknown {
-  const message = ordinaire(brut);
-  if (!estDict(brut) || brut["method"] !== "tools/call" || !estDict(message)) return message;
-  const copie = message["params"];
-  if (!estDict(brut["params"]) || !estDict(copie) || !estDict(brut["params"]["arguments"])) return message;
-  const lu = valeurs();
-  const params = estDict(lu) ? lu["params"] : null;
-  if (estDict(params) && estDict(params["arguments"])) copie["arguments"] = params["arguments"];
-  return message;
-}
-
-/** Nombre qui perd sa forme à la lecture « corps » : flottant (`1.0`, `1e2`), entier de 16 chiffres ou plus. */
-const NOMBRE_A_FORME = /[0-9][.eE]|[0-9]{16}/u;
-
-/** Relecture « valeurs » d'un corps, seulement s'il porte un nombre à forme ; un échec laisse les arguments ordinaires. */
-function relireValeurs(octets: Uint8Array): unknown {
+/** A message body read as UTF-8 JSON (a leading byte order mark dropped): its value and text, or `null` when it is not UTF-8 JSON. */
+function decodeBody(bytes: Uint8Array): { readonly value: unknown; readonly text: string } | null {
   try {
-    const texte = texteJsonPy(octets);
-    return NOMBRE_A_FORME.test(texte) ? pyJsonLoads(texte) : null;
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const value: unknown = JSON.parse(text);
+    return { value, text };
   } catch (e) {
-    journalDe("outils-mcp").debug("arguments relus sans leur forme Python", e);
+    if (!(e instanceof TypeError || e instanceof SyntaxError)) throw e;
     return null;
   }
 }
 
-/** Texte, clé ou valeur, qui contient une demi-paire de substitution (pydantic la refuse). */
-function aDemiPaire(v: unknown): boolean {
-  if (typeof v === "string") return !v.isWellFormed();
-  if (Array.isArray(v)) return v.some(aDemiPaire);
-  if (estDict(v)) return Object.entries(v).some(([k, x]) => !k.isWellFormed() || aDemiPaire(x));
-  return false;
+/** A number whose form JSON loses: a float (`1.0`, `1e2`) or an integer of 16 digits or more. */
+const NOMBRE_A_FORME = /[0-9][.eE]|[0-9]{16}/u;
+
+/** The body read again in the "valeurs" form (float wrappers, long integers) when it holds such a number; `null` otherwise or when that reading fails. */
+function relireValeurs(text: string): unknown {
+  if (!NOMBRE_A_FORME.test(text)) return null;
+  try {
+    return pyJsonLoads(text);
+  } catch (e) {
+    journalDe("outils-mcp").debug("tool arguments read without their number forms", e);
+    return null;
+  }
 }
 
-/** Corps d'un message SSE comme `model_validate_json` : UTF-8 strict sans BOM, pas de demi-paire, nombres sous leur forme Python. */
-function messageSse(octets: Uint8Array): unknown {
-  const valeurs = pyJsonLoads(new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(octets));
-  if (aDemiPaire(valeurs)) throw new Error("demi-paire de substitution");
-  return versSdk(valeurs, () => valeurs);
+/** The message as JSON reads it, the arguments of a `tools/call` taken from the "valeurs" reading (`1.0` and long integers kept, contract K14). */
+function withArgumentForms(message: unknown, text: string): unknown {
+  if (!estDict(message) || message["method"] !== "tools/call") return message;
+  const params = message["params"];
+  if (!estDict(params) || !estDict(params["arguments"])) return message;
+  const read = relireValeurs(text);
+  const readParams = estDict(read) ? read["params"] : null;
+  if (estDict(readParams) && estDict(readParams["arguments"])) params["arguments"] = readParams["arguments"];
+  return message;
 }
 
 /** `JSONRPCMessage.model_validate` (forme seulement) : requête, notification, réponse ou erreur. */
@@ -408,14 +345,13 @@ function occupee(s: SessionHttp): boolean {
   return s.transport.flux.size > 0 || (s.transport.fluxGet !== null && !s.transport.fluxGet.ferme);
 }
 
-/** `session_id` des messages SSE (dernier de la requête) en hexadécimal minuscule ; `null` s'il manque, `""` s'il n'est pas un UUID. */
+/** `session_id` of an SSE message (the last one of the query) in lower case; `null` when missing, `""` when it is not 32 hexadecimal digits. */
 function idSessionSse(requete: string): string | null {
-  const valeurs = analyserRequete(requete).filter(([k]) => k === "session_id");
-  const brut = valeurs.length > 0 ? (valeurs[valeurs.length - 1] as [string, string])[1] : null;
-  if (brut === null) return null;
-  const uuid = brut.replace("urn:", "").replace("uuid:", "");
-  const hex = trimStartChars(trimEndChars(uuid, "{}"), "{}").replaceAll("-", "");
-  return /^[0-9a-fA-F]{32}$/u.test(hex) ? hex.toLowerCase() : "";
+  const last = analyserRequete(requete)
+    .filter(([k]) => k === "session_id")
+    .at(-1);
+  if (last === undefined) return null;
+  return /^[0-9a-f]{32}$/iu.test(last[1]) ? last[1].toLowerCase() : "";
 }
 
 /** Service MCP monté dans un hôte HTTP (hôte d'outils, core) ou appelé directement (pont du core). */
@@ -489,7 +425,7 @@ export class ServiceMcpHttp {
     const cible = decouperCible(req.url ?? "/");
     let chemin = o.chemin ?? desechapper(cible.chemin);
     if (this.couvre(chemin) && !originAllowed(entete(req, "origin") ?? null)) {
-      json(res, 403, pyJsonDumps({ error: "origine non autorisée" }, { ensureAscii: false }), {
+      json(res, 403, JSON.stringify({ error: "origine non autorisée" }), {
         "content-type": "application/json; charset=utf-8",
       });
       return true;
@@ -500,7 +436,7 @@ export class ServiceMcpHttp {
       const fam = trimStartChars(trimEndChars(chemin.slice(base.length + 1), "/"), "/").toLowerCase();
       if (!fam) break;
       if (!FAMILY_NAMES.includes(fam)) {
-        json(res, 404, pyJsonDumps({ error: `famille d'outils inconnue : ${fam}` }, { ensureAscii: false }), {
+        json(res, 404, JSON.stringify({ error: `famille d'outils inconnue : ${fam}` }), {
           "content-type": "application/json; charset=utf-8",
         });
         return true;
@@ -539,7 +475,7 @@ export class ServiceMcpHttp {
     const jeton = auth && auth.toLowerCase().startsWith("bearer ") ? auth.slice(7) : null;
     const acces = jeton === null ? null : await this.verificateur.verifier(jeton);
     if (acces !== null) return acces;
-    json(res, 401, pyJsonDumps({ error: "invalid_token", error_description: DESCRIPTION_401 }), {
+    json(res, 401, JSON.stringify({ error: "invalid_token", error_description: DESCRIPTION_401 }), {
       "www-authenticate": `Bearer error="invalid_token", error_description="${DESCRIPTION_401}"`,
     });
     return false;
@@ -558,34 +494,26 @@ export class ServiceMcpHttp {
     return Buffer.concat(morceaux);
   }
 
-  /** Corps JSON à la `json.loads` : message, ou réponse d'erreur déjà écrite. */
+  /** The JSON-RPC message of a POST, or `null` once the error reply is written. */
   private async decoder(
     req: IncomingMessage,
     res: ServerResponse,
     corps: Buffer | undefined,
     session: string | null,
   ): Promise<JSONRPCMessage | null> {
-    let brut: unknown;
     let octets: Buffer;
     try {
       octets = await this.lireCorps(req, corps);
-      brut = pyJsonLoadsOctets(octets);
     } catch (e) {
-      if (e instanceof ErreurJsonPy)
-        erreurTransport(res, 400, `Parse error: ${e.message}`, { code: -32700, session });
-      else
-        erreurTransport(
-          res,
-          500,
-          `Error handling POST request: ${e instanceof ErreurLecturePy ? e.message : String(e)}`,
-          {
-            code: -32603,
-            session,
-          },
-        );
+      erreurTransport(res, 500, `Error handling POST request: ${String(e)}`, { code: -32603, session });
       return null;
     }
-    const message = versSdk(brut, () => relireValeurs(octets));
+    const body = decodeBody(octets);
+    if (body === null) {
+      erreurTransport(res, 400, "Parse error", { code: -32700, session });
+      return null;
+    }
+    const message = withArgumentForms(body.value, body.text);
     if (!estMessageJsonRpc(message)) {
       erreurTransport(res, 400, "Validation error: invalid JSON-RPC message", { code: -32602, session });
       return null;
@@ -833,12 +761,15 @@ export class ServiceMcpHttp {
     if (!id) return texte(res, 400, "Invalid session ID");
     const transport = this.sessionsSse.get(id);
     if (transport === undefined) return texte(res, 404, "Could not find session");
-    let message: unknown;
+    let bytes: Buffer | null;
     try {
-      message = messageSse(await this.lireCorps(req, corps));
-    } catch {
-      message = null;
+      bytes = await this.lireCorps(req, corps);
+    } catch (e) {
+      journalDe("outils-mcp").debug("SSE message body not read", e);
+      bytes = null;
     }
+    const body = bytes === null ? null : decodeBody(bytes);
+    const message = body === null ? null : withArgumentForms(body.value, body.text);
     if (!estMessageJsonRpc(message)) {
       texte(res, 400, "Could not parse message");
       transport.erreurInterne();

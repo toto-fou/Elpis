@@ -141,7 +141,7 @@ describe("erreurs HTTP", () => {
     expect(r.json()).toEqual({ detail: "Paramètre hors bornes." });
     const journal = lignesJournal.slice(avant).join("\n");
     expect(journal).toContain("[400] paramètre hors bornes sur /hors-bornes");
-    expect(journal).toContain("OverflowError('Python int too large to convert to SQLite INTEGER')");
+    expect(journal).toContain('OverflowError("Python int too large to convert to SQLite INTEGER")');
     expect(journal).not.toContain("secret-x");
   });
 

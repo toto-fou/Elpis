@@ -300,7 +300,12 @@ async function call(name: string, json: string): Promise<unknown> {
 
 /** The correction envelope the model gets back for a refused call. */
 const refusal = (tool: string, message: string): unknown => ({
-  error: `{"ok": false, "error": "invalid_argument", "message": ${JSON.stringify(`${tool}: ${message}`)}, "fix": "Call ${tool} again with these arguments corrected."}`,
+  error: JSON.stringify({
+    ok: false,
+    error: "invalid_argument",
+    message: `${tool}: ${message}`,
+    fix: `Call ${tool} again with these arguments corrected.`,
+  }),
 });
 
 describe("families served in process: memory, skill, chart", () => {
@@ -498,8 +503,7 @@ const INTEGER: Table = [
   ["null", refused("int_type")],
   ["[5]", refused("int_type")],
   ['{"v": 5}', refused("int_type")],
-  ["NaN", refused("int_type")],
-  ["Infinity", refused("int_type")],
+  // Retired rows: a bare NaN or Infinity is not JSON; the transport refuses the message (Parse error) before any tool.
 ];
 
 const OPTIONAL_INTEGER: Table = [
@@ -762,7 +766,7 @@ describe("every tool of memory, skill and chart", () => {
   });
 });
 
-const CHECKED_OWN = 1542;
+const CHECKED_OWN = 1540;
 const OWN_DEFAULTS: Record<string, unknown> = {
   memory: { action: "add", store: "memory", content: null, target: null, old_text: null, title: null },
   session_search: { query: "", limit: 5, ref: null },

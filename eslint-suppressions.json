@@ -976,7 +976,7 @@
   },
   "apps/core/test/urls.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/test/validation.test.ts": {
@@ -1955,11 +1955,6 @@
       "count": 1
     }
   },
-  "packages/http/src/app.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/http/src/corps.ts": {
     "elpis/no-python-shim": {
       "count": 5
@@ -1972,7 +1967,7 @@
   },
   "packages/http/src/gestion-erreurs.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/http/src/index.ts": {
@@ -1987,7 +1982,7 @@
   },
   "packages/http/src/reponse-fichier.ts": {
     "elpis/no-python-shim": {
-      "count": 4
+      "count": 1
     }
   },
   "packages/http/src/reponses.ts": {
@@ -2017,35 +2012,25 @@
   },
   "packages/mcp-tools/src/arguments.ts": {
     "elpis/no-python-shim": {
-      "count": 7
+      "count": 5
     }
   },
   "packages/mcp-tools/src/boite.ts": {
-    "elpis/no-python-shim": {
-      "count": 3
-    }
-  },
-  "packages/mcp-tools/src/contenu-elide.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
   "packages/mcp-tools/src/http.ts": {
     "elpis/no-python-shim": {
-      "count": 8
+      "count": 1
     }
   },
   "packages/mcp-tools/src/index.ts": {
     "elpis/no-python-shim": {
-      "count": 11
+      "count": 10
     }
   },
   "packages/mcp-tools/src/serveur.ts": {
-    "elpis/no-python-shim": {
-      "count": 8
-    }
-  },
-  "packages/mcp-tools/src/texte.ts": {
     "elpis/no-python-shim": {
       "count": 3
     }
@@ -2062,7 +2047,7 @@
   },
   "packages/mcp-tools/test/boite.test.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/mcp-tools/test/familles-test.ts": {

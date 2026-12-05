@@ -467,13 +467,13 @@ export function etapesHttp(appels: readonly Appel[], idExistant: string | null =
   return etapes;
 }
 
-/** Corps SSE que pydantic refuse (400 « Could not parse message » puis notification d'erreur sur le flux) : BOM, demi-paire de substitution. */
+/** SSE bodies with a byte order mark or a lone surrogate escape: both are read (202) like any UTF-8 JSON body. */
 export const CORPS_SSE_REFUSES: readonly string[] = [
   '\ufeff{"jsonrpc":"2.0","id":700,"method":"ping"}',
   '{"jsonrpc":"2.0","id":701,"method":"tools/call","params":{"name":"chart_bar","arguments":{"data":[{"m":"a","v":1}],"title":"\\ud800"}}}',
 ];
 
-/** Étapes SSE : quelques appels (flottants compris) sur le flux, réponses lues une à une, puis les corps refusés. */
+/** SSE steps: a few calls (floats included) on the stream, replies read one by one, then the bodies with a byte order mark or a lone surrogate. */
 export function etapesSse(appels: readonly Appel[]): Etape[] {
   const H = { ...A, "content-type": "application/json" };
   const etapes: Etape[] = [

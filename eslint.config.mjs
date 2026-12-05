@@ -281,7 +281,7 @@ const regleErreurs = builtinRules.get("no-restricted-syntax");
 /** Python-emulation helpers (own rule id: the baseline in eslint-suppressions.json counts what is left and only shrinks). */
 const CALES_SANS_SUFFIXE = [
   "getOu lire texteOu texteNet poserCle iterExige exigerDict ErreurCle",
-  "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul serialiserReponse",
+  "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul",
   "corpsJsonValeurs valeursFormulaire erreurValidation",
   "compilerRe chercherRe ErreurRe RegexNonGeree",
   "clesOrdonnees noterOrdreDesCles objetNu",

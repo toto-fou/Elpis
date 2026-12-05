@@ -576,13 +576,14 @@ const EXPECTED: Record<string, unknown> = {
       ["1.0"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=1:1 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"1:1","sizeChars":38,"ok":null}] ¦ [2,2,1]',
     ],
+    // F3.3: a target that is not text or a finite number names nothing (no Python spelling); a number is written by String().
     [
       ["2^64"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709551616:18446744073709551616 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709551616:18446744073709551616","sizeChars":114,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709552000:18446744073709552000 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709552000:18446744073709552000","sizeChars":114,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["true"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=True:True — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"True:True","sizeChars":50,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":true,"paths":true,"name":true,"repo":true}) ¦ [] ¦ [2,2,1]',
     ],
     [
       ["false"],
@@ -594,7 +595,7 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ['["c1"]'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=[\'c1\']:[\'c1\'] — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"[\'c1\']:[\'c1\']","sizeChars":58,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=c1 — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"c1","sizeChars":58,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["{}"],
@@ -602,7 +603,7 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ['{"a": 1}'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path={\'a\': 1}:{\'a\': 1} — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"{\'a\': 1}:{\'a\': 1}","sizeChars":62,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file({"path":{"a":1},"paths":{"a":1},"name":{"a":1},"repo":{"a":1}}) ¦ [] ¦ [2,2,1]',
     ],
   ],
   "ser.pathList": [
@@ -610,8 +611,9 @@ const EXPECTED: Record<string, unknown> = {
       ["absent"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path=b — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"b","sizeChars":15,"ok":null}] ¦ [2,2,1]',
     ],
+    // F3.3: a target that is not text or a finite number names nothing (no Python spelling); a number is written by String().
     [
-      ["null", "NaN"],
+      ["null", "NaN", "true"],
       '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
     ],
     [
@@ -636,11 +638,7 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ["2^64"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709551616 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709551616 (+1)","sizeChars":36,"ok":null}] ¦ [2,2,1]',
-    ],
-    [
-      ["true"],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=True (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"True (+1)","sizeChars":20,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path=18446744073709552000 (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"18446744073709552000 (+1)","sizeChars":36,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ["false"],
@@ -648,11 +646,11 @@ const EXPECTED: Record<string, unknown> = {
     ],
     [
       ['["c1"]'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path=[\'c1\'] (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"[\'c1\'] (+1)","sizeChars":22,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":22,"ok":null}] ¦ [2,2,1]',
     ],
     [
       ['{"a": 1}'],
-      '[USER] q\n[ASSISTANT→TOOL] write_file(path={\'a\': 1} (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":"{\'a\': 1} (+1)","sizeChars":23,"ok":null}] ¦ [2,2,1]',
+      '[USER] q\n[ASSISTANT→TOOL] write_file(path= (+1) — arguments 0 chars omitted, see ARTIFACTS v=1) ¦ [{"op":"write_file","path":" (+1)","sizeChars":23,"ok":null}] ¦ [2,2,1]',
     ],
   ],
   "ser.toolName": [

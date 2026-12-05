@@ -53,6 +53,7 @@ afterEach(() => {
 
 describe("the edit result the model sees (diff removed)", () => {
   it("diff_stat from lines_added, then from lines_removed, in each form", () => {
+    // F3.3: a figure is text or a finite number other than 0; a boolean, list or object counts 0 (Python's str() spelled it).
     const rows = [
       ...FORMS.map(
         ([l, v]) =>
@@ -66,7 +67,7 @@ describe("the edit result the model sees (diff removed)", () => {
     expect(rows).toStrictEqual([
       'added=absent -> "2 diff lines"',
       'added=null -> "2 diff lines"',
-      'added=true -> "+True/-0 lines"',
+      'added=true -> "+0/-0 lines"',
       'added=false -> "+0/-0 lines"',
       'added=0 -> "+0/-0 lines"',
       'added=3 -> "+3/-0 lines"',
@@ -75,12 +76,12 @@ describe("the edit result the model sees (diff removed)", () => {
       'added="" -> "+0/-0 lines"',
       'added="x" -> "+x/-0 lines"',
       'added=[] -> "+0/-0 lines"',
-      'added=["a"] -> "+[\'a\']/-0 lines"',
+      'added=["a"] -> "+0/-0 lines"',
       'added={} -> "+0/-0 lines"',
-      'added={"k":1} -> "+{\'k\': 1}/-0 lines"',
+      'added={"k":1} -> "+0/-0 lines"',
       'removed=absent -> "+2/-0 lines"',
       'removed=null -> "+2/-0 lines"',
-      'removed=true -> "+2/-True lines"',
+      'removed=true -> "+2/-0 lines"',
       'removed=false -> "+2/-0 lines"',
       'removed=0 -> "+2/-0 lines"',
       'removed=3 -> "+2/-3 lines"',
@@ -89,13 +90,14 @@ describe("the edit result the model sees (diff removed)", () => {
       'removed="" -> "+2/-0 lines"',
       'removed="x" -> "+2/-x lines"',
       'removed=[] -> "+2/-0 lines"',
-      'removed=["a"] -> "+2/-[\'a\'] lines"',
+      'removed=["a"] -> "+2/-0 lines"',
       'removed={} -> "+2/-0 lines"',
-      'removed={"k":1} -> "+2/-{\'k\': 1} lines"',
+      'removed={"k":1} -> "+2/-0 lines"',
     ]);
   });
 
   it("the diff counted in lines when no figure is given", () => {
+    // F3.3: a diff that is not text counts 0 lines; only CR, LF and CRLF end a line.
     const diffs: [string, unknown][] = [
       ...FORMS.filter(([l]) => l !== "absent"),
       ["CRLF", "a\r\nb"],
@@ -112,30 +114,30 @@ describe("the edit result the model sees (diff removed)", () => {
     ];
     const rows = diffs.map(([l, v]) => `diff=${l} -> ${shown("edit_file", { diff: v }, "diff_stat")}`);
     expect(rows).toStrictEqual([
-      'diff=null -> "1 diff lines"',
-      'diff=true -> "1 diff lines"',
-      'diff=false -> "1 diff lines"',
-      'diff=0 -> "1 diff lines"',
-      'diff=3 -> "1 diff lines"',
-      'diff=1.5 -> "1 diff lines"',
+      'diff=null -> "0 diff lines"',
+      'diff=true -> "0 diff lines"',
+      'diff=false -> "0 diff lines"',
+      'diff=0 -> "0 diff lines"',
+      'diff=3 -> "0 diff lines"',
+      'diff=1.5 -> "0 diff lines"',
       'diff="4" -> "1 diff lines"',
       'diff="" -> "0 diff lines"',
       'diff="x" -> "1 diff lines"',
-      'diff=[] -> "1 diff lines"',
-      'diff=["a"] -> "1 diff lines"',
-      'diff={} -> "1 diff lines"',
-      'diff={"k":1} -> "1 diff lines"',
+      'diff=[] -> "0 diff lines"',
+      'diff=["a"] -> "0 diff lines"',
+      'diff={} -> "0 diff lines"',
+      'diff={"k":1} -> "0 diff lines"',
       'diff=CRLF -> "2 diff lines"',
       'diff=CR -> "2 diff lines"',
       'diff=trailing LF -> "2 diff lines"',
-      'diff=VT -> "2 diff lines"',
-      'diff=FF -> "2 diff lines"',
-      'diff=FS -> "2 diff lines"',
-      'diff=RS -> "2 diff lines"',
+      'diff=VT -> "1 diff lines"',
+      'diff=FF -> "1 diff lines"',
+      'diff=FS -> "1 diff lines"',
+      'diff=RS -> "1 diff lines"',
       'diff=US -> "1 diff lines"',
-      'diff=NEL -> "2 diff lines"',
-      'diff=LS -> "2 diff lines"',
-      'diff=PS -> "2 diff lines"',
+      'diff=NEL -> "1 diff lines"',
+      'diff=LS -> "1 diff lines"',
+      'diff=PS -> "1 diff lines"',
     ]);
   });
 });
@@ -145,6 +147,7 @@ describe("files_changed of a result, one short line per file", () => {
     shown("execute_shell", { stdout: "ok", files_changed: [entry] }, "files_changed", 0);
 
   it("path, change and from in each form", () => {
+    // F3.3: a path, change or origin is text or a finite number; any other value names nothing (Python's str() spelled it).
     const rows = [
       ...FORMS.map(([l, v]) => `path=${l} -> ${line(withKey({ change: "added" }, "path", v))}`),
       ...FORMS.map(([l, v]) => `change=${l} -> ${line(withKey({ path: "p" }, "change", v))}`),
@@ -153,7 +156,7 @@ describe("files_changed of a result, one short line per file", () => {
     expect(rows).toStrictEqual([
       "path=absent -> undefined",
       "path=null -> undefined",
-      'path=true -> "True (added)"',
+      "path=true -> undefined",
       "path=false -> undefined",
       "path=0 -> undefined",
       'path=3 -> "3 (added)"',
@@ -162,12 +165,12 @@ describe("files_changed of a result, one short line per file", () => {
       'path="" -> undefined',
       'path="x" -> "x (added)"',
       "path=[] -> undefined",
-      'path=["a"] -> "[\'a\'] (added)"',
+      'path=["a"] -> undefined',
       "path={} -> undefined",
-      'path={"k":1} -> "{\'k\': 1} (added)"',
+      'path={"k":1} -> undefined',
       'change=absent -> "p (modified)"',
       'change=null -> "p (modified)"',
-      'change=true -> "p (True)"',
+      'change=true -> "p (modified)"',
       'change=false -> "p (modified)"',
       'change=0 -> "p (modified)"',
       'change=3 -> "p (3)"',
@@ -176,12 +179,12 @@ describe("files_changed of a result, one short line per file", () => {
       'change="" -> "p (modified)"',
       'change="x" -> "p (x)"',
       'change=[] -> "p (modified)"',
-      'change=["a"] -> "p ([\'a\'])"',
+      'change=["a"] -> "p (modified)"',
       'change={} -> "p (modified)"',
-      'change={"k":1} -> "p ({\'k\': 1})"',
+      'change={"k":1} -> "p (modified)"',
       'from=absent -> "p (modified)"',
       'from=null -> "p (modified)"',
-      'from=true -> "p (modified, from True)"',
+      'from=true -> "p (modified)"',
       'from=false -> "p (modified)"',
       'from=0 -> "p (modified)"',
       'from=3 -> "p (modified, from 3)"',
@@ -190,13 +193,14 @@ describe("files_changed of a result, one short line per file", () => {
       'from="" -> "p (modified)"',
       'from="x" -> "p (modified, from x)"',
       'from=[] -> "p (modified)"',
-      'from=["a"] -> "p (modified, from [\'a\'])"',
+      'from=["a"] -> "p (modified)"',
       'from={} -> "p (modified)"',
-      'from={"k":1} -> "p (modified, from {\'k\': 1})"',
+      'from={"k":1} -> "p (modified)"',
     ]);
   });
 
   it("lines_added and lines_removed in each form", () => {
+    // F3.3: a count is a number; a boolean is no count (Python's int included it).
     const rows = [
       ...FORMS.map(
         ([l, v]) => `added=${l} -> ${line(withKey({ path: "p", lines_removed: 1 }, "lines_added", v))}`,
@@ -208,8 +212,8 @@ describe("files_changed of a result, one short line per file", () => {
     expect(rows).toStrictEqual([
       'added=absent -> "p (modified)"',
       'added=null -> "p (modified)"',
-      'added=true -> "p (modified, +True/-1)"',
-      'added=false -> "p (modified, +False/-1)"',
+      'added=true -> "p (modified)"',
+      'added=false -> "p (modified)"',
       'added=0 -> "p (modified, +0/-1)"',
       'added=3 -> "p (modified, +3/-1)"',
       'added=1.5 -> "p (modified)"',
@@ -222,7 +226,7 @@ describe("files_changed of a result, one short line per file", () => {
       'added={"k":1} -> "p (modified)"',
       'removed=absent -> "p (modified, +2/-0)"',
       'removed=null -> "p (modified, +2/-0)"',
-      'removed=true -> "p (modified, +2/-True)"',
+      'removed=true -> "p (modified, +2/-0)"',
       'removed=false -> "p (modified, +2/-0)"',
       'removed=0 -> "p (modified, +2/-0)"',
       'removed=3 -> "p (modified, +2/-3)"',
@@ -231,15 +235,16 @@ describe("files_changed of a result, one short line per file", () => {
       'removed="" -> "p (modified, +2/-0)"',
       'removed="x" -> "p (modified, +2/-x)"',
       'removed=[] -> "p (modified, +2/-0)"',
-      'removed=["a"] -> "p (modified, +2/-[\'a\'])"',
+      'removed=["a"] -> "p (modified, +2/-0)"',
       'removed={} -> "p (modified, +2/-0)"',
-      'removed={"k":1} -> "p (modified, +2/-{\'k\': 1})"',
+      'removed={"k":1} -> "p (modified, +2/-0)"',
     ]);
   });
 });
 
 describe("a desktop perception reduced for the model", () => {
   it("an element keeps a key unless it holds null, empty text, an empty list or an empty object; states as text", () => {
+    // F3.3: a state that is not text is shown as JSON (`true`, `null`, `["x"]`), not in Python's spelling.
     const element = (e: Record<string, unknown>): string =>
       shown("desktop_observe", { sig: "s", frame_token: "t", elements: [e] }, "elements", 0);
     const rows = [
@@ -262,7 +267,7 @@ describe("a desktop perception reduced for the model", () => {
       'value=["a"] -> {"id":1,"value":["a"]}',
       'value={} -> {"id":1}',
       'value={"k":1} -> {"id":1,"value":{"k":1}}',
-      'states -> {"id":1,"states":["on","5","True","None","1.5","[\'x\']"]}',
+      'states -> {"id":1,"states":["on","5","true","null","1.5","[\\"x\\"]"]}',
       'states text -> {"id":1}',
     ]);
   });
@@ -270,6 +275,7 @@ describe("a desktop perception reduced for the model", () => {
 
 describe("the emission cap of a result, from the context size", () => {
   it("each size", () => {
+    // F3.3: native truncation; an infinite size gives the ceiling instead of Python's OverflowError (unreachable: sizes come from the engine).
     const sizes = [null, 0, -5, 1, 8192, 123457.9, 1e6, 1e15, Number.NaN, Infinity];
     const rows = sizes.map((n) => `${String(n)} -> ${outcome(() => emitCapTokens(n))}`);
     expect(rows).toStrictEqual([
@@ -282,13 +288,14 @@ describe("the emission cap of a result, from the context size", () => {
       "1000000 -> 25000",
       "1000000000000000 -> 25000",
       "NaN -> 2400",
-      "Infinity -> OverflowError: cannot convert float infinity to integer",
+      "Infinity -> 25000",
     ]);
   });
 });
 
 describe("the target of a mutating call in the compaction ledger", () => {
   it("path, filename, paths, name and repo in each form; arguments as text", () => {
+    // F3.3: a target is text or a finite number; booleans, lists and objects name nothing.
     const target = (a: unknown): string => outcome(() => extractTargetPath(a));
     const rows = [
       ...FORMS.map(([l, v]) => `path=${l} -> ${target(withKey({}, "path", v))}`),
@@ -304,7 +311,7 @@ describe("the target of a mutating call in the compaction ledger", () => {
     expect(rows).toStrictEqual([
       'path=absent -> ""',
       'path=null -> ""',
-      'path=true -> "True"',
+      'path=true -> ""',
       'path=false -> ""',
       'path=0 -> ""',
       'path=3 -> "3"',
@@ -313,12 +320,12 @@ describe("the target of a mutating call in the compaction ledger", () => {
       'path="" -> ""',
       'path="x" -> "x"',
       'path=[] -> ""',
-      'path=["a"] -> "[\'a\']"',
+      'path=["a"] -> ""',
       'path={} -> ""',
-      'path={"k":1} -> "{\'k\': 1}"',
+      'path={"k":1} -> ""',
       'filename=absent -> ""',
       'filename=null -> ""',
-      'filename=true -> "True"',
+      'filename=true -> ""',
       'filename=false -> ""',
       'filename=0 -> ""',
       'filename=3 -> "3"',
@@ -327,12 +334,12 @@ describe("the target of a mutating call in the compaction ledger", () => {
       'filename="" -> ""',
       'filename="x" -> "x"',
       'filename=[] -> ""',
-      'filename=["a"] -> "[\'a\']"',
+      'filename=["a"] -> ""',
       'filename={} -> ""',
-      'filename={"k":1} -> "{\'k\': 1}"',
+      'filename={"k":1} -> ""',
       'paths=[absent,"b"] -> " (+1)"',
       'paths=[null,"b"] -> " (+1)"',
-      'paths=[true,"b"] -> "True (+1)"',
+      'paths=[true,"b"] -> " (+1)"',
       'paths=[false,"b"] -> " (+1)"',
       'paths=[0,"b"] -> " (+1)"',
       'paths=[3,"b"] -> "3 (+1)"',
@@ -341,12 +348,12 @@ describe("the target of a mutating call in the compaction ledger", () => {
       'paths=["","b"] -> " (+1)"',
       'paths=["x","b"] -> "x (+1)"',
       'paths=[[],"b"] -> " (+1)"',
-      'paths=[["a"],"b"] -> "[\'a\'] (+1)"',
+      'paths=[["a"],"b"] -> " (+1)"',
       'paths=[{},"b"] -> " (+1)"',
-      'paths=[{"k":1},"b"] -> "{\'k\': 1} (+1)"',
+      'paths=[{"k":1},"b"] -> " (+1)"',
       'name=absent -> ""',
       'name=null -> ""',
-      'name=true -> "True"',
+      'name=true -> ""',
       'name=false -> ""',
       'name=0 -> ""',
       'name=3 -> "3"',
@@ -355,12 +362,12 @@ describe("the target of a mutating call in the compaction ledger", () => {
       'name="" -> ""',
       'name="x" -> "x"',
       'name=[] -> ""',
-      'name=["a"] -> "[\'a\']"',
+      'name=["a"] -> ""',
       'name={} -> ""',
-      'name={"k":1} -> "{\'k\': 1}"',
+      'name={"k":1} -> ""',
       'repo=absent -> "f"',
       'repo=null -> "f"',
-      'repo=true -> "True:f"',
+      'repo=true -> "f"',
       'repo=false -> "f"',
       'repo=0 -> "f"',
       'repo=3 -> "3:f"',
@@ -369,12 +376,12 @@ describe("the target of a mutating call in the compaction ledger", () => {
       'repo="" -> "f"',
       'repo="x" -> "x:f"',
       'repo=[] -> "f"',
-      'repo=["a"] -> "[\'a\']:f"',
+      'repo=["a"] -> "f"',
       'repo={} -> "f"',
-      'repo={"k":1} -> "{\'k\': 1}:f"',
+      'repo={"k":1} -> "f"',
       'repo=absent, no path -> ""',
       'repo=null, no path -> ""',
-      'repo=true, no path -> "True"',
+      'repo=true, no path -> ""',
       'repo=false, no path -> ""',
       'repo=0, no path -> ""',
       'repo=3, no path -> "3"',
@@ -383,9 +390,9 @@ describe("the target of a mutating call in the compaction ledger", () => {
       'repo="", no path -> ""',
       'repo="x", no path -> "x"',
       'repo=[], no path -> ""',
-      'repo=["a"], no path -> "[\'a\']"',
+      'repo=["a"], no path -> ""',
       'repo={}, no path -> ""',
-      'repo={"k":1}, no path -> "{\'k\': 1}"',
+      'repo={"k":1}, no path -> ""',
       'text -> "r:a/b"',
       'text not JSON -> ""',
       'list -> ""',
@@ -393,6 +400,7 @@ describe("the target of a mutating call in the compaction ledger", () => {
   });
 
   it("ledger lines split at each line break", () => {
+    // F3.3: only CR, LF and CRLF end a ledger line.
     const breaks: [string, string][] = [
       ["LF", "\n"],
       ["CRLF", "\r\n"],
@@ -414,21 +422,22 @@ describe("the target of a mutating call in the compaction ledger", () => {
       'LF -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
       'CRLF -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
       'CR -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
-      'VT -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
-      'FF -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
-      'FS -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
-      'GS -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
-      'RS -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
+      'VT -> ["- edit a.py (3 chars, ok)\\u000b- write b.md (5 chars, ok)"]',
+      'FF -> ["- edit a.py (3 chars, ok)\\f- write b.md (5 chars, ok)"]',
+      'FS -> ["- edit a.py (3 chars, ok)\\u001c- write b.md (5 chars, ok)"]',
+      'GS -> ["- edit a.py (3 chars, ok)\\u001d- write b.md (5 chars, ok)"]',
+      'RS -> ["- edit a.py (3 chars, ok)\\u001e- write b.md (5 chars, ok)"]',
       'US -> ["- edit a.py (3 chars, ok)\\u001f- write b.md (5 chars, ok)"]',
-      'NEL -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
-      'LS -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
-      'PS -> ["- edit a.py (3 chars, ok)","- write b.md (5 chars, ok)"]',
+      'NEL -> ["- edit a.py (3 chars, ok)\u0085- write b.md (5 chars, ok)"]',
+      'LS -> ["- edit a.py (3 chars, ok)\u2028- write b.md (5 chars, ok)"]',
+      'PS -> ["- edit a.py (3 chars, ok)\u2029- write b.md (5 chars, ok)"]',
     ]);
   });
 });
 
 describe("the sandbox prefix template of the administrator", () => {
   it("conversions !r and !s of each account name", async () => {
+    // F3.3: `!r` quotes the name as written; Python's repr also escaped quotes, backslashes and control characters (account names are [A-Za-z0-9_-]).
     vi.spyOn(CTX, "override").mockImplementation((chemin: string, defaut = "") =>
       chemin === "context.sandbox_prefix" ? "[{username!r}|{root!s}|{username}]" : defaut,
     );
@@ -449,89 +458,62 @@ describe("the sandbox prefix template of the administrator", () => {
     for (const n of names) rows.push(`${dump(n)} -> ${dump(await buildRuntimeSandboxContext(n))}`);
     expect(rows).toStrictEqual([
       '"alice" -> "[\'alice\'|alice|alice]"',
-      '"o\'brien" -> "[\\"o\'brien\\"|o\'brien|o\'brien]"',
+      "\"o'brien\" -> \"['o'brien'|o'brien|o'brien]\"",
       '"say \\"hi\\"" -> "[\'say \\"hi\\"\'|say \\"hi\\"|say \\"hi\\"]"',
-      '"both\'\\"" -> "[\'both\\\\\'\\"\'|both\'\\"|both\'\\"]"',
-      '"a\\\\b" -> "[\'a\\\\\\\\b\'|a\\\\b|a\\\\b]"',
+      '"both\'\\"" -> "[\'both\'\\"\'|both\'\\"|both\'\\"]"',
+      '"a\\\\b" -> "[\'a\\\\b\'|a\\\\b|a\\\\b]"',
       '"é" -> "[\'é\'|é|é]"',
-      '"tab\\tx" -> "[\'tab\\\\tx\'|tab\\tx|tab\\tx]"',
-      '"nl\\nx" -> "[\'nl\\\\nx\'|nl\\nx|nl\\nx]"',
-      '"\u0085" -> "[\'\\\\x85\'|\u0085|\u0085]"',
-      '"\u200b" -> "[\'\\\\u200b\'|\u200b|\u200b]"',
+      '"tab\\tx" -> "[\'tab\\tx\'|tab\\tx|tab\\tx]"',
+      '"nl\\nx" -> "[\'nl\\nx\'|nl\\nx|nl\\nx]"',
+      '"\u0085" -> "[\'\u0085\'|\u0085|\u0085]"',
+      '"\u200b" -> "[\'\u200b\'|\u200b|\u200b]"',
       '"😀" -> "[\'😀\'|😀|😀]"',
     ]);
   });
 });
 
 describe("the active tools manifest", () => {
-  it("names that are not text, padded or empty", () => {
-    const text = buildActiveToolsManifest([
-      " read_file ",
-      5,
-      true,
-      null,
-      1.5,
-      ["x"],
-      { k: 1 },
-      "",
-      "rag_search",
-    ]);
+  it("names padded or empty", () => {
+    // F3.3: the names come from the tool catalogue, always text; the rows of names that were not text (spelled by Python's str()) are gone.
+    const text = buildActiveToolsManifest([" read_file ", "5", "", "rag_search", "read_file"]);
     expect(text.split("\n")).toStrictEqual([
       "# Active tools (this session)",
       "",
       "The tools callable this session are EXACTLY the ones below — a tool absent from this list does not exist right now (do not assume or invent one, and do not conclude a capability is missing without checking here first).",
       "",
-      "- other: 1.5, 5, None, True, ['x'], rag_search, read_file, {'k': 1}",
+      "- other: 5, rag_search, read_file",
     ]);
   });
 });
 
 describe("compaction thresholds written by the account", () => {
   it("each form, percentage, tokens and rounds", () => {
-    const values: [string, unknown][] = [
-      ...FORMS,
-      ['" 50 "', " 50 "],
-      ['"+50"', "+50"],
-      ['"5_0"', "5_0"],
-      ['"50.5"', "50.5"],
-      ["Arabic-Indic 50", "٥٠"],
+    // F3.3: the settings contract lets only a number through; text, booleans, lists and objects (read by Python's int()) are gone. NaN and Infinity are refused by the contract too.
+    const values: [string, number][] = [
+      ["0", 0],
+      ["3", 3],
+      ["1.5", 1.5],
       ["50.7", 50.7],
       ["-1", -1],
+      ["-0.5", -0.5],
       ["1e20", 1e20],
       ["NaN", Number.NaN],
       ["Infinity", Infinity],
-      ['"1e3"', "1e3"],
     ];
     const rows = values.map(
       ([l, v]) =>
         `${l} -> pct=${outcome(() => clampThresholdPct(v))} tokens=${outcome(() => clampThresholdTokens(v))} rounds=${outcome(() => clampMaxRounds(v))}`,
     );
     expect(rows).toStrictEqual([
-      "absent -> pct=0 tokens=0 rounds=0",
-      "null -> pct=0 tokens=0 rounds=0",
-      "true -> pct=30 tokens=2048 rounds=1",
-      "false -> pct=0 tokens=0 rounds=0",
       "0 -> pct=0 tokens=0 rounds=0",
       "3 -> pct=30 tokens=2048 rounds=3",
       "1.5 -> pct=30 tokens=2048 rounds=1",
-      '"4" -> pct=30 tokens=2048 rounds=4',
-      '"" -> pct=0 tokens=0 rounds=0',
-      '"x" -> pct=0 tokens=0 rounds=0',
-      "[] -> pct=0 tokens=0 rounds=0",
-      '["a"] -> pct=0 tokens=0 rounds=0',
-      "{} -> pct=0 tokens=0 rounds=0",
-      '{"k":1} -> pct=0 tokens=0 rounds=0',
-      '" 50 " -> pct=50 tokens=2048 rounds=50',
-      '"+50" -> pct=50 tokens=2048 rounds=50',
-      '"5_0" -> pct=50 tokens=2048 rounds=50',
-      '"50.5" -> pct=0 tokens=0 rounds=0',
-      "Arabic-Indic 50 -> pct=50 tokens=2048 rounds=50",
       "50.7 -> pct=50 tokens=2048 rounds=50",
       "-1 -> pct=0 tokens=0 rounds=-1",
+      "-0.5 -> pct=0 tokens=0 rounds=0",
       "1e20 -> pct=100 tokens=4000000 rounds=200",
-      "NaN -> pct=0 tokens=0 rounds=0",
-      "Infinity -> pct=OverflowError: cannot convert float infinity to integer tokens=OverflowError: cannot convert float infinity to integer rounds=OverflowError: cannot convert float infinity to integer",
-      '"1e3" -> pct=0 tokens=0 rounds=0',
+      "NaN -> pct=null tokens=null rounds=null",
+      "Infinity -> pct=100 tokens=4000000 rounds=200",
     ]);
   });
 });

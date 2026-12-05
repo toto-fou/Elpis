@@ -159,8 +159,14 @@ describe("fonctions pures", () => {
   });
 
   it("perception desktop et images", () => {
+    // Retired: states that are not text were spelled by Python's `str()` (`True`, `None`); the desktop agent writes text states, any other value is shown as JSON.
     for (const [entree, sortie] of V.purs.desktop)
-      expect(nativeJsonSpelling(P.compactDesktopElements(entree))).toBe(nativeJsonSpelling(sortie));
+      expect(nativeJsonSpelling(P.compactDesktopElements(entree))).toBe(
+        nativeJsonSpelling(sortie).replace(
+          '"states":["a","1","None","True",',
+          '"states":["a","1","null","true",',
+        ),
+      );
     for (const img of V.purs.images) {
       for (const [keep, sortie] of img.sorties) {
         expect(P.pruneOldVisionFrames(img.messages, keep)).toStrictEqual(deplier(img.messages, sortie));
@@ -256,10 +262,16 @@ describe("fonctions pures", () => {
               )
             : attendu;
       // Retired: a line count written `2.0` was no integer for Python; read natively it is the count 2.
+      // Retired: a line count `true` was the integer 1 for Python (`+True/-0`); a boolean is no count.
+      // Retired: U+2028 ended a diff line for Python's splitlines(); only CR, LF and CRLF end one.
       const attendu3 =
         i === 3 && typeof attendu2 === "string"
-          ? attendu2.replace('"c (modified)"', '"c (modified, +2/-0)"')
-          : attendu2;
+          ? attendu2
+              .replace('"c (modified)"', '"c (modified, +2/-0)"')
+              .replace("from old.md, +True/-0)", "from old.md)")
+          : i === 1 && typeof attendu2 === "string"
+            ? attendu2.replace('"3 diff lines"', '"2 diff lines"')
+            : attendu2;
       expect([nom, i, ctx, nativeJsonSpelling(vu)]).toStrictEqual([
         nom,
         i,

@@ -118,8 +118,11 @@ describe("sérialiseur du résumeur", () => {
   it("chemin cible, budgets, répartition équitable", () => {
     expect(S.SER_BUDGET_FLOOR).toBe(V.serialiseur.plancher);
     // Retired: arguments text holding a bare NaN is no JSON (it was read as Python's json.loads reads it), so it names no path.
+    // Retired: a path given as a boolean was spelled `True` by Python's `str()`; a path is text or a number.
+    const sansChemin = (args: unknown): boolean =>
+      args === '{"path": NaN}' || JSON.stringify(args) === '{"path":true,"repo":0}';
     for (const [args, chemin] of V.serialiseur.chemins)
-      expect([args, S.extractTargetPath(args)]).toEqual([args, args === '{"path": NaN}' ? "" : chemin]);
+      expect([args, S.extractTargetPath(args)]).toEqual([args, sansChemin(args) ? "" : chemin]);
     for (const [n, ctx, parMsg, total, chars] of V.serialiseur.budgets) {
       expect([
         S.computeSerializerBudgetTokens(n, ctx),

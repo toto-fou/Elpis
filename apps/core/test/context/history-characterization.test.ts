@@ -1120,7 +1120,8 @@ const EXPECTED_NUMBERS: Groups = [
   ],
   [["-5", "0"], "2400 ¦ 51 ¦ 3b5af1977b4261c5 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
   [["NaN"], "2400 ¦ 547 ¦ 3b5af1977b4261c5 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
-  [["Infinity"], "throw:OverflowError ¦ 1050 ¦ 12b596708df0bc19 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
+  // F3.3: the emission cap of an infinite size is the ceiling (native truncation, no Python OverflowError).
+  [["Infinity"], "25000 ¦ 1050 ¦ 12b596708df0bc19 ¦ 3b5af1977b4261c5 ¦ 12b596708df0bc19 ¦ []"],
 ];
 
 const EXPECTED_CALL_MEMBERS: Record<string, Groups> = {

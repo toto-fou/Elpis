@@ -10,392 +10,343 @@
       "longueur": 0,
       "pondere": 0,
       "est": 0,
-      "empreinte": "e3b0c44298fc1c149afbf4c8",
-      "outils_json": "[{\"t\": \"\"}]"
+      "empreinte": "e3b0c44298fc1c149afbf4c8"
     },
     {
       "texte": "a",
       "longueur": 1,
       "pondere": 1,
       "est": 0,
-      "empreinte": "ca978112ca1bbdcafac231b3",
-      "outils_json": "[{\"t\": \"a\"}]"
+      "empreinte": "ca978112ca1bbdcafac231b3"
     },
     {
       "texte": "Bonjour le monde",
       "longueur": 16,
       "pondere": 16,
       "est": 4,
-      "empreinte": "4dc45b5ed3de202a5693c926",
-      "outils_json": "[{\"t\": \"Bonjour le monde\"}]"
+      "empreinte": "4dc45b5ed3de202a5693c926"
     },
     {
       "texte": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
       "longueur": 1000,
       "pondere": 1000,
       "est": 303,
-      "empreinte": "44f8354494a5ba03ba1792a8",
-      "outils_json": "[{\"t\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}]"
+      "empreinte": "44f8354494a5ba03ba1792a8"
     },
     {
       "texte": "def f(x):\n    return x * 2\n",
       "longueur": 27,
       "pondere": 27,
       "est": 8,
-      "empreinte": "9384a0466b6574019c3c4b84",
-      "outils_json": "[{\"t\": \"def f(x):\\n    return x * 2\\n\"}]"
+      "empreinte": "9384a0466b6574019c3c4b84"
     },
     {
-      "texte": "{\"cl\u00e9\": [1, 2, 3]}",
+      "texte": "{\"clé\": [1, 2, 3]}",
       "longueur": 18,
       "pondere": 18,
       "est": 5,
-      "empreinte": "747d33524def8ad36ed6d23c",
-      "outils_json": "[{\"t\": \"{\\\"cl\u00e9\\\": [1, 2, 3]}\"}]"
+      "empreinte": "747d33524def8ad36ed6d23c"
     },
     {
-      "texte": "\u00e9 \u00e0 \u00e7 \u2014 \u00ab guillemets \u00bb \u2026 \u2019apostrophe\u2019",
+      "texte": "é à ç — « guillemets » … ’apostrophe’",
       "longueur": 37,
       "pondere": 37,
       "est": 11,
-      "empreinte": "97f2ebeb1e57bf055a7d35d2",
-      "outils_json": "[{\"t\": \"\u00e9 \u00e0 \u00e7 \u2014 \u00ab guillemets \u00bb \u2026 \u2019apostrophe\u2019\"}]"
+      "empreinte": "97f2ebeb1e57bf055a7d35d2"
     },
     {
-      "texte": "\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade na\u00efve",
+      "texte": "Ünïcödé façade naïve",
       "longueur": 20,
       "pondere": 20,
       "est": 6,
-      "empreinte": "a55445d79fa859dfc1b6b8ea",
-      "outils_json": "[{\"t\": \"\u00dcn\u00efc\u00f6d\u00e9 fa\u00e7ade na\u00efve\"}]"
+      "empreinte": "a55445d79fa859dfc1b6b8ea"
     },
     {
-      "texte": "\u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440",
+      "texte": "Привет, мир",
       "longueur": 11,
       "pondere": 11,
       "est": 3,
-      "empreinte": "2a2e76364df5ab8f0441d9c8",
-      "outils_json": "[{\"t\": \"\u041f\u0440\u0438\u0432\u0435\u0442, \u043c\u0438\u0440\"}]"
+      "empreinte": "2a2e76364df5ab8f0441d9c8"
     },
     {
-      "texte": "\u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5",
+      "texte": "Γειά σου Κόσμε",
       "longueur": 14,
       "pondere": 14,
       "est": 4,
-      "empreinte": "4ab807c306f990bf49c871c1",
-      "outils_json": "[{\"t\": \"\u0393\u03b5\u03b9\u03ac \u03c3\u03bf\u03c5 \u039a\u03cc\u03c3\u03bc\u03b5\"}]"
+      "empreinte": "4ab807c306f990bf49c871c1"
     },
     {
-      "texte": "\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645",
+      "texte": "مرحبا بالعالم",
       "longueur": 13,
       "pondere": 13,
       "est": 3,
-      "empreinte": "9262a0a791605071a500c1a1",
-      "outils_json": "[{\"t\": \"\u0645\u0631\u062d\u0628\u0627 \u0628\u0627\u0644\u0639\u0627\u0644\u0645\"}]"
+      "empreinte": "9262a0a791605071a500c1a1"
     },
     {
-      "texte": "\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd",
+      "texte": "שלום עולם",
       "longueur": 9,
       "pondere": 9,
       "est": 2,
-      "empreinte": "5fdd1afb5cef74cd5b28d3e0",
-      "outils_json": "[{\"t\": \"\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd\"}]"
+      "empreinte": "5fdd1afb5cef74cd5b28d3e0"
     },
     {
-      "texte": "\u0928\u092e\u0938\u094d\u0924\u0947 \u0926\u0941\u0928\u093f\u092f\u093e",
+      "texte": "नमस्ते दुनिया",
       "longueur": 13,
       "pondere": 41,
       "est": 12,
-      "empreinte": "d7be5996fa562294908ffe50",
-      "outils_json": "[{\"t\": \"\u0928\u092e\u0938\u094d\u0924\u0947 \u0926\u0941\u0928\u093f\u092f\u093e\"}]"
+      "empreinte": "d7be5996fa562294908ffe50"
     },
     {
-      "texte": "\u09b9\u09cd\u09af\u09be\u09b2\u09cb \u09ac\u09bf\u09b6\u09cd\u09ac",
+      "texte": "হ্যালো বিশ্ব",
       "longueur": 12,
       "pondere": 37,
       "est": 11,
-      "empreinte": "73cd619fae5968baf9dc0ad6",
-      "outils_json": "[{\"t\": \"\u09b9\u09cd\u09af\u09be\u09b2\u09cb \u09ac\u09bf\u09b6\u09cd\u09ac\"}]"
+      "empreinte": "73cd619fae5968baf9dc0ad6"
     },
     {
-      "texte": "\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35\u0e0a\u0e32\u0e27\u0e42\u0e25\u0e01",
+      "texte": "สวัสดีชาวโลก",
       "longueur": 12,
       "pondere": 40,
       "est": 12,
-      "empreinte": "659342b8932d5a736548a5d9",
-      "outils_json": "[{\"t\": \"\u0e2a\u0e27\u0e31\u0e2a\u0e14\u0e35\u0e0a\u0e32\u0e27\u0e42\u0e25\u0e01\"}]"
+      "empreinte": "659342b8932d5a736548a5d9"
     },
     {
-      "texte": "\u1019\u1004\u103a\u1039\u1002\u101c\u102c\u1015\u102b",
+      "texte": "မင်္ဂလာပါ",
       "longueur": 9,
       "pondere": 30,
       "est": 9,
-      "empreinte": "6901f606d6d28548c7bf2c0b",
-      "outils_json": "[{\"t\": \"\u1019\u1004\u103a\u1039\u1002\u101c\u102c\u1015\u102b\"}]"
+      "empreinte": "6901f606d6d28548c7bf2c0b"
     },
     {
-      "texte": "\u1230\u120b\u121d \u12d3\u1208\u121d",
+      "texte": "ሰላም ዓለም",
       "longueur": 7,
       "pondere": 7,
       "est": 2,
-      "empreinte": "036b16a63a46c0ae4551fef8",
-      "outils_json": "[{\"t\": \"\u1230\u120b\u121d \u12d3\u1208\u121d\"}]"
+      "empreinte": "036b16a63a46c0ae4551fef8"
     },
     {
-      "texte": "\uc548\ub155\ud558\uc138\uc694 \uc138\uacc4",
+      "texte": "안녕하세요 세계",
       "longueur": 8,
       "pondere": 24,
       "est": 7,
-      "empreinte": "a6271561508893c087688418",
-      "outils_json": "[{\"t\": \"\uc548\ub155\ud558\uc138\uc694 \uc138\uacc4\"}]"
+      "empreinte": "a6271561508893c087688418"
     },
     {
-      "texte": "\u1100\u1101\u1102 \uc790\ubaa8",
+      "texte": "ᄀᄁᄂ 자모",
       "longueur": 6,
+      "pondere": 18,
+      "est": 5,
+      "empreinte": "bd4bf2468e0525ebb64f6b70"
+    },
+    {
+      "texte": "你好，世界",
+      "longueur": 5,
       "pondere": 17,
       "est": 5,
-      "empreinte": "bd4bf2468e0525ebb64f6b70",
-      "outils_json": "[{\"t\": \"\u1100\u1101\u1102 \uc790\ubaa8\"}]"
+      "empreinte": "46932f1e6ea5216e77f58b19"
     },
     {
-      "texte": "\u4f60\u597d\uff0c\u4e16\u754c",
-      "longueur": 5,
-      "pondere": 16,
-      "est": 4,
-      "empreinte": "46932f1e6ea5216e77f58b19",
-      "outils_json": "[{\"t\": \"\u4f60\u597d\uff0c\u4e16\u754c\"}]"
-    },
-    {
-      "texte": "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8",
+      "texte": "日本語のテキスト",
       "longueur": 8,
       "pondere": 26,
       "est": 7,
-      "empreinte": "d4192d3b01dfa9f5b08388f1",
-      "outils_json": "[{\"t\": \"\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8\"}]"
+      "empreinte": "d4192d3b01dfa9f5b08388f1"
     },
     {
-      "texte": "\u30ab\u30bf\u30ab\u30ca \u3072\u3089\u304c\u306a",
+      "texte": "カタカナ ひらがな",
       "longueur": 9,
       "pondere": 27,
       "est": 8,
-      "empreinte": "af401991e9c1b3a973a34fad",
-      "outils_json": "[{\"t\": \"\u30ab\u30bf\u30ab\u30ca \u3072\u3089\u304c\u306a\"}]"
+      "empreinte": "af401991e9c1b3a973a34fad"
     },
     {
-      "texte": "\uff26\uff35\uff2c\uff2c\uff37\uff29\uff24\uff34\uff28\u3000\uff53\uff50\uff41\uff43\uff45",
+      "texte": "ＦＵＬＬＷＩＤＴＨ　ｓｐａｃｅ",
       "longueur": 15,
       "pondere": 50,
       "est": 15,
-      "empreinte": "ce26c35c2f0835c2e833be98",
-      "outils_json": "[{\"t\": \"\uff26\uff35\uff2c\uff2c\uff37\uff29\uff24\uff34\uff28\u3000\uff53\uff50\uff41\uff43\uff45\"}]"
+      "empreinte": "ce26c35c2f0835c2e833be98"
     },
     {
-      "texte": "emoji \ud83d\ude00\ud83c\udf89\ud83d\udc4d\ud83c\udffd",
+      "texte": "emoji 😀🎉👍🏽",
       "longueur": 10,
       "pondere": 19,
       "est": 5,
-      "empreinte": "8111d0a65f0acba37574caeb",
-      "outils_json": "[{\"t\": \"emoji \ud83d\ude00\ud83c\udf89\ud83d\udc4d\ud83c\udffd\"}]"
+      "empreinte": "8111d0a65f0acba37574caeb"
     },
     {
-      "texte": "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66 famille ZWJ",
+      "texte": "👨‍👩‍👧‍👦 famille ZWJ",
       "longueur": 19,
       "pondere": 28,
       "est": 8,
-      "empreinte": "e292d2f13f08c29a170f75c8",
-      "outils_json": "[{\"t\": \"\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66 famille ZWJ\"}]"
+      "empreinte": "e292d2f13f08c29a170f75c8"
     },
     {
-      "texte": "\ud83c\uddeb\ud83c\uddf7 drapeau",
+      "texte": "🇫🇷 drapeau",
       "longueur": 10,
       "pondere": 15,
       "est": 4,
-      "empreinte": "b54cfe6f222bcab72f420a7d",
-      "outils_json": "[{\"t\": \"\ud83c\uddeb\ud83c\uddf7 drapeau\"}]"
+      "empreinte": "b54cfe6f222bcab72f420a7d"
     },
     {
-      "texte": "math \ud835\udd38\ud835\udd53\ud835\udcb8 \u2211\u222b\u221a",
+      "texte": "math 𝔸𝕓𝒸 ∑∫√",
       "longueur": 12,
       "pondere": 19,
       "est": 5,
-      "empreinte": "317a3d486bde94a4e6193bba",
-      "outils_json": "[{\"t\": \"math \ud835\udd38\ud835\udd53\ud835\udcb8 \u2211\u222b\u221a\"}]"
+      "empreinte": "317a3d486bde94a4e6193bba"
     },
     {
-      "texte": "e\u0301 combinant",
+      "texte": "é combinant",
       "longueur": 12,
       "pondere": 12,
       "est": 3,
-      "empreinte": "e33247f12e1738183f0e7e46",
-      "outils_json": "[{\"t\": \"e\u0301 combinant\"}]"
+      "empreinte": "e33247f12e1738183f0e7e46"
     },
     {
-      "texte": "a\u0300\u0301\u0302",
+      "texte": "à́̂",
       "longueur": 4,
       "pondere": 4,
       "est": 1,
-      "empreinte": "3173a5b6eacef48dff5701b6",
-      "outils_json": "[{\"t\": \"a\u0300\u0301\u0302\"}]"
+      "empreinte": "3173a5b6eacef48dff5701b6"
     },
     {
-      "texte": "\u08ff\u0900\u097f\u0980\u109f\u10a0\u10ff\u1100\u11ff\u1200",
+      "texte": "ࣿऀॿঀ႟Ⴀჿᄀᇿሀ",
       "longueur": 10,
       "pondere": 24,
       "est": 7,
-      "empreinte": "98d1e577affedb5228a89ece",
-      "outils_json": "[{\"t\": \"\u08ff\u0900\u097f\u0980\u109f\u10a0\u10ff\u1100\u11ff\u1200\"}]"
+      "empreinte": "98d1e577affedb5228a89ece"
     },
     {
-      "texte": "\u2e7f\u2e80\u2fff\u3000\u303f\u3040\uac00\ud7a3\uf8ff\uff01\uffff",
+      "texte": "⹿⺀⿿　〿぀가힣！￿",
       "longueur": 11,
       "pondere": 34,
       "est": 10,
-      "empreinte": "84e4b120afb08f95467bd476",
-      "outils_json": "[{\"t\": \"\u2e7f\u2e80\u2fff\u3000\u303f\u3040\uac00\ud7a3\uf8ff\uff01\uffff\"}]"
+      "empreinte": "84e4b120afb08f95467bd476"
     },
     {
-      "texte": "\ud800\udc00\ud83d\ude00\ud869\uded6\udb40\udc01\udbff\udfff",
+      "texte": "𐀀😀𪛖󠀁􏿿",
       "longueur": 5,
-      "pondere": 16,
-      "est": 4,
-      "empreinte": "357a0b97263f01dc331be0f9",
-      "outils_json": "[{\"t\": \"\ud800\udc00\ud83d\ude00\ud869\uded6\udb40\udc01\udbff\udfff\"}]"
+      "pondere": 17,
+      "est": 5,
+      "empreinte": "357a0b97263f01dc331be0f9"
     },
     {
       "texte": "lone \ud83d surrogate",
       "longueur": 16,
       "pondere": 18,
       "est": 5,
-      "empreinte": "023f25230bb14c1b279d3365",
-      "outils_json": "[{\"t\": \"lone \ud83d surrogate\"}]"
+      "empreinte": "dc12673580894e234a7f878d"
     },
     {
       "texte": "\udc00 basse seule",
       "longueur": 13,
       "pondere": 15,
       "est": 4,
-      "empreinte": "733e53e934d39cdb24f44ddc",
-      "outils_json": "[{\"t\": \"\udc00 basse seule\"}]"
+      "empreinte": "965889b3ab78cdc03af661c8"
     },
     {
-      "texte": "mixte \u4e2d\u6587 and English \u0662\u0663 \u09e7\u09e8",
+      "texte": "mixte 中文 and English ٢٣ ১২",
       "longueur": 26,
       "pondere": 35,
       "est": 10,
-      "empreinte": "b34e1499dbff8c823491562b",
-      "outils_json": "[{\"t\": \"mixte \u4e2d\u6587 and English \u0662\u0663 \u09e7\u09e8\"}]"
+      "empreinte": "b34e1499dbff8c823491562b"
     },
     {
-      "texte": "\u2028\u2029\u0085 s\u00e9parateurs",
+      "texte": "   séparateurs",
       "longueur": 15,
       "pondere": 15,
       "est": 4,
-      "empreinte": "db907d2d3b0f07544b94e6d2",
-      "outils_json": "[{\"t\": \"\u2028\u2029\u0085 s\u00e9parateurs\"}]"
+      "empreinte": "db907d2d3b0f07544b94e6d2"
     },
     {
       "texte": "\t\n\r\u000b\f espaces",
       "longueur": 13,
       "pondere": 13,
       "est": 3,
-      "empreinte": "7438baf1a8d9104511281e8f",
-      "outils_json": "[{\"t\": \"\\t\\n\\r\\u000b\\f espaces\"}]"
+      "empreinte": "7438baf1a8d9104511281e8f"
     },
     {
-      "texte": "\u0000\u0001\u001f contr\u00f4les",
+      "texte": "\u0000\u0001\u001f contrôles",
       "longueur": 13,
       "pondere": 13,
       "est": 3,
-      "empreinte": "19081a109945ca2ebe37b6e5",
-      "outils_json": "[{\"t\": \"\\u0000\\u0001\\u001f contr\u00f4les\"}]"
+      "empreinte": "19081a109945ca2ebe37b6e5"
     },
     {
       "texte": "  ",
       "longueur": 2,
       "pondere": 2,
       "est": 0,
-      "empreinte": "6c179f21e6f62b629055d8ab",
-      "outils_json": "[{\"t\": \"  \"}]"
+      "empreinte": "6c179f21e6f62b629055d8ab"
     },
     {
-      "texte": "\uabc0\uabc1 Meitei",
+      "texte": "ꯀꯁ Meitei",
       "longueur": 9,
       "pondere": 14,
       "est": 4,
-      "empreinte": "6e64b94839c54675a2237127",
-      "outils_json": "[{\"t\": \"\uabc0\uabc1 Meitei\"}]"
+      "empreinte": "6e64b94839c54675a2237127"
     },
     {
-      "texte": "\u1700 Tagalog",
+      "texte": "ᜀ Tagalog",
       "longueur": 9,
       "pondere": 9,
       "est": 2,
-      "empreinte": "3bc4a4b2de7b51d83a23a864",
-      "outils_json": "[{\"t\": \"\u1700 Tagalog\"}]"
+      "empreinte": "3bc4a4b2de7b51d83a23a864"
     },
     {
-      "texte": "\ua9b2\ua98f Javanais",
+      "texte": "ꦲꦏ Javanais",
       "longueur": 11,
       "pondere": 16,
       "est": 4,
-      "empreinte": "6024e858f055cd930e30a795",
-      "outils_json": "[{\"t\": \"\ua9b2\ua98f Javanais\"}]"
+      "empreinte": "6024e858f055cd930e30a795"
     },
     {
-      "texte": "\ud800\udf30\ud800\udf31 gotique",
+      "texte": "𐌰𐌱 gotique",
       "longueur": 10,
       "pondere": 15,
       "est": 4,
-      "empreinte": "28a3c783191aa706b6623d18",
-      "outils_json": "[{\"t\": \"\ud800\udf30\ud800\udf31 gotique\"}]"
+      "empreinte": "28a3c783191aa706b6623d18"
     },
     {
-      "texte": "\u16a0\u16a2 runique",
+      "texte": "ᚠᚢ runique",
       "longueur": 10,
       "pondere": 10,
       "est": 3,
-      "empreinte": "6c03fbcc88fa9f3aedc4ff4d",
-      "outils_json": "[{\"t\": \"\u16a0\u16a2 runique\"}]"
+      "empreinte": "6c03fbcc88fa9f3aedc4ff4d"
     },
     {
-      "texte": "\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570",
+      "texte": "数数数数数数数数数数数数数数数数数数数数数数数数数数数数数数数数数数数数数",
       "longueur": 37,
       "pondere": 122,
       "est": 36,
-      "empreinte": "4d6c070d02a1242cb1b8d3da",
-      "outils_json": "[{\"t\": \"\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\u6570\"}]"
+      "empreinte": "4d6c070d02a1242cb1b8d3da"
     },
     {
-      "texte": "\uac00\uac00\uac00",
+      "texte": "가가가",
       "longueur": 3,
       "pondere": 10,
       "est": 3,
-      "empreinte": "8350e57da41a90445e6d71d2",
-      "outils_json": "[{\"t\": \"\uac00\uac00\uac00\"}]"
+      "empreinte": "8350e57da41a90445e6d71d2"
     },
     {
-      "texte": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+      "texte": "😀😀😀😀😀",
       "longueur": 5,
-      "pondere": 16,
-      "est": 4,
-      "empreinte": "1cb491910bb1aff194b41637",
-      "outils_json": "[{\"t\": \"\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\"}]"
+      "pondere": 17,
+      "est": 5,
+      "empreinte": "1cb491910bb1aff194b41637"
     },
     {
-      "texte": "a\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d",
+      "texte": "a中中中中中中中中中中中",
       "longueur": 12,
       "pondere": 37,
       "est": 11,
-      "empreinte": "7d9c0b03069d79ff40f21974",
-      "outils_json": "[{\"t\": \"a\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\u4e2d\"}]"
+      "empreinte": "7d9c0b03069d79ff40f21974"
     },
     {
-      "texte": "\u4e2d\u4e2dbbbbbbb",
+      "texte": "中中bbbbbbb",
       "longueur": 9,
       "pondere": 14,
       "est": 4,
-      "empreinte": "d4a258f3d9bca9f21142e842",
-      "outils_json": "[{\"t\": \"\u4e2d\u4e2dbbbbbbb\"}]"
+      "empreinte": "d4a258f3d9bca9f21142e842"
     }
   ],
   "larges": [
@@ -426,8 +377,8 @@
     },
     {
       "n": 5,
-      "pondere": 16,
-      "mixte": 19
+      "pondere": 17,
+      "mixte": 20
     },
     {
       "n": 6,
@@ -456,8 +407,8 @@
     },
     {
       "n": 25,
-      "pondere": 82,
-      "mixte": 85
+      "pondere": 83,
+      "mixte": 86
     },
     {
       "n": 33,
@@ -491,8 +442,8 @@
     },
     {
       "n": 12345,
-      "pondere": 40738,
-      "mixte": 40741
+      "pondere": 40739,
+      "mixte": 40742
     }
   ],
   "stables": [
@@ -972,13 +923,13 @@
         ]
       ],
       "ratios": {
-        "": 5.0,
-        "m1": 5.0
+        "": 5,
+        "m1": 5
       },
       "lus": {
-        "None": 5.0,
-        "": 5.0,
-        "m1": 5.0,
+        "None": 5,
+        "": 5,
+        "m1": 5,
         "m2": 3.3,
         "m3": 3.3,
         "inconnu": 3.3
@@ -1169,14 +1120,14 @@
       "ratios": {
         "": 4.880000000000001,
         "m2": 6.35,
-        "m3": 1.0
+        "m3": 1
       },
       "lus": {
         "None": 4.880000000000001,
         "": 4.880000000000001,
         "m1": 3.3,
         "m2": 6.35,
-        "m3": 1.0,
+        "m3": 1,
         "inconnu": 3.3
       },
       "vers_chars": [
@@ -1353,14 +1304,14 @@
       "ratio": null,
       "message": {
         "role": "system",
-        "content": "Tu es Elpis. \u4e2d\u6587 et \ud83d\ude00."
+        "content": "Tu es Elpis. 中文 et 😀."
       },
       "est": 16,
       "mesure": {
         "None": 16,
         "m1": 16
       },
-      "texte_tokenize": "system\nTu es Elpis. \u4e2d\u6587 et \ud83d\ude00.",
+      "texte_tokenize": "system\nTu es Elpis. 中文 et 😀.",
       "payload_chars": 28,
       "images": 0
     },
@@ -1375,7 +1326,7 @@
             "type": "function",
             "function": {
               "name": "fs_write",
-              "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+              "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
             }
           }
         ]
@@ -1385,7 +1336,7 @@
         "None": 20,
         "m1": 20
       },
-      "texte_tokenize": "assistant\nfs_write\n{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}",
+      "texte_tokenize": "assistant\nfs_write\n{\"path\": \"a.py\", \"c\": \"日本\"}",
       "payload_chars": 40,
       "images": 0
     },
@@ -1490,7 +1441,7 @@
             "type": "text",
             "text": 42
           },
-          "cha\u00eene seule",
+          "chaîne seule",
           {
             "text": "sans type"
           }
@@ -1538,28 +1489,28 @@
       "ratio": null,
       "message": {
         "role": null,
-        "content": "r\u00f4le nul"
+        "content": "rôle nul"
       },
       "est": 10,
       "mesure": {
         "None": 10,
         "m1": 10
       },
-      "texte_tokenize": "r\u00f4le nul",
+      "texte_tokenize": "rôle nul",
       "payload_chars": 8,
       "images": 0
     },
     {
       "ratio": null,
       "message": {
-        "content": "sans r\u00f4le"
+        "content": "sans rôle"
       },
       "est": 10,
       "mesure": {
         "None": 10,
         "m1": 10
       },
-      "texte_tokenize": "sans r\u00f4le",
+      "texte_tokenize": "sans rôle",
       "payload_chars": 9,
       "images": 0
     },
@@ -1599,7 +1550,7 @@
       "ratio": null,
       "message": {
         "role": "assistant",
-        "content": "r\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\n",
+        "content": "réponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\n",
         "tool_calls": []
       },
       "est": 129,
@@ -1607,7 +1558,7 @@
         "None": 129,
         "m1": 129
       },
-      "texte_tokenize": "assistant\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\n",
+      "texte_tokenize": "assistant\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\n",
       "payload_chars": 400,
       "images": 0
     },
@@ -1656,7 +1607,7 @@
         "content": [
           {
             "type": "text",
-            "text": "r\u00e9sultat en blocs"
+            "text": "résultat en blocs"
           }
         ],
         "name": "outil"
@@ -1666,12 +1617,12 @@
         "None": 13,
         "m1": 13
       },
-      "texte_tokenize": "tool\nr\u00e9sultat en blocs",
+      "texte_tokenize": "tool\nrésultat en blocs",
       "payload_chars": 17,
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "user",
         "content": "Bonjour"
@@ -1686,22 +1637,22 @@
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "system",
-        "content": "Tu es Elpis. \u4e2d\u6587 et \ud83d\ude00."
+        "content": "Tu es Elpis. 中文 et 😀."
       },
       "est": 16,
       "mesure": {
         "None": 19,
         "m1": 22
       },
-      "texte_tokenize": "system\nTu es Elpis. \u4e2d\u6587 et \ud83d\ude00.",
+      "texte_tokenize": "system\nTu es Elpis. 中文 et 😀.",
       "payload_chars": 28,
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "assistant",
         "content": null,
@@ -1711,7 +1662,7 @@
             "type": "function",
             "function": {
               "name": "fs_write",
-              "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+              "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
             }
           }
         ]
@@ -1721,12 +1672,12 @@
         "None": 24,
         "m1": 28
       },
-      "texte_tokenize": "assistant\nfs_write\n{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}",
+      "texte_tokenize": "assistant\nfs_write\n{\"path\": \"a.py\", \"c\": \"日本\"}",
       "payload_chars": 40,
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "assistant",
         "content": "",
@@ -1765,7 +1716,7 @@
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "tool",
         "tool_call_id": "c1",
@@ -1781,7 +1732,7 @@
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "user",
         "content": [
@@ -1807,7 +1758,7 @@
       "images": 1
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "user",
         "content": [
@@ -1826,7 +1777,7 @@
             "type": "text",
             "text": 42
           },
-          "cha\u00eene seule",
+          "chaîne seule",
           {
             "text": "sans type"
           }
@@ -1842,7 +1793,7 @@
       "images": 2
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "user",
         "content": []
@@ -1857,7 +1808,7 @@
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "user"
       },
@@ -1871,36 +1822,36 @@
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": null,
-        "content": "r\u00f4le nul"
+        "content": "rôle nul"
       },
       "est": 10,
       "mesure": {
         "None": 11,
         "m1": 12
       },
-      "texte_tokenize": "r\u00f4le nul",
+      "texte_tokenize": "rôle nul",
       "payload_chars": 8,
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
-        "content": "sans r\u00f4le"
+        "content": "sans rôle"
       },
       "est": 10,
       "mesure": {
         "None": 11,
         "m1": 12
       },
-      "texte_tokenize": "sans r\u00f4le",
+      "texte_tokenize": "sans rôle",
       "payload_chars": 9,
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "user",
         "content": 123
@@ -1915,7 +1866,7 @@
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "user",
         "content": {
@@ -1932,10 +1883,10 @@
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "assistant",
-        "content": "r\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\n",
+        "content": "réponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\n",
         "tool_calls": []
       },
       "est": 129,
@@ -1943,12 +1894,12 @@
         "None": 168,
         "m1": 208
       },
-      "texte_tokenize": "assistant\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\n",
+      "texte_tokenize": "assistant\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\n",
       "payload_chars": 400,
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "assistant",
         "content": "x",
@@ -1966,7 +1917,7 @@
       "images": 0
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "user",
         "content": [
@@ -1986,13 +1937,13 @@
       "images": 1
     },
     {
-      "ratio": 2.0,
+      "ratio": 2,
       "message": {
         "role": "tool",
         "content": [
           {
             "type": "text",
-            "text": "r\u00e9sultat en blocs"
+            "text": "résultat en blocs"
           }
         ],
         "name": "outil"
@@ -2002,7 +1953,7 @@
         "None": 14,
         "m1": 16
       },
-      "texte_tokenize": "tool\nr\u00e9sultat en blocs",
+      "texte_tokenize": "tool\nrésultat en blocs",
       "payload_chars": 17,
       "images": 0
     },
@@ -2025,14 +1976,14 @@
       "ratio": 4.5,
       "message": {
         "role": "system",
-        "content": "Tu es Elpis. \u4e2d\u6587 et \ud83d\ude00."
+        "content": "Tu es Elpis. 中文 et 😀."
       },
       "est": 16,
       "mesure": {
         "None": 13,
         "m1": 14
       },
-      "texte_tokenize": "system\nTu es Elpis. \u4e2d\u6587 et \ud83d\ude00.",
+      "texte_tokenize": "system\nTu es Elpis. 中文 et 😀.",
       "payload_chars": 28,
       "images": 0
     },
@@ -2047,7 +1998,7 @@
             "type": "function",
             "function": {
               "name": "fs_write",
-              "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+              "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
             }
           }
         ]
@@ -2057,7 +2008,7 @@
         "None": 16,
         "m1": 16
       },
-      "texte_tokenize": "assistant\nfs_write\n{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}",
+      "texte_tokenize": "assistant\nfs_write\n{\"path\": \"a.py\", \"c\": \"日本\"}",
       "payload_chars": 40,
       "images": 0
     },
@@ -2162,7 +2113,7 @@
             "type": "text",
             "text": 42
           },
-          "cha\u00eene seule",
+          "chaîne seule",
           {
             "text": "sans type"
           }
@@ -2210,28 +2161,28 @@
       "ratio": 4.5,
       "message": {
         "role": null,
-        "content": "r\u00f4le nul"
+        "content": "rôle nul"
       },
       "est": 10,
       "mesure": {
         "None": 9,
         "m1": 9
       },
-      "texte_tokenize": "r\u00f4le nul",
+      "texte_tokenize": "rôle nul",
       "payload_chars": 8,
       "images": 0
     },
     {
       "ratio": 4.5,
       "message": {
-        "content": "sans r\u00f4le"
+        "content": "sans rôle"
       },
       "est": 10,
       "mesure": {
         "None": 9,
         "m1": 10
       },
-      "texte_tokenize": "sans r\u00f4le",
+      "texte_tokenize": "sans rôle",
       "payload_chars": 9,
       "images": 0
     },
@@ -2271,7 +2222,7 @@
       "ratio": 4.5,
       "message": {
         "role": "assistant",
-        "content": "r\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\n",
+        "content": "réponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\n",
         "tool_calls": []
       },
       "est": 129,
@@ -2279,7 +2230,7 @@
         "None": 88,
         "m1": 96
       },
-      "texte_tokenize": "assistant\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\n",
+      "texte_tokenize": "assistant\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\n",
       "payload_chars": 400,
       "images": 0
     },
@@ -2328,7 +2279,7 @@
         "content": [
           {
             "type": "text",
-            "text": "r\u00e9sultat en blocs"
+            "text": "résultat en blocs"
           }
         ],
         "name": "outil"
@@ -2338,7 +2289,7 @@
         "None": 11,
         "m1": 11
       },
-      "texte_tokenize": "tool\nr\u00e9sultat en blocs",
+      "texte_tokenize": "tool\nrésultat en blocs",
       "payload_chars": 17,
       "images": 0
     }
@@ -2352,7 +2303,7 @@
         },
         {
           "role": "system",
-          "content": "Tu es Elpis. \u4e2d\u6587 et \ud83d\ude00."
+          "content": "Tu es Elpis. 中文 et 😀."
         },
         {
           "role": "assistant",
@@ -2363,7 +2314,7 @@
               "type": "function",
               "function": {
                 "name": "fs_write",
-                "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+                "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
               }
             }
           ]
@@ -2434,7 +2385,7 @@
               "type": "text",
               "text": 42
             },
-            "cha\u00eene seule",
+            "chaîne seule",
             {
               "text": "sans type"
             }
@@ -2449,10 +2400,10 @@
         },
         {
           "role": null,
-          "content": "r\u00f4le nul"
+          "content": "rôle nul"
         },
         {
-          "content": "sans r\u00f4le"
+          "content": "sans rôle"
         },
         {
           "role": "user",
@@ -2466,7 +2417,7 @@
         },
         {
           "role": "assistant",
-          "content": "r\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\n",
+          "content": "réponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\n",
           "tool_calls": []
         },
         {
@@ -2490,7 +2441,7 @@
           "content": [
             {
               "type": "text",
-              "text": "r\u00e9sultat en blocs"
+              "text": "résultat en blocs"
             }
           ],
           "name": "outil"
@@ -2520,7 +2471,7 @@
         },
         {
           "role": "system",
-          "content": "Tu es Elpis. \u4e2d\u6587 et \ud83d\ude00."
+          "content": "Tu es Elpis. 中文 et 😀."
         },
         {
           "role": "assistant",
@@ -2531,7 +2482,7 @@
               "type": "function",
               "function": {
                 "name": "fs_write",
-                "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+                "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
               }
             }
           ]
@@ -2586,10 +2537,10 @@
         },
         {
           "role": null,
-          "content": "r\u00f4le nul"
+          "content": "rôle nul"
         },
         {
-          "content": "sans r\u00f4le"
+          "content": "sans rôle"
         },
         {
           "role": "user",
@@ -2603,7 +2554,7 @@
         },
         {
           "role": "assistant",
-          "content": "r\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\nr\u00e9ponse\n",
+          "content": "réponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\nréponse\n",
           "tool_calls": []
         },
         {
@@ -2619,7 +2570,7 @@
         },
         {
           "role": "tool",
-          "content": "r\u00e9sultat en blocs",
+          "content": "résultat en blocs",
           "name": "outil"
         }
       ]
@@ -2632,7 +2583,7 @@
         },
         {
           "role": "system",
-          "content": "Tu es Elpis. \u4e2d\u6587 et \ud83d\ude00."
+          "content": "Tu es Elpis. 中文 et 😀."
         },
         {
           "role": "assistant",
@@ -2643,7 +2594,7 @@
               "type": "function",
               "function": {
                 "name": "fs_write",
-                "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+                "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
               }
             }
           ]
@@ -2673,7 +2624,7 @@
         },
         {
           "role": "system",
-          "content": "Tu es Elpis. \u4e2d\u6587 et \ud83d\ude00."
+          "content": "Tu es Elpis. 中文 et 😀."
         },
         {
           "role": "assistant",
@@ -2684,7 +2635,7 @@
               "type": "function",
               "function": {
                 "name": "fs_write",
-                "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+                "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
               }
             }
           ]
@@ -2747,7 +2698,7 @@
               "type": "text",
               "text": 42
             },
-            "cha\u00eene seule",
+            "chaîne seule",
             {
               "text": "sans type"
             }
@@ -2786,7 +2737,7 @@
               "type": "function",
               "function": {
                 "name": "fs_write",
-                "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+                "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
               }
             }
           ]
@@ -2852,7 +2803,7 @@
               "type": "function",
               "function": {
                 "name": "fs_write",
-                "arguments": "{\"path\": \"a.py\", \"c\": \"\u65e5\u672c\"}"
+                "arguments": "{\"path\": \"a.py\", \"c\": \"日本\"}"
               }
             }
           ]

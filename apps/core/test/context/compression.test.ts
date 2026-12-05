@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/compression.test.ts — sérialiseur du résumeur, registre des fichiers et état de compression, rejoués sur les vecteurs Python. */
+/** apps/core/test/context/compression.test.ts — sérialiseur du résumeur, registre des fichiers et état de compression, rejoués sur les vecteurs enregistrés. */
+import { readFileSync } from "node:fs";
+
 import { surchargerConfig } from "@elpis/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -33,7 +34,6 @@ import {
   stripSummarySpan,
 } from "../../src/context/etat-compression";
 import { toolTraits } from "../../src/tools/traits";
-import { lireVecteurs } from "../vecteurs-moteur";
 
 interface Vecteurs {
   serialiseur: {
@@ -54,7 +54,7 @@ interface Vecteurs {
     extraits: [string, unknown, string | null, boolean, string][];
     listes: unknown[][];
     retraits: [unknown[], unknown, unknown[]][];
-    etats: [string, number, number | boolean, number | null, string, string, Dict][];
+    etats: [string, number, number, number | null, string, string, Dict][];
     conversations: unknown[][];
     tours: [number, number, number[], unknown[][]][];
     applications: {
@@ -68,56 +68,13 @@ interface Vecteurs {
   };
 }
 
-const V = lireVecteurs<Vecteurs>("contexte-compression");
-
-/** Retired: conversation 5 pairs the call id `true` with the result of id 1 (`True == 1` on identifiers). */
-const TRUE_EQUALS_ONE = 5;
-/** A META line in non-ASCII digits (read by `\d` and `int()`): its counts are unreadable, so the carrier gives no state. */
-const NON_ASCII_META = 2;
-/** Retired: a state whose covered-turn count is text (`"4"` read by `int()`); callers build the state with integers. */
-const textCount = (state: Dict | null): boolean => typeof state?.["covered_turns"] === "string";
-
-/** Object arguments (older histories) of a conversation: the recorded rows wrote them in their Python spelling, the summariser now reads JSON text. */
-function objectArguments(conversation: readonly Dict[]): [string, string, string][] {
-  const out: [string, string, string][] = [];
-  for (const m of conversation)
-    for (const tc of Array.isArray(m["tool_calls"]) ? m["tool_calls"] : []) {
-      const fn: unknown = estDict(tc) ? tc["function"] : undefined;
-      const args: unknown = estDict(fn) ? fn["arguments"] : undefined;
-      if (!estDict(args)) continue;
-      const entries = Object.entries(args);
-      if (!entries.every(([, v]) => typeof v === "string")) throw new Error("only text values are respelled");
-      const python = `{${entries.map(([k, v]) => `'${k}': '${String(v)}'`).join(", ")}}`;
-      out.push([String(args["path"]), python, JSON.stringify(args)]);
-    }
-  return out;
-}
-
-/** Retired: conversation 3 under a total budget, which is spread over a text whose object arguments are shorter in JSON, so the cut moves. */
-const SPREAD_OVER_OBJECT_ARGUMENTS = 3;
-
-/** A recorded output with each object argument respelled as JSON text, and its ledger size with it. */
-function respelled(text: string, conversation: readonly Dict[]): string {
-  let out = text;
-  for (const [path, python, json] of objectArguments(conversation)) {
-    out = out
-      .replaceAll(python, json)
-      .replaceAll(` ${path} (${python.length} chars`, ` ${path} (${json.length} chars`);
-  }
-  return out;
-}
+const V = JSON.parse(
+  readFileSync(new URL("../vecteurs/contexte-compression.json", import.meta.url), "utf-8"),
+) as Vecteurs;
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
-
-function deplier(entree: readonly unknown[], sortie: readonly unknown[]): unknown[] {
-  return sortie.map((x) =>
-    typeof x === "object" && x !== null && Object.keys(x).length === 1 && "$i" in x
-      ? entree[(x as { $i: number }).$i]
-      : x,
-  );
-}
 
 describe("résumé de compaction réinjecté", () => {
   it("marqueurs de tour du résumé et du registre neutralisés ; même entrée, mêmes octets, idempotent", () => {
@@ -134,19 +91,15 @@ describe("résumé de compaction réinjecté", () => {
 });
 
 describe("sérialiseur du résumeur", () => {
-  it("outils mutants (registre de catégories identique au Python)", () => {
+  it("outils mutants (registre de catégories)", () => {
     for (const [nom, mutant] of V.serialiseur.traits)
       expect([nom, toolTraits(nom).mutates]).toEqual([nom, mutant]);
   });
 
   it("chemin cible, budgets, répartition équitable", () => {
     expect(SER_BUDGET_FLOOR).toBe(V.serialiseur.plancher);
-    // Retired: arguments text holding a bare NaN is no JSON (it was read as Python's json.loads reads it), so it names no path.
-    // Retired: a path given as a boolean was spelled `True` by Python's `str()`; a path is text or a number.
-    const withoutPath = (args: unknown): boolean =>
-      args === '{"path": NaN}' || JSON.stringify(args) === '{"path":true,"repo":0}';
     for (const [args, chemin] of V.serialiseur.chemins)
-      expect([args, extractTargetPath(args)]).toEqual([args, withoutPath(args) ? "" : chemin]);
+      expect([args, extractTargetPath(args)]).toEqual([args, chemin]);
     for (const [n, ctx, parMsg, total, chars] of V.serialiseur.budgets) {
       expect([
         computeSerializerBudgetTokens(n, ctx),
@@ -158,13 +111,8 @@ describe("sérialiseur du résumeur", () => {
   });
 
   it("registre des fichiers touchés : extraction, rendu, lecture, cumul", () => {
-    for (const [k, attendu] of V.serialiseur.registres) {
-      if (k === TRUE_EQUALS_ONE) continue;
-      const conversation = V.serialiseur.conversations[k]!;
-      expect(extractArtifactLedger(conversation).map(renderEntry)).toEqual(
-        attendu.map((l) => respelled(l, conversation)),
-      );
-    }
+    for (const [k, attendu] of V.serialiseur.registres)
+      expect(extractArtifactLedger(V.serialiseur.conversations[k]!).map(renderEntry)).toEqual(attendu);
     const lignes = V.serialiseur.lignes;
     for (const [n, cap, rendu] of V.serialiseur.rendus)
       expect(renderArtifactLedger(lignes.slice(0, n), cap)).toBe(rendu);
@@ -201,14 +149,13 @@ describe("sérialiseur du résumeur", () => {
 
   it("sérialisation (plafond par message, plafond total)", () => {
     for (const [k, parMsg, total, attendu] of V.serialiseur.serialisations) {
-      if (k === TRUE_EQUALS_ONE || (k === SPREAD_OVER_OBJECT_ARGUMENTS && total !== null)) continue;
       const corps = V.serialiseur.conversations[k]!.filter((m) => m["role"] !== "system");
       const options = parMsg === null ? {} : { maxCharsPerMsg: parMsg, maxTotalChars: total };
       expect([k, parMsg, total, serializeForCompression(corps, options)]).toEqual([
         k,
         parMsg,
         total,
-        respelled(attendu, V.serialiseur.conversations[k]!),
+        attendu,
       ]);
     }
   });
@@ -227,9 +174,9 @@ describe("sérialiseur du résumeur : texte astral", () => {
 
 describe("état de compression", () => {
   it("extraction, porteur, retrait du bloc résumé", () => {
-    for (const [i, [contenu, etat, precedent, porteur, retire]] of V.etat.extraits.entries()) {
+    for (const [contenu, etat, precedent, porteur, retire] of V.etat.extraits) {
       const m = { role: "system", content: contenu };
-      expect(extractCompressionState([m])).toStrictEqual(i === NON_ASCII_META ? null : etat);
+      expect(extractCompressionState([m])).toStrictEqual(etat);
       expect(extractPreviousSummary([m])).toBe(precedent);
       expect(isSummaryCarrier(m)).toBe(porteur);
       expect(stripSummarySpan(contenu)).toBe(retire);
@@ -242,8 +189,6 @@ describe("état de compression", () => {
 
   it("message d'état (note de ré-injection surchargée)", () => {
     for (const [resume, rnd, couverts, tours, registre, note, attendu] of V.etat.etats) {
-      // Retired: a covered-turn count given as the boolean `true` (a boolean read as the count 1).
-      if (typeof couverts === "boolean") continue;
       vi.spyOn(CTX, "override").mockImplementation((chemin: string, defaut = "") =>
         chemin === "compression.reinjection_note" ? note : defaut,
       );
@@ -258,7 +203,7 @@ describe("état de compression", () => {
       expect(countTurns(c)).toBe(n);
       expect(leadingTurnGroups(c).map((g) => g.length)).toEqual(groupes);
       [0, 1, 3, 100].forEach((nb, i) => {
-        expect(dropLeadingTurns(c, nb)).toStrictEqual(deplier(c, retraits[i]!));
+        expect(dropLeadingTurns(c, nb)).toStrictEqual(retraits[i]);
       });
     }
   });
@@ -266,13 +211,12 @@ describe("état de compression", () => {
   it("ré-application de l'état persisté", () => {
     const porteur = { role: "system", content: V.etat.extraits[1]![0] };
     for (const a of V.etat.applications) {
-      if (textCount(a.etat)) continue;
       const c = V.etat.conversations[a.conversation]!;
       const entree = a.porteur ? [c[0], porteur, ...c.slice(1)] : c;
       const restaurer = surchargerConfig(a.reglage as Parameters<typeof surchargerConfig>[0]);
       try {
         const [msgs, sortie] = applyPersistedState(entree, a.etat);
-        expect(msgs).toStrictEqual(deplier(entree, a.messages));
+        expect(msgs).toStrictEqual(a.messages);
         expect(sortie ?? null).toStrictEqual(a.etat_sortie);
       } finally {
         restaurer();

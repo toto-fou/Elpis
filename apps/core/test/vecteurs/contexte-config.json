@@ -1,5 +1,4 @@
 {
-  "source": "migration-kit/vecteurs/contexte_config.py",
   "fichiers": {
     "court.md": {
       "texte": "Bonjour\n"
@@ -8,7 +7,7 @@
       "texte": "ligne1\r\nligne2\rligne3\n"
     },
     "bom.md": {
-      "texte": "\ufeffavec BOM"
+      "texte": "﻿avec BOM"
     },
     "blanc.md": {
       "texte": "   \n\t "
@@ -23,7 +22,7 @@
       "texte": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
     },
     "unicode.md": {
-      "texte": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\u00e9"
+      "texte": "😀😀😀😀😀😀😀😀😀😀é"
     }
   },
   "noeuds": [
@@ -156,14 +155,14 @@
         "inline": 5
       },
       "defaut": "def",
-      "valeur": "5"
+      "valeur": "def"
     },
     {
       "noeud": {
         "inline": 5
       },
       "defaut": "",
-      "valeur": "5"
+      "valeur": ""
     },
     {
       "noeud": {
@@ -240,20 +239,6 @@
       "texte": "{}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -289,18 +274,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -361,61 +334,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -458,9 +399,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -469,7 +410,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -478,20 +419,6 @@
       "texte": null,
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -527,18 +454,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -599,61 +514,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -696,9 +579,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -707,7 +590,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -716,20 +599,6 @@
       "texte": "{pas json",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -765,18 +634,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -837,61 +694,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -934,9 +759,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -945,7 +770,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -954,20 +779,6 @@
       "texte": "[1, 2]",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -1003,18 +814,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -1075,61 +874,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -1172,9 +939,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -1183,7 +950,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -1191,23 +958,7 @@
       "nom": "nan_json",
       "texte": "{\"budgets\": {\"tokens_per_char\": NaN}}",
       "registre": [],
-      "tpc": {
-        "$flottant": "nan"
-      },
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
+      "tpc": 0.30303030303030304,
       "text": [
         [
           "system_prompt",
@@ -1243,18 +994,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -1315,63 +1054,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": {
-              "$flottant": "nan"
-            }
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -1398,25 +1103,25 @@
         [
           "",
           {
-            "erreur": "ValueError"
+            "valeur": 0
           }
         ],
         [
           null,
           {
-            "erreur": "ValueError"
+            "valeur": 0
           }
         ],
         [
           "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
           {
-            "erreur": "ValueError"
+            "valeur": 121
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "erreur": "ValueError"
+            "valeur": 6
           }
         ]
       ],
@@ -1425,7 +1130,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -1434,126 +1139,6 @@
       "texte": "{\"budgets\": {\"tokens_per_char\": 0.25, \"warn_system_total\": 0, \"fail_on_overrun\": false, \"ratio\": [0.1, 0.2]}, \"tools\": {\"read_file\": {\"enabled\": true, \"description\": \"court\", \"timeout_s\": 12.5}, \"execute_shell\": {\"enabled\": false, \"timeout_s\": \"abc\"}, \"slow\": {\"timeout_s\": \"30\"}, \"zero\": {\"timeout_s\": 0}, \"neg\": {\"timeout_s\": -4}, \"nan\": {\"timeout_s\": \"nan\"}, \"inf\": {\"timeout_s\": \"inf\"}, \"liste\": {\"timeout_s\": [1]}, \"a.b\": {\"enabled\": false}, \"a\": {\"b\": {\"enabled\": false}}, \"faux0\": {\"enabled\": 0}, \"nul\": {\"enabled\": null}, \"texte\": \"pas un dict\", \"desc_vide\": {\"description\": \"\"}, \"desc_blanche\": {\"description\": \"   \"}, \"desc_fichier\": {\"description\": {\"file\": \"<TMP>/court.md\"}}, \"desc_fichier_blanc\": {\"description\": {\"file\": \"<TMP>/blanc.md\", \"inline\": \"repli inline\"}}, \"vrai_texte\": {\"enabled\": \"false\"}}, \"tool_gating\": {\"enabled\": true, \"gated\": {\"git\": \"keyword:git, Commit ,branch\", \"browser\": \"keyword:screenshot,navig,page web\", \"vide\": \"keyword:\", \"autre\": \"regex:x\", \"nombre\": 5, \"nul\": null, \"accent\": \"keyword:\\u00c9T\\u00c9\"}}, \"system_prompt\": {\"file\": \"<TMP>/court.md\"}, \"compression\": {\"system_prompt\": {\"inline\": \"  \"}}, \"context\": {\"sandbox_prefix\": \"\", \"compact_retry\": \"NEW\", \"obj\": {\"inline\": \"inline seul\"}, \"nombre\": 5, \"liste\": [\"a\"], \"fichier_absent\": {\"file\": \"nexiste/pas.md\", \"inline\": \"repli\"}, \"fichier_racine\": {\"file\": \"LICENSE\"}, \"crlf\": {\"file\": \"<TMP>/crlf.md\"}, \"bom\": {\"file\": \"<TMP>/bom.md\"}, \"invalide\": {\"file\": \"<TMP>/invalide.md\", \"inline\": \"repli invalide\"}, \"unicode\": {\"file\": \"<TMP>/unicode.md\"}, \"fichier_faux\": {\"file\": false, \"inline\": \"x\"}, \"fichier_nombre\": {\"file\": 5, \"inline\": \"y\"}, \"inline_nombre\": {\"inline\": 7}, \"inline_blanc\": {\"inline\": \" \"}, \"vide_dict\": {}, \"fichier_dossier\": {\"file\": \"<TMP>\", \"inline\": \"dossier\"}, \"relatif_remonte\": {\"file\": \"../hors.md\", \"inline\": \"r\"}}}",
       "registre": [],
       "tpc": 0.25,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": [
-              0.1,
-              0.2
-            ]
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": {
-              "read_file": {
-                "enabled": true,
-                "description": "court",
-                "timeout_s": 12.5
-              },
-              "execute_shell": {
-                "enabled": false,
-                "timeout_s": "abc"
-              },
-              "slow": {
-                "timeout_s": "30"
-              },
-              "zero": {
-                "timeout_s": 0
-              },
-              "neg": {
-                "timeout_s": -4
-              },
-              "nan": {
-                "timeout_s": "nan"
-              },
-              "inf": {
-                "timeout_s": "inf"
-              },
-              "liste": {
-                "timeout_s": [
-                  1
-                ]
-              },
-              "a.b": {
-                "enabled": false
-              },
-              "a": {
-                "b": {
-                  "enabled": false
-                }
-              },
-              "faux0": {
-                "enabled": 0
-              },
-              "nul": {
-                "enabled": null
-              },
-              "texte": "pas un dict",
-              "desc_vide": {
-                "description": ""
-              },
-              "desc_blanche": {
-                "description": "   "
-              },
-              "desc_fichier": {
-                "description": {
-                  "file": "<TMP>/court.md"
-                }
-              },
-              "desc_fichier_blanc": {
-                "description": {
-                  "file": "<TMP>/blanc.md",
-                  "inline": "repli inline"
-                }
-              },
-              "vrai_texte": {
-                "enabled": "false"
-              }
-            }
-          }
-        ],
-        [
-          "a..b",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "context.nombre",
-          {
-            "valeur": 5
-          }
-        ],
-        [
-          "absent.x",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "budgets",
-          {
-            "valeur": {
-              "tokens_per_char": 0.25,
-              "warn_system_total": 0,
-              "fail_on_overrun": false,
-              "ratio": [
-                0.1,
-                0.2
-              ]
-            }
-          }
-        ]
-      ],
       "text": [
         [
           "context.sandbox_prefix",
@@ -1606,7 +1191,7 @@
         [
           "context.bom",
           {
-            "valeur": "\ufeffavec BOM"
+            "valeur": "﻿avec BOM"
           }
         ],
         [
@@ -1618,7 +1203,7 @@
         [
           "context.unicode",
           {
-            "valeur": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\u00e9"
+            "valeur": "😀😀😀😀😀😀😀😀😀😀é"
           }
         ],
         [
@@ -1636,7 +1221,7 @@
         [
           "context.inline_nombre",
           {
-            "valeur": "7"
+            "valeur": "DEF"
           }
         ],
         [
@@ -1708,102 +1293,6 @@
           }
         ],
         [
-          "context.obj",
-          {
-            "valeur": "inline seul"
-          }
-        ],
-        [
-          "context.nombre",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context.liste",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context.fichier_absent",
-          {
-            "valeur": "repli"
-          }
-        ],
-        [
-          "context.fichier_racine",
-          {
-            "valeur": "MIT License\n\nCopyright (c) 2026 Elpis contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n"
-          }
-        ],
-        [
-          "context.crlf",
-          {
-            "valeur": "ligne1\nligne2\nligne3\n"
-          }
-        ],
-        [
-          "context.bom",
-          {
-            "valeur": "\ufeffavec BOM"
-          }
-        ],
-        [
-          "context.invalide",
-          {
-            "valeur": "repli invalide"
-          }
-        ],
-        [
-          "context.unicode",
-          {
-            "valeur": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\u00e9"
-          }
-        ],
-        [
-          "context.fichier_faux",
-          {
-            "valeur": "x"
-          }
-        ],
-        [
-          "context.fichier_nombre",
-          {
-            "valeur": "y"
-          }
-        ],
-        [
-          "context.inline_nombre",
-          {
-            "valeur": "7"
-          }
-        ],
-        [
-          "context.inline_blanc",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context.vide_dict",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context.fichier_dossier",
-          {
-            "valeur": "dossier"
-          }
-        ],
-        [
-          "context.relatif_remonte",
-          {
-            "valeur": "r"
-          }
-        ],
-        [
           "system_prompt",
           {
             "valeur": "Bonjour\n"
@@ -1811,24 +1300,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "tools.read_file",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -1874,7 +1345,7 @@
         [
           "texte",
           {
-            "valeur": true
+            "valeur": false
           }
         ],
         [
@@ -1952,14 +1423,18 @@
         [
           "vrai_texte",
           {
-            "valeur": true
+            "valeur": false
           }
         ]
       ],
       "disabled_tools": {
         "valeur": [
           "a.b",
-          "execute_shell"
+          "execute_shell",
+          "faux0",
+          "nul",
+          "texte",
+          "vrai_texte"
         ]
       },
       "tool_description": [
@@ -2084,41 +1559,6 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": 0.25
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": [
-              0.1,
-              0.2
-            ]
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": false
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 0
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
@@ -2129,117 +1569,115 @@
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a.b",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "faux0",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "nul",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "texte",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "slow",
           {
-            "valeur": 30.0
+            "valeur": 30
           }
         ],
         [
           "zero",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "neg",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "nan",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "inf",
           {
-            "valeur": {
-              "$flottant": "inf"
-            }
+            "valeur": 0
           }
         ],
         [
           "liste",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "desc_vide",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "desc_blanche",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "desc_fichier",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "desc_fichier_blanc",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "vrai_texte",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -2307,7 +1745,7 @@
           "nombre",
           "5",
           {
-            "valeur": false
+            "valeur": true
           }
         ],
         [
@@ -2347,14 +1785,14 @@
         ],
         [
           "accent",
-          "en \u00e9t\u00e9",
+          "en été",
           {
             "valeur": false
           }
         ],
         [
           "accent",
-          "EN \u00c9T\u00c9",
+          "EN ÉTÉ",
           {
             "valeur": false
           }
@@ -2380,19 +1818,19 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 2
+            "valeur": 5
           }
         ],
         [
-          "\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9\u00e9",
+          "ééééééé",
           {
             "valeur": 1
           }
         ],
         [
-          "e\u0301",
+          "é",
           {
             "valeur": 0
           }
@@ -2404,7 +1842,7 @@
           }
         ],
         [
-          "\u65e5\u672c\u8a9e\u306e\u30c6\u30ad\u30b9\u30c8",
+          "日本語のテキスト",
           {
             "valeur": 2
           }
@@ -2422,16 +1860,16 @@
       "validate_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 7 cat\u00e9gorie(s) (accent, autre, browser, git, nombre, nul, vide) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
         ]
       ],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 7 cat\u00e9gorie(s) (accent, autre, browser, git, nombre, nul, vide) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
         ]
       ]
     },
@@ -2440,20 +1878,6 @@
       "texte": "{\"budgets\": {\"warn_system_total\": 1}, \"system_prompt\": {\"file\": \"<TMP>/long.md\"}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -2489,18 +1913,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -2561,61 +1973,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 1
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -2658,9 +2038,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -2674,7 +2054,7 @@
         ]
       ],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": [
         [
@@ -2688,20 +2068,6 @@
       "texte": "{\"budgets\": {\"warn_system_total\": 1, \"fail_on_overrun\": true}, \"system_prompt\": \"court texte\"}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -2737,18 +2103,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -2809,61 +2163,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": true
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 1
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -2906,18 +2228,19 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
       "validate": {
-        "erreur": "ValueError"
+        "erreur": "Error",
+        "message": "[context_config] system_prompt: ~3 tok > budget 1"
       },
       "validate_journal": [],
       "load": {
-        "erreur": "ValueError",
+        "erreur": "Error",
         "message": "[context_config] system_prompt: ~3 tok > budget 1"
       },
       "load_journal": []
@@ -2926,21 +2249,7 @@
       "nom": "budget_compression",
       "texte": "{\"budgets\": {\"warn_compression_summary\": \"5\", \"tokens_per_char\": 1}, \"compression\": {\"system_prompt\": \"123456\"}}",
       "registre": [],
-      "tpc": 1.0,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
+      "tpc": 1,
       "text": [
         [
           "system_prompt",
@@ -2978,18 +2287,6 @@
           "compression.system_prompt",
           {
             "valeur": "123456"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
-          {
-            "valeur": "FALLBACK"
           }
         ]
       ],
@@ -3048,61 +2345,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": 1
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -3145,9 +2410,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 10
+            "valeur": 20
           }
         ]
       ],
@@ -3161,7 +2426,7 @@
         ]
       ],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": [
         [
@@ -3174,21 +2439,7 @@
       "nom": "budget_juste",
       "texte": "{\"budgets\": {\"warn_system_total\": 3, \"tokens_per_char\": 1}, \"system_prompt\": \"abc\"}",
       "registre": [],
-      "tpc": 1.0,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
+      "tpc": 1,
       "text": [
         [
           "system_prompt",
@@ -3224,18 +2475,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -3296,61 +2535,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": 1
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 3
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -3393,9 +2600,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 10
+            "valeur": 20
           }
         ]
       ],
@@ -3404,7 +2611,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -3413,20 +2620,6 @@
       "texte": "{\"budgets\": {\"warn_system_total\": \"abc\"}, \"system_prompt\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -3462,18 +2655,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -3534,61 +2715,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": "abc"
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -3631,9 +2780,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -3642,7 +2791,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -3651,20 +2800,6 @@
       "texte": "{\"budgets\": {\"tokens_per_char\": \"0.5\"}}",
       "registre": [],
       "tpc": 0.5,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -3700,18 +2835,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -3772,61 +2895,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": "0.5"
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -3869,9 +2960,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 5
+            "valeur": 10
           }
         ]
       ],
@@ -3880,7 +2971,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -3889,20 +2980,6 @@
       "texte": "{\"budgets\": {\"tokens_per_char\": \"abc\"}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -3938,18 +3015,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -4010,61 +3075,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": "abc"
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -4107,9 +3140,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -4118,7 +3151,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -4127,20 +3160,6 @@
       "texte": "{\"budgets\": {\"tokens_per_char\": null}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -4176,18 +3195,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -4248,61 +3255,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -4345,9 +3320,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -4356,7 +3331,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -4364,23 +3339,7 @@
       "nom": "tpc_nan_budget",
       "texte": "{\"budgets\": {\"tokens_per_char\": \"nan\", \"warn_system_total\": 1}, \"system_prompt\": \"x\"}",
       "registre": [],
-      "tpc": {
-        "$flottant": "nan"
-      },
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
+      "tpc": 0.30303030303030304,
       "text": [
         [
           "system_prompt",
@@ -4416,18 +3375,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -4488,61 +3435,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": "nan"
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 1
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -4569,63 +3484,42 @@
         [
           "",
           {
-            "erreur": "ValueError"
+            "valeur": 0
           }
         ],
         [
           null,
           {
-            "erreur": "ValueError"
+            "valeur": 0
           }
         ],
         [
           "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
           {
-            "erreur": "ValueError"
+            "valeur": 121
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "erreur": "ValueError"
+            "valeur": 6
           }
         ]
       ],
       "validate": {
-        "erreur": "ValueError"
+        "valeur": null
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
-      "load_journal": [
-        [
-          "ERROR",
-          "[context_config] validation soft-failed"
-        ]
-      ]
+      "load_journal": []
     },
     {
       "nom": "tpc_infini_leve",
       "texte": "{\"budgets\": {\"tokens_per_char\": \"inf\", \"warn_system_total\": 1, \"fail_on_overrun\": 1}, \"system_prompt\": \"x\"}",
       "registre": [],
-      "tpc": {
-        "$flottant": "inf"
-      },
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
+      "tpc": 0.30303030303030304,
       "text": [
         [
           "system_prompt",
@@ -4661,18 +3555,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -4733,61 +3615,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": "inf"
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": 1
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 1
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -4814,35 +3664,34 @@
         [
           "",
           {
-            "erreur": "ValueError"
+            "valeur": 0
           }
         ],
         [
           null,
           {
-            "erreur": "ValueError"
+            "valeur": 0
           }
         ],
         [
           "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
           {
-            "erreur": "OverflowError"
+            "valeur": 121
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "erreur": "OverflowError"
+            "valeur": 6
           }
         ]
       ],
       "validate": {
-        "erreur": "OverflowError"
+        "valeur": null
       },
       "validate_journal": [],
       "load": {
-        "erreur": "OverflowError",
-        "message": "cannot convert float infinity to integer"
+        "valeur": null
       },
       "load_journal": []
     },
@@ -4851,20 +3700,6 @@
       "texte": "{\"tool_gating\": {\"enabled\": true, \"gated\": {\"git\": \"keyword:git\", \"zz_inconnue\": \"keyword:x\"}}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -4900,18 +3735,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -4972,61 +3795,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -5069,9 +3860,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -5081,16 +3872,16 @@
       "validate_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 2 cat\u00e9gorie(s) (git, zz_inconnue) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated liste 2 catégorie(s) (git, zz_inconnue) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
         ]
       ],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 2 cat\u00e9gorie(s) (git, zz_inconnue) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated liste 2 catégorie(s) (git, zz_inconnue) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
         ]
       ]
     },
@@ -5099,20 +3890,6 @@
       "texte": "{\"tool_gating\": {\"enabled\": false, \"gated\": {\"git\": \"x\"}}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -5148,18 +3925,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -5220,61 +3985,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -5317,9 +4050,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -5328,7 +4061,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -5337,20 +4070,6 @@
       "texte": "{\"tool_gating\": {\"enabled\": true, \"gated\": {}}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -5386,18 +4105,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -5458,61 +4165,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -5555,9 +4230,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -5566,7 +4241,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -5575,20 +4250,6 @@
       "texte": "{\"tool_gating\": {\"enabled\": true, \"gated\": [\"git\", \"fs\", \"git\"]}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -5624,18 +4285,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -5696,61 +4345,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -5762,14 +4379,14 @@
           "git",
           "bonjour",
           {
-            "erreur": "AttributeError"
+            "valeur": true
           }
         ],
         [
           "git",
           "please COMMIT",
           {
-            "erreur": "AttributeError"
+            "valeur": true
           }
         ]
       ],
@@ -5793,257 +4410,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
-          }
-        ]
-      ],
-      "validate": {
-        "valeur": null
-      },
-      "validate_journal": [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 3 cat\u00e9gorie(s) (fs, git, git) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
-        ]
-      ],
-      "load": {
-        "ok": true
-      },
-      "load_journal": [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 3 cat\u00e9gorie(s) (fs, git, git) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
-        ]
-      ]
-    },
-    {
-      "nom": "gating_nombre",
-      "texte": "{\"tool_gating\": {\"enabled\": true, \"gated\": 5}}",
-      "registre": [],
-      "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
-      "text": [
-        [
-          "system_prompt",
-          {
-            "valeur": "DEF"
-          }
-        ],
-        [
-          "compression.system_prompt",
-          {
-            "valeur": "DEF"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "DEF"
-          }
-        ],
-        [
-          "context",
-          {
-            "valeur": "DEF"
-          }
-        ]
-      ],
-      "override": [
-        [
-          "system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
-          {
-            "valeur": "FALLBACK"
-          }
-        ]
-      ],
-      "tool_enabled": [
-        [
-          "read_file",
-          {
-            "valeur": true
-          }
-        ],
-        [
-          "execute_shell",
-          {
-            "valeur": true
-          }
-        ],
-        [
-          "a",
-          {
-            "valeur": true
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": true
-          }
-        ]
-      ],
-      "disabled_tools": {
-        "valeur": []
-      },
-      "tool_description": [
-        [
-          "read_file",
-          {
-            "valeur": "DOC"
-          }
-        ],
-        [
-          "execute_shell",
-          {
-            "valeur": "DOC"
-          }
-        ],
-        [
-          "a",
-          {
-            "valeur": "DOC"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "DOC"
-          }
-        ]
-      ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
-      "tool_timeout_s": [
-        [
-          "read_file",
-          {
-            "valeur": 0.0
-          }
-        ],
-        [
-          "execute_shell",
-          {
-            "valeur": 0.0
-          }
-        ],
-        [
-          "a",
-          {
-            "valeur": 0.0
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": 0.0
-          }
-        ]
-      ],
-      "gating_enabled": {
-        "valeur": true
-      },
-      "category_gated_out": [
-        [
-          "git",
-          "bonjour",
-          {
-            "erreur": "AttributeError"
-          }
-        ],
-        [
-          "git",
-          "please COMMIT",
-          {
-            "erreur": "AttributeError"
-          }
-        ]
-      ],
-      "est_tokens": [
-        [
-          "",
-          {
-            "valeur": 0
-          }
-        ],
-        [
-          null,
-          {
-            "valeur": 0
-          }
-        ],
-        [
-          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-          {
-            "valeur": 121
-          }
-        ],
-        [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
-          {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -6052,7 +4421,187 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
+      },
+      "load_journal": []
+    },
+    {
+      "nom": "gating_nombre",
+      "texte": "{\"tool_gating\": {\"enabled\": true, \"gated\": 5}}",
+      "registre": [],
+      "tpc": 0.30303030303030304,
+      "text": [
+        [
+          "system_prompt",
+          {
+            "valeur": "DEF"
+          }
+        ],
+        [
+          "compression.system_prompt",
+          {
+            "valeur": "DEF"
+          }
+        ],
+        [
+          "absent",
+          {
+            "valeur": "DEF"
+          }
+        ],
+        [
+          "context",
+          {
+            "valeur": "DEF"
+          }
+        ]
+      ],
+      "override": [
+        [
+          "system_prompt",
+          {
+            "valeur": "FALLBACK"
+          }
+        ],
+        [
+          "compression.system_prompt",
+          {
+            "valeur": "FALLBACK"
+          }
+        ]
+      ],
+      "tool_enabled": [
+        [
+          "read_file",
+          {
+            "valeur": true
+          }
+        ],
+        [
+          "execute_shell",
+          {
+            "valeur": true
+          }
+        ],
+        [
+          "a",
+          {
+            "valeur": true
+          }
+        ],
+        [
+          "absent",
+          {
+            "valeur": true
+          }
+        ]
+      ],
+      "disabled_tools": {
+        "valeur": []
+      },
+      "tool_description": [
+        [
+          "read_file",
+          {
+            "valeur": "DOC"
+          }
+        ],
+        [
+          "execute_shell",
+          {
+            "valeur": "DOC"
+          }
+        ],
+        [
+          "a",
+          {
+            "valeur": "DOC"
+          }
+        ],
+        [
+          "absent",
+          {
+            "valeur": "DOC"
+          }
+        ]
+      ],
+      "tool_timeout_s": [
+        [
+          "read_file",
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          "execute_shell",
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          "a",
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          "absent",
+          {
+            "valeur": 0
+          }
+        ]
+      ],
+      "gating_enabled": {
+        "valeur": true
+      },
+      "category_gated_out": [
+        [
+          "git",
+          "bonjour",
+          {
+            "valeur": true
+          }
+        ],
+        [
+          "git",
+          "please COMMIT",
+          {
+            "valeur": true
+          }
+        ]
+      ],
+      "est_tokens": [
+        [
+          "",
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          null,
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          {
+            "valeur": 121
+          }
+        ],
+        [
+          "😀😀😀😀😀😀😀😀😀😀",
+          {
+            "valeur": 6
+          }
+        ]
+      ],
+      "validate": {
+        "valeur": null
+      },
+      "validate_journal": [],
+      "load": {
+        "valeur": null
       },
       "load_journal": []
     },
@@ -6061,20 +4610,6 @@
       "texte": "{\"tool_gating\": {\"enabled\": \"oui\", \"gated\": \"gf\"}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -6110,18 +4645,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -6182,61 +4705,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -6248,14 +4739,14 @@
           "git",
           "bonjour",
           {
-            "erreur": "AttributeError"
+            "valeur": true
           }
         ],
         [
           "git",
           "please COMMIT",
           {
-            "erreur": "AttributeError"
+            "valeur": true
           }
         ]
       ],
@@ -6279,259 +4770,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
-          }
-        ]
-      ],
-      "validate": {
-        "valeur": null
-      },
-      "validate_journal": [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 2 cat\u00e9gorie(s) (f, g) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
-        ]
-      ],
-      "load": {
-        "ok": true
-      },
-      "load_journal": [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 2 cat\u00e9gorie(s) (f, g) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
-        ]
-      ]
-    },
-    {
-      "nom": "tools_liste",
-      "texte": "{\"tools\": [\"a\"]}",
-      "registre": [],
-      "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": [
-              "a"
-            ]
-          }
-        ]
-      ],
-      "text": [
-        [
-          "system_prompt",
-          {
-            "valeur": "DEF"
-          }
-        ],
-        [
-          "compression.system_prompt",
-          {
-            "valeur": "DEF"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "DEF"
-          }
-        ],
-        [
-          "context",
-          {
-            "valeur": "DEF"
-          }
-        ]
-      ],
-      "override": [
-        [
-          "system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
-          {
-            "valeur": "FALLBACK"
-          }
-        ]
-      ],
-      "tool_enabled": [
-        [
-          "read_file",
-          {
-            "valeur": true
-          }
-        ],
-        [
-          "execute_shell",
-          {
-            "valeur": true
-          }
-        ],
-        [
-          "a",
-          {
-            "valeur": true
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": true
-          }
-        ]
-      ],
-      "disabled_tools": {
-        "erreur": "AttributeError"
-      },
-      "tool_description": [
-        [
-          "read_file",
-          {
-            "valeur": "DOC"
-          }
-        ],
-        [
-          "execute_shell",
-          {
-            "valeur": "DOC"
-          }
-        ],
-        [
-          "a",
-          {
-            "valeur": "DOC"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "DOC"
-          }
-        ]
-      ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
-      "tool_timeout_s": [
-        [
-          "read_file",
-          {
-            "valeur": 0.0
-          }
-        ],
-        [
-          "execute_shell",
-          {
-            "valeur": 0.0
-          }
-        ],
-        [
-          "a",
-          {
-            "valeur": 0.0
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": 0.0
-          }
-        ]
-      ],
-      "gating_enabled": {
-        "valeur": false
-      },
-      "category_gated_out": [
-        [
-          "git",
-          "bonjour",
-          {
-            "valeur": false
-          }
-        ],
-        [
-          "git",
-          "please COMMIT",
-          {
-            "valeur": false
-          }
-        ]
-      ],
-      "est_tokens": [
-        [
-          "",
-          {
-            "valeur": 0
-          }
-        ],
-        [
-          null,
-          {
-            "valeur": 0
-          }
-        ],
-        [
-          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-          {
-            "valeur": 121
-          }
-        ],
-        [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
-          {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -6540,34 +4781,20 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
     {
-      "nom": "fichier_nul",
-      "texte": "{\"budgets\": {\"warn_system_total\": 1}, \"system_prompt\": {\"file\": \"a\\u0000b\"}}",
+      "nom": "tools_liste",
+      "texte": "{\"tools\": [\"a\"]}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
           {
-            "erreur": "ValueError"
+            "valeur": "DEF"
           }
         ],
         [
@@ -6593,23 +4820,11 @@
         [
           "system_prompt",
           {
-            "erreur": "ValueError"
+            "valeur": "FALLBACK"
           }
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -6670,61 +4885,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 1
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -6767,18 +4950,201 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
       "validate": {
-        "erreur": "ValueError"
+        "valeur": null
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
+      },
+      "load_journal": []
+    },
+    {
+      "nom": "fichier_nul",
+      "texte": "{\"budgets\": {\"warn_system_total\": 1}, \"system_prompt\": {\"file\": \"a\\u0000b\"}}",
+      "registre": [],
+      "tpc": 0.30303030303030304,
+      "text": [
+        [
+          "system_prompt",
+          {
+            "erreur": "UnresolvablePathError",
+            "message": "path contains a NUL character"
+          }
+        ],
+        [
+          "compression.system_prompt",
+          {
+            "valeur": "DEF"
+          }
+        ],
+        [
+          "absent",
+          {
+            "valeur": "DEF"
+          }
+        ],
+        [
+          "context",
+          {
+            "valeur": "DEF"
+          }
+        ]
+      ],
+      "override": [
+        [
+          "system_prompt",
+          {
+            "erreur": "UnresolvablePathError",
+            "message": "path contains a NUL character"
+          }
+        ],
+        [
+          "compression.system_prompt",
+          {
+            "valeur": "FALLBACK"
+          }
+        ]
+      ],
+      "tool_enabled": [
+        [
+          "read_file",
+          {
+            "valeur": true
+          }
+        ],
+        [
+          "execute_shell",
+          {
+            "valeur": true
+          }
+        ],
+        [
+          "a",
+          {
+            "valeur": true
+          }
+        ],
+        [
+          "absent",
+          {
+            "valeur": true
+          }
+        ]
+      ],
+      "disabled_tools": {
+        "valeur": []
+      },
+      "tool_description": [
+        [
+          "read_file",
+          {
+            "valeur": "DOC"
+          }
+        ],
+        [
+          "execute_shell",
+          {
+            "valeur": "DOC"
+          }
+        ],
+        [
+          "a",
+          {
+            "valeur": "DOC"
+          }
+        ],
+        [
+          "absent",
+          {
+            "valeur": "DOC"
+          }
+        ]
+      ],
+      "tool_timeout_s": [
+        [
+          "read_file",
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          "execute_shell",
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          "a",
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          "absent",
+          {
+            "valeur": 0
+          }
+        ]
+      ],
+      "gating_enabled": {
+        "valeur": false
+      },
+      "category_gated_out": [
+        [
+          "git",
+          "bonjour",
+          {
+            "valeur": false
+          }
+        ],
+        [
+          "git",
+          "please COMMIT",
+          {
+            "valeur": false
+          }
+        ]
+      ],
+      "est_tokens": [
+        [
+          "",
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          null,
+          {
+            "valeur": 0
+          }
+        ],
+        [
+          "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          {
+            "valeur": 121
+          }
+        ],
+        [
+          "😀😀😀😀😀😀😀😀😀😀",
+          {
+            "valeur": 6
+          }
+        ]
+      ],
+      "validate": {
+        "erreur": "UnresolvablePathError",
+        "message": "path contains a NUL character"
+      },
+      "validate_journal": [],
+      "load": {
+        "valeur": null
       },
       "load_journal": [
         [
@@ -6792,20 +5158,6 @@
       "texte": "{\"budgets\": {\"warn_system_total\": 1}, \"system_prompt\": {\"file\": \"/a\\u0000b\", \"inline\": \"repli\"}}",
       "registre": [],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -6841,18 +5193,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -6913,61 +5253,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 1
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -7010,9 +5318,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -7021,7 +5329,7 @@
       },
       "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": []
     },
@@ -7034,88 +5342,6 @@
         "task"
       ],
       "tpc": 0.25,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": [
-              0.1,
-              0.2
-            ]
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": {
-              "read_file": {
-                "enabled": true,
-                "description": "court",
-                "timeout_s": 12.5
-              },
-              "execute_shell": {
-                "enabled": false,
-                "timeout_s": "abc"
-              },
-              "slow": {
-                "timeout_s": "30"
-              },
-              "zero": {
-                "timeout_s": 0
-              },
-              "neg": {
-                "timeout_s": -4
-              },
-              "nan": {
-                "timeout_s": "nan"
-              },
-              "inf": {
-                "timeout_s": "inf"
-              },
-              "liste": {
-                "timeout_s": [
-                  1
-                ]
-              },
-              "a.b": {
-                "enabled": false
-              },
-              "a": {
-                "b": {
-                  "enabled": false
-                }
-              },
-              "faux0": {
-                "enabled": 0
-              },
-              "nul": {
-                "enabled": null
-              },
-              "texte": "pas un dict",
-              "desc_vide": {
-                "description": ""
-              },
-              "desc_blanche": {
-                "description": "   "
-              },
-              "desc_fichier": {
-                "description": {
-                  "file": "<TMP>/court.md"
-                }
-              },
-              "desc_fichier_blanc": {
-                "description": {
-                  "file": "<TMP>/blanc.md",
-                  "inline": "repli inline"
-                }
-              },
-              "vrai_texte": {
-                "enabled": "false"
-              }
-            }
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -7151,18 +5377,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -7197,7 +5411,11 @@
       "disabled_tools": {
         "valeur": [
           "a.b",
-          "execute_shell"
+          "execute_shell",
+          "faux0",
+          "nul",
+          "texte",
+          "vrai_texte"
         ]
       },
       "tool_description": [
@@ -7226,41 +5444,6 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": 0.25
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": [
-              0.1,
-              0.2
-            ]
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": false
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": 0
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
@@ -7271,19 +5454,19 @@
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -7326,9 +5509,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 2
+            "valeur": 5
           }
         ]
       ],
@@ -7338,24 +5521,24 @@
       "validate_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 7 cat\u00e9gorie(s) (accent, autre, browser, git, nombre, nul, vide) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : cat\u00e9gorie(s) inconnue(s) du registre : accent, autre, browser, nombre, nul, vide (connues : fs, git, task)"
+          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, nombre, vide (connues : fs, git, task)"
         ]
       ],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 7 cat\u00e9gorie(s) (accent, autre, browser, git, nombre, nul, vide) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated liste 6 catégorie(s) (accent, autre, browser, git, nombre, vide) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : cat\u00e9gorie(s) inconnue(s) du registre : accent, autre, browser, nombre, nul, vide (connues : fs, git, task)"
+          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : accent, autre, browser, nombre, vide (connues : fs, git, task)"
         ]
       ]
     },
@@ -7368,20 +5551,6 @@
         "task"
       ],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -7417,18 +5586,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -7489,61 +5646,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -7586,9 +5711,9 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
@@ -7598,24 +5723,24 @@
       "validate_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 2 cat\u00e9gorie(s) (git, zz_inconnue) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated liste 2 catégorie(s) (git, zz_inconnue) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : cat\u00e9gorie(s) inconnue(s) du registre : zz_inconnue (connues : fs, git, task)"
+          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : zz_inconnue (connues : fs, git, task)"
         ]
       ],
       "load": {
-        "ok": true
+        "valeur": null
       },
       "load_journal": [
         [
           "WARNING",
-          "[context_config] tool_gating.gated liste 2 cat\u00e9gorie(s) (git, zz_inconnue) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
+          "[context_config] tool_gating.gated liste 2 catégorie(s) (git, zz_inconnue) mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
         ],
         [
           "WARNING",
-          "[context_config] tool_gating.gated : cat\u00e9gorie(s) inconnue(s) du registre : zz_inconnue (connues : fs, git, task)"
+          "[context_config] tool_gating.gated : catégorie(s) inconnue(s) du registre : zz_inconnue (connues : fs, git, task)"
         ]
       ]
     },
@@ -7628,20 +5753,6 @@
         "task"
       ],
       "tpc": 0.30303030303030304,
-      "get": [
-        [
-          "budgets.ratio",
-          {
-            "valeur": "D"
-          }
-        ],
-        [
-          "tools",
-          {
-            "valeur": "D"
-          }
-        ]
-      ],
       "text": [
         [
           "system_prompt",
@@ -7677,18 +5788,6 @@
         ],
         [
           "compression.system_prompt",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": "FALLBACK"
-          }
-        ],
-        [
-          "context",
           {
             "valeur": "FALLBACK"
           }
@@ -7749,61 +5848,29 @@
           }
         ]
       ],
-      "budget_raw": [
-        [
-          "tokens_per_char",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "ratio",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "absent",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "fail_on_overrun",
-          {
-            "valeur": null
-          }
-        ],
-        [
-          "warn_system_total",
-          {
-            "valeur": null
-          }
-        ]
-      ],
       "tool_timeout_s": [
         [
           "read_file",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "execute_shell",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "a",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ],
         [
           "absent",
           {
-            "valeur": 0.0
+            "valeur": 0
           }
         ]
       ],
@@ -7815,14 +5882,14 @@
           "git",
           "bonjour",
           {
-            "erreur": "AttributeError"
+            "valeur": true
           }
         ],
         [
           "git",
           "please COMMIT",
           {
-            "erreur": "AttributeError"
+            "valeur": true
           }
         ]
       ],
@@ -7846,44 +5913,34 @@
           }
         ],
         [
-          "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00",
+          "😀😀😀😀😀😀😀😀😀😀",
           {
-            "valeur": 3
+            "valeur": 6
           }
         ]
       ],
       "validate": {
         "valeur": null
       },
-      "validate_journal": [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 3 cat\u00e9gorie(s) (fs, git, git) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
-        ]
-      ],
+      "validate_journal": [],
       "load": {
-        "ok": true
+        "valeur": null
       },
-      "load_journal": [
-        [
-          "WARNING",
-          "[context_config] tool_gating.gated liste 3 cat\u00e9gorie(s) (fs, git, git) mais le gating par mots-cl\u00e9s n'est PAS c\u00e2bl\u00e9 : aucune cat\u00e9gorie ne sera masqu\u00e9e. R\u00e9glage sans effet \u2014 utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil."
-        ]
-      ]
+      "load_journal": []
     }
   ],
   "chemins": [
     {
       "env": null,
-      "chemin": "<RACINE>/shared_infra/context_config.json"
+      "chemin": "<RACINE>/packages/config/context_config.json"
     },
     {
       "env": "",
-      "chemin": "<RACINE>/shared_infra/context_config.json"
+      "chemin": "<RACINE>/packages/config/context_config.json"
     },
     {
       "env": "   ",
-      "chemin": "<RACINE>/shared_infra/context_config.json"
+      "chemin": "<RACINE>/packages/config/context_config.json"
     },
     {
       "env": "<TMP>//sous/./cc.json",

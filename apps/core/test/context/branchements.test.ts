@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/context/branchements.test.ts — ports du contexte branchés sur la base (vecteurs Python) : ligne réseau et tête system stable d'un tour à l'autre, détection et rendu contextuel de la mémoire AX, URL de session Playwright, index des sessions en masse. */
+/** apps/core/test/context/branchements.test.ts — ports du contexte branchés sur la base (vecteurs enregistrés) : ligne réseau et tête system stable d'un tour à l'autre, détection et rendu contextuel de la mémoire AX, URL de session Playwright, index des sessions en masse. */
 import "../moteur-environnement";
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { RequestListener, Server } from "node:http";
 import { tmpdir } from "node:os";
@@ -41,10 +41,9 @@ import {
 } from "@elpis/browser";
 import { sessionIndexMessages } from "../../src/memory/sessions";
 import type { MessageAIndexer } from "../../src/memory/sessions";
-import { lireVecteurs } from "../vecteurs-moteur";
 
 type Dict = Record<string, unknown>;
-const V = lireVecteurs<{
+const V = JSON.parse(readFileSync(new URL("../vecteurs/contexte-ports.json", import.meta.url), "utf-8")) as {
   comptes: [string, string | null][];
   ax: Record<string, Dict[]>;
   config_ax: Dict;
@@ -61,14 +60,10 @@ const V = lireVecteurs<{
   signaux: [string, number][];
   contextuels: [string, number, string | null, number, string, string][];
   cibles: [string, string, number, string, string][];
-  sessions_obtenues: { demande: [string, string, number] | null; resultat: string | null }[];
+  sessions_obtenues: { demandes: string[]; resultat: string | null }[];
   indexations_obtenues: { rendu: number; table: unknown[][] }[];
-}>("contexte-ports");
-const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
-/** Recorded configs read differently since the executors section goes through the config schema: index → the recorded config each now reads like, and why. */
-const SECTION_READS_LIKE: Readonly<Record<number, readonly [like: number, rule: string]>> = {
-  4: [0, "an executors section that is not an object takes its defaults instead of failing the reader"],
 };
+const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
 async function peupler(base: Base): Promise<void> {
   for (const [nom, brut] of V.comptes) {
@@ -119,7 +114,7 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
       ecrireConfig(cfg);
       const obtenu: string[] = [];
       for (const nom of V.noms_reseau) obtenu.push(await networkStatusLine(nom));
-      expect(obtenu, JSON.stringify(cfg)).toEqual(V.reseau[SECTION_READS_LIKE[i]?.[0] ?? i]);
+      expect(obtenu, JSON.stringify(cfg)).toEqual(V.reseau[i]);
     }
   });
 
@@ -278,16 +273,11 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
         iteration: it,
         owner: o,
       });
-      // Les lignes d'identifiants des vecteurs ont une clé sans origine : plus d'indice au modèle, le reste est couvert par les autres comptes.
-      if (attendu.includes("CREDENTIALS KNOWN") || o === "bob")
-        expect(rendu).not.toContain("CREDENTIALS KNOWN");
-      else expect(rendu, `${s} ${it} ${p} ${m} ${o}`).toBe(attendu);
+      expect(rendu, `${s} ${it} ${p} ${m} ${o}`).toBe(attendu);
     }
     for (const [s, p, m, o, attendu] of V.cibles) {
       const rendu = await renderFocusedDomForPrompt(t.base, s, p, { maxChars: m, owner: o });
-      if (attendu.includes("CREDENTIALS KNOWN") || o === "bob")
-        expect(rendu).not.toContain("CREDENTIALS KNOWN");
-      else expect(rendu, `${s} ${p} ${m} ${o}`).toBe(attendu);
+      expect(rendu, `${s} ${p} ${m} ${o}`).toBe(attendu);
     }
     expect(
       await portMemoireAx().renderSiteContextual("jira", { currentPath: null, iteration: 0, owner: "" }),
@@ -296,16 +286,13 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
 
   it("index des sessions en masse : entrées invalides sautées, défauts, une transaction", async () => {
     for (const [i, lignes] of V.indexations.entries()) {
-      // The vector's item that is not an object ("pas un dict") is retired: callers pass rows, and the bulk index skipped it anyway.
-      const avecIds = lignes
-        .filter((l): l is Dict => l !== null && typeof l === "object" && !Array.isArray(l))
-        .map(
-          (l): MessageAIndexer =>
-            ({
-              ...l,
-              user_id: l["user_id"] === null ? null : V.ids[String(l["user_id"])],
-            }) as MessageAIndexer,
-        );
+      const avecIds = lignes.map(
+        (l): MessageAIndexer =>
+          ({
+            ...(l as Dict),
+            user_id: (l as Dict)["user_id"] === null ? null : V.ids[String((l as Dict)["user_id"])],
+          }) as MessageAIndexer,
+      );
       expect(await sessionIndexMessages(t.base, avecIds, () => 1_800_000_000.25)).toBe(
         V.indexations_obtenues[i]?.rendu,
       );
@@ -326,7 +313,7 @@ describe.each(MOTEURS)("ports du contexte branchés (%s)", (moteur) => {
   });
 });
 
-describe("URL de la session Playwright (service simulé du bac du compte, vecteurs Python)", () => {
+describe("URL de la session Playwright (service simulé du bac du compte, vecteurs enregistrés)", () => {
   it("dernière session citée, propriétaire du service navigateur, réponses et pannes", async () => {
     const demandes: string[] = [];
     let corps = "";
@@ -359,14 +346,8 @@ describe("URL de la session Playwright (service simulé du bac du compte, vecteu
             urlCouranteDeSession(serviceNavigateur(owner), owner, id),
           );
           const ctx = `${JSON.stringify(messages).slice(0, 80)} ${owner} ${reponse}`;
-          // Deviation: the browser service answers with `url`; a reply whose address is only under the old `current_url` key gives no URL.
-          const fromOldKey = reponse.includes(`"current_url": "${String(attendu.resultat)}"`);
-          expect(obtenu, ctx).toBe(fromOldKey ? null : attendu.resultat);
-          expect(demandes, ctx).toEqual(
-            attendu.demande === null
-              ? []
-              : [`GET ${attendu.demande[0].replace("http://pw.invalid:3000", "")}`],
-          );
+          expect(obtenu, ctx).toBe(attendu.resultat);
+          expect(demandes, ctx).toEqual(attendu.demandes);
         }
     } finally {
       restaurer();

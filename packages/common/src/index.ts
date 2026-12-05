@@ -4,6 +4,7 @@ export { canonicalJson, floatLiteral, suffixSignatureJson } from "./canonical-js
 export { trimKeyText } from "./code-points";
 export {
   bigintsAsRawJson,
+  IntegerTooLongError,
   parseJsonExactInts,
   parseJsonLongInts,
   parseJsonNonFinite,

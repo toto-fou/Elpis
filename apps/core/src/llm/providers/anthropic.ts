@@ -11,6 +11,7 @@ import {
 import type { Dict } from "@elpis/common";
 
 import {
+  argumentsTooDeep,
   callFunction,
   callName,
   idText,
@@ -128,13 +129,14 @@ function idOrEmpty(v: unknown): unknown {
   return idText(v) === null ? "" : v;
 }
 
-/** Arguments of a call: JSON text decoded, an integer beyond 2^53 kept with its digits (blank text is no argument; text that is not JSON, or holds an integer that cannot be read exactly, is kept under `_raw`), any other value as written. */
+/** Arguments of a call: JSON text decoded, an integer beyond 2^53 kept with its digits, except in arguments nested deeper than the loop runs, read by `JSON.parse` so that no replacer has to write them; blank text is no argument; text that is not JSON, or holds an integer that cannot be read exactly, is kept under `_raw`; any other value as written. */
 function callArgumentsOf(fn: Readonly<Dict> | null): unknown {
   const args = fn?.["arguments"];
   if (typeof args !== "string") return args;
   if (!args.trim()) return {};
   try {
-    return parseJsonLongInts(args);
+    const plain: unknown = JSON.parse(args);
+    return argumentsTooDeep(plain) ? plain : parseJsonLongInts(args);
   } catch (e) {
     if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
     return { _raw: args };

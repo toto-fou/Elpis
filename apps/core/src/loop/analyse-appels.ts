@@ -3,6 +3,7 @@
 import {
   bestEffort,
   estDict,
+  IntegerTooLongError,
   parseJsonLongInts,
   parseStoredJson,
   safeSlice,
@@ -41,20 +42,36 @@ export function parseCallJson(text: string): unknown {
   return parseStoredJson(text, parseJsonLongInts);
 }
 
-/** Arguments of a call written as text whose JSON holds an integer that cannot be read exactly, refused by the loop as on the native channel; `text`: the JSON it was found in (the arguments, one of their values, or the whole call). */
+/** Why JSON cannot be read exactly: an integer of more than 4,300 digits, or nesting too deep for the exact reader. */
+export type UnreadableReason = "digits" | "depth";
+
+/** The reason a RangeError of the exact reader gives. */
+export function unreadableReason(e: RangeError): UnreadableReason {
+  return e instanceof IntegerTooLongError ? "digits" : "depth";
+}
+
+/** Arguments of a call written as text whose JSON cannot be read exactly, refused by the loop as on the native channel; `text`: the JSON it was found in (the arguments, one of their values, or the whole call); `key`: the argument at fault when the parser knows it. */
 export class UnreadableArguments {
   readonly text: string;
-  constructor(text: string) {
+  readonly reason: UnreadableReason;
+  readonly key: string | null;
+  constructor(text: string, reason: UnreadableReason, key: string | null) {
     this.text = text;
+    this.reason = reason;
+    this.key = key;
   }
 }
 
-/** JSON text read like an engine reply; `undefined` when it is no JSON, `exact` false when an integer in it cannot be read exactly (`valeur` is then its plain reading, enough to name the calls to refuse). */
-function lire(text: string): { valeur: unknown; exact: boolean } | undefined {
+/** JSON text read like an engine reply; `undefined` when it is no JSON, `exact` false when it cannot be read exactly (`valeur` is then its plain reading, enough to name the calls to refuse). */
+function lire(
+  text: string,
+):
+  { valeur: unknown; exact: true } | { valeur: unknown; exact: false; reason: UnreadableReason } | undefined {
   try {
     return { valeur: parseCallJson(text), exact: true };
   } catch (e) {
-    if (e instanceof RangeError) return { valeur: parseStoredJson(text), exact: false };
+    if (e instanceof RangeError)
+      return { valeur: parseStoredJson(text), exact: false, reason: unreadableReason(e) };
     if (e instanceof SyntaxError) return undefined;
     throw e;
   }
@@ -69,9 +86,10 @@ export function parseGlmToolBlock(block: string): AppelTexte | null {
   const args = new Map<string, unknown>();
   for (const [, k, v] of block.matchAll(GLM_ARG_RE)) {
     const valeur = (v ?? "").trim();
+    const key = (k ?? "").trim();
     const lu = lire(valeur);
-    if (lu?.exact === false) return [name, new UnreadableArguments(valeur)];
-    args.set((k ?? "").trim(), lu === undefined ? valeur : lu.valeur);
+    if (lu?.exact === false) return [name, new UnreadableArguments(valeur, lu.reason, key)];
+    args.set(key, lu === undefined ? valeur : lu.valeur);
   }
   return [name, Object.fromEntries(args)];
 }
@@ -106,16 +124,15 @@ function normArgs(args: unknown): unknown {
   if (typeof args === "string") {
     const lu = lire(args);
     if (lu === undefined) return { value: args };
-    if (!lu.exact) return new UnreadableArguments(args);
+    if (!lu.exact) return new UnreadableArguments(args, lu.reason, null);
     args = lu.valeur;
   }
   return estDict(args) ? args : {};
 }
 
-/** Lit `obj` dans `trouves` ; `true` seulement si la valeur entière n'est faite que d'appels ; `illisible` : le JSON d'où vient `obj` quand un entier n'a pu y être lu exactement (ses appels seront refusés). */
-function processObj(obj: unknown, trouves: AppelTexte[], illisible: string | null): boolean {
-  const args = (v: unknown): unknown =>
-    illisible === null ? normArgs(v) : new UnreadableArguments(illisible);
+/** Reads `obj` into `trouves`; `true` only when the whole value is made of calls; `illisible`: the arguments of each call when the JSON `obj` comes from cannot be read exactly (its calls are refused). */
+function processObj(obj: unknown, trouves: AppelTexte[], illisible: UnreadableArguments | null): boolean {
+  const args = (v: unknown): unknown => illisible ?? normArgs(v);
   if (estDict(obj)) {
     if (Object.hasOwn(obj, "tool_call")) {
       const tc = obj["tool_call"];
@@ -140,7 +157,7 @@ function argumentsDeBloc(obj: Record<string, unknown>): unknown {
       : {};
   if (typeof args !== "string") return args;
   const lu = lire(args);
-  return lu === undefined ? {} : lu.exact ? lu.valeur : new UnreadableArguments(args);
+  return lu === undefined ? {} : lu.exact ? lu.valeur : new UnreadableArguments(args, lu.reason, null);
 }
 
 /** Appels en balisage explicite : blocs `<tool_call>` (JSON ou GLM), sinon `<function=…>` ; les blocs illisibles vont dans `blocsRates`. */
@@ -154,7 +171,7 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
     if (estDict(obj) && Object.hasOwn(obj, "name")) {
       trouves.push([
         obj["name"],
-        json?.exact === false ? new UnreadableArguments(block) : argumentsDeBloc(obj),
+        json?.exact === false ? new UnreadableArguments(block, json.reason, null) : argumentsDeBloc(obj),
       ]);
       lu = true;
     }
@@ -217,8 +234,8 @@ function lireJsonEntier(text: string): { appels: AppelTexte[]; debutRate: boolea
     const json = fin === null ? undefined : lire(nu.slice(pos, fin));
     if (fin === null || json === undefined)
       return { appels: [], debutRate: DEBUT_APPEL_JSON.test(safeSlice(nu.slice(pos), 0, 40)) };
-    if (!processObj(json.valeur, appels, json.exact ? null : nu.slice(pos, fin)))
-      return { appels: [], debutRate: false };
+    const illisible = json.exact ? null : new UnreadableArguments(nu.slice(pos, fin), json.reason, null);
+    if (!processObj(json.valeur, appels, illisible)) return { appels: [], debutRate: false };
     pos = fin;
   }
 }

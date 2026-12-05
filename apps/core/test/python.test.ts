@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/python.test.ts — aides texte et dict du moteur : Unicode de Python 3.13 vérifié point de code par point de code (vecteurs Python). */
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   estChiffresPy,
@@ -17,8 +18,8 @@ import {
 } from "@elpis/common";
 
 import { FlottantPy } from "../src/skills/frontmatter";
-import { lireVecteurs, rejouer } from "./vecteurs-moteur";
-import type { Attendu } from "./vecteurs-moteur";
+
+type Attendu = { valeur: unknown } | { erreur: string };
 
 interface Vecteurs {
   unicode: string;
@@ -40,7 +41,23 @@ interface Vecteurs {
   }[];
 }
 
-const v = lireVecteurs<Vecteurs>("unicode-python");
+const v = JSON.parse(readFileSync(new URL("./vecteurs/unicode-python.json", import.meta.url), "utf-8")) as Vecteurs;
+
+/** Runs `f` and compares its result, or the `type` of the `ErreurPython` it throws, with the recorded row. */
+function rejouer(f: () => unknown, attendu: Attendu, contexte: string): void {
+  if ("erreur" in attendu) {
+    let levee: unknown = null;
+    try {
+      f();
+    } catch (e) {
+      levee = e;
+    }
+    expect(levee, contexte).toBeInstanceOf(ErreurPython);
+    expect((levee as ErreurPython).type, contexte).toBe(attendu.erreur);
+    return;
+  }
+  expect(f(), contexte).toEqual(attendu.valeur);
+}
 
 function dans(plages: [number, number][], code: number): boolean {
   return plages.some(([debut, fin]) => code >= debut && code <= fin);

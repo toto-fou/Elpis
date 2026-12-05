@@ -107,9 +107,7 @@ describe("portes de validité de session", () => {
 });
 
 describe("require_user_id", () => {
-  // Retired: sessions whose `user_id` is the text "7"; the session payload holds an integer, a text is refused (pinned below).
-  const TEXT_USER_ID = new Set(V.require.flatMap((c, i) => (c.session["user_id"] === "7" ? [i] : [])));
-  it.each(V.require.map((c, i) => [i, c] as const).filter(([i]) => !TEXT_USER_ID.has(i)))(
+  it.each(V.require.map((c, i) => [i, c] as const))(
     "cas %i",
     async (_i, c) => {
       const requete = {
@@ -189,20 +187,14 @@ describe("revalidation d'un flux", () => {
 });
 
 describe("cookie_parser de Starlette", () => {
-  // Retired cases: U+001C is blank only for Python's strip(); Node refuses it in a header value.
-  it.each(
-    V.cookies.filter((c) => !c.entete.includes("\x1c")).map((c) => [JSON.stringify(c.entete), c] as const),
-  )("%s", (_n, c) => {
+  it.each(V.cookies.map((c) => [JSON.stringify(c.entete), c] as const))("%s", (_n, c) => {
     expect(valeurCookie(c.entete, "mcpwebui_session") ?? null).toBe(c.valeur);
   });
 });
 
 describe("require_service_token", () => {
-  // Retired case: same as the cookies, U+001C in an Authorization value cannot reach the server.
   it.each(
-    V.service
-      .filter((c) => !c.authorization?.includes("\x1c"))
-      .map((c) => [`${JSON.stringify(c.jeton)} ${JSON.stringify(c.authorization)}`, c] as const),
+    V.service.map((c) => [`${JSON.stringify(c.jeton)} ${JSON.stringify(c.authorization)}`, c] as const),
   )("%s", (_n, c) => {
     const requete = {
       headers: c.authorization === null ? {} : { authorization: c.authorization },

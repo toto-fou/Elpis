@@ -25,9 +25,9 @@ import { join, resolve } from "node:path";
 import {
   bestEffort,
   canonicalJson,
+  DecimalJson,
   estCleEntiere,
   floatLiteral,
-  FlottantPy,
   modePartage,
 } from "@elpis/common";
 
@@ -345,7 +345,7 @@ function propreTrie(v: unknown, profondeur: number): unknown {
     if (Number.isSafeInteger(v)) return v;
     return rawJSON(Number.isInteger(v) ? BigInt(v).toString() : floatLiteral(v));
   }
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? rawJSON(floatLiteral(v.valeur)) : null;
+  if (v instanceof DecimalJson) return Number.isFinite(v.valeur) ? rawJSON(floatLiteral(v.valeur)) : null;
   if (v === null || v === undefined || typeof v === "boolean") return v;
   if (typeof v === "function" || typeof v === "symbol") return undefined;
   if (typeof v !== "object") throw HORS_DOMAINE;
@@ -415,7 +415,7 @@ export function issueParDefaut(action: string): IssueAudit {
 function propre(v: unknown, profondeur = 0): unknown {
   if (typeof v === "string") return v.isWellFormed() ? v : v.toWellFormed();
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? v : null;
+  if (v instanceof DecimalJson) return Number.isFinite(v.valeur) ? v : null;
   if (v === null || typeof v !== "object") return v;
   if (profondeur >= 16) return "[…]";
   if (Array.isArray(v)) return v.map((x) => propre(x, profondeur + 1));

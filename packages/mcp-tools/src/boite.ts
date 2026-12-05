@@ -2,7 +2,7 @@
 /** packages/mcp-tools/src/boite.ts — boîte à outils commune des familles (llm_core/tools/_toolkit.py) : enveloppes, coupes, tolérance d'entrée, identité, battement. */
 import {
   fixedText,
-  casefoldPy,
+  caseFold,
   estDict,
   matchesWildcard,
   parseStoredJson,
@@ -281,7 +281,7 @@ export function globMatch(rel: string, motif: string): boolean {
 
 /** Accent- and case-insensitive form of a name: compatibility decomposition, nonspacing marks dropped, full case folding. */
 export function foldConfusable(s: string): string {
-  return casefoldPy(s.normalize("NFKD").replace(/\p{Mn}/gu, ""));
+  return caseFold(s.normalize("NFKD").replace(/\p{Mn}/gu, ""));
 }
 
 /** Avertissement pour des paires `(existant, nouveau)`, `null` sans paire. */

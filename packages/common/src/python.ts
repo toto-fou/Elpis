@@ -187,21 +187,6 @@ const AUTRES_CHIFFRES_15 = plages(
 
 /** Majuscules dont la minuscule est postérieure à Unicode 15.1 : `str.lower()` de Python 3.13 les laisse telles quelles. */
 const CASSES_POSTERIEURES_15 = plages("1c89 a7cb-a7cc a7ce a7d2 a7d4 a7da a7dc 10d50-10d65 16ea0-16eb8");
-/** Lettres et chiffres de `\\p{L}\\p{N}` (Node 24, Unicode 17) absents d'Unicode 15.1 (Python 3.13), calculés point par point. */
-const ALNUM_POSTERIEURS_15 = plages(
-  "88f c5c cdc 1c89-1c8a a7cb-a7cf a7d2 a7d4 a7da-a7dc a7f1 105c0-105f3 10940-10959 10d40-10d65 " +
-    "10d6f-10d85 10ec2-10ec7 11380-11389 1138b 1138e 11390-113b5 113b7 113d1 113d3 116d0-116e3 " +
-    "11bc0-11be0 11bf0-11bf9 11db0-11ddb 11de0-11de9 13460-143fa 16100-1611d 16130-16139 16d40-16d6c " +
-    "16d70-16d79 16ea0-16eb8 16ebb-16ed3 16ff2-16ff6 187f8-187ff 18cff 18d09-18d1e 18d80-18df2 " +
-    "1ccf0-1ccf9 1e5d0-1e5ed 1e5f0-1e5fa 1e6c0-1e6de 1e6e0-1e6e2 1e6e4-1e6e5 1e6e7-1e6ed 1e6f0-1e6f4 " +
-    "1e6fe-1e6ff 2b73a-2b73f 2cea2-2cead 323b0-33479",
-);
-const ALNUM_JS = /^[\p{L}\p{N}]$/u;
-
-/** `c.isalnum()` d'un point de code en Unicode 15.1 : celui de Python 3.13 et du `\\w` de `re` (avec `_`). */
-export function estAlnumPy(c: string): boolean {
-  return ALNUM_JS.test(c) && !dans(ALNUM_POSTERIEURS_15, c.codePointAt(0) ?? 0);
-}
 
 /** `str.isdigit()` de Python 3.13, indépendant de la version d'Unicode de Node. */
 export function estChiffresPy(s: string): boolean {
@@ -436,11 +421,6 @@ export function encoderUtf8Py(s: string): Buffer {
     throw new ErreurPython("ValueError", "'utf-8' codec can't encode character: surrogates not allowed");
   }
   return Buffer.from(s, "utf8");
-}
-
-/** `str.encode("utf-8", "replace")` : une demi-paire isolée devient `?`. */
-export function utf8Remplace(s: string): Buffer {
-  return Buffer.from(s.replace(/\p{Cs}/gu, "?"), "utf-8");
 }
 
 /** `int(v)`, `null` sur TypeError ou ValueError (OverflowError lève). */

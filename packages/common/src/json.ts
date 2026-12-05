@@ -14,8 +14,8 @@ export interface OptionsDumps {
   allowNan?: boolean;
 }
 
-/** Flottant Python qu'un nombre JS confondrait avec un entier (`1.0`) ou que JSON ne sait pas écrire (NaN, ±Infinity). */
-export class FlottantPy {
+/** A decimal number that keeps its decimal spelling: `String()` and `JSON.stringify` write `1.0`, never `1`; NaN and ±Infinity included. */
+export class DecimalJson {
   readonly valeur: number;
 
   constructor(valeur: number) {
@@ -26,7 +26,7 @@ export class FlottantPy {
     return this.valeur;
   }
 
-  /** `repr(float)` : chiffres les plus courts, `nan`, `inf` et `-inf`. */
+  /** Shortest round-trip digits with a point or an exponent (`1.0`, `1e+16`, `1e-05`), or `nan`, `inf`, `-inf`. */
   toString(): string {
     const x = this.valeur;
     if (Number.isNaN(x)) return "nan";
@@ -34,15 +34,18 @@ export class FlottantPy {
     return floatLiteral(x);
   }
 
-  /** `JSON.stringify` écrit le repr Python (`1.0`, `1e+16`) ; non fini, le nombre, que serialiserReponse refuse. */
+  /** A raw JSON number in the same spelling (`1.0`); a non-finite one stays a number, which `JSON.stringify` writes `null`. */
   toJSON(): unknown {
     return Number.isFinite(this.valeur) ? rawJSON(floatLiteral(this.valeur)) : this.valeur;
   }
 }
 
+/** The name the frozen zones (desktop, OAuth) and the old HTTP layer import `DecimalJson` by. */
+export { DecimalJson as FlottantPy };
+
 /** `float(x)` à écrire : entier ou non fini en FlottantPy (comme le mode « valeurs » de pyJsonLoads), sinon tel quel. */
-export function versFlottantPy(x: number): number | FlottantPy {
-  return Number.isInteger(x) || !Number.isFinite(x) ? new FlottantPy(x) : x;
+export function versFlottantPy(x: number): number | DecimalJson {
+  return Number.isInteger(x) || !Number.isFinite(x) ? new DecimalJson(x) : x;
 }
 
 const ECHAPPEMENTS_COURTS: Readonly<Record<string, string>> = {
@@ -114,7 +117,7 @@ const CONTENEUR: unique symbol = Symbol("conteneur");
 
 /** Scalaire écrit, `undefined` s'il ne s'écrit pas (fonction, symbole…), CONTENEUR pour un tableau ou un objet. */
 function ecrireScalaire(v: unknown, ctx: Contexte): string | undefined | typeof CONTENEUR {
-  if (v instanceof FlottantPy) return ecrireFlottant(v.valeur, ctx.allowNan);
+  if (v instanceof DecimalJson) return ecrireFlottant(v.valeur, ctx.allowNan);
   if (v === null) return "null";
   switch (typeof v) {
     case "boolean":
@@ -160,7 +163,7 @@ function ecrire(racine: unknown, ctx: Contexte): string | undefined {
   const pile: CadreEcriture[] = [];
   let courant = racine;
   for (;;) {
-    const v = courant instanceof FlottantPy ? courant : valeurSerialisable(courant);
+    const v = courant instanceof DecimalJson ? courant : valeurSerialisable(courant);
     let texte = ecrireScalaire(v, ctx);
     if (texte === CONTENEUR) {
       const objet = v as object;

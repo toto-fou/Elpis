@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import {
   safeSlice,
   suffixSignatureJson,
-  utf8Remplace,
+  utf8Lossy,
   estDict,
   bestEffort,
   parseJsonLongInts,
@@ -285,7 +285,7 @@ export function mergeUserSuffix(content: unknown, suffix: string): unknown {
 /** Rang de la question + empreinte sha1 (16 hex) de son contenu. */
 export function userSuffixSig(index: number, content: unknown): string {
   const raw = typeof content === "string" ? content : suffixSignatureJson(content);
-  return `${Math.trunc(index)}:${createHash("sha1").update(utf8Remplace(raw)).digest("hex").slice(0, 16)}`;
+  return `${Math.trunc(index)}:${createHash("sha1").update(utf8Lossy(raw)).digest("hex").slice(0, 16)}`;
 }
 
 /** Message de contrôle injecté mi-tour (`_ephemeral`), jamais persisté ni compté comme un tour. */

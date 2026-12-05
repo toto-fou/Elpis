@@ -132,6 +132,29 @@ describe("suppression d'un compte : données rangées par nom", () => {
     expect(existsSync(join(cible, "f"))).toBe(true);
   });
 
+  it("the account's folder in the store of the removed RAG goes, a link there without its target; another account's stays", async () => {
+    const rag = (uid: number): string => join(dossier, "user_db", "rag", String(uid));
+    const alice = await compte("alice", "alice");
+    const bob = await compte("bob", "bob");
+    const carol = await compte("carol", "carol");
+    for (const uid of [alice, bob]) {
+      mkdirSync(join(rag(uid), "c1", "sources"), { recursive: true });
+      writeFileSync(join(rag(uid), "c1", "sources", "d.pdf"), "x");
+    }
+    const cible = join(dossier, "cible");
+    mkdirSync(cible);
+    writeFileSync(join(cible, "f"), "x");
+    symlinkSync(cible, rag(carol));
+    expect(await deleteUserFull(t.base, alice)).toBe(true);
+    expect(await deleteUserFull(t.base, carol)).toBe(true);
+    expect([existsSync(rag(alice)), existsSync(rag(bob)), existsSync(rag(carol))]).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    expect(existsSync(join(cible, "f"))).toBe(true);
+  });
+
   it("dossiers partagés avec un compte restant (même nom sûr) ou repliés sur « guest » : rien d'effacé hors base", async () => {
     const carol = await compte("car.ol", "carol");
     await compte("carol", "carol");

@@ -31,6 +31,7 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { nestedDeeperThan } from "@elpis/contracts";
 import { O_PATH } from "@elpis/security";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
@@ -231,24 +232,12 @@ const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
 /** Nesting no frame of the agent reaches (it writes a few levels); deeper, `JSON.stringify` could not write the value back. */
 const FRAME_MAX_DEPTH = 1000;
 
-/** Whether `root` holds arrays or objects nested more than `max` levels deep (iterative: depth costs no stack). */
-function deeperThan(root: unknown, max: number): boolean {
-  const stack: [unknown, number][] = [[root, 0]];
-  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
-    const [v, depth] = top;
-    if (v === null || typeof v !== "object") continue;
-    if (depth >= max) return true;
-    for (const child of Array.isArray(v) ? v : Object.values(v)) stack.push([child, depth + 1]);
-  }
-  return false;
-}
-
 /** `_objet`: a JSON object of UTF-8 bytes, nested at most `FRAME_MAX_DEPTH` levels, else `null`. */
 export function objetJson(brut: Uint8Array): Dict | null {
   try {
-    const texte = UTF8_STRICT.decode(brut);
-    const d: unknown = JSON.parse(texte);
-    if (texte.length > 2 * FRAME_MAX_DEPTH && deeperThan(d, FRAME_MAX_DEPTH))
+    const text = UTF8_STRICT.decode(brut);
+    const d: unknown = JSON.parse(text);
+    if (text.length > 2 * FRAME_MAX_DEPTH && nestedDeeperThan(d, FRAME_MAX_DEPTH))
       throw new RangeError("nesting too deep");
     return estDict(d) ? d : null;
   } catch (e) {

@@ -20,12 +20,12 @@ MTIME_NS = 1764000000123456789                       # beyond 2^53: a JSON numbe
 
 class _Agent:
     def __init__(self) -> None:
-        self.dossier = Path(tempfile.mkdtemp(prefix="it-"))
-        self.work = self.dossier / "w"
+        self.folder = Path(tempfile.mkdtemp(prefix="it-"))
+        self.work = self.folder / "w"
         self.work.mkdir()
         (self.work / "a.txt").write_bytes(b"hello")
         os.utime(self.work / "a.txt", ns=(MTIME_NS, MTIME_NS))
-        self.socket = str(self.dossier / "a.sock")
+        self.socket = str(self.folder / "a.sock")
         self.srv = S.servir(str(self.work), self.socket)
         threading.Thread(target=self.srv.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
 
@@ -35,7 +35,7 @@ class _Agent:
     def close(self) -> None:
         self.srv.shutdown()
         self.srv.server_close()
-        shutil.rmtree(self.dossier, ignore_errors=True)
+        shutil.rmtree(self.folder, ignore_errors=True)
 
 
 @pytest.fixture
@@ -48,8 +48,8 @@ def agent():
 def _frames(body: bytes) -> list:
     out, i = [], 0
     while i < len(body):
-        genre, n = body[i:i + 1].decode(), struct.unpack(">I", body[i + 1:i + 5])[0]
-        out.append((genre, body[i + 5:i + 5 + n]))
+        kind, n = body[i:i + 1].decode(), struct.unpack(">I", body[i + 1:i + 5])[0]
+        out.append((kind, body[i + 5:i + 5 + n]))
         i += 5 + n
     return out
 
@@ -67,10 +67,10 @@ def test_stat_read_and_list(agent):
         assert (st["size"], st["mtime_ns"], st["ino"]) == ("5", str(MTIME_NS), ino)
         r = c.get("/v1/read", params={"path": "a.txt", "expect_mtime_ns": str(MTIME_NS + 1)})
         assert r.status_code == 412 and r.json()["stat"]["mtime_ns"] == str(MTIME_NS)
-        lignes = [json.loads(x) for x in c.post("/v1/list", json={"path": ""}).text.splitlines() if x]
-        entree = next(x for x in lignes if x.get("path") == "a.txt")
-        assert (entree["size"], entree["mtime_ns"]) == ("5", str(MTIME_NS))
-        assert type(lignes[-1]["count"]) is int
+        lines = [json.loads(x) for x in c.post("/v1/list", json={"path": ""}).text.splitlines() if x]
+        entry = next(x for x in lines if x.get("path") == "a.txt")
+        assert (entry["size"], entry["mtime_ns"]) == ("5", str(MTIME_NS))
+        assert type(lines[-1]["count"]) is int
 
 
 def test_write_append_and_du(agent):
@@ -92,11 +92,11 @@ def test_raw_archive_entry(agent):
     with agent.client() as c:
         r = c.post("/v1/archive", json={"paths": ["a.txt"], "format": "raw"})
         assert r.status_code == 200
-        trames = [json.loads(b) for g, b in _frames(r.content) if g == "J"]
-        entree = next(t for t in trames if "entry" in t)
-        assert (entree["size"], entree["mtime_ns"]) == ("5", str(MTIME_NS))
-        debut, fin = trames[0], trames[-1]
-        assert type(debut["bytes"]) is int and type(fin["bytes"]) is int
+        frames = [json.loads(b) for k, b in _frames(r.content) if k == "J"]
+        entry = next(t for t in frames if "entry" in t)
+        assert (entry["size"], entry["mtime_ns"]) == ("5", str(MTIME_NS))
+        first, last = frames[0], frames[-1]
+        assert type(first["bytes"]) is int and type(last["bytes"]) is int
 
 
 def test_event_seq_beyond_2_53_not_continued(tmp_path):

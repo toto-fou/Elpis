@@ -199,7 +199,7 @@ describe("client de l'agent (agent_client.py)", () => {
   });
 
   // A JSON number in a line reads as JSON.parse reads it (a long integer rounded): the agent writes its integers that can pass 2^53 as decimal text.
-  it("_lignes : NDJSON borné, signes de vie ignorés, nombres lus comme JSON.parse", async () => {
+  it("_lignes: bounded NDJSON, keep-alive lines skipped, numbers read as JSON.parse reads them", async () => {
     const asJsonParse = (v: unknown): unknown =>
       JSON.parse(JSON.stringify(v, (_k, x: unknown) => (typeof x === "bigint" ? Number(x) : x)));
     for (const c of V.agent.lignes) {

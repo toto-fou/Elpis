@@ -179,6 +179,7 @@ async function serveurTlsExpire() {
       { stdio: "ignore" },
     );
   } catch {
+    // eslint-disable-next-line elpis/no-silent-failure -- openssl missing: the test skips
     return null;
   }
   return ecouter(

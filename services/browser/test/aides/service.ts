@@ -110,8 +110,8 @@ export function requeteSocket<T = CorpsJson>(
           let json: unknown = null;
           try {
             json = JSON.parse(texte);
-          } catch {
-            /* corps non JSON */
+          } catch (e) {
+            if (!(e instanceof SyntaxError)) throw e; // non-JSON body stays null
           }
           // Forme annoncée par l'essai (`T`), non vérifiée : seule conversion du corps.
           resolve({ statut: r.statusCode ?? 0, corps: json as T, texte, entetes: r.headers });
@@ -164,8 +164,8 @@ export async function demarrerService<T = CorpsJson>({
       });
       try {
         enfant.kill("SIGKILL");
-      } catch {
-        /* déjà arrêté */
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ESRCH") throw e; // already stopped
       }
     }
     fs.rmSync(dossier, { recursive: true, force: true });
@@ -178,8 +178,9 @@ export async function demarrerService<T = CorpsJson>({
     }
     try {
       if ((await appel<CorpsJson | null>("GET", "/health")).corps?.ok) break;
+      // eslint-disable-next-line elpis/no-silent-failure -- service not listening yet
     } catch {
-      /* pas encore prêt */
+      /* service not listening yet */
     }
     if (Date.now() > limite) {
       await arreter();

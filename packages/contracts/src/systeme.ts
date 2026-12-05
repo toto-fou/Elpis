@@ -155,7 +155,8 @@ export function decoderEvenementSysteme(donnees: string): DecodageSysteme {
   let brut: unknown;
   try {
     brut = JSON.parse(donnees);
-  } catch {
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
     return { statut: "invalide", erreur: "JSON illisible" };
   }
   const type = brut !== null && typeof brut === "object" ? (brut as { type?: unknown }).type : undefined;

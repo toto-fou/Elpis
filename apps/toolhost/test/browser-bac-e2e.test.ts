@@ -59,8 +59,9 @@ function dockerPret(): boolean {
   try {
     execFileSync("docker", ["image", "inspect", IMAGE], { stdio: "ignore" });
     return true;
-  } catch {
-    return false;
+  } catch (e) {
+    if ((e as { status?: number }).status === 1) return false;
+    throw e;
   }
 }
 const ACTIF = dockerPret();
@@ -245,8 +246,9 @@ afterAll(async () => {
       "-rf",
       "/d/sb",
     );
+    // eslint-disable-next-line elpis/no-silent-failure -- container already removed
   } catch {
-    // déjà parti
+    /* container already removed */
   }
   await core?.close();
   await t?.fermer();

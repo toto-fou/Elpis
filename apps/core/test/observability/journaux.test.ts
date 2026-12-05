@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/journaux.test.ts — journal commun (write_event, log_event, relecture) et lignes d'accès HTTP rejoués contre le Python (vecteurs) ; descripteur gardé, rotation d'un autre process, copie des journaux du process. */
+/** apps/core/test/observability/journaux.test.ts — journal commun (write_event, log_event, relecture) et lignes d'accès HTTP rejoués sur des vecteurs figés ; descripteur gardé, rotation d'un autre process, copie des journaux du process. */
 import { mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { analyserMandataires, Session } from "@elpis/auth";
-import { ErreurPython, HttpError, pyJsonDumps, pyJsonLoads, safeSlice } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -29,7 +29,7 @@ import { poserIdentite } from "../aides-session";
 type Kw = Record<string, unknown>;
 
 const TEXTE = readFileSync(new URL("../vecteurs/observabilite-journaux.json", import.meta.url), "utf8");
-const { entrees: E } = pyJsonLoads(TEXTE) as {
+const { entrees: E } = JSON.parse(TEXTE) as {
   entrees: {
     evenements: [string, string, string, string, Kw | null, boolean][];
     explicites: [string, string, string, boolean, Kw][];
@@ -42,10 +42,9 @@ const { sorties: S } = JSON.parse(TEXTE) as {
     evenements: string[];
     requetes: { statut: number; lignes: string[] }[];
     fichiers: { courant: string; tourne: string };
-    lectures: string[];
+    lectures: unknown[];
   };
 };
-
 const dossiers: string[] = [];
 
 function dossier(): string {
@@ -58,14 +57,12 @@ function horloge(t: number): void {
   vi.setSystemTime(Math.round(t * 1000));
 }
 
-/** Le pid et la durée d'une requête ne se rejouent pas : ramenés aux valeurs du vecteur. */
+/** Le pid et la durée d'une requête ne se rejouent pas : ramenés à des valeurs fixes. */
 function normaliser(ligne: string): string {
-  const rec = pyJsonLoads(ligne) as Kw;
-  rec["pid"] = 4242;
-  if (typeof rec["message"] === "string") rec["message"] = rec["message"].replace(/\(\d+ms\)/u, "(0ms)");
-  const extras = rec["extras"] as Kw | undefined;
-  if (extras && "duration_ms" in extras) extras["duration_ms"] = 0;
-  return pyJsonDumps(rec, { ensureAscii: false });
+  return ligne
+    .replace(/"pid": \d+/u, '"pid": 4242')
+    .replace(/\(\d+ms\)/u, "(0ms)")
+    .replace(/"duration_ms": \d+/u, '"duration_ms": 0');
 }
 
 afterEach(() => {
@@ -77,7 +74,7 @@ afterAll(() => {
   for (const d of dossiers.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-describe("journal commun rejoué contre le Python", () => {
+describe("journal commun rejoué", () => {
   it("write_event puis log_event : lignes identiques hors pid ; ligne de démarrage du service", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     const chemin = path.join(dossier(), "user_db", "logs", "app.log.jsonl");
@@ -99,15 +96,7 @@ describe("journal commun rejoué contre le Python", () => {
       '{"ts": 1799999999, "service": "main", "level": "INFO", "category": "system", ' +
         `"message": "Service 'main' starting (pid=${process.pid})", "logger": "access_logging", "pid": 4242}`,
     );
-    // Deviation: a message is cut at 2000 UTF-16 units, the recording cut at 2000 code points; only the all-astral message differs.
-    // The recording spells a whole-second timestamp as a Python float (`1.0`); the line writes it as an integer.
-    // Changed (F4.3): a lone surrogate in a message is escaped in the line (read back here as the surrogate itself); the recording wrote `?`.
-    const cutInUnits = (ligne: string): string =>
-      ligne
-        .replace(/[\u{10000}-\u{10ffff}]{1001,}/gu, (run) => safeSlice(run, 0, 2000))
-        .replace(/^\{"ts": (-?\d+)\.0,/u, '{"ts": $1,')
-        .replace('"message": "a?b"', '"message": "a\ud800b"');
-    expect(lignes.map(normaliser)).toEqual(S.evenements.map(cutInUnits));
+    expect(lignes.map(normaliser)).toEqual(S.evenements);
   });
 
   it("read_recent_events (lireEvenementsRecents de la console) relit les lignes écrites : filtres, limite, `.1`", async () => {
@@ -122,8 +111,7 @@ describe("journal commun rejoué contre le Python", () => {
         categories,
         sinceTs: depuis,
       });
-      // Python wrote a whole float `1.0`: the lines read back are compared as JSON values.
-      expect(JSON.stringify(obtenu), `lecture ${i}`).toBe(JSON.stringify(JSON.parse(S.lectures[i] ?? "")));
+      expect(obtenu, `lecture ${i}`).toEqual(S.lectures[i]);
     }
   });
 });
@@ -163,7 +151,7 @@ function routes(service: "main" | "admin"): DefinitionRoute[] {
       throw new ErreurNommee("RuntimeError", "boom");
     }),
     r("GET", "/api/vide", async () => {
-      throw new ErreurPython("ValueError", "");
+      throw new ErreurNommee("ValueError", "");
     }),
     r("GET", "/api/interdit", async () => {
       throw new HttpError(403, "Forbidden");
@@ -193,7 +181,7 @@ async function appJournalisee(
   });
 }
 
-describe("lignes d'accès rejouées contre RequestLoggingMiddleware", () => {
+describe("lignes d'accès rejouées", () => {
   let apps: Partial<Record<"main" | "admin", FastifyInstance>> = {};
   const lignes: string[] = [];
 
@@ -219,11 +207,7 @@ describe("lignes d'accès rejouées contre RequestLoggingMiddleware", () => {
         headers: entetes,
       });
       expect(r.statusCode).toBe(attendu.statut);
-      // A text inside the error is written as JSON text now (double quotes), not as a Python repr.
-      const recorded = attendu.lignes.map((l) =>
-        l.replaceAll("RuntimeError('boom')", 'RuntimeError(\\"boom\\")'),
-      );
-      expect(lignes.map(normaliser)).toEqual(recorded);
+      expect(lignes.map(normaliser)).toEqual(attendu.lignes);
     },
   );
 });
@@ -302,7 +286,7 @@ describe("descripteur gardé et copie des journaux du process", () => {
     const recs = readFileSync(chemin, "utf8")
       .trim()
       .split("\n")
-      .map((l) => pyJsonLoads(l, { mode: "natif" }) as Kw);
+      .map((l) => JSON.parse(l) as Kw);
     expect(recs.map((r) => [r["level"], r["category"], r["message"], r["logger"], r["service"]])).toEqual([
       ["INFO", "system", `Service 'admin' starting (pid=${process.pid})`, "access_logging", "admin"],
       ["WARNING", "app", "[metrics] avertissement", "uvicorn.error", "admin"],
@@ -331,7 +315,7 @@ describe("descripteur gardé et copie des journaux du process", () => {
       .trim()
       .split("\n")
       .slice(1)
-      .map((l) => pyJsonLoads(l, { mode: "natif" }) as Kw);
+      .map((l) => JSON.parse(l) as Kw);
     expect(recs.map((r) => [r["message"], r["extras"]])).toEqual([
       ["[relais] hôte h1 injoignable (http://h1:8090/api/sandbox/pvs/<jeton>/8080/a.js)", undefined],
       [
@@ -346,13 +330,13 @@ describe("descripteur gardé et copie des journaux du process", () => {
   });
 
   it("repr(exc) et extras non sérialisables", () => {
-    expect(reprErreur(new ErreurPython("ValueError", "x'y"))).toBe(`ValueError("x'y")`);
+    expect(reprErreur(new ErreurNommee("ValueError", "x'y"))).toBe(`ValueError("x'y")`);
     expect(reprErreur(new TypeError(""))).toBe("TypeError()");
     expect(reprErreur("texte")).toBe('"texte"');
     const ligne = ligneJournal(
       { level: "INFO", category: "app", message: "m", logger: "l", extras: { f: () => 1, ok: 1 } },
       "main",
     );
-    expect(pyJsonLoads(ligne, { mode: "natif" })).toMatchObject({ extras: { f: "[Function: f]", ok: 1 } });
+    expect(JSON.parse(ligne)).toMatchObject({ extras: { f: "[Function: f]", ok: 1 } });
   });
 });

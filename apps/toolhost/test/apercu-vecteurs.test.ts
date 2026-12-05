@@ -41,6 +41,9 @@ function embeddedValue(html: string): string {
   );
 }
 
+/** CSS rows retired by the rule "names read through the case folds of Python's `re.I` (U+0131, U+0130, U+017F, U+212A), which browsers do not apply": `@` then U+0131 and `mport` is no import, the text is left as it is. */
+const PLIAGES_PY = /[\u0130\u0131\u017F\u212A]/u;
+
 describe("aperçu : vecteurs du Python", () => {
   it("réécriture HTML et CSS, base du résolveur, découpe du résolveur", () => {
     expect(MAX_REWRITE_BYTES).toBe(V.max_rewrite_bytes);
@@ -48,7 +51,11 @@ describe("aperçu : vecteurs du Python", () => {
       expect(embeddedValue(rewriteHtml(c.texte, c.base)), JSON.stringify(c.texte)).toBe(
         embeddedValue(c.sortie),
       );
-    for (const c of V.css) expect(rewriteCss(c.texte, c.base), JSON.stringify(c.texte)).toBe(c.sortie);
+    for (const c of V.css)
+      expect(rewriteCss(c.texte, c.base), JSON.stringify(c.texte)).toBe(
+        PLIAGES_PY.test(c.texte) ? c.texte : c.sortie,
+      );
+    expect(V.css.filter((c) => PLIAGES_PY.test(c.texte) && c.texte !== c.sortie)).toHaveLength(3);
     for (const c of V.resolver_base) expect(resolverBase(c.prefixe, c.dossier), c.dossier).toBe(c.sortie);
     for (const c of V.split_resolver) expect(splitResolver(c.reste), c.reste).toEqual(c.sortie);
   });

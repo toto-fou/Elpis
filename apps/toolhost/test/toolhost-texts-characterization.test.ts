@@ -31,9 +31,10 @@ const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
 // prettier-ignore
 const LINE_STATS: [before: string, after: string, stats: [number, number] | null][] = [
   ["a\n", "a\nb\n", [1, 0]], ["a", "a\n", [0, 0]], ["a\r\nb", "a\nb", [0, 0]], ["a\rb", "a\rc", [1, 1]],
-  ["", "x", [1, 0]], ["x\n\n", "x\n", [0, 1]], ["a\fb", "a\fc", [1, 1]],
-  ["a\fb", "a\fb\fc", [1, 0]], ["a\vb", "a\vb\vc", [1, 0]], ["a\u2028b", "a\u2028b\u2029c", [1, 0]],
-  ["a\x85b", "a\x85b\x1cc", [1, 0]], ["a\x1db\x1ec", "a\x1db\x1ec\n", [0, 0]],
+  ["", "x", [1, 0]], ["x\n\n", "x\n", [0, 1]], ["a\fb", "a\fc", [1, 1]], ["a\x1db\x1ec", "a\x1db\x1ec\n", [0, 0]],
+  // behaviour change: lines end at \r\n, \r or \n only (U+000B, U+000C, U+001C, U+0085, U+2028, U+2029 ended one, as in Python's splitlines)
+  ["a\fb", "a\fb\fc", [1, 1]], ["a\vb", "a\vb\vc", [1, 1]], ["a\u2028b", "a\u2028b\u2029c", [1, 1]],
+  ["a\x85b", "a\x85b\x1cc", [1, 1]],
 ];
 
 // prettier-ignore
@@ -44,11 +45,12 @@ const REPLACED_LINES: [text: string, outcome: [string, number, [number, string, 
   ["a\r\r\nb", ["[a]\r\r\n[b]", 2, [[1, "a", "[a]"], [3, "b", "[b]"]]]],
   ["x\n\n", ["[x]\n\n", 1, [[1, "x", "[x]"]]]],
   ["\n", ["\n", 0, []]],
-  ["a\fb", ["[a]\f[b]", 2, [[1, "a\f", "[a]\f"], [2, "b", "[b]"]]]],
-  ["a\vb", ["[a]\v[b]", 2, [[1, "a\v", "[a]\v"], [2, "b", "[b]"]]]],
-  ["a\x1cb\x1dc\x1ed", ["[a]\x1c[b]\x1d[c]\x1e[d]", 4, [[1, "a\x1c", "[a]\x1c"], [2, "b\x1d", "[b]\x1d"], [3, "c\x1e", "[c]\x1e"], [4, "d", "[d]"]]]],
-  ["a\x85b", ["[a]\x85[b]", 2, [[1, "a\x85", "[a]\x85"], [2, "b", "[b]"]]]],
-  ["a\u2028b\u2029c", ["[a]\u2028[b]\u2029[c]", 3, [[1, "a\u2028", "[a]\u2028"], [2, "b\u2029", "[b]\u2029"], [3, "c", "[c]"]]]],
+  // behaviour change: one line where Python's splitlines saw several (the editor numbers lines at \r\n, \r and \n)
+  ["a\fb", ["[a]\f[b]", 2, [[1, "a\fb", "[a]\f[b]"]]]],
+  ["a\vb", ["[a]\v[b]", 2, [[1, "a\vb", "[a]\v[b]"]]]],
+  ["a\x1cb\x1dc\x1ed", ["[a]\x1c[b]\x1d[c]\x1e[d]", 4, [[1, "a\x1cb\x1dc\x1ed", "[a]\x1c[b]\x1d[c]\x1e[d]"]]]],
+  ["a\x85b", ["[a]\x85[b]", 2, [[1, "a\x85b", "[a]\x85[b]"]]]],
+  ["a\u2028b\u2029c", ["[a]\u2028[b]\u2029[c]", 3, [[1, "a\u2028b\u2029c", "[a]\u2028[b]\u2029[c]"]]]],
 ];
 
 /** A push of one command (`OLD NEW refs/heads/main`) whose pkt-line length is written `length`, then a flush. */
@@ -61,9 +63,12 @@ function push(length: string): AsyncIterable<Uint8Array> {
 
 // prettier-ignore
 const PKT_LENGTHS: [length: string, outcome: string][] = [
-  ["0065", "relayed"], ["0065".toUpperCase(), "relayed"], [" 065", "relayed"], ["065 ", "relayed"], ["+065", "relayed"],
-  ["\t065", "relayed"], ["0x65", "relayed"], ["0X65", "relayed"], ["0_65", "relayed"], ["zzzz", "400 Relais Git : push mal formé"],
-  ["    ", "400 Relais Git : push mal formé"], ["-065", "400 Relais Git : push mal formé"], ["0064", "403 Relais Git : push vers refs/heads/mai hors de l'opération autorisée"],
+  ["0066", "relayed"], ["zzzz", "400 Relais Git : push mal formé"], ["    ", "400 Relais Git : push mal formé"],
+  ["-065", "400 Relais Git : push mal formé"], ["0064", "403 Relais Git : push vers refs/heads/mai hors de l'opération autorisée"],
+  // behaviour change: four hex digits as git reads them; blanks, a sign, `0x` or `_` (read by Python's int(x, 16)) make the push malformed, and so does a length one short whose line end then starts the next length
+  ["0065", "400 Relais Git : push mal formé"], [" 066", "400 Relais Git : push mal formé"], ["066 ", "400 Relais Git : push mal formé"],
+  ["+066", "400 Relais Git : push mal formé"], ["\t066", "400 Relais Git : push mal formé"], ["0x66", "400 Relais Git : push mal formé"],
+  ["0X66", "400 Relais Git : push mal formé"], ["0_66", "400 Relais Git : push mal formé"],
 ];
 
 /** `git remote get-url` answered with `stdout` by a fake agent. */
@@ -85,21 +90,28 @@ function agentAnswering(stdout: string): AgentClient {
 const REMOTES: [stdout: string, outcome: string][] = [
   ["https://a.example/r.git\n", "https://a.example/r.git"], [" https://a.example/r.git \r\n", "https://a.example/r.git"],
   ["https://a.example/r.git\nhttps://b.example/r.git\n", "multiple_urls"], ["\n\n", "no_remote"],
-  ["https://a.example/r\rhttps://b.example/r", "multiple_urls"], ["https://a.example/r\fhttps://b.example/r", "multiple_urls"],
-  ["https://a.example/r\vhttps://b.example/r", "multiple_urls"], ["https://a.example/r\x1chttps://b.example/r", "multiple_urls"],
-  ["https://a.example/r\x85https://b.example/r", "multiple_urls"], ["https://a.example/r\u2028https://b.example/r", "multiple_urls"],
+  ["https://a.example/r\rhttps://b.example/r", "multiple_urls"],
+  // behaviour change: git ends its lines with \n; U+000C, U+000B, U+001C, U+0085 and U+2028 inside a URL no longer split it (the relay then reads that one URL)
+  ["https://a.example/r\fhttps://b.example/r", "https://a.example/r\fhttps://b.example/r"],
+  ["https://a.example/r\vhttps://b.example/r", "https://a.example/r\vhttps://b.example/r"],
+  ["https://a.example/r\x1chttps://b.example/r", "https://a.example/r\x1chttps://b.example/r"],
+  ["https://a.example/r\x85https://b.example/r", "https://a.example/r\x85https://b.example/r"],
+  ["https://a.example/r\u2028https://b.example/r", "https://a.example/r\u2028https://b.example/r"],
 ];
 
 // prettier-ignore
 const LOG_TAILS: [log: string, tail: string][] = [
   ["a\nb javaldx\nc\n", "a\nc"], ["\n\n", ""], ["a\r\nb\rc", "a\nb\nc"], [" \n x \n", " x "],
-  ["a\fb\nc", "a\nb\nc"], ["x\u2028y", "x\ny"], ["a\x1cb", "a\nb"],
+  // behaviour change: lines end at \r\n, \r or \n only
+  ["a\fb\nc", "a\fb\nc"], ["x\u2028y", "x\u2028y"], ["a\x1cb", "a\x1cb"],
 ];
 
 // prettier-ignore
 const SNAPSHOT_FOLDERS: [name: string, folder: string][] = [
   ["alice", "alice"], ["bob-1_x", "bob-1_x"], ["Ab9", "Ab9"], ["\u00E9", "\u00E9"], ["a b", "ab"], ["a.b", "ab"],
-  ["", "user_7"], ["_", "_"], ["x\u0662y", "x\u0662y"], ["x\u00B2y", "x\u00B2y"], ["x\u{10D50}y", "xy"],
+  ["", "user_7"], ["_", "_"], ["x\u0662y", "x\u0662y"], ["x\u00B2y", "x\u00B2y"],
+  // behaviour change: a letter of a Unicode version newer than Python's 15.1 is kept (no account name holds one: names are [A-Za-z0-9_-])
+  ["x\u{10D50}y", "x\u{10D50}y"],
 ];
 
 /** Whether the root-absolute reference of `html` was sent to the resolver (the redirect script left out). */
@@ -115,15 +127,17 @@ const HTML: [html: string, rewritten: boolean][] = [
   ["<style>body{background:URL(/a.png)}</style>", true], ["<style>@IMPORT '/a.css';</style>", true],
   ['<img src="//cdn/a.png">', false], ['<img\fsrc="/a.png">', true], ['<img\u00A0src="/a.png">', true],
   ['<img\x85src="/a.png">', true], ['<img\x1csrc="/a.png">', true],
-  ['<img \u017Frc="/a.png">', true], ['<video po\u017Fter="/p.png">', true],
-  ['<form act\u0130on="/s">', true], ['<form act\u0131on="/s">', true], ['<button formact\u0131on="/f">', true],
+  // behaviour change: names compared in ASCII case as browsers do (Python's re.I also took U+017F for s, U+0130 and U+0131 for i)
+  ['<img \u017Frc="/a.png">', false], ['<video po\u017Fter="/p.png">', false],
+  ['<form act\u0130on="/s">', false], ['<form act\u0131on="/s">', false], ['<button formact\u0131on="/f">', false],
 ];
 
 // prettier-ignore
 const CSS: [css: string, out: string][] = [
   ["a{b:url(/x)}", "a{b:url(/p/~r/d/x)}"], ["a{b:URL( '/x')}", "a{b:URL( '/p/~r/d/x')}"],
   ["@import '/x.css';", "@import '/p/~r/d/x.css';"], ["a{b:url(//x)}", "a{b:url(//x)}"],
-  ["@\u0130mport '/x';", "@\u0130mport '/p/~r/d/x';"], ["@\u0131mport '/x';", "@\u0131mport '/p/~r/d/x';"],
+  // behaviour change: `@import` written with U+0130 or U+0131 is no import for a browser
+  ["@\u0130mport '/x';", "@\u0130mport '/x';"], ["@\u0131mport '/x';", "@\u0131mport '/x';"],
 ];
 
 /** Where the `<head…>` of a page ends: the script is put just after it. */
@@ -138,10 +152,11 @@ const HEADS: [html: string, before: string][] = [
 // prettier-ignore
 const UPSTREAM_TARGETS: [path: string, outcome: string][] = [
   ["a/b c", "/a/b%20c"], ["a\u009fb", "/a%C2%9Fb"],
-  ["a\x01b", "Invalid non-printable ASCII character in URL, '\\x01'"],
-  ["a\x7fb", "Invalid non-printable ASCII character in URL, '\\x7f'"],
-  ["a\tb", "Invalid non-printable ASCII character in URL, '\\t'"],
-  ["a\nb", "Invalid non-printable ASCII character in URL, '\\n'"],
+  // behaviour change: the character is named by its code point (it was quoted in Python's spelling)
+  ["a\x01b", "Invalid non-printable ASCII character in URL: U+0001"],
+  ["a\x7fb", "Invalid non-printable ASCII character in URL: U+007F"],
+  ["a\tb", "Invalid non-printable ASCII character in URL: U+0009"],
+  ["a\nb", "Invalid non-printable ASCII character in URL: U+000A"],
 ];
 
 // prettier-ignore
@@ -171,16 +186,19 @@ describe("the editor's replace, line by line", () => {
     expect(remplacerDansTexte(text, r)).toEqual(outcome);
   });
 
-  it("a result is too large past 5 MiB of characters, counted as code points", () => {
+  it("a result is too large past 5 MiB of UTF-16 units (behaviour change: code points were counted)", () => {
     const r = (replacement: string) => {
       const p = preparerRemplaceur({ query: "a", replacement, regex: false, caseSensitive: true });
       if ("erreur" in p) throw new Error(p.erreur);
       return p;
     };
-    const kept = remplacement({ kind: "file" }, Buffer.from("a".repeat(1_000_000)), r("\u{1F600}".repeat(3)));
+    const kept = remplacement({ kind: "file" }, Buffer.from("a".repeat(800_000)), r("\u{1F600}".repeat(3)));
     expect(typeof kept === "object" && kept !== null ? [kept.n, kept.nouveau.length] : kept).toEqual([
-      1_000_000, 6_000_000,
+      800_000, 4_800_000,
     ]);
+    expect(remplacement({ kind: "file" }, Buffer.from("a".repeat(1_000_000)), r("\u{1F600}".repeat(3)))).toBe(
+      "résultat trop gros",
+    );
     expect(
       remplacement({ kind: "file" }, Buffer.from("a".repeat(1_400_000)), r(`${"\u{1F600}".repeat(3)}a`)),
     ).toBe("résultat trop gros");
@@ -246,14 +264,14 @@ describe("texts that quote a value", () => {
     expect(got).toBe(outcome);
   });
 
-  it("toolhost.json naming an unknown family", () => {
+  it("toolhost.json naming an unknown family (behaviour change: the name in JSON quotes)", () => {
     const p = path.join(folder, "toolhost.json");
     writeFileSync(p, JSON.stringify({ families: ["fs", "pirate", "l'autre", 'dit "x"'] }));
     try {
       expect(chargerConfig(p, {}).warnings.filter((w) => w.startsWith("famille"))).toEqual([
-        `famille inconnue ignorée : 'dit "x"'`,
+        `famille inconnue ignorée : "dit \\"x\\""`,
         `famille inconnue ignorée : "l'autre"`,
-        "famille inconnue ignorée : 'pirate'",
+        `famille inconnue ignorée : "pirate"`,
       ]);
     } finally {
       oublierManifeste();

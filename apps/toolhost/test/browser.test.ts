@@ -179,7 +179,7 @@ describe("famille browser servie par l'hôte", () => {
     faux.imposees.set("POST /wait_for_dynamic", [[410, {}]]);
     expect(texte(await attendre())).toContain('"error": "session_expired"');
     faux.imposees.set("POST /wait_for_dynamic", [[500, { error: { cause: "x" } }]]);
-    expect(texte(await attendre())).toContain(`"message": "{'cause': 'x'}"`);
+    expect(texte(await attendre())).toContain(`"message": "wait failed (500)"`);
     injectionsNavigateurBac.service = () => faux.absent;
     expect(texte(await attendre())).toContain('"message": "connection_refused"');
   });

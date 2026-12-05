@@ -22,7 +22,8 @@ import {
   TERM_BOOTSTRAP,
 } from "../src/terminal/pty";
 import { schemaCorpsCreerSessionTerminal, schemaCorpsTailleTerminal } from "@elpis/contracts";
-import { lireTaille, nomDeCreation } from "../src/terminal/routes";
+import { lireTaille } from "../src/terminal/control-frame-schema";
+import { nomDeCreation } from "../src/terminal/routes";
 import { nomParDefaut, SESSION_DB_RETENTION_S, sidValide } from "../src/terminal/sessions";
 import {
   boucleWs,
@@ -184,7 +185,20 @@ describe("vecteurs du terminal : frappe par la route", () => {
   });
 });
 
+/** Rows retired by the rule "sizes and verbs read only through Python's int() and truthiness" (a size written as text, as a fraction or as a boolean; a verb `0` or `[]` that let `type` be read): the frame is ignored, with a trace. */
+const CONTROLES_RETIRES = new Set([
+  '{"op": 0, "type": "ping"}',
+  '{"op": [], "type": "ping"}',
+  '{"op": "resize", "rows": "12", "cols": "34"}',
+  '{"op": "resize", "rows": 1.9, "cols": 2.1}',
+  '{"op": "resize", "rows": true, "cols": true}',
+]);
+
 describe("vecteurs du terminal : messages de contrôle de la boucle WebSocket", () => {
+  it("rows retired by rule: five, each still in the recording", () => {
+    expect(V.controles.filter((c) => CONTROLES_RETIRES.has(c.messages.join("\n")))).toHaveLength(5);
+  });
+
   it.each(V.controles.map((c, i) => [i, c] as const))("cas %i", async (_i, c) => {
     const pty = new FauxPty();
     const term = new Terminal(pty.commeIPty(), 7, "s1", tmpdir(), "elpis-sb-x");
@@ -209,9 +223,10 @@ describe("vecteurs du terminal : messages de contrôle de la boucle WebSocket", 
     expect(String(socket.trames.find((t) => !t.binaire)?.donnees)).toBe(V.json_controle);
     expect(textes[0]).toEqual({ type: "hello", fresh_shell: true });
     const derniere = pty.tailles.at(-1);
+    const retire = CONTROLES_RETIRES.has(c.messages.join("\n"));
     expect({
       trames: textes.slice(1),
       taille: derniere === undefined ? [0, 0] : [derniere[0], derniere[1]],
-    }).toEqual({ trames: c.trames, taille: c.taille });
+    }).toEqual(retire ? { trames: [], taille: [0, 0] } : { trames: c.trames, taille: c.taille });
   });
 });

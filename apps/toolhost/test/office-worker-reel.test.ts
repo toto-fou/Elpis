@@ -4,15 +4,16 @@ import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { Journal } from "@elpis/http";
-import { interpreteurPython } from "@elpis/mcp";
+import { pythonInterpreter } from "@elpis/mcp";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { CanalOffice, RefusRappel } from "../src/mcp/office/worker";
 import type { Rappels } from "../src/mcp/office/worker";
 
-const PYTHON = process.env["ELPIS_OFFICE_PYTHON"] || interpreteurPython();
+const PYTHON = process.env["ELPIS_OFFICE_PYTHON"] || pythonInterpreter();
 const OFFICE = path.resolve(import.meta.dirname, "..", "..", "..", "services", "office");
 const PRET =
   spawnSync(PYTHON, ["-c", "import docx, pptx, lxml, markdown_it, PIL, pydantic"], { timeout: 30_000 })
@@ -24,7 +25,7 @@ const sha = (b: Buffer): string => createHash("sha256").update(b).digest("hex");
 
 /** Bac en mémoire : `lire` et `ecrire` comme l'hôte les rend au moteur, le reste refusé. */
 const rappels: Rappels = async (op, args, corps) => {
-  const chemin = String(args["chemin"] ?? "");
+  const chemin = estDict(args) && typeof args["chemin"] === "string" ? args["chemin"] : "";
   if (op === "lire") {
     const f = fichiers.get(chemin);
     if (f === undefined) throw new RefusRappel("introuvable", chemin);

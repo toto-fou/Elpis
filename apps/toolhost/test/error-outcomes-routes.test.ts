@@ -14,7 +14,7 @@ import { RAPPEL_ABSENT } from "../src/files/commun";
 import { trouverRuff } from "../src/files/outils";
 import { creerFamilleFichiers } from "../src/files/famille";
 import { schemaCorpsTailleTerminal } from "@elpis/contracts";
-import { lireTaille } from "../src/terminal/routes";
+import { lireTaille } from "../src/terminal/control-frame-schema";
 import { configTest, entetes, journalMuet } from "./aides";
 
 let root = "";

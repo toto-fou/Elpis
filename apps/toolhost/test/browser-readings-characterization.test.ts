@@ -81,37 +81,38 @@ const STEPS: [step: Dict, sent: Dict][] = [
   [{ do: [], type: "click" }, { type: "click" }],
   [{ do: "click", target: "css=#a", v: null, value: "z" }, { type: "click", by_css: "#a", selector: "#a", text: "z" }],
   [{ do: "click", target: 0 }, { target: 0, type: "click" }],
-  [{ do: "fill", target: "label=X", v: "new", text: 0 }, { text: "new", type: "fill", by_label: "X", selector: "label=X" }],
   [{ do: "select_option", v: "x", value: "y" }, { value: "y", type: "select_option" }],
   [{ do: "click", target: "role=link|name=", type: "x" }, { type: "click", by_role: "link" }],
-  // a verb or a value that is not text
-  [{ do: 1, target: "#x" }, { type: 1, selector: "#x" }],
-  [{ do: { a: 1 }, target: "#x" }, { type: { a: 1 }, selector: "#x" }],
-  [{ do: true }, { type: true }],
   [{ do: "fill", target: "label=X", v: "new", text: 5 }, { text: 5, type: "fill", by_label: "X", selector: "label=X" }],
+  // behaviour change: a verb that is not text is not sent (was sent as is); a value of the step that is not text, null or empty is kept (0 was replaced by `v`)
+  [{ do: 1, target: "#x" }, { selector: "#x" }],
+  [{ do: { a: 1 }, target: "#x" }, { selector: "#x" }],
+  [{ do: true }, {}],
+  [{ do: "fill", target: "label=X", v: "new", text: 0 }, { text: 0, type: "fill", by_label: "X", selector: "label=X" }],
 ];
 
 // prettier-ignore
 const VIEWPORTS: [string, Dict | "absent"][] = [
   ["+1280x-720", { width: 1280, height: -720 }], ["0x0", { width: 0, height: 0 }], ["abcx720", "absent"],
   ["1280x720x3", "absent"],
-  ["1_280x720", { width: 1280, height: 720 }], ["\u0661\u0662\u0668\u0660x720", { width: 1280, height: 720 }],
+  // behaviour change: `_` between digits and non-ASCII digits are no integer (were read by Python's int())
+  ["1_280x720", "absent"], ["\u0661\u0662\u0668\u0660x720", "absent"],
 ];
 
 // prettier-ignore
-const WAIT_MAX: [string | null, string][] = [
-  [null, "duration"], ["0", "duration"], [" 0 ", "duration"], ["+0", "duration"],
-  ["abc", "Error calling tool 'pw_wait': invalid literal for int() with base 10: 'abc'"],
-  ["", "Error calling tool 'pw_wait': invalid literal for int() with base 10: ''"],
-  ["0.0", "Error calling tool 'pw_wait': invalid literal for int() with base 10: '0.0'"],
-  ["1_0", "duration"], ["\u0660", "duration"],
+const WAIT_MAX: [string | null, number][] = [
+  [null, 300], ["0", 1], [" 0 ", 1], ["+0", 1], ["12", 12],
+  // behaviour change: a value that is no integer gives the default 300, warned once (abc, blank and 0.0 failed every call; 1_0 read 10, U+0660 read 0)
+  ["abc", 300], ["", 300], ["0.0", 300], ["1_0", 300], ["\u0660", 300],
 ];
 
 // prettier-ignore
 const WAIT_ERRORS: [Dict | string, string][] = [
   [{ error: "boom" }, "boom"], [{ error: "" }, "wait failed (500)"], [{}, "wait failed (500)"],
   [{ error: null }, "wait failed (500)"], ["text body", "text body"], [{ error: "x", code: "c", fix: "f" }, "x"],
-  [{ error: 5 }, "5"], [{ error: true }, "True"], [{ error: { a: 1 } }, "{'a': 1}"], [{ error: ["a"] }, "['a']"],
+  // behaviour change: an `error` that is not text (the service always sends text) is not printed in Python's spelling
+  [{ error: 5 }, "wait failed (500)"], [{ error: true }, "wait failed (500)"], [{ error: { a: 1 } }, "wait failed (500)"],
+  [{ error: ["a"] }, "wait failed (500)"],
 ];
 
 // prettier-ignore
@@ -121,7 +122,9 @@ const CONTENT_TYPES: [string, string][] = [
   ["a.json.gz", "application/json"], ["a.Z", "application/octet-stream"], [".bashrc", "application/octet-stream"],
   ["Makefile", "application/octet-stream"], ["noext.", "application/octet-stream"], ["a.mjs", "text/javascript"],
   ["a.wasm", "application/wasm"], ["x.webmanifest", "application/manifest+json"], ["x.jpg", "image/jpeg"],
-  ["foo:bar.png", "image/png"], ["ab:.png", "application/octet-stream"], ["data:text/html,x", "application/octet-stream"], ["data:x,y.png", "text/plain"],
+  ["foo:bar.png", "image/png"], ["data:text/html,x", "application/octet-stream"],
+  // behaviour change: a name is typed by its extension, never read as a URL (`scheme:` cut, `data:` type)
+  ["ab:.png", "image/png"], ["data:x,y.png", "image/png"],
 ];
 
 describe("pw_chain: each step as the service receives it", () => {
@@ -137,16 +140,16 @@ describe("pw_chain: each step as the service receives it", () => {
     expect(body && (JSON.parse(body.corps) as Dict)["actions"]).toEqual([sent]);
   });
 
-  it("a target that is a number other than 0 fails the call", async () => {
+  it("a target that is not text is sent as it is (behaviour change: it failed the call)", async () => {
     const b = await client();
-    const r = await b.appeler(
+    fake.vues.length = 0;
+    await b.appeler(
       "pw_chain",
       { session_id: SESSION, actions: [{ do: "click", target: 5 }], observe: false },
       { username: "bob" },
     );
-    expect(text(r)).toBe(
-      "Error calling tool 'pw_chain': target.split is not a function or its return value is not iterable",
-    );
+    const body = fake.vues.find((v) => v.chemin === "/chain");
+    expect(body && (JSON.parse(body.corps) as Dict)["actions"]).toEqual([{ target: 5, type: "click" }]);
   });
 });
 
@@ -160,12 +163,17 @@ describe("pw_session start: viewport (beyond error-outcomes-browser.test.ts)", (
   });
 });
 
-describe("pw_wait: PLAYWRIGHT_WAIT_MAX_S", () => {
-  it.each(WAIT_MAX)("%j", async (value, outcome) => {
+describe("pw_wait: PLAYWRIGHT_WAIT_MAX_S, the bound of a condition wait in seconds", () => {
+  it.each(WAIT_MAX)("%j", async (value, budget) => {
     const b = await client();
     if (value !== null) vi.stubEnv("PLAYWRIGHT_WAIT_MAX_S", value);
-    const r = text(await b.appeler("pw_wait", { seconds: 0.001 }, { username: "bob" }));
-    expect(outcome === "duration" ? (JSON.parse(r) as Dict)["mode"] : r).toBe(outcome);
+    vi.stubEnv("PLAYWRIGHT_WAIT_CHUNK_MS", "600000");
+    fake.vues.length = 0;
+    fake.imposees.set("POST /wait_for_dynamic", [[200, { status: "visible" }]]);
+    const args = { session_id: SESSION, target: "css=#x", condition: "visible", max_wait_s: 300 };
+    await b.appeler("pw_wait", args, { username: "bob" });
+    const sent = fake.vues.find((v) => v.chemin === "/wait_for_dynamic")?.corps ?? "{}";
+    expect(Math.ceil(Number((JSON.parse(sent) as Dict)["timeout"]) / 1000)).toBe(budget);
   });
 });
 

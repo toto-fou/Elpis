@@ -14,16 +14,18 @@ const SMILE = "\u{1F600}";
 const ROWS: [route: string, body: Record<string, unknown>, outcome: number | string][] = [
   ["grep", { query: "a".repeat(1000) }, 200],
   ["grep", { query: "a".repeat(1001) }, "Query trop longue (max 1000 caractères)"],
-  ["grep", { query: SMILE.repeat(600) }, 200],
+  // behaviour change: limits count UTF-16 units (a character beyond U+FFFF counts 2; Python counted code points)
+  ["grep", { query: SMILE.repeat(600) }, "Query trop longue (max 1000 caractères)"],
+  ["grep", { query: SMILE.repeat(500) }, 200],
   ["grep", { query: SMILE.repeat(1001) }, "Query trop longue (max 1000 caractères)"],
   ["grep", { query: "a", glob: "a".repeat(200) }, 200],
   ["grep", { query: "a", glob: "a".repeat(201) }, "glob invalide"],
-  ["grep", { query: "a", glob: SMILE.repeat(150) }, 200],
-  ["replace", { query: SMILE.repeat(600), replacement: "x" }, 200],
+  ["grep", { query: "a", glob: SMILE.repeat(150) }, "glob invalide"],
+  ["replace", { query: SMILE.repeat(600), replacement: "x" }, "Query trop longue (max 1000 caractères)"],
   ["replace", { query: "a".repeat(1001), replacement: "x" }, "Query trop longue (max 1000 caractères)"],
   ["replace", { query: "a", replacement: "x".repeat(10000) }, 200],
   ["replace", { query: "a", replacement: "x".repeat(10001) }, "Texte de remplacement trop long (10 000 caractères max)"],
-  ["replace", { query: "a", replacement: SMILE.repeat(6000) }, 200],
+  ["replace", { query: "a", replacement: SMILE.repeat(6000) }, "Texte de remplacement trop long (10 000 caractères max)"],
 ];
 
 describe.skipIf(!PYTHON)("search and replace limits (sandbox agent without container)", () => {

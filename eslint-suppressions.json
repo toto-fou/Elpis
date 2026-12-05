@@ -1775,11 +1775,6 @@
       "count": 1
     }
   },
-  "apps/toolhost/test/contracts/fichiers.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/test/deploiement.test.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -1795,11 +1790,6 @@
       "count": 1
     }
   },
-  "apps/toolhost/test/fichiers-routes.test.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/test/fichiers-vecteurs.test.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -1807,7 +1797,7 @@
   },
   "apps/toolhost/test/files/vecteurs.test.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/toolhost/test/fs-codecs.test.ts": {
@@ -1902,11 +1892,6 @@
   },
   "apps/toolhost/test/office-vecteurs.test.ts": {
     "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/test/office-worker-reel.test.ts": {
-    "elpis/no-python-shim": {
       "count": 1
     }
   },

@@ -61,26 +61,26 @@ const FRAMES: [message: string, frames: unknown[], size: number[] | null][] = [
   ['{"op": "", "type": "resize", "rows": 4, "cols": 5}', [], [4, 5]],
   ['{"op": "ping", "type": "resize", "rows": 4, "cols": 5}', PONG, null],
   ['{"op": "Resize"}', [], null],
-  // sizes written as text or as a boolean, and a verb that is not text
-  ['{"op": "resize", "rows": " 12 ", "cols": "+3"}', [], [12, 3]],
-  ['{"op": "resize", "rows": "1_2", "cols": 3}', [], [12, 3]],
-  ['{"op": "resize", "rows": "\u0661\u0662", "cols": 3}', [], [12, 3]],
-  ['{"op": "resize", "rows": false, "cols": 3}', [], [1, 3]],
-  ['{"op": false, "type": "ping"}', PONG, null],
-  ['{"op": {}, "type": "ping"}', PONG, null],
+  // behaviour change: a size written as text or as a boolean, or a verb that is not text, makes no frame (was read by Python's int() and truthiness)
+  ['{"op": "resize", "rows": " 12 ", "cols": "+3"}', [], null],
+  ['{"op": "resize", "rows": "1_2", "cols": 3}', [], null],
+  ['{"op": "resize", "rows": "\u0661\u0662", "cols": 3}', [], null],
+  ['{"op": "resize", "rows": false, "cols": 3}', [], null],
+  ['{"op": false, "type": "ping"}', [], null],
+  ['{"op": {}, "type": "ping"}', [], null],
   ['{"op": 5, "type": "ping"}', [], null],
   ['{"op": ["ping"], "type": "ping"}', [], null],
   ['{"op": true, "type": "ping"}', [], null],
 ];
 
+/** Behaviour change: the warning names the JSON kind in plain English (it was Python's error text); the socket still closes with 1000. */
+const notObject = (kind: string): string =>
+  `[PTY-WS] control frame is not a JSON object (${kind}): connection closed`;
+
 // prettier-ignore
 const NOT_OBJECTS: [message: string, warning: string][] = [
-  ["[1, 2]", "[PTY-WS] loop error: 'list' object has no attribute 'get'"],
-  ['"ping"', "[PTY-WS] loop error: 'str' object has no attribute 'get'"],
-  ["null", "[PTY-WS] loop error: 'NoneType' object has no attribute 'get'"],
-  ["42", "[PTY-WS] loop error: 'int' object has no attribute 'get'"],
-  ["4.5", "[PTY-WS] loop error: 'float' object has no attribute 'get'"],
-  ["true", "[PTY-WS] loop error: 'bool' object has no attribute 'get'"],
+  ["[1, 2]", notObject("array")], ['"ping"', notObject("string")], ["null", notObject("null")],
+  ["42", notObject("number")], ["4.5", notObject("number")], ["true", notObject("boolean")],
 ];
 
 describe("terminal control frames", () => {

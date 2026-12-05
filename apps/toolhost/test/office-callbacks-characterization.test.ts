@@ -80,6 +80,12 @@ const TOO_LARGE = (limit: string) => ({
   message: `'/work/a.txt' is too large (0 MB, limit ${limit} MB)`,
 });
 
+/** Behaviour change: arguments the worker never writes are refused as they come (they were read by Python's int() and str()). */
+const UNREADABLE = (op: string) => ({
+  refused: "execution",
+  message: `the arguments of the ${op} callback do not read`,
+});
+
 // prettier-ignore
 const READS: [args: Dict, outcome: unknown][] = [
   [{ chemin: "a.txt", max_octets: 10 }, { body: "hello" }],
@@ -87,15 +93,15 @@ const READS: [args: Dict, outcome: unknown][] = [
   [{ chemin: "d", max_octets: 10 }, { refused: "dossier", message: "d" }],
   [{ chemin: "b.txt", max_octets: 10 }, { refused: "introuvable", message: "b.txt" }],
   [{ chemin: "../x", max_octets: 10 }, { refused: "office", message: "'../x' is outside the sandbox" }],
-  [{ chemin: "a.txt" }, TOO_LARGE("0")],
-  [{ chemin: "a.txt", max_octets: null }, TOO_LARGE("0")],
-  [{ chemin: "a.txt", max_octets: 10.7 }, { body: "hello" }],
-  [{ chemin: "a.txt", max_octets: "10" }, { body: "hello" }],
-  [{ chemin: "a.txt", max_octets: true }, TOO_LARGE("0")],
-  [{ chemin: "a.txt", max_octets: "abc" }, { error: "invalid literal for int() with base 10: 'abc'" }],
-  [{ max_octets: 10 }, { refused: "dossier", message: "" }],
-  [{ chemin: null, max_octets: 10 }, { refused: "dossier", message: "" }],
-  [{ chemin: 5, max_octets: 10 }, { refused: "introuvable", message: "5" }],
+  [{ chemin: "a.txt" }, UNREADABLE("lire")],
+  [{ chemin: "a.txt", max_octets: null }, UNREADABLE("lire")],
+  [{ chemin: "a.txt", max_octets: 10.7 }, UNREADABLE("lire")],
+  [{ chemin: "a.txt", max_octets: "10" }, UNREADABLE("lire")],
+  [{ chemin: "a.txt", max_octets: true }, UNREADABLE("lire")],
+  [{ chemin: "a.txt", max_octets: "abc" }, UNREADABLE("lire")],
+  [{ max_octets: 10 }, UNREADABLE("lire")],
+  [{ chemin: null, max_octets: 10 }, UNREADABLE("lire")],
+  [{ chemin: 5, max_octets: 10 }, UNREADABLE("lire")],
 ];
 
 // prettier-ignore
@@ -107,16 +113,17 @@ const SIZES: [size: unknown, outcome: unknown][] = [
 const OTHERS: [op: string, args: Dict, outcome: unknown][] = [
   ["graphique", { id: "abc" }, { json: '{"option":{"title":{"text":"t"},"x":1.0}}' }],
   ["graphique", { id: "a/b c" }, { json: '{"option":{"title":{"text":"t"},"x":1.0}}' }],
-  ["graphique", { id: 5 }, { json: '{"option":{"n":5}}' }],
-  ["graphique", {}, { json: '{"option":null}' }],
+  ["graphique", { id: 5 }, UNREADABLE("graphique")],
+  ["graphique", {}, UNREADABLE("graphique")],
   ["convertir", { ext: ".DOCX", fmt: "pdf" }, { body: "pdf" }],
-  ["convertir", { ext: ".txt" }, { refused: "execution", message: "unsupported extension: .txt" }],
-  ["convertir", {}, { refused: "execution", message: "unsupported extension: " }],
+  ["convertir", { ext: ".txt", fmt: "pdf" }, { refused: "execution", message: "unsupported extension: .txt" }],
+  ["convertir", { ext: ".txt" }, UNREADABLE("convertir")],
+  ["convertir", {}, UNREADABLE("convertir")],
   ["svg_png", { svgs: ["<svg/>"] }, { value: { tailles: [3] }, body: "png" }],
-  ["svg_png", { svgs: "<svg/>" }, { value: { tailles: [] }, body: "" }],
-  ["svg_png", { svgs: [5] }, { value: { tailles: [3] }, body: "png" }],
+  ["svg_png", { svgs: "<svg/>" }, UNREADABLE("svg_png")],
+  ["svg_png", { svgs: [5] }, UNREADABLE("svg_png")],
   ["echarts_svg", { options: [{ a: 1 }] }, { value: { sorties: [] } }],
-  ["echarts_svg", { options: "x" }, { value: { sorties: [] } }],
+  ["echarts_svg", { options: "x" }, UNREADABLE("echarts_svg")],
   ["inconnu", {}, { refused: "execution", message: "rappel inconnu : inconnu" }],
 ];
 
@@ -136,9 +143,9 @@ describe("Office worker callbacks: arguments", () => {
   it("the chart options and the svg texts reach the converters as sent", async () => {
     const c = callbacks();
     await c.run("echarts_svg", { options: [{ a: 1 }, 2] }, Buffer.alloc(0));
-    await c.run("svg_png", { svgs: ["<svg/>", 5] }, Buffer.alloc(0));
+    await c.run("svg_png", { svgs: ["<svg/>", "<svg id='b'/>"] }, Buffer.alloc(0));
     expect(c.rendered).toEqual([[{ a: 1 }, 2]]);
     expect(Object.keys((c.converted[0] as { files: Dict }).files)).toEqual(["g0.svg", "g1.svg"]);
-    expect(String((c.converted[0] as { files: Dict }).files["g1.svg"])).toBe("5");
+    expect(String((c.converted[0] as { files: Dict }).files["g1.svg"])).toBe("<svg id='b'/>");
   });
 });

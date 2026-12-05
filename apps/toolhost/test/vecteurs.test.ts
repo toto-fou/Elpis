@@ -209,7 +209,7 @@ const RETIRED: Record<string, Retired> = {
     ignore: WARNINGS,
     check: (got) => {
       expect(warningsOf(got)).toEqual(
-        expect.arrayContaining(["famille inconnue ignorée : 'aaa'", "famille inconnue ignorée : 'zzz'"]),
+        expect.arrayContaining(['famille inconnue ignorée : "aaa"', 'famille inconnue ignorée : "zzz"']),
       );
       expect(warningsOf(got).some((w) => w.startsWith("toolhost.json: families: "))).toBe(true);
     },

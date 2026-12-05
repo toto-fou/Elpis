@@ -31,9 +31,11 @@ const rowKey = (query: string, replacement: string, text?: string): string =>
   JSON.stringify(text === undefined ? [query, replacement] : [query, replacement, text]);
 const SEPARATORS = "a\u000Bb\u000Cc\u001Cd\u0085e\u2028f\u2029g";
 const AFTER_EMPTY_MATCH = "after an empty match the search moves on one character";
+const ONE_LINE =
+  "lines end at \\r\\n, \\r or \\n as the editor numbers them: U+000B, U+000C, U+001C, U+0085, U+2028 and U+2029 end none";
 const OCTAL = "octal escapes in a template are refused";
 
-/** Rows that JavaScript patterns read differently from Python's `re` (the file browser takes JavaScript patterns), with the reason; files-replace-characterization.test.ts pins the new outcomes. */
+/** Rows that JavaScript patterns or the editor's line ends read differently from Python's `re` and `splitlines` (the file browser takes JavaScript patterns), with the reason; files-replace-characterization.test.ts and toolhost-texts-characterization.test.ts pin the new outcomes. */
 const RETIRED: ReadonlyMap<string, string> = new Map([
   [rowKey("|a", "-"), AFTER_EMPTY_MATCH],
   [rowKey("a*?", "-"), AFTER_EMPTY_MATCH],
@@ -54,6 +56,30 @@ const RETIRED: ReadonlyMap<string, string> = new Map([
   [rowKey("\\s+", "_", "\uFEFFbom en tête\nsuite"), "\\s includes U+FEFF"],
   [rowKey(".", "*", SEPARATORS), ". leaves U+2028 and U+2029 out"],
   [rowKey("(?m)^", ">", SEPARATORS), "a multiline ^ also follows U+2028 and U+2029"],
+  ...(
+    [
+      ["(\\w+)", "[\\1]"],
+      ["(\\w+)", "[$1]"],
+      ["(?P<mot>\\w+)", "<\\g<mot>>"],
+      ["(?P<mot>\\w+)", "<\\g<0>>"],
+      ["(a)|(b)", "\\1-\\2"],
+      ["\\b", "|"],
+      ["\\B", "."],
+      ["^", ">"],
+      ["$", "<"],
+      ["x*", "-"],
+      ["a|", "-"],
+      ["(?:)", "+"],
+      ["(a)?b", "[\\1]"],
+      ["\\w", "\\n"],
+      ["\\w", "$$"],
+      ["\\w", "$&$&"],
+      ["\\x41", "a"],
+      ["a{,2}", "-"],
+      ["(?s).", "*"],
+      ["\\Ab", "B"],
+    ] as const
+  ).map(([query, replacement]) => [rowKey(query, replacement, SEPARATORS), ONE_LINE] as const),
 ]);
 
 /** A recorded refusal stays a refusal of the same kind; the text after the colon is a French sentence for the person. */

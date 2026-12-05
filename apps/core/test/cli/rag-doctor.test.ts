@@ -134,6 +134,8 @@ describe("./elpis doctor : RAG", () => {
     expect((await niveaux()).join("\n")).toMatch(/warn aperçus Office : SANS isolation/u);
     config({}, { office_preview: { isolation: " None\n" } });
     expect((await niveaux()).join("\n")).toMatch(/warn aperçus Office : SANS isolation/u);
+    config({}, { office_preview: { isolation: ["none"] } });
+    expect((await niveaux()).join("\n")).toMatch(/warn aperçus Office : SANS isolation/u);
   });
 
   it("tout va bien : extracteur, magasin partagé et jeton, Qdrant, embeddings ; aucun fichier témoin laissé", async () => {

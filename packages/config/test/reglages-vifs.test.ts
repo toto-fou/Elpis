@@ -6,6 +6,9 @@ import path from "node:path";
 import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 
+import { parseConfigFile } from "../src/config-file-schema";
+import { compressionHotSettings, desktopHotSettings, memoryHotSettings } from "../src/reglages";
+
 const RACINE = path.resolve(import.meta.dirname, "../../..");
 const eslint = new ESLint({ cwd: RACINE });
 const CIBLE = "apps/core/src/context/elagage.ts";
@@ -42,6 +45,17 @@ describe(
           'import { config as reglages } from "@elpis/config";\nexport const _d = reglages.VISION_MODEL;',
         ),
       ).toEqual(["config.VISION_MODEL"]);
+    });
+
+    it("every key a hot reload assigns, read at load: refused", async () => {
+      const file = parseConfigFile({}).file;
+      const keys = [desktopHotSettings, compressionHotSettings, memoryHotSettings].flatMap((group) =>
+        Object.keys(group({}, file)),
+      );
+      expect(keys.length).toBe(34);
+      expect(await figes(`export const _all = [${keys.map((k) => `config.${k}`).join(", ")}];`)).toEqual(
+        keys.map((k) => `config.${k}`),
+      );
     });
 
     it("lecteur vivant de config.json appelé au chargement : refusé, alias compris", async () => {

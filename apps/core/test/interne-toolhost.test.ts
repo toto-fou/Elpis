@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/interne-toolhost.test.ts — `/api/internal/*` de l'hôte d'outils rejouées contre le routeur Python (vecteurs) : gardes du jeton de service, refus, introspection, identité, identifiants git ; notification, ancres et PR du compte signé. */
+/** apps/core/test/interne-toolhost.test.ts — `/api/internal/*` de l'hôte d'outils rejouées (vecteurs) : gardes du jeton de service, refus, introspection, identité, identifiants git ; notification, ancres et PR du compte signé. */
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -8,7 +8,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { createUser, creerGardes, creerJeton, dependancesParDefaut, installerAuth } from "@elpis/auth";
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import { surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest, PG_DE_TEST } from "@elpis/db/test";
@@ -26,7 +25,7 @@ import { ouvrirPrPourHote } from "../src/git/pr";
 import { installerPublicationNotifications } from "../src/notifications/envoi";
 import { appTest, journalMuet } from "./aides";
 
-const V = pyJsonLoads(readFileSync(new URL("./vecteurs/interne.json", import.meta.url), "utf-8")) as {
+const V = JSON.parse(readFileSync(new URL("./vecteurs/interne.json", import.meta.url), "utf-8")) as {
   svc: string;
   comptes: [string, number, Record<string, unknown>][];
   connecteurs: [string, string, string, string, string][];
@@ -37,43 +36,6 @@ const V = pyJsonLoads(readFileSync(new URL("./vecteurs/interne.json", import.met
   reponses: { statut: number; corps: string; www: string | null }[];
 };
 const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
-// Écarts voulus (TS plus strict que le Python de référence) : connecteur gitlab.acme.io, dépôt sur gitlab.com.
-const ECARTS: ReadonlyMap<string, string> = new Map([
-  [
-    "/api/internal/git/credential?user_id=3&remote_url=https://gitlab.com/x/y",
-    '{"ok":true,"credential":null}',
-  ],
-]);
-/** Écart voulu (faille corrigée) : l'identifiant git et les hôtes des comptes git sont lus pour le compte de l'enveloppe signée, jamais pour un `user_id` de la requête. */
-const SANS_ENVELOPPE = '{"detail":"identity envelope missing or invalid"}';
-const MISSING_BODY = '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"champ requis","input":null}]}';
-const NOT_OBJECT =
-  '{"detail":[{"type":"invalid_type","loc":["body"],"msg":"type invalide (objet attendu)","input":null}]}';
-/** Retired rows (introspection steps): the tool host always sends `{"token": <text>}`; a token that is not text, a missing one or a body that is not an object is a 422 list, an unreadable body the shared 400. */
-const RETIRED_STEPS: ReadonlyMap<number, readonly [number, string]> = new Map([
-  [
-    20,
-    [
-      422,
-      '{"detail":[{"type":"invalid_type","loc":["body","token"],"msg":"type invalide (texte attendu)","input":null}]}',
-    ],
-  ],
-  [
-    22,
-    [422, '{"detail":[{"type":"invalid_type","loc":["body","token"],"msg":"champ requis","input":null}]}'],
-  ],
-  [23, [422, MISSING_BODY]],
-  [24, [400, '{"detail":"Corps JSON invalide."}']],
-  [25, [422, NOT_OBJECT]],
-  [26, [422, NOT_OBJECT]],
-  [27, [422, NOT_OBJECT]],
-]);
-const estRouteGitSignee = (chemin: string, entetes: Record<string, string>, sans: boolean): boolean =>
-  !sans &&
-  (chemin.startsWith("/api/internal/git/credential?") ||
-    chemin.startsWith("/api/internal/git/connector-hosts")) &&
-  entetes["authorization"] !== undefined;
-
 describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
   let t: BaseDeTest;
   let app: FastifyInstance;
@@ -135,14 +97,15 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
     rmSync(dossierCoffre, { recursive: true, force: true });
   });
 
-  it("rejoue les étapes : mêmes statuts, mêmes corps, même WWW-Authenticate (vecteurs)", async () => {
+  it("rejoue les étapes : statuts, corps et WWW-Authenticate enregistrés (vecteurs)", async () => {
+    const reponses: unknown[] = [];
     for (const [i, [methode, chemin, entetes, corps, sans]] of V.etapes.entries()) {
       jeton = sans ? "" : V.svc;
       const h: Record<string, string> = { ...entetes };
       let charge: string | undefined;
       if (typeof corps === "string" && corps.startsWith("<<")) charge = corps.slice(2, -2);
       else if (corps !== null && corps !== undefined) {
-        charge = pyJsonDumps(corps, { ensureAscii: false });
+        charge = JSON.stringify(corps);
         for (const [k, v] of Object.entries(V.jetons)) charge = charge.replaceAll(`<${k}>`, v);
       }
       if (charge !== undefined) h["content-type"] = "application/json";
@@ -152,24 +115,10 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
         headers: h,
         payload: charge,
       });
-      const attendu = V.reponses[i];
-      const retired = RETIRED_STEPS.get(i);
-      if (retired !== undefined) {
-        expect([r.statusCode, r.body], `étape ${i} ${chemin}`).toEqual(retired);
-        continue;
-      }
-      if (estRouteGitSignee(chemin, h, sans)) {
-        expect(r.statusCode, `étape ${i} ${chemin}`).toBe(401);
-        expect(r.body, `étape ${i} ${chemin}`).toBe(SANS_ENVELOPPE);
-        continue;
-      }
-      const ecart = ECARTS.get(chemin);
-      if (ecart !== undefined)
-        expect(attendu?.corps, `écart toujours présent côté Python : ${chemin}`).not.toBe(ecart);
-      expect(r.statusCode, `étape ${i} ${chemin}`).toBe(attendu?.statut);
-      expect(r.body, `étape ${i} ${chemin}`).toBe(ecart ?? attendu?.corps);
-      expect(r.headers["www-authenticate"] ?? null, `étape ${i}`).toBe(attendu?.www);
+      reponses[i] = { statut: r.statusCode, corps: r.body, www: r.headers["www-authenticate"] ?? null };
+      if (!process.env["REGEN"]) expect(reponses[i], `step ${i} ${chemin}`).toEqual(V.reponses[i]);
     }
+    if (process.env["REGEN"]) writeFileSync(process.env["REGEN"], JSON.stringify({ reponses }));
   });
 
   it("notification et ancres du bureau : compte de l'enveloppe signée seulement, genre « automation », tailles bornées", async () => {
@@ -470,7 +419,7 @@ describe.each(MOTEURS)("API interne de l'hôte d'outils (%s)", (moteur) => {
     }
   });
 
-  it("un en-tête non ASCII est refusé en 401 (Python : 500 de hmac.compare_digest sur un texte non ASCII)", async () => {
+  it("un en-tête non ASCII est refusé en 401", async () => {
     jeton = V.svc;
     for (const valeur of [`Bearer ${V.svc}\u00e9`, `Bearer \u00e9${V.svc}`, "Bearer \u00e9"]) {
       const r = await app.inject({

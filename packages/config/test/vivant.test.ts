@@ -17,8 +17,6 @@ import {
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { poserCle } from "@elpis/common";
-
 import {
   config,
   configFile,
@@ -164,8 +162,8 @@ describe("writeConfigJson et writeTextAtomic", () => {
       '{\n  "0": "zero",\n  "llm": {\n    "slots": {\n      "2": 3,\n      "10": 2,\n      "b": 1\n    }\n  },\n  "app": {\n    "nom": "Élpis"\n  }\n}\n',
     );
     const donnees = readConfigJson();
-    poserCle((donnees["llm"] as { slots: object }).slots, "7", 4);
-    poserCle(donnees, "features", { "5": true, a: false });
+    (donnees["llm"] as { slots: Record<string, number> }).slots["7"] = 4;
+    donnees["features"] = { "5": true, a: false };
     writeConfigJson(donnees);
     expect(readFileSync(fichier, "utf-8")).toBe(
       '{\n  "0": "zero",\n  "llm": {\n    "slots": {\n      "2": 3,\n      "7": 4,\n      "10": 2,\n      "b": 1\n    }\n  },\n  "app": {\n    "nom": "Élpis"\n  },\n  "features": {\n    "5": true,\n    "a": false\n  }\n}\n',

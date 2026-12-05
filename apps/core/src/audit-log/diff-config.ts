@@ -2,7 +2,7 @@
 /** apps/core/src/audit-log/diff-config.ts — différence feuille par feuille de deux config.json pour le journal de sécurité, secrets masqués à toute profondeur (clés, `env`, `headers`, lignes de commande, URL) et valeurs longues résumées. */
 import { createHash } from "node:crypto";
 
-import { estDict } from "@elpis/common";
+import { estDict, suffixSignatureJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { estSecretMasque, sameValue } from "../admin/config";
 import {
@@ -32,7 +32,8 @@ export interface DiffConfig {
   more?: number;
 }
 
-const json = (v: unknown): string => JSON.stringify(v);
+/** Text a value is measured and fingerprinted by: sorted keys and spaced separators, the text every entry of the log was computed from. */
+const fingerprintText = (v: unknown): string => suffixSignatureJson(v);
 const octets = (v: unknown): number => Buffer.byteLength(JSON.stringify(v), "utf8");
 
 /** Copie présentable : à toute profondeur, secrets masqués selon leur clé, valeurs de `env`/`headers` masquées, lignes de commande et URL nettoyées. */
@@ -57,7 +58,7 @@ function nettoyer(v: unknown, parties: readonly string[], sousConteneur = false)
 function presenter(v: unknown, niveau: Niveau, parties: readonly string[]): unknown {
   if (v === undefined) return null;
   const propre = niveau ? maskedAt(v, niveau) : nettoyer(v, parties, isSecretContainer(parties.at(-1)));
-  const texte = json(propre);
+  const texte = fingerprintText(propre);
   if (texte.length <= LONGUEUR_MAX) return propre;
   return { len: texte.length, sha256: createHash("sha256").update(texte, "utf8").digest("hex").slice(0, 12) };
 }

@@ -170,7 +170,7 @@ export function canonicalJson(value: unknown): string {
   return serialize(value, COMPACT);
 }
 
-/** JSON with keys in code point order, non-ASCII verbatim and the separators `", "` and `": "`, as hashed by `userSuffixSig`; NaN, ±Infinity and lone surrogates are written as they always were, not refused. */
+/** JSON with keys in code point order, non-ASCII verbatim and the separators `", "` and `": "`: the bytes hashed by `userSuffixSig`, into chart ids and into the security log's fingerprints of long config values; NaN, ±Infinity and lone surrogates are written as they always were, not refused. */
 export function suffixSignatureJson(value: unknown): string {
   return serialize(value, SIGNATURE);
 }

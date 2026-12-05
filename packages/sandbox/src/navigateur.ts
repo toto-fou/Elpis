@@ -77,7 +77,7 @@ export function sourcesNavigateur(): {
 }
 
 /** Bundle du service (fichier ordinaire, lien exclu), `null` s'il n'est pas construit. */
-export function bundleService(service: string): string | null {
+function bundleService(service: string): string | null {
   const f = path.posix.join(service, BUNDLE_SERVICE);
   try {
     return lstatSync(f).isFile() ? f : null;

@@ -266,7 +266,7 @@ function optionsPermises(args: readonly string[], avertir: Avertir): string[] {
 }
 
 /** `uid:gid` numérique des commandes du compte ; toute autre forme, ou root quand sudo est refusé, revient à l'utilisateur de l'image avec un avertissement. */
-export const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
+const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const EXEC_USER_DEFAUT = "10001:10001";
 function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
   const texte = trimWhiteSpace(brut);

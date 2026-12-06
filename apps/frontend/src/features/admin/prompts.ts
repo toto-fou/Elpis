@@ -7,12 +7,10 @@ import {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
+import { signalerEchec, signalerLecture } from "./echec";
 import type { BaseAdmin, PromptSysteme } from "./etat";
-import { journal } from "../../platform/journal";
 
 type ApercuPrompt = typeof schemaReponseApercuPrompt._output;
-const ENTETES_JSON = { "Content-Type": "application/json" };
 
 interface GroupePrompts {
   id: string;
@@ -95,9 +93,9 @@ export function fmtBytes(n: unknown): string {
 }
 
 export function creerPrompts(b: BaseAdmin) {
-  const { vue, ctx, e } = b;
+  const { vue, ctx, e, http } = b;
   const { computed, ref } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   const { promptsSelected, promptsEditorDirty } = e;
   const promptsList: Ref<PromptSysteme[]> = ref([]);
   const promptsEditorText = ref("");
@@ -125,19 +123,17 @@ export function creerPrompts(b: BaseAdmin) {
   async function loadSystemPrompts(): Promise<void> {
     promptsLoading.value = true;
     try {
-      const d = await lireSchema(await fetchAuth("/api/admin/system-prompts"), schemaReponsePromptsSysteme);
-      if (!d) {
-        showToast("Erreur chargement prompts", "error");
+      const r = await http.requete("/api/admin/system-prompts", {}, { schema: schemaReponsePromptsSysteme });
+      if (r.type !== "ok") {
+        signalerLecture(ctx, r, "Liste des prompts indisponible : demandez à votre administrateur.");
         return;
       }
-      promptsList.value = d.items;
+      promptsList.value = r.valeur.items;
       if (promptsPreviewCats.value.length === 0)
         promptsPreviewCats.value = promptsList.value.map((it) => it.category);
       const premier = promptsList.value[0];
       if (!promptsSelected.value && premier) await selectPrompt(premier.category);
       else await refreshPreview();
-    } catch (err) {
-      showToast("Erreur réseau: " + (err instanceof Error ? err.message : String(err)), "error");
     } finally {
       promptsLoading.value = false;
     }
@@ -160,16 +156,14 @@ export function creerPrompts(b: BaseAdmin) {
         category === "_TEMPLATE"
           ? "/api/admin/system-prompts/_template"
           : `/api/admin/system-prompts/${encodeURIComponent(category)}`;
-      const d = await lireSchema(await fetchAuth(url), schemaReponsePromptSysteme);
-      if (!d) {
-        showToast(`Erreur chargement ${category}`, "error");
+      const r = await http.requete(url, {}, { schema: schemaReponsePromptSysteme });
+      if (r.type !== "ok") {
+        signalerLecture(ctx, r, `Prompt ${category} indisponible : demandez à votre administrateur.`);
         return;
       }
       promptsSelected.value = category;
-      promptsEditorText.value = d.content || "";
+      promptsEditorText.value = r.valeur.content || "";
       promptsEditorDirty.value = false;
-    } catch (err) {
-      showToast("Erreur réseau: " + (err instanceof Error ? err.message : String(err)), "error");
     } finally {
       promptsLoading.value = false;
     }
@@ -182,13 +176,16 @@ export function creerPrompts(b: BaseAdmin) {
     if (!promptsEditorDirty.value) return undefined;
     promptsLoading.value = true;
     try {
-      const r = await fetchAuth(`/api/admin/system-prompts/${encodeURIComponent(cat)}`, {
-        method: "PUT",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ content: promptsEditorText.value }),
-      });
-      if (!r || !r.ok) {
-        showToast(detailErreur(await corpsJson(r)) || "Erreur d’enregistrement", "error");
+      const r = await http.requete(
+        `/api/admin/system-prompts/${encodeURIComponent(cat)}`,
+        { method: "PUT" },
+        { json: { content: promptsEditorText.value } },
+      );
+      if (r.type !== "ok") {
+        signalerEchec(ctx, r, "Enregistrement impossible : demandez à votre administrateur.", {
+          detail: true,
+          ambigu: "Enregistrement non confirmé : relisez le prompt ou demandez à votre administrateur.",
+        });
         return false;
       }
       promptsEditorDirty.value = false;
@@ -196,9 +193,6 @@ export function creerPrompts(b: BaseAdmin) {
       await loadSystemPrompts();
       await refreshPreview();
       return true;
-    } catch (err) {
-      showToast("Erreur réseau: " + (err instanceof Error ? err.message : String(err)), "error");
-      return false;
     } finally {
       promptsLoading.value = false;
     }
@@ -217,17 +211,21 @@ export function creerPrompts(b: BaseAdmin) {
     if (!ok) return;
     promptsLoading.value = true;
     try {
-      const r = await fetchAuth(`/api/admin/system-prompts/${encodeURIComponent(cat)}`, { method: "DELETE" });
-      if (!r || !r.ok) {
-        showToast(detailErreur(await corpsJson(r)) || "Erreur : demandez à votre administrateur.", "error");
+      const r = await http.requete(`/api/admin/system-prompts/${encodeURIComponent(cat)}`, {
+        method: "DELETE",
+      });
+      if (r.type !== "ok") {
+        signalerEchec(ctx, r, "Retour au texte livré impossible : demandez à votre administrateur.", {
+          detail: true,
+          ambigu:
+            "Retour au texte livré non confirmé : relisez le prompt ou demandez à votre administrateur.",
+        });
         return;
       }
       promptsEditorDirty.value = false;
       showToast(`${cat}.md : texte livré rétabli`, "success");
       await selectPrompt(cat);
       await loadSystemPrompts();
-    } catch (err) {
-      showToast("Erreur réseau: " + (err instanceof Error ? err.message : String(err)), "error");
     } finally {
       promptsLoading.value = false;
     }
@@ -248,17 +246,13 @@ export function creerPrompts(b: BaseAdmin) {
   async function refreshPreview(): Promise<void> {
     const cats = promptsPreviewCats.value || [];
     const qs = cats.length ? `?categories=${encodeURIComponent(cats.join(","))}` : "";
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth(`/api/admin/system-prompts/_preview${qs}`),
-        schemaReponseApercuPrompt,
-        () => showToast("Aperçu indisponible : demandez à votre administrateur.", "error"),
-      );
-      if (d) promptsPreview.value = d;
-    } catch (err) {
-      journal.avertir("[admin-prompts] preview failed", err);
-      showToast("Aperçu indisponible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete(
+      `/api/admin/system-prompts/_preview${qs}`,
+      {},
+      { schema: schemaReponseApercuPrompt },
+    );
+    if (r.type === "ok") promptsPreview.value = r.valeur;
+    else signalerLecture(ctx, r, "Aperçu indisponible : demandez à votre administrateur.");
   }
 
   return {

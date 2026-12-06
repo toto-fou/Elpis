@@ -5,38 +5,27 @@ import {
   schemaReponseAccesCompte,
   schemaReponseComptesConsole,
   schemaReponseGroupesConsole,
-  schemaReponseMachinesCompte,
-  schemaReponseSuspension,
 } from "@elpis/contracts";
 import type { CompteConsole, schemaMoteurChoisissable } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import {
-  corpsJson,
-  detailErreur,
-  listeObjets,
-  lireSchema,
-  lireSchemaOuSignaler,
-  objet,
-} from "../../utils/lecture-json";
+import { listeObjets, objet } from "../../utils/lecture-json";
 import { confirmerParMot } from "./confirmation";
+import { messageEchecAdmin, schemaObjet, signalerEchec, signalerLecture } from "./echec";
 import { heureLocale } from "./horodatage";
 import type { BaseAdmin, GroupeAffiche } from "./etat";
 import { lireChemin } from "./etat";
-import type { z } from "zod";
-import { journal } from "../../platform/journal";
+import { z } from "zod";
 
 type MoteurChoisissable = z.infer<typeof schemaMoteurChoisissable> & { base_url?: string };
 type AccesCompte = z.infer<typeof schemaReponseAccesCompte>;
 
-const ENTETES_JSON = { "Content-Type": "application/json" };
-
-/** Corps de réponse illisible après un succès : trace, avertit l'administrateur, valeur vide. */
-function corpsIllisible(toast: (message: string, type?: string) => void, quoi: string, err: unknown): object {
-  journal.avertir("[admin-comptes] unreadable response for " + quoi, err);
-  toast("Opération non confirmée : vérifiez la liste ou demandez à votre administrateur.", "error");
-  return {};
-}
+/** Mutation dont l'issue est inconnue (réseau, panne serveur, réponse illisible) : l'administrateur vérifie la liste. */
+const AMBIGU = {
+  ambigu: "Opération non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+} as const;
+/** Suspension : seule l'indication de propagation compte, sa absence ne défait pas l'action. */
+const schemaSuspension = z.looseObject({ propagated: z.boolean().optional() });
 const TAILLE_PAGE = 25;
 
 type ModeMoteurs = "inherit" | "all" | "list";
@@ -119,9 +108,9 @@ const roleDe = (u: CompteConsole): string =>
   u.is_admin === 1 ? "admin" : u.is_admin === 2 ? "moderator" : "user";
 
 export function creerComptes(b: BaseAdmin) {
-  const { vue, ctx, e, lien, refs } = b;
+  const { vue, ctx, e, lien, refs, http } = b;
   const { computed, ref, watch } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   const { usersList, usersNetProfiles, usersDesktopTargets, groupsList } = e;
 
   // ── Table des comptes ────────────────────────────────────────────────────
@@ -227,16 +216,12 @@ export function creerComptes(b: BaseAdmin) {
     const cibles = comptesChoisis.value.filter((u) => !u.group_ids.includes(idGroupe));
     let echecs = 0;
     for (const u of cibles) {
-      try {
-        const res = await fetchAuth(`/api/admin/users/${u.id}/groups`, {
-          method: "PUT",
-          headers: ENTETES_JSON,
-          body: JSON.stringify({ group_ids: [...u.group_ids, idGroupe] }),
-        });
-        if (!res?.ok) echecs += 1;
-      } catch {
-        echecs += 1;
-      }
+      const r = await http.requete(
+        `/api/admin/users/${u.id}/groups`,
+        { method: "PUT" },
+        { json: { group_ids: [...u.group_ids, idGroupe] } },
+      );
+      if (r.type !== "ok") echecs += 1;
     }
     await loadUsers();
     await loadGroups();
@@ -269,14 +254,10 @@ export function creerComptes(b: BaseAdmin) {
     );
     let echecs = 0;
     for (const u of cibles) {
-      try {
-        const res = await fetchAuth(`/api/admin/users/${u.id}` + (avecBac ? "?delete_sandbox=true" : ""), {
-          method: "DELETE",
-        });
-        if (!res?.ok) echecs += 1;
-      } catch {
-        echecs += 1;
-      }
+      const r = await http.requete(`/api/admin/users/${u.id}` + (avecBac ? "?delete_sandbox=true" : ""), {
+        method: "DELETE",
+      });
+      if (r.type !== "ok") echecs += 1;
     }
     viderSelectionComptes();
     await loadUsers();
@@ -294,20 +275,11 @@ export function creerComptes(b: BaseAdmin) {
 
   async function loadAdmLlmAccessOptions(force?: boolean): Promise<void> {
     if (optionsChargees && !force) return;
-    try {
-      const res = await fetchAuth("/api/admin/llm/engine-options");
-      if (res?.ok) {
-        admLlmAccessOptions.value = listeObjets(
-          objet(await corpsJson(res))["engines"],
-        ) as MoteurChoisissable[];
-        optionsChargees = true;
-      } else {
-        showToast("Liste des moteurs indisponible : demandez à votre administrateur.", "error");
-      }
-    } catch (err) {
-      journal.avertir("[admin-comptes] engine options failed", err);
-      showToast("Liste des moteurs indisponible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/admin/llm/engine-options", {}, { schema: schemaObjet });
+    if (r.type === "ok") {
+      admLlmAccessOptions.value = listeObjets(r.valeur["engines"]) as MoteurChoisissable[];
+      optionsChargees = true;
+    } else signalerLecture(ctx, r, "Liste des moteurs indisponible : demandez à votre administrateur.");
   }
   const libelleMoteur = (cle: string): string =>
     admLlmAccessOptions.value.find((o) => o.key === cle)?.label ?? cle;
@@ -334,9 +306,9 @@ export function creerComptes(b: BaseAdmin) {
   async function enregistrerAcces(url: string, m: FormulaireAcces): Promise<boolean> {
     const { body, changed } = chargeAcces(m);
     if (!changed) return true;
-    const res = await fetchAuth(url, { method: "PUT", headers: ENTETES_JSON, body: JSON.stringify(body) });
-    if (res?.ok) return true;
-    showToast(detailErreur(await corpsJson(res)) || "Accès aux serveurs non enregistré", "error");
+    const r = await http.requete(url, { method: "PUT" }, { json: body });
+    if (r.type === "ok") return true;
+    signalerEchec(ctx, r, "Accès aux serveurs non enregistré", { detail: true, ...AMBIGU });
     return false;
   }
 
@@ -346,11 +318,13 @@ export function creerComptes(b: BaseAdmin) {
     const ok = await suivreChargement(
       "loadUsers",
       async () => {
-        const d = await lireSchema(
-          await fetchAuth("/api/admin/users-with-groups"),
-          schemaReponseComptesConsole,
+        const r = await http.requete(
+          "/api/admin/users-with-groups",
+          {},
+          { schema: schemaReponseComptesConsole },
         );
-        if (!d) return false;
+        if (r.type !== "ok") return false;
+        const d = r.valeur;
         usersList.value = d.users;
         usersNetProfiles.value = d.network_profiles as typeof usersNetProfiles.value;
         usersDesktopTargets.value = d.desktop_targets;
@@ -382,31 +356,28 @@ export function creerComptes(b: BaseAdmin) {
       "Supprimer la sandbox",
       "Non, conserver",
     );
-    try {
-      const res = await fetchAuth(`/api/admin/users/${u.id}` + (avecBac ? "?delete_sandbox=true" : ""), {
-        method: "DELETE",
+    const r = await http.requete(
+      `/api/admin/users/${u.id}` + (avecBac ? "?delete_sandbox=true" : ""),
+      { method: "DELETE" },
+      { schema: schemaObjet },
+    );
+    if (r.type !== "ok") {
+      signalerEchec(ctx, r, "Suppression impossible : demandez à votre administrateur.", {
+        detail: true,
+        ambigu: "Suppression non confirmée : vérifiez la liste des utilisateurs.",
       });
-      if (res?.ok) {
-        const data = objet(await corpsJson(res));
-        if (data["sandbox_deleted"]) {
-          showToast("Utilisateur et sandbox supprimés");
-        } else if (data["sandbox_error"]) {
-          showToast(
-            `Utilisateur supprimé, sandbox NON supprimée : ${String(data["sandbox_error"])}`,
-            "warning",
-          );
-        } else {
-          showToast("Utilisateur supprimé" + (avecBac ? " (sandbox introuvable)" : ""));
-        }
-        void loadUsers();
-        void lien.loadAdminStats();
-      } else if (res) {
-        showToast(detailErreur(await corpsJson(res)) || "Suppression impossible", "error");
-      }
-    } catch (err) {
-      journal.avertir("[admin-comptes] delete user failed", err);
-      showToast("Suppression non confirmée : vérifiez la liste des utilisateurs.", "error");
+      return;
     }
+    const data = r.valeur;
+    if (data["sandbox_deleted"]) {
+      showToast("Utilisateur et sandbox supprimés");
+    } else if (data["sandbox_error"]) {
+      showToast(`Utilisateur supprimé, sandbox NON supprimée : ${String(data["sandbox_error"])}`, "warning");
+    } else {
+      showToast("Utilisateur supprimé" + (avecBac ? " (sandbox introuvable)" : ""));
+    }
+    void loadUsers();
+    void lien.loadAdminStats();
   }
 
   async function setUserSandboxQuota(u: CompteConsole, nouveauMo: unknown): Promise<void> {
@@ -415,21 +386,19 @@ export function creerComptes(b: BaseAdmin) {
       showToast("Quota invalide", "error");
       return;
     }
-    try {
-      const res = await fetchAuth(`/api/admin/users/${u.id}/sandbox-quota`, {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ quota_mb: mo }),
+    const r = await http.requete(
+      `/api/admin/users/${u.id}/sandbox-quota`,
+      { method: "POST" },
+      { json: { quota_mb: mo } },
+    );
+    if (r.type === "ok") {
+      showToast(`Quota de ${u.username} : ${mo} Mo`);
+      u.sandbox_quota_mb = mo;
+    } else
+      signalerEchec(ctx, r, "Quota non enregistré : demandez à votre administrateur.", {
+        detail: true,
+        ...AMBIGU,
       });
-      if (res?.ok) {
-        showToast(`Quota de ${u.username} : ${mo} Mo`);
-        u.sandbox_quota_mb = mo;
-      } else {
-        showToast(detailErreur(await corpsJson(res)) || "Erreur", "error");
-      }
-    } catch {
-      showToast("Erreur réseau", "error");
-    }
   }
 
   /** Impose un profil réseau (valeur vide : choix rendu au compte). L'événement est reçu pour réécrire le `<select>` en cas de refus. */
@@ -455,31 +424,27 @@ export function creerComptes(b: BaseAdmin) {
         return;
       }
     }
-    try {
-      const res = await fetchAuth(`/api/admin/users/${u.id}/network-profile`, {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ profile_id: pid || null }),
-      });
-      if (res?.ok) {
-        const d = objet(
-          await res.json().catch((err: unknown) => corpsIllisible(showToast, "network profile", err)),
-        );
-        u.forced_network_profile_id =
-          typeof d["forced_network_profile_id"] === "string" ? d["forced_network_profile_id"] : "";
-        u.network_profile_id =
-          typeof d["network_profile_id"] === "string" && d["network_profile_id"]
-            ? d["network_profile_id"]
-            : u.network_profile_id;
-        showToast(pid ? `${u.username} : profil imposé` : `${u.username} : choix rendu`, "success");
-      } else {
-        retablir();
-        showToast(detailErreur(await corpsJson(res)) || "Erreur", "error");
-      }
-    } catch {
+    const r = await http.requete(
+      `/api/admin/users/${u.id}/network-profile`,
+      { method: "POST" },
+      { json: { profile_id: pid || null }, schema: schemaObjet },
+    );
+    if (r.type !== "ok") {
       retablir();
-      showToast("Erreur réseau", "error");
+      signalerEchec(ctx, r, "Profil réseau non modifié : demandez à votre administrateur.", {
+        detail: true,
+        ...AMBIGU,
+      });
+      return;
     }
+    const d = r.valeur;
+    u.forced_network_profile_id =
+      typeof d["forced_network_profile_id"] === "string" ? d["forced_network_profile_id"] : "";
+    u.network_profile_id =
+      typeof d["network_profile_id"] === "string" && d["network_profile_id"]
+        ? d["network_profile_id"]
+        : u.network_profile_id;
+    showToast(pid ? `${u.username} : profil imposé` : `${u.username} : choix rendu`, "success");
   }
 
   // ── Réinitialisation du mot de passe ─────────────────────────────────────
@@ -515,28 +480,26 @@ export function creerComptes(b: BaseAdmin) {
         : [];
     if (!cibles.length || !newPasswordInput.value) return;
     let echecs = 0;
-    let detail = "";
+    let detail: string | null = null;
     for (const cible of cibles) {
-      try {
-        const res = await fetchAuth("/api/admin/reset-password", {
-          method: "POST",
-          headers: ENTETES_JSON,
-          body: JSON.stringify({ target_id: cible.id, new_password: newPasswordInput.value }),
-        });
-        if (!res?.ok) {
-          echecs += 1;
-          detail = detailErreur(await corpsJson(res)) || "Erreur";
-        }
-      } catch {
+      const r = await http.requete(
+        "/api/admin/reset-password",
+        { method: "POST" },
+        { json: { target_id: cible.id, new_password: newPasswordInput.value } },
+      );
+      if (r.type !== "ok") {
         echecs += 1;
-        detail = "Erreur réseau";
+        detail =
+          messageEchecAdmin(r, "Réinitialisation impossible : demandez à votre administrateur.", {
+            detail: true,
+          }) ?? detail;
       }
     }
     if (!echecs) {
       showToast(cibles.length > 1 ? `Mot de passe changé pour ${cibles.length} comptes` : "Ok");
       fermerReset();
       newPasswordInput.value = "";
-    } else {
+    } else if (detail !== null) {
       showToast(cibles.length > 1 ? `${echecs} échec(s) : ${detail}` : detail, "error");
     }
   }
@@ -561,26 +524,18 @@ export function creerComptes(b: BaseAdmin) {
     await suivreChargement(
       "loadGroups",
       async () => {
-        const d = await lireSchema(await fetchAuth("/api/admin/groups"), schemaReponseGroupesConsole);
-        if (!d) return false;
-        groupsList.value = d.groups;
+        const r = await http.requete("/api/admin/groups", {}, { schema: schemaReponseGroupesConsole });
+        if (r.type !== "ok") return false;
+        groupsList.value = r.valeur.groups;
         return true;
       },
       () => loadGroups(),
     );
   }
   async function loadAllUsersWithGroups(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/users-with-groups"),
-        schemaReponseComptesConsole,
-        () => showToast("Liste des membres indisponible : demandez à votre administrateur.", "error"),
-      );
-      if (d) allUsersWithGroups.value = d.users;
-    } catch (err) {
-      journal.avertir("[admin-comptes] users with groups failed", err);
-      showToast("Liste des membres indisponible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/admin/users-with-groups", {}, { schema: schemaReponseComptesConsole });
+    if (r.type === "ok") allUsersWithGroups.value = r.valeur.users;
+    else signalerLecture(ctx, r, "Liste des membres indisponible : demandez à votre administrateur.");
   }
   function openCreateGroup(): void {
     groupModal.value = modaleGroupeVide();
@@ -601,32 +556,28 @@ export function creerComptes(b: BaseAdmin) {
     const m = groupModal.value;
     if (!m.name.trim()) return;
     const url = m.isEdit ? `/api/admin/groups/${m.id}` : "/api/admin/groups";
-    try {
-      const res = await fetchAuth(url, {
-        method: m.isEdit ? "PUT" : "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ name: m.name.trim(), description: m.description.trim() }),
+    const r = await http.requete(
+      url,
+      { method: m.isEdit ? "PUT" : "POST" },
+      { json: { name: m.name.trim(), description: m.description.trim() }, schema: schemaObjet },
+    );
+    if (r.type !== "ok") {
+      signalerEchec(ctx, r, "Groupe non enregistré : demandez à votre administrateur.", {
+        detail: true,
+        ...AMBIGU,
       });
-      if (res?.ok) {
-        const cree = m.isEdit
-          ? null
-          : objet(await res.json().catch((err: unknown) => corpsIllisible(showToast, "group create", err)));
-        const gid = m.isEdit ? m.id : typeof cree?.["id"] === "number" ? cree["id"] : null;
-        if (gid && !(await enregistrerAcces(`/api/admin/groups/${gid}/llm-access`, m))) {
-          await loadGroups();
-          if (!m.isEdit) groupModal.value = { ...m, isEdit: true, id: gid };
-          return;
-        }
-        groupModal.value.show = false;
-        await loadGroups();
-        await loadUsers();
-        showToast(m.isEdit ? "Groupe modifié" : "Groupe créé");
-      } else {
-        showToast(detailErreur(await corpsJson(res)) || "Erreur", "error");
-      }
-    } catch {
-      showToast("Erreur réseau", "error");
+      return;
     }
+    const gid = m.isEdit ? m.id : typeof r.valeur["id"] === "number" ? r.valeur["id"] : null;
+    if (gid && !(await enregistrerAcces(`/api/admin/groups/${gid}/llm-access`, m))) {
+      await loadGroups();
+      if (!m.isEdit) groupModal.value = { ...m, isEdit: true, id: gid };
+      return;
+    }
+    groupModal.value.show = false;
+    await loadGroups();
+    await loadUsers();
+    showToast(m.isEdit ? "Groupe modifié" : "Groupe créé");
   }
   async function confirmDeleteGroup(g: GroupeAffiche): Promise<void> {
     const ok = await openConfirm(
@@ -635,17 +586,15 @@ export function creerComptes(b: BaseAdmin) {
       true,
     );
     if (!ok) return;
-    try {
-      const res = await fetchAuth(`/api/admin/groups/${g.id}`, { method: "DELETE" });
-      if (res?.ok) {
-        await loadGroups();
-        await loadUsers();
-        showToast("Groupe supprimé");
-      }
-    } catch (err) {
-      journal.avertir("[admin-comptes] delete group failed", err);
-      showToast("Suppression non confirmée : vérifiez la liste des groupes.", "error");
-    }
+    const r = await http.requete(`/api/admin/groups/${g.id}`, { method: "DELETE" });
+    if (r.type === "ok") {
+      await loadGroups();
+      await loadUsers();
+      showToast("Groupe supprimé");
+    } else
+      signalerEchec(ctx, r, "Suppression impossible : demandez à votre administrateur.", {
+        ambigu: "Suppression non confirmée : vérifiez la liste des groupes.",
+      });
   }
   async function openGroupMembers(g: GroupeAffiche): Promise<void> {
     groupMembersModal.value = { show: true, group: g };
@@ -660,21 +609,20 @@ export function creerComptes(b: BaseAdmin) {
     if (!gid) return;
     const dedans = isInCurrentGroup(u);
     const nouveaux = dedans ? u.group_ids.filter((x) => x !== gid) : [...u.group_ids, gid];
-    try {
-      const res = await fetchAuth(`/api/admin/users/${u.id}/groups`, {
-        method: "PUT",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ group_ids: nouveaux }),
+    const r = await http.requete(
+      `/api/admin/users/${u.id}/groups`,
+      { method: "PUT" },
+      { json: { group_ids: nouveaux } },
+    );
+    if (r.type === "ok") {
+      await loadAllUsersWithGroups();
+      await loadGroups();
+      await loadUsers();
+    } else
+      signalerEchec(ctx, r, "Appartenance non modifiée : demandez à votre administrateur.", {
+        detail: true,
+        ambigu: "Appartenance non confirmée : vérifiez le groupe.",
       });
-      if (res?.ok) {
-        await loadAllUsersWithGroups();
-        await loadGroups();
-        await loadUsers();
-      }
-    } catch (err) {
-      journal.avertir("[admin-comptes] membership failed", err);
-      showToast("Appartenance non modifiée : vérifiez le groupe.", "error");
-    }
   }
 
   // ── Éditeur de compte en ligne ───────────────────────────────────────────
@@ -722,16 +670,11 @@ export function creerComptes(b: BaseAdmin) {
   }
   /** Accès par jeton du compte (jetons personnels, applications OAuth) : tout se coupe d'un geste. */
   async function loadUserAccess(id: number): Promise<void> {
-    try {
-      const r = await fetchAuth(`/api/admin/users/${id}/access`, {}, true);
-      const d = await lireSchemaOuSignaler(r, schemaReponseAccesCompte, () =>
-        showToast("Accès par jeton indisponibles : demandez à votre administrateur.", "error"),
-      );
-      if (d && userEdit.value && userEdit.value.id === id) userEdit.value = { ...userEdit.value, access: d };
-    } catch (err) {
-      journal.avertir("[admin-comptes] user access failed", err);
-      showToast("Accès par jeton indisponibles : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete(`/api/admin/users/${id}/access`, {}, { schema: schemaReponseAccesCompte });
+    if (r.type === "ok") {
+      if (userEdit.value && userEdit.value.id === id)
+        userEdit.value = { ...userEdit.value, access: r.valeur };
+    } else signalerLecture(ctx, r, "Accès par jeton indisponibles : demandez à votre administrateur.");
   }
   async function revokeUserAccess(u: CompteConsole): Promise<void> {
     const ok = await openConfirm(
@@ -741,11 +684,11 @@ export function creerComptes(b: BaseAdmin) {
       "Révoquer",
     );
     if (!ok) return;
-    const r = await fetchAuth(`/api/admin/users/${u.id}/access/revoke`, { method: "POST" }, true);
-    if (r?.ok) {
+    const r = await http.requete(`/api/admin/users/${u.id}/access/revoke`, { method: "POST" });
+    if (r.type === "ok") {
       showToast("Accès par jeton révoqués.");
       void loadUserAccess(u.id);
-    } else showToast("Révocation impossible.", "error");
+    } else signalerEchec(ctx, r, "Révocation impossible : demandez à votre administrateur.");
   }
   /** Date de désactivation en infobulle, avec l'auteur quand c'est un administrateur. */
   function titreDesactivation(u: CompteConsole): string {
@@ -769,19 +712,26 @@ export function creerComptes(b: BaseAdmin) {
         );
     if (!ok) return;
     const action = desactiver ? "suspend" : "unsuspend";
-    const r = await fetchAuth(`/api/admin/users/${u.id}/${action}`, { method: "POST" }, true);
-    if (r?.ok) {
-      const propage = desactiver
-        ? ((await lireSchema(r, schemaReponseSuspension))?.propagated ?? true)
-        : true;
-      if (propage) showToast(`${u.username} : ${desactiver ? "compte désactivé" : "compte réactivé"}`);
-      else
-        showToast(
-          `${u.username} : compte désactivé ; ses tâches en cours s'arrêteront à leur prochaine étape.`,
-          "warning",
-        );
-      await loadUsers();
-    } else showToast(detailErreur(await corpsJson(r)) || "Mise à jour du compte impossible.", "error");
+    const r = await http.requete(
+      `/api/admin/users/${u.id}/${action}`,
+      { method: "POST" },
+      { schema: schemaSuspension },
+    );
+    if (r.type !== "ok") {
+      signalerEchec(ctx, r, "Mise à jour du compte impossible : demandez à votre administrateur.", {
+        detail: true,
+        ...AMBIGU,
+      });
+      return;
+    }
+    const propage = desactiver ? (r.valeur.propagated ?? true) : true;
+    if (propage) showToast(`${u.username} : ${desactiver ? "compte désactivé" : "compte réactivé"}`);
+    else
+      showToast(
+        `${u.username} : compte désactivé ; ses tâches en cours s'arrêteront à leur prochaine étape.`,
+        "warning",
+      );
+    await loadUsers();
   }
   const userEditOpen = (u: CompteConsole): boolean => !!(userEdit.value && userEdit.value.id === u.id);
   const closeUserEdit = (): void => {
@@ -828,10 +778,10 @@ export function creerComptes(b: BaseAdmin) {
     methode: string,
     corps: unknown,
     quoi: string,
-  ): Promise<Response | null> {
-    const res = await fetchAuth(url, { method: methode, headers: ENTETES_JSON, body: JSON.stringify(corps) });
-    if (res?.ok) return res;
-    showToast(detailErreur(await corpsJson(res)) || `${quoi} : échec`, "error");
+  ): Promise<Record<string, unknown> | null> {
+    const r = await http.requete(url, { method: methode }, { json: corps, schema: schemaObjet });
+    if (r.type === "ok") return r.valeur;
+    signalerEchec(ctx, r, `${quoi} : échec`, { detail: true, ...AMBIGU });
     return null;
   }
 
@@ -882,32 +832,24 @@ export function creerComptes(b: BaseAdmin) {
     ed.saving = true;
     const base = `/api/admin/users/${u.id}`;
     let ok = true;
-    try {
-      if (ok && ed.role !== o["role"])
-        ok = !!(await appelEdition(`${base}/role`, "POST", { role: ed.role }, "Rôle"));
-      if (ok && JSON.stringify([...ed.groups].sort()) !== JSON.stringify(o["groups"]))
-        ok = !!(await appelEdition(`${base}/groups`, "PUT", { group_ids: ed.groups }, "Groupes"));
-      if (ok) ok = await enregistrerAcces(`${base}/llm-access`, ed);
-      if (ok && quota !== o["quota"])
-        ok = !!(await appelEdition(`${base}/sandbox-quota`, "POST", { quota_mb: quota }, "Quota"));
-      if (ok && ed.network !== o["network"])
-        ok = !!(await appelEdition(
-          `${base}/network-profile`,
-          "POST",
-          { profile_id: ed.network || null },
-          "Réseau",
-        ));
-      if (ok && JSON.stringify([...ed.desktop].sort()) !== JSON.stringify(o["desktop"])) {
-        const r = await appelEdition(`${base}/desktop-targets`, "PUT", { targets: ed.desktop }, "Machines");
-        ok = !!r;
-        if (r) {
-          const d = await lireSchema(r, schemaReponseMachinesCompte);
-          synchroniserFormulaireMachines(d?.desktop_targets);
-        }
-      }
-    } catch {
-      ok = false;
-      showToast("Erreur réseau", "error");
+    if (ok && ed.role !== o["role"])
+      ok = !!(await appelEdition(`${base}/role`, "POST", { role: ed.role }, "Rôle"));
+    if (ok && JSON.stringify([...ed.groups].sort()) !== JSON.stringify(o["groups"]))
+      ok = !!(await appelEdition(`${base}/groups`, "PUT", { group_ids: ed.groups }, "Groupes"));
+    if (ok) ok = await enregistrerAcces(`${base}/llm-access`, ed);
+    if (ok && quota !== o["quota"])
+      ok = !!(await appelEdition(`${base}/sandbox-quota`, "POST", { quota_mb: quota }, "Quota"));
+    if (ok && ed.network !== o["network"])
+      ok = !!(await appelEdition(
+        `${base}/network-profile`,
+        "POST",
+        { profile_id: ed.network || null },
+        "Réseau",
+      ));
+    if (ok && JSON.stringify([...ed.desktop].sort()) !== JSON.stringify(o["desktop"])) {
+      const r = await appelEdition(`${base}/desktop-targets`, "PUT", { targets: ed.desktop }, "Machines");
+      ok = !!r;
+      if (r) synchroniserFormulaireMachines(r["desktop_targets"]);
     }
     ed.saving = false;
     await loadUsers();

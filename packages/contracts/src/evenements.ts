@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/evenements.ts — payloads of the 45 events of the NDJSON stream, taken from their emitters. */
+/** packages/contracts/src/evenements.ts — payloads of the 46 events of the NDJSON stream, taken from their emitters. */
 import { z } from "zod";
 
 import { schemaMetaOutils } from "./rest/chats";
@@ -11,8 +11,9 @@ const texte = { text: z.string() };
 const dict = z.record(z.string(), z.unknown());
 const outil = z.literal("tool");
 
+/** `_s` (line number) and `_t` (server time in ms) come from the run journal when a run is replayed. */
 function ev<T extends StreamEventType, S extends z.ZodRawShape>(type: T, forme: S) {
-  return z.strictObject({ type: z.literal(type), ...forme, _s: entier.optional() });
+  return z.strictObject({ type: z.literal(type), ...forme, _s: entier.optional(), _t: entier.optional() });
 }
 
 export const schemaFichierModifie = z.strictObject({
@@ -294,6 +295,14 @@ export const SCHEMAS_EVENEMENTS = {
     processed: entier,
     cache: entier,
     time_ms: entier,
+    iter: entier,
+  }),
+  /** Output of the current engine request so far and its decode time: the engine's own timings, else its running count over the time Elpis measured since the first delta. */
+  decode_progress: ev("decode_progress", {
+    tokens: entier,
+    ms: entier,
+    tps: z.number().nonnegative(),
+    source: z.enum(["engine", "measured"]),
     iter: entier,
   }),
   kv_cache: ev("kv_cache", { used: entier, total: entier, pct: entier }),

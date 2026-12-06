@@ -8,6 +8,7 @@ import { decoderTexte } from "../../editor/lecture";
 import { lireBilanTache } from "../tools/bilan-tache";
 import { resultIsError, shellFieldsFromResult } from "../tools/segments";
 import { cloreTour } from "./cloture";
+import { instantFlux } from "./etat";
 import { comprSkipLabel } from "./formats";
 import type { CoeurChat } from "./liens";
 import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./rendu-flux";
@@ -61,13 +62,6 @@ export function creerVueFlux(c: CoeurChat) {
   function surReflexion(t: Tour): void {
     l.stopPreContentFlush();
     l.recevoirReflexion(t.data.text || "");
-    // Débit, et part « en génération » de la jauge : la réflexion occupe le cache du moteur jusqu'à la mesure suivante.
-    if (f.ctxLive) {
-      f.ctxLive.gen += t.data.n || 1;
-      f.ctxLive.enCours += t.data.n || 1;
-      f.ctxLive.appel += t.data.n || 1;
-    }
-    f.inThinkPhase = true;
     if (t.idx >= 0) effacerAttente(t.idx);
   }
 
@@ -89,18 +83,12 @@ export function creerVueFlux(c: CoeurChat) {
   // Phase outils : le contenu va dans la ligne vivante du conteneur, jamais dans le corps.
   function surContenu(t: Tour): void {
     l.stopThinkFlush();
-    f.inThinkPhase = false;
     if (e.queueStatus.value) e.queueStatus.value = null;
     if (t.idx >= 0) {
       effacerAttente(t.idx);
       const cur = l.getStreamMsgs()[t.idx];
       if (cur && cur._thinkingStartedAt && !cur._thinkingEndedAt)
-        l.patch(t.idx, { _thinkingEndedAt: Date.now() });
-    }
-    if (f.ctxLive) {
-      f.ctxLive.gen += t.data.n || 1;
-      f.ctxLive.enCours += t.data.n || 1;
-      f.ctxLive.appel += t.data.n || 1;
+        l.patch(t.idx, { _thinkingEndedAt: instantFlux(f) });
     }
     if (f.streamToolPhase) {
       l.recevoirNarration(t.data.text || "");
@@ -111,6 +99,21 @@ export function creerVueFlux(c: CoeurChat) {
       e.statusText.value = "";
       l.recevoirCorps(t.data.text || "");
     }
+  }
+
+  // Débit et part « en génération » de la jauge : sortie de la requête en cours rapportée par le moteur (une autre itération repart de 0).
+  function surDebit(t: Tour): void {
+    const vivant = f.ctxLive;
+    const jetons = t.data["tokens"];
+    if (!vivant || typeof jetons !== "number") return;
+    const iter = typeof t.data.iter === "number" ? t.data.iter : null;
+    if (iter !== vivant.iter) {
+      vivant.iter = iter;
+      vivant.appel = 0;
+    }
+    vivant.enCours = Math.max(0, vivant.enCours + jetons - vivant.appel);
+    vivant.appel = jetons;
+    vivant.debit = typeof t.data["tps"] === "number" ? t.data["tps"] : null;
   }
 
   // Préremplissage : pourcentage de l'entrée utile (hors part relue du cache), porté par le message.
@@ -142,7 +145,7 @@ export function creerVueFlux(c: CoeurChat) {
       pct,
       stage: chaine(d["stage"]),
       stages: Array.isArray(d["stages"]) ? (d["stages"] as unknown[]) : [],
-      started_at: avant && avant.kind === genre ? avant.started_at : Date.now(),
+      started_at: avant && avant.kind === genre ? avant.started_at : instantFlux(f),
     };
     e.queueStatus.value = etat;
     if (t.idx >= 0) {
@@ -193,7 +196,7 @@ export function creerVueFlux(c: CoeurChat) {
     const pct = taille && tokens ? Math.round((tokens / taille) * 100) : 0;
     const path = chaine(d["path"]) || "self";
     const est_ms = l.estimateCompressionMs(path);
-    const started_at = Date.now();
+    const started_at = instantFlux(f);
     if (t.idx >= 0) {
       const cur = l.getStreamMsgs()[t.idx];
       const steps = etapes(cur);
@@ -350,7 +353,7 @@ export function creerVueFlux(c: CoeurChat) {
     const p: Objet = { thinking: t.data.text || "" };
     if (cur && (!cur._thinkingStartedAt || cur._reflexionPosee))
       Object.assign(p, {
-        _thinkingStartedAt: Date.now(),
+        _thinkingStartedAt: instantFlux(f),
         _thinkingEndedAt: undefined,
         _thinkingMs: undefined,
         _reflexionPosee: false,
@@ -482,7 +485,7 @@ export function creerVueFlux(c: CoeurChat) {
     const compactions = d["compactions"];
     const meta = d["tool_meta"] === undefined ? null : schemaMetaOutils.safeParse(d["tool_meta"]);
     l.patch(t.idx, {
-      ...cloreTour(cur),
+      ...cloreTour(cur, instantFlux(f)),
       ...(meta?.success ? { tool_meta: meta.data } : {}),
       content: contenu,
       thinking: reflexion,
@@ -501,7 +504,7 @@ export function creerVueFlux(c: CoeurChat) {
       run_ids: Array.isArray(runIds) && runIds.length ? runIds : cur.run_ids || null,
       compactions: Array.isArray(compactions) && compactions.length ? compactions : cur.compactions || null,
       pruned: d["pruned"] || cur.pruned || 0,
-      ...(cur._thinkingStartedAt && !cur._thinkingEndedAt ? { _thinkingEndedAt: Date.now() } : {}),
+      ...(cur._thinkingStartedAt && !cur._thinkingEndedAt ? { _thinkingEndedAt: instantFlux(f) } : {}),
       tool_history: (metriquesFlux && metriquesFlux["tool_history"]) || cur.tool_history || null,
       tool_history_delta:
         metriquesFlux && metriquesFlux["tool_history"]
@@ -616,7 +619,6 @@ export function creerVueFlux(c: CoeurChat) {
     f.toolsExecutedThisTurn = true;
     f.streamToolPhase = true;
     l.oublierLibelleDelta();
-    f.inThinkPhase = false;
     const nom = d.name || "";
     const args = estObjet(d.args) ? d.args : null;
     if (nom === "ask_user") {
@@ -643,7 +645,7 @@ export function creerVueFlux(c: CoeurChat) {
     const reflexion = src.thinking || "";
     const reflexionMs =
       reflexion && src._thinkingStartedAt
-        ? Math.max(0, (src._thinkingEndedAt ?? Date.now()) - src._thinkingStartedAt)
+        ? Math.max(0, (src._thinkingEndedAt ?? instantFlux(f)) - src._thinkingStartedAt)
         : reflexion
           ? src._thinkingMs
           : undefined;
@@ -657,7 +659,7 @@ export function creerVueFlux(c: CoeurChat) {
       args,
       result: null,
       status: "running",
-      startedAt: Date.now(),
+      startedAt: instantFlux(f),
       callId: d.call_id || null,
       seg: segTexts.length - 1,
       thinking: reflexion,
@@ -787,7 +789,7 @@ export function creerVueFlux(c: CoeurChat) {
       stepIdx: steps.length - 1,
       step: etape,
       sid: chaine(d["screenshot_session"]) || null,
-      ts: Date.now(),
+      ts: instantFlux(f),
       args: steps[steps.length - 1]?.args || null,
       pending: true,
     };
@@ -956,7 +958,7 @@ export function creerVueFlux(c: CoeurChat) {
       }
     }
     l.mergeFilesChanged(t.idx, d["files"]);
-    l.patch(t.idx, { _lastToolResultAt: Date.now() });
+    l.patch(t.idx, { _lastToolResultAt: instantFlux(f) });
     void nextTick(() => l.scrollToBottom());
   }
 
@@ -988,7 +990,7 @@ export function creerVueFlux(c: CoeurChat) {
         total,
         pct: total ? Math.max(0, Math.min(100, Math.round((progression / total) * 100))) : null,
         message: chaine(d["message"]),
-        at: Date.now(),
+        at: instantFlux(f),
       },
     };
     l.patch(t.idx, { toolSteps: steps });
@@ -1007,7 +1009,7 @@ export function creerVueFlux(c: CoeurChat) {
       level: chaine(d["level"]) || "info",
       message: chaine(d["message"]),
       logger: chaine(d["logger"]),
-      at: Date.now(),
+      at: instantFlux(f),
     };
     steps[i] = { ...s, logs: avant.length >= 50 ? [...avant.slice(-49), ligne] : [...avant, ligne] };
     l.patch(t.idx, { toolSteps: steps });
@@ -1164,7 +1166,7 @@ export function creerVueFlux(c: CoeurChat) {
     if (d["status"] === "tick") lireConso(run, d);
     // L'horloge part quand l'agent a sa place au moteur, pas pendant son attente.
     if (d["status"] === "tick" && d["started"] === true && typeof run.startedAt !== "number")
-      run.startedAt = Date.now();
+      run.startedAt = instantFlux(f);
     const statut = d["status"];
     if (statut === "spawned") {
       if (typeof d["depth"] === "number") run.depth = d["depth"];
@@ -1198,7 +1200,7 @@ export function creerVueFlux(c: CoeurChat) {
       for (const s of cur.webScreenshots) s.pending = false;
     // Une erreur n'est pas suivie d'un `final` : la bulle sort du flux ici.
     l.patch(t.idx, {
-      ...(cur ? cloreTour(cur) : null),
+      ...(cur ? cloreTour(cur, instantFlux(f)) : null),
       ...(cur && reste ? { content: (cur.content || "") + reste } : null),
       isError: true,
       errorMessage: d.text || "Erreur",
@@ -1247,6 +1249,8 @@ export function creerVueFlux(c: CoeurChat) {
         return surContenu(t);
       case "prompt_progress":
         return surPreremplissage(t);
+      case "decode_progress":
+        return surDebit(t);
       case "queue_status":
         return surFileAttente(t);
       case "queue_cleared":

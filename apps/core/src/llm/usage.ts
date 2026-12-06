@@ -212,6 +212,29 @@ export function readReportedTimings(timings: unknown): ReportedTimings {
   };
 }
 
+/** Output of a request so far and its decode time in ms; `measured`: the time is Elpis's, the count still the engine's. */
+export interface DecodeProgress {
+  readonly tokens: number;
+  readonly ms: number;
+  readonly source: "engine" | "measured";
+}
+
+/** What a chunk or a reply reports of the decode: its timings (llama.cpp, or measured by Elpis when marked `source: "elpis"`), else its running output count over `measuredMs`; `null` when it reports neither. */
+export function readDecodeProgress(
+  timings: unknown,
+  usage: unknown,
+  measuredMs: number | null,
+): DecodeProgress | null {
+  const t = readReportedTimings(timings);
+  if (t.predictedN !== undefined && t.predictedN > 0 && t.predictedMs !== undefined && t.predictedMs > 0) {
+    const elpis = (timings as Record<string, unknown>)["source"] === "elpis";
+    return { tokens: t.predictedN, ms: t.predictedMs, source: elpis ? "measured" : "engine" };
+  }
+  if (measuredMs === null || !(measuredMs > 0) || usage === undefined || usage === null) return null;
+  const u = readReportedUsage(usage);
+  return u.completion > 0 ? { tokens: u.completion, ms: measuredMs, source: "measured" } : null;
+}
+
 const progressSchema = z.object({
   total: count("total"),
   processed: count("processed"),

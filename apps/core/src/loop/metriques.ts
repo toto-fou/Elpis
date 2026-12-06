@@ -28,14 +28,13 @@ function speed(perTokenMs: number | undefined, ms: number | undefined, n: number
   return 0;
 }
 
-/** Speeds, output split into thinking and answer (thinking ⊆ output), truncation flags, cache and tools share of the input. */
+/** Speeds of the last request as its timings give them (0 without), output split into thinking and answer (thinking ⊆ output), truncation flags, cache and tools share of the input. */
 export function calculateMetrics(meta: MetricsInput, totalDuration: number): Dict {
   const { usage } = meta;
   const { timings } = meta;
   const completion = usage.completion_tokens;
   const readSpeed = speed(timings.promptPerTokenMs, timings.promptMs, timings.promptN);
-  let writeSpeed = speed(timings.predictedPerTokenMs, timings.predictedMs, timings.predictedN);
-  if (writeSpeed === 0 && totalDuration > 0 && completion > 0) writeSpeed = completion / totalDuration;
+  const writeSpeed = speed(timings.predictedPerTokenMs, timings.predictedMs, timings.predictedN);
   let thinkTokens = Math.max(0, meta.thinking_tokens);
   if (completion !== 0) thinkTokens = Math.min(thinkTokens, Math.trunc(completion));
   const out: Dict = {

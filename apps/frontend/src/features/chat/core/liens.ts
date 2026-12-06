@@ -26,6 +26,9 @@ export interface StatutGeneration {
   generation_running?: boolean;
   resumable?: boolean;
   run_id?: string;
+  /** Début du run et heure du serveur à la réponse, en secondes (horloge du serveur). */
+  started_at?: number | null;
+  server_now?: number;
   base_count?: number;
   is_continue?: boolean;
   user_message?: string;

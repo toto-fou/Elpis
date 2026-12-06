@@ -88,3 +88,72 @@ describe("setupAdminSkins", () => {
     expect(valeurJetonOk("")).toBe(false);
   });
 });
+
+describe("setupAdminSkins: failures", () => {
+  const ADMIN = "demandez à votre administrateur";
+  const CHECK = " : vérifiez la liste ou " + ADMIN + ".";
+  const crash = (): Response => json({ detail: "Traceback (most recent call last)" }, 500);
+  const lost = (): Response => {
+    throw new TypeError("Failed to fetch");
+  };
+
+  it("list: a server failure, an unreadable answer or a refusal without detail refer to the administrator; a session end adds nothing", async () => {
+    const cases: Array<[() => Response, string]> = [
+      [crash, "Liste des skins indisponible : " + ADMIN + "."],
+      [() => json({}), "Liste des skins indisponible : " + ADMIN + "."],
+      [() => json({}, 403), "Liste des skins indisponible : " + ADMIN + "."],
+      [lost, "Erreur réseau."],
+      [() => json({ detail: "x" }, 401), ""],
+    ];
+    for (const [answer, expected] of cases) {
+      const m = monter(answer);
+      await m.S.loadAdminSkins();
+      expect(m.S.skinAdm.value.error).toBe(expected);
+    }
+  });
+
+  it("toggle and delete: a server failure is unconfirmed and the server's text is not shown", async () => {
+    const m = monter((_u, o) => (o?.method === "PUT" || o?.method === "DELETE" ? crash() : json(LISTE)));
+    await m.S.loadAdminSkins();
+    await m.S.skinToggle(m.S.skinAdm.value.list[1]!);
+    await m.S.skinDelete(skin("plugin") as never);
+    expect(m.toasts).toEqual(["Modification non confirmée" + CHECK, "Suppression non confirmée" + CHECK]);
+  });
+
+  it("toggle after the session ended: no network message", async () => {
+    const m = monter((_u, o) => (o?.method === "PUT" ? json({ detail: "x" }, 401) : json(LISTE)));
+    await m.S.loadAdminSkins();
+    await m.S.skinToggle(m.S.skinAdm.value.list[1]!);
+    expect(m.toasts).toEqual([]);
+  });
+
+  it("import: unconfirmed on a server failure, the administrator for a refusal without detail, the network said", async () => {
+    const importError = async (answer: () => Response): Promise<string> => {
+      const m = monter((u) => (u === "/api/admin/skins/import" ? answer() : json(LISTE)));
+      const input = document.createElement("input");
+      Object.defineProperty(input, "files", { value: [new File(["zip"], "skin.zip")] });
+      await m.S.skinImportFile({ target: input } as unknown as Event);
+      return m.S.skinImportErr.value;
+    };
+    expect(await importError(crash)).toBe("Import non confirmé" + CHECK);
+    expect(await importError(() => json({}, 404))).toBe("Import refusé : " + ADMIN + ".");
+    expect(await importError(() => json({ detail: "Archive sans skin.json" }, 400))).toBe(
+      "Archive sans skin.json",
+    );
+    expect(await importError(lost)).toBe("Erreur réseau.");
+  });
+
+  it("editor save: unconfirmed on a server failure, the administrator for a refusal without detail", async () => {
+    const saveError = async (answer: () => Response): Promise<string | undefined> => {
+      const m = monter((_u, o) => (o?.method === "POST" ? answer() : json(LISTE)));
+      await m.S.skinNew();
+      await m.S.skinEdSave();
+      return m.S.skinEd.value?.error;
+    };
+    expect(await saveError(crash)).toBe("Enregistrement non confirmé" + CHECK);
+    expect(await saveError(() => json({}, 404))).toBe("Enregistrement refusé : " + ADMIN + ".");
+    expect(await saveError(() => json({ detail: "Identifiant déjà pris" }, 409))).toBe(
+      "Identifiant déjà pris",
+    );
+  });
+});

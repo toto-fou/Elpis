@@ -11,7 +11,7 @@ import { ClientHttp } from "../../src/platform/http/client";
 import { json } from "../aides";
 
 /** Requête d'envoi factice : rend `reponse` au premier `send`. */
-function xhrFactice(reponse: Record<string, unknown>): void {
+function xhrFactice(reponse: Record<string, unknown>, status = 200): void {
   class Xhr {
     status = 0;
     response: unknown = null;
@@ -25,7 +25,7 @@ function xhrFactice(reponse: Record<string, unknown>): void {
     send(): void {
       queueMicrotask(() => {
         this.upload.onload?.();
-        this.status = 200;
+        this.status = status;
         this.response = reponse;
         this.onload?.();
       });
@@ -99,5 +99,25 @@ describe("restauration depuis la console", () => {
     await vi.waitFor(() => expect(toasts.length).toBe(1));
     expect(toasts[0]).toContain("Sessions fermées : reconnectez-vous");
     expect(toasts[0]).toContain("refaites les suspensions et révocations faites depuis la sauvegarde");
+  });
+});
+
+describe("restore failure", () => {
+  const restoreError = async (answer: Record<string, unknown>, status: number): Promise<string | null> => {
+    document.body.innerHTML = "";
+    xhrFactice(answer, status);
+    const { A, entree } = monter();
+    await A.triggerRestore("db");
+    Object.defineProperty(entree, "files", { value: [new File(["x"], "sauvegarde.zip")] });
+    entree.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => expect(A.transferModal.value.error).toBeTruthy());
+    return A.transferModal.value.error;
+  };
+
+  it("a server failure is unconfirmed and its text is not shown; a refusal gives its detail", async () => {
+    expect(await restoreError({ detail: "Traceback (most recent call last)" }, 500)).toBe(
+      "Restauration non confirmée : rechargez la page ou demandez à votre administrateur.",
+    );
+    expect(await restoreError({ detail: "Archive illisible" }, 400)).toBe("Archive illisible");
   });
 });

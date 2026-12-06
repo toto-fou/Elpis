@@ -55,7 +55,22 @@ describe("me-lite at start", () => {
   it("server error: the login card says the service is unavailable", async () => {
     const { auth } = monter(() => Promise.resolve(json({}, 503)));
     await auth.checkAuth();
-    expect(auth.loginError.value).toBe("Service momentanément indisponible. Réessayez dans un instant.");
+    expect(auth.loginError.value).toBe(
+      "Service momentanément indisponible. Réessayez dans un instant, ou demandez à votre administrateur si le problème persiste.",
+    );
+  });
+});
+
+describe("login submit", () => {
+  it("server error: the credentials were not checked, the administrator is named, no status code", async () => {
+    const { auth } = monter(() =>
+      Promise.resolve(json({ detail: "Traceback (most recent call last)" }, 500)),
+    );
+    auth.loginForm.value = { username: "alice", password: "pw" };
+    await auth.login();
+    expect(auth.loginError.value).toBe(
+      "Service momentanément indisponible. Vos identifiants n’ont pas été vérifiés — réessayez dans un instant, ou demandez à votre administrateur si le problème persiste.",
+    );
   });
 });
 

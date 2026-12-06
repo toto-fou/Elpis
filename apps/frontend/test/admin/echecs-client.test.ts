@@ -290,3 +290,27 @@ describe("réponses incomplètes (esprit de admin-degrade-verify)", () => {
     expect(chargeurs.length).toBeGreaterThan(20);
   });
 });
+
+describe("Images: model list", () => {
+  const POST = "POST /api/admin/image/models";
+  const list = async (answer: Response | Error) => {
+    const { A } = monter({ [POST]: answer as never });
+    A.configForm.value = { image: { provider: "sdcpp", url: "http://images.lan:7860" } } as never;
+    await A.loadImageModels();
+    return A.imageModels.value;
+  };
+
+  it("a server failure refers to the administrator, the server's text is not shown", async () => {
+    expect(await list(json({ detail: "Traceback (most recent call last)" }, 500))).toEqual({
+      state: "err",
+      models: [],
+      error: "Liste indisponible : " + ADMIN + ".",
+    });
+  });
+
+  it("a lost network says so; a session end leaves the list idle; the engine's own error is kept", async () => {
+    expect((await list(RESEAU)).error).toBe("Erreur réseau");
+    expect(await list(json({ detail: "x" }, 401))).toEqual({ state: "idle", models: [], error: "" });
+    expect((await list(json({ ok: false, error: "moteur injoignable" }))).error).toBe("moteur injoignable");
+  });
+});

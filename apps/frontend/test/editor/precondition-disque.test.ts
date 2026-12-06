@@ -239,3 +239,26 @@ describe("enregistrement : refus du serveur", () => {
     expect(a.toasts[0]?.[0]).toMatch(/^Enregistrement automatique impossible/);
   });
 });
+
+describe("history: a version that cannot be read", () => {
+  const VERSION = { sha: "d".repeat(40), exists: true } as never;
+  const read = async (answer: () => Reponse): Promise<Array<[string, string | undefined]>> => {
+    const w = monde((url) => (url.startsWith("/api/sandbox/history/blob") ? answer() : json({})));
+    await w.enr.historyCompare("a.py", VERSION);
+    await w.enr.historyRestore("a.py", VERSION);
+    return w.toasts;
+  };
+
+  it("a server failure refers to the administrator; a lost network says so; a session end adds nothing", async () => {
+    const failed = "Version illisible. " + SUITE;
+    expect(await read(() => json({ detail: "Traceback (most recent call last)" }, 500))).toEqual([
+      [failed, "error"],
+      [failed, "error"],
+    ]);
+    expect(await read(() => null)).toEqual([
+      ["Erreur réseau", "error"],
+      ["Erreur réseau", "error"],
+    ]);
+    expect(await read(() => json({ detail: "x" }, 401))).toEqual([]);
+  });
+});

@@ -261,6 +261,39 @@ describe("creerComposeur: session change", () => {
   });
 });
 
+describe("creerComposeur: attached file that cannot be read", () => {
+  const attach = async (answer: () => Response | null): Promise<string[]> => {
+    const ta = document.createElement("textarea");
+    document.body.appendChild(ta);
+    const toasts: string[] = [];
+    const c = creerComposeur(
+      { ref, nextTick, computed, reactive },
+      {
+        inputRef: ref(ta),
+        inputMessage: ref(""),
+        attachedFiles: ref<PieceJointe[]>([]),
+        isStreaming: ref(false),
+      },
+      {
+        http: clientSurFetch(async (url: string) =>
+          url.startsWith("/api/sandbox/download") ? answer() : json({ items: [] }),
+        ),
+        showToast: (m: string) => void toasts.push(m),
+        sendMessage: () => undefined,
+      },
+    );
+    await (c.selectMention as (f: FichierMention) => Promise<void>)({ path: "README.md", name: "README.md" });
+    return toasts;
+  };
+
+  it("a server failure refers to the administrator; a lost network says so", async () => {
+    expect(await attach(() => json({ detail: "Traceback (most recent call last)" }, 500))).toEqual([
+      "Impossible de lire README.md. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    ]);
+    expect(await attach(() => null)).toEqual(["Erreur réseau"]);
+  });
+});
+
 describe("composants du composeur", () => {
   it("MenuMention : sections Récents/Tous, choix et survol remontés", async () => {
     const evts: unknown[] = [];

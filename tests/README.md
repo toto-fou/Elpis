@@ -1,106 +1,110 @@
-# Tests d'Elpis (dépôt de développement)
+# Elpis tests (development repository)
 
-Ce dossier, les `test/` des applications et des paquets (`apps/*/test/`,
+[Français](README_FR.md)
+
+This folder, the `test/` folders of the apps and packages (`apps/*/test/`,
 `packages/*/test/`, `apps/frontend/test/`, `services/browser/test/`)
-et les configurations Vitest et pytest ne sont pas publiés : le dépôt public
-reçoit l'arbre de développement sans eux. Un
-contributeur externe y lance `npm ci`, `npm run typecheck`, `npm run lint` et
-`npm run build` ; les mainteneurs passent ici la suite complète avant de
-fusionner.
+and the Vitest and pytest configurations are not published: the public repository
+receives the development tree without them. An outside
+contributor runs `npm ci`, `npm run typecheck`, `npm run lint` and
+`npm run build` there; the maintainers run the full suite here before
+merging.
 
-## Suite complète
+## Full suite
 
 ```bash
-npm ci                                    # Node ≥ 24 (.nvmrc)
-npm run verifier                          # typage, lint, format, build web, Vitest, rejeu des goldens
-npx vitest run <chemins>                  # tests ciblés (apps/core, apps/toolhost, packages, frontend)
-npx vitest run --project web <chemins>    # frontend seul (happy-dom)
-npx vitest run --project core             # un projet par dossier d'apps/ et packages/ : « core » = apps/core seul
-node tests/frontend/reel/run-all.mjs      # parcours réels : core TS réel + Chromium, ports libres
+npm ci                                    # Node >= 24 (.nvmrc)
+npm run verifier                          # types, lint, format, web build, Vitest, golden replay
+npx vitest run <paths>                    # targeted tests (apps/core, apps/toolhost, packages, frontend)
+npx vitest run --project web <paths>      # frontend only (happy-dom)
+npx vitest run --project core             # one project per folder of apps/ and packages/: "core" = apps/core only
+node tests/frontend/reel/run-all.mjs      # real journeys: real TS core + Chromium, free ports
 ```
 
-- PostgreSQL : `ELPIS_TEST_PG=postgres://elpis:elpis@127.0.0.1:55491/elpis npm run verifier`
-  avec un serveur jetable
+- PostgreSQL: `ELPIS_TEST_PG=postgres://elpis:elpis@127.0.0.1:55491/elpis npm run verifier`
+  with a throwaway server
   (`docker run -d --name pg -e POSTGRES_USER=elpis -e POSTGRES_PASSWORD=elpis -e POSTGRES_DB=elpis -p 55491:5432 postgres:17-alpine`).
-  Sans la variable, les tests PostgreSQL sont sautés.
-- Les tests qui exigent l'image Docker du bac à sable ou un LLM réel sont
-  sautés : c'est attendu.
-- Machine partagée et peu dotée : préfixer les commandes lourdes par `lourd`
-  (file d'attente), et `NODE_OPTIONS=--max-old-space-size=3072` pour
-  `npm run verifier`.
-- Parcours réels : `ELPIS_NODE_MODULES` (le `node_modules` qui contient
-  Playwright, par exemple celui de `services/browser`) et
-  `PLAYWRIGHT_BROWSERS_PATH`. Un écran porté en SFC reçoit son parcours
+  Without the variable, the PostgreSQL tests are skipped.
+- Tests that need the sandbox Docker image or a real LLM are skipped: this is
+  expected.
+- Shared, modest machine: prefix heavy commands with `lourd` (a queue), and
+  `NODE_OPTIONS=--max-old-space-size=3072` for `npm run verifier`.
+- Real journeys: `ELPIS_NODE_MODULES` (the `node_modules` that holds
+  Playwright, for example the one of `services/browser`) and
+  `PLAYWRIGHT_BROWSERS_PATH`. A screen ported to an SFC gets its journey
   (`tests/frontend/reel/*-reel-verify.mjs`).
 
-## Python restant
+## Remaining Python
 
 ```bash
-venv/bin/pip install -r requirements-dev.txt   # une fois : pytest, pytest-asyncio, pytest-xdist, mypy, fastapi, httpx
-venv/bin/pytest                                # toute la suite, en parallèle (-n auto)
-venv/bin/pytest -n0 tests/deploy               # en série
+venv/bin/pip install -r requirements-dev.txt   # once: pytest, pytest-asyncio, pytest-xdist, mypy, fastapi, httpx
+venv/bin/pytest                                # the whole suite, in parallel (-n auto)
+venv/bin/pytest -n0 tests/deploy               # serially
 venv/bin/pytest -o addopts="" --pdb tests/x.py::test_y
-venv/bin/ruff check . && venv/bin/mypy         # lint et typage (pyproject.toml)
+venv/bin/ruff check . && venv/bin/mypy         # lint and types (pyproject.toml)
 ```
 
-- Toujours le **pytest du venv** : sans `pytest-xdist`, l'option `-n auto` de
-  `pytest.ini` échoue. `LLAMA_IP=127.0.0.1 LLAMA_PORT=1` : aucun moteur LLM.
-- Des tests Python lisent les fichiers du déploiement
-  (`tests/deploy/test_install_bootstrap_contract.py`…) :
-  `TMPDIR` court (`mkdir -p /tmp/elpis-v && TMPDIR=/tmp/elpis-v …`),
-  sinon « AF_UNIX path too long ».
-- `tests/conftest.py` isole la suite de l'instance : `APP_CONFIG_PATH` vise un
-  fichier absent, `LLAMA_IP`/`LLAMA_PORT` un port fermé, et `ELPIS_AUDIT_DIR`,
+- Always the **venv's pytest**: without `pytest-xdist`, the `-n auto` option of
+  `pytest.ini` fails. `LLAMA_IP=127.0.0.1 LLAMA_PORT=1`: no LLM engine.
+- Some Python tests read the deployment files
+  (`tests/deploy/test_install_bootstrap_contract.py`...):
+  a short `TMPDIR` (`mkdir -p /tmp/elpis-v && TMPDIR=/tmp/elpis-v ...`),
+  otherwise "AF_UNIX path too long".
+- `tests/conftest.py` isolates the suite from the instance: `APP_CONFIG_PATH` points to a
+  missing file, `LLAMA_IP`/`LLAMA_PORT` to a closed port, and `ELPIS_AUDIT_DIR`,
   `APP_DB_PATH`, `APP_SANDBOX_DIR`, `APP_FILE_HISTORY_DIR`, `APP_USER_SKILLS_DIR`,
-  `SKILLS_LOCK_PATH` ainsi que le journal applicatif un dossier temporaire : la
-  suite n'écrit rien dans `user_db/`, `user_sandboxes/` ni `logs/`.
-  Ne jamais lancer pytest dans la copie de production.
-- Un `swallow` qui avale un `ImportError`, `NameError` ou `AttributeError` fait
-  échouer le test.
-- Un test ne lit pas le source pour y chercher du texte : il vérifie un
-  comportement (sauf les gardes statiques assumées : Tailwind, transitions,
-  frontière Python).
-- Substituer une dépendance : patcher le module qui **lit** le nom.
-- Le moteur Office (`services/office/elpis_office`) se teste directement
-  (`tests/office/`, `pythonpath = . services/office` dans `pytest.ini`) ; le worker
-  (`python -m elpis_office`) parle sur le descripteur 3 (`test_office_canal.py`).
-- Aucun test Python n'exige Docker (simulé) ni de base serveur.
-- Identifiants de `parametrize` **déterministes** : xdist compare les
-  collectes des workers.
-- `tests/test_frontiere_python.py` : aucun import vers un module Python
-  disparu (`llm_core`, `server`, elpis-tools…) depuis le Python restant, `deploy/` et les scripts ; la liste des fichiers
-  retirés est `tests/frontiere_python_disparus.txt`.
+  `SKILLS_LOCK_PATH` and the application journal to a temporary folder: the
+  suite writes nothing to `user_db/`, `user_sandboxes/` or `logs/`.
+  Never run pytest in the production copy.
+- A `swallow` that swallows an `ImportError`, `NameError` or `AttributeError` makes
+  the test fail.
+- A test does not read the source to look for text in it: it checks a
+  behaviour (except the accepted static guards: Tailwind, transitions,
+  Python boundary).
+- To substitute a dependency: patch the module that **reads** the name.
+- The Office engine (`services/office/elpis_office`) is tested directly
+  (`tests/office/`, `pythonpath = . services/office` in `pytest.ini`); the worker
+  (`python -m elpis_office`) talks on descriptor 3 (`test_office_canal.py`).
+- No Python test requires Docker (simulated) or a database server.
+- **Deterministic** `parametrize` ids: xdist compares the workers'
+  collections.
+- `tests/test_frontiere_python.py`: no import of a vanished Python module
+  (`llm_core`, `server`, elpis-tools...) from the remaining Python, `deploy/` and the scripts; the list of
+  removed files is `tests/frontiere_python_disparus.txt`.
 
-## Enregistrements et goldens
+## Recordings and goldens
 
-- Goldens de la boucle, du flux de chat et des charges utiles (`tests/goldens/`) :
-  JSON simple, dans la forme que rend le code TypeScript ; les tests les rejouent
-  et comparent la sortie valeur pour valeur (format : `tests/goldens/README.md`).
-- Enregistrements des fonctions pures ou déterministes
-  (`packages/…/test/vecteurs/*.json`, `apps/core/test/vecteurs/*.json`) : JSON
-  simple dans la même forme, rejoués par le test voisin avec `toEqual`.
-- Un fichier qui change se réécrit depuis la racine du dépôt (un test lancé d'un
-  sous-dossier saute `vitest.config.mts` et ses réglages d'environnement) : le
-  diff est relu avant d'être gardé. Une réorganisation du code ne doit en
-  changer aucun.
-- Exception gelée : `apps/core/test/bureau/` lit encore `vecteurs/bureau*.json`
-  par `apps/core/test/vecteurs-moteur.ts` ; les deux partent avec cette zone.
+The rules for changing them and for adding a tool action are in
+[docs/testing.md](../docs/testing.md#recordings-and-goldens).
 
-## Tests front historiques et bancs
+- Goldens of the loop, the chat stream and the payloads (`tests/goldens/`):
+  plain JSON, in the form the TypeScript code renders; the tests replay them
+  and compare the output value for value (format: `tests/goldens/README.md`, in French).
+- Recordings of pure or deterministic functions
+  (`packages/.../test/vecteurs/*.json`, `apps/core/test/vecteurs/*.json`): plain
+  JSON in the same form, replayed by the neighbouring test with `toEqual`.
+- A file that changes is rewritten from the repository root (a test started from a
+  sub-folder skips `vitest.config.mts` and its environment settings): the
+  diff is read before it is kept. A reorganization of the code must change
+  none of them.
+- Frozen exception: `apps/core/test/bureau/` still reads `vecteurs/bureau*.json`
+  through `apps/core/test/vecteurs-moteur.ts`; both leave with that area.
 
-- Tests front : `apps/frontend/test/**` (Vitest, projet `web`, import direct des
-  modules TS et montage des SFC) pour tout nouveau test ; restent
-  `tests/frontend/test_*.js` (CommonJS) et `*-unit.mjs` (ESM), exécutés par
+## Historical front tests and benches
+
+- Front tests: `apps/frontend/test/**` (Vitest, project `web`, direct import of the
+  TS modules and mounting of the SFCs) for every new test; what remains is
+  `tests/frontend/test_*.js` (CommonJS) and `*-unit.mjs` (ESM), run by
   `tests/frontend/test_js_units.py` (`tests/frontend/lib/harnais.js`).
-- Tests navigateur sur faux serveur (Playwright, à la main, après
-  `npm run build:web`) : une paire `tests/frontend/<x>-server.mjs` +
-  `<x>-verify.mjs`, recette en tête de chaque fichier, par exemple
-  `PERF_PORT=8940 node tests/frontend/tailwind-server.mjs &` puis
+- Browser tests on a fake server (Playwright, by hand, after
+  `npm run build:web`): a pair `tests/frontend/<x>-server.mjs` +
+  `<x>-verify.mjs`, recipe at the top of each file, for example
+  `PERF_PORT=8940 node tests/frontend/tailwind-server.mjs &` then
   `PERF_PORT=8940 node tests/frontend/tailwind-verify.mjs`.
-- Invariants vérifiés par des tests nommés : séparation main/admin
-  (`apps/core/test/separation-processus.test.ts`), autorité des tokens
-  (`apps/core/test/context/tokens-autorite.test.ts`), annulation hors
-  événements (`apps/core/test/turn/annulation-hors-evenements.test.ts`), ordre
-  du flux (`apps/core/test/turn/goldens-flux-route.test.ts`,
-  `readme-flux.test.ts`), réglages vifs (`packages/config/test/reglages-vifs.test.ts`),
-  `/work` jamais touché depuis l'hôte (`vitest.garde-travail.mts`).
+- Invariants checked by named tests: main/admin separation
+  (`apps/core/test/separation-processus.test.ts`), token authority
+  (`apps/core/test/context/tokens-autorite.test.ts`), cancellation outside
+  events (`apps/core/test/turn/annulation-hors-evenements.test.ts`), stream
+  order (`apps/core/test/turn/goldens-flux-route.test.ts`,
+  `readme-flux.test.ts`), live settings (`packages/config/test/reglages-vifs.test.ts`),
+  `/work` never touched from the host (`vitest.garde-travail.mts`).

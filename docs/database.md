@@ -41,9 +41,26 @@ notes for the startup log; its security journal events are written once the oute
 committed, and dropped if it is rolled back. A pending migration without an implementation in the
 process (admin, tool host, commands), or that throws `MigrationDifferee`, is deferred: not
 stamped, logged as info, and the ones after it wait. A failure is logged as an error and retried
-at the next start. The registry is `0027_vault_git`, `0028_vault_llm_images`, `0029_vault_mcp`,
-`0030_git_account_scope` and `0031_remove_remote_code` (drops the Remote code tables and the former
-`opencode` personal tokens; a new database gets it stamped, with nothing to drop);
+at the next start. The registry (`MIGRATIONS_TS`) holds six entries:
+
+| Migration | What it does |
+|---|---|
+| `0027_vault_git` | moves the Git account tokens into the secrets vault |
+| `0028_vault_llm_images` | moves the LLM connector keys and the image engine key into the vault |
+| `0029_vault_mcp` | moves the MCP server secrets into the vault |
+| `0030_git_account_scope` | gives each Git account a path scope (whole host, an organization or a repository); the unique index on the label is replaced by one per scope |
+| `0031_remove_remote_code` | drops the Remote code tables and the former `opencode` personal tokens; a new database gets it stamped, with nothing to drop |
+| `0032_connexion_entreprise` | enterprise sign-in: nothing to convert (the schema creates its columns and tables); only the former index on `revoked_sessions.revoked_at` is dropped, the purge now uses the one on `expires_at` |
+
+**What a migration may do to an existing install.** It is forward only: there is no
+down step, and a started install is never rolled back by the code. It is additive: it
+adds tables, columns and indexes, and converts values it is told to move (into the vault,
+for instance). It never drops a table and never deletes data an install holds (replacing an index is not deleting data). Removing a
+feature therefore adds no clean-up migration: the feature's tables and rows stay in
+place, nothing reads them any more, and the release note says what an administrator may
+remove by hand. `0031` predates this rule: it is the one migration of the registry that dropped
+tables and deleted rows, and none is to follow it.
+
 `main` passes their implementations (`MIGRATIONS_DU_CORE`) with the core's ports
 (`portsMigrationsDuCore`: `ranger` inserts a row as `creerSecret` does and returns its id, or
 `null` when the vault rules refuse the value; `chiffrer(x, valeur, aad)` encrypts outside

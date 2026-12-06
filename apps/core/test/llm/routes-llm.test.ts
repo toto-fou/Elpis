@@ -185,7 +185,6 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       f.nom === "llm"
         ? creerFamilleLlm({
             base: t.base,
-            auth: dep,
             journal,
             logMetric: (...a) => void metriques.push(a),
           })

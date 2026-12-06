@@ -134,6 +134,33 @@ describe("langues spéciales : pas d'habillage, traitement inchangé", () => {
     },
   );
 
+  it("an HTML page that draws in an SVG stays an HTML block with its preview, never an illustration", () => {
+    const page =
+      '<!DOCTYPE html>\n<html lang="fr">\n<head><title>t</title></head>\n<body>\n' +
+      '<svg xmlns="http://www.w3.org/2000/svg"><g></g></svg>\n<script>draw()</script>\n</body>\n</html>';
+    const html = m.renderMarkdown("```html\n" + page + "\n```");
+    expect(html).toContain("code-wrapper");
+    const hote = monter(html);
+    enrichirBlocs(hote);
+    expect(hote.querySelector(".svg-render")).toBeNull();
+    expect(hote.querySelector("[" + ATTRIBUT_ACTION + '="apercu"]')).not.toBeNull();
+    const nu = m.renderMarkdown("```\n<html><body><svg></svg></body></html>\n```");
+    expect(nu).toContain("code-wrapper");
+  });
+
+  it("an SVG behind an SVG DOCTYPE or a comment is still an illustration", () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>';
+    for (const corps of [
+      '<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n' +
+        svg,
+      "<!-- drawn by hand -->\n" + svg,
+    ]) {
+      const hote = monter(m.renderMarkdown("```\n" + corps + "\n```"));
+      enrichirBlocs(hote);
+      expect(hote.querySelector(".svg-render")).not.toBeNull();
+    }
+  });
+
   it("le bloc nu devient toujours une carte à l'enrichissement", () => {
     const hote = monter(
       m.renderMarkdown('```svg\n<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>\n```'),

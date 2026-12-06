@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/codemod/move.mts — temporary: `git mv` a table of paths, then rewrite every specifier, package name, header path and path string that pointed at them; leftovers are reported. Usage: `node tools/codemod/move.mts [--root <dir>] <table.json>`. */
+/** tools/codemod/move.mts — the owner's renaming tool: `git mv` a table of paths, then rewrite every specifier, package name, header path and path string that pointed at them; leftovers are reported. Usage: `node tools/codemod/move.mts [--root <dir>] <table.json>`. */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, resolve } from "node:path";
@@ -45,8 +45,7 @@ const TEXT = new Set([
   ".ini",
   ".cfg",
 ]);
-const NO_PATH_REWRITE =
-  /^(package-lock\.json|CHANGELOG\.md|changes\/|docs\/|tools\/codemod\/tables\/|\.git\/)/;
+const NO_PATH_REWRITE = /^(package-lock\.json|CHANGELOG\.md|changes\/|docs\/|\.git\/)/;
 const CONFIG_LIKE =
   /^(eslint\.config\.mjs|vitest[^/]*\.mts|[^/]*\.toml|\.prettierignore|\.gitignore|elpis|install\.sh|make_release\.sh|package\.json|tsconfig[^/]*\.json|deploy\/.*|\.github\/.*|.*\/scripts\/[^/]+|.*\.sh)$/;
 const EXTRA_SUFFIXES = [".ts", ".mts", ".vue", ".mjs", ".js", ".json"] as const;

@@ -1,7 +1,0 @@
-[
-  {
-    "from": "packages/outils-mcp",
-    "to": "packages/mcp-tools",
-    "rename": ["@elpis/outils-mcp", "@elpis/mcp-tools"]
-  }
-]

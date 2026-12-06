@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/secrets/chat.test.ts — secrets de la conversation : analyse de `/secret`, liste, attach et detach sur un chat existant (PUT, refus en français) et sur un chat neuf (sélection gardée, envoyée avec le premier tour, relue ensuite), puces, chargement d'un chat, menus des noms ; courses : une requête à la fois, puces chargées avant tout calcul, puce périmée relue puis rejouée une fois, réponses d'un autre chat ignorées. */
+/** apps/frontend/test/secrets/chat.test.ts — secrets de la conversation : analyse de `/secret`, liste, attach et detach sur un chat existant (PUT, refus en français) et sur un chat neuf (sélection gardée, envoyée avec le premier tour, relue ensuite), puces, chargement d'un chat, menus des noms, sous-menu Secrets du « + » ; courses : une requête à la fois, puces chargées avant tout calcul, puce périmée relue puis rejouée une fois, réponses d'un autre chat ignorées. */
 import { describe, expect, it } from "vitest";
 import { ref } from "vue";
 
@@ -384,5 +384,68 @@ describe("courses sur l'ensemble attaché", () => {
     lisible = true;
     expect(await sc.commande.lancer("attach c")).toEqual({ ok: true, msg: "Attaché : c." });
     expect(sc.attaches.value.map((x) => x.id)).toEqual([1, 2, 3]);
+  });
+});
+
+describe("sous-menu Secrets du « + »", () => {
+  it("avant la première lecture : null ; puis attachés et attachables par nom, sans les non vérifiés ni les autres genres", async () => {
+    const { sc } = monter("c1");
+    expect(sc.menu.value).toBeNull();
+    await sc.ouvrirMenu();
+    expect(sc.menu.value?.map((s) => s.name)).toEqual(["intranet-admin", "proxy-basic"]);
+    await sc.basculer(COMPTE[1]!);
+    expect(sc.menu.value?.map((s) => s.name)).toEqual(["intranet-admin", "proxy-basic"]);
+    expect(sc.attaches.value.map((s) => s.name)).toEqual(["proxy-basic"]);
+  });
+
+  it("case cochée puis décochée : PUT de l'ensemble comme /secret attach et detach", async () => {
+    const { sc, appels, toasts } = monter("c1");
+    await sc.ouvrirMenu();
+    await sc.basculer(COMPTE[0]!);
+    await sc.basculer(COMPTE[1]!);
+    expect(appels.at(-1)).toEqual({ url: "/api/chats/c1/secrets", methode: "PUT", corps: { ids: [1, 2] } });
+    await sc.basculer(COMPTE[0]!);
+    expect(appels.at(-1)?.corps).toEqual({ ids: [2] });
+    expect(sc.attaches.value.map((s) => s.id)).toEqual([2]);
+    expect(toasts).toEqual([]);
+  });
+
+  it("chat neuf : la case garde la sélection sans appel d'attache, elle part avec le premier tour", async () => {
+    const { sc, appels } = monter(null);
+    await sc.ouvrirMenu();
+    await sc.basculer(COMPTE[1]!);
+    expect(vers(appels)).toEqual(["GET /api/secrets"]);
+    expect(sc.enAttente()).toEqual([2]);
+  });
+
+  it("liste relue au plus toutes les 10 s ; lecture refusée : dite en toast, liste vide au lieu des squelettes", async () => {
+    const { sc, appels } = monter("c1");
+    await sc.ouvrirMenu();
+    await sc.ouvrirMenu();
+    expect(vers(appels)).toEqual(["GET /api/secrets"]);
+    const ko = monter("c1", () => refus(500, "", "boom"));
+    await ko.sc.ouvrirMenu();
+    expect(ko.toasts).toEqual([
+      "La liste des secrets n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    ]);
+    expect(ko.sc.menu.value).toEqual([]);
+  });
+
+  it("refus du serveur à l'attache : en toast, en français", async () => {
+    const { sc, toasts } = monter("c1", (url, methode) =>
+      url === "/api/secrets"
+        ? json({ secrets: COMPTE })
+        : methode === "PUT"
+          ? refus(
+              422,
+              "secret_unverified",
+              "Secret 'intranet-admin' is unverified: verify it in Settings › Secrets before attaching it.",
+            )
+          : json({ secrets: [] }),
+    );
+    await sc.ouvrirMenu();
+    await sc.basculer(COMPTE[0]!);
+    expect(toasts).toEqual(["intranet-admin : unverified, à vérifier dans Paramètres › Secrets."]);
+    expect(sc.attaches.value).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/catalogue-plus.test.ts — « + » en catalogue : entrées et raccourcis « / », sous-menus Skills, Prompts et Gabarits (préparés à l'ouverture, squelettes avant la première lecture), mode plan, compactage, puce Images ; l'alerte de contexte propose Compacter d'abord. */
+/** apps/frontend/test/chat/page/catalogue-plus.test.ts — « + » en catalogue : entrées et raccourcis « / », sous-menus Skills, Prompts et Gabarits (préparés à l'ouverture, squelettes avant la première lecture), Secrets attachés sous « Conversation », mode plan, compactage, puce Images ; l'alerte de contexte propose Compacter d'abord. */
 import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import AlerteContexte from "../../../src/components/chat/page/AlerteContexte.vue
 import CataloguePlus from "../../../src/components/chat/page/CataloguePlus.vue";
 import PucesComposeur from "../../../src/components/chat/page/PucesComposeur.vue";
 import { CLE_COMPOSEUR, CLE_IMAGE, CLE_MODELES, CLE_PAGE } from "../../../src/features/chat/page/domaines";
+import { secret } from "../../secrets/aides";
 import { appelsDe, demonter, etat, monter, noms } from "./montage";
 
 afterEach(demonter);
@@ -65,10 +66,43 @@ describe("catalogue du « + »", () => {
       "Skills /skills",
       "Prompts /prompt",
       "Gabarits /template",
+      "Secrets /secret",
       "Mode plan /plan",
       "Compacter /compact",
     ]);
     expect(texte(menu)).not.toMatch(/Images|Collections/);
+  });
+
+  it("Secrets › sous « Conversation » : attachés cochés, la case attache ou détache ; liste relue à l'ouverture", async () => {
+    const a = secret(1, { name: "intranet-admin" });
+    const b = secret(2, { name: "proxy-basic", kind: "http-auth" });
+    const { hote } = monterCatalogue(composeur({ secretsMenu: [a, b], secretsAttaches: [a] }));
+    const titres = [...hote.querySelectorAll('[role="menu"] > [aria-hidden="true"]')].map(texte);
+    expect(titres).toEqual(["Insérer", "Conversation"]);
+    (hote.querySelector('[data-sous="secrets"]') as HTMLElement).click();
+    await nextTick();
+    expect(noms()).toEqual(["ouvrirMenuSecrets"]);
+    const cases = [
+      ...hote.querySelectorAll('[data-sous-menu="secrets"] [role="menuitemcheckbox"]'),
+    ] as HTMLElement[];
+    expect(cases.map(texte)).toEqual(["intranet-admin", "proxy-basic"]);
+    expect(cases.map((c) => c.getAttribute("aria-checked"))).toEqual(["true", "false"]);
+    expect(cases[1]?.title).toBe("http-auth · https://intranet.example.lan:8443 · user=admin");
+    cases[1]?.click();
+    cases[0]?.click();
+    expect(appelsDe("basculerSecret").map(([s]) => (s as { id: number }).id)).toEqual([2, 1]);
+  });
+
+  it("Secrets › : squelettes avant la première lecture, puis « Aucun secret attachable »", async () => {
+    const comp = composeur({ secretsMenu: null, secretsAttaches: [] });
+    const { hote } = monterCatalogue(comp);
+    (hote.querySelector('[data-sous="secrets"]') as HTMLElement).click();
+    await nextTick();
+    const sous = () => hote.querySelector('[data-sous-menu="secrets"]');
+    expect(texte(sous())).toBe("Chargement…");
+    (comp as unknown as { secretsMenu: unknown }).secretsMenu = [];
+    await nextTick();
+    expect(texte(sous())).toBe("Aucun secret attachable");
   });
 
   it("Skills › : sous-menu d'un niveau, skills cochables (épingler et retirer), flèche gauche pour revenir", async () => {

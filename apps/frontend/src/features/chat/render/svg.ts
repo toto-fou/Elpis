@@ -7,6 +7,8 @@ export interface PurifySvg {
 }
 
 const BALISES_HREF = new Set(["image", "use", "feimage"]);
+/** What may precede the root element of an SVG file: XML declaration, DOCTYPE, comments. */
+const PROLOGUE = /^\s*(<\?xml[^>]*\?>\s*|<!DOCTYPE[^>]*>\s*|<!--[\s\S]*?-->\s*)*/i;
 const CSS_DISTANT = /@import|url\s*\(\s*(?!['"]?\s*(?:#|data:image\/))/i;
 
 function hrefDistant(v: string): boolean {
@@ -17,10 +19,7 @@ function hrefDistant(v: string): boolean {
 /** SVG purifié (balise racine `svg` exigée), ou null : l'appelant affiche alors le code, jamais du SVG non nettoyé. */
 export function sanitizeSvg(rawText: unknown, purify: PurifySvg | null | undefined): string | null {
   if (!rawText || !purify || typeof purify.sanitize !== "function") return null;
-  const src = String(rawText as string).replace(
-    /^\s*(<\?xml[^>]*\?>\s*|<!DOCTYPE[^>]*>\s*|<!--[\s\S]*?-->\s*)*/i,
-    "",
-  );
+  const src = String(rawText as string).replace(PROLOGUE, "");
   let frag: unknown;
   try {
     frag = purify.sanitize(src, {
@@ -50,11 +49,8 @@ export function sanitizeSvg(rawText: unknown, purify: PurifySvg | null | undefin
   return root.outerHTML;
 }
 
-/** Un bloc sans étiquette `svg` dont le texte est pourtant un SVG (prologue XML ou DOCTYPE tolérés). */
+/** A block not labelled `svg` whose text is an SVG file: its first element, after the prologue, is `<svg` (an HTML page that holds an SVG is not one). */
 export function ressembleASvg(rawText: unknown): boolean {
   if (!rawText) return false;
-  const s = String(rawText as string).trim();
-  if (s.startsWith("<svg") || s.startsWith("<SVG")) return true;
-  if (s.startsWith("<?xml") || s.startsWith("<!DOCTYPE")) return /<svg[\s>]/i.test(s.slice(0, 2000));
-  return false;
+  return /^<svg[\s/>]/i.test(String(rawText as string).replace(PROLOGUE, ""));
 }

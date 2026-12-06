@@ -113,9 +113,6 @@
       "type": "queue_status"
     },
     {
-      "type": "queue_cleared"
-    },
-    {
       "text": "Outils prêts…",
       "type": "mode"
     },

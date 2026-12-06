@@ -331,7 +331,7 @@ export async function* runTurn(
   let erreurTour: Dict | null = null;
   let nouvelEtatCompression: Dict = {};
   let nouvellesClesElaguees: string[] = [];
-  const suffixeTour = suffixeDeQuestion(plan.secretsSuffix, plan.jobSuffix);
+  const suffixeTour = suffixeDeQuestion(plan.secretsSuffix, plan.jobSuffix, plan.memorySuffix);
   const nouveauSuffixe: { text?: string } = suffixeTour ? { text: suffixeTour } : {};
   const issueJobs = { message: false, reponse: false, suffixe: false };
   const drapeaux = { detache: false, lecteurParti: false, outils: false, finalEnvoye: false };
@@ -696,10 +696,15 @@ export async function* runTurn(
           warnThrottled("[turn] user suffix signature", e);
         }
       }
+      const doMemory =
+        persisted &&
+        !plan.ephemeral &&
+        plan.memorySnapshot !== undefined &&
+        !(plan.memorySuffix && suffixes === null);
       let planDone = false;
       if (persisted && plan.isContinue)
         for (const run of plan.runsAnnonces ?? []) marquerAnnonce(uid, chatId, run);
-      if (doPrune || doTools || planOff || doCtx || suffixes) {
+      if (doPrune || doTools || planOff || doCtx || suffixes || doMemory) {
         try {
           const ok = await finalizeTurnMeta(db, uid, chatEffectif, {
             prunedKeys: doPrune ? [...nouvellesClesElaguees] : null,
@@ -710,6 +715,7 @@ export async function* runTurn(
             ctxUsage: doCtx ? ctxSnap : null,
             userSuffixes: suffixes,
             suffixDropFromRank: rangSuffixe,
+            ...(doMemory ? { memorySnapshot: plan.memorySnapshot } : {}),
           });
           planDone = ok && planOff;
           if (suffixes) {

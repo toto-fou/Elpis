@@ -7,6 +7,7 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
+  BUILTIN_SENTINEL,
   builtinClientCfg,
   clientBuiltinRef,
   resolveConfig,
@@ -20,6 +21,7 @@ import type { CacheSecretsMcp, ConfigMcp } from "@elpis/mcp";
 import { tokenHex } from "../loop/ports";
 import { getChat, getChatPlanMode, setTitleIfDefault, upsertChat } from "../chat/stockage";
 import type { StoredChat } from "../chat/stockage";
+import type { MemorySnapshot } from "../chat/rows-schema";
 import { applyPersistedState, extractCompressionState } from "../context/etat-compression";
 import { mergeUserSuffix } from "../context/elagage";
 import { compactionActive, resolveMaxRounds, resolveThreshold } from "../context/porte-compaction";
@@ -49,6 +51,7 @@ import {
   recentUserText,
 } from "./historique";
 import { preparerAnnonceEnfants } from "./enfants-interrompus";
+import { memoireDuTour } from "./memoire-figee";
 import { retirerFichiersJoints } from "./fichiers-joints";
 import type { Persister } from "./persistance";
 import { jobsTour } from "./ports-jobs";
@@ -115,6 +118,10 @@ export interface TurnPlan {
   readonly runsAnnonces?: readonly string[];
   /** Bloc `<secrets>` (secrets attachés à la conversation), devant les événements de jobs (même suffixe persisté). */
   readonly secretsSuffix?: string | null;
+  /** `<memory_update>` after the jobs events (same stored suffix). */
+  readonly memorySuffix?: string | null;
+  /** Frozen memory recorded with the turn: absent kept, `null` removed. */
+  readonly memorySnapshot?: MemorySnapshot | null;
   /** Instantané sans secret ni adresse, porté par le registre des tours pendant le tour. */
   readonly instantane?: Readonly<Dict>;
 }
@@ -482,24 +489,45 @@ export async function prepareTurn(
   const skillQuery = recentUserText(messages, 3);
   const epingles = data.pinned_skills.filter((s): s is string => typeof s === "string" && s !== "");
 
-  let memoryBlock = "";
+  let memoireLue: string | null = null;
+  let memoireIllisible = false;
   let memManager: MemoryManager | null = null;
   try {
     if (memoryOn) {
       memManager = buildDefaultManager(username, "user", { app: "chat", sessionId: chatId });
       await memManager.initialize(chatId);
-      memoryBlock = await memManager.systemPromptBlock();
+      memoireLue = await memManager.systemPromptBlock();
     }
   } catch (e) {
     log.warn(`[chat.memory] mémoire indisponible (${String(e)})`);
     memManager = null;
-    memoryBlock = "";
+    memoireIllisible = true;
   }
+  let comprPrevState: Dict | null = null;
+  try {
+    if (existingChat)
+      comprPrevState = extractCompressionState(
+        Array.isArray(existingChat.messages) ? existingChat.messages : [],
+      ) as Dict | null;
+  } catch (e) {
+    log.warn(`[chats] lecture de l'état de compression échouée (non-fatal) : ${String(e)}`);
+  }
+  const figee = existingChat?.memory_snapshot ?? null;
+  const manche = comprPrevState?.["round"];
+  const memoire = memoireIllisible
+    ? { bloc: figee?.text ?? "", annonce: null }
+    : memoireDuTour(memoireLue, figee, {
+        round: typeof manche === "number" ? manche : 0,
+        garder: !ephemeral && !chatReadFailed,
+        annoncer: !isContinue && reveil === null,
+      });
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
+  // Sans filtre, seul le serveur intégré sert toutes les familles : un serveur externe sans filtre n'apporte pas l'index des skills.
   const skillsOn = activeMcpServers.some((s) => {
     const fc = s.filter_categories;
-    return fc === null || fc === undefined || (Array.isArray(fc) && fc.includes("skill"));
+    if (fc === null || fc === undefined) return s.command === BUILTIN_SENTINEL;
+    return Array.isArray(fc) && fc.includes("skill");
   });
   let modelLabel = (target.model || selectedModel || "").trim();
   if (!modelLabel && target.isDefault) {
@@ -512,7 +540,7 @@ export async function prepareTurn(
       lastUserText: skillQuery,
       userId: uid,
       pinnedSkills: epingles,
-      memoryBlock,
+      memoryBlock: memoire.bloc,
       today,
       skillsEnabled: skillsOn,
       planMode,
@@ -536,17 +564,11 @@ export async function prepareTurn(
       userSuffixes: existingChat?.llm_user_suffixes,
     }),
   );
-  let comprPrevState: Dict | null = null;
   try {
-    if (existingChat) {
-      comprPrevState = extractCompressionState(
-        Array.isArray(existingChat.messages) ? existingChat.messages : [],
-      ) as Dict | null;
-      if (comprPrevState) {
-        const [m, etat] = applyPersistedState(msgsForLlm, comprPrevState);
-        msgsForLlm = m as Dict[];
-        comprPrevState = etat ?? null;
-      }
+    if (comprPrevState) {
+      const [m, etat] = applyPersistedState(msgsForLlm, comprPrevState);
+      msgsForLlm = m as Dict[];
+      comprPrevState = etat ?? null;
     }
   } catch (e) {
     log.warn(`[chats] apply état de compression échoué (non-fatal) : ${String(e)}`);
@@ -614,7 +636,7 @@ export async function prepareTurn(
     } catch (e) {
       log.debug(`[chat.enfants_interrompus] ${String(e)}`);
     }
-  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix);
+  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix, memoire.annonce);
   if (suffixe) joindreALaQuestion(msgsForLlm, suffixe);
   const plan: TurnPlan = {
     userId: uid,
@@ -665,6 +687,8 @@ export async function prepareTurn(
     jobSuffix,
     runsAnnonces,
     secretsSuffix,
+    memorySuffix: memoire.annonce,
+    ...("aEnregistrer" in memoire ? { memorySnapshot: memoire.aEnregistrer } : {}),
     instantane: {
       run_id: runId,
       model: selectedModel,

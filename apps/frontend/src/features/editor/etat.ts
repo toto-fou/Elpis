@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/etat.ts — état du composant éditeur : refs de l'interface, éditeurs Monaco (non réactifs), tables par chemin (contenu disque, états de vue, flux en cours). */
 import type { GestionnaireSession } from "../auth/session";
+import type { ClientHttp } from "../../platform/http/client";
 import { journal } from "../../platform/journal";
 import { computed, markRaw, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
@@ -42,6 +43,9 @@ export interface Choix {
 export interface CtxEditeur {
   session?: GestionnaireSession;
   showToast(message: string, type?: string): void;
+  /** Client REST typé (donné par la racine) : tout l'éditeur, terminal excepté, passe par lui. */
+  http: ClientHttp;
+  /** Ancien client, encore lu par le terminal (lot chat, voix et terminal) puis retiré. */
   fetchAuth: FetchAuth;
   openConfirm(
     titre: string,

@@ -5,8 +5,7 @@ import { computed, ref } from "vue";
 import { schemaReponseJetonApercu } from "@elpis/contracts";
 
 import type { GestionnaireSession } from "../auth/session";
-
-type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
+import type { ClientHttp } from "../../platform/http/client";
 
 interface CibleServeur {
   port: number | null;
@@ -49,7 +48,7 @@ const HOTES_LOCAUX = ["", "localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"];
 const DELAI_LIVE_MS = 700;
 
 interface DepsApercu {
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   ongletActif(): string | null;
   apercuScinde(): boolean;
   enregistrer(opts: { silent: boolean; path: string }): Promise<boolean>;
@@ -86,22 +85,15 @@ export function setupEditorPreview(session: GestionnaireSession | null, deps: De
     if (previewToken.value && expiration - Date.now() / 1000 > 300) return Promise.resolve();
     if (!enCours) {
       const gen = generation();
-      enCours = deps
-        .fetchAuth("/api/sandbox/preview-token", {}, true)
-        .then(async (r) => (r && r.ok ? schemaReponseJetonApercu.safeParse(await r.json()) : null))
-        .then((d) => {
-          if (!d || !d.success || !d.data.token || gen !== generation()) return;
-          previewToken.value = d.data.token;
-          expiration = d.data.expires;
+      // Jeton demandé en silence : un échec est consigné par le client, l'aperçu reste vide.
+      enCours = deps.http
+        .requete("/api/sandbox/preview-token", {}, { schema: schemaReponseJetonApercu })
+        .then((r) => {
+          if (r.type !== "ok" || !r.valeur.token || gen !== generation()) return;
+          previewToken.value = r.valeur.token;
+          expiration = r.valeur.expires;
           generationJeton = gen;
         })
-        .catch((err: unknown) =>
-          journal.warnThrottled(
-            "editor:preview token request failed",
-            "[editor] preview token request failed:",
-            err,
-          ),
-        )
         .finally(() => {
           enCours = null;
         });

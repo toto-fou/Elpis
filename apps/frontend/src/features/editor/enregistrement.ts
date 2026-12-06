@@ -6,17 +6,19 @@ import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
 
 import { decoderTexte } from "./lecture";
+import { SUITE_ECHEC, signaler } from "./echec";
 import { editionMinimale } from "./ecriture-modele";
 import type { CtxEditeur, EtatEditeur, Modele } from "./etat";
 import { poserDans } from "./etat";
 import type { ReglagesEditeur } from "./instances";
+import type { ApiResult } from "../../platform/http/resultat";
 import type { LiensEditeur, OptionsEnregistrement, ServicesEditeur } from "./liens";
 import type { Instantane, IssueSauvegarde, OptionsSauvegarde } from "./sauvegarde";
 import {
-  lireJson,
+  decoderJson,
+  lireBrut,
   schemaEnregistrement,
   schemaEntreeHistorique,
-  schemaErreur,
   schemaFormatage,
   schemaLint,
   schemaRefusEnregistrement,
@@ -25,7 +27,8 @@ import {
 import type { EntreeHistorique, SessionHistorique, VersionHistorique } from "./schemas-bac";
 
 const urlBac = (endpoint: string): string => "/api/sandbox/" + endpoint;
-const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" } } as const;
+const POST = { method: "POST" } as const;
+const MESSAGE_NON_ENREGISTRE = "Non enregistré — le contenu reste dans l'onglet";
 const DELAIS_AUTO: Readonly<Record<string, number>> = {
   off: 0,
   "30s": 30_000,
@@ -86,7 +89,7 @@ export function setupEditorSave(
 ) {
   const { activeTabPath, originalFileContent, isEditorDirty, diskConflicts, assistantStash, monacoRef } = e;
   const { models, vis, disque } = s;
-  const { showToast, fetchAuth } = ctx;
+  const { showToast, http } = ctx;
   const modelOk = (p: string | null | undefined): boolean => !!p && s.modeles.ok(p);
 
   // Version monotone par modèle : un modèle recréé ne repart jamais sous une version déjà écrite.
@@ -189,13 +192,13 @@ export function setupEditorSave(
   }
 
   let autoEnEchec = false;
-  /** Autosave failure: one toast per streak (never one per attempt), nothing when the session is gone. */
-  function signalerAutoEnEchec(vivante: () => boolean, cause: unknown): void {
+  /** Autosave failure: one toast per streak (never one per attempt); the caller has already left out a finished session. */
+  function signalerAutoEnEchec(cause: unknown): void {
     journal.warnThrottled("editor:autosave failed", "[editor] autosave failed:", cause);
-    if (!vivante() || autoEnEchec) return;
+    if (autoEnEchec) return;
     autoEnEchec = true;
     showToast(
-      "Enregistrement automatique impossible. Vos modifications restent dans l'onglet. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "Enregistrement automatique impossible. Vos modifications restent dans l'onglet. " + SUITE_ECHEC,
       "error",
     );
   }
@@ -223,101 +226,96 @@ export function setupEditorSave(
       else if (typeof base === "number") corps["expected_mtime"] = base;
     }
     const vivante = capturerSession(ctx.session);
-    try {
-      const res = await fetchAuth(urlBac("save"), { ...JSON_POST, body: JSON.stringify(corps) }, silent);
-      if (res && res.ok) {
-        autoEnEchec = false;
-        const rep = await lireJson(res.clone(), schemaEnregistrement);
-        const mtime = rep?.mtime ?? null;
-        let sha = rep?.sha256 ?? null;
-        originalFileContent[chemin] = contenu;
-        l.scheduleDirtyRefresh();
-        const encoreModifie = modelOk(chemin) && models[chemin]?.getValue() !== contenu;
-        if (chemin === activeTabPath.value) {
-          isEditorDirty.value = encoreModifie;
-          if (e.isDiffView.value) l.updateDiffView();
-        }
-        if (!silent)
-          showToast(
-            encoreModifie ? "Sauvegardé — modifications plus récentes à enregistrer" : "Sauvegardé !",
-          );
-        s.apercu.refreshPreview();
-        l.scheduleLint(chemin, contenu);
-        s.git._gitAutoRefresh();
-        if (!sha) {
-          try {
-            sha = await sha256Hex(String(corps["content"]));
-          } catch {
-            sha = null;
-          }
-        }
-        disque._setBase(chemin, mtime, sha);
-        e.restorePending.delete(chemin);
-        poserDans(diskConflicts, chemin, null);
-        if (s.git.explorerTab.value === "history") void loadHistorySession();
-        poserDans(assistantStash, chemin, null);
-        l.scheduleScmRefresh(chemin);
-        s.fs.scheduleQuotaRefresh();
-        return true;
+    const r = await http.texte(urlBac("save"), POST, { json: corps });
+    if (r.type === "ok") {
+      autoEnEchec = false;
+      const rep = decoderJson(r.valeur, schemaEnregistrement);
+      const mtime = rep?.mtime ?? null;
+      let sha = rep?.sha256 ?? null;
+      originalFileContent[chemin] = contenu;
+      l.scheduleDirtyRefresh();
+      const encoreModifie = modelOk(chemin) && models[chemin]?.getValue() !== contenu;
+      if (chemin === activeTabPath.value) {
+        isEditorDirty.value = encoreModifie;
+        if (e.isDiffView.value) l.updateDiffView();
       }
-      if (!res) {
-        if (silent) signalerAutoEnEchec(vivante, "no response");
-        else showToast("Non enregistré — le contenu reste dans l'onglet", "error");
-      } else if (res.status === 503) {
-        invaliderConteneur();
-        if (silent) signalerAutoEnEchec(vivante, "HTTP 503");
-        else
-          showToast(
-            "Environnement sandbox indisponible — redémarrage en cours, réessayez dans quelques instants (le fichier reste ouvert, rien n'est perdu)",
-            "error",
-          );
-      } else if (res.status === 412) {
-        const det = (await lireJson(res, schemaRefusEnregistrement))?.detail;
-        const d = det && typeof det === "object" ? det : {};
-        if (d.unreadable) {
-          showToast(
-            "« " +
-              (chemin.split("/").pop() ?? chemin) +
-              " » n'est plus lisible (droits) : enregistrement refusé",
-            "error",
-          );
-          return false;
+      if (!silent)
+        showToast(encoreModifie ? "Sauvegardé — modifications plus récentes à enregistrer" : "Sauvegardé !");
+      s.apercu.refreshPreview();
+      l.scheduleLint(chemin, contenu);
+      s.git._gitAutoRefresh();
+      if (!sha) {
+        try {
+          sha = await sha256Hex(String(corps["content"]));
+        } catch {
+          sha = null;
         }
-        poserDans(diskConflicts, chemin, { mtime: d.mtime ?? null, missing: !!d.missing });
-        if (!silent) conflitsAPresenter.set(chemin, d);
-      } else if (res.status === 409) {
-        const det = (await lireJson(res, schemaRefusEnregistrement))?.detail;
-        if (det && typeof det === "object" && (det.code === "is_dir" || det.code === "not_dir")) {
-          poserDans(diskConflicts, chemin, { mtime: null, missing: true });
-          showToast(
-            "« " +
-              (chemin.split("/").pop() ?? chemin) +
-              " » : " +
-              (det.code === "is_dir"
-                ? "c'est désormais un dossier sur le disque"
-                : "un dossier parent est devenu un fichier") +
-              " — enregistrement refusé",
-            "error",
-          );
-          return false;
-        }
-        if (det && typeof det === "object" && det.code === "exists") {
-          showToast(det.message || "Un fichier porte déjà ce nom", "error");
-          return false;
-        }
-        vis._binaryRefused.add(chemin);
-        vis.readOnlyTabs.value.add(chemin);
-        if (activeTabPath.value === chemin) vis._applyActiveReadOnly();
-        showToast((typeof det === "string" && det) || "Fichier binaire : sauvegarde refusée", "error");
-      } else if (silent && res.status >= 500) {
-        signalerAutoEnEchec(vivante, "HTTP " + res.status);
-      } else {
-        const det = (await lireJson(res, schemaErreur))?.detail;
-        showToast((typeof det === "string" && det) || "Erreur sauvegarde", "error");
       }
-    } catch (err) {
-      if (silent) signalerAutoEnEchec(vivante, err instanceof Error ? err.name : "error");
-      else showToast("Erreur réseau", "error");
+      disque._setBase(chemin, mtime, sha);
+      e.restorePending.delete(chemin);
+      poserDans(diskConflicts, chemin, null);
+      if (s.git.explorerTab.value === "history") void loadHistorySession();
+      poserDans(assistantStash, chemin, null);
+      l.scheduleScmRefresh(chemin);
+      s.fs.scheduleQuotaRefresh();
+      return true;
+    }
+    // Session finie ou réponse périmée : déjà annoncé, rien à ajouter (ni série d'échecs d'autosave).
+    if (r.type === "expiration" || r.type === "perime" || r.type === "annulation") return false;
+    if (r.type === "reseau") {
+      if (silent) {
+        if (vivante()) signalerAutoEnEchec(r.raison);
+      } else showToast(MESSAGE_NON_ENREGISTRE, "error");
+    } else if (r.type === "serveur" && r.statut === 503) {
+      invaliderConteneur();
+      if (silent) signalerAutoEnEchec("HTTP 503");
+      else
+        showToast(
+          "Environnement sandbox indisponible — redémarrage en cours, réessayez dans quelques instants (le fichier reste ouvert, rien n'est perdu)",
+          "error",
+        );
+    } else if (r.type === "requete" && r.statut === 412) {
+      const det = lireBrut(r.erreur.brut, schemaRefusEnregistrement)?.detail;
+      const d = det && typeof det === "object" ? det : {};
+      if (d.unreadable) {
+        showToast(
+          "« " +
+            (chemin.split("/").pop() ?? chemin) +
+            " » n'est plus lisible (droits) : enregistrement refusé",
+          "error",
+        );
+        return false;
+      }
+      poserDans(diskConflicts, chemin, { mtime: d.mtime ?? null, missing: !!d.missing });
+      if (!silent) conflitsAPresenter.set(chemin, d);
+    } else if (r.type === "conflit") {
+      const det = lireBrut(r.erreur.brut, schemaRefusEnregistrement)?.detail;
+      if (det && typeof det === "object" && (det.code === "is_dir" || det.code === "not_dir")) {
+        poserDans(diskConflicts, chemin, { mtime: null, missing: true });
+        showToast(
+          "« " +
+            (chemin.split("/").pop() ?? chemin) +
+            " » : " +
+            (det.code === "is_dir"
+              ? "c'est désormais un dossier sur le disque"
+              : "un dossier parent est devenu un fichier") +
+            " — enregistrement refusé",
+          "error",
+        );
+        return false;
+      }
+      if (det && typeof det === "object" && det.code === "exists") {
+        showToast(det.message || "Un fichier porte déjà ce nom", "error");
+        return false;
+      }
+      vis._binaryRefused.add(chemin);
+      vis.readOnlyTabs.value.add(chemin);
+      if (activeTabPath.value === chemin) vis._applyActiveReadOnly();
+      showToast((typeof det === "string" && det) || "Fichier binaire : sauvegarde refusée", "error");
+    } else if (silent && r.type === "serveur") {
+      signalerAutoEnEchec("HTTP " + r.statut);
+    } else {
+      signaler(showToast, r, "Erreur sauvegarde. " + SUITE_ECHEC, { detail: true });
     }
     return false;
   }
@@ -389,28 +387,18 @@ export function setupEditorSave(
   ): Promise<Array<{ range: ReturnType<Modele["getFullModelRange"]>; text: string }>> {
     if (!m || m.isDisposed()) return [];
     const chemin = Object.keys(models).find((k) => models[k] === m) || "file.py";
-    try {
-      const res = await fetchAuth(
-        urlBac("format"),
-        { ...JSON_POST, body: JSON.stringify({ content: m.getValue(), filename: chemin.split("/").pop() }) },
-        true,
-      );
-      if (!res || !res.ok) {
-        let message = "Formatage impossible";
-        if (res) {
-          const det = (await lireJson(res, schemaErreur))?.detail;
-          if (typeof det === "string") message = det;
-        }
-        showToast(message, "error");
-        return [];
-      }
-      const d = await lireJson(res, schemaFormatage);
-      if (typeof d?.content !== "string" || d.content === m.getValue()) return [];
-      return [{ range: m.getFullModelRange(), text: d.content }];
-    } catch {
-      showToast("Formatage impossible", "error");
+    const r = await http.requete(urlBac("format"), POST, {
+      json: { content: m.getValue(), filename: chemin.split("/").pop() },
+      schema: schemaFormatage,
+    });
+    if (r.type !== "ok") {
+      // Réponse illisible : déjà consignée par le client, le document reste tel quel.
+      if (r.type !== "invalide")
+        signaler(showToast, r, "Formatage impossible. " + SUITE_ECHEC, { detail: true });
       return [];
     }
+    if (r.valeur.content === m.getValue()) return [];
+    return [{ range: m.getFullModelRange(), text: r.valeur.content }];
   }
 
   async function lintCurrentFile(chemin: string, code: string): Promise<void> {
@@ -420,31 +408,27 @@ export function setupEditorSave(
       if (monaco && m) monaco.editor.setModelMarkers(m, "ruff", []);
       return;
     }
-    try {
-      const res = await fetchAuth(urlBac("lint"), {
-        ...JSON_POST,
-        body: JSON.stringify({ content: code, filename: chemin.split("/").pop() }),
-      });
-      if (!res || !res.ok) return;
-      const d = await lireJson(res, schemaLint);
-      const m = models[chemin];
-      if (!window.monaco || !m || m.isDisposed()) return;
-      window.monaco.editor.setModelMarkers(
-        m,
-        "ruff",
-        (d?.diagnostics ?? []).map((x) => ({
-          startLineNumber: x.row,
-          startColumn: x.col,
-          endLineNumber: x.end_row,
-          endColumn: x.end_col + 1,
-          message: `[${String(x.code)}] ${x.message}`,
-          severity: x.severity,
-          source: "ruff",
-        })),
-      );
-    } catch (err) {
-      journal.warnThrottled("editor:lint request failed", "[editor] lint request failed:", err);
-    }
+    const r = await http.requete(urlBac("lint"), POST, {
+      json: { content: code, filename: chemin.split("/").pop() },
+      schema: schemaLint,
+    });
+    // Ni message ni marqueur retiré sur un échec : le contrôle suivant reprendra (réponse illisible : consignée par le client).
+    if (r.type !== "ok") return;
+    const m = models[chemin];
+    if (!window.monaco || !m || m.isDisposed()) return;
+    window.monaco.editor.setModelMarkers(
+      m,
+      "ruff",
+      r.valeur.diagnostics.map((x) => ({
+        startLineNumber: x.row,
+        startColumn: x.col,
+        endLineNumber: x.end_row,
+        endColumn: x.end_col + 1,
+        message: `[${String(x.code)}] ${x.message}`,
+        severity: x.severity,
+        source: "ruff",
+      })),
+    );
   }
 
   let minuterieLint: ReturnType<typeof setTimeout> | null = null;
@@ -466,30 +450,19 @@ export function setupEditorSave(
   const historyLoading = ref(false);
   const textesHistorique = new Map<string, string>();
 
-  function signalerHistoriqueEnEchec(cause: unknown, vivante: () => boolean): void {
-    journal.warnThrottled(
-      "editor:history load failed",
-      "[editor] session history load failed:",
-      cause instanceof Error ? cause.name : cause,
-    );
-    if (!vivante()) return;
-    showToast(
-      "Historique indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      "error",
-    );
+  /** Échec de chargement de l'historique : consigné, toast sauf fin de session ou réponse périmée. */
+  function signalerHistoriqueEnEchec(r: ApiResult<unknown>): void {
+    journal.warnThrottled("editor:history load failed", "[editor] session history load failed:", r.type);
+    signaler(showToast, r, "Historique indisponible. " + SUITE_ECHEC);
   }
 
   async function loadHistorySession(): Promise<void> {
     historyLoading.value = true;
-    const vivante = capturerSession(ctx.session);
     try {
-      const res = await fetchAuth("/api/sandbox/history", {}, true);
-      const d = res && res.ok ? await lireJson(res, schemaSessionHistorique) : null;
-      if (d) historySession.value = d;
-      else signalerHistoriqueEnEchec(res ? `HTTP ${res.status}` : "no response", vivante);
+      const r = await http.requete("/api/sandbox/history", {}, { schema: schemaSessionHistorique });
+      if (r.type === "ok") historySession.value = r.valeur;
+      else signalerHistoriqueEnEchec(r);
       for (const p of Object.keys(historyEntries.value)) void lireEntree(p);
-    } catch (err) {
-      signalerHistoriqueEnEchec(err, vivante);
     } finally {
       historyLoading.value = false;
     }
@@ -501,30 +474,20 @@ export function setupEditorSave(
     void loadHistorySession();
   }
   async function lireEntree(chemin: string): Promise<EntreeHistorique | null> {
-    try {
-      const res = await fetchAuth("/api/sandbox/history/file?path=" + encodeURIComponent(chemin), {}, true);
-      const entree = res && res.ok ? await lireJson(res, schemaEntreeHistorique) : null;
-      if (!entree) {
-        journal.warnThrottled(
-          "editor:history entry empty",
-          "[editor] history entry unavailable:",
-          res ? `HTTP ${res.status}` : "no response",
-        );
-        poserDans(historyEntries, chemin, null);
-        return null;
-      }
-      entree.versions = entree.versions.slice().reverse();
-      poserDans(historyEntries, chemin, entree);
-      return entree;
-    } catch (err) {
-      journal.warnThrottled(
-        "editor:history entry failed",
-        "[editor] history entry failed:",
-        err instanceof Error ? err.name : "error",
-      );
+    const r = await http.requete(
+      "/api/sandbox/history/file?path=" + encodeURIComponent(chemin),
+      {},
+      { schema: schemaEntreeHistorique },
+    );
+    if (r.type !== "ok") {
+      journal.warnThrottled("editor:history entry empty", "[editor] history entry unavailable:", r.type);
       poserDans(historyEntries, chemin, null);
       return null;
     }
+    const entree = r.valeur;
+    entree.versions = entree.versions.slice().reverse();
+    poserDans(historyEntries, chemin, entree);
+    return entree;
   }
   function toggleHistoryFile(chemin: string): void {
     if (historyEntries.value[chemin]) {
@@ -537,9 +500,9 @@ export function setupEditorSave(
   async function texteVersion(sha: string): Promise<string | null> {
     const connu = textesHistorique.get(sha);
     if (connu !== undefined) return connu;
-    const res = await fetchAuth("/api/sandbox/history/blob?sha=" + encodeURIComponent(sha), {}, true);
-    if (!res || !res.ok) return null;
-    const dec = decoderTexte(new Uint8Array(await res.arrayBuffer()));
+    const r = await http.octets("/api/sandbox/history/blob?sha=" + encodeURIComponent(sha));
+    if (r.type !== "ok") return null;
+    const dec = decoderTexte(new Uint8Array(await r.valeur.arrayBuffer()));
     if (textesHistorique.size > 64) textesHistorique.clear();
     textesHistorique.set(sha, dec.text);
     return dec.text;
@@ -580,18 +543,23 @@ export function setupEditorSave(
     }
     if (entreeConnue(chemin)?.current?.exists === false && !ouvert(chemin)) {
       // Fichier supprimé depuis : recréé tel quel, jamais par-dessus un fichier réapparu (`if_absent`).
-      const res = await fetchAuth(urlBac("save"), {
-        ...JSON_POST,
-        body: JSON.stringify({ path: chemin, content: texte, if_absent: true, source: "restore" }),
+      const r = await http.requete(urlBac("save"), POST, {
+        json: { path: chemin, content: texte, if_absent: true, source: "restore" },
       });
-      if (res && res.ok) {
+      if (r.type === "ok") {
         showToast("« " + (chemin.split("/").pop() ?? chemin) + " » recréé");
         void s.fs.loadSandboxFiles();
         await l.openFile(chemin, true);
         void loadHistorySession();
-      } else if (res) {
-        const det = (await lireJson(res, schemaRefusEnregistrement))?.detail;
-        showToast((typeof det === "string" ? det : det?.message) || "Restauration impossible", "error");
+      } else {
+        // Un refus du serveur (4xx) dit pourquoi : texte ou `message` de l'objet.
+        const det =
+          r.type === "requete" || r.type === "refus" || r.type === "conflit"
+            ? lireBrut(r.erreur.brut, schemaRefusEnregistrement)?.detail
+            : undefined;
+        const refus = typeof det === "string" ? det : det?.message;
+        if (refus) showToast(refus, "error");
+        else signaler(showToast, r, "Restauration impossible. " + SUITE_ECHEC);
       }
       return;
     }

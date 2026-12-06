@@ -841,8 +841,7 @@ export function creerRacine(options: OptionsRacine = {}) {
   }
 
   const importBac = creerImportSandbox({
-    session,
-    fetchAuth,
+    http,
     showToast: toasts.showToast,
     handleSessionExpired: gardeSession.handleSessionExpired,
     editeur: () => m.editeur,

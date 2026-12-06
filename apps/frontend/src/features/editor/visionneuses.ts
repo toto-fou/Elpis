@@ -4,7 +4,7 @@ import { journal } from "../../platform/journal";
 import { computed, ref, watch } from "vue";
 import type { ComputedRef, Ref } from "vue";
 import { schemaErreurApi, schemaReponsePreparerApercu } from "@elpis/contracts";
-import type { z } from "zod";
+import { z } from "zod";
 
 import {
   errorLabel,
@@ -14,10 +14,12 @@ import {
   viewModeForPath,
 } from "../../utils/office-model";
 import type { GenreOffice, ModeVue } from "../../utils/office-model";
+import type { ClientHttp } from "../../platform/http/client";
+import type { ApiResult } from "../../platform/http/resultat";
+import { SUITE_ECHEC, signaler } from "./echec";
+import { lireBrut } from "./schemas-bac";
 import { lireTete, vidageHex } from "./lecture";
 import type { LigneHex } from "./lecture";
-
-type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
 type Preparation = z.infer<typeof schemaReponsePreparerApercu>;
 type PagesApercu = NonNullable<Preparation["pages"]>;
@@ -62,7 +64,7 @@ interface RefsVisionneuses {
 }
 
 interface CtxVisionneuses {
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   showToast(message: string, type?: string): void;
 }
 
@@ -92,24 +94,14 @@ function sans(r: Ref<Set<string>>, x: string): void {
   r.value = s;
 }
 
-/** Préparation lue d'une réponse de succès, ou le `detail` d'une réponse d'erreur. */
-type LecturePreparation = { data: Preparation; detail?: undefined } | { data: null; detail: unknown };
-
-async function lirePreparation(res: Response | null): Promise<LecturePreparation> {
-  if (!res) return { data: null, detail: undefined };
-  try {
-    const brut: unknown = await res.json();
-    const r = schemaReponsePreparerApercu.safeParse(brut);
-    if (r.success) return { data: r.data };
-    return { data: null, detail: schemaErreurApi.safeParse(brut).data?.detail };
-  } catch (err) {
-    journal.avertir("[editor] preview preparation response unreadable:", err);
-    return { data: null, detail: undefined };
-  }
+/** `detail` d'une réponse d'erreur de préparation (objet `{code, message}` ou texte), sinon `undefined`. */
+function detailPreparation(r: ApiResult<unknown>): unknown {
+  if (!("erreur" in r)) return undefined;
+  return lireBrut(r.erreur.brut, schemaErreurApi)?.detail;
 }
 
 export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses, r: RappelsVisionneuses) {
-  const { fetchAuth, showToast } = ctx;
+  const { http, showToast } = ctx;
   const { openTabs, activeTabPath } = refs;
 
   const binaryPaths = ref<Set<string>>(new Set());
@@ -162,10 +154,11 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
     const seq = ++hexSeq;
     hexViewerLoading.value = true;
     try {
-      const res = await fetchAuth(r.url("download?path=") + encodeURIComponent(chemin), {
+      const rep = await http.reponse(r.url("download?path=") + encodeURIComponent(chemin), {
         headers: { Range: "bytes=0-4095" },
       });
-      if (res && res.ok) {
+      if (rep.type === "ok") {
+        const res = rep.valeur;
         const plage = parseContentRange(res.headers.get("Content-Range"));
         const octets = await lireTete(res, 4096);
         let taille = plage && plage.total != null ? plage.total : null;
@@ -179,10 +172,13 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
           };
         }
       } else if (seq === hexSeq) {
-        showToast("Lecture binaire échouée", "error");
+        {
+          const message = "Lecture binaire échouée. " + SUITE_ECHEC;
+          signaler(showToast, rep, message, { reseau: message });
+        }
       }
     } catch {
-      if (seq === hexSeq) showToast("Erreur lecture binaire", "error");
+      if (seq === hexSeq) showToast("Lecture binaire interrompue. " + SUITE_ECHEC, "error");
     } finally {
       if (seq === hexSeq) hexViewerLoading.value = false;
     }
@@ -256,14 +252,13 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
     synchroniserHorloge();
   }
 
-  function preparer(chemin: string, vue: string, signal?: AbortSignal): Promise<Response | null> {
-    const init: RequestInit = {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path: chemin, view: vue }),
-    };
+  function preparer(chemin: string, vue: string, signal?: AbortSignal) {
+    const init: RequestInit = { method: "POST" };
     if (signal) init.signal = signal;
-    return fetchAuth(r.url("office/prepare"), init, true);
+    return http.requete(r.url("office/prepare"), init, {
+      json: { path: chemin, view: vue },
+      schema: schemaReponsePreparerApercu,
+    });
   }
 
   /** Document lourd : les premières pages arrivent d'abord, le manifeste est relu jusqu'à la version complète. */
@@ -287,13 +282,8 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
         arreterSuiviPdf(chemin);
         return;
       }
-      let data: Preparation | null = null;
-      try {
-        const res = await preparer(chemin, "pages");
-        if (res && res.ok) data = (await lirePreparation(res)).data;
-      } catch {
-        data = null;
-      }
+      const rep = await preparer(chemin, "pages");
+      const data: Preparation | null = rep.type === "ok" ? rep.valeur : null;
       const cur = officeDocs.value[chemin];
       if (!cur || cur.key !== cle || suivisPdf[chemin] !== suivi) {
         if (suivisPdf[chemin] === suivi) arreterSuiviPdf(chemin);
@@ -347,13 +337,9 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
           poser(chemin, { ...cur, spin: true });
       }, SPIN_MS);
     }
-    let res: Response | null;
-    try {
-      res = await preparer(chemin, vue, ctl.ac.signal);
-    } catch {
-      res = null;
-    }
-    const { data, detail } = await lirePreparation(res);
+    const res = await preparer(chemin, vue, ctl.ac.signal);
+    const data = res.type === "ok" ? res.valeur : null;
+    const detail = detailPreparation(res);
     // Abandonnée (onglet fermé, changement de vue, déconnexion) ou supplantée.
     if (controles[chemin] !== ctl || ctl.ac.signal.aborted) return;
     if (ctl.spin) clearTimeout(ctl.spin);
@@ -363,7 +349,7 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
       return;
     }
     const cur = officeDocs.value[chemin] ?? null;
-    if (res && res.ok && data && data.key) {
+    if (data && data.key) {
       try {
         r.poserMtime(chemin, data.mtime);
       } catch (err) {
@@ -391,8 +377,14 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
       detail && typeof detail === "object" ? (detail as { code?: unknown; message?: unknown }) : null;
     let code = typeof objet?.code === "string" ? objet.code : "";
     const message = typeof objet?.message === "string" ? objet.message : "";
-    if (!res) code = "network";
-    else if (!code) code = res.status === 404 ? "not_found" : "failed";
+    if (
+      res.type === "reseau" ||
+      res.type === "expiration" ||
+      res.type === "perime" ||
+      res.type === "annulation"
+    )
+      code = "network";
+    else if (!code) code = "statut" in res && res.statut === 404 ? "not_found" : "failed";
     if (code === "not_found") {
       showToast("Fichier introuvable : " + (chemin.split("/").pop() ?? chemin), "error");
       void r.fermerOnglet(chemin, null, true);
@@ -459,16 +451,16 @@ export function setupEditorViewers(refs: RefsVisionneuses, ctx: CtxVisionneuses,
     morceau: number,
     signal: AbortSignal,
   ): Promise<unknown> {
-    const res = await fetchAuth(
+    const res = await http.requete(
       r.url("office/sheet/" + cle + "/" + feuille + "/" + morceau),
       { signal },
-      true,
+      { schema: z.unknown() },
     );
-    if (res && res.ok) {
-      appliquerTailleFeuille(cle, feuille, res.headers);
-      return res.json();
+    if (res.type === "ok") {
+      appliquerTailleFeuille(cle, feuille, res.entetes);
+      return res.valeur;
     }
-    if (res && res.status === 404) {
+    if (res.type === "requete" && res.statut === 404) {
       const p = activeTabPath.value;
       if (p && !signal.aborted) void officeOpen(p, { force: true });
     }

@@ -149,6 +149,6 @@ export class ClientHttp {
     }
     if (rep.status === 409) return { type: "conflit", statut: 409, erreur };
     if (rep.status >= 500) return { type: "serveur", statut: rep.status, erreur };
-    return { type: "requete", statut: rep.status, erreur };
+    return { type: "requete", statut: rep.status, erreur, entetes: rep.headers };
   }
 }

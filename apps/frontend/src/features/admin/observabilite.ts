@@ -2,7 +2,8 @@
 /** apps/frontend/src/features/admin/observabilite.ts — console › Activité › Appels d'outils : synthèse par outil et dernières erreurs, avec jeton de fraîcheur. */
 import type { Ref } from "vue";
 
-import { corpsJson, listeObjets, objet } from "../../utils/lecture-json";
+import { listeObjets, objet } from "../../utils/lecture-json";
+import { schemaObjet } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { PAR_PAGE, pageBornee, parametresTri, trierPar } from "./pagination";
 import type { Tri } from "./pagination";
@@ -49,7 +50,7 @@ const TRI_OUTILS: Tri = { col: "ts", dir: "desc" };
 const DELAI_RECHERCHE_MS = 300;
 
 export function creerObservabilite(b: BaseAdmin) {
-  const { vue, ctx } = b;
+  const { vue, http } = b;
   const { ref } = vue;
   const obsScope = ref(lirePeriode());
   const obsLoading = ref(false);
@@ -119,18 +120,23 @@ export function creerObservabilite(b: BaseAdmin) {
     try {
       const [rSynthese, rErreurs] = await Promise.all([
         avecSynthese
-          ? ctx.fetchAuth(
+          ? http.requete(
               `/api/admin/observability/tool-summary?hours=${heures}&limit=500${frais ? "&fresh=1" : ""}`,
               {},
-              true,
+              { schema: schemaObjet },
             )
           : Promise.resolve(null),
-        ctx.fetchAuth(`/api/admin/observability/tool-failures?${requeteErreurs(heures)}`, {}, true),
+        http.requete(
+          `/api/admin/observability/tool-failures?${requeteErreurs(heures)}`,
+          {},
+          { schema: schemaObjet },
+        ),
       ]);
       let rechargerPageVide = false;
-      if (avecSynthese && moiSynthese === sequenceSynthese) echecSynthese = !rSynthese?.ok;
-      if (rSynthese?.ok) {
-        const d = objet(await corpsJson(rSynthese));
+      const syntheseOk = rSynthese?.type === "ok";
+      if (avecSynthese && moiSynthese === sequenceSynthese) echecSynthese = !syntheseOk;
+      if (rSynthese?.type === "ok") {
+        const d = rSynthese.valeur;
         if (moiSynthese === sequenceSynthese)
           obsSummary.value = {
             ...d,
@@ -139,8 +145,8 @@ export function creerObservabilite(b: BaseAdmin) {
           };
       }
       if (moi !== sequenceOutils) return;
-      if (rErreurs?.ok) {
-        const d = objet(await corpsJson(rErreurs));
+      if (rErreurs.type === "ok") {
+        const d = rErreurs.valeur;
         if (moi === sequenceOutils) {
           obsFailures.value = listeObjets(d["items"]) as ErreurOutil[];
           outilsTotal.value = typeof d["total"] === "number" ? d["total"] : obsFailures.value.length;
@@ -152,11 +158,8 @@ export function creerObservabilite(b: BaseAdmin) {
         }
       }
       if (moi === sequenceOutils)
-        fin(!!rErreurs?.ok && !echecSynthese, "Réponse du serveur inattendue ou en échec.");
+        fin(rErreurs.type === "ok" && !echecSynthese, "Réponse du serveur inattendue ou en échec.");
       if (rechargerPageVide && moi === sequenceOutils) void loadErreursOutils();
-    } catch {
-      if (avecSynthese && moiSynthese === sequenceSynthese) echecSynthese = true;
-      if (moi === sequenceOutils) fin(false, "Erreur réseau.");
     } finally {
       if (moi === sequenceOutils) obsLoading.value = false;
     }

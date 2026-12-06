@@ -11,6 +11,7 @@ import type {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
+import type { ClientHttp } from "../../platform/http/client";
 import type { NavAdmin } from "./registre";
 import type { OptionsTelechargement } from "./transferts";
 import type { ConfigAdmin, CtxAdmin, RefsAdmin, VueAdmin } from "./types";
@@ -151,6 +152,7 @@ export interface LiensAdmin {
 
 /** Hôte commun à toutes les familles de la console. */
 export interface BaseAdmin {
+  readonly http: ClientHttp;
   readonly vue: VueAdmin;
   readonly refs: RefsAdmin;
   readonly ctx: CtxAdmin;

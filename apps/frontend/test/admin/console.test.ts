@@ -368,7 +368,6 @@ function monter(
   };
   const ctx: CtxAdmin = {
     showToast: (m) => toasts.push(m),
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
@@ -1032,7 +1031,6 @@ describe("setupAdmin", () => {
     const refs: RefsAdmin = { user, isAdminView: ref(true) };
     const ctx: CtxAdmin = {
       showToast: () => undefined,
-      fetchAuth: () => Promise.resolve(json({})),
       openConfirm: () => Promise.resolve(true),
       openChoice: () => Promise.resolve("save"),
       nextTick: () => Vue.nextTick(),

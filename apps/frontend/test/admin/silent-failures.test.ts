@@ -7,10 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupAdmin } from "../../src/features/admin/console";
 import { chargementDe, chargementReussi } from "../../src/features/admin/suivi-chargement";
 import type { CtxAdmin, RefsAdmin } from "../../src/features/admin/types";
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { ClientHttp } from "../../src/platform/http/client";
 import { journal } from "../../src/platform/journal";
-import { json } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 type Admin = ReturnType<typeof setupAdmin>;
 type Reponse = () => Promise<Response | null>;
@@ -31,19 +29,13 @@ function monter(fetchAuth: Reponse) {
   };
   const ctx: CtxAdmin = {
     showToast: (message, type) => void toasts.push({ message, type }),
-    fetchAuth,
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
     loadPublicConfig: () => undefined,
     systemAlert: ref(""),
   };
-  const A = setupAdmin(
-    Vue,
-    refs,
-    ctx,
-    new ClientHttp(new GestionnaireSession(), () => Promise.reject(new Error("down"))),
-  );
+  const A = setupAdmin(Vue, refs, ctx, clientSurFetch(fetchAuth));
   return { A, toasts };
 }
 

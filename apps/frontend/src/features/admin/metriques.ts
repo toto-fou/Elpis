@@ -4,9 +4,11 @@ import type { Chart as ChartJs, ChartOptions } from "chart.js";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
+import type { ApiResult } from "../../platform/http/resultat";
 import { ensureVendor } from "../../platform/vendor";
 import { mouvementReduit } from "../../utils/dom";
-import { corpsJson, estObjet, listeObjets, objet } from "../../utils/lecture-json";
+import { estObjet, listeObjets, objet } from "../../utils/lecture-json";
+import { schemaObjet, signalerEchec, signalerLecture } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { ecrirePeriode, lirePeriode, periodeValide } from "./periode";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
@@ -68,7 +70,6 @@ const PAS_LIVE: readonly number[] = [2000, 3000, 5000, 10000];
 const CLE_PREFS_WIDGETS = "elpis_widget_prefs";
 const CLE_MASQUES = "elpis_hidden_widgets";
 const WIDGETS_LIVE: readonly string[] = ["system_load", "disk_io", "proc_live"];
-const ENTETES_JSON = { "Content-Type": "application/json" };
 
 const KPI_CATEGORIES: readonly CategorieKpi[] = Object.freeze([
   { id: "activity", label: "Activité", icon: "ph-users-three", color: "blue" },
@@ -132,9 +133,9 @@ function dureeJeton(nom: string, repli: number): number {
 }
 
 export function creerMetriques(b: BaseAdmin) {
-  const { vue, ctx, lien } = b;
+  const { vue, ctx, lien, http } = b;
   const { computed, ref } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   // Données brutes : Chart.js les reçoit sans proxy de Vue ; chaque réponse remplace l'objet entier.
   const dashboardData: Ref<DonneesTableauBord> = shallowRef({ layout: [], data: {} });
   const instances: Record<string, ChartJs> = {};
@@ -359,16 +360,16 @@ export function creerMetriques(b: BaseAdmin) {
     avertissement: string,
     motTape?: string,
   ): Promise<boolean> {
-    const sonde = await fetchAuth("/api/admin/metrics/purge", {
-      method: "POST",
-      headers: ENTETES_JSON,
-      body: JSON.stringify({ ...corps, dry_run: true }),
-    });
-    if (!sonde || !sonde.ok) {
-      showToast("Purge indisponible", "error");
+    const sonde = await http.requete(
+      "/api/admin/metrics/purge",
+      { method: "POST" },
+      { json: { ...corps, dry_run: true }, schema: schemaObjet },
+    );
+    if (sonde.type !== "ok") {
+      signalerLecture(ctx, sonde, "Purge indisponible : demandez à votre administrateur.");
       return false;
     }
-    const info = objet(await corpsJson(sonde));
+    const info = sonde.valeur;
     const comptes = objet(info["counted"]);
     const total = Object.values(comptes).reduce<number>((a, n) => a + (Number(n) || 0), 0);
     if (!total) {
@@ -385,16 +386,18 @@ export function creerMetriques(b: BaseAdmin) {
         ? await ctx.openTypedConfirm(titre, message, motTape, "Supprimer")
         : await openConfirm(titre, message, true, "Supprimer");
     if (!ok) return false;
-    const res = await fetchAuth("/api/admin/metrics/purge", {
-      method: "POST",
-      headers: ENTETES_JSON,
-      body: JSON.stringify({ ...corps, dry_run: false }),
-    });
-    if (!res || !res.ok) {
-      showToast("Échec de la purge", "error");
+    const res = await http.requete(
+      "/api/admin/metrics/purge",
+      { method: "POST" },
+      { json: { ...corps, dry_run: false }, schema: schemaObjet },
+    );
+    if (res.type !== "ok") {
+      signalerEchec(ctx, res, "La purge a échoué : demandez à votre administrateur.", {
+        ambigu: "Purge non confirmée : vérifiez les métriques ou demandez à votre administrateur.",
+      });
       return false;
     }
-    const fait = objet(objet(await corpsJson(res))["deleted"]);
+    const fait = objet(res.valeur["deleted"]);
     const n = Object.values(fait).reduce<number>((a, v) => a + (Number(v) || 0), 0);
     showToast(`${n} ligne(s) supprimée(s)`, "success");
     await loadAdminStats();
@@ -447,9 +450,13 @@ export function creerMetriques(b: BaseAdmin) {
   async function loadAdminStats(): Promise<void> {
     const maSequence = ++sequenceStats;
     ensureVendor("chart").catch(signalerGraphiques);
-    const echec = (raison: string): void => {
+    const echec = (r: ApiResult<unknown>): void => {
       echecMaj.value = true;
-      chargementEchoue("loadAdminStats", raison, loadAdminStats);
+      chargementEchoue(
+        "loadAdminStats",
+        r.type === "reseau" ? "Erreur réseau." : "Réponse du serveur inattendue ou en échec.",
+        loadAdminStats,
+      );
     };
     dashboardLoading.value = true;
     // Période choisie entre-temps sur une autre page de la Supervision.
@@ -460,11 +467,10 @@ export function creerMetriques(b: BaseAdmin) {
     }
     try {
       if (!dashboardData.value.layout.length) {
-        const res = await fetchAuth("/api/admin/stats-dynamic?layout=1");
+        const res = await http.requete("/api/admin/stats-dynamic?layout=1", {}, { schema: schemaObjet });
         if (maSequence !== sequenceStats) return;
-        if (!res?.ok) return echec("Réponse du serveur inattendue ou en échec.");
-        const json = objet(await corpsJson(res));
-        if (maSequence !== sequenceStats) return;
+        if (res.type !== "ok") return echec(res);
+        const json = res.valeur;
         dashboardData.value = { layout: listeObjets(json["layout"]) as WidgetMetrique[], data: {} };
         fusionnerDonnees(json);
       }
@@ -473,19 +479,16 @@ export function creerMetriques(b: BaseAdmin) {
         .map((w) => w.id)
         .filter((id) => isWidgetVisible(id) && (premier || !minuterieLive || !WIDGETS_LIVE.includes(id)));
       if (ids.length) {
-        const res = await fetchAuth(urlDonnees(ids));
+        const res = await http.requete(urlDonnees(ids), {}, { schema: schemaObjet });
         if (maSequence !== sequenceStats) return;
-        if (!res?.ok) return echec("Réponse du serveur inattendue ou en échec.");
-        const json = objet(await corpsJson(res));
-        if (maSequence !== sequenceStats) return;
+        if (res.type !== "ok") return echec(res);
+        const json = res.valeur;
         fusionnerDonnees(json);
       }
       chargementReussi("loadAdminStats");
       echecMaj.value = false;
       derniereMaj.value = Date.now();
       void ctx.nextTick().then(renderDynamicDashboard);
-    } catch {
-      echec("Erreur réseau.");
     } finally {
       if (maSequence === sequenceStats) {
         dashboardLoading.value = false;
@@ -497,16 +500,9 @@ export function creerMetriques(b: BaseAdmin) {
   /** Données de widgets qu'on vient d'afficher, sans attendre le prochain sondage. */
   async function chargerWidgets(ids: readonly string[]): Promise<void> {
     const portee = dashboardScope.value;
-    try {
-      const res = await fetchAuth(urlDonnees(ids));
-      if (res?.ok) {
-        const json = objet(await corpsJson(res));
-        // Période changée pendant l'attente : cette réponse est périmée.
-        if (portee === dashboardScope.value) fusionnerDonnees(json);
-      }
-    } catch (err) {
-      journal.avertir("[admin-metriques] widget poll failed, next poll retries", err);
-    }
+    const res = await http.requete(urlDonnees(ids), {}, { schema: schemaObjet });
+    // Période changée pendant l'attente : cette réponse est périmée.
+    if (res.type === "ok" && portee === dashboardScope.value) fusionnerDonnees(res.valeur);
     void ctx.nextTick().then(renderDynamicDashboard);
   }
 
@@ -670,17 +666,17 @@ export function creerMetriques(b: BaseAdmin) {
   async function refreshLiveWidgets(): Promise<void> {
     const visibles = WIDGETS_LIVE.filter(isWidgetVisible);
     if (!visibles.length) return;
-    try {
-      const res = await fetchAuth("/api/admin/stats-dynamic?ids=" + encodeURIComponent(visibles.join(",")));
-      if (!res || !res.ok) return;
-      const donnees = objet(objet(await corpsJson(res))["data"]);
-      const neufs = visibles.filter((id) => estObjet(donnees[id]) && !objet(donnees[id])["error"]);
-      if (!neufs.length) return;
-      fusionnerDonnees({ data: Object.fromEntries(neufs.map((id) => [id, donnees[id]])) });
-      void ctx.nextTick().then(renderDynamicDashboard);
-    } catch (err) {
-      journal.avertir("[admin-metriques] live widgets failed", err);
-    }
+    const res = await http.requete(
+      "/api/admin/stats-dynamic?ids=" + encodeURIComponent(visibles.join(",")),
+      {},
+      { schema: schemaObjet },
+    );
+    if (res.type !== "ok") return;
+    const donnees = objet(res.valeur["data"]);
+    const neufs = visibles.filter((id) => estObjet(donnees[id]) && !objet(donnees[id])["error"]);
+    if (!neufs.length) return;
+    fusionnerDonnees({ data: Object.fromEntries(neufs.map((id) => [id, donnees[id]])) });
+    void ctx.nextTick().then(renderDynamicDashboard);
   }
   function startLivePolling(): void {
     if (minuterieLive || document.hidden) return;

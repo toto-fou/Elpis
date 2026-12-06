@@ -7,22 +7,14 @@ import {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import {
-  corpsJson,
-  detailErreur,
-  lireSchema,
-  lireSchemaOuSignaler,
-  nombre,
-  objet,
-  texte,
-} from "../../utils/lecture-json";
+import { detailErreur, nombre, objet, texte } from "../../utils/lecture-json";
 import { declarerBrouillon } from "./brouillons";
+import { schemaObjet, signalerEchec, signalerLecture, texteEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { formateurDate } from "./horodatage";
 import { journal } from "../../platform/journal";
 
 const jourHeure = formateurDate({ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const ENTETES_JSON = { "Content-Type": "application/json" };
 
 interface EtatTransfert {
   active: boolean;
@@ -102,9 +94,9 @@ export function fmtElapsed(sec: unknown): string {
 }
 
 export function creerTransferts(b: BaseAdmin) {
-  const { vue, ctx } = b;
+  const { vue, ctx, http } = b;
   const { computed, ref } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   const transferModal: Ref<EtatTransfert> = ref(transfertVide());
   let annulation: (() => void) | null = null;
   let minuterie: ReturnType<typeof setInterval> | null = null;
@@ -398,21 +390,14 @@ export function creerTransferts(b: BaseAdmin) {
 
   let sauvegardeDistantePropre = "";
   async function loadRemoteBackup(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/backup/remote", {}, true),
-        schemaReponseSauvegardeDistante,
-        () => showToast("Sauvegarde distante indisponible : demandez à votre administrateur.", "error"),
-      );
-      if (d) {
-        remoteBackup.value = d as unknown as ConfigSauvegardeDistante;
-        remoteKeyFp.value = remoteBackup.value.key_present ? "Clé installée" : "";
-        sauvegardeDistantePropre = JSON.stringify(remoteBackup.value);
-      }
-    } catch (err) {
-      journal.avertir("[admin-transferts] remote backup config failed", err);
-      showToast("Sauvegarde distante indisponible : demandez à votre administrateur.", "error");
+    const r = await http.requete("/api/admin/backup/remote", {}, { schema: schemaReponseSauvegardeDistante });
+    if (r.type !== "ok") {
+      signalerLecture(ctx, r, "Sauvegarde distante indisponible : demandez à votre administrateur.");
+      return;
     }
+    remoteBackup.value = r.valeur as unknown as ConfigSauvegardeDistante;
+    remoteKeyFp.value = remoteBackup.value.key_present ? "Clé installée" : "";
+    sauvegardeDistantePropre = JSON.stringify(remoteBackup.value);
   }
   declarerBrouillon({
     id: "sauvegarde-distante",
@@ -432,47 +417,39 @@ export function creerTransferts(b: BaseAdmin) {
     },
   });
   async function stockerMotDePasseRsync(motDePasse: string): Promise<boolean> {
-    const res = await fetchAuth("/api/admin/backup/remote/password", {
-      method: "POST",
-      headers: ENTETES_JSON,
-      body: JSON.stringify({ password: motDePasse }),
-    });
-    const d = await lireSchema(res, schemaReponseMotDePasseSauvegarde);
-    if (d) {
-      remoteBackup.value.password_present = !!d.password_present;
+    const r = await http.requete(
+      "/api/admin/backup/remote/password",
+      { method: "POST" },
+      { json: { password: motDePasse }, schema: schemaReponseMotDePasseSauvegarde },
+    );
+    if (r.type === "ok") {
+      remoteBackup.value.password_present = !!r.valeur.password_present;
       return true;
     }
-    showToast(
-      (res
-        ? detailErreur(
-            await res.json().catch((err: unknown) => {
-              journal.debug("[admin-transferts] error body unreadable", err);
-              return null;
-            }),
-          )
-        : "") || "Mot de passe refusé",
-      "error",
-    );
+    signalerEchec(ctx, r, "Mot de passe refusé : demandez à votre administrateur.", { detail: true });
     return false;
   }
   async function saveRemoteBackup(): Promise<void> {
     remoteBackupBusy.value = true;
     try {
-      const res = await fetchAuth("/api/admin/backup/remote", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(remoteBackup.value),
-      });
-      if (res?.ok) {
+      const r = await http.requete(
+        "/api/admin/backup/remote",
+        { method: "POST" },
+        { json: remoteBackup.value },
+      );
+      if (r.type === "ok") {
         if (remoteBackup.value.connector === "rsync" && remoteRsyncPassword.value) {
           if (!(await stockerMotDePasseRsync(remoteRsyncPassword.value))) return;
           remoteRsyncPassword.value = "";
         }
         showToast("Configuration enregistrée", "success");
         await loadRemoteBackup();
-      } else showToast(detailErreur(await corpsJson(res)) || "Échec de l'enregistrement", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
+      } else
+        signalerEchec(ctx, r, "Enregistrement impossible : demandez à votre administrateur.", {
+          detail: true,
+          ambigu:
+            "Enregistrement non confirmé : relisez la configuration ou demandez à votre administrateur.",
+        });
     } finally {
       remoteBackupBusy.value = false;
     }
@@ -481,8 +458,6 @@ export function creerTransferts(b: BaseAdmin) {
     remoteBackupBusy.value = true;
     try {
       if (await stockerMotDePasseRsync("")) showToast("Mot de passe retiré", "success");
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       remoteBackupBusy.value = false;
     }
@@ -495,20 +470,18 @@ export function creerTransferts(b: BaseAdmin) {
     const cle = await fichier.text();
     remoteBackupBusy.value = true;
     try {
-      const res = await fetchAuth("/api/admin/backup/remote/key", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ key: cle }),
-      });
-      const d = await lireSchema(res, schemaReponseCleSauvegarde);
-      if (d) {
+      const r = await http.requete(
+        "/api/admin/backup/remote/key",
+        { method: "POST" },
+        { json: { key: cle }, schema: schemaReponseCleSauvegarde },
+      );
+      if (r.type === "ok") {
+        const d = r.valeur;
         remoteKeyFp.value =
           typeof d.fingerprint === "string" && d.fingerprint ? d.fingerprint : "Clé installée";
         remoteBackup.value.key_present = true;
         showToast("Clé SSH installée", "success");
-      } else showToast(detailErreur(await corpsJson(res)) || "Clé invalide", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
+      } else signalerEchec(ctx, r, "Clé refusée : demandez à votre administrateur.", { detail: true });
     } finally {
       remoteBackupBusy.value = false;
     }
@@ -517,11 +490,14 @@ export function creerTransferts(b: BaseAdmin) {
     remoteBackupBusy.value = true;
     try {
       await saveRemoteBackup();
-      const res = await fetchAuth("/api/admin/backup/remote/test", { method: "POST" });
-      const d = res?.ok ? objet(await corpsJson(res)) : { ok: false, error: "Erreur serveur" };
+      const r = await http.requete(
+        "/api/admin/backup/remote/test",
+        { method: "POST" },
+        { schema: schemaObjet },
+      );
+      const d =
+        r.type === "ok" ? r.valeur : { ok: false, error: texteEchec(r, "demandez à votre administrateur.") };
       showToast(d["ok"] ? "Connexion OK" : "Échec : " + texte(d["error"]), d["ok"] ? "success" : "error");
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       remoteBackupBusy.value = false;
     }
@@ -531,19 +507,18 @@ export function creerTransferts(b: BaseAdmin) {
     try {
       await saveRemoteBackup();
       showToast("Envoi en cours…", "info");
-      const res = await fetchAuth("/api/admin/backup/remote/send", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ scope: remoteBackup.value.scope }),
-      });
-      const d = res?.ok ? objet(await corpsJson(res)) : { ok: false, error: "Erreur serveur" };
+      const r = await http.requete(
+        "/api/admin/backup/remote/send",
+        { method: "POST" },
+        { json: { scope: remoteBackup.value.scope }, schema: schemaObjet },
+      );
+      const d =
+        r.type === "ok" ? r.valeur : { ok: false, error: texteEchec(r, "demandez à votre administrateur.") };
       showToast(
         d["ok"] ? "Sauvegarde envoyée : " + texte(d["filename"]) : "Échec : " + texte(d["error"]),
         d["ok"] ? "success" : "error",
       );
       await loadRemoteBackup();
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       remoteBackupBusy.value = false;
     }

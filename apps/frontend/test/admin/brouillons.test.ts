@@ -23,7 +23,6 @@ function monter(choix: string | null) {
   };
   const ctx: CtxAdmin = {
     showToast: () => undefined,
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: () => Promise.resolve(true),
     openChoice: (_t, texte) => {
       questions.push(texte);
@@ -83,7 +82,6 @@ describe("révocation de toutes les sessions", () => {
     };
     const ctx: CtxAdmin = {
       showToast: () => undefined,
-      fetchAuth: (url, options) => fetchFaux(url, options),
       openConfirm: () => Promise.resolve(true),
       openChoice: () => Promise.resolve(null),
       openTypedConfirm: (_t, _x, mot) => {

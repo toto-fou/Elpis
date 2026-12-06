@@ -84,7 +84,6 @@ async function monter(etat: unknown = ETAT) {
   };
   const ctx: CtxAdmin = {
     showToast: (m) => void toasts.push(m),
-    fetchAuth: (url) => fetchFaux(url),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),

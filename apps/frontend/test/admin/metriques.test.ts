@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { BaseAdmin } from "../../src/features/admin/etat";
 import { creerMetriques } from "../../src/features/admin/metriques";
-import { json } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 type Donnees = { labels: string[]; datasets: { data: number[] }[] };
 
@@ -42,11 +42,11 @@ function monter(donnees: () => Record<string, Donnees>) {
     return Promise.resolve(json({ data: donnees() }));
   };
   const b = {
+    http: clientSurFetch(fetchAuth),
     vue: Vue,
     ctx: {
       showToast: () => undefined,
       openConfirm: () => Promise.resolve(true),
-      fetchAuth,
       nextTick: Vue.nextTick,
     },
     lien: {},

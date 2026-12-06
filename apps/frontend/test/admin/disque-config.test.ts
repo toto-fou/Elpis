@@ -47,7 +47,6 @@ function monter(disk?: unknown) {
   };
   const ctx: CtxAdmin = {
     showToast: () => undefined,
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),

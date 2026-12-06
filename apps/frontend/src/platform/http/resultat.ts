@@ -22,7 +22,13 @@ export type ApiResult<T> =
       readonly motDePasseAChanger: boolean;
     }
   | { readonly type: "conflit"; readonly statut: 409; readonly erreur: ErreurDecodee }
-  | { readonly type: "requete"; readonly statut: number; readonly erreur: ErreurDecodee }
+  | {
+      readonly type: "requete";
+      readonly statut: number;
+      readonly erreur: ErreurDecodee;
+      /** En-têtes de la réponse (`Retry-After` d'un 429). */
+      readonly entetes?: Headers;
+    }
   | { readonly type: "serveur"; readonly statut: number; readonly erreur: ErreurDecodee }
   | { readonly type: "invalide"; readonly statut: number; readonly raison: string }
   | { readonly type: "annulation" }

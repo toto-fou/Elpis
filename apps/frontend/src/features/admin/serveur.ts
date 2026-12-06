@@ -4,7 +4,7 @@ import type { BaseAdmin } from "./etat";
 import { journal } from "../../platform/journal";
 
 export function creerServeur(b: BaseAdmin) {
-  const { ctx, e } = b;
+  const { ctx, e, http } = b;
 
   async function restartServer(): Promise<void> {
     const n = e.restartPending.value.length;
@@ -16,11 +16,8 @@ export function creerServeur(b: BaseAdmin) {
       "Redémarrer",
     );
     if (!confirme) return;
-    try {
-      await ctx.fetchAuth("/api/admin/restart", { method: "POST" });
-    } catch (err) {
-      journal.debug("[admin-serveur] connection cut while restarting", err);
-    }
+    // Le serveur coupe la connexion en repartant : l'issue de la requête n'est pas lue.
+    await http.requete("/api/admin/restart", { method: "POST" });
     // La modale s'affiche tout de suite, sans attendre le flux d'événements.
     ctx.systemAlert.value = "Redémarrage du serveur. Reconnexion automatique…";
     const essayer = async (tentative: number): Promise<void> => {

@@ -52,6 +52,7 @@ export function setupAdmin(vue: VueAdmin, refs: RefsAdmin, ctxHote: CtxAdmin, ht
   const e = creerEtatAdmin(vue);
   const lien = {} as LiensAdmin;
   const b: BaseAdmin = {
+    http,
     vue,
     refs,
     ctx,

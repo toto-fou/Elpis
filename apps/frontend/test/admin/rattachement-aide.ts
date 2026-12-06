@@ -146,7 +146,6 @@ export function monter(
     showToast: (m: string) => {
       toasts.push(m);
     },
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: (titre, message) => {
       confirmations.push(titre);
       messages.push(message);

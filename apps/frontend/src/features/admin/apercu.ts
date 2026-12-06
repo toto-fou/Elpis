@@ -4,9 +4,8 @@ import { schemaReponseEtatRedemarrage, schemaReponseVueEnsemble } from "@elpis/c
 import type { ReponseVueEnsemble } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { lireSchema } from "../../utils/lecture-json";
+import { messageEchec } from "../../platform/http/resultat";
 import type { BaseAdmin } from "./etat";
-import { journal } from "../../platform/journal";
 
 const schemaVue = schemaReponseVueEnsemble.partial().required({ alerts: true, services: true });
 
@@ -37,7 +36,7 @@ export function fmtCompact(n: unknown): string {
 }
 
 export function creerApercu(b: BaseAdmin) {
-  const { vue, ctx, e, nav, lien } = b;
+  const { vue, ctx, e, nav, lien, http } = b;
   const { computed, ref } = vue;
   const overview: Ref<ReponseVueEnsemble | null> = ref(null);
   const overviewLoading = ref(false);
@@ -49,9 +48,13 @@ export function creerApercu(b: BaseAdmin) {
   async function loadOverview(refresh?: unknown): Promise<void> {
     overviewLoading.value = true;
     try {
-      const r = await ctx.fetchAuth("/api/admin/overview" + (refresh === true ? "?refresh=1" : ""), {}, true);
-      const d = await lireSchema(r, schemaVue);
-      if (d) {
+      const r = await http.requete(
+        "/api/admin/overview" + (refresh === true ? "?refresh=1" : ""),
+        {},
+        { schema: schemaVue },
+      );
+      if (r.type === "ok") {
+        const d = r.valeur;
         overview.value = {
           generated_at: d.generated_at ?? 0,
           alerts: d.alerts,
@@ -65,8 +68,6 @@ export function creerApercu(b: BaseAdmin) {
         overviewFailed.value = false;
         e.restartPending.value = overview.value.restart.pending;
       } else overviewFailed.value = true;
-    } catch {
-      overviewFailed.value = true;
     } finally {
       overviewLoading.value = false;
       overviewNow.value = Date.now();
@@ -167,18 +168,12 @@ export function creerApercu(b: BaseAdmin) {
   }
   async function loadRestartStatus(): Promise<void> {
     if (!b.estAdmin()) return;
-    try {
-      const r = await ctx.fetchAuth("/api/admin/restart-status", {}, true);
-      const d = await lireSchema(r, schemaReponseEtatRedemarrage);
-      if (d) {
-        e.restartPaths.value = new Set(d.paths);
-        e.restartPending.value = d.pending;
-        restartObsoleteSignale = false;
-      } else signalerRedemarrageObsolete();
-    } catch (err) {
-      journal.avertir("[admin-apercu] restart status failed", err);
-      signalerRedemarrageObsolete();
-    }
+    const r = await http.requete("/api/admin/restart-status", {}, { schema: schemaReponseEtatRedemarrage });
+    if (r.type === "ok") {
+      e.restartPaths.value = new Set(r.valeur.paths);
+      e.restartPending.value = r.valeur.pending;
+      restartObsoleteSignale = false;
+    } else if (messageEchec(r, "") !== null) signalerRedemarrageObsolete();
   }
   const adminChangeNeedsRestart = (c: { store: string; path: string } | null | undefined): boolean =>
     !!c && c.store === "config" && e.restartPaths.value.has(c.path);

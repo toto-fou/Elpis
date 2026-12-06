@@ -74,7 +74,6 @@ function monter(
       toasts.push(message);
       genres.push(type);
     },
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: (titre: string) => {
       confirmations.push(titre);
       return Promise.resolve(opts.confirme ?? false);

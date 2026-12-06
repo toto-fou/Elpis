@@ -50,7 +50,6 @@ function monter(compte: Compte | null, vueOuverte = true, route?: (url: string) 
   const refs = { user, isAdminView } as unknown as RefsAdmin;
   const ctx = {
     showToast: (m: string) => void toasts.push(m),
-    fetchAuth: (url: string) => fetchFaux(url),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),

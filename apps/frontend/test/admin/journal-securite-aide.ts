@@ -142,7 +142,6 @@ export function monter(
   const refs: RefsAdmin = { user: ref(compte), isAdminView: ref(true) };
   const ctx: CtxAdmin = {
     showToast: () => undefined,
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),

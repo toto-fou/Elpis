@@ -30,41 +30,21 @@ import { mouvementReduit } from "../../platform/mouvement";
 import { adresseHttps } from "../auth/sso";
 import { gardeFocus as creerGardeFocus, piegerTab } from "../../utils/focus";
 import { copierTexte } from "../../utils/dom";
-import { corpsJson, detailErreur, lireSchema } from "../../utils/lecture-json";
+import { messageEchec } from "../../platform/http/resultat";
+import type { ApiResult } from "../../platform/http/resultat";
 import { confirmerParMot } from "./confirmation";
 import type { BaseAdmin } from "./etat";
 import { suivreChargement } from "./suivi-chargement";
-import type { FetchAuth } from "./types";
-import { journal } from "../../platform/journal";
-
-const ENTETES_JSON = { "Content-Type": "application/json" };
 const NOM_CHARGEUR = "loadEnterpriseAuth";
 const BASE = "/api/admin/auth";
 
-/** Appel JSON de l'API : statut (0 sans réponse), réponse et, en échec, corps décodé. */
-export async function envoyerJson(
-  fetchAuth: FetchAuth,
-  methode: string,
-  chemin: string,
-  corps?: unknown,
-): Promise<{ statut: number; res: Response | null; donnees: unknown }> {
-  try {
-    const res = await fetchAuth(chemin, {
-      method: methode,
-      headers: corps === undefined ? undefined : ENTETES_JSON,
-      body: corps === undefined ? undefined : JSON.stringify(corps),
-    });
-    if (!res) return { statut: 0, res: null, donnees: null };
-    return { statut: res.status, res, donnees: res.ok ? null : await corpsJson(res) };
-  } catch (err) {
-    journal.avertir("[admin-identite] request failed", err);
-    return { statut: 0, res: null, donnees: null };
-  }
+/** Message d'un écran SSO pour un appel en échec : coupure réseau, détail du serveur, ou renvoi à l'administrateur. */
+export function erreurServeur(r: ApiResult<unknown>): string {
+  if (r.type === "reseau") return "Erreur réseau.";
+  if (r.type === "serveur" || r.type === "invalide")
+    return "Demande non aboutie : demandez à votre administrateur.";
+  return messageEchec(r, "Demande refusée par le serveur.", { detail: true }) ?? "Session expirée.";
 }
-
-/** Message d'une réponse en échec : « Erreur réseau. » sans réponse, sinon le détail du serveur. */
-export const erreurServeur = (statut: number, donnees: unknown): string =>
-  statut === 0 ? "Erreur réseau." : detailErreur(donnees, "Demande refusée par le serveur.");
 
 export const ALGOS_JETON = [
   "RS256",
@@ -584,9 +564,9 @@ interface Retour {
 }
 
 export function creerIdentite(b: BaseAdmin) {
-  const { vue, ctx, e } = b;
+  const { vue, ctx, e, http } = b;
   const { computed, ref, watch } = vue;
-  const { fetchAuth, showToast } = ctx;
+  const { showToast } = ctx;
 
   const authEtat: Ref<ReglagesAuthConsole | null> = ref(null);
   const authUrl = ref("");
@@ -683,11 +663,17 @@ export function creerIdentite(b: BaseAdmin) {
 
   /** Appel de l'API : état complet validé, ou message du serveur. */
   async function appeler(methode: string, chemin: string, corps?: unknown): Promise<Retour> {
-    const { statut, res, donnees } = await envoyerJson(fetchAuth, methode, BASE + chemin, corps);
-    if (!res?.ok) return { erreur: erreurServeur(statut, donnees) };
-    if (methode === "DELETE") return {};
-    const r = await lireSchema(res, schemaReglagesAuth);
-    return r ? { r } : { erreur: "Réponse du serveur inattendue." };
+    const init = { method: methode };
+    if (methode === "DELETE") {
+      const r = await http.requete(BASE + chemin, init);
+      return r.type === "ok" ? {} : { erreur: erreurServeur(r) };
+    }
+    const r = await http.requete(
+      BASE + chemin,
+      init,
+      corps === undefined ? { schema: schemaReglagesAuth } : { json: corps, schema: schemaReglagesAuth },
+    );
+    return r.type === "ok" ? { r: r.valeur } : { erreur: erreurServeur(r) };
   }
 
   async function loadEnterpriseAuth(): Promise<void> {
@@ -695,10 +681,10 @@ export function creerIdentite(b: BaseAdmin) {
     await suivreChargement(
       NOM_CHARGEUR,
       async () => {
-        const r = await fetchAuth(BASE).then((x) => lireSchema(x, schemaReglagesAuth));
+        const r = await http.requete(BASE, {}, { schema: schemaReglagesAuth });
         if (moi !== sequence) return true;
-        if (!r) return false;
-        appliquer(r);
+        if (r.type !== "ok") return false;
+        appliquer(r.valeur);
         return true;
       },
       loadEnterpriseAuth,
@@ -1101,12 +1087,15 @@ export function creerIdentite(b: BaseAdmin) {
     authEssai.value = null;
     authEssaiErreur.value = "";
     authEssaiEnCours.value = true;
-    const { statut, res, donnees } = await envoyerJson(fetchAuth, "POST", `${BASE}/providers/test`, corps);
-    const essai = res?.ok ? await lireSchema(res, schemaReponseEssaiFournisseur) : null;
-    const erreur = essai ? "" : res?.ok ? "Réponse du serveur inattendue." : erreurServeur(statut, donnees);
+    const r = await http.requete(
+      `${BASE}/providers/test`,
+      { method: "POST" },
+      { json: corps, schema: schemaReponseEssaiFournisseur },
+    );
     if (moi !== sequenceEssai) return;
     authEssaiEnCours.value = false;
-    authEssai.value = essai;
+    authEssai.value = r.type === "ok" ? r.valeur : null;
+    const erreur = r.type === "ok" ? "" : erreurServeur(r);
     authEssaiErreur.value = erreur;
   }
 
@@ -1117,12 +1106,12 @@ export function creerIdentite(b: BaseAdmin) {
     authTrialAttente.value = true;
     const tour = async (): Promise<void> => {
       minuteurTrial = null;
-      const { res } = await envoyerJson(
-        fetchAuth,
-        "GET",
+      const r = await http.requete(
         `${BASE}/providers/${encodeURIComponent(id)}/trial`,
+        {},
+        { schema: schemaReponseDernierEssai },
       );
-      const resultat = (await lireSchema(res, schemaReponseDernierEssai))?.result ?? null;
+      const resultat = r.type === "ok" ? (r.valeur.result ?? null) : null;
       if (jeton !== sequenceTrial) return;
       if (resultat !== null && resultat.at >= depuis - 2 && resultat.at > precedent) {
         authTrial.value = resultat;
@@ -1151,30 +1140,24 @@ export function creerIdentite(b: BaseAdmin) {
     const jeton = sequenceTrial;
     authTrialEnCours.value = true;
     try {
-      const { statut, res, donnees } = await envoyerJson(
-        fetchAuth,
-        "POST",
+      const rep = await http.requete(
         `${BASE}/providers/${encodeURIComponent(id)}/trial`,
-        {},
+        { method: "POST" },
+        { json: {}, schema: schemaReponseLancementEssai },
       );
       if (jeton !== sequenceTrial) return;
-      if (!res?.ok) {
-        const h = statut === 409 ? schemaHoteNonCanonique.safeParse(donnees) : null;
+      if (rep.type !== "ok") {
+        const h = rep.type === "conflit" ? schemaHoteNonCanonique.safeParse(rep.erreur.brut) : null;
         authTrialErreur.value = h?.success
           ? `Ouvrez la console depuis ${h.data.canonical} pour lancer l'essai.`
-          : erreurServeur(statut, donnees);
+          : erreurServeur(rep);
         return;
       }
-      const r = await lireSchema(res, schemaReponseLancementEssai);
-      if (jeton !== sequenceTrial) return;
-      if (!r) {
-        authTrialErreur.value = "Réponse du serveur inattendue.";
-        return;
-      }
+      const r = rep.valeur;
       authTrialEtapes.value = r.steps;
       const url = r.ok ? adresseHttps(r.url) : null;
       if (url === null) {
-        if (r.ok) authTrialErreur.value = "Réponse du serveur inattendue.";
+        if (r.ok) authTrialErreur.value = "Demande non aboutie : demandez à votre administrateur.";
         return;
       }
       window.open(url, "_blank", "noopener");

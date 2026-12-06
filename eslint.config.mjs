@@ -295,7 +295,7 @@ ERREURS.push({
 });
 const regleErreurs = builtinRules.get("no-restricted-syntax");
 
-/** The one place that lists the files allowed to import `legacy/` (the Python-shaped helpers): the frozen zones, the legacy folders themselves and their tests. */
+/** The one place that lists the files allowed to import a Python-shaped helper (`legacy/`, a sub-path of @elpis/bureau): the frozen zones, the legacy folders themselves, their tests and the tests that use one as a reference. */
 const ZONES_LEGACY = [
   "packages/*/src/legacy/**",
   "packages/*/test/legacy/**",
@@ -305,37 +305,58 @@ const ZONES_LEGACY = [
   "apps/toolhost/src/mcp/desktop.ts",
   "apps/core/src/tools/mcp/routes-oauth.ts",
   "packages/auth/src/oauth.ts",
-  "packages/mcp-tools/src/{arguments,index,serveur}.ts",
+  "packages/mcp-tools/src/arguments.ts",
   "apps/core/test/bureau/**",
   "apps/core/test/{faux-lan,oauth}.ts",
   "apps/core/test/oauth.test.ts",
   "packages/auth/test/oauth.test.ts",
   "packages/mcp-tools/test/{aides,arguments.test,familles-test,hote-goldens,ressources-arguments.test,serveur.test}.ts",
+  "apps/toolhost/test/fs-regex.test.ts",
 ];
+/** The MCP tool server and its entry: they reach the frozen validator, and no other Python-shaped helper. */
+const VALIDATOR_USERS = ["packages/mcp-tools/src/{index,serveur}.ts"];
+const MESSAGE_LEGACY =
+  "Python-shaped helper (`legacy/`, `@elpis/bureau/…`): kept for the frozen zones and their tests only (AGENTS.md › TypeScript › No Python emulation). Write the native form, or a Zod schema where unknown input enters.";
+/** Python-shaped paths of the Node workspaces: a `legacy` folder, a sub-path of @elpis/bureau (its entry stays open). */
+const LEGACY_PATHS = ["(^|/)legacy(/.*)?$", "^@elpis/bureau/"];
+/** The same in the frontend, by package only: its own `platform/http/legacy` is not one. */
+const LEGACY_PACKAGES = ["^@elpis/(common|http)/legacy(/.*)?$", "^@elpis/bureau/"];
+/** The exports of the frozen validator (packages/mcp-tools/src/arguments.ts), which @elpis/mcp-tools re-exports. */
+const VALIDATOR_NAMES = [
+  "VERSION_PYDANTIC",
+  "Signature",
+  "ResultatArguments",
+  "validerArguments",
+  "tronquerEntree",
+  "texteValidationError",
+];
+const MESSAGE_VALIDATOR = "Pydantic-shaped tool-argument validation, kept for the MCP tool server only.";
+const legacyPatterns = (paths) => paths.map((regex) => ({ regex, message: MESSAGE_LEGACY }));
+/** `no-restricted-imports` does not see dynamic `import()`: the same paths as selectors, a rule of their own. */
+const legacyImportExpressions = (paths) =>
+  paths.map((regex) => ({
+    selector: `ImportExpression[source.value=/${regex.replaceAll("/", "\\/")}/]`,
+    message: MESSAGE_LEGACY,
+  }));
 const REGLE_LEGACY = {
   "elpis/legacy-path": [
     "error",
     {
+      paths: [{ name: "@elpis/mcp-tools", importNames: VALIDATOR_NAMES, message: MESSAGE_VALIDATOR }],
       patterns: [
-        {
-          regex: "(^|/)legacy(/.*)?$",
-          message:
-            "Python-shaped helper (`legacy/`): kept for the frozen zones and their tests only (AGENTS.md › TypeScript › No Python emulation). Write the native form, or a Zod schema where unknown input enters.",
-        },
-        {
-          regex: "(^|/)arguments$",
-          importNames: ["validerArguments", "tronquerEntree", "texteValidationError", "VERSION_PYDANTIC"],
-          message: "Pydantic-shaped tool-argument validation, kept for the MCP tool server only.",
-        },
+        ...legacyPatterns(LEGACY_PATHS),
+        { regex: "(^|/)arguments$", importNames: VALIDATOR_NAMES, message: MESSAGE_VALIDATOR },
       ],
     },
   ],
+  "elpis/legacy-dynamic-import": ["error", ...legacyImportExpressions(LEGACY_PATHS)],
 };
 const PLUGIN_ELPIS = {
   rules: {
     "reglages-vifs": regleReglagesVifs,
     "no-silent-failure": regleErreurs,
     "legacy-path": builtinRules.get("no-restricted-imports"),
+    "legacy-dynamic-import": builtinRules.get("no-restricted-syntax"),
   },
 };
 const REGLES_ERREURS = {
@@ -485,6 +506,8 @@ export default defineConfig(
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
       ...REGLES_ERREURS,
+      "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PACKAGES) }],
+      "elpis/legacy-dynamic-import": ["error", ...legacyImportExpressions(LEGACY_PACKAGES)],
       "vue/html-self-closing": "off",
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",
@@ -492,5 +515,9 @@ export default defineConfig(
       "vue/html-closing-bracket-newline": "off",
     },
   },
-  { files: ZONES_LEGACY, rules: { "elpis/legacy-path": "off" } },
+  {
+    files: VALIDATOR_USERS,
+    rules: { "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PATHS) }] },
+  },
+  { files: ZONES_LEGACY, rules: { "elpis/legacy-path": "off", "elpis/legacy-dynamic-import": "off" } },
 );

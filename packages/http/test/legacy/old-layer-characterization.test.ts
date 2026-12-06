@@ -4,9 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe as group, expect, it } from "vitest";
 
 import { parametreChemin } from "../../src";
-// eslint-disable-next-line elpis/no-python-shim -- the Python-compatible layer is the subject of this characterization
 import { corpsJson, corpsJsonValeurs, entrees, py, reponseJsonPy } from "../../src/legacy";
-// eslint-disable-next-line elpis/no-python-shim -- the Python-compatible layer is the subject of this characterization
 import type { SchemaPy } from "../../src/legacy";
 import {
   BODY_FORMS,

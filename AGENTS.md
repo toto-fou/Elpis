@@ -96,11 +96,11 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
 
 - **Shared contracts**: `@elpis/contracts` (Zod schemas of the routes and the stream;
   `npm run generer -w @elpis/contracts` writes `.d.ts` and JSON schemas to `dist/`).
-- **No Python emulation**: the helpers that imitate Python (`veritePy`,
-  `strPy`, `getPy`, `pyJsonDumps`, `py.*` validators…) are being removed; lint
-  refuses a new import of one (`elpis/no-python-shim`, baseline in
-  `eslint-suppressions.json`). Write the native form, and a Zod schema where
-  unknown input enters.
+- **No Python emulation**: the helpers that imitate Python live in `legacy/` folders
+  (`@elpis/common/legacy`, `@elpis/http/legacy`); lint (`elpis/legacy-path`) refuses
+  an import of one outside the frozen zones, `legacy/` itself and its tests; the one
+  list of files allowed is `ZONES_LEGACY` in `eslint.config.mjs`. Write the native
+  form, and a Zod schema where unknown input enters.
 - **JSON**: `@elpis/common` writes like Python's `json.dumps` (`pyJsonDumps`)
   where the on-disk or on-the-wire form is shared with the remaining
   Python; `JSON.stringify` neither writes nor sorts like Python.

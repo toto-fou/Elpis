@@ -17,7 +17,7 @@ import { contexteAnnonce, parsePrometheusMetrics } from "./sante";
 
 const log = journal("model_info");
 
-export const CTX_CACHE_TTL_S = 300.0;
+const CTX_CACHE_TTL_S = 300.0;
 export const cachedContextSize = new Map<string, number>();
 export const cachedContextSizeTs = new Map<string, number>();
 
@@ -198,8 +198,8 @@ export function invalidateTotalSlotsCache(): void {
   totalSlotsCache.clear();
 }
 
-export const SLOTS_SNAPSHOT_TTL = 2.0;
-export const SLOTS_FAIL_TTL = 30.0;
+const SLOTS_SNAPSHOT_TTL = 2.0;
+const SLOTS_FAIL_TTL = 30.0;
 
 let slotsBusyCache: ReadonlySet<number> | null = null;
 let slotsBusyTs = 0.0;

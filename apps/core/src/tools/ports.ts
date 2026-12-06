@@ -4,7 +4,7 @@ import { ErreurPortAbsent } from "../llm/ports";
 import type { Dict } from "@elpis/common";
 
 /** Chargement du manifeste `mcp.json` (`@elpis/mcp`) tel que le registre des catégories l'appelle. */
-export interface PortManifesteMcp {
+interface PortManifesteMcp {
   defaultOnCategories(): Iterable<string>;
 }
 

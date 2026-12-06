@@ -72,7 +72,7 @@ export function refus(
 }
 
 /** Résultat d'un appel : retour pour le modèle, option ECharts (null si refus) et type tracé. */
-export type ResultatGraphique = [Dict, Opt | null, string | null];
+type ResultatGraphique = [Dict, Opt | null, string | null];
 
 /** `run_chart` : exécute un appel ; le retour d'échec suit l'enveloppe d'Elpis (`ok/error/message/fix`) complétée de `example`. */
 export function runChart(

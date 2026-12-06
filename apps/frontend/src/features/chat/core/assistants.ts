@@ -17,7 +17,7 @@ export const PREFIXE_REGLAGE = "reglage:";
 /** Préfixe d'une clé `manquantes` qui désigne une fonction de l'instance coupée par l'administrateur (`features`). */
 export const PREFIXE_FONCTION = "fonction:";
 
-export interface DescripteurAssistant {
+interface DescripteurAssistant {
   id: string;
   titre: string;
   intro: string;

@@ -65,10 +65,10 @@ export const KNOWN_WINDOWS: readonly (readonly [string, number])[] = [
 ];
 
 /** Fenêtre par défaut d'un fournisseur aux identifiants inconnus (la plus petite de son catalogue). */
-export const PROVIDER_DEFAULT_WINDOWS: Readonly<Record<string, number>> = { opencode: 131_072 };
+const PROVIDER_DEFAULT_WINDOWS: Readonly<Record<string, number>> = { opencode: 131_072 };
 
-export const NEG_TTL_S = 60.0;
-export const DECLARED_TTL_S = 60.0;
+const NEG_TTL_S = 60.0;
+const DECLARED_TTL_S = 60.0;
 
 const prevenus = new Set<string>();
 export const cache = new Map<string, number>();
@@ -128,7 +128,7 @@ export function envDefault(): number {
 }
 
 /** Ce que la résolution lit d'une cible (une `LlmTarget` ou tout objet de même forme). */
-export interface CibleFenetre extends CibleMoteur {
+interface CibleFenetre extends CibleMoteur {
   isLocalLlamacpp?: boolean;
   isLlamacpp?: boolean;
   model?: string | null;

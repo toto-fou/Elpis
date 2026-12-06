@@ -8,7 +8,7 @@ import { installerExecutions } from "../llm/ports";
 import { currentRun, installerBaseExecutions, runScope } from "./registre";
 
 /** `current_run()` vu par la boucle : attente, fichiers modifiés et appels d'outils de l'exécution courante. */
-export function executionCouranteDuProcess(): PortExecutionCourante | null {
+function executionCouranteDuProcess(): PortExecutionCourante | null {
   const e = currentRun();
   return e === null
     ? null

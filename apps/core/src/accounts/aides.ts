@@ -96,7 +96,7 @@ export function urlDeBase(requete: FastifyRequest): string {
   return brut;
 }
 
-/** Hôte du serveur quand la requête n'a pas d'en-tête Host (`request.url.netloc` de Starlette). */
+/** Server host when the request has no Host header. */
 export function netlocServeur(requete: FastifyRequest): string {
   return `${requete.socket.localAddress ?? ""}:${requete.socket.localPort ?? ""}`;
 }

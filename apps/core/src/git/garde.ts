@@ -21,7 +21,7 @@ async function resoudreSysteme(hote: string): Promise<string[]> {
   return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 
-export interface OptionsGardeGit {
+interface OptionsGardeGit {
   readonly allowSchemes: Iterable<string>;
   readonly allowHosts: Iterable<string>;
   /** `critical_only` : LAN permis, seules les adresses critiques refusées (outils de l'agent). */
@@ -29,7 +29,7 @@ export interface OptionsGardeGit {
   readonly resoudre?: Resolveur;
 }
 
-export interface VerdictGit {
+interface VerdictGit {
   readonly motif: string | null;
   /** Adresses validées du nom d'hôte, à réutiliser pour la connexion ; `null` pour une IP littérale ou un refus. */
   readonly adresses: readonly string[] | null;

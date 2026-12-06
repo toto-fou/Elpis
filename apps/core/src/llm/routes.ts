@@ -82,7 +82,7 @@ import { boolParam, intParam, ouvrirFlux, parseBody, parseParams, textParam } fr
 import type { CoreModule } from "../core-module";
 import { brancherDiffusionLlm, brancherLlm } from "./branchement";
 
-export interface DependancesLlm {
+interface DependancesLlm {
   readonly base: Base;
   readonly auth: DependancesAuth;
   readonly journal: Journal;
@@ -571,7 +571,7 @@ async function proprietesAnnoncees(eng: EngineRef, modelId: string): Promise<Dic
   };
 }
 
-/** `GET /api/llm/models/{model_id:path}/…` : le joker de Starlette est gourmand, le suffixe se lit à la fin. */
+/** `GET /api/llm/models/{model_id:path}/…`: the path wildcard is greedy, so the suffix is read from the end. */
 async function routeModele(dep: DependancesLlm, req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
   const { path, query } = parseParams(req, {
     path: { "*": textParam() },
@@ -972,7 +972,7 @@ const ENTETES_FILE = {
 };
 
 /** Instantané de la charge du serveur intégré (`LLM_SEMAPHORE.get_stats()`). */
-export function instantaneDuProcess(): Dict {
+function instantaneDuProcess(): Dict {
   return instantaneFile(ordonnanceur().stats(BUILTIN_KEY), Date.now() / 1000);
 }
 

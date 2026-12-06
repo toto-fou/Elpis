@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/cli/lanceur.ts — réglages que `./elpis` lisait par des scripts Python intégrés (écoute, HTTPS, PostgreSQL local, sauvegarde par SSH, unité de la base, dossiers d'écriture hors du dépôt, chemins de config.json) : config.json et environnement, sans charger la configuration de l'app. */
+/** apps/core/src/cli/lanceur.ts — settings read by `./elpis` (listening, HTTPS, local PostgreSQL, SSH backup, database unit, write folders outside the repo, config.json paths): config.json and environment, without loading the app configuration. */
 import { readFileSync } from "node:fs";
 
 import { bestEffort, estDict, isErrno, parseJsonNonFinite, statIfPresent } from "@elpis/common";
@@ -24,7 +24,7 @@ export const QUESTIONS = [
 ] as const;
 export type Question = (typeof QUESTIONS)[number];
 
-export interface SourcesLanceur {
+interface SourcesLanceur {
   readonly env: NodeJS.ProcessEnv;
   /** `os.path.exists` (config.json, fichiers d'unité systemd). */
   readonly existe?: (chemin: string) => boolean;
@@ -81,7 +81,7 @@ export function httpsActif(s: SourcesLanceur): boolean {
   );
 }
 
-/** Moteur et hôte de la base (APP_DB_* d'abord) ; `null` comme la sortie en erreur du script Python. */
+/** Database engine and host (APP_DB_* first); `null` on failure. */
 function baseLocale(s: SourcesLanceur): string | null {
   return (
     lireConfig("[launcher] read database setting", () => {
@@ -94,7 +94,7 @@ function baseLocale(s: SourcesLanceur): string | null {
 }
 
 /** `_db_postgres_local` : PostgreSQL réglé sur cette machine. */
-export function postgresLocal(s: SourcesLanceur): boolean {
+function postgresLocal(s: SourcesLanceur): boolean {
   const moteur = baseLocale(s);
   return moteur === "postgres" || moteur === "postgresql";
 }
@@ -112,7 +112,7 @@ export function sauvegardeSsh(s: SourcesLanceur): boolean {
 }
 
 /** `_db_local_unit` : unité systemd du serveur de base de cette machine, `""` sinon. */
-export function uniteBase(s: SourcesLanceur): string {
+function uniteBase(s: SourcesLanceur): string {
   const moteur = baseLocale(s);
   const existe = s.existe ?? entryExists;
   for (const unite of moteur ? (UNITES[moteur] ?? []) : [])

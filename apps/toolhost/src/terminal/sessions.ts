@@ -14,7 +14,7 @@ const SID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const NOM_PAR_DEFAUT_RE = /^Terminal ([0-9]+)\n?$/u;
 const COLONNES = "id, uid, tid, name, created_at, last_connected_at";
 
-export interface LigneSession {
+interface LigneSession {
   id: string;
   uid: number;
   tid: number | null;
@@ -29,7 +29,7 @@ export function sidValide(sid: string): boolean {
 }
 
 /** `_new_sid` : `t_` + 9 octets aléatoires en base64 URL (~72 bits). */
-export function nouveauSid(): string {
+function nouveauSid(): string {
   return "t_" + randomBytes(9).toString("base64url");
 }
 

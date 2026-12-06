@@ -187,7 +187,7 @@ function dechiffrer(jeton: string): string {
 }
 
 /** Compte d'un propriétaire d'`ax_credentials` (nom assaini des outils) : nom exact, sinon la seule forme canonique égale. */
-export function compteDe<T extends { username: string }>(comptes: readonly T[], owner: string): T | null {
+function compteDe<T extends { username: string }>(comptes: readonly T[], owner: string): T | null {
   const exact = comptes.find((c) => c.username === owner);
   if (exact) return exact;
   const canon = comptes.filter((c) => nomCanonique(c.username) === owner);
@@ -210,7 +210,7 @@ async function effacer(base: Base, lignes: readonly LigneBrute[]): Promise<{ pro
   });
 }
 
-export interface BilanRepriseCore {
+interface BilanRepriseCore {
   readonly retirees: number;
   readonly gardees: number;
   /** Faux si le fichier n'a pas pu être nettoyé (WAL occupé) : retenté au prochain démarrage. */

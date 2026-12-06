@@ -11,7 +11,7 @@ import type { ParamsCible } from "./result_util.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** Fichier d'un upload prêt pour setInputFiles. */
-export interface FichierUpload {
+interface FichierUpload {
   name: string;
   mimeType: string;
   buffer: Buffer;
@@ -25,7 +25,7 @@ interface FichierEnvoye {
 }
 
 /** Option voulue d'un <select> : un texte, ou une liste pour un <select multiple>. */
-export type OptionVoulue = string | string[];
+type OptionVoulue = string | string[];
 
 /** Option voulue par valeur, par libellé, ou devinée (value/text). */
 interface OptionsVoulues {
@@ -36,7 +36,7 @@ interface OptionsVoulues {
 }
 
 /** Choix d'option de selectOptionSmart. */
-export interface ChoixOption extends OptionsVoulues {
+interface ChoixOption extends OptionsVoulues {
   timeout?: number;
 }
 
@@ -64,14 +64,14 @@ type SelectPeutEtre = HTMLElement & Partial<Pick<HTMLSelectElement, "options" | 
 export type AttenteApresAction = number | string;
 
 /** Geste tenté sur un nœud d'arbre, et s'il a donné l'état voulu. */
-export interface EssaiDepliage {
+interface EssaiDepliage {
   via: string;
   ok: boolean;
   error?: string;
 }
 
 /** Nœud d'arbre avant et après expandTreeItem ; `method` : le geste qui a marché, null si aucun. */
-export interface Depliage {
+interface Depliage {
   expanded_before: boolean | null;
   expanded: boolean | null;
   method: string | null;
@@ -80,7 +80,7 @@ export interface Depliage {
 }
 
 /** Champs du corps d'une action lus par performDrag. */
-export interface CorpsGlisser {
+interface CorpsGlisser {
   to?: ParamsCible | null;
   target_selector?: string;
   dx?: number | null;
@@ -101,12 +101,12 @@ export interface Glisser {
 
 // ── <select> natif : choisir SANS essai-erreur ────────────────────────
 //
-// L'ancienne échelle tentait selectOption({value}) puis, en cas d'échec,
-// selectOption({label}). Or un selectOption qui ne matche rien consomme la
-// TOTALITÉ de son timeout avant de lever : mesuré à 10,05 s pour un choix par
-// libellé (0,05 s par valeur), pendant que le client Python coupe à 10 s.
-// Autrement dit : choisir une option par son texte affiché — le cas NORMAL,
-// puisque c'est la seule chose que le modèle voit — échouait par construction.
+// The old ladder tried selectOption({value}) then, on failure,
+// selectOption({label}). A selectOption that matches nothing burns its
+// WHOLE timeout before throwing: measured at 10.05 s for a choice by
+// label (0.05 s per value), while the tool client cuts at 10 s.
+// So choosing an option by its displayed text, the NORMAL case
+// (the only thing the model sees), failed by construction.
 //
 // On lit donc la liste des options UNE fois (un evaluate, ~1 ms), on décide en
 // JS, et on ne fait qu'un seul selectOption qui ne peut plus échouer.

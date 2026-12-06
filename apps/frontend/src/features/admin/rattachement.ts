@@ -11,7 +11,7 @@ import type { creerIdentite } from "./identite";
 
 const BASE = "/api/admin/auth/providers";
 
-export interface FormPrelink {
+interface FormPrelink {
   user_id: number;
   expected: string;
   waiver: boolean;

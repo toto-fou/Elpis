@@ -10,7 +10,7 @@ import { storedCount, storedFigure } from "./figures-schema";
 const log = journal("usage");
 
 /** Dimensions de regroupement autorisées : aucun nom de colonne ne vient d'ailleurs. */
-export const GROUP_COLUMNS: Readonly<Record<string, string>> = {
+const GROUP_COLUMNS: Readonly<Record<string, string>> = {
   user_id: "user_id",
   source: "source",
   model: "model",
@@ -20,7 +20,7 @@ export const GROUP_COLUMNS: Readonly<Record<string, string>> = {
 };
 
 /** Métriques agrégeables et leur expression SQL (réflexion ⊆ sortie, cache ⊆ entrée). */
-export function metricExpr(metrique: string, d: Dialecte): string | undefined {
+function metricExpr(metrique: string, d: Dialecte): string | undefined {
   const exprs: Readonly<Record<string, string>> = {
     tokens: "COALESCE(SUM(input_tokens + output_tokens), 0)",
     input: "COALESCE(SUM(input_tokens), 0)",

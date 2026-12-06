@@ -23,8 +23,6 @@ export const texte = (v: unknown, repli = ""): string => (typeof v === "string" 
 export const nombre = (v: unknown, repli = 0): number =>
   typeof v === "number" && Number.isFinite(v) ? v : repli;
 
-export const booleen = (v: unknown, repli = false): boolean => (typeof v === "boolean" ? v : repli);
-
 /** Path of the response URL without query or fragment (safe to log). */
 const cheminReponse = (res: Response): string => (res.url || "").split(/[?#]/)[0] ?? "";
 

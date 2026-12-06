@@ -13,7 +13,7 @@ type PolicyKey = keyof z.infer<typeof policyFileSchema>;
 const textList = z.array(z.string()).nullish();
 
 /** The lists the policy file sets (`null`: not set or unreadable) and the keys that do not read (`(root)`: the file is not an object). */
-export interface GitPolicyFile {
+interface GitPolicyFile {
   readonly protectedBranches: readonly string[] | null;
   readonly agentPrefixes: readonly string[] | null;
   readonly unreadable: readonly string[];

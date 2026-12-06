@@ -16,7 +16,7 @@ import {
 } from "./provider-reply-schema";
 import type { ApiReply, PrKind, PullRequest, RepoSummary } from "./provider-reply-schema";
 
-/** Options d'un appel (`http_json(url, method=…, body=…, headers=…)`), dans l'ordre des mots-clés du Python. */
+/** Options of a call (`http_json(url, method=…, body=…, headers=…)`), in keyword order. */
 export interface OptionsAppel {
   readonly method?: "POST";
   readonly body?: Dict;
@@ -76,7 +76,7 @@ export interface Fournisseur {
 const SUFFIXES_INTERNES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"];
 
 /** `basic_auth_header` : `Basic base64("user:jeton")` en UTF-8 (une demi-paire lève). */
-export function basicAuthHeader(user: string, token: string): string {
+function basicAuthHeader(user: string, token: string): string {
   return "Basic " + encodeUtf8Strict(`${user}:${token}`).toString("base64");
 }
 

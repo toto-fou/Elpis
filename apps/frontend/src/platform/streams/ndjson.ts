@@ -2,7 +2,7 @@
 /** apps/frontend/src/platform/streams/ndjson.ts — lecteur NDJSON sur `ReadableStream` (flux de génération du chat, pas le SSE système). */
 import { journal } from "../journal";
 
-export interface OptionsNdjson {
+interface OptionsNdjson {
   /** Ligne non JSON : signalée puis sautée, jamais appliquée. */
   readonly surLigneInvalide?: (ligne: string, erreur: unknown) => void;
 }

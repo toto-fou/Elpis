@@ -27,7 +27,7 @@ export const SMALL_BYTES = 2 * 1024 * 1024;
 export const LARGE_BYTES = 160 * 1024 * 1024;
 const CONNEXION_S = 10.0;
 
-export type ContexteTls = { readonly autorites: readonly string[]; readonly contexte: SecureContext };
+type ContexteTls = { readonly autorites: readonly string[]; readonly contexte: SecureContext };
 
 const contextes = new Map<string, ContexteTls>();
 
@@ -64,7 +64,7 @@ export function tls(verify: boolean, caPem = ""): ContexteTls | false {
   return ctx;
 }
 
-/** `httpx.AsyncClient(timeout=Timeout(t, connect=10))` : un pool par appel, fermé par `fermer()`. */
+/** Image client: one pool per call, closed by `fermer()`, connect timeout 10 s. */
 export class ClientImages {
   readonly delaiLecture: number;
   private readonly agent: Agent;
@@ -125,15 +125,15 @@ export class Reply {
   }
 }
 
-export type FichierMultipart = { nom: string; nomFichier: string; type: string; data: Uint8Array };
-export type Multipart = {
+type FichierMultipart = { nom: string; nomFichier: string; type: string; data: Uint8Array };
+type Multipart = {
   champs: readonly (readonly [string, string])[];
   fichiers: readonly FichierMultipart[];
 };
 
 const ECHAPPEMENTS_FORM: Readonly<Record<string, string>> = { '"': "%22", "\\": "\\\\" };
 
-/** `_format_form_param` de httpx : guillemet, barre oblique inverse et contrôles (sauf ESC) échappés. */
+/** Form-data parameter: quote, backslash and control characters (except ESC) escaped. */
 function parametreForm(nom: string, valeur: string): string {
   let v = "";
   for (const c of valeur) {
@@ -146,8 +146,8 @@ function parametreForm(nom: string, valeur: string): string {
   return `${nom}="${v}"`;
 }
 
-/** Corps `multipart/form-data` de httpx : champs puis fichiers, frontière de 32 caractères hexadécimaux. */
-export function multipartHttpx(
+/** `multipart/form-data` body: fields then files, 32-hex-character boundary. */
+function multipartHttpx(
   m: Multipart,
   frontiere = randomBytes(16).toString("hex"),
 ): { corps: Buffer; type: string } {
@@ -168,7 +168,7 @@ export function multipartHttpx(
   return { corps: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
 }
 
-export type OptionsFetch = {
+type OptionsFetch = {
   limit?: number;
   headers?: Readonly<Record<string, string>>;
   json?: unknown;

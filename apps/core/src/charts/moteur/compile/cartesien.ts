@@ -23,7 +23,7 @@ import {
 import type { Opt } from "./commun";
 
 /** `x or 0` sur une valeur de série : l'entier 0 pour l'absence ou un zéro, sinon la valeur. */
-export function ou0Nb(x: number | null): number {
+function ou0Nb(x: number | null): number {
   return x === null || x === 0 ? 0 : x;
 }
 

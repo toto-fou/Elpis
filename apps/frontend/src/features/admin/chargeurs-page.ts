@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 import { chargeursDe, NAV_ADMIN } from "./registre";
 
 /** Ce que le chargement lit et pilote sur la surface de la console. */
-export interface SurfaceChargement {
+interface SurfaceChargement {
   adminTab: Ref<string>;
   adminOngletCourant: Readonly<Ref<string>>;
   startDashboardPolling(): void;

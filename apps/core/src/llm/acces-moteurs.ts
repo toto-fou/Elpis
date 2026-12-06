@@ -17,9 +17,8 @@ import { BUILTIN_KEY, connectorKey } from "./moteurs";
 import type { PortAccesMoteurs } from "./ports";
 
 export { BUILTIN_KEY, connectorKey };
-export const ALL_KEY = "*";
-export const PRINCIPAL_TYPES = ["user", "group"] as const;
-export type Principal = (typeof PRINCIPAL_TYPES)[number];
+const ALL_KEY = "*";
+type Principal = "user" | "group";
 
 const CONN_RE = /^conn:([0-9]+)$/;
 const MAX_KEYS = 200;
@@ -33,7 +32,7 @@ export interface Politique {
   can_manage_models: boolean | null;
 }
 
-export interface Acces {
+interface Acces {
   /** `null` = tous les serveurs. */
   engine_keys: ReadonlySet<string> | null;
   engine_source: string;

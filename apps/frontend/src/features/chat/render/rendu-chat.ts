@@ -25,7 +25,7 @@ export interface RefsRenduChat {
   currentChatTitle: Ref<string>;
 }
 
-export interface CtxRenduChat {
+interface CtxRenduChat {
   fetchAuth?: (url: string, init?: RequestInit) => Promise<Response | null>;
   openInEditor?: (chemin: string, ligne?: number | null, colonne?: number | null) => void;
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/adresse-ip.ts — `ipaddress` de CPython 3.13 : analyse stricte, forme canonique, prédicats et réseaux. */
+/** packages/common/src/adresse-ip.ts — IP addresses: strict parsing, canonical form, predicates and networks. */
 import { isIP } from "node:net";
 
 export interface AdresseIp {
@@ -33,7 +33,7 @@ function ipv6Value(text: string): bigint {
   return [...left, ...fill, ...right].reduce((n, h) => (n << 16n) | BigInt(`0x${h}`), 0n);
 }
 
-/** `ip_address(text)` without raising: `isIP` validates; the zone (`%…`, non-empty, without `%` or `/`) is split off first, as CPython accepts any such zone. */
+/** `ip_address(text)` without raising: `isIP` validates; the zone (`%…`, non-empty, without `%` or `/`) is split off first. */
 export function adresseIpOuNul(text: string): AdresseIp | null {
   const cut = text.indexOf("%");
   const address = cut < 0 ? text : text.slice(0, cut);
@@ -161,7 +161,7 @@ export function ipv4Mappee(a: AdresseIp): AdresseIp | null {
   return { version: 4, valeur: a.valeur & 0xffffffffn, zone: null };
 }
 
-/** Prédicat IPv6 rendu par l'IPv4 encapsulée quand il y en a une (CPython 3.13). */
+/** IPv6 predicate answered by the encapsulated IPv4 when there is one. */
 function selonMappee(a: AdresseIp, f: (x: AdresseIp) => boolean, v6: () => boolean): boolean {
   const m = ipv4Mappee(a);
   return m !== null ? f(m) : v6();
@@ -202,7 +202,7 @@ export function estReserveeIp(a: AdresseIp): boolean {
   return selonMappee(a, estReserveeIp, () => dansUn(a, V6.reservees));
 }
 
-/** `str(address)`: dotted IPv4; IPv6 as the WHATWG serializer writes it (the compression CPython uses), a mapped IPv4 dotted; then the zone. */
+/** `str(address)`: dotted IPv4; IPv6 as the WHATWG serializer writes it, a mapped IPv4 dotted; then the zone. */
 export function texteIp(a: AdresseIp): string {
   if (a.version === 4) return [24n, 16n, 8n, 0n].map((d) => String((a.valeur >> d) & 0xffn)).join(".");
   const zone = a.zone ? `%${a.zone}` : "";

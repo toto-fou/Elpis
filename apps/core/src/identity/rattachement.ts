@@ -25,7 +25,7 @@ const DUREE_RATTACHEMENT_DISPENSE_S = 72 * 3600;
 const ECHECS_PREUVE_MAX = 5;
 const FORME_ATTENDU = /^[a-z0-9._@-]{1,255}$/u;
 
-export type RaisonRefusRattachement =
+type RaisonRefusRattachement =
   | "account_not_found"
   | "account_has_identity"
   | "account_suspended"

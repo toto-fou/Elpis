@@ -25,7 +25,7 @@ import {
   validateManifest,
 } from "./skins";
 
-export const CLASSE_PERSO = "elpis-skin-perso";
+const CLASSE_PERSO = "elpis-skin-perso";
 export const MAX_PERSO_OCTETS = 16 * 1024;
 
 /** Jetons qu'un habillage personnel peut poser, tous pris dans `apps/frontend/css/style.css`. */
@@ -131,9 +131,9 @@ const GRAMMAIRE_COULEUR: readonly RegExp[] = [
 ];
 const LONGUEUR = /^(\d{1,2}(?:\.\d+)?)(px|rem)$/;
 
-export type ModePerso = "light" | "dark";
+type ModePerso = "light" | "dark";
 
-export interface ContrastePerso {
+interface ContrastePerso {
   paire: string;
   mode: ModePerso;
   ratio: number;
@@ -149,7 +149,7 @@ export interface RapportPerso {
   css: string;
 }
 
-export interface EvaluationPerso {
+interface EvaluationPerso {
   rapport: RapportPerso;
   /** Manifeste normalisé, au format de `skin.json` importé, prêt à écrire ; `null` s'il reste une erreur de structure. */
   manifeste: Record<string, unknown> | null;

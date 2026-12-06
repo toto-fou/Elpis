@@ -61,14 +61,7 @@ export {
   WEAK_SESSION_SECRETS,
 } from "./reglages";
 export type { CibleDesktop, Reglages } from "./reglages";
-export {
-  gelerProfond,
-  parseJsonPy,
-  readJsonFile,
-  resolveConfigJsonPath,
-  resolvePath,
-  resolveRel,
-} from "./brut";
+export { gelerProfond, readJsonFile, resolveConfigJsonPath, resolvePath, resolveRel } from "./brut";
 export type { Dict, Env } from "./brut";
 export * from "./vivant";
 export { promptFolders, promptSource } from "./system-prompts";

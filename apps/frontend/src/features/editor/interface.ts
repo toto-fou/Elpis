@@ -15,7 +15,7 @@ export function interfaceAffichee(s: unknown, feuille: string): InterfaceEditeur
   return feuille && lireInterfaceEditeur(s) === "skin" ? "skin" : "classic";
 }
 
-export interface ChoixInterface {
+interface ChoixInterface {
   readonly valeur: InterfaceEditeur;
   readonly libelle: string;
   readonly aide: string;

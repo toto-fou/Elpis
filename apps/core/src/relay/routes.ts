@@ -28,9 +28,9 @@ import { memoKey } from "../core-module";
 import type { CoreModule } from "../core-module";
 import { serviceEnProcessus } from "../tools/mcp/en-processus";
 
-export const MCP_PROXY_PREFIX = "/api/mcp-bridge";
-/** `mcp.shared.version.SUPPORTED_PROTOCOL_VERSIONS` du SDK Python (mcp 1.27.1), dans son ordre. */
-export const SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
+const MCP_PROXY_PREFIX = "/api/mcp-bridge";
+/** Protocol versions supported by the MCP SDK (mcp 1.27.1), in its order. */
+const SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
   "2024-11-05",
   "2025-03-26",
   "2025-06-18",
@@ -61,7 +61,7 @@ const ENTETES_RELAYES = [
 const INJOIGNABLE =
   "Le service MCP partagé ne répond pas. Vérifiez qu'il tourne (./elpis start) et que LOCAL_MCP_URL pointe dessus.";
 
-export interface ClientPont {
+interface ClientPont {
   user_id: number;
   username: string;
   kind: string;
@@ -75,7 +75,7 @@ function estEntreeEnProcessus(famille: string): boolean {
   return e !== null && e.role === ROLE_APP && e.type === TYPE_INPROCESS;
 }
 
-export interface DependancesPontMcp {
+interface DependancesPontMcp {
   readonly jetons: DependancesJetons;
   readonly oauth: DependancesOAuth;
   readonly journal: Journal;
@@ -100,7 +100,7 @@ export function familleNette(family: string): string {
   return trimStartChars(trimEndChars(family.trim(), "/"), "/");
 }
 
-/** Première valeur d'un en-tête, comme `request.headers[...]` de Starlette (Node joint les doublons). */
+/** First value of a header (Node joins duplicates). */
 export function premiereValeur(requete: FastifyRequest, nom: string): string | undefined {
   const brut = requete.raw.rawHeaders;
   for (let i = 0; i + 1 < brut.length; i += 2) if (brut[i]?.toLowerCase() === nom) return brut[i + 1];
@@ -108,14 +108,14 @@ export function premiereValeur(requete: FastifyRequest, nom: string): string | u
 }
 
 /** `_caller_token` : `Authorization: Bearer …`, sinon `x-elpis-token`, sinon "". */
-export function jetonAppelant(requete: FastifyRequest): string {
+function jetonAppelant(requete: FastifyRequest): string {
   const auth = (premiereValeur(requete, "authorization") ?? "").trim();
   if (auth.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim();
   return (premiereValeur(requete, "x-elpis-token") ?? "").trim();
 }
 
 /** `verify_client` : jeton d'outils puis jeton d'accès OAuth ; un vérificateur en panne ne refuse rien d'autre. */
-export async function verifierClient(
+async function verifierClient(
   dep: Pick<DependancesPontMcp, "jetons" | "oauth" | "journal">,
   jeton: string,
 ): Promise<ClientPont | null> {
@@ -151,7 +151,7 @@ function jeter(corps: Dispatcher.ResponseData["body"]): void {
   corps.on("error", () => undefined).destroy();
 }
 
-/** En-têtes de l'amont sans ceux de saut à saut (doublons joints comme httpx) ; `no-store` et `X-Accel-Buffering: no` s'y ajoutent comme dans bridge.py, après une valeur amont. */
+/** Upstream headers without the hop-by-hop ones (duplicates joined); `no-store` and `X-Accel-Buffering: no` added after an upstream value. */
 function entetesSortants(amont: Dispatcher.ResponseData["headers"]): Record<string, string | string[]> {
   const sortants: Record<string, string | string[]> = {};
   for (const [nom, valeur] of Object.entries(amont)) {
@@ -249,7 +249,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     return r;
   }
 
-  /** Avant la lecture d'un POST : service, origine et jeton (écart : avec `mcp-protocol-version`, le Python lit le corps et rend son 400 avant les 401/403 du jeton). */
+  /** Before reading a POST: service, origin and token (with `mcp-protocol-version`, the 400 is returned before the token's 401/403). */
   async function avantCorps(requete: FastifyRequest): Promise<void> {
     const family = (requete.params as { family?: string }).family ?? "";
     joignable(requete, family);

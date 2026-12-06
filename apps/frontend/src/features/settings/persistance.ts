@@ -10,7 +10,7 @@ import { journal } from "../../platform/journal";
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
 /** Message d'interface d'un enregistrement refusé selon le statut HTTP. */
-export function messageErreurReglages(statut: number, corps: unknown): string {
+function messageErreurReglages(statut: number, corps: unknown): string {
   if (statut === 401 || statut === 403) return "Session expirée : reconnectez-vous puis réessayez.";
   if (statut === 413) return "Données trop volumineuses : raccourcissez le prompt système.";
   if (statut >= 500) return "Erreur serveur : paramètres non enregistrés, réessayez.";

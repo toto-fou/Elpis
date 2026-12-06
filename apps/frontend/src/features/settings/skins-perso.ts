@@ -13,7 +13,7 @@ import { shallowRef } from "vue";
 import { journal } from "../../platform/journal";
 import { corpsJson, estObjet, lireSchema } from "../../utils/lecture-json";
 
-export type FetchSkins = (url: string, init?: RequestInit) => Promise<Response | null>;
+type FetchSkins = (url: string, init?: RequestInit) => Promise<Response | null>;
 
 /** Les habillages du compte ont changé : la racine recharge la liste ; `appliquer` porte l'id `perso:<id>` à activer. */
 export const EVT_SKINS_PERSO = "elpis:skins-perso";
@@ -37,7 +37,7 @@ export function configurerSkinsPerso(f: FetchSkins): void {
   lire = f;
 }
 
-export type AnalyseBloc = { ok: true; corps: CorpsPerso } | { ok: false; erreur: string };
+type AnalyseBloc = { ok: true; corps: CorpsPerso } | { ok: false; erreur: string };
 
 /** JSON du bloc ```elpis-skin : seul l'objet est exigé ici, le serveur juge le reste. */
 export function analyserBlocSkin(texte: string): AnalyseBloc {
@@ -94,7 +94,7 @@ export async function verifierSkin(corps: CorpsPerso): Promise<ResultatVerificat
     : { ok: false, message: "Vérification impossible (réponse inattendue)." };
 }
 
-export type ResultatImport =
+type ResultatImport =
   | { type: "ok"; id: string; remplace: boolean; demande: boolean; applique: boolean }
   | { type: "existe" }
   | { type: "refus"; message: string }
@@ -202,7 +202,7 @@ export function brouillonAvecCorrection(brouillon: string, texte: string): strin
   return brouillon.trim() ? brouillon.replace(/\s+$/, "") + "\n\n" + texte : texte;
 }
 
-export interface EtatApercuSkin {
+interface EtatApercuSkin {
   nom: string;
   darkBase: boolean;
   pastilles: string[];

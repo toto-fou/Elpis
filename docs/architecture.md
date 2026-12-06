@@ -311,7 +311,7 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
    (`src/terminal/`, node-pty), Python worker of the Office engine
    (`src/mcp/office/`).
 3. **`packages/`** — packages shared by both applications (`@elpis/<name>`):
-   `common` (shared helpers, Python-compatible JSON), `config` (configuration
+   `common` (shared helpers, canonical JSON for signed and stored bytes), `config` (configuration
    and live settings), `contracts` (Zod schemas of the NDJSON stream, REST
    routes, system SSE and terminal WS, also consumed by the frontend), `db`
    (schema, SQLite/PostgreSQL dialects, migrations), `http` (Fastify base),

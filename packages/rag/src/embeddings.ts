@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/rag/src/embeddings.ts — client `/v1/embeddings` (OpenAI, llama.cpp) : lots, reprises sur 408/429/5xx, sonde de dimension, préfixe de contexte. */
-import { rstripPy } from "@elpis/common";
+import { rstripPy } from "@elpis/common/legacy";
 
 import { ErreurRag, estAbandon } from "./erreurs";
 import { appeler, dormir, estObjet, extrait, jsonOuNul } from "./reseau";

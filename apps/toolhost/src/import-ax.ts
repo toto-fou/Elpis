@@ -23,7 +23,7 @@ interface LigneAx {
   password: string;
 }
 
-export interface BilanRepriseAx {
+interface BilanRepriseAx {
   /** Lignes retirées : reprises, déjà au coffre, jamais importables, compte disparu, valeur indéchiffrable. */
   readonly retirees: number;
   /** Lignes gardées pour une prochaine passe (core injoignable, clé Fernet absente du core, limite du compte). */

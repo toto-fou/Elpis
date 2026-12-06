@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/json-parse.ts — JSON readers and writers for exact integers, and readers for rows written by the old Python core. */
+/** packages/common/src/json-parse.ts — JSON readers and writers for exact integers, and readers for rows written by earlier versions. */
 import { estDict } from "./dict";
 import type { Dict } from "./dict";
 import { rawJSON } from "./json";
 
 const INTEGER_LITERAL = /^-?\d+$/;
-/** Python refuses to convert an integer literal of more than 4300 digits. */
+/** An integer literal of more than 4300 digits is refused. */
 const MAX_INTEGER_DIGITS = 4300;
 
 /** The refusal of an integer literal of more than 4300 digits by `parseJsonExactInts`; any other RangeError of a reader with a reviver is nesting too deep for it. */
@@ -71,7 +71,7 @@ export function bigintsAsRawJson(args: Dict): Dict {
 const STRING_OR_LITERAL = /"(?:[^"\\]|\\[\s\S]?)*"?|-?Infinity\b|\bNaN\b/g;
 const BARE_NON_FINITE = /NaN|Infinity/;
 
-/** A stored column or an engine's JSON read by `read`, by default `JSON.parse` in plain JS values (unsafe integers rounded, `1.0` read as 1: NOT a reader for the "values" mode that keeps floats and bigint); on a SyntaxError, one retry reads the bare `NaN`, `Infinity` and `-Infinity` of the old Python core as `null` (never inside a string); a RangeError of `read` is thrown as is, any other failure of the retry as the first SyntaxError. */
+/** A stored column or an engine's JSON read by `read`, by default `JSON.parse` in plain JS values (unsafe integers rounded, `1.0` read as 1: NOT a reader for the "values" mode that keeps floats and bigint); on a SyntaxError, one retry reads the bare `NaN`, `Infinity` and `-Infinity` written by earlier versions as `null` (never inside a string); a RangeError of `read` is thrown as is, any other failure of the retry as the first SyntaxError. */
 export function parseStoredJson(text: string, read: (text: string) => unknown = plainJson): unknown {
   try {
     return read(text);
@@ -101,10 +101,13 @@ function plainJson(text: string): unknown {
 /** Whitespace then a colon: what follows an object key. */
 const KEY_END = /[ \t\n\r]*:/y;
 
-/** `JSON.parse` of a file written by Python's `json.dumps` (config.json, mcp.json): the bare `NaN`, `Infinity` and `-Infinity` (in value position, never inside a string) are read as those numbers, so each key's own reading decides what they mean; any other failure is the first SyntaxError. */
-export function parseJsonNonFinite(text: string): unknown {
+/** `JSON.parse` of a config file (config.json, mcp.json) that may hold bare `NaN`, `Infinity` and `-Infinity` (in value position, never inside a string), read as those numbers, so each key's own reading decides what they mean; `reviver` sees every other value as `JSON.parse` hands it over; any other failure is the first SyntaxError. */
+export function parseJsonNonFinite(
+  text: string,
+  reviver?: (key: string, value: unknown, context?: { source?: string }) => unknown,
+): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    return JSON.parse(text, reviver) as unknown;
   } catch (first) {
     if (!(first instanceof SyntaxError) || !BARE_NON_FINITE.test(text)) throw first;
     let mark = "non-finite:";
@@ -123,11 +126,14 @@ export function parseJsonNonFinite(text: string): unknown {
     });
     if (asKey) throw first;
     try {
-      return JSON.parse(patched, (_key: string, value: unknown, context?: { source?: string }) =>
-        typeof value === "string" && context?.source !== undefined
-          ? (literals.get(context.source) ?? value)
-          : value,
-      ) as unknown;
+      return JSON.parse(patched, (key: string, value: unknown, context?: { source?: string }) => {
+        const literal =
+          typeof value === "string" && context?.source !== undefined
+            ? literals.get(context.source)
+            : undefined;
+        if (literal !== undefined) return literal;
+        return reviver === undefined ? value : reviver(key, value, context);
+      }) as unknown;
     } catch {
       throw first;
     }

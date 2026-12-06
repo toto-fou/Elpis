@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/socle.ts — routes propres de l'hôte (toolhost/app.py) : `/health` ouvert, `/manifest` et la session d'historique ouverte par main au login. */
-import { fixedText, pyJsonDumps } from "@elpis/common";
+import { fixedText, stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { parseParams, textParam } from "@elpis/http";
 import { FAMILY_NAMES } from "@elpis/mcp";
@@ -26,13 +26,14 @@ export const SERVED_PREFIXES: readonly string[] = [
 ];
 const DEMARRE_A = Date.now() / 1000;
 
-/** `JSONResponse` de FastAPI : compact, UTF-8 brut, `application/json` sans charset (octets : Fastify n'en ajoute pas) ; NaN refusé (500). */
+/** A JSON reply: compact, non-ASCII as is, a bigint as its digits, NaN and ±Infinity as `null`; `application/json` without a charset (bytes: Fastify adds none). */
 export function reponseJson(rep: FastifyReply, valeur: unknown): FastifyReply {
-  const texte = pyJsonDumps(valeur, { ensureAscii: false, separators: [",", ":"], allowNan: false });
-  return rep.header("content-type", "application/json").send(Buffer.from(texte, "utf-8"));
+  return rep
+    .header("content-type", "application/json")
+    .send(Buffer.from(stringifyExactInts(valeur), "utf-8"));
 }
 
-export interface ContexteSocle {
+interface ContexteSocle {
   readonly tc: ToolhostConfig;
   readonly natif?: ServiceNatif | null;
   readonly stdio: (famille: string) => CommandeStdio;
@@ -70,7 +71,7 @@ function vue(ctx: ContexteSocle): VueHote {
   };
 }
 
-/** Chemins de montage : `/mcp` toujours (monté sans condition en Python), `/sse` seulement s'il est servi. */
+/** Mount paths: `/mcp` always, `/sse` only if served. */
 function chemins(ctx: ContexteSocle): { mcp_path: string; sse_path: string } {
   return {
     mcp_path: HTTP_MOUNT_PATH,

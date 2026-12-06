@@ -11,7 +11,7 @@ import { sous } from "./session_util.ts";
 import { ignoreErrno, noteFailure, tolerated } from "./best-effort.ts";
 
 /** Largeur de la capture (`0` : aucune) et délai accordé pour la prendre. */
-export interface OptionsCapture {
+interface OptionsCapture {
   largeur?: number;
   delaiMs?: number;
 }

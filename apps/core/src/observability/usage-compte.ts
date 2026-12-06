@@ -11,7 +11,7 @@ import { tokenBreakdown } from "./usage-registre";
 
 const log = journal("usage");
 
-export const ALLOWED_DAYS = [1, 7, 30, 90] as const;
+const ALLOWED_DAYS = [1, 7, 30, 90] as const;
 
 /** `days` lu en texte puis ramené à la fenêtre autorisée la plus proche (égalité : la plus courte), 30 si illisible. */
 export function fenetreJours(brut: string): number {
@@ -28,7 +28,7 @@ function entier(v: unknown): number {
   return storedCount(v, "account usage figure");
 }
 
-/** Corps de `GET /api/usage/me` pour le compte `uid` sur `days` jours ; messages comptés par `user_id` (le nom seulement pour les lignes sans identifiant, écart au Python) ; chaque agrégat en échec garde ses zéros. */
+/** Body of `GET /api/usage/me` for account `uid` over `days` days; messages counted by `user_id` (name only for rows without an id); each failing aggregate keeps its zeros. */
 export async function usageDuCompte(
   x: Executeur,
   uid: number,

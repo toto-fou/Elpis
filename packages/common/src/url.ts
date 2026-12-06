@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/url.ts — `urllib.parse.urlsplit` / `urlunsplit` de CPython 3.13 (la classe URL de JS normalise, Python non). */
+/** packages/common/src/url.ts — `urlsplit` / `urlunsplit` URL splitting and joining (the JS URL class normalizes, this does not). */
 import { isIP } from "node:net";
 
 export interface UrlDecoupee {
@@ -98,7 +98,7 @@ function verifierNetloc(netloc: string): void {
     throw new RangeError(`netloc '${netloc}' contains invalid characters under NFKC normalization`);
 }
 
-/** `urlsplit(url)` ; lève `RangeError` là où Python lève `ValueError`. */
+/** `urlsplit(url)`; throws `RangeError` on an invalid URL. */
 export function urlsplit(entree: string): UrlDecoupee {
   let url = sansEspacesC0EnTete(entree).replace(/[\t\r\n]/g, "");
   let scheme = "";
@@ -164,7 +164,7 @@ export function hostname(u: UrlDecoupee): string | null {
   return nom.toLowerCase() + pourcent + zone;
 }
 
-/** Propriété `.port` : entier ou `null` ; lève comme Python pour un port non numérique ou hors 0–65535. */
+/** `.port` property: integer or `null`; throws for a non-numeric port or one outside 0–65535. */
 export function port(u: UrlDecoupee): number | null {
   const brut = infoHote(u.netloc)[1];
   if (brut === null) return null;
@@ -172,22 +172,6 @@ export function port(u: UrlDecoupee): number | null {
   const n = Number(brut);
   if (n > 65_535) throw new RangeError("Port out of range 0-65535");
   return n;
-}
-
-const TOUJOURS_SURS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-~";
-
-/** `urllib.parse.quote(texte, safe)` : octets UTF-8 hors des caractères sûrs écrits `%XX` ; une demi-paire isolée lève. */
-export function quotePy(texte: string, safe = "/"): string {
-  if (/\p{Surrogate}/u.test(texte.replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, ""))) {
-    throw new RangeError("'utf-8' codec can't encode character: surrogates not allowed");
-  }
-  const surs = new Set(TOUJOURS_SURS + [...safe].filter((c) => c.charCodeAt(0) < 128).join(""));
-  let sortie = "";
-  for (const octet of Buffer.from(texte, "utf-8")) {
-    const c = String.fromCharCode(octet);
-    sortie += octet < 128 && surs.has(c) ? c : "%" + octet.toString(16).toUpperCase().padStart(2, "0");
-  }
-  return sortie;
 }
 
 /** `urllib.parse.unquote`: each run of `%XX` read as UTF-8 (an invalid sequence becomes U+FFFD); other text and a malformed `%` kept. */
@@ -230,7 +214,7 @@ export function urlunparse(u: UrlParsee): string {
   return urlunsplit({ ...u, path: u.params ? `${u.path};${u.params}` : u.path });
 }
 
-/** `urljoin` de CPython 3.13. */
+/** `urljoin`: resolves a reference against a base URL. */
 export function urljoin(base: string, url: string): string {
   if (!base) return url;
   if (!url) return base;
@@ -269,7 +253,7 @@ export function quoteLatin1(url: string): string {
   let sortie = "";
   for (const c of url) {
     const code = c.codePointAt(0) ?? 0;
-    if (code > 0xff) throw new Error("'latin-1' codec can't encode character");
+    if (code > 0xff) throw new Error("character not encodable as Latin-1");
     sortie +=
       code < 0x80 && (ALPHANUM.test(c) || "_.-~".includes(c) || PONCTUATION.includes(c))
         ? c

@@ -19,7 +19,7 @@ const DUREE_MAX = 1095;
 const MOTIF_MIN = 5;
 const TEST_PAUSE_MS = 10_000;
 
-export interface TestEcrit {
+interface TestEcrit {
   nonce: string;
   ts: number;
 }
@@ -30,7 +30,7 @@ export function enMois(jours: number): string {
   return `≈ ${Math.round(jours / 30.4)} mois`;
 }
 
-export const dureeValide = (v: unknown): boolean =>
+const dureeValide = (v: unknown): boolean =>
   typeof v === "number" && Number.isInteger(v) && v >= DUREE_MIN && v <= DUREE_MAX;
 
 /** Pastille d'un certificat : inconnu, expiré, proche de l'expiration (moins de 30 jours) ou valide. */

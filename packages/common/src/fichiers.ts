@@ -1,38 +1,34 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/fichiers.ts — fichiers et erreurs d'E/S à la Python 3.13 : existence, texte UTF-8 strict, messages d'OSError et de shutil.rmtree, st_mtime. */
-import { statSync } from "node:fs";
-
+/** packages/common/src/fichiers.ts — strict UTF-8 decoding and the texts of file errors (`Permission denied: '/path'`, a tree that cannot be removed). */
 import { UnresolvablePathError } from "./paths";
 import { Utf8EncodeError } from "./utf8-strict";
-import { ErreurJsonPy, ErreurLecturePy } from "./json-lecture";
-import { ErreurPython } from "./python";
 
 const code = (e: unknown): string => String((e as { code?: unknown } | null)?.code ?? "");
 
-const RAISONS_OS: Readonly<Record<string, [number, string]>> = {
-  EACCES: [13, "Permission denied"],
-  EISDIR: [21, "Is a directory"],
-  ELOOP: [40, "Too many levels of symbolic links"],
-  EIO: [5, "Input/output error"],
-  ENAMETOOLONG: [36, "File name too long"],
-  EPERM: [1, "Operation not permitted"],
-  ENOENT: [2, "No such file or directory"],
-  ENOTDIR: [20, "Not a directory"],
-  EEXIST: [17, "File exists"],
-  ENOTEMPTY: [39, "Directory not empty"],
-  EBUSY: [16, "Device or resource busy"],
-  ENOSPC: [28, "No space left on device"],
-  EROFS: [30, "Read-only file system"],
+const RAISONS_OS: Readonly<Record<string, string>> = {
+  EACCES: "Permission denied",
+  EISDIR: "Is a directory",
+  ELOOP: "Too many levels of symbolic links",
+  EIO: "Input/output error",
+  ENAMETOOLONG: "File name too long",
+  EPERM: "Operation not permitted",
+  ENOENT: "No such file or directory",
+  ENOTDIR: "Not a directory",
+  EEXIST: "File exists",
+  ENOTEMPTY: "Directory not empty",
+  EBUSY: "Device or resource busy",
+  ENOSPC: "No space left on device",
+  EROFS: "Read-only file system",
 };
 
-/** `str(OSError)` de Python pour un fichier : « [Errno 13] Permission denied: '/chemin' ». */
+/** Error text for a file: « Permission denied: '/path' ». */
 export function messageErreurOs(e: unknown, chemin: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
-  const [numero, texte] = RAISONS_OS[code] ?? [Math.abs(Number((e as { errno?: unknown }).errno) || 0), code];
-  return `[Errno ${numero}] ${texte}: '${chemin}'`;
+  const texte = RAISONS_OS[code] ?? code;
+  return `${texte}: '${chemin}'`;
 }
 
-/** Longueur attendue d'une séquence UTF-8 et bornes de son deuxième octet, comme le décodeur strict de CPython. */
+/** Expected length of a UTF-8 sequence and bounds of its second byte, as a strict decoder. */
 function sequenceUtf8(premier: number): [number, number, number] | null {
   if (premier >= 0xc2 && premier <= 0xdf) return [2, 0x80, 0xbf];
   if (premier === 0xe0) return [3, 0xa0, 0xbf];
@@ -44,39 +40,31 @@ function sequenceUtf8(premier: number): [number, number, number] | null {
   return null;
 }
 
-/** `octets.decode("utf-8")` strict ; l'erreur porte le message de `UnicodeDecodeError`. */
-export function decoderUtf8Py(octets: Buffer): string {
-  try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(octets);
-  } catch {
-    for (let i = 0; i < octets.length; i++) {
-      const b = octets[i] ?? 0;
-      if (b < 0x80) continue;
-      const seq = sequenceUtf8(b);
-      const debut = `'utf-8' codec can't decode`;
-      if (!seq)
-        throw new Error(
-          `${debut} byte 0x${b.toString(16).padStart(2, "0")} in position ${i}: invalid start byte`,
-        );
-      let k = 1;
-      while (k < seq[0] && i + k < octets.length) {
-        const c = octets[i + k] ?? 0;
-        if (k === 1 ? c < seq[1] || c > seq[2] : c < 0x80 || c > 0xbf) break;
-        k++;
-      }
-      if (k === seq[0]) {
-        i += k - 1;
-        continue;
-      }
-      const fin = i + k >= octets.length ? "unexpected end of data" : "invalid continuation byte";
-      throw new Error(
-        k === 1
-          ? `${debut} byte 0x${b.toString(16).padStart(2, "0")} in position ${i}: ${fin}`
-          : `${debut} bytes in position ${i}-${i + k - 1}: ${fin}`,
-      );
+/** Why bytes are not strict UTF-8, in the words the logs and clients read (`invalid UTF-8: byte 0xff at position 0, invalid start byte`). */
+export function utf8DecodeMessage(octets: Buffer): string {
+  const debut = "invalid UTF-8";
+  for (let i = 0; i < octets.length; i++) {
+    const b = octets[i] ?? 0;
+    if (b < 0x80) continue;
+    const seq = sequenceUtf8(b);
+    if (!seq)
+      return `${debut}: byte 0x${b.toString(16).padStart(2, "0")} at position ${i}, invalid start byte`;
+    let k = 1;
+    while (k < seq[0] && i + k < octets.length) {
+      const c = octets[i + k] ?? 0;
+      if (k === 1 ? c < seq[1] || c > seq[2] : c < 0x80 || c > 0xbf) break;
+      k++;
     }
-    throw new Error("'utf-8' codec can't decode");
+    if (k === seq[0]) {
+      i += k - 1;
+      continue;
+    }
+    const fin = i + k >= octets.length ? "unexpected end of data" : "invalid continuation byte";
+    return k === 1
+      ? `${debut}: byte 0x${b.toString(16).padStart(2, "0")} at position ${i}, ${fin}`
+      : `${debut}: bytes at positions ${i}-${i + k - 1}, ${fin}`;
   }
+  return debut;
 }
 
 /** An UTF-8 decoding refusal (invalid byte or truncated sequence). */
@@ -87,42 +75,18 @@ export class ErreurDecodage extends Error {
   }
 }
 
-/** `octets.decode("utf-8")` strict, avec le message de CPython. */
+/** Strict UTF-8 decode of bytes, with the decoder's error message. */
 export function decoderUtf8(octets: Buffer): string {
   try {
-    return decoderUtf8Py(octets);
-  } catch (e) {
-    throw new ErreurDecodage((e as Error).message);
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(octets);
+  } catch {
+    throw new ErreurDecodage(utf8DecodeMessage(octets));
   }
 }
 
-/** `ValueError` de Python (JSON invalide, UTF-8 invalide, entier trop long) ; `RecursionError` n'en est pas une. */
+/** An unreadable value (bytes that are not UTF-8, a text UTF-8 cannot encode, a path that does not resolve), as opposed to a failure of the disk. */
 export function estErreurValeur(e: unknown): boolean {
-  return (
-    e instanceof ErreurJsonPy ||
-    e instanceof UnresolvablePathError ||
-    e instanceof ErreurDecodage ||
-    e instanceof Utf8EncodeError ||
-    (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
-    (e instanceof ErreurPython && e.type === "ValueError")
-  );
-}
-
-const ERRNO_IGNORES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
-
-/** `Path.stat()` de Python 3.13 vu par `is_file`/`is_dir` : `null` si absent, lien mort ou non encodable ; EACCES, EIO… lèvent. */
-function statPy(p: string): ReturnType<typeof statSync> | null {
-  if (!p.isWellFormed() || p.includes("\0")) return null;
-  try {
-    return statSync(p);
-  } catch (e) {
-    if (ERRNO_IGNORES.has(String((e as { code?: unknown }).code))) return null;
-    throw e;
-  }
-}
-
-export function estFichierPy(p: string): boolean {
-  return statPy(p)?.isFile() ?? false;
+  return e instanceof UnresolvablePathError || e instanceof ErreurDecodage || e instanceof Utf8EncodeError;
 }
 
 /** Text of a system error with the path it names (`messageErreurOs`), any other error as its message. */
@@ -133,13 +97,11 @@ function osErrorText(e: unknown, chemin: string): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Erreur de `shutil.rmtree(Path)` : la racine refusée porte son `PosixPath`, un lien n'a ni errno ni message. */
+/** Text of a failed tree removal: a refused symbolic link root is named as such. */
 export function messageRmtree(e: unknown, racine: string): string {
   const enCause = (e as { path?: unknown } | null)?.path;
   if (typeof enCause === "string" && enCause !== racine) return osErrorText(e, enCause);
-  const repr = `PosixPath('${racine}')`;
   if (code(e) === "ELOOP" && e instanceof Error && e.message === "Cannot call rmtree on a symbolic link")
-    return `[Errno None] None: ${repr}`;
-  const texte = osErrorText(e, racine);
-  return texte.endsWith(`'${racine}'`) ? `${texte.slice(0, -(racine.length + 2))}${repr}` : texte;
+    return `refusing to remove a symbolic link: '${racine}'`;
+  return osErrorText(e, racine);
 }

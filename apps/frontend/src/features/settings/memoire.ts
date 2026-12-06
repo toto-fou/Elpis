@@ -10,24 +10,24 @@ import { valeurOuNull } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
 import { journal } from "../../platform/journal";
 
-export type GenreMemoire = "user" | "memory";
+type GenreMemoire = "user" | "memory";
 const CLE: Record<GenreMemoire, "user_md" | "memory_md"> = { user: "user_md", memory: "memory_md" };
 
-export interface CtxMemoire {
+interface CtxMemoire {
   showToast?(message: string, type?: string): void;
   openConfirm?(titre: string, message: string, danger: boolean, libelle?: string): Promise<boolean>;
   openChatById?(id: string): unknown;
 }
 
 /** Ce que le module lit de la composition des réglages (`reglages.ts`) : le document des réglages, son instantané, la fermeture normale de la modale. */
-export interface DependancesMemoire {
+interface DependancesMemoire {
   readonly settings: Ref<Record<string, unknown>>;
   readonly snapshot: Ref<string>;
   readonly showSettingsModal: Ref<boolean>;
   closeSettings(): Promise<unknown> | unknown;
 }
 
-export interface OrigineAffichee {
+interface OrigineAffichee {
   date: string;
   label: string;
   chatId: string | null;

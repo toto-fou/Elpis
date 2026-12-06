@@ -53,7 +53,7 @@ function nombre(v: unknown): number | null {
 const estEntier = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 
 /** Pied d'un message des tours précédents renvoyé par le client : valeurs simples et bornées, jamais le raisonnement ni les outils. */
-export function metricsForPersist(met: unknown): Dict {
+function metricsForPersist(met: unknown): Dict {
   if (!estDict(met)) return {};
   const out: Dict = {};
   for (const [k, v] of Object.entries(met).slice(0, 40)) {
@@ -102,7 +102,7 @@ export function joindreALaReprise(msgs: Dict[], texte: string): boolean {
 }
 
 /** Signatures (id + nom + préfixe) des entrées agentiques d'une entrée de `tool_history` ; vide pour du texte. */
-export function toolEntrySigs(h: unknown): Set<string> {
+function toolEntrySigs(h: unknown): Set<string> {
   const sigs = new Set<string>();
   if (!estDict(h)) return sigs;
   const role = roleOf(h);
@@ -139,7 +139,7 @@ const FC_SHA = /^[0-9a-f]{64}$/u;
 const FC_MAX = 200;
 
 /** Entrée `files_changed` validée (elle revient du client). */
-export function fcClean(e: unknown): Dict | null {
+function fcClean(e: unknown): Dict | null {
   if (!estDict(e)) return null;
   const path = e["path"];
   if (typeof path !== "string" || !path || path.length > 1024) return null;
@@ -182,7 +182,7 @@ export function fcMerge(acc: Map<string, Dict>, files: unknown): void {
   }
 }
 
-export function fcList(msg: Dict): Dict[] {
+function fcList(msg: Dict): Dict[] {
   const fc = msg["files_changed"];
   if (!Array.isArray(fc)) return [];
   return fc
@@ -426,7 +426,7 @@ export function splitForContinue(msgs: Dict[]): [Dict, Dict[], Dict[]] {
   return [msgs[i]!, msgs.slice(0, i), msgs.slice(i + 1)];
 }
 
-export interface OptionsExpansion {
+interface OptionsExpansion {
   isContinue?: boolean;
   prunedKeys?: readonly unknown[];
   resumeNative?: boolean;

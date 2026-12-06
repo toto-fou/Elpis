@@ -72,14 +72,14 @@ const PROPRIETES_STYLE_SURES = new Set([
   "grid-template-columns",
 ]);
 
-export type Purify = typeof DOMPurify;
+type Purify = typeof DOMPurify;
 interface DonneeAttribut {
   attrName?: string;
   attrValue?: string;
 }
 
 /** Une URL qui déclencherait une requête vers un tiers (ou un protocole inconnu) au simple affichage. */
-export function estMediaDistant(valeur: unknown): boolean {
+function estMediaDistant(valeur: unknown): boolean {
   const s = (typeof valeur === "string" ? valeur : "").trim();
   if (!s) return false;
   if (/^data:image\//i.test(s) || /^blob:/i.test(s)) return false;
@@ -95,7 +95,7 @@ export function estMediaDistant(valeur: unknown): boolean {
 }
 
 /** Image distante remplacée par un lien http(s) (retirée sinon), autres médias distants et `url(...)` inline retirés (anti-exfiltration). */
-export function neutraliserMediasDistants(html: string): string {
+function neutraliserMediasDistants(html: string): string {
   if (!html || !MEDIAS.test(html)) return html;
   try {
     const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
@@ -147,7 +147,7 @@ export function neutraliserMediasDistants(html: string): string {
 }
 
 /** Ne garde du style en ligne que les déclarations de présentation sûres (liste blanche, sans `url(`, `expression` ni échappement). */
-export function filtrerStyle(valeur: string): string {
+function filtrerStyle(valeur: string): string {
   const sortie: string[] = [];
   let depth = 0;
   let debut = 0;
@@ -178,7 +178,7 @@ export function filtrerStyle(valeur: string): string {
 }
 
 /** Crochets de tous les passages DOMPurify : `style` hors SVG filtré par liste blanche (`position:fixed|sticky` ramené à `static` ailleurs), lien à `target` sans accès à `window.opener`. */
-export function installerCrochets(purify: Purify): void {
+function installerCrochets(purify: Purify): void {
   if (crochets.has(purify)) return;
   crochets.add(purify);
   purify.addHook("uponSanitizeAttribute", (noeud, brut) => {

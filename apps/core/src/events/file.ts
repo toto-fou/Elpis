@@ -10,7 +10,7 @@ export class FileAttente<T> {
   private tete = 0;
   private reveil: (() => void) | undefined;
 
-  /** Capacité infinie par défaut (`maxsize=0` de Python). */
+  /** Unbounded capacity by default (`maxsize=0`). */
   constructor(capacite = Number.POSITIVE_INFINITY) {
     this.capacite = capacite > 0 ? capacite : Number.POSITIVE_INFINITY;
   }

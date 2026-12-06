@@ -8,17 +8,15 @@ import {
   estDict,
   isErrno,
   parseJsonNonFinite,
-  pyJsonLoads,
   realpathLenient,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-export { estDict };
 export type { Dict };
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
-/** Erreur système (l'`OSError` de Python), par opposition à une erreur de programmation ou de décodage. */
+/** System error (an OS-level failure), as opposed to a programming or decoding error. */
 export function estErreurSysteme(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;
   return e instanceof Error && typeof code === "string" && !code.startsWith("ERR_");
@@ -84,11 +82,6 @@ export function resolvePath(p: string, defaut: string, racine: string): string {
 
 /** Strict UTF-8 of the config files: an invalid byte throws (`isDecodeError`), a BOM is kept. */
 export const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-/** `json.loads` en mode « natif » : objets de `JSON.parse`, NaN et ±Infinity admis. */
-export function parseJsonPy(texte: string): unknown {
-  return pyJsonLoads(texte, { mode: "natif" });
-}
 
 /** `{}` when the file is missing, unreadable, not JSON or not an object; a refused stat or a link loop throws. */
 export function readJsonFile(chemin: string): Dict {

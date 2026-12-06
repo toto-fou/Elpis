@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/office/worker.ts — worker Python des outils Office (`python -m elpis_office`) : un process partagé, appels multiplexés sur son stdin et son descripteur 3 (stdout et stderr : journal), rappels vers l'hôte pour les fichiers, graphiques et conversions. */
+/** apps/toolhost/src/mcp/office/worker.ts — Python worker of the Office tools (`python -m elpis_office`): one shared process, calls multiplexed on its stdin and descriptor 3 (stdout and stderr: log), callbacks to the host for files, charts and conversions. */
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import path from "node:path";
@@ -22,7 +22,7 @@ const DELAI_PRET_MS = 30_000;
 const DELAI_ARRET_MS = 3_000;
 
 /** Ce que l'hôte dit au worker d'un appel : session (garde anti-boucle) et conversions disponibles. */
-export interface ContexteOffice {
+interface ContexteOffice {
   readonly session: string | null;
   readonly convertir: boolean;
   readonly svg_png: boolean;
@@ -34,7 +34,7 @@ export interface ReponseRappel {
   readonly corps?: Uint8Array;
 }
 
-/** Refus d'un rappel, rendu au Python comme l'exception que le moteur sait présenter. */
+/** Refusal of a callback, returned to the worker as the exception the engine can present. */
 export class RefusRappel extends Error {
   override name = "RefusRappel";
   readonly genre: "introuvable" | "dossier" | "valeur" | "office" | "execution";
@@ -71,9 +71,9 @@ export class ErreurWorker extends Error {
 }
 
 /** Le worker parle sur son stdin (appels) et son descripteur 3 (`stdio[3]`, réponses) ; stdout et stderr ne portent que du journal. */
-export type LanceurWorker = () => ChildProcess;
+type LanceurWorker = () => ChildProcess;
 
-export function lancerWorkerPython(): ChildProcess {
+function lancerWorkerPython(): ChildProcess {
   const office = path.join(racineDepot(), "services/office");
   const parallele = process.env["ELPIS_OFFICE_PARALLELE"];
   return spawn(pythonInterpreter(), ["-X", "utf8", "-m", "elpis_office"], {
@@ -97,7 +97,7 @@ interface EnCours {
   readonly ko: (e: unknown) => void;
 }
 
-export interface OptionsCanal {
+interface OptionsCanal {
   readonly journal: Journal;
   readonly lanceur?: LanceurWorker;
   readonly delaiPretMs?: number;

@@ -14,7 +14,7 @@ import { aDialecteEtendu, profilDuType } from "../profils";
 export type CibleTransport = Pick<LlmTarget, "isDefault" | "baseUrl" | "apiKey" | "providerType" | "model">;
 
 /** Champs standard de l'API chat/completions : seuls gardés hors llama.cpp, vLLM et SGLang. */
-export const OPENAI_STD_FIELDS: ReadonlySet<string> = new Set([
+const OPENAI_STD_FIELDS: ReadonlySet<string> = new Set([
   "model",
   "messages",
   "stream",

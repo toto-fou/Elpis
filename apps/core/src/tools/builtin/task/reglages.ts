@@ -8,10 +8,10 @@ import { TYPE_AGENT_PERSONNALISE, TYPES_AGENTS_LIVRES, TYPES_AGENTS_REGLABLES } 
 
 import { LLAMA_THINKING_BUDGET_TOKENS } from "../../../llm/constantes";
 
-export type ParType = Readonly<Record<string, boolean>>;
+type ParType = Readonly<Record<string, boolean>>;
 /** Réflexion d'un sous-agent : coupée, activée, ou celle du tour de l'agent principal. */
 export type ModeReflexion = "off" | "on" | "inherit";
-export type ParMode = Readonly<Record<string, ModeReflexion>>;
+type ParMode = Readonly<Record<string, ModeReflexion>>;
 
 export const MODES_REFLEXION: readonly ModeReflexion[] = ["off", "on", "inherit"];
 

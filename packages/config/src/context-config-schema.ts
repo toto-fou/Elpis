@@ -122,7 +122,7 @@ const GATES = z.preprocess(
   tableRole(z.union([UNREADABLE_FORM, table(z.union([TEXT_FORM, UNREADABLE_FORM]), { commentKeys: true })])),
 );
 
-export const contextConfigSchema = z.object({
+const contextConfigSchema = z.object({
   budgets: section({
     tokens_per_char: decimal(1 / CHARS_PER_TOKEN),
     warn_system_total: int(0),

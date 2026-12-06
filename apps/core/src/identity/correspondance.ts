@@ -65,7 +65,7 @@ export function droitsActifs(f: Fournisseur): boolean {
 }
 
 /** Valeurs externes dont l'appartenance se lit, sans doublon. */
-export function groupesALire(f: Fournisseur): string[] {
+function groupesALire(f: Fournisseur): string[] {
   const vus = new Set<string>();
   if (rolesActifs(f)) {
     const g = groupesDeRoles(f);
@@ -106,7 +106,7 @@ export function decider(f: Fournisseur, groupes: readonly string[] | null): Deci
 }
 
 /** Ce qu'un compte obtiendrait, tel que l'essai le montre. */
-export type ApercuDroits = NonNullable<ResultatEssaiBlanc["rights"]>;
+type ApercuDroits = NonNullable<ResultatEssaiBlanc["rights"]>;
 
 /** Aperçu des droits d'une lecture : lecture seule de la base, jamais d'écriture ; `retraitDe` : compte dont cette connexion ne peut que baisser le rôle et retirer des groupes (première connexion après la preuve du titulaire). */
 export async function apercuDroits(

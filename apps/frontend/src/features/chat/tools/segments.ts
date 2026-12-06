@@ -8,13 +8,13 @@ import { journal } from "../../../platform/journal";
 
 type Objet = Record<string, unknown>;
 
-export interface ChampsShell {
+interface ChampsShell {
   shellRc: number | null;
   shellMs: number;
   shellOut?: string;
 }
 
-export interface EtapeReconstruite extends EtapeOutil {
+interface EtapeReconstruite extends EtapeOutil {
   args: Objet | null;
   result: string | null;
   status: string;
@@ -26,12 +26,12 @@ export interface EtapeReconstruite extends EtapeOutil {
   ragLabel: string;
 }
 
-export interface SegmentsReconstruits {
+interface SegmentsReconstruits {
   segTexts: string[];
   toolSteps: EtapeReconstruite[];
 }
 
-export interface OptionsSegments {
+interface OptionsSegments {
   prevHistory?: unknown;
   finalContent?: unknown;
   delta?: boolean;

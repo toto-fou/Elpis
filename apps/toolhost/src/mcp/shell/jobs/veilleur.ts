@@ -9,7 +9,7 @@ import type { CompteSigne } from "../../../rappel";
 import { estErreurAnnulation } from "@elpis/common";
 
 /** Appels de l'agent du bac dont se sert la veille (`AgentClient`). */
-export interface AgentVeille {
+interface AgentVeille {
   jobsWatch(
     sinceSeq: number,
     o?: { waitS?: number; arret?: AbortSignal },
@@ -17,7 +17,7 @@ export interface AgentVeille {
 }
 
 /** Relais vers le core (`ClientRappel.evenementsJobs`) : acquittement, ou `null` si le lot n'est pas acquitté (`statut` : code HTTP reçu, 0 sans réponse). */
-export interface RelaisJobs {
+interface RelaisJobs {
   evenementsJobs(
     compte: CompteSigne,
     events: readonly Dict[],
@@ -26,7 +26,7 @@ export interface RelaisJobs {
   ): Promise<Dict | null>;
 }
 
-export interface JournalVeille {
+interface JournalVeille {
   info(message: string): void;
   warn(message: string): void;
 }
@@ -62,7 +62,7 @@ interface Veille {
   ajouts: number;
 }
 
-export interface DependancesVeilleur {
+interface DependancesVeilleur {
   /** Agent du bac du compte, sans démarrer le conteneur. */
   readonly agent: (compte: CompteSigne) => Promise<AgentVeille>;
   readonly relais: RelaisJobs;
@@ -72,7 +72,7 @@ export interface DependancesVeilleur {
 }
 
 /** Événement `lost` synthétisé par l'hôte (conteneur arrêté, job inconnu de l'agent) : `seq` 0, `synthetic`. */
-export function evenementPerdu(jobId: string, maintenant = Date.now() / 1000): Dict {
+function evenementPerdu(jobId: string, maintenant = Date.now() / 1000): Dict {
   return {
     seq: 0,
     synthetic: true,

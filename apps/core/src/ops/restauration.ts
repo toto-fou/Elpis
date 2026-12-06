@@ -72,7 +72,7 @@ class RestoreRefusedError extends Error {
 }
 
 /** Destination of member `rel` once links are resolved, an absolute name taken as written: refused unless strictly under `base`. */
-export function destSous(base: string, rel: string): string {
+function destSous(base: string, rel: string): string {
   const racine = realpathLenient(base);
   const dest = realpathLenient(rel.startsWith("/") ? rel : `${racine}/${rel}`);
   const dessous = racine === "/" ? dest !== "/" : dest.startsWith(`${racine}/`);
@@ -81,7 +81,7 @@ export function destSous(base: string, rel: string): string {
 }
 
 /** `_restore_db_from` : `integrity_check` de la copie puis API de sauvegarde de SQLite vers la base vivante (verrous de SQLite respectés, WAL gardé). */
-export async function restaurerBase(source: string, dbPath: string): Promise<void> {
+async function restaurerBase(source: string, dbPath: string): Promise<void> {
   const src = new Database(source);
   try {
     const verdict = src.prepare("PRAGMA integrity_check").raw().get() as unknown[] | undefined;
@@ -139,7 +139,7 @@ const PREFIXES: Readonly<Record<Portee, readonly string[]>> = {
   mcp: ["mcp_custom_servers/"],
 };
 
-export interface ResultatRestauration {
+interface ResultatRestauration {
   restored: string[];
   errors: string[];
   dbReplaced: boolean;

@@ -23,7 +23,7 @@ export const RESUME_TRUNC_MARKER = "[…earlier reasoning truncated…]\n";
 export const RESUME_HEADROOM_TOKENS = 2048;
 export const MAX_RESUME_CONTENT_CHARS = 200_000;
 
-export type Decision = [boolean, string];
+type Decision = [boolean, string];
 
 /** Raisonnement rejoué borné : au-delà de la limite, le suffixe seul, précédé du marqueur. */
 export function clipResumeThinking(thinking: string | null | undefined): string {
@@ -57,7 +57,7 @@ export function buildContentResumeTail(content: string): [Dict[], Dict] {
   return [[{ role: "assistant", content }], { continue_final_message: true, add_generation_prompt: false }];
 }
 
-export interface EtatReprise {
+interface EtatReprise {
   finish: string | null | undefined;
   content: string | null | undefined;
   hadToolCalls?: boolean;

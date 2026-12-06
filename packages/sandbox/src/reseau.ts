@@ -12,7 +12,7 @@ export const RESEAU_BACS = "elpis-sandbox";
 /** Interface du pont sur l'hôte ; le préfixe `br-` la range parmi les ponts de conteneurs que le relais du navigateur exclut. */
 export const PONT_BACS = "br-elpis-sb";
 /** Option du pont lue à l'inspection : `false` attendu. */
-export const OPTION_ICC = "com.docker.network.bridge.enable_icc";
+const OPTION_ICC = "com.docker.network.bridge.enable_icc";
 /** Gabarit d'inspection du réseau : pilote, IPv6, coupure entre conteneurs, nom du pont. */
 export const FORMAT_RESEAU = `{{.Driver}}|{{.EnableIPv6}}|{{index .Options "${OPTION_ICC}"}}|{{index .Options "com.docker.network.bridge.name"}}`;
 /** Seule inspection acceptée : un pont, sans IPv6, sans trafic entre conteneurs, à son nom. */

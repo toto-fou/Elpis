@@ -36,7 +36,7 @@ export type Famille = FamilleHttp<ModeApp, Acces>;
 export type Gardes = GardesHttp<Acces>;
 
 /** Route de la console : jamais dans main, sauf le canal interne de process à process. */
-export function estRouteAdministration(chemin: string): boolean {
+function estRouteAdministration(chemin: string): boolean {
   const admin = chemin === "/api/admin" || chemin.startsWith("/api/admin/");
   return admin && !chemin.startsWith("/api/admin/internal/");
 }

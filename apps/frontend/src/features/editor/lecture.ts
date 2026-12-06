@@ -3,9 +3,9 @@
 import { journal } from "../../platform/journal";
 import { SNIFF_BYTES, looksBinary } from "../../utils/office-model.ts";
 
-export type FinDeLigne = "lf" | "crlf" | "cr" | "mixed" | null;
+type FinDeLigne = "lf" | "crlf" | "cr" | "mixed" | null;
 
-export interface TexteDecode {
+interface TexteDecode {
   text: string;
   bom: boolean;
   lossy: boolean;
@@ -37,7 +37,7 @@ export function vidageHex(octets: Uint8Array, max?: number): LigneHex[] {
 }
 
 /** Concatène des morceaux de flux en `n` octets au plus. */
-export function concatener(morceaux: readonly Uint8Array[], n: number): Uint8Array {
+function concatener(morceaux: readonly Uint8Array[], n: number): Uint8Array {
   const out = new Uint8Array(n);
   let o = 0;
   for (const p of morceaux) {

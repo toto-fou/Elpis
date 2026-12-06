@@ -12,7 +12,7 @@ import type { Ref } from "vue";
 import type { ClientHttp } from "../../platform/http/client";
 import { valeurOuNull } from "../../platform/http/resultat";
 
-export interface CtxHotesOutilsAdmin {
+interface CtxHotesOutilsAdmin {
   showToast?(message: string, type?: string): void;
   openConfirm?(titre: string, message: string, danger: boolean, libelle?: string): Promise<boolean>;
 }

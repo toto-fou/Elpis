@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/editor/langages.ts — langage Monaco d'un fichier (nom spécial, puis extension) et tokeniseur Monarch de Robot Framework (porté de `editor/_languages.js`). */
 import type { Monaco } from "./monaco";
 
-export interface LangageFichier {
+interface LangageFichier {
   lang: string;
   icon: string;
   color: string;
@@ -10,7 +10,7 @@ export interface LangageFichier {
 
 const l = (lang: string, icon: string, color: string): LangageFichier => ({ lang, icon, color });
 
-export const LANG_MAP: Readonly<Record<string, LangageFichier>> = {
+const LANG_MAP: Readonly<Record<string, LangageFichier>> = {
   js: l("javascript", "ph-file-js", "text-yellow-400"),
   mjs: l("javascript", "ph-file-js", "text-yellow-400"),
   cjs: l("javascript", "ph-file-js", "text-yellow-400"),
@@ -76,7 +76,7 @@ export const LANG_MAP: Readonly<Record<string, LangageFichier>> = {
 };
 
 /** Noms de fichiers sans extension significative. */
-export const FILENAME_LANG_MAP: Readonly<Record<string, string>> = {
+const FILENAME_LANG_MAP: Readonly<Record<string, string>> = {
   dockerfile: "dockerfile",
   makefile: "makefile",
   gemfile: "ruby",

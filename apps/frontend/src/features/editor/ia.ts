@@ -32,20 +32,20 @@ export interface RefsIa {
   editorFilePath: Ref<string>;
 }
 
-export interface CtxIa {
+interface CtxIa {
   showToast(message: string, type?: string): void;
   fetchAuth: FetchAuth;
   readonly availableModels?: Ref<string[]> | null | undefined;
   readonly activeModelIds?: Ref<string[]> | null | undefined;
 }
 
-export interface RappelsIa {
+interface RappelsIa {
   closeEditorCtxMenu(): void;
   _getLang(chemin: string): string;
   proposeEdit(p: PropositionIa): boolean;
 }
 
-export interface StyleCommentaire {
+interface StyleCommentaire {
   line: string | null;
   block: [string, string] | null;
 }

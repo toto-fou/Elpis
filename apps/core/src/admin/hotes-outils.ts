@@ -123,14 +123,14 @@ function hoteDe(hostId: string): SandboxHost | null {
   return hostFromSpec(hostId, lireHotes().hotes.get(hostId) ?? {});
 }
 
-/** Hôte qui sert un compte sans affectation (`_local_export` du Python, sans bac à sable local en TS) : celui du placement, sinon le premier déclaré. */
+/** Host serving an account with no assignment (no local sandbox here): the placement one, else the first declared. */
 function hoteParDefaut(): string {
   const { hotes, placement } = lireHotes();
   const id = placement.host ?? "";
   return id && hotes.has(id) ? id : (hotes.keys().next().value ?? "");
 }
 
-/** `export_work` : archive tar.gz du `/work` du compte sur cet hôte (relais, 600 s) ; erreur HTTP au format de httpx. */
+/** `export_work`: tar.gz archive of the account's `/work` on this host (relay, 600 s); HTTP error in the common format. */
 async function exporterTravail(uid: number, hostId: string): Promise<Buffer> {
   const hote = hoteDe(hostId);
   if (hote === null) throw new Error(`hôte inconnu : ${hostId}`);
@@ -146,7 +146,7 @@ async function exporterTravail(uid: number, hostId: string): Promise<Buffer> {
   }
 }
 
-/** `import_work` : dépôt multipart de l'archive (`archive`, work.tar.gz) écrit comme httpx, délai de 600 s ; rend `files` de la réponse. */
+/** `import_work`: multipart upload of the archive (`archive`, work.tar.gz), 600 s timeout; returns the response's `files`. */
 async function importerTravail(uid: number, hostId: string, archive: Buffer): Promise<number> {
   const hote = hoteDe(hostId);
   if (hote === null) throw new Error(`hôte inconnu : ${hostId}`);

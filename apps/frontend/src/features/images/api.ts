@@ -35,7 +35,7 @@ export interface PageGalerie {
   keep: number;
 }
 
-export type ResultatSuppression = "ok" | "absente" | "echec";
+type ResultatSuppression = "ok" | "absente" | "echec";
 
 export interface ApiImages {
   statut(): Promise<StatutMoteurImages | null>;

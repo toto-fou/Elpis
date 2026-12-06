@@ -34,7 +34,7 @@ import {
 export const MAX_ROWS_DEFAUT = 10000;
 export const MAX_CELLS_DEFAUT = 60000;
 
-/** `max(1, int(os.environ.get(nom, défaut) or défaut))` ; une valeur illisible donne le défaut (Python ne démarrerait pas). */
+/** `max(1, int(env[name] or default))`; an unreadable value yields the default. */
 function entierEnv(nom: string, defaut: number): number {
   const brut = (process.env[nom] ?? "").trim();
   return Math.max(1, brut === "" ? defaut : (integerFromText(brut) ?? defaut));

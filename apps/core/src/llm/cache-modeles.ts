@@ -81,7 +81,7 @@ export async function refreshModelsEverywhere(): Promise<void> {
   }
 }
 
-export const INTERVALLE_SONDE_S = 10;
+const INTERVALLE_SONDE_S = 10;
 let sonde: AbortController | null = null;
 
 /** Démarre (une fois) la sonde de fond : un rafraîchissement toutes les 10 s jusqu'à `arreterSondeModeles`. */

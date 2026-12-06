@@ -33,7 +33,7 @@ export interface EtapeAuto {
   [cle: string]: unknown;
 }
 
-export interface ParamAuto {
+interface ParamAuto {
   name: string;
   value?: unknown;
 }
@@ -59,8 +59,8 @@ export interface LignePlan {
 }
 
 export const DEFAULT_TIMEOUT_MS = 30000;
-export const KINDS = ["action", "wait", "check", "if", "else", "end", "loop", "focus", "note", "var", "code"];
-export const TIMEOUT_VAR = "TIMEOUT";
+const KINDS = ["action", "wait", "check", "if", "else", "end", "loop", "focus", "note", "var", "code"];
+const TIMEOUT_VAR = "TIMEOUT";
 export const FOOTER = "raise SystemExit(s.finish())";
 
 const TIMEOUT_RX = /^(TIMEOUT[ \t]*=[ \t]*)(\d+(?:\.\d+)?)([ \t]*(?:#.*)?)$/m;
@@ -130,7 +130,7 @@ export function makeStep(kind: string, fields?: Partial<EtapeAuto> | null): Etap
   return st;
 }
 
-export function condLabel(entree?: Condition | null): string {
+function condLabel(entree?: Condition | null): string {
   const cond = entree || {};
   const who = (cond.anchor && (cond.anchor.label || cond.anchor.auto_id)) || cond.query || "?";
   switch (cond.type) {
@@ -192,7 +192,7 @@ export function stepLabel(step?: EtapeAuto | null): string {
   }
 }
 
-export function pyStr(s: unknown): string {
+function pyStr(s: unknown): string {
   const v = String(s == null ? "" : s);
   return (
     '"' +
@@ -295,7 +295,7 @@ export function timeoutDeclared(code: unknown): boolean {
 }
 
 /** Le code sans chaînes (vidées en « "" ») ni commentaires, pour chercher un nom sans se faire piéger. */
-export function pyCodeOnly(code: unknown): string {
+function pyCodeOnly(code: unknown): string {
   const s = String(code || "");
   const n = s.length;
   let out = "";
@@ -816,7 +816,7 @@ const blank = (l: string | null | undefined): boolean => {
 };
 
 /** Dernière ligne du bloc ouvert en `i` (corps plus indenté, vides et commentaires ignorés). */
-export function blockEnd(lines: readonly string[], i: number): number {
+function blockEnd(lines: readonly string[], i: number): number {
   const base = indentOf(lines[i]);
   let end = i;
   for (let j = i + 1; j < lines.length; j++) {

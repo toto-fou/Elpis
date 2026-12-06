@@ -129,12 +129,12 @@ export const ENVELOPPE_EXEC =
   'kill -KILL "-$p" $(m) 2>/dev/null; fi; exit "$rc"';
 
 /** Tue les processus marqués `ELPIS_EXEC_ID=$1` (une retentative après 1 s si l'exec n'a pas encore démarré) : TERM, 5 s de grâce, puis KILL ; `timeout` relaie TERM à son groupe. */
-export const SCRIPT_TUER_EXEC =
+const SCRIPT_TUER_EXEC =
   'u="$1"; m() { grep -lsxzF "ELPIS_EXEC_ID=$u" /proc/[0-9]*/environ | sed "s,^/proc/,,;s,/.*,,"; }; ' +
   'k=$(m); [ -n "$k" ] || { sleep 1; k=$(m); }; [ -n "$k" ] || exit 0; kill -TERM $k 2>/dev/null; n=0; ' +
   'while [ "$n" -lt 5 ] && [ -n "$(m)" ]; do sleep 1; n=$((n + 1)); done; kill -KILL $(m) 2>/dev/null; exit 0';
 
-/** Délais et attentes du Python, réglables par les tests. */
+/** Delays and waits, adjustable by tests. */
 export const reglagesBac = {
   /** Recréation reportée faute d'image : délai avant de réessayer (s). */
   configRetryS: 60,
@@ -291,7 +291,7 @@ export function viderDossierAgent(dossier: string, uidExec: number | null): void
 }
 
 /** Mode du dossier de l'agent : sticky, à cet hôte, au compte des bacs (« autres »), fermé au groupe (main et la console en sont). */
-export const MODE_DOSSIER_AGENT = 0o1707;
+const MODE_DOSSIER_AGENT = 0o1707;
 
 /** `<P>/.elpis-agent` (créé s'il manque, ouvert sans suivre de lien) en 01707 : rechmodé seulement s'il ne l'est pas et qu'il est à ce compte ; sinon détail au journal, refus sobre. */
 export function dossierAgentPret(dossier: string): void {

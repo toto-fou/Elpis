@@ -2,15 +2,15 @@
 /** apps/core/src/voice/texte.ts — réponse markdown ramenée à un texte prononçable (code et tableaux annoncés, liens, émojis, symboles), coupée à une fin de phrase. */
 import { safeSlice } from "@elpis/common";
 
-export const ANNONCE_CODE = "Bloc de code.";
-export const ANNONCE_TABLEAU = "Tableau.";
+const ANNONCE_CODE = "Bloc de code.";
+const ANNONCE_TABLEAU = "Tableau.";
 
 /** Le double du plafond de `tts.max_chars` : les motifs ci-dessous ne voient jamais plus. */
 const ENTREE_MAX = 8000;
 
 type Remplacement = string | ((m: string, g1: string | undefined) => string);
 
-/** `\w` of Python: letters, digits and `_` of any script (JavaScript's own is ASCII only). */
+/** Unicode `\w`: letters, digits and `_` of any script (JavaScript's own is ASCII only). */
 const W = String.raw`\p{L}\p{N}_`;
 
 /** Unicode pattern, applied to the whole text like `re.sub`. */

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/cors.ts — CORS optionnel (`app.cors_origins`) : le CORSMiddleware de Starlette 1.0 réglé comme server/app.py (crédits, toutes méthodes, tous en-têtes). */
+/** packages/http/src/cors.ts — optional CORS (`app.cors_origins`): credentials, all methods, all headers. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import { PREPARATIONS_FLUX } from "./entetes";
@@ -7,7 +7,7 @@ import type { PreparationFlux } from "./entetes";
 import { erreursInattendues } from "./gestion-erreurs";
 import type { Journal } from "./journal";
 
-/** `ALL_METHODS` de Starlette (`allow_methods=["*"]`). */
+/** All HTTP methods allowed. */
 const METHODES = ["DELETE", "GET", "HEAD", "OPTIONS", "PATCH", "POST", "PUT"];
 
 /** `MutableHeaders.add_vary_header` : ajouté au premier Vary, qui remplace tous les autres, sans dédoublonner. */
@@ -17,7 +17,7 @@ function ajouterVary(reponse: FastifyReply, valeur: string): void {
   void reponse.header("vary", premier === undefined ? valeur : `${String(premier)}, ${valeur}`);
 }
 
-/** `Headers.get` de Starlette : première occurrence de l'en-tête (Node joint les doublons). */
+/** First occurrence of the header (Node joins duplicates). */
 function entete(requete: FastifyRequest, nom: string): string | undefined {
   const bruts = requete.raw.rawHeaders;
   for (let i = 0; i + 1 < bruts.length; i += 2) if (bruts[i]?.toLowerCase() === nom) return bruts[i + 1];
@@ -52,12 +52,12 @@ function preflight(
     .send(echecs.length > 0 ? `Disallowed CORS ${echecs.join(", ")}` : "OK");
 }
 
-/** Route hors CORS : relais, hors du middleware en Python. */
+/** Route outside CORS: relay, outside the middleware. */
 function horsCors(requete: FastifyRequest): boolean {
   return (requete.routeOptions.config as { horsCors?: boolean } | undefined)?.horsCors === true;
 }
 
-/** Liste vide : pas de CORS (le journal le dit). Sinon, pose les réponses et rend l'entrée du middleware, à poser après les extensions (maintenance, CSRF, session restent au-dessus comme en Python). */
+/** Empty list: no CORS (the log says so). Otherwise sets the responses and returns the middleware entry, to mount after the extensions (maintenance, CSRF, session stay above). */
 export function installerCors(
   app: FastifyInstance,
   origines: readonly string[],

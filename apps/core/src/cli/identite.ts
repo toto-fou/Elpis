@@ -27,7 +27,7 @@ import type { RetenirAudit } from "./journal-cli";
 const USAGE =
   "usage : ./elpis auth status | ./elpis auth doctor | ./elpis auth off | ./elpis auth reactivate <compte>\n";
 
-export interface OptionsAuth {
+interface OptionsAuth {
   env?: NodeJS.ProcessEnv;
   /** Base à ouvrir (défaut : celle de la configuration, ouverte au premier usage). */
   ouvrir?: () => Base;

@@ -41,7 +41,7 @@ export interface Job {
   readonly detail: Dict;
 }
 
-export type GenreJob = "shell" | "agent";
+type GenreJob = "shell" | "agent";
 
 /** Événement non livré joint à son job (ce que le réveilleur et la livraison lisent). */
 export interface EvenementEnAttente {
@@ -95,7 +95,7 @@ function listeJson(v: unknown): string[] {
 
 const num = (v: unknown): number | null => (v === null || v === undefined ? null : nombre(v));
 
-export function jobDeLigne(r: Dict): Job {
+function jobDeLigne(r: Dict): Job {
   return {
     id: String(r["id"]),
     userId: Number(r["user_id"]),
@@ -142,7 +142,7 @@ async function nouvelId(tx: Executeur): Promise<string> {
   throw new Error("identifiant de job introuvable");
 }
 
-export interface DemandeAgent {
+interface DemandeAgent {
   readonly uid: number;
   readonly chatId: string;
   readonly callId: string;
@@ -373,7 +373,7 @@ export async function echouerLancementsPerdus(base: Base, avant: number, mainten
   });
 }
 
-export interface Insertion {
+interface Insertion {
   readonly job: Job;
   readonly change: boolean;
   readonly charge: ChargeEvenement;
@@ -592,7 +592,7 @@ export async function conversationsEnAttente(x: Executeur): Promise<{ uid: numbe
 }
 
 /** Jobs d'une conversation supprimée : hors de toute liste, gardés jusqu'à leur purge sur l'hôte (réessayée par le balayage). */
-export const DETACHE = "chat_deleted";
+const DETACHE = "chat_deleted";
 
 /** Détache les jobs de conversations supprimées (événements effacés, état terminal, purge due) ; les rend tels qu'avant le détachement. */
 export async function detacherJobsDesChats(

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/sandbox/src/cycle.ts — verrou de cycle de vie par compte (`_lifecycle_lock`) : file du process, puis `<SANDBOX_DIR>/.lifecycle_locks/u<uid>.lock` partagé avec les services Python. */
+/** packages/sandbox/src/cycle.ts — per-account lifecycle lock (`_lifecycle_lock`): process queue, then `<SANDBOX_DIR>/.lifecycle_locks/u<uid>.lock` shared with the Python services. */
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
@@ -12,7 +12,7 @@ export const reglagesCycle = { delaiMs: 120_000, peremptionMs: 120_000 };
 
 const filesParCompte = new Map<number, Promise<unknown>>();
 
-/** OSError de Python : erreur système de Node (`errno` et `syscall`), pas une erreur de programmation `ERR_*`. */
+/** System error from Node (`errno` and `syscall`), not a programming `ERR_*` error. */
 function estErreurSysteme(e: unknown): boolean {
   const err = e as { errno?: unknown; syscall?: unknown } | null;
   return typeof err?.errno === "number" && typeof err.syscall === "string";

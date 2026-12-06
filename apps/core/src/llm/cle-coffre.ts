@@ -37,7 +37,7 @@ export const SELECT_CONNECTEUR =
 export const ACTEUR_SYSTEME: Acteur = { userId: null, username: null };
 
 /** Motif d'une clé inutilisable, pour l'interface et les tests de connexion. */
-export const MOTIFS_CLE: Readonly<Record<ErreurCleConnecteur, string>> = {
+const MOTIFS_CLE: Readonly<Record<ErreurCleConnecteur, string>> = {
   vault_unavailable: "Clé du coffre indisponible sur ce serveur (./elpis doctor).",
   undecryptable: "Clé illisible avec la clé actuelle du coffre : ressaisissez-la (ou ./elpis vault rekey).",
   missing: "Clé absente du coffre (supprimée de Secrets) : ressaisissez-la.",
@@ -90,7 +90,7 @@ export function lireCle(row: Dict): { cle: string; erreur: ErreurCleConnecteur |
 }
 
 /** Ce que l'écriture de la clé lit du connecteur. */
-export type LienCle = ConnectorLink;
+type LienCle = ConnectorLink;
 
 /** Lien d'un connecteur avec sa clé, sous la condition d'accès de l'appelant ; `null` s'il est introuvable. */
 export async function lireLien(

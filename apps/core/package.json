@@ -6,7 +6,8 @@
   "license": "MIT",
   "description": "Elpis core: main and admin servers (Fastify)",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./test": "./test/index.ts"
   },
   "scripts": {
     "build": "tsx scripts/construire.ts",
@@ -44,6 +45,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@elpis/toolhost": "*",
+    "@elpis/web": "*",
     "find-my-way": "9.10.0"
   }
 }

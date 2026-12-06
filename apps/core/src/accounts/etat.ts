@@ -23,7 +23,7 @@ export interface DependancesEtat {
   readonly journal: Journal;
 }
 
-export interface BilanSuspension {
+interface BilanSuspension {
   /** L'état a changé (le compte n'était pas déjà suspendu). */
   readonly change: boolean;
   /** Main a reçu l'événement (sinon seule la relecture de l'état par les exécutions en cours coupe). */
@@ -36,7 +36,7 @@ export interface BilanSuspension {
   readonly remplace: string | null;
 }
 
-export interface OptionsCoupure {
+interface OptionsCoupure {
   /** Faux : jetons d'API et accès OAuth gardés (déjà refusés tant que le compte est suspendu) ; vrai par défaut. */
   readonly revoquerAcces?: boolean;
 }
@@ -45,7 +45,7 @@ const ORIGINE_FOURNISSEUR = /^(provider|stale):/u;
 const NOTHING_REVOKED: AccessCut = { revoked: true, tokens: 0, oauth: 0 };
 
 /** Pose la suspension (voir `poserSuspension`) ; `remplace` rend l'origine posée par un fournisseur qu'une suspension d'administrateur a prise à sa place. */
-export async function poserSuspensionDetaillee(
+async function poserSuspensionDetaillee(
   x: Executeur,
   uid: number,
   par: string,

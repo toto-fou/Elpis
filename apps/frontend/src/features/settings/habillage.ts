@@ -21,7 +21,7 @@ export interface Habillage {
 }
 
 /** Forme gardée dans le navigateur : id du skin, palette, mode, base sombre, feuilles servies. */
-export interface MemoireHabillage {
+interface MemoireHabillage {
   id: string;
   p: string;
   m: ModeTheme;

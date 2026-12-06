@@ -12,10 +12,10 @@ import type { Famille } from "./app";
 import type { Journal } from "./journal";
 import { warnUnlessAbsent } from "./redacted-cause";
 
-export const CHEMIN_TRAME = "/api/desktop/frame/:token";
+const CHEMIN_TRAME = "/api/desktop/frame/:token";
 const SANS_CACHE = { "cache-control": "no-store, no-cache, must-revalidate", pragma: "no-cache" } as const;
 
-export interface ContexteTrames {
+interface ContexteTrames {
   readonly journal: Journal;
   /** `DESKTOP_FRAME_STRICT_OWNER` (défaut : la config) ; strict, un propriétaire inconnu vaut 404. */
   readonly strict?: () => boolean;

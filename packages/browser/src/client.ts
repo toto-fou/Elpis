@@ -16,7 +16,7 @@ import type { ServiceNavigateur } from "./mode";
 import { getPwSessionOwner, pwVerbOf } from "./session";
 import { warnNameOnly } from "./trace";
 
-/** Couples méthode/chemin appelés par les outils `pw_*` (extraits du source Python par le générateur de vecteurs). */
+/** Method/path pairs called by the `pw_*` tools (extracted from the service source by the vector generator). */
 export const POINTS_D_ENTREE: readonly (readonly [string, string])[] = [
   ["GET", "/frames"],
   ["GET", "/health"],
@@ -91,7 +91,7 @@ export function codeNavigateur(msg: string): string {
   return slug || "browser_error";
 }
 
-/** `_err` : code stable (`codeNavigateur`, écart voulu au slug Python pour les messages porteurs de données), message sans ANSI, correctif. */
+/** `_err`: stable code (`codeNavigateur`, deliberately distinct from the slug for data-carrying messages), ANSI-free message, fix hint. */
 export function errPw(
   msg: string,
   hint: string | null = "",
@@ -109,7 +109,7 @@ const CODES_SERVICE: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** Code d'une erreur du service qui n'en porte pas : code propre gardé, motif connu, `browser_error`, `service_error` sans message. */
-export function codeDuService(msg: string | null): string {
+function codeDuService(msg: string | null): string {
   if (msg === null) return "service_error";
   if (/^[a-z][a-z0-9_]{0,39}$/u.test(msg)) return msg;
   for (const [motif, code] of CODES_SERVICE) if (motif.test(msg)) return code;
@@ -165,7 +165,7 @@ export function clipResult(obj: unknown, strCap = 2000): unknown {
   return rogne;
 }
 
-/** `_avec_proprietaire`, mais IMPOSÉ : `owner` écrase toujours celui d'un appelant (écart : Python gardait la valeur déjà présente). */
+/** `_avec_proprietaire`, but ENFORCED: `owner` always overrides the one of a caller. */
 export function avecProprietaire(
   owner: string,
   corps: unknown,
@@ -342,7 +342,7 @@ export class ClientNavigateur {
     }
   }
 
-  /** `_req` : résultat JSON rogné, ou enveloppe d'erreur (410, code stable du service à tout statut — écart : Python ne le lisait qu'en 404 —, autre statut, service absent, délai). */
+  /** `_req`: trimmed JSON result, or error envelope (410, the service's stable code at any status, other status, missing service, timeout). */
   async req(methode: string, endpoint: string, o: OptionsRequete = {}): Promise<unknown> {
     const t = o.timeout ?? this.delaiS;
     const r = await this.envoyer(methode, endpoint, o);

@@ -12,7 +12,7 @@ const log = journal("notif");
 export const LIVE_BODY_MAX = 280;
 
 /** Publication sur le bus d'événements du process (`publish_event`) ; message `{type: "notification", data}`. */
-export type PublierNotification = (message: Record<string, unknown>) => void | Promise<void>;
+type PublierNotification = (message: Record<string, unknown>) => void | Promise<void>;
 
 let publication: PublierNotification | null = null;
 
@@ -21,7 +21,7 @@ export function installerPublicationNotifications(publier: PublierNotification |
   publication = publier;
 }
 
-export interface OptionsNotification {
+interface OptionsNotification {
   readonly body?: string;
   readonly refType?: string;
   readonly refId?: number | string | null;

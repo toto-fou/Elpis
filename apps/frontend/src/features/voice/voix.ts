@@ -13,19 +13,19 @@ import type { EtatMicro, MicroVocal, OptionsMicro } from "./micro.ts";
 import { creeSegmenteur } from "./segmenteur.ts";
 import type { Segmenteur } from "./segmenteur.ts";
 
-export interface MessageVocal {
+interface MessageVocal {
   role?: string;
   content?: unknown;
 }
 
-export interface ReglagesVocaux {
+interface ReglagesVocaux {
   voice_input_enabled?: boolean;
   voice_reply_enabled?: boolean;
   voice_reply_tools_enabled?: boolean;
   [cle: string]: unknown;
 }
 
-export interface FonctionnalitesVocales {
+interface FonctionnalitesVocales {
   voice_stt?: boolean;
   voice_tts?: boolean;
   [cle: string]: unknown;

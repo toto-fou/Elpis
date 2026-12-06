@@ -26,7 +26,7 @@ export const PROVIDER_TYPES = [
   "generic",
 ] as const;
 
-export interface Preset {
+interface Preset {
   readonly wire: string;
   readonly base_url: string;
   readonly label: string;
@@ -49,7 +49,7 @@ const local = (label: string): Preset => ({
   user_base_locked: false,
 });
 
-/** Dans l'ordre du Python (le message d'erreur de `provider_type` les liste). */
+/** In declaration order (the `provider_type` error message lists them). */
 export const PROVIDER_PRESETS: Readonly<Record<string, Preset>> = Object.freeze({
   anthropic: nuage("anthropic", "https://api.anthropic.com", "Anthropic (Claude)"),
   openai: nuage("openai", "https://api.openai.com/v1", "OpenAI (GPT)"),
@@ -159,7 +159,7 @@ export async function getMeta(base: Executeur, connectorId: number): Promise<Dic
   return r ? vuePublique(r) : null;
 }
 
-export interface ChampsConnecteur {
+interface ChampsConnecteur {
   scope: string;
   provider_type: string;
   wire: string;

@@ -18,14 +18,14 @@
 //   • goto lève MAIS on a CHANGÉ de page   → 200 success + nav_warning
 //     (succès partiel ; ex. IP:port chargée sans domcontentloaded)
 //   • goto lève ET on n'a pas bougé        → 502 nav_error, message clair
-//     (plus de 500 opaque ; le tool Python relaie un hint actionnable)
+//     (no more opaque 500; the tool relays an actionable hint)
 //
 // Note cruciale : un goto REFUSÉ laisse page.url() sur la page PRÉCÉDENTE, ou
 // Chromium engage sa page d'erreur (chrome-error://chromewebdata/) : ni l'un ni
 // l'autre n'est un succès. Le 502 dit ce que montre vraiment l'onglet.
 
 /** Corps de la réponse d'une navigation ; `http_status` et `auth_hint` sont ajoutés par l'appelant. */
-export interface CorpsNavigation {
+interface CorpsNavigation {
   status: "success" | "nav_error";
   url?: string | null;
   nav_warning?: string;
@@ -37,13 +37,13 @@ export interface CorpsNavigation {
 }
 
 /** Issue d'une navigation : statut HTTP de la réponse du service et son corps. */
-export interface IssueNavigation {
+interface IssueNavigation {
   httpStatus: 200 | 502;
   body: CorpsNavigation;
 }
 
 /** Détails TLS d'une réponse (`Response.securityDetails()` de Playwright). */
-export interface DetailsTls {
+interface DetailsTls {
   issuer?: string | null;
   subjectName?: string | null;
   validFrom?: number | null;

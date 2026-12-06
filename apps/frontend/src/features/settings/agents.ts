@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/settings/agents.ts — page Agents : rangées d'agents (modèles livrés surchargeables, agents personnalisés) avec leurs capacités, éditeur en place, lecture seule (défaut et imposition de l'administrateur), réflexion (choix du compte, sinon défaut de l'administrateur), formulaire, validations miroir du serveur. */
 import {
-  capacitesAgent,
   DEFAUTS_REGLAGES_AGENTS,
   schemaReponseModelesAgents,
   TYPES_AGENTS_REGLABLES,
 } from "@elpis/contracts";
 import type {
-  CleCapaciteAgent,
-  EtatCapaciteAgent,
   LectureSeuleAgents,
   ModeReflexionAgent,
   ReflexionAgents,
@@ -29,7 +26,7 @@ export const CUSTOM_ITERS_MAX = 200;
 const CUSTOM_PROMPT_MAX = 16000;
 const CATEGORIES_PAR_DEFAUT = ["fs", "shell", "git"];
 
-export interface ModeleAgent {
+interface ModeleAgent {
   name: string;
   summary: string;
   prompt: string;
@@ -38,16 +35,10 @@ export interface ModeleAgent {
 }
 
 /** D'où vient la lecture seule affichée : imposée par l'administrateur, case du compte, ou défaut de l'administrateur. */
-export type SourceLectureSeule = "imposee" | "compte" | "defaut";
+type SourceLectureSeule = "imposee" | "compte" | "defaut";
 
 /** D'où vient la réflexion affichée : choix du compte, ou défaut de l'administrateur. */
-export type SourceReflexion = "compte" | "defaut";
-
-export const LIBELLES_REFLEXION: Readonly<Record<ModeReflexionAgent, string>> = {
-  off: "désactivée",
-  on: "activée",
-  inherit: "héritée",
-};
+type SourceReflexion = "compte" | "defaut";
 
 /** Choix de la réflexion dans l'éditeur, dans l'ordre d'affichage. */
 export const CHOIX_REFLEXION: readonly { valeur: ModeReflexionAgent; libelle: string; aide: string }[] = [
@@ -64,29 +55,6 @@ export const CHOIX_REFLEXION: readonly { valeur: ModeReflexionAgent; libelle: st
   { valeur: "off", libelle: "Désactivée", aide: "Répond plus vite, sans réfléchir" },
 ];
 
-const LIBELLES_CAPACITES: Readonly<Record<CleCapaciteAgent, string>> = {
-  lire: "Lire",
-  modifier: "Modifier",
-  terminal: "Terminal",
-  git: "Git",
-  web: "Web",
-};
-const SOURCES_LECTURE_SEULE: Readonly<Record<SourceLectureSeule, string>> = {
-  imposee: "imposé par l'administrateur",
-  compte: "votre réglage",
-  defaut: "défaut de l'administrateur",
-};
-
-export interface PuceAgent {
-  cle: string;
-  libelle: string;
-  /** `oui` : accordée ; `lecture_seule` : capacités retirées par la lecture seule (une puce) ; `accent` : réflexion activée. */
-  etat: EtatCapaciteAgent | "accent";
-  titre: string;
-  /** Texte pour les lecteurs d'écran. */
-  lecteur: string;
-}
-
 /** Socle d'un agent personnel sans catégorie : `default_on` des catégories offertes, sinon fs/shell/git (comme le serveur). */
 export function socleAgentPersonnel(
   categories: readonly { name: string; default_on?: boolean }[] | undefined,
@@ -100,54 +68,6 @@ export function categoriesEffectives(row: RangeeAgent, socle: readonly string[])
   return row.tool_categories.length || row.mcp_server_ids.length || row.template
     ? row.tool_categories
     : [...socle];
-}
-
-/** Puces d'une rangée : les capacités accordées seulement, une puce « Lecture seule » pour celles qu'elle retire, la réflexion si elle est activée, les serveurs MCP ; vide si les catégories d'un modèle sont inconnues. */
-export function pucesAgent(row: RangeeAgent, socle: readonly string[]): PuceAgent[] {
-  const type = typeReglable(row.name, row.template);
-  if (row.template && !row.tool_categories.length) return [];
-  const categories = categoriesEffectives(row, socle);
-  const capacites = capacitesAgent({ type, categories, lectureSeule: row.read_only });
-  const puces: PuceAgent[] = capacites
-    .filter((c) => c.etat === "oui")
-    .map((c) => {
-      const libelle = LIBELLES_CAPACITES[c.cle];
-      return {
-        cle: c.cle,
-        libelle,
-        etat: "oui",
-        titre: `${libelle} : accordé`,
-        lecteur: `${libelle}, accordé`,
-      };
-    });
-  const retirees = capacites.filter((c) => c.etat === "lecture_seule").map((c) => LIBELLES_CAPACITES[c.cle]);
-  const accord = retirees.length > 1 ? "retirés" : "retiré";
-  if (retirees.length)
-    puces.push({
-      cle: "lecture_seule",
-      libelle: "Lecture seule",
-      etat: "lecture_seule",
-      titre: `Lecture seule (${SOURCES_LECTURE_SEULE[row.read_only_source]}) : ${retirees.join(", ")} ${accord}`,
-      lecteur: `Lecture seule, ${retirees.join(", ")} ${accord}`,
-    });
-  if (row.thinking === "on")
-    puces.push({
-      cle: "reflexion",
-      libelle: "Réflexion",
-      etat: "accent",
-      titre: `Réflexion activée (${row.thinking_source === "compte" ? "votre réglage" : "défaut de l'administrateur"})`,
-      lecteur: "Réflexion activée",
-    });
-  const n = row.mcp_server_ids.length;
-  if (n)
-    puces.push({
-      cle: "mcp",
-      libelle: `+ ${n} serveur${n > 1 ? "s" : ""} MCP`,
-      etat: "oui",
-      titre: "Serveurs MCP externes de l'agent",
-      lecteur: `${n} serveur${n > 1 ? "s" : ""} MCP`,
-    });
-  return puces;
 }
 
 export interface RangeeAgent {

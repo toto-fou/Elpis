@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/pydantic.ts — schémas au comportement de Pydantic 2.13 (mode lax, `validate_python(from_attributes=True)`) : sorties et erreurs. */
-import { clesOrdonnees, noterOrdreDesCles, objetNu, texteUtf8 } from "@elpis/common";
+/** packages/http/src/legacy/pydantic.ts — schemas that behave as Pydantic 2.13 does (lax mode, `validate_python(from_attributes=True)`): outputs and errors. */
+import { clesOrdonnees, noterOrdreDesCles, objetNu, texteUtf8 } from "@elpis/common/legacy";
 
-import { ErreurValidation, HttpError } from "./erreurs";
-import type { Emplacement } from "./erreurs";
+import { ErreurValidation, HttpError } from "../erreurs";
+import type { Emplacement } from "../erreurs";
 
 type Loc = (string | number)[];
 

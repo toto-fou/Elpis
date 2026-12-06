@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/historique.ts — historique des fichiers modifiés pendant une session (shared_infra/sandbox/file_history.py) : mêmes fichiers, même verrou et mêmes entrées que les services Python. */
+/** apps/toolhost/src/files/historique.ts — history of files modified during a session: same files, same lock and same entries as the Python services that share it. */
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -239,7 +239,7 @@ export async function sessions(uid: number): Promise<string[]> {
 }
 
 /** `_dir_size` : `os.walk` sans suivre les liens de dossiers, tailles des fichiers (liens suivis), erreurs ignorées. */
-export async function tailleDossier(p: string): Promise<number> {
+async function tailleDossier(p: string): Promise<number> {
   let total = 0;
   let entrees: Dirent[];
   try {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bureau/src/image.ts — captures de l'agent bureau : base64 comme Python, taille, signature perceptuelle (dHash 64 bits de Pillow) et recadrage pour l'OCR, calculés dans le thread des images. */
-import { ErreurPython, intPy } from "@elpis/common";
+import { ErreurPython, intPy } from "@elpis/common/legacy";
 import { urlsafeB64Decode } from "@elpis/security";
 import { nativeSize } from "./detection";
 import { imagesBureau, PortNonInstalle } from "./ports";

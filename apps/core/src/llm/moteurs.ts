@@ -14,7 +14,7 @@ import type { ProfilMoteur } from "./profils";
 export const BUILTIN_KEY = "builtin";
 const CONN_PREFIX = "conn:";
 
-export interface ChampsMoteur {
+interface ChampsMoteur {
   key: string;
   baseRoot: string;
   providerType?: string;
@@ -122,7 +122,7 @@ export function racineIntegre(): string {
 }
 
 /** En-tête Bearer du serveur intégré (`llama.api_key` ou `LLAMA_API_KEY`) ; jamais journalisé. */
-export function entetesIntegre(): [string, string][] {
+function entetesIntegre(): [string, string][] {
   const cle = (config.LLAMA_API_KEY || "").trim();
   return cle ? [["Authorization", `Bearer ${cle}`]] : [];
 }

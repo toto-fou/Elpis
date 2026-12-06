@@ -12,7 +12,7 @@ const GROUPE_MS = 5;
 const DT_MIN_MS = 4;
 const DT_MAX_MS = 100;
 
-export interface EtatVersement {
+interface EtatVersement {
   /** Date de la dernière arrivée intégrée aux moyennes (null : aucune). */
   dernier: number | null;
   /** Moyenne glissante de l'intervalle entre deux arrivées, plafonnée. */

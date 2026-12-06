@@ -3,9 +3,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { trimEndChars, trimWhiteSpace } from "@elpis/common";
+import { estDict, trimEndChars, trimWhiteSpace } from "@elpis/common";
 
-import { estDict } from "./brut";
 import type { Dict } from "./brut";
 import { config } from "./instance";
 import { configView } from "./vivant";

@@ -45,7 +45,7 @@ import { hostFromSpec } from "../relay/hotes";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminIntegrations {
+interface DependancesAdminIntegrations {
   readonly journal: Journal;
 }
 
@@ -173,7 +173,7 @@ async function vueManifeste(): Promise<Dict> {
   return { ok: true, manifest: vue };
 }
 
-/** `GET …/export` : bloc `mcpServers` prêt à coller ; le jeton de service seulement sur `with_token=1` ; `omis` = entrées sans ce transport, en SSE d'après le `/manifest` de l'hôte (écarts : absents en Python). */
+/** `GET …/export`: ready-to-paste `mcpServers` block; the service token only with `with_token=1`; `omis` = entries without this transport, as SSE from the host `/manifest`. */
 async function exporterManifeste(req: FastifyRequest): Promise<Dict> {
   const q = parseParams(req, {
     query: {

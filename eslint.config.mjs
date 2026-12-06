@@ -296,35 +296,71 @@ ERREURS.push({
 });
 const regleErreurs = builtinRules.get("no-restricted-syntax");
 
-/** Python-emulation helpers (own rule id: the baseline in eslint-suppressions.json counts what is left and only shrinks). */
-const CALES_SANS_SUFFIXE = [
-  "getOu lire texteOu texteNet poserCle iterExige exigerDict ErreurCle",
-  "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul",
-  "corpsJsonValeurs valeursFormulaire erreurValidation",
-  "compilerRe chercherRe ErreurRe RegexNonGeree",
-  "clesOrdonnees noterOrdreDesCles objetNu",
-].flatMap((ligne) => ligne.split(" "));
-const REGLE_CALES = {
-  "elpis/no-python-shim": [
+/** The one place that lists the files allowed to import a Python-shaped helper (`legacy/`, a sub-path of @elpis/bureau): the frozen zones, the legacy folders themselves, their tests and the tests that use one as a reference. */
+const ZONES_LEGACY = [
+  // The RAG, removed at the end of this series of pull requests, keeps its imports until then.
+  "apps/core/src/rag/**",
+  "packages/rag/**",
+  "packages/*/src/legacy/**",
+  "packages/*/test/legacy/**",
+  "apps/*/test/legacy/**",
+  "packages/bureau/**",
+  "apps/core/src/familles/bureau.ts",
+  "apps/toolhost/src/mcp/desktop.ts",
+  "apps/core/src/tools/mcp/routes-oauth.ts",
+  "packages/auth/src/oauth.ts",
+  "packages/mcp-tools/src/arguments.ts",
+  "apps/core/test/bureau/**",
+  "apps/core/test/{faux-lan,oauth}.ts",
+  "apps/core/test/oauth.test.ts",
+  "packages/auth/test/oauth.test.ts",
+  "packages/mcp-tools/test/{aides,arguments.test,familles-test,hote-goldens,ressources-arguments.test,serveur.test}.ts",
+  "apps/toolhost/test/fs-regex.test.ts",
+];
+/** The MCP tool server and its entry: they reach the frozen validator, and no other Python-shaped helper. */
+const VALIDATOR_USERS = ["packages/mcp-tools/src/{index,serveur}.ts"];
+const MESSAGE_LEGACY =
+  "Python-shaped helper (`legacy/`, `@elpis/bureau/…`): kept for the frozen zones and their tests only (AGENTS.md › TypeScript › No Python emulation). Write the native form, or a Zod schema where unknown input enters.";
+/** Python-shaped paths of the Node workspaces: a `legacy` folder, a sub-path of @elpis/bureau (its entry stays open). */
+const LEGACY_PATHS = ["(^|/)legacy(/.*)?$", "^@elpis/bureau/"];
+/** The same in the frontend, by package only: its own `platform/http/legacy` is not one. */
+const LEGACY_PACKAGES = ["^@elpis/(common|http)/legacy(/.*)?$", "^@elpis/bureau/"];
+/** The exports of the frozen validator (packages/mcp-tools/src/arguments.ts), which @elpis/mcp-tools re-exports. */
+const VALIDATOR_NAMES = [
+  "VERSION_PYDANTIC",
+  "Signature",
+  "ResultatArguments",
+  "validerArguments",
+  "tronquerEntree",
+  "texteValidationError",
+];
+const MESSAGE_VALIDATOR = "Pydantic-shaped tool-argument validation, kept for the MCP tool server only.";
+const legacyPatterns = (paths) => paths.map((regex) => ({ regex, message: MESSAGE_LEGACY }));
+/** `no-restricted-imports` does not see dynamic `import()`: the same paths as selectors, a rule of their own. */
+const legacyImportExpressions = (paths) =>
+  paths.map((regex) => ({
+    selector: `ImportExpression[source.value=/${regex.replaceAll("/", "\\/")}/]`,
+    message: MESSAGE_LEGACY,
+  }));
+const REGLE_LEGACY = {
+  "elpis/legacy-path": [
     "error",
     {
+      paths: [{ name: "@elpis/mcp-tools", importNames: VALIDATOR_NAMES, message: MESSAGE_VALIDATOR }],
       patterns: [
-        {
-          regex: "^(@elpis/|\\.{1,2}/)",
-          importNamePattern: `Py(?![a-z])|Python|Pydantic|^py([A-Z]|$)|^(${CALES_SANS_SUFFIXE.join("|")})$`,
-          message:
-            "Python-emulation helper: no new use. Write the native form, or a Zod schema where unknown input enters (AGENTS.md › TypeScript › No Python emulation).",
-        },
+        ...legacyPatterns(LEGACY_PATHS),
+        { regex: "(^|/)arguments$", importNames: VALIDATOR_NAMES, message: MESSAGE_VALIDATOR },
       ],
     },
   ],
+  "elpis/legacy-dynamic-import": ["error", ...legacyImportExpressions(LEGACY_PATHS)],
 };
 const PLUGIN_ELPIS = {
   rules: {
     "reglages-vifs": regleReglagesVifs,
     "no-silent-failure": regleErreurs,
-    "no-python-shim": builtinRules.get("no-restricted-imports"),
-    "frozen-http-layer": builtinRules.get("no-restricted-imports"),
+    "legacy-path": builtinRules.get("no-restricted-imports"),
+    "legacy-dynamic-import": builtinRules.get("no-restricted-syntax"),
   },
 };
 const REGLES_ERREURS = {
@@ -373,7 +409,7 @@ export default defineConfig(
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
       ...REGLES_ERREURS,
-      ...REGLE_CALES,
+      ...REGLE_LEGACY,
     },
   },
   {
@@ -474,7 +510,8 @@ export default defineConfig(
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
       ...REGLES_ERREURS,
-      ...REGLE_CALES,
+      "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PACKAGES) }],
+      "elpis/legacy-dynamic-import": ["error", ...legacyImportExpressions(LEGACY_PACKAGES)],
       "vue/html-self-closing": "off",
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",
@@ -482,56 +519,9 @@ export default defineConfig(
       "vue/html-closing-bracket-newline": "off",
     },
   },
-  // The helpers' own definitions are not uses.
-  { files: ["packages/common/src/**"], rules: { "elpis/no-python-shim": "off" } },
-  // The Python-shaped HTTP layer (step 4.8) lives on only for the frozen zones; a new use anywhere else is refused (DETTE.md, row "Old HTTP layer exports").
   {
-    files: ["apps/*/src/**/*.ts", "packages/*/src/**/*.ts"],
-    ignores: [
-      WEB_FILES,
-      "apps/core/src/familles/bureau.ts",
-      "apps/toolhost/src/mcp/desktop.ts",
-      "apps/core/src/rag/**",
-      "apps/core/src/tools/mcp/routes-oauth.ts",
-      "packages/http/src/**",
-      "packages/mcp-tools/src/serveur.ts",
-      // The frozen argument validator itself and the package entry that re-exports it.
-      "packages/mcp-tools/src/arguments.ts",
-      "packages/mcp-tools/src/index.ts",
-    ],
-    rules: {
-      "elpis/frozen-http-layer": [
-        "error",
-        {
-          paths: [
-            {
-              name: "@elpis/http",
-              importNames: [
-                "py",
-                "SchemaPy",
-                "valider",
-                "validerPy",
-                "erreurValidation",
-                "horsBornes",
-                "entrees",
-                "corpsJson",
-                "corpsJsonValeurs",
-                "lireCorps",
-                "reponseJsonPy",
-              ],
-              message:
-                "Python-shaped HTTP layer, kept for the frozen zones only (bureau, desktop, rag, OAuth): use parseBody, parseParams and a plain reply.",
-            },
-          ],
-          patterns: [
-            {
-              regex: "(^|/)arguments$",
-              importNames: ["validerArguments", "tronquerEntree", "texteValidationError", "VERSION_PYDANTIC"],
-              message: "Pydantic-shaped tool-argument validation, kept for the MCP tool server only.",
-            },
-          ],
-        },
-      ],
-    },
+    files: VALIDATOR_USERS,
+    rules: { "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PATHS) }] },
   },
+  { files: ZONES_LEGACY, rules: { "elpis/legacy-path": "off", "elpis/legacy-dynamic-import": "off" } },
 );

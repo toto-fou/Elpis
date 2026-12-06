@@ -23,7 +23,7 @@ type Preparation = z.infer<typeof schemaReponsePreparerApercu>;
 type PagesApercu = NonNullable<Preparation["pages"]>;
 type GrilleApercu = NonNullable<Preparation["grid"]>;
 
-export interface DocOffice {
+interface DocOffice {
   status: "loading" | "ready" | "error";
   kind: string | null | undefined;
   view: string | null | undefined;
@@ -38,7 +38,7 @@ export interface DocOffice {
   reloadSeq: number;
 }
 
-export interface DonneesHex {
+interface DonneesHex {
   bytes: Uint8Array;
   path: string;
   size: number;
@@ -52,7 +52,7 @@ interface Onglet {
   path: string;
 }
 
-export interface RefsVisionneuses {
+interface RefsVisionneuses {
   openTabs: Ref<Onglet[]>;
   activeTabPath: Ref<string | null>;
   settings: Ref<{ enable_editor?: boolean; auto_open_editor_on_write?: boolean; [cle: string]: unknown }>;
@@ -61,12 +61,12 @@ export interface RefsVisionneuses {
   readonly monacoRef: { instance: EditeurLectureSeule | null };
 }
 
-export interface CtxVisionneuses {
+interface CtxVisionneuses {
   fetchAuth: FetchAuth;
   showToast(message: string, type?: string): void;
 }
 
-export interface RappelsVisionneuses {
+interface RappelsVisionneuses {
   url(endpoint: string): string;
   fermerOnglet(chemin: string, ev: null, force: boolean): unknown;
   ouvrirFichier(chemin: string, force: boolean): Promise<unknown>;

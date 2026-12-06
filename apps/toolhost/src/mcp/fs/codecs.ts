@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/fs/codecs.ts — codecs Python de read_file et write_file : noms et alias (`codecs.lookup`), décodage strict (position de l'octet fautif) ou avec remplacement, encodage strict (position du caractère). */
+/** apps/toolhost/src/mcp/fs/codecs.ts — codecs of read_file and write_file: names and aliases, strict decoding (position of the faulty byte) or with replacement, strict encoding (position of the character). */
 
 /** A codec failure: `decode` or `encode` (with `start`, the faulty position) or `lookup` (unknown or non-text codec). */
 export class ErreurCodec extends Error {
@@ -14,7 +14,7 @@ export class ErreurCodec extends Error {
   }
 }
 
-// Octets 0x80 à 0xFF des codecs à un octet (CPython 3.13, encodings/<codec>.py) ; ￿ : octet non défini.
+// Bytes 0x80 to 0xFF of the single-byte codecs; ￿ : undefined byte.
 const HAUTS: Readonly<Record<string, string>> = {
   cp1252:
     "\u20ac\uffff\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\uffff\u017d\uffff\uffff\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\uffff\u017e\u0178\u00a0\u00a1\u00a2\u00a3\u00a4\u00a5\u00a6\u00a7\u00a8\u00a9\u00aa\u00ab\u00ac\u00ad\u00ae\u00af\u00b0\u00b1\u00b2\u00b3\u00b4\u00b5\u00b6\u00b7\u00b8\u00b9\u00ba\u00bb\u00bc\u00bd\u00be\u00bf\u00c0\u00c1\u00c2\u00c3\u00c4\u00c5\u00c6\u00c7\u00c8\u00c9\u00ca\u00cb\u00cc\u00cd\u00ce\u00cf\u00d0\u00d1\u00d2\u00d3\u00d4\u00d5\u00d6\u00d7\u00d8\u00d9\u00da\u00db\u00dc\u00dd\u00de\u00df\u00e0\u00e1\u00e2\u00e3\u00e4\u00e5\u00e6\u00e7\u00e8\u00e9\u00ea\u00eb\u00ec\u00ed\u00ee\u00ef\u00f0\u00f1\u00f2\u00f3\u00f4\u00f5\u00f6\u00f7\u00f8\u00f9\u00fa\u00fb\u00fc\u00fd\u00fe\u00ff",
@@ -90,7 +90,7 @@ function codecName(nom: string, sens: "decode" | "encode" = "decode"): string {
 
 const REMPLACEMENT = "�";
 
-/** Première erreur UTF-8 (début de la sous-partie maximale invalide) et son étendue, comme le décodeur de CPython. */
+/** First UTF-8 error (start of the maximal invalid subpart) and its extent. */
 function erreurUtf8(b: Uint8Array, i: number): number {
   const c = b[i] as number;
   const suite = (k: number, lo = 0x80, hi = 0xbf): boolean => {
@@ -120,7 +120,7 @@ function longueurUtf8(c: number): number {
 }
 
 /** Position du premier octet invalide en UTF-8, `null` si tout est valide. */
-export function positionErreurUtf8(b: Uint8Array): number | null {
+function positionErreurUtf8(b: Uint8Array): number | null {
   for (let i = 0; i < b.length;) {
     const e = erreurUtf8(b, i);
     if (e) return i;
@@ -279,7 +279,7 @@ function inverse(module: string): Map<number, number> {
 
 const NOM_ERREUR: Readonly<Record<string, string>> = { utf_8: "utf-8", utf_8_sig: "utf-8", utf_16: "utf-16", utf_16_le: "utf-16-le", utf_16_be: "utf-16-be", utf_32: "utf-32", utf_32_le: "utf-32-le", utf_32_be: "utf-32-be", ascii: "ascii", latin_1: "latin-1" }; // prettier-ignore
 
-/** `str(UnicodeEncodeError)` : codec, caractère ou étendue (suite de caractères refusés), raison, comme CPython 3.13. */
+/** Encode error text: codec, character or extent (run of refused characters), reason. */
 function erreurEncodage(module: string, points: readonly string[], debut: number): ErreurCodec {
   const code = (k: number): number => (points[k] as string).codePointAt(0) as number;
   const surrogat = (k: number): boolean => code(k) >= 0xd800 && code(k) <= 0xdfff;

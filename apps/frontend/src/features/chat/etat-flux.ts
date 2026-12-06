@@ -5,7 +5,7 @@ import type { EvenementDe, EvenementFlux, StreamEventType } from "@elpis/contrac
 import { sourcesRag } from "./affichage";
 import type { Decode } from "./evenements";
 
-export type TypeIgnore =
+type TypeIgnore =
   | "tool_history_partial"
   | "llm_user_suffix"
   | "prune_state"
@@ -41,20 +41,20 @@ export interface Outil {
   readonly codeRetour: number | null;
 }
 
-export interface SousAgent {
+interface SousAgent {
   readonly agent: string;
   readonly statut: string;
   readonly etapes: number;
   readonly texte: string;
 }
 
-export interface ChargementModele {
+interface ChargementModele {
   readonly modele: string;
   readonly pct: number | null;
   readonly etape: string;
 }
 
-export interface FileAttente {
+interface FileAttente {
   readonly kind: "waiting" | "loading" | "ready";
   readonly modele: string;
   readonly position: number;
@@ -62,12 +62,12 @@ export interface FileAttente {
   readonly estMs: number | null;
 }
 
-export interface Avis {
+interface Avis {
   readonly niveau: "info" | "warning" | "notice";
   readonly texte: string;
 }
 
-export type Perte = "journal" | "worker" | "session";
+type Perte = "journal" | "worker" | "session";
 
 export interface EtatRendu {
   readonly generation: number;

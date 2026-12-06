@@ -36,9 +36,3 @@ export class VoiceTimeout extends VoiceError {
 export class VoiceRefus extends VoiceError {
   override name = "VoiceRefus";
 }
-
-/** Créneaux vers le moteur tous pris, attente expirée. */
-export class VoiceOccupe extends VoiceError {
-  override name = "VoiceOccupe";
-  override readonly statut: number = 503;
-}

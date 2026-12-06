@@ -14,12 +14,12 @@ import { journal } from "../../platform/journal";
 type ApercuPrompt = typeof schemaReponseApercuPrompt._output;
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
-export interface GroupePrompts {
+interface GroupePrompts {
   id: string;
   label: string;
   icon: string;
 }
-export interface MetaPrompt {
+interface MetaPrompt {
   group: string;
   label: string;
   icon: string;

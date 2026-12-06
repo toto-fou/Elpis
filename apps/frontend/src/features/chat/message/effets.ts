@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 import type { DetailEffet, LigneEffet } from "./types.ts";
 import { journal } from "../../../platform/journal";
 
-export interface EtapeEffet {
+interface EtapeEffet {
   _kind?: string;
   name?: string;
   status?: string;
@@ -15,7 +15,7 @@ export interface EtapeEffet {
   result?: unknown;
 }
 
-export interface LigneMemoire extends LigneEffet {
+interface LigneMemoire extends LigneEffet {
   action: string;
   store: string;
   title: string;
@@ -91,7 +91,7 @@ function resultat(step: EtapeEffet): Record<string, unknown> | null {
 }
 
 /** Ligne d'une écriture en mémoire ; la clé suit l'opération du journal, sinon la position dans le chat. */
-export function ligneMemoire(step: EtapeEffet, idx: number, portee: string): LigneMemoire {
+function ligneMemoire(step: EtapeEffet, idx: number, portee: string): LigneMemoire {
   const args = step.args || {};
   const action = String(args.action || "").toLowerCase();
   const store = String(args.store || "memory").toLowerCase();
@@ -132,17 +132,17 @@ export function ligneMemoire(step: EtapeEffet, idx: number, portee: string): Lig
   };
 }
 
-export interface RefsEffets {
+interface RefsEffets {
   currentChatId?: Ref<string | null>;
 }
 
-export interface CtxEffets {
+interface CtxEffets {
   fetchAuth?: (url: string, options?: Record<string, unknown>, soft?: boolean) => Promise<Response | null>;
   onMemoryChanged?: () => void;
   openSettingsTab?: (onglet: string) => unknown;
 }
 
-export interface CartesMemoire {
+interface CartesMemoire {
   effectLinesFor(
     msg: { toolSteps?: readonly EtapeEffet[] | null } | null,
     msgIdx?: number | null,

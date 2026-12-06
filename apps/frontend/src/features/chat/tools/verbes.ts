@@ -33,7 +33,7 @@ const VERBES: Readonly<Record<string, string>> = {
   task_send: "Écrit à l'agent",
 };
 
-export interface LibelleEtape {
+interface LibelleEtape {
   /** Verbe français, ou `null` pour un outil tiers (le nom de l'outil est alors affiché tel quel). */
   verbe: string | null;
   objet: string;

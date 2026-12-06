@@ -21,7 +21,7 @@ export function analyserMandataires(spec: string | null | undefined): Reseau[] {
   return reseaux;
 }
 
-/** Réseaux de `ACCESS_LOG_TRUSTED_PROXIES` (défaut boucle locale), lus une fois au démarrage comme Python. */
+/** Networks of `ACCESS_LOG_TRUSTED_PROXIES` (default loopback), read once at startup. */
 export function mandatairesDuJournal(env: NodeJS.ProcessEnv = process.env): Reseau[] {
   return analyserMandataires(env["ACCESS_LOG_TRUSTED_PROXIES"] ?? MANDATAIRES_DU_JOURNAL_PAR_DEFAUT);
 }
@@ -36,7 +36,7 @@ export function estMandataireDeConfiance(
   return ip !== null && reseaux.some((r) => dansReseau(ip, r));
 }
 
-/** `_resolve_client_ip` (première entrée de X-Forwarded-For, non vérifiée) : port tenu par les vecteurs Python ; l'app lit `ipDuClient`. */
+/** `_resolve_client_ip` (first X-Forwarded-For entry, unverified); the app reads `ipDuClient`. */
 export function ipClient(
   pair: string | null | undefined,
   entetes: Entetes,
@@ -56,7 +56,7 @@ export function adressePair(requete: { readonly ip: string }): string {
 }
 
 /** Requête lue par `ipDuClient` : adresse résolue par Fastify (`trustProxy`), socket, en-têtes. */
-export interface RequeteIp {
+interface RequeteIp {
   readonly ip: string;
   readonly socket?: { readonly remoteAddress?: string | undefined } | null;
   readonly headers: Entetes;

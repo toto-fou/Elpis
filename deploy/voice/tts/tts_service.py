@@ -309,7 +309,7 @@ async def _prechauffe() -> None:
     try:
         await MOTEUR.synthetise("Bonjour.", VOICE_DEFAUT, 1.0, 1.0, 0.667, 0.8, "")
         logger.info("préchauffage terminé (%s)", VOICE_DEFAUT)
-    except Exception as exc:                     # pragma: no cover — dépend du disque  # noqa: BLE001
+    except Exception as exc:  # pragma: no cover  # noqa: BLE001 — engine warm-up failure only logged (warm-up is optional)
         logger.warning("préchauffage impossible : %s", exc)
 
 

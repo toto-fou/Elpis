@@ -236,7 +236,7 @@ def _traiter(canal: Canal, sortie: Sortie, entete: Dict[str, Any]) -> None:
         else:
             valeur = executer(outil, dict(entete.get("args") or {}), _env(canal, aid, dict(entete.get("contexte") or {})))
         sortie.envoyer({"type": "resultat", "id": aid, "valeur": valeur})
-    except Exception as e:  # noqa: BLE001 — un appel ne doit jamais tuer le worker
+    except Exception as e:  # noqa: BLE001 — one call must never kill the worker: logged, answered as a failure frame
         logger.exception("[office] %s : résultat non transmis", outil)
         try:
             sortie.envoyer({"type": "echec", "id": aid, "message": f"{type(e).__name__}: {e}"})

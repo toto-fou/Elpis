@@ -14,7 +14,7 @@ import { compteSigne } from "../relay/http-routes";
 import type { CoreModule } from "../core-module";
 import { jobsOf } from "../core-module";
 
-export interface DependancesInterneJobs {
+interface DependancesInterneJobs {
   readonly auth: DependancesAuth & DependancesJetons;
   readonly service: ServiceJobs;
 }

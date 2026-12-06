@@ -9,7 +9,7 @@ import { listeServeur } from "./liste-serveur.ts";
 import type { ResultatCommande, TemplatesChat } from "./templates.ts";
 import { journal } from "../../../platform/journal";
 
-export interface EnvSlash {
+interface EnvSlash {
   chatId?: string | null;
   isStreaming?: boolean;
   planMode?: boolean;
@@ -41,7 +41,7 @@ interface SpecArgument {
   readonly libre?: boolean;
 }
 
-export interface CommandeSlash {
+interface CommandeSlash {
   name: string;
   label: string;
   icon: string;
@@ -65,7 +65,7 @@ export interface Skill {
   tags?: readonly string[];
 }
 
-export interface PromptSlash {
+interface PromptSlash {
   id: string | number;
   title: string;
   content: string;
@@ -73,7 +73,7 @@ export interface PromptSlash {
   from?: string;
 }
 
-export interface ContexteSaisie {
+interface ContexteSaisie {
   head: boolean;
   name: string;
   raw: string;
@@ -87,7 +87,7 @@ export interface ContexteSaisie {
 type Niveau = "commands" | "values" | "skills" | "prompts";
 type Rangee = CommandeSlash | ValeurArgument | Skill | PromptSlash;
 
-export interface RefsSlash {
+interface RefsSlash {
   inputRef: Ref<HTMLTextAreaElement | null>;
   inputMessage: Ref<string>;
   showMentionDropdown?: Ref<boolean>;
@@ -179,7 +179,7 @@ export interface MenuSlash {
 }
 
 /** Onglets réels de la modale Paramètres (identifiants attendus par settingsTab). */
-export const SETTINGS_TABS: readonly ValeurArgument[] = [
+const SETTINGS_TABS: readonly ValeurArgument[] = [
   { value: "profile", label: "Profil" },
   { value: "chat", label: "Chat" },
   { value: "ai_models", label: "Moteurs" },

@@ -85,14 +85,14 @@ export interface PasScenario {
   [cle: string]: unknown;
 }
 
-export interface LigneArbre {
+interface LigneArbre {
   el: ElementUi;
   depth: number;
   hasChildren: boolean;
   collapsed: boolean;
 }
 
-export interface Couche {
+interface Couche {
   index: number;
   id: string | number | null | undefined;
   label: string;
@@ -196,7 +196,7 @@ interface Nomme {
 }
 
 /** Index d'une liste, bâti en une passe : premier rang par objet et par identifiant, parent et enfants ; compteurs, racines et libellés à la demande. */
-export interface IndexElements {
+interface IndexElements {
   readonly els: readonly (ElementUi | null | undefined)[];
   readonly parObjet: Map<unknown, number>;
   readonly parId: Map<unknown, number>;
@@ -721,7 +721,7 @@ export function inferDefaultExpect(op: string): Attente | null {
   return null;
 }
 
-export interface EntreeAct {
+interface EntreeAct {
   [cle: string]: unknown;
   args?: ArgsAction | null;
   elements?: Elements;
@@ -768,7 +768,7 @@ function toggleOp(op: string, el: ElementUi | null | undefined): string {
   return states.indexOf("checked") >= 0 ? "uncheck" : "check";
 }
 
-export interface EntreeDirecte {
+interface EntreeDirecte {
   [cle: string]: unknown;
   element?: ElementUi | null;
   op?: string;

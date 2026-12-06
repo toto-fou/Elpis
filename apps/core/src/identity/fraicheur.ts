@@ -6,7 +6,7 @@ import type { Base } from "@elpis/db";
 import { fournisseursActifs } from "./fournisseurs";
 import type { Fournisseur } from "./reglages";
 
-export const DUREE_CACHE_FRAICHEUR_MS = 1000;
+const DUREE_CACHE_FRAICHEUR_MS = 1000;
 
 /** Lecteur des fournisseurs actifs construit sur `fournisseursActifs` ; `cookieSecure` est la valeur du process appelant. */
 export function lecteurActifs(

@@ -182,7 +182,7 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
 };
 
-export const SCENES_GANG: Record<string, Scenario> = {
+const SCENES_GANG: Record<string, Scenario> = {
   arrivee: {
     etiquette: "L'arrivée",
     quoi: "le gang vient se poser sous le titre et salue",

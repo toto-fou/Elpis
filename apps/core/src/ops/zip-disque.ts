@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/zip-disque.ts — archives .zip sur disque comme zipfile de Python 3.13 : écriture en flux (deflate, zip64, en-tête local réécrit) et lecture membre par membre. */
+/** apps/core/src/ops/zip-disque.ts — .zip archives on disk: streamed writing (deflate, zip64, rewritten local header) and member-by-member reading. */
 import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { crc32, createDeflateRaw, inflateRawSync } from "node:zlib";
@@ -15,7 +15,7 @@ import {
 import type { DateHeureZip, MembreZip } from "@elpis/common";
 
 export const ZIP64_LIMIT = 2 ** 31 - 1;
-export const ZIP_FILECOUNT_LIMIT = 2 ** 16 - 1;
+const ZIP_FILECOUNT_LIMIT = 2 ** 16 - 1;
 const ZIP64_VERSION = 45;
 const DEFAULT_VERSION = 20;
 const SIG_LOCAL = 0x04034b50;
@@ -26,7 +26,7 @@ const SIG_LOCALISATEUR64 = 0x07064b50;
 const QUEUE_MAX = 65535 + 22 + 20 + 56;
 
 /** `ZipInfo` à écrire : nom (coupé au premier NUL), date bornée par l'appelant, attributs (`st_mode << 16`), commentaire. */
-export interface InfoZip {
+interface InfoZip {
   nom: string;
   dateHeure: DateHeureZip;
   attributsExternes?: number;

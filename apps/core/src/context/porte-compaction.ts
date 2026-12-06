@@ -5,13 +5,13 @@ import { config } from "@elpis/config";
 
 import { effectiveGenerationCap, LLAMA_GEN_CAP_FLOOR } from "../llm/constantes";
 
-export const PCT_MIN = 30;
-export const PCT_MAX = 100;
-export const TOKENS_MIN = 2_048;
-export const TOKENS_MAX = 4_000_000;
-export const MAX_ROUNDS_UNLIMITED = -1;
-export const MAX_ROUNDS_MAX = 200;
-export const RUN_COMPACTION_UNBOUNDED = 1_000;
+const PCT_MIN = 30;
+const PCT_MAX = 100;
+const TOKENS_MIN = 2_048;
+const TOKENS_MAX = 4_000_000;
+const MAX_ROUNDS_UNLIMITED = -1;
+const MAX_ROUNDS_MAX = 200;
+const RUN_COMPACTION_UNBOUNDED = 1_000;
 
 /** The account settings the compaction reads. */
 type CompactionSettings = Pick<
@@ -73,7 +73,7 @@ export function runCompactionBudget(autoBudget: number | null, maxRounds: number
   return Math.max(base, Math.trunc(maxRounds));
 }
 
-export type ModeSeuil = "tokens" | "pct" | "auto";
+type ModeSeuil = "tokens" | "pct" | "auto";
 
 /** Seuil tel que réglé ; les tokens priment sur le pourcentage ; 0/0 = auto. */
 export class CompactionThreshold {

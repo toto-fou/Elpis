@@ -10,7 +10,7 @@ import { FICHIER_AUDIT as FICHIER, identifiantCle, JOUR_AUDIT as JOUR } from "./
 
 /** Signature v1 : dernier champ de la ligne. */
 const SIGNATURE_V1 = /,"hmac":"([0-9a-f]{64})"\}$/u;
-/** Signature v0 : champ trié entre `details` et `iso` (format Python). */
+/** v0 signature: field sorted between `details` and `iso` (legacy format). */
 const SIGNATURE_V0 = /, "hmac": "([0-9a-f]{64})"(?=, "iso": ")/gu;
 const CLES_V0 = new Set(["action", "details", "hmac", "iso", "service", "ts", "user_id", "username"]);
 /** Ligne plus longue : illisible (le format en écrit au plus 4096 octets). */
@@ -29,12 +29,12 @@ const DEBUT_V1 = Buffer.from('{"v":');
 /** Ligne `audit.purge` reconnue en octets avant tout JSON.parse (purges postérieures à `au`). */
 const MOTIF_PURGE = Buffer.from(',"action":"audit.purge","outcome":');
 
-export interface LigneEnCause {
+interface LigneEnCause {
   fichier: string;
   ligne: number;
 }
 
-export interface TrouAudit extends LigneEnCause {
+interface TrouAudit extends LigneEnCause {
   hote: string;
   service: string;
   boot: string;
@@ -45,7 +45,7 @@ export interface TrouAudit extends LigneEnCause {
   nature: "milieu" | "debut" | "fin" | "ecrivain" | "fichiers";
 }
 
-export interface EcrivainAudit {
+interface EcrivainAudit {
   hote: string;
   service: string;
   boot: string;
@@ -61,7 +61,7 @@ export interface EcrivainAudit {
 }
 
 /** Écrivain sans ligne de fin resté silencieux : arrêt brutal, ou dernières lignes supprimées avant un redémarrage. */
-export interface FinIncertaine {
+interface FinIncertaine {
   hote: string;
   service: string;
   boot: string;
@@ -70,7 +70,7 @@ export interface FinIncertaine {
 }
 
 /** Raison d'un statut `non_verifie` autre que les signatures. */
-export interface MotifNonVerifie {
+interface MotifNonVerifie {
   /** `fin_ancienne` : dernière ligne de l'hôte trop vieille ; `fin_incertaine` : dernier écrivain d'un service sans ligne de fin ; `purge_sans_borne` : début expliqué par une purge sans `kept_from`. */
   nature: "fin_ancienne" | "fin_incertaine" | "purge_sans_borne";
   hote: string | null;
@@ -79,7 +79,7 @@ export interface MotifNonVerifie {
   texte: string;
 }
 
-export type StatutVerification = "intact" | "anomalies" | "non_verifie" | "vide";
+type StatutVerification = "intact" | "anomalies" | "non_verifie" | "vide";
 
 export interface ResultatVerificationAudit {
   du: string | null;
@@ -101,7 +101,7 @@ export interface ResultatVerificationAudit {
   incoherences: LigneEnCause[];
   /** Ligne dont l'horodatage n'est pas du jour de son fichier. */
   horsFichier: LigneEnCause[];
-  /** Ligne v0 après une ligne v1 : le format Python n'est plus écrit. */
+  /** v0 line after a v1 line: the legacy format is no longer written. */
   v0Tardives: LigneEnCause[];
   /** Copie à l'octet d'une ligne validement signée (file rsyslog rejouée) : avertissement, pas une anomalie. */
   doublons: LigneEnCause[];

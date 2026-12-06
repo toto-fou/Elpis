@@ -16,7 +16,7 @@ import type { LiveText } from "./texte-direct";
 const log = journal("boucle.reprise");
 
 /** Prose renvoyée pour une reprise token-exacte : la version affichable prolongée de la queue blanche du dernier segment. */
-export function resumePrefixJoin(clean: string, exact: string): string {
+function resumePrefixJoin(clean: string, exact: string): string {
   const queue = exact ? exact.slice(exact.trimEnd().length) : "";
   return (clean || "") + queue;
 }
@@ -30,7 +30,7 @@ export interface ResumeRequest {
 
 export const AUCUNE_REPRISE: ResumeRequest = Object.freeze({ think: null, nativeOk: true, content: null });
 
-export interface PlanReprise {
+interface PlanReprise {
   live: LiveText;
   finish: string;
   toolCalls: readonly unknown[];

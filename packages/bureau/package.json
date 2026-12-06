@@ -6,7 +6,8 @@
   "license": "MIT",
   "description": "LAN desktop control shared by the core and the tool host: control agents (targets, transport), desktop_* primitives, sessions and elements, detection, replay, automations, agent packages",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./regex-py": "./src/regex-py.ts"
   },
   "dependencies": {
     "@elpis/common": "*",

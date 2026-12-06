@@ -39,10 +39,10 @@ function corpsIllisible(toast: (message: string, type?: string) => void, quoi: s
 }
 const TAILLE_PAGE = 25;
 
-export type ModeMoteurs = "inherit" | "all" | "list";
-export type ModeGestion = "inherit" | "allow" | "deny";
+type ModeMoteurs = "inherit" | "all" | "list";
+type ModeGestion = "inherit" | "allow" | "deny";
 
-export interface FormulaireAcces {
+interface FormulaireAcces {
   engineMode: ModeMoteurs;
   engineKeys: string[];
   manage: ModeGestion;
@@ -50,7 +50,7 @@ export interface FormulaireAcces {
   _origManage: boolean | null;
 }
 
-export interface EditionCompte extends FormulaireAcces {
+interface EditionCompte extends FormulaireAcces {
   id: number;
   user: CompteConsole;
   saving: boolean;
@@ -63,7 +63,7 @@ export interface EditionCompte extends FormulaireAcces {
   access?: AccesCompte;
 }
 
-export interface ModaleGroupe extends FormulaireAcces {
+interface ModaleGroupe extends FormulaireAcces {
   show: boolean;
   isEdit: boolean;
   id: number | null;
@@ -71,7 +71,7 @@ export interface ModaleGroupe extends FormulaireAcces {
   description: string;
 }
 
-export interface TriUtilisateurs {
+interface TriUtilisateurs {
   field: string;
   dir: 1 | -1;
 }

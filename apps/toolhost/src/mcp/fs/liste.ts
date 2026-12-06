@@ -31,7 +31,7 @@ import { textLines } from "./lines";
 import { parseSince } from "./since";
 import { cleParcours, comparerCles, encodageBom, estTexte } from "./texte";
 
-export const MAX_LIST = 4000;
+const MAX_LIST = 4000;
 export const MAX_WALK = 50_000;
 const SEARCH_MAX_BYTES = 20 * 1024 * 1024;
 /** Dossiers de dépendances et de build écartés faute d'`exclude` explicite. */

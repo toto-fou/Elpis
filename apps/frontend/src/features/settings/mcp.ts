@@ -18,10 +18,10 @@ const ENTETES_JSON = { "Content-Type": "application/json" };
 const MAX_PAIRES = 20;
 const DUREE_FLASH_MS = 1600;
 
-export type PorteeMcp = "perso" | "partage";
+type PorteeMcp = "perso" | "partage";
 
 /** Formulaire unique du détail : un serveur perso ou publié, `id` vide pour un nouveau. */
-export interface FormulaireMcp {
+interface FormulaireMcp {
   portee: PorteeMcp;
   id: string;
   name: string;
@@ -40,7 +40,7 @@ export interface FormulaireMcp {
 }
 
 /** Serveur affichable dans le panneau MCP : perso (visible) ou publié par la bibliothèque partagée. */
-export interface ServeurEpingle {
+interface ServeurEpingle {
   id: string;
   name: string;
   type: string;
@@ -57,7 +57,7 @@ export interface EtatTestMcp {
   ms: number;
 }
 
-export type GenreEtatMcp = "ok" | "err" | "none" | "busy";
+type GenreEtatMcp = "ok" | "err" | "none" | "busy";
 
 type Recette = Pick<FormulaireMcp, "name" | "type" | "auth_mode" | "auth_user" | "headers" | "env"> &
   Partial<Pick<FormulaireMcp, "url" | "command">>;

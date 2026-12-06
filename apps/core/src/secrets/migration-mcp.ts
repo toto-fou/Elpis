@@ -270,7 +270,7 @@ async function migrerPartages(x: Executeur, base: Base, bilan: Bilan, lire: Lect
 }
 
 /** `0029_vault_mcp` (et sa reprise au démarrage) : comptes puis bibliothèque partagée, dans la transaction de l'appelant ; rend son bilan (avertissements sans valeur). */
-export async function migrerSecretsMcp(x: Executeur, base: Base, lire: LecteurFernet): Promise<Bilan> {
+async function migrerSecretsMcp(x: Executeur, base: Base, lire: LecteurFernet): Promise<Bilan> {
   const bilan: Bilan = { entrees: 0, secrets: 0, illisibles: 0, refuses: 0, retirees: 0, avertissements: [] };
   await migrerComptes(x, base, bilan, lire);
   await migrerPartages(x, base, bilan, lire);

@@ -74,29 +74,29 @@ export {
 const log = (): ReturnType<typeof journal> => journal("skills");
 const texteErreur = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-const ERRNO: Readonly<Record<string, [number, string]>> = {
-  EPERM: [1, "Operation not permitted"],
-  ENOENT: [2, "No such file or directory"],
-  EIO: [5, "Input/output error"],
-  EACCES: [13, "Permission denied"],
-  EBUSY: [16, "Device or resource busy"],
-  EEXIST: [17, "File exists"],
-  EXDEV: [18, "Invalid cross-device link"],
-  ENOTDIR: [20, "Not a directory"],
-  EISDIR: [21, "Is a directory"],
-  EINVAL: [22, "Invalid argument"],
-  ENOSPC: [28, "No space left on device"],
-  EROFS: [30, "Read-only file system"],
-  ENAMETOOLONG: [36, "File name too long"],
-  ENOTEMPTY: [39, "Directory not empty"],
-  ELOOP: [40, "Too many levels of symbolic links"],
+const ERRNO: Readonly<Record<string, string>> = {
+  EPERM: "Operation not permitted",
+  ENOENT: "No such file or directory",
+  EIO: "Input/output error",
+  EACCES: "Permission denied",
+  EBUSY: "Device or resource busy",
+  EEXIST: "File exists",
+  EXDEV: "Invalid cross-device link",
+  ENOTDIR: "Not a directory",
+  EISDIR: "Is a directory",
+  EINVAL: "Invalid argument",
+  ENOSPC: "No space left on device",
+  EROFS: "Read-only file system",
+  ENAMETOOLONG: "File name too long",
+  ENOTEMPTY: "Directory not empty",
+  ELOOP: "Too many levels of symbolic links",
 };
 
-/** `str(OSError)` : « [Errno 39] Directory not empty: 'a' -> 'b' ». */
+/** OS error text: « Directory not empty: "a" -> "b" ». */
 function messageOs(e: unknown, chemin: string, chemin2?: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
-  const [numero, raison] = ERRNO[code] ?? [Math.abs(Number((e as { errno?: unknown }).errno) || 0), code];
-  return `[Errno ${numero}] ${raison}: ${JSON.stringify(chemin)}${chemin2 === undefined ? "" : ` -> ${JSON.stringify(chemin2)}`}`;
+  const raison = ERRNO[code] ?? code;
+  return `${raison}: ${JSON.stringify(chemin)}${chemin2 === undefined ? "" : ` -> ${JSON.stringify(chemin2)}`}`;
 }
 
 /** `a or b` sur une valeur de frontmatter. */
@@ -251,13 +251,13 @@ export class SkillExistsError extends SkillSaveError {
   }
 }
 
-export const MAX_NAME_LEN = 80;
+const MAX_NAME_LEN = 80;
 /** Cuts a name at 80 code points, not UTF-16 units: stored skill folder names depend on it. */
 export const cutName = (name: string): string => [...name].slice(0, MAX_NAME_LEN).join("");
 export const MAX_DESC_LEN = 300;
 export const MAX_BODY_LEN = 20000;
-export const MAX_TAGS = 20;
-export const MAX_TAG_LEN = 40;
+const MAX_TAGS = 20;
+const MAX_TAG_LEN = 40;
 /** Toute coupure de ligne au sens de `splitlines` (une valeur mono-ligne ne doit pas créer de fausse clé). */
 const FINS_DE_LIGNE = "\\r\\n\\v\\f\\x1c-\\x1f\\x85\\u2028\\u2029";
 const COUPURES = new RegExp(`[${FINS_DE_LIGNE}]+`, "g");
@@ -668,7 +668,7 @@ async function enregistrerEntree(
   return finir(dest);
 }
 
-export interface OptionsSauvegarde {
+interface OptionsSauvegarde {
   prevName?: string | null;
 }
 
@@ -1043,7 +1043,7 @@ function membresSurs(zf: ArchiveZip, maxFichiers: number, maxDecompresse: number
   return membres;
 }
 
-export interface OptionsInstallation {
+interface OptionsInstallation {
   source?: string;
   strict?: boolean;
   overwrite?: boolean;

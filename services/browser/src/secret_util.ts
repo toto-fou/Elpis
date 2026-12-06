@@ -25,7 +25,7 @@ export interface DescriptionChamp {
 }
 
 /** Champs de connexion trouvés sans cible. */
-export interface ChampsDetectes {
+interface ChampsDetectes {
   username: Poignee | null;
   password: Poignee | null;
 }

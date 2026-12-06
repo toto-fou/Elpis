@@ -22,7 +22,7 @@ export interface EntreeReseau {
 }
 
 /** Résumé d'un journal réseau. */
-export interface ResumeReseau {
+interface ResumeReseau {
   logs: EntreeReseau[];
   count: number;
   total: number;
@@ -58,7 +58,7 @@ export interface EvenementSelect {
 }
 
 /** Nœud actionnable d'un instantané ARIA. */
-export interface NoeudAria {
+interface NoeudAria {
   role: string;
   name: string;
 }
@@ -69,7 +69,7 @@ export interface SuggestionCible extends NoeudAria {
 }
 
 /** Valeur tenue sous un plafond : coupée ou non, et ce qui manque. */
-export interface ValeurBornee<T> {
+interface ValeurBornee<T> {
   value: T | null;
   truncated: boolean;
   omitted?: string;
@@ -459,53 +459,41 @@ export function classerSuggestions(
   return (memeRole.length ? memeRole : liste).slice(0, max).map(cible);
 }
 
-/** Longueur d'une valeur écrite comme le client la mesure (`json.dumps` de Python : non-ASCII en \uXXXX, séparateurs « , » et « : ») ; Infinity si elle ne s'écrit pas. */
-export function longueurJsonPy(valeur: unknown): number {
-  let j: string;
+/** Length of a value's JSON text as the client measures it (`JSON.stringify`); Infinity when it has none. */
+export function jsonLength(value: unknown): number {
   try {
-    j = (JSON.stringify(valeur) as string | undefined) ?? "null";
+    return ((JSON.stringify(value) as string | undefined) ?? "null").length;
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     return Infinity;
   }
-  let n = j.length,
-    chaine = false;
-  for (let i = 0; i < j.length; i++) {
-    const c = j.charCodeAt(i);
-    if (chaine) {
-      if (c === 92) i++;
-      else if (c === 34) chaine = false;
-      else if (c > 127) n += 5;
-    } else if (c === 34) chaine = true;
-    else if (c === 44 || c === 58) n += 1;
-  }
-  return n;
 }
 
-/** Plus long début de `texte` dont l'écriture JSON tient en `max` caractères (non-ASCII compté comme le client). */
-export function couperTexte(texte: string, max: number): string {
-  let n = 2,
-    i = 0;
-  for (; i < texte.length; i++) {
-    const c = texte.charCodeAt(i);
-    const t =
-      c > 127
-        ? 6
-        : c === 34 || c === 92 || c === 8 || c === 9 || c === 10 || c === 12 || c === 13
-          ? 2
-          : c < 32
-            ? 6
-            : 1;
-    if (n + t > max) break;
-    n += t;
+/** Characters `JSON.stringify` writes for one code point: two for a short escape or a surrogate pair, six for another control character or a lone surrogate, else one. */
+function jsonWidth(code: number): number {
+  if (code > 0xffff) return 2;
+  if (code === 34 || code === 92 || code === 8 || code === 9 || code === 10 || code === 12 || code === 13)
+    return 2;
+  return code < 32 || (code >= 0xd800 && code <= 0xdfff) ? 6 : 1;
+}
+
+/** Longest start of `text` whose JSON text fits in `max` characters, counted as `jsonLength` counts them; a surrogate pair is never cut. */
+export function couperTexte(text: string, max: number): string {
+  let n = 2;
+  let i = 0;
+  while (i < text.length) {
+    const code = text.codePointAt(i) ?? 0;
+    const width = jsonWidth(code);
+    if (n + width > max) break;
+    n += width;
+    i += code > 0xffff ? 2 : 1;
   }
-  if (i > 0 && i < texte.length && /[\ud800-\udbff]/.test(texte[i - 1]!)) i--;
-  return texte.slice(0, i);
+  return text.slice(0, i);
 }
 
 /** Valeur tenue en `max` caractères JSON : chaîne coupée, liste ou objet réduit à ses premiers éléments (le premier coupé s'il dépasse seul) ; `omitted` dit ce qui manque. */
 export function bornerValeur<T>(valeur: T, max: number): ValeurBornee<T> {
-  if (longueurJsonPy(valeur) <= max) return { value: valeur, truncated: false };
+  if (jsonLength(valeur) <= max) return { value: valeur, truncated: false };
   if (typeof valeur === "string") {
     const garde = couperTexte(valeur, max);
     return {
@@ -527,13 +515,13 @@ export function bornerValeur<T>(valeur: T, max: number): ValeurBornee<T> {
     haut = total;
   while (bas < haut) {
     const m = (bas + haut + 1) >> 1;
-    if (longueurJsonPy(debut(m)) <= max) bas = m;
+    if (jsonLength(debut(m)) <= max) bas = m;
     else haut = m - 1;
   }
   const unite = liste ? "items" : "keys";
   if (bas === 0 && total > 0) {
     const premier = liste ? (valeur as unknown[])[0] : (valeur as Record<string, unknown>)[cles![0]!];
-    const coupe = bornerValeur(premier, Math.max(0, max - (liste ? 2 : longueurJsonPy(cles![0]) + 4)));
+    const coupe = bornerValeur(premier, Math.max(0, max - (liste ? 2 : jsonLength(cles![0]) + 4)));
     return {
       value: (liste ? [coupe.value] : { [cles![0]!]: coupe.value }) as T,
       truncated: true,

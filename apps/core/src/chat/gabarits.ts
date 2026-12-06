@@ -7,9 +7,9 @@ import type { Base, Executeur, Ligne } from "@elpis/db";
 import { maintenant } from "./stockage";
 
 const NOM = /^[a-z0-9][a-z0-9_-]{0,39}$/;
-export const TITRE_MAX = 120;
-export const CONTENU_MAX = 20_000;
-export const MAX_PAR_COMPTE = 200;
+const TITRE_MAX = 120;
+const CONTENU_MAX = 20_000;
+const MAX_PAR_COMPTE = 200;
 const COLONNES = "id, name, title, content, created_at, updated_at";
 
 /** `TemplateError` : entrée refusée, `status` = code HTTP à renvoyer. */

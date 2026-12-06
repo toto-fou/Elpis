@@ -41,7 +41,7 @@ export interface EvenementEnregistre {
 }
 
 /** Sélecteur stable d'un élément, décrit dans la page. */
-export type ElementEnregistre =
+type ElementEnregistre =
   | { test_id: string }
   | { role: string; name: string }
   | { label: string }

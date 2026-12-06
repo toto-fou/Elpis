@@ -149,7 +149,7 @@ export async function octetsSous(esp: Espace, rel: string, maxOctets: number): P
 }
 
 /** `_read_text` : lecture tolérante (octets invalides remplacés, fins de ligne ramenées à `\n`). */
-export async function texteTolerant(esp: Espace, rel: string, maxOctets: number): Promise<string> {
+async function texteTolerant(esp: Espace, rel: string, maxOctets: number): Promise<string> {
   const t = new TextDecoder("utf-8", { ignoreBOM: true }).decode(await octetsSous(esp, rel, maxOctets));
   return t.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
 }

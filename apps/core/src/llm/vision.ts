@@ -121,7 +121,7 @@ async function pourLaVision(octets: Uint8Array): Promise<Uint8Array | null> {
   return taille !== null && taille[0] <= VISION_MAX_WIDTH ? octets : downscaleScreenshot(octets);
 }
 
-export const MAX_TRACKED = 32;
+const MAX_TRACKED = 32;
 
 /** Garde la dernière capture d'un chat pour le prochain tour vision (LRU de 32). */
 export async function trackLastScreenshotForVision(chatKey: string, pngPath: string): Promise<void> {

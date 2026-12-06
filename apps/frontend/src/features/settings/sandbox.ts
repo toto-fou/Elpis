@@ -18,7 +18,7 @@ import type { CtxReglages, VueReglages } from "./types";
 const ENTETES_JSON = { "Content-Type": "application/json" };
 const FAILURE_TEXT = "Échec. Réessayez, ou demandez à votre administrateur.";
 
-export interface ConteneurSandbox {
+interface ConteneurSandbox {
   pending?: string;
   running?: boolean;
   exists?: boolean;
@@ -26,7 +26,7 @@ export interface ConteneurSandbox {
   error?: string;
   [cle: string]: unknown;
 }
-export interface ImageSandbox {
+interface ImageSandbox {
   status?: string;
   progress_msg?: string;
   elapsed_s?: number;
@@ -47,7 +47,7 @@ export interface ProfilReseau {
   git_servers?: string[];
   [cle: string]: unknown;
 }
-export interface EtatSandbox {
+interface EtatSandbox {
   user_mode: string;
   effective_mode: string;
   force_admin: boolean;
@@ -69,21 +69,21 @@ export interface EtatSandbox {
   network_profiles?: ProfilReseau[];
   network_profile_locked?: boolean;
 }
-export type SandboxSpace = z.infer<typeof schemaReponseQuotaFichiers>;
+type SandboxSpace = z.infer<typeof schemaReponseQuotaFichiers>;
 
-export interface EtapeTransition {
+interface EtapeTransition {
   label: string;
   target: number;
 }
-export interface EtatTransition {
+interface EtatTransition {
   active: boolean;
   progress: number;
   label: string;
   error: string | null;
 }
 
-export type TonSandbox = "ok" | "idle" | "busy" | "danger";
-export interface StatutSandbox {
+type TonSandbox = "ok" | "idle" | "busy" | "danger";
+interface StatutSandbox {
   tone: TonSandbox;
   label: string;
   detail: string;

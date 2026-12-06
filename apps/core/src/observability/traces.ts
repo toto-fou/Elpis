@@ -7,7 +7,7 @@ import { journal } from "../journal";
 const log = journal("swallow");
 
 /** Plafond du registre : un tag fabriqué dynamiquement ne le fait pas grossir sans fin. */
-export const MAX_TAGS = 500;
+const MAX_TAGS = 500;
 
 interface Compte {
   n: number;
@@ -25,7 +25,7 @@ function nomType(e: unknown): string {
 }
 
 /** `record` : comptabilise une erreur avalée ; ne lève jamais. */
-export function record(tag: string, e: unknown): void {
+function record(tag: string, e: unknown): void {
   bestEffort("[observability] swallow counter", () => {
     let compte = comptes.get(tag);
     if (compte === undefined) {

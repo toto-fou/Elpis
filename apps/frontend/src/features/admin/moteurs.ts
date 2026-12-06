@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/moteurs.ts — type de moteur déclaré dans le formulaire (alias de `llama.engine`) et ce que la console en dit. */
 
-export type TypeMoteurConsole = "llamacpp" | "vllm" | "sglang" | "generic";
+type TypeMoteurConsole = "llamacpp" | "vllm" | "sglang" | "generic";
 
 const ALIAS: Readonly<Record<string, TypeMoteurConsole>> = {
   "": "llamacpp",
@@ -20,7 +20,7 @@ export function typeDeclare(brut: unknown): TypeMoteurConsole {
   return ALIAS[cle] ?? "generic";
 }
 
-export interface ProfilConsole {
+interface ProfilConsole {
   resume: string;
   port: number;
   /** Les requêtes passent par la file d'Elpis (créneaux, exclusivité de modèle). */

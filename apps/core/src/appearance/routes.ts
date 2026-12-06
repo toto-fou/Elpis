@@ -43,7 +43,7 @@ import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesApparence {
+interface DependancesApparence {
   readonly base: Executeur;
   readonly mode: ModeApp;
 }

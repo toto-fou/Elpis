@@ -32,7 +32,7 @@ import {
 } from "./commun";
 import type { CompteGit } from "./commun";
 
-export interface ArgsActionGit {
+interface ArgsActionGit {
   repo: string;
   action: string;
   branch: string;

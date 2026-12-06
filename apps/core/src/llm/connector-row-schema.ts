@@ -86,7 +86,7 @@ const connectorRowSchema = z.object({
 });
 
 /** A connector row: the public columns in the order of the views, then the capacity limits. */
-export type ConnectorRow = z.output<typeof connectorRowSchema>;
+type ConnectorRow = z.output<typeof connectorRowSchema>;
 
 /** The capacity limits of a row. */
 export function readLimits(row: Dict): z.output<typeof limitsSchema> {

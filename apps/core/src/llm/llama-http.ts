@@ -14,7 +14,7 @@ import { getCurrentlyLoadedModel } from "./sante";
 
 const log = journal("llama_http");
 
-/** Horloge monotone en secondes (`time.monotonic`) ; l'origine du process la rend grande, comme celle du système en Python. */
+/** Monotonic clock in seconds (`time.monotonic`); the process origin makes it large, like the system clock. */
 export function monotonic(): number {
   return (performance.timeOrigin + performance.now()) / 1000;
 }
@@ -68,7 +68,7 @@ export function engineUrlHeaders(
 }
 
 /** Routes qu'un routeur ne sert que pour UN modèle nommé. */
-export const PER_MODEL_PATHS: readonly string[] = ["/metrics", "/slots"];
+const PER_MODEL_PATHS: readonly string[] = ["/metrics", "/slots"];
 
 /** Serveur lancé sans métriques (statut du profil : 501 llama.cpp, 404 vLLM et SGLang) : plus de demande pendant ce délai. */
 export const METRICS_OFF_S = 300.0;

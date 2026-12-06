@@ -18,15 +18,15 @@ import type { EngineCaps } from "./llama-capacites";
 
 const log = journal("llama_models");
 
-export const CACHE_TTL_S = 3.0;
+const CACHE_TTL_S = 3.0;
 
-export interface CacheInventaire {
+interface CacheInventaire {
   ts: number;
   data: Map<string, string>;
 }
 
 /** Inventaire du serveur intégré ; chaque connecteur llama.cpp a le sien. */
-export const cacheIntegre: CacheInventaire = { ts: 0.0, data: new Map() };
+const cacheIntegre: CacheInventaire = { ts: 0.0, data: new Map() };
 export const cachesAutres = new Map<string, CacheInventaire>();
 
 type Resolu = [string, Record<string, string> | null, CacheInventaire, EngineRef | null];
@@ -179,7 +179,7 @@ export function unloadModel(
   return poster("/models/unload", model, baseUrl, options.engine ?? null);
 }
 
-export const STATUS_EVENTS: readonly string[] = ["status_change", "model_status"];
+const STATUS_EVENTS: readonly string[] = ["status_change", "model_status"];
 
 /** Progression de TÉLÉCHARGEMENT (octets par URL) en fraction ; `null` sans total. */
 export function downloadPct(progress: unknown): number | null {
@@ -192,7 +192,7 @@ export function downloadPct(progress: unknown): number | null {
 }
 
 /** Client dédié à un suivi de chargement (une connexion, hors du pool de surveillance) ; remplaçable en test. */
-export let newSseClient = (timeoutS: number): ClientHttp =>
+let newSseClient = (timeoutS: number): ClientHttp =>
   new ClientHttp({
     delais: delais(timeoutS, { connect: 5.0, read: timeoutS, write: 5.0 }),
     limites: { maxConnections: 1, maxKeepaliveConnections: 0, keepaliveExpiry: 5 },
@@ -202,7 +202,7 @@ export function poserClientSse(fabrique: (timeoutS: number) => ClientHttp): void
   newSseClient = fabrique;
 }
 
-export type SurProgression = (stage: string, pct: number | null, stages: string[]) => Promise<void> | void;
+type SurProgression = (stage: string, pct: number | null, stages: string[]) => Promise<void> | void;
 
 /** Suit le chargement sur `/models/sse` : `true` en VRAM, `false` en échec, `null` si indisponible ou délai dépassé. */
 export async function watchLoad(

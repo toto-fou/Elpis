@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/erreurs-http.ts — erreurs HTTP au format de FastAPI (`{"detail"}`, 422 de Pydantic). */
+/** packages/common/src/erreurs-http.ts — HTTP errors in the `{"detail"}` format (422 validation errors). */
 import { STATUS_CODES } from "node:http";
 
 /** Équivalent de `HTTPException` ; sans `detail`, le libellé du code (« Not Found »). */

@@ -4,7 +4,7 @@ import type { Ref } from "vue";
 
 import type { Modules } from "./types";
 
-export interface EtatClicExterieur {
+interface EtatClicExterieur {
   readonly modules: Modules;
   readonly menuOuvert: () => boolean;
   fermerMenu(): void;

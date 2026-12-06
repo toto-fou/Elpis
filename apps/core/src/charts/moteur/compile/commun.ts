@@ -17,11 +17,11 @@ import type { Terme } from "../numerics";
 
 import type { Column } from "../normalise";
 import { monthKey, num, toDate } from "../normalise";
-import { cellText, lg, wholeFloatDigits } from "../readers";
+import { cellText, lg } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 
-/** Option ECharts : JSON pur construit par morceaux (clés dans l'ordre d'insertion Python). */
+/** ECharts option: plain JSON built piecewise (keys in insertion order). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Opt = Record<string, any>;
 
@@ -96,7 +96,7 @@ export function niceCeil(v: number): { valeur: () => number; sortie: number } {
 /** Libellé d'une catégorie : « (vide) », entier sans « .0 », sinon `str`. */
 export function label(v: unknown): string {
   if (v === null || v === undefined) return "(vide)";
-  return wholeFloatDigits(v) ?? cellText(v);
+  return cellText(v);
 }
 
 export interface Serie {

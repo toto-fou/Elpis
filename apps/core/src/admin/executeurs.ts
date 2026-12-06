@@ -60,7 +60,7 @@ const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const RUNTIME_RE = /^[A-Za-z0-9._-]+$/u;
 const LIEN_LOCAL = parseNetwork("169.254.0.0/16") as Reseau;
 /** `get_image_load_state().to_dict()` du process admin, qui ne charge jamais d'image. */
-export const ETAT_CHARGEMENT_IMAGE = {
+const ETAT_CHARGEMENT_IMAGE = {
   status: "not_checked",
   image: null,
   archive_path: null,
@@ -276,7 +276,7 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
   return sortie;
 }
 
-/** Bornes des limites cgroups, dans l'ordre des contrôles du Python. */
+/** Bounds of the cgroup limits, in the order they are checked. */
 const BORNES: readonly [string, number, number][] = [
   ["memory_mb", 256, 65536],
   ["cpu_quota_pct", 10, 1600],

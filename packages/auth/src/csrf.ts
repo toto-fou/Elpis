@@ -22,7 +22,7 @@ function hoteCrochets(hote: string): void {
     throw new Error(isIP(hote) === 4 ? "An IPv4 address cannot be in brackets" : "Invalid IPv6 URL");
 }
 
-/** `urlsplit(url).netloc` de CPython 3.13 ; lève comme lui sur des crochets invalides. */
+/** Network location of a URL; throws on invalid brackets. */
 export function netlocUrl(url: string): string {
   let debut = 0;
   while (debut < url.length && url.charCodeAt(debut) <= 0x20) debut++;
@@ -80,7 +80,7 @@ export function estInterSite(e: Entetes, hoteParDefaut = ""): boolean {
 export const PREFIXES_EXEMPTES_CSRF: readonly string[] = ["/api/webhooks/"];
 
 /** Routes qui ouvrent une session : contrôlées même sans cookie (CSRF de connexion). */
-export const CHEMINS_CSRF_SANS_COOKIE: ReadonlySet<string> = new Set([
+const CHEMINS_CSRF_SANS_COOKIE: ReadonlySet<string> = new Set([
   "/api/login-lite",
   "/api/auth/oidc/link-proof",
 ]);

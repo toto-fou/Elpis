@@ -82,7 +82,7 @@ import type { ToolDescriptor } from "../tool-descriptor-schema";
 
 const log = journal("mcp");
 
-/** Délai d'attente maximal d'une requête du SDK : le Python n'en pose aucun (`read_timeout_seconds=None`). */
+/** Maximum wait of an SDK request: none is set (`read_timeout_seconds=None`). */
 const SANS_DELAI_MS = 2_147_483_647;
 /** `_TOOL_QUEUE_WAIT_S` : borne de l'attente en file du pool, distincte de l'exécution. */
 export const TOOL_QUEUE_WAIT_S = 120.0;
@@ -143,7 +143,7 @@ const CODES_CONNEXION = new Set([
 const CODES_DELAI_CONNEXION = new Set(["UND_ERR_CONNECT_TIMEOUT", "ETIMEDOUT"]);
 const CODES_DELAI_LECTURE = new Set(["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"]);
 
-/** Nom httpx équivalent d'une panne réseau (ConnectError, ConnectTimeout, ReadTimeout…), pour des messages identiques au Python. */
+/** Error name equivalent to a network failure (ConnectError, ConnectTimeout, ReadTimeout…), for stable messages. */
 function nomHttpx(e: unknown, profond = false): string | null {
   const code = codeReseau(e, profond);
   if (code === null) return null;
@@ -163,7 +163,7 @@ function messageDe(e: unknown): string {
 }
 
 /** Les groupes d'erreurs dépliés (`AggregateError`), comme `flatten_exc` sur les ExceptionGroup. */
-export function flattenExc(e: unknown): unknown[] {
+function flattenExc(e: unknown): unknown[] {
   const out: unknown[] = [e];
   const sous = champ(e, "errors");
   if (Array.isArray(sous)) for (const s of sous) out.push(...flattenExc(s));
@@ -193,7 +193,7 @@ export function friendlyMcpError(e: unknown): string {
   return safeSlice(msg, 0, 300);
 }
 
-/** Cause d'un échec d'ouverture HTTP streamable, au format du diagnostic Python (`_diagnose`). */
+/** Cause of a streamable HTTP open failure, in the diagnostic format. */
 function diagnostic(e: unknown): string {
   const statut =
     statutHttp(e) ?? (typeof champ(e, "code") === "number" ? (champ(e, "code") as number) : null);
@@ -221,7 +221,7 @@ export function urlSansSecret(url: string): string {
   }
 }
 
-export const ADRESSE_MASQUEE = "(adresse masquée)";
+const ADRESSE_MASQUEE = "(adresse masquée)";
 
 function motifLitteral(texte: string): string {
   return texte.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -449,7 +449,7 @@ interface Transport {
   terminateSession?: () => Promise<void>;
 }
 
-/** Client MCP sur un transport réseau (requêtes corrélées) ; l'abandon d'un appel n'envoie aucune annulation au serveur, comme le Python, sauf `annulable` (hôte d'outils intégré : `notifications/cancelled`). */
+/** MCP client over a network transport (correlated requests); aborting a call sends no cancellation to the server unless `annulable` (built-in tool host: `notifications/cancelled`). */
 abstract class ClientMcpReseau implements ClientMcp {
   readonly correle = true;
   readonly url: string;
@@ -550,7 +550,7 @@ abstract class ClientMcpReseau implements ClientMcp {
     return liste.map((t) => t.raw);
   }
 
-  /** Appel d'outil : `_meta` transmis tel quel, progression et logs rendus à cet appel ; sortie structurée validée comme le SDK Python. */
+  /** Tool call: `_meta` passed as is, progress and logs returned to this call; structured output validated. */
   async appelerOutil(nom: string, args: Dict, options: OptionsAppelClient): Promise<ToolCallResult> {
     const client = this.exiger();
     const jeton = this.routeur.register(logCallToken(options.meta), nom, options.onLog ?? null);
@@ -589,7 +589,7 @@ abstract class ClientMcpReseau implements ClientMcp {
     return bigintsAsRawJson(args);
   }
 
-  /** `_validate_tool_result` du SDK Python : contenu structuré exigé, validé par le brouillon de `$schema` ; schéma hors bornes, non compilable ou trop lent : outil servi sans validation. */
+  /** Tool-result validation: structured content required, validated by the `$schema` draft; out-of-bounds, uncompilable or too slow schema: tool served without validation. */
   private validerSortie(nom: string, resultat: Dict): void {
     const sortie = this.sorties.get(nom);
     if (sortie === undefined) return;
@@ -707,7 +707,7 @@ const borneFamille = (signal: AbortSignal): AbortSignal =>
   delaiFamille === null ? signal : AbortSignal.any([signal, AbortSignal.timeout(delaiFamille)]);
 
 /** Panne d'une famille rendue à l'appel : jamais classée panne de transport, l'entrée (les autres familles) reste ouverte. */
-export class ErreurFamille extends Error {
+class ErreurFamille extends Error {
   override name = "ErreurFamille";
 }
 
@@ -990,7 +990,7 @@ function decoderPourcent(s: string): string {
   }
 }
 
-/** URL sans identifiants (fetch les refuse) et l'en-tête Basic qu'httpx en tire ; l'identifiant de l'URL prime sur un Authorization configuré. */
+/** URL without credentials (fetch refuses them) and the Basic header derived from them; the URL's credentials win over a configured Authorization. */
 function separerIdentifiants(url: string, headers: Record<string, string>): [string, Record<string, string>] {
   let u: ReturnType<typeof urlsplit>;
   try {
@@ -1185,9 +1185,9 @@ export function brancherInvalidationOutils(): void {
 }
 
 /** Attentes (s) avant chaque nouvel essai des entrées intégrées encore injoignables au pré-chauffage. */
-export const RELANCES_PRECHAUFFAGE_S: readonly number[] = [2, 5, 15, 30, 60];
+const RELANCES_PRECHAUFFAGE_S: readonly number[] = [2, 5, 15, 30, 60];
 
-export interface BilanPrechauffage {
+interface BilanPrechauffage {
   connectees: number;
   outils: number;
   injoignables: string[];
@@ -1336,7 +1336,7 @@ export function pickToolPayload(
   return contenu.map((item) => (isTextBlock(item) ? item.text : contentBlockText(item))).join("\n\n");
 }
 
-export interface OptionsExecution {
+interface OptionsExecution {
   meta?: Dict | null;
   onProgress?: OptionsAppelClient["onProgress"];
   onLog?: SurJournal | null;

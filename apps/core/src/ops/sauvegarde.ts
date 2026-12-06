@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/sauvegarde.ts — archive de sauvegarde de la console (base, user_db, images, sandboxes, MCP, skins, skills) au format de Python (routes/_helpers.py : _make_backup_zip). */
+/** apps/core/src/ops/sauvegarde.ts — console backup archive (database, user_db, images, sandboxes, MCP, skins, skills) in the established backup format. */
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -55,8 +55,8 @@ export const HOST_ONLY = [
 export const RUNTIME_DIRS = ["logs", "run", "rag-cache", "file_history"] as const;
 export const WORK_SUBDIR = "work";
 export const AGENT_RUN_DIR = ".elpis-agent";
-export const RELAY_DIR = ".elpis-relay";
-export const DL_SPOOL = ".dl_spool";
+const RELAY_DIR = ".elpis-relay";
+const DL_SPOOL = ".dl_spool";
 /** Dossiers de la racine des bacs propres à l'hôte d'outils (relais, verrous, cache des aperçus) : régénérés, jamais sauvegardés ni restaurés. */
 export const HORS_SAUVEGARDE: ReadonlySet<string> = new Set([
   RELAY_DIR,
@@ -65,7 +65,7 @@ export const HORS_SAUVEGARDE: ReadonlySet<string> = new Set([
   ".lifecycle_locks",
   ".office-cache",
 ]);
-export const BACKUP_INCOMPLETE_SUFFIX = "_incomplet";
+const BACKUP_INCOMPLETE_SUFFIX = "_incomplet";
 const LIBELLES: Readonly<Record<string, string>> = {
   full: "complet",
   db: "db",
@@ -197,7 +197,7 @@ function relatif(racine: string, p: string): string {
 }
 
 /** `_snapshot_sqlite` : API de sauvegarde de SQLite d'un seul pas vers `dst` (déjà créé 0600), puis `journal_mode=DELETE`. */
-export async function instantaneSqlite(src: string, dst: string): Promise<void> {
+async function instantaneSqlite(src: string, dst: string): Promise<void> {
   const source = new Database(src, { timeout: 30_000 });
   try {
     await source.backup(dst, { progress: () => 0x7fffffff });
@@ -230,13 +230,13 @@ export async function comptesDesSandboxes(base: Base, journal?: Journal): Promis
 /** Fichiers et dossiers temporaires des sauvegardes en cours (archive, instantané de la base), pour un arrêt par signal. */
 const temporaires = new Set<string>();
 
-/** Supprime les temporaires des sauvegardes en cours (Ctrl+C de `./elpis backup`, comme `except BaseException` en Python). */
+/** Removes the temporaries of in-progress backups (Ctrl+C of `./elpis backup`). */
 export function nettoyerTemporaires(): void {
   for (const t of temporaires) rmSync(t, { recursive: true, force: true });
   temporaires.clear();
 }
 
-export interface OptionsSauvegarde {
+interface OptionsSauvegarde {
   /** Dossier de construction (défaut : le dossier temporaire du système) ; l'archive y est supprimée en cas d'échec. */
   readonly dossier?: string;
   readonly journal?: Journal;

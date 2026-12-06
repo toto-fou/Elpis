@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config-secrets.ts — secrets of config.json as the console shows them: one masking rule shared with the audit log, masked views, and masks restored on save. */
-import { copieDict, estDict } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { masquerArgv, masquerCommandeShell } from "@elpis/security";
 
@@ -175,7 +175,7 @@ function shownDict(d: Dict, path: readonly string[]): Dict {
   for (const [key, x] of Object.entries(d)) {
     const shown = shownValue(x, [...path, key], container);
     if (shown === x) continue;
-    copy ??= copieDict(d);
+    copy ??= { ...d };
     setOwn(copy, key, shown);
   }
   return copy ?? d;

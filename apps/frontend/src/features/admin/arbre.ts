@@ -3,7 +3,7 @@
 import { CHAMPS_ADMIN } from "virtual:admin-fields";
 import type { PageAdmin } from "./registre";
 
-export interface GroupeArbre {
+interface GroupeArbre {
   readonly id: string;
   readonly label: string;
   readonly icon: string;
@@ -63,7 +63,7 @@ export function groupeDeplie(idPage: string): string {
   return ARBRE_DEPLIE.find((g) => g.pages.includes(idPage))?.label ?? "";
 }
 
-export interface GroupeAffiche extends GroupeArbre {
+interface GroupeAffiche extends GroupeArbre {
   readonly pagesVisibles: readonly PageAdmin[];
   /** Page vers l'onglet qui a fait trouver la page (libellé d'onglet seul en cause) : l'ouvrir mène à cet onglet. */
   readonly ongletTrouve: Readonly<Record<string, string>>;

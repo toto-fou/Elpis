@@ -30,14 +30,14 @@ import type { ClientImages } from "./http";
 
 const log = journal("image");
 /** Sondage rapide au début (une image Turbo sort en quelques secondes), plus lâche ensuite. */
-export const POLL_FIRST = 0.5;
-export const POLL_MAX = 2.0;
+const POLL_FIRST = 0.5;
+const POLL_MAX = 2.0;
 const TERMINAUX = new Set(["completed", "failed", "cancelled"]);
 
 /** Consecutive polls whose reply names no state: the job is then given up (about 40 s at the slowest polling pace). */
 const UNREADABLE_POLLS_MAX = 20;
 
-export type OptionsSdcpp = {
+type OptionsSdcpp = {
   timeoutSec?: number;
   verify?: boolean;
   caPem?: string;
@@ -51,7 +51,7 @@ export type OptionsSdcpp = {
   tirerGraine?: () => number;
 };
 
-export type DelaisSdcpp = { capacites: number; sondage: number; annulation: number };
+type DelaisSdcpp = { capacites: number; sondage: number; annulation: number };
 const DELAIS: DelaisSdcpp = { capacites: 10.0, sondage: 30.0, annulation: 5.0 };
 
 const annule = (): ImageError => new ImageError("Génération annulée.", { code: "cancelled" });

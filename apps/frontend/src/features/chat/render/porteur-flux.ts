@@ -3,7 +3,7 @@
 import { markRaw, shallowRef } from "vue";
 import type { ShallowRef } from "vue";
 
-export interface BlocAffiche {
+interface BlocAffiche {
   i: number;
   html: string;
 }
@@ -21,7 +21,7 @@ export interface PorteurFlux {
 }
 
 /** Champs du message que le porteur reflète. */
-export interface SourcePorteur {
+interface SourcePorteur {
   thinking?: string | null;
   _mdBlocks?: readonly BlocAffiche[] | null;
   _mdActiveHtml?: string | null;

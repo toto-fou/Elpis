@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/verrou-ecriture.ts — verrou d'écriture PAR FICHIER de l'éditeur et des outils fs (sandbox/file_lock.py) : `flock` sur `<APP_SANDBOX_DIR>/.write_locks/<sha1>.lock`, le même que les services Python, fail-open borné. */
+/** apps/toolhost/src/files/verrou-ecriture.ts — PER-FILE write lock of the editor and fs tools: `flock` on `<APP_SANDBOX_DIR>/.write_locks/<sha1>.lock`, shared with the Python services, bounded fail-open. */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync } from "node:fs";
@@ -13,7 +13,7 @@ const DEMI_PAIRE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC
 
 let flockAbsentSignale = false;
 
-/** `FSTOOLS_FLOCK` (relu à chaque prise ; Python le fige à l'import). */
+/** `FSTOOLS_FLOCK`, re-read on every acquisition. */
 function verrouillageVoulu(): boolean {
   return (process.env["FSTOOLS_FLOCK"] ?? "1") !== "0";
 }

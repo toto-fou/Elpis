@@ -36,7 +36,7 @@ import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
 
-export interface DependancesAdminAudit {
+interface DependancesAdminAudit {
   readonly journal: Journal;
 }
 

@@ -26,15 +26,15 @@ export const IDS_BLOCS: readonly IdBloc[] = [
   "audit",
 ];
 
-export type InstantanesPropres = Record<IdBloc, string | null>;
+type InstantanesPropres = Record<IdBloc, string | null>;
 
 /** Champs du journal de sécurité enregistrés par la barre de la page Journalisation. */
-export interface FormulaireJournalisation {
+interface FormulaireJournalisation {
   retention_days: number;
   forwarding_expected: boolean;
 }
 
-export interface ModeOrdonnancement {
+interface ModeOrdonnancement {
   configured_mode: string;
   effective_mode?: string;
   capabilities?: Record<string, unknown>;
@@ -70,7 +70,7 @@ export interface ProfilReseauEdite {
 }
 
 /** Réglages des tâches de fond : le type et les défauts viennent du contrat. */
-export type ConfigJobs = ReglagesJobs;
+type ConfigJobs = ReglagesJobs;
 export const JOBS_PAR_DEFAUT: Readonly<ConfigJobs> = DEFAUTS_REGLAGES_JOBS;
 /** Seuils d'espace disque des bacs (alerte, refus) : le type et les défauts viennent du contrat. */
 export const DISQUE_PAR_DEFAUT: Readonly<SeuilsDisque> = DEFAUTS_SEUILS_DISQUE;
@@ -160,7 +160,7 @@ export interface BaseAdmin {
   readonly estAdmin: () => boolean;
 }
 
-export interface EtatAdmin {
+interface EtatAdmin {
   adminTab: Ref<string>;
   /** Onglet choisi par page à onglets (absent = onglet d'arrivée). */
   adminOnglets: Ref<Record<string, string>>;

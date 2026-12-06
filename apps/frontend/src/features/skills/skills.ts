@@ -22,7 +22,7 @@ import {
 import type { InventaireSkills, NoeudSkill, Portee } from "./arbre";
 import { journal } from "../../platform/journal";
 
-export interface FormulaireSkill {
+interface FormulaireSkill {
   scope: Portee;
   name: string;
   description: string;
@@ -33,24 +33,24 @@ export interface FormulaireSkill {
   _depth: number;
 }
 
-export interface DetailSkill extends ResumeSkill {
+interface DetailSkill extends ResumeSkill {
   body?: string;
 }
 
-export interface FichierOuvert {
+interface FichierOuvert {
   path: string;
   content: string;
   loading: boolean;
 }
 
-export interface CtxSkills {
+interface CtxSkills {
   showToast(message: string, type?: string, options?: { duration?: number }): void;
   openConfirm(titre: string, texte: string, danger?: boolean, ok?: string): Promise<boolean>;
   announce(message: string): void;
   nextTick(fn: () => void): unknown;
 }
 
-export interface RefsSkills {
+interface RefsSkills {
   user: Ref<{ role?: string } | null>;
 }
 

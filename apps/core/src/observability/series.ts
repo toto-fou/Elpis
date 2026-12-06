@@ -12,8 +12,8 @@ import type { Zone } from "./fuseau";
 
 const log = journal("metrics");
 
-export const HOUR = 3600;
-export const DAY = 86400;
+const HOUR = 3600;
+const DAY = 86400;
 
 /** Fuseau d'affichage : zone nommée (`metrics.timezone`) ou décalage fixe du serveur, pris à l'instant de la résolution. */
 export interface Fuseau {
@@ -177,7 +177,7 @@ export async function aggregateSeries(
 }
 
 /** Palette alignée sur les accents de l'application : elle distingue des séries, jamais ne décore. */
-export const PALETTE = [
+const PALETTE = [
   "59,130,246",
   "16,185,129",
   "245,158,11",

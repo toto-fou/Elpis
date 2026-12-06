@@ -39,14 +39,14 @@ import type { Edit, EditFileArguments, WriteFileArguments } from "./fs-arguments
 import { MAX_FILE_BIN, porteLigneCoupee } from "./lecture";
 import { b64Strict, crlfDominant, ErreurB64, faireDiff, nombreLignes, statsDiff } from "./texte";
 
-export const MAX_WRITE_CHARS = 2_000_000;
+const MAX_WRITE_CHARS = 2_000_000;
 export const MAX_EDIT_BYTES = 5_000_000;
-export const MAX_MULTI_EDITS = 50;
+const MAX_MULTI_EDITS = 50;
 const BOM_UTF8 = Buffer.from([0xef, 0xbb, 0xbf]);
 
 const CHAMPS_ECRITS = ["content", "new_str", "replacement", "b64"] as const;
 
-/** Écarts voulus au Python : refus, avant toute écriture, d'un champ écrit qui est le marqueur de contenu condensé (H-04) ou qui recopie une ligne coupée par read_file. */
+/** Deliberate refusals, before any write, of a written field that is the condensed-content marker (H-04) or copies a line cut by read_file. */
 function refusContenuElide(p: string, args: object, edits: readonly unknown[] = []): Dict | null {
   for (const [i, source] of [args, ...edits].entries()) {
     if (!estDict(source)) continue;
@@ -98,13 +98,10 @@ function formater(argv: readonly string[], entree: Buffer, cwd?: string): Promis
 }
 
 /** Bilan du formatage demandé : outil visé, issue et explication. */
-export type BilanFormat = { tool: string; status: "applied" | "failed" | "unavailable"; message: string };
+type BilanFormat = { tool: string; status: "applied" | "failed" | "unavailable"; message: string };
 
 /** `_try_format` : black, prettier, shfmt ou yamlfmt de l'hôte selon l'extension ; contenu inchangé et bilan `null` si l'extension n'a pas de formateur. */
-export async function essayerFormat(
-  nom: string,
-  contenu: string,
-): Promise<[string, string, BilanFormat | null]> {
+async function essayerFormat(nom: string, contenu: string): Promise<[string, string, BilanFormat | null]> {
   const ext = suffixe(nom).toLowerCase();
   const entree = (): Buffer => encodeText(contenu, "utf-8");
   const choix: readonly [string, readonly string[], string | undefined][] = [
@@ -147,7 +144,7 @@ export async function essayerFormat(
   return [texte, outil, { tool: outil, status: "applied", message: `Formatted with ${outil}.` }];
 }
 
-/** Message d'`encoding_mismatch` : position de l'octet ou du caractère fautif quand Python la connaît. */
+/** `encoding_mismatch` message: position of the faulty byte or character when known. */
 function position(e: ErreurCodec): number | null {
   return e.kind === "lookup" ? null : e.start;
 }

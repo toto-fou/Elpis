@@ -14,7 +14,7 @@ export function ipDeRequete(req: FastifyRequest): string {
   return ipDuClient(req);
 }
 
-export interface OptionsAuditRequete {
+interface OptionsAuditRequete {
   issue?: IssueAudit;
   /** Compte à inscrire quand la requête n'en porte pas encore (connexion, déconnexion). */
   userId?: number | null;

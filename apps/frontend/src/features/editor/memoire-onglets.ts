@@ -11,7 +11,7 @@ interface Onglet {
   [cle: string]: unknown;
 }
 
-export interface PositionOnglet {
+interface PositionOnglet {
   line: number;
   col: number;
   top: number;
@@ -32,7 +32,7 @@ interface DonneesOnglets {
   positions?: Record<string, PositionOnglet>;
 }
 
-export interface RefsMemoire {
+interface RefsMemoire {
   openTabs: Ref<Onglet[]>;
   activeTabPath: Ref<string | null>;
   settings: Ref<{ editor_persist_tabs?: boolean; enable_editor?: boolean; [cle: string]: unknown } | null>;
@@ -44,7 +44,7 @@ export interface RefsMemoire {
   readonly openTransientFail: Set<string>;
 }
 
-export interface RappelsMemoire {
+interface RappelsMemoire {
   ouvrirFichier(chemin: string, force: boolean, opts?: { quiet: boolean }): Promise<unknown>;
   basculer(chemin: string): Promise<unknown>;
   modeVue(chemin: string): string;

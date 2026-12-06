@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/office/conversion.ts — conversion LibreOffice isolée des aperçus (sandbox/office_convert.py) : prison bwrap, environnement minimal, groupe tué à l'échéance, verrous `flock` partagés avec les conversions Python. */
+/** apps/toolhost/src/office/conversion.ts — LibreOffice conversion isolated from previews: bwrap jail, minimal environment, group killed at the deadline, `flock` locks shared with the Python conversions. */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -42,7 +42,7 @@ export class ErreurOffice extends Error {
   }
 }
 
-export const INFILTERS: Readonly<Record<string, string>> = {
+const INFILTERS: Readonly<Record<string, string>> = {
   docx: "MS Word 2007 XML",
   pptx: "Impress MS PowerPoint 2007 XML",
   xlsx: "Calc MS Excel 2007 XML",
@@ -301,7 +301,7 @@ export async function acquireFirst(noms: readonly string[], echeance: number): P
   }
 }
 
-export interface OptionsArgv {
+interface OptionsArgv {
   readonly isolation: string;
   readonly soffice: string;
   readonly profil: string;

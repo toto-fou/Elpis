@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/todo/mcp.ts — outil MCP `todowrite` (famille todo) : définition figée par le golden, signature pydantic lax, identité de l'appel. */
+/** apps/core/src/tools/todo/mcp.ts — `todowrite` MCP tool (todo family): definition frozen by the golden, lax signature, call identity. */
 import golden from "./todo.golden.json" with { type: "json" };
 import { getChatId, getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
 import type { Golden, ToolDefinition } from "@elpis/mcp-tools";

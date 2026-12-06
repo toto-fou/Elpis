@@ -30,7 +30,7 @@ interface Choix {
   tone: string;
 }
 
-export interface CtxFichiers {
+interface CtxFichiers {
   session?: GardeSession | undefined;
   showToast: Toast;
   fetchAuth: FetchAuth;
@@ -57,7 +57,7 @@ export interface Onglet {
   [cle: string]: unknown;
 }
 
-export interface RefsFichiers {
+interface RefsFichiers {
   sandboxFiles: Ref<NoeudArbre[]>;
   sandboxQuota: Ref<unknown>;
   isLoadingFiles: Ref<boolean>;

@@ -13,17 +13,17 @@ import { langageDe } from "./langages";
 import type { LectureDisque } from "./disque";
 import type { LiensEditeur, ServicesEditeur } from "./liens";
 
-export interface DisqueEcrit extends LectureDisque {
+interface DisqueEcrit extends LectureDisque {
   mtime?: number | null;
   sha?: string | null;
 }
 
-export interface OptionsFluxEcriture {
+interface OptionsFluxEcriture {
   append?: boolean;
   preloadContent?: string | null;
 }
 
-export interface SpecEdition {
+interface SpecEdition {
   action?: string;
   old_str?: string;
   start_line?: number | string;
@@ -31,7 +31,7 @@ export interface SpecEdition {
   preloadContent?: string | null;
 }
 
-export interface OptionsFinFlux {
+interface OptionsFinFlux {
   success?: boolean;
   finalContent?: string;
   disk?: DisqueEcrit | null;

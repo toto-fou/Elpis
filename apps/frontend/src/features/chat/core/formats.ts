@@ -226,7 +226,7 @@ export function toolKeyArg(step: { args?: unknown } | null | undefined): string 
   return s.length > 40 ? s.slice(0, 40) + "…" : s;
 }
 
-export interface PhaseChat {
+interface PhaseChat {
   kind: string;
   label: string;
 }

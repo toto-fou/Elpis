@@ -113,7 +113,7 @@ export function resoudreUrlPublique(
 ): string {
   if (https.actif) return synthetiserUrlPublique(req, cible, https);
   const reecrite = reecrireUrlLocale(envUrl, req);
-  // Écart voulu au Python : derrière un frontal HTTPS d'un core en boucle locale, sans URL publique explicite, les ports du frontal.
+  // Deliberate choice: behind an HTTPS front of a loopback core, without explicit public URL, the front's ports.
   if (https.bouclage && schemaRequete(req) === "https" && (!envUrl || reecrite !== envUrl))
     return synthetiserUrlPublique(req, cible, { ...https, actif: true });
   return reecrite || synthetiserUrlPublique(req, cible, https);

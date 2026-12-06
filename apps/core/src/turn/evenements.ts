@@ -125,7 +125,7 @@ function cleFusion(e: unknown): unknown[] | null {
   return null;
 }
 
-export interface OptionsDrain {
+interface OptionsDrain {
   windowMs?: number;
   idlePingS?: number;
   signal?: AbortSignal;

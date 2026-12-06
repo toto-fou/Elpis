@@ -4,13 +4,12 @@ import type * as Vue from "vue";
 import type { Ref } from "vue";
 
 import type { HttpLegacy } from "../../platform/http/legacy";
-import type { NavAdmin } from "./registre";
 import type { SourceEvenements } from "../auth/sse-systeme";
 
 export type VueAdmin = Pick<typeof Vue, "computed" | "onUnmounted" | "ref" | "watch">;
 export type FetchAuth = HttpLegacy["fetchAuth"];
 
-export interface UtilisateurAdmin {
+interface UtilisateurAdmin {
   username?: string;
   role?: string;
   is_admin?: boolean | number;
@@ -32,13 +31,13 @@ export interface EntreeJournal {
   [cle: string]: unknown;
 }
 
-export interface ChoixDialogue {
+interface ChoixDialogue {
   id: string;
   label: string;
   tone: string;
 }
 
-export interface ApiTheme {
+interface ApiTheme {
   toggleThemeMode(): unknown;
   setAppSkin(id: string): unknown;
   skins: readonly { id: string; label: string }[];
@@ -75,7 +74,7 @@ export interface CtxAdmin {
 }
 
 // ── Configuration éditée (config.json) ──────────────────────────────────────
-export interface CibleBureauConfig {
+interface CibleBureauConfig {
   name: string;
   os: string;
   agent_url: string;
@@ -257,13 +256,4 @@ export interface ConfigAdmin {
   };
   desktop: { targets: CibleBureauConfig[]; screenshot_format: string; screenshot_quality: number };
   [cle: string]: unknown;
-}
-
-export const clonerJson = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
-
-export interface BaseAdminBrute {
-  vue: VueAdmin;
-  refs: RefsAdmin;
-  ctx: CtxAdmin;
-  nav: NavAdmin;
 }

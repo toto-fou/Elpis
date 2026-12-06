@@ -19,12 +19,12 @@ import type { ServeurOutils, SessionOutils } from "./serveur";
 export const HTTP_MOUNT_PATH = "/mcp";
 export const SSE_MOUNT_PATH = "/sse";
 export const MESSAGES_PATH = "/messages/";
-export const PING_MS = 15_000;
+const PING_MS = 15_000;
 const TERMINEES_MAX = 4096;
 /** Tampon d'écriture d'un flux SSE au-delà duquel le client, trop lent, est coupé. */
 export const TAMPON_SSE_MAX = 32 * 1024 * 1024;
-export const SESSION_INACTIVE_MS = 30 * 60_000;
-export const SESSIONS_MAX = 1024;
+const SESSION_INACTIVE_MS = 30 * 60_000;
+const SESSIONS_MAX = 1024;
 
 const DESCRIPTION_401 =
   "Authentication failed. The provided bearer token is invalid, expired, or no longer recognized by the server. " +
@@ -67,7 +67,7 @@ function tete(res: ServerResponse, statut: number, entetes: Record<string, strin
   res.writeHead(statut, t ? t(entetes) : entetes);
 }
 
-/** Première valeur d'un en-tête (Starlette lit la première des doublons). */
+/** First value of a header (the first of duplicates is read). */
 function entete(req: IncomingMessage, nom: string): string | undefined {
   const brut = req.rawHeaders;
   for (let i = 0; i + 1 < brut.length; i += 2) if (brut[i]?.toLowerCase() === nom) return brut[i + 1];
@@ -89,7 +89,7 @@ function json(
   res.end(octets);
 }
 
-/** `Response(texte)` de Starlette : sans type de contenu, sauf `PlainTextResponse` (404 et 405 du routeur). */
+/** Plain-text response: no content type, except plain-text responses (404 and 405 of the router). */
 function texte(
   res: ServerResponse,
   statut: number,
@@ -106,7 +106,7 @@ function texte(
   res.end(octets);
 }
 
-/** Méthodes des routes Starlette (HEAD ajouté pour GET) ; une autre → 405 du routeur, avant l'authentification. */
+/** Route methods (HEAD added for GET); any other gives the router's 405, before authentication. */
 const METHODES_HTTP = ["GET", "POST", "DELETE", "HEAD"];
 const METHODES_SSE = ["GET", "HEAD"];
 
@@ -116,7 +116,7 @@ function typeJsonAnnonce(req: IncomingMessage): boolean {
   return Boolean(ct) && (ct as string).toLowerCase().startsWith("application/json");
 }
 
-/** Erreur JSON-RPC « serveur » du transport Python (`id: "server-error"`). */
+/** "Server" JSON-RPC error of the transport (`id: "server-error"`). */
 function erreurTransport(
   res: ServerResponse,
   statut: number,
@@ -131,7 +131,7 @@ function erreurTransport(
   json(res, statut, corps, { ...(o.entetes ?? {}), ...(o.session ? { "mcp-session-id": o.session } : {}) });
 }
 
-/** Flux d'événements à la sse-starlette : lignes `\r\n`, commentaire `: ping` périodique, client trop lent coupé. */
+/** Event stream: `\r\n` lines, periodic `: ping` comment, client too slow is cut. */
 export class FluxSse {
   private readonly res: ServerResponse;
   private readonly minuterie: ReturnType<typeof setInterval> | null;
@@ -252,7 +252,7 @@ class TransportSessionSse implements Transport {
     return Promise.resolve();
   }
 
-  /** Message illisible : le serveur Python en fait un journal d'erreur sur le flux. */
+  /** Unreadable message: the server logs an error on the stream. */
   erreurInterne(): void {
     this.flux.evenement(
       "message",

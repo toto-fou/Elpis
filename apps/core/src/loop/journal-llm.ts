@@ -106,7 +106,7 @@ function sqlValue(v: string | number | null | undefined): Valeur {
   return v ?? null;
 }
 
-export interface AppelLlm {
+interface AppelLlm {
   reqId?: string | null;
   userId?: number | null;
   chatId?: string | null;

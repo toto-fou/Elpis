@@ -4,7 +4,7 @@ import type { Dict } from "@elpis/common";
 
 import type { ProfilReseau } from "./profils";
 
-/** `SandboxStatus` du Python. */
+/** Sandbox status as reported by the agent. */
 export interface EtatBac {
   readonly exists: boolean;
   readonly running: boolean;

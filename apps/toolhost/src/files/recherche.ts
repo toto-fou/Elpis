@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/recherche.ts — recherche et remplacement multi-fichiers de l'éditeur (routes_files.py `/grep`, `/replace`) : parcours et présélection par l'agent du conteneur, expressions de Python, remplacements dans un thread. */
+/** apps/toolhost/src/files/recherche.ts — editor multi-file search and replace (`/grep`, `/replace`): the container agent walks and preselects, patterns use the agent's regex dialect, replacements run in a thread. */
 import { bumpSandboxUsage, estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -111,7 +111,7 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
   };
 }
 
-/** Replace preview: the agent lists the files and keeps those containing a literal search (its patterns are Python's, so a pattern is tried by the thread on every listed file); candidates are read in batches and replaced in the thread, within the file and time bounds. */
+/** Replace preview: the agent lists the files and keeps those containing a literal search (its patterns use its own dialect, so a pattern is tried by the thread on every listed file); candidates are read in batches and replaced in the thread, within the file and time bounds. */
 async function apercu(
   fil: SessionCalcul,
   agent: AgentClient,

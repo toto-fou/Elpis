@@ -29,7 +29,7 @@ export interface PointSysteme {
 }
 
 export const HISTORIQUE_MAX = 300;
-export const INTERVALLE_MS = 2000;
+const INTERVALLE_MS = 2000;
 const MIO = 1024 * 1024;
 
 function deux(n: number): string {

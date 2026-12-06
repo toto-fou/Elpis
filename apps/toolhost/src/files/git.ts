@@ -96,7 +96,7 @@ export function porteesDuCompte(
 }
 
 /** Protections du profil réseau appliquées par le relais Git : réseau local, machine, métadonnées du cloud ; `permis` : `hôte[:port]` qui échappent aux deux premières (serveurs choisis par l'administrateur). */
-export interface ProtectionsGit {
+interface ProtectionsGit {
   readonly local: boolean;
   readonly machine: boolean;
   readonly metadonnees: boolean;
@@ -486,7 +486,7 @@ export async function pull(
 ): Promise<GitResult> {
   const suites = PULL_MODES[mode];
   if (suites === undefined || !Object.hasOwn(PULL_MODES, mode))
-    throw new Error(`ValueError: git pull : mode non pris en charge ${mode}`);
+    throw new Error(`git pull : mode non pris en charge ${mode}`);
   const timeoutS = o.timeoutS ?? 120;
   const maxOut = o.maxOut ?? 1 << 20;
   let f: GitResult;

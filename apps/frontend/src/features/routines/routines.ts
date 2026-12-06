@@ -41,13 +41,13 @@ import {
 import type { Planification } from "./planification";
 import { journal } from "../../platform/journal";
 
-export const PLAFOND_CONSERVATION = 500;
-export const MODES_NOTIFICATION: ReadonlyArray<{ id: string; label: string }> = [
+const PLAFOND_CONSERVATION = 500;
+const MODES_NOTIFICATION: ReadonlyArray<{ id: string; label: string }> = [
   { id: "all", label: "Toutes" },
   { id: "error", label: "Échecs seulement" },
   { id: "none", label: "Aucune" },
 ];
-export const ONGLETS_EDITION: ReadonlyArray<{ id: string; label: string; icon: string }> = [
+const ONGLETS_EDITION: ReadonlyArray<{ id: string; label: string; icon: string }> = [
   { id: "general", label: "Général", icon: "ph-textbox" },
   { id: "schedule", label: "Planification", icon: "ph-clock" },
   { id: "prompt", label: "Tâche", icon: "ph-chat-text" },
@@ -57,7 +57,7 @@ export const ONGLETS_EDITION: ReadonlyArray<{ id: string; label: string; icon: s
 type Identifiant = number | string;
 type Declencheur = "ok" | "error" | "always";
 
-export interface ServeurExterne {
+interface ServeurExterne {
   id?: unknown;
   name?: unknown;
   type?: unknown;
@@ -90,17 +90,17 @@ export interface CategorieMcp {
   [cle: string]: unknown;
 }
 
-export type ModeleRoutine = string | { id?: string; name?: string };
+type ModeleRoutine = string | { id?: string; name?: string };
 
 /** Contexte fourni par la racine historique (app.js). */
-export interface CtxRoutines {
+interface CtxRoutines {
   showToast(message: string, type?: string): void;
   openConfirm(titre: string, texte: string, danger?: boolean): Promise<boolean>;
   engineModels?: (connecteur: Identifiant | null) => ModeleRoutine[] | null | undefined;
   openFile?: (chemin: string) => unknown;
 }
 
-export interface RefsRoutines {
+interface RefsRoutines {
   currentView: Ref<string>;
 }
 
@@ -136,7 +136,7 @@ function libelleConservation(n: unknown): string {
 }
 
 /** Libellés des serveurs MCP d'un instantané : catégories locales (libellé du formulaire) puis noms externes. */
-export function resumeMcp(instantane: unknown, cats: readonly CategorieMcp[] | null | undefined): string[] {
+function resumeMcp(instantane: unknown, cats: readonly CategorieMcp[] | null | undefined): string[] {
   const parNom: Record<string, string> = {};
   for (const c of cats || []) if (c && c.name) parNom[c.name] = c.label || c.name;
   const sortie: string[] = [];

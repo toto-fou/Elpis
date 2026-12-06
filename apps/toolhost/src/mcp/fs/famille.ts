@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/fs/famille.ts — famille `fs` servie par l'hôte (llm_core/tools/fs_tools.py) : read_file, write_file, edit_file, list_files, manage_files et code, définitions figées par le golden Python. */
+/** apps/toolhost/src/mcp/fs/famille.ts — `fs` family served by the host: read_file, write_file, edit_file, list_files, manage_files and code, definitions frozen by the golden file. */
 import type { PortProfilRappel } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { typedToolFromGolden } from "@elpis/mcp-tools";

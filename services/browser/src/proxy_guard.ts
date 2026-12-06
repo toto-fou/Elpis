@@ -31,7 +31,7 @@ export type Verificateur = (
 ) => Verdict | null | undefined | Promise<Verdict | null | undefined>;
 
 /** Relais de l'hôte : socket unix et jeton du bac. */
-export interface Amont {
+interface Amont {
   socket: string;
   jeton: string;
 }
@@ -43,7 +43,7 @@ export interface Relais {
 }
 
 /** Réglages du relais local ; ``verifier`` est exigé. */
-export interface OptionsRelais {
+interface OptionsRelais {
   verifier?: Verificateur;
   port?: number;
   journal?: (message: string) => void;
@@ -130,7 +130,7 @@ function _authAmont(amont: Amont | null | undefined): string {
  * Tunnel CONNECT ouvert par le relais de l'hôte (socket unix ``amont.socket``) : le socket établi,
  * ou un rejet portant la réponse brute du relais (``e.reponse``) s'il refuse.
  */
-export function tunnelAmont(amont: Amont, cible: string): Promise<Socket> {
+function tunnelAmont(amont: Amont, cible: string): Promise<Socket> {
   return new Promise((resolve, reject) => {
     const s = net.connect(amont.socket);
     let tampon = Buffer.alloc(0);

@@ -33,7 +33,7 @@ import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesPrompts {
+interface DependancesPrompts {
   readonly base: Base;
 }
 

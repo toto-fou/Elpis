@@ -8,13 +8,13 @@ import type { CacheConversation } from "../core/formats";
 import type { CollectionActiveChat } from "../../rag/collections-chat";
 import type { DonneesParametres, SurchargeEchantillonnage } from "../../settings/echantillonnage";
 
-export interface ReglagesPage {
+interface ReglagesPage {
   enable_model_selector?: boolean;
   enable_editor?: boolean;
   chat_width?: number;
 }
 
-export interface AccueilConfig {
+interface AccueilConfig {
   type?: string;
   image_b64?: string;
   icon?: string;
@@ -78,13 +78,13 @@ export interface DomaineConversation {
   scrollToMessage(idx: number): void;
 }
 
-export interface EtatCompression {
+interface EtatCompression {
   round: number;
   max: number;
   reason?: string;
 }
 
-export interface QuestionAssistant {
+interface QuestionAssistant {
   q: string;
   options?: readonly string[];
   multi?: boolean;
@@ -98,7 +98,7 @@ export interface Questionnaire {
   items: readonly QuestionAssistant[];
 }
 
-export interface EntreeSlash {
+interface EntreeSlash {
   name?: string;
   label?: string;
   desc?: string;
@@ -113,12 +113,12 @@ export interface EntreeSlash {
   indice?: string;
 }
 
-export interface SkillEpingle {
+interface SkillEpingle {
   name: string;
   description?: string;
 }
 
-export interface PromptPartage {
+interface PromptPartage {
   id: string | number;
   title: string;
   content: string;
@@ -220,7 +220,7 @@ export interface GabaritCatalogue {
   content: string;
 }
 
-export interface ChargeVisible {
+interface ChargeVisible {
   en_cours: number | null;
   en_attente: number | null;
   debit_tps: number | null;
@@ -229,7 +229,7 @@ export interface ChargeVisible {
   prefill_tps?: number | null;
 }
 
-export interface SanteMoteur {
+interface SanteMoteur {
   status?: string;
   server_reachable?: boolean;
   kv_cache?: { used: number; total: number; pct: number } | null;
@@ -240,7 +240,7 @@ export interface SanteMoteur {
 }
 
 /** Profil du moteur déclaré, décrit par le serveur. */
-export interface MoteurVisible {
+interface MoteurVisible {
   type: string;
   libelle: string;
   chargement: boolean;
@@ -256,7 +256,7 @@ export interface ConnecteurLlm {
   scope?: string;
 }
 
-export interface EtatConnecteur {
+interface EtatConnecteur {
   ok?: boolean;
   error?: string;
   router?: boolean;
@@ -341,7 +341,7 @@ export interface DomaineModeles {
   fmtCtxUsage(u: OccupationContexte): string;
 }
 
-export interface OptionsImage {
+interface OptionsImage {
   ratio: string;
   side: number;
   n: number;
@@ -356,7 +356,7 @@ export interface OptionsImage {
   strength: number;
 }
 
-export interface ImageAModifier {
+interface ImageAModifier {
   url: string;
   thumb_url?: string;
 }
@@ -402,13 +402,13 @@ export interface ChatResume {
   _renamed?: boolean;
 }
 
-export interface GroupeChats {
+interface GroupeChats {
   key: string;
   label: string;
   items: readonly ChatResume[];
 }
 
-export interface NotificationApp {
+interface NotificationApp {
   id: string;
   kind: string;
   title: string;
@@ -417,7 +417,7 @@ export interface NotificationApp {
   read_at?: string | null;
 }
 
-export interface GroupeNotifications {
+interface GroupeNotifications {
   label: string;
   items: readonly NotificationApp[];
 }

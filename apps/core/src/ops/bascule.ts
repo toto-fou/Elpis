@@ -31,12 +31,12 @@ import type { Journal } from "../journal";
 import { activeGenerations } from "./redemarrage";
 import type { SourceGenerations } from "./redemarrage";
 import { describe, ErreurTransfert, supprimerSqlite, transferer } from "./transfert";
-import type { Cible, CibleServeur } from "./transfert";
+import type { Cible } from "./transfert";
 
 type Dict = Record<string, unknown>;
 
-export const WAIT_GENERATIONS_S = 120;
-export const JOB_STALE_S = 600;
+const WAIT_GENERATIONS_S = 120;
+const JOB_STALE_S = 600;
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const ALLOWED_PREFIXES = ["/api/admin/database", "/api/auth/", "/api/admin/internal/"];
 const CONN_KEYS = ["host", "port", "name", "user", "tls"] as const;
@@ -61,12 +61,12 @@ function storedGeneration(v: unknown): number {
   throw new Error("database.generation is not an integer");
 }
 
-export function processGeneration(): number {
+function processGeneration(): number {
   return config.DB_GENERATION;
 }
 
 /** Génération publiée dans config.json. */
-export function currentGeneration(): number {
+function currentGeneration(): number {
   return configFile().database.generation;
 }
 
@@ -304,7 +304,7 @@ function horodatage(d = new Date()): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-/** Fichier neuf à la place de l'ancien (annexes WAL comprises, mises de côté en `.bak-`) ; un échec remet l'ancien en place (Python le laissait de côté). */
+/** New file in place of the old one (WAL sidecars included, set aside as `.bak-`); on failure the old one is put back. */
 export function echangerFichiers(e: { live: string; fresh: string; bak: string }): void {
   const faits: [string, string][] = [];
   try {
@@ -395,5 +395,3 @@ async function executer(kind: string, cible: Cible & Dict, dep: DependancesBascu
 export function reinitialiserBascule(): void {
   verrouJob = false;
 }
-
-export type { CibleServeur };

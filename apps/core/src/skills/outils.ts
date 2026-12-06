@@ -37,7 +37,7 @@ export interface AppelSkill {
   readonly info: (message: string) => Promise<void>;
 }
 
-export interface ArgsSkillSave {
+interface ArgsSkillSave {
   name: string;
   description: string;
   body: string;
@@ -61,7 +61,7 @@ export function enveloppe(
   };
 }
 
-/** `str(e)` : message d'une erreur du système de fichiers à la Python, texte de l'exception sinon. */
+/** Message of a filesystem error, exception text otherwise. */
 function texteExc(e: unknown, chemin = ""): string {
   if (e instanceof Error && estErreurOs(e)) {
     const p = (e as { path?: unknown }).path;

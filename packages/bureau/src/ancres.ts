@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/bureau/src/ancres.ts — mémoire inter-session des ancres résolues (requête → auto_id stable), best-effort de bout en bout (shared_infra/desktop/anchors.py). */
-import { floatPy, intPy, lowerPy, stripPy, strPy, veritePy } from "@elpis/common";
+import { floatPy, intPy, lowerPy, stripPy, strPy, veritePy } from "@elpis/common/legacy";
 import type { Base, Executeur } from "@elpis/db";
 import { noLimit } from "@elpis/db";
 

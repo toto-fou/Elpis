@@ -20,19 +20,19 @@ export interface Notification {
   _onClick?: () => void;
 }
 
-export interface GroupeNotifications {
+interface GroupeNotifications {
   label: string;
   items: Notification[];
 }
 
 /** Routines, pour le lien profond d'une notification de routine. */
-export interface RoutinesNotif {
+interface RoutinesNotif {
   openRoutinesPage(): Promise<unknown> | unknown;
   readonly routines: Ref<readonly { id?: unknown }[]>;
   viewRoutine(r: never): unknown;
 }
 
-export interface DependancesNotifications {
+interface DependancesNotifications {
   readonly fetchAuth: FetchAuth;
   readonly user: Ref<{ id?: unknown; user_id?: unknown } | null>;
   showToast(message: string, type?: string, opts?: OptionsToast): unknown;

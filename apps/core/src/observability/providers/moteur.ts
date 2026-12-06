@@ -64,7 +64,7 @@ function ligneDonnees(
 }
 
 /** `_proc_trend_chart` : MAX par heure (le pire process), anciens et nouveaux échantillons réunis, ordre chronologique. */
-export async function procTrendChart(
+async function procTrendChart(
   x: Executeur,
   series: readonly (readonly [string, string, string, boolean])[],
   days = 7,

@@ -115,12 +115,12 @@ const ARG_LOOKUP = new Map<string, string>();
 for (const [k, aliases] of Object.entries(ARG_ALIASES)) for (const a of aliases) ARG_LOOKUP.set(a, k);
 
 /** Ligne de repère (cible, seuil). */
-export interface LigneRepere {
+interface LigneRepere {
   value: number;
   label: string;
 }
 
-export interface OptionsSpec {
+interface OptionsSpec {
   title: string;
   subtitle: string;
   unit: string;
@@ -472,7 +472,7 @@ function flattenTree(nodes: readonly unknown[]): Ligne[] {
 }
 
 /** Hiérarchie (chaque enfant sous UN parent, homonymes tolérés) plutôt que croisement ? */
-export function isNested(rows: readonly Ligne[], parent: Column, child: Column): boolean {
+function isNested(rows: readonly Ligne[], parent: Column, child: Column): boolean {
   const parentsOf = new Map<unknown, Set<unknown>>();
   for (const r of rows) {
     const cle = cellKey(lg(r, child.name));
@@ -487,7 +487,7 @@ export function isNested(rows: readonly Ligne[], parent: Column, child: Column):
 }
 
 /** Type « auto » : choix prudent d'après la forme des données. */
-export function chooseKind(spec: Spec): string {
+function chooseKind(spec: Spec): string {
   const { cols, rows } = spec;
   if (spec.tree !== null)
     return cols.some((c) => ["value", "valeur"].includes(fold(c.name))) ? "treemap" : "tree";

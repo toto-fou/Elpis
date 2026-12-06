@@ -42,7 +42,7 @@ export interface RetourVerifie {
   readonly sub: string;
 }
 
-export interface VueRevendications {
+interface VueRevendications {
   readonly iss: string;
   readonly sujet: string;
   readonly identifiant: string;
@@ -96,7 +96,7 @@ function refusDe(e: unknown): RefusOidc {
 }
 
 /** Adresse de retour reconstruite depuis `auth.public_url`, jamais depuis la requête ; seule la chaîne de requête reçue y est reprise. */
-export function adresseDeRetour(publicUrl: string, id: string, requete: string): URL {
+function adresseDeRetour(publicUrl: string, id: string, requete: string): URL {
   return new URL(`${publicUrl}/api/auth/oidc/${id}/callback?${requete}`);
 }
 

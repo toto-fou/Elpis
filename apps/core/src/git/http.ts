@@ -120,11 +120,11 @@ function erreurHttp(code: number, raison: string, octets: Buffer): Dict {
 }
 
 const RESEAU: Readonly<Record<string, string>> = {
-  ENOTFOUND: "[Errno -2] Name or service not known",
-  EAI_AGAIN: "[Errno -3] Temporary failure in name resolution",
-  ECONNREFUSED: "[Errno 111] Connection refused",
-  EHOSTUNREACH: "[Errno 113] No route to host",
-  ENETUNREACH: "[Errno 101] Network is unreachable",
+  ENOTFOUND: "name or service not known",
+  EAI_AGAIN: "temporary failure in name resolution",
+  ECONNREFUSED: "connection refused",
+  EHOSTUNREACH: "no route to host",
+  ENETUNREACH: "network is unreachable",
   UND_ERR_CONNECT_TIMEOUT: "timed out",
 };
 

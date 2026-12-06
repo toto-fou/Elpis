@@ -23,7 +23,7 @@ import { visionFlagFromEntry } from "./vision";
 
 const log = journal("models");
 
-export const PREFLIGHT_OK_TTL_S = 10.0;
+const PREFLIGHT_OK_TTL_S = 10.0;
 export const preflightOkAt = new Map<string, number>();
 
 /** Préflight de joignabilité du serveur de LA requête courante (cible locale ou base du connecteur) ; lève `ConnectError`. */
@@ -64,7 +64,7 @@ function entetesDe(engine: EngineRef): Record<string, string> | null {
   return Object.keys(h).length > 0 ? h : null;
 }
 
-export const LOADED_MODEL_TTL_S = 5.0;
+const LOADED_MODEL_TTL_S = 5.0;
 export const loadedModelCache: { id: string | null; ts: number } = { id: null, ts: 0.0 };
 
 /** Modèle en VRAM du serveur intégré (`/v1/models`, statut `loaded`), cache 5 s ; une panne rend le dernier connu sans le dater. */
@@ -103,7 +103,7 @@ function statutEntree(m: ModelEntry, servisCharges: boolean): string {
 }
 
 /** `(models, reachable)` of a `/v1/models` body: a reply without a list is reachable but empty; a body that is not an object is unreachable. */
-export function analyserSondeModeles(data: unknown, servisCharges = false): [Dict[], boolean] {
+function analyserSondeModeles(data: unknown, servisCharges = false): [Dict[], boolean] {
   if (!estDict(data)) return [[], false];
   const result = (parseModelList(data) ?? []).map((m) => ({
     id: m.id,
@@ -217,7 +217,7 @@ function chargeVisible(charge: EtatCharge): Dict {
   };
 }
 
-/** Santé directe pour le moteur de métriques (le `get_llm_health_sync` de Python, asynchrone ici) : client neuf, 4 s. */
+/** Direct health probe for the metrics engine (async): fresh client, 4 s. */
 export async function getLlmHealthSync(): Promise<Dict> {
   const eng = builtinEngine();
   const profil = eng.profil;

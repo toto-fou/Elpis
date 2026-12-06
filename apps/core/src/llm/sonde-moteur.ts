@@ -26,7 +26,7 @@ import type { TypeMoteur } from "./profils";
 const log = journal("moteur");
 
 /** Ce qu'un moteur dit de lui-même hors `/v1/models` (`/props`, `/version`, `/server_info`) ; champs choisis, jamais la réponse brute. */
-export interface InfosServeur {
+interface InfosServeur {
   version: string | null;
   contexte: number | null;
   capaciteKv: number | null;
@@ -38,14 +38,14 @@ export interface InfosServeur {
   parseurOutils: string | null | undefined;
 }
 
-export interface AdresseSondee {
+interface AdresseSondee {
   role: string;
   chemin: string;
   statut: number;
   ok: boolean;
 }
 
-export interface ConseilMoteur {
+interface ConseilMoteur {
   code: string;
   niveau: "erreur" | "avertissement" | "info";
   message: string;
@@ -181,7 +181,7 @@ export async function capaciteKvConnue(engine: EngineRef): Promise<number> {
 }
 
 /** Ce que le flux révèle d'une option manquante (réflexion en balises, appels d'outils en texte), retenu par serveur. */
-export type ObservationMoteur =
+type ObservationMoteur =
   "reflexion_en_ligne" | "outils_en_texte" | "outils_avales" | "jetons_en_cache_absents";
 
 export function noterObservation(engine: EngineRef, code: ObservationMoteur): void {
@@ -481,7 +481,7 @@ export async function sonderMoteur(
 }
 
 /** Une ligne lisible du rapport (journal du démarrage). */
-export function resumeRapport(r: RapportMoteur): string {
+function resumeRapport(r: RapportMoteur): string {
   if (!r.joignable) return `${r.libelle} injoignable sur ${r.base_url}`;
   const morceaux = [
     `${r.libelle}${r.version ? ` ${r.version}` : ""} sur ${r.base_url}`,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/evenements.ts — charges utiles des 46 événements du flux NDJSON, relevées chez leurs émetteurs Python. */
+/** packages/contracts/src/evenements.ts — payloads of the 46 events of the NDJSON stream, taken from their emitters. */
 import { z } from "zod";
 
 import { schemaMetaOutils } from "./rest/chats";

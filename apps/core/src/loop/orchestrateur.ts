@@ -54,7 +54,7 @@ import type { UsageRun } from "./usage-requete";
 
 const log = journal("boucle.orchestrateur");
 
-/** Itérations finales qui reçoivent « Wrap up » puis « LAST » : 5, réduites au quart d'un budget de moins de 20 (écart au Python). */
+/** Final iterations that receive "Wrap up" then "LAST": 5, reduced to a quarter of a budget under 20. */
 export function fenetreFinBudget(n: number): number {
   return Math.max(1, Math.min(5, Math.floor(n / 4)));
 }
@@ -123,7 +123,7 @@ export async function todoStatusReminder(username: string, chatId: string | null
 }
 
 /** Canal du parent vers un enfant en fond (`task_send`) : messages prêts à poser avant la prochaine requête, conclusion demandée. */
-export interface CanalParent {
+interface CanalParent {
   recevoir(): string[];
   readonly conclure: AbortSignal;
 }

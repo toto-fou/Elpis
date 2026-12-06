@@ -15,13 +15,13 @@ import {
 } from "./format";
 import type { DroitsSecret, FormulaireSecret, GenreCreable } from "./format";
 
-export type ModePanneau = "rotation" | "verifier" | "modifier";
-export type ActionSecret = ModePanneau | "gerer";
+type ModePanneau = "rotation" | "verifier" | "modifier";
+type ActionSecret = ModePanneau | "gerer";
 
 /** Sous ce délai, un second clic sur « Supprimer » est un double-clic, pas une confirmation. */
 export const GARDE_CONFIRMATION_MS = 400;
 
-export interface DepsGestionSecrets {
+interface DepsGestionSecrets {
   readonly api: ApiSecrets;
   readonly portee: PorteeCoffre;
   readonly toast?: (message: string, type?: string) => void;
@@ -304,11 +304,11 @@ export function creerGestionSecrets(dep: DepsGestionSecrets) {
   };
 }
 
-export type GestionSecrets = ReturnType<typeof creerGestionSecrets>;
+type GestionSecrets = ReturnType<typeof creerGestionSecrets>;
 /** Domaine vu des gabarits : refs déballées (`reactive`). */
-export type DomaineSecrets = UnwrapNestedRefs<GestionSecrets>;
+type DomaineSecrets = UnwrapNestedRefs<GestionSecrets>;
 
-export const CLE_SECRETS: InjectionKey<DomaineSecrets> = Symbol("elpis:secrets");
+const CLE_SECRETS: InjectionKey<DomaineSecrets> = Symbol("elpis:secrets");
 
 export function fournirSecrets(g: DomaineSecrets): void {
   provide(CLE_SECRETS, g);

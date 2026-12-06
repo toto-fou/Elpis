@@ -2,7 +2,7 @@
 /** apps/core/src/tools/builtin/format-todo.ts — forme canonique d'une liste de tâches montrée au modèle (`N. [status] contenu`), comptes, tâche en cours. */
 import { estDict } from "@elpis/common";
 
-export const OPEN_STATUSES: readonly string[] = ["pending", "in_progress"];
+const OPEN_STATUSES: readonly string[] = ["pending", "in_progress"];
 
 /** A text field of a todo item: its text, `fallback` when it is empty or not text. */
 function textOr(v: unknown, fallback: string): string {

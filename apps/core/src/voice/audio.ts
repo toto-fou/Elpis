@@ -2,16 +2,16 @@
 /** apps/core/src/voice/audio.ts — en-tête WAV d'un énoncé de dictée lu sans décoder l'audio, et contexte d'encodeur de whisper. */
 import { fixedText } from "@elpis/common";
 
-export const TAUX_ATTENDU = 16000;
-export const CANAUX_ATTENDUS = 1;
-export const BITS_ATTENDUS = 16;
+const TAUX_ATTENDU = 16000;
+const CANAUX_ATTENDUS = 1;
+const BITS_ATTENDUS = 16;
 export const DUREE_MINIMALE_MS = 250.0;
-export const POSITIONS_PAR_SECONDE = 50;
-export const AUDIO_CTX_MIN = 256;
-export const AUDIO_CTX_MAX = 1500;
-export const AUDIO_CTX_PAS = 256;
-export const AUDIO_CTX_MARGE = 1.6;
-export const TOLERANCE_DUREE_MS = 250.0;
+const POSITIONS_PAR_SECONDE = 50;
+const AUDIO_CTX_MIN = 256;
+const AUDIO_CTX_MAX = 1500;
+const AUDIO_CTX_PAS = 256;
+const AUDIO_CTX_MARGE = 1.6;
+const TOLERANCE_DUREE_MS = 250.0;
 
 /** Le fichier n'est pas le WAV attendu ; le message est montré tel quel (415). */
 export class AudioInvalide extends Error {

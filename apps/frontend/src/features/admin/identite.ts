@@ -127,7 +127,7 @@ export const RAISONS_ESSAI_PHRASES: Readonly<Record<RaisonEssai, string>> = {
 };
 
 /** Conflit de nom avec un compte déjà rattaché : il ne peut pas être préparé, car un compte ne porte qu'une identité. */
-export const PHRASE_CONFLIT_RATTACHE =
+const PHRASE_CONFLIT_RATTACHE =
   "un compte rattaché à un fournisseur porte déjà ce nom, et une personne n'a qu'une identité ; renommez son identifiant chez l'un des fournisseurs, ou supprimez dans Comptes le compte Elpis en trop (voir le guide)";
 
 /** Décision de l'essai en une phrase ; la raison vient d'une liste fermée, jamais du fournisseur. */
@@ -159,7 +159,7 @@ export function etatFournisseur(p: { enabled: boolean; active: boolean }): {
   return p.enabled ? { libelle: "Inopérant", alerte: true } : { libelle: "Éteint", alerte: false };
 }
 
-export interface ConditionActivation {
+interface ConditionActivation {
   id: "public_url" | "https" | "local_admin" | "required_group" | "secret" | "trial" | "saved";
   libelle: string;
   ok: boolean;
@@ -170,10 +170,7 @@ export interface ConditionActivation {
 }
 
 /** Les six conditions d'activation d'un fournisseur enregistré, dans l'ordre où le serveur les vérifie. */
-export function conditionsActivation(
-  etat: ReglagesAuthConsole,
-  p: FournisseurAuth | null,
-): ConditionActivation[] {
+function conditionsActivation(etat: ReglagesAuthConsole, p: FournisseurAuth | null): ConditionActivation[] {
   return [
     {
       id: "public_url",
@@ -231,7 +228,7 @@ export function raisonInoperant(etat: ReglagesAuthConsole, p: FournisseurAuth): 
 const IDENTIFIANT_MAX = 31;
 
 /** Identifiant déduit d'un libellé : sans accent, en minuscules, chaque suite d'autres caractères devient un tiret. */
-export function identifiantDe(libelle: string): string {
+function identifiantDe(libelle: string): string {
   return libelle
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/gu, "")
@@ -372,7 +369,7 @@ const exigences = (acr: readonly string[], amr: readonly string[]): string =>
   ].join(" et ");
 
 /** Champs du formulaire qui disent le second facteur. */
-export type SaisieSecondFacteur = Pick<FormFournisseur, "required_acr" | "required_amr" | "mfa_acr">;
+type SaisieSecondFacteur = Pick<FormFournisseur, "required_acr" | "required_amr" | "mfa_acr">;
 
 /** Exigences de second facteur saisies dans le formulaire. */
 const exigencesSaisies = (f: SaisieSecondFacteur): ExigencesSecondFacteur => ({

@@ -8,15 +8,15 @@ import type { EngineRef } from "../moteurs";
 
 const log = journal("llama_caps");
 
-export const MIN_BUILD_RESUMABLE_STREAM = 10545;
-export const MIN_BUILD_RETURN_PROGRESS = 10545;
-export const MIN_BUILD_SSE_PING = 10545;
-export const MIN_BUILD_REASONING_CTL = 10545;
-export const MIN_BUILD_MODELS_SSE = 10545;
-export const MIN_BUILD_AUTOLOAD_PARAM = 10545;
+const MIN_BUILD_RESUMABLE_STREAM = 10545;
+const MIN_BUILD_RETURN_PROGRESS = 10545;
+const MIN_BUILD_SSE_PING = 10545;
+const MIN_BUILD_REASONING_CTL = 10545;
+const MIN_BUILD_MODELS_SSE = 10545;
+const MIN_BUILD_AUTOLOAD_PARAM = 10545;
 
-export const CAPS_TTL_S = 300.0;
-export const CAPS_FAIL_TTL_S = 10.0;
+const CAPS_TTL_S = 300.0;
+const CAPS_FAIL_TTL_S = 10.0;
 
 /** Capacités résolues ; `known=false` = sonde inaboutie, comportement historique. */
 export class EngineCaps {

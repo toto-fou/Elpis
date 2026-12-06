@@ -7,7 +7,7 @@ import { currentTarget } from "./cible";
 const log = journal("think_tokens");
 
 /** Au-delà, pas de `/tokenize` : l'estimation suffit à un chiffre d'affichage. */
-export const TOKENIZE_MAX_CHARS = 400_000;
+const TOKENIZE_MAX_CHARS = 400_000;
 
 /** Estimation au ratio chars/token MESURÉ du modèle, plancher 1 pour un texte non vide. */
 export function estimateThinkingTokens(

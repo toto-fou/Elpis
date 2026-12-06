@@ -182,7 +182,7 @@ function tachesYaml(texte: string, liste: unknown[], curseur: number, kind: stri
 }
 
 /** `_outline_yaml` : plays et tâches Ansible, ou clés de premier niveau ; erreur de PyYAML en élément `error`. */
-export function outlineYaml(texte: string): Dict[] {
+function outlineYaml(texte: string): Dict[] {
   let docs: unknown[];
   try {
     docs = documentsYaml(texte);

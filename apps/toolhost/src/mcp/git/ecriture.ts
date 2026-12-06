@@ -19,7 +19,7 @@ import { octetsSous } from "./requete";
 import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
-export interface ArgsEcritureGit {
+interface ArgsEcritureGit {
   repo: string;
   action: string;
   path: string;
@@ -34,7 +34,7 @@ export interface ArgsEcritureGit {
 const DEMI_PAIRE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/gu;
 
 /** `s.encode("utf-8", errors="replace")` : une demi-paire isolée devient `?`. */
-export function octetsRemplaces(s: string): Buffer {
+function octetsRemplaces(s: string): Buffer {
   return Buffer.from(s.replace(DEMI_PAIRE, "?"), "utf-8");
 }
 
@@ -53,8 +53,8 @@ function longueurStricte(s: string): number {
     const code = [...s][premier]?.charCodeAt(0) ?? 0;
     throw new Utf8EncodeError(
       fin === premier
-        ? `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${premier}: surrogates not allowed`
-        : `'utf-8' codec can't encode characters in position ${premier}-${fin}: surrogates not allowed`,
+        ? `lone surrogate '\\u${code.toString(16)}' at position ${premier}, not encodable as UTF-8`
+        : `lone surrogates at positions ${premier}-${fin}, not encodable as UTF-8`,
     );
   }
   return Buffer.byteLength(s, "utf-8");

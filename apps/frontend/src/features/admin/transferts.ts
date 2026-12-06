@@ -24,7 +24,7 @@ import { journal } from "../../platform/journal";
 const jourHeure = formateurDate({ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
-export interface EtatTransfert {
+interface EtatTransfert {
   active: boolean;
   mode: string;
   title: string;
@@ -40,7 +40,7 @@ export interface EtatTransfert {
   elapsed: number;
 }
 
-export interface ConfigSauvegardeDistante {
+interface ConfigSauvegardeDistante {
   enabled: boolean;
   connector: string;
   scope: string;
@@ -89,7 +89,7 @@ export interface OptionsTelechargement {
   erreurs?: Readonly<Record<number, string>>;
 }
 
-export interface ReponseEnvoi {
+interface ReponseEnvoi {
   status: number;
   data: Record<string, unknown>;
 }

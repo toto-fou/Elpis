@@ -26,7 +26,7 @@ import type { UsageRequete, UsageRun } from "./usage-requete";
 
 const log = journal("boucle.run");
 
-export const THINKING_HISTORY_TRUNC_MARKER = "[…reasoning from earlier iterations omitted (too large)…]";
+const THINKING_HISTORY_TRUNC_MARKER = "[…reasoning from earlier iterations omitted (too large)…]";
 
 /** Borne EN PLACE le raisonnement cumulé (suffixe gardé, dernier bloc toujours entier). */
 export function clipThinkingHistory(parts: string[]): void {
@@ -47,7 +47,7 @@ export function clipThinkingHistory(parts: string[]): void {
   parts.splice(0, parts.length, ...gardes);
 }
 
-export const RUN_TOOL_HISTORY_MAX_BYTES = Math.max(
+const RUN_TOOL_HISTORY_MAX_BYTES = Math.max(
   262_144,
   envInt(process.env, "RUN_TOOL_HISTORY_MAX_BYTES") ?? 8 * 1024 * 1024,
 );
@@ -57,7 +57,7 @@ function poidsJson(v: unknown): number {
 }
 
 /** Poids des `tool_calls` d'un message (noms + arguments). */
-export function toolCallArgsWeight(msg: Dict): number {
+function toolCallArgsWeight(msg: Dict): number {
   let total = 0;
   const appels = toolCallsOf(msg);
   for (const tc of Array.isArray(appels) ? appels : []) {

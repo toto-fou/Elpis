@@ -7,7 +7,7 @@ import type { Acte, Scenario } from "./scenes";
 import { journal } from "../../platform/journal";
 import { mouvementReduit } from "../../platform/mouvement";
 
-export interface DonneesSprite {
+interface DonneesSprite {
   format?: "sprite";
   palette?: Record<string, readonly number[]>;
   anims: Record<string, string[][]>;
@@ -15,7 +15,7 @@ export interface DonneesSprite {
   cadence?: Record<string, number>;
 }
 
-export interface DonneesAtlas {
+interface DonneesAtlas {
   format: "atlas";
   image: string;
   case: readonly [number, number];
@@ -30,9 +30,9 @@ export interface DonneesAtlas {
   cadence?: Record<string, number>;
 }
 
-export type DonneesPerso = DonneesSprite | DonneesAtlas;
+type DonneesPerso = DonneesSprite | DonneesAtlas;
 
-export interface PersoPret {
+interface PersoPret {
   anims: Record<string, HTMLCanvasElement[]>;
   cote: number;
   larg: number;
@@ -47,7 +47,7 @@ export interface PersoPret {
   associes?: string[];
 }
 
-export interface OptionsAccueil {
+interface OptionsAccueil {
   base?: string;
   mot?: string;
   sousTitre?: string;
@@ -149,10 +149,10 @@ const GLYPHE_Z: Glyphe = ["#####", "...#.", "..#..", ".#...", "#####"];
 
 const COTE_NOMINAL = 22;
 
-export const ECHELLE_MOT_DEFAUT = 1;
-export const ECHELLE_PERSO_DEFAUT = 0.78;
+const ECHELLE_MOT_DEFAUT = 1;
+const ECHELLE_PERSO_DEFAUT = 0.78;
 
-export const PERSOS: readonly string[] = ["boite_or", "fantome", "flamme", "elpis"];
+const PERSOS: readonly string[] = ["boite_or", "fantome", "flamme", "elpis"];
 
 const CHUTE_LETTRE = 0.55,
   DECALAGE_LETTRE = 0.16;

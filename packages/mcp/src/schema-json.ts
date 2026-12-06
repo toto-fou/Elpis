@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp/src/schema-json.ts — validation JSON Schema par Ajv (brouillon choisi par `$schema`), erreurs rendues comme python-jsonschema (message, chemin, ordre, meilleure erreur). */
+/** packages/mcp/src/schema-json.ts — JSON Schema validation by Ajv (draft chosen by `$schema`), errors rendered with message, path, order and best error. */
 import { Ajv2019 } from "ajv/dist/2019.js";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { ErrorObject, ValidateFunction } from "ajv/dist/2020.js";
@@ -71,7 +71,7 @@ function decoderPointeur(pointeur: string): string[] {
     .map((s) => s.replaceAll("~1", "/").replaceAll("~0", "~"));
 }
 
-/** Chemin de l'instance : un segment sous une liste est un indice (Python les distingue des clés). */
+/** Instance path: a segment under a list is an index, distinct from object keys. */
 function cheminInstance(racine: unknown, pointeur: string): (string | number)[] {
   const out: (string | number)[] = [];
   let noeud = racine;
@@ -420,7 +420,7 @@ function details(valider: ValidateFunction, schema: unknown, instance: unknown):
   return out;
 }
 
-/** `sorted(validator.iter_errors(instance), key=absolute_path)` avec les messages de python-jsonschema ; `null` (brouillon non pris en charge) : aucune. */
+/** Errors sorted by absolute path, with the reference validator's messages; `null` (unsupported draft): none. */
 export function erreursSchema(
   valider: ValidateFunction | null,
   schema: unknown,

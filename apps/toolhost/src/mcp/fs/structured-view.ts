@@ -6,7 +6,7 @@ import { stringify } from "yaml";
 
 import { parseYamlDocuments, yamlValue } from "./yaml-read";
 
-export type StructuredView =
+type StructuredView =
   | { readonly kind: "pretty"; readonly content: string }
   | { readonly kind: "raw"; readonly note: string; readonly valid: boolean };
 

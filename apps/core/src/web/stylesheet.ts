@@ -11,7 +11,7 @@ import type { Encodage } from "./compression";
 export const MAIN_STYLESHEET = "css/style.css";
 
 /** One valid line of that list. */
-export const IMPORT_LINE = /^@import "([a-z][a-z0-9-]*\.css)";$/;
+const IMPORT_LINE = /^@import "([a-z][a-z0-9-]*\.css)";$/;
 
 /** Parts of the list in cascade order; anything but comments, blank lines and valid imports (CRLF included) throws. */
 export function parseImports(text: string, file = MAIN_STYLESHEET): string[] {

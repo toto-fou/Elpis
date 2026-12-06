@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/rag/src/qdrant.ts — client REST minimal de Qdrant 1.16 : collection dense + BM25 creux, écriture, remplacement par document, requêtes, parcours. */
-import { rstripPy } from "@elpis/common";
+import { rstripPy } from "@elpis/common/legacy";
 
 import type { VecteurCreux } from "./bm25";
 import type { BoitesPage, Passage } from "./decoupage";

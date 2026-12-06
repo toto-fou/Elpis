@@ -9,7 +9,7 @@ type Attente = { model: string; loaded: string | null; position: number; active:
 export type QueueStatus = { kind: "ready" } | ({ kind: "waiting" | "loading" } & Attente);
 
 /** Ce que la file sait au moment de la demande : entrées de `_build_queue_status`, inventaire du routeur compris. */
-export type EntreeEtat = {
+type EntreeEtat = {
   model: string;
   exclModel: string | null;
   exclCount: number;

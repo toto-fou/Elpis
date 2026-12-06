@@ -7,7 +7,7 @@ import type { InjectionKey } from "vue";
 import type { ErreurRetour } from "../../features/auth/sso";
 import type { EtatFenetre, MenuContextuel, Toast } from "./chrome";
 
-export interface DomaineChrome {
+interface DomaineChrome {
   systemAlert: string;
   announcerText: string;
   announcerAssertive: boolean;

@@ -7,7 +7,7 @@ import type { Ref } from "vue";
 const PREFIXE = "elpis.editor.rescue.";
 const MAX_CARACTERES = 3 * 1024 * 1024;
 
-export interface TamponSecours {
+interface TamponSecours {
   path: string;
   content: string;
   sha: string | null;
@@ -16,11 +16,11 @@ export interface TamponSecours {
   ts: number;
 }
 
-export interface ModeleTexte {
+interface ModeleTexte {
   getValue(): string;
 }
 
-export interface RefsSecours<Mo extends ModeleTexte = ModeleTexte> {
+interface RefsSecours<Mo extends ModeleTexte = ModeleTexte> {
   user: Ref<{ username?: string; [cle: string]: unknown } | null>;
   openTabs: Ref<Array<{ path: string }>>;
   activeTabPath: Ref<string | null>;
@@ -31,7 +31,7 @@ export interface RefsSecours<Mo extends ModeleTexte = ModeleTexte> {
   readonly fileFormats: Record<string, { bom: boolean }>;
 }
 
-export interface RappelsSecours<Mo extends ModeleTexte = ModeleTexte> {
+interface RappelsSecours<Mo extends ModeleTexte = ModeleTexte> {
   estModifie(chemin: string): boolean;
   lectureSeule(chemin: string): boolean;
   ouvrirFichier(chemin: string): Promise<unknown>;
@@ -55,7 +55,7 @@ function lireListe(cle: string): unknown[] {
 const MESSAGE_SECOURS_IMPOSSIBLE =
   "Modifications non enregistrées : copie de secours impossible. Enregistrez vos fichiers avant de quitter, ou demandez à votre administrateur si le problème persiste.";
 
-export interface ResultatSecours {
+interface ResultatSecours {
   /** Buffers copied to local storage. */
   readonly saved: number;
   /** Paths of modified buffers that could not be copied (too large or storage refused). */

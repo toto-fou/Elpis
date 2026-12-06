@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/autres.ts — plans sans tree-sitter de code_intel.py : JavaScript/TypeScript, Robot Framework, Bash (expressions régulières), JSON et Markdown. */
+import { parseJsonNonFinite } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { nestedDeeperThan } from "@elpis/contracts";
 
 import { escapeLiteral } from "../pattern";
 import { lineStarts, textLines } from "../lines";
-import { FlottantPy, pyJsonLoads } from "@elpis/common";
 
 function groupe(c: RegExpExecArray, nom: string): string | undefined {
   return c.groups?.[nom];
@@ -417,34 +418,93 @@ export function localiserNom(texte: string, valeur: string, pres = 1): number {
   return depuisLigne(m, texte, pres) ?? pres;
 }
 
+/** Nesting the outline reads: far above any real file, below the depth where `JSON.parse` with a reviver runs out of stack (some 2,300 levels). */
+const OUTLINE_MAX_DEPTH = 1000;
+/** Characters of an integer literal the outline shows: any 128-bit integer whole. */
+const INTEGER_SHOWN_MAX = 40;
+
+/** An integer literal of the file, kept as its source text: converting it would cost time without bound (a literal can hold millions of digits). */
+class IntegerLiteral {
+  readonly source: string;
+  constructor(source: string) {
+    this.source = source;
+  }
+}
+
+/** An integer literal as an `IntegerLiteral`, any other value as `JSON.parse` reads it: the outline tells `int (1)` from `float (1)` (`1.0`). */
+function integerLiteral(_key: string, value: unknown, context?: { source?: string }): unknown {
+  return typeof value === "number" && context?.source !== undefined && !/[.eE]/u.test(context.source)
+    ? new IntegerLiteral(context.source)
+    : value;
+}
+
+/** An integer literal as the outline shows it: whole up to `INTEGER_SHOWN_MAX` characters (`-0` as `0`), else its start and its digit count. */
+function integerSpelling(source: string): string {
+  if (source.length <= INTEGER_SHOWN_MAX) return source === "-0" ? "0" : source;
+  const digits = source.length - (source.startsWith("-") ? 1 : 0);
+  return `${source.slice(0, INTEGER_SHOWN_MAX)}…, ${digits} digits`;
+}
+
 function typeJson(v: unknown): string {
-  if (v instanceof Map) return `object (${v.size} keys)`;
+  if (v instanceof IntegerLiteral) return `int (${integerSpelling(v.source)})`;
   if (Array.isArray(v)) return `array (${v.length} items)`;
   if (typeof v === "string") return `string (${v.length} chars)`;
   if (typeof v === "boolean") return `bool (${v})`;
   if (v === null) return "null";
-  if (v instanceof FlottantPy)
-    return `float (${Number.isFinite(v.valeur) ? JSON.stringify(v.valeur) : String(v.valeur)})`;
-  if (typeof v === "number") return Number.isInteger(v) ? `int (${v})` : `float (${v})`;
-  if (typeof v === "bigint") return `int (${v})`;
-  if (v !== null && typeof v === "object") return `object (${Object.keys(v).length} keys)`;
+  if (typeof v === "number") return `float (${v})`;
+  if (typeof v === "object") return `object (${Object.keys(v).length} keys)`;
   return String(v);
 }
 
-/** `_outline_json` : clés de premier niveau, type et taille ; erreur de `json.loads` en élément `error`. */
+/** V8's text for an unexpected token: the token, then the source around it, cut `TOKEN_CONTEXT` characters each side (`...` where cut). */
+const UNEXPECTED_TOKEN = /^Unexpected token '([\s\S])', (\.{3})?"([\s\S]*)"(\.{3})? is not valid JSON$/u;
+const TOKEN_CONTEXT = 10;
+
+/** The offset of the token an "Unexpected token" message names, when the source it quotes occurs once in `text` and places the token without doubt. */
+function unexpectedTokenOffset(text: string, message: string): number | undefined {
+  const m = UNEXPECTED_TOKEN.exec(message);
+  if (m === null) return undefined;
+  const [, token = "", cutBefore, quoted = "", cutAfter] = m;
+  const at = text.indexOf(quoted);
+  if (at < 0 || text.includes(quoted, at + 1)) return undefined;
+  if (cutBefore !== undefined || cutAfter !== undefined) {
+    const index = cutBefore !== undefined ? TOKEN_CONTEXT : quoted.length - TOKEN_CONTEXT;
+    return quoted[index] === token ? at + index : undefined;
+  }
+  const index = quoted.indexOf(token);
+  return index >= 0 && index === quoted.lastIndexOf(token) ? at + index : undefined;
+}
+
+/** The line of a JSON syntax error: the one V8 names, else that of the token or of the end of input it reports; `undefined` when unsure. */
+function errorLine(text: string, message: string): number | undefined {
+  const named = /\(line (\d+) column \d+\)$/u.exec(message);
+  if (named !== null) return Number(named[1]);
+  const offset =
+    message === "Unexpected end of JSON input" ? text.length : unexpectedTokenOffset(text, message);
+  return offset === undefined ? undefined : lignesDe(text).de(offset);
+}
+
+/** The top-level keys of a JSON file with their type and size; a read failure as one `error` item, without a line when none is certain. */
 export function outlineJson(texte: string): Dict[] {
   let donnees: unknown;
   try {
-    donnees = pyJsonLoads(texte);
+    if (nestedDeeperThan(parseJsonNonFinite(texte), OUTLINE_MAX_DEPTH)) {
+      const message = `Nested deeper than ${OUTLINE_MAX_DEPTH} levels: too deep to outline.`;
+      return [{ kind: "error", name: "json_error", message }];
+    }
+    donnees = parseJsonNonFinite(texte, integerLiteral);
   } catch (e) {
-    const x = e as { lineno?: number; message: string };
-    return [{ kind: "error", name: "json_error", line: x.lineno ?? 1, message: x.message }];
+    if (!(e instanceof SyntaxError)) throw e;
+    const line = errorLine(texte, e.message);
+    return [
+      { kind: "error", name: "json_error", ...(line === undefined ? {} : { line }), message: e.message },
+    ];
   }
   if (
     donnees !== null &&
     typeof donnees === "object" &&
     !Array.isArray(donnees) &&
-    !(donnees instanceof FlottantPy)
+    !(donnees instanceof IntegerLiteral)
   ) {
     const objet = donnees as Record<string, unknown>;
     return Object.keys(objet).map((k) => ({

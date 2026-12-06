@@ -3,13 +3,13 @@ import { noteFailure, tolerated } from "./best-effort.ts";
 /** services/browser/src/geste_util.ts — navigation déclenchée par un geste (clic, Entrée) : suivie jusqu'à la page d'arrivée, bornée. */
 
 /** Requête lue par le suivi (Request de Playwright). */
-export interface RequeteSuivie {
+interface RequeteSuivie {
   isNavigationRequest(): boolean;
   frame(): unknown;
 }
 
 /** Réponse lue par le suivi (Response de Playwright). */
-export interface ReponseSuivie {
+interface ReponseSuivie {
   request(): RequeteSuivie;
 }
 
@@ -17,7 +17,7 @@ export interface ReponseSuivie {
 type Ecouteur = { ecouter(...args: unknown[]): void }["ecouter"];
 
 /** Ce que le suivi lit d'une page (Page de Playwright). */
-export interface PageSuivie {
+interface PageSuivie {
   mainFrame(): unknown;
   url(): string;
   on(evenement: string, ecouteur: Ecouteur): unknown;
@@ -26,19 +26,19 @@ export interface PageSuivie {
 }
 
 /** Navigation suivie : adresses avant et après, `loading` si la page charge encore. */
-export interface NavGeste {
+interface NavGeste {
   url_before: string;
   url: string;
   loading?: true;
 }
 
 /** Attente de la navigation d'un geste, et son abandon. */
-export type SuiviNavigation = ((options?: { limite?: number }) => Promise<NavGeste | null>) & {
+type SuiviNavigation = ((options?: { limite?: number }) => Promise<NavGeste | null>) & {
   annuler: () => void;
 };
 
 /** Champs de la réponse d'un geste qui a navigué. */
-export interface ChampsNavigation {
+interface ChampsNavigation {
   url?: string;
   url_before?: string;
   navigated?: true;

@@ -15,7 +15,7 @@ import type { ApiResult } from "../../platform/http/resultat";
 import { avecFeuilles } from "../settings/habillage";
 import { journal } from "../../platform/journal";
 
-export interface JetonSkin {
+interface JetonSkin {
   k: string;
   l: string;
   color?: boolean;
@@ -59,7 +59,7 @@ export function valeurJetonOk(v: unknown): boolean {
   );
 }
 
-export interface EditeurSkin {
+interface EditeurSkin {
   mode: "create" | "edit";
   id: string;
   label: string;
@@ -80,7 +80,7 @@ export interface EditeurSkin {
   license?: string;
 }
 
-export interface CtxSkinsAdmin {
+interface CtxSkinsAdmin {
   showToast?(message: string, type?: string): void;
   openConfirm?(
     titre: string,

@@ -8,13 +8,13 @@ import { fuzzyMatch } from "../../utils/utils-purs";
 import type { ReglagesEditeur } from "./instances";
 import type { NoeudArbre } from "./schemas-bac";
 
-export interface RefsOuvertureRapide {
+interface RefsOuvertureRapide {
   settings: Ref<ReglagesEditeur>;
   sandboxFiles: Ref<NoeudArbre[]>;
   recentFiles: Ref<string[]>;
 }
 
-export interface RappelsOuvertureRapide {
+interface RappelsOuvertureRapide {
   ouvrirFichier(chemin: string, force: boolean): unknown;
 }
 

@@ -187,7 +187,7 @@ export interface EntreesSysteme {
   modelLabel?: string | null;
 }
 
-export interface MessageSysteme {
+interface MessageSysteme {
   role: "system";
   content: string;
 }

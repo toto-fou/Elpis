@@ -17,7 +17,7 @@ export interface StatsCompression {
   new_state?: { summary_xml?: string | null } | null;
 }
 
-export interface LigneJournalOutil {
+interface LigneJournalOutil {
   level: string;
   message: string;
 }
@@ -59,13 +59,13 @@ export interface EtapeOutil {
   shellLiveTruncated?: boolean;
 }
 
-export interface EtapeAffichee {
+interface EtapeAffichee {
   step: EtapeOutil;
   flat: number;
   shell: boolean;
 }
 
-export interface PastilleOutil {
+interface PastilleOutil {
   name: string;
   count: number;
   icon: string;

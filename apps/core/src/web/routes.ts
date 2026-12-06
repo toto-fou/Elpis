@@ -156,7 +156,7 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
             icon_bg: "#0f172a",
             logo_b64: "",
           },
-    // Écart voulu au Python : adresse à empreinte du logo de l'application, avatar de l'assistant partout.
+    // Deliberate choice: fingerprinted address of the app logo, assistant avatar everywhere.
     app_logo_url: logoApp ? `/api/app-logo?v=${logoApp.empreinte}` : LOGO_ELPIS,
     login_page:
       "login_page" in vue

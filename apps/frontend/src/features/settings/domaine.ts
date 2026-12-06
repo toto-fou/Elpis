@@ -8,13 +8,13 @@ import type { SurfaceEchantillonnage } from "./echantillonnage";
 import type { SurfaceReglages } from "./reglages";
 import type { ConfigChat, ReglagesApp, UtilisateurReglages } from "./types";
 
-export interface OutilCategorie {
+interface OutilCategorie {
   name: string;
   title?: string;
   description?: string;
   read_only?: boolean;
 }
-export interface CategorieOutilsRacine {
+interface CategorieOutilsRacine {
   name: string;
   label: string;
   icon: string;
@@ -24,30 +24,30 @@ export interface CategorieOutilsRacine {
   tools?: OutilCategorie[];
   [cle: string]: unknown;
 }
-export interface ServeurManifeste {
+interface ServeurManifeste {
   name: string;
   description?: string;
   type?: string;
   default_on?: boolean;
 }
-export interface CibleBureau {
+interface CibleBureau {
   name: string;
   os: string;
 }
-export interface EtatImage {
+interface EtatImage {
   tool_enabled?: boolean;
   enhance_enabled?: boolean;
   keep_per_user?: number;
   stored?: number;
   [cle: string]: unknown;
 }
-export interface AccueilConfig {
+interface AccueilConfig {
   type?: string;
   image_b64?: string;
   icon?: string;
   [cle: string]: unknown;
 }
-export interface FonctionsServeur {
+interface FonctionsServeur {
   agents?: boolean;
   voice_stt?: boolean;
   voice_tts?: boolean;
@@ -55,7 +55,7 @@ export interface FonctionsServeur {
 }
 
 /** Clés de la racine (app.js, chat, images, studio, mascotte) lues par les gabarits des réglages. */
-export interface RacineReglages {
+interface RacineReglages {
   settings: ReglagesApp;
   skillEditMode: string;
   config: ConfigChat;
@@ -188,7 +188,7 @@ export function domaineReglages(): DomaineReglages {
   return valeur;
 }
 
-export function clesAbsentesReglages(racine: object): string[] {
+function clesAbsentesReglages(racine: object): string[] {
   return Object.keys(CLES).filter((k) => !(k in racine));
 }
 

@@ -9,7 +9,7 @@
     ".": "./src/index.ts",
     "./shared": "./src/shared.ts",
     "./probe": "./src/bwrap.ts",
-    "./test": "./src/test.ts"
+    "./test": "./test/index.ts"
   },
   "dependencies": {
     "@elpis/common": "*",

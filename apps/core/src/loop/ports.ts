@@ -4,7 +4,6 @@ import { randomBytes } from "node:crypto";
 
 import { bestEffortDetached, dormirMs } from "@elpis/common";
 
-import type { Priorite, Slot } from "../llm/scheduler";
 import { ErreurPortAbsent } from "../llm/ports";
 import { LLMFailure } from "../llm/reprises";
 
@@ -78,10 +77,9 @@ export function tokenHex(n = 32): string {
   return generateurHex ? generateurHex(n) : randomBytes(n).toString("hex");
 }
 
-/** `current_run()` de l'observabilité : attente d'un créneau et fichiers modifiés de l'exécution courante (best-effort). */
+/** Observability's `current_run()`: changed files and tool calls of the current run (best effort). */
 export interface PortExecutionCourante {
   readonly id: string;
-  ajouterAttente(ms: number): void;
   ajouterFichiers(fichiers: readonly unknown[]): void;
   ajouterAppelOutil(categorie: string, statut: string): void;
 }
@@ -204,27 +202,6 @@ export function recordTurnUsage(u: UsageTour): void {
   const enregistrer = registreUsage;
   if (enregistrer === null) return;
   bestEffortDetached("[loop] turn usage record", () => enregistrer(u));
-}
-
-/** File LLM de l'ordonnanceur (`withLLM`) : boucle enfant des sous-agents, appels uniques hors tour ; absente, l'appel part sans file. */
-export interface PortFileLlm {
-  withLLM<T>(
-    model: string | null | undefined,
-    priority: Priorite,
-    signal: AbortSignal | undefined,
-    fn: (slot: Slot) => Promise<T>,
-    options?: { outils?: boolean },
-  ): Promise<T>;
-}
-
-let fileLlmCourante: PortFileLlm | null = null;
-
-export function installerFileLlm(impl: PortFileLlm | null): void {
-  fileLlmCourante = impl;
-}
-
-export function fileLlm(): PortFileLlm | null {
-  return fileLlmCourante;
 }
 
 /** Liste de tâches persistée du chat (`chat.store.get_chat_todos`, compte résolu par l'implémentation). */

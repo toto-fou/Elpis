@@ -12,7 +12,6 @@ function interrupteurEnv(nom: string): boolean {
   return envFlag(process.env, nom) ?? true;
 }
 
-export const LLAMA_MAX_MODELS = config.LLAMA_MAX_MODELS || 1;
 export const LLAMA_MAX_TOOL_ITERATIONS = config.LLAMA_MAX_TOOL_ITERATIONS || 200;
 export const LLAMA_THINKING_BUDGET_TOKENS = config.LLAMA_THINKING_BUDGET_TOKENS || 8192;
 export const LLAMA_TOOL_TIMEOUT_S = config.LLAMA_TOOL_TIMEOUT_S || 300;

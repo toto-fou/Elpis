@@ -7,7 +7,6 @@ import { config } from "@elpis/config";
 
 import { cibleDuContexte, EngineUnavailable, resolveLlmTarget } from "./cible";
 import { parseId } from "./identifiers";
-import { connecteurs } from "./ports";
 import { profilDuType } from "./profils";
 import type { ProfilMoteur } from "./profils";
 
@@ -208,25 +207,4 @@ export async function resolveEngineForUser(
     return null;
   }
   return engineForTarget(cible);
-}
-
-/** The whole number `v` holds, `defaut` when it holds none or zero. */
-function entierOu(v: number | null | undefined, defaut: number): number {
-  return v !== null && v !== undefined && Number.isFinite(v) && Math.trunc(v) !== 0 ? Math.trunc(v) : defaut;
-}
-
-/** `[max_models, max_concurrency]` déclarés pour ce serveur ; 0 = non déclaré (l'appelant découvre ou retombe sur 1). */
-export async function engineLimits(engine: EngineRef): Promise<[number, number]> {
-  if (engine.isBuiltin) {
-    return [entierOu(config.LLAMA_MAX_MODELS, 1), entierOu(config.LLAMA_MAX_CONCURRENCY, 1)];
-  }
-  if (!engine.connectorId) return [0, 0];
-  let meta;
-  try {
-    meta = (await connecteurs().getMeta(engine.connectorId)) || {};
-  } catch (e) {
-    warnThrottled("[llm] connector limits lookup failed", e);
-    return [0, 0];
-  }
-  return [entierOu(meta.max_models, 0), entierOu(meta.max_concurrency, 0)];
 }

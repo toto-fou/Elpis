@@ -100,7 +100,7 @@ export async function compteAdmin(base: Executeur, userId: number): Promise<bool
   }
 }
 
-const LIMIT_COLS = ["context_window", "max_models", "max_concurrency"] as const;
+const LIMIT_COLS = ["context_window"] as const;
 
 /** A whole number above 0, else `null` (automatic discovery). */
 export function posOrNone(v: unknown): number | null {
@@ -112,15 +112,13 @@ export function posOrNone(v: unknown): number | null {
 export function vuePublique(row: Dict): Dict | null {
   const c = readConnectorRow(row);
   if (c === null) return null;
-  const { context_window, max_models, max_concurrency, ...columns } = c;
+  const { context_window, ...columns } = c;
   const { cle, erreur } = lireCle(row);
   return {
     ...columns,
     has_key: erreur === null && cle !== "",
     key_error: erreur,
     context_window,
-    max_models,
-    max_concurrency,
   };
 }
 
@@ -171,8 +169,6 @@ interface ChampsConnecteur {
   models_json?: string;
   enabled?: boolean;
   context_window?: unknown;
-  max_models?: unknown;
-  max_concurrency?: unknown;
 }
 
 /** Création, clé rangée dans le coffre dans la même transaction (coffre indisponible : rien n'est créé, jamais de stockage en clair). */
@@ -459,8 +455,6 @@ export function champsDeCreation(
 
 const BORNES_LIMITES: readonly (readonly [(typeof LIMIT_COLS)[number], number])[] = [
   ["context_window", 10_000_000],
-  ["max_models", 64],
-  ["max_concurrency", 256],
 ];
 
 /** `_limit_fields`: capacity fields of a console body, only the keys present; empty or 0 means automatic discovery; an integer written as text is read in ASCII digits. */

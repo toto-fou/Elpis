@@ -50,7 +50,7 @@ types; `<boucle>` stands for the other loop events
 
 ```ordre-du-flux
 1 mode
-2 queue_status thinking
+2 queue_status
 3 queue_cleared
 4 mode <boucle>
 5 kv_cache error
@@ -58,10 +58,7 @@ types; `<boucle>` stands for the other loop events
 ```
 
 1. **`mode`**: active MCP servers and/or "Images" (image tool active).
-2. **Waiting for the engine**:
-   - `queue_status` if the engine is not ready;
-   - `thinking` "Waiting…" if the request has to wait for a server slot;
-   - more `queue_status` events during the wait.
+2. **Model state**: `queue_status` if the engine has to load the chosen model first (router inventory).
 3. **`queue_cleared`**: only if a `queue_status` was sent.
 4. **Loop**: `mode` "Tools ready…", then the loop events (`tool_call`, `tool_result`, tokens,
    compression…).
@@ -76,7 +73,6 @@ What can be interleaved, and the variants:
 - **Model loading**: the tracking (`evenements.ts`) republishes `queue_status` at each step, then emits its own
   `queue_cleared`, anywhere as long as loading lasts.
 - **Failure**: `error`, then a partial `final`.
-- **Stop during the wait**: a partial `final` (scenarios `flux_route_outils_stop_file*`).
 - **Stop during generation**: no more events, except the partial `final` and a subagent's `task_step` `status=final`
   (terminal state of its row). The `tool_history_partial` snapshot returns, for the in-flight `task` call, the
   `task_cancelled` with its `task_id` rather than the sentinel (the tool puts it in the partial batch:

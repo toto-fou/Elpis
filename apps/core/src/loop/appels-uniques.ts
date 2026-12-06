@@ -6,14 +6,13 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import type { LlamaChatFn } from "../context/compresseur";
-import type { Priorite } from "../llm/scheduler";
 import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import { journal } from "../journal";
 import { splitOrphanThinkClose } from "./chat-commun";
 import { llamaChatWithToolsStream } from "./flux-llm";
 import type { SurTexte } from "./flux-llm";
-import { fileLlm, recordTurnUsage } from "./ports";
+import { recordTurnUsage } from "./ports";
 import { reconcileThinkingContent } from "./reconciliation-raisonnement";
 import { contentText } from "../context/history-message";
 
@@ -169,17 +168,6 @@ export function compactionAvecSlot(slot: AffiniteSlot = {}): LlamaChatFn {
 
 export const llamaChatCompaction: LlamaChatFn = compactionAvecSlot();
 
-/** Appel unique HORS d'un tour : dans la file LLM (sa propre admission) quand elle est posée. */
-export function horsTour<T>(
-  model: string | null,
-  priority: Priorite,
-  signal: AbortSignal | undefined,
-  fn: () => Promise<T>,
-): Promise<T> {
-  const file = fileLlm();
-  return file ? file.withLLM(model, priority, signal, () => fn()) : fn();
-}
-
 /** Délai de la génération du titre (`asyncio.wait_for(…, timeout=45.0)`). */
 export const TITLE_TIMEOUT_S = 45.0;
 /** Titre d'un modèle qui réfléchit malgré `enable_thinking: false` (gabarit sans interrupteur) : réflexion coupée à 64 jetons, place gardée pour la réponse. */
@@ -191,7 +179,7 @@ const TITLE_PROMPT =
   "characters, in the SAME language as the user message. Keep key technical terms, numbers and filenames. No " +
   "quotes, no trailing punctuation, no emoji. Never answer the question itself.";
 
-/** Titre d'un chat neuf (réflexion coupée, température 0,2, 24 jetons, slot du chat évité, 45 s, priorité basse) ; `null` si douteux. */
+/** Title of a new chat (thinking off, temperature 0.2, 24 tokens, the chat's slot avoided, 45 s); `null` if doubtful. */
 export async function generateChatTitle(
   selectedModel: string | null,
   firstUserText: string | null,
@@ -224,19 +212,17 @@ export async function generateChatTitle(
     let r: [string, string, Dict];
     try {
       if (o.signal?.aborted) relais();
-      r = await horsTour(selectedModel, "low", arret.signal, () =>
-        llamaChatStreamTokens(msgs, {
-          userId: "title",
-          modelOverride: selectedModel,
-          thinkingMode: false,
-          reasoningBudget: TITLE_REASONING_BUDGET,
-          samplingOverride: { temperature: 0.2, max_tokens: TITLE_MAX_TOKENS },
-          chatId: o.chatId ?? null,
-          slotAvoidOwn: true,
-          signal: arret.signal,
-          usageScope: "title",
-        }),
-      );
+      r = await llamaChatStreamTokens(msgs, {
+        userId: "title",
+        modelOverride: selectedModel,
+        thinkingMode: false,
+        reasoningBudget: TITLE_REASONING_BUDGET,
+        samplingOverride: { temperature: 0.2, max_tokens: TITLE_MAX_TOKENS },
+        chatId: o.chatId ?? null,
+        slotAvoidOwn: true,
+        signal: arret.signal,
+        usageScope: "title",
+      });
     } catch (e) {
       if (!echu || o.signal?.aborted) throw e;
       log.info("[chat_title] échec (TimeoutError) — fallback tronqué");
@@ -267,24 +253,22 @@ export async function generateChatTitle(
   }
 }
 
-/** Appel d'enrichissement d'un prompt d'image (B1-19c, B1-26), dans la file LLM (priorité haute) : contenu seul, température 0,5, 400 jetons. */
+/** Image prompt enrichment call (B1-19c, B1-26): content only, temperature 0.5, 400 tokens. */
 export function appelPromptImage(
   model: string | null,
   chatId = "",
   signal?: AbortSignal,
 ): (msgs: readonly unknown[]) => Promise<string> {
   return async (msgs) => {
-    const [, contenu] = await horsTour(model, "high", signal, () =>
-      llamaChatStreamTokens(msgs, {
-        userId: "image_prompt",
-        modelOverride: model,
-        thinkingMode: false,
-        samplingOverride: { temperature: 0.5, max_tokens: 400 },
-        chatId,
-        signal,
-        usageScope: "image_prompt",
-      }),
-    );
+    const [, contenu] = await llamaChatStreamTokens(msgs, {
+      userId: "image_prompt",
+      modelOverride: model,
+      thinkingMode: false,
+      samplingOverride: { temperature: 0.5, max_tokens: 400 },
+      chatId,
+      signal,
+      usageScope: "image_prompt",
+    });
     return contenu;
   };
 }

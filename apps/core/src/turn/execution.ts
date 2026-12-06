@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/execution.ts — exécution d'un tour : générateur des événements du flux et son worker (attente du moteur, boucle d'outils, titre, persistance du tour ou du partiel, `final`), puis détachement ou clôture du run (chatbot_app/turn/execution.py ; chemin outils seul, E23). */
-import { performance } from "node:perf_hooks";
-
+/** apps/core/src/turn/execution.ts — a turn: generator of the stream events and its worker (model state, tool loop, title, saving the turn or the partial, `final`), then detaching or closing the run (chatbot_app/turn/execution.py; tools path only, E23). */
 import {
   CancelledError,
   dormirMs,
@@ -40,9 +38,7 @@ import type { LlmTarget } from "../llm/cible";
 import { useLlmTarget } from "../llm/cible";
 import { getModelContextSize } from "../llm/modeles";
 import { engineForTarget } from "../llm/moteurs";
-import { avecLLM, etatFile, ordonnanceur } from "../llm/scheduler/process";
-import type { Slot } from "../llm/scheduler";
-import { LLMQueueAborted } from "../llm/scheduler";
+import { etatFile } from "../llm/scheduler/process";
 import { LLMFailure, llmErrorKind } from "../llm/reprises";
 import { usageScope } from "../observability/usage-contexte";
 import type { OutilIntegre } from "../tools/catalogue";
@@ -85,25 +81,13 @@ import type { PersistBaseline, TurnPlan, TurnResources } from "./preparation";
 
 const log = journal("uvicorn.error");
 
-const WAIT_REPORT_FIRST_S = 3.0;
-const WAIT_REPORT_PERIOD_S = 10.0;
 const CLOTURE_S = 10.0;
 
-const monotone = (): number => performance.now() / 1000;
 const court = (s: string): string => Array.from(s).slice(0, 12).join("");
 
-interface OptionsAdmission {
-  readonly model: string | null;
-  readonly target: LlmTarget;
-  readonly signal: AbortSignal;
-  readonly onWait: (waited: number) => Promise<void>;
-  readonly cancelProbe: () => boolean;
-}
-
-/** Points de substitution des tests (horloge, admission, boucle, titre, file, fenêtre). */
+/** Test substitution points (clock, loop, title, model state, window). */
 export interface ReglagesExecution {
   dormir: (s: number, signal?: AbortSignal) => Promise<void>;
-  admission: <T>(o: OptionsAdmission, fn: (slot: Slot | null) => Promise<T>) => Promise<T>;
   boucle: (o: OptionsRun) => Promise<SortieRun>;
   titre: typeof generateChatTitle;
   etatFile: (model: string | null, target: LlmTarget) => Promise<Dict>;
@@ -137,60 +121,8 @@ async function bestEffortUnlessAborted<T>(label: string, fn: () => Promise<T>): 
   }
 }
 
-/** `llm_scheduling_guard` du tour : attente rapportée (3 s puis toutes les 10 s), le corps n'entre qu'après le rapport en cours ; abandon sur le drapeau d'annulation ; moteur hors file, sans attente. */
-async function admissionRapportee<T>(o: OptionsAdmission, fn: (slot: Slot | null) => Promise<T>): Promise<T> {
-  const engine = engineForTarget(o.target);
-  if (!engine.profil.capacites.file) return fn(null);
-  const admission = new AbortController();
-  const relais = (): void => admission.abort(o.signal.reason);
-  if (o.signal.aborted) relais();
-  else o.signal.addEventListener("abort", relais, { once: true });
-  let admis = false;
-  let rapport: Promise<void> = Promise.resolve();
-  const t0 = monotone();
-  let prochain = WAIT_REPORT_FIRST_S;
-  const sonde = async (): Promise<void> => {
-    while (!admis && !admission.signal.aborted) {
-      await reglages.dormir(0.25, admission.signal);
-      if (admis || admission.signal.aborted) return;
-      const attendu = monotone() - t0;
-      const abandon = bestEffort("[turn] cancel probe", () => o.cancelProbe()) ?? false;
-      if (abandon) {
-        admission.abort(new LLMQueueAborted("attente du modèle interrompue à votre demande"));
-        return;
-      }
-      if (attendu >= prochain) {
-        prochain = attendu + WAIT_REPORT_PERIOD_S;
-        rapport = bestEffortUnlessAborted("[turn] wait report", () => o.onWait(attendu)).then(
-          () => undefined,
-        );
-        await rapport;
-      }
-    }
-  };
-  void sonde();
-  try {
-    return await avecLLM(
-      engine,
-      o.model,
-      "high",
-      admission.signal,
-      async (slot) => {
-        admis = true;
-        await rapport;
-        return fn(slot);
-      },
-      { outils: true },
-    );
-  } finally {
-    admis = true;
-    o.signal.removeEventListener("abort", relais);
-  }
-}
-
 const DEFAUTS: ReglagesExecution = {
   dormir: dormirReel,
-  admission: admissionRapportee,
   boucle: runChatMultiMcp,
   titre: generateChatTitle,
   etatFile: (model, target) => etatFile(model, engineForTarget(target)),
@@ -583,9 +515,8 @@ export async function* runTurn(
       let metrics: Dict = {};
       let assistant = "";
       let thinkingText = "";
-      const engine = engineForTarget(target);
       const qstatus = await reglages.etatFile(selectedModel, target);
-      // Titre lancé après la lecture de la file : sa propre requête n'y apparaît pas comme une attente du tour.
+      // The title starts after the model state is read: its own request does not count in it.
       if (plan.titleWasGenerated && !plan.ephemeral && !plan.chatReadFailed) titre = lancerTitre();
       if (qstatus["kind"] !== "ready") {
         await onEvent({ type: "queue_status", ...qstatus });
@@ -593,152 +524,98 @@ export async function* runTurn(
       }
       if (qstatus["kind"] === "loading")
         useLlmTarget(target, () => startLoadWatch(selectedModel ?? "", onEvent, uid, chatId, qstatus));
-      if (target.profil.capacites.file) {
-        const effectif = ordonnanceur().modeleEffectif(engine.key, selectedModel);
-        const pools = (ordonnanceur().stats(engine.key) as Dict)["active_models"];
-        if (
-          Array.isArray(pools) &&
-          pools.some((p) => estDict(p) && p["model"] === effectif && p["sem_locked"] === true)
-        )
-          await onEvent({ type: "thinking", text: "En attente…" });
-      }
-      const surAttente = async (attendu: number): Promise<void> => {
-        const qs: Dict = { ...(await reglages.etatFile(selectedModel, target)) };
-        delete qs["type"];
-        qs["kind"] = typeof qs["kind"] === "string" && qs["kind"] !== "" ? qs["kind"] : "waiting";
-        qs["waited_ms"] = Math.trunc(attendu * 1000);
-        fileAnnoncee.v = true;
-        await onEvent({ type: "queue_status", ...qs });
-      };
-      const attenteT0 = monotone();
-      let debutLlm = 0;
-      await useLlmTarget(target, () =>
-        reglages.admission(
-          {
-            model: selectedModel,
-            target,
-            signal: controleur.signal,
-            onWait: surAttente,
-            cancelProbe: estAnnule,
-          },
-          async (slot) => {
-            bestEffort("[turn] wait accounting", () =>
-              currentRun()?.addWait(Math.trunc((monotone() - attenteT0) * 1000)),
-            );
-            const attente = slot ? slot.attenteCreneau() : null;
-            if (fileAnnoncee.v && !attente) {
-              await onEvent({ type: "queue_cleared" });
-              fileAnnoncee.v = false;
-            }
-            // Tour admis sans créneau (optimized, outils) : la file ne s'efface qu'au premier créneau du moteur.
-            if (fileAnnoncee.v && attente)
-              void bestEffortUnlessAborted("[turn] queue_cleared event", () =>
-                attente.then(async () => {
-                  if (!fileAnnoncee.v) return;
-                  fileAnnoncee.v = false;
-                  await onEvent({ type: "queue_cleared" });
-                }),
-              );
-            debutLlm = Date.now();
-            await onEvent({ type: "mode", text: "Outils prêts…" });
-            let slotParent: number | null = null;
-            const taskBuiltin = plan.agentsOn
-              ? buildTaskBuiltinTool({
-                  username: plan.username,
-                  chatId,
-                  model: selectedModel,
-                  samplingOverride: plan.samplingOverride,
-                  isCancelled: estAnnule,
-                  signal: controleur.signal,
-                  onEvent,
-                  usageSink: taskUsage,
-                  customAgents: Array.isArray(plan.userSettings.custom_agents)
-                    ? plan.userSettings.custom_agents
-                    : [],
-                  userMcpConfigs: await agentMcpConfigs(db, plan.userSettings, uid, plan.secretsMcp),
-                  userId: uid,
-                  thinkingMode: plan.thinkingMode,
-                  slotParent: () => slotParent,
-                })
-              : {};
-            const imageBuiltin: Record<string, OutilIntegre> = plan.imageToolOn
-              ? buildImageBuiltinTool({
-                  base: db,
-                  userId: uid,
-                  chatId: plan.ephemeral ? null : chatId,
-                  onEvent,
-                  signal: controleur.signal,
-                  sink: imageSink,
-                  prefs: plan.userSettings.image_prefs,
-                })
-              : {};
-            const routineBuiltin: Record<string, OutilIntegre> = plan.routineToolOn
-              ? buildRoutineBuiltinTool({ base: db, userId: uid })
-              : {};
-            const agentBuiltin: Record<string, OutilIntegre> = plan.agentToolOn
-              ? buildAgentBuiltinTool({
-                  base: db,
-                  userId: uid,
-                  serveurs: () => agentMcpConfigs(db, plan.userSettings, uid, plan.secretsMcp),
-                  reveil: plan.origin === "job_wake",
-                })
-              : {};
-            const questionBuiltin: Record<string, OutilIntegre> = plan.questionToolOn
-              ? buildQuestionBuiltinTool()
-              : {};
-            const tous = {
-              ...taskBuiltin,
-              ...imageBuiltin,
-              ...routineBuiltin,
-              ...agentBuiltin,
-              ...questionBuiltin,
-            };
-            [assistant, , metrics] = await reglages.boucle({
-              messages: plan.msgsForLlm,
-              mcpConfigs: plan.activeMcpServers,
-              onEvent,
+      await useLlmTarget(target, async () => {
+        if (fileAnnoncee.v) {
+          await onEvent({ type: "queue_cleared" });
+          fileAnnoncee.v = false;
+        }
+        await onEvent({ type: "mode", text: "Outils prêts…" });
+        let slotParent: number | null = null;
+        const taskBuiltin = plan.agentsOn
+          ? buildTaskBuiltinTool({
               username: plan.username,
-              userId: uid,
+              chatId,
               model: selectedModel,
-              builtinTools: Object.keys(tous).length ? tous : null,
+              samplingOverride: plan.samplingOverride,
               isCancelled: estAnnule,
               signal: controleur.signal,
-              chatId,
-              samplingOverride: plan.samplingOverride,
+              onEvent,
+              usageSink: taskUsage,
+              customAgents: Array.isArray(plan.userSettings.custom_agents)
+                ? plan.userSettings.custom_agents
+                : [],
+              userMcpConfigs: await agentMcpConfigs(db, plan.userSettings, uid, plan.secretsMcp),
+              userId: uid,
               thinkingMode: plan.thinkingMode,
-              memoryEnabled: plan.memoryOn,
-              compressionPrevState: comprPrevState,
-              liveShell: plan.liveShellOn,
-              webCaptures: plan.webCapturesOn,
-              compressionEnabled: plan.compressionOn,
-              compactionThreshold: plan.compactionThreshold,
-              compactionMaxRounds: plan.compactionMaxRounds,
-              pruneKeys: plan.prunedKeys,
-              ephemeral: plan.ephemeral,
-              denyToolNames: plan.denyTools,
-              readOnly: plan.planMode,
-              userSuffixRoom: SUFFIXE_LLM_MAX - (suffixeTour ? suffixeTour.length + 2 : 0),
-              slot,
-              slotPrefere: () => slotParent,
-              surSlot: (pris) => {
-                slotParent = pris;
-              },
-            });
-            thinkingText =
-              estDict(metrics) && typeof metrics["thinking"] === "string" ? metrics["thinking"] : "";
-            const tasks = taskUsage["tasks"];
-            if (typeof tasks === "number" && tasks !== 0)
-              logMetric("task_runs", tasks, { user: plan.username });
+              slotParent: () => slotParent,
+            })
+          : {};
+        const imageBuiltin: Record<string, OutilIntegre> = plan.imageToolOn
+          ? buildImageBuiltinTool({
+              base: db,
+              userId: uid,
+              chatId: plan.ephemeral ? null : chatId,
+              onEvent,
+              signal: controleur.signal,
+              sink: imageSink,
+              prefs: plan.userSettings.image_prefs,
+            })
+          : {};
+        const routineBuiltin: Record<string, OutilIntegre> = plan.routineToolOn
+          ? buildRoutineBuiltinTool({ base: db, userId: uid })
+          : {};
+        const agentBuiltin: Record<string, OutilIntegre> = plan.agentToolOn
+          ? buildAgentBuiltinTool({
+              base: db,
+              userId: uid,
+              serveurs: () => agentMcpConfigs(db, plan.userSettings, uid, plan.secretsMcp),
+              reveil: plan.origin === "job_wake",
+            })
+          : {};
+        const questionBuiltin: Record<string, OutilIntegre> = plan.questionToolOn
+          ? buildQuestionBuiltinTool()
+          : {};
+        const tous = {
+          ...taskBuiltin,
+          ...imageBuiltin,
+          ...routineBuiltin,
+          ...agentBuiltin,
+          ...questionBuiltin,
+        };
+        [assistant, , metrics] = await reglages.boucle({
+          messages: plan.msgsForLlm,
+          mcpConfigs: plan.activeMcpServers,
+          onEvent,
+          username: plan.username,
+          userId: uid,
+          model: selectedModel,
+          builtinTools: Object.keys(tous).length ? tous : null,
+          isCancelled: estAnnule,
+          signal: controleur.signal,
+          chatId,
+          samplingOverride: plan.samplingOverride,
+          thinkingMode: plan.thinkingMode,
+          memoryEnabled: plan.memoryOn,
+          compressionPrevState: comprPrevState,
+          liveShell: plan.liveShellOn,
+          webCaptures: plan.webCapturesOn,
+          compressionEnabled: plan.compressionOn,
+          compactionThreshold: plan.compactionThreshold,
+          compactionMaxRounds: plan.compactionMaxRounds,
+          pruneKeys: plan.prunedKeys,
+          ephemeral: plan.ephemeral,
+          denyToolNames: plan.denyTools,
+          readOnly: plan.planMode,
+          userSuffixRoom: SUFFIXE_LLM_MAX - (suffixeTour ? suffixeTour.length + 2 : 0),
+          slotPrefere: () => slotParent,
+          surSlot: (pris) => {
+            slotParent = pris;
           },
-        ),
-      );
-      if (target.profil.capacites.file) {
-        try {
-          ordonnanceur().recordLlmDuration(engine.key, selectedModel, Date.now() - debutLlm);
-        } catch (e) {
-          warnThrottled("[turn] LLM duration record", e);
-        }
-      }
+        });
+        thinkingText = estDict(metrics) && typeof metrics["thinking"] === "string" ? metrics["thinking"] : "";
+        const tasks = taskUsage["tasks"];
+        if (typeof tasks === "number" && tasks !== 0) logMetric("task_runs", tasks, { user: plan.username });
+      });
       let ctxSnap: ContextUsageSnapshot | null = null;
       try {
         ctxSnap = await ctxUsageSnapshot(metrics, selectedModel, target);
@@ -879,12 +756,7 @@ export async function* runTurn(
       logMetric("message_sent", 1, { role: "user", user: plan.username }, uid);
       logMetric("message_sent", 1, { role: "assistant", user: plan.username }, uid);
     } catch (e) {
-      if (e instanceof LLMQueueAborted) {
-        annule = true;
-        issueDuTour("cancelled");
-        log.info("[chat_stream] attente du modèle abandonnée (Stop pendant la file)");
-        await bestEffortUnlessAborted("[turn] queue_cleared event", () => onEvent({ type: "queue_cleared" }));
-      } else if (estErreurAnnulation(e) || controleur.signal.aborted) {
+      if (estErreurAnnulation(e) || controleur.signal.aborted) {
         annule = true;
         issueDuTour("cancelled");
         log.info("[chat_stream] Cancellation détectée, sauvegarde du partiel…");

@@ -7,7 +7,6 @@ import { callFunction, contentText, resultId, roleOf, toolCallsOf } from "../con
 import { estTokensText, toolPromptTokens } from "../context/tokens";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import type { ReportedTimings, ReportedUsage } from "../llm/usage";
-import type { Slot } from "../llm/scheduler";
 import { avecPartDuCompte } from "../llm/part-compte";
 import { journal } from "../journal";
 import { resultIsToolFailure } from "./contrat-resultat";
@@ -144,7 +143,7 @@ export type FluxFn = (
 export interface LoopDeps {
   stream: FluxFn;
   recordMetric: (...args: unknown[]) => unknown;
-  /** Résumé de la compaction dans le tour (appel unique sans outils, dans le slot du tour). */
+  /** Compaction summary within the turn (a single call without tools). */
   llamaChat: LlamaChatFn;
 }
 
@@ -158,7 +157,6 @@ export interface ChampsRun {
   thinkingMode: boolean;
   isCancelled: (() => boolean) | null;
   signal: AbortSignal | undefined;
-  slot: Slot | null;
   compressionEnabled: boolean | null;
   /** Tour éphémère : aucune indexation pour session_search. */
   ephemeral?: boolean;
@@ -195,7 +193,7 @@ export interface ChampsRun {
   hardIterCap: number;
 }
 
-/** Constantes d'un run, résolues par le prélude ; le slot du tour porte chaque appel au moteur. */
+/** Constants of a run, resolved by the prelude; each engine call goes through `appelLLM`. */
 export class RunContext {
   readonly c: Readonly<ChampsRun>;
 
@@ -219,13 +217,9 @@ export class RunContext {
     };
   }
 
-  /** Un appel au moteur dans la part du compte, puis dans le slot du tour (créneau repris puis rendu en optimized) ; `signal` interrompt aussi l'attente de la part. */
+  /** One engine call within the account's share, a `low` run after the account's interactive calls; `signal` also ends the wait for the share. */
   appelLLM<T>(fn: () => Promise<T>, signal: AbortSignal | undefined = this.c.signal): Promise<T> {
-    const slot = this.c.slot;
-    return avecPartDuCompte(this.c.username, signal, () => (slot ? slot.appelLLM(fn) : fn()), {
-      basse: slot?.priority === "low",
-      sansAttente: slot?.creneauTenu === true,
-    });
+    return avecPartDuCompte(this.c.username, signal, fn, { basse: this.c.priority === "low" });
   }
 }
 

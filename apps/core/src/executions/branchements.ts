@@ -7,14 +7,13 @@ import type { PortExecutionCourante } from "../loop/ports";
 import { installerExecutions } from "../llm/ports";
 import { currentRun, installerBaseExecutions, runScope } from "./registre";
 
-/** `current_run()` vu par la boucle : attente, fichiers modifiés et appels d'outils de l'exécution courante. */
+/** `current_run()` as the loop sees it: changed files and tool calls of the current run. */
 function executionCouranteDuProcess(): PortExecutionCourante | null {
   const e = currentRun();
   return e === null
     ? null
     : {
         id: e.id,
-        ajouterAttente: (ms) => e.addWait(ms),
         ajouterFichiers: (fichiers) => e.addFiles(fichiers),
         ajouterAppelOutil: (categorie, statut) => e.addToolCall(categorie, statut),
       };

@@ -68,7 +68,7 @@ export type Appel = {
   modeleSeul?: boolean;
 };
 export type OptionsAcquisition = Appel & { server: ServerId };
-/** Clés de `LLMConcurrencyManager.get_stats()` (niveau 2), lues par `/api/llm/queue-status`. */
+/** Keys of `LLMConcurrencyManager.get_stats()` (level 2). */
 export type StatsFile = ReturnType<LLMQueue["stats"]>;
 
 type Etat = "modele" | "creneau" | "actif" | "cede" | "rendu";
@@ -516,7 +516,7 @@ export class LLMQueue {
     return { current_model: premier ?? null, active_count: total };
   }
 
-  /** Level-2 queue statistics, for `/api/llm/queue-status` and its stream. */
+  /** Level-2 queue statistics of a server. */
   stats(server: ServerId) {
     const fs = this.file(server);
     const [p, cap, total] = [politique(fs), capacite(fs), this.sources.totalSlots?.(server) ?? 0];

@@ -35,7 +35,7 @@ export function estimerDuree(fenetre: readonly number[]): number {
   return Math.trunc((fenetre.reduce((sum, x) => sum + x, 0) / fenetre.length) * 1.2);
 }
 
-/** `resolve_scheduling_mode` : `llm.scheduling_mode`, « auto » par défaut, suit alors le mode recommandé. */
+/** `resolve_scheduling_mode`: the mode a queue's sources configure, "auto" by default, which follows the recommended mode. */
 export function resoudreMode(valeur: unknown, recommande: ModeOrdonnancement): ModeOrdonnancement {
   const brut = valeur || "auto";
   const mode = typeof brut === "object" ? "" : String(brut).toLowerCase();

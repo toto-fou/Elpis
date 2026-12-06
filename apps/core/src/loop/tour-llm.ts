@@ -57,7 +57,7 @@ import { journal } from "../journal";
 import { stripToolCallMarkup } from "./analyse-appels";
 import { extractThinking } from "./chat-commun";
 import { emit } from "./evenements";
-import { dormir, executionEnCours, logMetric, tokenHex } from "./ports";
+import { dormir, tokenHex } from "./ports";
 import type { ResumeRequest, ResumeState } from "./reprise";
 import { AUCUNE_REPRISE } from "./reprise";
 import { clipThinkingHistory } from "./run";
@@ -581,7 +581,6 @@ export async function callLlm(
     rec.envoye = compacted.filter(estDict);
     resumeReq = resume.take();
     resumeConsumed = true;
-    const t0 = performance.now();
     coupure = coupureAEcheance(o.murRestantS?.() ?? null, iteration, o.conclure ?? null);
     const signalFlux = coupure
       ? signal
@@ -590,11 +589,6 @@ export async function callLlm(
       : signal;
     try {
       raw = await ctx.appelLLM(async () => {
-        if (ctx.c.slot?.mode === "optimized") {
-          const attenteMs = Math.trunc(performance.now() - t0);
-          executionEnCours()?.ajouterAttente(attenteMs);
-          logMetric("llm_wait_time_ms", attenteMs, { model: modele || "", mode: "optimized", iteration });
-        }
         envoyee = true;
         return deps.stream(compacted, toolsPayload, {
           modelOverride: model,

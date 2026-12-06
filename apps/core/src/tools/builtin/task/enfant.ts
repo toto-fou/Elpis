@@ -27,7 +27,7 @@ export interface Cadre {
   readonly description: string;
   /** Lancé en fond : rend son `task_id` tout de suite et vit hors du tour (ni son Stop ni son flux). */
   readonly fond: boolean;
-  /** Un enfant en fond passe après les tours interactifs dans la file du moteur, comme une routine. */
+  /** A background child goes after the account's interactive calls, like a routine. */
   readonly prioriteRun: Priorite;
   readonly resumed: Dict | null;
   readonly s: AgentSpec;

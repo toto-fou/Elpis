@@ -63,8 +63,6 @@ function limit(name: string): z.ZodType<number | null> {
 
 const limitsSchema = z.object({
   context_window: limit("context_window"),
-  max_models: limit("max_models"),
-  max_concurrency: limit("max_concurrency"),
 });
 
 const connectorRowSchema = z.object({

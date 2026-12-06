@@ -1,1 +1,0 @@
-[{ "from": "packages/verrous", "to": "packages/locks", "rename": ["@elpis/verrous", "@elpis/locks"] }]

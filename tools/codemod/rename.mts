@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/codemod/rename.mts — temporary: rename declared identifiers through the TypeScript language service (`findRenameLocations`) and, in .vue files, as whole words in script blocks and template expressions. Usage: `node tools/codemod/rename.mts [--root <dir>] [--project <tsconfig>] <table.json>`. */
+/** tools/codemod/rename.mts — the owner's renaming tool: rename declared identifiers through the TypeScript language service (`findRenameLocations`) and, in .vue files, as whole words in script blocks and template expressions. Usage: `node tools/codemod/rename.mts [--root <dir>] [--project <tsconfig>] <table.json>`. */
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, relative, resolve } from "node:path";

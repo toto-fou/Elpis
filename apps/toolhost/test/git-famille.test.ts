@@ -229,7 +229,7 @@ describe("codes d'erreur stables (harnais B-07)", () => {
       ["repo path may not contain '..' (path traversal). Got: \"a/..\".", "repo_traversal"],
       ["target required (ref to pick)", "target_required"],
       [
-        "'utf-8' codec can't encode character '\\ud800' in position 3: surrogates not allowed",
+        "lone surrogate '\\ud800' at position 3, not encodable as UTF-8",
         "invalid_text",
       ],
       ["clone_url_blocked: Dépôt refusé (anti-SSRF) : credentials_in_url", "clone_url_blocked"],

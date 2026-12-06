@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/models/charge.ts — ligne courte de la charge d'un moteur (requêtes en cours et en attente, débits, premier jeton, cache de préfixe). */
 
-export interface ChargeLue {
+interface ChargeLue {
   en_cours?: number | null;
   en_attente?: number | null;
   debit_tps?: number | null;

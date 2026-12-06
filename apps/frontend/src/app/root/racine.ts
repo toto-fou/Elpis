@@ -98,7 +98,7 @@ const APP_ICON_PRESETS = [
 ] as const;
 
 /** Utilisateur connecté tel que la page le lit (compte de la session et champs du serveur). */
-export interface UtilisateurRacine {
+interface UtilisateurRacine {
   id?: number;
   user_id?: unknown;
   username?: string;
@@ -109,7 +109,7 @@ export interface UtilisateurRacine {
   [cle: string]: unknown;
 }
 
-export type ReglagesRacine = Required<
+type ReglagesRacine = Required<
   Pick<UserSettings, "enable_editor" | "enable_preview" | "editor_ratio" | "skin" | "system_prompt">
 > & {
   chat_width: number;
@@ -120,13 +120,13 @@ export type ReglagesRacine = Required<
   [cle: string]: unknown;
 };
 
-export interface ConfigRacine {
+interface ConfigRacine {
   active_mcp_ids: unknown[];
   [cle: string]: unknown;
 }
 
 /** Les refs partagées passées à chaque module. */
-export interface RefsRacine {
+interface RefsRacine {
   user: Ref<UtilisateurRacine | null>;
   settings: Ref<ReglagesRacine>;
   config: Ref<ConfigRacine>;
@@ -144,7 +144,7 @@ export interface RefsRacine {
 }
 
 /** Ce que reçoit la fabrique d'un module facultatif. */
-export interface ContexteModule {
+interface ContexteModule {
   readonly session: GestionnaireSession;
   readonly http: ClientHttp;
   readonly refs: RefsRacine;
@@ -152,7 +152,7 @@ export interface ContexteModule {
 }
 
 /** Modules que seule la page de chat monte : la console ne les embarque pas. */
-export interface ModulesFacultatifs {
+interface ModulesFacultatifs {
   editeur?(c: ContexteModule): NonNullable<Modules["editeur"]>;
   skills?(c: ContexteModule): NonNullable<Modules["skills"]>;
   routines?(c: ContexteModule): NonNullable<Modules["routines"]>;
@@ -166,7 +166,7 @@ export interface ModulesFacultatifs {
   ): NonNullable<Modules["studioAuto"]>;
 }
 
-export type CtxRacine = ReturnType<typeof creerCtx>;
+type CtxRacine = ReturnType<typeof creerCtx>;
 
 const MODULES_VIDES = (): Modules => ({
   auth: null,
@@ -533,7 +533,7 @@ function creerCtx(l: LiensCtx) {
   };
 }
 
-export interface OptionsRacine {
+interface OptionsRacine {
   readonly modules?: ModulesFacultatifs;
 }
 

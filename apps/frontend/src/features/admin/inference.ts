@@ -30,7 +30,7 @@ const MOTIFS_CLE: Readonly<Record<string, string>> = {
   legacy_pending: "Ancienne clé pas encore rangée dans le coffre (journal de démarrage, ./elpis doctor).",
 };
 
-export interface FormulaireConnecteurPartage {
+interface FormulaireConnecteurPartage {
   id?: number;
   provider_type: string;
   base_url: string;

@@ -12,7 +12,7 @@ import { messageSecret } from "./format";
 export type PorteeCoffre = "compte" | "instance";
 
 /** Issue d'un appel : la valeur, ou le message du refus et son code. */
-export type IssueSecrets<T> =
+type IssueSecrets<T> =
   | { readonly ok: true; readonly valeur: T }
   | { readonly ok: false; readonly message: string; readonly code: string | null };
 

@@ -8,7 +8,7 @@ const FACTEUR = 0.25;
 const HYSTERESIS_MS = 1;
 const TOLERANCE = 0.15;
 
-export interface BudgetBattement {
+interface BudgetBattement {
   /** Coût moyen d'un battement, en ms (0 : aucune mesure). */
   moyenne: number;
   /** Un battement toutes les `cadence` images de 1/60 s. */

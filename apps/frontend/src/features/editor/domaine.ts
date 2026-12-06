@@ -8,7 +8,7 @@ import type { SurfaceEditeur } from "./editeur";
 import type { InterfaceEditeur } from "./interface";
 import type { ReglagesEditeur } from "./instances";
 
-export interface ProgressionImport {
+interface ProgressionImport {
   active: boolean;
   phase: string;
   pct: number;
@@ -18,7 +18,7 @@ export interface ProgressionImport {
   skipped: number;
 }
 
-export interface ConnecteurGit {
+interface ConnecteurGit {
   id: string | number;
   host: string;
   /** `""` : tout l'hôte ; chemin d'une organisation ou d'un dépôt ; `null` : sans portée (inactif). */
@@ -30,7 +30,7 @@ export interface ConnecteurGit {
 }
 
 /** Clés de la racine (app.js, réglages, chat) lues par les gabarits de l'éditeur. */
-export interface RacineEditeur {
+interface RacineEditeur {
   settings: ReglagesEditeur;
   uploadProgress: ProgressionImport;
   explorerDragOver: boolean;
@@ -47,7 +47,7 @@ export interface RacineEditeur {
 }
 
 /** Surface vue des gabarits : refs déballées, fonctions internes (`_…`) retirées. */
-export type DomaineEditeur = ShallowUnwrapRef<Omit<SurfaceEditeur, `_${string}`>> & RacineEditeur;
+type DomaineEditeur = ShallowUnwrapRef<Omit<SurfaceEditeur, `_${string}`>> & RacineEditeur;
 
 export const CLE_EDITEUR: InjectionKey<DomaineEditeur> = Symbol("elpis:editeur");
 

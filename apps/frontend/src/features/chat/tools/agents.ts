@@ -15,7 +15,7 @@ import type { EtapeOutil, ExecutionSousAgent } from "./types.ts";
 import { texteEtape } from "./verbes.ts";
 import { journal } from "../../../platform/journal";
 
-export interface EntreeAgent {
+interface EntreeAgent {
   text?: string;
   parent?: string;
   tool?: string;
@@ -24,7 +24,7 @@ export interface EntreeAgent {
   result_preview?: string;
 }
 
-export type BlocAgent =
+type BlocAgent =
   | { k: "texte"; cle: string; texte: string }
   | { k: "parent"; cle: string; texte: string }
   | { k: "etapes"; cle: string; etapes: EtapeNumerotee[] };
@@ -48,7 +48,7 @@ function argumentsLus(apercu: string): Record<string, unknown> {
 const STATUTS: Readonly<Record<string, string>> = { running: "running", cancelled: "stopped" };
 
 /** Entrée d'outil du déroulé → étape affichable (même grammaire que le fil). */
-export function etapeDeroule(e: EntreeAgent): EtapeOutil {
+function etapeDeroule(e: EntreeAgent): EtapeOutil {
   return {
     name: e.tool || "outil",
     status: STATUTS[e.status ?? ""] ?? "done",
@@ -109,7 +109,7 @@ export function resumeAgents(runs: readonly ExecutionSousAgent[]): string {
   return `${runs.length} agents · ${finis} fini${finis > 1 ? "s" : ""}`;
 }
 
-export interface JetonsAgent {
+interface JetonsAgent {
   /** « 42,9 k jetons » : contexte de la dernière requête de l'agent tel que le moteur l'a rapporté, comme le pied du message principal ; vide avant la première requête. */
   conso: string;
   /** Détail pour l'infobulle, comme celle du message principal : contexte, puis entrée et sortie cumulées sur ses appels au moteur. */

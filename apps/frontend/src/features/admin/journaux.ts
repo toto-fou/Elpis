@@ -16,7 +16,7 @@ const URL_FLUX = "/api/system-events?logs=1";
 const REPRISE_MIN_MS = 5000;
 const REPRISE_MAX_MS = 60000;
 
-export interface FiltresJournaux {
+interface FiltresJournaux {
   services: string[];
   levels: string[];
   categories: string[];
@@ -48,7 +48,7 @@ const listeTextes = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 
 /** Ligne du journal commun mise en forme comme le flux en direct (`logRecordToEvent` du serveur) ; `null` si elle reste hors console. */
-export function entreeDuJournal(rec: Record<string, unknown>, id: string): EntreeJournal | null {
+function entreeDuJournal(rec: Record<string, unknown>, id: string): EntreeJournal | null {
   if (rec["live"] === false) return null;
   const service = texte(rec["service"], "?");
   const categorie = texte(rec["category"], "?");

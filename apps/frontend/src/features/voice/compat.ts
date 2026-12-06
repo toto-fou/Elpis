@@ -7,7 +7,7 @@ export interface Navigateur {
   moteur: string;
 }
 
-export interface Capacite {
+interface Capacite {
   ok: boolean;
   raison: string;
 }
@@ -21,7 +21,7 @@ export interface DiagnosticVoix {
 }
 
 /** Environnement du diagnostic, fourni en test ; les capacités sont lues telles quelles. */
-export interface EnvironnementVoix {
+interface EnvironnementVoix {
   ua?: string;
   isSecureContext?: boolean;
   mediaDevices?: { getUserMedia?: unknown } | null;
@@ -39,7 +39,7 @@ const MINIMUM: Readonly<Record<string, number>> = { firefox: 115, chromium: 100,
 const TESTES: Readonly<Record<string, boolean>> = { firefox: true, chromium: true };
 
 /** Nom et version majeure depuis le User-Agent ; l'ordre compte (Edge et Opera annoncent aussi Chrome). */
-export function identifie(ua: unknown): Navigateur {
+function identifie(ua: unknown): Navigateur {
   const s = String(ua || "");
   let m: RegExpMatchArray | null;
   if ((m = s.match(/Firefox\/(\d+)/)) && !/Seamonkey/i.test(s)) {

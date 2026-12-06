@@ -26,7 +26,7 @@ export interface Toast {
   _timer?: ReturnType<typeof setTimeout>;
 }
 
-export interface ChoixFenetre {
+interface ChoixFenetre {
   id: string;
   label: string;
   tone?: "primary" | "danger" | "neutral" | string;

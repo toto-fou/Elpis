@@ -6,7 +6,7 @@ import type { ValidationIssue } from "@elpis/contracts";
 import { journal } from "../journal";
 
 /** Détail lisible d'une erreur : texte du serveur, ou `null` (corps non JSON, `detail` non texte). */
-export interface ErreurDecodee {
+interface ErreurDecodee {
   readonly detail: string | null;
   readonly brut: unknown;
   readonly validation: readonly ValidationIssue[] | null;

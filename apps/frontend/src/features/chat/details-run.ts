@@ -8,7 +8,7 @@ import { telechargerBlob } from "./export.ts";
 import type { FetchAuth } from "./stream/aides.ts";
 import { journal } from "../../platform/journal";
 
-export interface EtatDetailsRun {
+interface EtatDetailsRun {
   runId: string;
   ids: string[];
   admin: boolean;
@@ -19,7 +19,7 @@ export interface EtatDetailsRun {
   exportError?: string;
 }
 
-export interface LigneTokens {
+interface LigneTokens {
   input_tokens?: unknown;
   output_tokens?: unknown;
   cache_read_tokens?: unknown;
@@ -28,7 +28,7 @@ export interface LigneTokens {
   cache_creation_tokens?: unknown;
 }
 
-export interface EvenementRun extends LigneTokens {
+interface EvenementRun extends LigneTokens {
   type?: string;
   model?: string;
   tool_name?: string;
@@ -49,7 +49,7 @@ export interface EvenementRun extends LigneTokens {
   run_id?: string;
 }
 
-export interface ExecutionRun extends LigneTokens {
+interface ExecutionRun extends LigneTokens {
   status?: string;
   started_at: number;
   ended_at?: number | null;
@@ -65,7 +65,7 @@ export interface ExecutionRun extends LigneTokens {
   sandbox_mem_peak_mb?: number | null;
 }
 
-export interface ChronologieRun {
+interface ChronologieRun {
   run: ExecutionRun;
   events: EvenementRun[];
 }
@@ -91,7 +91,7 @@ const GENRES: Readonly<Record<string, string>> = {
 };
 
 /** En-tête que la console pose sur ses lectures tracées. */
-export const ENTETE_CONSOLE = "X-Elpis-Console";
+const ENTETE_CONSOLE = "X-Elpis-Console";
 const base = (admin: boolean): string => (admin ? "/api/admin/runs/" : "/api/runs/");
 
 export function runDuration(ms: unknown): string {

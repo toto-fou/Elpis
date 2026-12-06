@@ -11,12 +11,12 @@ export interface Raccourci {
   note?: string;
 }
 
-export interface GroupeRaccourcis {
+interface GroupeRaccourcis {
   title: string;
   items: Raccourci[];
 }
 
-export const GROUPES_RACCOURCIS: readonly GroupeRaccourcis[] = [
+const GROUPES_RACCOURCIS: readonly GroupeRaccourcis[] = [
   {
     title: "Navigation",
     items: [

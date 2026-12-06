@@ -12,13 +12,13 @@ export type FetchAuth = (
   soft?: boolean,
 ) => Promise<Response | null>;
 
-export interface ResultatRecherche {
+interface ResultatRecherche {
   id?: string;
   title?: string;
   [cle: string]: unknown;
 }
 
-export interface RechercheChat {
+interface RechercheChat {
   messageSearch: Ref<string>;
   messageSearchActive: Ref<boolean>;
   messageSearchQ: Ref<string>;

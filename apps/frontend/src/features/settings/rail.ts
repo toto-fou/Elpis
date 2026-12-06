@@ -10,7 +10,7 @@ export interface SectionRail {
   readonly aide: string;
 }
 
-export interface EntreeRail {
+interface EntreeRail {
   readonly id: string;
   readonly libelle: string;
   readonly icone: string;
@@ -19,7 +19,7 @@ export interface EntreeRail {
   readonly sections?: readonly SectionRail[];
 }
 
-export interface GroupeRail {
+interface GroupeRail {
   readonly titre: string;
   readonly entrees: readonly EntreeRail[];
 }

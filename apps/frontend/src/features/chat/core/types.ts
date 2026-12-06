@@ -10,7 +10,7 @@ import type { AgentsSlash } from "../composer/slash.ts";
 
 export type Objet = Record<string, unknown>;
 
-export interface JournalOutil {
+interface JournalOutil {
   level: string;
   message: string;
   logger: string;
@@ -220,7 +220,7 @@ export interface Utilisateur {
   [cle: string]: unknown;
 }
 
-export interface ReglagesChat {
+interface ReglagesChat {
   sandbox_path_display?: string | null;
   enable_editor?: boolean;
   enable_mcp?: boolean;
@@ -230,7 +230,7 @@ export interface ReglagesChat {
   [cle: string]: unknown;
 }
 
-export interface ConfigChat {
+interface ConfigChat {
   active_mcp_ids: string[];
   [cle: string]: unknown;
 }
@@ -258,13 +258,13 @@ export interface OptionsToast {
   onAction?: () => void;
 }
 
-export interface FinEcriture {
+interface FinEcriture {
   success: boolean;
   finalContent?: string | null;
   disk?: unknown;
 }
 
-export interface ModeleEditeur {
+interface ModeleEditeur {
   isDisposed(): boolean;
 }
 

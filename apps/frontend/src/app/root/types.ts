@@ -14,10 +14,10 @@ import type { SurfaceAutomatisationStudio } from "../../features/studio/automati
 import type { SurfaceDialogueStudio } from "../../features/studio/dialogue";
 import type { SurfaceMenuStudio } from "../../features/studio/menu";
 
-export type ModuleAuth = ReturnType<typeof setupAuth>;
-export type ModuleChat = ReturnType<typeof setupChat>;
-export type ModuleSkinsAdmin = ReturnType<typeof setupAdminSkins>;
-export type ModuleExecutions = ReturnType<typeof setupAdminRuns>;
+type ModuleAuth = ReturnType<typeof setupAuth>;
+type ModuleChat = ReturnType<typeof setupChat>;
+type ModuleSkinsAdmin = ReturnType<typeof setupAdminSkins>;
+type ModuleExecutions = ReturnType<typeof setupAdminRuns>;
 
 /** Modules de la page : null quand la page ne les monte pas (console) ou que leur montage a échoué. */
 export interface Modules {

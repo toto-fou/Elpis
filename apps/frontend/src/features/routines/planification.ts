@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/routines/planification.ts — constructeur de planification visuel : état ⇄ expression cron à 5 champs, résumé lisible. */
 
-export type Frequence = "none" | "minutes" | "hourly" | "daily" | "weekly" | "monthly" | "custom";
+type Frequence = "none" | "minutes" | "hourly" | "daily" | "weekly" | "monthly" | "custom";
 
 export interface Planification {
   freq: Frequence;

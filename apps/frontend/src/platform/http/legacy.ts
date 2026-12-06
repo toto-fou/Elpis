@@ -7,7 +7,7 @@ import { noterHeureServeur } from "../horloge";
 
 export type Toast = (message: string, type?: string, options?: { duration?: number }) => void;
 
-export interface DependancesHttpLegacy {
+interface DependancesHttpLegacy {
   readonly session: GestionnaireSession;
   readonly showToast: Toast;
   /** Bascule l'affichage sur la carte de connexion (`user = null`). */
@@ -17,12 +17,12 @@ export interface DependancesHttpLegacy {
   readonly fetch?: Fetch;
 }
 
-export interface OptionsFetchAuth extends RequestInit {
+interface OptionsFetchAuth extends RequestInit {
   /** L'appelant qui abandonne sa requête veut voir l'AbortError, pas un `null`. */
   readonly rethrowAbort?: boolean;
 }
 
-export interface OptionsFetchJsonAuth {
+interface OptionsFetchJsonAuth {
   readonly soft?: boolean;
   readonly silent?: boolean;
   readonly errorMsg?: string;

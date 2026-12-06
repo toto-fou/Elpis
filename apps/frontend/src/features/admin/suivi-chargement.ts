@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/admin/suivi-chargement.ts — état des chargeurs de la console : échec (et de quoi réessayer) ou date du dernier succès, pour dire « chargement impossible » au lieu de « vide ». */
 import { reactive } from "vue";
 
-export interface EchecChargement {
+interface EchecChargement {
   readonly nom: string;
   readonly message: string;
   readonly reessayer: () => unknown;
@@ -38,7 +38,7 @@ export async function suivreChargement(
   return false;
 }
 
-export interface ChargementPage {
+interface ChargementPage {
   readonly echecs: readonly EchecChargement[];
   /** Date (ms) des données affichées : le plus ancien succès parmi les chargeurs en échec, ou `null` s'il n'y en a jamais eu. */
   readonly fraicheur: number | null;

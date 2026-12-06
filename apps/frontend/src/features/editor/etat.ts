@@ -18,7 +18,7 @@ export type EditeurDiff = M.editor.IStandaloneDiffEditor;
 export type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
 /** Éditeurs vivants : objets tiers jamais proxifiés, remis à `null` à la libération. */
-export interface RefMonaco {
+interface RefMonaco {
   instance: EditeurCode | null;
   instance2: EditeurCode | null;
   diff: EditeurDiff | null;
@@ -82,7 +82,7 @@ export interface CommandesBarreOnglets {
   defiler(chemin: string | null): void;
 }
 
-export interface MenuOngletEtat {
+interface MenuOngletEtat {
   show: boolean;
   x: number;
   y: number;

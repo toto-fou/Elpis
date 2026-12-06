@@ -19,15 +19,14 @@ import type { ClientHttp } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/resultat";
 
 export type RoutineListee = (typeof schemaReponseRoutines)["_output"]["items"][number];
-export type ReponseLancement = (typeof schemaReponseLancementRoutine)["_output"];
-export type ReponseArret = (typeof schemaReponseArretRun)["_output"];
+type ReponseLancement = (typeof schemaReponseLancementRoutine)["_output"];
+type ReponseArret = (typeof schemaReponseArretRun)["_output"];
 
 /** Forme rendue au code historique : `echec` vaut « reseau » ou « refuse » (HTTP, schéma, expiration). */
-export type LectureRoutines<T> = { ok: true; items: T[] } | { ok: false; echec: "reseau" | "refuse" };
+type LectureRoutines<T> = { ok: true; items: T[] } | { ok: false; echec: "reseau" | "refuse" };
 
 /** Résultat d'une écriture : valeur validée, ou échec avec le `detail` du serveur s'il existe. */
-export type Ecriture<T> =
-  { ok: true; valeur: T } | { ok: false; echec: "reseau" | "refuse"; detail: string | null };
+type Ecriture<T> = { ok: true; valeur: T } | { ok: false; echec: "reseau" | "refuse"; detail: string | null };
 
 function lecture<T>(r: ApiResult<{ items: T[] }>): LectureRoutines<T> {
   if (r.type === "ok") return { ok: true, items: r.valeur.items };

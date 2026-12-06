@@ -16,7 +16,7 @@ const ENTETES_JSON = { "Content-Type": "application/json" };
 const MOT_DE_PASSE_VIDE = { old_password: "", new_password: "", confirm_password: "" };
 
 /** Services des autres familles que la modale pilote à l'ouverture, à la fermeture et au changement d'onglet. */
-export interface DependancesModale {
+interface DependancesModale {
   loadAppSkins(): Promise<boolean>;
   loadSharedMcpServers(): Promise<void>;
   reinitialiserEpingles(): void;

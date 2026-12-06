@@ -5,7 +5,7 @@ import { chronologieTour } from "./chronologie.ts";
 import type { MessageFil } from "./chronologie.ts";
 import type { CaptureWeb, ImageVisionneuse } from "./types.ts";
 
-export interface CaptureDuTour {
+interface CaptureDuTour {
   /** Position de l'étape dans `toolSteps`, -1 si inconnue. */
   flat: number;
   numero: number;
@@ -15,14 +15,14 @@ export interface CaptureDuTour {
   attente: boolean;
 }
 
-export interface VisionneuseCaptures {
+interface VisionneuseCaptures {
   items: (ImageVisionneuse & { prompt: string })[];
   /** Étape (`flat`) → rang de sa première capture dans `items`. */
   parEtape: ReadonlyMap<number, number>;
 }
 
 /** Source affichable d'une capture : blob local, sinon l'adresse du serveur (même origine). */
-export function sourceCapture(c: CaptureWeb): string {
+function sourceCapture(c: CaptureWeb): string {
   if (c.blobUrl) return c.blobUrl;
   const u = c.serverUrl ?? "";
   return u.startsWith("/api/playwright/screenshot/") ? u : "";

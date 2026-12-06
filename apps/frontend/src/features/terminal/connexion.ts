@@ -22,7 +22,7 @@ export interface RappelsConnexion {
   ouverte?(): void;
 }
 
-export interface OptionsConnexion {
+interface OptionsConnexion {
   url(): string;
   battementMs: number;
   reconnexionMs: number;

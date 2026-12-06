@@ -11,7 +11,7 @@ import type { SurfaceReglages } from "../settings/reglages";
 import type { setupAdminSkins } from "./skins";
 
 /** Clés de la racine (app.js, auth, chat, réglages) lues par les gabarits de la console. */
-export interface RacineAdmin {
+interface RacineAdmin {
   user: { username: string; role?: string; avatar?: string | null; [cle: string]: unknown };
   settings: ReglagesApp;
   showSidebar: boolean;
@@ -62,7 +62,7 @@ export function domaineAdmin(): DomaineAdmin {
   return valeur;
 }
 
-export function clesAbsentesAdmin(racine: object): string[] {
+function clesAbsentesAdmin(racine: object): string[] {
   return Object.keys(CLES).filter((k) => !(k in racine));
 }
 

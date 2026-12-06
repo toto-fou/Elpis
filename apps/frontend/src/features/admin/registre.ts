@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/registre.ts — arborescence de la console d'administration : entrées, pages, alias des anciens identifiants, chargeurs et blocs enregistrés de chaque page. */
 
-export type RoleAdmin = "staff" | "admin";
+type RoleAdmin = "staff" | "admin";
 /** Appel d'un chargeur à l'entrée d'une page : nom de la fonction de la console et arguments explicites. */
-export type Chargeur = readonly [nom: string, ...arguments: unknown[]];
+type Chargeur = readonly [nom: string, ...arguments: unknown[]];
 
 /** Sous-onglet d'une page : ses chargeurs ne partent que lorsqu'il est affiché. */
-export interface OngletPage {
+interface OngletPage {
   readonly id: string;
   readonly label: string;
   /** Rôle exigé quand il est plus strict que celui de la page. */
@@ -44,7 +44,7 @@ export interface PageAdmin {
   readonly role: RoleAdmin;
 }
 
-export interface EntreeAdmin {
+interface EntreeAdmin {
   readonly id: string;
   readonly label: string;
   readonly icon: string;
@@ -53,7 +53,7 @@ export interface EntreeAdmin {
 }
 
 /** Destination d'un lien : une page et, si elle en a, un de ses onglets (« » = onglet d'arrivée). */
-export interface LienAdmin {
+interface LienAdmin {
   readonly page: string;
   readonly onglet: string;
 }

@@ -11,7 +11,7 @@ import type { LiensEditeur, ServicesEditeur } from "./liens";
 const EST_MAC =
   typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
 
-export interface RappelsRaccourcis {
+interface RappelsRaccourcis {
   rouvrirDernierFerme(): unknown;
   basculerTerminal(): unknown;
   toutEnregistrer(): unknown;

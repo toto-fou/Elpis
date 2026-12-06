@@ -20,7 +20,7 @@ import {
 import type { CtxReglages, ReglagesApp, VueReglages } from "./types";
 import { journal } from "../../platform/journal";
 
-export interface PaletteApp {
+interface PaletteApp {
   id: string;
   label: string;
   desc?: string;

@@ -18,7 +18,7 @@ export interface SourceEvenements {
   close(): void;
 }
 
-export interface RefsSse {
+interface RefsSse {
   readonly user: Ref<unknown>;
   readonly isLoadingModel: Ref<boolean>;
   readonly isStreaming?: Ref<boolean>;
@@ -33,7 +33,7 @@ export interface CtxSse {
 export type ChatJobData = Extract<EvenementSysteme, { type: "chat_job" }>["data"];
 export type ChatWakeData = Extract<EvenementSysteme, { type: "chat_wake" }>["data"];
 
-export interface RappelsSse {
+interface RappelsSse {
   onChatJob?(data: ChatJobData): void;
   onChatWake?(data: ChatWakeData): void;
   onReconnect?(): void;
@@ -43,7 +43,7 @@ export interface RappelsSse {
   pollModels?(): void;
 }
 
-export interface DependancesSse {
+interface DependancesSse {
   readonly session: GestionnaireSession;
   readonly creerSource?: (url: string) => SourceEvenements;
   /** Canal entre onglets du compte ; `null` : un flux par onglet (repli sans `BroadcastChannel`). */

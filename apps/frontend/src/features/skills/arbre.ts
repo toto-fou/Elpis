@@ -29,7 +29,7 @@ export interface NoeudSkill {
   childSkillCount?: number;
 }
 
-export type ArbreParPortee = Record<Portee, NoeudSkill[]>;
+type ArbreParPortee = Record<Portee, NoeudSkill[]>;
 
 export function inventaireVide(): InventaireSkills {
   return { user: [], learned: [], global: [] };

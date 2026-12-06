@@ -7,7 +7,7 @@ import type { CoeurChat, EntreeAffichee } from "./liens.ts";
 import type { EtapeChat, ExecutionTache, MessageChat } from "./types.ts";
 import { journal } from "../../../platform/journal";
 
-export interface MetaShell {
+interface MetaShell {
   n: number;
   running: boolean;
   nFail: number;
@@ -17,7 +17,7 @@ export interface MetaShell {
   truncated: boolean;
 }
 
-export interface GroupeAffiche {
+interface GroupeAffiche {
   gi: number;
   text: string;
   steps: EtapeChat[];
@@ -30,7 +30,7 @@ export interface GroupeAffiche {
   shellMeta: MetaShell | null;
 }
 
-export type ConteneurTravail =
+type ConteneurTravail =
   | { show: false }
   | { show: boolean; nTools: number; nComp: number; running: boolean; label: string; summary: string };
 

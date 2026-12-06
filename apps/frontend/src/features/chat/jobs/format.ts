@@ -14,8 +14,6 @@ const ETATS: Readonly<Record<EtatJob, string>> = {
   failed: "échec du lancement",
 };
 
-export const libelleEtat = (etat: EtatJob): string => ETATS[etat];
-
 export const jobActif = (j: Pick<ResumeJob, "state">): boolean =>
   j.state === "starting" || j.state === "running";
 

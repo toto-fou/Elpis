@@ -14,7 +14,7 @@ import type { ProgressionImage } from "../../images/formats";
 import type { PorteurFlux } from "../render/porteur-flux";
 import type { ImageAffichee } from "../../images/partage";
 
-export interface MetriquesMessage {
+interface MetriquesMessage {
   model?: string;
   duration?: number;
   read_tps?: number | string;
@@ -39,18 +39,18 @@ export interface FichierJoint {
   lines?: number;
 }
 
-export interface ImageJointe {
+interface ImageJointe {
   dataUrl: string;
   name?: string;
 }
 
-export interface DemandeImage {
+interface DemandeImage {
   ref_image_id?: string | null;
   size?: string;
   n?: number;
 }
 
-export interface StatsBoucle {
+interface StatsBoucle {
   iterations?: number;
   max_iterations?: number;
   tool_calls_done?: number;
@@ -120,7 +120,7 @@ export interface EntreeMessage {
   suite?: readonly EntreeMessage[];
 }
 
-export interface ReglagesAffichage {
+interface ReglagesAffichage {
   assistant_name?: string;
   live_shell_enabled?: boolean;
   skin?: string;
@@ -131,7 +131,7 @@ export type Pipeline =
   | { show: false }
   | { show: true; nTools: number; nComp: number; running: boolean; label: string; summary: string };
 
-export interface PhaseStatut {
+interface PhaseStatut {
   kind: string;
   label: string;
 }
@@ -274,7 +274,7 @@ export interface ContexteMessage {
   toolLimitLabel(stats: StatsBoucle | null | undefined): string;
 }
 
-export interface NoticeCompaction {
+interface NoticeCompaction {
   chatId: string | null;
   state: string;
   pct?: number;

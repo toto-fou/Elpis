@@ -36,7 +36,7 @@ type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Re
 
 const SUITE_ECHEC = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
-export interface CtxGit {
+interface CtxGit {
   session?: GardeSession | undefined;
   showToast(message: string, type?: string): void;
   fetchAuth: FetchAuth;
@@ -46,7 +46,7 @@ export interface CtxGit {
   readonly activeModelIds?: Ref<string[]> | null | undefined;
 }
 
-export interface RefsGit {
+interface RefsGit {
   openTabs: Ref<Onglet[]>;
   models: Record<string, ModeleEditable | undefined>;
   originalFileContent?: Record<string, string | undefined>;
@@ -84,7 +84,7 @@ interface DepotConnecteur {
 }
 
 /** Identifiants saisis dans la fenêtre de clonage : bloc ouvert, portée choisie pour les enregistrer (`null` : celle proposée), dernier clone refusé faute d'accès. */
-export interface IdentifiantsClone {
+interface IdentifiantsClone {
   ouvert: boolean;
   user: string;
   token: string;

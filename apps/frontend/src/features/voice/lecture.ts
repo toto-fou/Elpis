@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/voice/lecture.ts — lecture des réponses en file : synthèses demandées au plus deux à la fois, jouées sans trou ni chevauchement, arrêt en fondu. */
 import { journal } from "../../platform/journal";
 
-export interface ReponseVocale {
+interface ReponseVocale {
   ok: boolean;
   status: number;
   blob(): Promise<Blob>;
@@ -15,7 +15,7 @@ export type FetchVocal = (
   soft?: boolean,
 ) => Promise<ReponseVocale | null>;
 
-export interface ContexteLecteur {
+interface ContexteLecteur {
   fetchAuth: FetchVocal;
   onState?: (actif: boolean) => unknown;
   onError?: (message: string) => unknown;

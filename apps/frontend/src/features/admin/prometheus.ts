@@ -7,13 +7,13 @@ import type { z } from "zod";
 
 import type { ClientHttp } from "../../platform/http/client";
 
-export interface EtatJetonScrape {
+interface EtatJetonScrape {
   configured: boolean;
   token: string | null;
   loading: boolean;
 }
 
-export interface CtxPrometheusAdmin {
+interface CtxPrometheusAdmin {
   showToast?(message: string, type?: string): void;
   openConfirm?(titre: string, message: string, danger: boolean, libelle?: string): Promise<boolean>;
 }

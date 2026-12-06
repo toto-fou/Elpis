@@ -17,7 +17,7 @@ export interface ContexteSections {
 }
 
 /** Why a section is unavailable; `moduleOff`: the account turns it on in Fonctionnalités › Modules. */
-export interface SectionLock {
+interface SectionLock {
   readonly reason: string;
   readonly moduleOff?: boolean;
 }

@@ -23,12 +23,12 @@ type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Re
 type Terminal = TerminalPossede["term"];
 type Ajustement = TerminalPossede["fitAddon"];
 
-export type EtatOnglet = StatutTerminal | "idle";
+type EtatOnglet = StatutTerminal | "idle";
 
 /** Onglet du panneau : une session du serveur, ou le terminal historique (SSE) quand le WebSocket est bloqué. */
-export type OngletTerminal = Pick<SessionTerminal, "id" | "name" | "created_at">;
+type OngletTerminal = Pick<SessionTerminal, "id" | "name" | "created_at">;
 
-export interface EtatTerminal {
+interface EtatTerminal {
   sid: string;
   term: Terminal;
   fitAddon: Ajustement;
@@ -46,25 +46,25 @@ export interface EtatTerminal {
   inputDropWarned?: boolean;
 }
 
-export interface SuperpositionInit {
+interface SuperpositionInit {
   visible: boolean;
   label: string;
   progress: number;
   error: string | null;
 }
 
-export interface RefsTerminal {
+interface RefsTerminal {
   user: Ref<unknown>;
   readonly monacoRef: { instance: { layout(): void } | null };
 }
 
-export interface CtxTerminal {
+interface CtxTerminal {
   fetchAuth: FetchAuth;
   showToast(message: string, type?: string): void;
   handleSessionExpired?: () => void;
 }
 
-export interface RappelsTerminal {
+interface RappelsTerminal {
   verifierDisqueBientot(delai: number): void;
   liens(term: Terminal): void;
   apresCommande(): void;

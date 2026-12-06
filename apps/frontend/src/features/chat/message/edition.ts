@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 import { revoquerCaptures } from "./captures-web.ts";
 import { journal } from "../../../platform/journal";
 
-export type VueEdition = Pick<typeof Vue, "ref" | "nextTick">;
+type VueEdition = Pick<typeof Vue, "ref" | "nextTick">;
 
 export interface MessageEditable {
   role?: string;
@@ -23,7 +23,7 @@ export interface RefsEdition {
   isUserScrolling: Ref<boolean>;
 }
 
-export interface CtxEdition {
+interface CtxEdition {
   scrollToBottom(force?: boolean): void;
   generateResponse(): Promise<void>;
   openConfirm?: (

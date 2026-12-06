@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 import { journal } from "../../platform/journal";
 import type { EtatEditeur, Modele } from "./etat";
 
-export interface RappelsMiseEnPage {
+interface RappelsMiseEnPage {
   sauverVue(): void;
   restaurerVue(chemin: string): boolean;
   modeleOk(chemin: string): boolean;

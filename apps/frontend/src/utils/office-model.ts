@@ -5,18 +5,18 @@ import { journal } from "../platform/journal";
 export type ModeVue = "image" | "office" | "docx" | "hex" | "monaco";
 export type GenreOffice = "docx" | "pptx" | "xlsx" | "pdf";
 
-export interface OptionsMode {
+interface OptionsMode {
   officeEnabled?: boolean;
   textFallback?: { has(cle: string): boolean } | null;
   binaryPaths?: { has(cle: string): boolean } | null;
 }
 
-export interface FenetreIndex {
+interface FenetreIndex {
   start: number;
   end: number;
 }
 
-export interface PlageContenu {
+interface PlageContenu {
   start: number;
   end: number;
   total: number | null;
@@ -32,14 +32,14 @@ export interface Lru<V> {
   readonly size: number;
 }
 
-export const IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico"];
-export const OFFICE_EXTS: Readonly<Record<string, GenreOffice>> = {
+const IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico"];
+const OFFICE_EXTS: Readonly<Record<string, GenreOffice>> = {
   ".docx": "docx",
   ".pptx": "pptx",
   ".xlsx": "xlsx",
   ".pdf": "pdf",
 };
-export const HEX_EXTS = [
+const HEX_EXTS = [
   ".bin",
   ".exe",
   ".so",
@@ -136,7 +136,7 @@ const BINARY_MAGICS: number[][] = [
   [0xfe, 0xff],
 ];
 
-export function extOf(path: unknown): string {
+function extOf(path: unknown): string {
   if (!path) return "";
   const m = /\.[^./\\]+$/.exec(String(path).toLowerCase());
   return m ? m[0] : "";

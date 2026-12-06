@@ -11,7 +11,7 @@ import { fmtTokenCount } from "../../utils/utils-purs";
 
 const schemaSource = schemaUsageSource.partial();
 /** Réponse du contrat, relue sans exiger chaque champ : un serveur plus ancien ne fait pas tomber l'onglet. */
-export const schemaUsageMoi = schemaReponseUsageMoi
+const schemaUsageMoi = schemaReponseUsageMoi
   .extend({
     chats: schemaReponseUsageMoi.shape.chats.partial(),
     messages: schemaReponseUsageMoi.shape.messages.partial(),
@@ -20,10 +20,10 @@ export const schemaUsageMoi = schemaReponseUsageMoi
   })
   .partial()
   .loose();
-export type UsageMoi = z.infer<typeof schemaUsageMoi>;
+type UsageMoi = z.infer<typeof schemaUsageMoi>;
 type SourceUsage = z.infer<typeof schemaSource>;
 
-export interface BarreUsage {
+interface BarreUsage {
   key: string;
   label: string;
   cls: string;

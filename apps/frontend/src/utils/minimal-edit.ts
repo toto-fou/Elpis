@@ -8,7 +8,7 @@ export interface PlageEdition {
   endColumn: number;
 }
 
-export interface EditionMinimale {
+interface EditionMinimale {
   range: PlageEdition;
   text: string;
   startLine: number;

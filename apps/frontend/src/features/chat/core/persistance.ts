@@ -63,7 +63,7 @@ export function projeterPourPersistance(m: MessageChat): Objet {
   return o;
 }
 
-export interface BlocsFichiers {
+interface BlocsFichiers {
   files: { name: string; lines: number }[] | undefined;
   displayContent: string | undefined;
 }

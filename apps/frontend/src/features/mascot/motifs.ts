@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/mascot/motifs.ts — glyphes en pixel art du mot de l'accueil (ELPIS, KIKI) dans leurs variantes, quinze lignes de haut. */
 export type Glyphe = readonly string[];
-export type TableGlyphes = Readonly<Record<string, Glyphe>>;
+type TableGlyphes = Readonly<Record<string, Glyphe>>;
 
 export interface Motif {
   etiquette: string;

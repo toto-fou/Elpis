@@ -9,7 +9,7 @@ import type { FormatDisque } from "./disque";
 import type { ReglagesEditeur } from "./instances";
 import { langageDe } from "./langages";
 
-export interface Probleme {
+interface Probleme {
   sev: "error" | "warning";
   line: number;
   col: number;
@@ -17,7 +17,7 @@ export interface Probleme {
   source: string;
 }
 
-export interface RefsBarreEtat {
+interface RefsBarreEtat {
   settings: Ref<ReglagesEditeur>;
   activeTabPath: Ref<string | null>;
   splitView: Ref<boolean>;
@@ -29,7 +29,7 @@ export interface RefsBarreEtat {
   readonly fileFormats: Record<string, FormatDisque | undefined>;
 }
 
-export interface RappelsBarreEtat {
+interface RappelsBarreEtat {
   modeleOk(chemin: string): boolean;
   lectureSeule(chemin: string): boolean;
   estModifie(chemin: string): boolean;

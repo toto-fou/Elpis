@@ -8,9 +8,9 @@ import type { BaseAdmin, IdBloc } from "./etat";
 import type { FeuilleModifiee } from "./etat";
 import { journal } from "../../platform/journal";
 
-export type IdStore = IdBloc | "prompt";
+type IdStore = IdBloc | "prompt";
 
-export interface ModificationPage {
+interface ModificationPage {
   store: IdStore;
   path: string;
   before: unknown;
@@ -354,5 +354,3 @@ export function creerEnregistrement(b: BaseAdmin) {
     liberer,
   };
 }
-
-export type SurfaceEnregistrement = ReturnType<typeof creerEnregistrement>;

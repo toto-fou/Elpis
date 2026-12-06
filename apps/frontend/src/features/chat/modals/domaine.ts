@@ -24,14 +24,14 @@ export interface ModaleTransfert {
 }
 
 /** Clés de la racine historique lues par les fenêtres communes (chat et console). */
-export interface RacineCommune {
+interface RacineCommune {
   readonly transferModal: ModaleTransfert;
   closeTransferModal(): void;
   fmtBytes(n: number): string;
   fmtElapsed(sec: number): string;
 }
 
-export type DomaineModalesCommunes = RacineCommune &
+type DomaineModalesCommunes = RacineCommune &
   Pick<
     SurfaceChat,
     | "runDetails"
@@ -50,7 +50,7 @@ export type DomaineModalesCommunes = RacineCommune &
     | "runTokensTitle"
   >;
 
-export interface InfoApplication {
+interface InfoApplication {
   name: string;
   version: string;
   teamName: string;
@@ -61,7 +61,7 @@ export interface InfoApplication {
   logoUrl?: string;
 }
 
-export interface SiteAx {
+interface SiteAx {
   site: string;
   elements?: number;
   paths?: number;
@@ -71,7 +71,7 @@ export interface SiteAx {
 }
 
 /** Clés de la racine historique (app.js, app-settings.js, app-admin.js) lues par les petites fenêtres du chat. */
-export interface RacineDivers {
+interface RacineDivers {
   showInfoModal: boolean;
   readonly appInfo: InfoApplication;
   readonly logoApp: string;

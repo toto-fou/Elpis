@@ -84,7 +84,7 @@ export async function detailErreur(res: Response | null, repli: string): Promise
 }
 
 export const schemaGitDepots = schemaReponseDepotsBac;
-export type FichierGit = FichierGitBac;
+type FichierGit = FichierGitBac;
 /** État git vu de l'éditeur : hors dépôt (`is_repo` faux), les listes sont vides. */
 export interface StatutGit {
   is_repo: boolean;

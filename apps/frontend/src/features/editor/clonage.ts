@@ -26,7 +26,7 @@ export interface CompteClone {
 }
 
 /** Accès au dépôt de l'adresse saisie : rien de saisi, adresse qui n'est pas http(s), compte git que le serveur prendra (utilisable, sans jeton, ou au jeton importé à vérifier : il n'en essaie pas d'autre), ou aucun compte ; `clair` : adresse en http, ce qui part n'est pas chiffré. */
-export type AccesClone =
+type AccesClone =
   | { readonly etat: "vide" }
   | { readonly etat: "invalide" }
   | {
@@ -89,7 +89,7 @@ export function nomCompte(c: CompteClone): string {
 const SEGMENT_REFUSE = /(^|\/)(\.|\.\.|%2e|%2e%2e|\.%2e|%2e\.)(\/|$)/iu;
 
 /** Ce que la fenêtre lit de l'adresse saisie, comme le serveur l'acceptera ou non : rien, une adresse SSH (seul http(s) est joint), des identifiants dans l'adresse, une adresse qu'il refuse (autre schéma, hôte ou port mal formé, `?`, `#`, segment `.` ou espace dans le chemin), une adresse encore sans hôte ou sans dépôt, ou l'hôte et le dépôt. */
-export type LectureAdresse =
+type LectureAdresse =
   | { readonly etat: "vide" | "ssh" | "identifiants" | "invalide" | "incomplete" }
   | { readonly etat: "lue"; readonly hote: string; readonly depot: string };
 
@@ -130,7 +130,7 @@ export function dossierDuClone(url: string): string {
 }
 
 /** Portée où ranger des identifiants saisis : sa valeur, son libellé, le compte qu'elle mettrait à jour, et `fermee` quand ce compte attend d'être vérifié (le serveur n'y range rien). */
-export interface ChoixPortee {
+interface ChoixPortee {
   readonly valeur: string;
   readonly libelle: string;
   readonly remplace: string | null;

@@ -8,11 +8,11 @@ export const FORMATS_EXPORT = [
   { id: "pdf", libelle: "PDF" },
 ] as const;
 
-export type FormatExport = (typeof FORMATS_EXPORT)[number]["id"];
+type FormatExport = (typeof FORMATS_EXPORT)[number]["id"];
 export type ActionConversation =
   "renommer" | "rechercher" | "archiver" | "supprimer" | `exporter:${FormatExport}`;
 
-export interface CibleConversation {
+interface CibleConversation {
   id: string;
   title: string;
 }

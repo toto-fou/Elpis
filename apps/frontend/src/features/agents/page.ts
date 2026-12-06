@@ -9,7 +9,7 @@ import type { FormulaireAgent, RangeeAgent } from "../settings/agents";
 /** Case de la bande : `oui` accordée, `non` absente, `verrou` retirée par la lecture seule (remplace Modifier). */
 export type EtatCase = "oui" | "non" | "verrou";
 
-export interface CaseCapacite {
+interface CaseCapacite {
   cle: CleCapaciteAgent;
   libelle: string;
   icone: string;
@@ -26,7 +26,7 @@ export interface BandeAgent {
 }
 
 /** Ce que la bande lit d'un agent : son type, ses catégories effectives, la lecture seule effective. */
-export interface EntreeBande {
+interface EntreeBande {
   nom: string;
   livre: boolean;
   categories: readonly string[];
@@ -134,7 +134,7 @@ export function metaAgent(row: Pick<RangeeAgent, "max_iters" | "thinking">): str
   return row.thinking === "on" ? `${budget} · réflexion` : budget;
 }
 
-export interface GroupeAgents {
+interface GroupeAgents {
   id: "livres" | "perso";
   titre: string;
   agents: RangeeAgent[];

@@ -382,6 +382,7 @@ export default {
             cadre: BAS,
             async preparer(plateau) {
                 const { api, page, interne } = plateau;
+                await api.req('PUT', '/api/settings', { chat_workflow: 'timeline' });
                 const id = await creerChat(plateau, 'Tests du portail');
                 const job = await tourTenu(plateau, id, 'Lance les tests du portail en tâche de fond.', 'Les tests tournent en tâche de fond : je vous préviens dès qu\'ils sont terminés.',
                     () => interne.lancer(id, { label: 'tests', command: 'npm test', wake_on: ['exit'] }));
@@ -394,17 +395,17 @@ export default {
                 ] };
                 await api.req('PUT', `/api/saved/chats/${id}/save-messages`, { title, messages });
                 await ouvrirChat(plateau, id);
-                await page.locator('[data-jobs-chip]:visible').waitFor();
+                await page.locator('[data-dock-onglet]').waitFor();
             },
             async jouer({ page }, { pause }) {
                 await pause(400);
-                await page.locator('[data-jobs-chip]:visible').click();
-                await page.locator('[data-jobs-row]').first().waitFor();
+                await page.locator('[data-dock-onglet]').click();
+                await page.locator('[data-dock-ligne]').first().waitFor();
                 await pause(400);
-                await page.locator('[data-jobs-row]').first().hover();
+                await page.locator('[data-dock-ligne]').first().hover();
                 await pause(400);
-                await page.locator('[data-jobs-stop]').first().click();
-                await page.locator('[data-jobs-row]', { hasText: /arrêté/i }).waitFor({ timeout: 15000 });
+                await page.locator('[data-dock-arreter]').first().click();
+                await page.locator('[data-dock-ligne="arrete"]').waitFor({ timeout: 15000 });
                 await page.getByText('1 tâche arrêtée').waitFor();
                 await pause(400);
             },
@@ -437,7 +438,7 @@ export default {
             max: 9,
             async preparer(plateau) {
                 const { core, api, page } = plateau;
-                await api.req('PUT', '/api/settings', { agents_enabled: true });
+                await api.req('PUT', '/api/settings', { agents_enabled: true, chat_workflow: 'timeline' });
                 const id = await creerChat(plateau, 'Charte de télétravail');
                 await ouvrirChat(plateau, id);
                 core.llm.scripter(
@@ -452,7 +453,8 @@ export default {
             async jouer({ page }, { pause }) {
                 const fenetre = page.locator('[data-modale-agent]');
                 await page.locator(ENVOYER).last().click();
-                await page.locator('.task-run-eye').first().click();
+                await page.locator('[data-dock-onglet]').click();
+                await page.locator('[data-dock-genre="agent"] [data-dock-oeil]').first().click();
                 await fenetre.waitFor();
                 await fenetre.getByText('Rendu à l\'assistant').waitFor({ timeout: 40000 });
                 await pause(400);
@@ -462,7 +464,7 @@ export default {
                 await fenetre.locator('button[title="Fermer"]').click();
                 await fenetre.waitFor({ state: 'detached' });
                 await page.waitForSelector(EN_COURS, { state: 'detached', timeout: 40000 });
-                await page.locator('[data-task-status]').first().waitFor();
+                await page.locator('[data-dock-ligne="fini"][data-dock-genre="agent"]').first().waitFor();
                 await pause(400);
             },
         },

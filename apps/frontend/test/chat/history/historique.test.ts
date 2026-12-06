@@ -31,7 +31,7 @@ import {
   fusionnerResultats,
   titreCorrespond,
 } from "../../../src/features/chat/history/recherche";
-import { clientSurFetch, COMPTE_A, sessionDeTest } from "../../aides";
+import { clientSurFetch, COMPTE_A, COMPTE_B, sessionDeTest } from "../../aides";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -1173,6 +1173,59 @@ describe("historique : suppression et actions groupées", () => {
       expect(refs.chats.value.map((c) => c.id)).toEqual(["c1", "c2"]);
       if (ailleurs === "pièce jointe") expect(refs.attachedFiles.value).toHaveLength(1);
     }
+  });
+
+  it("another account logged in before the delete toast ends: no DELETE under it, « Annuler » restores nothing", async () => {
+    const session = sessionDeTest();
+    const { api, refs, journal, toasts } = monter(null, {
+      courant: "c2",
+      session,
+      fetch: () => Promise.resolve(json({})),
+    });
+    await api.deleteChat("c1");
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    refs.chats.value = [{ id: "b1", title: "Z" }];
+    await toasts[0]?.options?.onExpire?.();
+    expect(journal.some((l) => l.startsWith("DELETE"))).toBe(false);
+    toasts[0]?.options?.onAction?.();
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["b1"]);
+    expect(toasts.map((t) => t.message)).toEqual(["Conversation supprimée"]);
+  });
+
+  it("archive undone after a session change: no unarchive sent, the former row not put back", async () => {
+    const session = sessionDeTest();
+    const { api, refs, journal, toasts } = monter(null, {
+      courant: "c2",
+      session,
+      fetch: () => Promise.resolve(json({})),
+    });
+    await api.archiveChat("c1");
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    refs.chats.value = [{ id: "b1", title: "Z" }];
+    toasts[0]?.options?.onAction?.();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(journal.some((l) => l.endsWith("/unarchive"))).toBe(false);
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["b1"]);
+  });
+
+  it("archive answered after a session change: the row is not put back, nothing is shown", async () => {
+    let answer: (r: Response) => void = () => {};
+    const session = sessionDeTest();
+    const { api, refs, toasts } = monter(null, {
+      session,
+      fetch: (url) =>
+        url.endsWith("/archive") ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(json({})),
+    });
+    const archiving = api.archiveChat("c1");
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    refs.chats.value = [{ id: "b1", title: "Z" }];
+    answer(json({}, 500));
+    await archiving;
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["b1"]);
+    expect(toasts.map((t) => t.message)).toEqual(["« A » archivée"]);
   });
 
   it("renommer : titre posé avant la réponse, ancien titre et message d'erreur si le serveur refuse", async () => {

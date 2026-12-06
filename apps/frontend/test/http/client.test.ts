@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { ClientHttp } from "../../src/platform/http/client";
-import { decoderErreur, estAmbigu, messageErreur, valeurOuNull } from "../../src/platform/http/resultat";
+import {
+  decoderErreur,
+  estAmbigu,
+  messageEchec,
+  messageErreur,
+  valeurOuNull,
+} from "../../src/platform/http/resultat";
 import { abandon, COMPTE_A, COMPTE_B, faireClient, fetchManuel, json, texte } from "../aides";
 
 const MOI = {
@@ -177,6 +183,38 @@ describe("génération de session", () => {
     expect(rs.map((r) => r.type).sort()).toEqual(["expiration", "perime", "perime"]);
   });
 
+  it("a network failure or an abort of a session that has ended is stale, not a network error", async () => {
+    const session = new GestionnaireSession();
+    session.ouvrir(COMPTE_A);
+    const m = fetchManuel();
+    const http = new ClientHttp(session, m.fetch);
+    const lost = http.requete("/a");
+    const aborted = http.requete("/b");
+    session.fermer("deconnexion");
+    m.appels[0]?.echouer(new TypeError("Failed to fetch"));
+    m.appels[1]?.echouer(abandon());
+    expect(await lost).toEqual({ type: "perime" });
+    expect(await aborted).toEqual({ type: "perime" });
+  });
+
+  it("a body read that fails after the session ended is stale", async () => {
+    const session = new GestionnaireSession();
+    session.ouvrir(COMPTE_A);
+    let fail: (e: unknown) => void = () => {};
+    const rep = {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      text: () => new Promise<string>((_ok, ko) => (fail = ko)),
+    };
+    const http = new ClientHttp(session, () => Promise.resolve(rep as unknown as Response));
+    const p = http.texte("/x");
+    await new Promise((r) => setTimeout(r, 0));
+    session.fermer("deconnexion");
+    fail(new TypeError("network error"));
+    expect(await p).toEqual({ type: "perime" });
+  });
+
   it("corps lu après une fin de session : périmé", async () => {
     const session = new GestionnaireSession();
     session.ouvrir(COMPTE_A);
@@ -217,6 +255,17 @@ describe("textes d'échec (messageErreur)", () => {
   it("une vraie perte de réseau garde son message simple", async () => {
     const { http } = faireClient({ "/x": new TypeError("Failed to fetch") });
     expect(messageErreur(await http.requete("/x"))).toBe("Erreur réseau");
+  });
+
+  it("403 must_change_password: no screen text, the guard's card already shows", async () => {
+    const { http } = faireClient({
+      "/x": json({ detail: "must_change_password" }, 403),
+      "/y": json({ detail: "Accès réservé" }, 403),
+    });
+    const r = await http.requete("/x");
+    expect(r.type).toBe("refus");
+    expect(messageEchec(r, "x", { detail: true })).toBeNull();
+    expect(messageEchec(await http.requete("/y"), "x", { detail: true })).toBe("Accès réservé");
   });
 });
 

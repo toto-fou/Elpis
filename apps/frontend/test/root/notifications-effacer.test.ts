@@ -4,7 +4,7 @@ import { ref } from "vue";
 import { describe, expect, it } from "vitest";
 
 import { creerNotifications } from "../../src/app/root/notifications";
-import { faireClient, json } from "../aides";
+import { COMPTE_B, faireClient, json } from "../aides";
 import type { Notification } from "../../src/app/root/notifications";
 import type { OptionsToast } from "../../src/app/root/chrome";
 
@@ -24,13 +24,14 @@ function notif(id: number, lu = false): Notification {
 function monter() {
   const requetes: string[] = [];
   const toasts: { message: string; type?: string; opts?: OptionsToast }[] = [];
+  const { http, session } = faireClient({
+    "/api/notifications/clear": (url, init) => {
+      requetes.push(`${init?.method ?? "GET"} ${url}`);
+      return json({ ok: true, cleared: 3, unread: 0 });
+    },
+  });
   const n = creerNotifications({
-    http: faireClient({
-      "/api/notifications/clear": (url, init) => {
-        requetes.push(`${init?.method ?? "GET"} ${url}`);
-        return json({ ok: true, cleared: 3, unread: 0 });
-      },
-    }).http,
+    http,
     user: ref({ id: 1 }),
     showToast: (message: string, type?: string, opts?: OptionsToast) => toasts.push({ message, type, opts }),
     announce: () => undefined,
@@ -40,7 +41,7 @@ function monter() {
   } as unknown as Parameters<typeof creerNotifications>[0]);
   n.notifications.value = [notif(1), notif(2, true), notif(3)];
   n.notifUnread.value = 2;
-  return { n, requetes, toasts };
+  return { n, requetes, toasts, session };
 }
 
 describe("effacer les notifications", () => {
@@ -65,6 +66,19 @@ describe("effacer les notifications", () => {
     toasts[0]?.opts?.onExpire?.();
     expect(requetes).toEqual(["POST /api/notifications/clear"]);
     n.clearNotifs();
+    expect(toasts).toHaveLength(1);
+  });
+
+  it("another account logged in before the toast ends: no clear sent under it, its list left as is", () => {
+    const { n, requetes, toasts, session } = monter();
+    n.clearNotifs();
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    n.notifications.value = [notif(7)];
+    toasts[0]?.opts?.onExpire?.();
+    expect(requetes).toEqual([]);
+    toasts[0]?.opts?.onAction?.();
+    expect(n.notifications.value.map((x) => x.id)).toEqual([7]);
     expect(toasts).toHaveLength(1);
   });
 });

@@ -4,7 +4,7 @@
 /** Load time the chat announces for a model, in ms. */
 export const DEFAULT_ESTIMATE_MS = 15_000;
 
-export type QueueStatus =
+type QueueStatus =
   | { kind: "ready" }
   | {
       kind: "loading";

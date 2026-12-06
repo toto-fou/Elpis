@@ -4,17 +4,17 @@
 export type ServerId = string;
 export type Priorite = "high" | "low";
 export type Politique = { maxModels: number; maxConcurrency: number };
-/** Horloge monotone en secondes, comme `time.monotonic()`. */
+/** Monotonic clock, in seconds. */
 type Horloge = () => number;
 /** Minuterie en secondes ; rend sa fonction d'annulation. */
-export type Planifier = (delaiS: number, rappel: () => void) => () => void;
+type Planifier = (delaiS: number, rappel: () => void) => () => void;
 
 /** Anti-famine d'un `low` : 30 s après son premier blocage au portail du modèle, ou son arrivée parmi les créneaux. */
 export const LOW_WAIT_CAP_S = 30;
 /** Après le tour d'un `high`, son modèle reste réservé 8 s : un `low` n'en change pas. */
 export const GRACE_S = 8;
 /** Politique d'un serveur relue à sa source au plus toutes les 5 s. */
-export const LIMITS_TTL_S = 5;
+const LIMITS_TTL_S = 5;
 
 /** The policy of each server, injected with the clock and the timer (tests replay the queue on a logical clock). */
 export interface SourcesFile {
@@ -34,10 +34,7 @@ export interface Slot {
   release(): void;
 }
 
-export type Appel = { model: string; priority?: Priorite; signal?: AbortSignal };
-export type OptionsAcquisition = Appel & { server: ServerId };
-/** Keys of `LLMConcurrencyManager.get_stats()` (level 2). */
-export type StatsFile = ReturnType<LLMQueue["stats"]>;
+type OptionsAcquisition = { server: ServerId; model: string; priority?: Priorite; signal?: AbortSignal };
 
 type Etat = "modele" | "creneau" | "actif" | "rendu";
 /** Attente au niveau 1 (`_locks.py`) : inscrite (`place`, revue quand une place se libère), endormie au portail tant qu'un `high` est inscrit, ou retenue par la grâce. */

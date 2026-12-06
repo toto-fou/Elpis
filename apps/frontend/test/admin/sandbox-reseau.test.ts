@@ -17,7 +17,6 @@ function domaine() {
   };
   const ctx: CtxAdmin = {
     showToast: () => undefined,
-    fetchAuth: () => Promise.resolve(json({})),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),

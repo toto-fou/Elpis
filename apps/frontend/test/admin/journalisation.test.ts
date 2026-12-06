@@ -121,7 +121,6 @@ function monter(role = "admin") {
   };
   const ctx: CtxAdmin = {
     showToast: () => undefined,
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: () => Promise.resolve(true),
     openTypedConfirm: (_t, _x, mot) => {
       mots.push(mot);

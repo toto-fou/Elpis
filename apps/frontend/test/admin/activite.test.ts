@@ -61,7 +61,6 @@ function monter(role = "admin", total = 1284, erreur: Record<string, unknown> = 
   const refs: RefsAdmin = { user: ref({ username: "root", role, is_admin: 1 }), isAdminView: ref(true) };
   const ctx: CtxAdmin = {
     showToast: () => undefined,
-    fetchAuth: (u) => fetch(u),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),
@@ -252,7 +251,6 @@ describe("Appels d'outils : page", () => {
     };
     const ctx: CtxAdmin = {
       showToast: () => undefined,
-      fetchAuth: (u) => fetch(u),
       openConfirm: () => Promise.resolve(true),
       openChoice: () => Promise.resolve("save"),
       nextTick: () => Vue.nextTick(),

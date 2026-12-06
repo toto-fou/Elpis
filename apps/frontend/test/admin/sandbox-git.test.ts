@@ -61,7 +61,6 @@ function monter() {
   };
   const ctx: CtxAdmin = {
     showToast: () => undefined,
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: (_titre: string, message: string) => {
       confirmations.push(message);
       return Promise.resolve(true);

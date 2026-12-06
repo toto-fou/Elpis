@@ -29,7 +29,6 @@ async function monterPage(): Promise<HTMLElement> {
   };
   const ctx: CtxAdmin = {
     showToast: () => undefined,
-    fetchAuth: () => fetchFaux(),
     openConfirm: () => Promise.resolve(false),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),

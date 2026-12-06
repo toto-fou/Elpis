@@ -64,7 +64,6 @@ describe("liste des comptes", () => {
     };
     const ctx: CtxAdmin = {
       showToast: () => undefined,
-      fetchAuth: () => fetchFaux(),
       openConfirm: () => Promise.resolve(true),
       openChoice: () => Promise.resolve("save"),
       nextTick: () => Vue.nextTick(),

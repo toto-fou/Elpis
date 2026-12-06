@@ -57,7 +57,6 @@ function monter(refusPost?: string) {
   };
   const ctx: CtxAdmin = {
     showToast: (m) => toasts.push(m),
-    fetchAuth: (url, options) => fetchFaux(url, options),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     nextTick: () => Vue.nextTick(),

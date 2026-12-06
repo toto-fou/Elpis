@@ -46,7 +46,6 @@ function monter() {
     showToast: (message: string) => {
       toasts.push(message);
     },
-    fetchAuth: () => fetchFaux(),
     openConfirm: () => Promise.resolve(true),
     openChoice: () => Promise.resolve("save"),
     openTypedConfirm: (_t: string, texte: string) => {

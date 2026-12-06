@@ -12,10 +12,11 @@
 
 const { t, ta, fin, assert } = require('./lib/harnais.js');
 const { charger, depuisBac } = require('./lib/charger.js');
+const { clientSurFetch } = require('./lib/client-http.js');
 
 const vus = [];
 const C = charger(['chat/_run_details.js']);
-const D = C.fabrique('setupRunDetails', [null, { fetchAuth: (u) => { vus.push(u); return null; } }]);
+const D = C.fabrique('setupRunDetails', [null, { http: clientSurFetch((u) => { vus.push(u); return null; }) }]);
 
 t('ouvre la dernière exécution du message', () => {
     D.openRunDetails({ run_ids: ['chat-a', 'chat-b'] });
@@ -79,7 +80,7 @@ t('console : le mode admin lit les routes admin et suit la navigation', () => {
 (async () => {
 await ta('une réponse en échec arrivée après fermeture ne rouvre rien', async () => {
     let rejeter;
-    const E = C.fabrique('setupRunDetails', [null, { fetchAuth: () => new Promise((_, r) => { rejeter = r; }) }]);
+    const E = C.fabrique('setupRunDetails', [null, { http: clientSurFetch(() => new Promise((_, r) => { rejeter = r; })) }]);
     const p = E.showRunDetails('chat-q', ['chat-q']);
     E.closeRunDetails();
     rejeter(new Error('réseau'));

@@ -16,6 +16,7 @@
 const { t, ta, fin, assert } = require('./lib/harnais.js');
 const { charger, depuisBac } = require('./lib/charger.js');
 const { vueMini } = require('./lib/stubs.js');
+const { clientSurFetch } = require('./lib/client-http.js');
 
 (async () => {
 const C = charger(['chat/_diff_card.js']);
@@ -54,14 +55,11 @@ function montage(editor) {
     const vue = vueMini();
     const toasts = [];
     const D = C.fabrique('setupChatDiffCard', [vue, { settings: vue.ref({ enable_editor: editor }) }, {
-        fetchAuth: async (url) => {
+        http: clientSurFetch(async (url) => {
             const m = /sha=([0-9a-f]{64})/.exec(url);
-            if (m && blobs[m[1]] !== undefined) {
-                const bytes = new TextEncoder().encode(blobs[m[1]]);
-                return { ok: true, arrayBuffer: async () => bytes.buffer };
-            }
-            return { ok: false };
-        },
+            if (m && blobs[m[1]] !== undefined) return new Response(new TextEncoder().encode(blobs[m[1]]), { status: 200 });
+            return new Response('', { status: 404 });
+        }),
         showToast(msg) { toasts.push(msg); },
         get models() { return {}; },
         get showToolDiff() { return (p, before) => calls.push([p, before]); },

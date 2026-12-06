@@ -3,6 +3,7 @@
 // du module apps/frontend/src/features/chat/models/modeles.ts : cohérence de la paire
 // (connecteur, modèle) — bug « routage externe avec modèle local » 2026-07-29.
 // Pas de Playwright : stubs ref/watch/localStorage posés en globals, module TS importé.
+import { clientSurFetch, json } from './lib/client-http.js';
 import { setupChatModels } from '../../apps/frontend/src/features/chat/models/modeles.ts';
 
 // ── Stubs environnement ──────────────────────────────────────────────────────
@@ -37,23 +38,23 @@ function makeEnv({ storage, connectorsPayload, connModelsPayload }) {
         selectedEngineMeta: ref({ key: 'builtin', llamacpp: true, loaded: [] }),
     };
     let releaseConnectorsFetch = null;
-    const fetchAuth = async (url) => {
+    const fetchFaux = async (url) => {
         if (url === '/api/llm/connectors') {
             if (connectorsPayload === 'HANG_UNTIL_RELEASED') {
                 await new Promise(r => { releaseConnectorsFetch = r; });
-                return { ok: true, json: async () => makeEnv._lateConnectors };
+                return json(makeEnv._lateConnectors);
             }
-            return { ok: true, json: async () => connectorsPayload };
+            return json(connectorsPayload);
         }
         if (/\/api\/llm\/connectors\/\d+\/models(\?fresh=1)?$/.test(url)) {
             const pl = (typeof connModelsPayload === 'function') ? connModelsPayload(url) : connModelsPayload;
-            return { ok: true, json: async () => (pl || { models: [] }) };
+            return json(pl || { models: [] });
         }
         if (url === '/api/llm/models')
-            return { ok: true, json: async () => ({ models: ['ornith-1.0-9b-Q8_0'], models_with_status: [{ id: 'ornith-1.0-9b-Q8_0', status: 'loaded' }] }) };
-        return { ok: false, status: 404 };
+            return json({ models: ['ornith-1.0-9b-Q8_0'], models_with_status: [{ id: 'ornith-1.0-9b-Q8_0', status: 'loaded' }] });
+        return json({ detail: 'inconnu' }, 404);
     };
-    const ctx = { showToast: () => {}, fetchAuth, openConfirm: async () => true, announce: () => {} };
+    const ctx = { showToast: () => {}, http: clientSurFetch(fetchFaux), openConfirm: async () => true, announce: () => {} };
     const mod = setupChatModels({ watch, ref, nextTick, computed }, sharedRefs, ctx);
     return { mod, sharedRefs, storage, getRelease: () => releaseConnectorsFetch };
 }

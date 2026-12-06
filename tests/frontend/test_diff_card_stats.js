@@ -12,6 +12,7 @@
 const { t, ta, fin, assert } = require('./lib/harnais.js');
 const { charger, depuisBac } = require('./lib/charger.js');
 const { vueMini } = require('./lib/stubs.js');
+const { clientSurFetch } = require('./lib/client-http.js');
 
 (async () => {
 const C = charger(['chat/_diff_card.js']);
@@ -19,7 +20,7 @@ const vue = vueMini();
 const models = {};
 const lus = [];
 const D = C.fabrique('setupChatDiffCard', [vue, { settings: vue.ref({ editor_enabled: false }) },
-    { fetchAuth: async (u) => { lus.push(u); return { ok: false }; }, showToast() {}, get models() { return models; } }]);
+    { http: clientSurFetch(async (u) => { lus.push(u); return new Response('', { status: 404 }); }), showToast() {}, get models() { return models; } }]);
 
 const flush = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r)); };
 

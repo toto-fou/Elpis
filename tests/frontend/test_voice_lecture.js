@@ -4,7 +4,7 @@
 //
 //  La file de lecture (features/voix/lecture.ts) et la dictée du chat
 //  (features/voix/voix.ts), pilotées par leurs portes d'entrée avec un faux
-//  élément <audio> et un faux fetchAuth. Couvre les défauts de l'audit du
+//  élément <audio> et un ClientHttp sur un faux fetch. Couvre les défauts de l'audit du
 //  2026-09-23 :
 //    • un Stop pendant une phrase laissait la file morte à jamais
 //      (``pause()`` ne déclenche pas ``ended``) ;
@@ -17,6 +17,8 @@
 
 const { t, ta, fin, assert } = require('./lib/harnais.js');
 const Vue = require('vue');
+const { ClientHttp } = require('../../apps/frontend/src/platform/http/client.ts');
+const { GestionnaireSession } = require('../../apps/frontend/src/features/auth/session.ts');
 
 // -- Faux <audio> : ``play()`` démarre, ``ended`` n'arrive que sur demande.
 const lecteurs = [];
@@ -46,34 +48,39 @@ const attends = (ms) => new Promise((r) => setTimeout(r, ms || 0));
 
 (async () => {
 
-/** fetchAuth factice : chaque appel reste en attente jusqu'à ``rends(i)``,
- *  et respecte l'abandon comme le vrai (AbortError si rethrowAbort). */
+/** ClientHttp sur un faux fetch : chaque appel reste en attente jusqu'à ``rends(i)``,
+ *  et respecte l'abandon comme le vrai (rejet AbortError). */
 function fauxReseau() {
     const appels = [];
-    function fetchAuth(url, opts) {
+    function fetchFaux(url, init) {
         return new Promise(function (resolve, reject) {
-            const appel = { url: url, opts: opts, resolve: resolve, reject: reject };
+            const appel = { url: url, opts: init, resolve: resolve, reject: reject };
             appels.push(appel);
-            if (opts && opts.signal) {
-                opts.signal.addEventListener('abort', function () {
+            if (init && init.signal) {
+                init.signal.addEventListener('abort', function () {
                     const e = new Error('abandon'); e.name = 'AbortError';
-                    if (opts.rethrowAbort) reject(e); else resolve(null);
+                    reject(e);
                 });
             }
         });
     }
+    const session = new GestionnaireSession();
+    session.ouvrir({ id: 1, username: 'alice', is_admin: false, role: 'user', avatar: null });
     function rends(i, corps) {
-        appels[i].resolve({ ok: true, status: 200,
-            blob: async function () { return { taille: 1 }; },
-            json: async function () { return corps || {}; } });
+        appels[i].resolve(corps
+            ? new Response(JSON.stringify(corps), { status: 200, headers: { 'content-type': 'application/json' } })
+            : new Response(new Blob(['x']), { status: 200 }));
     }
-    return { fetchAuth: fetchAuth, appels: appels, rends: rends };
+    function rendsEchec(i, statut, corps) {
+        appels[i].resolve(new Response(JSON.stringify(corps), { status: statut, headers: { 'content-type': 'application/json' } }));
+    }
+    return { http: new ClientHttp(session, fetchFaux), fetchFaux: fetchFaux, appels: appels, rends: rends, rendsEchec: rendsEchec };
 }
 
 await ta('un Stop pendant une phrase ne laisse pas la file morte', async () => {
     const net = fauxReseau();
     const erreurs = [];
-    const p = createVoicePlayer({ fetchAuth: net.fetchAuth, onError: (m) => erreurs.push(m) });
+    const p = createVoicePlayer({ http: net.http, onError: (m) => erreurs.push(m) });
     p.enqueue('Première phrase.', false);
     net.rends(0);
     await attends(5);
@@ -92,7 +99,7 @@ await ta('un Stop pendant une phrase ne laisse pas la file morte', async () => {
 await ta("abandonner une requête n'affiche aucune erreur et ne vide pas la file suivante", async () => {
     const net = fauxReseau();
     const erreurs = [];
-    const p = createVoicePlayer({ fetchAuth: net.fetchAuth, onError: (m) => erreurs.push(m) });
+    const p = createVoicePlayer({ http: net.http, onError: (m) => erreurs.push(m) });
     p.enqueue('Phrase A1.', false);
     p.enqueue('Phrase A2.', false);
     await attends(1);
@@ -135,10 +142,10 @@ function monteDictee() {
     };
     const api = creerVoix(refs, {
         dependances,
-        fetchAuth: function (url, opts) {
-            if (url === '/api/voice/status') return Promise.resolve({ ok: true, json: async () => ({}) });
-            return net.fetchAuth(url, opts);
-        },
+        http: new ClientHttp(net.http.session, function (url, init) {
+            if (url === '/api/voice/status') return Promise.resolve(new Response(JSON.stringify({ stt: true, tts: true, dictation: true, reply: true, language: 'fr', sample_rate: 16000, max_utterance_sec: 30, max_upload_mb: 10, max_chars: 2000, voice: null }), { status: 200, headers: { 'content-type': 'application/json' } }));
+            return net.fetchFaux(url, init);
+        }),
         showToast: (msg) => toasts.push(msg),
     });
     return { api, net, refs, toasts, micros: () => micros, rappels: () => rappels };
@@ -186,9 +193,8 @@ await ta('une panne du service arrête la dictée avec UN seul message', async (
     o.onUtterance({}, 1000);
     o.onUtterance({}, 1000);
     await attends(1);
-    const panne = { ok: false, status: 502, json: async () => ({ detail: 'Moteur vocal injoignable.' }) };
-    d.net.appels[0].resolve(panne);
-    d.net.appels[1].resolve(panne);
+    d.net.rendsEchec(0, 502, { detail: 'Moteur vocal injoignable.' });
+    d.net.rendsEchec(1, 502, { detail: 'Moteur vocal injoignable.' });
     await attends(5);
     assert.equal(d.toasts.length, 1, JSON.stringify(d.toasts));
     assert.equal(d.api.voiceState.value, 'arrete');

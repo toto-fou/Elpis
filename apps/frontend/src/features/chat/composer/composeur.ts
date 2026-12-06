@@ -168,7 +168,7 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
     if (enVol) return enVol;
     isMentionLoading.value = tous.length === 0;
     const sessionActive = capturerSession(http.session);
-    const vol = (async (): Promise<void> => {
+    const pending = (async (): Promise<void> => {
       const res = await http.requete("/api/sandbox/tree", {}, { schema: z.unknown() });
       if (!sessionActive()) return;
       if (res.type === "ok") {
@@ -179,12 +179,12 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
         arbreSignale = false;
       } else signalerArbre(res);
     })().finally(() => {
-      if (enVol !== vol) return;
+      if (enVol !== pending) return;
       isMentionLoading.value = false;
       enVol = null;
     });
-    enVol = vol;
-    return vol;
+    enVol = pending;
+    return pending;
   }
 
   function triesTous(): FichierMention[] {

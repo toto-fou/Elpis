@@ -62,11 +62,11 @@ export function listeServeur<T>(
   function charger(force?: boolean): Promise<T[]> {
     if (!force && lueA && Date.now() - lueA < CACHE_MS) return Promise.resolve(items.value ?? []);
     if (enVol) return enVol;
-    const vol = relire().finally(() => {
-      if (enVol === vol) enVol = null;
+    const pending = relire().finally(() => {
+      if (enVol === pending) enVol = null;
     });
-    enVol = vol;
-    return vol;
+    enVol = pending;
+    return pending;
   }
 
   return { items, charger };

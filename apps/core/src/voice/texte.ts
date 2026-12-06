@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/texte.ts — réponse markdown ramenée à un texte prononçable (code et tableaux annoncés, liens, émojis, symboles), coupée à une fin de phrase. */
-import { estAlnumPy, safeSlice } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 
 export const ANNONCE_CODE = "Bloc de code.";
 export const ANNONCE_TABLEAU = "Tableau.";
@@ -87,7 +87,5 @@ export function pourLaVoix(texte: string | null | undefined, maxChars = 0): stri
 /** Reste-t-il à dire : au moins deux caractères dont un alphanumérique. */
 export function estPrononcable(texte: string | null | undefined): boolean {
   const nu = (texte ?? "").trim();
-  if (nu.length < 2) return false;
-  for (const c of nu) if (estAlnumPy(c)) return true;
-  return false;
+  return nu.length >= 2 && /[\p{L}\p{N}]/u.test(nu);
 }

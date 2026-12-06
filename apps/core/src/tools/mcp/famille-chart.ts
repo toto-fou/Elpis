@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/mcp/famille-chart.ts — famille `chart` servie en processus : 30 outils `chart_<type>` et ressource `chart://` (port de llm_core/tools/chart_tools.py). */
-import { egalPy, estDict, integerFromText, messageErreurOs } from "@elpis/common";
+import { estDict, integerFromText, messageErreurOs } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   err,
@@ -110,7 +110,7 @@ function argumentsMoteur(noms: readonly string[], valeurs: Dict, brut: Dict): Di
   for (const nom of noms) {
     const reçu = !CHART_FLAGS.has(nom) && nom !== "title" && Object.hasOwn(brut, nom);
     const v = reçu ? brut[nom] : valeurs[nom];
-    if (Object.hasOwn(PARAM_DEFAULTS, nom) && egalPy(v, PARAM_DEFAULTS[nom])) continue;
+    if (Object.hasOwn(PARAM_DEFAULTS, nom) && v === PARAM_DEFAULTS[nom]) continue;
     if (v !== null && v !== undefined) args[nom] = v;
   }
   return args;

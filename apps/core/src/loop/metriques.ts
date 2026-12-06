@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/metriques.ts — metrics of a run for the bubble and the message: speeds, input and output tokens, thinking share. */
-import { arrondiPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { ReportedTimings } from "../llm/usage";
@@ -40,14 +39,14 @@ export function calculateMetrics(meta: MetricsInput, totalDuration: number): Dic
   let thinkTokens = Math.max(0, meta.thinking_tokens);
   if (completion !== 0) thinkTokens = Math.min(thinkTokens, Math.trunc(completion));
   const out: Dict = {
-    duration: arrondiPy(totalDuration, 2),
+    duration: Number(totalDuration.toFixed(2)),
     input_tokens: usage.prompt_tokens,
     output_tokens: completion,
     thinking_tokens: thinkTokens,
     response_tokens: Math.max(0, Math.trunc(completion) - thinkTokens),
     thinking_tokens_estimated: meta.thinking_tokens_estimated,
-    read_tps: arrondiPy(readSpeed, 1),
-    write_tps: arrondiPy(writeSpeed, 1),
+    read_tps: Number(readSpeed.toFixed(1)),
+    write_tps: Number(writeSpeed.toFixed(1)),
     model: meta.model,
     thinking: meta.thinking,
     finish_reason: "",

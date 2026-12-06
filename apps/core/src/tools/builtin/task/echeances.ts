@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/echeances.ts — fin d'un sous-agent à ses échéances : rapport coupé sans mot inachevé, rapport de garde assemblé au délai dur. */
-import { strPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { FichierBilan } from "./bilan";
@@ -26,10 +25,7 @@ export function rapportDeGarde(o: {
   const cause = o.enVol.length
     ? `the tool call ${o.enVol.join(", ")} did not return (running or queued)`
     : "the model did not return its final report (engine stuck or far too slow)";
-  const ligne = (t: unknown): string =>
-    strPy(t ?? "")
-      .replace(/\s+/gu, " ")
-      .trim();
+  const ligne = (t: unknown): string => (typeof t === "string" ? t : "").replace(/\s+/gu, " ").trim();
   const points = Array.from(ligne(o.narration));
   const narration = points.length > 1500 ? "…" + points.slice(-1500).join("") : points.join("");
   const vus = o.appels.slice(-20).map((a) => {

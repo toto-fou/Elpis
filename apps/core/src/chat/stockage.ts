@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/stockage.ts — conversations d'un compte (shared_infra/chat/store.py) : lecture, écriture, meta_json, rétention. */
 import {
-  arrondiEntierPy,
   clesOrdonnees,
-  ErreurCle,
-  ErreurPython,
   estDict,
-  getOu,
-  iterExige,
-  nomTypePy,
   poserCle,
   parseStoredJson,
-  reprPy,
-  strPy,
-  veritePy,
   safeSlice,
   Utf8EncodeError,
   warnThrottled,
@@ -27,7 +18,8 @@ import type { Base, Executeur, Valeur } from "@elpis/db";
 import { deleteForChats } from "../images/magasin";
 import { journal } from "../journal";
 import { finiteNumber, wholeNumber } from "../turn/fields";
-import { parseChatMeta, parseChatRow, parseChatSummaryRow } from "./rows-schema";
+import { parseChatMeta, parseChatRow, parseChatSummaryRow, readStoredTodos } from "./rows-schema";
+import type { StoredTodo } from "./rows-schema";
 import type { ChatSummaryRow } from "./rows-schema";
 
 const log = journal("chats");
@@ -113,12 +105,12 @@ export function metaDe(brut: unknown): Dict {
   }
 }
 
-export async function getChatTodos(x: Executeur, uid: number, chatId: string): Promise<unknown[]> {
+export async function getChatTodos(x: Executeur, uid: number, chatId: string): Promise<StoredTodo[]> {
   const r = await x.get<{ meta_json: unknown }>("SELECT meta_json FROM chats WHERE id=? AND user_id=?", [
     chatId,
     uid,
   ]);
-  return r ? parseChatMeta(metaDe(r.meta_json)).todos : [];
+  return r ? readStoredTodos(parseChatMeta(metaDe(r.meta_json)).todos) : [];
 }
 
 export async function getChatPlanMode(x: Executeur, uid: number, chatId: string): Promise<boolean> {
@@ -186,7 +178,7 @@ function withoutReasoning(messages: unknown): unknown[] {
 /** A chat id that already belongs to another account: the save is refused. */
 export class ChatIdCollisionError extends Error {
   constructor(chatId: string) {
-    super(`chat_id collision: chat ${reprPy(chatId)} exists for a different user`);
+    super(`chat_id collision: chat '${chatId}' exists for a different user`);
     this.name = "ChatIdCollisionError";
   }
 }
@@ -315,9 +307,7 @@ export function cleanCtxUsage(brut: unknown): Dict | null {
   if (used === null || total === null || used <= 0 || total <= 0) return null;
   const given = wholeNumber(brut["pct"]);
   const pct =
-    given !== null && given >= 0 && given <= 100
-      ? given
-      : Math.min(100, arrondiEntierPy((used / total) * 100));
+    given !== null && given >= 0 && given <= 100 ? given : Math.min(100, Math.round((used / total) * 100));
   const ts = finiteNumber(brut["ts"]);
   const model = brut["model"];
   return {
@@ -402,24 +392,16 @@ export async function setChatTodos(
   base: Base,
   uid: number,
   chatId: string,
-  todos: unknown,
+  todos: readonly StoredTodo[],
 ): Promise<boolean> {
-  const liste = veritePy(todos) ? todos : [];
-  if (estDict(liste)) throw new ErreurCle("slice(None, 50, None)");
-  if (!Array.isArray(liste) && typeof liste !== "string") throw new Error("the todo list is not a list");
-  const propres: Dict[] = [];
-  for (const t of iterExige(liste).slice(0, 50)) {
-    if (!estDict(t)) continue;
-    const contenu = getOu(t, "content", null);
-    if (!strPy(veritePy(contenu) ? contenu : "").trim()) continue;
-    const statut = getOu(t, "status", null);
-    const priorite = getOu(t, "priority", null);
-    propres.push({
-      content: safeSlice(strPy(contenu), 0, 300),
-      status: safeSlice(strPy(veritePy(statut) ? statut : "pending"), 0, 16),
-      priority: safeSlice(strPy(veritePy(priorite) ? priorite : "medium"), 0, 8),
-    });
-  }
+  const propres: StoredTodo[] = todos
+    .slice(0, 50)
+    .filter((t) => t.content.trim() !== "")
+    .map((t) => ({
+      content: safeSlice(t.content, 0, 300),
+      status: safeSlice(t.status || "pending", 0, 16),
+      priority: safeSlice(t.priority || "medium", 0, 8),
+    }));
   return mergeMetaJson(base, uid, chatId, (meta) => poserCle(meta, "todos", propres));
 }
 
@@ -479,21 +461,13 @@ export async function enforceRecentChatsCap(base: Base, uid: number): Promise<vo
   await apresSuppression(base, uid, aSupprimer);
 }
 
-/** `(title or "").strip()[:60]` : un titre qui n'est pas du texte lève comme `.strip()`. */
-function titrePropre(title: unknown): string {
-  const t = veritePy(title) ? title : "";
-  if (typeof t !== "string")
-    throw new ErreurPython("AttributeError", `'${nomTypePy(t)}' object has no attribute 'strip'`);
-  return safeSlice(t.trim(), 0, 60);
+/** A chat title as stored: trimmed, 60 characters at most. */
+function storedTitle(title: string): string {
+  return safeSlice(title.trim(), 0, 60);
 }
 
-export async function renameChat(
-  x: Executeur,
-  uid: number,
-  chatId: string,
-  title: unknown,
-): Promise<boolean> {
-  const titre = titrePropre(title);
+export async function renameChat(x: Executeur, uid: number, chatId: string, title: string): Promise<boolean> {
+  const titre = storedTitle(title);
   if (!titre) return false;
   const r = await x.run("UPDATE chats SET title=?, updated_at=? WHERE id=? AND user_id=?", [
     titre,
@@ -509,14 +483,14 @@ export async function setTitleIfDefault(
   x: Executeur,
   uid: number,
   chatId: string,
-  title: unknown,
+  title: string,
   provisoire = "",
 ): Promise<boolean> {
-  const titre = titrePropre(title);
+  const titre = storedTitle(title);
   if (!titre || titre === TITRE_PAR_DEFAUT) return false;
   const r = await x.run(
     "UPDATE chats SET title=? WHERE id=? AND user_id=? AND (title='' OR title='Nouveau chat' OR title=?)",
-    [titre, chatId, uid, titrePropre(provisoire) || TITRE_PAR_DEFAUT],
+    [titre, chatId, uid, storedTitle(provisoire) || TITRE_PAR_DEFAUT],
   );
   return r.changes > 0;
 }

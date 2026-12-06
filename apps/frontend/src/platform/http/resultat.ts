@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/platform/http/resultat.ts — `ApiResult<T>` : issue typée d'un appel REST et décodage des erreurs `{"detail"}` et 422. */
 import { schemaErreur422, schemaErreurApi } from "@elpis/contracts";
-import type { ErreurPydantic } from "@elpis/contracts";
+import type { ValidationIssue } from "@elpis/contracts";
 
 import { journal } from "../journal";
 
@@ -9,7 +9,7 @@ import { journal } from "../journal";
 export interface ErreurDecodee {
   readonly detail: string | null;
   readonly brut: unknown;
-  readonly validation: readonly ErreurPydantic[] | null;
+  readonly validation: readonly ValidationIssue[] | null;
 }
 
 export type ApiResult<T> =
@@ -39,7 +39,7 @@ export function valeurOuNull<T>(r: ApiResult<T>): T | null {
   return r.type === "ok" ? r.valeur : null;
 }
 
-function texteValidation(liste: readonly ErreurPydantic[]): string {
+function texteValidation(liste: readonly ValidationIssue[]): string {
   return liste.map((e) => (e.loc.length ? `${e.loc.join(".")} : ${e.msg}` : e.msg)).join(" ; ");
 }
 

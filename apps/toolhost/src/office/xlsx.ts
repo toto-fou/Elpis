@@ -2,7 +2,7 @@
 /** apps/toolhost/src/office/xlsx.ts — classeur .xlsx lu en flux (sandbox/office_xlsx.py) : feuilles, `<dimension>`, chaînes partagées, formats, valeurs « telles qu'affichées ». */
 import path from "node:path";
 
-import { arrondiEntierPy, fixedText, journalDe, reprFlottant } from "@elpis/common";
+import { fixedText, journalDe, reprFlottant } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
 import { decimalNumber, wholeNumber } from "./ooxml-numbers";
@@ -550,7 +550,7 @@ export function fmtDate(serial: number, fmt: Format, date1904: boolean): string 
     const h = entierExact(total);
     const reste = (total - Number(h)) * 60.0;
     const r = entierExact(reste);
-    const sec = BigInt(arrondiEntierPy((reste - Number(r)) * 60));
+    const sec = BigInt(fixedText((reste - Number(r)) * 60, 0));
     return `${h.toString()}:${deux(r)}:${deux(sec)}`;
   }
   let us: bigint;

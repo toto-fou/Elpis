@@ -5,7 +5,7 @@ import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
-import { buildIdDepuis, configView } from "@elpis/config";
+import { buildIdDepuis, configFile } from "@elpis/config";
 
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { empreinteFichier } from "./statiques";
@@ -114,19 +114,9 @@ function echapperHtml(texte: string): string {
   return texte.replace(/[&<>"']/g, (c) => ENTITES[c] ?? c);
 }
 
-/** Valeur de `security.csp` ramenée à un mode connu ; toute autre valeur applique la politique. */
-export function modeCsp(valeur: unknown): ModeCsp {
-  return valeur === "report-only" || valeur === "off" ? valeur : "enforce";
-}
-
 /** Mode lu dans la configuration vivante (relue quand config.json change). */
 export function modeCspConfigure(): ModeCsp {
-  const securite = configView()["security"];
-  const valeur =
-    securite !== null && typeof securite === "object"
-      ? (securite as Record<string, unknown>)["csp"]
-      : undefined;
-  return modeCsp(valeur);
+  return configFile().security.csp;
 }
 
 /** En-tête de la politique selon le mode : appliquée, signalée seulement (Report-Only), ou aucun. */

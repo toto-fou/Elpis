@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/index.ts — famille `browser` servie par l'hôte : 15 outils pw_* de @elpis/browser sur les définitions du golden, propriétaire imposé, mémoire AX dans la base de l'hôte, secrets du coffre par le core. */
-import { estDict, strPy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getUsername, typedToolFromGolden } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden, ToolArgumentsSchema, ToolDefinition } from "@elpis/mcp-tools";
@@ -51,7 +51,7 @@ async function apresOutil(
 ): Promise<unknown> {
   if (sessionId && estDict(r) && r["ok"] === false) {
     const owner = proprietaireDe(getUsername(ctx), sousAgentDe(ctx)).owner;
-    const code = strPy(r["error"] ?? "");
+    const code = typeof r["error"] === "string" ? r["error"] : "";
     if (SESSION_DISPARUE.has(code)) oublier(owner, sessionId);
     if (code === "secret_session_closed") {
       const nom = liaison(owner, sessionId)?.secret ?? (typeof r["secret"] === "string" ? r["secret"] : null);

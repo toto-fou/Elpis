@@ -162,13 +162,3 @@ export function visibleOf(o: Readonly<Record<string, unknown>>): boolean | undef
   if (v === 0 || v === 1) return v === 1;
   return (typeof v === "string" ? booleanFromText(v) : undefined) ?? true;
 }
-
-/** Why a received entry cannot be stored (null when it can): the fields the stored reader reads must have the forms it accepts, so that a save never writes what the reader refuses. */
-export function receivedEntryProblem(raw: Readonly<Record<string, unknown>>): string | null {
-  const id = Object.hasOwn(raw, "id") ? raw["id"] : undefined;
-  if (id !== undefined && id !== null && id !== "" && !storedServerSchema.shape.id.safeParse(id).success)
-    return "id";
-  const visible = Object.hasOwn(raw, "visible") ? raw["visible"] : undefined;
-  if (visible !== undefined && visible !== null && typeof visible !== "boolean") return "visible";
-  return null;
-}

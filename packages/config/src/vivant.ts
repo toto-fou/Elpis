@@ -15,21 +15,19 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { bestEffort, copieProfondePy, Utf8EncodeError, isErrno, warnThrottled } from "@elpis/common";
+import { bestEffort, Utf8EncodeError, isErrno, warnThrottled } from "@elpis/common";
 
 import {
   ecrireTout,
-  estDict,
   estErreurSysteme,
   gelerProfond,
   isAbsence,
   isExpectedReadError,
   readJsonFile,
   STRICT_UTF8,
-  withFallback,
 } from "./brut";
 import type { Dict } from "./brut";
-import { parseConfigFile } from "./config-file-schema";
+import { copyJson, parseConfigFile } from "./config-file-schema";
 import type { ConfigFile } from "./config-file-schema";
 import { envInt } from "./env";
 import { config } from "./instance";
@@ -121,23 +119,7 @@ export function reinitialiserCaches(): void {
 
 /** Copie modifiable de config.json, pour un lire-modifier-écrire. */
 export function readConfigJson(): Dict {
-  return copieProfondePy(configView()) as Dict;
-}
-
-/** Valeur lue sur disque à l'appel (`"a.b.c"`) ; un objet ou une liste est rendu en copie. */
-export function liveConfigValue(chemin: string, defaut: unknown = null): unknown {
-  return withFallback(
-    "[config] live config value",
-    () => {
-      let noeud: unknown = configView();
-      for (const partie of chemin.split(".")) {
-        if (!estDict(noeud) || !Object.hasOwn(noeud, partie)) return defaut;
-        noeud = noeud[partie];
-      }
-      return estDict(noeud) || Array.isArray(noeud) ? copieProfondePy(noeud) : noeud;
-    },
-    defaut,
-  );
+  return Object.fromEntries(Object.entries(configView()).map(([key, value]) => [key, copyJson(value)]));
 }
 
 /** Session cookie attributes, the one source of the middleware and of logout; `same_site: none` forces `https_only`. */
@@ -151,6 +133,11 @@ export function sessionCookieAttrs(): AttributsCookie {
   };
 }
 
+/** `llm.scheduling_mode` as configured, read at each call: the file's text, else the process setting (environment at start-up, or the console's last choice). */
+export function configuredSchedulingMode(): string {
+  return configFile().llm.scheduling_mode ?? config.LLM_SCHEDULING_MODE;
+}
+
 /** Cap of active chats, read at each call: an integer `APP_MAX_RECENT_CHATS` wins, else config.json; floor 1. */
 export function maxRecentChats(): number {
   return Math.max(1, envInt(process.env, "APP_MAX_RECENT_CHATS") ?? configFile().app.max_recent_chats);
@@ -162,8 +149,15 @@ export function featureEnabled(nom: string, defaut = true): boolean {
   return (Object.hasOwn(features, nom) ? features[nom] : undefined) ?? defaut;
 }
 
+/** Origins the web app answers cross-origin requests from (`app.cors_origins`, read at start-up): the texts of a list, as written; a text or another form: none. */
+export function corsOrigins(): string[] {
+  const origins = configFile().app.cors_origins;
+  return typeof origins === "string" ? [] : origins.filter((o): o is string => typeof o === "string");
+}
+
+/** The HTTPS switch: on for any value but absent, `null`, `false` or 0. */
 export function httpsEnabled(): boolean {
-  return configFile().security.https.enabled;
+  return configFile().security.https.enabled !== false;
 }
 
 /** Ports of the Caddy front end. */
@@ -287,28 +281,11 @@ function mtimeConfig(): number | null {
   }
 }
 
-/** Recomputes VISION_* and DESKTOP_* (Python's subset) as at boot, env first; true when reread. One assignment per key: the invariant 7 lint reads the hot keys here. */
+/** Recomputes VISION_* and DESKTOP_* (Python's subset) as at boot, env first; true when reread. */
 export function reloadDesktopConfigFromDisk(force = false): boolean {
   const mtime = mtimeConfig();
   if (mtime === null || (!force && mtime <= derniersRechargements.desktop)) return false;
-  const s = desktopHotSettings(process.env, configFile());
-  const c = config;
-  c.VISION_ENDPOINT_URL = s.VISION_ENDPOINT_URL;
-  c.VISION_FORMAT = s.VISION_FORMAT;
-  c.VISION_PROMPT = s.VISION_PROMPT;
-  c.VISION_MODEL = s.VISION_MODEL;
-  c.VISION_PASSES = s.VISION_PASSES;
-  c.VISION_TIMEOUT_SEC = s.VISION_TIMEOUT_SEC;
-  c.VISION_A11Y_SKIP_MIN = s.VISION_A11Y_SKIP_MIN;
-  c.VISION_RESPONSE_MAP = s.VISION_RESPONSE_MAP;
-  c.DESKTOP_AGENT_TIMEOUT_SEC = s.DESKTOP_AGENT_TIMEOUT_SEC;
-  c.DESKTOP_REPLAY_SELF_HEAL_MAX = s.DESKTOP_REPLAY_SELF_HEAL_MAX;
-  c.DESKTOP_STALE_FRAME_HAM = s.DESKTOP_STALE_FRAME_HAM;
-  c.DESKTOP_SCREENSHOT_FORMAT = s.DESKTOP_SCREENSHOT_FORMAT;
-  c.DESKTOP_SCREENSHOT_QUALITY = s.DESKTOP_SCREENSHOT_QUALITY;
-  c.DESKTOP_TOOL_RESULT_MAX_CHARS = s.DESKTOP_TOOL_RESULT_MAX_CHARS;
-  c.DESKTOP_MAX_ELEMENTS_CHAT = s.DESKTOP_MAX_ELEMENTS_CHAT;
-  c.DESKTOP_TARGETS = s.DESKTOP_TARGETS;
+  Object.assign(config, desktopHotSettings(process.env, configFile()));
   derniersRechargements.desktop = mtime;
   return true;
 }
@@ -335,23 +312,7 @@ export function getDesktopTarget(nom = "", recharger = true): CibleDesktop | nul
 export function reloadCompressionConfigFromDisk(force = false): boolean {
   const mtime = mtimeConfig();
   if (mtime === null || (!force && mtime <= derniersRechargements.compression)) return false;
-  const s = compressionHotSettings(process.env, configFile());
-  const c = config;
-  c.COMPRESSION_ENABLED = s.COMPRESSION_ENABLED;
-  c.COMPRESSION_KEEP_RECENT = s.COMPRESSION_KEEP_RECENT;
-  c.COMPRESSION_KEEP_BRIDGE = s.COMPRESSION_KEEP_BRIDGE;
-  c.COMPRESSION_EXTERNAL_MODEL = s.COMPRESSION_EXTERNAL_MODEL;
-  c.COMPRESSION_ENDPOINT_URL = s.COMPRESSION_ENDPOINT_URL;
-  c.COMPRESSION_ENDPOINT_MODEL = s.COMPRESSION_ENDPOINT_MODEL;
-  c.COMPRESSION_ENDPOINT_TIMEOUT_SEC = s.COMPRESSION_ENDPOINT_TIMEOUT_SEC;
-  c.COMPRESSION_MAX_PER_CHAT = s.COMPRESSION_MAX_PER_CHAT;
-  c.COMPACTION_BUFFER_TOKENS = s.COMPACTION_BUFFER_TOKENS;
-  c.COMPACTION_PARTIAL_TARGET_RATIO = s.COMPACTION_PARTIAL_TARGET_RATIO;
-  c.COMPACTION_THRESHOLD_PCT = s.COMPACTION_THRESHOLD_PCT;
-  c.COMPACTION_THRESHOLD_TOKENS = s.COMPACTION_THRESHOLD_TOKENS;
-  c.PRUNE_ENABLED = s.PRUNE_ENABLED;
-  c.PRUNE_PROTECT_TOKENS = s.PRUNE_PROTECT_TOKENS;
-  c.PRUNE_MIN_TOKENS = s.PRUNE_MIN_TOKENS;
+  Object.assign(config, compressionHotSettings(process.env, configFile()));
   derniersRechargements.compression = mtime;
   return true;
 }
@@ -366,11 +327,7 @@ export function marquerCompressionAJour(): void {
 export function reloadMemoryConfigFromDisk(force = false): boolean {
   const mtime = mtimeConfig();
   if (mtime === null || (!force && mtime <= derniersRechargements.memoire)) return false;
-  const s = memoryHotSettings(process.env, configFile());
-  const c = config;
-  c.MEMORY_ENABLED = s.MEMORY_ENABLED;
-  c.MEMORY_MD_CHAR_LIMIT = s.MEMORY_MD_CHAR_LIMIT;
-  c.USER_MD_CHAR_LIMIT = s.USER_MD_CHAR_LIMIT;
+  Object.assign(config, memoryHotSettings(process.env, configFile()));
   derniersRechargements.memoire = mtime;
   return true;
 }

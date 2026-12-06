@@ -63,17 +63,6 @@ function heure(mural: number): string {
   return `${jour(mural)}T${deux(new Date(Math.floor(mural) * 1000).getUTCHours())}:00`;
 }
 
-/** `a // b` de Python sur des flottants (algorithme de `float_floor_div`). */
-export function divisionEntierePy(a: number, b: number): number {
-  const mod = a % b;
-  let div = (a - mod) / b;
-  if (mod !== 0 && b < 0 !== mod < 0) div -= 1.0;
-  if (div === 0) return a / b < 0 || Object.is(a / b, -0) ? -0 : 0;
-  let entier = Math.floor(div);
-  if (div - entier > 0.5) entier += 1.0;
-  return entier;
-}
-
 export interface PlanSeaux {
   readonly granularity: "hour" | "day";
   readonly edges: number[];
@@ -112,7 +101,7 @@ export function planBuckets(
   }
   const [mural, fold] = versMural(fuseau, start);
   const origin = versUtc(fuseau, Math.floor(mural / HOUR) * HOUR, fold);
-  let n = Math.max(1, Math.trunc(divisionEntierePy(end - origin, HOUR)) + 1);
+  let n = Math.max(1, Math.floor((end - origin) / HOUR) + 1);
   n = Math.min(n, 24 * 31);
   const edges = Array.from({ length: n }, (_v, i) => origin + i * HOUR);
   return {

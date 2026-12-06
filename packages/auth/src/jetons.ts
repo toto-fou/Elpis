@@ -5,15 +5,12 @@ import type { Base, Executeur } from "@elpis/db";
 import { tokenDigest, tokenUrlsafe } from "@elpis/security";
 
 import {
-  arrondiEntierPy,
   bestEffort,
   comparePointsDeCode,
-  intPy,
+  integerFromText,
   readEach,
   readOne,
-  strPy,
   safeSlice,
-  veritePy,
 } from "@elpis/common";
 
 import { ownedTokenRowSchema, tokenRowSchema } from "./account-rows-schema";
@@ -99,42 +96,27 @@ export function typeDe(jeton: string): TypeJeton | null {
   return (TYPES.find((t) => PREFIXES[t] === p) ?? null) as TypeJeton | null;
 }
 
-/** Mots de `s`, séparés par les blancs de `trim()` (jeu JavaScript, qui n'inclut pas U+001C..U+001F ni U+0085). */
-function motsPy(s: string): string[] {
-  const mots: string[] = [];
-  let mot = "";
-  for (const c of s) {
-    if (c.trim()) {
-      mot += c;
-    } else if (mot) {
-      mots.push(mot);
-      mot = "";
-    }
-  }
-  if (mot) mots.push(mot);
-  return mots;
-}
-
-export function nomPropre(nom: unknown, defaut: string): string {
-  const n = safeSlice(motsPy(strPy(veritePy(nom) ? nom : "")).join(" "), 0, NOM_MAX);
+/** The name as typed, its words joined by one space (the white space of `trim()`), cut to the maximum length; the default when it has no word. */
+export function nomPropre(nom: string, defaut: string): string {
+  const n = safeSlice(
+    nom
+      .split(/\s+/u)
+      .filter((mot) => mot !== "")
+      .join(" "),
+    0,
+    NOM_MAX,
+  );
   return n || defaut;
 }
 
 export function validerDemandeOutils(
-  fams: unknown,
-  jours: unknown,
+  fams: readonly string[],
+  jours: number | string | undefined,
   pol: Politique,
   t: number,
 ): [string[], number | null] {
   const permises = pol.tools_families;
-  const iterable = Array.isArray(fams)
-    ? fams
-    : typeof fams === "string"
-      ? Array.from(fams)
-      : fams !== null && typeof fams === "object" && veritePy(fams)
-        ? Object.keys(fams)
-        : [];
-  const demandees = iterable.map((f) => strPy(f).trim()).filter(Boolean);
+  const demandees = fams.map((f) => f.trim()).filter(Boolean);
   const refusees = demandees.filter((f) => !permises.includes(f));
   if (refusees.length)
     throw new ErreurJeton(
@@ -142,13 +124,8 @@ export function validerDemandeOutils(
     );
   const retenues = permises.filter((f) => demandees.includes(f));
   if (!retenues.length) throw new ErreurJeton("Cochez au moins une famille d'outils.");
-  let d: number;
-  try {
-    d = jours === null || jours === undefined ? 0 : intPy(jours);
-  } catch {
-    throw new ErreurJeton("Durée invalide.");
-  }
-  if (d < 0) throw new ErreurJeton("Durée invalide.");
+  let d = jours === undefined ? 0 : typeof jours === "number" ? jours : integerFromText(jours);
+  if (d === undefined || !Number.isSafeInteger(d) || d < 0) throw new ErreurJeton("Durée invalide.");
   if (pol.max_days && (d === 0 || d > pol.max_days)) {
     if (d > pol.max_days) throw new ErreurJeton(`Durée maximale : ${pol.max_days} jours.`);
     d = pol.max_days;
@@ -191,8 +168,8 @@ export async function creerJeton(
   userId: number,
   type: string,
   nom = "",
-  fams?: unknown,
-  jours?: unknown,
+  fams: readonly string[] = [],
+  jours?: number | string,
 ): Promise<[string, Jeton]> {
   if (!(TYPES as readonly string[]).includes(type)) throw new ErreurJeton("Type de jeton inconnu.");
   const t0 = type as TypeJeton;
@@ -338,7 +315,7 @@ export async function regenererJeton(
     const pol = politique(dep.config());
     let jours: number | undefined;
     if (ancien.kind === "tools" && ancien.expires_at) {
-      jours = Math.max(1, arrondiEntierPy((ancien.expires_at - ancien.created_at) / 86400));
+      jours = Math.max(1, Math.round((ancien.expires_at - ancien.created_at) / 86400));
       if (pol.max_days) jours = Math.min(jours, pol.max_days);
     }
     let fams: string[];

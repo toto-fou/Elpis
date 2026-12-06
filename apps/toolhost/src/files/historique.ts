@@ -18,7 +18,6 @@ import path from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
 
 import {
-  clesOrdonnees,
   comparePointsDeCode,
   estDict,
   estErreurValeur,
@@ -26,7 +25,6 @@ import {
   isErrno,
   journalDe,
   parseStoredJson,
-  poserCle,
   warnThrottled,
   warnUnlessMissing,
 } from "@elpis/common";
@@ -425,8 +423,13 @@ export async function getBlob(uid: number, sha: unknown): Promise<Buffer | null>
 }
 
 function majCliche(c: Dict, source: string): void {
-  poserCle(c, "ts", maintenant());
-  poserCle(c, "source", source);
+  c["ts"] = maintenant();
+  c["source"] = source;
+}
+
+/** `index[cle] = entree` as an own key, `__proto__` included: a file may bear any name. */
+function poserEntree(index: Dict, cle: string, entree: unknown): void {
+  Object.defineProperty(index, cle, { value: entree, writable: true, enumerable: true, configurable: true });
 }
 
 /** Last version of a path as a snapshot: the version, else the original when there is none. */
@@ -472,9 +475,9 @@ function noterEcriture(
     majCliche(ver, src);
     versions.push(ver);
     if (versions.length > MAX_VERSIONS)
-      poserCle(rawEntry, "versions", [versions[0], ...versions.slice(-(MAX_VERSIONS - 1))]);
+      rawEntry["versions"] = [versions[0], ...versions.slice(-(MAX_VERSIONS - 1))];
   }
-  poserCle(index.raw, cle, rawEntry);
+  poserEntree(index.raw, cle, rawEntry);
   ecrireJson(idxP, index.raw);
 }
 
@@ -510,14 +513,14 @@ export async function recordMove(uid: number, ancien: string, nouveau: string): 
       const idxP = path.join(sdir, "index.json");
       const index = indexForReading(idxP);
       let deplace = false;
-      for (const k of [...clesOrdonnees(index.raw)]) {
+      for (const k of Object.keys(index.raw)) {
         if (k !== a && !k.startsWith(a + "/")) continue;
         const nk = b + k.slice(a.length);
         const moved = index.entries.get(k);
         if (moved === undefined || Object.hasOwn(index.raw, nk)) continue;
         delete index.raw[k];
-        poserCle(index.raw, nk, moved.raw);
-        poserCle(moved.raw, "moved_from", k);
+        poserEntree(index.raw, nk, moved.raw);
+        moved.raw["moved_from"] = k;
         deplace = true;
       }
       if (deplace) ecrireJson(idxP, index.raw);
@@ -533,7 +536,7 @@ export async function sessionInfo(uid: number): Promise<Dict> {
   const meta = readSession(uid);
   const index = indexForReading(path.join(dossierSession(uid, sid), "index.json"));
   const files: { info: Dict; sortKey: number }[] = [];
-  for (const k of clesOrdonnees(index.raw)) {
+  for (const k of Object.keys(index.raw)) {
     const read = index.entries.get(k);
     if (read === undefined) continue;
     const last = read.parsed.versions.at(-1);
@@ -561,8 +564,5 @@ export async function fileEntry(uid: number, rel: string): Promise<Dict | null> 
   const index = indexForReading(path.join(dossierSession(uid, await currentSession(uid)), "index.json"));
   const read = index.entries.get(cle);
   if (read === undefined) return null;
-  const copie: Dict = {};
-  for (const k of clesOrdonnees(read.raw)) poserCle(copie, k, read.raw[k]);
-  poserCle(copie, "path", cle);
-  return copie;
+  return { ...read.raw, path: cle };
 }

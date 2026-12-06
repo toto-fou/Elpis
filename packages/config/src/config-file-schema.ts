@@ -91,6 +91,8 @@ const DECIMAL_FORMS = z.union(
   DECIMAL_ERROR,
 );
 export const TEXT_FORM = z.string({ error: "expected text" });
+/** A JSON boolean only (no 0/1, no words): what the console writes, so a switch never reads wider than written. */
+const JSON_BOOLEAN = z.boolean(BOOLEAN_ERROR);
 
 /** `schema` gives `restrictive` for an unreadable value (still traced) instead of its default: keys that relax a protection fail closed. */
 export function failClosed<T extends z.ZodType>(schema: T, restrictive: z.output<T>): T {
@@ -103,6 +105,21 @@ function guardFlag(fallback: boolean, restrictive: boolean) {
   return failClosed(
     z.preprocess((v) => (v === null ? false : v), BOOLEAN_FORMS.default(fallback)),
     restrictive,
+  );
+}
+
+/** The HTTPS switch, read as the launcher reads it (a switch that closes something): `false` when absent, `null`, `false` or 0; `true` when written as JSON `true`; "on" for any other value, traced unless it is 1 or a true word. */
+function httpsSwitch() {
+  return failClosed(
+    z.preprocess(
+      (v) => (v === null || v === 0 ? false : v),
+      z
+        .union([z.boolean(), BOOLEAN_FORMS.pipe(z.literal(true)).transform((): "on" => "on")], {
+          error: "expected a JSON boolean, 0 or 1",
+        })
+        .default(false),
+    ),
+    "on",
   );
 }
 
@@ -374,20 +391,51 @@ const localServers = z.preprocess(
     .default(null),
 );
 
+/** Origins of a comma-separated text: each trimmed, blanks dropped. */
+const splitOrigins = (text: string): string[] =>
+  text
+    .split(",")
+    .map(trimWhiteSpace)
+    .filter((x) => x !== "");
+
 /** Origins allowed to call the MCP endpoints: a comma-separated text or a list of texts; an unreadable value allows no origin. */
 function originList() {
+  const forms = z.union([TEXT_FORM.transform(splitOrigins), list(TEXT_FORM, "expected text")]).default([]);
+  return failClosed(z.preprocess(absentWhenUnset, forms), []);
+}
+
+/** An origin list item that is neither text nor `null`, until the parse writes `UNREADABLE` in its place. */
+const NOT_TEXT = Symbol("origin item that is not text");
+const ORIGIN_ITEM = failClosed(
+  z.union([z.null(), TEXT_FORM, UNREADABLE_FORM, z.unknown().transform((): typeof NOT_TEXT => NOT_TEXT)]),
+  UNREADABLE,
+);
+
+/** Origins as written: a text, or a list of texts kept as written (a `null` item is skipped, another item is `UNREADABLE`, traced); absent, `null` or blank: an empty list; another form: an empty list, traced. Each reader takes the forms it accepts. */
+function originsAsWritten() {
   const forms = z
-    .union([
-      TEXT_FORM.transform((s) =>
-        s
-          .split(",")
-          .map(trimWhiteSpace)
-          .filter((x) => x !== ""),
-      ),
-      list(TEXT_FORM, "expected text"),
-    ])
+    .union([TEXT_FORM, z.array(ORIGIN_ITEM)], LIST_ERROR)
+    .superRefine((v, ctx) => {
+      if (Array.isArray(v))
+        for (const [i, item] of v.entries())
+          if (item === NOT_TEXT) ctx.addIssue({ code: "custom", message: "expected text", path: [i] });
+    })
+    .transform((v) =>
+      Array.isArray(v)
+        ? v.filter((item): item is string | typeof UNREADABLE => item !== null && item !== NOT_TEXT)
+        : v,
+    )
     .default([]);
   return failClosed(z.preprocess(absentWhenUnset, forms), []);
+}
+
+/** `app.cors_origins` as the parse gives it: the text or the list as written. */
+export type OriginsAsWritten = string | readonly (string | typeof UNREADABLE)[];
+
+/** The origins an as-written value names for the MCP endpoints: a text split at its commas; a list, its texts, or none when an item does not read. */
+export function namedOrigins(v: OriginsAsWritten): string[] {
+  if (typeof v === "string") return splitOrigins(v);
+  return v.every((item) => typeof item === "string") ? [...v] : [];
 }
 
 const llama = section({
@@ -424,7 +472,10 @@ const llama = section({
 const llm = section({
   detach_run_on_disconnect: flag(false),
   ctx_image_token_cost: int(1500),
-  scheduling_mode: text("auto"),
+  /** Unset: the process setting applies (environment at start-up, or the console's last choice). */
+  scheduling_mode: textOrUnset(),
+  /** Engine requests one account may have in flight at once; 0 or less is no cap, a value that does not read caps at 1. */
+  max_requests_per_user: failClosed(int(0), 1),
   /** Cap of one run journal, in MB (1 MB at least). */
   run_journal_max_mb: decimal(64),
   /** Provider types an account that is not an administrator may add as a personal connector; absent or unreadable: none. */
@@ -532,7 +583,8 @@ const mcp = section({
   servers_dir: textOrUnset(),
 });
 
-const database = section({
+/** The server of a database: engine, address, base, account and TLS mode. */
+const databaseServer = {
   backend: text("sqlite"),
   host: text("127.0.0.1"),
   port: int(0),
@@ -550,11 +602,20 @@ const database = section({
     ),
     "require",
   ),
+};
+
+/** Target saved without a switch (`null`: none); absent, unset or an empty object is none. */
+const pendingTarget = z.preprocess(
+  (v: unknown) => (isUnset(v) || (isPlainObject(v) && Object.keys(v).length === 0) ? undefined : v),
+  z.object(databaseServer, { error: "expected an object" }).nullable().default(null),
+);
+
+const database = section({
+  ...databaseServer,
   pool_max: int(8),
   timeout: decimal(60),
   generation: int(0),
-  /** Target saved without a switch: only its backend is read, to refuse a retired engine's password. */
-  pending: section({ backend: text("") }),
+  pending: pendingTarget,
 });
 
 /** Default share of a sandbox quota one import may take, in percent. */
@@ -571,7 +632,8 @@ const app = section({
   max_upload_mb: int(50),
   memory_dir: text(""),
   sandbox_dir: text("user_sandboxes"),
-  cors_origins: originList(),
+  /** Origins of cross-origin requests: the web app takes the list form only, the MCP endpoints a text or a list (`namedOrigins`). */
+  cors_origins: originsAsWritten(),
   session_secret: text(""),
   /** Legacy Fernet master key text, as written (its derivation trims it); a value that is not text is unreadable: the key is refused, never replaced by the key file. */
   encryption_key: unreadableMarked(textAsWritten(""), "expected text"),
@@ -612,6 +674,11 @@ const ALLOWLIST_FORMS = z
 
 const browser = section({
   url_allowlist: unreadableMarked(z.preprocess(absentWhenUnset, ALLOWLIST_FORMS), ALLOWLIST_ERROR),
+  /** Minutes without a call before a sandbox's browser service stops. */
+  sandbox_idle_minutes: decimal(15),
+  /** Retired keys: the tool host reports once that they are ignored. */
+  mode: z.unknown().optional(),
+  sandbox_users: z.unknown().optional(),
 });
 
 const maintenance = section({
@@ -667,7 +734,7 @@ const security = section({
     global_min_ts: failClosed(decimal(0), Number.MAX_SAFE_INTEGER),
   }),
   https: section({
-    enabled: guardFlag(false, true),
+    enabled: httpsSwitch(),
     main_port: int(443),
     admin_port: int(8443),
   }),
@@ -679,6 +746,18 @@ const security = section({
     require_numbers: guardFlag(false, true),
     require_special: guardFlag(false, true),
   }),
+  /** Content security policy of the application pages, exactly as the console writes it; any other value enforces it. */
+  csp: failClosed(
+    z.preprocess(
+      absentWhenUnset,
+      z
+        .enum(["enforce", "report-only", "off"], { error: "expected one of enforce, report-only, off" })
+        .default("enforce"),
+    ),
+    "enforce",
+  ),
+  /** Security log retention, hold and forwarding: read by apps/core/src/audit-log with the rules its console edit and its retention pass apply to the file. */
+  audit: z.unknown().optional(),
 });
 
 /** Group ids that open the image engine to administrators only: no group has the id 0. */
@@ -775,6 +854,19 @@ export const configFileSchema = z.object({
   backup,
   metrics,
   tools: section({ git: section({ timeout_s: int(60) }) }),
+  /** Sub-agents of the `task` tool: per-type read-only and thinking choices, per-turn caps, background timeout; the core applies the bounds and the thinking budget's default. */
+  agents: section({
+    read_only: section({ defaults: table(JSON_BOOLEAN), forced: table(JSON_BOOLEAN) }),
+    max_tasks_per_turn: int(12),
+    max_child_tokens_per_turn: int(0),
+    thinking: section({
+      defaults: table(z.enum(["off", "on", "inherit"], { error: "expected one of off, on, inherit" })),
+    }),
+    thinking_budget_tokens: intOrUnset(),
+    background_timeout_s: int(3600),
+    // An agent may receive the account's web session: an unreadable value allows none.
+    user_browser_session_allowed: failClosed(z.preprocess(absentWhenNull, JSON_BOOLEAN.default(true)), false),
+  }),
   /** Editor previews of Office files: LibreOffice conversion, slots, size and cache limits (`max_mb`: megabytes per format). */
   office_preview: section({
     isolation: text("auto"),
@@ -814,6 +906,8 @@ export const configFileSchema = z.object({
   }),
   memory: section({ enabled: flag(true), memory_char_limit: int(2200), user_char_limit: int(1375) }),
   welcome: section({
+    /** Welcome image stored by the console (a data URI), served at its own address. */
+    image_b64: text(""),
     scene: section({
       mascottes_on: flag(true),
       mascottes_actives: list(TEXT_FORM, "expected text"),
@@ -821,7 +915,10 @@ export const configFileSchema = z.object({
       mascotte_defaut: textAsWritten(null),
     }),
   }),
-  app_info: section({ name: text("") }),
+  /** Application name and logo (a data URI stored by the console, also the assistant's avatar). */
+  app_info: section({ name: text(""), logo_b64: text("") }),
+  /** Sign-in through identity providers: read by apps/core/src/identity, which validates it as the console's writes do. */
+  auth: z.unknown().optional(),
   security,
   image,
   voice,
@@ -900,7 +997,7 @@ function restrictiveValue(root: AnySchema, path: readonly Segment[]): { value: u
 }
 
 /** Copy of a JSON value (an own "__proto__" key stays an own key). */
-function copyJson(v: unknown): unknown {
+export function copyJson(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(copyJson);
   if (isPlainObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, copyJson(x)]));
   return v;

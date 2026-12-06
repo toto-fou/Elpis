@@ -21,7 +21,7 @@ export function hotePourConfig(cfg: Record<string, unknown>): string {
   const https = s["https"] ?? {};
   if (https === null || typeof https !== "object" || Array.isArray(https))
     throw new TypeError("section https illisible");
-  if (configFileOf({ security: { https } }).security.https.enabled) return "127.0.0.1";
+  if (configFileOf({ security: { https } }).security.https.enabled !== false) return "127.0.0.1";
   const listen = s["listen"];
   if (listen === undefined || listen === null) return "0.0.0.0";
   return typeof listen === "string" && trimWhiteSpace(listen).toLowerCase() === "lan"

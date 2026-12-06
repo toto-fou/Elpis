@@ -85,17 +85,6 @@ export function resolvePath(p: string, defaut: string, racine: string): string {
 /** Strict UTF-8 of the config files: an invalid byte throws (`isDecodeError`), a BOM is kept. */
 export const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-const FINS_DE_LIGNE_PY: ReadonlySet<number> = new Set([
-  0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029,
-]);
-
-/** `texte.splitlines()[0]`, ou `""` pour un texte vide. */
-export function premiereLignePy(texte: string): string {
-  for (let i = 0; i < texte.length; i++)
-    if (FINS_DE_LIGNE_PY.has(texte.charCodeAt(i))) return texte.slice(0, i);
-  return texte;
-}
-
 /** `json.loads` en mode « natif » : objets de `JSON.parse`, NaN et ±Infinity admis. */
 export function parseJsonPy(texte: string): unknown {
   return pyJsonLoads(texte, { mode: "natif" });

@@ -7,8 +7,6 @@ import {
   matchesWildcard,
   parseStoredJson,
   safeSlice,
-  sansAccentsPy,
-  strPy,
   trimChars,
   warnThrottled,
 } from "@elpis/common";
@@ -18,6 +16,7 @@ import { metaText } from "@elpis/mcp";
 
 import { getAccessToken } from "./contexte";
 import type { ContexteAppel } from "./contexte";
+import { jsonText } from "./json-text";
 
 /** `TOOL_TEXT_BUDGET`: characters a tool text keeps (at least 1; unset or unreadable: 6000, with a warning when unreadable). */
 const TEXT_BUDGET = Math.max(1, envInt(process.env, "TOOL_TEXT_BUDGET") ?? 6000);
@@ -91,10 +90,10 @@ const PAIRES_GUILLEMETS: readonly (readonly [string, string])[] = [
   ["‘", "’"],
 ];
 
-/** Retire les guillemets superflus qu'un modèle ajoute, couches imbriquées et typographiques comprises. */
+/** Text of a tool value without the quotes a model adds (nested and typographic layers too): a number, long integer or boolean in its JS spelling, a list or an object as JSON. */
 export function unquote(s: unknown): string {
   if (s === null || s === undefined) return "";
-  let t = strPy(s).trim();
+  let t = (typeof s === "string" ? s : typeof s === "object" ? jsonText(s) : String(s)).trim();
   let change = true;
   while (change && t.length >= 2) {
     change = false;
@@ -280,9 +279,9 @@ export function globMatch(rel: string, motif: string): boolean {
   return m(0, 0);
 }
 
-/** Forme canonique insensible aux accents et à la casse. */
+/** Accent- and case-insensitive form of a name: compatibility decomposition, nonspacing marks dropped, full case folding. */
 export function foldConfusable(s: string): string {
-  return casefoldPy(sansAccentsPy(s));
+  return casefoldPy(s.normalize("NFKD").replace(/\p{Mn}/gu, ""));
 }
 
 /** Avertissement pour des paires `(existant, nouveau)`, `null` sans paire. */

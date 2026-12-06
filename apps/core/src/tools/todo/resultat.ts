@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/resultat.ts — résultat court de `todowrite` : comptes, tâches terminées par cet appel, remarques, diff avant/après (`build_result` de todo_tools.py). */
-import { estDict, getOu } from "@elpis/common";
+import { estDict } from "@elpis/common";
 
 import { counts, currentTask, renderChecklist } from "../builtin/format-todo";
 import { normalize, normText, signature } from "./normalisation";
@@ -34,8 +34,8 @@ export async function buildResult(
   const c = counts(todos);
   const dejaTerminees = new Set(
     prev
-      .filter((p) => estDict(p) && getOu(p, "status", null) === "completed")
-      .map((p) => normText(getOu(p, "content", null))),
+      .filter((p) => estDict(p) && p["status"] === "completed")
+      .map((p) => (estDict(p) ? normText(p["content"]) : "")),
   );
   const completedNow = todos
     .filter((t) => t.status === "completed" && !dejaTerminees.has(normText(t.content)))

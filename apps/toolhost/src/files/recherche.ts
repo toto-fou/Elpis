@@ -22,7 +22,6 @@ import {
   dansLeChamp,
   GREP_IGNORED_DIRS,
   GREP_MAX_FILE_BYTES,
-  longueurPy,
   posix,
   preparerRemplaceur,
 } from "./remplacement";
@@ -51,7 +50,7 @@ function route(
 /** `glob`: a name pattern of at most 200 characters, else 400. */
 function motifNom(glob: string | undefined): string {
   const g = glob ?? "";
-  if (longueurPy(g) > 200) throw new HttpError(400, "glob invalide");
+  if (g.length > 200) throw new HttpError(400, "glob invalide");
   return g;
 }
 
@@ -60,7 +59,7 @@ async function rechercher(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dic
   const d = parseBody(q, schemaCorpsRechercheContenu);
   const query = d.query;
   if (!query.trim()) throw new HttpError(400, "Query vide");
-  if (longueurPy(query) > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
+  if (query.length > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
   const regex = d.regex === true;
   const sensible = d.case_sensitive === true;
   const motif = motifNom(d.glob);
@@ -331,9 +330,9 @@ async function remplacer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict
   const d = parseBody(q, schemaCorpsRemplacement);
   const query = d.query;
   if (!query) throw new HttpError(400, "Query vide");
-  if (longueurPy(query) > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
+  if (query.length > 1000) throw new HttpError(400, "Query trop longue (max 1000 caractères)");
   const remplacement = d.replacement;
-  if (longueurPy(remplacement) > REPLACE_MAX_REPLACEMENT)
+  if (remplacement.length > REPLACE_MAX_REPLACEMENT)
     throw new HttpError(400, "Texte de remplacement trop long (10 000 caractères max)");
   const regex = d.regex === true;
   const sensible = d.case_sensitive === true;

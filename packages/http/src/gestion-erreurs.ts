@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/http/src/gestion-erreurs.ts — erreurs vers réponses : `{"detail"}`, 422, 400 (dont l'OverflowError de server/app.py), et 500 en texte brut comme Starlette. */
-import { estErreurPython, reprPy } from "@elpis/common";
+import { estErreurPython } from "@elpis/common";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { Journal } from "./journal";
@@ -54,7 +54,7 @@ export function installerGestionErreurs(
     if (erreur instanceof ErreurValidation) return reponse.code(422).send({ detail: erreur.erreurs });
     if (estErreurPython(erreur, "OverflowError")) {
       journal.warn(
-        `[400] paramètre hors bornes sur ${cheminJournal(requete)} : OverflowError(${reprPy(erreur.message)})`,
+        `[400] paramètre hors bornes sur ${cheminJournal(requete)} : OverflowError(${JSON.stringify(erreur.message)})`,
       );
       return reponse.code(400).send({ detail: "Paramètre hors bornes." });
     }

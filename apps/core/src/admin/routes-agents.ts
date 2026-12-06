@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/routes-agents.ts — `/api/admin/agents` (propre au TS) : lecture seule et réflexion des sous-agents par type, budget de réflexion et plafonds par tour, section `agents` de config.json. */
-import { configView } from "@elpis/config";
+import { configFileOf } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsReglagesAgents } from "@elpis/contracts";
 import { TYPES_AGENTS_REGLABLES } from "@elpis/security";
@@ -13,6 +13,7 @@ import {
   BORNES_DELAI_FOND,
   BORNES_JETONS_ENFANTS,
   BORNES_TACHES_PAR_TOUR,
+  reglagesAgents,
   reglagesAgentsDepuis,
 } from "../tools/builtin/task/reglages";
 import type { ReglagesAgents } from "../tools/builtin/task/reglages";
@@ -47,10 +48,7 @@ async function enregistrer(dep: DependancesAdminAgents, req: FastifyRequest): Pr
   const { agents: nouveau } = parseBody(req, schemaCorpsReglagesAgents);
   let r: ReglagesAgents | null = null;
   await modifierConfigJson((cfg) => {
-    r = assainirReglagesAgents(
-      nouveau,
-      reglagesAgentsDepuis(Object.hasOwn(cfg, "agents") ? cfg["agents"] : null),
-    );
+    r = assainirReglagesAgents(nouveau, reglagesAgentsDepuis(configFileOf(cfg).agents));
     cfg["agents"] = r;
   });
   const ecrit = r as unknown as ReglagesAgents;
@@ -73,7 +71,7 @@ export function creerFamilleAdminAgents(dep: DependancesAdminAgents): Famille {
   return {
     nom: "admin-agents",
     routes: [
-      route("GET", "/api/admin/agents", () => vue(reglagesAgentsDepuis(configView()["agents"] ?? null))),
+      route("GET", "/api/admin/agents", () => vue(reglagesAgents())),
       route("POST", "/api/admin/agents", (req) => enregistrer(dep, req)),
     ],
   };

@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/assemblage.ts — message système de tête byte-stable : socle, runtime_context, manifeste et fragments de capacité ; mémoire AX rendue à part (suffixe de la question). */
 import { chargerConfigBac } from "@elpis/sandbox/shared";
-import {
-  bestEffort,
-  comparePointsDeCode,
-  estErreurAnnulation,
-  reprPy,
-  strPy,
-  warnThrottled,
-} from "@elpis/common";
+import { bestEffort, comparePointsDeCode, estErreurAnnulation, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -48,35 +41,18 @@ export async function networkStatusLine(username: string): Promise<string> {
   );
 }
 
-/** `str.format(username=…, root=…)` de Python limité aux champs nommés ; tout autre champ lève (le gabarit est alors rendu brut). */
-function formatPy(gabarit: string, champs: Readonly<Record<string, string>>): string {
-  let out = "";
-  for (let i = 0; i < gabarit.length; i++) {
-    const c = gabarit[i]!;
-    if (c === "{" && gabarit[i + 1] === "{") {
-      out += "{";
-      i++;
-    } else if (c === "}" && gabarit[i + 1] === "}") {
-      out += "}";
-      i++;
-    } else if (c === "}") {
-      throw new Error("Single '}' encountered in format string");
-    } else if (c === "{") {
-      const fin = gabarit.indexOf("}", i);
-      if (fin < 0) throw new Error("Single '{' encountered in format string");
-      const champ = gabarit.slice(i + 1, fin);
-      const [nomConv, spec] = champ.includes(":")
-        ? [champ.slice(0, champ.indexOf(":")), champ.slice(champ.indexOf(":") + 1)]
-        : [champ, ""];
-      const [nom, conv] = nomConv.includes("!") ? nomConv.split("!", 2) : [nomConv, null];
-      if (spec || !Object.hasOwn(champs, nom!) || (conv !== null && conv !== "s" && conv !== "r")) {
-        throw new Error(`champ de format non pris en charge : ${champ}`);
-      }
-      out += conv === "r" ? reprPy(champs[nom!]) : champs[nom!];
-      i = fin;
-    } else out += c;
-  }
-  return out;
+/** The sandbox prefix template filled: `{username}` and `{root}`, also written `{x!s}`, or quoted as `{x!r}`; `{{` and `}}` for braces; any other field throws (the template is then shown as written). */
+function fillPrefixTemplate(template: string, fields: Readonly<Record<string, string>>): string {
+  return template.replace(/\{\{|\}\}|\{([^{}]*)\}|[{}]/gu, (whole: string, field: string | undefined) => {
+    if (whole === "{{") return "{";
+    if (whole === "}}") return "}";
+    const m = field === undefined ? null : /^(\w+)(?:!([rs]))?:?$/u.exec(field);
+    const name = m?.[1];
+    if (name === undefined || !Object.hasOwn(fields, name))
+      throw new Error(`unsupported template field: ${whole}`);
+    const value = fields[name] ?? "";
+    return m?.[2] === "r" ? `'${value}'` : value;
+  });
 }
 
 /** Puce du bloc SHELL propre au TS, émise seulement quand `shell_job` est offert au tour. */
@@ -100,7 +76,9 @@ export async function buildRuntimeSandboxContext(
   const ov = prefixeSurcharge();
   if (ov) {
     return (
-      bestEffort("[context] sandbox prefix template", () => formatPy(ov, { username, root: username })) ?? ov
+      bestEffort("[context] sandbox prefix template", () =>
+        fillPrefixTemplate(ov, { username, root: username }),
+      ) ?? ov
     );
   }
   const netLine = await networkStatusLine(username);
@@ -140,8 +118,8 @@ ${o.shellJob ? LIGNE_COMMANDES_LONGUES : ""}</runtime_context>`;
 }
 
 /** Liste explicite des outils appelables cette session, triée et groupée par catégorie ; `""` si aucun. */
-export function buildActiveToolsManifest(allowedToolNames: Iterable<unknown>): string {
-  const names = [...new Set([...allowedToolNames].map((n) => strPy(n).trim()).filter((n) => n))].sort(
+export function buildActiveToolsManifest(allowedToolNames: Iterable<string>): string {
+  const names = [...new Set([...allowedToolNames].map((n) => n.trim()).filter((n) => n))].sort(
     comparePointsDeCode,
   );
   if (!names.length) return "";
@@ -269,7 +247,7 @@ function contientRuntimeContext(m: unknown): boolean {
 /** `[working_messages, bloc AX]` du tour : socle par défaut, hygiène, bloc opérationnel (manifeste, runtime_context, fragments) ; AX hors tête. */
 export async function assembleOperationalContext(
   messages: readonly unknown[],
-  options: { allowedToolNames: Iterable<unknown>; username: string },
+  options: { allowedToolNames: Iterable<string>; username: string },
 ): Promise<[unknown[], string]> {
   const allowed = [...options.allowedToolNames];
   const username = options.username;
@@ -280,9 +258,9 @@ export async function assembleOperationalContext(
 
   const active: Set<string> =
     bestEffort("[context] active categories", () => {
-      const categories = new Set(allowed.map((n) => categorize(strPy(n))));
+      const categories = new Set(allowed.map((n) => categorize(n)));
       categories.delete("other");
-      if (allowed.some((n) => strPy(n).startsWith("rag_"))) categories.add("rag");
+      if (allowed.some((n) => n.startsWith("rag_"))) categories.add("rag");
       return categories;
     }) ?? new Set();
   const wantRuntimeCtx: boolean =
@@ -290,7 +268,7 @@ export async function assembleOperationalContext(
       portPromptsCapacites().capabilityWantsRuntimeContext(active),
     ) ?? true;
   const alreadyHasCtx = messages.some((m) => roleOf(m) === "system" && contientRuntimeContext(m));
-  const shellJob = allowed.some((n) => strPy(n).trim() === "shell_job");
+  const shellJob = allowed.some((n) => n.trim() === "shell_job");
   const runtimeCtx =
     wantRuntimeCtx && !alreadyHasCtx ? await buildRuntimeSandboxContext(username, { shellJob }) : "";
 

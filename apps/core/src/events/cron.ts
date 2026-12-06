@@ -1,21 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/events/cron.ts — `_cron_matches` : expression à 5 champs comparée à l'heure locale (lundi = 1 … dimanche = 7). */
-import { estBlancPy, integerFromText, warnThrottled } from "@elpis/common";
+import { integerFromText, warnThrottled } from "@elpis/common";
 
-/** `str.split()` sans séparateur : découpe sur les blancs de Python, sans morceau vide. */
-function decouperPy(texte: string): string[] {
-  const parties: string[] = [];
-  let courant = "";
-  for (const c of texte) {
-    if (!estBlancPy(c.codePointAt(0) ?? 0)) {
-      courant += c;
-      continue;
-    }
-    if (courant !== "") parties.push(courant);
-    courant = "";
-  }
-  if (courant !== "") parties.push(courant);
-  return parties;
+/** The fields of a cron expression: runs of Unicode white space separate them, no empty field. */
+export function cronFields(expr: string): string[] {
+  return expr.split(/\p{White_Space}+/u).filter((f) => f !== "");
 }
 
 /** A field number: ASCII digits with an optional sign; anything else is `null`, with one throttled warning (never the text). */
@@ -50,7 +39,7 @@ function champCorrespond(motif: string, valeur: number): boolean {
 
 /** A field that does not read (not a number, a zero step, a malformed range) never matches; the text comes from a stored routine's `cron_expr`. */
 export function cronMatches(expr: string, maintenant: Date): boolean {
-  const parties = decouperPy(expr);
+  const parties = cronFields(expr);
   if (parties.length !== 5) return false;
   const valeurs = [
     maintenant.getMinutes(),

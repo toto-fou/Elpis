@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
-import { clesOrdonnees, estAlnumPy, estDict, isErrno, poserCle, warnThrottled } from "@elpis/common";
+import { clesOrdonnees, estDict, isErrno, isFolderNameAlnum, poserCle, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { supprimerEntreeSous } from "@elpis/security";
@@ -25,6 +25,9 @@ const REF_GRAPHIQUE = new RegExp(
   "gu",
 );
 
+/** A letter or a digit of any script. */
+const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
+
 /** `_scan_chart_ref_ids` : identifiants référencés par un texte, en minuscules. */
 export function refsGraphiques(texte: unknown): Set<string> {
   const out = new Set<string>();
@@ -32,7 +35,7 @@ export function refsGraphiques(texte: unknown): Set<string> {
   for (const m of texte.matchAll(REF_GRAPHIQUE)) {
     if (m[2] !== undefined) {
       const suivant = String.fromCodePoint(texte.codePointAt(m.index + m[0].length) ?? 0x20);
-      if (suivant === "_" || estAlnumPy(suivant)) continue;
+      if (suivant === "_" || LETTER_OR_DIGIT.test(suivant)) continue;
     }
     const cid = m[1] || m[2];
     if (cid) out.add(cid.toLowerCase());
@@ -57,14 +60,14 @@ function filtrer(texte: string, garder: (c: string) => boolean): string {
   return Array.from(texte).filter(garder).join("");
 }
 
-/** `_safe_username` : lettres, chiffres, `-` et `_`, sinon « guest ». */
+/** `_safe_username`: letters and digits of Unicode 15.1 (the account's cache folder of existing charts does not move), `-` and `_`, else "guest". */
 export function nomSur(nom: string): string {
-  return filtrer(nom || "", (c) => estAlnumPy(c) || c === "-" || c === "_") || "guest";
+  return filtrer(nom || "", (c) => isFolderNameAlnum(c) || c === "-" || c === "_") || "guest";
 }
 
 /** `_safe_chart_id` : lettres et chiffres seulement, aucun moyen de sortir du dossier (le cache n'est lu que pour un identifiant hexadécimal). */
 export function idGraphiqueSur(id: string): string {
-  return filtrer(id || "", estAlnumPy);
+  return filtrer(id || "", (c) => LETTER_OR_DIGIT.test(c));
 }
 
 /** Cache base: `CHART_CACHE_DIR`, else `<tmp>/elpis_charts` as the tool host reads it; readers open it resolved, so that O_NOFOLLOW judges the base itself and not a trailing dot or slash. */

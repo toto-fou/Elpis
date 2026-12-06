@@ -5,7 +5,7 @@ import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { Readable } from "node:stream";
 
-import { ErreurPython, intPy, quotePy, reprFlottant } from "@elpis/common";
+import { reprFlottant } from "@elpis/common";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 const JOURS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -82,27 +82,29 @@ export function entetesStat(
   };
 }
 
-/** `Content-Disposition` : `filename="…"` si `quote()` ne change rien, sinon `filename*=utf-8''…` (RFC 6266), précédé d'un `filename="…"` ASCII de repli avec `asciiFallback`. */
+/** Percent-encoding of the UTF-8 bytes of `s`: the RFC 3986 unreserved characters and `/` kept. */
+function percentEncode(s: string): string {
+  return encodeURIComponent(s)
+    .replace(/[!'()*]/gu, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replaceAll("%2F", "/");
+}
+
+/** `Content-Disposition`: `filename="…"` when percent-encoding leaves the name unchanged, else `filename*=utf-8''…` (RFC 6266), after an ASCII `filename="…"` fallback with `asciiFallback`. */
 export function contentDisposition(
   filename: string,
   type = "attachment",
   options: { readonly asciiFallback?: boolean } = {},
 ): string {
-  const cite = quotePy(filename);
+  const cite = percentEncode(filename);
   if (cite === filename) return `${type}; filename="${filename}"`;
   const fallback =
     options.asciiFallback === true ? `; filename="${filename.replace(/[^A-Za-z0-9._-]/gu, "_")}"` : "";
   return `${type}${fallback}; filename*=utf-8''${cite}`;
 }
 
-/** `int()` d'un morceau de plage ; ValueError → `null`. */
+/** A number of a byte range: ASCII digits, else `null`. */
 function entierPlage(texte: string): number | null {
-  try {
-    return intPy(texte);
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type === "ValueError") return null;
-    throw e;
-  }
+  return /^[0-9]+$/u.test(texte) ? Number(texte) : null;
 }
 
 function plages(texte: string, taille: number): [number, number][] {

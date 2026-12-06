@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/readers.ts — how the engine reads one value a model wrote: rows, cell text and identity, numbers, flags, option text, decimal text; each reader names the forms it accepts. */
-import { clesOrdonnees, estDict, FlottantPy, sansAccentsPy } from "@elpis/common";
+import { clesOrdonnees, estDict, FlottantPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 /** One row of data: its columns in the order the model wrote them. */
@@ -49,6 +49,11 @@ export function cellText(v: unknown): string {
   return scalarText(v);
 }
 
+/** Digits of a decimal written with a point that holds a whole number (`5.0` gives "5"), else `null`. */
+export function wholeFloatDigits(v: unknown): string | null {
+  return v instanceof FlottantPy && Number.isInteger(v.valeur) ? BigInt(v.valeur).toString() : null;
+}
+
 /** Identity of a cell when counting distinct values: numbers by value (`1` and `1.0` are one), text as written, everything else as its text. */
 export function cellKey(v: unknown): unknown {
   if (typeof v === "bigint") return v;
@@ -61,7 +66,9 @@ export function cellKey(v: unknown): unknown {
 /** « Polar Area », « polarArea », « polar-area » → « polar_area » : the text of a cell without accents or case, runs of other characters folded to one `_`. */
 export function fold(s: unknown): string {
   const texte = cellText(s).replace(/([a-z0-9])([A-Z])/g, "$1_$2");
-  return sansAccentsPy(texte)
+  return texte
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^0-9a-zA-Z]+/g, "_")
     .replace(/^_+|_+$/g, "");

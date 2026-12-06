@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/controles.ts — appels du harnais de `task` à l'hôte d'outils du compte, hors boucle : santé du navigateur avant un agent `web`, navigateur privé de l'enfant fermé en fin de run (et au démarrage, ceux du process précédent, par le service de chaque bac), rapport complet sauvé dans le bac, branche relue en fin de run. */
-import { estDict, parseStoredJson, safeSlice, strPy, warnThrottled } from "@elpis/common";
+import { estDict, parseStoredJson, safeSlice, warnThrottled } from "@elpis/common";
 import { BUILTIN_SENTINEL } from "@elpis/mcp";
 import { sousAgentEnDict } from "@elpis/security";
 import type { SousAgent } from "@elpis/security";
@@ -102,16 +102,25 @@ export function brancheDeLaListe(sortie: string): string | null {
   return null;
 }
 
+/** A field of the browser service's reply that holds text: the text when it is not empty. */
+function filledText(v: unknown): string | null {
+  return typeof v === "string" && v !== "" ? v : null;
+}
+
 export const hoteTacheParDefaut: PortsHoteTache = {
   async santeNavigateur(o) {
     const r = await appelLocal(o, "browser", "pw_session", { action: "health" }, 8);
     if (r === null) return "tool host unreachable";
     if (r === "absent") return "browser tools (pw_*) are not served by this tool host";
     if (r["ok"] === false || r["error"])
-      return safeSlice(`${strPy(r["error"] || "error")}: ${strPy(r["message"] || r["fix"] || "")}`, 0, 300);
+      return safeSlice(
+        `${filledText(r["error"]) ?? "error"}: ${filledText(r["message"]) ?? filledText(r["fix"]) ?? ""}`,
+        0,
+        300,
+      );
     if (o.isolee !== false && typeof r["child_slots_left"] === "number" && r["child_slots_left"] <= 0)
       return {
-        raison: `browser session quota reached for this account (${strPy(r["max_sessions_per_group"] ?? "?")} sessions, sub-agents included)`,
+        raison: `browser session quota reached for this account (${typeof r["max_sessions_per_group"] === "number" ? r["max_sessions_per_group"] : "?"} sessions, sub-agents included)`,
         fix: "wait for a running browser sub-agent to finish and launch this one again, or launch fewer browser agents at once. If you hold several browser sessions of your own, pw_session(action='stop', session_id=...) closes one you no longer need. pw_session(action='cleanup') also closes the browsers of this account's sub-agents in every conversation: use it only when no browser sub-agent is running in any conversation of this account",
       };
     return null;

@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/normalise.ts — lecture tolérante d'un appel d'outil « chart » (types, nombres, dates, lignes, colonnes ; port de _chart/normalise.py). */
-import {
-  decimalFromText,
-  ErreurJsonPy,
-  ErreurLecturePy,
-  estDict,
-  getCloseMatches,
-  pyJsonLoads,
-  trimChars,
-} from "@elpis/common";
+import { decimalFromText, estDict, getCloseMatches, parseJsonNonFinite, trimChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { ChartDataError } from "./errors";
@@ -630,10 +622,9 @@ export function toRecords(data: unknown, notes: Notes, labels: unknown = null): 
       let analysee: unknown;
       let lue = true;
       try {
-        analysee = pyJsonLoads(s);
+        analysee = parseJsonNonFinite(s);
       } catch (e) {
-        if (!(e instanceof ErreurJsonPy) && !(e instanceof ErreurLecturePy && e.nature === "ValueError"))
-          throw e;
+        if (!(e instanceof SyntaxError)) throw e;
         lue = false;
       }
       if (lue) {

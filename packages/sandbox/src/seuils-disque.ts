@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/seuils-disque.ts — seuils de remplissage du bac (section `executors.disk`, harnais N-08) : alerte et refus en pourcentage, défauts, bornes, lecture vivante. */
-import { estDict, getPy, HttpError, intPy } from "@elpis/common";
+import { estDict, HttpError, integerFromText } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import type { ExecutorsSection } from "@elpis/config";
 
@@ -19,17 +19,19 @@ export const BORNES_DISQUE: Readonly<Record<keyof SeuilsDisque, readonly [number
 
 const CLES = Object.keys(DEFAUTS_DISQUE) as (keyof SeuilsDisque)[];
 
+/** A threshold as the console sends it: a number (a fraction cut to its integer part) or integer text. */
+function wholeNumber(v: unknown): number | undefined {
+  if (typeof v === "number") return Number.isFinite(v) ? Math.trunc(v) : undefined;
+  return typeof v === "string" ? integerFromText(v) : undefined;
+}
+
 /** Section validée pour config.json : entiers bornés, défaut pour une clé absente, alerte sous le refus ; 400 sinon. */
 export function assainirSeuilsDisque(brut: unknown): SeuilsDisque {
   if (!estDict(brut)) throw new HttpError(400, "disk doit être un objet");
   const out: Record<string, number> = {};
   for (const cle of CLES) {
-    let v: number;
-    try {
-      v = intPy(getPy(brut, cle, DEFAUTS_DISQUE[cle]));
-    } catch {
-      throw new HttpError(400, `disk.${cle} doit être un entier`);
-    }
+    const v = wholeNumber(Object.hasOwn(brut, cle) ? brut[cle] : DEFAUTS_DISQUE[cle]);
+    if (v === undefined) throw new HttpError(400, `disk.${cle} doit être un entier`);
     const [bas, haut] = BORNES_DISQUE[cle];
     if (v < bas || v > haut) throw new HttpError(400, `disk.${cle} doit être entre ${bas} et ${haut}`);
     out[cle] = v;

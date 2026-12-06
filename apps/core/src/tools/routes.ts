@@ -2,7 +2,7 @@
 /** apps/core/src/tools/routes.ts — `POST /api/tools/extract-text` : texte d'un fichier envoyé, UTF-8 sinon latin-1, 2 Mo au plus (routes/tools.py). */
 import { readFile } from "node:fs/promises";
 
-import { HttpError, messageErreurOs, texteUtf8 } from "@elpis/common";
+import { HttpError, messageErreurOs } from "@elpis/common";
 
 import type { Famille } from "../routes";
 import { lireFormulaire, parseInput, receivedFile } from "@elpis/http";
@@ -15,6 +15,9 @@ import type { Journal } from "../journal";
 import { annulerEnFondDuCompte } from "./builtin/task/fond";
 import { fermerNavigateursEnfantsOrphelins } from "./builtin/task/controles";
 import { brancherInvalidationOutils, brancherOutilsMcp } from "./mcp/clients";
+
+/** UTF-8 that refuses invalid bytes and keeps a BOM as U+FEFF; a file that is not UTF-8 is read as Latin-1. */
+const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export const MAX_EXTRACTION = 2 * 1024 * 1024;
 
@@ -42,7 +45,13 @@ export const familleOutils: Famille = {
         } catch (e) {
           throw new HttpError(500, `Erreur lecture fichier: ${messageErreurOs(e, file.chemin)}`);
         }
-        const texte = texteUtf8(octets) ?? octets.toString("latin1");
+        let texte: string;
+        try {
+          texte = UTF8_STRICT.decode(octets);
+        } catch (e) {
+          if (!(e instanceof TypeError)) throw e;
+          texte = octets.toString("latin1");
+        }
         return { ok: true, filename: file.filename, content: texte, size: texte.length };
       },
     },

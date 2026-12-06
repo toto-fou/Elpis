@@ -23,6 +23,9 @@ import {
 } from "../secrets/stockage";
 import type { Acteur, LigneSecret } from "../secrets/stockage";
 
+import { readConnectorLink } from "./connector-row-schema";
+import type { ConnectorLink } from "./connector-row-schema";
+
 const COLONNES = COLONNES_SECRET.split(",").map((c) => c.trim());
 
 /** Connecteur et secret lié en entier (colonnes `cle_*`, jamais rendues par une vue). */
@@ -87,13 +90,7 @@ export function lireCle(row: Dict): { cle: string; erreur: ErreurCleConnecteur |
 }
 
 /** Ce que l'écriture de la clé lit du connecteur. */
-export interface LienCle {
-  id: number;
-  scope: string;
-  owner_user_id: number | null;
-  provider_type: string | null;
-  secret_id: number | null;
-}
+export type LienCle = ConnectorLink;
 
 /** Lien d'un connecteur avec sa clé, sous la condition d'accès de l'appelant ; `null` s'il est introuvable. */
 export async function lireLien(
@@ -102,18 +99,11 @@ export async function lireLien(
   whereExtra: string,
   whereVals: readonly (string | number)[],
 ): Promise<LienCle | null> {
-  const l = await x.get<LienCle & Record<string, unknown>>(
+  const l = await x.get(
     `SELECT id, scope, owner_user_id, provider_type, secret_id FROM llm_connectors WHERE id=? ${whereExtra}`,
     [connectorId, ...whereVals],
   );
-  if (l === undefined) return null;
-  return {
-    id: Number(l.id),
-    scope: String(l.scope),
-    owner_user_id: nul(l.owner_user_id) ? null : Number(l.owner_user_id),
-    provider_type: l.provider_type ?? null,
-    secret_id: nul(l.secret_id) ? null : Number(l.secret_id),
-  };
+  return l === undefined ? null : readConnectorLink(l);
 }
 
 /** Secret créé pour le connecteur, nommé `llm-<type>-<id>` (suffixé si ce nom est pris chez ce propriétaire). */

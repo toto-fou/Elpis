@@ -27,6 +27,7 @@ import {
   isErrno,
   journalDe,
   port,
+  safeSlice,
   trimEndChars,
   urlsplit,
   warnNameOnly,
@@ -38,7 +39,7 @@ import { O_PATH } from "@elpis/security";
 import { Agent } from "undici";
 import type { Dispatcher } from "undici";
 
-import { jeterCorps, tronquerPy } from "./agent";
+import { jeterCorps } from "./agent";
 import { amont } from "@elpis/sandbox/shared";
 
 export const UPLOAD = "git-upload-pack";
@@ -139,7 +140,7 @@ export function montrer(url: string, amont = ""): string {
     let hote = hostname(p) ?? "";
     hote = hote.includes(":") ? `[${hote}]` : hote;
     const n = port(p);
-    return tronquerPy(`${p.scheme}://${hote}${n ? `:${n}` : ""}${chemin}`, 200);
+    return safeSlice(`${p.scheme}://${hote}${n ? `:${n}` : ""}${chemin}`, 0, 200);
   } catch (e) {
     warnNameOnly("[git-relay] url not shortened for the log", e);
     return "?";
@@ -159,13 +160,10 @@ class Refus extends Error {
   }
 }
 
-/** `int(octets, 16)` de Python sur une longueur de pkt-line : blancs, signe, `0x`, `_` entre chiffres ; `null` si illisible. */
-export function entierHexPy(brut: Buffer): number | null {
-  const s = brut.toString("latin1").replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/gu, "");
-  const m = /^([+-]?)(?:0[xX]_?)?([0-9a-fA-F](?:_?[0-9a-fA-F])*)$/u.exec(s);
-  if (m === null) return null;
-  const n = parseInt((m[2] ?? "").replaceAll("_", ""), 16);
-  return m[1] === "-" ? -n : n;
+/** Length of a pkt-line as git reads it: four hex digits, `null` otherwise. */
+export function longueurPktLine(brut: Buffer): number | null {
+  const s = brut.toString("latin1");
+  return /^[0-9a-fA-F]{4}$/u.test(s) ? parseInt(s, 16) : null;
 }
 
 /** `_commandes_push` : début d'un `git-receive-pack` relu jusqu'à la fin des commandes ; chaque ref mise à jour doit être permise, aucune supprimée ; rendu tel quel ensuite. */
@@ -185,7 +183,7 @@ export async function commandesPush(
   let pos = 0;
   for (;;) {
     await exiger(pos + 4);
-    const n = entierHexPy(tampon.subarray(pos, pos + 4));
+    const n = longueurPktLine(tampon.subarray(pos, pos + 4));
     if (n === null) throw new Refus(400, "Relais Git : push mal formé");
     if (n === 0) break;
     if (n < 5 || pos + n > reglagesRelais.commandesMax) throw new Refus(400, "Relais Git : push mal formé");

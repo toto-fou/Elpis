@@ -5,11 +5,11 @@ import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 
 import { which } from "@elpis/sandbox";
-import { encodeUtf8Strict, HttpError, isErrno, splitlinesPy } from "@elpis/common";
+import { encodeUtf8Strict, HttpError, isErrno } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { schemaCorpsDiagnostics } from "@elpis/contracts";
 import { parseBody } from "@elpis/http";
-import { interpreteurPython } from "@elpis/mcp";
+import { pythonInterpreter } from "@elpis/mcp";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
 import type { DefinitionRoute } from "../app";
@@ -24,7 +24,7 @@ const FORMAT_MAX_BYTES = 2 * 1024 * 1024;
 export function trouverRuff(): string | null {
   const trouve = which("ruff");
   if (trouve !== null) return trouve;
-  const candidat = path.join(path.dirname(interpreteurPython()), "ruff");
+  const candidat = path.join(path.dirname(pythonInterpreter()), "ruff");
   try {
     if (!statSync(candidat).isFile()) return null;
     accessSync(candidat, constants.X_OK);
@@ -124,7 +124,7 @@ async function formater(q: FastifyRequest): Promise<Dict> {
   if (p.delaiDepasse) throw new HttpError(504, "Formatage trop long");
   if (p.code !== 0) {
     const msg = new TextDecoder("utf-8").decode(p.stderr).trim();
-    const premiere = splitlinesPy(msg)[0] ?? "Formatage impossible";
+    const premiere = msg.split(/\r\n|\r|\n/u, 1)[0] || "Formatage impossible";
     throw new HttpError(422, Array.from(premiere).slice(0, 300).join(""));
   }
   return { content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(p.stdout) };

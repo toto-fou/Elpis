@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/lecture.ts — routes de lecture de l'éditeur (routes_files.py) : arbre, quota, service et téléchargement des fichiers, recherche par nom ou contenu, archives, état des onglets, historique de session, texte d'un .docx. */
 import { estErreurAgent, PANNES_AGENT, sandboxUsageBytes } from "@elpis/sandbox";
-import { fixedText, guessTypePy, HttpError } from "@elpis/common";
+import { contentTypeOf, fixedText, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from ".";
 import type { AgentClient, GrepFound, GrepSummary, ReadStat } from ".";
@@ -76,14 +76,6 @@ export function suffixeDe(p: string): string {
   return i > 0 && i < nom.length - 1 ? nom.slice(i) : "";
 }
 
-/** `s[a:b]` de Python sur les points de code (bornes négatives comptées depuis la fin). */
-export function tranchePy(s: string, a: number, b: number): string {
-  const c = Array.from(s);
-  const n = c.length;
-  const borne = (x: number): number => (x < 0 ? Math.max(0, n + x) : Math.min(n, x));
-  return c.slice(borne(a), borne(b)).join("");
-}
-
 /** `round(min(x, 100), 1)`: 100 beyond the quota. */
 function pourcentage(x: number): number {
   return x > 100 ? 100 : Number(fixedText(x, 1));
@@ -146,13 +138,13 @@ export function apercuRecherche(h: GrepFound, apercu = 120): Dict {
   } = contextHit(h);
   const col = colonne || 1;
   const decalage = col - 1 - debutMatch;
-  const longueur = Array.from(fenetre).length;
-  const entiere = decalage === 0 && longueur - finMatch < apercu;
+  const pointsDeCode = Array.from(fenetre);
+  const entiere = decalage === 0 && pointsDeCode.length - finMatch < apercu;
   let preview = fenetre.trim();
   if (!entiere || Array.from(preview).length > apercu) {
     const debut = Math.max(0, col - 40);
-    preview =
-      (debut > 0 ? "…" : "") + tranchePy(fenetre, debut - decalage, debut - decalage + apercu).trim() + "…";
+    const extrait = pointsDeCode.slice(debut - decalage, debut - decalage + apercu).join("");
+    preview = (debut > 0 ? "…" : "") + extrait.trim() + "…";
   }
   return { path: f, name: f.slice(f.lastIndexOf("/") + 1), line, col, preview };
 }
@@ -313,7 +305,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       const trouve = await fichierAgent(await ctx.bac.racine(uid), () => agentDe(ctx, uid, "Lecture"), path);
       if (trouve === null) throw new HttpError(404, "Not found");
       const [agent, rel, e] = trouve;
-      return reponseAgent(q, r, agent, rel, e, guessTypePy(nomDe(rel))[0] || "text/plain");
+      return reponseAgent(q, r, agent, rel, e, contentTypeOf(nomDe(rel)) || "text/plain");
     }),
     routeLecture("GET", "/api/sandbox/search", async (q, r) => {
       const { q: texte, mode } = parseParams(q, {
@@ -397,7 +389,7 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
         throw new HttpError(404, "Not found");
       }
       const nom = nomDe(rel);
-      const mt = guessTypePy(nom)[0] || "text/plain";
+      const mt = contentTypeOf(nom) || "text/plain";
       if (q.headers["range"] === undefined && Number(e.size) <= DOWNLOAD_SHA_MAX) {
         const lu = await lectureStable(agent, rel);
         if (lu !== null) {

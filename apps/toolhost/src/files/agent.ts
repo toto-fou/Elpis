@@ -26,6 +26,7 @@ import {
   parseJsonExactInts,
   readEach,
   readOne,
+  safeSlice,
   trimEndChars,
   warnNameOnly,
   warnThrottled,
@@ -193,12 +194,6 @@ export type WatchEnd = {
   readonly reset: boolean;
 };
 
-/** `s[:n]` de Python (points de code). */
-export function tronquerPy(s: string, n: number): string {
-  if (s.length <= n) return s;
-  return Array.from(s).slice(0, n).join("");
-}
-
 let versionSurchargee: string | null = null;
 let versionLue: { dossier: string; version: string } | null = null;
 
@@ -274,7 +269,7 @@ export function bilanArchive(d: ArchiveDone): ArchiveDone {
     done: true,
     skipped: d.skipped
       .slice(0, 1000)
-      .map((o) => ({ path: tronquerPy(o.path, 4096), error: tronquerPy(o.error, 64) })),
+      .map((o) => ({ path: safeSlice(o.path, 0, 4096), error: safeSlice(o.error, 0, 64) })),
     truncated: d.truncated,
     files: d.files,
     dirs: d.dirs,
@@ -440,7 +435,7 @@ export class ArchiveEnFlux implements ArchiveAgent {
       const raw = objetJson(corps);
       if (raw === null) throw new AgentError("bad_response", "trame JSON invalide");
       const d = readLine(raw, archiveDoneSchema, archiveItemSchema, "trame JSON invalide");
-      if ("error" in d) throw new AgentError(tronquerPy(d.error, 64), tronquerPy(d.message, 500));
+      if ("error" in d) throw new AgentError(safeSlice(d.error, 0, 64), safeSlice(d.message, 0, 500));
       if ("done" in d) {
         this.fin = bilanArchive(d);
         return;
@@ -640,8 +635,8 @@ async function refus(statut: number, corps: AsyncIterable<Uint8Array>): Promise<
   const d = objetJson(brut);
   const { error, message, ...extras } = d === null ? {} : parseRefusal(d);
   throw new AgentError(
-    tronquerPy(error || `http_${statut}`, 64),
-    tronquerPy(message ?? "", 500),
+    safeSlice(error || `http_${statut}`, 0, 64),
+    safeSlice(message ?? "", 0, 500),
     statut,
     extras,
   );
@@ -1102,7 +1097,7 @@ export class AgentClient implements AgentBac {
         attenteS: timeoutS + 30,
       },
     );
-    return { ...d, stdout: tronquerPy(d.stdout, maxOut), stderr: tronquerPy(d.stderr, maxOut) };
+    return { ...d, stdout: safeSlice(d.stdout, 0, maxOut), stderr: safeSlice(d.stderr, 0, maxOut) };
   }
 
   /** Archive `zip`, `tgz` ou `raw` de `paths`, produite par l'agent ; `fermer()` à appeler en `finally`. Un zip porte l'heure locale de l'hôte. */
@@ -1313,7 +1308,7 @@ export class AgentClient implements AgentBac {
       try {
         await this.bac.ensureRunning();
       } catch (e) {
-        throw new AgentError("container_down", tronquerPy(message(e), 300));
+        throw new AgentError("container_down", safeSlice(message(e), 0, 300));
       }
     if (!this.versionOk && route !== "/v1/hello") await this.verifierVersion(passif);
     const entetes: Record<string, string> = { ...EN_TETES };
@@ -1444,14 +1439,14 @@ export class AgentClient implements AgentBac {
       try {
         st = await (passif ? this.bac.status() : this.bac.ensureRunning());
       } catch (e) {
-        throw new AgentError("container_down", tronquerPy(message(e), 300));
+        throw new AgentError("container_down", safeSlice(message(e), 0, 300));
       }
       if (!st.running) throw new AgentError("container_down", "le conteneur de la sandbox ne tourne pas");
       try {
         await this.bac.startAgent(fige);
       } catch (e) {
         this.echecJusqua = performance.now() / 1000 + reglagesAgent.echecS;
-        this.echecCause = tronquerPy(message(e), 400) || "agent non démarré";
+        this.echecCause = safeSlice(message(e), 0, 400) || "agent non démarré";
         throw new AgentError("agent_unavailable", this.echecCause);
       }
       const echeance = performance.now() / 1000 + reglagesAgent.demarrageS;
@@ -1479,7 +1474,7 @@ export class AgentClient implements AgentBac {
       if (version !== attendue && !this.relance) {
         this.relance = true;
         journalDe("sandbox").info(
-          `[agent] ${this.socketPath} : version ${tronquerPy(version ?? "inconnue", 32)}, attendue ${attendue} → relance`,
+          `[agent] ${this.socketPath} : version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${attendue} → relance`,
         );
         await this.arreterAgent(version);
         const echeance = performance.now() / 1000 + reglagesAgent.relanceS;
@@ -1494,7 +1489,7 @@ export class AgentClient implements AgentBac {
       const version = d.version;
       if (version !== attendue)
         journalDe("sandbox").warn(
-          `[agent] ${this.socketPath} : version ${tronquerPy(version ?? "inconnue", 32)}, attendue ${attendue} (code mis à jour sans redémarrage de l'app ?)`,
+          `[agent] ${this.socketPath} : version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${attendue} (code mis à jour sans redémarrage de l'app ?)`,
         );
       this.versionOk = true;
     }

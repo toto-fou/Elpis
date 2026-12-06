@@ -7,10 +7,8 @@ import path from "node:path";
 import {
   BLANC_PY,
   comparePointsDeCode,
-  copieProfondePy,
   decoderUtf8,
   encodeUtf8Strict,
-  estAlnumPy,
   estDict,
   estErreurValeur,
   isErrno,
@@ -187,10 +185,10 @@ function lireJsonEnCache(chemin: string): unknown {
   const st = statSync(chemin, { bigint: true });
   const cle = `${st.mtimeNs}:${st.size}`;
   const vu = cacheJson.get(chemin);
-  if (vu && vu[0] === cle) return copieProfondePy(vu[1]);
+  if (vu && vu[0] === cle) return structuredClone(vu[1]);
   const donnees: unknown = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)));
   cacheJson.set(chemin, [cle, donnees]);
-  return copieProfondePy(donnees);
+  return structuredClone(donnees);
 }
 
 function estControle(c: string): boolean {
@@ -340,7 +338,7 @@ export function validateCss(
       const point = parseInt(m[1], 16);
       c = point <= 0x10ffff ? String.fromCodePoint(point) : "";
     }
-    if (!c || estAlnumPy(c) || c === "\r" || c === "\n" || c === "\0")
+    if (!c || /^[\p{L}\p{N}]$/u.test(c) || c === "\r" || c === "\n" || c === "\0")
       throw new SkinError(`${fichier} : échappement « \\ » autorisé seulement pour une ponctuation.`);
   }
   const sansCommentaires = texte.replace(COMMENTAIRE, " ");

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/admission.ts — gardes d'entrée d'un tour : verrou de présence « une génération à la fois par conversation », passation après un Stop, réservation jusqu'à la réclamation par le tour, compressions manuelles en vol (chatbot_app/turn/admission.py). */
-import { egalPy, estDict, HttpError } from "@elpis/common";
+import { isDeepStrictEqual } from "node:util";
+
+import { estDict, HttpError } from "@elpis/common";
 import { performance } from "node:perf_hooks";
 
 import { journal } from "../journal";
@@ -75,16 +77,16 @@ function tronque(m: unknown): boolean {
 export function handoverRebaselineOk(old: unknown, fresh: unknown): boolean {
   const a = Array.isArray(old) ? old : [];
   const f = Array.isArray(fresh) ? fresh : [];
-  if (egalPy(f, a)) return true;
+  if (isDeepStrictEqual(f, a)) return true;
   if (!f.length || !tronque(f.at(-1))) return false;
-  if (f.length === a.length + 1) return egalPy(f.slice(0, -1), a);
+  if (f.length === a.length + 1) return isDeepStrictEqual(f.slice(0, -1), a);
   if (
     f.length === a.length &&
     a.length &&
     estDict(a.at(-1)) &&
     (a.at(-1) as Record<string, unknown>)["role"] === "assistant"
   )
-    return egalPy(f.slice(0, -1), a.slice(0, -1));
+    return isDeepStrictEqual(f.slice(0, -1), a.slice(0, -1));
   return false;
 }
 

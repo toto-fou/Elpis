@@ -7,7 +7,7 @@ import { num } from "../normalise";
 import { cellText, estDictOuLigne, fold, lg, paires } from "../readers";
 import { byName, dims, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
-import { base, fr, ou0, sortieTerme } from "./commun";
+import { base, fr, ou0 } from "./commun";
 import type { Opt } from "./commun";
 import type { Column } from "../normalise";
 
@@ -172,7 +172,7 @@ function treeFromRows(spec: Spec): [Noeud[], number] {
 function sortieNoeud(n: Noeud): Opt {
   const out: Opt = { name: n.name };
   if (n.children !== undefined) out["children"] = n.children.map(sortieNoeud);
-  if (n.value !== undefined) out["value"] = n.value === null ? null : sortieTerme(n.value);
+  if (n.value !== undefined) out["value"] = n.value === null ? null : n.value.v;
   return out;
 }
 

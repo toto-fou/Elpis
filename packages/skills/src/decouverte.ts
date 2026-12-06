@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { comparePointsDeCode, realpathLenient, sansAccentsPy, trimChars } from "@elpis/common";
+import { comparePointsDeCode, realpathLenient, trimChars } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import { journal } from "@elpis/http";
 
@@ -341,7 +341,8 @@ export async function discoverSkillsBySource(
 
 /** Slug sûr pour un nom de dossier ou de fichier. */
 export function slugifyName(name: string | null | undefined): string {
-  const s = sansAccentsPy(name || "")
+  const s = (name || "")
+    .normalize("NFKD")
     .trim()
     .toLowerCase()
     .replaceAll(" ", "-")

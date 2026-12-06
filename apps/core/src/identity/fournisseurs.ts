@@ -3,7 +3,7 @@
 import { createHash, createHmac } from "node:crypto";
 
 import { estDict, warnThrottled } from "@elpis/common";
-import { liveConfigValue } from "@elpis/config";
+import { configFile } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { cleCoffre } from "@elpis/security";
 import type { CleCoffre } from "@elpis/security";
@@ -209,9 +209,9 @@ export function champsFigesChanges(avant: Fournisseur, apres: Fournisseur): stri
   return (["issuer", "client_id", "subject_claim"] as const).filter((k) => avant[k] !== apres[k]);
 }
 
-/** Vrai si le cookie de session émis par le processus est `Secure` ET que HTTPS est en service dans la configuration (`security.https.enabled`) : `same_site: none` ne suffit jamais. */
+/** True when the session cookie this process sets is Secure and `security.https.enabled` is written as JSON `true` (any other form keeps sign-in through a provider closed); `same_site: none` never suffices. */
 export function connexionSecurisee(cookieSecure: boolean): boolean {
-  return cookieSecure && liveConfigValue("security.https.enabled", false) === true;
+  return cookieSecure && configFile().security.https.enabled === true;
 }
 
 /** Écart que révèlent l'adresse publique, le cookie, les administrateurs locaux et les groupes requis (`null` : aucun) ; le comptage des administrateurs n'a lieu que s'il reste à décider. */

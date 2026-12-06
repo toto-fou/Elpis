@@ -1,22 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/analyse-appels.ts — appels d'outils écrits en texte (Qwen, GLM, `<function=…>`, JSON) et nettoyage de leur balisage visible. */
-import {
-  BLANC_PY,
-  bestEffort,
-  ErreurPython,
-  estDict,
-  JSONDecodeError,
-  jsonLoads,
-  motifPy,
-  poserCle,
-  pyJsonDumps,
-  rawDecodePy,
-  splitlinesPy,
-  safeSlice,
-} from "@elpis/common";
+import { BLANC_PY, bestEffort, estDict, parseStoredJson, poserCle, safeSlice } from "@elpis/common";
 
 import { journal } from "../journal";
-import { isJsonReadError } from "./json-errors";
 
 const log = journal("boucle.analyse-appels");
 
@@ -35,37 +21,87 @@ const B = BLANC_PY;
 const NOM = "[\\p{L}\\p{N}_.\\-]";
 const FIN_PY = "(?=\\n?$)";
 const GLM_NAME_RE = new RegExp(`^${NOM}{1,128}$`, "u");
-const GLM_ARG_RE = new RegExp(
-  `${motifPy("<arg_key>")}(.*?)${motifPy("</arg_key>")}\\s*${motifPy("<arg_value>")}(.*?)${motifPy("</arg_value>")}`,
-  "gsu",
-);
-const ARG_KEY_RE = new RegExp(motifPy("<arg_key>"), "u");
+const GLM_ARG_RE = /(?i:<arg_key>)(.*?)(?i:<\/arg_key>)\s*(?i:<arg_value>)(.*?)(?i:<\/arg_value>)/gsu;
+const ARG_KEY_RE = /(?i:<arg_key>)/u;
 const TOOL_CALL_BLOCK_RE = /<tool_call>(.*?)<\/tool_call>/gsu;
 const FUNCTION_RE = new RegExp(`<function=(${NOM}+)>(.*?)(?:</function>|${FIN_PY})`, "gsu");
 const PARAMETER_RE = new RegExp(`<parameter=(${NOM}+)>(.*?)(?:</parameter>|${FIN_PY})`, "gsu");
 const DEBUT_APPEL_JSON = new RegExp(`^\\{${B}*"(?:name|tool_call)"`, "u");
 
-function estErreurValeur(e: unknown): boolean {
-  return e instanceof JSONDecodeError || (e instanceof ErreurPython && e.type === "ValueError");
+const INTEGER_LITERAL = /^-?\d+$/u;
+/** `JSON.rawJSON` and `JSON.isRawJSON` (Node 21+), absent from TypeScript's declarations. */
+const rawJson = Reflect.get(JSON, "rawJSON") as (text: string) => unknown;
+const isRawJson = Reflect.get(JSON, "isRawJSON") as (value: unknown) => boolean;
+
+/** An integer literal beyond 2^53 kept as raw JSON text (written back with the digits as written), any other value as `JSON.parse` reads it. */
+function keepLongInteger(_key: string, value: unknown, context?: { source?: string }): unknown {
+  const source = context?.source;
+  return typeof value === "number" &&
+    !Number.isSafeInteger(value) &&
+    source !== undefined &&
+    INTEGER_LITERAL.test(source)
+    ? rawJson(source)
+    : value;
+}
+
+/** A run of 16 digits: every integer literal beyond 2^53 holds one. */
+const LONG_DIGITS = /\d{16}/u;
+
+/** `JSON.parse` keeping the digits of an integer beyond 2^53; a text nested too deeply for the reviver's recursion is read plainly (those digits rounded), with a warning. */
+function parseKeepingDigits(text: string): unknown {
+  if (!LONG_DIGITS.test(text)) return JSON.parse(text) as unknown;
+  try {
+    return JSON.parse(text, keepLongInteger) as unknown;
+  } catch (e) {
+    if (!(e instanceof RangeError)) throw e;
+    log.warn(
+      `[tool_parsing] JSON too deeply nested to keep the digits of its long integers (${text.length} chars)`,
+    );
+    return JSON.parse(text) as unknown;
+  }
+}
+
+/** JSON text an engine wrote in its reply: an integer beyond 2^53 keeps its digits; a bare NaN or Infinity reads as null (integers are then read as `JSON.parse` reads them); a SyntaxError when the text is no JSON. */
+export function parseCallJson(text: string): unknown {
+  try {
+    return parseKeepingDigits(text);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return parseStoredJson(text);
+  }
+}
+
+/** The arguments object of a call: a JSON object, never an integer kept as raw JSON text. */
+export function isCallObject(v: unknown): v is Record<string, unknown> {
+  return estDict(v) && !isRawJson(v);
+}
+
+/** A value of a call as `JSON.parse` reads it: an integer kept as raw JSON text is its nearest number. */
+export function plainCallValue(v: unknown): unknown {
+  return isRawJson(v) ? (JSON.parse(JSON.stringify(v)) as unknown) : v;
+}
+
+/** JSON text read like an engine reply (`parseCallJson`); `undefined` when the text is no JSON. */
+function jsonOrUndefined(text: string): unknown {
+  try {
+    return parseCallJson(text);
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return undefined;
+  }
 }
 
 /** Corps GLM-4.5/4.6 : `nom <arg_key>k</arg_key><arg_value>v</arg_value>…`, valeurs dé-JSON-ifiées si possible. */
 export function parseGlmToolBlock(block: string): AppelTexte | null {
   const m = ARG_KEY_RE.exec(block);
   const head = (m ? block.slice(0, m.index) : block).trim();
-  const name = head ? (splitlinesPy(head)[0] ?? "").trim() : "";
+  const name = (head.split(/\r\n|\n|\r/u)[0] ?? "").trim();
   if (!name || !GLM_NAME_RE.test(name)) return null;
   const args: Record<string, unknown> = {};
   for (const [, k, v] of block.matchAll(GLM_ARG_RE)) {
     const valeur = (v ?? "").trim();
-    let lu: unknown;
-    try {
-      lu = jsonLoads(valeur);
-    } catch (e) {
-      if (!estErreurValeur(e)) throw e;
-      lu = valeur;
-    }
-    poserCle(args, (k ?? "").trim(), lu);
+    const lu = jsonOrUndefined(valeur);
+    poserCle(args, (k ?? "").trim(), lu === undefined ? valeur : lu);
   }
   return [name, args];
 }
@@ -78,7 +114,7 @@ export function stripParamValue(v: string): string {
   return s;
 }
 
-const CLOTURE_DEBUT = new RegExp(`^${B}*\`\`\`(?:${motifPy("json")})?${B}*`, "u");
+const CLOTURE_DEBUT = new RegExp(`^${B}*\`\`\`(?i:json)?${B}*`, "u");
 const CLOTURE_FIN = new RegExp(`${B}*\`\`\`${B}*${FIN_PY}`, "u");
 const BALISE_TOOL_CALL = /<\/?tool_call>/gu;
 const BORDS_JSON = "` \n\r\t";
@@ -98,14 +134,11 @@ export function cleanJsonText(text: string): string {
 
 function normArgs(args: unknown): unknown {
   if (typeof args === "string") {
-    try {
-      args = jsonLoads(args);
-    } catch (e) {
-      if (!estErreurValeur(e)) throw e;
-      return { value: args };
-    }
+    const lu = jsonOrUndefined(args);
+    if (lu === undefined) return { value: args };
+    args = lu;
   }
-  return estDict(args) ? args : {};
+  return isCallObject(args) ? args : {};
 }
 
 /** Lit `obj` dans `trouves` ; `true` seulement si la valeur entière n'est faite que d'appels. */
@@ -127,20 +160,14 @@ function processObj(obj: unknown, trouves: AppelTexte[]): boolean {
 }
 
 function argumentsDeBloc(obj: Record<string, unknown>): unknown {
-  let args = Object.hasOwn(obj, "arguments")
+  const args = Object.hasOwn(obj, "arguments")
     ? obj["arguments"]
     : Object.hasOwn(obj, "parameters")
       ? obj["parameters"]
       : {};
-  if (typeof args === "string") {
-    try {
-      args = jsonLoads(args);
-    } catch (e) {
-      if (!estErreurValeur(e)) throw e;
-      args = {};
-    }
-  }
-  return args;
+  if (typeof args !== "string") return args;
+  const lu = jsonOrUndefined(args);
+  return lu === undefined ? {} : lu;
 }
 
 /** Appels en balisage explicite : blocs `<tool_call>` (JSON ou GLM), sinon `<function=…>` ; les blocs illisibles vont dans `blocsRates`. */
@@ -149,14 +176,10 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
   for (const [, brut] of text.matchAll(TOOL_CALL_BLOCK_RE)) {
     const block = (brut ?? "").trim();
     let lu = false;
-    try {
-      const obj = jsonLoads(block);
-      if (estDict(obj) && Object.hasOwn(obj, "name")) {
-        trouves.push([obj["name"], argumentsDeBloc(obj)]);
-        lu = true;
-      }
-    } catch (e) {
-      if (!(e instanceof JSONDecodeError)) throw e;
+    const obj = jsonOrUndefined(block);
+    if (estDict(obj) && Object.hasOwn(obj, "name")) {
+      trouves.push([obj["name"], argumentsDeBloc(obj)]);
+      lu = true;
     }
     if (!lu) {
       const glm = parseGlmToolBlock(block);
@@ -186,6 +209,22 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
 
 const SEPARATEUR_JSON = new RegExp(`(?:${B}|;)*`, "uy");
 
+/** End of the object or array that opens at `debut` (one past its closing bracket, strings skipped), or `null` when it never closes. */
+function valueEnd(texte: string, debut: number): number | null {
+  let depth = 0;
+  for (let i = debut; i < texte.length; i++) {
+    const c = texte[i];
+    if (c === '"') {
+      for (i++; i < texte.length && texte[i] !== '"'; i++) if (texte[i] === "\\") i++;
+    } else if (c === "{" || c === "[") depth++;
+    else if (c === "}" || c === "]") {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return null;
+}
+
 /** Appels d'une réponse qui n'est que JSON nu (objets séparés par des blancs ou `;`) ; un seul morceau étranger, clôture de code comprise, en fait du texte. */
 function lireJsonEntier(text: string): { appels: AppelTexte[]; debutRate: boolean } {
   const nu = text.replace(BALISE_TOOL_CALL, "").trim();
@@ -196,14 +235,13 @@ function lireJsonEntier(text: string): { appels: AppelTexte[]; debutRate: boolea
     SEPARATEUR_JSON.exec(nu);
     pos = SEPARATEUR_JSON.lastIndex;
     if (pos >= nu.length) return { appels, debutRate: false };
-    try {
-      const [obj, fin] = rawDecodePy(nu, pos);
-      if (!processObj(obj, appels)) return { appels: [], debutRate: false };
-      pos = fin;
-    } catch (e) {
-      if (!(e instanceof JSONDecodeError)) throw e;
+    if (nu[pos] !== "{" && nu[pos] !== "[") return { appels: [], debutRate: false };
+    const fin = valueEnd(nu, pos);
+    const obj = fin === null ? undefined : jsonOrUndefined(nu.slice(pos, fin));
+    if (fin === null || obj === undefined)
       return { appels: [], debutRate: DEBUT_APPEL_JSON.test(safeSlice(nu.slice(pos), 0, 40)) };
-    }
+    if (!processObj(obj, appels)) return { appels: [], debutRate: false };
+    pos = fin;
   }
 }
 
@@ -225,8 +263,8 @@ export function extractToolCalls(text: string | null | undefined): AppelTexte[] 
   return null;
 }
 
-const TC = motifPy("tool_call");
-const FN = motifPy("function");
+const TC = "(?i:tool_call)";
+const FN = "(?i:function)";
 const NETTOYAGES: readonly RegExp[] = [
   new RegExp(`<${TC}>.*?</${TC}>`, "gsu"),
   new RegExp(`<${FN}=[^>]*>.*?</${FN}>`, "gsu"),
@@ -234,9 +272,9 @@ const NETTOYAGES: readonly RegExp[] = [
   new RegExp(`<${FN}=[^>]*>.*$`, "su"),
   new RegExp(`</?${TC}>`, "gu"),
   new RegExp(`</?${FN}(?:=[^>]*)?>`, "gu"),
-  new RegExp(`</?${motifPy("parameter")}(?:=[^>]*)?>`, "gu"),
-  new RegExp(`</?${motifPy("arg_key")}>`, "gu"),
-  new RegExp(`</?${motifPy("arg_value")}>`, "gu"),
+  /<\/?(?i:parameter)(?:=[^>]*)?>/gu,
+  /<\/?(?i:arg_key)>/gu,
+  /<\/?(?i:arg_value)>/gu,
 ];
 
 /** Le texte sans aucun bloc ni balise d'appel d'outil (y compris un bloc resté ouvert en fin de flux). */
@@ -270,9 +308,9 @@ export function extractTrailingToolCalls(text: string | null | undefined): Appel
 }
 
 const BALISE_APPEL = new RegExp(`(<${TC}>)|(</${TC}>)|<${FN}=(${NOM}+)>|</${FN}>`, "gu");
-const CORPS_FONCTION = new RegExp(`^${B}*(?:$|<${motifPy("parameter")}=)`, "u");
+const CORPS_FONCTION = new RegExp(`^${B}*(?:$|<(?i:parameter)=)`, "u");
 const CORPS_BLOC = new RegExp(
-  `^${B}*(?:$|\\{(?:${B}*"name"${B}*:${B}*"(${NOM}+)")?|<${FN}=(${NOM}+)>|(${NOM}+)${B}*(?:$|<${motifPy("arg_key")}>))`,
+  `^${B}*(?:$|\\{(?:${B}*"name"${B}*:${B}*"(${NOM}+)")?|<${FN}=(${NOM}+)>|(${NOM}+)${B}*(?:$|<(?i:arg_key)>))`,
   "u",
 );
 
@@ -296,10 +334,7 @@ export function openCallAtEnd(text: string): string | null {
 }
 
 /** Traces de balisage d'appel (ouvrantes ou fermantes) ; pas de drapeau `g` : `test` sans état. */
-export const TOOL_MARKUP_TRACE_RE = new RegExp(
-  `</?${TC}>|</?${FN}(?:=[^>]*)?>|</${motifPy("parameter")}>`,
-  "u",
-);
+export const TOOL_MARKUP_TRACE_RE = new RegExp(`</?${TC}>|</?${FN}(?:=[^>]*)?>|</(?i:parameter)>`, "u");
 
 const PUR_TOOL_CALL = new RegExp(`^${B}*<${TC}>.*?</${TC}>${B}*$`, "su");
 const PUR_FUNCTION = new RegExp(`^${B}*<${FN}=[^>]+>.*?</${FN}>${B}*$`, "su");
@@ -309,14 +344,7 @@ export function looksLikePureToolCallText(rawText: string | null | undefined): b
   if (!rawText) return false;
   const s = rawText.trim();
   if (!s) return false;
-  if (PUR_TOOL_CALL.test(s) || PUR_FUNCTION.test(s)) return true;
-  try {
-    jsonLoads(cleanJsonText(s));
-    return true;
-  } catch (e) {
-    if (!isJsonReadError(e) && !estErreurValeur(e)) throw e;
-    return false;
-  }
+  return PUR_TOOL_CALL.test(s) || PUR_FUNCTION.test(s) || jsonOrUndefined(cleanJsonText(s)) !== undefined;
 }
 
 const MARQUE_APPEL = new RegExp(`<${TC}>|<${FN}=`, "u");
@@ -337,6 +365,6 @@ export function recoverToolCallsFromReasoning(
   return rec.map(([n, a], i) => ({
     id: `call_${i}`,
     type: "function",
-    function: { name: n, arguments: pyJsonDumps(a, { ensureAscii: false }) },
+    function: { name: n, arguments: JSON.stringify(a) },
   }));
 }

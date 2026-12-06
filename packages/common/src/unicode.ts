@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/unicode.ts — casefold, NFC et NFKD sans marques combinantes d'Unicode 15.1 (Python 3.13), indépendants de l'ICU de Node. */
-import { lowerPy } from "./python";
+import { estAlnumPy, lowerPy } from "./python";
 
 type Plages = readonly (readonly [number, number])[];
 
@@ -216,4 +216,9 @@ export function casefoldPy(s: string): string {
     i += c.length;
   }
   return sortie + minuscules(s.slice(debut));
+}
+
+/** A letter or digit kept in a folder name built from an account name or an id: Unicode 15.1's (Python 3.13's `str.isalnum`), so the folder of existing data keeps its name. */
+export function isFolderNameAlnum(c: string): boolean {
+  return estAlnumPy(c);
 }

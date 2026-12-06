@@ -20,7 +20,6 @@ export {
   TRAME_D,
   TRAME_J,
   tramesArchive,
-  tronquerPy,
   versionAttendue,
 } from "./agent";
 export type { AgentListing, AgentRead, GrepFound, ResultatGitAgent } from "./agent";
@@ -83,7 +82,6 @@ export {
   avecTicket,
   basicAuth,
   commandesPush,
-  entierHexPy,
   montrer,
   RECEIVE,
   reglagesRelais,

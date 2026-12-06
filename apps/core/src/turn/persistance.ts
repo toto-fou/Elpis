@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/turn/persistance.ts — enregistrement du tour : message assistant complet ou partiel (fusion d'un « Continuer »), écriture optimiste sur `updated_at` avec reprise du conflit bénin, décisions de méta de fin de tour (chatbot_app/turn/persistence.py). */
-import { arrondiPy, egalPy, estDict, integerFromText } from "@elpis/common";
+import { isDeepStrictEqual } from "node:util";
+
+import { estDict, integerFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { SourceCiteeRag } from "@elpis/contracts";
 
@@ -49,7 +51,7 @@ export function mergeContinueMetrics(prev: unknown, cur: Dict): Dict {
     if (a === null && b === null) continue;
     const total = (a?.[0] ?? 0) + (b?.[0] ?? 0);
     if (k !== "duration") out[k] = Math.trunc(total);
-    else out[k] = a?.[1] || b?.[1] ? arrondiPy(total, 2) : total;
+    else out[k] = a?.[1] || b?.[1] ? Number(total.toFixed(2)) : total;
   }
   if (prev["thinking_tokens_estimated"] === true) out["thinking_tokens_estimated"] = true;
   out["segments"] = countOf(prev["segments"]) + 1;
@@ -100,7 +102,7 @@ export async function persistTurn(
     );
     return [false, title];
   }
-  if (!egalPy(current.messages ?? null, b.baselineMessages ?? null)) return [false, title];
+  if (!isDeepStrictEqual(current.messages ?? null, b.baselineMessages ?? null)) return [false, title];
   const stocke = current.title.trim();
   if (stocke && stocke !== (b.baselineTitle || "").trim()) title = stocke;
   log.info(

@@ -2,7 +2,7 @@
 /** packages/contracts/src/schemas.ts — schémas JSON (draft 2020-12) des contrats, pour le frontend en JavaScript. */
 import { z } from "zod";
 
-import { schemaErreur422, schemaErreurApi, schemaErreurPydantic } from "./erreurs";
+import { schemaErreur422, schemaErreurApi, validationIssueSchema } from "./erreurs";
 import { SCHEMAS_EVENEMENTS, schemaEvenementFlux, schemaFichierModifie, schemaImageRef } from "./evenements";
 import { CONTRATS_REST } from "./rest/registre";
 import { LOOP_EVENTS, NOT_DISPLAYED, STREAM_EVENT_TYPES } from "./stream-events.gen";
@@ -17,7 +17,7 @@ function nomRest(methode: string, chemin: string): string {
 export function schemasJson(): Record<string, unknown> {
   const out: Record<string, unknown> = {
     "erreur-api": z.toJSONSchema(schemaErreurApi),
-    "erreur-pydantic": z.toJSONSchema(schemaErreurPydantic),
+    "validation-issue": z.toJSONSchema(validationIssueSchema),
     "erreur-422": z.toJSONSchema(schemaErreur422),
     "fichier-modifie": z.toJSONSchema(schemaFichierModifie),
     "image-ref": z.toJSONSchema(schemaImageRef),

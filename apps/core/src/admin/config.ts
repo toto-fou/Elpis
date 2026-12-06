@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/config.ts — propriété des sections de config.json et écritures champ par champ de la console (admin/config.py). */
-import { egalPy, estDict, poserCle, pyJsonDumps } from "@elpis/common";
+import { isDeepStrictEqual } from "node:util";
+
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { CHEMINS_SECRETS_CONFIG } from "@elpis/contracts";
 
@@ -43,6 +45,11 @@ export function dig(noeud: unknown, chemin: readonly string[]): [boolean, unknow
   return [true, cur];
 }
 
+/** Sets the own key `key` of `d` (`__proto__` included) where it stands. */
+export function setOwn(d: Dict, key: string, value: unknown): void {
+  Object.defineProperty(d, key, { value, writable: true, enumerable: true, configurable: true });
+}
+
 /** `_plant` : valeur posée au chemin, dicts manquants (ou d'un autre type) remplacés. */
 export function plant(noeud: Dict, chemin: readonly string[], valeur: unknown): void {
   let cur = noeud;
@@ -50,11 +57,11 @@ export function plant(noeud: Dict, chemin: readonly string[], valeur: unknown): 
     let suivant = Object.hasOwn(cur, cle) ? cur[cle] : undefined;
     if (!estDict(suivant)) {
       suivant = {};
-      poserCle(cur, cle, suivant);
+      setOwn(cur, cle, suivant);
     }
     cur = suivant as Dict;
   }
-  poserCle(cur, chemin[chemin.length - 1] as string, valeur);
+  setOwn(cur, chemin[chemin.length - 1] as string, valeur);
 }
 
 /** `_remove_path` : clé retirée si son parent existe. */
@@ -92,7 +99,7 @@ export function applySectionOwnership(entrant: Dict, disque: Dict, disqueLu = tr
       continue;
     }
     const [present, valeur] = dig(entrant, chemin);
-    if (present && egalPy(valeur, valeurDisque)) continue;
+    if (present && sameValue(valeur, valeurDisque)) continue;
     plant(entrant, chemin, valeurDisque);
     restaures.push(chemin.join("."));
   }
@@ -137,12 +144,9 @@ export function touchesOwned(parties: readonly string[]): boolean {
   });
 }
 
-/** `_same_value` : 1 et 1.0 égaux, True et 1 non ; le reste comparé en JSON trié. */
+/** Two config values are the same value: numbers, booleans and texts strictly (`1` is not `true`), objects by their keys and arrays by their items. */
 export function sameValue(a: unknown, b: unknown): boolean {
-  if (typeof a === "boolean" || typeof b === "boolean") return a === b;
-  if (typeof a === "number" && typeof b === "number") return a === b;
-  const texte = (v: unknown): string => pyJsonDumps(v, { sortKeys: true, ensureAscii: false });
-  return texte(a) === texte(b);
+  return isDeepStrictEqual(a, b);
 }
 
 /** Secrets de `config.json` jamais rendus à la console : remplacés par `MASQUE_SECRET`, restaurés à l'écriture (liste de @elpis/contracts, commune au front) ; le jeton de scrape Prometheus en est exclu, sa page le montre à l'administrateur. */

@@ -2,16 +2,8 @@
 /** apps/core/src/admin/routes-base.ts — page admin « Base de données » : état, test, enregistrement, simulation, bascule et retour à SQLite (routes/admin/database.py). */
 import { existsSync } from "node:fs";
 
-import { estDict, HttpError } from "@elpis/common";
-import {
-  besideDatabase,
-  config,
-  configFile,
-  configView,
-  parseConfigFile,
-  DB_BACKENDS_RETIRED,
-  dbPassword,
-} from "@elpis/config";
+import { HttpError } from "@elpis/common";
+import { besideDatabase, config, configFile, DB_BACKENDS_RETIRED, dbPassword } from "@elpis/config";
 import { schemaCorpsCibleBase } from "@elpis/contracts";
 import type { CorpsCibleBase } from "@elpis/contracts";
 import { infoBase } from "@elpis/db";
@@ -42,14 +34,11 @@ export const ENV_KEYS = [
 
 /** The target saved without a switch (`database.pending`), else the active database, both read through the config schema; never the password. */
 export function saved(env: NodeJS.ProcessEnv = process.env): Dict {
-  const stored = configView()["database"];
-  const rawPending = estDict(stored) && Object.hasOwn(stored, "pending") ? stored["pending"] : undefined;
-  let pending =
-    estDict(rawPending) && Object.keys(rawPending).length > 0
-      ? parseConfigFile({ database: rawPending }).file.database
-      : null;
-  if (pending !== null && DB_BACKENDS_RETIRED.includes(pending.backend.trim().toLowerCase())) pending = null;
-  const db = pending ?? configFile().database;
+  const database = configFile().database;
+  const target = database.pending;
+  const pending =
+    target !== null && !DB_BACKENDS_RETIRED.includes(target.backend.trim().toLowerCase()) ? target : null;
+  const db = pending ?? database;
   const fichier = pending === null ? ".db_password" : ".db_password.pending";
   return {
     backend: db.backend,

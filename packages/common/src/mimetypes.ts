@@ -64,7 +64,8 @@ export class TypesMime {
     return [type.includes("=") || !type.includes("/") ? "text/plain" : type, null];
   }
 
-  private typeDeFichier(chemin: string, strict: boolean): [string | null, string | null] {
+  /** Type and encoding of a file by its name alone (no URL parsing). */
+  typeDeFichier(chemin: string, strict: boolean): [string | null, string | null] {
     let [base, ext] = splitext(chemin);
     for (let s = SUFFIXES.get(lowerPy(ext)); s !== undefined; s = SUFFIXES.get(lowerPy(ext)))
       [base, ext] = splitext(base + s);
@@ -88,11 +89,21 @@ function estFichier(chemin: string): boolean {
 
 let systeme: TypesMime | undefined;
 
-/** `mimetypes.guess_type` : base du process, fichiers connus lus au premier appel comme `init()`. */
-export function guessTypePy(url: string, strict = true): [string | null, string | null] {
+/** The table of the process: CPython's defaults, then the system's `mime.types` files read on first use, as `init()`. */
+function tableDuSysteme(): TypesMime {
   if (systeme === undefined) {
     systeme = new TypesMime();
     for (const f of FICHIERS_CONNUS) if (estFichier(f)) systeme.lire(readFileSync(f, "utf-8"));
   }
-  return systeme.devinerType(url, strict);
+  return systeme;
+}
+
+/** `mimetypes.guess_type` : base du process, fichiers connus lus au premier appel comme `init()`. */
+export function guessTypePy(url: string, strict = true): [string | null, string | null] {
+  return tableDuSysteme().devinerType(url, strict);
+}
+
+/** Content type of a file served or uploaded, by its name: the type of its extension in the table of the process (strict), `null` when unknown. */
+export function contentTypeOf(fileName: string): string | null {
+  return tableDuSysteme().typeDeFichier(fileName, true)[0];
 }

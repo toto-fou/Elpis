@@ -2,7 +2,7 @@
 /** apps/toolhost/src/mcp/browser/login.ts — `pw_login` : connexion avec un secret attaché à la conversation, valeur jamais vue du modèle ni du bac, dans une session ouverte pour un secret ; ordre fixe : pré-contrôle des champs sans valeur, secret choisi sans valeur et contrôlé contre le TLS de la session, puis étape isolée du service (page rechargée, substitut saisi, soumission, remplacement des documents) en une requête, le relais de l'hôte remplaçant le substitut par la valeur résolue par le core sur l'origine du frame des champs. */
 import { randomBytes } from "node:crypto";
 
-import { estDict, strPy, veritePy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { buildLocatorPayload, errPw } from "@elpis/browser";
 import type { ClientNavigateur } from "@elpis/browser";
@@ -44,7 +44,7 @@ const FIX_CIBLE =
 function cible(dsl: string): Dict | null {
   const [charge] = buildLocatorPayload({ target: dsl });
   const sortie: Dict = {};
-  for (const k of CLES_CIBLE) if (veritePy(charge[k]) || charge[k] === 0) sortie[k] = charge[k];
+  for (const k of CLES_CIBLE) if ((charge[k] ?? null) !== null) sortie[k] = charge[k];
   return Object.keys(sortie).length > 0 && !(Object.keys(sortie).length === 1 && "nth" in sortie)
     ? sortie
     : null;
@@ -116,7 +116,7 @@ export function pwLogin(s: ServicesBrowser) {
       );
     const demande = a.secret.trim() || null;
     const nom = demande ?? (lien.kind === "web-login" ? lien.secret : null);
-    const charge: Dict = { session_id: sid };
+    const charge: Dict & { session_id: string } = { session_id: sid };
     for (const k of CIBLES) {
       const brut = a[k];
       if (!brut.trim()) continue;
@@ -153,7 +153,7 @@ async function connexionParRelais(
   s: ServicesBrowser,
   client: ClientNavigateur,
   lien: LiaisonSession,
-  charge: Dict,
+  charge: Dict & { session_id: string },
   champs: unknown[],
   origine: string,
   secret: SecretApplicable,
@@ -207,5 +207,5 @@ async function connexionParRelais(
       fix: "Tell the user; do not retry on this page.",
       outcome: conseil["outcome"] ?? null,
     });
-  return client.finishAct({ ...conseil, secret: secret.name }, strPy(charge["session_id"]), true, 25);
+  return client.finishAct({ ...conseil, secret: secret.name }, charge.session_id, true, 25);
 }

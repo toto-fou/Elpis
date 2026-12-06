@@ -4,12 +4,8 @@ import { config } from "@elpis/config";
 import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-import {
-  applyPruneMarks,
-  isEphemeral,
-  prepareToolResultForModel,
-  stripInternalKeys,
-} from "../context/elagage";
+import { applyPruneMarks, isEphemeral, stripInternalKeys } from "../context/elagage";
+import { prepareToolResultForModel } from "../context/tool-result-view";
 import { callId, contentText, resultId, roleOf, toolCallsOf } from "../context/history-message";
 import { isSummaryCarrier } from "../context/etat-compression";
 import { sansAlerteDisque } from "./dispatch-outils";

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/llamacpp.ts — étages partagés des deux moteurs de flux : corps de requête llama.cpp et consommation du flux SSE (lu ligne à ligne). */
-import { strPy, veritePy, estDict, parseStoredJson, warnThrottled } from "@elpis/common";
+import { estDict, parseStoredJson, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
+import { isEmptyContent, messageText, reasoningContent, roleOf } from "../../context/history-message";
 import { journal } from "../../journal";
 import { CancelledError } from "../client-http";
 import {
@@ -61,13 +62,6 @@ export function ensureUserQuery(msgs: unknown[]): unknown[] {
   return sortie;
 }
 
-function texteMessage(m: Dict): string {
-  const c = m["content"];
-  if (Array.isArray(c))
-    return c.flatMap((b) => (estDict(b) && typeof b["text"] === "string" ? [b["text"]] : [])).join("\n");
-  return c === null || c === undefined ? "" : strPy(c);
-}
-
 /** Assistants consécutifs en fin de liste fusionnés en un seul (clés du dernier, textes concaténés). */
 export function coalesceTrailingAssistants(msgs: unknown[]): unknown[] {
   let i = msgs.length;
@@ -76,7 +70,7 @@ export function coalesceTrailingAssistants(msgs: unknown[]): unknown[] {
   const queue = msgs.slice(i) as Dict[];
   const fusion: Dict = { ...(queue[queue.length - 1] as Dict) };
   fusion["content"] = queue
-    .map((m) => texteMessage(m).trim())
+    .map((m) => messageText(m, "\n").trim())
     .filter((t) => t)
     .join("\n\n");
   log.warn(
@@ -88,7 +82,7 @@ export function coalesceTrailingAssistants(msgs: unknown[]): unknown[] {
 
 export interface OptionsPayload {
   targetModel: string;
-  userId: unknown;
+  userId: string | number;
   samplingParams: Dict;
   llamaNative: boolean;
   localLlamacpp: boolean;
@@ -116,7 +110,7 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
   const payload: Dict = {
     model: o.targetModel,
     messages: msgs,
-    user: strPy(o.userId),
+    user: String(o.userId),
     stream: true,
     stream_options: { include_usage: true },
     ...o.samplingParams,
@@ -170,11 +164,11 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
   }
   if (o.llamaNative && msgs.length > 0) {
     const dernier = msgs[msgs.length - 1];
-    if (estDict(dernier) && dernier["role"] === "assistant" && veritePy(dernier["reasoning_content"])) {
-      const c = dernier["content"];
-      const texte = veritePy(c) ? c : "";
-      if (typeof texte !== "string") throw new Error("'list' object has no attribute 'strip'");
-      if (!texte.trim()) {
+    if (roleOf(dernier) === "assistant" && reasoningContent(dernier) !== null) {
+      const c = estDict(dernier) ? dernier["content"] : undefined;
+      if (!isEmptyContent(c) && typeof c !== "string")
+        throw new Error("the last assistant message holds no text to continue");
+      if (typeof c !== "string" || !c.trim()) {
         payload["continue_final_message"] = true;
         payload["add_generation_prompt"] = false;
       }

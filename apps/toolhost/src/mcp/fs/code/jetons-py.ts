@@ -425,7 +425,7 @@ export class Decoupeur {
   }
 }
 
-/** `tokenize.generate_tokens` : jetons du source, ou `ErreurSource`. */
-export function decouperPy(texte: string): Jeton[] {
+/** Tokens of a Python source as Python 3.13's `tokenize` yields them; `ErreurSource` where its tokenizer fails. */
+export function pythonTokens(texte: string): Jeton[] {
   return new Decoupeur(texte).decouper();
 }

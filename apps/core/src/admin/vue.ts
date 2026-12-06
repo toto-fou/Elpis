@@ -6,7 +6,7 @@ import { bestEffort, estDict, fixedText, hostname, port, urlsplit } from "@elpis
 import type { Dict } from "@elpis/common";
 import {
   config,
-  configView,
+  configFile,
   httpsEnabled,
   reloadCompressionConfigFromDisk,
   reloadDesktopConfigFromDisk,
@@ -444,8 +444,8 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
       };
     },
     async securite() {
-      const vue = configView();
-      const policy = passwordPolicy(vue);
+      const file = configFile();
+      const policy = passwordPolicy(file);
       const vide = !(
         policy.minLength > 0 ||
         policy.requireUppercase ||
@@ -462,13 +462,11 @@ export function faitsParDefaut(dep: DependancesFaits): Faits {
       } catch (e) {
         dep.journal.info(`[overview] table users illisible : ${e instanceof Error ? e.message : String(e)}`);
       }
-      const infos = vue["app_info"];
-      const nom = estDict(infos) && typeof infos["name"] === "string" ? infos["name"].trim() : "";
       return {
         https: httpsEnabled(),
         policy_empty: vide,
         admin_must_change: aChanger,
-        instance_named: nom !== "",
+        instance_named: file.app_info.name.trim() !== "",
       };
     },
     enAttente: dep.enAttente,

@@ -430,7 +430,7 @@ describe("comptage exact sur le faux llama-server", () => {
   });
 });
 
-describe("routeur llama.cpp : le modèle chargé est nommé, jamais chargé pour un comptage", () => {
+describe("llama.cpp router: tokenization names the loaded model and never loads one", () => {
   const charge = (id: string, etat = "loaded"): void => {
     s.json("GET /v1/models", { data: [{ id, status: { value: etat } }] });
   };
@@ -442,14 +442,14 @@ describe("routeur llama.cpp : le modèle chargé est nommé, jamais chargé pour
     charge("q/m");
   });
 
-  it("sonde : modèle chargé dans le corps et autoload=false, résultat ok", async () => {
+  it("probe: loaded model in the body, autoload=false, ok", async () => {
     expect(await m.tokens.sonderTokenisation(m.moteurs.currentEngine())).toEqual({ statut: 200, ok: true });
     const [r] = s.sur("/tokenize");
     expect(r?.chemin).toBe("/tokenize?autoload=false");
     expect(r?.json()).toEqual({ content: "Elpis", add_special: false, model: "q/m" });
   });
 
-  it("aucun modèle chargé : ni requête, sonde non testable, comptage null", async () => {
+  it("no model loaded: no request, probe not testable, count null", async () => {
     charge("q/m", "unloaded");
     expect(await m.tokens.sonderTokenisation(m.moteurs.currentEngine())).toBeNull();
     expect(await m.tokens.countTokensExact("bonjour")).toBeNull();
@@ -458,7 +458,7 @@ describe("routeur llama.cpp : le modèle chargé est nommé, jamais chargé pour
     expect(s.sur("/apply-template")).toHaveLength(0);
   });
 
-  it("comptage sans modèle : le modèle chargé, autoload=false ; avec modèle : corps inchangé", async () => {
+  it("count without a model names the loaded one with autoload=false; with a model the body is unchanged", async () => {
     expect(await m.tokens.countTokensExact("bonjour")).toBe(7);
     expect(s.sur("/tokenize")[0]?.chemin).toBe("/tokenize?autoload=false");
     expect(s.sur("/tokenize")[0]?.json()).toEqual({ content: "bonjour", add_special: false, model: "q/m" });
@@ -467,7 +467,7 @@ describe("routeur llama.cpp : le modèle chargé est nommé, jamais chargé pour
     expect(s.sur("/tokenize")[1]?.json()).toEqual({ content: "salut", add_special: false, model: "autre" });
   });
 
-  it("prompt rendu sans modèle : /apply-template puis /tokenize nomment le modèle chargé", async () => {
+  it("rendered prompt without a model: /apply-template then /tokenize name the loaded model", async () => {
     s.route("POST /apply-template", rendre);
     expect(await m.tokens.countRenderedPromptTokensExact([{ role: "user", content: "a" }])).toBe(
       "<user>a".length,
@@ -477,7 +477,7 @@ describe("routeur llama.cpp : le modèle chargé est nommé, jamais chargé pour
     expect(s.sur("/tokenize")[0]?.json()).toMatchObject({ model: "q/m", add_special: true });
   });
 
-  it("mono-modèle : corps et chemin inchangés", async () => {
+  it("single-model server: body and path unchanged", async () => {
     s.json("GET /props", { build_info: "b10545-abc", role: "model" });
     expect(await m.tokens.sonderTokenisation(m.moteurs.currentEngine())).toEqual({ statut: 200, ok: true });
     expect(await m.tokens.countTokensExact("bonjour")).toBe(7);

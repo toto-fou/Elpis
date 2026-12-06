@@ -228,10 +228,7 @@ describe("codes d'erreur stables (harnais B-07)", () => {
       ['repo must be a RELATIVE path, not absolute. Got: "/x".', "repo_not_relative"],
       ["repo path may not contain '..' (path traversal). Got: \"a/..\".", "repo_traversal"],
       ["target required (ref to pick)", "target_required"],
-      [
-        "lone surrogate '\\ud800' at position 3, not encodable as UTF-8",
-        "invalid_text",
-      ],
+      ["lone surrogate '\\ud800' at position 3, not encodable as UTF-8", "invalid_text"],
       ["clone_url_blocked: Dépôt refusé (anti-SSRF) : credentials_in_url", "clone_url_blocked"],
       ["protected_branch", "protected_branch"],
       ["", "git_error"],

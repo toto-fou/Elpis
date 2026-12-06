@@ -314,7 +314,7 @@ export function autoritesGit(): string[] {
   return ca;
 }
 
-/** Nom httpx d'une panne de l'amont. */
+/** Error name of an upstream failure. */
 function nomPanneAmont(e: unknown): string {
   const x = e as { code?: unknown; syscall?: unknown } | null;
   const code = typeof x?.code === "string" ? x.code : "";

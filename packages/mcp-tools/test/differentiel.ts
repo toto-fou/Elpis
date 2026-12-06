@@ -269,42 +269,6 @@ export async function demarrerTs(o: {
   };
 }
 
-/** Key order of a JSON-RPC message as compared (the SDK's). */
-const JSONRPC_KEYS = ["jsonrpc", "id", "method", "params", "result", "error"];
-
-/** Offset a page cursor carries, read apart from the service (the cursor is opaque: its bytes may change). */
-function cursorOffset(cursor: string): string {
-  try {
-    const d: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
-    return `offset ${JSON.stringify(d !== null && typeof d === "object" ? (d as Dict)["o"] : d)}`;
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    return cursor;
-  }
-}
-
-/** A response as compared: JSON-RPC messages in one key order, page cursors as their offset, `Parse error` without the parser's detail. */
-function comparable(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(comparable);
-  if (v === null || typeof v !== "object") return v;
-  const o = v as Dict;
-  const keys =
-    "jsonrpc" in o
-      ? [...JSONRPC_KEYS.filter((k) => k in o), ...Object.keys(o).filter((k) => !JSONRPC_KEYS.includes(k))]
-      : Object.keys(o);
-  const out: Dict = {};
-  for (const k of keys) {
-    const x = o[k];
-    out[k] =
-      k === "nextCursor" && typeof x === "string"
-        ? cursorOffset(x)
-        : k === "message" && typeof x === "string" && x.startsWith("Parse error: ")
-          ? "Parse error"
-          : comparable(x);
-  }
-  return out;
-}
-
 /** Écarts entre deux suites de réponses normalisées (indice, étape, attendu, obtenu). */
 export function ecarts(
   etapes: readonly Etape[],
@@ -313,8 +277,8 @@ export function ecarts(
 ): string[] {
   const sortie: string[] = [];
   for (let i = 0; i < Math.max(recorded.length, obtained.length); i++) {
-    const a = JSON.stringify(comparable(recorded[i]));
-    const b = JSON.stringify(comparable(obtained[i]));
+    const a = JSON.stringify(recorded[i]);
+    const b = JSON.stringify(obtained[i]);
     if (a !== b)
       sortie.push(`#${i} ${JSON.stringify(etapes[i]).slice(0, 120)}\n  recorded : ${a}\n  obtained : ${b}`);
   }

@@ -67,7 +67,7 @@ const RETIRES_DE_LA_REPONSE = new Set([
 ]);
 const TRANSMIS = ["accept", "accept-language", "content-type", "range", "if-none-match", "if-modified-since"];
 export const CORPS_MAX = 10 * 1024 * 1024;
-// Caractères laissés tels quels par `quote` d'httpx 0.28 (non réservés + PATH_SAFE / QUERY_SAFE, `%` compris).
+// Characters left as is when quoting a path or query (unreserved plus path/query-safe, `%` included).
 const A_CODER_CHEMIN = /[^\x21\x24-\x3b\x3d\x40-\x5f\x61-\x7a\x7c\x7e]/gu;
 const A_CODER_REQUETE = /[^\x21\x24-\x3b\x3d\x3f-\x7e]/gu;
 
@@ -90,7 +90,7 @@ function encoder(texte: string, motif: RegExp): string {
   );
 }
 
-/** `normalize_path` d'httpx : segments `.` et `..` retirés. */
+/** Path segments `.` and `..` removed. */
 function sansPoints(chemin: string): string {
   const parties = chemin.split("/");
   if (!parties.includes(".") && !parties.includes("..")) return chemin;
@@ -103,7 +103,7 @@ function sansPoints(chemin: string): string {
   return sortie.join("/");
 }
 
-/** Cible envoyée à l'amont pour `http://ip:port/{chemin}?{requête}` construite comme httpx (`?` et `#` du chemin décodé compris) ; caractère de contrôle : InvalidURL (500). */
+/** Target sent upstream for `http://ip:port/{path}?{query}` (`?` and `#` of the decoded path included); control character: invalid URL (500). */
 export function cibleAmont(chemin: string, requete: string): string {
   const url = `/${chemin}${requete ? `?${requete}` : ""}`;
   const controle = /(?=\p{ASCII})\p{Cc}/u.exec(url);
@@ -186,7 +186,7 @@ function page(
     );
 }
 
-/** En-têtes de l'amont relayés (doublons joints comme `Headers.items()` d'httpx), Location ramenée sous le préfixe, origine opaque imposée. */
+/** Upstream headers relayed (duplicates joined), Location brought under the prefix, opaque origin imposed. */
 function entetesRelayes(
   amont: Dispatcher.ResponseData["headers"],
   base: string,
@@ -219,7 +219,7 @@ async function* relayer(corps: Readable, port: number, journal: Journal): AsyncG
   }
 }
 
-/** Requête relayée au serveur du conteneur ; en-tête non ASCII refusé comme httpx (500), amont injoignable : IP oubliée (le conteneur a pu changer d'adresse) et page 502 ; statut que Fastify refuse (hors 100–599) : flux et client fermés, 500. */
+/** Request relayed to the container's server; non-ASCII header refused (500), upstream unreachable: IP forgotten (the container may have changed address) and 502 page; status Fastify refuses (outside 100-599): stream and client closed, 500. */
 async function mandater(
   ctx: ContexteMandataire,
   requete: FastifyRequest,

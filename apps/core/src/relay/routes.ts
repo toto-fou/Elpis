@@ -151,7 +151,7 @@ function jeter(corps: Dispatcher.ResponseData["body"]): void {
   corps.on("error", () => undefined).destroy();
 }
 
-/** En-têtes de l'amont sans ceux de saut à saut (doublons joints comme httpx) ; `no-store` et `X-Accel-Buffering: no` s'y ajoutent comme dans bridge.py, après une valeur amont. */
+/** Upstream headers without the hop-by-hop ones (duplicates joined); `no-store` and `X-Accel-Buffering: no` added after an upstream value. */
 function entetesSortants(amont: Dispatcher.ResponseData["headers"]): Record<string, string | string[]> {
   const sortants: Record<string, string | string[]> = {};
   for (const [nom, valeur] of Object.entries(amont)) {

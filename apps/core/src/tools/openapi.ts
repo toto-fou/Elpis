@@ -154,7 +154,7 @@ function remonterDefs(schema: Dict, outil: string, genre: string, composants: Di
   return estDict(rewritten) ? rewritten : {};
 }
 
-/** Résultat non-objet enveloppé par FastMCP (`x-fastmcp-wrap-result`) : `[schéma interne, true]`. */
+/** Non-object result wrapped by the tool server (`x-fastmcp-wrap-result`): `[inner schema, true]`. */
 function deballerSortie(schema: unknown): [Dict | null, boolean] {
   if (!estDict(schema)) return [null, false];
   if (schema["x-fastmcp-wrap-result"] === true) {

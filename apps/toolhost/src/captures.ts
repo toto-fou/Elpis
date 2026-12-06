@@ -19,7 +19,7 @@ const MOTIFS = [
 ] as const;
 const SANS_CACHE = { "cache-control": "no-store, no-cache, must-revalidate", pragma: "no-cache" } as const;
 const ESSAIS = 4;
-// Codes d'une connexion impossible (`httpx.ConnectError` : « All connection attempts failed »).
+// Codes of an impossible connection (« All connection attempts failed »).
 const CONNEXION = /^(E(?!RR_)[A-Z_]+|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET)$/u;
 
 interface ContexteCaptures {

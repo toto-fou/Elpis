@@ -5,26 +5,26 @@ import { Utf8EncodeError } from "./utf8-strict";
 
 const code = (e: unknown): string => String((e as { code?: unknown } | null)?.code ?? "");
 
-const RAISONS_OS: Readonly<Record<string, [number, string]>> = {
-  EACCES: [13, "Permission denied"],
-  EISDIR: [21, "Is a directory"],
-  ELOOP: [40, "Too many levels of symbolic links"],
-  EIO: [5, "Input/output error"],
-  ENAMETOOLONG: [36, "File name too long"],
-  EPERM: [1, "Operation not permitted"],
-  ENOENT: [2, "No such file or directory"],
-  ENOTDIR: [20, "Not a directory"],
-  EEXIST: [17, "File exists"],
-  ENOTEMPTY: [39, "Directory not empty"],
-  EBUSY: [16, "Device or resource busy"],
-  ENOSPC: [28, "No space left on device"],
-  EROFS: [30, "Read-only file system"],
+const RAISONS_OS: Readonly<Record<string, string>> = {
+  EACCES: "Permission denied",
+  EISDIR: "Is a directory",
+  ELOOP: "Too many levels of symbolic links",
+  EIO: "Input/output error",
+  ENAMETOOLONG: "File name too long",
+  EPERM: "Operation not permitted",
+  ENOENT: "No such file or directory",
+  ENOTDIR: "Not a directory",
+  EEXIST: "File exists",
+  ENOTEMPTY: "Directory not empty",
+  EBUSY: "Device or resource busy",
+  ENOSPC: "No space left on device",
+  EROFS: "Read-only file system",
 };
 
 /** Error text for a file: « Permission denied: '/path' ». */
 export function messageErreurOs(e: unknown, chemin: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
-  const texte = RAISONS_OS[code]?.[1] ?? code;
+  const texte = RAISONS_OS[code] ?? code;
   return `${texte}: '${chemin}'`;
 }
 

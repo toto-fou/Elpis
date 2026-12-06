@@ -32,9 +32,9 @@ export const MSG_OVERHEAD_TOKENS = 8;
 
 /** Poids d'un caractère « large » (CJK, kana, hangul, écritures indiennes, thaï, birman, pleine chasse, emoji). */
 const WIDE_CHAR_WEIGHT = CHARS_PER_TOKEN;
-/** Same table as the reference tokeniser: U+0900–U+109F, U+1100–U+11FF, U+2E80–U+10FFFF (code points). */
+/** Code points weighted as wide: U+0900–U+109F (Indic, Thai, Burmese), U+1100–U+11FF (Hangul Jamo), U+2E80–U+10FFFF (CJK, kana, fullwidth, emoji, astral). */
 const WIDE_CHARS_RE = /[ऀ-႟ᄀ-ᇿ⺀-\u{10ffff}]/gu;
-/** `str.isascii()` : tous les points de code sous U+0080. */
+/** True when every code point is below U+0080. */
 function estAscii(s: string): boolean {
   for (let i = 0; i < s.length; i++) if (s.charCodeAt(i) > 0x7f) return false;
   return true;
@@ -137,7 +137,7 @@ function imageTokenCost(): number {
   return config.CTX_IMAGE_TOKEN_COST;
 }
 
-/** Frozen at load time (per-message counting). */
+/** `CTX_IMAGE_TOKEN_COST` read once at import, and added to the exact per-message counts stored in the memo (a changed setting applies after a restart there; the estimators read `imageTokenCost()` at each use). */
 export const IMAGE_TOKEN_COST = imageTokenCost();
 
 /** Un message estimé au ratio MESURÉ (surcoût fixe et forfait image inclus), sans I/O. */

@@ -297,7 +297,7 @@ short, a change must never:
   the turn's AbortSignal;
 - read a console-editable setting into a constant frozen at
   import (`config` key reloaded by `packages/config/src/vivant.ts`,
-  `liveConfigValue()`, `maxRecentChats()`…): lint rule
+  `configFile()`, `maxRecentChats()`…): lint rule
   `elpis/reglages-vifs`;
 - reorganize the chat flow (`apps/core/src/chat/routes.ts` and
   `apps/core/src/turn/`) without rereading `apps/core/src/turn/README.md`: its

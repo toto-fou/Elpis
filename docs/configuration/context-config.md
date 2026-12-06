@@ -38,12 +38,12 @@ Relative paths are resolved from `PROJECT_ROOT`.
 | Class | Mechanism | Examples |
 |---|---|---|
 | **Frozen at boot** | Constant computed by `packages/config/src/reglages.ts` | Subagent budgets, LLM timeouts, skill limits |
-| **Re-read on every call** | Helper that reads the file (`packages/config/src/vivant.ts`) | `featureEnabled()`, `httpsEnabled()`, `httpsPorts()`, `sessionCookieAttrs()`, `maxRecentChats()`, `liveConfigValue()` |
+| **Re-read on every call** | Helper that reads the file (`packages/config/src/vivant.ts`) | `featureEnabled()`, `httpsEnabled()`, `httpsPorts()`, `sessionCookieAttrs()`, `maxRecentChats()`, `configFile()` |
 | **Hot reload with mtime cache** | `reload*ConfigFromDisk()` | `COMPRESSION_*`/`PRUNE_*`, `VISION_*`/`DESKTOP_*`, `MEMORY_*` |
 
 > ⚠️ **Several processes.** main and admin are two processes: a constant
 > frozen at boot changes only in the process that restarted. For any setting
-> editable from the admin and read at runtime, use `liveConfigValue()` (source
+> editable from the admin and read at runtime, use `configFile()` (typed view, source
 > of truth = the file) or a `reload*ConfigFromDisk()`.
 
 [↑ Contents](../configuration.md)

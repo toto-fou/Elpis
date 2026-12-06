@@ -239,7 +239,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@fastify/send 4.2.0 — MIT
+@fastify/send 4.2.1 — MIT
 ==============================================================================
 
 MIT License

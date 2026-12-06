@@ -133,7 +133,7 @@ export function creerVueFlux(c: CoeurChat) {
     const d = t.data;
     const pct = typeof d["progress_pct"] === "number" ? Math.max(0, Math.min(100, d["progress_pct"])) : null;
     const avant = e.queueStatus.value;
-    const genre = chaine(d["kind"]) || "waiting";
+    const genre = chaine(d["kind"]) || "loading";
     const etat = {
       kind: genre,
       model: chaine(d["model"]),

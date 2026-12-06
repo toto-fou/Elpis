@@ -133,7 +133,6 @@ const CLES_VIVES = new Set([
 const LECTEURS_CONFIG = [
   "configFile",
   "configRag",
-  "configuredSchedulingMode",
   "configView",
   "corsOrigins",
   "featureEnabled",

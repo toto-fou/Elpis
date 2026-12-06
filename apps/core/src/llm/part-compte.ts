@@ -13,8 +13,6 @@ interface Part {
 interface OptionsPart {
   /** Passe après les appels interactifs du compte (agent en fond, routine). */
   readonly basse?: boolean;
-  /** Compté sans attendre : l'appelant garde un créneau du moteur, attendre pourrait tout bloquer. */
-  readonly sansAttente?: boolean;
 }
 
 const parts = new Map<string, Part>();
@@ -77,7 +75,7 @@ export async function avecPartDuCompte<T>(
     part = { actifs: 0, haute: [], basse: [] };
     parts.set(compte, part);
   }
-  if (options.sansAttente || (!enAttente(part) && aDeLaPlace(part))) part.actifs++;
+  if (!enAttente(part) && aDeLaPlace(part)) part.actifs++;
   else await attendrePlace(compte, part, options.basse ? part.basse : part.haute, signal);
   try {
     return await partTenue.run(compte, fn);

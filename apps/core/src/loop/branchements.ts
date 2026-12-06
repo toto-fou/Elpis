@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/branchements.ts — ports de la boucle posés au démarrage : file LLM unique (tours, sous-agents, images), prompt d'image, prompts de capacité, captures et trames, todos du chat. */
+/** apps/core/src/loop/branchements.ts — loop ports set at start-up: image prompt, capability prompts, captures and frames, chat todos. */
 import { compteSuspendu, getUser } from "@elpis/auth";
 import type { Executeur } from "@elpis/db";
 import {
@@ -12,9 +12,7 @@ import {
 import { desktopFramePath, extractDesktopFrame, registerDesktopFrameOwner } from "../bureau";
 import { getChatTodos } from "../chat/stockage";
 import { installerPromptsCapacites } from "../context/ports";
-import { installerAppelEnrichissement, installerFileImages } from "../images/ports";
-import { avecLLM, ordonnanceur } from "../llm/scheduler/process";
-import { currentEngine } from "../llm/moteurs";
+import { installerAppelEnrichissement } from "../images/ports";
 import {
   clearLastScreenshotFor,
   getLastScreenshotB64,
@@ -23,14 +21,8 @@ import {
 } from "../llm/vision";
 import { buildCapabilityBlock, capabilityWantsRuntimeContext } from "../prompts/systeme";
 import { appelPromptImage } from "./appels-uniques";
-import { installerCompteSuspendu, installerFileLlm, installerTodos, installerVisionBureau } from "./ports";
-import type { PortFileLlm, PortTodos, PortVisionBureau } from "./ports";
-
-/** `withLLM` de la boucle = `llm_scheduling_guard` du moteur courant : disjoncteur, réglages relus, puis la file unique du process. */
-export const fileDuProcess: PortFileLlm = {
-  withLLM: (model, priority, signal, fn, options = {}) =>
-    avecLLM(currentEngine(), model, priority, signal, fn, options),
-};
+import { installerCompteSuspendu, installerTodos, installerVisionBureau } from "./ports";
+import type { PortTodos, PortVisionBureau } from "./ports";
 
 export const visionDuProcess: PortVisionBureau = {
   extractDesktopFrame: (toolName, toolArgs, resultStr) => extractDesktopFrame(toolName, toolArgs, resultStr),
@@ -66,10 +58,8 @@ export function todosDuProcess(base: Executeur): PortTodos {
   };
 }
 
-/** Une seule file dans le process : tours et sous-agents (serveurs LLM) comme créneaux d'images (`image:<url>`). */
+/** The loop's ports: image prompt, capability prompts, desktop vision, todos, suspended accounts. */
 export function brancherBoucle(base: Executeur): void {
-  installerFileLlm(fileDuProcess);
-  installerFileImages(ordonnanceur);
   installerAppelEnrichissement((messages, o) => appelPromptImage(o.model, o.chatId, o.signal)(messages));
   installerPromptsCapacites({ capabilityWantsRuntimeContext, buildCapabilityBlock });
   installerVisionBureau(visionDuProcess);

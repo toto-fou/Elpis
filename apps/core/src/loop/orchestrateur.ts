@@ -11,7 +11,6 @@ import type { CompactionThreshold } from "../context/porte-compaction";
 import { LLAMA_MAX_TOOL_ITERATIONS } from "../llm/constantes";
 import { resolveContextWindow } from "../llm/fenetre-contexte";
 import { currentEngine } from "../llm/moteurs";
-import type { Slot } from "../llm/scheduler";
 import { reflexionDuTourRendue } from "../llm/parametres";
 import { verifyLlmAvailability } from "../llm/sante";
 import { journal } from "../journal";
@@ -170,8 +169,6 @@ export interface OptionsRun {
   userSuffixRoom?: number | null;
   /** Chaque `<harness_status>` envoyé au modèle ; `finDeBudget` : ligne « Wrap up » ou « LAST » (bilan d'un sous-agent). */
   surPointEtape?: ((p: { texte: string; finDeBudget: boolean }) => void) | null;
-  /** Slot du tour (`withLLM(…, { outils: true })`) ; absent, les appels partent sans file. */
-  slot?: Slot | null;
   /** Clé d'affinité de slot llama.cpp, distincte du chatId (défaut : le chatId) : un sous-agent garde le même slot d'un lancement à l'autre. */
   slotKey?: string | null;
   /** Slots que les appels du run ne prennent pas si un autre est libre (parent en attente, frères en cours) ; absent, aucune exclusion. */
@@ -393,7 +390,6 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     reflexionRendue,
     isCancelled: o.isCancelled ?? null,
     signal,
-    slot: o.slot ?? null,
     compressionEnabled: o.compressionEnabled ?? null,
     ephemeral: o.ephemeral ?? false,
     compactionMaxRounds: o.compactionMaxRounds ?? null,

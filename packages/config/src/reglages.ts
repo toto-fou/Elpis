@@ -67,7 +67,6 @@ export const HOT_RELOAD_PREFIXES: readonly string[] = Object.freeze([
 ]);
 
 export const HOT_RELOAD_PATHS: ReadonlySet<string> = new Set([
-  "llm.scheduling_mode",
   "app.max_recent_chats",
   "maintenance.daily_digest_enabled",
   "browser.url_allowlist",
@@ -609,8 +608,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const LLAMA_REASONING_CONTROL = envFlag(env, "LLAMA_REASONING_CONTROL") ?? llama.reasoning_control;
   const LLAMA_REASONING_SOFT_BUDGET_TOKENS =
     envInt(env, "LLAMA_REASONING_SOFT_BUDGET_TOKENS") ?? llama.reasoning_soft_budget_tokens;
-  const LLAMA_MAX_CONCURRENCY = envInt(env, "LLAMA_MAX_CONCURRENCY") ?? llama.max_concurrency;
-  const LLAMA_MAX_MODELS = envInt(env, "LLAMA_MAX_MODELS") ?? llama.max_models;
   const LLAMA_MAX_TOOL_ITERATIONS = envInt(env, "LLAMA_MAX_TOOL_ITERATIONS") ?? llama.max_tool_iterations;
   const LLAMA_TOOL_TIMEOUT_S = envInt(env, "LLAMA_TOOL_TIMEOUT_S") ?? llama.tool_timeout_s;
   const LLAMA_TOOL_LOOP_MAX_S = Math.max(0, envInt(env, "LLAMA_TOOL_LOOP_MAX_S") ?? llama.tool_loop_max_s);
@@ -792,13 +789,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const MAX_UPLOAD_BYTES = Math.max(1, MAX_UPLOAD_MB) * 1024 * 1024;
   const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
 
-  let LLM_SCHEDULING_MODE = (
-    envText(env, "APP_LLM_SCHEDULING") ??
-    llm.scheduling_mode ??
-    "auto"
-  ).toLowerCase();
-  if (!["auto", "classic", "optimized"].includes(LLM_SCHEDULING_MODE)) LLM_SCHEDULING_MODE = "auto";
-
   const compressionHot = compressionHotSettings(env, file);
   const PRUNE_EVERY_ITERS = clamp(0, 1000, envInt(env, "APP_PRUNE_EVERY_ITERS") ?? llm.prune.every_iters);
   const COMPACTIONS_PER_RUN_MAX = clamp(
@@ -922,8 +912,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     LLAMA_RESUMABLE_STREAM,
     LLAMA_REASONING_CONTROL,
     LLAMA_REASONING_SOFT_BUDGET_TOKENS,
-    LLAMA_MAX_CONCURRENCY,
-    LLAMA_MAX_MODELS,
     LLAMA_MAX_TOOL_ITERATIONS,
     LLAMA_TOOL_TIMEOUT_S,
     LLAMA_TOOL_LOOP_MAX_S,
@@ -991,7 +979,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     MAX_UPLOAD_BYTES,
     MAX_AVATAR_BYTES,
     SANDBOX_IMPORT_MAX_PCT_DEFAULT,
-    LLM_SCHEDULING_MODE,
     ...compressionHot,
     COMPACTIONS_PER_RUN_MAX,
     PRUNE_EVERY_ITERS,

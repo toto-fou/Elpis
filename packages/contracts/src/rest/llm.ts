@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/llm.ts — connecteurs LLM du compte, catalogue et cycle de vie des modèles, santé et file d'attente (`/api/llm/*`) ; les flux SSE et les routes à joker sont hors registre. */
+/** packages/contracts/src/rest/llm.ts — the account's LLM connectors, model catalogue and life cycle, health (`/api/llm/*`); SSE streams and wildcard routes are outside the registry. */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
@@ -36,8 +36,6 @@ export const schemaConnecteurLlm = z.object({
   has_key: z.boolean(),
   key_error: z.enum(ERREURS_CLE_CONNECTEUR).nullable().optional(),
   context_window: entierNul,
-  max_models: entierNul,
-  max_concurrency: entierNul,
 });
 export type ConnecteurLlm = z.infer<typeof schemaConnecteurLlm>;
 
@@ -94,7 +92,7 @@ export const schemaRapportMoteur = z.object({
   parseurs_connus: z.boolean(),
   parseur_reflexion: z.string().nullable(),
   parseur_outils: z.string().nullable(),
-  concurrence: z.object({ mode: z.enum(["file", "moteur"]), max: entier.nullable() }),
+  concurrence: z.object({ max: entier.nullable() }),
   chargement: z.boolean(),
   cle_api: z.boolean(),
   adresses: z.array(z.object({ role: z.string(), chemin: z.string(), statut: entier, ok: z.boolean() })),
@@ -172,14 +170,11 @@ export const schemaCorpsChargementModele = z.object({
 export const schemaCorpsDechargementModele = z.object({
   model_id: z.string(),
   engine: z.string().optional(),
-  force: z.boolean().optional(),
 });
-/** Résultat d'un chargement ou d'un déchargement : `ok` faux porte `error`, et `busy_model` quand une génération tient le modèle. */
+/** Outcome of a load or an unload: a false `ok` carries `error`. */
 export const schemaReponseCycleModele = z.looseObject({
   ok: z.boolean(),
   error: z.string().optional(),
-  busy_model: z.string().optional(),
-  active_count: entier.optional(),
 });
 
 export const schemaCorpsInfill = z.object({
@@ -187,24 +182,12 @@ export const schemaCorpsInfill = z.object({
   input_suffix: z.string().optional(),
   model: z.string().optional(),
 });
-/** Complétion du serveur ou `{ok: false, error}` quand l'ordonnanceur refuse. */
+/** The server's completion, or `{ok: false, error}`. */
 export const schemaReponseInfill = z.looseObject({
   ok: z.literal(false).optional(),
   error: z.string().optional(),
 });
 
-/** Charge du serveur intégré : détenteurs, attentes et saturation par modèle. */
-export const schemaReponseFileLlm = z.object({
-  llm: z.object({
-    in_flight: entier,
-    waiting: entier,
-    capacity: entier,
-    saturation_ratio: z.number(),
-    models: z.array(z.object({ model: z.string(), holders: entier, max: entier, waiters: entier })),
-  }),
-  chat: z.object({ active_estimate: entier }),
-  ts: horodatage,
-});
 /** Décomposition des paramètres d'échantillonnage d'un modèle (panneau Sampling) ; vue dégradée sans accès `/props`. */
 export const schemaParametresEffectifs = z.looseObject({
   model_id: z.string().nullable(),

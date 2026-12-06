@@ -471,7 +471,7 @@ const typeEnAttente = computed(() => !!adm.rapportMoteur && adm.rapportMoteur.ty
                 Un nombre entier, 0 ou plus : sinon, aucun plafond ne s'applique.
               </p>
 
-              <div v-if="!profil.file" class="adm-row" data-concurrence-moteur>
+              <div class="adm-row" data-concurrence-moteur>
                 <div>
                   <span
                     class="adm-row__label"
@@ -481,40 +481,6 @@ const typeEnAttente = computed(() => !!adm.rapportMoteur && adm.rapportMoteur.ty
                   <span class="sr-only">Le moteur regroupe lui-même les requêtes (lots continus).</span>
                 </div>
                 <p class="text-xs text-slate-600">{{ profil.concurrence }}</p>
-              </div>
-              <div v-if="typeMoteur === 'llamacpp'" class="adm-row">
-                <div>
-                  <span
-                    class="adm-row__label"
-                    title="Propre à llama.cpp : modèles chargés en parallèle, conversations par modèle."
-                    >Capacité</span
-                  >
-                  <span class="sr-only"
-                    >Propre à llama.cpp : modèles chargés en parallèle, conversations par modèle.</span
-                  >
-                </div>
-                <div class="flex items-center gap-2 flex-wrap">
-                  <input
-                    v-model.number="adm.configForm.llama.max_models"
-                    data-field="config:llama.max_models"
-                    type="number"
-                    min="1"
-                    max="32"
-                    aria-label="Modèles simultanés"
-                    class="set-input adm-num--sm"
-                  />
-                  <span class="adm-unit">modèles,</span>
-                  <input
-                    v-model.number="adm.configForm.llama.max_concurrency"
-                    data-field="config:llama.max_concurrency"
-                    type="number"
-                    min="1"
-                    max="64"
-                    aria-label="Conversations par modèle"
-                    class="set-input adm-num--sm"
-                  />
-                  <span class="adm-unit">conversations / modèle</span>
-                </div>
               </div>
             </details>
           </div>
@@ -666,28 +632,6 @@ const typeEnAttente = computed(() => !!adm.rapportMoteur && adm.rapportMoteur.ty
                         min="0"
                         placeholder="auto"
                         title="Tokens par requête — vide : lu sur le serveur"
-                        class="set-input"
-                      />
-                    </label>
-                    <label class="adm-field">
-                      <span class="adm-field__label">Modèles</span>
-                      <input
-                        v-model.number="adm.admLlmForm.max_models"
-                        type="number"
-                        min="0"
-                        placeholder="1"
-                        title="Modèles simultanés en mémoire sur ce serveur"
-                        class="set-input"
-                      />
-                    </label>
-                    <label class="adm-field">
-                      <span class="adm-field__label">Requêtes</span>
-                      <input
-                        v-model.number="adm.admLlmForm.max_concurrency"
-                        type="number"
-                        min="0"
-                        placeholder="auto"
-                        title="Requêtes simultanées par modèle — vide : slots du serveur"
                         class="set-input"
                       />
                     </label>

@@ -65,7 +65,7 @@ import {
 
 const log = journal("elpis.compressor");
 
-/** `llama_chat` injecté par l'appelant (slot du tour ou `withLLM`) : `[texte, méta]`. */
+/** `llama_chat` injected by the caller: `[text, meta]`. */
 export type LlamaChatFn = (
   messages: Dict[],
   options: {

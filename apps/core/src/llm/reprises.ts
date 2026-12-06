@@ -110,8 +110,8 @@ export const KIND_INVALID_REQUEST = "invalid_request";
 export const KIND_FORBIDDEN = "forbidden";
 export const KIND_RATE_LIMITED = "rate_limited";
 const KIND_LOADING = "loading";
-export const KIND_UNREACHABLE = "unreachable";
-export const KIND_TIMEOUT = "timeout";
+const KIND_UNREACHABLE = "unreachable";
+const KIND_TIMEOUT = "timeout";
 export const KIND_UNKNOWN = "unknown";
 
 /** Corps de la réponse d'erreur (`""` s'il n'est pas lisible, p. ex. flux jamais lu). */

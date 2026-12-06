@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/branchement.ts — ports du moteur posés au démarrage : connecteurs et accès en base, disjoncteur de l'ordonnanceur, réduction des captures de la vision, diffusion sur le bus d'événements. */
+/** apps/core/src/llm/branchement.ts — engine ports set at start-up: connectors and access in the database, downscale of vision captures, broadcast on the event bus. */
 import type { Executeur } from "@elpis/db";
 
 import { publierVersMain } from "../events/canal";
@@ -9,20 +9,12 @@ import { traitementImages } from "../images/ports";
 import { portAccesMoteurs } from "./acces-moteurs";
 import { installerRelaisModeles } from "./cache-modeles";
 import { portConnecteurs } from "./connecteurs";
-import { portDisjoncteur } from "./scheduler/process";
-import {
-  installerAccesMoteurs,
-  installerConnecteurs,
-  installerDiffusion,
-  installerDisjoncteur,
-  installerImages,
-} from "./ports";
+import { installerAccesMoteurs, installerConnecteurs, installerDiffusion, installerImages } from "./ports";
 
-/** Connecteurs chiffrés et politiques d'accès lus dans `base`, pannes de transport comptées par l'ordonnanceur du process, captures de la vision réduites par @elpis/images. */
+/** Encrypted connectors and access policies read in `base`, vision captures downscaled by @elpis/images. */
 export function brancherLlm(base: Executeur): void {
   installerConnecteurs(portConnecteurs(base));
   installerAccesMoteurs(portAccesMoteurs(base));
-  installerDisjoncteur(portDisjoncteur());
   installerImages(traitementImages);
 }
 

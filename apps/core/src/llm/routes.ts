@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/routes.ts — `/api/llm` : connecteurs du compte, modèles et propriétés, santé, chargement, infill sous l'ordonnanceur, file (shared_infra/llm/routes*.py). */
+/** apps/core/src/llm/routes.ts — `/api/llm`: the account's connectors, models and properties, health, loading, infill (shared_infra/llm/routes*.py). */
 
-import { ligneUtilisateur, metaSession, readUserSettings, revaliderFlux } from "@elpis/auth";
-import type { DependancesAuth } from "@elpis/auth";
+import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
 import {
   schemaCorpsChargementModele,
   schemaCorpsCreationConnecteurLlm,
@@ -20,7 +19,6 @@ import { compactionActive, resolveThreshold, resumeFenetre } from "../context/po
 import type { ResumeFenetre } from "../context/porte-compaction";
 import { ABANDON, DELAI, FileAttente } from "../events/file";
 import type { Journal } from "../journal";
-import { guardRevalidation } from "../relay/revalidation-guard";
 import {
   BUILTIN_KEY,
   canManageModels,
@@ -64,11 +62,8 @@ import { invalidateStatuses, modelStatuses, watchLoad } from "./providers/llama-
 import { llmInfill } from "./infill";
 import { getAdminClient, llamaBaseUrl, llamaGet } from "./llama-http";
 import { autoloadSuffix, getModelContextSize } from "./modeles";
-import { builtinEngine, resolveEngineForUser, useEngine } from "./moteurs";
+import { resolveEngineForUser, useEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
-import { LLMCircuitOpen, LLMQueueAborted } from "./scheduler";
-import type { StatsFile } from "./scheduler";
-import { avecLLM, occupation, oublierServeur, ordonnanceur, tenirModele } from "./scheduler/process";
 import { describeEffectiveParams, describeEffectiveParamsDegraded } from "./parametres";
 import { diffusion, ErreurPortAbsent } from "./ports";
 import { profilDe, vuePubliqueProfil } from "./profils";
@@ -84,7 +79,6 @@ import { brancherDiffusionLlm, brancherLlm } from "./branchement";
 
 interface DependancesLlm {
   readonly base: Base;
-  readonly auth: DependancesAuth;
   readonly journal: Journal;
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
   /** Arrêt du process : les flux se ferment proprement. */
@@ -93,13 +87,9 @@ interface DependancesLlm {
 
 const SANS_CACHE = { "cache-control": "no-cache" } as const;
 const TACHES = ["chat", "tools", "thinking", "infill", "debug"];
-/** Délais de la famille, réglables par les tests : premier catalogue, attente bornée de l'infill, cadence, keep-alive et revalidation du flux de la file. */
+/** Delay of the family, adjustable by tests: first catalogue. */
 export const reglagesLlm = {
   catalogueInitialMs: 3_000,
-  infillAttenteMaxS: 20.0,
-  intervalleMs: 4_000,
-  keepaliveMs: 30_000,
-  revalidationMs: 60_000,
 };
 
 /** The server a request names in its query (`?engine=`, empty: the built-in one). */
@@ -111,104 +101,6 @@ const CONNECTOR_PATH = { cid: intParam() };
 /** Types permis aux connecteurs personnels de ce compte, liste blanche relue sur la config (`_allowed_provider_types`) ; un administrateur n'y est pas soumis. */
 async function autorises(base: Base, uid: number): Promise<string[]> {
   return typesOuverts(await compteAdmin(base, uid));
-}
-
-// ── File : instantané du serveur intégré et diffuseur partagé (routes_queue.py) ─
-
-/** `held / capacity` in thousandths, a tie going to the even thousandth (both are whole numbers). */
-function thousandths(held: number, capacity: number): number {
-  const scaled = held * 1000;
-  const whole = Math.floor(scaled / capacity);
-  const rest = scaled - whole * capacity;
-  const up = 2 * rest > capacity || (2 * rest === capacity && whole % 2 === 1);
-  return (whole + (up ? 1 : 0)) / 1000;
-}
-
-/** `_build_snapshot` : détenteurs (vus ici ou partagés), capacité (`/props` l'emporte), attentes non annulées, saturation arrondie à 3. */
-export function instantaneFile(stats: StatsFile, maintenant: number): Dict {
-  const attentes = stats.slot_waiters.filter((w) => !w.cancelled);
-  const parModele = new Map<string, number>();
-  for (const w of attentes) parModele.set(w.model, (parModele.get(w.model) ?? 0) + 1);
-  const modeles: Dict[] = [];
-  let enCours = 0;
-  let capacite = 0;
-  for (const m of stats.active_models) {
-    const holders = Math.max(m.holders, m.shared_busy);
-    const max = m.effective_max_convs;
-    modeles.push({ model: m.model, holders, max, waiters: parModele.get(m.model) ?? 0 });
-    enCours += holders;
-    capacite += max;
-  }
-  const totalProps = stats.total_slots_from_props;
-  if (totalProps !== null && Number.isInteger(totalProps) && totalProps > capacite) capacite = totalProps;
-  return {
-    llm: {
-      in_flight: enCours,
-      waiting: attentes.length,
-      capacity: capacite,
-      saturation_ratio: capacite > 0 ? thousandths(enCours, capacite) : 0.0,
-      models: modeles,
-    },
-    chat: { active_estimate: enCours },
-    ts: maintenant,
-  };
-}
-
-/** `_QueueStatusBroadcaster` : une boucle d'instantanés par process, lancée au premier abonné, arrêtée après le dernier. */
-export class DiffuseurFile {
-  private readonly abonnes = new Set<FileAttente<Dict>>();
-  private boucle: Promise<void> | null = null;
-  private dernier: Dict | null = null;
-  private readonly instantane: () => Dict;
-  private readonly journal: Journal | undefined;
-
-  constructor(instantane: () => Dict, journal?: Journal) {
-    this.instantane = instantane;
-    this.journal = journal;
-  }
-
-  get actif(): boolean {
-    return this.boucle !== null;
-  }
-
-  /** File bornée à 4 (les plus anciens tombent) ; le dernier instantané part tout de suite, avant celui d'une boucle relancée. */
-  abonner(): FileAttente<Dict> {
-    const file = new FileAttente<Dict>(4);
-    this.abonnes.add(file);
-    if (this.dernier !== null) file.deposer(this.dernier);
-    if (this.boucle === null) this.boucle = this.tourner();
-    return file;
-  }
-
-  desabonner(file: FileAttente<Dict>): void {
-    this.abonnes.delete(file);
-  }
-
-  /** La référence est effacée dans le `finally`, sans attente : un abonné arrivé juste après relance une boucle vivante (B14). */
-  private async tourner(): Promise<void> {
-    try {
-      for (;;) {
-        let charge: Dict | null = null;
-        try {
-          charge = this.instantane();
-        } catch (e) {
-          this.journal?.warn(`[queue-status] snapshot error: ${e instanceof Error ? e.message : String(e)}`);
-        }
-        if (charge !== null) {
-          this.dernier = charge;
-          for (const f of [...this.abonnes]) {
-            if (f.deposer(charge)) continue;
-            f.retirer();
-            f.deposer(charge);
-          }
-        }
-        await new Promise((ok) => setTimeout(ok, reglagesLlm.intervalleMs).unref());
-        if (this.abonnes.size === 0) return;
-      }
-    } finally {
-      this.boucle = null;
-    }
-  }
 }
 
 // ── Serveur visé ────────────────────────────────────────────────────────────
@@ -332,7 +224,6 @@ async function supprimerConnecteur(dep: DependancesLlm, req: FastifyRequest): Pr
   const { cid } = parseParams(req, { path: CONNECTOR_PATH }).path;
   if (!(await deleteUserConnector(dep.base, uid, cid, acteurDe(req))))
     throw new HttpError(404, "Connecteur introuvable");
-  oublierServeur(connectorKey(cid));
   auditer(req, "llm.connector.delete", { connector_id: cid });
   oublierFenetres();
   return { ok: true };
@@ -733,49 +624,31 @@ async function chargerModele(dep: DependancesLlm, req: FastifyRequest): Promise<
   if (!eng.profil.capacites.chargement) return sansChargement(eng);
   if (!eng.isBuiltin) return chargerSurConnecteur(dep, eng, modelPath, nom);
   diffuserLog(`[LLM] Chargement modèle: ${modelPath} (par ${nom})`, "INFO");
-  const tenu = await tenirModele(eng, modelPath);
-  let resultat: Dict;
-  let message: string;
-  let niveau: string;
-  try {
-    const libre = await waitForSlotsIdle(300.0, 2.0);
-    if (!libre)
-      diffuserLog(
-        `[LLM] Timeout attente slots avant chargement de ${modelPath} — chargement forcé`,
-        "WARNING",
-      );
-    resultat = await loadLlmModel(modelPath);
-    if (resultat["ok"] === true) {
-      CURRENT_LOADED_MODELS.add(modelPath);
-      setLoadedModelCache(modelPath);
-      await refreshModelsEverywhere();
-      dep.logMetric?.("model_load", 1, { model: modelPath, user: nom });
-      [message, niveau] = [`[LLM] Modèle chargé: ${modelPath}`, "INFO"];
-    } else [message, niveau] = [`[LLM] Échec: ${errorText(resultat["error"])}`, "ERROR"];
-  } finally {
-    tenu.release();
-  }
-  diffuserLog(message, niveau);
+  const libre = await waitForSlotsIdle(300.0, 2.0);
+  if (!libre)
+    diffuserLog(`[LLM] Timeout attente slots avant chargement de ${modelPath} — chargement forcé`, "WARNING");
+  const resultat = await loadLlmModel(modelPath);
+  if (resultat["ok"] === true) {
+    CURRENT_LOADED_MODELS.add(modelPath);
+    setLoadedModelCache(modelPath);
+    await refreshModelsEverywhere();
+    dep.logMetric?.("model_load", 1, { model: modelPath, user: nom });
+    diffuserLog(`[LLM] Modèle chargé: ${modelPath}`, "INFO");
+  } else diffuserLog(`[LLM] Échec: ${errorText(resultat["error"])}`, "ERROR");
   return resultat;
 }
 
-/** `_connector_load` : exclusivité de modèle DE CE SERVEUR tenue pendant le changement, sans toucher aux miroirs de l'intégré. */
+/** `_connector_load`: load on this server, leaving the built-in server's mirrors alone. */
 async function chargerSurConnecteur(
   dep: DependancesLlm,
   eng: EngineRef,
   modelPath: string,
   nom: string,
 ): Promise<Dict> {
-  const tenu = await tenirModele(eng, modelPath);
-  let resultat: Dict;
-  try {
-    resultat = await useEngine(eng, async () => {
-      await waitForSlotsIdle(300.0, 2.0);
-      return loadLlmModel(modelPath);
-    });
-  } finally {
-    tenu.release();
-  }
+  const resultat = await useEngine(eng, async () => {
+    await waitForSlotsIdle(300.0, 2.0);
+    return loadLlmModel(modelPath);
+  });
   invalidateStatuses(eng);
   dep.journal.info(
     `[LLM] chargement ${modelPath} sur ${eng.key} (par ${nom}) → ${resultat["ok"] === true ? "ok" : errorText(resultat["error"])}`,
@@ -794,19 +667,8 @@ async function dechargerModele(dep: DependancesLlm, req: FastifyRequest): Promis
   if (!modelId) throw new HttpError(400, "model_id requis");
   const eng = await moteurPour(dep, uid, data.engine || query.engine);
   await exigerGestion(dep, uid);
-  const force = data.force ?? false;
   if (!eng.profil.capacites.chargement) return sansChargement(eng);
-  if (!eng.isBuiltin) return dechargerSurConnecteur(dep, eng, modelId, nom, force);
-  if (!force) {
-    const etat = occupation(eng);
-    if (etat.active_count > 0) {
-      const occupe = etat.current_model || "?";
-      dep.journal.warn(
-        `[LLM] déchargement de ${modelId} refusé (par ${nom}) : ${etat.active_count} génération(s) en cours sur ${occupe}`,
-      );
-      return refusOccupe(occupe, etat.active_count);
-    }
-  }
+  if (!eng.isBuiltin) return dechargerSurConnecteur(dep, eng, modelId, nom);
   diffuserLog(`[LLM] Attente fin des requêtes avant déchargement de ${modelId} (par ${nom})…`, "INFO");
   if (!(await waitForSlotsIdle(300.0, 2.0)))
     diffuserLog(`[LLM] Timeout attente slots pour ${modelId} — déchargement forcé`, "WARNING");
@@ -831,26 +693,12 @@ function sansChargement(eng: EngineRef): Dict {
   };
 }
 
-function refusOccupe(occupe: string, actifs: number): Dict {
-  return {
-    ok: false,
-    error: `Génération en cours sur « ${occupe} » — déchargement refusé`,
-    busy_model: occupe,
-    active_count: actifs,
-  };
-}
-
 async function dechargerSurConnecteur(
   dep: DependancesLlm,
   eng: EngineRef,
   modelId: string,
   nom: string,
-  force: boolean,
 ): Promise<Dict> {
-  if (!force) {
-    const etat = occupation(eng);
-    if (etat.active_count > 0) return refusOccupe(etat.current_model || "?", etat.active_count);
-  }
   const resultat = await useEngine(eng, async () => {
     await waitForSlotsIdle(300.0, 2.0);
     return unloadLlmModel(modelId);
@@ -937,7 +785,7 @@ async function progressionChargement(
   }
 }
 
-// ── Infill (sous l'ordonnanceur) et file ────────────────────────────────────
+// ── Infill ──────────────────────────────────────────────────────────────────
 
 async function infill(dep: DependancesLlm, req: FastifyRequest): Promise<unknown> {
   const uid = utilisateur(req);
@@ -948,78 +796,10 @@ async function infill(dep: DependancesLlm, req: FastifyRequest): Promise<unknown
   const suffixe = data.input_suffix ?? "";
   const modele = (data.model ?? "").trim() || null;
   if (!prefixe && !suffixe) throw new HttpError(400, "input_prefix ou input_suffix requis");
-  try {
-    return await avecLLM(
-      builtinEngine(),
-      modele,
-      "high",
-      AbortSignal.timeout(reglagesLlm.infillAttenteMaxS * 1000),
-      () => llmInfill(prefixe, suffixe, modele),
-    );
-  } catch (e) {
-    if (e instanceof LLMCircuitOpen) return { ok: false, error: e.message };
-    if (e instanceof LLMQueueAborted)
-      return { ok: false, error: "Modèle occupé par une autre génération — réessayez plus tard." };
-    throw e;
-  }
-}
-
-const ENTETES_FILE = {
-  "content-type": "text/event-stream; charset=utf-8",
-  "cache-control": "no-cache, no-transform",
-  "x-accel-buffering": "no",
-  connection: "keep-alive",
-};
-
-/** Instantané de la charge du serveur intégré (`LLM_SEMAPHORE.get_stats()`). */
-function instantaneDuProcess(): Dict {
-  return instantaneFile(ordonnanceur().stats(BUILTIN_KEY), Date.now() / 1000);
-}
-
-async function fluxFile(
-  dep: DependancesLlm,
-  diffuseur: DiffuseurFile,
-  req: FastifyRequest,
-  rep: FastifyReply,
-): Promise<void> {
-  const uid = utilisateur(req);
-  dep.journal.info(`[queue-status/stream] subscribe uid=${uid}`);
-  const loginTs = req.session.get("_login_ts");
-  const sid = req.session.get("_sid");
-  const meta = metaSession(req.session);
-  const sortie = ouvrirFlux(rep, ENTETES_FILE, dep.arret);
-  const sessionStillValid = guardRevalidation(
-    () => revaliderFlux(dep.auth, uid, loginTs, sid, meta),
-    "[queue-status/stream]",
-  );
-  const file = diffuseur.abonner();
-  let controle = performance.now();
-  try {
-    while (!sortie.signal.aborted) {
-      if (performance.now() - controle >= reglagesLlm.revalidationMs) {
-        controle = performance.now();
-        if (!(await sessionStillValid())) {
-          await sortie.ecrire('data: {"type": "session_expired"}\n\n');
-          break;
-        }
-      }
-      const element = await file.prendre(reglagesLlm.keepaliveMs, sortie.signal);
-      if (element === ABANDON) break;
-      if (element === DELAI) {
-        await sortie.ecrire(": keep-alive\n\n");
-        continue;
-      }
-      await sortie.ecrire(`data: ${JSON.stringify(element)}\n\n`);
-    }
-  } finally {
-    diffuseur.desabonner(file);
-    sortie.fermer();
-    dep.journal.info(`[queue-status/stream] unsubscribed uid=${uid}`);
-  }
+  return llmInfill(prefixe, suffixe, modele);
 }
 
 export function creerFamilleLlm(dep: DependancesLlm): Famille {
-  const diffuseur = new DiffuseurFile(instantaneDuProcess, dep.journal);
   const route = (
     methode: "GET" | "POST" | "PUT" | "DELETE",
     chemin: string,
@@ -1052,12 +832,6 @@ export function creerFamilleLlm(dep: DependancesLlm): Famille {
       route("GET", "/api/llm/models/load-progress", (req, rep) => progressionChargement(dep, req, rep)),
       route("POST", "/api/llm/models/unload", (req) => dechargerModele(dep, req)),
       route("POST", "/api/llm/infill", (req) => infill(dep, req)),
-      route("GET", "/api/llm/queue-status", (req, rep) => {
-        utilisateur(req);
-        void rep.headers(SANS_CACHE);
-        return instantaneDuProcess();
-      }),
-      route("GET", "/api/llm/queue-status/stream", (req, rep) => fluxFile(dep, diffuseur, req, rep)),
     ],
   };
 }
@@ -1078,7 +852,6 @@ export const module: CoreModule = {
   routes: (ctx) =>
     creerFamilleLlm({
       base: ctx.base,
-      auth: ctx.auth,
       journal: ctx.journal.child({ domaine: "llm" }),
       arret: ctx.cycle.signalArret,
     }),

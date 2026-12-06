@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/builtin/task/execution.ts — le run d'un enfant, de sa boucle (file du moteur, délai dur) à son enveloppe : issue lue sur ses métriques ou son exception, navigateur privé fermé, usage du tour, état repris. */
+/** apps/core/src/tools/builtin/task/execution.ts — a child's run, from its loop (hard deadline) to its envelope: outcome read on its metrics or its exception, private browser closed, turn usage, resumed state. */
 import { CancelledError, estErreurAnnulation, safeSlice } from "@elpis/common";
 import { masquerSecretsTexte } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
 import type { OptionsRun } from "../../../loop/orchestrateur";
-import { dansPorteeExecution, fileLlm } from "../../../loop/ports";
+import { dansPorteeExecution } from "../../../loop/ports";
 import type { SortieRun } from "../../../loop/sortie";
 import { journal } from "../../../journal";
 import { TASK_RESULT_PERSIST_CAP } from "../../../llm/constantes";
@@ -36,8 +36,8 @@ const log = journal("outils.taches-agents");
 /** Attente au plus de la fermeture du navigateur privé d'un enfant : le run ne dépend pas d'un hôte qui ne répond pas. */
 const DELAI_FERMETURE_NAVIGATEUR_S = 20;
 
-/** Options de la boucle de l'enfant (`runChatMultiMcp`) sur le slot `slot`. */
-function optionsBoucle(r: RunEnfant, signal: AbortSignal, slot: OptionsRun["slot"]): OptionsRun {
+/** Options of the child's loop (`runChatMultiMcp`). */
+function optionsBoucle(r: RunEnfant, signal: AbortSignal): OptionsRun {
   const { t } = r;
   const o = t.o;
   return {
@@ -67,7 +67,6 @@ function optionsBoucle(r: RunEnfant, signal: AbortSignal, slot: OptionsRun["slot
     denyToolNames: r.childDeny,
     priority: r.prioriteRun,
     userId: o.userId ?? null,
-    slot: slot ?? null,
     subagent: r.saRun,
     surUsage: (u) => surUsage(r, u),
     echeanceMs: r.echeanceSoupleMs,
@@ -87,14 +86,13 @@ function optionsBoucle(r: RunEnfant, signal: AbortSignal, slot: OptionsRun["slot
   };
 }
 
-/** Boucle de l'enfant dans la file du moteur (portée d'exécution `subagent`) ; état et statut lus sur ses métriques. */
+/** The child's loop (run scope `subagent`); state and status read on its metrics. */
 async function boucler(r: RunEnfant, signal: AbortSignal): Promise<void> {
   const o = r.t.o;
-  const boucle = (slot: OptionsRun["slot"]): Promise<SortieRun> => {
+  const boucle = (): Promise<SortieRun> => {
     demarrer(r);
-    return r.t.runner(optionsBoucle(r, signal, slot));
+    return r.t.runner(optionsBoucle(r, signal));
   };
-  const file = fileLlm();
   [r.finalText, , r.childMetrics] = await dansPorteeExecution(
     {
       genre: "subagent",
@@ -104,10 +102,7 @@ async function boucler(r: RunEnfant, signal: AbortSignal): Promise<void> {
       engine: currentEngine().key,
       parentId: o.chatId || "",
     },
-    () =>
-      file
-        ? file.withLLM(o.model, r.prioriteRun, signal, (slot) => boucle(slot), { outils: true })
-        : boucle(null),
+    boucle,
   );
   const m = r.childMetrics;
   if (r.finalText && m["truncated"] === true)

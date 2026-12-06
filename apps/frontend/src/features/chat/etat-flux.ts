@@ -55,7 +55,7 @@ interface ChargementModele {
 }
 
 interface FileAttente {
-  readonly kind: "waiting" | "loading" | "ready";
+  readonly kind: "loading" | "ready";
   readonly modele: string;
   readonly position: number;
   readonly actives: number;
@@ -260,6 +260,13 @@ function inattendu(ev: never): never {
   throw new Error(`événement non traité : ${(ev as { type: StreamEventType }).type}`);
 }
 
+/** The engine streams, so its model is loaded: the loading state ends even when its watch could not say so. */
+function modelLoaded(etat: EtatRendu): EtatRendu {
+  return etat.file === null && etat.chargementModele === null
+    ? etat
+    : { ...etat, file: null, chargementModele: null };
+}
+
 function appliquer(etat: EtatRendu, ev: EvenementFlux): EtatRendu {
   switch (ev.type) {
     case "mode":
@@ -269,11 +276,16 @@ function appliquer(etat: EtatRendu, ev: EvenementFlux): EtatRendu {
     case "thinking":
       return { ...etat, reflexionEnCours: true, mode: ev.text };
     case "thinking_token":
-      return { ...etat, reflexionEnCours: true, reflexion: etat.reflexion + ev.text };
+      return { ...modelLoaded(etat), reflexionEnCours: true, reflexion: etat.reflexion + ev.text };
     case "thinking_content":
       return { ...etat, reflexion: ev.text };
     case "content_token":
-      return { ...etat, reflexionEnCours: false, preRemplissagePct: null, contenu: etat.contenu + ev.text };
+      return {
+        ...modelLoaded(etat),
+        reflexionEnCours: false,
+        preRemplissagePct: null,
+        contenu: etat.contenu + ev.text,
+      };
     case "content_replace":
       return { ...etat, contenu: ev.text };
     case "tool_call": {
@@ -294,7 +306,7 @@ function appliquer(etat: EtatRendu, ev: EvenementFlux): EtatRendu {
       const cle = `${ev.iter}:${ev.index}`;
       const prec = etat.appelsPartiels[cle] ?? { nom: "", args: "" };
       const suiv = { nom: prec.nom + (ev.name_delta ?? ""), args: prec.args + (ev.args_delta ?? "") };
-      return { ...etat, appelsPartiels: { ...etat.appelsPartiels, [cle]: suiv } };
+      return { ...modelLoaded(etat), appelsPartiels: { ...etat.appelsPartiels, [cle]: suiv } };
     }
     case "tool_result": {
       const fini = (o: Outil): Outil => ({
@@ -361,7 +373,7 @@ function appliquer(etat: EtatRendu, ev: EvenementFlux): EtatRendu {
     case "annotation_frame":
       return { ...etat, annotation: ev.sig };
     case "prompt_progress":
-      return { ...etat, preRemplissagePct: preRemplissage(ev) };
+      return { ...modelLoaded(etat), preRemplissagePct: preRemplissage(ev) };
     case "kv_cache":
       return { ...etat, kv: { used: ev.used, total: ev.total, pct: ev.pct } };
     case "compression_start":

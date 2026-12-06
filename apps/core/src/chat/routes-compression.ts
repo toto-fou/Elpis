@@ -9,7 +9,7 @@ import type { Base } from "@elpis/db";
 import { parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 
-import { horsTour, llamaChatCompaction } from "../loop/appels-uniques";
+import { llamaChatCompaction } from "../loop/appels-uniques";
 import { avecPartDuCompte } from "../llm/part-compte";
 import { clearChatCtxUsage, getChat, upsertChat } from "./stockage";
 import type { StoredChat } from "./stockage";
@@ -191,10 +191,7 @@ async function compresser(dep: DependancesChatCompression, req: FastifyRequest, 
     const compte = (await getUsernameById(dep.base, uid)) || `user_${uid}`;
     const resume: LlamaChatFn =
       resumeurDeTest ??
-      ((messages, o) =>
-        avecPartDuCompte(compte, o.signal, () =>
-          horsTour(model, "high", o.signal, () => llamaChatCompaction(messages, o)),
-        ));
+      ((messages, o) => avecPartDuCompte(compte, o.signal, () => llamaChatCompaction(messages, o)));
     const t0 = Date.now() / 1000;
     const [, stats] = await useLlmTarget(cible, () =>
       runScope(

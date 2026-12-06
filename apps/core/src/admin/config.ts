@@ -25,7 +25,6 @@ const OWNED_PATHS: readonly (readonly string[])[] = [
 /** `_PRESERVE_IF_ABSENT` : restaurées seulement si le formulaire ne les porte pas (ou les porte vides). */
 const PRESERVE_IF_ABSENT: readonly (readonly string[])[] = [
   ["llm", "compression"],
-  ["llm", "scheduling_mode"],
   ["llm", "allowed_provider_types"],
   ["executors"],
   ["backup"],

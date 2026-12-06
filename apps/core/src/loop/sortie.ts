@@ -152,7 +152,7 @@ export async function finishOk(
     effectiveIter: number;
   },
 ): Promise<SortieRun> {
-  const { onEvent, username, startTime, signal } = ctx.c;
+  const { onEvent, startTime, signal } = ctx.c;
   const coupe = o.finish === "length";
   const streame = o.live.parts.join("");
   const raisonnementFinal = (reasoningContent(o.msg) ?? "").trim();
@@ -269,11 +269,9 @@ export async function finishOk(
     status: "ok",
   });
   rec.usageNote({ effectiveIter: o.effectiveIter, model: modeleDe(ctx), recorded: true });
-  const mode = ctx.c.slot?.mode ?? "classic";
   logMetric("write_tps", Number(metrics["write_tps"] ?? 0), { model: modeleReel });
   logMetric("llm_latency", Date.now() / 1000 - startTime, { model: modeleReel });
-  logMetric("llm_scheduling_mode", 1, { model: modeleReel, mode, user: username });
-  logMetric("llm_tool_iterations", o.effectiveIter, { model: modeleReel, mode });
+  logMetric("llm_tool_iterations", o.effectiveIter, { model: modeleReel });
   effacerCapture(ctx);
   const historique = rec.deltaSnapshot();
   if (historique.length) {

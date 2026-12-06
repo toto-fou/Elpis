@@ -26,7 +26,6 @@ const champsExecution = {
   llm_calls: entier,
   prefill_ms: entier,
   decode_ms: entier,
-  wait_ms: entier,
   tool_calls: entier,
   tool_errors: entier,
   tool_families: z.record(z.string(), z.number()),

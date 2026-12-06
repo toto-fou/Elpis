@@ -19,8 +19,6 @@ as missing.
 | `LLAMA_RETRY_BACKOFF_SEC` | `llama.retry_backoff_sec` | `0.6` | Backoff base |
 | `LLAMA_RETRY_BACKOFF_CAP_S` | `llama.retry_backoff_cap_s` | `15` | Full-jitter cap |
 | `LLAMA_LOADING_WAIT_S` | `llama.loading_wait_s` | `90` | Wait for "model loading" (503 → `/health` probe) |
-| `LLAMA_MAX_CONCURRENCY` | `llama.max_concurrency` | `4` | llama.cpp: fallback if `/props.total_slots` is unavailable (vLLM and SGLang batch requests themselves) |
-| `LLAMA_MAX_MODELS` | `llama.max_models` | `1` | Simultaneous models on the server |
 | `LLAMA_MAX_TOOL_ITERATIONS` | `llama.max_tool_iterations` | `200` | Max **productive** iterations per turn |
 | `LLAMA_TOOL_TIMEOUT_S` | `llama.tool_timeout_s` | `300` | Hard limit per tool call |
 | `LLAMA_TOOL_LOOP_MAX_S` | `llama.tool_loop_max_s` | `0` (off) | Wall-clock budget of a tool-using turn: when it runs out, the generation in progress is cut (received text kept), then a synthesis turn without tools |
@@ -93,7 +91,6 @@ as missing.
 | `APP_MODE` | — | `main` | `main` \| `admin` (missing or invalid → `main`) |
 | `APP_SERVICE` | — | `main` | Log tag (`./elpis start` sets it per service) |
 | `ADMIN_PUBLIC_URL` / `MAIN_PUBLIC_URL` | — | — | External URLs (automatic localhost rewrite) |
-| `APP_LLM_SCHEDULING` | `llm.scheduling_mode` | `auto` | `auto` \| `classic` \| `optimized` |
 | `APP_GIT_TOOL_TIMEOUT_S` | `tools.git.timeout_s` | `60` | Local Git commands |
 | `APP_*_RETENTION_DAYS` | `maintenance.*_retention_days` | 90 to 400 depending on the table | Retention (`0` = no purge); the one for `usage_events` also applies to runs (`runs`) |
 | `APP_MAINTENANCE_HOUR` | `maintenance.hour` | `6` | Hour of the daily pass |
@@ -505,9 +502,6 @@ are removed from the host's database. A host that is unreachable or fails refuse
 
 | Variable | Default | Description |
 |---|---|---|
-| `LLM_BREAKER` | `1` | LLM circuit breaker (`0` = disabled) |
-| `LLM_BREAKER_FAILS` | `5` | Consecutive transport failures before opening |
-| `LLM_BREAKER_COOLDOWN_S` | `15` | Fail-fast duration |
 | `SKILLS_FILELOCK` | `1` | Cross-process file lock (`elpis.verrou.v1.1`) for skill writes |
 | `ROUTINES_PER_USER_CAP` | `5` | Simultaneous runs per user |
 | `ROUTINES_RUN_MAX_ATTEMPTS` / `_RETRY_BACKOFF_S` | `2` / `3.0` | Bounded retry of a run |

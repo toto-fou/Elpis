@@ -68,7 +68,6 @@ const STATUTS_RUN = ["ok", "error", "cancelled", "timeout", "running", "lost"];
               <th class="text-right" title="Prefill (lecture du prompt) + génération">
                 Prefill + génération
               </th>
-              <th class="text-right" title="Attente d'un créneau LLM">Attente</th>
               <th class="text-right">Outils (erreurs)</th>
               <th class="text-right">Fichiers</th>
               <th class="text-right" title="Pics mesurés sur le conteneur de la sandbox">Sandbox (pics)</th>
@@ -76,7 +75,7 @@ const STATUTS_RUN = ["ok", "error", "cancelled", "timeout", "running", "lost"];
           </thead>
           <tbody>
             <tr v-if="!adm.admRunsAccounts.length">
-              <td colspan="10" class="text-center adm-empty">Aucune exécution sur la fenêtre choisie.</td>
+              <td colspan="9" class="text-center adm-empty">Aucune exécution sur la fenêtre choisie.</td>
             </tr>
             <tr
               v-for="a in comptes"
@@ -109,7 +108,6 @@ const STATUTS_RUN = ["ok", "error", "cancelled", "timeout", "running", "lost"];
               <td class="text-right tabular-nums text-xs whitespace-nowrap">
                 {{ adm.admRunsDuration(a.prefill_ms) }} + {{ adm.admRunsDuration(a.decode_ms) }}
               </td>
-              <td class="text-right tabular-nums text-xs adm-muted">{{ adm.admRunsDuration(a.wait_ms) }}</td>
               <td class="text-right tabular-nums text-xs">
                 {{ a.tool_calls }}<span class="adm-muted"> ({{ a.tool_errors }})</span>
               </td>
@@ -122,7 +120,7 @@ const STATUTS_RUN = ["ok", "error", "cancelled", "timeout", "running", "lost"];
               </td>
             </tr>
             <tr v-if="comptesAutres > 0">
-              <td colspan="10" class="text-center adm-empty">
+              <td colspan="9" class="text-center adm-empty">
                 et {{ comptesAutres.toLocaleString("fr-FR") }} autres comptes (chercher un nom dans la liste
                 ci-dessous)
               </td>

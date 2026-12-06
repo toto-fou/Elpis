@@ -65,7 +65,7 @@ interface DependancesChats {
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
   /** `is_generation_active` : un run tient ce chat et le persiste lui-même (B1-20b) ; absent = faux. */
   readonly generationEnCours?: (uid: number, chatId: string) => boolean;
-  /** « Ne pas me réveiller » posé sur la conversation (tâches de fond) ; `null` : non posé, le champ n'est pas rendu (parité Python). */
+  /** "Do not wake me" set on the conversation (background tasks); `null`: not set, the field is not rendered. */
   readonly reveilCoupe?: (uid: number, chatId: string) => Promise<boolean | null>;
 }
 

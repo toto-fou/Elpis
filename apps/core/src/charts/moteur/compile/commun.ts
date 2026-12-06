@@ -21,7 +21,7 @@ import { cellText, lg } from "../readers";
 import { dims, MAX_SERIES, measures, SpecError } from "../spec";
 import type { Spec } from "../spec";
 
-/** Option ECharts : JSON pur construit par morceaux (clés dans l'ordre d'insertion Python). */
+/** ECharts option: plain JSON built piecewise (keys in insertion order). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Opt = Record<string, any>;
 

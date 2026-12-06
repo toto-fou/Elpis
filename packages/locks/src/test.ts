@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/locks/src/test.ts — aides des tests : un autre processus Node (scripts/verrou-croise.ts) qui tient un verrou elpis.verrou.v1.1, et le Python du système. */
+/** packages/locks/src/test.ts — test helpers: another Node process (scripts/verrou-croise.ts) holding an elpis.verrou.v1.1 lock, and the system Python. */
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -11,7 +11,7 @@ import { isErrno } from "@elpis/common";
 const RACINE = fileURLToPath(new URL("../../../", import.meta.url));
 export const SCRIPT_DETENTEUR = path.join(RACINE, "packages", "locks", "scripts", "verrou-croise.ts");
 
-/** `ELPIS_PYTHON`, sinon `python3` ; `null` sans Python 3.9+ (l'agent du bac en a besoin). */
+/** `ELPIS_PYTHON`, else `python3`; `null` without Python 3.9+ (the sandbox agent needs it). */
 export function pythonDisponible(): string | null {
   for (const candidat of [process.env["ELPIS_PYTHON"], "python3"]) {
     if (!candidat) continue;

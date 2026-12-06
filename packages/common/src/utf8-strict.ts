@@ -3,7 +3,7 @@
 
 /** A text holding a lone surrogate has no UTF-8 form; `message` carries the position when the caller knows it. */
 export class Utf8EncodeError extends Error {
-  constructor(message = "'utf-8' codec can't encode character: surrogates not allowed") {
+  constructor(message = "lone surrogate, not encodable as UTF-8") {
     super(message);
     this.name = "Utf8EncodeError";
   }

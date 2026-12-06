@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/cycle.ts — tâches de démarrage et d'arrêt du process, dans l'ordre du `lifespan` Python. */
+/** apps/core/src/cycle.ts — process startup and shutdown tasks, in lifespan order. */
 import { CycleDeVie as CycleDeVieBase } from "@elpis/http";
 
 import type { Journal } from "./journal";

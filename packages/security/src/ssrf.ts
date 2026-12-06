@@ -51,7 +51,7 @@ async function resoudreSysteme(hote: string): Promise<string[]> {
   return (await lookup(hote, { all: true, order: "verbatim" })).map((r) => r.address);
 }
 
-/** Boucle, lien local (métadonnées), non spécifiée ou multicast ; une IPv4 encapsulée est jugée par son IPv4 (prédicats de CPython 3.13). */
+/** Loopback, link-local (metadata), unspecified or multicast; an embedded IPv4 is judged by its IPv4. */
 export function adresseCritique(ip: AdresseIp): boolean {
   return estBoucleIp(ip) || estLienLocalIp(ip) || estNonSpecifieeIp(ip) || estMulticastIp(ip);
 }

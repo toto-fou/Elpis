@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/office/docx.ts — texte brut d'un .docx comme `Document(...)` de python-docx 1.2 (routes_files.py `_texte_docx`) : paragraphes du corps, puis tableaux (`row.cells` : gridSpan, vMerge). */
+/** apps/toolhost/src/office/docx.ts — plain text of a .docx: body paragraphs, then tables (`row.cells`: gridSpan, vMerge). */
 import posix from "node:path/posix";
 
 import { ArchiveZip, HttpError } from "@elpis/common";
@@ -15,7 +15,7 @@ const PR_NS = "{http://schemas.openxmlformats.org/package/2006/relationships}";
 const RT_OFFICE_DOCUMENT =
   "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
 const WML_DOCUMENT_MAIN = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
-/** Types de contenu des parties XML que python-docx analyse au chargement (`PartFactory.part_type_for`). */
+/** Content types of the XML parts analysed on load. */
 const PARTIES_XML = new Set([
   "application/vnd.openxmlformats-package.core-properties+xml",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
@@ -27,7 +27,7 @@ const PARTIES_XML = new Set([
   "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
 ]);
 
-/** Échec de lecture du paquet (exception de python-docx : son message). */
+/** Package read failure (message of the underlying error). */
 class ErreurDocx extends Error {}
 
 function enfants(el: ElementXml | undefined, tag: string): ElementXml[] {
@@ -184,7 +184,7 @@ function vMerge(tc: ElementXml): string | null {
   return v === undefined ? null : (v.attrib.get(W + "val") ?? "continue");
 }
 
-/** `_Row.cells` de python-docx 1.2 : une cellule par colonne couverte, la suite d'une fusion verticale rendue par la cellule du dessus. */
+/** Row cells: one cell per covered column, the continuation of a vertical merge given by the cell above. */
 function cellules(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
   const out: ElementXml[] = [];
   const dessus = (ligne: ElementXml, tc: ElementXml): ElementXml => {
@@ -223,7 +223,7 @@ function rowCells(tr: ElementXml, lignes: readonly ElementXml[]): ElementXml[] {
   }
 }
 
-/** `_texte_docx` : paragraphes du corps (fin de ligne retirée), puis chaque tableau, cellules jointes par « | » ; 422 si python-docx ne l'ouvrirait pas. */
+/** Body paragraphs (line end removed), then each table, cells joined by " | "; 422 if the file cannot be opened. */
 export function texteDocx(donnees: Buffer): string {
   let corps: ElementXml | undefined;
   try {
@@ -232,7 +232,7 @@ export function texteDocx(donnees: Buffer): string {
   } catch (e) {
     throw new HttpError(422, `Lecture .docx impossible : ${e instanceof Error ? e.message : String(e)}`);
   }
-  if (corps === undefined) throw new Error("'NoneType' object has no attribute 'p_lst'");
+  if (corps === undefined) throw new Error("document body missing");
   const lignes: string[] = enfants(corps, W + "p").map((p) => textePara(p).trimEnd());
   for (const tbl of enfants(corps, W + "tbl")) {
     lignes.push("");

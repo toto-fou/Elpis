@@ -37,7 +37,7 @@ interface ReglagesPorte {
   readonly decalageMaxS: number;
 }
 
-/** `bearer_matches` : `Bearer <jeton>` (casse du schéma libre, blancs retirés) comparé à temps constant ; texte non ASCII d'un côté ou de l'autre : jamais égal (Python : 500). */
+/** `bearer_matches`: `Bearer <token>` (scheme case-insensitive, blanks removed) compared in constant time; non-ASCII text on either side never matches. */
 export function bearerMatches(autorisation: string | undefined, jeton: string): boolean {
   if (!jeton || !estAscii(jeton)) return false;
   const auth = (autorisation ?? "").trim();

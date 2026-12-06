@@ -2262,7 +2262,7 @@
             "add",
             "b\ud800"
           ],
-          "erreur": "'utf-8' codec can't encode character '\\ud800' in position 5: surrogates not allowed",
+          "erreur": "lone surrogate '\\ud800' at position 5, not encodable as UTF-8",
           "fichier": "61"
         },
         {
@@ -2270,7 +2270,7 @@
             "rewrite",
             "c\udfff"
           ],
-          "erreur": "'utf-8' codec can't encode character '\\udfff' in position 1: surrogates not allowed",
+          "erreur": "lone surrogate '\\udfff' at position 1, not encodable as UTF-8",
           "fichier": "61"
         }
       ]

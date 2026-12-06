@@ -7,7 +7,7 @@ export function execCaptureMaxBytes(env: NodeJS.ProcessEnv = process.env): numbe
   return Math.max(64 * 1024, envInt(env, "SANDBOX_EXEC_CAPTURE_MAX_BYTES") ?? 32 * 1024 * 1024);
 }
 
-/** Tête copiée dans un tampon qui double (le `bytearray` du Python) ; queue en file à indice de début, compactée par moitié. */
+/** Head copied into a doubling buffer; tail queued with a start index, compacted by half. */
 export class CaptureBornee {
   private readonly moitie: number;
   private tete: Buffer = Buffer.alloc(0);

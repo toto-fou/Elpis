@@ -21,7 +21,7 @@ export function usageBranchee(): boolean {
   return mesure !== null;
 }
 
-/** Base de l'hôte ouverte au démarrage (`baseHote()`) ; absente (init_db en échec) : erreur, route en 500 et WebSocket nommée en 1011 comme une base injoignable en Python. */
+/** Host database opened at start (`baseHote()`); absent (init_db failed): error, route 500 and WebSocket closed with 1011 as for an unreachable database. */
 export function baseDuTerminal(): Promise<Base> {
   const b = baseHote();
   return b === null
@@ -29,7 +29,7 @@ export function baseDuTerminal(): Promise<Base> {
     : Promise.resolve(b);
 }
 
-/** Port de la jauge de quota (routes de fichiers, B2-03b) ; absent, la sonde ne mesure rien (échec de lecture = shell laissé ouvert, comme le Python). */
+/** Quota gauge port (file routes, B2-03b); absent, the probe measures nothing (read failure = shell left open). */
 export function installerUsageTerminal(f: MesureUsage | null): void {
   mesure = f;
 }

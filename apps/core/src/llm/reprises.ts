@@ -225,7 +225,7 @@ export function llmErrorUserMessage(e: unknown): string {
 
 function nomType(e: unknown): string {
   if (e instanceof Error) return e.name;
-  if (e === null || e === undefined) return "NoneType";
+  if (e === null || e === undefined) return "null";
   return typeof e;
 }
 

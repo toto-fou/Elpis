@@ -73,7 +73,7 @@ export type ArgsSkillRun = Omit<z.output<typeof skillRunScriptArgumentsSchema>, 
   readonly env: Dict | null;
 };
 
-/** Points d'appui de l'outil (doublés par les tests comme les `monkeypatch` du Python). */
+/** Tool anchors (replaced by test doubles). */
 export interface AppuisSkillRun {
   /** Dossier des skills perso du compte : magasin protégé, sinon miroir poussé par main. */
   dossierPerso(username: string): string;
@@ -89,7 +89,7 @@ function enveloppe(error: string, message: string, o: { fix?: string; retryable?
   return { ok: false, error, message, fix: o.fix ?? null, next_action: null, retryable: o.retryable ?? null };
 }
 
-/** `_user_skills_dir` côté hôte : le magasin protégé s'il existe (hôte local, comme le Python), sinon le miroir `<compte>/skills` que main pousse, lu sur place (écart : le Python le déplaçait dans un magasin propre à l'hôte, figé ensuite). */
+/** User skills directory on the host side: the protected store if it exists (local host), otherwise the `<account>/skills` mirror that main pushes, read in place. */
 export function dossierPersoDuCompte(username: string): string {
   const nom = safeSandboxName(username);
   const magasin = path.posix.join(

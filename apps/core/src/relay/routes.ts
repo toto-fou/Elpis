@@ -29,7 +29,7 @@ import type { CoreModule } from "../core-module";
 import { serviceEnProcessus } from "../tools/mcp/en-processus";
 
 const MCP_PROXY_PREFIX = "/api/mcp-bridge";
-/** `mcp.shared.version.SUPPORTED_PROTOCOL_VERSIONS` du SDK Python (mcp 1.27.1), dans son ordre. */
+/** Protocol versions supported by the MCP SDK (mcp 1.27.1), in its order. */
 const SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
   "2024-11-05",
   "2025-03-26",
@@ -100,7 +100,7 @@ export function familleNette(family: string): string {
   return trimStartChars(trimEndChars(family.trim(), "/"), "/");
 }
 
-/** Première valeur d'un en-tête, comme `request.headers[...]` de Starlette (Node joint les doublons). */
+/** First value of a header (Node joins duplicates). */
 export function premiereValeur(requete: FastifyRequest, nom: string): string | undefined {
   const brut = requete.raw.rawHeaders;
   for (let i = 0; i + 1 < brut.length; i += 2) if (brut[i]?.toLowerCase() === nom) return brut[i + 1];
@@ -249,7 +249,7 @@ export function creerPontMcp(dep: DependancesPontMcp): PontMcp {
     return r;
   }
 
-  /** Avant la lecture d'un POST : service, origine et jeton (écart : avec `mcp-protocol-version`, le Python lit le corps et rend son 400 avant les 401/403 du jeton). */
+  /** Before reading a POST: service, origin and token (with `mcp-protocol-version`, the 400 is returned before the token's 401/403). */
   async function avantCorps(requete: FastifyRequest): Promise<void> {
     const family = (requete.params as { family?: string }).family ?? "";
     joignable(requete, family);

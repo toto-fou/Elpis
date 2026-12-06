@@ -83,7 +83,7 @@ type Demande = {
   slot: SlotFile;
 } & Issue;
 type Issue = { servir(): void; rejeter(e: Error): void };
-/** Niveau 2 d'un modèle (`_active[model]` du Python) : ses créneaux pris, les demandes qui attendent le leur. */
+/** Per-model level 2: its taken slots and the requests waiting for one. */
 type Pool = { creneaux: number; file: Demande[] };
 type FileServeur = {
   id: ServerId;
@@ -516,7 +516,7 @@ export class LLMQueue {
     return { current_model: premier ?? null, active_count: total };
   }
 
-  /** `get_stats()` du gestionnaire Python (niveau 2), pour `/api/llm/queue-status` et son flux. */
+  /** Level-2 queue statistics, for `/api/llm/queue-status` and its stream. */
   stats(server: ServerId) {
     const fs = this.file(server);
     const [p, cap, total] = [politique(fs), capacite(fs), this.sources.totalSlots?.(server) ?? 0];

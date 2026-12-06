@@ -126,7 +126,7 @@ function compactFilesChanged(content: string): string {
   return stringifyExactInts(d);
 }
 
-/** Note d'un résultat coupé à l'émission : qui coupe, combien, et comment lire le reste (écart voulu au Python, qui ne donnait que le nombre de caractères omis). */
+/** Note of a result cut at emission: who cut, how much, and how to read the rest (not just the omitted character count). */
 function noteCoupeEmission(outil: string, omis: number): string {
   const suite =
     outil === "read_file"

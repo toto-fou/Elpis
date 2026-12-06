@@ -181,10 +181,10 @@ export function planScreenshotQuota(
 }
 
 // ── Propriété des sessions (2026-09-30) ─────────────────────────────────────
-// Le service ne sait pas qui l'appelle : c'est l'appelant (les outils pw_*,
-// côté Python) qui transmet le propriétaire (``owner``, dérivé du compte
-// Elpis) à CHAQUE requête. Une session n'est servie qu'à son propriétaire ;
-// une session d'un autre compte répond comme une session inconnue.
+// The service does not know its caller: the caller (the pw_* tools)
+// sends the owner (``owner``, derived from the Elpis account) with EVERY
+// request. A session is served only to its owner; a session of another
+// account answers like an unknown one.
 
 /** Chemin d'un fichier du service, tenu sous `dossier` : un nom qui en sortirait (`..`, chemin absolu) est refusé. */
 export function sous(dossier: string, ...segments: string[]): string {

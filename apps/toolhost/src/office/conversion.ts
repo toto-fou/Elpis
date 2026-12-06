@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/office/conversion.ts — conversion LibreOffice isolée des aperçus (sandbox/office_convert.py) : prison bwrap, environnement minimal, groupe tué à l'échéance, verrous `flock` partagés avec les conversions Python. */
+/** apps/toolhost/src/office/conversion.ts — LibreOffice conversion isolated from previews: bwrap jail, minimal environment, group killed at the deadline, `flock` locks shared with the Python conversions. */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import {

@@ -31,7 +31,7 @@ export function installerPorteeRun(f: PorteeRun | null): void {
   porteeRun = f;
 }
 
-/** Source d'usage d'un genre d'exécution : la compaction se compte en « compression », comme en Python. */
+/** Usage source of a run kind: compaction is counted as "compression". */
 const SOURCE_DU_GENRE: Readonly<Record<string, string>> = { compaction: "compression" };
 
 /** `run_scope(genre…)` puis `usage_scope(source, user_id, origin_id=chat, parent_id)` autour de `fn`. */

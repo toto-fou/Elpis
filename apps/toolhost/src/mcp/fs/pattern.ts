@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/fs/pattern.ts — model-supplied regex patterns: JavaScript regular expressions in Unicode mode, plus the Python spellings models write; Python-style replacement templates. */
+/** apps/toolhost/src/mcp/fs/pattern.ts — model-supplied regex patterns: JavaScript regular expressions in Unicode mode, plus the group spellings models write; replacement templates with backreferences. */
 import { integerFromText } from "@elpis/common";
 
-/** Python-only constructs the translator refuses by name. */
+/** Constructs the translator refuses by name. */
 export type UnsupportedConstruct =
   | "verbose-flag"
   | "inline-flag"
@@ -117,7 +117,7 @@ function leadingFlags(src: string, t: Translation): number {
   }
 }
 
-/** The `(` at `i`: Python group spellings become JavaScript ones, Python-only groups are refused. Returns the index after what was consumed. */
+/** The `(` at `i`: `(?P<n>` and `(?P=n)` spellings become JavaScript ones, unsupported groups are refused. Returns the index after what was consumed. */
 function openGroup(src: string, i: number, t: Translation): number {
   const rest = src.slice(i);
   const named = /^\(\?P<([^>]*)>/u.exec(rest);

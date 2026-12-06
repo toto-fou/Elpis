@@ -53,8 +53,8 @@ function longueurStricte(s: string): number {
     const code = [...s][premier]?.charCodeAt(0) ?? 0;
     throw new Utf8EncodeError(
       fin === premier
-        ? `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${premier}: surrogates not allowed`
-        : `'utf-8' codec can't encode characters in position ${premier}-${fin}: surrogates not allowed`,
+        ? `lone surrogate '\\u${code.toString(16)}' at position ${premier}, not encodable as UTF-8`
+        : `lone surrogates at positions ${premier}-${fin}, not encodable as UTF-8`,
     );
   }
   return Buffer.byteLength(s, "utf-8");

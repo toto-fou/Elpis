@@ -30,7 +30,7 @@ export interface PortConnecteurs {
   allowedProviderTypes(userId: number): readonly string[] | Promise<readonly string[]>;
 }
 
-/** Port appelé avant d'être posé : les appelants le traitent comme l'échec d'import de Python. */
+/** Port called before being set: callers treat it as an import failure. */
 export class ErreurPortAbsent extends Error {
   override name = "ErreurPortAbsent";
 }
@@ -68,7 +68,7 @@ interface PortDiffusion {
   diffuser(message: Record<string, unknown>): void;
 }
 
-/** Réduction d'une capture PNG en JPEG (Pillow en Python, `images/traitement.ts` ici). */
+/** Downscale of a PNG capture to JPEG (`images/traitement.ts`). */
 export interface PortImages {
   reduireCapture(png: Uint8Array, largeurMax: number, qualite: number): Promise<Uint8Array | null>;
 }

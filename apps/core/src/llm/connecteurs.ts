@@ -49,7 +49,7 @@ const local = (label: string): Preset => ({
   user_base_locked: false,
 });
 
-/** Dans l'ordre du Python (le message d'erreur de `provider_type` les liste). */
+/** In declaration order (the `provider_type` error message lists them). */
 export const PROVIDER_PRESETS: Readonly<Record<string, Preset>> = Object.freeze({
   anthropic: nuage("anthropic", "https://api.anthropic.com", "Anthropic (Claude)"),
   openai: nuage("openai", "https://api.openai.com/v1", "OpenAI (GPT)"),

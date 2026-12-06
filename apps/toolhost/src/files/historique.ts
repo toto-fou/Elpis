@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/historique.ts — historique des fichiers modifiés pendant une session (shared_infra/sandbox/file_history.py) : mêmes fichiers, même verrou et mêmes entrées que les services Python. */
+/** apps/toolhost/src/files/historique.ts — history of files modified during a session: same files, same lock and same entries as the Python services that share it. */
 import { createHash, randomBytes } from "node:crypto";
 import {
   chmodSync,

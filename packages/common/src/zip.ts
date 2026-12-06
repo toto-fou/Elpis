@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/zip.ts — archives .zip comme zipfile de Python 3.13 : lecture (répertoire central, zip64, noms cp437 ou UTF-8, CRC) et écriture deflate. */
+/** packages/common/src/zip.ts — .zip archives: reading (central directory, zip64, cp437 or UTF-8 names, CRC) and deflate writing. */
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
-/** Octets 0x80 à 0xFF du codec cp437 de Python (0x00 à 0x7F = ASCII). */
+/** Bytes 0x80 to 0xFF of the cp437 codec (0x00 to 0x7F = ASCII). */
 const CP437_HAUT =
   "ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»" +
   "░▒▓│┤╡╢╖╕╣║╗╝╜╛┐" +
@@ -36,7 +36,7 @@ export const NOMS_COMPRESSION: Readonly<Record<number, string>> = {
 type TypeErreurZip =
   "BadZipFile" | "NotImplementedError" | "RuntimeError" | "UnicodeDecodeError" | "EOFError" | "KeyError";
 
-/** Exception de zipfile ; `type` = classe Python. */
+/** Zip error; `type` = error class name. */
 export class ErreurZip extends Error {
   readonly type: TypeErreurZip;
 
@@ -78,7 +78,7 @@ export function decoderNom(octets: Uint8Array, utf8: boolean): string {
   try {
     return UTF8_STRICT.decode(octets);
   } catch {
-    throw new ErreurZip("UnicodeDecodeError", "'utf-8' codec can't decode the file name");
+    throw new ErreurZip("UnicodeDecodeError", "file name is not valid UTF-8");
   }
 }
 
@@ -300,7 +300,7 @@ export interface EntreeZipEcrite {
   compresse?: Uint8Array;
 }
 
-/** `ZipFile(BytesIO(), "w", ZIP_DEFLATED)` : en-têtes de Python (version 20, système Unix, UTF-8 si non ASCII). */
+/** Deflate zip headers (version 20, Unix system, UTF-8 if non ASCII). */
 export function ecrireZip(entrees: readonly EntreeZipEcrite[]): Buffer {
   const morceaux: Buffer[] = [];
   const central: Buffer[] = [];

@@ -26,7 +26,7 @@ import type { ReglagesBase } from "./ouvrir";
 /** Migrations comprises, la pose du schéma peut durer : le battement garde la péremption courte (`_SCHEMA_PEREMPTION_S`). */
 const PEREMPTION_SCHEMA_MS = 120_000;
 
-/** Réglages de connexion ; un moteur retiré (MariaDB/MySQL) arrête le démarrage avec le message de `db()` en Python. */
+/** Connection settings; a removed engine (MariaDB/MySQL) stops startup with the message of `db()`. */
 export function reglagesBase(): ReglagesBase {
   if (DB_BACKENDS_RETIRED.includes(config.DB_BACKEND))
     throw new Error(retiredBackendMessage(config.DB_BACKEND));

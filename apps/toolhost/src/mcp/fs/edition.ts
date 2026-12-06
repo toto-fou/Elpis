@@ -59,7 +59,7 @@ export function estValueError(e: unknown): e is Error {
   );
 }
 
-/** Messages connus du moteur et des chemins → code stable (sans donnée) ; écart voulu au Python : le code n'est plus le slug du message. */
+/** Known engine and path messages to stable code (no data); the code is not the message slug. */
 export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/path outside the sandbox root|'\.\.' component refused|absolute path refused/u, "path_outside_sandbox"],
   [/null byte in path|control character in path|^path required/u, "invalid_path"],
@@ -79,7 +79,7 @@ export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/edits \S+ and \S+ overlap/u, "edits_overlap"],
   [/leading spaces, can't dedent/u, "indent_underflow"],
   [/invalid literal for int\(\)/u, "invalid_integer"],
-  [/codec can't encode/u, "invalid_text"],
+  [/codec can't encode|not encodable as UTF-8/u, "invalid_text"],
 ];
 
 /** Code machine stable : code déjà propre gardé, sinon table, sinon préfixe `mot:` / `mot '…'`, sinon `fs_error`. */
@@ -97,7 +97,7 @@ export const HASH_PERIME =
 const cite = (v: unknown): string => (typeof v === "string" ? ` '${v}'` : "");
 const chemin = (kw: Dict): string => cite(kw["path"]);
 
-/** Phrases anglaises des codes nus (écart voulu au Python : `message` n'est plus le code seul) ; le chemin y figure quand il est connu. */
+/** English sentences of bare codes (`message` is not the code alone); the path appears when known. */
 export const PHRASES: Readonly<Record<string, (kw: Dict) => string>> = {
   not_found: (kw) => `No such file or directory${chemin(kw)}.`,
   is_directory: (kw) => `The path${chemin(kw)} is a directory, not a file.`,
@@ -172,7 +172,7 @@ export function errFs(msg: unknown, hint = "", kw: Dict = {}): Dict {
   return err(codeStable(texte), texte, { fix: hint || null, ...kw });
 }
 
-/** Sortie d'outil : erreur dont le message n'est que le code (ou vide) → phrase anglaise, sans correctif → correctif du code (écart voulu au Python) ; lots de `read_file` compris. */
+/** Tool output: an error whose message is only the code (or empty) becomes an English sentence, without a fix the code's fix; `read_file` batches included. */
 export function enrichirErreur(r: Dict): Dict {
   const f = r["files"];
   if (r["ok"] === true && f !== null && typeof f === "object" && !Array.isArray(f))

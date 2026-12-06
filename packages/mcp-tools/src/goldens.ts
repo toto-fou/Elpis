@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/goldens.ts — goldens `tools/list` des familles (relevés sur local_mcp_server.py) : définitions publiées figées et signatures Python. */
+/** packages/mcp-tools/src/goldens.ts — `tools/list` goldens of the families: frozen published definitions and Python signatures. */
 import type { Dict } from "@elpis/common";
 
 import type { output } from "zod";
@@ -26,7 +26,7 @@ export interface Golden {
   >;
 }
 
-/** Écarts entre la signature TS d'un outil et la signature Python du golden : noms, ordre, paramètres requis. */
+/** Differences between a tool's TS signature and the golden signature: names, order, required parameters. */
 export function ecartsSignature(
   golden: Golden,
   nom: string,
@@ -50,7 +50,7 @@ export function ecartsSignature(
   return ecarts;
 }
 
-/** Outil d'une famille portée : définition publiée telle que le golden la fige, fonction Python des erreurs de validation. */
+/** Tool of a ported family: published definition as the golden freezes it, function name of validation errors. */
 export function outilDuGolden(
   golden: Golden,
   nom: string,

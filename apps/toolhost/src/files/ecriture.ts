@@ -184,7 +184,7 @@ function detailRefus(e: HttpError): unknown {
   return d;
 }
 
-/** `str(detail)` de Python pour le motif `exec_failed: …`. */
+/** Detail text for the `exec_failed: …` reason. */
 function texteDetail(d: unknown): string {
   return typeof d === "string" ? d : d === null || d === undefined ? "None" : String(d);
 }
@@ -585,7 +585,7 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   }
 }
 
-/** Erreur imprévue d'une route de structure : 500 « <libellé> error: … » comme le `except Exception` du Python. */
+/** Unexpected error of a structure route: 500 "<label> error: …". */
 async function sinon500<T>(libelle: string, f: () => Promise<T>): Promise<T> {
   try {
     return await f();

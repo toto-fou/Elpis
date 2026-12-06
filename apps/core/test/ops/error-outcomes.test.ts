@@ -69,13 +69,13 @@ describe("secrets of the remote backup", () => {
 
   it("a lone surrogate in a password or a key is refused with the encoder's sentence, nothing written", () => {
     expect(() => storeRsyncPassword("pa\ud800ss")).toThrow(
-      "'utf-8' codec can't encode character '\\ud800' in position 2: surrogates not allowed",
+      "lone surrogate '\\ud800' at position 2, not encodable as UTF-8",
     );
     expect(() => storeRsyncPassword("a\ud800\ud801")).toThrow(
-      "'utf-8' codec can't encode characters in position 1-2: surrogates not allowed",
+      "lone surrogates at positions 1-2, not encodable as UTF-8",
     );
     expect(() => storeSshKey("-----BEGIN PRIVATE KEY-----\n\ud800", join(root, "cle"))).toThrow(
-      "'utf-8' codec can't encode character '\\ud800' in position 28: surrogates not allowed",
+      "lone surrogate '\\ud800' at position 28, not encodable as UTF-8",
     );
     expect(readdirSync(join(root, "user_db")).filter((n) => n.startsWith(".backup_rsync"))).toEqual([]);
   });
@@ -89,7 +89,7 @@ describe("secrets of the remote backup", () => {
       remote_path: "/srv/sauvegardes",
     });
     writeFileSync(rsyncPasswordPath(), Buffer.from([0xff, 0xfe, 0x41]));
-    await expect(runTest()).rejects.toThrow(`'utf-8' codec can't decode ${rsyncPasswordPath()}`);
+    await expect(runTest()).rejects.toThrow(`invalid UTF-8 in ${rsyncPasswordPath()}`);
   });
 });
 

@@ -488,7 +488,7 @@ export function gitSubmit(
   });
 }
 
-/** Réponse de `git_submit` selon l'issue rendue par le core (messages du Python). */
+/** `git_submit` reply according to the outcome returned by the core. */
 function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: boolean): Dict {
   const s = (cle: string): string => (typeof r[cle] === "string" ? (r[cle] as string) : "");
   const shown = (cle: string, absent: string): string => {
@@ -652,7 +652,7 @@ function commandeReprise(br: string, s: Sauvegarde, brancheExiste: boolean): str
   return cmds.length ? cmds.join(" && ") : null;
 }
 
-/** `git_abandon` : changements en attente et commits non fusionnés sauvegardés sous `refs/elpis/abandoned/` (écart voulu au Python, qui les jetait), puis jetés ; retour à la base, branche d'agent supprimée (sauf `keep_branch`). */
+/** `git_abandon`: pending changes and unmerged commits saved under `refs/elpis/abandoned/`, then dropped; back to the base, agent branch deleted (except `keep_branch`). */
 export function gitAbandon(c: CompteGit, a: { repo: string; keep_branch: boolean }): Promise<Dict> {
   return avecChangements("git", releve(c, undefined, false), () =>
     garder(async () => {

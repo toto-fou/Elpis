@@ -110,7 +110,7 @@ export function caseFold(s: string): string {
   return sortie + minuscules(s.slice(debut));
 }
 
-/** Lettres et chiffres de `\\p{L}\\p{N}` (Node 24, Unicode 17) absents d'Unicode 15.1 (Python 3.13), calculés point par point. */
+/** Letters and digits of `\\p{L}\\p{N}` (Node 24, Unicode 17) absent from Unicode 15.1, computed point by point. */
 const ALNUM_POSTERIEURS_15 = plages(
   "88f c5c cdc 1c89-1c8a a7cb-a7cf a7d2 a7d4 a7da-a7dc a7f1 105c0-105f3 10940-10959 10d40-10d65 " +
     "10d6f-10d85 10ec2-10ec7 11380-11389 1138b 1138e 11390-113b5 113b7 113d1 113d3 116d0-116e3 " +

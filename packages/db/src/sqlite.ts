@@ -15,7 +15,7 @@ import { Verrou } from "./verrou";
 export interface ReglagesSqlite {
   backend: "sqlite";
   path: string;
-  /** Attente maximale d'un verrou (busy_timeout de Python : 10 s), sans jamais bloquer la boucle d'événements. */
+  /** Maximum wait for a lock (busy_timeout: 10 s), never blocking the event loop. */
   lockTimeoutMs?: number;
 }
 

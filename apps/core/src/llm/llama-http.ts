@@ -14,7 +14,7 @@ import { getCurrentlyLoadedModel } from "./sante";
 
 const log = journal("llama_http");
 
-/** Horloge monotone en secondes (`time.monotonic`) ; l'origine du process la rend grande, comme celle du système en Python. */
+/** Monotonic clock in seconds (`time.monotonic`); the process origin makes it large, like the system clock. */
 export function monotonic(): number {
   return (performance.timeOrigin + performance.now()) / 1000;
 }

@@ -193,8 +193,8 @@ describe("requêtes réelles sur un faux serveur", () => {
     const cas: [Error, boolean, string, string][] = [
       [erreur("ECONNREFUSED"), false, "ConnectError", "All connection attempts failed"],
       [erreur("EHOSTUNREACH"), false, "ConnectError", "All connection attempts failed"],
-      [erreur("ENOTFOUND"), false, "ConnectError", "[Errno -2] Name or service not known"],
-      [erreur("EAI_AGAIN"), false, "ConnectError", "[Errno -3] Temporary failure in name resolution"],
+      [erreur("ENOTFOUND"), false, "ConnectError", "name or service not known"],
+      [erreur("EAI_AGAIN"), false, "ConnectError", "temporary failure in name resolution"],
       [erreur("UND_ERR_CONNECT_TIMEOUT"), false, "ConnectTimeout", ""],
       [erreur("UND_ERR_HEADERS_TIMEOUT"), false, "ReadTimeout", ""],
       [erreur("ECONNRESET"), true, "ReadError", ""],

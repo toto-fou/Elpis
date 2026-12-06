@@ -169,7 +169,7 @@ export function parseLedgerLines(text: string | null | undefined): string[] {
 const NON_BLANC = "\\S";
 const LEDGER_KEY_RE = new RegExp(`^- (${NON_BLANC}+) ([^\\n]+?) \\(\\p{Nd}+ chars`, "u");
 
-/** `s.split(sep, n)` de Python : au plus n coupes, le reste en dernier morceau. */
+/** `s.split(sep, n)`: at most n cuts, the rest as the last piece. */
 function splitN(s: string, sep: string, n: number): string[] {
   const out: string[] = [];
   let reste = s;

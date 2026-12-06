@@ -571,7 +571,7 @@ async function proprietesAnnoncees(eng: EngineRef, modelId: string): Promise<Dic
   };
 }
 
-/** `GET /api/llm/models/{model_id:path}/…` : le joker de Starlette est gourmand, le suffixe se lit à la fin. */
+/** `GET /api/llm/models/{model_id:path}/…`: the path wildcard is greedy, so the suffix is read from the end. */
 async function routeModele(dep: DependancesLlm, req: FastifyRequest, rep: FastifyReply): Promise<unknown> {
   const { path, query } = parseParams(req, {
     path: { "*": textParam() },

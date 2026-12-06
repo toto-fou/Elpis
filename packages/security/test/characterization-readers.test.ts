@@ -452,7 +452,7 @@ describe("signed envelope form → `verify` / `verifyClaims` and the debug trace
 describe("errors: input → name and message thrown", () => {
   const hugo = creerIdentite({ user_id: 7, username: "hugo" });
   const fernet = new Fernet(KEY);
-  const ENCODE = ["Utf8EncodeError", "'utf-8' codec can't encode character: surrogates not allowed"] as const;
+  const ENCODE = ["Utf8EncodeError", "lone surrogate, not encodable as UTF-8"] as const;
   const KEY_LENGTH = ["RangeError", "Fernet key must be 32 url-safe base64-encoded bytes."] as const;
   const ROWS: [string, () => unknown, readonly [string, string]][] = [
     [

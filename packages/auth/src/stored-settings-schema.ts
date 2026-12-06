@@ -20,7 +20,7 @@ function protectionFlag(fallback: boolean) {
   return BOOLEAN_FORMS.default(fallback);
 }
 
-/** Finite number: the stored forms `NaN` and `Infinity` of the old Python core never reach the schema as numbers. */
+/** Finite number: the stored forms `NaN` and `Infinity` written by earlier versions never reach the schema as numbers. */
 function number(fallback: number) {
   return z.preprocess(unsetWhenNull, z.number({ error: "expected a number" }).default(fallback));
 }

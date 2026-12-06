@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/security/src/base64.ts — base64 « URL » de Python : décodage tolérant de binascii, encodage. */
+/** packages/security/src/base64.ts — "URL" base64: tolerant decoding, encoding. */
 import { estAscii } from "./outils";
 
 /** Text this decoder cannot read: a non-ASCII character, 4n+1 data characters, or incomplete padding. */

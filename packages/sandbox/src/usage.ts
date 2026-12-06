@@ -47,7 +47,7 @@ async function conteneursDeLInstance(noms: readonly string[], racine: string): P
   }
 }
 
-/** `_sweep_orphan_part_files` : dans chaque conteneur de bac en marche DE CETTE INSTANCE (`/work` sous `racineBacs`, écart : le Python les prenait tous), les tmp d'envoi par morceaux de plus de `maxAgeS` secondes sous /work. */
+/** `_sweep_orphan_part_files`: in every running bay container OF THIS INSTANCE (`/work` under `racineBacs`), chunked-upload temp files older than `maxAgeS` seconds under /work. */
 export async function balayerPartsOrphelines(
   maxAgeS = JOUR_S,
   racineBacs: string = config.SANDBOX_DIR || "",

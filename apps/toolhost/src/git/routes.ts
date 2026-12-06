@@ -445,7 +445,7 @@ async function statut(ctx: ContexteFichiers, uid: number, repo: string): Promise
   };
 }
 
-/** Fichiers en conflit d'un status porcelaine (règle de `api_git_merge`, précédence du Python comprise). */
+/** Conflicted files of a porcelain status (rule of `api_git_merge`). */
 function conflitsDeFusion(sortie: string): string[] {
   const rendu: string[] = [];
   for (const ligne of outputLines(sortie)) {

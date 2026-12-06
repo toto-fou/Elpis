@@ -1960,7 +1960,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":false,\"removed\":[],\"errors\":[\"scopes: [Errno None] None: PosixPath('<R>/memoire/carol/memory/scopes')\"]}"
+      "corps": "{\"ok\":false,\"removed\":[],\"errors\":[\"scopes: refusing to remove a symbolic link: '<R>/memoire/carol/memory/scopes'\"]}"
     },
     {
       "statut": 200,

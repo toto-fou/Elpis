@@ -10,7 +10,7 @@ export const routes: readonly ContratRoute[] = [
   c("reglages", "PUT", "/api/settings", schemaOk, reglages.schemaCorpsReglages),
   c("reglages", "POST", "/api/settings/avatar", reglages.schemaReponseAvatar),
   c("reglages", "DELETE", "/api/settings/avatar", schemaOk),
-  // Écart voulu au Python : refusée (403) pour tous, l'avatar de l'assistant est le logo de l'application.
+  // Deliberate deviation: refused (403) for all, the assistant avatar is the application logo.
   c("reglages", "POST", "/api/settings/assistant-avatar", reglages.schemaReponseAvatar),
   c("reglages", "GET", "/api/settings/agent-templates", reglages.schemaReponseModelesAgents),
   c("reglages", "GET", "/api/help/readme", reglages.schemaReponseAide),

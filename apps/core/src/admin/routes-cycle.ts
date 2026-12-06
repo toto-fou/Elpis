@@ -38,7 +38,7 @@ interface DependancesAdminCycle {
   readonly invaliderCaches?: () => Record<string, unknown>;
 }
 
-/** `resp.json() or {}` puis `.get` : un JSON vrai qui n'est pas un objet lève (500) comme en Python. */
+/** `resp.json() or {}` then `.get`: a truthy JSON that is not an object throws (500). */
 function corpsDeMain(texte: string): Record<string, unknown> {
   let corps: unknown;
   try {
@@ -50,7 +50,9 @@ function corpsDeMain(texte: string): Record<string, unknown> {
   if (corps === null || corps === false || corps === 0 || corps === "") return {};
   if (Array.isArray(corps) && corps.length === 0) return {};
   if (typeof corps !== "object" || Array.isArray(corps))
-    throw new TypeError(`'${Array.isArray(corps) ? "list" : typeof corps}' object has no attribute 'get'`);
+    throw new TypeError(
+      `Expected a JSON object, got ${Array.isArray(corps) ? "an array" : `a ${typeof corps}`}`,
+    );
   return corps as Record<string, unknown>;
 }
 

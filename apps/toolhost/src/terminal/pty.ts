@@ -40,12 +40,12 @@ export const TERM_BOOTSTRAP =
   "exec /bin/bash";
 export const PTY_EXEC_USER = "10001:10001";
 const PATH_ENFANT = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-/** Au-delà de 65 535, `struct.pack("HHHH")` lève : le Python ne redimensionne pas. */
+/** Above 65 535 the winsize packing overflows: no resize. */
 const TAILLE_MAX = 0xffff;
 /** `docker exec -it` perd un SIGWINCH reçu pendant son démarrage : une taille demandée avant sa première sortie est renvoyée peu après celle-ci, puis à 1 s et 3 s. */
 const RATTRAPAGES_MS = [1_000, 3_000];
 const APRES_PREMIERE_SORTIE_MS = 100;
-/** Frappe en attente d'écriture dans le maître (le shell ne lit pas) : au-delà, refusée (le Python levait sur EAGAIN). */
+/** Keystrokes waiting to be written to the master (the shell is not reading): beyond this, refused. */
 const PLAFOND_ECRITURE = 1024 * 1024;
 const REESSAI_ECRITURE_MS = 5;
 
@@ -138,7 +138,7 @@ function maitreFerme(pty: IPty): boolean {
 const lanceurNodePty: LanceurPty = (fichier, args, env) =>
   chargerNodePty().spawn(fichier, args, { name: "xterm-256color", cols: 80, rows: 24, env, encoding: null });
 
-/** État d'un PTY (`state` du Python) : le flux n'est lu que tant qu'un consommateur est branché et ne demande pas de pause. */
+/** PTY state: the stream is read only while a consumer is attached and does not ask for a pause. */
 export class Terminal {
   readonly uid: number;
   readonly sid: string;

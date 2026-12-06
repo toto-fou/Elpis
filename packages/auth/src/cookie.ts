@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/cookie.ts — cookie de session au format TS : base64url(JSON) « . » base64url(HMAC-SHA256), attributs de Starlette. */
+/** packages/auth/src/cookie.ts — session cookie format: base64url(JSON) "." base64url(HMAC-SHA256), with the standard cookie attributes. */
 import { createHmac } from "node:crypto";
 
 import type { AttributsCookie } from "@elpis/config";
@@ -68,7 +68,7 @@ function deguillemeter(v: string): string {
     );
 }
 
-/** `cookie_parser(entete).get(nom)` de Starlette : le dernier cookie du nom l'emporte. */
+/** Cookie lookup by name: the last cookie of that name wins. */
 export function valeurCookie(entete: string | undefined, nom: string): string | undefined {
   let trouvee: string | undefined;
   for (const morceau of (entete ?? "").split(";")) {

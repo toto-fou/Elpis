@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/config/src/reglages.ts — every setting of config.py: env, else config.json read by its schema, else the default, computed as the Python import did. */
+/** packages/config/src/reglages.ts — every setting: env, else config.json read by its schema, else the default, computed once at import. */
 import { randomBytes } from "node:crypto";
 import {
   chmodSync,
@@ -292,7 +292,7 @@ function defautDonnees(dbFolder: string, racine: string, nom: string, defautPyth
   return !existsSync(voisin) && dossierNonVide(ancien) ? defautPython : voisin;
 }
 
-/** Comme Python : un dossier impossible à créer n'empêche pas le démarrage. */
+/** A folder that cannot be created does not prevent startup. */
 function creerDossierTolerant(chemin: string): void {
   bestEffort("[config] create data folder", () => mkdirSync(chemin, { recursive: true }));
 }
@@ -317,7 +317,7 @@ function avertirSecretFaible(secret: string, source: string): void {
   );
 }
 
-/** Secret lu (blancs retirés par `trim()` natif : `ELPIS_` + hex écrit par configure.py et `creerSecretExclusif`), `null` si le fichier manque ; un fichier qui n'est pas de l'UTF-8 lève comme Python. */
+/** Secret read (blanks removed by native `trim()`: `ELPIS_` + hex written by configure.py and `creerSecretExclusif`), `null` if the file is missing; a file that is not UTF-8 throws. */
 function lireSecret(fichier: string): string | null {
   try {
     return STRICT_UTF8.decode(readFileSync(fichier)).trim();
@@ -375,7 +375,7 @@ function secretEphemere(): string {
   return `EPHEMERAL_${randomBytes(16).toString("hex")}`;
 }
 
-/** Fichier `<dossier>/.session_secret` : relu s'il est valide (≥ 40 caractères), sinon créé sous `.session_secret.lock` (v1.1, comme Python) ; `null` s'il existe sans être lisible par ce compte (jamais remplacé) ; éphémère en dernier recours. */
+/** File `<folder>/.session_secret`: reread if valid (≥ 40 characters), else created under `.session_secret.lock` (v1.1); `null` if it exists but this account cannot read it (never replaced); ephemeral as a last resort. */
 function chargerOuCreerSecret(dossier: string): string | null {
   const fichier = `${dossier}/.session_secret`;
   const existant = lireSecret(fichier);
@@ -469,7 +469,7 @@ function resoudreSecretSession(env: Env, sessionJson: string, dbPath: string): s
   return secret;
 }
 
-/** VISION_* and DESKTOP_* settings that `reloadDesktopConfigFromDisk` recomputes (Python's subset): env first, then config.json. */
+/** VISION_* and DESKTOP_* settings that `reloadDesktopConfigFromDisk` recomputes: env first, then config.json. */
 export function desktopHotSettings(env: Env, file: ConfigFile) {
   const { vision, desktop } = file;
   return {

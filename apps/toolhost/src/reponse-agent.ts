@@ -68,7 +68,7 @@ export function plage(
   return debut < t && debut < fin ? [Number(debut), Number(fin)] : "invalide";
 }
 
-/** `email.utils.formatdate(t, usegmt=True)` : secondes de `datetime.fromtimestamp` (µs arrondies, une demie vers la seconde suivante) ; hors des années 1 à 9999, lève comme Python. */
+/** HTTP date (`usegmt`): seconds of the timestamp (µs rounded, a half goes to the next second); outside years 1 to 9999, throws. */
 export function dateHttp(t: number): string {
   let s = Math.trunc(t);
   const us = Math.round((t - s) * 1e6);
@@ -104,7 +104,7 @@ export function relEditeur(racine: string, chemin: string): string {
   }
 }
 
-/** `(e,) = await agent.stat([rel])` : une entrée exactement, sinon panne (ValueError de Python) ; avec `libelle` (`_stat_un`), refus sous ce libellé, entrée en erreur comprise. */
+/** Exactly one entry from the agent's stat, otherwise failure; with `libelle` (`_stat_un`), refusal under that label, error entry included. */
 export async function statUn(agent: AgentLecture, rel: string, libelle?: string): Promise<StatEntry> {
   const entrees = await parAgent(agent, libelle ?? "Lecture", (a) => a.stat([rel]));
   const e = entrees[0];
@@ -133,14 +133,14 @@ export async function fichierAgent(
   return e.kind === "file" ? [agent, rel, e] : null;
 }
 
-/** `_security_headers` : `nosniff` partout, origine opaque pour tout type qu'un navigateur exécute, tout `*+xml` compris (écart : /etc/mime.types en donne des dizaines que le Python laisse actifs). */
+/** `_security_headers`: `nosniff` everywhere, opaque origin for any type a browser executes, every `*+xml` included (/etc/mime.types gives dozens that stay active elsewhere). */
 export function entetesSecurite(entetes: Record<string, string>, mediaType: string): void {
   entetes["x-content-type-options"] = "nosniff";
   const type = (mediaType.split(";")[0] ?? "").trim().toLowerCase();
   if (TYPES_ACTIFS.has(type) || type.endsWith("+xml")) entetes["content-security-policy"] = PREVIEW_CSP;
 }
 
-/** `media_type` de Starlette : `; charset=utf-8` ajouté à un type `text/*` qui n'en a pas. */
+/** `; charset=utf-8` added to a `text/*` type that has none. */
 export function typeAvecCharset(mediaType: string): string {
   return mediaType.startsWith("text/") && !mediaType.toLowerCase().includes("charset=")
     ? `${mediaType}; charset=utf-8`

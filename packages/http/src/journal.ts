@@ -24,7 +24,7 @@ const LIBELLES: Readonly<Record<Exclude<Niveau, "silent">, string>> = {
 
 export type Sortie = (ligne: string) => void;
 
-/** Ligne écrite : niveau au nom Python, message sans horodatage (domaine, champs et pile compris), date. */
+/** Written line: level name, message without timestamp (domain, fields and stack included), date. */
 export type CrochetJournal = (niveau: string, message: string, date: Date) => void;
 
 let crochetJournal: CrochetJournal | null = null;
@@ -36,7 +36,7 @@ export function installerCrochetJournal(crochet: CrochetJournal | null): void {
   hookFailureReported = false;
 }
 
-/** Copie au mieux, comme un handler de logging Python : un crochet en échec n'empêche jamais la ligne d'être écrite. */
+/** Best-effort copy: a failing hook never prevents the line from being written. */
 function copier(niveau: string, message: string, date: Date): void {
   try {
     crochetJournal?.(niveau, message, date);
@@ -63,7 +63,7 @@ const NIVEAUX_PYTHON: Readonly<Record<string, Niveau>> = {
   critical: "fatal",
 };
 
-/** `APP_LOG_LEVEL` avec les noms de Python (DEBUG à CRITICAL), INFO par défaut. */
+/** `APP_LOG_LEVEL` with the names DEBUG to CRITICAL, INFO by default. */
 function niveauInitial(): Niveau {
   const brut = (process.env["APP_LOG_LEVEL"] ?? "").trim().toLowerCase();
   return Object.hasOwn(NIVEAUX_PYTHON, brut) ? (NIVEAUX_PYTHON[brut] ?? "info") : "info";

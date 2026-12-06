@@ -31,7 +31,7 @@ describe("error code slugs", () => {
   });
 
   it("known messages keep their table code", () => {
-    expect(codeErreur("'utf-8' codec can't encode character")).toBe("invalid_text");
+    expect(codeErreur("lone surrogate, not encodable as UTF-8")).toBe("invalid_text");
     expect(codeGit("repo must be a RELATIVE path")).toBe("repo_not_relative");
   });
 });

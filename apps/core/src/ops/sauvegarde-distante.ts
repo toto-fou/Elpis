@@ -292,7 +292,7 @@ export class BackupSecretError extends Error {
   }
 }
 
-/** `str.encode("utf-8")` d'un texte écrit : une demi-paire isolée lève l'`UnicodeEncodeError` (ValueError) de Python. */
+/** UTF-8 encoding of a written text: a lone surrogate half throws. */
 function encoderTexte(s: string): Buffer {
   const points = Array.from(s);
   const i = points.findIndex((c) => /^\p{Cs}$/u.test(c));
@@ -302,8 +302,8 @@ function encoderTexte(s: string): Buffer {
   const hex = (c: string): string => `\\u${(c.codePointAt(0) ?? 0).toString(16).padStart(4, "0")}`;
   const raison =
     j - i === 1
-      ? `'utf-8' codec can't encode character '${hex(points[i] as string)}' in position ${i}: surrogates not allowed`
-      : `'utf-8' codec can't encode characters in position ${i}-${j - 1}: surrogates not allowed`;
+      ? `lone surrogate '${hex(points[i] as string)}' at position ${i}, not encodable as UTF-8`
+      : `lone surrogates at positions ${i}-${j - 1}, not encodable as UTF-8`;
   throw new BackupSecretError(raison);
 }
 
@@ -548,7 +548,7 @@ function lireTexte(chemin: string): string {
     texte = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(chemin));
   } catch (e) {
     if (estErreurOs(e)) throw e;
-    throw new Error(`'utf-8' codec can't decode ${chemin}`, { cause: e });
+    throw new Error(`invalid UTF-8 in ${chemin}`, { cause: e });
   }
   return texte.replace(/\r\n?/gu, "\n");
 }

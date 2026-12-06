@@ -163,7 +163,7 @@ describe("ressources à gabarit d'URI", () => {
     });
     expect((await b.requete("resources/read", { uri: "casse://os" }))["error"]).toEqual({
       code: 0,
-      message: "Error reading resource 'casse://os': [Errno 13] Permission denied: '/tmp/x/y'",
+      message: "Error reading resource 'casse://os': Permission denied: '/tmp/x/y'",
     });
     expect((await b.requete("resources/read", { uri: "casse://x" }))["error"]).toEqual({
       code: 0,

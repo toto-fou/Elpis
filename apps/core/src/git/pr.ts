@@ -47,12 +47,12 @@ function cibleSure(owner: string, repo: string, head: string, base: string, type
   return segmentSur(owner) && segments.every(segmentSur) && brancheSure(head) && brancheSure(base);
 }
 
-/** api_base rendue à l'hôte sans les identifiants d'une saisie `schéma://user:secret@hôte` (écart : le Python la recopiait). */
+/** api_base reduced to the host, without the credentials of a `scheme://user:secret@host` input. */
 function sansIdentifiants(url: string): string {
   return url.replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/?#]*@/u, "$1***@");
 }
 
-/** Issue de la PR (`outcome` : fallback, blocked_api_base, no_api, failed, opened, error), messages composés par l'hôte ; écart : connecteur générique → `no_api` direct (le Python butait sur `empty_url`). */
+/** PR outcome (`outcome`: fallback, blocked_api_base, no_api, failed, opened, error), messages composed by the host; generic connector → `no_api` directly. */
 export async function ouvrirPrPourHote(
   base: Base,
   uid: number,

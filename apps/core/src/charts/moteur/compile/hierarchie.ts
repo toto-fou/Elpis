@@ -11,7 +11,7 @@ import { base, fr, ou0 } from "./commun";
 import type { Opt } from "./commun";
 import type { Column } from "../normalise";
 
-/** Nœud d'une hiérarchie : `value` absent (undefined), `None` (null) ou un nombre Python typé. */
+/** Hierarchy node: `value` absent (undefined), `None` (null) or a typed number. */
 interface Noeud {
   name: string;
   children?: Noeud[];
@@ -23,7 +23,7 @@ function ouZero(v: Terme | null | undefined): Terme {
   return v === null || v === undefined || v.v === 0 ? entier(0) : v;
 }
 
-/** `a + b` de Python sur deux nombres typés. */
+/** `a + b` on two typed numbers. */
 function plus(a: Terme, b: Terme): Terme {
   return { v: a.v + b.v, f: a.f || b.f };
 }

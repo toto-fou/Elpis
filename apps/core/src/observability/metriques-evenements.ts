@@ -55,7 +55,7 @@ export async function logMetric(
   }
 }
 
-/** `purge_old_metrics` : supprime les événements de plus de `retentionDays` jours ; rend le nombre de lignes (lève comme Python). */
+/** Deletes events older than `retentionDays` days; returns the row count (throws on failure). */
 export async function purgeOldMetrics(x: Executeur, retentionDays = 90): Promise<number> {
   const cutoff = Date.now() / 1000 - retentionDays * 86400;
   const r = await x.run("DELETE FROM metric_events WHERE created_at < ?", [cutoff]);

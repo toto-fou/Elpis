@@ -583,7 +583,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
           const r = await put("CHATBOT_SYSTEM", { content: "refusé" });
           expect(r.statusCode).toBe(500);
           expect(r.json<{ detail: string }>().detail).toMatch(
-            /^write failed: EACCES|^write failed: \[Errno 13\]/u,
+            /^write failed: EACCES|^write failed: Permission denied/u,
           );
           expect(r.json<{ detail: string }>().detail).toMatch(/\/\.CHATBOT_SYSTEM\.md\.[a-z0-9_]{8}\.tmp'$/u);
         } finally {

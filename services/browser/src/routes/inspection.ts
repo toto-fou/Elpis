@@ -92,7 +92,7 @@ export function registerInspectRoutes(app: Application, ctx: ServiceContext): vo
         const { page } = req.session!;
         const sid = req.query.session_id;
         const skipScreenshot = req.query.skip_screenshot === "true";
-        // ── New context-saving knobs (Python side already sends these) ──
+        // ── New context-saving knobs (sent by the callers) ──
         const level = ["lite", "nav", "full"].includes(req.query.level!) ? req.query.level! : "lite";
         const viewportOnly = req.query.viewport_only !== "false"; // default true
         const maxItems = Math.max(1, Math.min(parseInt(req.query.max_items!) || 30, 200));

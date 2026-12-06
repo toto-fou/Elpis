@@ -152,8 +152,8 @@ describe("system prompt category → resolved file or refusal", () => {
         },
       ],
       ["bad.md", "TypeError: The encoded data was not valid for encoding utf-8"],
-      ["dir.md", "500 read failed: [Errno 21] Is a directory: '<R>/dir.md'"],
-      ["absent.md", "500 read failed: [Errno 2] No such file or directory: '<R>/absent.md'"],
+      ["dir.md", "500 read failed: Is a directory: '<R>/dir.md'"],
+      ["absent.md", "500 read failed: No such file or directory: '<R>/absent.md'"],
     ]);
   });
 });

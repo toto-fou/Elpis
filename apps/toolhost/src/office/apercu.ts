@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/office/apercu.ts — aperçus Office et PDF de l'éditeur (sandbox/office_preview.py) : source lue par l'agent, cache hors /work (même format que le Python), grille xlsx en flux, PDF par LibreOffice. */
+/** apps/toolhost/src/office/apercu.ts — Office and PDF previews of the editor: source read by the agent, cache outside /work (same format as the Python services), streamed xlsx grid, PDF by LibreOffice. */
 import { createHash, randomBytes } from "node:crypto";
 import {
   lstatSync,

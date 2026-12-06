@@ -135,7 +135,7 @@ export interface Action {
   readonly ancestors?: unknown;
 }
 
-/** `record_action` : succès → nœud (sous ses ancêtres DOM ou sa région ; parent nul jamais retrouvé, comme en Python), sélecteurs et transition ; échec → nœud connu marqué périmé ; `saved`, `stale` ou `null` (jamais d'exception). */
+/** `record_action`: success → node (under its DOM ancestors or region; a null parent is never found again), selectors and transition; failure → known node marked stale; `saved`, `stale` or `null` (never throws). */
 export async function recordAction(b: Base, a: Action): Promise<"saved" | "stale" | null> {
   try {
     const outcome = parsePageState(a.result);
@@ -299,7 +299,7 @@ interface Arete {
   verified_count: number;
 }
 
-/** Navigation directe (goto, back, forward) qu'enregistrait le Python comme un élément : pas un geste rejouable. */
+/** Direct navigation (goto, back, forward): not a replayable gesture, so not recorded as an element. */
 function navigationDirecte(role: string, nom: string): boolean {
   return role === "navigation" && /^(goto|back|forward)(\s|$)/u.test(nom);
 }

@@ -19,7 +19,7 @@ export interface VueHote {
   readonly transportsDe?: (famille: string) => readonly string[];
   /** Familles vivantes, ordre canonique. */
   readonly familles: readonly string[];
-  /** Point d'entrée stdio d'une famille (`main.mjs --stdio --families <f>` ; `sys.executable -m toolhost --stdio …` en Python). */
+  /** stdio entry point of a family (`main.mjs --stdio --families <f>`). */
   readonly stdio: (famille: string) => CommandeStdio;
 }
 

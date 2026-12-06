@@ -89,7 +89,7 @@ function estDossier(chemin: string): boolean {
   }
 }
 
-/** `ensure_work_subdir` : rend `P/work` ; migre une fois, sous `P/.work-migrating.lock` (elpis.verrou.v1.1, partagé avec les services Python), le marqueur écrit en dernier. */
+/** `ensure_work_subdir`: returns `P/work`; migrates once, under `P/.work-migrating.lock` (elpis.verrou.v1.1, shared with the Python services), the marker written last. */
 export async function ensureWorkSubdir(perUserDir: string): Promise<string> {
   const work = path.posix.join(perUserDir, WORK_SUBDIR);
   const marqueur = path.posix.join(perUserDir, WORK_MARKER);

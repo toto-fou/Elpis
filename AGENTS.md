@@ -101,9 +101,9 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
   an import of one outside the frozen zones, `legacy/` itself and its tests; the one
   list of files allowed is `ZONES_LEGACY` in `eslint.config.mjs`. Write the native
   form, and a Zod schema where unknown input enters.
-- **JSON**: `@elpis/common` writes like Python's `json.dumps` (`pyJsonDumps`)
-  where the on-disk or on-the-wire form is shared with the remaining
-  Python; `JSON.stringify` neither writes nor sorts like Python.
+- **JSON**: where bytes are signed or stored (audit journal, chat signatures),
+  `@elpis/common` writes the fixed form through `canonicalJson` and
+  `suffixSignatureJson`; everywhere else use `JSON.stringify` and `JSON.parse`.
 - **Dependencies**: exact versions (`.npmrc`); permissive licenses (MIT,
   Apache-2.0, ISC, BSD) for everything shipped, MPL-2.0 or BlueOak allowed
   for non-distributed development tools only; the build rejects a

@@ -21,7 +21,7 @@ import { entetesSecurite, fichierAgent, relEditeur, reponseAgent, typeAvecCharse
 import type { AgentLecture, StatPresent } from "./reponse-agent";
 
 const CHEMIN_PV = "/api/sandbox/pv/:token/*";
-// `{token}` = `[^/]+`, `{path:path}` = `.*` sans DOTALL, `$` admis avant un saut de ligne final (`re` de Python).
+// `{token}` = `[^/]+`, `{path:path}` = `.*` without DOTALL, `$` accepted before a final newline.
 const MOTIF_PV = /^\/api\/sandbox\/pv\/([^/]+)\/([^\n]*)\n?$/u;
 const PREVIEW_URL_PREFIX = "/api/sandbox/pv/";
 const ROOT_WALK_MAX = 8;
@@ -56,7 +56,7 @@ export function exigerJetonCanonique(jeton: string): void {
   if (!JETON_CANONIQUE.test(jeton)) throw new HttpError(403, "Aperçu expiré : rechargez-le");
 }
 
-/** `PurePosixPath(p).parts` sans « », « . » ni « / » (un `//` de tête reste une partie, comme en Python). */
+/** Path parts without "", "." or "/" (a leading `//` stays one part). */
 function parties(p: string): string[] {
   const tete = /^\/\/(?!\/)/u.test(p) ? ["//"] : [];
   return [...tete, ...p.split("/").filter((x) => x !== "" && x !== ".")];

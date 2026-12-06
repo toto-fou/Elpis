@@ -45,7 +45,7 @@ const DRAPEAUX_CREATION = constants.O_CREAT | constants.O_EXCL | constants.O_WRO
 const VIDE = Buffer.alloc(0);
 const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** Durées que les tests raccourcissent (`ILLISIBLE_S`, `ATTENTE_SIGNALEE_S`, `REPRISE_PEREMPTION_S` de Python). */
+/** Durations that tests shorten (`ILLISIBLE_S`, `ATTENTE_SIGNALEE_S`, `REPRISE_PEREMPTION_S`). */
 interface Reglages {
   illisibleMs: number;
   attenteSignaleeMs: number;
@@ -76,7 +76,7 @@ const etat: EtatProcessus = ((globalThis as unknown as Record<symbol, EtatProces
   Symbol.for("elpis.verrou.v1.1")
 ] ??= { processus: null, dernierDebut: 0, debutsTenus: new Set(), illisibles: new Map(), machine: null });
 
-/** Délai dépassé : le verrou reste tenu par un détenteur vivant (`VerrouOccupe(TimeoutError)` de Python). */
+/** Timeout reached: the lock is still held by a live holder (`VerrouOccupe`, a timeout error). */
 export class VerrouOccupe extends Error {
   override name = "VerrouOccupe";
 }
@@ -88,7 +88,7 @@ function codeErreur(e: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-/** Erreur d'E/S (l'`OSError` de Python) : une autre exception est un défaut du code et remonte. */
+/** I/O error (a system error): any other exception is a code defect and propagates. */
 function estErreurSysteme(e: unknown): boolean {
   return e instanceof Error && codeErreur(e) !== undefined;
 }
@@ -212,7 +212,7 @@ function nombreFini(x: unknown): number | null {
   return typeof x === "number" && Number.isFinite(x) ? x : null;
 }
 
-/** Contenu d'une ligne de verrou, ou `null` si un champ obligatoire est invalide (`_decoder` de Python). */
+/** Content of a lock line, or `null` if a required field is invalid. */
 export function decoderContenu(brut: Uint8Array): Contenu | null {
   let d: unknown;
   try {

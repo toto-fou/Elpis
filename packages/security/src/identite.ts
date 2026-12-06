@@ -27,7 +27,7 @@ export const MAX_SKEW_S = 60;
 export const DELEGATION_AUDIENCE = "elpis-mcp";
 export const REGISTRY_MAX = 2048;
 
-/** Champs du dataclass Python (forme signée) ; `is_admin` : admin plein (== 1), jamais le modérateur ; `forced_network_profile_id` : imposition vue par main, `null` = non transmise ; `subagent` : type, id et session de navigateur d'un sous-agent (propre au TS). */
+/** Signed identity fields; `is_admin`: full admin (== 1), never the moderator; `forced_network_profile_id`: enforcement seen by main, `null` = not transmitted; `subagent`: type, id and browser session of a sub-agent. */
 export interface Identity {
   user_id: number;
   username: string;

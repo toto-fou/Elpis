@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/famille.ts — famille des routes de fichiers, Git et Office du bac (`/api/sandbox/*`), sous jeton de service et enveloppe ; corps bornés comme le Python les refuse. */
+/** apps/toolhost/src/files/famille.ts — family of the sandbox file, Git and Office routes (`/api/sandbox/*`), under service token and envelope; bodies are bounded. */
 import { cheminDecode, installerCorpsBorne } from "@elpis/http";
 
 import type { Famille } from "../app";

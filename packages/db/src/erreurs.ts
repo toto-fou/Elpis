@@ -85,7 +85,7 @@ const PRIMAIRES_SQLITE: Readonly<Record<string, Classe>> = {
   SQLITE_RANGE: ErreurInterface,
 };
 
-/** Code SQLite (ex. SQLITE_CONSTRAINT_UNIQUE) → classe, comme `_pysqlite_seterror` de CPython. */
+/** SQLite code (e.g. SQLITE_CONSTRAINT_UNIQUE) → class. */
 export function classerSqlite(code: string): Classe {
   const primaire = /^SQLITE_[A-Z]+/u.exec(code)?.[0] ?? "";
   return PRIMAIRES_SQLITE[primaire] ?? ErreurBase;

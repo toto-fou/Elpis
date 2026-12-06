@@ -6,7 +6,7 @@ import { z } from "zod";
 export const DECALAGE_MAX = 100_000;
 
 export const entier = z.number().int();
-/** Secondes depuis l'époque, flottant Python (`1700000000.0` arrive en `1700000000`). */
+/** Seconds since the epoch, float (`1700000000.0` arrives as `1700000000`). */
 export const horodatage = z.number();
 export const dictionnaire = z.record(z.string(), z.unknown());
 

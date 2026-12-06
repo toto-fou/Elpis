@@ -12,10 +12,10 @@ import { WORK_SUBDIR } from "./travail";
 /** Message rendu à l'appelant : le détail (chemins de l'hôte) reste au journal du serveur. */
 const ERREUR_SUPPRESSION = "Le dossier du bac n'a pas pu être supprimé. Demandez à votre administrateur.";
 
-/** `shutil.rmtree` de Python 3.13 : refusé sur un lien symbolique (`OSError(None, None, chemin)`), puis supprimé par descripteurs (un lien échangé en cours de route n'est jamais suivi). */
+/** Recursive removal: refused on a symbolic link (`OSError(None, None, path)`), then deleted by descriptors (a link swapped mid-way is never followed). */
 async function rmtree(chemin: string): Promise<void> {
   if ((await lstat(chemin)).isSymbolicLink())
-    throw new Error(`[Errno None] None: PosixPath(${JSON.stringify(chemin)})`);
+    throw new Error(`refusing to remove a symbolic link: ${JSON.stringify(chemin)}`);
   await supprimerArbreSous(chemin);
 }
 
@@ -24,7 +24,7 @@ function estRefus(e: unknown): boolean {
   return code === "EACCES" || code === "EPERM";
 }
 
-/** `str(e)` d'une erreur de suppression, au format de Python pour une erreur système. */
+/** `str(e)` of a removal error, in the system-error message format. */
 export function messageSuppression(e: unknown): string {
   const chemin = (e as { path?: unknown }).path;
   return typeof chemin === "string" ? messageErreurOs(e, chemin) : e instanceof Error ? e.message : String(e);

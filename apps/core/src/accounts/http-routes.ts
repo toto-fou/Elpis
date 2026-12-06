@@ -140,7 +140,7 @@ export function creerFamilleConfig(dep: DependancesConfig): Famille {
   const nomDe = async (uid: number | null): Promise<string | null> =>
     uid === null ? null : getUsernameById(dep.auth.base, uid);
   const connectes = new WeakMap<FastifyRequest, number>();
-  /** Compte de la session (401 sinon), vérifié avant la lecture du corps comme le Python, une fois par requête. */
+  /** Session account (401 otherwise), checked before the body is read, once per request. */
   const compteConnecte = async (req: FastifyRequest): Promise<number> => {
     const connu = connectes.get(req);
     if (connu !== undefined) return connu;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/stdio.ts — `main.mjs --stdio --families <f>` : familles natives servies sur stdio comme `python -m toolhost --stdio` (identité du `_meta`, aucun jeton, aucun port). */
+/** apps/toolhost/src/stdio.ts — `main.mjs --stdio --families <f>`: native families served on stdio (`_meta` identity, no token, no port). */
 import type { Readable, Writable } from "node:stream";
 
 import { arreterReadinessCache, definirFabriqueAgent } from "@elpis/sandbox";

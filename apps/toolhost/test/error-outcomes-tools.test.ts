@@ -631,7 +631,7 @@ describe.skipIf(!PYTHON)("git tools: guard refusals", () => {
       expect(await refuse({ path: "a.txt", find: "x", replace: "\ud800", dry_run: true })).toEqual({
         ok: false,
         error: "invalid_text",
-        message: "'utf-8' codec can't encode character '\\ud800' in position 0: surrogates not allowed",
+        message: "lone surrogate '\\ud800' at position 0, not encodable as UTF-8",
       });
     } finally {
       await s.close();

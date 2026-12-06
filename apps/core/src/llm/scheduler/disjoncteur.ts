@@ -8,7 +8,7 @@ import { journal } from "../../journal";
 const log = journal("llm_breaker");
 const cle = (model: string | null | undefined): string => model || "__default__";
 
-/** `_BREAKER_TRANSPORT_ERRORS` du garde Python (noms httpx), lue par l'infill : seules ces pannes de transport comptent ; le garde TS classe les siennes par `classerErreur`. */
+/** Transport failures counted by the breaker (read by infill): only these network errors count; other failures are classed by `classerErreur`. */
 export const BREAKER_TRANSPORT_ERRORS: ReadonlySet<string> = new Set([
   "ConnectError",
   "ConnectTimeout",
@@ -23,7 +23,7 @@ export type Horloge = () => number;
 /** Famille d'une erreur LLM (`llm_error_kind`) : seules `unreachable` et `timeout` ouvrent le circuit. */
 export type ClasserErreur = (err: unknown) => string;
 
-/** `LLM_BREAKER`, `LLM_BREAKER_FAILS`, `LLM_BREAKER_COOLDOWN_S`, lus comme le module Python à son import. */
+/** `LLM_BREAKER`, `LLM_BREAKER_FAILS`, `LLM_BREAKER_COOLDOWN_S`, read once at module import. */
 export function reglagesDisjoncteur(
   env: Record<string, string | undefined> = process.env,
 ): ReglagesDisjoncteur {

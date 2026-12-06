@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/url.ts — chemin et requête lus comme uvicorn (httptools) et Starlette : `unquote`, `parse_qsl`, routage sur le chemin décodé. */
+/** packages/http/src/url.ts — path and query reading: percent-decoding, query-string parsing, routing on the decoded path. */
 import type { FastifyRequest } from "fastify";
 
 const decodeurRemplacement = new TextDecoder("utf-8", { ignoreBOM: true });
@@ -40,7 +40,7 @@ function desechapperPlus(s: string): string {
   return desechapper(s.replace(/\+/g, " "));
 }
 
-/** `parse_qsl(query_string, keep_blank_values=True)` de Starlette (séparateur `&` seul). */
+/** Query-string parsing that keeps blank values (`&` is the only separator). */
 export function analyserRequete(brute: string): [string, string][] {
   const paires: [string, string][] = [];
   if (!brute) return paires;

@@ -8,9 +8,7 @@ describe("encodeUtf8Strict", () => {
   it("refuses to encode a lone surrogate instead of writing U+FFFD", () => {
     expect(() => encodeUtf8Strict("a\ud800")).toThrow(Utf8EncodeError);
     expect(() => encodeUtf8Strict("\udfffa")).toThrow(Utf8EncodeError);
-    expect(() => encodeUtf8Strict("a\ud800")).toThrow(
-      "'utf-8' codec can't encode character: surrogates not allowed",
-    );
+    expect(() => encodeUtf8Strict("a\ud800")).toThrow("lone surrogate, not encodable as UTF-8");
   });
 
   it("encodes well-formed text, a leading U+FEFF included", () => {

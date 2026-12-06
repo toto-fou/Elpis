@@ -32,9 +32,9 @@ export const reglagesPont = {
   fluxFermetureMs: 2_000,
   /** `SpooledTemporaryFile(max_size=4 << 20)` : au-delà, copie sur le disque de l'hôte. */
   tamponMemoire: 4 << 20,
-  /** Au-delà (par flux), la copie complète est abandonnée : rien n'est sauvé (écart : le Python remplit le disque de l'hôte). */
+  /** Beyond this (per stream), the full copy is dropped: nothing is saved. */
   tamponMax: 256 << 20,
-  /** Purge de `.tool-output/` et `.bg/` (écart voulu au Python, qui n'en faisait pas) : âge, volume, fraîcheur protégée, intervalle par compte. */
+  /** Purge of `.tool-output/` and `.bg/`: age, volume, protected freshness, interval per account. */
   purgeAgeJours: 7,
   purgeMaxOctets: 200 * 1024 * 1024,
   purgeRecentS: 3600,
@@ -149,7 +149,7 @@ export function enveloppeAnnulee(outil: string): Dict {
   );
 }
 
-/** Message d'une exception comme `str(e)` de Python (`AgentError` : `code: message`). */
+/** Message of an error (`AgentError`: `code: message`). */
 export function strErreur(e: unknown): string {
   if (estErreurAgent(e)) return e.message ? `${e.code}: ${e.message}` : e.code;
   return e instanceof Error ? e.message : String(e);
@@ -397,7 +397,7 @@ export function formatResult(r: ResultatExec, cmd: unknown, maxOutput: number, c
   };
 }
 
-/** Sortie sauvée : tête et queue injectées, environ 4 Ko en tout (écart voulu au Python, qui en injectait jusqu'à 20 000 caractères par flux). */
+/** Saved output: head and tail injected, about 4 KB in all. */
 export const APERCU_SAUVE = { tete: 1500, queue: 2500 };
 
 /** Tête et queue de `s` reliées par la ligne « … N chars omitted … » ; `null` si `s` tient dans le budget. */

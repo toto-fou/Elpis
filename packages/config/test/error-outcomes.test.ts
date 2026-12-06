@@ -22,13 +22,11 @@ describe("document refused at write", () => {
     const d = folder();
     const f = path.join(d, "config.json");
     writeFileSync(f, "{}");
-    expect(() => writeTextAtomic(f, '{"a": "\ud800"}')).toThrow(
-      "'utf-8' codec can't encode a lone surrogate",
-    );
+    expect(() => writeTextAtomic(f, '{"a": "\ud800"}')).toThrow("lone surrogate, not encodable as UTF-8");
     expect(readFileSync(f, "utf-8")).toBe("{}");
     expect(existsSync(path.join(d, "fresh.json"))).toBe(false);
     expect(() => writeTextAtomic(path.join(d, "fresh.json"), "\udfff")).toThrow(
-      "'utf-8' codec can't encode a lone surrogate",
+      "lone surrogate, not encodable as UTF-8",
     );
     expect(existsSync(path.join(d, "fresh.json"))).toBe(false);
   });

@@ -55,7 +55,7 @@ interface Livraison {
   readonly brut: Buffer;
 }
 
-/** `request.headers.get(nom)` de Starlette : la première occurrence, "" si absente. */
+/** First occurrence of the named request header, "" if absent. */
 function entete(req: FastifyRequest, nom: string): string {
   const brut = req.raw.rawHeaders;
   for (let i = 0; i + 1 < brut.length; i += 2)
@@ -143,7 +143,7 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
   const ok = (rep: FastifyReply, extra: Dict = {}): FastifyReply =>
     rep.code(202).send({ ok: true, ...extra });
 
-  /** Avant toute lecture, comme Python : chemin (422), débit (429), longueur annoncée (413) ; puis lecture bornée en flux. */
+  /** Before any read: path (422), rate (429), announced length (413); then bounded streamed read. */
   async function lireLivraison(
     req: FastifyRequest,
     charge: AsyncIterable<unknown> | Iterable<unknown>,

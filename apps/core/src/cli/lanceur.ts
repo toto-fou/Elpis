@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/cli/lanceur.ts — réglages que `./elpis` lisait par des scripts Python intégrés (écoute, HTTPS, PostgreSQL local, sauvegarde par SSH, unité de la base, dossiers d'écriture hors du dépôt, chemins de config.json) : config.json et environnement, sans charger la configuration de l'app. */
+/** apps/core/src/cli/lanceur.ts — settings read by `./elpis` (listening, HTTPS, local PostgreSQL, SSH backup, database unit, write folders outside the repo, config.json paths): config.json and environment, without loading the app configuration. */
 import { readFileSync } from "node:fs";
 
 import { bestEffort, estDict, isErrno, parseJsonNonFinite, statIfPresent } from "@elpis/common";
@@ -81,7 +81,7 @@ export function httpsActif(s: SourcesLanceur): boolean {
   );
 }
 
-/** Moteur et hôte de la base (APP_DB_* d'abord) ; `null` comme la sortie en erreur du script Python. */
+/** Database engine and host (APP_DB_* first); `null` on failure. */
 function baseLocale(s: SourcesLanceur): string | null {
   return (
     lireConfig("[launcher] read database setting", () => {

@@ -103,7 +103,7 @@ function charsetHttpx(type: string | null): string | null {
   return null;
 }
 
-/** `.text` de httpx : charset déclaré (codecs de Python), sinon UTF-8, octets invalides remplacés. */
+/** Response text: declared charset, otherwise UTF-8, invalid bytes replaced. */
 function texteHttpx(r: ReponseHttp): string {
   return decoderRemplacement(r.content, charsetHttpx(r.headers.get("content-type")) ?? "utf-8");
 }
@@ -451,7 +451,7 @@ export async function synthesize(
   return [audio, mime];
 }
 
-/** `python -m piper.http_server` : `POST /synthesize` (Piper ≥ 1.5), repli sur `POST /` sur 404/405 ; vitesse en `length_scale`. */
+/** Piper HTTP server: `POST /synthesize` (Piper ≥ 1.5), fallback to `POST /` on 404/405; speed as `length_scale`. */
 async function synthesePiper(
   texteADire: string,
   cfg: TtsConfig,

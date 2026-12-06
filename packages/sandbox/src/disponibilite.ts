@@ -29,7 +29,7 @@ export class ReadinessCache {
   private processus: ChildProcess | null = null;
   private attente: NodeJS.Timeout | null = null;
 
-  /** TTL de 5 min (15 s en Python) : une étape LLM dépasse souvent 15 s, chaque commande refaisait un `inspect`. */
+  /** TTL of 5 min: an LLM step often exceeds 15 s, and every command used to redo an `inspect`. */
   constructor(ttlS = 300, horloge: Horloge = () => performance.now() / 1000) {
     this.ttlS = ttlS;
     this.horloge = horloge;

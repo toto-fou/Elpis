@@ -12,7 +12,7 @@ export interface ClientVoix {
   listeModeles(section: "stt" | "tts", cfg: SectionVoix): Promise<ModelList>;
 }
 
-/** Client absent (B1-27 pas encore branché) : la console le rend comme toute erreur inattendue du Python. */
+/** Client absent (B1-27 not wired yet): the console renders it like any unexpected error. */
 class ClientVoixAbsent extends Error {
   override name = "ClientVoixAbsent";
   constructor() {

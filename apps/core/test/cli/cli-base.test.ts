@@ -158,9 +158,9 @@ describe("./elpis db", () => {
     expect(JSON.stringify(retenu)).not.toContain("Secret-Pg-1");
   });
 
-  it("use d'une cible SQLite non vide : KeyError (code 1)", async () => {
+  it("use d'une cible SQLite non vide : erreur (code 1)", async () => {
     const r = await db(["use", `sqlite:${join(racine, "user_db", "app.db")}`]);
-    expect(r).toEqual({ code: 1, sortie: "", erreur: "KeyError: 'host'\n" });
+    expect(r).toEqual({ code: 1, sortie: "", erreur: "Error: the target has no host\n" });
   });
 });
 

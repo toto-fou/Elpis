@@ -192,7 +192,7 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Point d'entrée de `./elpis db` ; erreur inattendue : message sur stderr et code 1 (le Python affichait sa pile). */
+/** Entry point of `./elpis db`; unexpected error: message on stderr and exit code 1 (no stack). */
 export async function commandeBase(argv: readonly string[], dep: DependancesBase = {}): Promise<number> {
   const s = dep.sorties ?? sortiesProcessus;
   const env = dep.env ?? process.env;
@@ -323,7 +323,7 @@ async function utiliser(
       s.erreur("refusé : la base cible est vide — faire d'abord « transfer ».\n");
       return 2;
     }
-    if (lue.backend === "sqlite") throw Object.assign(new Error("'host'"), { name: "KeyError" });
+    if (lue.backend === "sqlite") throw new Error("the target has no host");
     const t = lue as CibleServeur;
     nouvelle["database"] = {
       backend: t.backend,

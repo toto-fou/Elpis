@@ -22,7 +22,7 @@ function hoteCrochets(hote: string): void {
     throw new Error(isIP(hote) === 4 ? "An IPv4 address cannot be in brackets" : "Invalid IPv6 URL");
 }
 
-/** `urlsplit(url).netloc` de CPython 3.13 ; lève comme lui sur des crochets invalides. */
+/** Network location of a URL; throws on invalid brackets. */
 export function netlocUrl(url: string): string {
   let debut = 0;
   while (debut < url.length && url.charCodeAt(debut) <= 0x20) debut++;

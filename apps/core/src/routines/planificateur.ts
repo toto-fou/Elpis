@@ -120,7 +120,7 @@ const STATUTS_FIN = new Set(["ok", "error", "skipped", "cancelled"]);
 const ANNULATION_TTL_S = 3600.0;
 const ANNULATION_BALAYAGE_MIN = 256;
 
-/** Réglages lus à l'import comme Python (variables d'environnement) ; les tests les remplacent. */
+/** Settings read at import (environment variables); tests replace them. */
 export const REGLAGES = {
   perUserCap: reglageEntier("ROUTINES_PER_USER_CAP", 5, 1),
   runMaxAttempts: reglageEntier("ROUTINES_RUN_MAX_ATTEMPTS", 2, 1),
@@ -131,7 +131,7 @@ export const REGLAGES = {
 /** Identité de ce process dans les runs qu'il admet (diagnostic). */
 const BOOT_ID = randomBytes(8).toString("hex");
 
-/** `str(e)` de Python. */
+/** Message text of an error. */
 function texte(e: unknown): string {
   return e instanceof Error ? e.message : typeof e === "string" ? e : "non-Error value thrown";
 }
@@ -561,7 +561,7 @@ export class Planificateur {
     return runId;
   }
 
-  /** Arrêt demandé par le propriétaire : drapeau posé (lu par la boucle) et run coupé sur-le-champ s'il est enregistré dans ce process ; faux, sans rien faire, pour le run d'un autre compte (écart au Python, qui ne contrôlait pas). */
+  /** Stop requested by the owner: flag set (read by the loop) and run cut immediately if registered in this process; false, doing nothing, for another account's run. */
   demanderArret(uid: number, routineId: number, runId: number): boolean {
     const entree = this.runs.get(runId);
     if (entree !== undefined && entree.uid !== uid) return false;

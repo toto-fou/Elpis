@@ -1100,8 +1100,7 @@ export async function findAlternatives(
 // MISSING ENDPOINTS — added v5.1 (matching firefox_tools.py contract)
 // ════════════════════════════════════════════════════════════════════
 // These endpoints back pw_expect, pw_observe, pw_mock, pw_recorder, and
-// pw_page("screenshot", target=...). They were callable from the Python
-// side but the server returned 404 on every call. Now implemented.
+// pw_page("screenshot", target=...).
 
 // Cible d'un outil par ref ou by_* (resoudreCible) : `{ loc, n, nth… }`, `null` sans critère ou pour un ref inconnu.
 export async function cibleDepuisParams(

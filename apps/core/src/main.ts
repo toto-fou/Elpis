@@ -46,7 +46,7 @@ async function principal(): Promise<void> {
 
   let arretDemande = false;
   let redemarrage = false;
-  /** SIGHUP aussi : le Python y rechargeait ses workers ; ici le process s'arrête proprement (sortie 75) et systemd ou relance.sh le relance. */
+  /** SIGHUP too: the process stops cleanly (exit 75) and systemd or relance.sh restarts it. */
   const arreter = (signal: NodeJS.Signals): void => {
     // Résumés de rafales en attente écrits dès le signal : un arrêt forcé ne les perd pas.
     viderRafalesAudit();

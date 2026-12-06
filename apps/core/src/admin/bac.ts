@@ -30,7 +30,7 @@ function echecSuppression(e: unknown): string {
   return ERREUR_SUPPRESSION;
 }
 
-/** Pilote du bac (hôtes d'outils, `piloteBac` : jamais Docker dans le core) : absent, la branche `except` du Python. */
+/** Sandbox driver (tool hosts, `piloteBac`: never Docker in the core): absent, the fallback branch. */
 export interface PortBac {
   /** Hôte d'outils distant du compte (hors loopback), résolu avant la suppression de sa ligne ; `null` : bac local. */
   hoteDistantDuCompte?(uid: number): Promise<SandboxHost | null>;

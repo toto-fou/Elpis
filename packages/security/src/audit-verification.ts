@@ -10,7 +10,7 @@ import { FICHIER_AUDIT as FICHIER, identifiantCle, JOUR_AUDIT as JOUR } from "./
 
 /** Signature v1 : dernier champ de la ligne. */
 const SIGNATURE_V1 = /,"hmac":"([0-9a-f]{64})"\}$/u;
-/** Signature v0 : champ trié entre `details` et `iso` (format Python). */
+/** v0 signature: field sorted between `details` and `iso` (legacy format). */
 const SIGNATURE_V0 = /, "hmac": "([0-9a-f]{64})"(?=, "iso": ")/gu;
 const CLES_V0 = new Set(["action", "details", "hmac", "iso", "service", "ts", "user_id", "username"]);
 /** Ligne plus longue : illisible (le format en écrit au plus 4096 octets). */
@@ -101,7 +101,7 @@ export interface ResultatVerificationAudit {
   incoherences: LigneEnCause[];
   /** Ligne dont l'horodatage n'est pas du jour de son fichier. */
   horsFichier: LigneEnCause[];
-  /** Ligne v0 après une ligne v1 : le format Python n'est plus écrit. */
+  /** v0 line after a v1 line: the legacy format is no longer written. */
   v0Tardives: LigneEnCause[];
   /** Copie à l'octet d'une ligne validement signée (file rsyslog rejouée) : avertissement, pas une anomalie. */
   doublons: LigneEnCause[];

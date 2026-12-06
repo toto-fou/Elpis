@@ -160,7 +160,7 @@ export function ouvrirFeuille(
     if (st.isFile()) return rouvrir(p);
     if (st.isDirectory() && options.dossierPermis) return rouvrir(p, O_RDONLY | O_DIRECTORY);
     if (st.isDirectory())
-      throw Object.assign(new Error(`[Errno 21] Is a directory: ${JSON.stringify(nom)}`), {
+      throw Object.assign(new Error(`is a directory: ${JSON.stringify(nom)}`), {
         code: "EISDIR",
         errno: -21,
         path: nom,
@@ -231,7 +231,7 @@ function* parcourirFd(fd: number, relDir: string, racine = false): Generator<Dos
   }
 }
 
-/** L'erreur d'une opération faite par /proc/self/fd porte le chemin réel, comme dans le message de Python. */
+/** The error of an operation done through /proc/self/fd carries the real path. */
 function avecChemin(e: unknown, chemin: string): unknown {
   if (e !== null && typeof e === "object" && typeof (e as { path?: unknown }).path === "string")
     (e as { path: string }).path = chemin;

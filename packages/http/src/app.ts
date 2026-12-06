@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/app.ts — fabrique du serveur Fastify d'un process : socle HTTP comme uvicorn et Starlette, puis familles de routes montées selon le mode. */
+/** packages/http/src/app.ts — Fastify server factory of a process: HTTP base, then route families mounted by mode. */
 import { STATUS_CODES } from "node:http";
 import type { IncomingMessage } from "node:http";
 import type { Socket } from "node:net";
@@ -66,7 +66,7 @@ class ControleurJournal extends LogController {
   override routeNotFound(): void {}
 }
 
-/** URL mal encodée ou erreur de routage : réponse au format `{"detail"}`, en-têtes de sécurité compris (404 comme Starlette). */
+/** Badly encoded URL or routing error: `{"detail"}` response, security headers included (404). */
 function erreurDeRoutage(erreur: FastifyError, _requete: FastifyRequest, reponse: FastifyReply): void {
   const statut = erreur.code === "FST_ERR_BAD_URL" ? 404 : (erreur.statusCode ?? 400);
   void reponse

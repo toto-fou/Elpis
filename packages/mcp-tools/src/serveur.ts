@@ -31,7 +31,7 @@ import { estEnveloppeErreur } from "./modeles";
 import { jsonText } from "./json-text";
 import { famillesCachees } from "./portee";
 
-/** `SUPPORTED_PROTOCOL_VERSIONS` du SDK Python (mcp 1.27.1). */
+/** Protocol versions supported by the MCP SDK (1.27.1). */
 export const VERSIONS_PROTOCOLE: readonly string[] = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
 export const VERSION_PROTOCOLE_DEFAUT = "2025-03-26";
 
@@ -94,11 +94,11 @@ export class ResultatBrut {
   }
 }
 
-/** Un outil d'une famille : définition publiée figée (golden `tools/list`), signature Python, traitement. */
+/** A tool of a family: frozen published definition (`tools/list` golden), signature, handler. */
 export interface DefinitionOutil {
   readonly nom: string;
   readonly famille: string;
-  /** Nom de la fonction Python (`call[<fonction>]` des erreurs de validation) ; défaut : le nom de l'outil. */
+  /** Function name (`call[<function>]` of validation errors); default: the tool name. */
   readonly fonction?: string;
   /** Objet `Tool` publié (`name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `_meta`). */
   readonly definition: Dict;
@@ -119,7 +119,7 @@ export interface TypedToolDefinition<S extends ToolArgumentsSchema = ToolArgumen
   traiter(args: output<S>, ctx: ContexteAppel, raw: Dict): unknown;
 }
 
-/** A tool of a family: read by its own argument schema, or by its Pydantic-lax signature. */
+/** A tool of a family: read by its own argument schema, or by its lax typed signature. */
 export type ToolDefinition = DefinitionOutil | TypedToolDefinition;
 
 /** Ressource à gabarit d'URI d'une famille (`@mcp.resource("chart://{username}/{chart_id}")`) : lue en texte. */
@@ -288,7 +288,7 @@ const CHAMPS_BLOC: Readonly<Record<string, readonly [readonly string[], readonly
   ],
 };
 
-/** Bloc de contenu (instance de `ContentBlock` côté Python) : type connu, champs requis présents, aucun autre champ ; un résultat d'outil qui porte seulement `type` reste un dict. */
+/** Content block: known type, required fields present, no other field; a tool result carrying only `type` stays a plain dict. */
 function estBloc(v: unknown): boolean {
   if (!estDict(v) || typeof v["type"] !== "string" || !Object.hasOwn(CHAMPS_BLOC, v["type"])) return false;
   const [requis, facultatifs] = CHAMPS_BLOC[v["type"]] as readonly [readonly string[], readonly string[]];
@@ -309,7 +309,7 @@ function contenus(v: unknown): Dict[] {
   return [texte(jsonText(v))];
 }
 
-/** Résultat brut de l'outil → `CallToolResult` (enveloppe `result`, validation de la sortie comme le SDK Python). */
+/** Raw tool result to `CallToolResult` (`result` envelope, output validated as the SDK does). */
 function resultatAppel(
   outil: ToolDefinition,
   valeur: unknown,
@@ -723,7 +723,7 @@ function curseurDe(r: Dict): string | null {
   return curseur;
 }
 
-/** Lecture d'une ressource ; un échec devient l'erreur 0 « Error reading resource … » de FastMCP, avec le texte d'un `OSError` Python. */
+/** Resource read; a failure becomes error 0 "Error reading resource …", with the text of the system error. */
 async function lireOuErreur(
   r: DefinitionRessource,
   params: Readonly<Record<string, string>>,

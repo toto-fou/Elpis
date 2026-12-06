@@ -388,31 +388,31 @@
  "erreurs_os": [
   {
    "code": "ENOENT",
-   "message": "[Errno 2] No such file or directory: '/a/b'"
+   "message": "No such file or directory: '/a/b'"
   },
   {
    "code": "ENOTDIR",
-   "message": "[Errno 20] Not a directory: '/a/b'"
+   "message": "Not a directory: '/a/b'"
   },
   {
    "code": "EEXIST",
-   "message": "[Errno 17] File exists: '/a/b'"
+   "message": "File exists: '/a/b'"
   },
   {
    "code": "ENOTEMPTY",
-   "message": "[Errno 39] Directory not empty: '/a/b'"
+   "message": "Directory not empty: '/a/b'"
   },
   {
    "code": "EBUSY",
-   "message": "[Errno 16] Device or resource busy: '/a/b'"
+   "message": "Device or resource busy: '/a/b'"
   },
   {
    "code": "ENOSPC",
-   "message": "[Errno 28] No space left on device: '/a/b'"
+   "message": "No space left on device: '/a/b'"
   },
   {
    "code": "EROFS",
-   "message": "[Errno 30] Read-only file system: '/a/b'"
+   "message": "Read-only file system: '/a/b'"
   }
  ]
 }

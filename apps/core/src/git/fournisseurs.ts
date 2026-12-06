@@ -16,7 +16,7 @@ import {
 } from "./provider-reply-schema";
 import type { ApiReply, PrKind, PullRequest, RepoSummary } from "./provider-reply-schema";
 
-/** Options d'un appel (`http_json(url, method=…, body=…, headers=…)`), dans l'ordre des mots-clés du Python. */
+/** Options of a call (`http_json(url, method=…, body=…, headers=…)`), in keyword order. */
 export interface OptionsAppel {
   readonly method?: "POST";
   readonly body?: Dict;

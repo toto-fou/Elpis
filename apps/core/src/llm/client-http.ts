@@ -197,7 +197,7 @@ export function raiseForStatus<R extends ReponseLisible>(r: R): R {
   throw new HTTPStatusError(message, { request: r.request, response: r });
 }
 
-/** `.text` de httpx : charset de la réponse (UTF-8 sinon), BOM UTF-8 gardé comme le codec `utf-8` de Python. */
+/** Response text: charset of the response (UTF-8 otherwise), UTF-8 BOM kept as the `utf-8` codec does. */
 function decoderTexte(contenu: Uint8Array, headers: Headers): string {
   const m = /charset=["']?([^"';\s]+)/i.exec(headers.get("content-type") ?? "");
   let encodage: string;
@@ -416,8 +416,7 @@ const LONE_SURROGATE_ESCAPE = /(?<!\\)(?:\\\\)*\\ud[89a-f][0-9a-f]{2}/u;
 /** Request body: compact JSON in UTF-8 (a non-finite number is written `null`, a long integer with its digits); a lone surrogate is refused, as UTF-8 cannot carry it. */
 export function corpsJsonSortant(valeur: unknown): Buffer {
   const texte = stringifyExactInts(valeur);
-  if (LONE_SURROGATE_ESCAPE.test(texte))
-    throw new ErreurEncodage("'utf-8' codec can't encode character: surrogates not allowed");
+  if (LONE_SURROGATE_ESCAPE.test(texte)) throw new ErreurEncodage("lone surrogate, not encodable as UTF-8");
   return Buffer.from(texte, "utf-8");
 }
 
@@ -450,10 +449,10 @@ const CODES_CONNEXION = new Set([
   "EADDRNOTAVAIL",
   "EHOSTDOWN",
 ]);
-/** Échecs de résolution : le `socket.gaierror` de Python. */
+/** Name-resolution failures (`getaddrinfo` errors). */
 const CODES_DNS: Readonly<Record<string, string>> = {
-  ENOTFOUND: "[Errno -2] Name or service not known",
-  EAI_AGAIN: "[Errno -3] Temporary failure in name resolution",
+  ENOTFOUND: "name or service not known",
+  EAI_AGAIN: "temporary failure in name resolution",
 };
 
 function code(e: unknown): string {

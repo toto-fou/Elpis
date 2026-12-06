@@ -21,9 +21,7 @@ describe("chart cache file read back", () => {
 
   it("text that is not JSON or not UTF-8 throws", () => {
     expect(() => chartConfigFromCache(bytes("{ broken"))).toThrow(SyntaxError);
-    expect(() => chartConfigFromCache(new Uint8Array([0x7b, 0xff, 0x7d]))).toThrow(
-      "'utf-8' codec can't decode",
-    );
+    expect(() => chartConfigFromCache(new Uint8Array([0x7b, 0xff, 0x7d]))).toThrow("invalid UTF-8 bytes");
   });
 });
 

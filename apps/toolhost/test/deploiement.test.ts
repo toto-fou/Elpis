@@ -261,6 +261,7 @@ describe("bundle de l'hôte d'outils", () => {
     const { proc, journal, fin } = lancer(environnement(port));
     let pret = false;
     for (let i = 0; i < 200 && !pret; i++) {
+      // eslint-disable-next-line elpis/no-silent-failure -- the service is not listening yet: poll again
       pret = await fetch(`http://127.0.0.1:${port}/health`).then(
         (r) => r.ok,
         () => false,

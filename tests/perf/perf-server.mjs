@@ -40,7 +40,7 @@ function applyIncludes(html) {
 
 // ── État de scénario (mutable via /__perf/config) ─────────────────────────
 const cfg = {
-    reply: 'code200',   // code200 | short | xl | queue | tools | compress
+    reply: 'code200',   // code200 | short | xl | tools | compress
     toks: 60,           // tokens/seconde du stream
     chat: null,         // null | 'long40' | 'long100' | 'long400' → fixtures sidebar + GET chat
     chats: null,        // [ids] → sidebar multi-conversations (scénario de fuites)
@@ -87,8 +87,8 @@ async function chatIdDeLaRequete(req) {
 }
 
 // Stream NDJSON cadencé. Événements conformes à handleStreamEvent (features/chat/core/vue-flux.ts) :
-// thinking_token / content_token {text}, queue_status {est_ms…},
-// queue_cleared, kv_cache {used,total,pct}, final {assistant, chat_id, run_ids, metrics, persisted}.
+// thinking_token / content_token {text}, kv_cache {used,total,pct},
+// final {assistant, chat_id, run_ids, metrics, persisted}.
 function streamChat(req, res, chatId) {
     res.statusCode = 200;
     res.setHeader('content-type', 'application/x-ndjson');
@@ -103,13 +103,6 @@ function streamChat(req, res, chatId) {
     req.on('close', () => { closed = true; if (timer) clearInterval(timer); });
 
     const phases = [];
-    if (cfg.reply === 'queue') {
-        // Attente longue (6 s) : permet au scénario d d'isoler une fenêtre
-        // de mesure SUR la phase d'animation pure, hors coût d'envoi.
-        phases.push({ kind: 'event', ev: { type: 'queue_status', kind: 'waiting', model: 'm1', position: 2, active: 1, est_ms: 8000 } });
-        phases.push({ kind: 'wait', ms: 6000 });
-        phases.push({ kind: 'event', ev: { type: 'queue_cleared' } });
-    }
     if (cfg.reply === 'tools') {
         // Boucle agentic : R rounds (narration → tool_call → tool_result)
         // puis réponse finale streamée. C'est le chemin réel dominant en usage

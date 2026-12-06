@@ -71,6 +71,9 @@ describe("contrats REST : conversations (core réel)", () => {
       messages,
     });
     expect(await core.appeler("GET", `/api/saved/chats/${b}`, { cookie })).toMatchObject({ plan_mode: true });
+    expect(await core.appeler("GET", `/api/saved/chats/${b}`, { cookie })).not.toHaveProperty(
+      "memory_snapshot",
+    );
     await core.appeler("GET", "/api/saved/chats/inconnu", { cookie });
     expect(await core.appeler("GET", "/api/saved/chats", { cookie })).toMatchObject({
       items: [{ id: a }, { id: b }],

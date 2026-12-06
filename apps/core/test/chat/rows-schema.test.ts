@@ -75,6 +75,7 @@ describe("parseChatMeta", () => {
       llm_user_suffixes: { "0:a": "s" },
       rag: { collections: [] },
       secrets: [1],
+      memory_snapshot: { text: "# Memory", round: 2, seen: "0123456789abcdef" },
       other: 1,
     };
     const meta = parseChatMeta(stored);
@@ -91,6 +92,7 @@ describe("parseChatMeta", () => {
       ctx_pruned_keys: [],
       ctx_usage: null,
       llm_user_suffixes: {},
+      memory_snapshot: null,
     };
     expect(parseChatMeta({})).toEqual(defaults);
     expect(parseChatMeta(Object.fromEntries(Object.keys(defaults).map((k) => [k, null])))).toEqual(defaults);
@@ -103,6 +105,7 @@ describe("parseChatMeta", () => {
         llm_user_suffixes: "x",
         rag: [],
         secrets: {},
+        memory_snapshot: { text: "# Memory", round: -1, seen: "x" },
       }),
     ).toEqual(defaults);
     for (const form of [1, true]) expect(parseChatMeta({ plan_mode: form }).plan_mode).toBe(true);
@@ -143,6 +146,7 @@ describe("parseChatMeta", () => {
       "llm_user_suffixes",
       "rag",
       "secrets",
+      "memory_snapshot",
       "constructor",
       "__proto__",
       "x",
@@ -162,6 +166,7 @@ describe("parseChatMeta", () => {
       );
       expect(typeof r.llm_user_suffixes === "object" && !Array.isArray(r.llm_user_suffixes)).toBe(true);
       expect(r.secrets === undefined || Array.isArray(r.secrets)).toBe(true);
+      expect(r.memory_snapshot === null || typeof r.memory_snapshot.text === "string").toBe(true);
     }
   });
 });

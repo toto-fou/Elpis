@@ -324,6 +324,25 @@ describe("ContenuMarkdown : fin du flux sans reconstruction", () => {
   });
 });
 
+describe("ContenuMarkdown — HTML de l'utilisateur", () => {
+  it("message de l'utilisateur : HTML affiché en texte ; réponse : HTML interprété", () => {
+    const texte = 'Essai <b>gras</b> <img src="x.png">';
+    const user = monter({ role: "user", content: texte }).hote;
+    expect(user.querySelector("b, img")).toBeNull();
+    expect(user.textContent).toContain('<b>gras</b> <img src="x.png">');
+    app?.unmount();
+    document.body.innerHTML = "";
+    const reponse = monter({ role: "assistant", content: texte }).hote;
+    expect(reponse.querySelector("b")?.textContent).toBe("gras");
+  });
+
+  it("recherche dans un message de l'utilisateur : surlignage sans interpréter le HTML", () => {
+    const { hote } = monter({ role: "user", content: "Le <b>mot</b> cherché" }, "mot");
+    expect(hote.querySelector("b")).toBeNull();
+    expect(hote.querySelector("mark")?.textContent).toBe("mot");
+  });
+});
+
 describe("NarrationVivante", () => {
   it("texte brut échappé tant qu'aucun bloc, puis blocs figés et bloc actif", async () => {
     const etat = shallowRef<Record<string, unknown>>({

@@ -14,7 +14,7 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { createShared } from "@elpis/mcp";
 import type { FastifyInstance } from "fastify";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { creerFamilleChatControle } from "../../src/chat/routes-controle";
 import { invalidateCache } from "../../src/llm/acces-moteurs";
@@ -663,6 +663,10 @@ describe("gates a stored chat and the posted servers open", () => {
   });
 
   it("plan mode of the stored chat and the categories of the local tools", async () => {
+    // The system prompt carries today's date: fixed so its length does not change with the day.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 10, 30, 12));
+    onTestFinished(() => void vi.useRealTimers());
     const out: string[] = [];
     let n = 0;
     for (const plan of [undefined, true, false, null, 1, 0, "", "x", []])

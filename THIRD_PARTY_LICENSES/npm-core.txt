@@ -239,7 +239,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@fastify/send 4.2.0 — MIT
+@fastify/send 4.2.1 — MIT
 ==============================================================================
 
 MIT License
@@ -3115,7 +3115,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-undici 8.12.4 — MIT
+undici 8.14.0 — MIT
 ==============================================================================
 
 MIT License
@@ -3190,7 +3190,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ==============================================================================
-ws 8.22.1 — MIT
+ws 8.23.1 — MIT
 ==============================================================================
 
 Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>

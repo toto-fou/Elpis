@@ -410,7 +410,7 @@ export function codecWebp(): PaquetLivre {
 export async function construire(
   sortie: string,
   cibles: readonly string[] = CIBLES,
-  options: { licences?: readonly string[] } = {},
+  options: { licences?: readonly string[]; ecrireLicences?: boolean } = {},
 ): Promise<Construction> {
   const inconnues = cibles.filter((c) => !CIBLES.includes(c));
   if (inconnues.length || !cibles.length)
@@ -445,6 +445,14 @@ export async function construire(
       a.nom < b.nom ? -1 : a.nom > b.nom ? 1 : 0,
     );
     verifierLicences(paquets, options.licences ?? licencesLivrees());
+    if (!options.ecrireLicences) {
+      const ecart = ecartLicencesDepot(
+        paquets,
+        existsSync(LICENCES_DEPOT) ? readFileSync(LICENCES_DEPOT, "utf-8") : "",
+        readFileSync(NOTICES, "utf-8"),
+      );
+      if (ecart) throw new Error(ecart);
+    }
     for (const nom of NATIFS) copierNatif(nom, provisoire, cibles);
     copierCodecsWebp(provisoire);
     writeFileSync(path.join(provisoire, "LICENCES-TIERS.txt"), texteLicences(paquets));
@@ -466,6 +474,25 @@ export async function construire(
     rmSync(provisoire, { recursive: true, force: true });
     throw e;
   }
+}
+
+/** Écart entre les paquets livrés et THIRD_PARTY_LICENSES/npm-core.txt ou la table de THIRD_PARTY_NOTICES.md (null : à jour). */
+export function ecartLicencesDepot(
+  paquets: readonly PaquetLivre[],
+  depot: string,
+  notices: string,
+): string | null {
+  const table = tableDansNotices(notices);
+  if (depot === texteLicences(paquets) && table === tableLicences(paquets)) return null;
+  const absents = paquets
+    .filter(
+      (p) => !depot.includes(`\n${p.nom} ${p.version} — `) || !table.includes(`| ${p.nom} | ${p.version} |`),
+    )
+    .map((p) => `${p.nom}@${p.version}`);
+  return (
+    "THIRD_PARTY_LICENSES/npm-core.txt ou la table de THIRD_PARTY_NOTICES.md ne suivent plus les paquets livrés " +
+    `(lancer npm run licences)${absents.length ? ` : ${absents.join(", ")}` : ""}`
+  );
 }
 
 /** `--licences` : réécrit THIRD_PARTY_LICENSES/npm-core.txt et la table de THIRD_PARTY_NOTICES.md d'après les paquets livrés. */
@@ -497,7 +524,7 @@ function options(argv: readonly string[]): { sortie: string; cibles: string[]; l
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
   const o = options(process.argv.slice(2));
-  const fait = await construire(o.sortie, o.cibles);
+  const fait = await construire(o.sortie, o.cibles, { ecrireLicences: o.licences });
   if (o.licences) ecrireLicencesDuDepot(fait.paquets);
   process.stdout.write(
     `core construit dans ${path.relative(RACINE, fait.sortie) || fait.sortie} : ${fait.paquets.length} paquets npm livrés, ` +

@@ -5,6 +5,7 @@ import { ref } from "vue";
 import type { Ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { GestionnaireSession } from "../../../src/features/auth/session";
 import { creerHistoriqueChat } from "../../../src/features/chat/history/historique";
 import type {
   DepsHistorique,
@@ -30,6 +31,7 @@ import {
   fusionnerResultats,
   titreCorrespond,
 } from "../../../src/features/chat/history/recherche";
+import { sessionDeTest } from "../../aides";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -1259,8 +1261,8 @@ describe("recherche", () => {
   const monterRecherche = (
     fetchAuth: (url: string) => Promise<Response | null>,
     showToast: (message: string, type?: string) => void = () => undefined,
-    readUser?: () => unknown,
-  ) => creerRechercheChat(Vue, null, { fetchAuth, showToast, readUser });
+    session?: GestionnaireSession,
+  ) => creerRechercheChat(Vue, null, { fetchAuth, showToast, session });
 
   it("search: a refused or failed request shows a message", async () => {
     vi.useFakeTimers();
@@ -1303,14 +1305,14 @@ describe("recherche", () => {
     vi.useFakeTimers();
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const messages: string[] = [];
-    let user: { id: number } | null = { id: 1 };
+    const session = sessionDeTest();
     const r = monterRecherche(
       async () => {
-        user = null;
+        session.fermer("expiration");
         return null;
       },
       (m) => messages.push(m),
-      () => user,
+      session,
     );
     (r.chatSearch as Ref<string | null>).value = "abc";
     await vi.advanceTimersByTimeAsync(DELAI_RECHERCHE_MS + 1);

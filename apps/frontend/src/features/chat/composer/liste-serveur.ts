@@ -3,7 +3,8 @@
 import { getCurrentScope, onScopeDispose, ref } from "vue";
 import type { Ref } from "vue";
 import { journal } from "../../../platform/journal";
-import { captureSessionGuard } from "../core/session-guard";
+import { capturerSession } from "../../auth/garde-session";
+import type { GestionnaireSession } from "../../auth/session";
 
 const CACHE_MS = 30000;
 
@@ -18,8 +19,8 @@ export function listeServeur<T>(
   evenement: string,
   lire: () => Promise<T[] | null>,
   surEchec?: () => void,
-  /** Current user: a failure is not announced when the session ended meanwhile (null on 401 or logout). */
-  readUser?: () => unknown,
+  /** A failure is not announced when the session ended meanwhile (null on 401 or logout). */
+  session?: GestionnaireSession,
 ): ListeServeur<T> {
   const items = ref<T[] | null>(null) as Ref<T[] | null>;
   let lueA = 0;
@@ -33,7 +34,7 @@ export function listeServeur<T>(
 
   async function relire(): Promise<T[]> {
     let liste: T[] | null = null;
-    const sessionActive = captureSessionGuard(readUser);
+    const sessionActive = capturerSession(session);
     try {
       liste = await lire();
     } catch (err) {

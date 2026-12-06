@@ -9,6 +9,7 @@ import { GestionnaireSession } from "../../src/features/auth/session";
 import { setupSso } from "../../src/features/auth/sso";
 import type { EnvSso } from "../../src/features/auth/sso";
 import { ClientHttp } from "../../src/platform/http/client";
+import { brancherAffichageSession } from "../../src/features/auth/garde-session";
 import { creerHttpLegacy } from "../../src/platform/http/legacy";
 import { journal } from "../../src/platform/journal";
 import { json } from "../aides";
@@ -30,12 +31,21 @@ function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>, loadUs
   };
   const toasts: { message: string; type?: string }[] = [];
   const showToast = (message: string, type?: string): void => void toasts.push({ message, type });
+  const deconnecterAffichage = (): void => {
+    refs.user.value = null;
+  };
+  const garde = brancherAffichageSession({
+    session,
+    showToast,
+    deconnecterAffichage,
+    exigerMotDePasse: () => true,
+  });
   const legacy = creerHttpLegacy({
     session,
     fetch,
     showToast,
-    deconnecterAffichage: () => (refs.user.value = null),
-    exigerMotDePasse: () => true,
+    deconnecterAffichage,
+    handleSessionExpired: garde.handleSessionExpired,
   });
   const ctx: CtxAuth = { showToast, fetchAuth: legacy.fetchAuth, ...(loadUsers ? { loadUsers } : {}) };
   const auth = setupAuth(refs, ctx, { session, http, fenetre: { location: { href: "/" } } });

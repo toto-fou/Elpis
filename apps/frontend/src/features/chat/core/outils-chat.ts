@@ -5,7 +5,8 @@ import { nextTick, watch } from "vue";
 
 import type { CategorieMcp, ServeurManifeste } from "./etat.ts";
 import type { CoeurChat } from "./liens.ts";
-import { captureSessionGuard } from "./session-guard.ts";
+import { capturerSession } from "../../auth/garde-session";
+import type { GestionnaireSession } from "../../auth/session";
 import type { Objet } from "./types.ts";
 
 const estObjet = (v: unknown): v is Objet => !!v && typeof v === "object" && !Array.isArray(v);
@@ -19,7 +20,7 @@ async function lireListe(rep: Response | null, cle: string): Promise<unknown[] |
   return Array.isArray(l) ? (l as unknown[]) : [];
 }
 
-export function creerOutilsChat(c: CoeurChat) {
+export function creerOutilsChat(c: CoeurChat, session: GestionnaireSession) {
   const { r, ctx, e } = c;
   let minuteriePut: ReturnType<typeof setTimeout> | null = null;
   let putEnAttente: { chatId: string; tools: string[] } | null = null;
@@ -122,7 +123,7 @@ export function creerOutilsChat(c: CoeurChat) {
     }
     if (!p || !p.chatId) return;
     derniereSignature = p.chatId + "|" + p.tools.join(",");
-    const sessionActive = captureSessionGuard(() => r.user.value);
+    const sessionActive = capturerSession(session);
     void ctx
       .fetchAuth(
         "/api/saved/chats/" + encodeURIComponent(p.chatId) + "/tools",

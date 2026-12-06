@@ -13,6 +13,7 @@ import type { ITerminalOptions, ITheme } from "@xterm/xterm";
 import type { z } from "zod";
 
 import { journal } from "../../platform/journal";
+import { capturerSession } from "../auth/garde-session";
 import type { GestionnaireSession } from "../auth/session";
 import { ConnexionTerminal } from "./connexion";
 import type { StatutTerminal } from "./connexion";
@@ -623,7 +624,7 @@ export function setupEditorTerminal(
   }
 
   function passerEnHistorique(): void {
-    if (sessionVivante()) {
+    if (session.compte !== null) {
       showToast(
         "Terminaux multiples indisponibles : un seul terminal est ouvert. Réessayez, ou demandez à votre administrateur si le problème persiste.",
         "warning",
@@ -640,19 +641,14 @@ export function setupEditorTerminal(
     });
   }
 
-  /** Faux après une déconnexion : une réponse nulle n'est alors pas une panne à afficher. */
-  function sessionVivante(): boolean {
-    return session.compte !== null;
-  }
-
   /** Première ouverture : sessions du serveur (une créée s'il n'y en a pas), WS de la première ; repli historique sinon. */
   async function _initTerminalPanel(): Promise<void> {
-    const gen = session.generation;
+    const vivante = capturerSession(session);
     const liste = await listerSessions();
     if (!liste) {
       // Une liste illisible n'est pas une liste vide : ne rien créer, le dire.
       journal.warnThrottled("terminal:sessions list", "[terminal] sessions list unavailable");
-      if (session.estCourante(gen) && sessionVivante()) {
+      if (vivante()) {
         showToast(
           "Liste des terminaux indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
           "error",

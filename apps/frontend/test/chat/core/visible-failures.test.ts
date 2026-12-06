@@ -3,10 +3,11 @@
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GestionnaireSession } from "../../../src/features/auth/session";
+import type { GestionnaireSession } from "../../../src/features/auth/session";
 import { setupChat } from "../../../src/features/chat/core/chat";
 import type { ModulesChat } from "../../../src/features/chat/core/chat";
 import type { CtxChat, MessageChat, RefsRacineChat } from "../../../src/features/chat/core/types";
+import { sessionDeTest } from "../../aides";
 
 type Api = Record<string, unknown> & { stopGeneration(): void };
 
@@ -71,10 +72,14 @@ function makeCtx(toasts: string[] = []): CtxChat {
   } as unknown as CtxChat;
 }
 
-function mount(r: RefsRacineChat, c: CtxChat = makeCtx()): { api: Api; scope: Vue.EffectScope } {
+function mount(
+  r: RefsRacineChat,
+  c: CtxChat = makeCtx(),
+): { api: Api; scope: Vue.EffectScope; session: GestionnaireSession } {
   const scope = Vue.effectScope();
-  const api = scope.run(() => setupChat(new GestionnaireSession(), r, c, MODULES)) as unknown as Api;
-  return { api, scope };
+  const session = sessionDeTest();
+  const api = scope.run(() => setupChat(session, r, c, MODULES)) as unknown as Api;
+  return { api, scope, session };
 }
 
 const scopes: Vue.EffectScope[] = [];
@@ -88,7 +93,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function mountWith(statut: number | "null", toasts: string[], delayMs = 0): { api: Api; r: RefsRacineChat } {
+function mountWith(
+  statut: number | "null",
+  toasts: string[],
+  delayMs = 0,
+): { api: Api; r: RefsRacineChat; session: GestionnaireSession } {
   const c = makeCtx(toasts);
   c.fetchAuth = async (): Promise<Response | null> => {
     if (delayMs) await new Promise((ok) => setTimeout(ok, delayMs));
@@ -98,7 +107,7 @@ function mountWith(statut: number | "null", toasts: string[], delayMs = 0): { ap
   const r = makeRefs([{ role: "user", content: "Q" }]);
   const m = mount(r, c);
   scopes.push(m.scope);
-  return { api: m.api as Api, r };
+  return { api: m.api as Api, r, session: m.session };
 }
 
 describe("stop request", () => {
@@ -131,17 +140,17 @@ describe("stop request", () => {
 describe("session ended (401 or logout)", () => {
   it("does not toast a stop request that gets no response once the user is gone", async () => {
     const toasts: string[] = [];
-    const { api, r } = mountWith("null", toasts, 50);
+    const { api, session } = mountWith("null", toasts, 50);
     api.stopGeneration();
-    (r.user as Vue.Ref<unknown>).value = null;
+    session.fermer("expiration");
     await vi.advanceTimersByTimeAsync(100);
     expect(toasts).toEqual([]);
   });
 
   it("does not toast a stop request issued during logout", async () => {
     const toasts: string[] = [];
-    const { api, r } = mountWith("null", toasts);
-    (r.user as Vue.Ref<unknown>).value = null;
+    const { api, session } = mountWith("null", toasts);
+    session.fermer("expiration");
     api.stopGeneration();
     await vi.advanceTimersByTimeAsync(0);
     expect(toasts).toEqual([]);
@@ -149,11 +158,11 @@ describe("session ended (401 or logout)", () => {
 
   it("does not toast the saved tools when the session ended before the answer", async () => {
     const toasts: string[] = [];
-    const { api, r } = mountWith("null", toasts, 5000);
+    const { api, session } = mountWith("null", toasts, 5000);
     const outils = api["localTools"] as Vue.Ref<Record<string, boolean>>;
     outils.value = { ...outils.value, shell: true };
     await vi.advanceTimersByTimeAsync(700);
-    (r.user as Vue.Ref<unknown>).value = null;
+    session.fermer("expiration");
     await vi.advanceTimersByTimeAsync(6000);
     expect(toasts.filter((t) => t.includes("outils choisis"))).toEqual([]);
   });

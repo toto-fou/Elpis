@@ -2,10 +2,57 @@
 /** apps/frontend/test/aides.ts — faux `fetch` pilotable et réponses JSON pour les tests de session et de HTTP. */
 import { nextTick } from "vue";
 
+import { GestionnaireSession } from "../src/features/auth/session";
+import { ClientHttp } from "../src/platform/http/client";
 import type { Compte } from "../src/features/auth/session";
 
 export const COMPTE_A: Compte = { id: 1, username: "alice", is_admin: false, role: "user", avatar: null };
 export const COMPTE_B: Compte = { id: 2, username: "bob", is_admin: true, role: "admin", avatar: null };
+
+/** Vraie session : ouverte pour `COMPTE_A`, ou sans compte (déconnexion) quand `ouverte` est faux. */
+export function sessionDeTest(ouverte = true): GestionnaireSession {
+  const s = new GestionnaireSession();
+  if (ouverte) s.ouvrir(COMPTE_A);
+  else s.constaterDeconnecte();
+  return s;
+}
+
+type ReponseFausse = Response | Error | ((url: string, init: RequestInit | undefined) => Response | Error);
+
+/**
+ * `ClientHttp` sur un faux `fetch` : `reponses` associe `"METHODE /chemin"` ou `"/chemin"` (requête sans sa query, toute méthode) à une réponse,
+ * une erreur (rejet réseau), une fonction ou une liste servie dans l'ordre (la dernière se répète). Route absente : 404 et trace dans `sansReponse`.
+ */
+export function faireClient(
+  reponses: Record<string, ReponseFausse | readonly ReponseFausse[]>,
+  session: GestionnaireSession = sessionDeTest(),
+) {
+  const appels: { url: string; init: RequestInit | undefined }[] = [];
+  const sansReponse: string[] = [];
+  const rangs = new Map<string, number>();
+  const fetch = (url: string, init?: RequestInit): Promise<Response> => {
+    appels.push({ url, init });
+    const chemin = url.split(/[?#]/)[0] ?? url;
+    const cle = [`${init?.method ?? "GET"} ${url}`, `${init?.method ?? "GET"} ${chemin}`, url, chemin].find(
+      (k) => k in reponses,
+    );
+    if (cle === undefined) {
+      sansReponse.push(`${init?.method ?? "GET"} ${url}`);
+      return Promise.resolve(json({ detail: "route non prévue par le test" }, 404));
+    }
+    const prevu = reponses[cle] as ReponseFausse | readonly ReponseFausse[];
+    let rep: ReponseFausse;
+    if (Array.isArray(prevu)) {
+      const i = rangs.get(cle) ?? 0;
+      rangs.set(cle, i + 1);
+      rep = (prevu as readonly ReponseFausse[])[Math.min(i, prevu.length - 1)] as ReponseFausse;
+    } else rep = prevu as ReponseFausse;
+    const r = typeof rep === "function" ? rep(url, init) : rep;
+    if (r instanceof Error) return Promise.reject(r);
+    return Promise.resolve(r.clone());
+  };
+  return { http: new ClientHttp(session, fetch), session, appels, sansReponse };
+}
 
 /** Laisse passer les rendus en attente, une macrotâche et le rendu qui suit. */
 export async function vider(): Promise<void> {

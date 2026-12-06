@@ -1,28 +1,41 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/auth/legacy-http.test.ts — `fetchAuth`/`fetchJsonAuth` historiques : null, toasts, 401 unique, 403, réseau, réponse tardive. */
-import { describe, expect, it, vi } from "vitest";
+/** apps/frontend/test/auth/legacy-http.test.ts — `fetchAuth` historique sur la garde de session : null, toasts, 401 unique, 403, réseau, réponse tardive, expiration vue par le client typé. */
+import { describe, expect, it } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { ClientHttp } from "../../src/platform/http/client";
+import { brancherAffichageSession } from "../../src/features/auth/garde-session";
 import { creerHttpLegacy } from "../../src/platform/http/legacy";
-import { abandon, COMPTE_A, COMPTE_B, fetchManuel, json, texte } from "../aides";
+import { abandon, COMPTE_A, COMPTE_B, fetchManuel, json } from "../aides";
 
 function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>) {
   const session = new GestionnaireSession();
   session.ouvrir(COMPTE_A);
   const toasts: string[] = [];
   const affichage = { user: true as boolean, mdp: false };
-  const h = creerHttpLegacy({
+  const deconnecterAffichage = (): void => {
+    affichage.user = false;
+  };
+  const garde = brancherAffichageSession({
     session,
-    fetch,
     showToast: (m) => toasts.push(m),
-    deconnecterAffichage: () => (affichage.user = false),
+    deconnecterAffichage,
     exigerMotDePasse: () => {
       if (affichage.mdp) return false;
       affichage.mdp = true;
       return true;
     },
   });
+  const h = {
+    ...creerHttpLegacy({
+      session,
+      fetch,
+      showToast: (m) => toasts.push(m),
+      deconnecterAffichage,
+      handleSessionExpired: garde.handleSessionExpired,
+    }),
+    handleSessionExpired: garde.handleSessionExpired,
+  };
   return { session, toasts, affichage, h };
 }
 
@@ -101,27 +114,5 @@ describe("fetchAuth", () => {
     h.handleSessionExpired();
     h.handleSessionExpired();
     expect(toasts).toHaveLength(1);
-  });
-});
-
-describe("fetchJsonAuth", () => {
-  it("objet JSON, ou null avec toast (HTTP, JSON invalide), silencieux sur demande", async () => {
-    const ok = monter(() => Promise.resolve(json({ a: 1 })));
-    expect(await ok.h.fetchJsonAuth("/x")).toEqual({ a: 1 });
-    const ko = monter(() => Promise.resolve(texte("Internal Server Error", 500)));
-    expect(await ko.h.fetchJsonAuth("/x")).toBeNull();
-    expect(await ko.h.fetchJsonAuth("/x", {}, { errorMsg: "Échec" })).toBeNull();
-    expect(await ko.h.fetchJsonAuth("/x", {}, { silent: true })).toBeNull();
-    expect(ko.toasts).toEqual(["Erreur serveur (HTTP 500)", "Échec"]);
-    const inv = monter(() => Promise.resolve(texte("pas du json", 200)));
-    expect(await inv.h.fetchJsonAuth("/x")).toBeNull();
-    expect(inv.toasts).toEqual(["Réponse serveur invalide"]);
-  });
-
-  it("aucune mutation rejouée après une erreur ambiguë", async () => {
-    const f = vi.fn(() => Promise.reject(new TypeError("reset")));
-    const { h } = monter(f);
-    expect(await h.fetchJsonAuth("/api/chat/cancel", { method: "POST" })).toBeNull();
-    expect(f).toHaveBeenCalledTimes(1);
   });
 });

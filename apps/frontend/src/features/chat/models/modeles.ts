@@ -5,7 +5,8 @@ import type { Ref } from "vue";
 
 import type { FetchAuth } from "../stream/aides.ts";
 import { journal } from "../../../platform/journal";
-import { captureSessionGuard } from "../core/session-guard";
+import { capturerSession } from "../../auth/garde-session";
+import type { GestionnaireSession } from "../../auth/session";
 
 type VueModeles = Pick<typeof Vue, "watch" | "ref" | "nextTick" | "computed"> &
   Partial<Pick<typeof Vue, "onScopeDispose">>;
@@ -215,7 +216,7 @@ export function setupChatModels(
   vue: VueModeles,
   refs: RefsModeles,
   ctx: CtxModeles,
-  readUser?: () => unknown,
+  session?: GestionnaireSession,
 ) {
   const { watch, ref, nextTick, computed } = vue;
   const onScopeDispose = vue.onScopeDispose ?? ((_fn: () => void): void => undefined);
@@ -299,7 +300,7 @@ export function setupChatModels(
 
   async function loadLlmConnectors(): Promise<void> {
     if (modeConsole()) return;
-    const sessionActive = captureSessionGuard(readUser);
+    const sessionActive = capturerSession(session);
     try {
       const res = await fetchAuth("/api/llm/connectors", {}, true);
       if (!res || !res.ok) {

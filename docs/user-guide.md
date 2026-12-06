@@ -1870,9 +1870,9 @@ A model that reasons gives better answers to hard questions, but takes longer. Y
 
 1. Open the model list.
 2. Click **Réflexion**, under the list.
-3. Choose a level in **Effort de réflexion** (Reasoning effort): **Auto**, **Basse** (Low), **Moyenne** (Medium), **Élevée** (High).
+3. Choose a level in **Effort de réflexion** (Reasoning effort): **Auto**, **low**, **medium**, **high**.
 
-The chosen level is shown to the right of **Réflexion**. The levels offered are the ones the model accepts: some models offer others (**Aucune** (None), **Minimale** (Minimal), **Très élevée** (Very high), **Maximale** (Maximum)), and the **Réflexion** row does not exist for a model that does not adjust its effort. **Auto** lets the model decide.
+The chosen level is shown to the right of **Réflexion**. The levels offered are the ones the model accepts: some models offer others (**none**, **minimal**, **xhigh**, **max**), and the **Réflexion** row does not exist for a model that does not adjust its effort. **Auto** lets the model decide.
 
 During the answer, you follow the reasoning and you can cut it short with **Répondre maintenant** (Answer now). See [The chat](#the-chat).
 
@@ -1933,7 +1933,7 @@ Good to know:
 ### Getting the most out of it
 
 - **Match the model to the task.** A light model to rephrase or summarize, a model that reasons to analyze, plan or write code.
-- **Raise the effort for a hard question, lower it for a simple task.** **Élevée** improves long chains of reasoning; **Basse** makes answers faster.
+- **Raise the effort for a hard question, lower it for a simple task.** **high** improves long chains of reasoning; **low** makes answers faster.
 - **Ask for a second opinion.** Change the model, then click **Régénérer la réponse** (Regenerate the answer) under the last answer: the same question is put to the new model.
 - **Many models?** Beyond six, a **Chercher un modèle** (Search for a model) field appears at the top of the list. It searches the model name and the server name.
 - **Everything works from the keyboard.** In the list, `↑` and `↓` move from one model to another, `Enter` chooses, `→` opens the model's actions or the **Réflexion** menu, `Esc` closes.
@@ -2095,7 +2095,7 @@ No, not by default. The model, your files and your conversations stay on your or
 
 1. **Give it the source.** Attach the file with **+**, or mention it with `@`: it reads it instead of guessing its content. See [The chat](#the-chat).
 2. **Let it check.** With tools turned on, it can read a file or run a command instead of guessing. See [Tools and the MCP panel](#tools-and-the-mcp-panel).
-3. **Make it reason more.** In the model menu, set **Réflexion** (Reasoning) to **Élevée** (High). See [Models and providers](#models-and-providers).
+3. **Make it reason more.** In the model menu, set **Réflexion** (Reasoning) to **high**. See [Models and providers](#models-and-providers).
 4. **Correct the question** with **Éditer et renvoyer** (Edit and resend) rather than adding a message: a wrong answer left in the thread influences the following ones.
 
 #### I reloaded the page during an answer. Is it lost?

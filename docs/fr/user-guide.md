@@ -1870,9 +1870,9 @@ Un modèle qui réfléchit donne de meilleures réponses aux questions difficile
 
 1. Ouvrez la liste des modèles.
 2. Cliquez sur **Réflexion**, sous la liste.
-3. Choisissez un niveau dans **Effort de réflexion** : **Auto**, **Basse**, **Moyenne**, **Élevée**.
+3. Choisissez un niveau dans **Effort de réflexion** : **Auto**, **low**, **medium**, **high**.
 
-Le niveau choisi s'affiche à droite de **Réflexion**. Les niveaux proposés sont ceux que le modèle accepte : certains modèles en offrent d'autres (**Aucune**, **Minimale**, **Très élevée**, **Maximale**), et la ligne **Réflexion** n'existe pas pour un modèle qui ne règle pas son effort. **Auto** laisse le modèle décider.
+Le niveau choisi s'affiche à droite de **Réflexion**. Les niveaux proposés sont ceux que le modèle accepte : certains modèles en offrent d'autres (**none**, **minimal**, **xhigh**, **max**), et la ligne **Réflexion** n'existe pas pour un modèle qui ne règle pas son effort. **Auto** laisse le modèle décider.
 
 Pendant la réponse, vous suivez la réflexion et vous pouvez l'abréger avec **Répondre maintenant**. Voir [Le chat](#le-chat).
 
@@ -1933,7 +1933,7 @@ Le panneau contient :
 ### Pour en tirer le maximum
 
 - **Adaptez le modèle à la tâche.** Un modèle léger pour reformuler ou résumer, un modèle qui réfléchit pour analyser, planifier ou écrire du code.
-- **Montez l'effort pour une question difficile, baissez-le pour une tâche simple.** **Élevée** améliore les raisonnements longs ; **Basse** rend les réponses plus rapides.
+- **Montez l'effort pour une question difficile, baissez-le pour une tâche simple.** **high** améliore les raisonnements longs ; **low** rend les réponses plus rapides.
 - **Demandez un second avis.** Changez de modèle, puis cliquez sur **Régénérer la réponse** sous la dernière réponse : la même question est posée au nouveau modèle.
 - **Beaucoup de modèles ?** Au-delà de six, un champ **Chercher un modèle** apparaît en haut de la liste. Il cherche dans le nom du modèle et dans celui du serveur.
 - **Tout se fait au clavier.** Dans la liste, `↑` et `↓` passent d'un modèle à l'autre, `Entrée` choisit, `→` ouvre les actions du modèle ou le menu **Réflexion**, `Échap` referme.
@@ -2095,7 +2095,7 @@ Non, pas par défaut. Le modèle, vos fichiers et vos conversations restent sur 
 
 1. **Donnez-lui la source.** Joignez le fichier avec **+**, ou mentionnez-le avec `@` : il le lit au lieu de supposer son contenu. Voir [Le chat](#le-chat).
 2. **Laissez-le vérifier.** Avec les outils activés, il peut lire un fichier ou lancer une commande plutôt que deviner. Voir [Les outils et le panneau MCP](#les-outils-et-le-panneau-mcp).
-3. **Faites-le réfléchir davantage.** Dans le menu du modèle, réglez **Réflexion** sur **Élevée**. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs).
+3. **Faites-le réfléchir davantage.** Dans le menu du modèle, réglez **Réflexion** sur **high**. Voir [Modèles et fournisseurs](#modèles-et-fournisseurs).
 4. **Corrigez la question** avec **Éditer et renvoyer** plutôt que d'ajouter un message : une réponse fausse laissée dans le fil influence les suivantes.
 
 #### J'ai rechargé la page pendant une réponse. Est-elle perdue ?

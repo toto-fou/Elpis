@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/page/puces.ts — libellés des puces d'état du composeur (contexte, tâches de la session, réflexion) et nom de modèle abrégé. */
+/** apps/frontend/src/features/chat/page/puces.ts — libellés des puces d'état du composeur (contexte, tâches de la session) et nom de modèle abrégé. */
 import type { TacheSession } from "../tools/types";
 import type { OccupationContexte, StatsDirect } from "./types";
 
@@ -55,18 +55,6 @@ export function compteTaches(taches: readonly TacheSession[]): CompteTaches {
     enCours: taches.find((t) => t.status === "in_progress")?.content ?? "",
   };
 }
-
-const EFFORTS: Readonly<Record<string, string>> = {
-  none: "Aucune",
-  minimal: "Minimale",
-  low: "Basse",
-  medium: "Moyenne",
-  high: "Élevée",
-  xhigh: "Très élevée",
-  max: "Maximale",
-};
-
-export const libelleEffort = (v: string): string => EFFORTS[v] ?? v;
 
 /** « qwen3-coder-30b » devient « qwen3-coder » : chemin et extension retirés, deux premiers segments, 14 caractères au plus. */
 export function abregerModele(nom: string): string {

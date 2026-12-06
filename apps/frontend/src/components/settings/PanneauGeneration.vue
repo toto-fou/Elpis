@@ -5,7 +5,6 @@ import { computed, useId } from "vue";
 
 import { nomLisible } from "../../features/chat/page/menu-modele";
 import { useVolet } from "../../features/common/volet";
-import { libelleEffort } from "../../features/chat/page/puces";
 import { domaineReglages } from "../../features/settings/domaine";
 import { clesModifiees, valeurReference } from "../../features/settings/echantillonnage";
 import type { CleNombre, CleSurcharge, ModeLongueur } from "../../features/settings/echantillonnage";
@@ -345,7 +344,7 @@ const SEGMENT_INACTIF = "text-slate-600 hover:text-slate-800";
                   ]"
                   @click="rg.pickReasoningEffort(v)"
                 >
-                  {{ v ? libelleEffort(v) : "Auto" }}
+                  {{ v ?? "Auto" }}
                 </button>
               </span>
             </LigneGeneration>

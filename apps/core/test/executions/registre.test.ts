@@ -136,7 +136,6 @@ describe("branchements", () => {
     expect(executionEnCours()).toBeNull();
     let sousAgent: Execution | null = null;
     const e = await runScope("chat", { runId: "chat-b", userId: 1, chatId: "c1" }, async (ex) => {
-      executionEnCours()!.ajouterAttente(250);
       executionEnCours()!.ajouterAppelOutil("fs", "success");
       executionEnCours()!.ajouterFichiers([{ path: "x.py" }]);
       executions().ajouterAppelLlm({ prompt_ms: 3 });
@@ -156,7 +155,7 @@ describe("branchements", () => {
       return ex;
     });
     expect(executionEnCours()).toBeNull();
-    expect([e.wait_ms, e.tool_calls, e.filesChanged, e.llm_calls, e.prefill_ms]).toEqual([250, 1, 1, 1, 3]);
+    expect([e.tool_calls, e.filesChanged, e.llm_calls, e.prefill_ms]).toEqual([1, 1, 1, 3]);
     expect([sousAgent!.parent_id, sousAgent!.chat_id, sousAgent!.kind, sousAgent!.engine]).toEqual([
       "chat-b",
       "c1#task-1",

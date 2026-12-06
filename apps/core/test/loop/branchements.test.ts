@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/loop/branchements.test.ts — ports de la boucle posés par la composition : file unique du process (tours, sous-agents, créneaux d'images), prompts de capacité, vision, todos du chat. */
+/** apps/core/test/loop/branchements.test.ts — loop ports set by the composition: image slots, capability prompts, vision, chat todos. */
 import "../llm/environnement-fournisseurs";
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -14,36 +14,21 @@ import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { brancherBoucle, fileDuProcess, todosDuProcess, visionDuProcess } from "../../src/loop/branchements";
-import {
-  fileLlm,
-  installerFileLlm,
-  installerTodos,
-  installerVisionBureau,
-  portTodos,
-  portVisionBureau,
-} from "../../src/loop/ports";
+import { brancherBoucle, todosDuProcess, visionDuProcess } from "../../src/loop/branchements";
+import { installerTodos, installerVisionBureau, portTodos, portVisionBureau } from "../../src/loop/ports";
 import { getChatTodos, setChatTodos, upsertChat } from "../../src/chat/stockage";
 import { installerPromptsCapacites, portPromptsCapacites } from "../../src/context/ports";
 import {
   appelEnrichissement,
-  fileImages,
   installerAppelEnrichissement,
   installerFileImages,
+  politiqueServeurImages,
   reglerCapacite,
 } from "../../src/images/ports";
 import { prendreCreneau } from "../../src/images/service";
 import { brancherLlm } from "../../src/llm/branchement";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { closeAdminClient } from "../../src/llm/llama-http";
-import { BUILTIN_KEY, builtinEngine } from "../../src/llm/moteurs";
-import { LLMQueue } from "../../src/llm/scheduler";
-import {
-  installerOrdonnanceur,
-  occupation,
-  ordonnanceur,
-  sourcesDuProcess,
-} from "../../src/llm/scheduler/process";
 import { buildCapabilityBlock, capabilityWantsRuntimeContext } from "../../src/prompts/systeme";
 import { fauxLlama } from "../llm/faux-serveur";
 import type { FauxServeur } from "../llm/faux-serveur";
@@ -63,22 +48,16 @@ beforeEach(async () => {
     LLAMA_URL: `${llama.url}/v1/chat/completions`,
     LLAMA_PROVIDER_TYPE: "llamacpp",
     LLAMA_MODEL: "golden-model",
-    LLAMA_MAX_MODELS: 1,
-    LLAMA_MAX_CONCURRENCY: 1,
-    LLM_SCHEDULING_MODE: "classic",
     CONFIG_JSON_PATH: path.join(temporaire, "absent.json"),
   });
-  installerOrdonnanceur(null);
 });
 
 afterEach(async () => {
-  installerFileLlm(null);
   installerFileImages(null);
   installerAppelEnrichissement(null);
   installerPromptsCapacites(null);
   installerVisionBureau(null);
   installerTodos(null);
-  installerOrdonnanceur(null);
   restaurer();
   await closeLlmClient();
   await closeAdminClient();
@@ -90,63 +69,21 @@ afterEach(async () => {
 describe("brancherBoucle", () => {
   it("pose les implémentations réelles derrière les ports aux noms Python", () => {
     brancherBoucle(t.base);
-    expect(fileLlm()).toBe(fileDuProcess);
-    expect(fileImages()).toBe(ordonnanceur());
     expect(appelEnrichissement()).not.toBeNull();
     expect(portPromptsCapacites()).toEqual({ capabilityWantsRuntimeContext, buildCapabilityBlock });
     expect(portVisionBureau()).toBe(visionDuProcess);
     expect(portTodos()).not.toBeNull();
-    installerOrdonnanceur(new LLMQueue(sourcesDuProcess()));
-    expect(fileImages()).toBe(ordonnanceur());
   });
 
-  it("un tour passe par la file unique du process (moteur courant, disjoncteur, réglages relus)", async () => {
-    brancherBoucle(t.base);
-    const vu = await fileDuProcess.withLLM("golden-model", "high", undefined, async (slot) => {
-      expect(slot.server).toBe(BUILTIN_KEY);
-      return occupation(builtinEngine());
-    });
-    expect(vu).toEqual({ current_model: "golden-model", active_count: 1 });
-    expect(occupation(builtinEngine())).toEqual({ current_model: null, active_count: 0 });
-  });
-
-  it("tour avec outils en optimized : le modèle est tenu, le créneau seulement pendant chaque appel", async () => {
-    const remettre = surchargerConfig({ LLM_SCHEDULING_MODE: "optimized" });
-    try {
-      brancherBoucle(t.base);
-      let liberer = (): void => undefined;
-      const tenu = new Promise<void>((ok) => (liberer = ok));
-      const a = fileDuProcess.withLLM("golden-model", "high", undefined, () => tenu, { outils: true });
-      let entre = false;
-      const b = fileDuProcess.withLLM(
-        "golden-model",
-        "high",
-        undefined,
-        async (slot) => {
-          entre = true;
-          return slot.appelLLM(async () => 7);
-        },
-        { outils: true },
-      );
-      expect(await b).toBe(7);
-      expect(entre).toBe(true);
-      liberer();
-      await a;
-    } finally {
-      remettre();
-    }
-  });
-
-  it("créneaux d'images dans la même file : politique `image:` (capacité du moteur), attente au-delà", async () => {
+  it("image slots: an `image:` policy (the engine's capacity), a wait beyond it", async () => {
     brancherBoucle(t.base);
     const url = "http://images.local:7860";
     const server = "image:" + url;
-    expect(sourcesDuProcess().politique(server)).toEqual({ maxModels: 1, maxConcurrency: 1 });
-    expect(sourcesDuProcess().politique(BUILTIN_KEY)).toEqual({ maxModels: 1, maxConcurrency: 1 });
+    expect(politiqueServeurImages(server)).toEqual({ maxModels: 1, maxConcurrency: 1 });
+    expect(politiqueServeurImages("builtin")).toBeNull();
     const a = await prendreCreneau(url, 2, "high", undefined, () => undefined);
     const b = await prendreCreneau(url, 2, "high", undefined, () => undefined);
-    expect(sourcesDuProcess().politique(server)).toEqual({ maxModels: 1, maxConcurrency: 2 });
-    expect(ordonnanceur().stats(server).max_conversations_per_model_config_fallback).toBe(2);
+    expect(politiqueServeurImages(server)).toEqual({ maxModels: 1, maxConcurrency: 2 });
     let attentes = 0;
     const c = prendreCreneau(url, 2, "low", undefined, () => {
       attentes += 1;

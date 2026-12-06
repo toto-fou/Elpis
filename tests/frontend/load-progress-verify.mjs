@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Widget de file d'un tour de chat : chargement de modèle dans la pill du message (aucun bandeau), bandeau d'attente de créneau animé, mentions du tour.
+// Chargement de modèle d'un tour de chat : dans la pill du message (aucun bandeau), mentions du tour.
 //   PERF_PORT=8931 node tests/frontend/load-progress-server.mjs &   PERF_PORT=8931 node tests/frontend/load-progress-verify.mjs
 import fs from 'fs';
 import { launch, gotoApp } from '../perf/lib/harness.mjs';
@@ -57,17 +57,6 @@ try {
        && pills.includes('Chargement du module vision (2/2) · 62 %'));
     if (!pills.includes('Chargement du module vision (2/2) · 62 %')) console.log('  pills:', pills);
 
-    // ════ 2 — Attente d'un créneau : bandeau avec position et estimation animée ════
-    await page.waitForFunction(
-        () => /vous êtes 2/.test((document.getElementById('app') || {}).textContent || ''),
-        { timeout: 15000 });
-    const attente = await page.evaluate(() => window.__bandeau());
-    ok('attente de créneau : « 3 requête(s) en cours · vous êtes 2e »',
-       !!attente && /3 requête\(s\) en cours · vous êtes 2e/.test(attente.t));
-    ok('attente de créneau : estimation « ~9s » et barre ANIMÉE (pas de pourcentage inventé)',
-       !!attente && /~\s*9\s*s/.test(attente.t) && attente.anim && !/%/.test(attente.t));
-    await page.screenshot({ path: `${SHOTS}/load-attente.png` }).catch(() => {});
-
     // ════ 2 bis — Journal tronqué : mention discrète tant que la génération court ════
     const tronque = await page.waitForFunction(
         () => /Direct incomplet : réponse complète à la fin/.test((document.getElementById('app') || {}).textContent || ''),
@@ -79,13 +68,8 @@ try {
         () => /Modèle prêt/.test((document.getElementById('app') || {}).textContent || ''),
         { timeout: 15000 });
     ok('la réponse s’affiche ensuite', true);
-    await page.waitForFunction(
-        () => !/requête\(s\) en cours/.test((document.getElementById('app') || {}).textContent || ''),
-        { timeout: 15000 });
-    ok('le bandeau disparaît une fois le créneau obtenu', true);
     const vus = await page.evaluate(() => window.__bandeaux);
-    ok('aucun bandeau « Chargement » ni « Téléchargement » sur tout le tour',
-       vus.length > 0 && vus.every((b) => !/Chargement de|Téléchargement de/.test(b.t)));
+    ok('aucun bandeau sur tout le tour', vus.length === 0);
     await page.screenshot({ path: `${SHOTS}/load-done.png` }).catch(() => {});
 
     ok('aucune erreur JS sur toute la session', errors.length === 0);

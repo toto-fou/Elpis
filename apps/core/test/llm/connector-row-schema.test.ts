@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { readConnectorLink, readConnectorRow, readLimits } from "../../src/llm/connector-row-schema";
 
-/** A row as the writers leave it, with the joined vault columns the views do not read. */
+/** A row as the writers leave it, with the joined vault columns and the old queue limit columns the views do not read. */
 const ROW: Record<string, unknown> = {
   id: 3,
   owner_user_id: 7,
@@ -52,7 +52,7 @@ function read(column: string, value: unknown): unknown {
 }
 
 describe("rows of llm_connectors", () => {
-  it("a row the writers left reads as stored: the public columns in the order of the views, then the limits", () => {
+  it("a row the writers left reads as stored: the public columns in the order of the views, then the context window", () => {
     const row = readConnectorRow(ROW);
     expect(row).toEqual({
       id: 3,
@@ -70,10 +70,8 @@ describe("rows of llm_connectors", () => {
       updated_at: 1_700_000_001.5,
       last_used: null,
       context_window: null,
-      max_models: 2,
-      max_concurrency: null,
     });
-    expect(Object.keys(row ?? {})).toEqual([...PUBLIC, "context_window", "max_models", "max_concurrency"]);
+    expect(Object.keys(row ?? {})).toEqual([...PUBLIC, "context_window"]);
   });
 
   it("each column: the forms it reads, null is unset, another form gives the unset value", () => {
@@ -97,30 +95,17 @@ describe("rows of llm_connectors", () => {
     const instant = [1.5, 0, null, "1.5", Number.NaN, Number.POSITIVE_INFINITY];
     expect(instant.map((v) => read("created_at", v))).toEqual([1.5, 0, null, null, null, null]);
     const limit = [5, "5", 5n, 0, null, undefined, -1, 2.5, "abc", " 5"];
-    expect(limit.map((v) => readLimits(v === undefined ? {} : { max_models: v }).max_models)).toEqual([
-      5,
-      5,
-      5,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-      null,
-    ]);
+    expect(limit.map((v) => readLimits(v === undefined ? {} : { context_window: v }).context_window)).toEqual(
+      [5, 5, 5, null, null, null, null, null, null, null],
+    );
   });
 
-  it("a row without a public column throws as before, a row without the limit columns (before migration 0019) has none, an id that does not read leaves the row out", () => {
+  it("a row without a public column throws, a row without the limit columns (before migration 0019) has no window, an id that does not read leaves the row out", () => {
     const withoutLabel = Object.fromEntries(Object.entries(ROW).filter(([k]) => k !== "label"));
     expect(() => readConnectorRow(withoutLabel)).toThrow("connector row has no column label");
     const limits = ["context_window", "max_models", "max_concurrency"];
     const beforeMigration = Object.fromEntries(Object.entries(ROW).filter(([k]) => !limits.includes(k)));
-    expect(readConnectorRow(beforeMigration)).toMatchObject({
-      context_window: null,
-      max_models: null,
-      max_concurrency: null,
-    });
+    expect(readConnectorRow(beforeMigration)).toMatchObject({ context_window: null });
     expect(read("id", "3")).toBe(3);
     expect(readConnectorRow({ ...ROW, id: "x" })).toBeNull();
     expect(readConnectorRow({ ...ROW, id: null })).toBeNull();
@@ -188,8 +173,10 @@ describe("rows of llm_connectors", () => {
       expect(typeof r.enabled).toBe("boolean");
       for (const k of ["created_at", "updated_at", "last_used"] as const)
         expect(r[k] === null || Number.isFinite(r[k])).toBe(true);
-      for (const k of ["context_window", "max_models", "max_concurrency"] as const)
-        expect(r[k] === null || (Number.isSafeInteger(r[k]) && (r[k] ?? 0) > 0)).toBe(true);
+      expect(
+        r.context_window === null || (Number.isSafeInteger(r.context_window) && r.context_window > 0),
+      ).toBe(true);
+      expect(Object.hasOwn(r, "max_models") || Object.hasOwn(r, "max_concurrency")).toBe(false);
     }
   });
 });

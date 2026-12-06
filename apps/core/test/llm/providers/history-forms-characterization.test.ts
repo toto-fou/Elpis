@@ -546,7 +546,7 @@ describe("connector fields of the console and of accounts", () => {
       ["12", 12],
       ["0", 0],
       ["-1", -1],
-      ["65", 65],
+      ["10000001", 10_000_001],
       ["null", null],
       ["''", ""],
       ["'  '", "  "],
@@ -562,28 +562,28 @@ describe("connector fields of the console and of accounts", () => {
       ["12.0 (number)", 12.0],
     ];
     const rows = forms.map(([form, value]): [string, string] => [
-      `max_models ${form}`,
-      outcome(() => champsDeLimites({ max_models: value })),
+      `context_window ${form}`,
+      outcome(() => champsDeLimites({ context_window: value })),
     ]);
     rows.push(["absent", outcome(() => champsDeLimites({}))]);
     expect(table(rows)).toMatchInlineSnapshot(`
-      "max_models 12 → {"max_models":12}
-      max_models 0 → {"max_models":null}
-      max_models -1 → throws max_models hors bornes (0-64)
-      max_models 65 → throws max_models hors bornes (0-64)
-      max_models null → {"max_models":null}
-      max_models '' → {"max_models":null}
-      max_models '  ' → throws max_models doit \\u{ea}tre un entier
-      max_models '12' → {"max_models":12}
-      max_models ' 12 ' → {"max_models":12}
-      max_models '+12' → {"max_models":12}
-      max_models '-0' → {"max_models":null}
-      max_models '1_0' → throws max_models doit \\u{ea}tre un entier
-      max_models '１２' (fullwidth) → throws max_models doit \\u{ea}tre un entier
-      max_models '12' with U+00A0 around → {"max_models":12}
-      max_models '12' with U+FEFF before → throws max_models doit \\u{ea}tre un entier
-      max_models '99999999999999999999' → throws max_models hors bornes (0-64)
-      max_models 12.0 (number) → {"max_models":12}
+      "context_window 12 → {"context_window":12}
+      context_window 0 → {"context_window":null}
+      context_window -1 → throws context_window hors bornes (0-10000000)
+      context_window 10000001 → throws context_window hors bornes (0-10000000)
+      context_window null → {"context_window":null}
+      context_window '' → {"context_window":null}
+      context_window '  ' → throws context_window doit \\u{ea}tre un entier
+      context_window '12' → {"context_window":12}
+      context_window ' 12 ' → {"context_window":12}
+      context_window '+12' → {"context_window":12}
+      context_window '-0' → {"context_window":null}
+      context_window '1_0' → throws context_window doit \\u{ea}tre un entier
+      context_window '１２' (fullwidth) → throws context_window doit \\u{ea}tre un entier
+      context_window '12' with U+00A0 around → {"context_window":12}
+      context_window '12' with U+FEFF before → throws context_window doit \\u{ea}tre un entier
+      context_window '99999999999999999999' → throws context_window hors bornes (0-10000000)
+      context_window 12.0 (number) → {"context_window":12}
       absent → {}"
     `);
   });
@@ -606,7 +606,7 @@ describe("connector fields of the console and of accounts", () => {
               label: null,
               default_model: "m",
               models_json: "",
-              max_concurrency: "4",
+              context_window: "4096",
             },
             true,
             () => [],
@@ -620,7 +620,7 @@ describe("connector fields of the console and of accounts", () => {
     expect(table(rows)).toMatchInlineSnapshot(`
       "unknown type → throws provider_type invalide (anthropic, openai, mistral, groq, openrouter, deepseek, moonshot, opencode, llamacpp, vllm, sglang, generic)
       type with blanks → {"provider_type":"openai","wire":"openai","base_url":"https://api.openai.com/v1","label":"OpenAI (GPT)","default_model":"","models_json":""}
-      admin generic, texts and limits → {"provider_type":"generic","wire":"openai","base_url":"http://h/v1","label":"OpenAI-compatible (custom)","default_model":"m","models_json":"","max_concurrency":4}
+      admin generic, texts and limits → {"provider_type":"generic","wire":"openai","base_url":"http://h/v1","label":"OpenAI-compatible (custom)","default_model":"m","models_json":"","context_window":4096}
       clean text → "a b"
       clean null → ""
       clean cut → "abc""

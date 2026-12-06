@@ -363,7 +363,7 @@ function rejouerScenario(scenario: Scenario, tmp: string, env: Record<string, st
 describe("recorded scenarios of the settings", () => {
   it(`covers ${vecteurs.scenarios.length} scenarios and ${vecteurs.cles.length} settings`, () => {
     expect(vecteurs.scenarios.length).toBeGreaterThanOrEqual(12);
-    expect(vecteurs.cles.length).toBe(157);
+    expect(vecteurs.cles.length).toBe(154);
     expect(vecteurs.scenarios[0]?.nom).toBe(vecteurs.reference.scenario);
   });
 

@@ -101,7 +101,7 @@ try {
 
             // ── Chat : une réponse du moteur (clé envoyée, modèle servi) ──
             await page.keyboard.press('Escape').catch(() => {});
-            // Hors file d'Elpis, le titre de la conversation part en même temps que le tour : même réponse pour tous.
+            // Le titre de la conversation part en même temps que le tour : même réponse pour tous.
             moteur.options.parDefaut = `Bonjour depuis ${libelle}.`;
             const ta = page.locator('textarea[placeholder]').last();
             await ta.fill('Bonjour');

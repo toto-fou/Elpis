@@ -725,10 +725,10 @@ try {
     // Réglages rares (URL complète, reprises, capacité) repliés dans « Avancé ».
     const visible = (sel) => page.locator(sel).first().isVisible().catch(() => false);
     ok('inférence : réglages rares repliés dans Avancé',
-       !(await visible('[data-field="config:llama.max_models"]')) && !(await visible('#cnx-llama-url')));
+       !(await visible('[data-field="config:llama.retries"]')) && !(await visible('#cnx-llama-url')));
     await page.locator('#engine details.adm-details--rows > summary').click();
     await page.waitForTimeout(150);
-    ok('inférence : Avancé déplie la capacité llama.cpp', await visible('[data-field="config:llama.max_models"]') && await visible('#cnx-llama-url'));
+    ok('inférence : Avancé déplie les réglages rares', await visible('[data-field="config:llama.retries"]') && await visible('#cnx-llama-url'));
     // L'URL complète qui visait l'ancien hôte:port suit le nouvel hôte.
     await page.locator('#cnx-llama-url').fill('http://127.0.0.1:8080/v1/chat/completions');
     await page.locator('[data-field="config:llama.ip"]').fill('10.0.0.9');
@@ -741,9 +741,10 @@ try {
     await page.waitForTimeout(150);
     await page.locator('#cnx-llama-engine').selectOption('vllm');
     await page.waitForTimeout(200);
-    ok('inférence : vLLM masque les champs llama.cpp', !(await visible('[data-field="config:llama.max_models"]')));
+    ok('inférence : vLLM, concurrence gérée par le moteur', /--max-num-seqs/.test(await page.locator('[data-concurrence-moteur]').innerText().catch(() => '')));
     await page.locator('#cnx-llama-engine').selectOption('llamacpp');
     await page.waitForTimeout(200);
+    ok('inférence : llama.cpp, concurrence gérée par le moteur', /--parallel/.test(await page.locator('[data-concurrence-moteur]').innerText().catch(() => '')));
     const engineRows = page.locator('#engine [role="option"]');
     ok('inférence : moteurs listés (intégré + partagés)', (await engineRows.count()) >= 2);
     ok('inférence : adresse du connecteur visible dans la liste',
@@ -767,12 +768,12 @@ try {
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     ok('inférence : Échap ferme le tiroir', !(await drawer.count()));
-    // La planification vit avec le moteur qu'elle règle.
-    ok('inférence : planification sur la même page', await bodyHas(/Planification/) && await bodyHas(/Optimisé/));
+    // Each engine manages its own concurrency: no scheduling section.
+    ok('inférence : aucune section de planification', !(await bodyHas(/Mode de planification/)) && !(await bodyHas(/Optimisé/)));
     ok('inférence : état propre au chargement', await pageClean());
-    await page.locator('input[type=radio][value="optimized"]').first().check();
+    await page.locator('[data-field="config:llama.retries"]').fill('2');
     await page.waitForTimeout(250);
-    ok('inférence : 1 modification (planification)', (await dirtyCount()) === '1 modification');
+    ok('inférence : 1 modification (tentatives)', (await dirtyCount()) === '1 modification');
     await saveBtn().click();
     await page.waitForTimeout(800);
     ok('inférence : enregistré', await bodyHas(/Modifications enregistrées/) && await pageClean());
@@ -1306,14 +1307,14 @@ try {
     // Un réglage replié sous « Avancé » est déplié à l'arrivée.
     await page.keyboard.press('Control+k');
     await page.waitForTimeout(150);
-    await page.keyboard.type('capacité modèles simultanés');
+    await page.keyboard.type('requêtes simultanées par compte');
     await page.waitForTimeout(200);
     await page.keyboard.press('Enter');
     await page.waitForTimeout(900);
     ok('ctrl+k : réglage sous « Avancé » : page ouverte, repli déplié',
        (await headTitle()) === 'Inférence'
        && await page.locator('#engine details.adm-details--rows').evaluate(d => d.open)
-       && await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-field') === 'config:llama.max_models'));
+       && await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-field') === 'config:llm.max_requests_per_user'));
     // Échap referme et rend le focus ; flèches pour choisir.
     await page.keyboard.press('Control+k');
     await page.waitForTimeout(150);

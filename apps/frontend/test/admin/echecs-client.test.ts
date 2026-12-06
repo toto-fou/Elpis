@@ -157,12 +157,6 @@ describe("Prompts, sandbox, modèles, sauvegarde distante", () => {
     expect(erreurs(toasts)).toEqual(["Échec : " + ADMIN + "."]);
   });
 
-  it("sonde des capacités : panne dite à l'administrateur", async () => {
-    const { A, toasts } = monter({ "POST /api/admin/llm-capabilities/probe": json({}, 500) });
-    await A.probeLlmCapabilities();
-    expect(erreurs(toasts)).toEqual(["La détection des capacités a échoué : " + ADMIN + "."]);
-  });
-
   it("test de la sauvegarde distante : plus de « Erreur serveur »", async () => {
     const { A, toasts } = monter({ "POST /api/admin/backup/remote/test": json({}, 500) });
     A.remoteBackup.value = { connector: "rsync" } as never;
@@ -276,7 +270,6 @@ describe("réponses incomplètes (esprit de admin-degrade-verify)", () => {
       () => A.loadAdminLlmConnectors(),
       () => A.loadRemoteBackup(),
       () => A.loadRapportMoteur(),
-      () => A.loadLlmScheduling(),
       () => A.loadCompressionCfg(),
       () => A.loadAgentsConfig(),
       () => A.loadAdminConfig("main"),

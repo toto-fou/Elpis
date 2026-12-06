@@ -23,9 +23,9 @@ function evenements(g: Record<string, unknown>): Ev[] {
   return Array.isArray(brut) ? (brut as Ev[]) : [];
 }
 
-/** Forme du fil : les goldens résument `final` (`cles`) et gardent les champs du moteur simulé (`id`, `ok`, `ahead`). */
+/** Wire form: the goldens summarise `final` (`cles`) and keep the fields of the simulated engine (`id`, `ok`). */
 function versFil(e: Ev): Ev {
-  const { cles: _c, ahead: _a, ok: _o, id, mode: _m, ...reste } = e;
+  const { cles: _c, ok: _o, id, mode: _m, ...reste } = e;
   const t = e["type"];
   const out: Ev = { ...reste };
   if ((t === "tool_call" || t === "tool_result") && out["call_id"] === undefined) out["call_id"] = id ?? "";
@@ -60,7 +60,7 @@ const noms = Object.keys(fichiers).sort();
 describe("goldens du flux rejoués par le reducer", () => {
   it("les trois familles sont présentes", () => {
     const n = (p: string) => noms.filter((f) => f.includes(`/${p}_`)).length;
-    expect([n("flux"), n("boucle"), n("rattachement")]).toEqual([12, 22, 10]);
+    expect([n("flux"), n("boucle"), n("rattachement")]).toEqual([9, 22, 10]);
   });
 
   for (const f of noms) {

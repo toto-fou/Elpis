@@ -13,7 +13,7 @@ import { brancherJournal, resetWarnThrottle } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { CustomAgentsError } from "../../../../src/erreur-bilingue";
-import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
+import { installerTokenHex } from "../../../../src/loop/ports";
 import type { AgentSpec } from "../../../../src/tools/builtin/task";
 import {
   agentsRoster,
@@ -61,7 +61,6 @@ beforeEach(() => {
 afterEach(() => {
   installerManifesteMcp(null);
   installerTokenHex(null);
-  installerFileLlm(null);
   rmSync(process.env["ELPIS_TASK_RESUME_DIR"]!, { recursive: true, force: true });
   delete process.env["ELPIS_TASK_RESUME_DIR"];
 });

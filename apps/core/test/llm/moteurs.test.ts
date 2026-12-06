@@ -25,7 +25,6 @@ import {
   currentEngine,
   EngineRef,
   engineForTarget,
-  engineLimits,
   parseEngineKey,
   resolveEngineForUser,
   useEngine,
@@ -60,13 +59,6 @@ interface Vecteurs {
     appels: unknown[];
   })[];
   utilisateurs: { user_id: unknown; key: string | null; moteur: Dict | null; appels: unknown[] }[];
-  limites: {
-    integre?: [number, number];
-    meta?: unknown;
-    connector_id?: number | null;
-    appels?: unknown[];
-    valeur: [number, number];
-  }[];
   courants: { cible: SpecCible; mode: string; moteur: Dict }[];
 }
 
@@ -214,25 +206,6 @@ describe("enregistrements des serveurs et des cibles", () => {
     }
   });
 
-  it("limites déclarées d'un serveur", async () => {
-    // A limit written as text or as a boolean is no number: 0 (no limit declared).
-    for (const c of v.limites) {
-      if (c.integre !== undefined) {
-        surcharger({ LLAMA_MAX_MODELS: c.integre[0], LLAMA_MAX_CONCURRENCY: c.integre[1] });
-        expect(await engineLimits(builtinEngine())).toEqual(c.valeur);
-        continue;
-      }
-      const appels = simuler([], "ok", "ok", c.meta);
-      const moteur = new EngineRef({
-        key: `conn:${c.connector_id}`,
-        baseRoot: "http://x",
-        connectorId: c.connector_id,
-      });
-      expect(await engineLimits(moteur)).toEqual(c.valeur);
-      expect(appels).toEqual(c.appels);
-    }
-  });
-
   it("serveur courant : surcharge, puis cible du tour, puis intégré", () => {
     const surcharge = new EngineRef({
       key: "conn:9",
@@ -356,9 +329,6 @@ describe("ports et sécurité", () => {
     expect(t.isDefault).toBe(true);
     expect(t.model).toBe("m");
     await expect(resolveLlmTarget(5, 1, null, { strict: true })).rejects.toMatchObject({ reason: "key" });
-    expect(await engineLimits(new EngineRef({ key: "conn:3", baseRoot: "", connectorId: 3 }))).toEqual([
-      0, 0,
-    ]);
     expect(await resolveEngineForUser(5, "conn:1")).toBeNull();
   });
 

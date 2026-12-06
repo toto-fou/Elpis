@@ -71,7 +71,6 @@ beforeEach(async () => {
   reglerExecutionPourTests({
     etatFile: async () => ({ kind: "ready" }),
     contexteModele: async () => 0,
-    admission: async (_o, fn) => fn(null),
     boucle: async () => ["ok", [], {}],
     titre: async () => null,
   });
@@ -196,7 +195,6 @@ describe("cible du chat", () => {
     reglerExecutionPourTests(null);
     reglerExecutionPourTests({
       etatFile: async () => ({ kind: "loading" }),
-      admission: async (_o, fn) => fn(null),
       titre: async () => null,
       boucle: async () => {
         for (let i = 0; i < 100 && !conn.sur("/models/sse").length; i++) await attendre(20);

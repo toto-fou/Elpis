@@ -3,7 +3,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChampsRun } from "../../src/loop/run";
-import type { Slot, SourcesFile } from "../../src/llm/scheduler/file";
 import type { parseConfigFile as parseConfigFileReel } from "@elpis/config";
 
 let plafond: unknown = 0;
@@ -16,7 +15,6 @@ vi.mock("@elpis/config", async (orig) => {
 });
 
 const { avecPartDuCompte, etatPart, plafondRequetesParCompte } = await import("../../src/llm/part-compte");
-const { LLMQueue } = await import("../../src/llm/scheduler/file");
 const { RunContext } = await import("../../src/loop/run");
 
 /** Appel au moteur retenu jusqu'à `finir()`. */
@@ -38,61 +36,12 @@ afterEach(() => {
   plafond = 0;
 });
 
-describe("interblocage créneau et part : classic et optimized sur un même serveur", () => {
-  it("un run qui garde son créneau n'attend pas la part tenue par celui qui attend ce créneau", async () => {
-    plafond = 1;
-    let mode: "classic" | "optimized" = "classic";
-    const file = new LLMQueue({
-      politique: () => ({ maxModels: 1, maxConcurrency: 1 }),
-      totalSlots: () => 1,
-      modeConfigure: () => mode,
-    } as unknown as SourcesFile);
-    const moteur = { id: "s", enFile: true };
-    const champs = (slot: Slot): ChampsRun =>
-      ({ username: "melange", signal: undefined, slot }) as unknown as ChampsRun;
-    const ordre: string[] = [];
-    let relancer: () => void = () => undefined;
-    const reprise = new Promise<void>((r) => (relancer = r));
-    const classique = file.withLLM(
-      "m",
-      "high",
-      undefined,
-      async (slot) => {
-        const ctx = new RunContext(champs(slot));
-        await ctx.appelLLM(async () => ordre.push("classique 1"));
-        await reprise;
-        await ctx.appelLLM(async () => ordre.push("classique 2"));
-      },
-      { moteur, outils: true },
-    );
-    await tic();
-    mode = "optimized";
-    const optimise = file.withLLM(
-      "m",
-      "high",
-      undefined,
-      (slot) => new RunContext(champs(slot)).appelLLM(async () => ordre.push("optimise")),
-      { moteur, outils: true },
-    );
-    await tic();
-    expect(etatPart("melange").actifs).toBe(1);
-    relancer();
-    await Promise.race([
-      Promise.all([classique, optimise]),
-      new Promise((_, ko) => setTimeout(() => ko(new Error("interblocage")), 2000)),
-    ]);
-    expect(ordre).toEqual(["classique 1", "classique 2", "optimise"]);
-    expect(etatPart("melange")).toEqual({ actifs: 0, enAttente: 0 });
-  });
-});
-
 describe("RunContext.appelLLM", () => {
   it("le signal de l'appel coupe l'attente de la part (échéance du run)", async () => {
     plafond = 1;
     const ctx = new RunContext({
       username: "echeance",
       signal: undefined,
-      slot: null,
     } as unknown as ChampsRun);
     const a = appel();
     const pa = ctx.appelLLM(a.fn);
@@ -110,16 +59,14 @@ describe("RunContext.appelLLM", () => {
 
   it("un agent en fond (priorité basse) cède la place au tour interactif du compte", async () => {
     plafond = 1;
-    const slot = (priority: "high" | "low"): Slot =>
-      ({ priority, appelLLM: <T>(f: () => Promise<T>) => f() }) as unknown as Slot;
-    const ctx = (s: Slot) =>
-      new RunContext({ username: "fond", signal: undefined, slot: s } as unknown as ChampsRun);
+    const ctx = (priority: "high" | "low") =>
+      new RunContext({ username: "fond", signal: undefined, priority } as unknown as ChampsRun);
     const a = appel();
     const fond = appel();
     const tour = appel();
-    const pa = ctx(slot("high")).appelLLM(a.fn);
-    const pf = ctx(slot("low")).appelLLM(fond.fn);
-    const pt = ctx(slot("high")).appelLLM(tour.fn);
+    const pa = ctx("high").appelLLM(a.fn);
+    const pf = ctx("low").appelLLM(fond.fn);
+    const pt = ctx("high").appelLLM(tour.fn);
     await tic();
     a.finir();
     await tic();
@@ -287,27 +234,6 @@ describe("avecPartDuCompte", () => {
     fond.finir();
     await Promise.all([pa, pf, pt]);
     expect(etatPart("prio")).toEqual({ actifs: 0, enAttente: 0 });
-  });
-
-  it("sansAttente : compté et lancé malgré le plafond, sans qu'un autre passe devant ensuite", async () => {
-    plafond = 1;
-    const a = appel();
-    const b = appel();
-    const c = appel();
-    const pa = avecPartDuCompte("tient", undefined, a.fn);
-    const pb = avecPartDuCompte("tient", undefined, b.fn, { sansAttente: true });
-    const pc = avecPartDuCompte("tient", undefined, c.fn);
-    await tic();
-    expect([a.parti(), b.parti(), c.parti()]).toEqual([true, true, false]);
-    expect(etatPart("tient")).toEqual({ actifs: 2, enAttente: 1 });
-    a.finir();
-    await tic();
-    expect(c.parti()).toBe(false);
-    b.finir();
-    await tic();
-    expect(c.parti()).toBe(true);
-    c.finir();
-    await Promise.all([pa, pb, pc]);
   });
 
   it("le plafond est relu à chaud : le monter libère l'attente au prochain appel rendu", async () => {

@@ -28,7 +28,6 @@ import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacit
 import { viderInventaires } from "../../src/llm/providers/llama-modeles";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
-import { installerOrdonnanceur } from "../../src/llm/scheduler/process";
 import { oublierSondes } from "../../src/llm/sonde-moteur";
 import { appTest, journalMuet } from "../aides";
 
@@ -79,7 +78,6 @@ function aNeuf(): void {
   oublierCaps();
   viderInventaires();
   invalidateAllModelCaches();
-  installerOrdonnanceur(null);
   oublierAcces();
   oublierSondes();
 }
@@ -187,7 +185,7 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
       models: [vllm.options.modele],
       models_with_status: [{ id: vllm.options.modele, status: "loaded" }],
       server_reachable: true,
-      moteur: { type: "vllm", libelle: "vLLM", chargement: false, file: false, contexte: true },
+      moteur: { type: "vllm", libelle: "vLLM", chargement: false, contexte: true },
       props: { n_ctx: 8192 },
       kv_cache: { total: vllm.options.blocsKv * vllm.options.tailleBloc },
       charge: { en_cours: 0, en_attente: 0 },
@@ -261,7 +259,7 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
       tokenisation: true,
       jetons_en_cache: true,
       parseurs_connus: true,
-      concurrence: { mode: "moteur", max: sglang.options.maxRequetes },
+      concurrence: { max: sglang.options.maxRequetes },
       conseils: [],
     });
     expect(test.body).not.toContain(CLE_SGLANG);

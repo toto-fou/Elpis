@@ -68,7 +68,6 @@ describe("tour d'outils natif : réflexion rendue au moteur", () => {
             thinkingMode: false,
             isCancelled: null,
             signal: undefined,
-            slot: null,
             compressionEnabled: false,
             compactionMaxRounds: null,
             priority: "high",

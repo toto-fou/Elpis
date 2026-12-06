@@ -174,7 +174,7 @@ beforeAll(async () => {
         cycleVie: { redemarrerMain: async () => false, programmerRechargement: () => undefined },
         sonderPort: async () => true,
       }),
-      creerFamilleAdminLlm({ base: db.base, journal: journalMuet }),
+      creerFamilleAdminLlm({ base: db.base }),
       creerFamilleAdminIntegrations({ journal: journalMuet }),
       creerFamilleAdminExecuteurs({
         base: db.base,
@@ -541,7 +541,7 @@ describe("security routes", () => {
 });
 
 describe("LLM routes", () => {
-  it("connectors, allowed providers, scheduling mode, traffic", async () => {
+  it("connectors, allowed providers, traffic", async () => {
     const create = "/api/admin/llm/connectors";
     expect(
       await run({
@@ -584,18 +584,6 @@ describe("LLM routes", () => {
           allowedText: { allowed: "openai" },
           allowedNumbers: { allowed: [5, "openai"] },
           allowedValid: { allowed: ["openai", "nope"], extra: 1 },
-        }),
-        ...Object.fromEntries(
-          Object.entries(bodyForms("POST", "/api/admin/llm-scheduling-mode")).map(([k, c]) => [
-            `mode-${k}`,
-            c,
-          ]),
-        ),
-        ...bodies("POST", "/api/admin/llm-scheduling-mode", {
-          modeNumber: { mode: 5 },
-          modeSpaced: { mode: " AUTO " },
-          modeOther: { mode: "fast" },
-          modeValid: { mode: "classic", extra: 1 },
         }),
         ...Object.fromEntries(
           Object.entries(intForms("GET", "/api/admin/llm-traffic?limit={}")).map(([k, c]) => [
@@ -654,17 +642,6 @@ describe("LLM routes", () => {
       allowedText: [422, ["body.allowed:invalid_type"]],
       allowedNumbers: [422, ["body.allowed.0:invalid_type"]],
       allowedValid: 200,
-      "mode-absent": [422, ["body:invalid_type"]],
-      "mode-invalid": [400, "Corps JSON invalide."],
-      "mode-null": [422, ["body:invalid_type"]],
-      "mode-list": [422, ["body:invalid_type"]],
-      "mode-nan": [400, "Corps JSON invalide."],
-      "mode-surrogate": [400, "Corps JSON invalide."],
-      "mode-latin1": [400, "Corps JSON invalide."],
-      modeNumber: [422, ["body.mode:invalid_value"]],
-      modeSpaced: [422, ["body.mode:invalid_value"]],
-      modeOther: [422, ["body.mode:invalid_value"]],
-      modeValid: 200,
       "traffic-5": 200,
       "traffic-%205%20": [422, ["query.limit:invalid_type"]],
       "traffic-%2B5": [422, ["query.limit:invalid_type"]],

@@ -60,7 +60,6 @@ async function tour(r: Partial<ReglagesExecution>): Promise<Dict[]> {
   reglerExecutionPourTests({
     etatFile: async () => ({ kind: "ready" }),
     contexteModele: async () => 0,
-    admission: async (_o, fn) => fn(null),
     ...r,
   });
   const ouvert = await ouvrirTour({ base: t.base }, 1, {

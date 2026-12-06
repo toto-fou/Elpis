@@ -23,8 +23,7 @@ import {
   harnessStatusLine,
   todoStatusReminder,
 } from "../../src/loop/orchestrateur";
-import { installerFileLlm, installerTodos } from "../../src/loop/ports";
-import type { PortFileLlm } from "../../src/loop/ports";
+import { installerTodos } from "../../src/loop/ports";
 import { ConnectError } from "../../src/llm/client-http";
 import { LLMFailure } from "../../src/llm/reprises";
 import type { OptionsFlux } from "../../src/loop/flux-llm";
@@ -35,6 +34,7 @@ vi.mock("../../src/loop/flux-llm", async (orig) => ({
   llamaChatWithToolsStream: async (msgs: unknown, tools: unknown, o: OptionsFlux) => {
     etat.recus.push({ msgs, tools, o });
     if (etat.reponse instanceof Error) throw etat.reponse;
+    if (typeof etat.reponse === "function") return (etat.reponse as (o: OptionsFlux) => unknown)(o);
     if (etat.pensee) await o.onThinkingToken?.(etat.pensee);
     return etat.reponse;
   },
@@ -56,7 +56,6 @@ const V = JSON.parse(
 
 afterEach(() => {
   installerTodos(null);
-  installerFileLlm(null);
   etat.recus = [];
   etat.pensee = "";
   vi.useRealTimers();
@@ -181,20 +180,12 @@ describe("appels uniques sans outils", () => {
     expect(await generateChatTitle("m", "   ", null)).toBeNull();
   });
 
-  it("prompt d'image : dans la file LLM en priorité haute, paramètres de `enhance_prompt`", async () => {
-    const admissions: unknown[][] = [];
-    const file: PortFileLlm = {
-      withLLM: (model, priority, signal, fn) => {
-        admissions.push([model, priority, signal, etat.recus.length]);
-        return fn({} as Parameters<typeof fn>[0]);
-      },
-    };
-    installerFileLlm(file);
+  it("image prompt: the parameters of `enhance_prompt`", async () => {
     etat.reponse = { choices: [{ message: { content: "un chat roux" } }], usage: {} };
     const arret = new AbortController();
     const msgs = [{ role: "user", content: "chat" }];
     expect(await appelPromptImage("m", "c9", arret.signal)(msgs)).toBe("un chat roux");
-    expect(admissions).toEqual([["m", "high", arret.signal, 0]]);
+    expect(etat.recus).toHaveLength(1);
     const recu = etat.recus[0] as Dict;
     expect(recu["msgs"]).toBe(msgs);
     expect(recu["o"]).toMatchObject({
@@ -247,23 +238,22 @@ describe("appels uniques sans outils", () => {
     });
   });
 
-  it("titre : l'échéance de 45 s annule l'attente en file (rien n'est généré ensuite)", async () => {
+  it("title: the 45 s deadline cancels the engine call", async () => {
     vi.useFakeTimers();
     const vus: AbortSignal[] = [];
-    installerFileLlm({
-      withLLM: (_m, _p, signal) =>
-        new Promise((_ok, ko) => {
-          vus.push(signal!);
-          signal!.addEventListener("abort", () => ko(signal!.reason), { once: true });
-        }),
-    });
+    etat.reponse = (o: OptionsFlux) =>
+      new Promise((_ok, ko) => {
+        const signal = o.signal!;
+        vus.push(signal);
+        signal.addEventListener("abort", () => ko(signal.reason), { once: true });
+      });
     const titre = generateChatTitle("m", "Comment migrer ?", null);
     await vi.advanceTimersByTimeAsync(TITLE_TIMEOUT_S * 1000 - 1);
     expect(vus[0]!.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect(await titre).toBeNull();
     expect(vus[0]!.aborted).toBe(true);
-    expect(etat.recus).toEqual([]);
+    expect(etat.recus).toHaveLength(1);
     const stop = new AbortController();
     const arrete = generateChatTitle("m", "Comment migrer ?", null, { signal: stop.signal });
     stop.abort(new DOMException("stop", "AbortError"));

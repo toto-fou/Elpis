@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/goldens-flux-route.test.ts — rejoue les goldens `flux_route_outils_*` (route de chat, chemin outils) : file, garde d'ordonnancement, boucle et titre simulés, base réelle. */
+/** apps/core/test/turn/goldens-flux-route.test.ts — replays the `flux_route_outils_*` goldens (chat route, tools path): model state, loop and title simulated, real database. */
 import "../moteur-environnement";
 
 import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -18,7 +18,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { deleteChat, getChat, upsertChat } from "../../src/chat/stockage";
 import { creerFamilleChat, ouvrirTour } from "../../src/chat/routes";
-import { LLMQueueAborted } from "../../src/llm/scheduler";
 import { viderAdmissionPourTests } from "../../src/turn/admission";
 import { getActiveChatTask, markChatCancelled, verrousChat, viderEtatPourTests } from "../../src/turn/etat";
 import { reglerExecutionPourTests, runTurn } from "../../src/turn/execution";
@@ -131,8 +130,8 @@ interface Rejeu {
   sorties: Dict;
 }
 
-/** Base, réglages du compte, file, fenêtre, garde, boucle et titre simulés. */
-async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<{ enAttente: { v: boolean } }> {
+/** Database, account settings, model state, window, loop and title simulated. */
+async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<void> {
   if (entrees["reglages_compte"])
     await mergeUserSettings(t.base, 1, (r) => void Object.assign(r, entrees["reglages_compte"]));
   for (const c of entrees["base"] as Dict[])
@@ -145,20 +144,9 @@ async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<{ 
       c["horodatage"] as number,
     );
   const m = entrees["moteur"] as Dict;
-  const enAttente = { v: false };
   reglerExecutionPourTests({
     etatFile: async () => ({ ...(entrees["file"] as Dict) }),
     contexteModele: async () => entrees["n_ctx"] as number,
-    admission: async (o, fn) => {
-      await o.onWait(0.25);
-      if (entrees["stop_en_file"]) {
-        enAttente.v = true;
-        while (!o.cancelProbe() && !o.signal.aborted) await new Promise((ok) => setTimeout(ok, 50));
-        throw new LLMQueueAborted("attente du modèle interrompue à votre demande");
-      }
-      if (entrees["abandon_file"]) throw new LLMQueueAborted("attente du modèle interrompue à votre demande");
-      return fn(null);
-    },
     boucle: async (o) => {
       let attendre = true;
       for (const ev of m["evenements"] as Dict[]) {
@@ -180,7 +168,6 @@ async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<{ 
     },
     titre: async () => ("titre" in m ? (m["titre"] as string) : null),
   });
-  return { enAttente };
 }
 
 async function finDuRun(chatId: string): Promise<void> {
@@ -191,11 +178,11 @@ async function finDuRun(chatId: string): Promise<void> {
   throw new Error("le run ne s'est pas terminé");
 }
 
-/** Stop ou départ du navigateur après le premier jeton de réponse ; Stop pendant l'attente d'un créneau. */
+/** Stop or browser departure after the first answer token. */
 async function piloter(entrees: Dict): Promise<Rejeu> {
   let feuVert: () => void = () => undefined;
   const feu = new Promise<void>((ok) => (feuVert = ok));
-  const prep = await preparer(entrees, () => feu);
+  await preparer(entrees, () => feu);
   const requete = entrees["requete"] as Dict;
   const chatId = requete["chat_id"] as string;
   const tour = await ouvrirTour({ base: t.base }, 1, structuredClone(requete));
@@ -217,16 +204,6 @@ async function piloter(entrees: Dict): Promise<Rejeu> {
       events.push(JSON.parse(JSON.stringify(r.value)) as Dict);
     }
   };
-  if (entrees["stop_en_file"]) {
-    await lireJusqua((e) => e["type"] === "queue_status" && "waited_ms" in e);
-    expect(prep.enAttente.v, "flux sans attente de créneau").toBe(true);
-    markChatCancelled(1, chatId);
-    if (entrees["stop_en_file"] === "ce_worker")
-      getActiveChatTask(1, chatId)?.abort(new CancelledError("chat cancelled"));
-    await lireTout();
-    await finDuRun(chatId);
-    return { evenements: events, sorties: { evenements: norm(events), base_apres: await base(chatId) } };
-  }
   await lireJusqua((e) => e["type"] === "content_token");
   const tache = getActiveChatTask(1, chatId);
   expect(tache).not.toBeNull();
@@ -250,7 +227,7 @@ async function piloter(entrees: Dict): Promise<Rejeu> {
 
 async function rejouer(entrees: Dict): Promise<Rejeu> {
   const pendant = entrees["pendant"];
-  if (entrees["stop_en_file"] || pendant === "stop" || pendant === "deconnexion") return piloter(entrees);
+  if (pendant === "stop" || pendant === "deconnexion") return piloter(entrees);
   const requete = entrees["requete"] as Dict;
   const chatId = requete["chat_id"] as string;
   const sorties: Dict = {};
@@ -297,8 +274,8 @@ async function rejouerGolden(nom: string): Promise<Rejeu> {
 const types = (events: Dict[]): string[] => norm(events).map((e) => e["type"] as string);
 
 describe("goldens flux_route_outils_* (route de chat, chemin outils)", () => {
-  it("douze goldens présents (chemin outils, E23)", () => {
-    expect(NOMS).toHaveLength(12);
+  it("nine goldens present (tools path)", () => {
+    expect(NOMS).toHaveLength(9);
   });
 
   it.each(NOMS)("%s", async (nom) => {
@@ -335,28 +312,11 @@ describe("goldens flux_route_outils_* (route de chat, chemin outils)", () => {
     ]);
   });
 
-  it("abandon de la file : queue_cleared puis final", async () => {
-    const tt = types((await rejouerGolden("flux_route_outils_stop_file")).evenements);
-    expect(tt.includes("error")).toBe(false);
-    expect(tt.slice(-2)).toEqual(["queue_cleared", "final"]);
-  });
-
   it("conflit : rien n'est écrasé, le final le signale", async () => {
     const r = await rejouerGolden("flux_route_outils_conflit");
     expect((r.sorties["evenements"] as Dict[]).at(-1)!["persisted"]).toBe(false);
     expect((r.sorties["base_apres"] as Dict[]).at(-1)!["content"]).toBe("autre réponse");
   });
-
-  it.each(["flux_route_outils_stop_file_ce_worker", "flux_route_outils_stop_file_autre_worker"])(
-    "Stop en file (%s) : aucun queue_cleared, final annulé",
-    async (nom) => {
-      const r = await rejouerGolden(nom);
-      const tt = types(r.evenements);
-      expect(tt.includes("queue_cleared")).toBe(false);
-      expect(tt.at(-1)).toBe("final");
-      expect((r.sorties["evenements"] as Dict[]).at(-1)!["cancelled"]).toBe(true);
-    },
-  );
 
   it.each(["flux_route_outils_detache", "flux_route_outils_detache_outil"])(
     "déconnexion (%s) : run détaché, réponse complète en base",

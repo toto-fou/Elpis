@@ -34,7 +34,7 @@ function rapport(champs: Partial<RapportMoteur> = {}): RapportMoteur {
     parseurs_connus: true,
     parseur_reflexion: "qwen3",
     parseur_outils: null,
-    concurrence: { mode: "moteur", max: 48 },
+    concurrence: { max: 48 },
     chargement: false,
     cle_api: true,
     adresses: [
@@ -75,12 +75,15 @@ describe("type déclaré et profil de la console", () => {
     ]);
   });
 
-  it("file d'Elpis pour llama.cpp seul ; concurrence du moteur avec son option", () => {
-    expect(profilConsole("llamacpp").file).toBe(true);
-    expect(profilConsole("vllm")).toMatchObject({ file: false, port: 8000 });
+  it("concurrency managed by each engine, with its option; no Elpis queue", () => {
+    expect(profilConsole("llamacpp")).toMatchObject({ port: 8080 });
+    expect(profilConsole("llamacpp").concurrence).toContain("--parallel");
+    expect(profilConsole("vllm")).toMatchObject({ port: 8000 });
     expect(profilConsole("vllm").concurrence).toContain("--max-num-seqs");
-    expect(profilConsole("sglang")).toMatchObject({ file: false, port: 30000 });
+    expect(profilConsole("sglang")).toMatchObject({ port: 30000 });
     expect(profilConsole("sglang").concurrence).toContain("--max-running-requests");
+    for (const t of ["llamacpp", "vllm", "sglang", "generic"] as const)
+      expect(Object.hasOwn(profilConsole(t), "file"), t).toBe(false);
   });
 
   it("ligne de charge : seulement ce que le moteur expose", () => {

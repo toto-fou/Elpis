@@ -569,7 +569,6 @@ describe("au-delà des vecteurs", () => {
     reglerExecutionPourTests({
       etatFile: async () => ({ kind: "ready" }),
       contexteModele: async () => 0,
-      admission: async (_o, fn) => fn(null),
       titre: async () => null,
       boucle: async (o) => {
         const outils = new Map(

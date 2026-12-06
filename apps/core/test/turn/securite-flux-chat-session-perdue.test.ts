@@ -53,7 +53,6 @@ beforeEach(async () => {
   reglerExecutionPourTests({
     etatFile: async () => ({ kind: "ready" }),
     contexteModele: async () => 0,
-    admission: async (_o, fn) => fn(null),
     boucle: async (o) => {
       for (let i = 0; i < 400 && !o.signal?.aborted; i++) {
         await o.onEvent?.({ type: "content_token", text: `t${i}` });

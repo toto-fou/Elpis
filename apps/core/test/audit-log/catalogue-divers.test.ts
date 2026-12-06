@@ -48,7 +48,7 @@ describe("journal de sécurité : jetons, trafic LLM, AX", () => {
     });
     appAdmin = await appTest({
       mode: "admin",
-      familles: [creerFamilleAdminLlm({ base: t.base, journal: journalMuet })],
+      familles: [creerFamilleAdminLlm({ base: t.base })],
       gardes: { admin: identifier, staff: identifier },
     });
   });

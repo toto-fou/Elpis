@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/llm.test.ts — contrats des connecteurs LLM du compte, du catalogue, de la santé et de la file, rejoués contre le core TS réel et de faux serveurs de modèles. */
+/** apps/core/test/contracts/llm.test.ts — contracts of the account's LLM connectors, the catalogue and the health, replayed against the real TS core and fake model servers. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { createConnector } from "../../src/llm/connecteurs";
 import { FauxServeur } from "../llm/faux-serveur";
-import { CONTRATS_REST, schemaParametresEffectifs, schemaReponseFileLlm } from "@elpis/contracts";
+import { CONTRATS_REST, schemaParametresEffectifs } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -106,8 +106,8 @@ describe("contrats REST : connecteurs LLM (core réel)", () => {
   });
 });
 
-describe("contrats REST : modèles, santé et file (core réel, aucun moteur joignable)", () => {
-  it("catalogue injoignable, santé, instantané de la file", async () => {
+describe("REST contracts: models and health (real core, no engine reachable)", () => {
+  it("unreachable catalogue, health", async () => {
     expect(await core.appeler("GET", "/api/llm/models", { cookie })).toMatchObject({
       server_reachable: false,
       status: "unreachable",
@@ -116,11 +116,8 @@ describe("contrats REST : modèles, santé et file (core réel, aucun moteur joi
     expect(await core.appeler("GET", "/api/llm/health", { cookie })).toMatchObject({
       server_reachable: false,
     });
-    const file = schemaReponseFileLlm.parse(await core.appeler("GET", "/api/llm/queue-status", { cookie }));
-    expect(file.llm.capacity).toBe(0);
     await core.appeler("GET", "/api/llm/models");
     await core.appeler("GET", "/api/llm/health");
-    await core.appeler("GET", "/api/llm/queue-status");
   });
 
   it("paramètres effectifs d'un modèle (route à joker, hors registre) : vue dégradée et vue complète", async () => {

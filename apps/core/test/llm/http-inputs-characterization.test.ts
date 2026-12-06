@@ -192,7 +192,7 @@ describe("/api/llm request forms", () => {
     ).toEqual({
       idAbsent: invalid(["model_id"], "champ requis"),
       idNumber: TEXT("model_id"),
-      engineUnknown: BOOLEAN("force"),
+      engineUnknown: [404, { detail: "Serveur introuvable" }],
     });
     expect(
       await outcomes("POST", "/api/llm/infill", {
@@ -242,17 +242,5 @@ describe("/api/llm request forms", () => {
       "/api/llm/models/load-progress?model_id=m&engine=nope": 404,
       "POST /api/llm/connectors/999/test?sonde=abc": 422,
     });
-  });
-
-  it("queue status reply: compact JSON with a charset", async () => {
-    const r = await core.app.inject({ method: "GET", url: "/api/llm/queue-status", headers: { cookie } });
-    expect([r.statusCode, r.headers["content-type"], r.headers["cache-control"]]).toEqual([
-      200,
-      "application/json; charset=utf-8",
-      "no-cache",
-    ]);
-    expect(r.body.replace(/"ts":[0-9.e+]+/u, '"ts":0')).toBe(
-      '{"llm":{"in_flight":0,"waiting":0,"capacity":0,"saturation_ratio":0,"models":[]},"chat":{"active_estimate":0},"ts":0}',
-    );
   });
 });

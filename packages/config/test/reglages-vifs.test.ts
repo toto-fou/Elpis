@@ -75,23 +75,23 @@ describe(
       expect(
         await figes(
           [
-            "export const _i = (() => config.LLM_SCHEDULING_MODE)();",
+            "export const _i = (() => config.DESKTOP_AGENT_TIMEOUT_SEC)();",
             "export const _j = (config as { PRUNE_ENABLED: boolean }).PRUNE_ENABLED;",
             "export const _k = config!.MEMORY_ENABLED;",
             "export const _l = config[`VISION_PASSES`];",
           ].join("\n"),
         ),
       ).toEqual([
-        "config.LLM_SCHEDULING_MODE",
+        "config.DESKTOP_AGENT_TIMEOUT_SEC",
         "config.PRUNE_ENABLED",
         "config.MEMORY_ENABLED",
         "config.VISION_PASSES",
       ]);
       expect(
         await figes(
-          'import * as reglages from "@elpis/config";\nexport const _m = [reglages.config.COMPRESSION_ENABLED, reglages.configuredSchedulingMode()];',
+          'import * as reglages from "@elpis/config";\nexport const _m = [reglages.config.COMPRESSION_ENABLED, reglages.httpsPorts()];',
         ),
-      ).toEqual(["config.COMPRESSION_ENABLED", "configuredSchedulingMode()"]);
+      ).toEqual(["config.COMPRESSION_ENABLED", "httpsPorts()"]);
     });
 
     it("lecteurs vivants de @elpis/sandbox (configuration des bacs relue à chaque appel) : refusés au chargement", async () => {
@@ -108,7 +108,7 @@ describe(
           [
             "export const _f = () => config.COMPRESSION_ENABLED;",
             "export function _g(): unknown { return config.MEMORY_ENABLED; }",
-            "export const _h = config.LLAMA_MAX_MODELS;",
+            "export const _h = config.LLAMA_MAX_TOOL_ITERATIONS;",
             "{ const config = { COMPRESSION_ENABLED: 1 }; void config.COMPRESSION_ENABLED; }",
           ].join("\n"),
         ),

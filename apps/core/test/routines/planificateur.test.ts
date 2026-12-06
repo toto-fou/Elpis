@@ -20,15 +20,12 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OptionsRun } from "../../src/loop/orchestrateur";
-import { installerFileLlm } from "../../src/loop/ports";
-import type { PortFileLlm } from "../../src/loop/ports";
 import type { SortieRun } from "../../src/loop/sortie";
 import { setPolicy, invalidateCache } from "../../src/llm/acces-moteurs";
 import { brancherLlm } from "../../src/llm/branchement";
 import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { createConnector } from "../../src/llm/connecteurs";
 import { currentEngine } from "../../src/llm/moteurs";
-import type { Slot } from "../../src/llm/scheduler";
 import { listNotifications } from "../../src/notifications/stockage";
 import type { ChampsRoutine } from "../../src/routines/magasin";
 import {
@@ -195,7 +192,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   Object.assign(REGLAGES, reglagesAvant);
-  installerFileLlm(null);
   installerPorteeRoutine(null);
   invalidateCache();
   vi.restoreAllMocks();
@@ -320,16 +316,7 @@ describe("exécuteur", () => {
     expect(appels).toEqual([]);
   });
 
-  it("chemin heureux : file LLM low avec outils, sans flux, bilan ok, notification de succès", async () => {
-    const slot = { id: "slot" } as unknown as Slot;
-    const files: unknown[][] = [];
-    const file: PortFileLlm = {
-      withLLM: (model, priority, signal, fn, options) => {
-        files.push([model, priority, signal instanceof AbortSignal, options]);
-        return fn(slot);
-      },
-    };
-    installerFileLlm(file);
+  it("happy path: low priority with tools, no stream, ok summary, success notification", async () => {
     let vu: OptionsRun | null = null;
     const r = await routine();
     const runId = await admettre(r);
@@ -337,12 +324,11 @@ describe("exécuteur", () => {
       vu = o;
       return ["résultat de la tâche", [], { input_tokens: 4, output_tokens: 9, tool_limit_reached: false }];
     }).executerRun(r, runId);
-    expect(files).toEqual([[config.LLAMA_MODEL, "low", true, { outils: true }]]);
     const o = vu as unknown as OptionsRun;
-    expect([o.priority, o.onEvent, o.slot, o.builtinTools, o.chatId, o.model, o.thinkingMode]).toEqual([
+    expect(o.signal).toBeInstanceOf(AbortSignal);
+    expect([o.priority, o.onEvent, o.builtinTools, o.chatId, o.model, o.thinkingMode]).toEqual([
       "low",
       null,
-      slot,
       null,
       runChatKey(r.id, runId),
       config.LLAMA_MODEL,

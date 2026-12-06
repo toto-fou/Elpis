@@ -19,7 +19,6 @@ import {
   schemaCorpsFournisseursAutorises,
   schemaCorpsHttps,
   schemaCorpsMajConnecteurPartage,
-  schemaCorpsModeOrdonnancement,
   schemaCorpsModelesVoix,
   schemaCorpsModificationConfig,
   schemaCorpsMotDePasseSauvegarde,
@@ -30,7 +29,7 @@ import {
   schemaCorpsVerificationJournal,
   schemaErreur422,
 } from "@elpis/contracts";
-import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
+import { configFile, invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -79,35 +78,14 @@ const KEYS_READ: readonly (readonly [string, z.ZodObject, readonly string[]])[] 
   [
     "connector create",
     schemaCorpsConnecteurPartage,
-    [
-      "provider_type",
-      "api_key",
-      "label",
-      "base_url",
-      "default_model",
-      "models_json",
-      "context_window",
-      "max_models",
-      "max_concurrency",
-    ],
+    ["provider_type", "api_key", "label", "base_url", "default_model", "models_json", "context_window"],
   ],
   [
     "connector update",
     schemaCorpsMajConnecteurPartage,
-    [
-      "api_key",
-      "label",
-      "base_url",
-      "default_model",
-      "models_json",
-      "context_window",
-      "max_models",
-      "max_concurrency",
-      "enabled",
-    ],
+    ["api_key", "label", "base_url", "default_model", "models_json", "context_window", "enabled"],
   ],
   ["allowed providers", schemaCorpsFournisseursAutorises, ["allowed"]],
-  ["scheduling mode", schemaCorpsModeOrdonnancement, ["mode"]],
   ["voice models", schemaCorpsModelesVoix, ["section"]],
   ["system prompt", schemaCorpsPromptSysteme, ["content"]],
   ["executors", schemaCorpsExecuteurs, ["executors"]],
@@ -183,7 +161,7 @@ describe("what the interface sends reaches the handlers", () => {
       mode: "admin",
       familles: [
         creerFamilleAdminConfig({ journal: journalMuet, fermerClientCompression: async () => {} }),
-        creerFamilleAdminLlm({ base: db.base, journal: journalMuet }),
+        creerFamilleAdminLlm({ base: db.base }),
         creerFamilleSauvegarde({ base: db.base, journal: journalMuet, env: {} }),
       ],
       gardes: {
@@ -258,6 +236,27 @@ describe("what the interface sends reaches the handlers", () => {
     );
   });
 
+  it("a config.json keeping the removed queue keys: read by the console, a change saved, the old keys left as written", async () => {
+    const legacy = {
+      llama: { model: "m", max_models: 2, max_concurrency: 4 },
+      llm: { scheduling_mode: "optimized", max_requests_per_user: 3 },
+    };
+    writeFileSync(file(), JSON.stringify(legacy));
+    invalidateConfigCache();
+    expect(configFile().llm.max_requests_per_user).toBe(3);
+    const read = await send("GET", "/api/admin/config-file?type=main");
+    expect(read.statusCode).toBe(200);
+    expect(JSON.parse(read.json<{ content: string }>().content)).toEqual(legacy);
+    const r = await send("PATCH", "/api/admin/config", {
+      changes: [{ path: "llama.model", from: "m", to: "n" }],
+    });
+    expect([r.statusCode, r.json()]).toEqual([200, { ok: true, applied: 1 }]);
+    expect(JSON.parse(readFileSync(file(), "utf-8"))).toEqual({
+      llama: { model: "n", max_models: 2, max_concurrency: 4 },
+      llm: { scheduling_mode: "optimized", max_requests_per_user: 3 },
+    });
+  });
+
   it("remote backup: the form the console shows is written, key path and known hosts included", async () => {
     writeFileSync(file(), "{}");
     invalidateConfigCache();
@@ -292,8 +291,6 @@ describe("what the interface sends reaches the handlers", () => {
       default_model: "m1",
       models_json: "m1,m2",
       context_window: 32768,
-      max_models: 2,
-      max_concurrency: null,
     });
     expect(r.statusCode).toBe(200);
     const listed = (await send("GET", "/api/admin/llm/connectors")).json<{
@@ -307,9 +304,7 @@ describe("what the interface sends reaches the handlers", () => {
       row["default_model"],
       row["models_json"],
       row["context_window"],
-      row["max_models"],
-      row["max_concurrency"],
-    ]).toEqual(["llamacpp", "http://llm.lan:8080/v1", "Local", "m1", "m1,m2", 32768, 2, null]);
+    ]).toEqual(["llamacpp", "http://llm.lan:8080/v1", "Local", "m1", "m1,m2", 32768]);
   });
 
   it("a wrong-typed field is a 422 the interface decodes, with the French message and no input echoed", async () => {

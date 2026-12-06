@@ -21,7 +21,6 @@ import { RESUME_AFTER_THINK_INSTRUCTION } from "../../src/loop/reprise-raisonnem
 import { ConnectError, ReadError } from "../../src/llm/client-http";
 import { SseStreamResult } from "../../src/llm/providers/llamacpp";
 import { continueFinalCache } from "../../src/llm/parametres";
-import { installerDisjoncteur } from "../../src/llm/ports";
 import { KIND_CONTEXT_OVERFLOW, LLMFailure } from "../../src/llm/reprises";
 import { data, FauxClient, FauxFlux, replyText, reponse } from "./faux-moteur";
 import type {
@@ -113,7 +112,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   restaurer();
-  installerDisjoncteur(null);
   installerControleRaisonnement(null);
 });
 
@@ -575,9 +573,7 @@ describe("erreurs, tentatives et disjoncteur", () => {
     expect(c.nStream).toBe(1);
   });
 
-  it("panne de connexion : tentatives, puis disjoncteur nourri et échec actionnable", async () => {
-    const pannes: unknown[] = [];
-    installerDisjoncteur({ signalerPanneTransport: (_m, model) => void pannes.push(model) });
+  it("connection failure: retries, then an actionable failure", async () => {
     const client = new FauxClient([[]]);
     client.stream = () => Promise.reject(new ConnectError("All connection attempts failed"));
     installer(client);
@@ -586,7 +582,6 @@ describe("erreurs, tentatives et disjoncteur", () => {
     );
     expect(e).toBeInstanceOf(LLMFailure);
     expect(etat.pauses).toHaveLength(2);
-    expect(pannes).toEqual(["m1"]);
   });
 });
 

@@ -103,7 +103,6 @@ const env = await demarrerCoreReel({
   tokParS: TOK,
   fixtures: true,
   slots: MAXF,
-  envSup: { LLAMA_MAX_CONCURRENCY: String(MAXF) },
 });
 env.llm.etat.parDefaut = texte;
 const portMain = Number(new URL(env.urlMain).port);

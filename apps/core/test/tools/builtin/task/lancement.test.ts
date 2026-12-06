@@ -12,7 +12,7 @@ import { CancelledError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import type { OptionsRun } from "../../../../src/loop/orchestrateur";
-import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
+import { installerTokenHex } from "../../../../src/loop/ports";
 import type { SortieRun } from "../../../../src/loop/sortie";
 import type { OptionsTache } from "../../../../src/tools/builtin/task";
 import {
@@ -39,7 +39,6 @@ beforeEach(() => {
 afterEach(() => {
   installerManifesteMcp(null);
   installerTokenHex(null);
-  installerFileLlm(null);
   rmSync(process.env["ELPIS_TASK_RESUME_DIR"]!, { recursive: true, force: true });
   delete process.env["ELPIS_TASK_RESUME_DIR"];
 });
@@ -497,14 +496,7 @@ describe("handler task", () => {
     }
   });
 
-  it("boucle enfant dans la file LLM (priorité du parent, appel outillé) ; profondeur 2 : l'enfant reçoit task", async () => {
-    const admissions: unknown[][] = [];
-    installerFileLlm({
-      withLLM: async (model, priority, _signal, fn, options) => {
-        admissions.push([model, priority, options]);
-        return fn({ appelLLM: (f: () => Promise<unknown>) => f() } as never);
-      },
-    });
+  it("child loop at the parent's priority, on the parent's model", async () => {
     let recu: OptionsRun | null = null;
     const { appeler } = construire(
       async (o) => {
@@ -514,8 +506,7 @@ describe("handler task", () => {
       { priority: "low" },
     );
     await appeler({ subagent_type: "pr", prompt: "x" });
-    expect(admissions).toEqual([["m", "low", { outils: true }]]);
-    expect(recu!.slot).not.toBeNull();
+    expect(recu!.model).toBe("m");
     expect(recu!.priority).toBe("low");
   });
 

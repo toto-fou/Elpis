@@ -34,7 +34,6 @@ import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacit
 import { viderInventaires } from "../../src/llm/providers/llama-modeles";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
-import { installerOrdonnanceur } from "../../src/llm/scheduler/process";
 import { installerDiffusion } from "../../src/llm/ports";
 import { loadedModelCache } from "../../src/llm/sante";
 import { installerPublicationNotifications, pousserNotification } from "../../src/notifications/envoi";
@@ -73,7 +72,6 @@ function moteurANeuf(): void {
   invalidateAllModelCaches();
   loadedModelCache.id = null;
   loadedModelCache.ts = 0;
-  installerOrdonnanceur(null);
   oublierAcces();
 }
 
@@ -127,14 +125,11 @@ describe("bus d'événements composé (main et admin)", () => {
       rep.end(JSON.stringify({ success: true }));
     });
     const configJson = path.join(dossier, "config.json");
-    writeFileSync(configJson, JSON.stringify({ llm: { scheduling_mode: "classic" } }));
+    writeFileSync(configJson, JSON.stringify({}));
     restaurer = surchargerConfig({
       LLAMA_URL: `${llama.url}/v1/chat/completions`,
       LLAMA_PROVIDER_TYPE: "llamacpp",
       LLAMA_MODEL: "golden-model",
-      LLAMA_MAX_MODELS: 1,
-      LLAMA_MAX_CONCURRENCY: 1,
-      LLM_SCHEDULING_MODE: "classic",
       CONFIG_JSON_PATH: configJson,
     });
     invalidateConfigCache();

@@ -13,7 +13,7 @@ import type { Dict } from "@elpis/common";
 
 import { tachesSimultanees } from "../../../../src/tools/builtin/task";
 import type { OptionsRun } from "../../../../src/loop/orchestrateur";
-import { installerFileLlm, installerTokenHex } from "../../../../src/loop/ports";
+import { installerTokenHex } from "../../../../src/loop/ports";
 import type { SortieRun } from "../../../../src/loop/sortie";
 import { prepareToolResultForModel } from "../../../../src/context/tool-result-view";
 import type { OptionsTache } from "../../../../src/tools/builtin/task";
@@ -228,17 +228,9 @@ describe("task(background=true)", () => {
     });
   });
 
-  it("horloges : queued_s = attente avant la place au moteur ; elapsed_s part de cette place, comme duration_s", async () => {
+  it("clocks: queued_s stays 0 (the child starts at once); elapsed_s counts from the start, like duration_s", async () => {
     let maintenant = 1_000_000_000_000;
     const horloge = vi.spyOn(Date, "now").mockImplementation(() => maintenant);
-    let admettre: () => void = () => undefined;
-    const admis = new Promise<void>((ok) => (admettre = ok));
-    installerFileLlm({
-      withLLM: async (_m, _p, _s, fn) => {
-        await admis;
-        return fn({ appelLLM: (f: () => Promise<unknown>) => f() } as never);
-      },
-    });
     try {
       const { etat, runner } = boucleRetenue();
       const { appeler } = construire(runner);
@@ -246,25 +238,20 @@ describe("task(background=true)", () => {
         await appeler("task", { subagent_type: "explore", prompt: "x", background: true }),
       );
       const taskId = String(lance["task_id"]);
-      maintenant += 90_000;
       const statut = async (): Promise<Dict> =>
         JSON.parse(await appeler("task_status", { task_id: taskId })) as Dict;
-      expect(await statut()).toMatchObject({ state: "running", elapsed_s: 0, queued_s: 90 });
-      admettre();
       await jusqua(() => etat.enAttente);
       maintenant += 30_000;
-      const vu = await statut();
-      expect(vu).toMatchObject({ state: "running", elapsed_s: 30, queued_s: 90 });
+      expect(await statut()).toMatchObject({ state: "running", elapsed_s: 30, queued_s: 0 });
       etat.lacher();
       await jobs.finie;
-      expect(jobs.fins[0]!.detail).toMatchObject({ queued_s: 90, duration_s: 30, started_at: 1_000_000_090 });
-      expect(jobs.fins[0]!.detail["harness"]).toMatchObject({ queued_s: 90, duration_s: 30 });
+      expect(jobs.fins[0]!.detail).toMatchObject({ queued_s: 0, duration_s: 30, started_at: 1_000_000_000 });
+      expect(jobs.fins[0]!.detail["harness"]).toMatchObject({ queued_s: 0, duration_s: 30 });
       maintenant += 600_000;
       expect(await appeler("task_status", { task_id: taskId })).toContain("Trouvé.");
-      expect(await statut()).toMatchObject({ state: "completed", elapsed_s: 30, queued_s: 90 });
+      expect(await statut()).toMatchObject({ state: "completed", elapsed_s: 30, queued_s: 0 });
     } finally {
       horloge.mockRestore();
-      installerFileLlm(null);
     }
   });
 

@@ -47,7 +47,6 @@ afterAll(async () => {
 });
 
 afterEach(() => {
-  m.ports.installerDisjoncteur(null);
   m.tokens.measuredRatio.clear();
   s.requetes.length = 0;
 });
@@ -125,22 +124,14 @@ describe("complétion FIM /infill", () => {
     });
   });
 
-  it("serveur muet : panne de transport signalée au disjoncteur (s'il est posé), jamais une erreur HTTP", async () => {
-    const signaux: unknown[] = [];
-    m.ports.installerDisjoncteur({
-      signalerPanneTransport: (eng, modele) => void signaux.push([eng.key, modele]),
-    });
+  it("silent server: an engine error or a transport failure gives `ok: false`, never an HTTP error", async () => {
     s.texte("POST /infill", "boum", 500);
-    await m.infill.llmInfill("a", "b", "q");
-    expect(signaux).toEqual([]);
+    expect((await m.infill.llmInfill("a", "b", "q"))["ok"]).toBe(false);
     const mort = new m.moteurs.EngineRef({
       key: "conn:5",
       baseRoot: `http://127.0.0.1:${await portFerme()}`,
     });
     const r = await m.moteurs.useEngine(mort, () => m.infill.llmInfill("a", "b", "q"));
     expect(r["ok"]).toBe(false);
-    expect(signaux).toEqual([["conn:5", "q"]]);
-    m.ports.installerDisjoncteur(null);
-    await m.moteurs.useEngine(mort, () => m.infill.llmInfill("a", "b"));
   });
 });

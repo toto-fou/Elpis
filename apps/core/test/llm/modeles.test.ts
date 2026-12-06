@@ -97,7 +97,7 @@ describe("fenêtre par slot et slots", () => {
     ]);
   });
 
-  it("/metrics ÷ slots quand /props se tait ; slots inconnus = ÷ concurrence déclarée, NON caché", async () => {
+  it("/metrics ÷ slots when /props is silent; unknown slots: the whole server window, NOT cached", async () => {
     s.texte("GET /metrics", "llamacpp:n_ctx_total 16384\n");
     s.route("GET /props", (q, rep) => {
       rep.writeHead(200, { "content-type": "application/json" });
@@ -107,7 +107,7 @@ describe("fenêtre par slot et slots", () => {
     s.json("GET /props", {});
     m.modeles.invalidateContextSizeCache();
     m.modeles.invalidateTotalSlotsCache();
-    expect(await m.modeles.getModelContextSize("m")).toBe(16384 / 4);
+    expect(await m.modeles.getModelContextSize("m")).toBe(16384);
     expect(m.modeles.cachedContextSize.size).toBe(0);
   });
 
@@ -346,8 +346,8 @@ describe("cycle de vie des modèles", () => {
   });
 });
 
-describe("capacités du serveur intégré et mode d'ordonnancement", () => {
-  it("mono-modèle : total_slots, modèle (alias, nom, chemin sans extension), /slots accessible = optimisé", async () => {
+describe("capabilities of the built-in server", () => {
+  it("single model: total_slots, model (alias, name, path without extension), /slots reachable", async () => {
     s.json("GET /props", { total_slots: 4, model_path: "/modeles/qwen3-8b.Q4_K_M.gguf" });
     s.json("GET /slots", [{ id: 0 }]);
     expect(await m.capacites.detectLlamaCapabilities()).toEqual({
@@ -358,7 +358,6 @@ describe("capacités du serveur intégré et mode d'ordonnancement", () => {
       role: "single-model",
       max_instances: null,
       probe_error: null,
-      recommended_mode: "optimized",
     });
     expect(m.capacites.getLlamaCapabilities()["total_slots"]).toBe(4);
     expect(
@@ -380,7 +379,6 @@ describe("capacités du serveur intégré et mode d'ordonnancement", () => {
       role: "router",
       loaded_model: "b c",
       slots_endpoint: true,
-      recommended_mode: "optimized",
     });
     expect(s.sur("/slots")[0]?.chemin).toBe("/slots?model=b%20c&autoload=false");
     s.json("GET /v1/models", { data: [] });
@@ -388,27 +386,15 @@ describe("capacités du serveur intégré et mode d'ordonnancement", () => {
       slots_pending: true,
       slots_endpoint: false,
       probe_error: null,
-      recommended_mode: "optimized",
     });
   });
 
-  it("serveur injoignable : erreur notée, mode classique ; re-sonde en `auto` après 60 s seulement", async () => {
+  it("unreachable server: the error is noted", async () => {
     const mort = await moteurFrais(urlLlama(`http://127.0.0.1:${await portFerme()}`));
     try {
       const caps = await mort.capacites.detectLlamaCapabilities(0.5);
       expect(caps["probe_error"]).toBe("/props: All connection attempts failed");
-      expect(caps["recommended_mode"]).toBe("classic");
-      mort.config.surchargerConfig({ LLM_SCHEDULING_MODE: "auto" });
-      mort.capacites.probeState.ts = 0;
-      expect(mort.capacites.resolveSchedulingMode()).toBe("classic");
-      expect(mort.capacites.resondagesEnVol()).toHaveLength(1);
-      await Promise.all(mort.capacites.resondagesEnVol());
-      mort.capacites.maybeReprobeCapabilities();
-      expect(mort.capacites.resondagesEnVol()).toHaveLength(0);
-      mort.config.surchargerConfig({ LLM_SCHEDULING_MODE: "optimized" });
-      expect(mort.capacites.resolveSchedulingMode()).toBe("optimized");
-      mort.config.surchargerConfig({ LLM_SCHEDULING_MODE: "classic" });
-      expect(mort.capacites.resolveSchedulingMode()).toBe("classic");
+      expect(caps["slots_endpoint"]).toBe(false);
     } finally {
       await mort.fermer();
       m.config.surchargerConfig(urlLlama(s.url));

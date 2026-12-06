@@ -219,15 +219,12 @@ export function creerSegmentsVue(
     if (!run || run.state !== "running" || run.cancelRequested) return;
     patcherSousAgent(run, { cancelRequested: true });
     if (!run.id) return;
-    try {
-      await ctx.fetchAuth("/api/chat/task-cancel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ child_id: run.id }),
-      });
-    } catch (err) {
-      journal.avertir("[chat] child run acknowledgement failed", err);
-    }
+    const rep = await ctx.http.requete(
+      "/api/chat/task-cancel",
+      { method: "POST" },
+      { json: { child_id: run.id } },
+    );
+    if (rep.type !== "ok") journal.avertir("[chat] child run acknowledgement failed", rep.type);
   }
 
   return {

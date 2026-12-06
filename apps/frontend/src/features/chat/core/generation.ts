@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/generation.ts — tour de génération (porté d'`app-chat.js`) : envoi, flux NDJSON lu et suivi, reprises (409, coupure après outils), arrêt, continuation, « répondre maintenant », régénération, jauge de contexte en direct. */
-import { journal } from "../../../platform/journal";
+import { schemaReponseNouveauChat } from "@elpis/contracts";
 import { nextTick } from "vue";
+import { z } from "zod";
+
+import { journal } from "../../../platform/journal";
 
 import { fmtElapsed } from "../../../utils/utils-purs.ts";
 import { lireNdjson } from "../../../platform/streams/ndjson";
@@ -151,31 +154,24 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
   /** Crée le chat côté serveur s'il n'existe pas (le mode plan armé y est scellé dans le même appel). */
   async function ensureServerChat(source: string, run?: RunLu): Promise<string | false> {
     if (r.currentChatId.value) return r.currentChatId.value;
-    try {
-      const res = await ctx.fetchAuth("/api/saved/chats/new", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan_mode: !!e.planMode.value }),
-      });
-      if (!res || !res.ok) return false;
-      const d: unknown = await res.json();
-      const id = estObjet(d) && d["id"] ? String(d["id"]) : "";
-      if (!id) return false;
-      const titre =
-        String(source || "")
-          .substring(0, 60)
-          .trim()
-          .replace(/\n.*/s, "") || "Nouveau chat";
-      if (!run || !run.detached) {
-        r.currentChatId.value = id;
-        e.currentChatTitle.value = titre;
-      }
-      e.chats.value.unshift({ id, title: titre, updated_at: Date.now() / 1000 });
-      return id;
-    } catch (err) {
-      journal.avertir("[chat] chat creation failed", err);
-      return false;
+    const res = await ctx.http.requete(
+      "/api/saved/chats/new",
+      { method: "POST" },
+      { json: { plan_mode: !!e.planMode.value }, schema: schemaReponseNouveauChat },
+    );
+    if (res.type !== "ok" || !res.valeur.id) return false;
+    const id = res.valeur.id;
+    const titre =
+      String(source || "")
+        .substring(0, 60)
+        .trim()
+        .replace(/\n.*/s, "") || "Nouveau chat";
+    if (!run || !run.detached) {
+      r.currentChatId.value = id;
+      e.currentChatTitle.value = titre;
     }
+    e.chats.value.unshift({ id, title: titre, updated_at: Date.now() / 1000 });
+    return id;
   }
 
   function serveursActifs(mcp: boolean): Objet[] {
@@ -805,24 +801,11 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
         "error",
       );
     };
-    void ctx
-      .fetchAuth("/api/chat/cancel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cid ? { chat_id: cid } : {}),
-      })
-      .then(
-        (rep) => {
-          if (!rep || rep.status >= 500) {
-            journal.avertir(`[chat] cancel request failed: ${rep ? "HTTP " + rep.status : "no response"}`);
-            prevenir();
-          }
-        },
-        (err: unknown) => {
-          journal.avertir("[chat] cancel request failed", err);
-          prevenir();
-        },
-      );
+    void ctx.http
+      .requete("/api/chat/cancel", { method: "POST" }, { json: cid ? { chat_id: cid } : {} })
+      .then((rep) => {
+        if (rep.type === "reseau" || rep.type === "serveur") prevenir();
+      });
   }
 
   function annulerCote(chatId: string): void {
@@ -897,27 +880,17 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     if (!cur || cur.role !== "assistant") return;
     const partiel = (cur.thinking || "").trim();
     if (!partiel || !r.isStreaming.value) return;
-    try {
-      const cid0 = r.currentChatId.value || "";
-      if (cid0) {
-        const rep = await ctx.fetchAuth("/api/chat/reasoning-end", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: cid0 }),
-        });
-        const d: unknown = rep
-          ? await rep.json().catch((err: unknown) => {
-              journal.debug("[chat] side cancel body unreadable", err);
-              return null;
-            })
-          : null;
-        if (estObjet(d) && d["ok"]) {
-          l.patch(assistantIdx, { thinkingOpen: false });
-          return;
-        }
+    const cid0 = r.currentChatId.value || "";
+    if (cid0) {
+      const rep = await ctx.http.requete(
+        "/api/chat/reasoning-end",
+        { method: "POST" },
+        { json: { chat_id: cid0 }, schema: z.unknown() },
+      );
+      if (rep.type === "ok" && estObjet(rep.valeur) && rep.valeur["ok"]) {
+        l.patch(assistantIdx, { thinkingOpen: false });
+        return;
       }
-    } catch (err) {
-      journal.debug("[chat] side cancel unavailable, falling back", err);
     }
     const cid = r.currentChatId.value || "";
     demanderArret(cid);

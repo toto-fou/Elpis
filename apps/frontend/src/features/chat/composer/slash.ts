@@ -2,8 +2,9 @@
 /** apps/frontend/src/features/chat/composer/slash.ts — menu « / » du composeur : registre des commandes (arguments, disponibilité), skills épinglés, prompts, cascade clavier, résolution à l'envoi. */
 import type * as Vue from "vue";
 import type { ComputedRef, Ref } from "vue";
+import { z } from "zod";
 
-import type { GestionnaireSession } from "../../auth/session";
+import type { ClientHttp } from "../../../platform/http/client";
 
 import { ANCIENS_ONGLETS } from "../../settings/rail.ts";
 import type { JobsSlash } from "../jobs/jobs.ts";
@@ -113,9 +114,8 @@ export interface AgentsSlash {
 }
 
 export interface CtxSlash {
-  fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
+  readonly http: ClientHttp;
   showToast(message: string, type?: string): void;
-  readonly session?: GestionnaireSession | undefined;
   readonly autoResize?: (() => void) | undefined;
   readonly env?: EnvSlash;
   manualCompress?: () => unknown;
@@ -221,7 +221,7 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
   const { ref, computed, nextTick } = vue;
   const { inputRef, inputMessage, showMentionDropdown } = refs;
   const templates = refs.templates || null;
-  const { fetchAuth, showToast } = ctx;
+  const { http, showToast } = ctx;
   const env = (): EnvSlash => ctx.env || {};
 
   // Poussé par l'événement input : il dépend de `selectionStart`, qui n'est pas réactif.
@@ -233,10 +233,8 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
   const pinnedSkills = ref<Skill[]>([]);
 
   async function lireJson(url: string): Promise<Record<string, unknown> | null> {
-    const res = await fetchAuth(url, {}, true);
-    if (!res || !res.ok) return null;
-    const corps: unknown = await res.json();
-    return objet(corps) ? corps : null;
+    const res = await http.requete(url, {}, { schema: z.unknown() });
+    return res.type === "ok" && objet(res.valeur) ? res.valeur : null;
   }
 
   // Une seule liste de skills et de prompts pour le menu « / » et le « + ».
@@ -251,7 +249,7 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
         "La liste des skills n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
         "error",
       ),
-    ctx.session,
+    http.session,
   );
   // Prompts personnels et reçus en partage : deux routes lues ensemble, une liste.
   const prompts = listeServeur<PromptSlash>(
@@ -283,7 +281,7 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
         "La liste des prompts n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
         "error",
       ),
-    ctx.session,
+    http.session,
   );
 
   function prechargerCatalogue(relire?: boolean): void {

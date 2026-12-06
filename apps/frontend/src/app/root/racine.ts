@@ -1089,7 +1089,7 @@ export function creerRacine(options: OptionsRacine = {}) {
     ...m.editeur,
     ...m.chat,
     chatEnOuverture,
-    prechargerChat: (id: string): void => precharger(fetchAuth, id, session.generation),
+    prechargerChat: (id: string): void => precharger(http, id, session.generation),
     groupedHistory,
     ...m.auth,
     user,

@@ -2,11 +2,16 @@
 /** apps/frontend/src/features/chat/models/modeles.ts — modèles du sélecteur (porté de `chat/_models.js`) : catalogue intégré et connecteurs, paire (connecteur, modèle) persistée, chargement et déchargement suivis, propriétés, teintes de la jauge. */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
+import { z } from "zod";
 
-import type { FetchAuth } from "../stream/aides.ts";
+import type { ClientHttp } from "../../../platform/http/client";
+import { messageEchec } from "../../../platform/http/resultat";
+import type { ApiResult } from "../../../platform/http/resultat";
 import { journal } from "../../../platform/journal";
 import { capturerSession } from "../../auth/garde-session";
-import type { GestionnaireSession } from "../../auth/session";
+
+const schemaCorps = z.unknown();
+const PERSISTE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
 type VueModeles = Pick<typeof Vue, "watch" | "ref" | "nextTick" | "computed"> &
   Partial<Pick<typeof Vue, "onScopeDispose">>;
@@ -100,7 +105,7 @@ export interface RefsModeles {
 
 interface CtxModeles {
   showToast(message: string, type?: string): void;
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   openConfirm(titre: string, texte: string, danger?: boolean, ok?: string): Promise<boolean>;
   announce?: (message: string) => void;
 }
@@ -212,12 +217,7 @@ export function fmtPropVal(val: unknown): string {
 
 const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
-export function setupChatModels(
-  vue: VueModeles,
-  refs: RefsModeles,
-  ctx: CtxModeles,
-  session?: GestionnaireSession,
-) {
+export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxModeles) {
   const { watch, ref, nextTick, computed } = vue;
   const onScopeDispose = vue.onScopeDispose ?? ((_fn: () => void): void => undefined);
   const {
@@ -233,7 +233,7 @@ export function setupChatModels(
     selectedConnector,
     selectedEngineMeta,
   } = refs;
-  const { showToast, fetchAuth, openConfirm } = ctx;
+  const { showToast, http, openConfirm } = ctx;
   const connecteurChoisi = (): IdConnecteur | null | undefined => selectedConnector?.value;
   const choisirConnecteur = (v: IdConnecteur): void => {
     if (selectedConnector) selectedConnector.value = v;
@@ -288,51 +288,44 @@ export function setupChatModels(
 
   // Un seul avis tant que les connecteurs n'ont pas pu être relus.
   let connecteursSignales = false;
-  function signalerConnecteurs(cause: unknown, sessionActive: () => boolean): void {
-    journal.avertir("[chat] model connectors load failed", cause);
-    if (connecteursSignales || !sessionActive()) return;
+  function signalerConnecteurs(res: ApiResult<unknown>, sessionActive: () => boolean): void {
+    const message = messageEchec(res, `La liste des modèles n'a pas pu être chargée. ${PERSISTE}`);
+    if (message === null || connecteursSignales || !sessionActive()) return;
     connecteursSignales = true;
-    showToast(
-      "La liste des modèles n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      "error",
-    );
+    showToast(message, "error");
   }
 
   async function loadLlmConnectors(): Promise<void> {
     if (modeConsole()) return;
-    const sessionActive = capturerSession(session);
-    try {
-      const res = await fetchAuth("/api/llm/connectors", {}, true);
-      if (!res || !res.ok) {
-        signalerConnecteurs(res ? `HTTP ${res.status}` : "no response", sessionActive);
-        return;
-      }
-      connecteursSignales = false;
-      const d: unknown = await res.json();
-      const o = estObjet(d) ? d : {};
-      const liste = (v: unknown): ConnecteurModele[] =>
-        Array.isArray(v) ? v.filter((c): c is ConnecteurModele => estObjet(c) && "id" in c) : [];
-      const propres = liste(o["connectors"]).filter((c) => c.enabled && c.provider_allowed !== false);
-      const partages = liste(o["shared"]).filter((c) => c.enabled);
-      pickerConnectors.value = partages.concat(propres);
-      builtinAllowed.value = o["builtin_allowed"] !== false;
-      canManageModels.value = o["can_manage_models"] !== false;
-      connectorsLoaded.value = true;
-      try {
-        restaurerConnecteur();
-      } catch (err) {
-        journal.debug("[chat] stored connector unreadable", err);
-      }
-      const choisi = connecteurChoisi();
-      if (choisi && !pickerConnectors.value.some((c) => String(c.id) === String(choisi))) {
-        choisirConnecteur("");
-        stocker("selected_connector", "");
-      }
-      if (!builtinAllowed.value && !connecteurChoisi()) premierConnecteurAutorise();
-      for (const c of pickerConnectors.value) void loadConnModels(c.id);
-    } catch (err) {
-      signalerConnecteurs(err, sessionActive);
+    const sessionActive = capturerSession(http.session);
+    const res = await http.requete("/api/llm/connectors", {}, { schema: schemaCorps });
+    if (res.type !== "ok") {
+      signalerConnecteurs(res, sessionActive);
+      return;
     }
+    connecteursSignales = false;
+    const d = res.valeur;
+    const o = estObjet(d) ? d : {};
+    const liste = (v: unknown): ConnecteurModele[] =>
+      Array.isArray(v) ? v.filter((c): c is ConnecteurModele => estObjet(c) && "id" in c) : [];
+    const propres = liste(o["connectors"]).filter((c) => c.enabled && c.provider_allowed !== false);
+    const partages = liste(o["shared"]).filter((c) => c.enabled);
+    pickerConnectors.value = partages.concat(propres);
+    builtinAllowed.value = o["builtin_allowed"] !== false;
+    canManageModels.value = o["can_manage_models"] !== false;
+    connectorsLoaded.value = true;
+    try {
+      restaurerConnecteur();
+    } catch (err) {
+      journal.debug("[chat] stored connector unreadable", err);
+    }
+    const choisi = connecteurChoisi();
+    if (choisi && !pickerConnectors.value.some((c) => String(c.id) === String(choisi))) {
+      choisirConnecteur("");
+      stocker("selected_connector", "");
+    }
+    if (!builtinAllowed.value && !connecteurChoisi()) premierConnecteurAutorise();
+    for (const c of pickerConnectors.value) void loadConnModels(c.id);
   }
 
   function premierConnecteurAutorise(): void {
@@ -364,13 +357,13 @@ export function setupChatModels(
       canManage: false,
     };
     try {
-      const res = await fetchAuth(
+      const res = await http.requete(
         "/api/llm/connectors/" + cle + "/models" + (force ? "?fresh=1" : ""),
         {},
-        true,
+        { schema: schemaCorps },
       );
-      if (res && res.ok) {
-        const brut: unknown = await res.json();
+      if (res.type === "ok") {
+        const brut = res.valeur;
         const d = estObjet(brut) ? brut : {};
         let ids = chaines(d["models"]);
         const joint = d["ok"] !== false;
@@ -398,10 +391,9 @@ export function setupChatModels(
         for (const m of chaines(d["free"])) libres[m] = true;
         pickerConnFree.value = { ...pickerConnFree.value, [cle]: libres };
       } else {
-        suite.error = res ? "HTTP " + res.status : "injoignable";
+        suite.error =
+          messageEchec(res, `Indisponible. ${PERSISTE}`, { reseau: "injoignable" }) ?? "injoignable";
       }
-    } catch {
-      suite.error = "injoignable";
     } finally {
       pickerConnState.value = { ...pickerConnState.value, [cle]: suite };
       pickerConnLoading.value = { ...pickerConnLoading.value, [cle]: false };
@@ -511,20 +503,18 @@ export function setupChatModels(
     if (ctxEnCours.has(ck)) return;
     ctxEnCours.add(ck);
     try {
-      const res = await fetchAuth(
+      const res = await http.requete(
         "/api/llm/models/" + encodeURIComponent(modelId) + "/props?engine=" + encodeURIComponent(cleMoteur),
         {},
-        true,
+        { schema: schemaCorps },
       );
-      if (res && res.ok) {
-        const n = nCtxDe(await res.json());
+      if (res.type === "ok") {
+        const n = nCtxDe(res.valeur);
         if (n > 0) {
           ctxModeles[ck] = n;
           rafraichirMetaMoteur();
         }
       }
-    } catch (err) {
-      journal.debug("[chat] context size unavailable", err);
     } finally {
       ctxEnCours.delete(ck);
     }
@@ -555,18 +545,18 @@ export function setupChatModels(
   async function lireCtxModele(modelId: string): Promise<void> {
     if (!modelId) return;
     if (!modeConsole()) {
-      try {
-        const res = await fetchAuth("/api/llm/models/" + encodeURIComponent(modelId) + "/props", {}, true);
-        if (res && res.ok) {
-          const n = nCtxDe(await res.json());
-          if (n > 0) {
-            ctxModeles[modelId] = n;
-            const h = llmHealth.value;
-            if (h) llmHealth.value = { ...h, props: { ...h.props, n_ctx: n } };
-          }
+      const res = await http.requete(
+        "/api/llm/models/" + encodeURIComponent(modelId) + "/props",
+        {},
+        { schema: schemaCorps },
+      );
+      if (res.type === "ok") {
+        const n = nCtxDe(res.valeur);
+        if (n > 0) {
+          ctxModeles[modelId] = n;
+          const h = llmHealth.value;
+          if (h) llmHealth.value = { ...h, props: { ...h.props, n_ctx: n } };
         }
-      } catch (err) {
-        journal.debug("[chat] context size unavailable", err);
       }
     }
     ctxEnCours.delete(modelId);
@@ -655,17 +645,15 @@ export function setupChatModels(
     }
     modelsLoading.value = true;
     modelsError.value = "";
-    try {
-      const res = await fetchAuth("/api/llm/models", {}, true);
-      if (res && res.ok) _applyModelData(await res.json());
-      else if (res) modelsError.value = "Erreur serveur (HTTP " + res.status + ")";
-      else modelsError.value = "Serveur LLM injoignable";
-    } catch {
-      modelsError.value = "Erreur de chargement des modèles";
-    } finally {
-      modelsLoading.value = false;
-      listeModelesConnue.value = true;
-    }
+    const res = await http.requete("/api/llm/models", {}, { schema: schemaCorps });
+    if (res.type === "ok") _applyModelData(res.valeur);
+    else
+      modelsError.value =
+        messageEchec(res, `La liste des modèles n'a pas pu être chargée. ${PERSISTE}`, {
+          reseau: "Serveur LLM injoignable",
+        }) ?? "";
+    modelsLoading.value = false;
+    listeModelesConnue.value = true;
   }
 
   function optionsMenu(): HTMLElement[] {
@@ -741,31 +729,22 @@ export function setupChatModels(
     modelPropsLoading.value = true;
     modelPropsData.value = null;
     showModelProps.value = true;
-    try {
-      const res = await fetchAuth(
-        "/api/llm/models/" +
-          encodeURIComponent(modelId) +
-          "/props" +
-          (engineKey && engineKey !== "builtin" ? "?engine=" + encodeURIComponent(engineKey) : ""),
-        {},
-        true,
-      );
-      if (mien !== seqProprietes) return;
-      if (res && res.ok) {
-        const d: unknown = await res.json();
-        if (mien !== seqProprietes) return;
-        modelPropsData.value = d;
-      } else {
-        showModelProps.value = false;
-        showToast("Impossible de récupérer les infos du modèle", "error");
-      }
-    } catch {
-      if (mien !== seqProprietes) return;
+    const res = await http.requete(
+      "/api/llm/models/" +
+        encodeURIComponent(modelId) +
+        "/props" +
+        (engineKey && engineKey !== "builtin" ? "?engine=" + encodeURIComponent(engineKey) : ""),
+      {},
+      { schema: schemaCorps },
+    );
+    if (mien !== seqProprietes) return;
+    if (res.type === "ok") modelPropsData.value = res.valeur;
+    else {
       showModelProps.value = false;
-      showToast("Erreur réseau", "error");
-    } finally {
-      if (mien === seqProprietes) modelPropsLoading.value = false;
+      const message = messageEchec(res, `Impossible de récupérer les infos du modèle. ${PERSISTE}`);
+      if (message !== null) showToast(message, "error");
     }
+    modelPropsLoading.value = false;
   }
 
   async function sonderStatut(modelId: string, attenduCharge: boolean, maxMs = 120000): Promise<boolean> {
@@ -774,17 +753,13 @@ export function setupChatModels(
     while (Date.now() < limite) {
       await attendre(2000);
       if (mienne !== generationSondage) return false;
-      try {
-        const res = await fetchAuth("/api/llm/models", {}, true);
-        if (res && res.ok) {
-          const json: unknown = await res.json();
-          const liste =
-            estObjet(json) && Array.isArray(json["models_with_status"]) ? json["models_with_status"] : [];
-          const cible = (liste as unknown[]).find((m) => estObjet(m) && m["id"] === modelId);
-          if (estObjet(cible) && (cible["status"] === "loaded") === attenduCharge) return true;
-        }
-      } catch (err) {
-        journal.debug("[chat] model status poll failed, retried", err);
+      const res = await http.requete("/api/llm/models", {}, { schema: schemaCorps });
+      if (res.type === "ok") {
+        const json = res.valeur;
+        const liste =
+          estObjet(json) && Array.isArray(json["models_with_status"]) ? json["models_with_status"] : [];
+        const cible = (liste as unknown[]).find((m) => estObjet(m) && m["id"] === modelId);
+        if (estObjet(cible) && (cible["status"] === "loaded") === attenduCharge) return true;
       }
     }
     return false;
@@ -836,9 +811,20 @@ export function setupChatModels(
     };
   }
 
-  function messageEchec(data: unknown, defaut: string): string {
+  /** Corps JSON d'un refus du serveur (`{error}` ou `{detail}`), ou rien. */
+  function refusBrut(res: ApiResult<unknown>): Objet {
+    return "erreur" in res && estObjet(res.erreur.brut) ? res.erreur.brut : {};
+  }
+
+  function erreurModele(data: unknown, defaut: string): string {
     const d = estObjet(data) ? data : {};
     return String(d["error"] || d["hint"] || defaut);
+  }
+
+  /** Échec d'un chargement ou déchargement : le message de l'écran, rien si la session a pris fin. */
+  function signalerModele(res: ApiResult<unknown>, repli: string): void {
+    const message = messageEchec(res, `${repli} ${PERSISTE}`);
+    if (message !== null) showToast(message, "error");
   }
 
   async function loadLlmModel(modelId: string): Promise<void> {
@@ -848,13 +834,13 @@ export function setupChatModels(
     modelLoadingId.value = modelId;
     const arreterSuivi = suivreChargement(modelId);
     try {
-      const res = await fetchAuth("/api/llm/models/load", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model_path: modelId }),
-      });
-      if (res && res.ok) {
-        const data: unknown = await res.json();
+      const res = await http.requete(
+        "/api/llm/models/load",
+        { method: "POST" },
+        { json: { model_path: modelId }, schema: schemaCorps },
+      );
+      if (res.type === "ok") {
+        const data = res.valeur;
         if (estObjet(data) && data["ok"]) {
           showToast("Chargement en cours...", "info");
           if (await sonderStatut(modelId, true)) {
@@ -867,10 +853,8 @@ export function setupChatModels(
             stocker("selected_connector", "");
             void lireCtxModele(modelId);
           } else showToast("Timeout -- vérifiez le serveur", "warning");
-        } else showToast(messageEchec(data, "Échec"), "error");
-      } else showToast("Erreur serveur", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
+        } else showToast(erreurModele(data, "Échec"), "error");
+      } else signalerModele(res, "Le chargement du modèle a échoué.");
     } finally {
       arreterSuivi();
       modelLoadingId.value = "";
@@ -897,13 +881,13 @@ export function setupChatModels(
     modelLoadStage.value = "";
     showToast("Attente fin des requêtes...", "info");
     try {
-      const res = await fetchAuth("/api/llm/models/unload", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model_id: modelId }),
-      });
-      if (res && res.ok) {
-        const data: unknown = await res.json();
+      const res = await http.requete(
+        "/api/llm/models/unload",
+        { method: "POST" },
+        { json: { model_id: modelId }, schema: schemaCorps },
+      );
+      if (res.type === "ok") {
+        const data = res.valeur;
         if (estObjet(data) && data["ok"]) {
           showToast("Déchargement en cours...", "info");
           if (await sonderStatut(modelId, false)) {
@@ -912,10 +896,8 @@ export function setupChatModels(
             delete ctxModeles[modelId];
             ctxEnCours.delete(modelId);
           } else showToast("Timeout -- vérifiez le serveur", "warning");
-        } else showToast(messageEchec(data, "Non supporté"), "warning");
-      } else showToast("Erreur serveur", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
+        } else showToast(erreurModele(data, "Non supporté"), "warning");
+      } else signalerModele(res, "Le déchargement du modèle a échoué.");
     } finally {
       isLoadingModel.value = false;
       void loadAvailableModels();
@@ -964,33 +946,30 @@ export function setupChatModels(
       arreterSuivi = suivreChargement(modelId, engine);
     }
     try {
-      const res = await fetchAuth("/api/llm/models/" + (charge ? "unload" : "load"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(charge ? { model_id: modelId, engine } : { model_path: modelId, engine }),
-      });
-      const data: unknown = res
-        ? await res.json().catch((err: unknown) => {
-            journal.debug("[chat] model load response unreadable", err);
-            return {};
-          })
-        : {};
-      const d = estObjet(data) ? data : {};
-      if (res && res.ok && d["ok"]) {
+      const res = await http.requete(
+        "/api/llm/models/" + (charge ? "unload" : "load"),
+        { method: "POST" },
+        {
+          json: charge ? { model_id: modelId, engine } : { model_path: modelId, engine },
+          schema: schemaCorps,
+        },
+      );
+      const d = res.type === "ok" ? (estObjet(res.valeur) ? res.valeur : {}) : refusBrut(res);
+      if (res.type === "ok" && d["ok"]) {
         const pret = await sonderStatutConnecteur(conn.id, modelId, !charge);
         if (!pret) showToast("Timeout -- vérifiez le serveur", "warning");
         else if (!charge) {
           showToast("Modèle chargé !");
           pickConnectorModel(conn, modelId, { silent: true });
         } else showToast("Modèle déchargé");
-      } else {
-        showToast(
-          String(d["error"] || d["detail"] || "Échec"),
-          res && res.status === 403 ? "warning" : "error",
-        );
-      }
-    } catch {
-      showToast("Erreur réseau", "error");
+      } else if (
+        res.type === "ok" ||
+        res.type === "refus" ||
+        res.type === "requete" ||
+        res.type === "conflit"
+      ) {
+        showToast(String(d["error"] || d["detail"] || "Échec"), res.type === "refus" ? "warning" : "error");
+      } else signalerModele(res, "Le chargement du modèle a échoué.");
     } finally {
       arreterSuivi();
       modelLoadingId.value = "";

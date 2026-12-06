@@ -4,6 +4,7 @@ import { schemaResumeReveil } from "@elpis/contracts";
 import type { ResumeReveil } from "@elpis/contracts";
 import { journal } from "../../../platform/journal";
 import { nextTick, watch } from "vue";
+import { z } from "zod";
 
 import { lireNdjson } from "../../../platform/streams/ndjson";
 import type { GestionnaireSession } from "../../auth/session";
@@ -16,12 +17,7 @@ const SONDAGE_SUIVI_MS = 4000;
 const SUIVI_MAX_TOURS = 5400;
 const SUIVI_MAX_ECHECS = 15;
 
-function lireJson(r: Response): Promise<unknown> {
-  return r.json().catch((err: unknown) => {
-    journal.debug("[chat] run status body unreadable", err);
-    return null;
-  });
-}
+const schemaCorps = z.unknown();
 
 export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
   const { r, ctx, e, f, l } = c;
@@ -56,20 +52,11 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
   async function refreshActiveRuns(): Promise<void> {
     if (!r.user.value) return;
     let ids: string[] | null = null;
-    try {
-      const rep = await ctx.fetchAuth("/api/chats/active-runs", {}, true);
-      if (rep && rep.ok) {
-        const d = await lireJson(rep);
-        const brut = d && typeof d === "object" ? (d as { chat_ids?: unknown }).chat_ids : null;
-        if (Array.isArray(brut)) ids = brut.map(String);
-      } else if (rep) {
-        journal.warnThrottled(
-          "active-runs",
-          `[chat] active runs poll refused: HTTP ${rep.status}, retried at next poll`,
-        );
-      }
-    } catch (err) {
-      journal.warnThrottled("active-runs", "[chat] active runs poll failed, retried at next poll", err);
+    const rep = await ctx.http.requete("/api/chats/active-runs", {}, { schema: schemaCorps });
+    if (rep.type === "ok") {
+      const d = rep.valeur;
+      const brut = d && typeof d === "object" ? (d as { chat_ids?: unknown }).chat_ids : null;
+      if (Array.isArray(brut)) ids = brut.map(String);
     }
     if (ids === null) {
       planifierSondage();
@@ -190,19 +177,15 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
       }
       let enCours: boolean | null = null;
       let disparu = false;
-      try {
-        const rep = await ctx.fetchAuth(
-          "/api/chat/" + encodeURIComponent(id) + "/generation-status",
-          {},
-          true,
-        );
-        if (rep && rep.ok) {
-          const d = await lireJson(rep);
-          if (d && typeof d === "object") enCours = !!(d as StatutGeneration).generation_running;
-        } else if (rep && rep.status === 404) disparu = true;
-      } catch (err) {
-        journal.warnThrottled("run-status", "[chat] run status poll failed, retried", err);
-      }
+      const rep = await ctx.http.requete(
+        "/api/chat/" + encodeURIComponent(id) + "/generation-status",
+        {},
+        { schema: schemaCorps },
+      );
+      if (rep.type === "ok") {
+        const d = rep.valeur;
+        if (d && typeof d === "object") enCours = !!(d as StatutGeneration).generation_running;
+      } else if (rep.type === "requete" && rep.statut === 404) disparu = true;
       if (e.followedRunChatId.value !== id) return;
       if (disparu) {
         stopFollowRun();
@@ -297,14 +280,14 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
     const id = String(chatId || "");
     if (!id) return;
     let st: StatutGeneration | null = null;
-    try {
-      const rep = await ctx.fetchAuth("/api/chat/" + encodeURIComponent(id) + "/generation-status", {}, true);
-      if (rep && rep.ok) {
-        const d = await lireJson(rep);
-        st = d && typeof d === "object" ? (d as StatutGeneration) : null;
-      }
-    } catch (err) {
-      journal.avertir("[chat] run status unknown", err);
+    const rep = await ctx.http.requete(
+      "/api/chat/" + encodeURIComponent(id) + "/generation-status",
+      {},
+      { schema: schemaCorps },
+    );
+    if (rep.type === "ok") {
+      const d = rep.valeur;
+      st = d && typeof d === "object" ? (d as StatutGeneration) : null;
     }
     if (String(r.currentChatId.value) !== id) {
       if (st?.generation_running) markRunActive(id);
@@ -523,16 +506,9 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
     }
     const suivi = String(e.followedRunChatId.value || "") === id;
     if (suivi || e.activeRunIds.value.includes(id)) {
-      void ctx
-        .fetchAuth("/api/chat/cancel", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id: id }),
-        })
-        .catch((err: unknown) => {
-          journal.avertir("[chat] cancel before delete failed", err);
-          return null;
-        });
+      void ctx.http.requete("/api/chat/cancel", { method: "POST" }, { json: { chat_id: id } }).then((rep) => {
+        if (rep.type !== "ok") journal.avertir("[chat] cancel before delete failed", rep.type);
+      });
       if (suivi) stopFollowRun();
       markRunDone(id);
       return true;

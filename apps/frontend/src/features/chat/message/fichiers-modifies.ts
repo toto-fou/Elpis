@@ -6,7 +6,11 @@ import type { Ref } from "vue";
 import { canonPath } from "../../../utils/utils-purs.ts";
 import { decoderTexte } from "../../editor/lecture.ts";
 import type { FichierModifie, LigneDiff } from "./types.ts";
+import type { ClientHttp } from "../../../platform/http/client";
+import { messageEchec } from "../../../platform/http/resultat";
 import { journal } from "../../../platform/journal";
+
+const PERSISTE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
 export const MAX_DIFF_LINES = 2000;
 const MAX_CELLULES = 4000000;
@@ -304,7 +308,7 @@ interface ModeleMonaco {
 }
 
 interface CtxFichiers {
-  fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
+  readonly http: ClientHttp;
   showToast?: (message: string, type?: string) => void;
   readonly models?: Readonly<Record<string, ModeleMonaco | undefined>> | null;
   showToolDiff?: (path: string, avant: string | null) => unknown;
@@ -341,7 +345,7 @@ export function creerCarteFichiers(
   ctx: CtxFichiers,
 ): CarteFichiers {
   const { reactive } = vue;
-  const { fetchAuth, showToast } = ctx;
+  const { http, showToast } = ctx;
   // État par message (index dans le chat, purgé au changement de chat).
   const diffCardState = reactive<Record<number, { files: Record<string, EtatFichier> }>>({});
 
@@ -361,17 +365,12 @@ export function creerCarteFichiers(
     if (!sha) return null;
     const connu = blobs.get(sha);
     if (connu !== undefined) return connu;
-    try {
-      const res = await fetchAuth("/api/sandbox/history/blob?sha=" + encodeURIComponent(sha), {}, true);
-      if (!res || !res.ok) return null;
-      const texte = decoder(new Uint8Array(await res.arrayBuffer()));
-      if (blobs.size > 64) blobs.clear();
-      blobs.set(sha, texte);
-      return texte;
-    } catch (err) {
-      journal.avertir("[chat] blob read failed", err);
-      return null;
-    }
+    const res = await http.octets("/api/sandbox/history/blob?sha=" + encodeURIComponent(sha));
+    if (res.type !== "ok") return null;
+    const texte = decoder(new Uint8Array(await res.valeur.arrayBuffer()));
+    if (blobs.size > 64) blobs.clear();
+    blobs.set(sha, texte);
+    return texte;
   }
 
   async function texteActuel(path: string): Promise<string | null> {
@@ -381,13 +380,8 @@ export function creerCarteFichiers(
     } catch (err) {
       journal.debug("[chat] editor model unavailable, falling back to download", err);
     }
-    try {
-      const res = await fetchAuth("/api/sandbox/download?path=" + encodeURIComponent(path), {}, true);
-      if (res && res.ok) return decoder(new Uint8Array(await res.arrayBuffer()));
-    } catch (err) {
-      journal.avertir("[chat] sandbox file download failed", err);
-    }
-    return null;
+    const res = await http.octets("/api/sandbox/download?path=" + encodeURIComponent(path));
+    return res.type === "ok" ? decoder(new Uint8Array(await res.valeur.arrayBuffer())) : null;
   }
 
   // Avant : historique, sinon instantané de l'éditeur, vide pour un créé ; après : historique, vide pour un supprimé, sinon actuel.
@@ -582,22 +576,15 @@ export function creerCarteFichiers(
 
   async function downloadAllFilesAsZip(paths: readonly string[], nom?: string): Promise<void> {
     if (!Array.isArray(paths) || paths.length === 0) return;
-    try {
-      const res = await fetchAuth("/api/sandbox/download-multi", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paths }),
-      });
-      if (!res || !res.ok) {
-        showToast?.("Erreur lors de la création du zip", "error");
-        return;
-      }
-      const url = URL.createObjectURL(await res.blob());
-      telechargerLien(url, nom || "files.zip");
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-    } catch (e) {
-      showToast?.("Erreur réseau : " + ((e instanceof Error && e.message) || ""), "error");
+    const res = await http.octets("/api/sandbox/download-multi", { method: "POST" }, { json: { paths } });
+    if (res.type !== "ok") {
+      const message = messageEchec(res, "Erreur lors de la création du zip. " + PERSISTE);
+      if (message !== null) showToast?.(message, "error");
+      return;
     }
+    const url = URL.createObjectURL(res.valeur);
+    telechargerLien(url, nom || "files.zip");
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
   return {

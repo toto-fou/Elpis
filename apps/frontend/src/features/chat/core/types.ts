@@ -4,7 +4,6 @@ import type { BilanTache, MetaOutils, ResumeReveil } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import type { ClientHttp } from "../../../platform/http/client";
-import type { FetchAuth } from "../stream/aides.ts";
 import type { EtatFlux } from "../render/flux-blocs.ts";
 import type { PorteurFlux } from "../render/porteur-flux.ts";
 import type { AgentsSlash } from "../composer/slash.ts";
@@ -274,7 +273,6 @@ export interface CtxChat {
   showToast(message: string, type?: string, options?: OptionsToast): void;
   /** Client REST typé de l'application (les fonctionnalités du chat y passent une à une). */
   http: ClientHttp;
-  fetchAuth: FetchAuth;
   openConfirm(
     titre: string,
     texte: string,

@@ -12,6 +12,9 @@ import type { Ref } from "vue";
 import type { ITerminalOptions, ITheme } from "@xterm/xterm";
 import type { z } from "zod";
 
+import type { ClientHttp } from "../../platform/http/client";
+import { messageEchec, valeurOuNull } from "../../platform/http/resultat";
+import type { ApiResult } from "../../platform/http/resultat";
 import { journal } from "../../platform/journal";
 import { capturerSession } from "../auth/garde-session";
 import type { GestionnaireSession } from "../auth/session";
@@ -20,7 +23,7 @@ import type { StatutTerminal } from "./connexion";
 import { chargerXterm, creerTerminal } from "./xterm";
 import type { TerminalPossede } from "./xterm";
 
-type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
+const PERSISTE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 type Terminal = TerminalPossede["term"];
 type Ajustement = TerminalPossede["fitAddon"];
 
@@ -60,7 +63,7 @@ interface RefsTerminal {
 }
 
 interface CtxTerminal {
-  fetchAuth: FetchAuth;
+  readonly http: ClientHttp;
   showToast(message: string, type?: string): void;
   handleSessionExpired?: () => void;
 }
@@ -125,18 +128,16 @@ const attendre = (ms: number): Promise<void> => new Promise((r) => setTimeout(r,
 const maintenant = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const echapper = (v: string): string => (typeof CSS !== "undefined" && CSS.escape ? CSS.escape(v) : v);
 
-/** Corps JSON validé par le contrat ; `null` (journalisé) s'il est illisible ou hors contrat. */
-async function lire<S extends z.ZodType>(res: Response, schema: S): Promise<z.infer<S> | null> {
-  let brut: unknown;
-  try {
-    brut = await res.json();
-  } catch (err) {
-    journal.avertir("[terminal] response body is not JSON:", err instanceof Error ? err.name : "error");
-    return null;
+/** Texte d'un échec du démarrage du conteneur, pour la superposition d'initialisation. */
+function messageDemarrage(r: ApiResult<unknown>): string {
+  if (r.type === "requete" || r.type === "refus" || r.type === "conflit") {
+    const brut = typeof r.erreur.brut === "string" ? r.erreur.brut.trim() : "";
+    if (r.erreur.detail ?? brut) return r.erreur.detail ?? brut;
   }
-  const r = schema.safeParse(brut);
-  if (!r.success) journal.avertir("[terminal] réponse hors contrat : " + res.url, r.error.issues);
-  return r.success ? r.data : null;
+  return (
+    messageEchec(r, `Le démarrage du conteneur a échoué. ${PERSISTE}`, { reseau: "Erreur réseau" }) ??
+    "Session expirée"
+  );
 }
 
 function urlWs(sid: string): string {
@@ -151,7 +152,7 @@ export function setupEditorTerminal(
   ctx: CtxTerminal,
   r: RappelsTerminal,
 ) {
-  const { fetchAuth, showToast } = ctx;
+  const { http, showToast } = ctx;
   const mettreEnPageEditeur = (): void => {
     void nextTick(() => refs.monacoRef.instance?.layout());
   };
@@ -208,8 +209,7 @@ export function setupEditorTerminal(
   // Démarrage du conteneur partagé entre l'ouverture de l'éditeur et celle du terminal ; un échec permet de réessayer.
   let initBac: Promise<boolean> | null = null;
   async function sonderBac(): Promise<z.infer<typeof schemaReponseBacMoi> | null> {
-    const res = await fetchAuth("/api/sandbox/me");
-    return res && res.ok ? lire(res, schemaReponseBacMoi) : null;
+    return valeurOuNull(await http.requete("/api/sandbox/me", {}, { schema: schemaReponseBacMoi }));
   }
   async function demarrerBac(): Promise<boolean> {
     let etat: z.infer<typeof schemaReponseBacMoi> | null;
@@ -231,32 +231,31 @@ export function setupEditorTerminal(
       error: null,
     };
     try {
-      const res = await fetchAuth("/api/sandbox/me", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "docker" }),
-      });
-      if (!res) throw new Error("Session expirée / erreur réseau");
-      if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
-      const data = await lire(res, schemaReponseChoixBac);
+      const res = await http.requete(
+        "/api/sandbox/me",
+        { method: "POST" },
+        { json: { mode: "docker" }, schema: schemaReponseChoixBac },
+      );
+      if (res.type !== "ok") throw new Error(messageDemarrage(res));
+      const data = res.valeur;
       const o = terminalInitOverlay.value;
-      if (data?.bootstrap?.container?.running) {
+      if (data.bootstrap?.container?.running) {
         o.progress = 100;
         await attendre(300);
         o.visible = false;
         return true;
       }
-      if (data?.bootstrap?.container?.error) throw new Error(data.bootstrap.container.error);
+      if (data.bootstrap?.container?.error) throw new Error(data.bootstrap.container.error);
       o.label = "Préparation de l'image…";
       o.progress = 30;
       const debut = Date.now();
       while (Date.now() - debut < 60000) {
         await attendre(800);
-        const res2 = await fetchAuth("/api/sandbox/me");
-        if (!res2) throw new Error("Session expirée / erreur réseau");
-        if (!res2.ok) continue;
-        const s = await lire(res2, schemaReponseBacMoi);
-        if (!s) continue;
+        const res2 = await http.requete("/api/sandbox/me", {}, { schema: schemaReponseBacMoi });
+        if (res2.type === "reseau" || res2.type === "expiration" || res2.type === "perime")
+          throw new Error(messageDemarrage(res2));
+        if (res2.type !== "ok") continue;
+        const s = res2.valeur;
         if (s.container?.running) {
           o.label = "Container prêt";
           o.progress = 100;
@@ -308,54 +307,49 @@ export function setupEditorTerminal(
 
   const urlSessions = "/api/terminal/sessions";
   async function listerSessions(): Promise<z.infer<typeof schemaReponseSessionsTerminal> | null> {
-    const res = await fetchAuth(urlSessions, {}, true);
-    return res && res.ok ? lire(res, schemaReponseSessionsTerminal) : null;
+    return valeurOuNull(await http.requete(urlSessions, {}, { schema: schemaReponseSessionsTerminal }));
   }
   async function creerSession(
     nom?: string,
-  ): Promise<Partial<z.infer<typeof schemaReponseCreerSessionTerminal>> & { error?: string }> {
-    const res = await fetchAuth(urlSessions, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: nom ? JSON.stringify({ name: nom }) : "{}",
+  ): Promise<
+    Partial<z.infer<typeof schemaReponseCreerSessionTerminal>> & { error?: string; message?: string }
+  > {
+    const res = await http.requete(
+      urlSessions,
+      { method: "POST" },
+      { json: nom ? { name: nom } : {}, schema: schemaReponseCreerSessionTerminal },
+    );
+    if (res.type === "ok") return res.valeur;
+    if (res.type === "requete" && res.statut === 429) return { error: "limit" };
+    // Fin de session ou réponse périmée : déjà annoncée par la garde de session.
+    const message = messageEchec(res, `Erreur création terminal. ${PERSISTE}`, {
+      reseau: "Erreur création terminal (réseau).",
     });
-    if (!res) return { error: "network" };
-    if (res.status === 429) return { error: "limit" };
-    if (!res.ok) return { error: "http_" + res.status };
-    return (await lire(res, schemaReponseCreerSessionTerminal)) ?? { error: "parse" };
+    return message === null ? { error: "silent" } : { error: res.type, message };
   }
   /** Vrai si le serveur a retiré la ligne (404 compris) : un échec ne doit pas faire disparaître l'onglet. */
   async function _apiDeleteSession(sid: string): Promise<boolean> {
-    try {
-      const res = await fetchAuth(urlSessions + "/" + encodeURIComponent(sid), { method: "DELETE" });
-      return !!res && (res.ok || res.status === 404);
-    } catch (err) {
-      journal.avertir("[terminal] session delete failed:", err);
-      return false;
-    }
+    const res = await http.requete(urlSessions + "/" + encodeURIComponent(sid), { method: "DELETE" });
+    return res.type === "ok" || (res.type === "requete" && res.statut === 404);
   }
   async function renommerSession(sid: string, nom: string): Promise<boolean> {
-    try {
-      const res = await fetchAuth(urlSessions + "/" + encodeURIComponent(sid), {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: nom }),
-      });
-      return !!res && res.ok;
-    } catch (err) {
-      journal.avertir("[terminal] session rename failed:", err);
-      return false;
-    }
+    const res = await http.requete(
+      urlSessions + "/" + encodeURIComponent(sid),
+      { method: "PATCH" },
+      { json: { name: nom } },
+    );
+    return res.type === "ok";
   }
 
   function redimensionnerHistorique(rows: number, cols: number): void {
-    fetchAuth("/api/terminal/resize", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rows, cols }),
-    }).catch((err: unknown) =>
-      journal.warnThrottled("terminal:history resize failed", "[terminal] history resize failed:", err),
-    );
+    void http.requete("/api/terminal/resize", { method: "POST" }, { json: { rows, cols } }).then((res) => {
+      if (res.type !== "ok")
+        journal.warnThrottled(
+          "terminal:history resize failed",
+          "[terminal] history resize failed:",
+          res.type,
+        );
+    });
   }
 
   async function _mountSessionPane(sid: string): Promise<EtatTerminal | null> {
@@ -484,19 +478,13 @@ export function setupEditorTerminal(
       prevenirFrappePerdue(state);
       return;
     }
-    fetchAuth("/api/terminal/input", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ data }),
-    })
-      .then((res) => {
-        if (res && res.ok) state.inputDropWarned = false;
-        else prevenirFrappePerdue(state);
-      })
-      .catch((err: unknown) => {
-        journal.warnThrottled("terminal:input request failed", "[terminal] input request failed:", err);
+    void http.requete("/api/terminal/input", { method: "POST" }, { json: { data } }).then((res) => {
+      if (res.type === "ok") state.inputDropWarned = false;
+      else {
+        journal.warnThrottled("terminal:input request failed", "[terminal] input request failed:", res.type);
         prevenirFrappePerdue(state);
-      });
+      }
+    });
     if (!state.sse || state.sse.readyState === 2) {
       connecterSse(state);
       return;
@@ -774,8 +762,9 @@ export function setupEditorTerminal(
       showToast("Limite atteinte (" + termMaxSessions.value + " max)", "warning");
       return;
     }
+    if (res.error === "silent") return;
     if (res.error || !res.session) {
-      showToast("Erreur création terminal", "error");
+      showToast(res.message ?? `Erreur création terminal. ${PERSISTE}`, "error");
       return;
     }
     const nouvelle = res.session;
@@ -799,7 +788,9 @@ export function setupEditorTerminal(
     if (idx < 0) return;
     const ok = await _apiDeleteSession(sid);
     if (!ok) {
-      showToast("Fermeture impossible — le terminal est toujours ouvert côté serveur. Réessayez.", "error");
+      // La fin de session est déjà annoncée : pas de second message.
+      if (session.compte !== null)
+        showToast("Fermeture impossible — le terminal est toujours ouvert côté serveur. Réessayez.", "error");
       return;
     }
     _unmountSessionPane(sid);
@@ -853,7 +844,7 @@ export function setupEditorTerminal(
     if (!s || !nom || nom === s.name) return;
     if (await renommerSession(sid, nom)) {
       termSessions.value = termSessions.value.map((x) => (x.id === sid ? { ...x, name: nom } : x));
-    } else {
+    } else if (session.compte !== null) {
       showToast("Renommage échoué", "error");
     }
   }
@@ -889,11 +880,8 @@ export function setupEditorTerminal(
     termSessionStatus.value = {};
     termMultiSession.value = true;
     if (!opts?.keepOpen) showTerminal.value = false;
-    try {
-      await fetchAuth("/api/terminal/kill", { method: "POST" });
-    } catch (err) {
-      journal.avertir("[terminal] terminal kill request failed:", err);
-    }
+    const res = await http.requete("/api/terminal/kill", { method: "POST" });
+    if (res.type !== "ok") journal.avertir("[terminal] terminal kill request failed:", res.type);
   }
 
   return {

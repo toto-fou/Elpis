@@ -3,6 +3,7 @@
 import { journal } from "../../platform/journal";
 import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 
+import { ClientHttp } from "../../platform/http/client";
 import { canonPath } from "../../utils/utils-purs";
 import type { GestionnaireSession } from "../auth/session";
 import { setupEditorTerminal } from "../terminal/sessions";
@@ -260,7 +261,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     session,
     { user, monacoRef },
     {
-      fetchAuth,
+      http: new ClientHttp(session),
       showToast,
       handleSessionExpired: () => {
         void ctx.handleSessionExpired?.();

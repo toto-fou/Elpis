@@ -2,6 +2,9 @@
 /** apps/frontend/src/features/chat/render/rendu-chat.ts — rendu côté conversation (porté de `chat/_rendering.js`) : moteur Markdown de la page, clic, export, enrichissement des blocs hors composants, hauteur du composeur. */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
+import { z } from "zod";
+
+import type { ClientHttp } from "../../../platform/http/client";
 
 import { parsePath } from "../../../utils/utils-purs.ts";
 import { exporterConversation } from "../export.ts";
@@ -26,7 +29,7 @@ export interface RefsRenduChat {
 }
 
 interface CtxRenduChat {
-  fetchAuth?: (url: string, init?: RequestInit) => Promise<Response | null>;
+  http?: ClientHttp;
   openInEditor?: (chemin: string, ligne?: number | null, colonne?: number | null) => void;
 }
 
@@ -38,15 +41,20 @@ export function creerRenduChat(
 ) {
   const { ref } = vue;
   const { messages, currentChatId, user, settings, inputRef, currentChatTitle } = refs;
-  const lire = ctx?.fetchAuth;
-  configurerEnrichissement({
-    fetch: async (url) => {
-      const r = lire ? await lire(url) : await fetch(url, { credentials: "same-origin" });
-      if (!r) throw new Error("session expirée");
-      return r;
-    },
-    chatCourant: () => currentChatId.value || "",
-  });
+  const http = ctx?.http;
+  if (http) {
+    configurerEnrichissement({
+      // Un refus du serveur rend son corps (`{ok: false, detail}`) : la référence affiche ce détail.
+      lireJson: async (url) => {
+        const r = await http.requete(url, {}, { schema: z.unknown() });
+        if (r.type === "ok") return r.valeur;
+        if ("erreur" in r && r.erreur.brut !== null && typeof r.erreur.brut === "object")
+          return r.erreur.brut;
+        throw new Error("chart reference not loaded: " + r.type);
+      },
+      chatCourant: () => currentChatId.value || "",
+    });
+  } else configurerEnrichissement({ chatCourant: () => currentChatId.value || "" });
 
   function handleMarkdownClick(event: Event): void {
     clicMarkdown(event, {

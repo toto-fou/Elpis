@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/message/taches-fond.ts — tâches de fond dans le fil : appel `shell_job` qui lance un job et ce job, état en français à l'heure du serveur, bulle qui attend son réveil (pied caché), trace du réveil d'une tâche. */
-import type { EvenementReveil, ReponseJobs, ResumeJob, ResumeReveil } from "@elpis/contracts";
+/** apps/frontend/src/features/chat/message/taches-fond.ts — tâches de fond dans le fil : appel `shell_job` qui lance un job et ce job, horloge à l'heure du serveur, bulle qui attend son réveil (pied caché). */
+import type { ReponseJobs, ResumeJob, ResumeReveil } from "@elpis/contracts";
 
-import { dureeFr, issueJob, jobActif } from "../jobs/format.ts";
+import { dureeFr, jobActif } from "../jobs/format.ts";
 import type { EtapeOutil } from "../tools/types.ts";
 
 interface MessageJobs {
@@ -28,15 +28,6 @@ interface PageReveils {
   readonly jobsFileReveil: ReponseJobs["wake_queue"];
   readonly jobsReveilEnCours: ReponseJobs["wake_running"];
   readonly jobsReveilsPrevus: readonly string[];
-}
-
-export type SigneJob = "cours" | "ok" | "echec" | "arret" | "perdu" | "inconnu";
-
-interface EtatJobFil {
-  signe: SigneJob;
-  texte: string;
-  /** Durée totale ou écoulée (« 42 s »), pour l'infobulle ; vide si inconnue. */
-  duree: string;
 }
 
 export const estLancementJob = (s: EtapeOutil): boolean =>
@@ -70,38 +61,6 @@ const pad = (n: number): string => String(n).padStart(2, "0");
 export function horlogeJob(secondes: number): string {
   const s = Math.max(0, Math.floor(secondes));
   return s < 3600 ? `${Math.floor(s / 60)} min ${pad(s % 60)} s` : dureeFr(s);
-}
-
-function sortie(j: ResumeJob): string {
-  if (j.signal) return "échec · " + j.signal;
-  return j.exit_code == null ? "échec" : "échec · code " + j.exit_code;
-}
-
-/** « en cours · 0 min 38 s », « terminée · 42 s », « échec · code 1 », « arrêtée »… ; sans job connu, d'après l'appel. */
-export function etatJobFil(etape: EtapeOutil, job: ResumeJob | null, maintenantS: number): EtatJobFil {
-  if (!job) {
-    if (etape.status === "running") return { signe: "cours", texte: "lancement", duree: "" };
-    if (etape._is_error) return { signe: "echec", texte: "échec du lancement", duree: "" };
-    return { signe: "inconnu", texte: "lancée", duree: "" };
-  }
-  const debut = job.started_at;
-  const duree = debut == null ? "" : dureeFr((job.ended_at ?? maintenantS) - debut);
-  switch (issueJob(job)) {
-    case "actif":
-      return {
-        signe: "cours",
-        texte: debut == null ? "démarrage" : "en cours · " + horlogeJob(maintenantS - debut),
-        duree,
-      };
-    case "reussi":
-      return { signe: "ok", texte: duree ? "terminée · " + duree : "terminée", duree };
-    case "arrete":
-      return { signe: "arret", texte: "arrêtée", duree };
-    case "perdu":
-      return { signe: "perdu", texte: "perdue", duree };
-    case "echec":
-      return { signe: "echec", texte: job.state === "failed" ? "échec du lancement" : sortie(job), duree };
-  }
 }
 
 // Réveil d'une tâche finie en route : prévu (fin vue en direct, réveil en file ou en cours), ou conversation en file avec des événements à remettre.
@@ -150,40 +109,4 @@ export function attenteDeBulle(
   const vus = new Map<string, ResumeJob>();
   for (const e of membres) for (const j of jobsAttendus(e, p, messages)) vus.set(j.id, j);
   return vus.size ? [...vus.values()] : AUCUN;
-}
-
-function phrase(ev: EvenementReveil): string {
-  const nom = `« ${ev.label || ev.job_id} »`;
-  switch (ev.trigger) {
-    case "exit":
-      return `${nom} terminé (${ev.signal ?? "code " + (ev.exit_code ?? "?")})`;
-    case "match":
-    case "regex":
-      return `${nom} : motif trouvé`;
-    case "port":
-      return `${nom} : port en écoute`;
-    case "file":
-      return `${nom} : fichier présent`;
-    case "idle":
-      return `${nom} : silencieux`;
-    case "timeout":
-      return `${nom} : toujours en cours`;
-    case "lost":
-      return `${nom} perdu`;
-    case "killed":
-      return `${nom} arrêté`;
-    case "max_runtime":
-      return `${nom} arrêté (durée maximale)`;
-  }
-}
-
-/** Trace des réveils d'une tâche, pour l'infobulle de sa ligne : « Réveil · « serveur » terminé (code 1) » ; vide sans réveil. */
-export function reveilDuJob(messages: readonly unknown[], jobId: string): string {
-  const phrases: string[] = [];
-  for (const brut of messages) {
-    const m = brut as MessageJobs | null | undefined;
-    if (m?.origin === "job_wake")
-      for (const ev of m.wake?.events ?? []) if (ev.job_id === jobId) phrases.push(phrase(ev));
-  }
-  return phrases.length ? "Réveil · " + phrases.join(" ; ") : "";
 }

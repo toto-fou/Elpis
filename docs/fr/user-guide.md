@@ -285,7 +285,7 @@ Les fichiers que vous avez mentionnés récemment sont en tête, sous **Récents
 | `/compact` | Résume le début de la conversation pour libérer de la place |
 | `/help` | Ouvre cette aide |
 | `/image` | Génère une image : `/image 16:9 x2 description` |
-| `/jobs` | Liste les tâches de fond (`/jobs all` pour toutes les conversations, `/jobs stop` pour en arrêter une) |
+| `/jobs` | Ouvre la liste d'activité (`/jobs all` compte les tâches de tout votre compte, `/jobs stop` en arrête une) |
 | `/memory` | Ouvre la mémoire à long terme |
 | `/plan` | Active ou coupe le mode plan (`/plan on`, `/plan off`) |
 | `/prompt` | Insère un prompt sauvegardé ou reçu |
@@ -437,18 +437,16 @@ Le mode plan fait préparer un travail sans rien toucher. L'assistant peut lire 
 
 Une commande longue (une suite de tests, un serveur de développement) peut tourner en tâche de fond dans votre sandbox, votre espace de travail isolé. L'assistant la lance, vous rend la main, et reprend quand elle se termine.
 
-1. Repérez la puce **1 ici** dans la barre de saisie : une tâche tourne pour cette conversation. Cliquez dessus, ou tapez `/jobs`.
-2. Le volet **Tâches de fond** liste chaque tâche : son nom, son état (« en cours », « arrêté »), sa durée, et ce qui réveillera l'assistant (« fin du programme », « texte « … » », « port 8000 »).
-3. **Journal** ouvre le journal de la tâche dans l'éditeur. **Arrêter** la stoppe. **Tout arrêter** stoppe toutes celles de la liste.
+1. Dans la réponse, la ligne « Lance la commande » note le lancement. Le nom de la tâche ouvre son journal dans l'éditeur.
+2. Au-dessus de la barre de saisie, à gauche, un onglet résume l'activité : « 1 en cours ». Cliquez dessus, ou tapez `/jobs`.
+3. La liste d'activité montre les agents et les commandes du tour, et ce qui tourne encore d'un tour précédent : d'abord ce qui est en cours, puis ce qui est fini. L'œil ouvre le journal d'une tâche, **Arrêter** la stoppe, **Tout arrêter** stoppe tout ce qui tourne.
 
 À savoir :
 
 - Tant qu'il attend une tâche, l'assistant termine sa réponse par « En attente de « tests » · 0 min 02 s ». À la fin de la tâche, il reprend seul et continue la même réponse.
 - Si la tâche échoue, un message « « tests » s'est arrêté : code 1 » propose **Aller au message**.
 - Une tâche que vous arrêtez ne réveille pas l'assistant.
-- **Toutes les conversations** montre les tâches de tout votre compte, avec un lien vers leur conversation.
-- **Ne pas me réveiller dans cette conversation** : l'assistant n'est plus relancé, le résultat est joint à votre prochain message. Le réglage général est dans Paramètres › **Chat** › **Conversation** : **Me réveiller quand une tâche de fond se termine**.
-- Le compteur « 1 / 3 » rappelle le nombre de tâches permis par conversation. L'administrateur fixe cette limite.
+- Le bouton **…** de la liste donne le compteur « 1 / 3 », le nombre de tâches permis par conversation (l'administrateur fixe cette limite), et la case **Ne pas me réveiller dans cette conversation** : l'assistant n'est plus relancé, le résultat est joint à votre prochain message. Le réglage général est dans Paramètres › **Chat** › **Conversation** : **Me réveiller quand une tâche de fond se termine**.
 - Supprimer une conversation arrête ses tâches de fond ; la confirmation vous le rappelle.
 
 ### Générer une image
@@ -696,17 +694,17 @@ Les sous-agents sont désactivés par défaut. Si **Agents** n'apparaît pas dan
 
 [Ouvrir la fenêtre d'un agent au travail, puis lire son rapport](../media/aide/agents-suivi.webm)
 
-Chaque délégation ajoute une ligne dans la réponse : le nom de l'agent, sa mission et son contexte en jetons.
+Chaque délégation ajoute une ligne dans la réponse : « Lance 2 agents : explore · verify ». Le suivi en direct se fait dans la liste d'activité, au-dessus de la barre de saisie : une ligne par agent, avec son étape en cours, son contexte en jetons et son avancement.
 
-1. Pendant que l'agent travaille, cliquez sur l'œil, **Voir le déroulé de l'agent**.
+1. Pendant que l'agent travaille, ouvrez la liste par l'onglet de gauche, puis cliquez sur l'œil de sa ligne, **Voir le déroulé**.
 2. La fenêtre de l'agent affiche **Consigne reçue**, ce que l'assistant lui a demandé, et **Déroulé**, ses étapes en direct.
 3. À la fin, elle ajoute **Bilan** (statut, nombre d'appels d'outils, durée) et **Rendu à l'assistant**, son rapport. **Copier** le copie.
-4. Fermez la fenêtre. La ligne de l'agent porte maintenant son statut, et l'assistant répond à partir du rapport.
+4. Fermez la fenêtre. La ligne de l'agent porte maintenant son bilan, et l'assistant répond à partir du rapport. Plus tard, son nom, dans la ligne de la réponse, rouvre sa fenêtre.
 
 À savoir :
 
-- Pour arrêter un agent, cliquez sur la croix **Arrêter cet agent** de sa ligne, ou sur **Arrêter** dans sa fenêtre. Seul cet agent s'arrête : l'assistant continue.
-- **Détails**, sur la ligne, déplie les fichiers modifiés, les commits et les avertissements de budget.
+- Pour arrêter un agent, cliquez sur **Arrêter** sur sa ligne de la liste, ou dans sa fenêtre. Seul cet agent s'arrête : l'assistant continue.
+- Sa fenêtre détaille les fichiers modifiés, les commits et les avertissements de budget.
 - Le statut vient du rapport de l'agent, corrigé par ce que l'application constate : « terminé », « partiel », « bloqué », « statut inconnu », « budget épuisé », « délai dépassé », « indisponible », « erreur » ou « annulé ».
 - La coche verte ne s'affiche que pour un agent « terminé ». Un agent `verify` dont les tests échouent a bien fini son travail, mais porte « vérification échouée ».
 - Après la fin, l'œil reste sur la ligne quand l'agent a un déroulé à montrer.
@@ -758,15 +756,15 @@ Deux précautions :
 - Il démarre sans rien connaître de la conversation : l'assistant lui écrit une consigne complète.
 - Un tour lance 12 agents au plus par défaut. Au plafond, l'assistant termine avec ce que ses agents ont rapporté, ou vous demande comment continuer.
 - Une mission dure une heure au plus par défaut. À l'échéance, l'agent s'arrête et rend un rapport partiel, que l'assistant peut reprendre.
-- Les agents lancés par un même message partent ensemble. Quand un autre agent écrivait en même temps, **Détails** le signale : certains fichiers modifiés peuvent être les siens.
+- Les agents lancés par un même message partent ensemble. Quand un autre agent écrivait en même temps, sa fenêtre le signale : certains fichiers modifiés peuvent être les siens.
 - L'assistant ne délègue ni en mode plan, ni dans une routine.
 - L'administrateur règle ces plafonds et peut couper les sous-agents pour tous.
 
 ### Les agents en fond
 
-Pour une mission longue dont il n'a pas besoin tout de suite, l'assistant peut lancer un agent en fond. La ligne de l'agent porte alors « en fond ». L'assistant vous rend la main. Le rapport arrive plus tard : il rejoint le travail en cours, ou relance la conversation si l'assistant avait fini.
+Pour une mission longue dont il n'a pas besoin tout de suite, l'assistant peut lancer un agent en fond. Sa ligne de la liste d'activité porte alors « en fond ». L'assistant vous rend la main. Le rapport arrive plus tard : il rejoint le travail en cours, ou relance la conversation si l'assistant avait fini.
 
-- Le bouton d'arrêt de la réponse ne l'arrête pas. Utilisez sa croix, ou **Arrêter** dans la liste des tâches de fond, où il porte la mention « sous-agent ».
+- Le bouton d'arrêt de la réponse ne l'arrête pas. Utilisez **Arrêter** sur sa ligne de la liste d'activité, ou dans sa fenêtre.
 - Le réglage **Ne pas me réveiller dans cette conversation** vaut aussi pour lui. Voir [Quand l'assistant agit](#quand-lassistant-agit).
 
 ### Pour en tirer le maximum

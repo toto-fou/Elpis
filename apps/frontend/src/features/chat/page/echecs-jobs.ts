@@ -17,12 +17,11 @@ const sortie = (j: ResumeJob): string => (j.signal ? j.signal : `code ${j.exit_c
 
 /** Toast au passage d'un job d'« actif » à « échec ». */
 export function utiliserEchecsJobs(p: PageJobs, conv: Pick<DomaineConversation, "isUserScrolling">): void {
-  // Le lancement d'abord (pas un appel `status`) ; sans étape dans le fil, le volet des tâches de fond.
+  // Le lancement d'abord (pas un appel `status`) ; sans étape dans le fil, le dock d'activité.
   function allerAuJob(j: ResumeJob): void {
     conv.isUserScrolling = true;
-    if (allerALEtape(appelDeLancement(p.messages, j.id) ?? appelDuJob(p.messages, j.id))) return;
-    // Ouvert après le clic du toast : la fermeture au clic extérieur le refermerait aussitôt.
-    setTimeout(() => p.jobsBasculer(true), 0);
+    if (!allerALEtape(appelDeLancement(p.messages, j.id) ?? appelDuJob(p.messages, j.id)))
+      p.jobsBasculer(true);
   }
 
   const vus = new Map<string, IssueJob>();

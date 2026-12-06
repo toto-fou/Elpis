@@ -9,8 +9,7 @@ import { resumeCompression, utiliserTour } from "../../../features/chat/message/
 import ContenuMarkdown from "../ContenuMarkdown.vue";
 import CarteOutil from "../tools/CarteOutil.vue";
 import LigneEtapes from "../tools/LigneEtapes.vue";
-import LigneJob from "../tools/LigneJob.vue";
-import LignesAgents from "../tools/LignesAgents.vue";
+import LigneLancement from "../tools/LigneLancement.vue";
 import EffetMemoire from "./EffetMemoire.vue";
 import LigneReflexion from "./LigneReflexion.vue";
 
@@ -34,7 +33,6 @@ const {
   agentsDe,
   jobDe,
   ouvrirJob,
-  agentActif,
 } = utiliserTour(() => props.entry);
 
 // Un nouvel appel du modèle (sa réflexion, ou son texte s'il n'en a pas) se détache du précédent ; dans un appel, tout se suit.
@@ -127,15 +125,14 @@ const suiteDetachee = computed(() => {
           </div>
         </div>
       </template>
-      <LignesAgents
+      <LigneLancement
         v-else-if="b.k === 'agents'"
+        class="mb-1"
         :agents="agentsDe(b)"
-        :maintenant="maintenant"
-        :actif="agentActif"
         @ouvrir="(ri: number) => fil.openTaskModal(entry, ri)"
       />
       <div v-else-if="b.k === 'job'" class="mb-1">
-        <LigneJob :etape="b.etape" :job="jobDe(b)" @ouvrir="ouvrirJob(b)" />
+        <LigneLancement :etape="b.etape" :job="jobDe(b)" @ouvrir="ouvrirJob(b)" />
         <CarteOutil
           v-if="detail === b.flat"
           :step="b.etape"

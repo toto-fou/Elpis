@@ -79,13 +79,11 @@ export function chronologieAgent(run: ExecutionSousAgent): BlocAgent[] {
   return blocs;
 }
 
-/** « Étape 6 · Lit query.ts » pendant que l'agent travaille ; vide avant sa première étape. */
+/** « Lit query.ts » pendant que l'agent travaille (son numéro d'étape est dit à part) ; vide avant sa première étape. */
 export function etapeCouranteAgent(run: ExecutionSousAgent): string {
   const outils = entrees(run).filter((e) => e.tool);
   const e = [...outils].reverse().find((x) => x.status === "running") ?? outils[outils.length - 1];
-  if (!e) return "";
-  const n = run.progress?.step || outils.length;
-  return "Étape " + n + " · " + texteEtape(etapeDeroule(e));
+  return e ? texteEtape(etapeDeroule(e)) : "";
 }
 
 /** Bilan court d'un agent fini (« 2 fichiers · 1 commit », « 14 appels ») précédé de son état, ou de sa réserve s'il est terminé sans réussite déclarée. */
@@ -101,12 +99,6 @@ export function bilanCourtAgent(run: ExecutionSousAgent): string {
   return [reserve === null ? libelleEtatRun(run.state) : libelleReserve(reserve), bilan]
     .filter(Boolean)
     .join(" · ");
-}
-
-/** « 2 agents · 1 fini » pour des agents lancés ensemble. */
-export function resumeAgents(runs: readonly ExecutionSousAgent[]): string {
-  const finis = runs.filter((r) => r.state && r.state !== "running").length;
-  return `${runs.length} agents · ${finis} fini${finis > 1 ? "s" : ""}`;
 }
 
 interface JetonsAgent {

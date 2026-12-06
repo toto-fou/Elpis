@@ -193,6 +193,7 @@
     .toast-enter-active, .toast-leave-active,
     .fade-enter-active, .fade-leave-active,
     .model-load-enter-active, .model-load-leave-active,
+    .elpis-dock-enter-active, .elpis-dock-leave-active,
     .adm-tiroir-enter-active, .adm-tiroir-leave-active,
     .adm-tiroir-enter-active > .adm-drawer, .adm-tiroir-leave-active > .adm-drawer,
     .adm-bar-enter-active, .adm-bar-leave-active {
@@ -210,7 +211,6 @@
     .adm-details > summary::before,
     .np-card__chev,
     .np-depli,
-    .task-run-caret,
     .elpis-effect-caret,
     .elpis-img-tile__fill { transition: none !important; }
     .adm-progression { transition-duration: 150ms !important; }

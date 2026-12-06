@@ -32,8 +32,6 @@ avec un agent :
 - **Éditeur de code** : Monaco, sandbox Docker par utilisateur, terminal,
   Git intégré, aperçus (HTML, PDF, Office).
 - **Routines** : tâches planifiées ou déclenchées par webhook.
-- **RAG** : collections de documents par compte, publiées aux groupes,
-  interrogées par le chat avec sources citées et visionneuse ; OCR.
 - **Administration** : utilisateurs et groupes, connecteurs LLM, métriques.
 - **SSO OpenID Connect** : authentification unique par un fournisseur OpenID
   Connect, éteinte par défaut ([guide](docs/sso-oidc.md), en anglais).
@@ -66,8 +64,6 @@ flowchart LR
     nav --> admin["admin :8002<br/>console"]
     main --> llm["llama-server<br/>ou compatible OpenAI"]
     main --> toolhost["toolhost :8765<br/>outils MCP"]
-    main --> rag["rag_app :8000<br/>extracteur du RAG"]
-    main --> qdrant[("Qdrant")]
     toolhost --> sandbox["sandbox Docker<br/>par utilisateur<br/>(+ browser-service)"]
     main --> db[("SQLite<br/>ou PostgreSQL")]
     admin --> db
@@ -75,7 +71,7 @@ flowchart LR
 
 main et admin sont deux process du même core TypeScript (Node.js 24,
 Fastify) ; `toolhost` est l'hôte d'outils, en TypeScript lui aussi. Restent en
-Python : l'extracteur du RAG (lecture des documents), le moteur Office
+Python : le moteur Office
 (`services/office/`, un worker que lance l'hôte d'outils), l'agent qui tourne dans chaque
 sandbox et l'assistant d'installation. Détail : [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -166,16 +162,15 @@ l'application :
 - les bundles du core (`apps/core/dist`), de l'hôte d'outils
   (`apps/toolhost/dist`) et de l'interface (`apps/frontend/dist`), construits par
   `npm ci` puis `npm run build` avec le npm de l'archive, retiré ensuite ;
-- `venv/` : l'environnement Python du RAG, du moteur Office et de la
-  configuration (`requirements-rag.txt`) ;
+- `venv/` : l'environnement Python du moteur Office, de la
+  configuration et de l'installateur (`requirements.txt`) ;
 - le service navigateur (`services/browser/` : `npm ci`, son bundle
   `services/browser/dist` et le headless shell de Chromium par Playwright), qui
-  tourne dans chaque sandbox, Qdrant (binaire officiel, somme vérifiée),
-  l'image Docker de la sandbox, puis la base de données et la configuration.
+  tourne dans chaque sandbox, l'image Docker de la sandbox, puis la base de données et la configuration.
 
 Une installation **en ligne** a besoin d'accéder à : nodejs.org (Node.js), au
 registre npm (dépendances du core, de l'interface et du navigateur), à PyPI
-(venv), à GitHub (Qdrant), au CDN de Playwright (Chromium). La construction
+(venv), au CDN de Playwright (Chromium). La construction
 de l'image de la sandbox tire en plus l'image `debian:bookworm-slim` de Docker
 Hub, des paquets des miroirs Debian et de PyPI, et des outils publiés sur
 GitHub et download.mozilla.org (Firefox ESR). Un serveur **sans accès à
@@ -189,7 +184,7 @@ internet** s'installe depuis un paquet préparé sur une machine connectée :
 | Base | SQLite, PostgreSQL préparé sur la machine, ou serveur PostgreSQL existant (hôte, port, identifiants, TLS) |
 | LLM | type de serveur, adresse (sondée), modèle choisi parmi ceux annoncés, fournisseur cloud facultatif |
 | Accès | HTTP direct, HTTPS certificat local ou Let's Encrypt ; écoute (ce serveur seulement, par défaut, ou réseau local) ; nom d'hôte |
-| RAG · Voix · Admin | embeddings (sondés), reranker, OCR ; voix ; compte administrateur |
+| Voix · Admin | voix ; compte administrateur |
 | Résumé | tout ce qui sera fait ; démarrage (services systemd, maintenant, plus tard) |
 
 Clavier : ↑↓ pour se déplacer, Espace coche, Entrée valide et avance, Tab
@@ -222,7 +217,7 @@ sudo ./elpis service install   # services systemd
 
 ```bash
 ./install.sh --yes --with-office --standard -- \
-    --llm-url http://gpu.example.lan:8080 --admin-user admin --embed-url http://gpu.example.lan:8081
+    --llm-url http://gpu.example.lan:8080 --admin-user admin
 # mot de passe admin : ELPIS_CFG_ADMIN_PASSWORD=… (sinon généré et affiché une fois)
 ```
 

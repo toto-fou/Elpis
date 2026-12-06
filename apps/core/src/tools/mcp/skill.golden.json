@@ -5,7 +5,7 @@
     {
       "name": "skill_save",
       "title": "Skill Save",
-      "description": "Save a reusable procedure as a PERSONAL skill for future reuse.\n\nWHEN: you just worked out HOW to accomplish a non-trivial, generalizable\nprocedure on some software (deploy, reset, build, configure \u2026) that is likely\nto come up again. NOT for one-off answers, facts, or trivial single commands.\n\nThe skill is saved to YOUR protected personal skill store \u2014 host-side,\nOUTSIDE the /work sandbox (any ``skills/`` folder visible in the sandbox is\nonly a disposable mirror) \u2014 and becomes routable for YOUR future sessions\nonly: next time a similar request arrives, the backend injects this procedure\nautomatically. It is NOT shared with other users (an agent saving a skill\nmust not be able to inject content into someone else's prompt \u2014 see audit\nCRIT-1). An admin can later promote a personal skill to the curated, shared\nlibrary from the skills admin UI.\n\nExample:\n    skill_save(\n        name=\"reset-qdrant\",\n        description=\"R\u00e9initialiser la base vectorielle Qdrant \u00e0 z\u00e9ro\",\n        body=\"## \u00c9tapes\\n1. Arr\u00eater le service\u2026\\n2. \u2026\",\n        tags=[\"qdrant\", \"vectordb\", \"reset\"])\n\nA personal skill may override a curated one of the same name (user > global).",
+      "description": "Save a reusable procedure as a PERSONAL skill for future reuse.\n\nWHEN: you just worked out HOW to accomplish a non-trivial, generalizable\nprocedure on some software (deploy, reset, build, configure \u2026) that is likely\nto come up again. NOT for one-off answers, facts, or trivial single commands.\n\nThe skill is saved to YOUR protected personal skill store \u2014 host-side,\nOUTSIDE the /work sandbox (any ``skills/`` folder visible in the sandbox is\nonly a disposable mirror) \u2014 and becomes routable for YOUR future sessions\nonly: next time a similar request arrives, the backend injects this procedure\nautomatically. It is NOT shared with other users (an agent saving a skill\nmust not be able to inject content into someone else's prompt \u2014 see audit\nCRIT-1). An admin can later promote a personal skill to the curated, shared\nlibrary from the skills admin UI.\n\nExample:\n    skill_save(\n        name=\"reset-config\",\n        description=\"R\u00e9initialiser la configuration du r\u00e9seau \u00e0 z\u00e9ro\",\n        body=\"## \u00c9tapes\\n1. Arr\u00eater le service\u2026\\n2. \u2026\",\n        tags=[\"config\", \"settings\", \"reset\"])\n\nA personal skill may override a curated one of the same name (user > global).",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -46,7 +46,7 @@
               }
             ],
             "default": null,
-            "description": "Optional applicative domain \u2014 files the skill under skills/learned/<domain>/ (e.g. 'jenkins', 'qdrant'). Mirrors how curated skills are grouped by app."
+            "description": "Optional applicative domain \u2014 files the skill under skills/learned/<domain>/ (e.g. 'jenkins', 'backup'). Mirrors how curated skills are grouped by app."
           }
         },
         "required": [
@@ -254,7 +254,7 @@
         "additionalProperties": false,
         "properties": {
           "name": {
-            "description": "Name (slug) of an EXISTING personal skill, e.g. 'reset-qdrant' (qualified id 'pkg/child' accepted).",
+            "description": "Name (slug) of an EXISTING personal skill, e.g. 'reset-config' (qualified id 'pkg/child' accepted).",
             "type": "string"
           },
           "path": {

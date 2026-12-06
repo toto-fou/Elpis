@@ -119,7 +119,7 @@ const adm = domaineAdmin();
                   {{ adm.overviewStateLabel(s.state) }}
                 </span>
               </td>
-              <td class="adm-ov__svc-detail" :title="s.hint || undefined">
+              <td class="adm-ov__svc-detail">
                 {{ s.detail === adm.overviewStateLabel(s.state) ? "" : s.detail }}
               </td>
               <td class="text-right">

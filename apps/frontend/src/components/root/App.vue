@@ -9,9 +9,6 @@ import { creerApiSkills } from "../../features/skills/api";
 import { creerSkills } from "../../features/skills/skills";
 import { fournirDomaineSkills } from "../../features/skills/domaine";
 import { creerMascotte } from "../../features/mascot/mascotte";
-import { creerApiRag } from "../../features/rag/api";
-import { fournirDomaineRag } from "../../features/rag/domaine";
-import { creerRag } from "../../features/rag/rag";
 import { lireJsonBureau } from "../../features/studio/api";
 import { creerAutomatisationStudio } from "../../features/studio/automatisation";
 import type { MonacoMinimal } from "../../features/studio/automatisation";
@@ -54,8 +51,6 @@ import ZoomImage from "../chat/modals/ZoomImage.vue";
 import PageEditeur from "../editor/PageEditeur.vue";
 import PanneauGeneration from "../settings/PanneauGeneration.vue";
 import PanneauMcp from "../settings/PanneauMcp.vue";
-import BulleSource from "../rag/BulleSource.vue";
-import VisionneuseSource from "../rag/VisionneuseSource.vue";
 import CartesConnexion from "./CartesConnexion.vue";
 import ApercuSkin from "../settings/ApercuSkin.vue";
 import ChromeApp from "./ChromeApp.vue";
@@ -88,7 +83,6 @@ const r = creerRacine({
         refs as unknown as Arg<typeof creerMascotte, 0>,
         ctx as unknown as Arg<typeof creerMascotte, 1>,
       ),
-    rag: ({ http, refs, ctx }) => creerRag(creerApiRag(http), refs, ctx),
     studio: ({ refs, ctx }) => creerMenuStudio(refs, { ...ctx, lireJson: lireJsonBureau }),
     studioChat: ({ ctx }, menu) =>
       creerDialogueStudio({ ...ctx, lireJson: lireJsonBureau }, menu as Arg<typeof creerDialogueStudio, 1>),
@@ -110,7 +104,6 @@ fournirPreferencesChat(() => r.settings);
 fournirDomainesChat(r);
 fournirDomaineEditeur(r);
 fournirDomaineRoutines(r);
-fournirDomaineRag(r);
 fournirDomaineSkills(r);
 fournirDomaineReglages(r);
 fournirDomaineAdmin(r);
@@ -133,7 +126,6 @@ const IMPORTS = {
   git: () => import("../editor/ModaleGit.vue"),
   routines: () => import("../routines/PageRoutines.vue"),
   agents: () => import("../agents/PageAgents.vue"),
-  rag: () => import("../rag/PageRag.vue"),
   studio: () => import("../studio/PageStudio.vue"),
 };
 type Rare = keyof typeof IMPORTS;
@@ -145,7 +137,6 @@ const LIBELLES: Record<Rare, string> = {
   git: "Git",
   routines: "Routines",
   agents: "Agents",
-  rag: "RAG",
   studio: "Studio",
 };
 // Monté (caché par sa propre condition) dès que son morceau est là, préchargé ou demandé.
@@ -175,7 +166,6 @@ const ModaleMcp = defineAsyncComponent(rares.charger.mcp);
 const ModaleGit = defineAsyncComponent(rares.charger.git);
 const PageRoutines = defineAsyncComponent(rares.charger.routines);
 const PageAgents = defineAsyncComponent(rares.charger.agents);
-const PageRag = defineAsyncComponent(rares.charger.rag);
 const PageStudio = defineAsyncComponent(rares.charger.studio);
 
 // Ce que l'écran demande à afficher : la page rechargée après une mise à jour, un message et un nouvel essai sur une coupure.
@@ -186,7 +176,6 @@ const demandes = computed<Record<Rare, boolean>>(() => ({
   git: !!(r.showGitCloneModal || r.showGitRemoteModal || r.showGitPushAuth || r.showGitMergeModal),
   routines: r.currentView === "routines",
   agents: r.currentView === "agents",
-  rag: r.currentView === "rag",
   studio: r.currentView === "studio",
 }));
 watch(
@@ -225,7 +214,6 @@ watch(
       () => rares.precharger("reglages"),
       () => rares.precharger("routines"),
       () => r.settings.enable_mcp && rares.precharger("mcp"),
-      () => r.ragAllowed && rares.precharger("rag"),
       () => r.features.agents && rares.precharger("agents"),
       () => rares.precharger("studio"),
       () => r.settings.enable_editor && rares.precharger("git"),
@@ -257,19 +245,15 @@ watch(
          overflow:hidden et tronquerait toute la colonne sans retour ; repli hidden dans style.css. -->
     <div class="flex-1 flex min-w-0 bg-white overflow-clip relative z-40">
       <PageChat />
-      <!-- Source citée d'une réponse du RAG : volet à droite du chat, à la place de l'éditeur de la sandbox. -->
-      <VisionneuseSource v-if="!(r.showEditor && r.settings.enable_editor)" />
       <PanneauMcp />
       <PanneauGeneration />
       <PageEditeur />
       <PageRoutines v-if="montes.routines" />
       <PageAgents v-if="montes.agents" />
-      <PageRag v-if="montes.rag && r.ragPage" />
       <PageStudio v-if="montes.studio" />
     </div>
   </div>
 
-  <BulleSource />
   <ModaleGit v-if="montes.git" @vue:mounted="focaliserSiOuverte('git')" />
   <!-- Transfert (progression des imports et exports) : globale, la console s'en sert aussi. -->
   <ModaleTransfert />

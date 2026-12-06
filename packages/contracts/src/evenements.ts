@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/evenements.ts — payloads of the 46 events of the NDJSON stream, taken from their emitters. */
+/** packages/contracts/src/evenements.ts — payloads of the 45 events of the NDJSON stream, taken from their emitters. */
 import { z } from "zod";
 
 import { schemaMetaOutils } from "./rest/chats";
 import { schemaOrigineTour, schemaResumeReveil } from "./rest/jobs";
-import { schemaSourceCiteeRag } from "./rest/rag";
 import type { StreamEventType } from "./stream-events.gen";
 
 const entier = z.number().int();
@@ -332,7 +331,6 @@ export const SCHEMAS_EVENEMENTS = {
   }),
   queue_cleared: ev("queue_cleared", {}),
   title: ev("title", { chat_id: z.string(), title: z.string() }),
-  rag_sources: ev("rag_sources", { sources: z.array(schemaSourceCiteeRag) }),
   image_progress: ev("image_progress", {
     state: z.string(),
     queue_position: entier.nullable(),
@@ -388,7 +386,6 @@ export const SCHEMAS_EVENEMENTS = {
     compactions: z.array(dict).optional(),
     pruned: entier.optional(),
     tool_images: z.array(schemaImageRef).optional(),
-    rag_sources: z.array(schemaSourceCiteeRag).optional(),
     tool_meta: schemaMetaOutils.optional(),
     plan_mode_done: z.literal(true).optional(),
     generated_images: z.array(schemaImageRef).optional(),

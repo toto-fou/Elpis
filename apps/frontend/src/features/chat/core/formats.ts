@@ -249,8 +249,6 @@ export function statusPhase(msg: MessageChat | null | undefined): PhaseChat | nu
     }
   if (enCours && enCours._kind === "task") return null;
   if (enCours && !EXCLUS_PILL.has(enCours._kind || "")) {
-    if ((enCours.name || "").startsWith("rag_"))
-      return { kind: "rag", label: enCours.ragLabel || "Consultation documentaire" };
     const arg = toolKeyArg(enCours);
     return { kind: "tool", label: arg ? `${enCours.name} · ${arg}` : enCours.name || "Outil" };
   }
@@ -266,8 +264,6 @@ export function statusPhase(msg: MessageChat | null | undefined): PhaseChat | nu
   if (!s) return null;
   const a = (...xs: string[]): boolean => xs.some((x) => s.includes(x));
   if (a("Connexion", "Connecté", "MCP", "prêt")) return { kind: "connect", label: "Connexion aux outils…" };
-  if (a("Recherche", "Lecture", "Consultation", "Exploration", "documentaire"))
-    return { kind: "rag", label: s };
   if (a("attente")) return { kind: "wait", label: "En attente…" };
   if (a("Génération", "Generation", "Réflexion", "eflexion")) return { kind: "think", label: "Réflexion…" };
   return { kind: "run", label: s };
@@ -275,7 +271,6 @@ export function statusPhase(msg: MessageChat | null | undefined): PhaseChat | nu
 
 export function statusDotClass(kind: string): string {
   if (kind === "think") return "bg-emerald-500";
-  if (kind === "rag") return "bg-purple-400";
   if (kind === "tool" || kind === "connect") return "bg-blue-400";
   if (kind === "wait") return "bg-slate-300";
   return "bg-slate-400";
@@ -296,7 +291,7 @@ export function toolIconFor(name: unknown): string {
   if (a("bash", "shell", "exec", "run", "command")) return "ph-terminal";
   if (a("git")) return "ph-git-branch";
   if (a("http", "fetch", "curl", "web", "browser")) return "ph-globe";
-  if (a("rag", "memory", "todo")) return "ph-database";
+  if (a("memory", "todo")) return "ph-database";
   if (a("chart", "plot", "graph")) return "ph-chart-bar";
   if (a("mkdir", "folder", "dir")) return "ph-folder-simple";
   if (a("move", "rename")) return "ph-arrows-left-right";

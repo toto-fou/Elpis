@@ -49,7 +49,7 @@ State = Dict[str, Any]
 
 COMPONENTS = [
     ("browser", "Navigateur piloté", "Chromium, dans la sandbox de chaque compte : navigation web par l'assistant"),
-    ("office", "LibreOffice", "aperçus Word, Excel, PowerPoint ; pages de ces documents dans la visionneuse du RAG (~400 Mo)"),
+    ("office", "LibreOffice", "aperçus Word, Excel, PowerPoint (~400 Mo)"),
     ("caddy", "Caddy (HTTPS)", "frontal TLS devant l'application"),
 ]
 ROOT_COMPONENTS = {"caddy"}
@@ -129,13 +129,9 @@ def _sqlite_admins(path: Path) -> Optional[List[str]]:
 
 def initial_state(ctx: Ctx) -> State:
     cfg = C.read_json(C.CONFIG) if ctx.reinstall else C.read_json(ROOT / "config.example.json")
-    rag = cfg.get("rag") if isinstance(cfg.get("rag"), dict) else {}
     env = C.read_env_file()
     llama = cfg.get("llama") or {}
     db = cfg.get("database") or {}
-    emb = rag.get("embed") or {}
-    rr = rag.get("reranker") or {}
-    ocr = rag.get("ocr") or {}
     voice = cfg.get("voice") or {}
     ex = cfg.get("executors") or {}
     st: State = {
@@ -155,12 +151,6 @@ def initial_state(ctx: Ctx) -> State:
         "listen": _listen_default(cfg, ctx),
         "public_host": env.get("ELPIS_PUBLIC_HOST", ""), "domain": env.get("ELPIS_DOMAIN", ""),
         "acme_email": env.get("ELPIS_ACME_EMAIL", ""),
-        "rag": bool(rag.get("enabled", True)),
-        "embed_url": C.norm_base(str(emb.get("url") or "http://127.0.0.1:8081")),
-        "embed_model": str(emb.get("model") or "bge-m3"),
-        "embed_model_name": str(emb.get("model") or "bge-m3"),
-        "reranker_url": str(rr.get("url") or "") if rr.get("enabled") else "",
-        "ocr_url": str(ocr.get("url") or ""),
         "voice": bool(voice.get("enabled", ctx.voice_local or ctx.tts_local)),
         "stt_url": str((voice.get("stt") or {}).get("endpoint_url") or "") or (
             "http://127.0.0.1:8090" if ctx.voice_local else ""),
@@ -273,8 +263,7 @@ def _apply_presets(st: State, ctx: Ctx) -> None:
         return
     simple = {"engine": "engine", "llm_url": "llm_url", "llm_model": "llm_model",
               "public_host": "public_host", "domain": "domain", "acme_email": "acme_email",
-              "embed_url": "embed_url", "embed_model": "embed_model", "reranker_url": "reranker_url",
-              "ocr_url": "ocr_url", "sandbox_image": "sandbox_image", "sandbox_memory": "sandbox_memory",
+              "sandbox_image": "sandbox_image", "sandbox_memory": "sandbox_memory",
               "stt_url": "stt_url", "tts_url": "tts_url", "admin_user": "admin_user",
               "db_host": "db_host", "db_port": "db_port", "db_name": "db_name", "db_user": "db_user",
               "db_tls": "db_tls"}
@@ -292,8 +281,6 @@ def _apply_presets(st: State, ctx: Ctx) -> None:
         st["https"] = a.https
     if a.listen:
         st["listen"] = a.listen
-    if a.rag is not None:
-        st["rag"] = C.as_bool(a.rag) or a.rag == "on"
     if a.voice is not None:
         st["voice"] = C.as_bool(a.voice) or a.voice == "on"
     if a.cloud_provider:
@@ -340,7 +327,7 @@ def probe_models(prefix: str):
     """Sonde ``GET /v1/models`` (ne charge rien) en tâche de fond, avec la clé API du serveur LLM."""
     def target(st: State) -> Tuple[str, Dict[str, str]]:
         url = C.norm_base(str(st.get(f"{prefix}_url") or ""))
-        return url, C.llm_headers(str(st.get("llm_api_key") or "").strip()) if prefix == "llm" else {}
+        return url, C.llm_headers(str(st.get("llm_api_key") or "").strip())
 
     def start(st: State, wiz: T.Wizard) -> None:
         st[f"_{prefix}_probe"] = "busy"
@@ -377,11 +364,6 @@ def probe_note(prefix: str, what: str):
 
 def _wrap(text: str) -> Optional[str]:
     return textwrap.fill(text, 74, break_on_hyphens=False) if text else None
-
-
-def llm_clash_note(st: State) -> Optional[str]:
-    clash = C.rag_port_clash(C.norm_base(str(st.get("llm_url") or "")))
-    return _wrap(f"⚠ {clash[0].upper()}{clash[1:]}.") if clash else None
 
 
 def probe_db(st: State, wiz: T.Wizard) -> None:
@@ -513,7 +495,6 @@ def build_pages(ctx: Ctx) -> List[T.Page]:
         T.Text("llm_api_key", "Clé du serveur", secret=True, placeholder="aucune",
                hint="facultative : --api-key du serveur", on_commit=probe_models("llm")),
         T.Note("_llm_note", text=probe_note("llm", "le serveur")),
-        T.Note("_llm_clash", text=llm_clash_note, style="w"),
         T.Note("_llm_flags", text=lambda st: _wrap(C.launch_short(str(st.get("engine"))))),
         T.Radio("llm_model", "Modèle par défaut",
                 options=lambda st: [T.Opt(m, m) for m in st.get("_llm_models") or []],
@@ -547,23 +528,6 @@ def build_pages(ctx: Ctx) -> List[T.Page]:
                visible=lambda st: st.get("https") == "acme"),
         T.Text("acme_email", "E-mail Let's Encrypt", placeholder="facultatif",
                visible=lambda st: st.get("https") == "acme"),
-    ]))
-
-    pages.append(T.Page("rag", "RAG", "Recherche dans les documents (RAG)", [
-        T.Toggle("rag", "Activer le RAG", desc="indexation et recherche documentaire"),
-        T.Text("embed_url", "Serveur d'embeddings", required=True, validate=v_url,
-               on_commit=probe_models("embed"), visible=lambda st: bool(st.get("rag"))),
-        T.Note("_embed_note", text=probe_note("embed", "le serveur d'embeddings"),
-               visible=lambda st: bool(st.get("rag"))),
-        T.Radio("embed_model", "Modèle d'embeddings",
-                options=lambda st: [T.Opt(m, m) for m in st.get("_embed_models") or []],
-                visible=lambda st: bool(st.get("rag")) and bool(st.get("_embed_models"))),
-        T.Text("embed_model_name", "Modèle d'embeddings", required=True,
-               visible=lambda st: bool(st.get("rag")) and not st.get("_embed_models")),
-        T.Text("reranker_url", "Reranker", placeholder="aucun", validate=v_url,
-               visible=lambda st: bool(st.get("rag"))),
-        T.Text("ocr_url", "OCR vision", placeholder="aucun", validate=v_url,
-               visible=lambda st: bool(st.get("rag"))),
     ]))
 
     pages.append(T.Page("voix", "Voix", "Dictée et lecture à voix haute", [
@@ -651,13 +615,6 @@ def summary(st: State, ctx: Ctx) -> List[Tuple[str, List[Tuple[str, str]]]]:
               {"local": "ce serveur seulement (127.0.0.1)", "lan": "réseau local (0.0.0.0)"}[st["listen"]])
     out.append(("Accès", [("HTTPS", https[st["https"]]), ("Écoute", listen),
                           ("Hôte", st.get("domain") if st["https"] == "acme" else (st.get("public_host") or "automatique"))]))
-    if st.get("rag"):
-        em = st.get("embed_model") if st.get("_embed_models") else st.get("embed_model_name")
-        out.append(("RAG", [("Embeddings", f"{st['embed_url']} ({em})"),
-                            ("Reranker", st.get("reranker_url") or "aucun"),
-                            ("OCR", st.get("ocr_url") or "aucun")]))
-    else:
-        out.append(("RAG", [("RAG", "désactivé")]))
     if st.get("voice"):
         out.append(("Voix", [("Reconnaissance", st.get("stt_url") or "—"), ("Synthèse", st.get("tts_url") or "—")]))
     else:
@@ -700,11 +657,6 @@ def build_outputs(ans: State, mode: str, reinstall: bool) -> Dict[str, Any]:
         argv += ["--domain", ans["domain"], "--acme-email", ans.get("acme_email", "")]
     else:
         argv += ["--public-host", ans.get("public_host", "")]
-    argv += ["--rag", "on" if ans.get("rag") else "off"]
-    if ans.get("rag"):
-        argv += ["--embed-url", C.norm_base(ans["embed_url"]),
-                 "--embed-model", ans.get("embed_model_final") or ans.get("embed_model_name", ""),
-                 "--reranker-url", ans.get("reranker_url", ""), "--ocr-url", ans.get("ocr_url", "")]
     argv += ["--sandbox-memory", str(ans.get("sandbox_memory") or 2048)]
     if ans.get("sandbox_image"):
         argv += ["--sandbox-image", ans["sandbox_image"]]
@@ -742,7 +694,6 @@ def finalize(st: State) -> State:
     if st.get("_generated"):
         ans["_generated"] = st["_generated"]
     ans["llm_model_final"] = st.get("llm_model") if st.get("_llm_models") else st.get("llm_model_name", "")
-    ans["embed_model_final"] = st.get("embed_model") if st.get("_embed_models") else st.get("embed_model_name", "")
     if ans.get("db_mode") == "external" and not ans.get("db_port"):
         ans["db_port"] = str(C.DB_PORTS[ans["db_engine"]])
     return ans
@@ -799,8 +750,6 @@ def run_wizard(mode: str, out: Path, previous: Optional[Path], start: Optional[s
     # Sondes des adresses déjà connues : listes de modèles prêtes à l'arrivée.
     if st.get("llm_url"):
         probe_models("llm")(st, wiz)
-    if st.get("rag") and st.get("embed_url"):
-        probe_models("embed")(st, wiz)
     try:
         res = wiz.run()
     except T.TuiUnavailable as exc:

@@ -368,10 +368,11 @@ the core bundle.
 
 `./install.sh` installs these from their official sources. The offline package
 built by `make_release.sh` redistributes the Python packages of
-`requirements-rag.txt` as wheels (`wheels/`); each wheel carries its license
+`requirements.txt` as wheels (`wheels/`); each wheel carries its license
 files in its `*.dist-info`, and `wheels/LICENCES-PYTHON.txt` (generated) sums
 up their names, versions and license texts. The exact list
-and pinned versions are in `requirements.txt`, `services/office/requirements.txt`, `requirements-rag.txt`,
+and pinned versions are in `requirements.txt`, `services/office/requirements.txt`,
+`requirements-dev.txt` (tests, never installed by `./install.sh`),
 `desktop-agent/requirements-*.txt` and `services/browser/package.json`. The browser service's
 bundle (`services/browser/dist/main.mjs`) includes Express, express-rate-limit and their
 dependencies, and uuid; their license texts are written next to it in
@@ -381,12 +382,7 @@ dependencies, and uuid; their license texts are written next to it in
 
 | Package | License |
 |---|---|
-| fastapi | MIT |
-| starlette | BSD-3-Clause |
 | pydantic | MIT |
-| uvicorn (+ uvloop, httptools, websockets, watchfiles, python-dotenv) | BSD-3-Clause / MIT / Apache-2.0 |
-| PyYAML | MIT |
-| httpx | BSD-3-Clause |
 | Pillow | MIT-CMU (HPND) |
 | python-docx | MIT |
 | python-pptx | MIT |
@@ -395,25 +391,15 @@ dependencies, and uuid; their license texts are written next to it in
 | markdown-it-py | MIT |
 | ruff | MIT |
 | pytest, pytest-asyncio, pytest-xdist (tests) | MIT / Apache-2.0 / MIT |
+| httpx (tests; fastapi and starlette below) | BSD-3-Clause |
 | mypy, mypy-extensions, librt, ast-serialize, typing-extensions, pathspec (typage, développement) | MIT / MIT / MIT / MIT / PSF-2.0 / MPL-2.0 |
-
-### Python — RAG extractor (rag_app)
-
-| Package | License |
-|---|---|
-| python-docx | MIT |
-| pypdf | BSD-3-Clause |
-| pdfplumber | MIT |
-| pypdfium2 (includes PDFium) | Apache-2.0 OR BSD-3-Clause (PDFium: BSD-3-Clause / Apache-2.0) |
-| charset-normalizer | MIT |
-| cryptography (pdfminer.six dependency) | Apache-2.0 OR BSD-3-Clause |
-| openpyxl | MIT |
-| fpdf2 | **LGPL-3.0** — redistributed as a wheel in the offline package, see § 3 |
 
 ### Python — desktop agent (optional, installed on the controlled machine)
 
 | Package | License |
 |---|---|
+| fastapi, starlette (also the tests' client and the text-to-speech service) | MIT / BSD-3-Clause |
+| uvicorn (+ uvloop, httptools, websockets, watchfiles, python-dotenv, PyYAML; also the text-to-speech service) | BSD-3-Clause / MIT / Apache-2.0 |
 | mss | MIT |
 | pyautogui (installed with `--no-deps`, without its optional GPL dependencies mouseinfo and pymsgbox) | BSD-3-Clause |
 | pyscreeze, pytweening (pyautogui dependencies, installed explicitly) | MIT |
@@ -452,7 +438,6 @@ dependencies, and uuid; their license texts are written next to it in
 
 | Component | License |
 |---|---|
-| Qdrant (vector database binary) | Apache-2.0 |
 | Node.js runtime of the TypeScript core and of the browser service (`node/`): the official archive from nodejs.org (SHA-256 from the signed `SHASUMS256.txt`, pinned in `deploy/node/node.env`) **without npm, npx and corepack**, pinned in turn by its own fingerprint (`NODE_RUNTIME_SHA256_*`, `deploy/node/runtime.sh`); shipped in the offline package as a platform component, like the Python interpreter. Online installs borrow npm from the official archive for the build only; it is never installed | MIT for Node.js itself. The `node` binary also contains V8 and others under BSD-style licenses, OpenSSL, LIEF and swc under Apache-2.0, libuv, undici and amaro under MIT, HdrHistogram under BSD-2-Clause (its BSD option), and four components outside the MIT/ISC/Apache/BSD policy, **accepted as an exception for this runtime only**: ICU (Unicode-3.0), minimatch (BlueOak-1.0.0), zlib (Zlib) and SipHash, inside V8 (dedicated to the public domain by its authors). Texts: [`THIRD_PARTY_LICENSES/node-runtime.txt`](THIRD_PARTY_LICENSES/node-runtime.txt), which is also the runtime's `LICENSE`. |
 | Caddy (HTTPS front end, `--with-caddy`; installed from the OS repositories as a prerequisite, configured by `install.sh`, never redistributed) | Apache-2.0 |
 | LibreOffice (Office previews, `--with-office`; installed from the OS repositories as a prerequisite, never redistributed) | MPL-2.0 |
@@ -474,16 +459,12 @@ from this project's; check them before use.
 
 | Package | License |
 |---|---|
-| fpdf2 | LGPL-3.0 |
 | python-xlib (desktop agent, Linux) | LGPL-2.1-or-later |
 | PyGObject (optional) | LGPL-2.1-or-later |
 
 These libraries are installed by pip as separate, unmodified packages and are
 dynamically imported; they can be replaced by the user, which is compatible
-with distributing Elpis under the MIT License. fpdf2 is pure Python and
-unmodified: its wheel, redistributed in `wheels/` of the offline package,
-contains its source and its LGPL-3.0 license text, which satisfies the
-obligation to provide them.
+with distributing Elpis under the MIT License.
 
 ### Separate programs under GPL — never part of the default install
 

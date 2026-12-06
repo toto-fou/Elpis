@@ -68,7 +68,6 @@ import {
   listPolicies,
   setPolicy,
 } from "../llm/acces-moteurs";
-import { invaliderAccesRag, purgerGroupeRag } from "../rag/acces";
 import { profilReseauDesReglages } from "../relay/identite";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
@@ -286,7 +285,6 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       if (niveau !== 1) await exigerAdminLocal(x, { sauf: cible });
       await x.run("UPDATE users SET is_admin=? WHERE id=?", [niveau, cible]);
     });
-    invaliderAccesRag(base);
     auditer(req, "admin.user.role", {
       target_user_id: cible,
       before: roleDuNiveau(Number(avant.is_admin)),
@@ -575,11 +573,9 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     const gid = groupIdOf(req);
     const purger = async (x: Executeur): Promise<void> => {
       await deletePrincipalRows(x, "group", gid, base);
-      await purgerGroupeRag(x, gid);
     };
     const nom = (await getGroup(base, gid))?.["name"] ?? null;
     const supprime = await deleteGroup(base, gid, purger);
-    invaliderAccesRag(base);
     if (!supprime) throw new HttpError(404, "Groupe introuvable");
     auditer(req, "admin.group.delete", { group_id: gid, group_name: nom });
     return { ok: true };
@@ -601,7 +597,6 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     } catch (e) {
       dep.journal.debug({ err: e }, "[groups] invalidation du cache d'accès échouée");
     }
-    invaliderAccesRag(base);
     auditer(req, "admin.user.groups", {
       target_user_id: cible,
       before: avant.sort((a, b) => a - b),

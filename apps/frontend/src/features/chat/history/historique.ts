@@ -8,7 +8,6 @@ import { z } from "zod";
 import { copyImageFields } from "../../images/formats.ts";
 import { lireBilanTache } from "../tools/bilan-tache.ts";
 import { parseToolHistorySegments } from "../tools/segments.ts";
-import { sourcesRagValides } from "../../rag/sources.ts";
 import {
   chatEnOuverture,
   conversationGardee,
@@ -98,7 +97,6 @@ export interface DepsHistorique {
   defaultToolKeys?: () => unknown;
   resetSlash?: Rappel;
   applyChatPlanMode?: (actif: unknown) => void;
-  applyChatRag?: (rag: unknown) => void;
   /** Secrets attachés de la conversation chargée (`secrets` : ids), ou aucun pour un chat neuf. */
   applyChatSecrets?: (ids: unknown, chatId: string) => void;
   applyChatCtxUsage?: (usage: unknown, id: string) => void;
@@ -309,10 +307,6 @@ export function construireMessages(
     }
     if (Array.isArray(m.files_changed) && m.files_changed.length) msg.files_changed = m.files_changed;
     if (Array.isArray(m.run_ids) && m.run_ids.length) msg.run_ids = m.run_ids;
-    if (m.role === "assistant") {
-      const sources = sourcesRagValides(m.rag_sources);
-      if (sources.length) msg.rag_sources = sources;
-    }
     if (m.role === "assistant" && Array.isArray(m.compactions) && m.compactions.length) {
       msg.compactions = m.compactions;
       placerCompactions(msg, m.compactions);
@@ -453,7 +447,6 @@ export function creerHistoriqueChat(
     deps.setTodoList?.([]);
     deps.applyChatTools?.(typeof deps.defaultToolKeys === "function" ? deps.defaultToolKeys() : []);
     deps.applyChatPlanMode?.(false);
-    deps.applyChatRag?.(null);
     deps.applyChatSecrets?.(null, "");
     isUserScrolling.value = false;
     try {
@@ -501,7 +494,6 @@ export function creerHistoriqueChat(
     }
     deps.applyChatTools?.(d.tools);
     deps.applyChatPlanMode?.(d.plan_mode);
-    deps.applyChatRag?.(d.rag);
     deps.applyChatSecrets?.(d.secrets, d.id as string);
     const bruts = (Array.isArray(d.messages) ? d.messages : []).filter(
       (m): m is Message => enregistrement(m) && m.role !== "system",

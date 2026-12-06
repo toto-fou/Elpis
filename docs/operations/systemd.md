@@ -14,21 +14,18 @@ protected kernel settings, modules and logs, and memory and task limits
 score of a unit (every unit stays under 5, "OK"). Per service:
 
 - main and admin: no new namespaces either; they write only their state folders (`user_db/`,
-  logs, system prompts, skills, skins, RAG store; the sandboxes too under a single account), and
+  logs, system prompts, skills, skins; the sandboxes too under a single account), and
   the console the folder of `config.json` (below): the code of the installation stays read-only.
-- toolhost and rag: bubblewrap (Office previews, RAG conversions) needs namespaces and
+- toolhost: bubblewrap (Office previews) needs namespaces and
   a fresh `/proc`, hence no `RestrictNamespaces=`, `ProtectKernelTunables=`,
   `ProtectKernelLogs=`, `ProtectHostname=` (it covers part of `/proc/sys`),
   `RestrictSUIDSGID=` (its filter refuses a call bubblewrap makes) nor `PrivateUsers=`; the tool host keeps umask 022 under a single account, since the
   sandboxes' account reads some of the files it creates (`0027` with one account per service, below).
-- qdrant: system call filter, no memory both writable and executable, only its folder
-  writable, and reachable on the loopback only (`IPAddressDeny=any`,
-  `IPAddressAllow=localhost`): a `qdrant_url` on the machine's LAN address is refused.
 
 `ProtectHome=` is `yes`, or `read-only` when the installation, a data folder, the
 services' account or the Playwright browsers sit under `/home`, `/root` or `/run/user`.
-To change a limit (a large Qdrant collection, for example), add a drop-in, which
-`service install` keeps: `sudo systemctl edit elpis-qdrant`, then
+To change a limit, add a drop-in, which
+`service install` keeps: `sudo systemctl edit elpis-main`, then
 
 ```ini
 [Service]
@@ -48,9 +45,8 @@ value (URL, host) may not contain a control character (a line break among them),
 `%`, `$` or a backtick; values are inserted in one pass (a value is never read again as a
 template marker). Main and the
 console keep their turn journals and task resumes in `user_db/run/` (`/run` is in memory);
-locks and stamps stay in `/run/elpis`. The Docker socket is hidden from main, the console,
-the RAG and Qdrant (only the tool host drives Docker), and the audit key from the RAG and
-Qdrant.
+locks and stamps stay in `/run/elpis`. The Docker socket is hidden from main and the console
+(only the tool host drives Docker).
 
 `./elpis start` (without systemd) applies none of this.
 
@@ -78,11 +74,10 @@ of the file it replaces, else of its folder), follows only the `config.json` lin
 the installation's owner, and keeps the wizard's answers (those of `sudo ./install.sh` too) in a
 temporary folder only root can read, never under `user_db/`. A `config.json` file put back in place of the link (an edit with
 `sed -i`, for example) wins: the next `service install` moves it over the old one and restores
-the link. Platform secrets found in `config.json` (`app.session_secret`, `app.encryption_key`,
-`rag.service_token`) are moved to their files at each `service install`: `deploy/configure.py
+the link. Platform secrets found in `config.json` (`app.session_secret`, `app.encryption_key`) are moved to their files at each `service install`: `deploy/configure.py
 --ranger-secrets`, run under the account that owns `config.json`, takes them out of it and out of
 `config.json.bak` and hands them over through a pipe; root writes `.session_secret` and
-`.encryption_key` next to the database, the RAG token in its file, never through a link and never
+`.encryption_key` next to the database, never through a link and never
 at a path taken from `config.json` (targets checked first: if one is a link, nothing is moved).
 With one account per service, a missing session secret is created there (`0640 root:elpis-cle`),
 so that main and the console share it.

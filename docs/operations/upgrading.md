@@ -83,8 +83,7 @@ if 0.0.1 built it, otherwise `install.sh` builds it (10 to 20 min); without a
 sandbox, it installs neither Docker nor an image. Already ran
 `./elpis upgrade`? Its error is expected and the code is already pulled: stop
 the services (`sudo systemctl stop elpis.target`; without systemd,
-`./elpis stop`, which also stops the RAG and Qdrant that the old script
-restarted), then `./install.sh --yes --service`. Offline: services stopped,
+`./elpis stop`), then `./install.sh --yes --service`. Offline: services stopped,
 code replaced (above), then `./install.sh --yes --offline <package> --service`.
 Users sign in again: the session format changes.
 
@@ -138,7 +137,7 @@ postgres://…` then `./elpis db use postgres://…`. `install.sh` and
 MariaDB/MySQL. If the upgrade is already done: the application refuses to
 start, with a message in the log, without writing to any database; go back to
 the previous code (`git update-index -q --refresh`, `git reset --keep <start
-commit>` then `venv/bin/pip install -r requirements-rag.txt`, without
+commit>` then `venv/bin/pip install -r requirements.txt`, without
 restoring the database), move off MariaDB as above, then upgrade again. The
 MariaDB server, installed from the OS packages, is uninstalled by hand if it
 is no longer used.
@@ -156,8 +155,8 @@ itself.
 For an installation that predates the security changes of the current
 version:
 
-- bubblewrap (`./install.sh` installs it with the base): Office previews and
-  the RAG extractor's analyses run in a `bwrap` jail. On Ubuntu, `sudo
+- bubblewrap (`./install.sh` installs it with the base): Office previews run
+  in a `bwrap` jail. On Ubuntu, `sudo
   ./install.sh` sets the AppArmor profile if `bwrap` is blocked.
 - The tools' and editor's Git runs in the sandbox; its network operations go
   through the host relay, over `https` or `http` only (no more `ssh` or

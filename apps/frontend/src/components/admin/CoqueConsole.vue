@@ -19,7 +19,6 @@ import PageGeneral from "./PageGeneral.vue";
 import PageApparence from "./PageApparence.vue";
 import PageConnexions from "./PageConnexions.vue";
 import PageModeles from "./PageModeles.vue";
-import PageRag from "./PageRag.vue";
 import PageSecurite from "./PageSecurite.vue";
 import PageComptes from "./PageComptes.vue";
 import PagePrompts from "./PagePrompts.vue";
@@ -131,7 +130,6 @@ const heure = formateurDate({ timeStyle: "short" });
         <PageApparence />
         <PageConnexions />
         <PageModeles />
-        <PageRag />
         <PageSecurite />
         <PageComptes />
         <PagePrompts />

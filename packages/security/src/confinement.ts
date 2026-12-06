@@ -87,8 +87,6 @@ export function lireDossierBrut(chemin: string): EntreeBrute[] {
   return out;
 }
 
-const ENTRY_UNREACHABLE = errnoIn("ENOENT", "ENOTDIR", "EACCES", "EPERM", "ELOOP", "ENAMETOOLONG");
-
 function code(e: unknown): string {
   return String((e as { code?: unknown }).code ?? "");
 }
@@ -148,17 +146,6 @@ export function saisirEntree(dossierFd: number, nom: string): number {
 /** `reopen` : rouvre l'inode d'un descripteur `O_PATH` par /proc/self/fd. */
 export function rouvrir(pfd: number, drapeaux: number = O_RDONLY): number {
   return openSync(viaFd(pfd), drapeaux | O_CLOEXEC);
-}
-
-/** `leaf_mode` : `st_mode` de l'entrée, lien non suivi ; 0 si elle a disparu ou est inaccessible. */
-export function modeEntree(dossierFd: number, nom: string): number {
-  return (
-    bestEffort(
-      "confinement: lstat of an entry",
-      () => lstatSync(viaFd(dossierFd, nom)).mode,
-      ENTRY_UNREACHABLE,
-    ) ?? 0
-  );
 }
 
 /** `open_leaf` : descripteur en lecture d'un fichier régulier (ou d'un dossier si `dossierPermis`) ; lien, FIFO, socket ou périphérique refusés sans être ouverts. */

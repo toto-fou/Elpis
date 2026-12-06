@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/rest/routes/chats.ts — REST route contracts of the chats domain. */
 import * as chats from "../chats";
-import * as rag from "../rag";
 import { schemaOk } from "../commun";
 import { c } from "../contrat";
 import type { ContratRoute } from "../contrat";
@@ -20,7 +19,6 @@ export const routes: readonly ContratRoute[] = [
     chats.schemaReponseModePlan,
     chats.schemaCorpsModePlan,
   ),
-  c("chats", "PUT", "/api/saved/chats/:chat_id/rag", rag.schemaReponseRagChat, rag.schemaCorpsRagChat),
   c(
     "chats",
     "PUT",

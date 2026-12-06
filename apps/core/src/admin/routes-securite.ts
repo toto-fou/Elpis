@@ -219,7 +219,6 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
         ["admin_port", 8443],
       ] as const)
         if (!Object.hasOwn(https, cle)) https[cle] = defaut;
-      delete https["rag_port"];
       const sess = sectionDict(sec, "session");
       sess["https_only"] = actif;
       if (!actif && configFileOf(cfg).security.session.same_site === "none") sess["same_site"] = "lax";

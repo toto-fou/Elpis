@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/page/menu-pages-plus.ts — sous-menu « Plus » du volet latéral : pages secondaires (RAG, Bibliothèque des images, Studio, Agents) selon les droits du compte, et sa position à droite du volet. */
+/** apps/frontend/src/features/chat/page/menu-pages-plus.ts — sous-menu « Plus » du volet latéral : pages secondaires (Bibliothèque des images, Studio, Agents) selon les droits du compte, et sa position à droite du volet. */
 
 /** Page rangée sous « Plus ». */
 export interface PagePlus {
-  readonly vue: "rag" | "bibliotheque" | "studio" | "agents";
+  readonly vue: "bibliotheque" | "studio" | "agents";
   readonly libelle: string;
   readonly titre: string;
   readonly icone: string;
@@ -11,7 +11,6 @@ export interface PagePlus {
 
 /** Droits qui font apparaître une page du sous-menu. */
 interface DroitsPlus {
-  readonly rag: boolean;
   /** Génération d'images disponible : la Bibliothèque ouvre la galerie des images du compte. */
   readonly images: boolean;
   /** Sous-agents permis sur l'instance (`features.agents`). */
@@ -20,7 +19,6 @@ interface DroitsPlus {
 
 /** Les pages du sous-menu, dans l'ordre d'affichage. */
 export const PAGES_PLUS: readonly PagePlus[] = [
-  { vue: "rag", libelle: "RAG", titre: "RAG", icone: "ph-books" },
   {
     vue: "bibliotheque",
     libelle: "Bibliothèque",
@@ -41,10 +39,9 @@ export const PAGES_PLUS: readonly PagePlus[] = [
   },
 ];
 
-/** Pages visibles pour ce compte : RAG avec le droit RAG, Bibliothèque avec les images, Agents si les sous-agents sont permis, Studio toujours. */
+/** Pages visibles pour ce compte : Bibliothèque avec les images, Agents si les sous-agents sont permis, Studio toujours. */
 export function pagesPlus(d: DroitsPlus): PagePlus[] {
   const visible: Record<PagePlus["vue"], boolean> = {
-    rag: d.rag,
     bibliotheque: d.images,
     studio: true,
     agents: d.agents,

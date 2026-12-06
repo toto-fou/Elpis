@@ -37,11 +37,11 @@ Mo/
 .agent/
 .code/
 .load-instance
-# Binaire et données de Qdrant (installés par install.sh) — ancré : la règle
-# « qdrant/ » avalait aussi deploy/qdrant/, dont install.sh a besoin.
+bin/
+# Installs from before the RAG removal keep these folders (Qdrant binary and storage, RAG wheels).
 /rag_app/qdrant/
 /qdrant/
-bin/
+rag_app/wheels-rag/
 
 # ---- Service navigateur ----
 services/browser/.token
@@ -57,7 +57,6 @@ services/browser/baselines/
 # ---- Binaires : jamais versionnés (installés par ./install.sh) ----
 wheels/
 wheels-app/
-rag_app/wheels-rag/
 desktop-agent/wheels/
 desktop-agent/python-win/
 *.whl

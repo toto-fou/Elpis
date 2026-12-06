@@ -7,7 +7,7 @@ the database from before the upgrade.
 sudo systemctl stop elpis.target
 git update-index -q --refresh      # install.sh touched tracked files
 git reset --keep a1b2c3d           # start commit printed by upgrade
-venv/bin/pip install -r requirements-rag.txt
+venv/bin/pip install -r requirements.txt
 # SQLite database: the backup snapshot is a standalone file.
 unzip -p backups/backup_complet_<horodatage>.zip db/app.db > user_db/app.db
 sudo systemctl start elpis.target
@@ -43,7 +43,7 @@ sudo ./elpis service remove          # core and tool host units (and the removed
 git fetch origin tag python-final    # the tag, if not already there (network)
 git update-index -q --refresh        # install.sh touched tracked files
 git reset --keep python-final
-venv/bin/pip install -r requirements-rag.txt
+venv/bin/pip install -r requirements.txt
 sudo ./elpis service install         # Python version units, started
 ./elpis doctor
 ```
@@ -54,7 +54,7 @@ Without systemd: `./elpis stop` instead of `service remove`, the `git` and
 Without network: dependencies come from the Python version's offline package,
 prepared beforehand on a connected machine
 (`git checkout python-final && ./make_release.sh`):
-`venv/bin/pip install --no-index --find-links <package>/wheels -r requirements-rag.txt`.
+`venv/bin/pip install --no-index --find-links <package>/wheels -r requirements.txt`.
 Server installed from an archive (no `.git`): services stopped
 (`sudo ./elpis service remove`), replace the code files with those of the tag's
 archive (`git archive --format=tar.gz -o elpis-python-final.tar.gz
@@ -92,7 +92,7 @@ then `web`, and `sudo ./elpis service install`.
 checks of `./elpis doctor` (database reachable, file locks, bubblewrap, LLM
 server) go through the Node.js core (`apps/core/dist/exploitation.mjs`): same
 options, same outputs and same exit codes as in the Python version. The venv is
-now used only for the Office engine, the RAG extractor and `./elpis configure`.
+now used only for the Office engine and `./elpis configure`.
 `./elpis configure` itself asks the core to test a database (`db check`), to create
 the database and the administrator account (`admin`) and to save the cloud
 connector (`connecteur`, API key encrypted by the core); `admin` and `connecteur` read

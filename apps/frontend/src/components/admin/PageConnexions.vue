@@ -1069,7 +1069,7 @@ const typeEnAttente = computed(() => !!adm.rapportMoteur && adm.rapportMoteur.ty
                   v-model="adm.configForm.voice.stt.prompt"
                   data-field="config:voice.stt.prompt"
                   rows="2"
-                  placeholder="Elpis, Qdrant, bubblewrap"
+                  placeholder="Elpis, RGPD, bubblewrap"
                   class="set-textarea font-mono text-xs"
                 ></textarea>
               </div>

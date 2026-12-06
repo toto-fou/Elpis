@@ -46,7 +46,3 @@ Worth knowing:
 
 - You **do not enable** HTTPS from the raw editor — only the toggle probes
   Caddy before writing (anti-lockout guard).
-- The **RAG extractor (`:8000`)** has no Caddy site: it listens on
-  `127.0.0.1` whatever the toggle says (`RAG_HOST` for a core on another
-  machine). After an upgrade, `sudo deploy/caddy/install_caddy.sh` removes
-  the old `:8444` site.

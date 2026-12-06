@@ -4,7 +4,6 @@ import { getUsernameById, ligneUtilisateur, readUserSettings } from "@elpis/auth
 import type { StoredSettings } from "@elpis/auth";
 import { bestEffortDetached, estDict, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import type { ReglageRagChat, SourceCiteeRag } from "@elpis/contracts";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
@@ -38,21 +37,11 @@ import { buildDefaultManager } from "../memory/gestionnaire";
 import type { MemoryManager } from "../memory/gestionnaire";
 import { hasActiveAgents } from "../tools/builtin/task/roster";
 import { assembleSystemMessages } from "../prompts/systeme";
-import {
-  annonceRagDuTour,
-  annonceVisibleRag,
-  collectionsActivesRag,
-  derniereAnnonceRag,
-  lireReglageRagChat,
-  reglageRagDe,
-} from "../rag/chat";
-import { sourcesRagDesMessages } from "../rag/sources-message";
 import { annonceSecretsDuTour, annonceVisibleSecrets, derniereAnnonceSecrets } from "../secrets/annonce";
 import { idsDemandes, remplacerSecretsAttaches, secretsAttaches } from "../secrets/attache";
 import {
   expandHistoryForLlm,
   graftStoppedTurnState,
-  greffeSourcesRag,
   joindreALaReprise,
   lastUserText,
   msgText,
@@ -86,8 +75,6 @@ export interface TurnPlan {
   readonly activeMcpServers: ConfigMcp[];
   /** Secrets MCP déchiffrés pendant ce tour (serveurs actifs, sous-agents), oubliés avec lui. */
   readonly secretsMcp: CacheSecretsMcp;
-  /** RAG du tour : collections actives lisibles au début du tour (aucune = aucun outil `rag_*`), réglage et sources déjà numérotées. */
-  readonly rag: PlanRag | null;
   readonly mcpOn: boolean;
   readonly agentsOn: boolean;
   readonly memoryOn: boolean;
@@ -126,9 +113,7 @@ export interface TurnPlan {
   readonly jobSuffix?: string | null;
   /** Runs interrompus annoncés par ce tour (suffixe, ou consigne de « Continuer ») : marqués une fois le tour enregistré. */
   readonly runsAnnonces?: readonly string[];
-  /** Bloc `<rag_context>` joint à la question, devant les événements de jobs (même suffixe persisté). */
-  readonly ragSuffix?: string | null;
-  /** Bloc `<secrets>` (secrets attachés à la conversation), après le RAG (même suffixe persisté). */
+  /** Bloc `<secrets>` (secrets attachés à la conversation), devant les événements de jobs (même suffixe persisté). */
   readonly secretsSuffix?: string | null;
   /** Instantané sans secret ni adresse, porté par le registre des tours pendant le tour. */
   readonly instantane?: Readonly<Dict>;
@@ -138,13 +123,6 @@ export interface TurnPlan {
 export interface TurnResources {
   readonly persistChat: Persister;
   readonly memManager: MemoryManager | null;
-}
-
-export interface PlanRag {
-  readonly collections: readonly string[];
-  readonly mode: ReglageRagChat["mode"];
-  readonly topK: number;
-  readonly precedentes: readonly SourceCiteeRag[];
 }
 
 /** Base de l'enregistrement optimiste et état de compression précédent ; recalée après une passation et par le tour. */
@@ -286,7 +264,7 @@ function refsServeurs(actifs: readonly unknown[]): Dict[] {
   return refs;
 }
 
-/** Suffixe de la question du tour : blocs `<rag_context>`, `<secrets>`, puis événements de jobs, comme il sera enregistré et rejoué. */
+/** Suffixe de la question du tour : bloc `<secrets>`, puis événements de jobs, comme il sera enregistré et rejoué. */
 export function suffixeDeQuestion(...blocs: (string | null | undefined)[]): string {
   return blocs.filter((s): s is string => typeof s === "string" && s !== "").join("\n\n");
 }
@@ -493,7 +471,6 @@ export async function prepareTurn(
     } catch (e) {
       log.debug(`[chat.graft_stopped_tool_history] ${String(e)}`);
     }
-    greffeSourcesRag(msgs, existingChat.messages);
   }
   if (messages.every((m) => m["role"] === "notice"))
     throw new HttpError(400, "messages: aucun message valide dans le payload");
@@ -576,34 +553,6 @@ export async function prepareTurn(
     comprPrevState = null;
   }
 
-  let rag: PlanRag | null = null;
-  let ragSuffix: string | null = null;
-  if (!ephemeral && (existingChat || chatReadFailed)) {
-    const reglage = chatReadFailed
-      ? await lireReglageRagChat(base, uid, chatId)
-      : reglageRagDe(existingChat?.rag);
-    const actives = reglage ? await collectionsActivesRag(base, uid, reglage.collections) : [];
-    if (actives.length && reglage)
-      rag = {
-        collections: actives.map((c) => c.id),
-        mode: reglage.mode,
-        topK: reglage.top_k,
-        precedentes: sourcesRagDesMessages([
-          ...(Array.isArray(existingChat?.messages) ? existingChat.messages : []),
-          ...messages,
-        ]),
-      };
-    if (!isContinue && reveil === null && !chatReadFailed) {
-      const rang = messages.filter((m) => m["role"] === "user").length - 1;
-      const derniere = derniereAnnonceRag(messages, existingChat?.llm_user_suffixes, rang);
-      // Annonce résumée par la compaction : le modèle ne la voit plus, elle est refaite.
-      ragSuffix = annonceRagDuTour(
-        actives,
-        derniere !== null && !annonceVisibleRag(msgsForLlm, derniere) ? null : derniere,
-      );
-    }
-  }
-
   const secretsSuffix =
     ephemeral || reveil !== null || chatReadFailed
       ? null
@@ -665,7 +614,7 @@ export async function prepareTurn(
     } catch (e) {
       log.debug(`[chat.enfants_interrompus] ${String(e)}`);
     }
-  const suffixe = suffixeDeQuestion(ragSuffix, secretsSuffix, jobSuffix);
+  const suffixe = suffixeDeQuestion(secretsSuffix, jobSuffix);
   if (suffixe) joindreALaQuestion(msgsForLlm, suffixe);
   const plan: TurnPlan = {
     userId: uid,
@@ -683,7 +632,6 @@ export async function prepareTurn(
     samplingOverride,
     activeMcpServers,
     secretsMcp,
-    rag,
     mcpOn,
     agentsOn,
     memoryOn,
@@ -716,7 +664,6 @@ export async function prepareTurn(
     depth: reveil?.depth ?? 0,
     jobSuffix,
     runsAnnonces,
-    ragSuffix,
     secretsSuffix,
     instantane: {
       run_id: runId,

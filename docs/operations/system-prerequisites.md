@@ -64,7 +64,7 @@ calling or asking for sudo and without writing anything (no apt, `node/`,
 `venv/`, configuration, database or temporary file). In order: missing apt
 packages and the `apt-get` command (names read by `apt-cache`), `docker`
 service and group, venv, Node.js, bundles, bubblewrap, database, browser,
-Qdrant, sandbox image, configuration, startup; on an existing installation,
+sandbox image, configuration, startup; on an existing installation,
 what is kept as is (`config.json`, `.env`, `user_db/`, `user_sandboxes/`);
 with `--offline`, the package's parts. It also says why sudo would be
 requested: indispensable (apt packages, Caddy, local PostgreSQL, systemd

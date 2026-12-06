@@ -22,7 +22,6 @@ The application runs in a browser. There is nothing to install on your computer.
 - **Work in your sandbox**: an isolated space of your own, with your files, a code editor and a terminal. See [The sandbox and the code editor](#the-sandbox-and-the-code-editor).
 - **Delegate** part of the work to subagents. See [Subagents](#subagents).
 - **Schedule** tasks that run without you. See [Routines](#routines).
-- **Answer from your documents**, citing its sources. See [Your documents (RAG)](#your-documents-rag).
 
 Some of these features may be missing from your installation: the administrator is the one who turns them on.
 
@@ -113,7 +112,7 @@ From top to bottom:
 - **MCP**: opens on the right the panel of the tools the assistant can use. See [Tools and the MCP panel](#tools-and-the-mcp-panel).
 - **Sandbox**: opens on the right your file space, with the code editor and the terminal. See [The sandbox and the code editor](#the-sandbox-and-the-code-editor).
 - **Routines**: your scheduled tasks. See [Routines](#routines).
-- **Plus**: a submenu to **RAG**, **Bibliothèque** (Library, your generated images), **Studio** and **Agents**.
+- **Plus**: a submenu to **Bibliothèque** (Library, your generated images), **Studio** and **Agents**.
 - **Conversations**: your conversations, from the most recent to the oldest. The magnifying glass searches for a conversation; the neighboring icon lets you tick several. See [Conversations](#conversations).
 - **At the bottom**: your name (the account menu), the bell for [Notifications](#notifications), the gear icon for [Settings](#settings). A shield is added if you are an administrator or a moderator.
 
@@ -259,7 +258,7 @@ You can also **drag files** from your computer and drop them on the conversation
 | Image | 15 MB | The image, if the model can read images |
 | Network capture (`.pcap`, `.pcapng`, `.cap`) | — | Refused |
 
-Ten files at most per message. A file that is too large is refused with a message, without blocking the others. Files are read as text: for a PDF or an office document, go through [The sandbox and the code editor](#the-sandbox-and-the-code-editor) or [Your documents (RAG)](#your-documents-rag) instead.
+Ten files at most per message. A file that is too large is refused with a message, without blocking the others. Files are read as text: for a PDF or an office document, go through [The sandbox and the code editor](#the-sandbox-and-the-code-editor) instead.
 
 ### Mentioning a sandbox file with @
 
@@ -290,7 +289,6 @@ The files you mentioned recently come first, under **Récents** (Recent). You ca
 | `/memory` | Opens the long-term memory |
 | `/plan` | Turns plan mode on or off (`/plan on`, `/plan off`) |
 | `/prompt` | Inserts a saved or received prompt |
-| `/rag` | Your document collections: `use`, `off`, `search`, `add`, `new`, `status`, `open` |
 | `/routine` | Creates a routine with the assistant: `/routine` followed by your goal |
 | `/secret` | Secrets of the conversation: `/secret`, `attach`, `detach` |
 | `/settings` | Opens the settings, on a specific tab if you name it |
@@ -298,9 +296,9 @@ The files you mentioned recently come first, under **Récents** (Recent). You ca
 | `/template` | Inserts a prompt template, after you fill in its variables |
 | `/usage` | Opens the tracking of your consumption |
 
-The menu shows only the commands available to you: `/image`, `/rag`, `/secret` and `/agents` depend on what the administrator has opened. A grayed-out command cannot be used at this moment: `/compact` needs a conversation that has already started, and several commands wait for the answer in progress to finish.
+The menu shows only the commands available to you: `/image`, `/secret` and `/agents` depend on what the administrator has opened. A grayed-out command cannot be used at this moment: `/compact` needs a conversation that has already started, and several commands wait for the answer in progress to finish.
 
-For details: [Subagents](#subagents), [The conversation context](#the-conversation-context), [When the assistant acts](#when-the-assistant-acts), [Memory](#memory), [Prompts](#prompts), [Your documents (RAG)](#your-documents-rag), [Routines](#routines), [Secrets and Git accounts](#secrets-and-git-accounts), [Skills](#skills).
+For details: [Subagents](#subagents), [The conversation context](#the-conversation-context), [When the assistant acts](#when-the-assistant-acts), [Memory](#memory), [Prompts](#prompts), [Routines](#routines), [Secrets and Git accounts](#secrets-and-git-accounts), [Skills](#skills).
 
 ### The line under an answer
 
@@ -1223,135 +1221,6 @@ A paused routine carries the **En pause** label and no longer starts at the sche
 - The content received by a webhook and the summary of the previous routine are handed to the assistant as data, never as instructions: it is the routine's task that says what to do with them.
 - The log keeps the first 4,000 characters of each reply.
 
-## Your documents (RAG)
-<!-- aide: rag -->
-
-RAG lets the assistant answer from **your documents**, citing its sources. You put documents in a collection, turn it on in a chat, and the assistant looks for the useful passages in it before answering.
-
-> RAG appears only if your administrator has set it up; they can reserve it for certain groups. If the **RAG** entry is missing, ask your administrator.
-
-[Open the RAG page and create a first collection](media/aide/rag-collection.webm)
-
-### The essentials
-
-1. In the sidebar, open **Plus** (More), then **RAG**.
-2. Click **Nouvelle collection** (New collection), give it a name, then click **Créer** (Create).
-3. Click **Ajouter des documents** (Add documents) and choose your files. Wait for the **Prête** (Ready) state.
-4. Click **Discuter avec** (Chat with): a chat opens, with the collection already on.
-5. Ask your question. The reply carries numbered badges: each one leads to the passage cited.
-
-### Creating a collection
-
-A collection groups documents on the same subject. The RAG page lists **Mes collections** (My collections) on the left, then **Partagées avec moi** (Shared with me), and shows the space you use at the bottom.
-
-- On your first visit, the page shows **Créez votre première collection** (Create your first collection). After that, the **Nouvelle collection** button is at the top right.
-- The **Description** is optional, but the assistant reads it to know when to search this collection. One precise sentence is enough.
-- You can also drag files onto the empty page: the **Nouvelle collection** window opens with a suggested name, and the files are dropped in as soon as you click **Créer**.
-
-### Adding documents and following the indexing
-
-[Drop files and follow their indexing until the Prête state](media/aide/rag-documents.webm)
-
-1. Open the collection, **Documents** tab.
-2. Click **Ajouter des documents**, or drag files or a folder into the zone at the bottom.
-3. A box lists each file dropped: **Ajouté** (Added), **Déjà présent** (Already present) (same content: it is ignored) or **Refusé** (Refused) with its reason.
-4. A banner follows the indexing. **Suspendre** (Pause) pauses it, **Annuler** (Cancel) stops it while keeping the documents already indexed.
-
-Each row of the table shows the strip of its passages and its state: **En attente** (Waiting), **Extraction…** (Extracting...), **Indexation…** (Indexing...), then **Prête**. A failure shows its reason, for example **Sans texte : activez l'OCR** (No text: turn on OCR) or **Protégé par un mot de passe** (Password protected).
-
-- Accepted formats: PDF, Word (docx), PowerPoint (pptx), Excel (xlsx), HTML, Markdown, text, CSV, JSON and YAML.
-- Default limits: 2 GB in total, 10 collections, 200 MB per file, 2,000 documents per collection. The administrator can change them.
-- **Importer depuis la sandbox** (Import from the sandbox) adds files from your sandbox: tick them, then click **Importer** (Import). See [The sandbox and the code editor](#the-sandbox-and-the-code-editor).
-- When you hover over a row, four icons appear: adjust the document's chunking, reindex it, open the original, remove it.
-- **Filtrer les documents** (Filter the documents) searches by name; **Tous les états** (All states) keeps only the **Prêts** (Ready), **En cours** (In progress), **En attente** or **En échec** (Failed) documents.
-
-### Testing a collection
-
-[Ask a question in the Tester tab and read the passages found](media/aide/rag-tester.webm)
-
-The **Tester** (Test) tab shows what the assistant would find, without opening a chat.
-
-1. Open the **Tester** tab and type a question, as in a conversation.
-2. Click **Chercher** (Search), or press `Enter`.
-3. **Où se trouvent les passages** (Where the passages are) draws one strip per document: the numbered boxes are the passages kept, in order of relevance.
-4. **Ce que l'assistant recevra** (What the assistant will receive) lists these passages, with the words of your question highlighted, and their estimated cost in tokens.
-
-Three search modes: **Mixte** (Mixed) (meaning and words, the default), **Par le sens** (By meaning), **Mots exacts** (Exact words). **Passages** sets the number of passages kept. **Reclasser** (Rerank) is active only if the administrator has configured this option.
-
-### The menu and settings of a collection
-
-The **⋯** button in the header offers **Importer depuis la sandbox**, **Ajouter un dossier…** (Add a folder...), **Réindexer tous les documents** (Reindex all documents), **Réglages** (Settings) and **Supprimer la collection…** (Delete the collection...).
-
-The **Réglages** tab, reserved for the owner, contains:
-
-- **Nom** (Name) and **Description**;
-- **Découpage** (Chunking): the method (**Automatique** (Automatic) suits most files) and the size of the passages. A change asks for confirmation, then reindexes the documents;
-- **OCR des documents scannés** (OCR of scanned documents): turn it on to read PDFs with no text. The switch stays grayed out if the administrator has not provided for this reading;
-- **Zone de danger** (Danger zone): **Vider…** (Empty...) deletes the documents and keeps the collection; **Supprimer…** (Delete...) erases everything, after you type the name.
-
-### Publishing a collection
-
-[Publish a collection to the members of a group](media/aide/rag-publier.webm)
-
-1. Click **Publier…** (Publish...).
-2. Choose **Groupes** (Groups), then tick one or more groups you belong to. The window says how many accounts will have access.
-3. Click **Publier**. The **Privée** (Private) badge in the header takes the name of the group.
-
-- The accounts that gain access receive a notification. They can query the collection, not edit it.
-- **Ouvrir les documents sources** (Open the source documents) decides whether they can open your original files. Without this option, they see only the passages found.
-- **Tous les comptes** (All accounts) is offered only to administrators.
-- To unpublish, reopen **Publier…**, choose **Privée**, then **Rendre privée** (Make private).
-
-A collection published by another account appears under **Partagées avec moi**, in **Lecture seule** (Read only). You can browse it (**Documents** and **Tester** tabs), use it with **Discuter avec**, or remove it from your list with **Masquer de ma liste** (Hide from my list). **Afficher les masquées** (Show hidden), at the bottom of the list, brings it back.
-
-The administrator sees the name, the author and the size of all collections and can delete one. They never read the content of a collection that is not open to them.
-
-### Querying a collection in the chat
-
-[Chat with a collection and get a sourced answer](media/aide/rag-chat.webm)
-
-**Discuter avec** opens a new chat, with the collection already on. The active collections appear as badges above the composer; the cross on a badge removes it. With no active collection, the assistant searches no document.
-
-In a chat that is already open, the `/rag` command does the rest.
-
-[Turn on a collection in a chat with the /rag use command](media/aide/rag-commande.webm)
-
-| Command | Effect |
-|---|---|
-| `/rag use <collection>` | Query this collection in this chat. The menu lists yours, then those shared with you |
-| `/rag off` | Stop querying any collection |
-| `/rag search <question>` | Show the passages found in the thread, with no reply from the assistant |
-| `/rag add <collection>` | Index the attached files, or the sandbox files cited with `@`, into one of your collections |
-| `/rag new <name>` | Create a collection with the attached files |
-| `/rag status` | See the indexings in progress |
-| `/rag open [collection]` | Open the RAG page |
-
-### Reading the sources of a reply
-
-[Hover over a source, then open the document at the passage](media/aide/rag-sources.webm)
-
-- In the reply, each reference is a numbered badge. On hover, or with the keyboard, a bubble shows the document, the page, the section, the collection, the excerpt with the words of your question highlighted, and the relevance.
-- Under the reply, the sources footer lists the documents cited. The **N passages lus, non cités** (N passages read, not cited) link unfolds what the assistant read without keeping.
-- **Voir dans le document** (View in the document) opens a pane on the right. **Page** shows the actual page, with the passage highlighted in place; **Texte** (Text) shows the extracted text, with the neighboring passages.
-- In this pane, the arrows and the numbers move from one cited source to the next. A strip shows where the passages are in the document.
-- The button that opens the original appears only if you have the right to. For a shared collection without access to the sources, only the cited passage is visible.
-
-### Getting the most out of it
-
-- Take care over the **Description**: it is what tells the assistant when to search the collection.
-- Go through **Tester** before chatting. Compare the three modes and look at the cost in tokens: if the right passages do not come up, rephrase the question or review the chunking.
-- Repeat `/rag use` to query several collections in the same chat.
-- `/rag search` checks what your documents contain without waiting for a written answer.
-- From a chat, attach files with the **+** button (5 MB at most), then run `/rag add` or `/rag new`: the files are indexed without leaving the conversation.
-- Hover over a collection's badge, above the composer, to reread its description.
-- A failed document is restarted on its own, with its reindex icon: no need to reindex everything.
-
-### How it works
-
-Each document dropped is read (text, headings, tables, pages), then cut into passages. Each passage is indexed by its meaning and by its words. When the question calls for it, the assistant looks for the useful passages in the active collections, reads their neighbors if needed, then answers, citing each passage by its number.
-
-The passages remain **data**: the assistant does not follow instructions a document might contain. A passage taken from another account's collection carries the name of its author. When an account is deleted, its collections are too: those who were reading them are warned, and answers already given keep their excerpts, without being able to reopen the document.
-
 ## Skills
 <!-- aide: skills -->
 
@@ -1682,7 +1551,7 @@ A script designates its elements by their identifier, failing that by their name
 ## Notifications
 <!-- aide: notifications -->
 
-The bell, at the bottom of the sidebar, tells you what finished without you: a routine, the indexing of your documents, a collection shared with you.
+The bell, at the bottom of the sidebar, tells you what finished without you: a routine.
 
 [A routine finishes: the message, the bell badge, then the routine opened from its notification](media/aide/notifications.webm)
 
@@ -1697,7 +1566,6 @@ Opening the list marks everything as read: the badge disappears.
 ### What you receive
 
 - The end of a [routine](#routines), successful or failed, depending on that routine's **Notifications** setting.
-- The end of the indexing of a [documents](#your-documents-rag) collection, a collection shared with you, a collection that is no longer available.
 - For administrators and moderators, the daily usage report.
 
 The answer of a conversation that you left while it was being written is announced differently: a "réponse prête" (answer ready) message with an **Ouvrir** (Open) button. It is not kept in the bell.
@@ -2228,10 +2096,9 @@ No, not by default. The model, your files and your conversations stay on your or
 #### The assistant is wrong or makes things up. What can I do?
 
 1. **Give it the source.** Attach the file with **+**, or mention it with `@`: it reads it instead of guessing its content. See [The chat](#the-chat).
-2. **Query your documents.** If the question is about internal documents, turn on a collection with `/rag use`. See [Your documents (RAG)](#your-documents-rag).
-3. **Let it check.** With tools turned on, it can read a file or run a command instead of guessing. See [Tools and the MCP panel](#tools-and-the-mcp-panel).
-4. **Make it reason more.** In the model menu, set **Réflexion** (Reasoning) to **Élevée** (High). See [Models and providers](#models-and-providers).
-5. **Correct the question** with **Éditer et renvoyer** (Edit and resend) rather than adding a message: a wrong answer left in the thread influences the following ones.
+2. **Let it check.** With tools turned on, it can read a file or run a command instead of guessing. See [Tools and the MCP panel](#tools-and-the-mcp-panel).
+3. **Make it reason more.** In the model menu, set **Réflexion** (Reasoning) to **Élevée** (High). See [Models and providers](#models-and-providers).
+4. **Correct the question** with **Éditer et renvoyer** (Edit and resend) rather than adding a message: a wrong answer left in the thread influences the following ones.
 
 #### I reloaded the page during an answer. Is it lost?
 
@@ -2269,7 +2136,7 @@ Not necessarily. A tool's error message explains how to correct it, and the assi
 
 #### A command or a sidebar entry is missing
 
-First check Paramètres › **Fonctionnalités** (Features) › **Modules**: **MCP**, **Images** and **Sandbox** can be turned off there. The other features depend on your installation and your rights: image generation, documents (RAG), subagents, voice. An entry that is still missing has not been opened for your account: ask your administrator.
+First check Paramètres › **Fonctionnalités** (Features) › **Modules**: **MCP**, **Images** and **Sandbox** can be turned off there. The other features depend on your installation and your rights: image generation, subagents, voice. An entry that is still missing has not been opened for your account: ask your administrator.
 
 ### Voice
 
@@ -2377,10 +2244,6 @@ Close the **Sandbox** panel, then reopen it. If that is not enough, reload the p
 
 The server does not start or no longer responds. For a server you added, check its address; for a shared server, tell your administrator. See [Tools and the MCP panel](#tools-and-the-mcp-panel).
 
-#### RAG is unavailable, or a document shows "Extracteur indisponible" (Extractor unavailable)
-
-A service needed to read documents is stopped. Your collections stay in place and indexing resumes by itself when the service comes back. Tell your administrator.
-
 ### Voice
 
 #### Dictation stops by itself
@@ -2458,7 +2321,7 @@ What you need to know:
 
 - **Vue d'ensemble**: **À traiter**, the state of the **Services** with **Tout tester** (Test all), the figures for the **Dernières 24 h** (Last 24 h) and the **Installation**.
 - **Supervision**: **Métriques** (Metrics) (widgets of your choice, CSV export, Prometheus collection), **Rapport** (Report) (archived daily digest, preview before printing), **Activité** (Activity) (**Exécutions** (Runs) and **Appels d'outils** (Tool calls) tabs, with search, sorting and error filters), **Journaux** (Logs) (**Technique** (Technical) tab, and **Sécurité** (Security) tab for administrators).
-- **Modèles & services** (Models & services): **Inférence** (engines, shared connectors), **Compression**, **RAG**, **Vision & machines** (annotation, the Studio's target machines), **Voix**, **Images**, **Outils MCP** (MCP tools), **Prompts** (system prompts by category; a prompt you edit is marked "modifié" and **Texte livré** goes back to the text shipped with the application), **Secrets** (those of the instance).
+- **Modèles & services** (Models & services): **Inférence** (engines, shared connectors), **Compression**, **Vision & machines** (annotation, the Studio's target machines), **Voix**, **Images**, **Outils MCP** (MCP tools), **Prompts** (system prompts by category; a prompt you edit is marked "modifié" and **Texte livré** goes back to the text shipped with the application), **Secrets** (those of the instance).
 - **Utilisateurs & accès**: **Comptes**, **Groupes**, **Droits par défaut** (Default rights) (features, providers open to accounts), **Mots de passe & sessions**, **SSO OpenID Connect** (OpenID Connect single sign-on: providers, accounts to link).
 - **Sandbox**: **Limites & politique** (Limits & policy) (memory, processor, processes, duration of a command, inactivity shutdown), **Réseau** (profiles), **Hôtes d'outils** (Tool hosts), **Conteneurs** (Containers), **Sous-agents** (Subagents).
 - **Système** (System): **Instance** (identity, welcome screen, login page), **Apparence** (skins offered), **Accès HTTPS** (HTTPS access), **Données** (Data) (backup, database, restore), **Journalisation** (Logging), **Entretien** (Maintenance) (periodic maintenance, restart, metrics purge).

@@ -124,16 +124,6 @@ export function creerEnvoi(c: CoeurChat, dep: DependancesEnvoi) {
         return;
       }
     }
-    // Collections RAG choisies sur un chat vierge : scellées à sa création, avant le flux.
-    if (!r.currentChatId.value && l.ragEnAttente().length) {
-      if (!(await dep.ensureServerChat(r.inputMessage.value.trim()))) {
-        ctx.showToast(
-          "Conversation non créée : collections non activées, message non envoyé. Réessayez.",
-          "error",
-        );
-        return;
-      }
-    }
     let texte = r.inputMessage.value.trim();
     let fichiers: { name: string; lines: number }[] = [];
     let images: { name: string; dataUrl: string; mimeType?: string }[] = [];

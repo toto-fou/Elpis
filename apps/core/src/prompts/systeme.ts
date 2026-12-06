@@ -245,7 +245,6 @@ const FRAGMENTS_CONTENU: readonly [ReadonlySet<string>, string][] = [
   [new Set(["chart"]), "FRAGMENT_CHART"],
   [new Set(["office"]), "FRAGMENT_OFFICE"],
   [new Set(["memory"]), "FRAGMENT_MEMORY"],
-  [new Set(["rag"]), "FRAGMENT_RAG"],
 ];
 /** Fragments qui exigent TOUTES leurs catégories (consigne qui cite les outils d'une autre famille). */
 const FRAGMENTS_CONJOINTS: readonly [ReadonlySet<string>, string][] = [

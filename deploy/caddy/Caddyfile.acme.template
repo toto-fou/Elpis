@@ -7,7 +7,7 @@
 #  depuis internet (défi HTTP-01).
 #
 #  Mêmes ports que Caddyfile.template (config.json › security.https) :
-#  443 = application, 8443 = administration (l'extracteur du RAG reste local).
+#  443 = application, 8443 = administration.
 #  admin off : tout changement de configuration passe par un redémarrage de Caddy.
 #  Même compression que Caddyfile.template (voir son en-tête).
 # =====================================================================

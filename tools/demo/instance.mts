@@ -44,7 +44,6 @@ function config(): Record<string, unknown> {
   return {
     llama: { ip: "127.0.0.1", port: String(PORTS.moteur), model: MODELE, engine: "llamacpp" },
     security: { https: { enabled: false }, listen: "local", session: { https_only: false } },
-    rag: { enabled: false },
     executors: { idle_kill_hours: 0 },
   };
 }
@@ -126,9 +125,7 @@ function environnement(service: "main" | "toolhost"): NodeJS.ProcessEnv {
   const e = Object.fromEntries(
     Object.entries(process.env).filter(
       ([k]) =>
-        !/^(APP_|ELPIS_|LLAMA_|LOCAL_MCP|MAIN_|ADMIN_|BIND|PLAYWRIGHT_|CHART_|RAG_|TOOLHOST_|FIREFOX_)/.test(
-          k,
-        ),
+        !/^(APP_|ELPIS_|LLAMA_|LOCAL_MCP|MAIN_|ADMIN_|BIND|PLAYWRIGHT_|CHART_|TOOLHOST_|FIREFOX_)/.test(k),
     ),
   );
   const commun = {

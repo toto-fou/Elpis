@@ -30,7 +30,7 @@ const b = domaine(CLE_BARRE);
       </span>
     </button>
 
-    <!-- Panneau (light, cohérent avec les dropdowns memory/+/RAG).
+    <!-- Panneau (light, cohérent avec les dropdowns memory/+).
                        Positionné en FIXED ancré au coin bas-gauche du viewport :
                        la cloche vit dans le pied de sidebar (bas-gauche) et un
                        ancrage absolute right-0 faisait déborder les 320px du

@@ -5,7 +5,6 @@ import type { Secret } from "@elpis/contracts";
 import type { SurfaceChat } from "../core/chat";
 import type { PieceJointe } from "../composer/composeur";
 import type { CacheConversation } from "../core/formats";
-import type { CollectionActiveChat } from "../../rag/collections-chat";
 import type { DonneesParametres, SurchargeEchantillonnage } from "../../settings/echantillonnage";
 
 interface ReglagesPage {
@@ -125,7 +124,7 @@ interface PromptPartage {
   from_username?: string;
 }
 
-/** Composeur hors saisie : menus « / » et « + », collections RAG actives, partages, file d'attente, questionnaire, bandeaux, envoi. */
+/** Composeur hors saisie : menus « / » et « + », partages, file d'attente, questionnaire, bandeaux, envoi. */
 export interface DomaineComposeur {
   readonly settings: ReglagesPage;
   readonly liveGen: unknown;
@@ -168,9 +167,6 @@ export interface DomaineComposeur {
   readonly inboxCount: number;
   readonly imageAvailable: boolean;
   readonly imageMode: boolean;
-  /** Pastilles des collections RAG actives du chat ; la croix les retire. */
-  readonly ragActives: readonly CollectionActiveChat[];
-  retirerCollectionRag(id: string): unknown;
   /** Puces `secret:<name>` des secrets attachés à la conversation ; la croix les détache. */
   readonly secretsAttaches: readonly Secret[];
   detacherSecret(id: number): unknown;
@@ -489,14 +485,11 @@ export type DomaineBarre = Pick<
   openContextMenu(e: Event, type: string, item: ChatResume): unknown;
   toggleEditor(): unknown;
   openRoutinesPage(): unknown;
-  /** Sous-menu « Plus » du volet ouvert (RAG, Bibliothèque, Studio, Agents). */
+  /** Sous-menu « Plus » du volet ouvert (Bibliothèque, Studio, Agents). */
   menuPagesOuvert: boolean;
   /** Génération d'images disponible : l'entrée « Bibliothèque » ouvre la galerie. */
   readonly imageAvailable: boolean;
   openImageGallery(filtre: string): unknown;
-  /** Le compte a le droit RAG : l'entrée « RAG » du sous-menu « Plus » n'existe que pour lui. */
-  readonly ragAllowed: boolean;
-  openRagPage(): unknown;
   openAgentsPage(): unknown;
   openStudio(): unknown;
   openSettings(): unknown;

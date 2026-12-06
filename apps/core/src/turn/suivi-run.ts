@@ -16,7 +16,7 @@ const PING_S = 20.0;
 const REVALIDATION_S = 60.0;
 
 /** Horloge monotone et attente : remplaçables par les tests (horloge logique). */
-export interface ReglagesSuivi {
+interface ReglagesSuivi {
   maintenant: () => number;
   dormir: (s: number, signal: AbortSignal) => Promise<void>;
 }
@@ -34,7 +34,7 @@ export function reglerSuiviPourTests(r: Partial<ReglagesSuivi> | null): void {
   reglages = r === null ? { ...DEFAUTS } : { ...reglages, ...r };
 }
 
-export interface SuiviRun {
+interface SuiviRun {
   readonly uid: number;
   readonly chatId: string;
   readonly runId: string;
@@ -60,7 +60,7 @@ function absent(e: unknown): boolean {
   return (e as NodeJS.ErrnoException | null)?.code === "ENOENT";
 }
 
-export interface OptionsSuivi {
+interface OptionsSuivi {
   readonly signal: AbortSignal;
   /** `stream_session_still_valid`, wrapped by `guardRevalidation` by the caller; a rejection ends the follow. */
   readonly revalider: () => Promise<boolean>;

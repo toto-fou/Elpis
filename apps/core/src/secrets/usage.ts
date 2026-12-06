@@ -72,7 +72,7 @@ async function contexteVerifie(x: Executeur, c: ContexteUsage): Promise<Contexte
 }
 
 /** Refus d'un secret `http-auth` sans nom d'utilisateur (jamais compté comme un usage). */
-export function sansIdentifiant(nom: string): string {
+function sansIdentifiant(nom: string): string {
   return `Secret '${nom}' has no user name: HTTP authentication needs one. Ask the user to add it in Settings › Secrets.`;
 }
 

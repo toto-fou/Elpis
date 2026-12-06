@@ -76,7 +76,7 @@ import type { CoreModule } from "../core-module";
 import { piloteBac } from "./pilote-bac";
 import { brancherPurgeRevocations } from "../ops/purge-revocations";
 
-export interface DependancesAdminComptes {
+interface DependancesAdminComptes {
   readonly base: Base;
   readonly auth: DependancesAuth & DependancesJetons;
   readonly journal: Journal;

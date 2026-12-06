@@ -77,7 +77,7 @@ export type LlamaChatFn = (
   },
 ) => Promise<[string, Dict | null]>;
 
-export type SurEvenement = (evenement: Dict) => Promise<void> | void;
+type SurEvenement = (evenement: Dict) => Promise<void> | void;
 
 let endpointClient: ClientHttp | null = null;
 
@@ -394,7 +394,7 @@ export async function indexPrunedToolOutputs(
   }
 }
 
-export interface OptionsCompress {
+interface OptionsCompress {
   modelOverride?: string | null;
   userId?: string;
   endpointUrl?: string | null;

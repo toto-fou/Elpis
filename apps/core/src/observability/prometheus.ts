@@ -73,7 +73,7 @@ function put(lignes: string[], serie: string, valeur: string | null): void {
   if (valeur !== null) lignes.push(`${serie} ${valeur}`);
 }
 
-export interface SourcesPrometheus {
+interface SourcesPrometheus {
   readonly base: Executeur;
   readonly systeme: Pick<SystemeMetriques, "virtualMemory" | "diskUsage">;
   readonly cpuPourcent: () => number;

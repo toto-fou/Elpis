@@ -27,7 +27,7 @@ const HOTE_CANONIQUE: Readonly<Record<string, string>> = {
 };
 
 /** `_host_and_provider` : hôte (minuscules) et hébergeur détecté d'une URL de dépôt ou d'un `hôte[:port]` nu ; pour une URL, l'hôte que joint git, sinon `""` (écart : le Python peut lire l'hôte après un `@` du chemin). */
-export function hoteEtFournisseur(cible: string): [string, string] {
+function hoteEtFournisseur(cible: string): [string, string] {
   const info = detectProvider(cible || "");
   if (info?.host) return [hoteJoint(cible, info.host.toLowerCase()), info.provider];
   return [(normalizeHost(cible) || "").toLowerCase(), "unknown"];

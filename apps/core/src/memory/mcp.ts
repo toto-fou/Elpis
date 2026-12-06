@@ -13,12 +13,12 @@ import { memory, sessionSearch } from "./outil";
 import type { PortComptesMemoire } from "./ports";
 
 /** `_memory_root` : `MCP_MEMORY_ROOT` s'il est posé, sinon `MEMORY_DIR` de la configuration (relu à chaque appel, comme les routes). */
-export function racineMemoire(): string {
+function racineMemoire(): string {
   const env = process.env["MCP_MEMORY_ROOT"];
   return env ? resolve(env) : config.MEMORY_DIR;
 }
 
-export interface DependancesOutilsMemoire {
+interface DependancesOutilsMemoire {
   /** Base lue par `session_search` (hors transaction : repli LIKE sous PostgreSQL). */
   base: Executeur;
   comptes: PortComptesMemoire;

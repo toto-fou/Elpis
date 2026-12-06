@@ -28,9 +28,9 @@ import { memoKey } from "../core-module";
 import type { CoreModule } from "../core-module";
 import { serviceEnProcessus } from "../tools/mcp/en-processus";
 
-export const MCP_PROXY_PREFIX = "/api/mcp-bridge";
+const MCP_PROXY_PREFIX = "/api/mcp-bridge";
 /** `mcp.shared.version.SUPPORTED_PROTOCOL_VERSIONS` du SDK Python (mcp 1.27.1), dans son ordre. */
-export const SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
+const SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
   "2024-11-05",
   "2025-03-26",
   "2025-06-18",
@@ -61,7 +61,7 @@ const ENTETES_RELAYES = [
 const INJOIGNABLE =
   "Le service MCP partagé ne répond pas. Vérifiez qu'il tourne (./elpis start) et que LOCAL_MCP_URL pointe dessus.";
 
-export interface ClientPont {
+interface ClientPont {
   user_id: number;
   username: string;
   kind: string;
@@ -75,7 +75,7 @@ function estEntreeEnProcessus(famille: string): boolean {
   return e !== null && e.role === ROLE_APP && e.type === TYPE_INPROCESS;
 }
 
-export interface DependancesPontMcp {
+interface DependancesPontMcp {
   readonly jetons: DependancesJetons;
   readonly oauth: DependancesOAuth;
   readonly journal: Journal;
@@ -108,14 +108,14 @@ export function premiereValeur(requete: FastifyRequest, nom: string): string | u
 }
 
 /** `_caller_token` : `Authorization: Bearer …`, sinon `x-elpis-token`, sinon "". */
-export function jetonAppelant(requete: FastifyRequest): string {
+function jetonAppelant(requete: FastifyRequest): string {
   const auth = (premiereValeur(requete, "authorization") ?? "").trim();
   if (auth.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim();
   return (premiereValeur(requete, "x-elpis-token") ?? "").trim();
 }
 
 /** `verify_client` : jeton d'outils puis jeton d'accès OAuth ; un vérificateur en panne ne refuse rien d'autre. */
-export async function verifierClient(
+async function verifierClient(
   dep: Pick<DependancesPontMcp, "jetons" | "oauth" | "journal">,
   jeton: string,
 ): Promise<ClientPont | null> {

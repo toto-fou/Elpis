@@ -60,7 +60,7 @@ export type Plan =
     }
   | { readonly type: "creation"; readonly compte: string };
 
-export interface EntreeDecision {
+interface EntreeDecision {
   readonly fournisseur: Fournisseur;
   readonly profil: ProfilIdentite;
   readonly appartenance: Appartenance;

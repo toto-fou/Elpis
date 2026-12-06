@@ -21,7 +21,7 @@ const gzipAsync = promisify(gzip);
 
 export const FILE_HISTORY_SESSION_PATH = "/internal/file-history/session";
 
-export interface OptionsService {
+interface OptionsService {
   readonly delaiMs?: number;
   readonly journal?: Journal;
 }

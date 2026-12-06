@@ -6,7 +6,7 @@ import type { Dict } from "@elpis/common";
 import { urlFor, validId } from "./magasin";
 
 /** Plafond des références d'un message : au-delà de ce qu'un tour peut produire. */
-export const MAX_REFS = 64;
+const MAX_REFS = 64;
 const CAPTION_PROMPT_MAX = 300;
 const ERROR_CODES: readonly string[] = [
   "unavailable",
@@ -43,7 +43,7 @@ function nombre(v: unknown): number | null {
 }
 
 /** Références d'images venues du client : champs connus, URL refaites. */
-export function sanitizeRefs(value: unknown): Dict[] {
+function sanitizeRefs(value: unknown): Dict[] {
   const out: Dict[] = [];
   if (!Array.isArray(value)) return out;
   for (const item of value.slice(0, MAX_REFS)) {
@@ -94,7 +94,7 @@ export function sanitizeMeta(value: unknown): Dict | null {
   return Object.keys(out).length ? out : null;
 }
 
-export function sanitizeError(value: unknown): Dict | null {
+function sanitizeError(value: unknown): Dict | null {
   if (value === true) return { code: "engine", message: "", retryable: true };
   if (!estDict(value)) return null;
   const code = ERROR_CODES.includes(value["code"] as string) ? value["code"] : "engine";

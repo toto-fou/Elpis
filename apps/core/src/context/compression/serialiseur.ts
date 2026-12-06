@@ -24,9 +24,9 @@ import {
 } from "../history-message";
 import { tokensToChars } from "../tokens";
 
-export const LEDGER_START = "[ARTIFACTS v=1]";
-export const LEDGER_END = "[/ARTIFACTS]";
-export const LEDGER_MAX_ENTRIES = 40;
+const LEDGER_START = "[ARTIFACTS v=1]";
+const LEDGER_END = "[/ARTIFACTS]";
+const LEDGER_MAX_ENTRIES = 40;
 
 const INPUT_CTX_SHARE = 0.5;
 const SER_BUDGET_FLOOR_TOKENS = 600;
@@ -34,7 +34,7 @@ const SER_BUDGET_CEIL_TOKENS = 6_000;
 export const SER_BUDGET_FLOOR = tokensToChars(SER_BUDGET_FLOOR_TOKENS);
 const SER_TOTAL_DEFAULT_TOKENS = 4_096;
 const SER_MIN_CHARS_PER_MSG = 160;
-export const ARGS_MAX_CHARS = 500;
+const ARGS_MAX_CHARS = 500;
 
 /** Chemin cible d'un appel mutant (`path`, `filename`, `target`, `paths`, `name`, préfixé du `repo`) ; `""` sinon. */
 export function extractTargetPath(args: unknown): string {
@@ -94,7 +94,7 @@ export function computeSerializerBudget(
   return tokensToChars(computeSerializerBudgetTokens(nMessages, compressorCtxTokens), modelId);
 }
 
-export interface ArtifactEntry {
+interface ArtifactEntry {
   readonly op: string;
   readonly path: string;
   readonly sizeChars: number;
@@ -212,7 +212,7 @@ export function mergeLedgerLines(
 }
 
 /** Texte d'un message tel que sérialisé : parts texte jointes, images comptées. */
-export function contentText(m: unknown): string {
+function contentText(m: unknown): string {
   const text = textContent(m);
   if (text !== null) return text;
   const parts = contentParts(m);

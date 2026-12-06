@@ -19,7 +19,7 @@ import { currentUsageCtx, installerExecutionUsage, recordTurnUsage, usageScope }
 import type { TourUsage } from "./usage-contexte";
 
 /** `run_scope` des exécutions autour d'un sous-agent (registre du process par défaut) ; `null`, seule la portée d'usage s'applique. */
-export type PorteeRun = <T>(p: PorteeExecution, fn: () => Promise<T>) => Promise<T>;
+type PorteeRun = <T>(p: PorteeExecution, fn: () => Promise<T>) => Promise<T>;
 
 /** `run_scope(genre…)` du registre des exécutions, comme le posait B1-20b avant l'usage. */
 const porteeRunDuProcess: PorteeRun = (p, fn) =>
@@ -43,7 +43,7 @@ export function dansPortee<T>(p: PorteeExecution, fn: () => Promise<T>): Promise
 }
 
 /** `_execute_routine_run_mesure` : `run_scope("routine"…)`, `set_usage_context(source, user_id, origin_id=clé du run)` dans le run, puis moteur visé et statut final relus. */
-export function dansPorteeRoutine(
+function dansPorteeRoutine(
   p: PorteeRoutine,
   fn: () => Promise<void>,
   issue: () => Promise<IssueRoutine>,

@@ -49,7 +49,7 @@ export function connecteurs(): PortConnecteurs {
 // ── Fournisseurs, santé et tokens (B1-16) ───────────────────────────────────
 
 /** `current_run().add_llm_call(timings)` de l'observabilité : l'exécution courante compte un appel abouti. */
-export interface PortExecutions {
+interface PortExecutions {
   ajouterAppelLlm(timings: unknown): void;
 }
 
@@ -64,7 +64,7 @@ export interface PortAccesMoteurs {
 }
 
 /** `system_events.broadcast` : diffusion aux navigateurs abonnés (état des modèles). */
-export interface PortDiffusion {
+interface PortDiffusion {
   diffuser(message: Record<string, unknown>): void;
 }
 

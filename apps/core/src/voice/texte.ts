@@ -2,8 +2,8 @@
 /** apps/core/src/voice/texte.ts — réponse markdown ramenée à un texte prononçable (code et tableaux annoncés, liens, émojis, symboles), coupée à une fin de phrase. */
 import { safeSlice } from "@elpis/common";
 
-export const ANNONCE_CODE = "Bloc de code.";
-export const ANNONCE_TABLEAU = "Tableau.";
+const ANNONCE_CODE = "Bloc de code.";
+const ANNONCE_TABLEAU = "Tableau.";
 
 /** Le double du plafond de `tts.max_chars` : les motifs ci-dessous ne voient jamais plus. */
 const ENTREE_MAX = 8000;

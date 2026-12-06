@@ -38,7 +38,7 @@ import { hostFromSpec } from "../relay/hotes";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminIntegrations {
+interface DependancesAdminIntegrations {
   readonly journal: Journal;
 }
 

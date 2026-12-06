@@ -12,7 +12,7 @@ import type { CibleFlux } from "./flux";
 
 const log = journal("sso");
 
-export interface FluxPreuve {
+interface FluxPreuve {
   readonly stateHash: string;
   readonly providerId: string;
   readonly prelinkId: number;

@@ -15,11 +15,11 @@ import type { Decoupe } from "../usage-registre";
 import { fournisseur, maintenant } from "./base";
 import type { Fournisseur } from "./base";
 
-export const DEFAULT_SCOPE_HOURS = 24;
-export const AVAILABLE_SCOPES = [24, 168, 720] as const;
+const DEFAULT_SCOPE_HOURS = 24;
+const AVAILABLE_SCOPES = [24, 168, 720] as const;
 
 /** Libellés des sources : l'identifiant technique n'atteint jamais l'écran. */
-export const SOURCE_LABELS: Readonly<Record<string, string>> = {
+const SOURCE_LABELS: Readonly<Record<string, string>> = {
   chat: "Chat",
   routine: "Routine",
   webhook: "Webhook",
@@ -30,7 +30,7 @@ export const SOURCE_LABELS: Readonly<Record<string, string>> = {
   unknown: "Non attribué",
 };
 
-export const STATUS_LABELS: Readonly<Record<string, string>> = {
+const STATUS_LABELS: Readonly<Record<string, string>> = {
   ok: "Réussi",
   error: "Erreur",
   aborted: "Interrompu",
@@ -80,7 +80,7 @@ async function usernames(x: Executeur): Promise<Map<number, string>> {
 }
 
 /** `business_hours_cfg` : début, fin et jours ISO de la plage de bureau (lundi à vendredi par défaut). */
-export function businessHoursCfg(): [number, number, number[]] {
+function businessHoursCfg(): [number, number, number[]] {
   const jours: number[] = [];
   for (const brut of (config.METRICS_BUSINESS_DAYS || "").split(",")) {
     const jour = integerFromText(brut.trim(), { trim: false, sign: "none", unbounded: true });

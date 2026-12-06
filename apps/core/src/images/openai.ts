@@ -31,7 +31,7 @@ export function endpoint(base: string, suffix: string): string {
   return b + suffix;
 }
 
-export type OptionsOpenAI = {
+type OptionsOpenAI = {
   model?: string;
   apiKey?: string;
   timeoutSec?: number;

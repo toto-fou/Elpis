@@ -26,12 +26,12 @@ const CERT_PROCHE_JOURS = 30;
 const SILENCE_ECRIVAIN_S = 2 * 3600 + 600;
 
 export type EtatJournal = EtatJournalContrat;
-export type AlerteJournal = EtatJournal["alerts"][number];
-export type NiveauAlerte = AlerteJournal["level"];
-export type CertificatJournal = EtatJournal["forwarding"]["certificates"][number];
-export type EcrivainJournal = EtatJournal["writers"][number];
+type AlerteJournal = EtatJournal["alerts"][number];
+type NiveauAlerte = AlerteJournal["level"];
+type CertificatJournal = EtatJournal["forwarding"]["certificates"][number];
+type EcrivainJournal = EtatJournal["writers"][number];
 
-export interface OptionsEtat {
+interface OptionsEtat {
   maintenant?: () => number;
   centralisation?: () => Promise<EtatCentralisation>;
   horloge?: () => Promise<boolean | null>;

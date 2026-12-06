@@ -21,13 +21,13 @@ const LONGUEUR_MAX = 200;
 /** Masquage : 2 = toute valeur non vide, 1 = textes, listes et objets non vides, 0 = aucun. */
 type Niveau = 0 | 1 | 2;
 
-export interface ChangementConfig {
+interface ChangementConfig {
   path: string;
   before: unknown;
   after: unknown;
 }
 
-export interface DiffConfig {
+interface DiffConfig {
   changes: ChangementConfig[];
   more?: number;
 }

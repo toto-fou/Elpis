@@ -31,7 +31,7 @@ const log = journal("tokens");
 export const MSG_OVERHEAD_TOKENS = 8;
 
 /** Poids d'un caractère « large » (CJK, kana, hangul, écritures indiennes, thaï, birman, pleine chasse, emoji). */
-export const WIDE_CHAR_WEIGHT = CHARS_PER_TOKEN;
+const WIDE_CHAR_WEIGHT = CHARS_PER_TOKEN;
 /** Même table que Python : U+0900–U+109F, U+1100–U+11FF, U+2E80–U+10FFFF (points de code). */
 const WIDE_CHARS_RE = /[ऀ-႟ᄀ-ᇿ⺀-\u{10ffff}]/gu;
 /** `str.isascii()` : tous les points de code sous U+0080. */
@@ -233,9 +233,9 @@ export function approxPromptTokens(
 export const TOKENIZE_CACHE_MAX = 2048;
 /** LRU `(modèle du serveur, sha256[:24] du texte, add_special)` → nombre de tokens. */
 export const tokenizeCache = new Map<string, number>();
-export const TOKENIZE_BACKOFF_S = 3.0;
+const TOKENIZE_BACKOFF_S = 3.0;
 export const tokenizeDownUntil = new Map<string, number>();
-export const TOKENIZE_DOWN_ERRORS: ReadonlySet<string> = new Set([
+const TOKENIZE_DOWN_ERRORS: ReadonlySet<string> = new Set([
   "ConnectError",
   "ConnectTimeout",
   "RemoteProtocolError",
@@ -243,7 +243,7 @@ export const TOKENIZE_DOWN_ERRORS: ReadonlySet<string> = new Set([
   "ConnectionResetError",
   "OSError",
 ]);
-export const TOKENIZE_SLOW_TEXT_CHARS = 20_000;
+const TOKENIZE_SLOW_TEXT_CHARS = 20_000;
 
 /** Ouvre le disjoncteur de `/tokenize` si l'échec signe un serveur hors d'état (pas un pool saturé ni un gros texte lent). */
 function noteEchecTokenize(r: Dict | null, engine: EngineRef, nbChars: number): void {
@@ -486,8 +486,8 @@ function signatureMemo(m: Dict, modelId: string | null): string {
 
 /** Mémo par OBJET message (le `id(m)` de Python, sans adresse recyclable) : signature, contenu tenu, tokens. */
 const memoMessages = new WeakMap<object, [string, unknown, number]>();
-export const SHORT_TOKEN_MEMO_MAX = 512;
-export const SHORT_TOKEN_CHARS = 512;
+const SHORT_TOKEN_MEMO_MAX = 512;
+const SHORT_TOKEN_CHARS = 512;
 /** Mémo par CONTENU des messages courts sans tool_calls (copies neuves d'un message élagué). */
 export const shortTokenMemo = new Map<string, number>();
 

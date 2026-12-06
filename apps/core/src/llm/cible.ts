@@ -84,7 +84,7 @@ export function useLlmTarget<T>(target: LlmTarget | null, fn: () => T): T {
   return cibleCourante.run(target, fn);
 }
 
-export type RaisonIndisponible = "missing" | "disabled" | "key" | "forbidden" | "provider";
+type RaisonIndisponible = "missing" | "disabled" | "key" | "forbidden" | "provider";
 
 /** Serveur demandé inutilisable : supprimé, désactivé, clé illisible, ou refusé par la politique d'accès. */
 export class EngineUnavailable extends Error {

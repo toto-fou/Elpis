@@ -72,7 +72,7 @@ function recopier(chemin: string, fd: number): void {
   }
 }
 
-export interface DependancesSauvegarde {
+interface DependancesSauvegarde {
   readonly sorties?: Sorties;
   /** Base de l'instance ; défaut : celle de la configuration, ouverte au premier usage. */
   readonly base?: Base;

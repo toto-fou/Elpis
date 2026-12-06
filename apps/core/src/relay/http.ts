@@ -13,9 +13,9 @@ import { enregistrerChoixBac, entetesRelais } from "./identite";
 import { corpsRelaye, decouperCible, entetesFlux } from "@elpis/http";
 import { percentDecode } from "@elpis/common";
 
-export const MESSAGE_INJOIGNABLE =
+const MESSAGE_INJOIGNABLE =
   "L'hôte d'outils ne répond pas. Vérifiez qu'il tourne et que mcp.json pointe dessus.";
-export const MESSAGE_INACHEVE = "L'hôte d'outils n'a pas fini de répondre.";
+const MESSAGE_INACHEVE = "L'hôte d'outils n'a pas fini de répondre.";
 const METHODES_AVEC_CORPS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const SESSION_EXPIREE_SSE = "data: [SESSION_EXPIRED]\n\n";
 

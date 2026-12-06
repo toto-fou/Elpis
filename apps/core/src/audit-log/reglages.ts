@@ -21,11 +21,11 @@ import { texteBorne } from "@elpis/security";
 export const RETENTION_DEFAUT = 365;
 export const RETENTION_MIN = 180;
 export const RETENTION_MAX = 1095;
-export const MOTIF_GEL_MAX = 500;
+const MOTIF_GEL_MAX = 500;
 /** Témoin du gel dans le dossier du journal : il tient même si config.json est remplacé ou illisible. */
-export const TEMOIN_GEL = ".hold";
+const TEMOIN_GEL = ".hold";
 /** Témoin de la durée et de la centralisation attendue, posé par la console : repris si config.json ne les porte plus. */
-export const TEMOIN_REGLAGES = ".settings";
+const TEMOIN_REGLAGES = ".settings";
 
 export interface ReglagesJournal {
   retention_days: number;
@@ -120,7 +120,7 @@ function lireTemoinBorne(chemin: string): string | null | typeof NON_ORDINAIRE {
   }
 }
 
-export interface TemoinReglages {
+interface TemoinReglages {
   retention_days?: number;
   forwarding_expected?: boolean;
   /** Le témoin existe mais ne se lit pas ou n'est pas exploitable. */

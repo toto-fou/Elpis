@@ -60,7 +60,7 @@ const TRIS_ERREURS_OUTILS: Readonly<Record<string, string>> = {
   user_id: "user_id",
 };
 
-export interface DependancesMetriques {
+interface DependancesMetriques {
   readonly base: Base;
   readonly auth: DependancesAuth;
   readonly contexte: ContexteMetriques;

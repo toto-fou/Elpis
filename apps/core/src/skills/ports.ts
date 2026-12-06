@@ -3,7 +3,7 @@
 import { ErreurPortAbsent } from "../llm/ports";
 
 /** `get_username_by_id` et `_get_sandbox_path` de Python. */
-export interface PortComptesSkills {
+interface PortComptesSkills {
   nomUtilisateur(uid: number): Promise<string | null>;
   /** Racine de la sandbox du compte (où vit le miroir `skills/`), `null` si inconnue. */
   racineSandbox(uid: number): Promise<string | null>;

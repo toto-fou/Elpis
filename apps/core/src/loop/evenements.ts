@@ -3,7 +3,7 @@
 import { estErreurAnnulation } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-export type Evenement = Dict;
+type Evenement = Dict;
 export type SurEvenement = ((e: Evenement) => void | Promise<void>) | null | undefined;
 
 /** L'événement part au flux ; une panne du consommateur est tue, une annulation remonte. */

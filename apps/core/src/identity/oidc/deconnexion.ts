@@ -17,15 +17,15 @@ import { RefusOidc } from "./refus";
 
 const log = journal("sso");
 
-export const EVENEMENT_DECONNEXION = "http://schemas.openid.net/event/backchannel-logout";
+const EVENEMENT_DECONNEXION = "http://schemas.openid.net/event/backchannel-logout";
 export const CORPS_DECONNEXION_MAX = 16 * 1024;
-export const REFUS_PAR_MINUTE = 20;
+const REFUS_PAR_MINUTE = 20;
 const ADRESSES_MAX = 5000;
 const AGE_MAX_S = 600;
 const CHAMP_MAX = 255;
 const JTI_MAX = 2000;
 
-export interface JetonDeconnexion {
+interface JetonDeconnexion {
   readonly sid: string | null;
   readonly sub: string | null;
   readonly jti: string;
@@ -242,7 +242,7 @@ export async function appliquerDeconnexion(
   return lignes.map((l) => ({ sid: l.sid, uid: Number(l.user_id) }));
 }
 
-export interface DependancesFinDeSession {
+interface DependancesFinDeSession {
   readonly base: Base;
   readonly configurations: FabriqueConfigurations;
   readonly cookieSecure: () => boolean;

@@ -44,7 +44,7 @@ import { exigerLectureConsole } from "./garde-console";
 
 const MO = 1024 * 1024;
 
-export interface DependancesSauvegarde {
+interface DependancesSauvegarde {
   readonly base: Base;
   readonly journal?: Journal;
   /** Environnement relu à chaque restauration (`APP_MAX_RESTORE_MB`). */

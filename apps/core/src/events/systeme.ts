@@ -12,7 +12,7 @@ export const CLIENT_CLOSED: unique symbol = Symbol("CLIENT_CLOSED");
 
 export type ElementSysteme = string | Message | typeof CLIENT_CLOSED;
 
-export interface AbonneSysteme {
+interface AbonneSysteme {
   readonly staff: boolean;
   readonly uid: number | null;
   /** Session (`_sid`) qui a ouvert le flux, si connue. */
@@ -39,7 +39,7 @@ export interface OptionsListen {
   signal?: AbortSignal;
 }
 
-export interface OptionsDiffusion {
+interface OptionsDiffusion {
   relais?: boolean;
   donnees?: string;
 }
@@ -58,7 +58,7 @@ export type EcrireJournal = (ligne: LigneJournal) => void;
 
 export type Relais = (message: Message, donnees: string) => void;
 
-export interface OptionsSystemEvents {
+interface OptionsSystemEvents {
   journal?: Journal;
   peutVoirModeles?: (uid: number) => boolean;
   ecrireJournal?: EcrireJournal;

@@ -31,7 +31,7 @@ import { creerFamilleAdminSkins } from "../admin/routes-skins";
 import type { CoreModule } from "../core-module";
 import { metricsEngine } from "../observability/routes";
 
-export interface DependancesExploitation {
+interface DependancesExploitation {
   readonly base: Base;
   readonly cycle: CycleDeVie;
   readonly journal: Journal;

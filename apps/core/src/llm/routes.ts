@@ -82,7 +82,7 @@ import { boolParam, intParam, ouvrirFlux, parseBody, parseParams, textParam } fr
 import type { CoreModule } from "../core-module";
 import { brancherDiffusionLlm, brancherLlm } from "./branchement";
 
-export interface DependancesLlm {
+interface DependancesLlm {
   readonly base: Base;
   readonly auth: DependancesAuth;
   readonly journal: Journal;
@@ -972,7 +972,7 @@ const ENTETES_FILE = {
 };
 
 /** Instantané de la charge du serveur intégré (`LLM_SEMAPHORE.get_stats()`). */
-export function instantaneDuProcess(): Dict {
+function instantaneDuProcess(): Dict {
   return instantaneFile(ordonnanceur().stats(BUILTIN_KEY), Date.now() / 1000);
 }
 

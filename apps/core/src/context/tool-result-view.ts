@@ -127,7 +127,7 @@ function compactFilesChanged(content: string): string {
 }
 
 /** Note d'un résultat coupé à l'émission : qui coupe, combien, et comment lire le reste (écart voulu au Python, qui ne donnait que le nombre de caractères omis). */
-export function noteCoupeEmission(outil: string, omis: number): string {
+function noteCoupeEmission(outil: string, omis: number): string {
   const suite =
     outil === "read_file"
       ? "read the rest in smaller parts with start_line/end_line, line_ranges or grep"

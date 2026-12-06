@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 import { estDict, isErrno, warnThrottled } from "@elpis/common";
 
-export interface FiltresJournal {
+interface FiltresJournal {
   readonly limit: number;
   readonly services: readonly string[] | null;
   readonly levels: readonly string[] | null;

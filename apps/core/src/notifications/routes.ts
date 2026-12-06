@@ -18,7 +18,7 @@ import { intParam, parseParams } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 import { installerPublicationNotifications } from "./envoi";
 
-export interface DependancesNotifications {
+interface DependancesNotifications {
   readonly base: Base;
 }
 

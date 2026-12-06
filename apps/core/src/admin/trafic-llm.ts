@@ -10,7 +10,7 @@ const COLONNES_RESUME =
   "id, ts, req_id, user_id, chat_id, model, path, status, finish_reason, " +
   "prompt_tokens, completion_tokens, duration_ms, n_messages, n_tool_calls, error";
 
-export interface FiltresTrafic {
+interface FiltresTrafic {
   limit: number;
   user_id: number | null;
   model: string | null;

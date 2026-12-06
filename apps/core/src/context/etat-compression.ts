@@ -14,12 +14,12 @@ import { roleOf, textContent, toolCallsOf } from "./history-message";
 const log = journal("elpis.compressor");
 
 export const SUMMARY_MARKER_START = "[COMPRESSED_SUMMARY_V1]";
-export const SUMMARY_MARKER_END = "[/COMPRESSED_SUMMARY_V1]";
-export const FOLD_SEP = "\n\n---\n\n";
+const SUMMARY_MARKER_END = "[/COMPRESSED_SUMMARY_V1]";
+const FOLD_SEP = "\n\n---\n\n";
 const META = "\\[COMPRESSION_META v=1 round=(\\p{Nd}+) covered_turns=(\\p{Nd}+)\\]";
 const COMPRESSION_META_RE = new RegExp(META, "u");
 
-export interface CompressionState {
+interface CompressionState {
   round: number;
   covered_turns: number;
   summary_xml: string;

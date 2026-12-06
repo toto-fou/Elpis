@@ -125,7 +125,7 @@ export async function supprimerSecretMcp(
   if (duServeur(await lireLigne(base, p, id), serveur)) await supprimerSecret(base, p, id, acteur);
 }
 
-export const coffreMcpDuCore: CoffreMcp = {
+const coffreMcpDuCore: CoffreMcp = {
   lire: lireSecretMcp,
   ecrire: ecrireSecretMcp,
   supprimer: supprimerSecretMcp,

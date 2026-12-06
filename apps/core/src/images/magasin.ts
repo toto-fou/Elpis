@@ -145,7 +145,7 @@ export async function supprimerIds(tx: Executeur, ids: Iterable<string>): Promis
   }
 }
 
-export type LotImages = {
+type LotImages = {
   model: string;
   params: Dict;
   results: readonly ImageResult[];
@@ -351,7 +351,7 @@ export async function deleteUserDir(userId: number): Promise<void> {
   if (p !== null && estDossier(p)) await rmtree(p, true);
 }
 
-export type OptionsGalerie = { before?: number | null; limit?: number; chatId?: string | null };
+type OptionsGalerie = { before?: number | null; limit?: number; chatId?: string | null };
 export type Galerie = [items: Dict[], suivant: number | null, total: number];
 
 /** Galerie : images (plus récentes d'abord), curseur suivant (`created_at` de la dernière rendue) et total du compte. */

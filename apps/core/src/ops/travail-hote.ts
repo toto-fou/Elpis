@@ -23,7 +23,7 @@ import { readStreamError, readUploadReply, readWorkEntry, readWorkSummary } from
 import type { EcrivainZip } from "./zip-disque";
 
 /** Bornes données à l'hôte : la copie se fait en flux, rien n'est gardé en mémoire. */
-export const BACKUP_WORK_MAX_ENTREES = 5_000_000;
+const BACKUP_WORK_MAX_ENTREES = 5_000_000;
 
 const DELAI_S = 600;
 const CONNEXION_S = 5;

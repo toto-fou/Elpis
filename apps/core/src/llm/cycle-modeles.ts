@@ -41,7 +41,7 @@ export async function loadLlmModel(modelPath: string): Promise<Dict> {
 }
 
 /** Sondes consécutives sans réponse au-delà desquelles on cesse d'attendre (un moteur muet ne traite rien). */
-export const SLOTS_PROBE_MAX_UNREACHABLE = 3;
+const SLOTS_PROBE_MAX_UNREACHABLE = 3;
 
 /** `true` = plus de requête en vol ; `false` = délai dépassé ou moteur muet (l'appelant force alors l'opération). */
 export async function waitForSlotsIdle(

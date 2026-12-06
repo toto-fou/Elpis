@@ -17,7 +17,7 @@ export const BREAKER_TRANSPORT_ERRORS: ReadonlySet<string> = new Set([
 ]);
 
 export type ReglagesDisjoncteur = { enabled: boolean; failsToOpen: number; cooldownS: number };
-export type EtatCircuit = { fails: number; openUntil: number; gen: number };
+type EtatCircuit = { fails: number; openUntil: number; gen: number };
 /** Horloge monotone en secondes, comme `time.monotonic()`. */
 export type Horloge = () => number;
 /** Famille d'une erreur LLM (`llm_error_kind`) : seules `unreachable` et `timeout` ouvrent le circuit. */

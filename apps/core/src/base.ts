@@ -82,7 +82,7 @@ async function compacter(b: Base, tables: readonly string[]): Promise<void> {
 }
 
 /** Suites du coffre au démarrage de main, après les migrations et sous le verrou de schéma (un seul process) : anciennes clés LLM et du moteur d'images, secrets MCP et anciens identifiants AX restés hors du coffre ; chacune ne fait rien sans reste, efface sous `secure_delete` et journalise après validation ; puis un seul compactage des tables des migrations appliquées et de celles dont une suite a retiré d'anciennes valeurs. */
-export async function reprendreCoffreAuDemarrage(b: Base, rapport: RapportInit): Promise<void> {
+async function reprendreCoffreAuDemarrage(b: Base, rapport: RapportInit): Promise<void> {
   const verrou = await prendreVerrouSchema(journal);
   try {
     const tables = new Set(rapport.aCompacter);

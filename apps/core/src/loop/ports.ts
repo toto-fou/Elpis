@@ -9,7 +9,7 @@ import { ErreurPortAbsent } from "../llm/ports";
 import { LLMFailure } from "../llm/reprises";
 
 /** `shared_infra.observability.usage_ctx` : compte de l'appelant courant (`current_usage_ctx().user_id`), `null` s'il est inconnu. */
-export interface PortContexteUsage {
+interface PortContexteUsage {
   utilisateurCourant(): number | null;
 }
 
@@ -42,7 +42,7 @@ export function controleRaisonnement(): PortControleRaisonnement {
 }
 
 /** `shared_infra.db.log_metric(event_type, value, tags, user_id)` : best-effort, absent = métrique omise ; sans `userId`, le compte se déduit de `tags.user`. */
-export type JournaliserMetrique = (
+type JournaliserMetrique = (
   type: string,
   valeur: number,
   tags: Record<string, unknown>,
@@ -243,7 +243,7 @@ export function portTodos(): PortTodos | null {
 }
 
 /** Événements de jobs d'une conversation joints au prochain résultat d'outil d'un tour actif (JB-07). */
-export interface PortJobsBoucle {
+interface PortJobsBoucle {
   /** Drapeau mémoire : vrai s'il y a peut-être des événements non livrés (aucune requête sinon). */
   enAttente(uid: number, chatId: string): boolean;
   /** Prise atomique, texte `<job_event>` à suffixer au résultat ; `null` sans événement. */

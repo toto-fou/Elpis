@@ -18,10 +18,10 @@ import { toolTraits } from "./traits";
 const log = journal("_collect_mcp_tools");
 
 /** Outils de la mémoire, gouvernés par un interrupteur du compte (désactivé par défaut). */
-export const MEMORY_TOOL_NAMES: ReadonlySet<string> = new Set(["memory", "session_search"]);
+const MEMORY_TOOL_NAMES: ReadonlySet<string> = new Set(["memory", "session_search"]);
 
-export type Evenement = Dict;
-export type SurEvenement = ((e: Evenement) => unknown) | null | undefined;
+type Evenement = Dict;
+type SurEvenement = ((e: Evenement) => unknown) | null | undefined;
 
 /** Le run qui appelle `task`, lu à la demande le temps de l'appel : ce qu'un enfant hérite (`inherit`) et ce que le modèle a déjà sous les yeux. */
 export interface ContexteParent {
@@ -123,7 +123,7 @@ export function expandBuiltinConfigs(configs: readonly ConfigMcp[] | null | unde
   return out;
 }
 
-export interface OptionsCatalogue {
+interface OptionsCatalogue {
   keywordsText?: string;
   allowedToolNames?: ReadonlySet<string> | null;
   memoryEnabled?: boolean;
@@ -163,7 +163,7 @@ function pourSousAgent(nom: string, definition: Dict): Dict {
   };
 }
 
-export interface Catalogue {
+interface Catalogue {
   /** Outil → config du serveur qui l'exécute. */
   toolCfgMap: Map<string, ConfigMcp>;
   toolsPayload: Dict[];

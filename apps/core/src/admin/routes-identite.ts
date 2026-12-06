@@ -56,7 +56,7 @@ import { acteurDe } from "../secrets/routes";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminIdentite {
+interface DependancesAdminIdentite {
   readonly base: Base;
   readonly auth: Pick<DependancesAuth, "attributsCookie" | "maintenant">;
   readonly journal: Journal;

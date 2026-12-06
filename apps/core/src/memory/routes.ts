@@ -47,7 +47,7 @@ import { getUser } from "@elpis/auth";
 import { installerComptesMemoire, installerIndexSessions } from ".";
 import { sessionIndexMessage } from "./sessions";
 
-export interface DependancesMemoire {
+interface DependancesMemoire {
   readonly base: Base;
 }
 
@@ -554,7 +554,7 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
 }
 
 /** Ports de la mémoire lus dans la base du process : id du compte (gestionnaire), index plein texte des sessions. */
-export function installerPortsMemoire(base: Base): void {
+function installerPortsMemoire(base: Base): void {
   installerComptesMemoire({ idUtilisateur: async (nom) => (await getUser(base, nom))?.id ?? null });
   installerIndexSessions({
     indexerMessage: async (m) => {

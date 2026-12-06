@@ -101,7 +101,7 @@ const FAITS_NUMERIQUES: readonly [string, string][] = [
 ];
 const FAITS_LISTES = ["matches", "results", "hits", "entries", "files", "items"];
 /** Seuil (caractères) au-delà duquel les arguments d'un appel d'écriture ancien sont condensés. */
-export const ARGS_ELISION_MIN_CHARS = 2_000;
+const ARGS_ELISION_MIN_CHARS = 2_000;
 const ARGS_CLE_PREFIXE = "@args|";
 const ARGS_GARDES = new Set([
   "path",
@@ -685,7 +685,7 @@ function dropUnansweredCalls(out: unknown[], unanswered: ReadonlySet<string>): u
   });
 }
 
-export const ORPHAN_ANCHOR_TEXT =
+const ORPHAN_ANCHOR_TEXT =
   "[SYSTEM] Mission in progress — the original request was summarized into the context above. Continue from there.";
 export const LEADING_ANCHOR_TEXT =
   "[SYSTEM] Earlier turns of this conversation were summarized or trimmed to fit the context window. Continue from there.";
@@ -813,7 +813,7 @@ export interface FitStats extends Dict {
   budget?: number | null;
 }
 
-export interface OptionsBudgetDur {
+interface OptionsBudgetDur {
   modelId?: string | null;
   genCapTokens?: number | null;
   fixedOverheadTokens?: number | null;
@@ -924,7 +924,7 @@ export async function enforceContextBudget(
 
 const FASTPATH_MARGIN = 0.85;
 
-export interface OptionsFit {
+interface OptionsFit {
   ctxSize: number | null | undefined;
   modelId: string | null | undefined;
   thinkingMode: boolean;

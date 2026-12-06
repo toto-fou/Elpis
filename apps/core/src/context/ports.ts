@@ -24,7 +24,7 @@ export interface PortMemoireAx {
 }
 
 /** Prompts système : runtime_context et fragments de capacité. */
-export interface PortPromptsCapacites {
+interface PortPromptsCapacites {
   capabilityWantsRuntimeContext(activeCategories: ReadonlySet<string>): boolean;
   buildCapabilityBlock(activeCategories: ReadonlySet<string>): string | null | Promise<string | null>;
 }
@@ -87,7 +87,7 @@ export function portPromptsCapacites(): PortPromptsCapacites {
 }
 
 /** Ligne « active jobs » de l'ancre de compaction (tâches de fond de la conversation), `""` sans job actif. */
-export type LigneJobsActifs = (username: string, chatId: string) => Promise<string>;
+type LigneJobsActifs = (username: string, chatId: string) => Promise<string>;
 
 let jobsActifs: LigneJobsActifs | null = null;
 

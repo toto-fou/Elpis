@@ -44,7 +44,7 @@ const profileSchema = z.object({
     .transform((items) => (items ?? []).map((x) => x.trim()).filter((x) => x !== "")),
 });
 
-export type ProfileHead = z.infer<typeof profileHeadSchema>;
+type ProfileHead = z.infer<typeof profileHeadSchema>;
 export type ProfileBody = z.infer<typeof profileSchema>;
 
 function refusal(prefix: string, error: z.ZodError): HttpError {
@@ -111,7 +111,7 @@ const settingsSchema = z.object({
   idle_kill_hours: wholeOr(24),
 });
 
-export type ExecutorSettings = z.infer<typeof settingsSchema> & { limits: typeof DEFAULT_LIMITS };
+type ExecutorSettings = z.infer<typeof settingsSchema> & { limits: typeof DEFAULT_LIMITS };
 
 /** Sandbox limits, the forced per-user Docker flag and the idle hours of the body; a malformed number is a 400 that names it. */
 export function readExecutorSettings(executors: Dict): ExecutorSettings {

@@ -60,10 +60,10 @@ import { readLastSend } from "./last-send-schema";
 import type { LastSend } from "./last-send-schema";
 import { backupIncomplete, creerTemporaire, estPortee, makeBackupZip, SCOPES } from "./sauvegarde";
 
-export const CONNECTORS = ["sftp", "mounted", "rsync"] as const;
-export const SCHEDULE_UNITS: Readonly<Record<string, number>> = { hours: 3600, days: 86400 };
-export const RETRY_AFTER_FAIL_S = 3600;
-export const TICK_SECONDS = 60;
+const CONNECTORS = ["sftp", "mounted", "rsync"] as const;
+const SCHEDULE_UNITS: Readonly<Record<string, number>> = { hours: 3600, days: 86400 };
+const RETRY_AFTER_FAIL_S = 3600;
+const TICK_SECONDS = 60;
 const HOST_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 const USER_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/u;
 const PATH_RE = /^[A-Za-z0-9._/-]+$/u;
@@ -80,11 +80,11 @@ function userDb(): string {
   return path.posix.join(config.PROJECT_ROOT, "user_db");
 }
 
-export function defaultKeyPath(): string {
+function defaultKeyPath(): string {
   return path.posix.join(userDb(), ".backup_ssh_key");
 }
 
-export function defaultKnownHosts(): string {
+function defaultKnownHosts(): string {
   return path.posix.join(userDb(), ".backup_known_hosts");
 }
 
@@ -110,7 +110,7 @@ function remoteBrut(): Dict {
 }
 
 /** Dernier envoi : fichier d'état, sinon l'ancien `backup.remote.last_send` de config.json (avant le premier envoi qui l'y remplace). */
-export function lireDernierEnvoi(remote: Dict): Dict {
+function lireDernierEnvoi(remote: Dict): Dict {
   const etat = readJsonFile(lastSendPath());
   if (Object.keys(etat).length) return etat;
   return estDict(remote["last_send"]) ? remote["last_send"] : {};
@@ -293,7 +293,7 @@ export class BackupSecretError extends Error {
 }
 
 /** `str.encode("utf-8")` d'un texte écrit : une demi-paire isolée lève l'`UnicodeEncodeError` (ValueError) de Python. */
-export function encoderTexte(s: string): Buffer {
+function encoderTexte(s: string): Buffer {
   const points = Array.from(s);
   const i = points.findIndex((c) => /^\p{Cs}$/u.test(c));
   if (i < 0) return Buffer.from(s, "utf8");
@@ -674,7 +674,7 @@ export async function recordLastSend(
   }
 }
 
-export interface OptionsEnvoi {
+interface OptionsEnvoi {
   readonly trigger?: string;
   readonly journal?: Journal;
 }
@@ -783,7 +783,7 @@ export function dueNow(now: number | null = null): boolean {
 }
 
 /** `run_if_due` : un tour de boucle ; vrai si un envoi a été tenté. */
-export async function runIfDue(base: Base, journal: Journal): Promise<boolean> {
+async function runIfDue(base: Base, journal: Journal): Promise<boolean> {
   if (!dueNow()) return false;
   const res = await runSend(base, null, { trigger: "schedule", journal });
   if (res.ok) journal.info(`[backup] envoi planifié réussi : ${res.filename ?? ""}`);
@@ -791,7 +791,7 @@ export async function runIfDue(base: Base, journal: Journal): Promise<boolean> {
   return true;
 }
 
-export interface DependancesBoucleSauvegarde {
+interface DependancesBoucleSauvegarde {
   readonly base: Base;
   readonly journal: Journal;
   readonly arret: AbortSignal;

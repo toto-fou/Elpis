@@ -4,7 +4,7 @@ import { configFile } from "@elpis/config";
 
 import type { Sorties } from "./commun";
 
-export type NiveauDiagnostic = "ok" | "warn" | "info";
+type NiveauDiagnostic = "ok" | "warn" | "info";
 export interface LigneDiagnostic {
   readonly niveau: NiveauDiagnostic;
   readonly texte: string;

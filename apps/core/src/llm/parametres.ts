@@ -41,7 +41,7 @@ export const ALLOWED_SAMPLING_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** Longueur de génération : jamais reprise des défauts serveur de `/props` (souvent -1 = illimité). */
-export const PROPS_EXCLUDE_KEYS: ReadonlySet<string> = new Set(["n_predict", "max_tokens"]);
+const PROPS_EXCLUDE_KEYS: ReadonlySet<string> = new Set(["n_predict", "max_tokens"]);
 
 /** Repli prudent quand `/props` ne répond pas. */
 export const HARDCODED_FALLBACK: Readonly<Dict> = Object.freeze({
@@ -60,8 +60,8 @@ export const TASK_PROFILES: Readonly<Record<string, Readonly<Dict>>> = Object.fr
   debug: Object.freeze({ max_tokens: 50 }),
 });
 
-export const PROPS_CACHE_TTL_S = 300.0;
-export const RAW_PROPS_SHARE_S = 10.0;
+const PROPS_CACHE_TTL_S = 300.0;
+const RAW_PROPS_SHARE_S = 10.0;
 
 export const propsCache = new Map<string, Dict>();
 const propsCacheTs = new Map<string, number>();
@@ -69,9 +69,9 @@ const rawPropsShared = new Map<string, [number, Dict]>();
 const rawPropsInflight = new Map<string, Promise<Dict>>();
 export const thinkingCache = new Map<string, boolean>();
 const thinkingCacheTs = new Map<string, number>();
-export const reasoningEffortCache = new Map<string, string[]>();
+const reasoningEffortCache = new Map<string, string[]>();
 const reasoningEffortCacheTs = new Map<string, number>();
-export const preserveReasoningCache = new Map<string, boolean>();
+const preserveReasoningCache = new Map<string, boolean>();
 const preserveReasoningCacheTs = new Map<string, number>();
 export const continueFinalCache = new Map<string, boolean>();
 const continueFinalCacheTs = new Map<string, number>();
@@ -181,7 +181,7 @@ export function extractSamplingFromProps(props: unknown): Dict {
 }
 
 const LAST_N_SENTINEL_KEYS = ["repeat_last_n", "dry_penalty_last_n"];
-export const INT32_MAX = 2 ** 31 - 1;
+const INT32_MAX = 2 ** 31 - 1;
 
 /** `*_last_n` négatif (« tout le contexte ») → INT32_MAX, seule forme acceptée par la validation stricte récente. */
 export function normalizeLastNSentinels(params: Dict): Dict {
@@ -302,14 +302,14 @@ export async function getCachedProps(
   return extrait;
 }
 
-export const THINKING_TEMPLATE_MARKERS = [
+const THINKING_TEMPLATE_MARKERS = [
   "enable_thinking",
   "enable_thought",
   "add_thinking",
   "<think>",
   "reasoning_content",
 ];
-export const THINKING_NAME_HINTS = [
+const THINKING_NAME_HINTS = [
   "qwen3",
   "deepseek-r1",
   "deepseek_r1",
@@ -450,7 +450,7 @@ export function sanitizeReasoningEffort(samplingOverride: unknown): string | nul
   return null;
 }
 
-export const PRESERVE_REASONING_TEMPLATE_MARKERS = [
+const PRESERVE_REASONING_TEMPLATE_MARKERS = [
   "preserve_thinking",
   "clear_thinking",
   "truncate_history_thinking",
@@ -528,7 +528,7 @@ function agentDefaults(): Dict {
 }
 
 /** Valeurs d'effort de vLLM et SGLang, qui acceptent toujours l'interrupteur de réflexion et l'effort (sans effet sur un modèle qui ne raisonne pas) ; `null` hors de ces moteurs. */
-export function effortsDuDialecte(providerType: string | null | undefined): string[] | null {
+function effortsDuDialecte(providerType: string | null | undefined): string[] | null {
   const efforts = profilDuType(providerType || "").dialecte.efforts;
   return efforts === null ? null : [...efforts];
 }

@@ -251,13 +251,13 @@ export class SkillExistsError extends SkillSaveError {
   }
 }
 
-export const MAX_NAME_LEN = 80;
+const MAX_NAME_LEN = 80;
 /** Cuts a name at 80 code points, not UTF-16 units: stored skill folder names depend on it. */
 export const cutName = (name: string): string => [...name].slice(0, MAX_NAME_LEN).join("");
 export const MAX_DESC_LEN = 300;
 export const MAX_BODY_LEN = 20000;
-export const MAX_TAGS = 20;
-export const MAX_TAG_LEN = 40;
+const MAX_TAGS = 20;
+const MAX_TAG_LEN = 40;
 /** Toute coupure de ligne au sens de `splitlines` (une valeur mono-ligne ne doit pas créer de fausse clé). */
 const FINS_DE_LIGNE = "\\r\\n\\v\\f\\x1c-\\x1f\\x85\\u2028\\u2029";
 const COUPURES = new RegExp(`[${FINS_DE_LIGNE}]+`, "g");
@@ -668,7 +668,7 @@ async function enregistrerEntree(
   return finir(dest);
 }
 
-export interface OptionsSauvegarde {
+interface OptionsSauvegarde {
   prevName?: string | null;
 }
 
@@ -1043,7 +1043,7 @@ function membresSurs(zf: ArchiveZip, maxFichiers: number, maxDecompresse: number
   return membres;
 }
 
-export interface OptionsInstallation {
+interface OptionsInstallation {
   source?: string;
   strict?: boolean;
   overwrite?: boolean;

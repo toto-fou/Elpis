@@ -34,7 +34,7 @@ const USAGE_TRANSFER =
   "./elpis db transfer [-h] --to TO [--from SOURCE] [--dry-run]\n                           [--report REPORT]";
 const AIDE_COURTE = "options:\n  -h, --help  show this help message and exit\n";
 
-export const TEXTE_BASE: CommandText = {
+const TEXTE_BASE: CommandText = {
   prog: "./elpis db",
   usage: USAGE_DB,
   help:
@@ -158,7 +158,7 @@ export class SaisieInterrompue extends Error {
 }
 
 /** `getpass.getpass` : invite sur stderr, saisie sans écho ; Ctrl+C lève SaisieInterrompue, Ctrl+D une EOFError. */
-export function saisieMasquee(invite: string): Promise<string> {
+function saisieMasquee(invite: string): Promise<string> {
   const muet = new Writable({ write: (_b, _e, fin) => fin() });
   process.stderr.write(invite);
   const rl = createInterface({ input: process.stdin, output: muet, terminal: true });

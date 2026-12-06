@@ -13,7 +13,7 @@ export interface ClientVoix {
 }
 
 /** Client absent (B1-27 pas encore branché) : la console le rend comme toute erreur inattendue du Python. */
-export class ClientVoixAbsent extends Error {
+class ClientVoixAbsent extends Error {
   override name = "ClientVoixAbsent";
   constructor() {
     super("client du moteur vocal non branché");

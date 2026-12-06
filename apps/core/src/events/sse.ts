@@ -14,7 +14,7 @@ export const ENTETES_SSE: Readonly<Record<string, string>> = {
   "content-type": "text/event-stream; charset=utf-8",
 };
 
-export const PING_SSE_MS = 15_000;
+const PING_SSE_MS = 15_000;
 
 const FIN_DE_LIGNE = /\r\n|\r|\n/u;
 
@@ -61,9 +61,9 @@ export function tramePing(date = new Date()): string {
   return encoderCommentaireSse(`ping - ${horodatagePing(date)}`);
 }
 
-export const GRACE_ARRET_MS = 2_000;
+const GRACE_ARRET_MS = 2_000;
 
-export interface SortieFlux {
+interface SortieFlux {
   readonly signal: AbortSignal;
   ecrire(texte: string): Promise<void>;
   pousser(texte: string): void;

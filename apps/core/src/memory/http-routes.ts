@@ -29,7 +29,7 @@ import { utilisateur } from "../accounts/routes";
 import { boolParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAx {
+interface DependancesAx {
   readonly base: Base;
 }
 

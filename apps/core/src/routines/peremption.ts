@@ -5,7 +5,7 @@ import type { Base } from "@elpis/db";
 import { pousserNotification } from "../notifications/envoi";
 
 export const RAISON_PEREMPTION = "compte à reconnecter";
-export const GENRE_PEREMPTION = "account_recheck";
+const GENRE_PEREMPTION = "account_recheck";
 
 /** Notifie le propriétaire une seule fois tant que la précédente n'est pas lue ; vrai si une notification vient d'être créée. */
 export async function signalerPeremption(base: Base, uid: number): Promise<boolean> {

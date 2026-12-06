@@ -55,8 +55,8 @@ export const HOST_ONLY = [
 export const RUNTIME_DIRS = ["logs", "run", "rag-cache", "file_history"] as const;
 export const WORK_SUBDIR = "work";
 export const AGENT_RUN_DIR = ".elpis-agent";
-export const RELAY_DIR = ".elpis-relay";
-export const DL_SPOOL = ".dl_spool";
+const RELAY_DIR = ".elpis-relay";
+const DL_SPOOL = ".dl_spool";
 /** Dossiers de la racine des bacs propres à l'hôte d'outils (relais, verrous, cache des aperçus) : régénérés, jamais sauvegardés ni restaurés. */
 export const HORS_SAUVEGARDE: ReadonlySet<string> = new Set([
   RELAY_DIR,
@@ -65,7 +65,7 @@ export const HORS_SAUVEGARDE: ReadonlySet<string> = new Set([
   ".lifecycle_locks",
   ".office-cache",
 ]);
-export const BACKUP_INCOMPLETE_SUFFIX = "_incomplet";
+const BACKUP_INCOMPLETE_SUFFIX = "_incomplet";
 const LIBELLES: Readonly<Record<string, string>> = {
   full: "complet",
   db: "db",
@@ -197,7 +197,7 @@ function relatif(racine: string, p: string): string {
 }
 
 /** `_snapshot_sqlite` : API de sauvegarde de SQLite d'un seul pas vers `dst` (déjà créé 0600), puis `journal_mode=DELETE`. */
-export async function instantaneSqlite(src: string, dst: string): Promise<void> {
+async function instantaneSqlite(src: string, dst: string): Promise<void> {
   const source = new Database(src, { timeout: 30_000 });
   try {
     await source.backup(dst, { progress: () => 0x7fffffff });
@@ -236,7 +236,7 @@ export function nettoyerTemporaires(): void {
   temporaires.clear();
 }
 
-export interface OptionsSauvegarde {
+interface OptionsSauvegarde {
   /** Dossier de construction (défaut : le dossier temporaire du système) ; l'archive y est supprimée en cas d'échec. */
   readonly dossier?: string;
   readonly journal?: Journal;

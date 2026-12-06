@@ -17,7 +17,7 @@ export interface Exit {
   readonly stderr: string;
 }
 
-export interface ParsedLine {
+interface ParsedLine {
   readonly values: Readonly<Record<string, unknown>>;
   readonly positionals: readonly string[];
 }

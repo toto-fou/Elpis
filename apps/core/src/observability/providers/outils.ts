@@ -10,9 +10,9 @@ import type { Fournisseur } from "./base";
 
 const log = journal("metrics");
 
-export const AVAILABLE_SCOPES_HOURS = [24, 168, 720] as const;
+const AVAILABLE_SCOPES_HOURS = [24, 168, 720] as const;
 
-export function scopeLabelOutils(hours: number): string {
+function scopeLabelOutils(hours: number): string {
   if (hours <= 24) return "24h";
   if (hours <= 168) return "7j";
   if (hours <= 720) return "30j";
@@ -20,7 +20,7 @@ export function scopeLabelOutils(hours: number): string {
 }
 
 /** `_read_scope_hours` : la fenêtre passée telle quelle (sans liste blanche), 24 h à défaut. */
-export function readScopeHours(override: number | null | undefined): number {
+function readScopeHours(override: number | null | undefined): number {
   return override !== null && override !== undefined && Number.isFinite(override) ? Math.trunc(override) : 24;
 }
 

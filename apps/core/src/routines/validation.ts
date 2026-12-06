@@ -19,7 +19,7 @@ import { KEEP_MAX, NOTIFY_ON_VALUES } from "./rows-schema";
 
 const log = journal("routines");
 
-export const SKILLS_MAX = 12;
+const SKILLS_MAX = 12;
 export const PROMPT_MAX = 200_000;
 
 const DECIMAL = /^-?[0-9]+$/;
@@ -51,7 +51,7 @@ function idOf(v: number | string, message: string): number {
   return n;
 }
 
-export async function skillsConnus(uid: number): Promise<Set<string> | null> {
+async function skillsConnus(uid: number): Promise<Set<string> | null> {
   let specs;
   try {
     specs = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });

@@ -7,7 +7,7 @@ import type { Base, Executeur } from "@elpis/db";
 import { chiffrerSecret, compareDigest } from "@elpis/security";
 
 export const DUREE_FLUX_S = 600;
-export const FLUX_PAR_ADRESSE_MAX = 20;
+const FLUX_PAR_ADRESSE_MAX = 20;
 export const FLUX_PAR_PREFIXE_MAX = 500;
 export const FLUX_PAR_FOURNISSEUR_MAX = 5000;
 export const COOKIE_LIAISON = "__Host-elpis-sso";
@@ -16,7 +16,7 @@ const FORME_SECRET = /^[A-Za-z0-9_-]{43}$/u;
 
 export type CibleFlux = "app" | "console";
 
-export interface FluxCree {
+interface FluxCree {
   readonly providerId: string;
   readonly secretLiaison: string;
   readonly state: string;

@@ -16,15 +16,11 @@ import type { CrochetJournal } from "../journal";
 import { decouperCible, desechapper, erreursInattendues } from "@elpis/http";
 
 /** Chemins jamais journalisés (très bavards, sans valeur). */
-export const HTTP_SKIP_EXACT: ReadonlySet<string> = new Set([
-  "/api/health",
-  "/api/system-events",
-  "/favicon.ico",
-]);
-export const HTTP_SKIP_PREFIXES: readonly string[] = ["/static/", "/avatars/", "/api/webhooks/"];
+const HTTP_SKIP_EXACT: ReadonlySet<string> = new Set(["/api/health", "/api/system-events", "/favicon.ico"]);
+const HTTP_SKIP_PREFIXES: readonly string[] = ["/static/", "/avatars/", "/api/webhooks/"];
 
 /** 404 attendus sur le process qui n'expose pas ces préfixes : rétrogradés en DEBUG, jamais diffusés en direct. */
-export const EXPECTED_404_BY_MODE: readonly (readonly [string, string])[] = [
+const EXPECTED_404_BY_MODE: readonly (readonly [string, string])[] = [
   ["admin", "/api/llm/"],
   ["admin", "/api/saved/"],
   ["admin", "/api/sandbox/"],
@@ -51,13 +47,13 @@ const CATEGORY_RULES: readonly (readonly [readonly string[], string])[] = [
 ];
 
 /** `_categorize` : première règle dont un préfixe correspond, `http` sinon. */
-export function categoriser(chemin: string): string {
+function categoriser(chemin: string): string {
   for (const [prefixes, categorie] of CATEGORY_RULES)
     if (prefixes.some((p) => chemin === p || chemin.startsWith(p))) return categorie;
   return "http";
 }
 
-export function ignoreParJournalAcces(chemin: string): boolean {
+function ignoreParJournalAcces(chemin: string): boolean {
   return HTTP_SKIP_EXACT.has(chemin) || HTTP_SKIP_PREFIXES.some((p) => chemin.startsWith(p));
 }
 
@@ -152,7 +148,7 @@ export function logEvent(
   });
 }
 
-export interface OptionsJournalAcces {
+interface OptionsJournalAcces {
   readonly service: string;
   readonly mandataires: readonly Reseau[];
   readonly ecrire?: () => EcrireJournal;

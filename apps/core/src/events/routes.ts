@@ -81,7 +81,7 @@ const CHAMPS_NOTIFICATION: Readonly<Record<string, (v: unknown) => boolean>> = {
 };
 
 /** Notification de `pousserNotification` recopiée champ à champ (destinataire compris), `null` si sa forme diffère. */
-export function notificationDeLAdmin(corps: Message): Message | null {
+function notificationDeLAdmin(corps: Message): Message | null {
   const data = corps["data"];
   if (Object.keys(corps).some((k) => k !== "type" && k !== "data")) return null;
   if (data === null || typeof data !== "object" || Array.isArray(data)) return null;
@@ -94,7 +94,7 @@ export function notificationDeLAdmin(corps: Message): Message | null {
   return { type: "notification", data: { ...champs } };
 }
 
-export interface ContexteMain {
+interface ContexteMain {
   readonly canal: CanalInterne;
   readonly empreinte: EmpreinteDemarrage;
   readonly cibles: CiblesRevocation;
@@ -102,7 +102,7 @@ export interface ContexteMain {
   readonly pingCanalMs?: number;
 }
 
-export interface ContexteRoutes {
+interface ContexteRoutes {
   readonly systemEvents: SystemEvents;
   readonly identite: ResoudreIdentite;
   readonly arret: AbortSignal;

@@ -14,7 +14,7 @@ import { cpuCountCores, cpuCountLogical, cpuFreq, diskUsage, SondeProcessus, vir
 import type { Executeur } from "@elpis/db";
 
 /** Widgets montrés par défaut : ceux qui répondent à une question d'exploitant, avec une valeur juste. */
-export const DEFAULT_WIDGETS: ReadonlySet<string> = new Set([
+const DEFAULT_WIDGETS: ReadonlySet<string> = new Set([
   "usage_tokens",
   "usage_offhours",
   "usage_turns",
@@ -195,7 +195,7 @@ export function creerRegistre(): MetricsRegistry {
 export const registry = creerRegistre();
 
 /** Mesures réelles du système : sondes /proc et /sys, statfs, base et dossiers relatifs au répertoire courant. */
-export function systemeDuProcess(processus: SondeProcessus = new SondeProcessus()): SystemeMetriques {
+function systemeDuProcess(processus: SondeProcessus = new SondeProcessus()): SystemeMetriques {
   return {
     virtualMemory: () => virtualMemory(),
     diskUsage: (chemin) => diskUsage(chemin),

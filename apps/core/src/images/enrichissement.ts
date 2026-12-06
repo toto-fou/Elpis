@@ -72,7 +72,7 @@ export function clean(output: string, original: string): string | null {
   return safeSlice(t, 0, MAX_CHARS);
 }
 
-export type ResultatEnrichissement = { prompt: string | null; raison: string };
+type ResultatEnrichissement = { prompt: string | null; raison: string };
 
 /** `(prompt enrichi | null, raison)` ; `llmCall` remplace l'appel du chat (tests), un Stop remonte. */
 export async function enhancePrompt(

@@ -108,7 +108,7 @@ function champsRepris(s: SecretARanger, genre: GenreSecret) {
 }
 
 /** Secret repris rangé comme `creerSecret` le crée (actif, version 1, AAD de `aadSecret` liée aux colonnes enregistrées), politique donnée complétée par les défauts, `vault.secret.created` journalisé après la validation ; refusé par les règles du coffre : `null`, rien d'écrit ; clé indisponible : erreur explicite. */
-export async function insererSecretRepris(x: Executeur, s: SecretARanger): Promise<number | null> {
+async function insererSecretRepris(x: Executeur, s: SecretARanger): Promise<number | null> {
   if (!estGenre(s.genre)) throw new Error(`genre de secret inconnu : ${s.genre}`);
   const genre = s.genre;
   const politique = fusionnerPolitique(

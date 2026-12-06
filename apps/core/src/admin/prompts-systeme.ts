@@ -26,7 +26,7 @@ const LETTRES_TEMPORAIRES = "abcdefghijklmnopqrstuvwxyz0123456789_";
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** Erreur du système de fichiers (OSError de Python), à distinguer d'une erreur de décodage. */
-export function estErreurOs(e: unknown): boolean {
+function estErreurOs(e: unknown): boolean {
   return typeof (e as { code?: unknown } | null)?.code === "string";
 }
 

@@ -23,7 +23,7 @@ export function profilReseauDesReglages(
 }
 
 /** Seules les opérations d'administration sur un compte suspendu (arrêt de son bac, de ses jobs) passent `tolererSuspension`. */
-export interface OptionsIdentite {
+interface OptionsIdentite {
   readonly tolererSuspension?: boolean;
 }
 

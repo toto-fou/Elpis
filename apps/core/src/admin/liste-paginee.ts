@@ -3,7 +3,7 @@
 import { HttpError } from "@elpis/common";
 import { DECALAGE_MAX } from "@elpis/contracts";
 
-export const RECHERCHE_MAX = 100;
+const RECHERCHE_MAX = 100;
 
 export function decalage(v: number): number {
   return Math.max(0, Math.min(DECALAGE_MAX, v));

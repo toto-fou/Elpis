@@ -220,7 +220,7 @@ export function normalizeDescriptor(name: string, shipped: Dict | null | undefin
 }
 
 /** Union de deux registres, `neuf` gagnant sur les clés communes ; rien de ce que connaît `ancien` ne disparaît. */
-export function mergeRegistries(ancien: CategoryRegistry, neuf: CategoryRegistry): CategoryRegistry {
+function mergeRegistries(ancien: CategoryRegistry, neuf: CategoryRegistry): CategoryRegistry {
   const toolToCategory = { ...ancien.tool_to_category, ...neuf.tool_to_category };
   return {
     descriptors: Object.fromEntries(

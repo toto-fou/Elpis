@@ -37,7 +37,7 @@ import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 import { portCycleVie } from "../ops/redemarrage";
 
-export interface DependancesAdminSecurite {
+interface DependancesAdminSecurite {
   readonly base: Base;
   readonly auth: DependancesAuth & DependancesJetons;
   readonly journal: Journal;

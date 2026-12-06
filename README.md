@@ -47,8 +47,9 @@ started with this README.
   tests and commits in a real environment, isolated from everyone else's.
 - **A durable agent runtime**: cross-process locks, cancellation, resuming a
   detached run, saving without overwriting.
-- **Shared local inference**: a llama.cpp scheduler (model exclusivity, slots,
-  circuit breaker) for several users on the same GPUs.
+- **Shared local inference**: llama.cpp, vLLM or SGLang serve several users on
+  the same GPUs, each engine managing its own concurrency; a per-account cap
+  keeps one account from taking every request.
 - **Editor, Git and terminal in the same sandbox** as the agent: what it does
   can be reviewed, tested and fixed in one place.
 - **An admin console**: accounts, connectors, sandboxes, database, backups,

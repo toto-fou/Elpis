@@ -1,31 +1,22 @@
-# LLM scheduling and providers
+# LLM concurrency and providers
 
-> Scheduling, resilience, inference targets and the sampling parameter cascade.
+> Concurrency, resilience, inference targets and the sampling parameter cascade.
 > Overview and cross-cutting parts: [architecture.md](architecture.md).
 
-## LLM scheduling and resilience
+## LLM concurrency and resilience
 
-Every generation call goes through the process scheduler
-(`apps/core/src/llm/scheduler/`, `LLMQueue` and `withLLM`), one queue per
-inference server:
+Elpis queues no generation call: every engine (llama.cpp, vLLM, SGLang, an
+OpenAI-compatible or cloud provider) receives the requests as they come and
+orders them itself (llama.cpp: its request queue, `--parallel` slots and, in
+router mode, loading models on demand). Two things stay on the Elpis side:
 
-| Level | Role |
+| Piece | Role |
 |---|---|
-| Model (level 1) | Prevents a server-side model switch during a generation: the model held accepts any request, a switch waits for the turns to finish. `high` priority (chats) before `low` (compaction, routines), with an 8 s grace period and a rank given back to a `low` request that has waited more than 30 s |
-| Slots (level 2) | Limits concurrency per model (`/props.total_slots`, fallback `LLAMA_MAX_CONCURRENCY`, or connector settings) |
-| Circuit breaker (`disjoncteur.ts`) | ≥ `LLM_BREAKER_FAILS` consecutive **transport** failures → circuit open `LLM_BREAKER_COOLDOWN_S` → immediate failure without occupying a slot |
+| Account share (`apps/core/src/llm/part-compte.ts`) | `llm.max_requests_per_user` caps the simultaneous engine requests of one account (0, the default: no cap); interactive calls go before background subagents and routines |
+| Model state (`apps/core/src/llm/scheduler/process.ts`) | before a turn, the router inventory of an engine that loads its models on demand tells the chat that the chosen model is being loaded (`queue_status`, then the load progress) |
 
-Details: [apps/core/src/llm/scheduler/README.md](../apps/core/src/llm/scheduler/README.md).
-
-**Scheduling modes** (`llm.scheduling_mode`):
-
-- `classic` — slot held during the **entire** tool loop. During a
-  30 s `execute_shell`, the slot is reserved on the backend even if it is
-  physically free.
-- `optimized` — slot taken then released around each LLM call, the model
-  staying held during tools; on return, the server restores the KV cache
-  (`--cache-ram`). Requires `/slots`.
-- `auto` — probes `/props` and `/slots` at startup and resolves to one of the two.
+Image generation keeps its own slots per image engine
+([apps/core/src/llm/scheduler/README.md](../apps/core/src/llm/scheduler/README.md)).
 
 **Error taxonomy** (`llmErrorKind`, `apps/core/src/llm/reprises.ts`): each failure is classified as
 `context_overflow`, `invalid_request`, `rate_limited`, `loading`, `unreachable`,
@@ -62,7 +53,7 @@ flowchart LR
   `EngineRef.profil` / `LlmTarget.profil` — addresses (`/props`, `/slots`,
   `/tokenize`, `/v1/tokenize`, `/version`, `/server_info`, `/metrics`…),
   capabilities (window read from `/props` or `max_model_len`, exact tokenization,
-  Elpis queue or the engine's continuous batching, on-demand loading, slots),
+  on-demand loading, slots),
   metrics and dialect (extended vLLM and SGLang fields, thinking fields read). The LLM code reads these capabilities instead of testing `llamacpp`; no type
   is guessed. `isLlamacpp` / `isLocalLlamacpp` remain as shortcuts.
   A probe (`llm/sonde-moteur.ts`) checks the profile's addresses at startup and on "Test", and

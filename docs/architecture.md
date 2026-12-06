@@ -254,7 +254,7 @@ The per-domain parts of the internal architecture live in their own pages:
 
 - [Database](database.md)
 - [Context harness, agent loop and chat turn](agent-loop.md)
-- [LLM scheduling, inference targets, sampling cascade](llm.md)
+- [LLM concurrency, inference targets, sampling cascade](llm.md)
 - [Metrics engine](metrics.md)
 - [Frontend](frontend.md)
 - [Subagents and agent bank](subagents.md)
@@ -374,14 +374,12 @@ longer than 30 s is logged with the holder.
 sequenceDiagram
     participant C as Client (Vue)
     participant A as main (TS core)
-    participant G as scheduler (withLLM)
     participant L as Inference engine
     participant D as Database
     C->>A: POST /api/chat-saved-stream3
     A->>A: admission (presence lock) → 409 if a generation is in flight
     A->>A: context assembly + resolveSampling()
-    A->>G: acquire (model held + slot + circuit breaker)
-    G->>L: POST /v1/chat/completions (stream, include_usage)
+    A->>L: POST /v1/chat/completions (stream, include_usage)
     loop tokens
         L-->>A: SSE chunk
         A-->>C: NDJSON {type: content_token}
@@ -389,7 +387,6 @@ sequenceDiagram
     L-->>A: usage (prompt/completion tokens)
     A-->>C: NDJSON {kv_cache} then {final}
     A->>D: upsert chat (optimistic concurrency) + metrics
-    G-->>A: release
 ```
 
 - The backend reapplies **its own** context budget: the client is not

@@ -43,13 +43,13 @@ What each profile does:
 | KV cache of the gauge | `llamacpp:kv_cache_tokens` ÷ `n_ctx_total` | `vllm:kv_cache_usage_perc` × blocks from `vllm:cache_config_info` | `sglang:kv_used_tokens` ÷ `sglang:max_total_num_tokens` (`--dp` replicas added up, TP ranks counted once; otherwise `sglang:token_usage` and `max_total_num_tokens` from `/server_info`) | — |
 | Engine prefill (load) | — | time to first token (`vllm:time_to_first_token_seconds`) | time to first token (`sglang:time_to_first_token_seconds`), prefill throughput (`sglang:realtime_tokens_total{mode="prefill_compute"}`) | — |
 | Tokens reused from cache | `usage.prompt_tokens_details` or `timings.cache_n` | `usage.prompt_tokens_details.cached_tokens` (`--enable-prompt-tokens-details`) | same (`--enable-cache-report`) | if provided |
-| Concurrency | Elpis queue (slots) | engine's continuous batching | engine's continuous batching | parallel requests |
+| Concurrency | engine's slots (`--parallel`) | engine's continuous batching | engine's continuous batching | parallel requests |
 | Speeds of a call (bubble) | stream `timings` | measured by Elpis: generation = after the first token; reading (prefill = time to first token, engine queue included) only with the cached tokens reported (`--enable-prompt-tokens-details`) | same (`--enable-cache-report`) | — |
 | Load / unload | router mode | no (model chosen at launch) | no | no |
 
-With vLLM and SGLang, requests go out in parallel: the engine groups them
-itself (`--max-num-seqs`, `--max-running-requests`) and
-`llama.max_concurrency` applies only to llama.cpp. The chat's model selector
+Requests go out in parallel to every engine, which orders them itself
+(llama.cpp `--parallel`, vLLM `--max-num-seqs`, SGLang
+`--max-running-requests`). With vLLM and SGLang, the chat's model selector
 shows neither "Load" nor "Unload"; the KV cache gauge and the
 load line (running and waiting requests, throughput, prefill throughput,
 time to first token, prefix cache) come from the engine's metrics. The

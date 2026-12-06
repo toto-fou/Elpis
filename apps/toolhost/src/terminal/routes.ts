@@ -29,7 +29,7 @@ import type { SessionsTerminal } from "./sessions";
 import { abandonner, boucleWs, fermer, tamponner } from "./ws";
 import { redactedCause } from "../redacted-cause";
 
-export interface ContexteTerminal {
+interface ContexteTerminal {
   readonly terminaux: Terminaux;
   readonly sessions: SessionsTerminal;
   readonly base: () => Promise<Base>;

@@ -9,7 +9,7 @@ import type { Famille } from "./app";
 import type { Journal } from "./journal";
 import { serviceLu } from "./mcp/browser/bac";
 
-export const CHEMIN_CAPTURE = "/api/playwright/screenshot/:filename";
+const CHEMIN_CAPTURE = "/api/playwright/screenshot/:filename";
 // Étapes en JPEG (PNG avant 2026-11, toujours relues dans l'historique), vision en JPEG, le reste en PNG.
 const MOTIFS = [
   /^step_([A-Za-z0-9-]{8,64})_[0-9]+\.(?:jpg|png)$/u,
@@ -22,7 +22,7 @@ const ESSAIS = 4;
 // Codes d'une connexion impossible (`httpx.ConnectError` : « All connection attempts failed »).
 const CONNEXION = /^(E(?!RR_)[A-Z_]+|UND_ERR_CONNECT_TIMEOUT|UND_ERR_SOCKET)$/u;
 
-export interface ContexteCaptures {
+interface ContexteCaptures {
   readonly journal: Journal;
   /** Attente entre deux essais (tests). */
   readonly attendre?: (ms: number) => Promise<void>;

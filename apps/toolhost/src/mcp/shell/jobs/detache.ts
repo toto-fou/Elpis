@@ -30,7 +30,7 @@ export const reglagesDetache = { sondeMs: 200, relanceMs: 1_000, pannesMax: 5 };
 const TERMINAUX: ReadonlySet<string> = new Set(["exited", "killed", "lost", "failed"]);
 const NOTE_REPRISE = "The command you started with execute_shell finished: read its result and carry on.";
 
-export interface DemandeDetache {
+interface DemandeDetache {
   readonly command: string;
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
@@ -40,8 +40,7 @@ export interface DemandeDetache {
 }
 
 /** Issue : `repli` (raison du retour au comportement `kill`) ou résultat d'`execute_shell` (`termine` : la commande a fini avant l'échéance). */
-export type IssueDetache =
-  { readonly repli: string } | { readonly resultat: Dict; readonly termine: boolean };
+type IssueDetache = { readonly repli: string } | { readonly resultat: Dict; readonly termine: boolean };
 
 function raison(refus: Dict): string {
   const code = typeof refus["error"] === "string" ? refus["error"] : "refused";

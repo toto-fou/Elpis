@@ -22,7 +22,7 @@ const TYPES_ACTIFS = new Set([
   "application/xml",
   "text/xsl",
 ]);
-export const PREVIEW_CSP = "sandbox allow-scripts allow-forms allow-popups allow-modals";
+const PREVIEW_CSP = "sandbox allow-scripts allow-forms allow-popups allow-modals";
 
 type OptionsVersion = {
   expectSize: string;

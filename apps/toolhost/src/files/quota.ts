@@ -155,7 +155,7 @@ export async function refusRemplissage(
     : null;
 }
 
-export interface Capacite {
+interface Capacite {
   unlimited: boolean;
   quota_bytes: number;
   used_bytes: number;

@@ -22,7 +22,7 @@ type DonneesEcrites = Parameters<AgentClient["write"]>[1];
 export type FoundEntry = Exclude<StatEntry, { kind: "error" }>;
 
 /** Espace d'un compte : bac du process (`get_user_sandbox`, profil de `profilDuBac`) et son agent ; remplaçable par les tests. */
-export type FabriqueEspace = (username: string) => Promise<Espace>;
+type FabriqueEspace = (username: string) => Promise<Espace>;
 
 let rappelProfil: PortProfilRappel | null = null;
 

@@ -31,7 +31,7 @@ const RF_IGNORE_DIRS = new Set([
 const RF_IGNORE_FILES = new Set(["conftest.py", "setup.py", "setup.cfg", "pytest.ini"]);
 const MAX_LIB_FILE_BYTES = 500_000;
 
-export interface ArgsRf {
+interface ArgsRf {
   repo: string;
   action: string;
   subfolder: string;
@@ -136,7 +136,7 @@ function etendreTabs(s: string): string {
 }
 
 /** `inspect.cleandoc` de Python 3.13 (espaces seulement). */
-export function cleandoc(doc: string): string {
+function cleandoc(doc: string): string {
   const lignes = etendreTabs(doc).split("\n");
   let marge = Infinity;
   for (const l of lignes.slice(1)) {

@@ -74,7 +74,7 @@ const UPLOAD_ID_RE = /^[A-Za-z0-9_-]{1,40}$/u;
 const PRECHECK_MAX_ENTRIES = 20000;
 
 /** Mesure d'une écriture (`log_metric`) : posée par la composition (base de l'hôte) ; absente, rien n'est noté. */
-export type PortMetrique = (nom: string, valeur: number, etiquettes: Dict) => Promise<void>;
+type PortMetrique = (nom: string, valeur: number, etiquettes: Dict) => Promise<void>;
 let metrique: PortMetrique | null = null;
 
 export function installerMetrique(f: PortMetrique | null): void {

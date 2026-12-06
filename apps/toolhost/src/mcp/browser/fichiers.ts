@@ -10,17 +10,17 @@ import { Espace } from "../espace";
 import { relDe } from "../fs/acces";
 
 /** Taille totale admise des fichiers d'un upload (octets), envoyés en base64 au service. */
-export const UPLOAD_MAX_OCTETS = 20 * 1024 * 1024;
-export const UPLOAD_MAX_FICHIERS = 10;
+const UPLOAD_MAX_OCTETS = 20 * 1024 * 1024;
+const UPLOAD_MAX_FICHIERS = 10;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/u;
 
-export interface FichierEnvoye {
+interface FichierEnvoye {
   readonly name: string;
   readonly mime_type: string;
   readonly content_base64: string;
 }
 
-export type Resultat = { readonly fichiers: FichierEnvoye[] } | { readonly refus: Dict };
+type Resultat = { readonly fichiers: FichierEnvoye[] } | { readonly refus: Dict };
 
 const CORRECTIF =
   "pw_act(session_id, action='upload', target='css=input[type=file]', files=['report.pdf']) — paths inside your sandbox /work, or {name, content_base64}.";

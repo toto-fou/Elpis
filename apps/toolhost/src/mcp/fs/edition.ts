@@ -14,7 +14,7 @@ import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 
 /** Refusal of the edit engine (message read by `_edit_err`). */
-export class ErreurEdition extends ToolRefusal {
+class ErreurEdition extends ToolRefusal {
   override name = "ErreurEdition";
 
   readonly extra: Dict;
@@ -83,7 +83,7 @@ export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** Code machine stable : code déjà propre gardé, sinon table, sinon préfixe `mot:` / `mot '…'`, sinon `fs_error`. */
-export function codeStable(texte: string): string {
+function codeStable(texte: string): string {
   if (/^[a-z][a-z0-9_]*$/u.test(texte)) return texte;
   for (const [re, code] of CODES_MESSAGE) if (re.test(texte)) return code;
   const pre = /^([a-z][a-z0-9_]*)(?::| ')/u.exec(texte);
@@ -144,7 +144,7 @@ export const PHRASES: Readonly<Record<string, (kw: Dict) => string>> = {
 };
 
 /** Phrase anglaise d'un code nu : celle de `PHRASES`, sinon le code mis en phrase (jamais le code seul). */
-export function phraseErreur(code: string, kw: Dict = {}): string {
+function phraseErreur(code: string, kw: Dict = {}): string {
   if (Object.hasOwn(PHRASES, code)) return (PHRASES[code] as (k: Dict) => string)(kw);
   const mots = code.replaceAll("_", " ");
   return `${mots.charAt(0).toUpperCase()}${mots.slice(1)}${chemin(kw)}.`;
@@ -162,7 +162,7 @@ const CORRECTIFS: Readonly<Record<string, string>> = {
 };
 
 /** Correctif par défaut d'un code, `null` s'il n'en a pas. */
-export function correctifDe(code: string): string | null {
+function correctifDe(code: string): string | null {
   return Object.hasOwn(CORRECTIFS, code) ? (CORRECTIFS[code] as string) : null;
 }
 
@@ -353,7 +353,7 @@ export function blocsSouples(texte: string, cible: string): [number, number, str
 }
 
 /** `_shift_indent` : le décalage détecté appliqué aux lignes non vides de `new_str`. */
-export function decalerIndent(s: string, op: string, prefixe: string): string {
+function decalerIndent(s: string, op: string, prefixe: string): string {
   if (!op || !prefixe) return s;
   return s
     .split("\n")
@@ -394,7 +394,7 @@ export function candidatProche(texte: string, ancien: string): string {
 }
 
 /** `_resolve_anchor` : (ligne, position) d'insertion ; `occurrence` -1 = la dernière. */
-export async function resoudreAncre(
+async function resoudreAncre(
   texte: string,
   o: { str?: string; re?: string; pos?: string; occurrence?: number },
   fil: SessionCalcul,

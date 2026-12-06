@@ -20,18 +20,18 @@ import { bestEffortQuiet } from "../../../best-effort";
 import type { ShellJobArguments } from "../shell-arguments-schema";
 import { redactedCause } from "../../../redacted-cause";
 
-export const MAX_DECLENCHEURS = 6;
+const MAX_DECLENCHEURS = 6;
 /** Une entrée de `wake_on` (borne du core : 300 caractères). */
-export const MAX_ENTREE = 300;
-export const MAX_NOTE = 600;
-export const MAX_LABEL = 60;
+const MAX_ENTREE = 300;
+const MAX_NOTE = 600;
+const MAX_LABEL = 60;
 export const MAX_COMMANDE = 100_000;
 /** Variables passées à l'agent, base de l'outil comprise (borne de l'agent). */
-export const MAX_ENV = 128;
+const MAX_ENV = 128;
 /** Lignes ou correspondances rendues par `logs` (B-04). */
-export const LOGS_OCTETS = 4096;
-export const TAIL_MAX = 200;
-export const LIGNE_VUE = 200;
+const LOGS_OCTETS = 4096;
+const TAIL_MAX = 200;
+const LIGNE_VUE = 200;
 const LECTURE_QUEUE = 64 * 1024;
 const LISTE_MAX = 50;
 const QUANTIFICATEURS_LIBRES = 2;
@@ -319,7 +319,7 @@ async function poserEtat(
 }
 
 /** Lancement que l'agent n'a ni confirmé ni refusé : la commande tourne peut-être, ne pas la relancer. */
-export const LANCEMENT_INCERTAIN = (jobId: string): Dict =>
+const LANCEMENT_INCERTAIN = (jobId: string): Dict =>
   err("launch_unconfirmed", "the sandbox did not confirm the launch: the command may be running", {
     job_id: jobId,
     fix: `Do not start it again: check shell_job(action="status", job_id="${jobId}") first.`,
@@ -475,7 +475,7 @@ export async function lancer(
 }
 
 /** Profondeur du tour qui lance le job (`depth` de l'enregistrement), écrite par l'agent dans `.bg/jobs-events.ndjson` (JB-11) ; hors bornes : rien. */
-export function profondeurDuTour(reg: Dict): number | undefined {
+function profondeurDuTour(reg: Dict): number | undefined {
   const d = reg["depth"];
   return typeof d === "number" && Number.isInteger(d) && d >= 0 && d <= 1000 ? d : undefined;
 }

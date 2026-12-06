@@ -14,7 +14,7 @@ import { redactedCause } from "../redacted-cause";
 /** Attente bornée d'une mesure : au-delà, ni alerte ni refus cette fois (la mesure finit et remplit le cache). */
 export const ATTENTE_DISQUE_MS = 1000;
 
-export const FIX_DISQUE =
+const FIX_DISQUE =
   "Free space first: delete old logs in /work/.tool-output/, large build artifacts or downloads " +
   '(manage_files(action="delete") or rm), then retry.';
 

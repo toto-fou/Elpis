@@ -43,7 +43,7 @@ export type RequeteFil =
   | { id: number; op: "regex"; motif: ModelPattern; action: ActionRegex };
 
 /** Erreur transmise ; `statut` et `detail` pour une `HttpError`. */
-export interface ErreurFil {
+interface ErreurFil {
   nom: string;
   message: string;
   statut?: number;
@@ -67,7 +67,7 @@ function remplaceur(spec: SpecRemplacement): Remplaceur {
 }
 
 /** `_remplacements_lot` : dans l'ordre, arrêt à `place` fichiers modifiables ou à l'échéance (`Date.now()`). */
-export function traiterLot(r: Extract<RequeteFil, { op: "lot" }>): [string, ResultatFil][] {
+function traiterLot(r: Extract<RequeteFil, { op: "lot" }>): [string, ResultatFil][] {
   const rem = remplaceur(r.spec);
   const sortie: [string, ResultatFil][] = [];
   let place = r.place;
@@ -84,7 +84,7 @@ export function traiterLot(r: Extract<RequeteFil, { op: "lot" }>): [string, Resu
 }
 
 /** `_remplacement` d'un fichier relu pour l'application : nouveau texte et nombre. */
-export function traiterUn(r: Extract<RequeteFil, { op: "un" }>): ResultatFil {
+function traiterUn(r: Extract<RequeteFil, { op: "un" }>): ResultatFil {
   const res = remplacement(r.entree, r.brut, remplaceur(r.spec));
   return res !== null && typeof res === "object"
     ? { n: res.n, echantillons: res.echantillons, nouveau: res.nouveau }

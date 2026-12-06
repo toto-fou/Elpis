@@ -84,7 +84,6 @@ export const listDoneSchema = z.object({
   undecodable: count,
   count,
 });
-export type ListDone = z.infer<typeof listDoneSchema>;
 
 // ── grep ───────────────────────────────────────────────────────────────
 

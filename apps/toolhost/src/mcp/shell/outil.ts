@@ -40,14 +40,14 @@ import { brancherRappelProfil, Espace } from "../espace";
 import { WorkChanges } from "../changements";
 import { redactedCause } from "../../redacted-cause";
 
-export const DEFAULT_TIMEOUT_S = 120;
-export const MAX_TIMEOUT_S = 600;
-export const DEFAULT_MAX_OUTPUT = 20_000;
+const DEFAULT_TIMEOUT_S = 120;
+const MAX_TIMEOUT_S = 600;
+const DEFAULT_MAX_OUTPUT = 20_000;
 /** Commande en argument positionnel (`$1`), jamais réinterpolée ; `;` et `setsid` : `$!` est le PID de la commande. */
 export const WRAPPER_FOND =
   'mkdir -p "$(dirname "$2")"; nohup setsid bash -c "$1" >"$2" 2>&1 </dev/null & echo "$!"';
 /** Options de bash de `strict=true` (écart voulu au Python, sans ce paramètre). */
-export const BASH_STRICT: readonly string[] = ["-euo", "pipefail"];
+const BASH_STRICT: readonly string[] = ["-euo", "pipefail"];
 const CLE_ENV = /^[A-Z_][A-Z0-9_]*$/u;
 const PYTHON_NU = /(?:^|[^\p{L}\p{N}_.])python(?:$|[^\p{L}\p{N}_3])/u;
 const REDEMARRER =

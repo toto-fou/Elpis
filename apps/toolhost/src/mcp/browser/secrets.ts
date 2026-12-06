@@ -28,7 +28,7 @@ export interface PortSecrets {
 export const SANS_IDENTIFIANT = (nom: string): string =>
   `Secret '${nom}' has no user name: HTTP authentication needs one.`;
 
-export const FIX_SECRET =
+const FIX_SECRET =
   "Ask the user to attach the secret to this conversation with /secret attach <name>; never ask for a password in the chat.";
 
 /** Correctif d'un refus du coffre (message du core gardé), par code ; à défaut, `FIX_SECRET`. */
@@ -98,7 +98,7 @@ export const HORS_APPLICATION = refusSecret(
 );
 
 /** Enveloppe de l'appel en cours : compte et conversation de l'identité vérifiée ; `null` hors de l'application (client externe, stdio) ou sans conversation. */
-export function appelSigne(): AppelSigne | null {
+function appelSigne(): AppelSigne | null {
   if (getAccessToken()?.claims["trusted_meta"] !== true) return null;
   const id = current();
   if (id === null || id.user_id <= 0 || !id.username || !id.chat_id) return null;

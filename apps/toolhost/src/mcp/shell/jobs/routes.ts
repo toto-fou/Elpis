@@ -28,7 +28,7 @@ const killBodySchema = z.object({
   purge: z.boolean().default(false),
 });
 
-export interface DependancesRoutesJobs {
+interface DependancesRoutesJobs {
   readonly veilleur: () => VeilleurJobs | null;
   /** Agent du bac du compte ; défaut : l'instance du registre (profil inchangé), appelée en mode passif. */
   readonly agent?: (compte: CompteSigne) => Promise<AgentJobs>;
@@ -125,7 +125,7 @@ async function veiller(
   return reponseJson(reponse, { ok: true, watching: v !== null && v.veiller(compte, ids, c.since_seq) });
 }
 
-export function routesJobs(dep: DependancesRoutesJobs): DefinitionRoute[] {
+function routesJobs(dep: DependancesRoutesJobs): DefinitionRoute[] {
   return [
     {
       methode: "POST",

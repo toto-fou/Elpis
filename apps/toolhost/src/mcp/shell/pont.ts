@@ -92,7 +92,7 @@ export interface AgentOutils {
 }
 
 /** Agent du bac vu par les outils ; `agent_unavailable` si la fabrique posée n'en est pas un. */
-export function agentOutils(bac: BacShell): AgentOutils {
+function agentOutils(bac: BacShell): AgentOutils {
   const a = bac.agent as unknown as Partial<AgentOutils>;
   if (typeof a.stat !== "function" || typeof a.write !== "function" || typeof a.changesBegin !== "function")
     throw erreurAgent("agent_unavailable", "sandbox agent client without the tool calls");
@@ -100,13 +100,9 @@ export function agentOutils(bac: BacShell): AgentOutils {
 }
 
 /** Bac d'un appel : `bacDeLOutil` de @elpis/sandbox (profil effectif commun aux familles de l'hôte) ; doublé par les tests. */
-export type FabriqueBacShell = (
-  uid: number,
-  username: string,
-  rappel: PortProfilRappel | null,
-) => Promise<BacShell>;
+type FabriqueBacShell = (uid: number, username: string, rappel: PortProfilRappel | null) => Promise<BacShell>;
 
-export interface DependancesPont {
+interface DependancesPont {
   readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
   readonly bac?: FabriqueBacShell;
@@ -434,7 +430,7 @@ function apercuSauve(formatted: Dict, r: ResultatExec, stdoutSeul: boolean): boo
 }
 
 /** Octets d'une sortie binaire montrés en hexadécimal (comme `read_file`). */
-export const APERCU_BINAIRE = 512;
+const APERCU_BINAIRE = 512;
 const ECHANTILLON_BINAIRE = 8192;
 /** Contrôles admis dans un texte : bip, retour arrière, tabulations, fins de ligne, saut de page, ESC (couleurs ANSI). */
 const CONTROLES_TEXTE = new Set([7, 8, 9, 10, 11, 12, 13, 27]);

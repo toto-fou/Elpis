@@ -32,14 +32,14 @@ import type { ReleveCommande } from "../shell/outil";
 import { archiverDossier, ErreurArchive, tailleDossier } from "./archive";
 import { redactedCause } from "../../redacted-cause";
 
-export const SKILL_RUN_MAX_BYTES = 8 * 1024 * 1024;
-export const SKILL_RUN_MAX_OUTPUT = 64 * 1024;
-export const SKILL_RUN_DEFAULT_TIMEOUT = 60;
-export const SKILL_RUN_MAX_TIMEOUT = 300;
-export const SKILL_RUN_MAX_ENV = 16;
-export const SKILL_ENV_VAL_CAP = 4096;
+const SKILL_RUN_MAX_BYTES = 8 * 1024 * 1024;
+const SKILL_RUN_MAX_OUTPUT = 64 * 1024;
+const SKILL_RUN_DEFAULT_TIMEOUT = 60;
+const SKILL_RUN_MAX_TIMEOUT = 300;
+const SKILL_RUN_MAX_ENV = 16;
+const SKILL_ENV_VAL_CAP = 4096;
 /** Interprètes présents dans l'image du bac (pas de ruby). */
-export const SKILL_INTERP: Readonly<Record<string, string>> = {
+const SKILL_INTERP: Readonly<Record<string, string>> = {
   ".py": "python3",
   ".sh": "bash",
   ".bash": "bash",
@@ -266,7 +266,7 @@ export async function skillRunScript(
 }
 
 /** Points d'appui réels : magasin ou miroir du compte, `/work` du bac, identité de l'enveloppe, relevé par l'agent, pont d'exécution du shell. */
-export function appuisParDefaut(pont: PontExec): AppuisSkillRun {
+function appuisParDefaut(pont: PontExec): AppuisSkillRun {
   return {
     dossierPerso: dossierPersoDuCompte,
     racine: racineTravail,
@@ -285,7 +285,7 @@ export function appuisParDefaut(pont: PontExec): AppuisSkillRun {
 }
 
 /** The `skill_run` tool on its supports; `args` and `env` are read in the form received (`1.0`, long integer). */
-export function outilsSkillRun(a: AppuisSkillRun): ToolDefinition[] {
+function outilsSkillRun(a: AppuisSkillRun): ToolDefinition[] {
   return [
     typedToolFromGolden(goldenSkillRun as Golden, "skill_run_script", {
       arguments: skillRunScriptArgumentsSchema,

@@ -31,7 +31,7 @@ other chat routes:
 - **Cancellation**: through the turn's AbortSignal (Stop: flag, controller abandoned, engine session stopped),
   never through system events (verified by the maintainers' tests). The partial is saved. The signal
   reaches the tool host (`notifications/cancelled`): the foreground shell command is killed there in the
-  container (see "Subagents" in `docs/architecture.md`); a disconnected client whose run detaches
+  container (see "Subagents" in `docs/subagents.md`); a disconnected client whose run detaches
   abandons nothing.
 - **Disconnected client**: the run detaches if it is resumable (`resumable`), if a tool has already run or if
   `llm.detach_run_on_disconnect` is active; otherwise it stops, saving the partial. A Stop always stops it.

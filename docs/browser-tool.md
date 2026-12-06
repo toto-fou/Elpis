@@ -128,7 +128,7 @@ ignored (one info line from the tool host at start).
   images and vision models) and the AX session URL of the core use it; the socket is opened
   without following links (`O_PATH|O_NOFOLLOW`, checked to be a socket). At startup, main sends
   `/cleanup_children` to the service of every sandbox that has a service token (orphaned
-  sub-agent sessions, see "Web session" in architecture.md, Subagents).
+  sub-agent sessions, see "Web session" in [subagents.md](subagents.md)).
 - **Network.** Inside the sandbox, the service's filtering proxy (`proxy_guard.js`) reaches the
   sandbox loopback directly (`localhost`, `127.0.0.0/8`, `::1`: sites served in `/work`), and
   sends everything else to the **secret relay** of the host over `/run/elpis/browser-relay.sock`

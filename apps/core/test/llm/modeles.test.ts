@@ -150,10 +150,20 @@ describe("fenêtre par slot et slots", () => {
     expect(s.sur("/slots")).toHaveLength(2);
   });
 
+  it("cold start: the built-in engine's unknown total is read from /props until known, then served from the cache; a silent server leaves it unknown", async () => {
+    const { plafondParSlots, resolveSlotId, resolveSlotIdAsync } = m.constantes;
+    expect(await resolveSlotIdAsync("chat-1")).toBe(resolveSlotId("chat-1", 0, null));
+    expect(await plafondParSlots(5)).toBe(5);
+    s.json("GET /props", { total_slots: 4 });
+    expect(await plafondParSlots(5)).toBe(3);
+    expect(await resolveSlotIdAsync("chat-1")).toBe(resolveSlotId("chat-1", 4, new Set()));
+    s.json("GET /props", { total_slots: 2 });
+    expect(await plafondParSlots(5)).toBe(3);
+    expect(m.modeles.getCachedTotalSlots()).toBe(4);
+  });
+
   it("resolveSlotIdAsync : total connu sans I/O pour l'intégré, sondé pour un connecteur, occupation de /slots", async () => {
     const { resolveSlotId, resolveSlotIdAsync } = m.constantes;
-    expect(await resolveSlotIdAsync("chat-1")).toBe(resolveSlotId("chat-1", 0, null));
-    expect(s.requetes).toHaveLength(0);
     m.modeles.setCachedTotalSlots(4);
     s.json("GET /slots", [
       { id: 0, is_processing: true },

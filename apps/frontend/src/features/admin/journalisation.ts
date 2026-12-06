@@ -5,14 +5,11 @@ import type { EtatJournal, ReglagesJournal } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { copierTexte } from "../../utils/dom";
-import { corpsJson, detailErreur, lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
 import { declarerBrouillon } from "./brouillons";
 import { confirmerParMot } from "./confirmation";
+import { signalerLecture, texteEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { suivreChargement } from "./suivi-chargement";
-import { journal } from "../../platform/journal";
-
-const ENTETES_JSON = { "Content-Type": "application/json" };
 const NOM_CHARGEUR = "loadAuditStatus";
 const DUREE_MIN = 180;
 const DUREE_MAX = 1095;
@@ -40,9 +37,9 @@ export function etatCertificat(joursRestants: number | null): "unknown" | "down"
 }
 
 export function creerJournalisation(b: BaseAdmin) {
-  const { vue, ctx, e, lien } = b;
+  const { vue, ctx, e, lien, http } = b;
   const { computed, ref } = vue;
-  const { fetchAuth, showToast } = ctx;
+  const { showToast } = ctx;
 
   const auditEtat: Ref<EtatJournal | null> = ref(null);
   const auditReglages: Ref<ReglagesJournal | null> = ref(null);
@@ -114,9 +111,10 @@ export function creerJournalisation(b: BaseAdmin) {
     await suivreChargement(
       NOM_CHARGEUR,
       async () => {
-        const etat = await fetchAuth("/api/admin/audit/status").then((r) => lireSchema(r, schemaEtatJournal));
+        const r = await http.requete("/api/admin/audit/status", {}, { schema: schemaEtatJournal });
         if (moi !== sequence) return true;
-        if (!etat) return false;
+        if (r.type !== "ok") return false;
+        const etat = r.valeur;
         const reglages = reglagesDeEtat(etat.retention);
         auditEtat.value = etat;
         auditReglages.value = reglages;
@@ -132,40 +130,23 @@ export function creerJournalisation(b: BaseAdmin) {
 
   /** Relit l'état seul (après un gel ou une levée) sans toucher au formulaire ; la conservation de la réponse du PUT prime sur un état relu plus ancien. */
   async function rafraichirEtat(apresPut?: ReglagesJournal): Promise<void> {
-    try {
-      const etat = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/audit/status"),
-        schemaEtatJournal,
-        () => showToast("État du journal indisponible : demandez à votre administrateur.", "error"),
-      );
-      if (etat) {
-        auditEtat.value = etat;
-        if (apresPut) appliquerRetention(apresPut);
-      }
-    } catch (err) {
-      journal.avertir("[admin-journalisation] status refresh failed", err);
-      showToast("État du journal indisponible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/admin/audit/status", {}, { schema: schemaEtatJournal });
+    if (r.type === "ok") {
+      auditEtat.value = r.valeur;
+      if (apresPut) appliquerRetention(apresPut);
+    } else signalerLecture(ctx, r, "État du journal indisponible : demandez à votre administrateur.");
   }
 
   async function ecrireReglages(
     corps: Record<string, unknown>,
   ): Promise<{ r?: ReglagesJournal; erreur?: string }> {
-    try {
-      const res = await fetchAuth("/api/admin/audit/settings", {
-        method: "PUT",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(corps),
-      });
-      if (!res) return { erreur: "Erreur réseau." };
-      if (!res.ok)
-        return { erreur: detailErreur(await corpsJson(res), "Enregistrement refusé par le serveur.") };
-      const r = await lireSchema(res, schemaReglagesJournal);
-      return r ? { r } : { erreur: "Réponse du serveur inattendue." };
-    } catch (err) {
-      journal.avertir("[admin-journalisation] settings save failed", err);
-      return { erreur: "Erreur réseau." };
-    }
+    const r = await http.requete(
+      "/api/admin/audit/settings",
+      { method: "PUT" },
+      { json: corps, schema: schemaReglagesJournal },
+    );
+    if (r.type === "ok") return { r: r.valeur };
+    return { erreur: texteEchec(r, "Enregistrement refusé : demandez à votre administrateur.") ?? "" };
   }
 
   /** Enregistre la durée et la centralisation attendue (barre) ; l'erreur du serveur reste affichée en ligne. */
@@ -282,19 +263,16 @@ export function creerJournalisation(b: BaseAdmin) {
     auditTestEnCours.value = true;
     auditTestErreur.value = "";
     try {
-      const res = await fetchAuth("/api/admin/audit/test", { method: "POST" });
-      if (!res) {
-        auditTestErreur.value = "Erreur réseau.";
-        return;
-      }
-      if (res.ok) {
-        const d = await lireSchema(res, schemaTestJournal);
-        if (d) auditTest.value = { nonce: d.nonce, ts: d.ts };
-        else auditTestErreur.value = "Réponse du serveur inattendue.";
-      } else {
-        auditTestErreur.value = detailErreur(await corpsJson(res), "Événement de test refusé.");
-      }
-      if (res.ok || res.status === 429) {
+      const r = await http.requete(
+        "/api/admin/audit/test",
+        { method: "POST" },
+        { schema: schemaTestJournal },
+      );
+      if (r.type === "ok") auditTest.value = { nonce: r.valeur.nonce, ts: r.valeur.ts };
+      else
+        auditTestErreur.value =
+          texteEchec(r, "Événement de test refusé : demandez à votre administrateur.") ?? "";
+      if (r.type === "ok" || (r.type === "requete" && r.statut === 429)) {
         auditTestAttente.value = true;
         if (minuteur) clearTimeout(minuteur);
         minuteur = setTimeout(() => {
@@ -302,8 +280,6 @@ export function creerJournalisation(b: BaseAdmin) {
           auditTestErreur.value = "";
         }, TEST_PAUSE_MS);
       }
-    } catch {
-      auditTestErreur.value = "Erreur réseau.";
     } finally {
       auditTestEnCours.value = false;
     }

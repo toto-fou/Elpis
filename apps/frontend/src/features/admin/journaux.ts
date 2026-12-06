@@ -4,7 +4,8 @@ import { decoderEvenementSysteme } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import type { SourceEvenements } from "../auth/sse-systeme";
-import { corpsJson, estObjet, objet } from "../../utils/lecture-json";
+import { estObjet } from "../../utils/lecture-json";
+import { schemaObjet } from "./echec";
 import type { BaseAdmin } from "./etat";
 import type { EntreeJournal } from "./types";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
@@ -180,15 +181,20 @@ export function creerJournaux(b: BaseAdmin) {
       if (f.levels.length) qs.set("levels", f.levels.join(","));
       if (f.categories.length) qs.set("categories", f.categories.join(","));
       if (depuis !== null) qs.set("since_ts", String(depuis));
-      const res = await ctx.fetchAuth("/api/admin/logs/recent?" + qs.toString(), {}, true);
+      const r = await b.http.requete("/api/admin/logs/recent?" + qs.toString(), {}, { schema: schemaObjet });
       if (!actuelle()) return;
-      if (!res || !res.ok) {
+      if (r.type !== "ok") {
         logsEchec.value = true;
-        chargementEchoue("loadRecentLogs", "Réponse du serveur inattendue ou en échec.", loadRecentLogs);
+        chargementEchoue(
+          "loadRecentLogs",
+          r.type === "reseau"
+            ? "Erreur réseau."
+            : "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+          loadRecentLogs,
+        );
         return;
       }
-      const corps = objet(await corpsJson(res));
-      if (!actuelle()) return;
+      const corps = r.valeur;
       chargementReussi("loadRecentLogs");
       servicesDisponibles.value = listeTextes(corps["available_services"]);
       niveauxDisponibles.value = listeTextes(corps["available_levels"]);
@@ -203,10 +209,6 @@ export function creerJournaux(b: BaseAdmin) {
       if (rattrapage && evenements.length >= TAMPON) void charger(null);
       else if (rattrapage) ajouter(entrees);
       else remplacer(entrees, depart);
-    } catch {
-      if (!actuelle()) return;
-      logsEchec.value = true;
-      chargementEchoue("loadRecentLogs", "Erreur réseau.", loadRecentLogs);
     } finally {
       if (!rattrapage && actuelle()) {
         logsLoading.value = false;

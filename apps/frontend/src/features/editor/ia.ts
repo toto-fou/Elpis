@@ -4,7 +4,9 @@ import type { Ref } from "vue";
 import type * as M from "monaco-editor";
 import { z } from "zod";
 
-type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
+import { journal } from "../../platform/journal";
+import type { ClientHttp } from "../../platform/http/client";
+import { SUITE_ECHEC, signaler } from "./echec";
 
 export interface MenuContexteEditeur {
   show: boolean;
@@ -34,7 +36,7 @@ export interface RefsIa {
 
 interface CtxIa {
   showToast(message: string, type?: string): void;
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   readonly availableModels?: Ref<string[]> | null | undefined;
   readonly activeModelIds?: Ref<string[]> | null | undefined;
 }
@@ -56,7 +58,6 @@ const schemaRemplissage = z.looseObject({
   error: z.string().optional(),
   hint: z.string().optional(),
 });
-type Remplissage = z.infer<typeof schemaRemplissage>;
 
 const LANGUES_DIESE = [
   "python",
@@ -179,14 +180,9 @@ export function nettoyerCompletion(brut: string): string | null {
   return r.trimEnd();
 }
 
-async function lireRemplissage(res: Response): Promise<Remplissage> {
-  const r = schemaRemplissage.safeParse(await res.json());
-  return r.success ? r.data : {};
-}
-
 export function setupEditorFimAi(refs: RefsIa, ctx: CtxIa, r: RappelsIa) {
   const { monacoRef, fimLoading, fimGhostText, editorCtxMenu, activeTabPath, editorFilePath } = refs;
-  const { showToast, fetchAuth } = ctx;
+  const { showToast, http } = ctx;
 
   function modeleChoisi(): string | null {
     const tous = ctx.availableModels?.value ?? [];
@@ -207,12 +203,12 @@ export function setupEditorFimAi(refs: RefsIa, ctx: CtxIa, r: RappelsIa) {
     return false;
   }
 
-  function remplir(prefixe: string, suffixe: string, modele: string): Promise<Response | null> {
-    return fetchAuth("/api/llm/infill", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input_prefix: prefixe, input_suffix: suffixe, model: modele }),
-    });
+  function remplir(prefixe: string, suffixe: string, modele: string) {
+    return http.requete(
+      "/api/llm/infill",
+      { method: "POST" },
+      { json: { input_prefix: prefixe, input_suffix: suffixe, model: modele }, schema: schemaRemplissage },
+    );
   }
 
   async function editorCtxComplete(): Promise<void> {
@@ -251,12 +247,12 @@ export function setupEditorFimAi(refs: RefsIa, ctx: CtxIa, r: RappelsIa) {
     fimGhostText.value = "";
     showToast("Complétion en cours...", "info");
     try {
-      const res = await remplir(prefixe, suffixe, modeleId);
-      if (!res || !res.ok) {
-        showToast("Erreur serveur", "error");
+      const rep = await remplir(prefixe, suffixe, modeleId);
+      if (rep.type !== "ok") {
+        signaler(showToast, rep, "Complétion impossible. " + SUITE_ECHEC);
         return;
       }
-      const data = await lireRemplissage(res);
+      const data = rep.valeur;
       if (!data.ok || !data.content) {
         showToast(data.error || data.hint || "Pas de suggestion", "warning");
         return;
@@ -279,8 +275,9 @@ export function setupEditorFimAi(refs: RefsIa, ctx: CtxIa, r: RappelsIa) {
       ed.setPosition(apres);
       ed.revealPositionInCenter(apres);
       showToast("Complétion insérée ✓");
-    } catch {
-      showToast("Erreur réseau", "error");
+    } catch (err) {
+      journal.avertir("[editor] completion failed:", err);
+      showToast("Complétion impossible. " + SUITE_ECHEC, "error");
     } finally {
       fimLoading.value = false;
       monacoRef.instance?.focus();
@@ -492,12 +489,12 @@ export function setupEditorFimAi(refs: RefsIa, ctx: CtxIa, r: RappelsIa) {
     fimLoading.value = true;
     showToast("IA en cours...", "info");
     try {
-      const res = await remplir(prefixe, suffixe, modeleId);
-      if (!res || !res.ok) {
-        showToast("Erreur serveur", "error");
+      const rep = await remplir(prefixe, suffixe, modeleId);
+      if (rep.type !== "ok") {
+        signaler(showToast, rep, "Action IA impossible. " + SUITE_ECHEC);
         return;
       }
-      const data = await lireRemplissage(res);
+      const data = rep.valeur;
       if (!data.ok || !data.content) {
         showToast(data.error || "Pas de résultat", "warning");
         return;
@@ -518,8 +515,9 @@ export function setupEditorFimAi(refs: RefsIa, ctx: CtxIa, r: RappelsIa) {
       }
       ed.executeEdits("ai-infill", [{ range: edition.range, text: edition.text }]);
       showToast("Modification appliquée");
-    } catch {
-      showToast("Erreur réseau", "error");
+    } catch (err) {
+      journal.avertir("[editor] AI edit failed:", err);
+      showToast("Action IA impossible. " + SUITE_ECHEC, "error");
     } finally {
       fimLoading.value = false;
       monacoRef.instance?.focus();

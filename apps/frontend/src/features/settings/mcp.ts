@@ -7,14 +7,17 @@ import {
 } from "@elpis/contracts";
 import type { ServeurPartage } from "@elpis/contracts";
 import type { Ref } from "vue";
+import { z } from "zod";
 
-import { corpsJson, detailErreur, listeObjets, objet, texte } from "../../utils/lecture-json";
+import { listeObjets, objet } from "../../utils/lecture-json";
+import { messageEchec, messageErreur } from "../../platform/http/resultat";
 import type { Persistance } from "./persistance";
 import { clonerValeur } from "./types";
 import type { ConfigChat, CtxReglages, PaireMcp, ReglagesApp, ServeurMcp, VueReglages } from "./types";
 import { journal } from "../../platform/journal";
 
-const ENTETES_JSON = { "Content-Type": "application/json" };
+/** Seule la liste des serveurs compte dans la relecture des réglages ; chaque entrée est normalisée ensuite. */
+const schemaReglagesMcp = z.looseObject({ mcp_servers: z.unknown().optional() });
 const MAX_PAIRES = 20;
 const DUREE_FLASH_MS = 1600;
 
@@ -225,7 +228,7 @@ export function creerMcp(
   persistance: Persistance,
 ) {
   const { computed, ref } = vue;
-  const { showToast, fetchAuth } = ctx;
+  const { showToast, http } = ctx;
   const showMcpManagerModal = ref(false);
   const mcpSel: Ref<string | null> = ref(null);
   const mcpForm: Ref<FormulaireMcp | null> = ref(null);
@@ -261,18 +264,16 @@ export function creerMcp(
   const mcpListePartages = computed(() => sharedMcpServers.value.filter(cherche));
 
   async function loadSharedMcpServers(): Promise<void> {
-    try {
-      const r = await fetchAuth("/api/mcp/shared-servers", {}, true);
-      if (!r || !r.ok) {
-        showToast("Bibliothèque de serveurs MCP indisponible : demandez à votre administrateur.", "error");
-        return;
-      }
-      const lu = schemaReponseServeursPartages.safeParse(await corpsJson(r));
-      sharedMcpServers.value = lu.success ? lu.data.servers : [];
-    } catch (err) {
-      journal.avertir("[settings] shared MCP servers failed", err);
-      showToast("Bibliothèque de serveurs MCP indisponible : demandez à votre administrateur.", "error");
+    const r = await http.requete("/api/mcp/shared-servers", {}, { schema: schemaReponseServeursPartages });
+    if (r.type === "ok") {
+      sharedMcpServers.value = r.valeur.servers;
+      return;
     }
+    const message = messageEchec(
+      r,
+      "Bibliothèque de serveurs MCP indisponible : demandez à votre administrateur.",
+    );
+    if (message !== null) showToast(message, "error");
   }
 
   const isSharedVisible = (id: string): boolean => (settings.value.shared_mcp_visible ?? []).includes(id);
@@ -429,14 +430,10 @@ export function creerMcp(
 
   // Après un enregistrement : la copie locale portait les secrets saisis, la vue du core (ou à défaut la copie expurgée) la remplace.
   async function relireServeursPerso(): Promise<void> {
-    let lus: ServeurMcp[] | null = null;
-    try {
-      const r = await fetchAuth("/api/settings", {}, true);
-      if (r && r.ok) lus = normaliserServeursMcp(objet(await corpsJson(r))["mcp_servers"]);
-      else journal.avertir("[settings] MCP servers reread refused, redacted local copy kept", r?.status);
-    } catch (err) {
-      journal.avertir("[settings] MCP servers reread failed, redacted local copy kept", err);
-    }
+    const r = await http.requete("/api/settings", {}, { schema: schemaReglagesMcp });
+    const lus = r.type === "ok" ? normaliserServeursMcp(r.valeur.mcp_servers) : null;
+    if (r.type !== "ok")
+      journal.avertir("[settings] MCP servers reread failed, redacted local copy kept", r.type);
     const propres = lus ?? (settings.value.mcp_servers ?? []).map(sansSecrets);
     settings.value.mcp_servers = propres;
     persistance.majInstantane((s) => {
@@ -482,31 +479,29 @@ export function creerMcp(
 
   async function enregistrerPartage(f: FormulaireMcp): Promise<string | null> {
     const url = f.id ? "/api/mcp/shared-servers/" + encodeURIComponent(f.id) : "/api/mcp/shared-servers";
-    try {
-      const r = await fetchAuth(url, {
-        method: f.id ? "PUT" : "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ ...corpsServeur(f), enabled: f.enabled }),
-      });
-      const d = r ? await corpsJson(r) : null;
-      if (!r || !r.ok) {
-        mcpErreur.value = (d ? detailErreur(d) : "") || "Publication refusée.";
-        return null;
-      }
+    const r = await http.requete(
+      url,
+      { method: f.id ? "PUT" : "POST" },
+      { json: { ...corpsServeur(f), enabled: f.enabled }, schema: schemaReponseServeurPartage },
+    );
+    if (r.type === "ok" || r.type === "invalide") {
       // La réponse du core fait foi si la relecture de la bibliothèque échoue.
-      const lu = schemaReponseServeurPartage.safeParse(d);
-      if (lu.success) {
-        const srv = lu.data.server;
+      if (r.type === "ok") {
+        const srv = r.valeur.server;
         const i = sharedMcpServers.value.findIndex((x) => x.id === srv.id);
         if (i >= 0) sharedMcpServers.value[i] = srv;
         else sharedMcpServers.value.push(srv);
       }
       await loadSharedMcpServers();
-      return lu.success ? lu.data.server.id : f.id || null;
-    } catch {
-      mcpErreur.value = "Erreur réseau.";
-      return null;
+      return r.type === "ok" ? r.valeur.server.id : f.id || null;
     }
+    mcpErreur.value =
+      messageEchec(r, "Publication refusée.", {
+        detail: true,
+        reseau: "Erreur réseau.",
+        unconfirmed: "Publication non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+      }) ?? "";
+    return null;
   }
 
   function flash(texteFlash: string): void {
@@ -559,23 +554,28 @@ export function creerMcp(
     configTestee[cle] = empreinte(f);
     mcpTests.value[cle] = { busy: true, ok: null, msg: "", outils: 0, ms: 0 };
     let etat: EtatTestMcp;
-    try {
-      const r = await fetchAuth("/api/mcp/test", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(corps),
-      });
-      if (!r) throw new Error("pas de réponse");
-      const d = await corpsJson(r);
-      const lu = schemaReponseTestMcp.safeParse(d);
-      if (!r.ok)
-        etat = { busy: false, ok: false, msg: detailErreur(d) || `Erreur ${r.status}`, outils: 0, ms: 0 };
-      else if (lu.success && lu.data.ok)
-        etat = { busy: false, ok: true, msg: "", outils: lu.data.tools.length, ms: lu.data.ms };
-      else etat = { busy: false, ok: false, msg: texte(objet(d)["error"]) || "Échec", outils: 0, ms: 0 };
-    } catch {
-      etat = { busy: false, ok: false, msg: "Requête impossible", outils: 0, ms: 0 };
-    }
+    const r = await http.requete(
+      "/api/mcp/test",
+      { method: "POST" },
+      { json: corps, schema: schemaReponseTestMcp },
+    );
+    if (r.type === "ok")
+      etat = r.valeur.ok
+        ? { busy: false, ok: true, msg: "", outils: r.valeur.tools.length, ms: r.valeur.ms }
+        : { busy: false, ok: false, msg: r.valeur.error || "Échec", outils: 0, ms: 0 };
+    else if (r.type === "invalide") etat = { busy: false, ok: false, msg: "Échec", outils: 0, ms: 0 };
+    else if (r.type === "requete" || r.type === "refus" || r.type === "conflit")
+      etat = {
+        busy: false,
+        ok: false,
+        msg:
+          messageEchec(r, "Test refusé : demandez à votre administrateur.", { detail: true }) ??
+          "Requête impossible",
+        outils: 0,
+        ms: 0,
+      };
+    else if (r.type === "serveur") etat = { busy: false, ok: false, msg: messageErreur(r), outils: 0, ms: 0 };
+    else etat = { busy: false, ok: false, msg: "Requête impossible", outils: 0, ms: 0 };
     const cible = testsEnVol.get(n);
     testsEnVol.delete(n);
     if (cible) mcpTests.value[cible] = etat;
@@ -608,9 +608,15 @@ export function creerMcp(
         });
         if (!ok) return;
       } else {
-        const r = await fetchAuth("/api/mcp/shared-servers/" + encodeURIComponent(id), { method: "DELETE" });
-        if (!r?.ok) {
-          showToast((r && detailErreur(await corpsJson(r))) || "Suppression refusée", "error");
+        const r = await http.requete("/api/mcp/shared-servers/" + encodeURIComponent(id), {
+          method: "DELETE",
+        });
+        if (r.type !== "ok") {
+          const message = messageEchec(r, "Suppression refusée", {
+            detail: true,
+            unconfirmed: "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+          });
+          if (message !== null) showToast(message, "error");
           return;
         }
         await loadSharedMcpServers();

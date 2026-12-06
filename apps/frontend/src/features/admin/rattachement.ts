@@ -4,9 +4,8 @@ import { schemaReponseRattachementsPrepares } from "@elpis/contracts";
 import type { CompteConsole, RattachementPrepare } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { lireSchema } from "../../utils/lecture-json";
 import type { BaseAdmin } from "./etat";
-import { envoyerJson, erreurServeur } from "./identite";
+import { erreurServeur } from "./identite";
 import type { creerIdentite } from "./identite";
 
 const BASE = "/api/admin/auth/providers";
@@ -26,9 +25,9 @@ const formPrelinkVide = (): FormPrelink => ({
 });
 
 export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof creerIdentite>) {
-  const { vue, ctx, e, lien } = b;
+  const { vue, ctx, e, lien, http } = b;
   const { computed, ref, watch } = vue;
-  const { fetchAuth, showToast } = ctx;
+  const { showToast } = ctx;
   const { authEtat } = identite;
 
   // ── Rattachements préparés (fournisseur SSO) ─────────────────────────────
@@ -70,17 +69,16 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
     const id = idPrelinks.value;
     if (id === null) return;
     const moi = ++sequencePrelinks;
-    const { statut, res, donnees } = await envoyerJson(
-      fetchAuth,
-      "GET",
+    const r = await http.requete(
       `${BASE}/${encodeURIComponent(id)}/prelinks`,
+      {},
+      { schema: schemaReponseRattachementsPrepares },
     );
     if (moi !== sequencePrelinks) return;
-    const lu = res?.ok ? await lireSchema(res, schemaReponseRattachementsPrepares) : null;
-    if (lu) {
-      prelinks.value = lu.items;
+    if (r.type === "ok") {
+      prelinks.value = r.valeur.items;
       prelinksErreur.value = "";
-    } else prelinksErreur.value = res?.ok ? "Réponse du serveur inattendue." : erreurServeur(statut, donnees);
+    } else prelinksErreur.value = erreurServeur(r) ?? "";
   }
 
   // Autre fournisseur : liste et formulaire repartent de zéro ; état relu (enregistrement, activation) : liste relue.
@@ -121,19 +119,20 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
     prelinksBusy.value = true;
     prelinksErreur.value = "";
     try {
-      const { statut, donnees } = await envoyerJson(
-        fetchAuth,
-        "POST",
+      const r = await http.requete(
         `${BASE}/${encodeURIComponent(id)}/prelinks`,
+        { method: "POST" },
         {
-          user_id: f.user_id,
-          expected: f.expected.trim(),
-          waiver: prelinkAdmin.value ? false : f.waiver,
-          confirm_admin: prelinkAdmin.value && f.confirm_admin,
+          json: {
+            user_id: f.user_id,
+            expected: f.expected.trim(),
+            waiver: prelinkAdmin.value ? false : f.waiver,
+            confirm_admin: prelinkAdmin.value && f.confirm_admin,
+          },
         },
       );
-      if (statut < 200 || statut >= 300) {
-        prelinksErreur.value = erreurServeur(statut, donnees);
+      if (r.type !== "ok") {
+        prelinksErreur.value = erreurServeur(r) ?? "";
         return;
       }
       prelinkForm.value = formPrelinkVide();
@@ -157,12 +156,10 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
     prelinksBusy.value = true;
     prelinksErreur.value = "";
     try {
-      const { statut, donnees } = await envoyerJson(
-        fetchAuth,
-        "DELETE",
-        `${BASE}/${encodeURIComponent(id)}/prelinks/${p.id}`,
-      );
-      if (statut < 200 || statut >= 300) prelinksErreur.value = erreurServeur(statut, donnees);
+      const r = await http.requete(`${BASE}/${encodeURIComponent(id)}/prelinks/${p.id}`, {
+        method: "DELETE",
+      });
+      if (r.type !== "ok") prelinksErreur.value = erreurServeur(r) ?? "";
       else await prelinksCharger();
     } finally {
       prelinksBusy.value = false;
@@ -192,16 +189,13 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
     detachBusy.value = true;
     detachErreur.value = "";
     try {
-      const { statut, donnees } = await envoyerJson(
-        fetchAuth,
-        "POST",
+      const r = await http.requete(
         `/api/admin/users/${u.id}/identity/detach`,
-        {
-          new_password: detachMotDePasse.value,
-        },
+        { method: "POST" },
+        { json: { new_password: detachMotDePasse.value } },
       );
-      if (statut < 200 || statut >= 300) {
-        detachErreur.value = erreurServeur(statut, donnees);
+      if (r.type !== "ok") {
+        detachErreur.value = erreurServeur(r) ?? "";
         return;
       }
       detachFermer();

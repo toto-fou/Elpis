@@ -15,6 +15,7 @@ import type { LiensEditeur, OptionsOuverture, ServicesEditeur } from "./liens";
 import { metaFichier } from "./meta-fichier";
 import { basculerEpingle, indicesHomonymes, positionMenu } from "./onglets";
 import type { MetaFichier, OngletEditeur } from "./onglets";
+import { SUITE_ECHEC, signaler } from "./echec";
 import { schemaDocx } from "./schemas-bac";
 
 interface Position {
@@ -52,7 +53,7 @@ export function setupEditorTabs(
 ) {
   const { monacoRef, openTabs, activeTabPath, originalFileContent, tabViewStates } = e;
   const { modeles, models, vis, disque } = s;
-  const { showToast, fetchAuth, openConfirm } = ctx;
+  const { showToast, http, openConfirm } = ctx;
 
   const modelOk = (p: string | null | undefined): boolean => !!p && modeles.ok(p);
 
@@ -386,11 +387,11 @@ export function setupEditorTabs(
     }
 
     try {
-      const res = await fetchAuth(urlBac("download?path=") + encodeURIComponent(chemin));
-      const mtimeDisque = disque._mtimeOf(res);
-      const shaDisque = disque._shaOf(res);
-      if (res && res.ok) {
-        const lu = await lireTexteOuBinaire(res);
+      const rep = await http.reponse(urlBac("download?path=") + encodeURIComponent(chemin));
+      if (rep.type === "ok") {
+        const mtimeDisque = disque._mtimeOf(rep.entetes);
+        const shaDisque = disque._shaOf(rep.entetes);
+        const lu = await lireTexteOuBinaire(rep.valeur);
         if ("binary" in lu) {
           vis._setWith(vis.binaryPaths, chemin);
           if (models[chemin]) modeles.liberer(chemin);
@@ -458,20 +459,28 @@ export function setupEditorTabs(
       } else {
         const nom = chemin.split("/").pop() ?? chemin;
         let message: string;
-        if (!res) message = "Session expirée — reconnectez-vous pour ouvrir " + nom + ".";
-        else if (res.status === 404) message = "Fichier introuvable : " + nom;
-        else if (res.status === 503)
+        const introuvable = rep.type === "requete" && rep.statut === 404;
+        if (rep.type === "expiration" || rep.type === "perime")
+          message = "Session expirée — reconnectez-vous pour ouvrir " + nom + ".";
+        else if (rep.type === "reseau")
+          message = "Impossible d’ouvrir " + nom + " : erreur réseau — réessayez.";
+        else if (introuvable) message = "Fichier introuvable : " + nom;
+        else if (rep.type === "serveur" && rep.statut === 503)
           message =
             "Impossible d’ouvrir " +
             nom +
             " : environnement sandbox " +
             "indisponible (redémarrage en cours) — réessayez dans quelques instants.";
-        else message = "Impossible d’ouvrir " + nom + " (erreur " + res.status + ") — réessayez.";
-        if (!res || res.status !== 404) e.openTransientFail.add(chemin);
+        else
+          message =
+            "Impossible d’ouvrir " +
+            nom +
+            " — réessayez, ou demandez à votre administrateur si le problème persiste.";
+        if (!introuvable) e.openTransientFail.add(chemin);
         else e.openTransientFail.delete(chemin);
         if (garderSiEchec && modelOk(chemin)) {
           showToast(
-            message.replace(/ — réessayez\.?$/, "") +
+            message.replace(/ — réessayez.*$/, "") +
               (_tabIsDirty(chemin) ? " — vos modifications sont conservées." : ""),
             "error",
           );
@@ -536,32 +545,31 @@ export function setupEditorTabs(
 
   /** .docx : texte extrait par le serveur, onglet en lecture seule. */
   async function ouvrirDocx(chemin: string): Promise<void> {
-    try {
-      const res = await fetchAuth(urlBac("read-docx?path=") + encodeURIComponent(chemin));
-      if (res && res.ok) {
-        const lu = schemaDocx.safeParse(await res.json());
-        const texte = (lu.success && lu.data.text) || "";
-        originalFileContent[chemin] = texte;
-        vis.readOnlyTabs.value.add(chemin);
-        const m = models[chemin];
-        if (!modelOk(chemin) || !m) {
-          modeles.liberer(chemin);
-          modeles.assurer(chemin, texte, "plaintext");
-        } else {
-          if (!remplacerContenu(m, texte)) {
-            showToast("Lecture .docx échouée", "error");
-            return;
-          }
-          window.monaco?.editor.setModelLanguage(m, "plaintext");
-        }
-        showToast("Lecture seule (fichier .docx)");
-      } else if (res && res.status === 501) {
-        showToast("Support .docx non installé côté serveur", "error");
+    const r = await http.requete(
+      urlBac("read-docx?path=") + encodeURIComponent(chemin),
+      {},
+      { schema: schemaDocx },
+    );
+    if (r.type === "ok") {
+      const texte = r.valeur.text || "";
+      originalFileContent[chemin] = texte;
+      vis.readOnlyTabs.value.add(chemin);
+      const m = models[chemin];
+      if (!modelOk(chemin) || !m) {
+        modeles.liberer(chemin);
+        modeles.assurer(chemin, texte, "plaintext");
       } else {
-        showToast("Lecture .docx échouée", "error");
+        if (!remplacerContenu(m, texte)) {
+          showToast("Lecture .docx échouée. " + SUITE_ECHEC, "error");
+          return;
+        }
+        window.monaco?.editor.setModelLanguage(m, "plaintext");
       }
-    } catch {
-      showToast("Erreur lecture .docx", "error");
+      showToast("Lecture seule (fichier .docx)");
+    } else if (r.type === "serveur" && r.statut === 501) {
+      showToast("Support .docx non installé côté serveur", "error");
+    } else {
+      signaler(showToast, r, "Lecture .docx échouée. " + SUITE_ECHEC);
     }
   }
 

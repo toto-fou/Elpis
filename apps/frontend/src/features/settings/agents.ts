@@ -13,12 +13,11 @@ import type {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
+import { messageEchec } from "../../platform/http/resultat";
 import { BUILTIN_AGENTS, RESERVED_AGENT_NAMES } from "../../utils/utils-purs";
-import { lireSchema } from "../../utils/lecture-json";
 import type { Persistance } from "./persistance";
 import { clonerValeur } from "./types";
 import type { AgentPerso, CtxReglages, ReglagesApp, VueReglages } from "./types";
-import { journal } from "../../platform/journal";
 
 const NOM_AGENT = /^[a-z0-9]([a-z0-9_-]{0,30}[a-z0-9])?$/;
 export const CUSTOM_AGENTS_MAX = 30;
@@ -255,23 +254,29 @@ export function creerAgents(
   /** Modèles livrés (persona, catégories, budget) ; repli sur la liste intégrée si l'API ne répond pas. */
   async function loadAgentTemplates(force?: boolean): Promise<void> {
     if (modelesCharges && !force) return;
-    try {
-      const d = await lireSchema(
-        await ctx.fetchAuth("/api/settings/agent-templates"),
-        schemaReponseModelesAgents,
-      );
-      if (d && d.templates.length) {
-        agentTemplates.value = d.templates;
-        agentReadOnlyPolicy.value = d.read_only_policy;
-        agentThinkingPolicy.value = d.thinking_policy;
-        agentSessionWebPermise.value = d.user_browser_session_allowed !== false;
-        modelesCharges = true;
-        return;
-      }
-    } catch (err) {
-      journal.avertir("[settings] agent templates failed, fallback used", err);
+    const r = await ctx.http.requete(
+      "/api/settings/agent-templates",
+      {},
+      { schema: schemaReponseModelesAgents },
+    );
+    if (r.type === "ok" && r.valeur.templates.length) {
+      const d = r.valeur;
+      agentTemplates.value = d.templates;
+      agentReadOnlyPolicy.value = d.read_only_policy;
+      agentThinkingPolicy.value = d.thinking_policy;
+      agentSessionWebPermise.value = d.user_browser_session_allowed !== false;
+      modelesCharges = true;
+      return;
     }
-    showToast("Modèles d'agents indisponibles : capacités affichées comme inconnues.", "error");
+    const repli =
+      "Modèles d'agents indisponibles (capacités affichées comme inconnues) : demandez à votre administrateur.";
+    const message =
+      r.type === "ok"
+        ? repli
+        : messageEchec(r, repli, {
+            reseau: "Modèles d'agents indisponibles : capacités affichées comme inconnues.",
+          });
+    if (message !== null) showToast(message, "error");
     if (!agentTemplates.value.length) {
       agentTemplates.value = BUILTIN_AGENTS.map((a) => ({
         name: a.name,

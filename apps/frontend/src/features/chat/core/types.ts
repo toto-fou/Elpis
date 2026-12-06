@@ -3,7 +3,7 @@
 import type { BilanTache, MetaOutils, ResumeReveil, SourceCiteeRag } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import type { FetchAuth } from "../stream/aides.ts";
+import type { ClientHttp } from "../../../platform/http/client";
 import type { EtatFlux } from "../render/flux-blocs.ts";
 import type { PorteurFlux } from "../render/porteur-flux.ts";
 import type { AgentsSlash, RagSlash } from "../composer/slash.ts";
@@ -276,7 +276,8 @@ interface ModeleEditeur {
 /** Contexte de la racine (app.js) : utilitaires et proxies paresseux vers les autres modules. */
 export interface CtxChat {
   showToast(message: string, type?: string, options?: OptionsToast): void;
-  fetchAuth: FetchAuth;
+  /** Client REST typé de l'application (les fonctionnalités du chat y passent une à une). */
+  http: ClientHttp;
   openConfirm(
     titre: string,
     texte: string,

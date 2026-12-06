@@ -6,21 +6,20 @@ import type { Ref } from "vue";
 
 import { confirmerParMot } from "./confirmation";
 
-import { corpsJson, detailErreur, lireSchemaOuSignaler, objet } from "../../utils/lecture-json";
+import { objet } from "../../utils/lecture-json";
 import { estUrlHttp } from "../../utils/url-sure";
+import { schemaObjet, signalerEchec, signalerLecture } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { poserChemin } from "./etat";
-import { journal } from "../../platform/journal";
 
 type VueSessions = typeof schemaReponseSessionsConsole._output;
-const ENTETES_JSON = { "Content-Type": "application/json" };
 export const REDEMARRAGE_MANUEL =
   "Réglage enregistré, mais le redémarrage automatique a échoué : redémarrez Elpis (./elpis restart)";
 
 export function creerSecurite(b: BaseAdmin) {
-  const { vue, ctx, e, lien } = b;
+  const { vue, ctx, e, lien, http } = b;
   const { ref } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   const securityOverview: Ref<VueSessions | null> = ref(null);
   const securityBusy = ref(false);
   const httpsStatus: Ref<ReponseEtatHttps | null> = ref(null);
@@ -28,17 +27,13 @@ export function creerSecurite(b: BaseAdmin) {
   const httpsRedirectUrl = ref("");
 
   async function loadSecurityOverview(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/security/sessions", {}, true),
-        schemaReponseSessionsConsole,
-        () => showToast("Sessions indisponibles : demandez à votre administrateur.", "error"),
-      );
-      if (d) securityOverview.value = d;
-    } catch (err) {
-      journal.avertir("[admin-securite] sessions overview failed", err);
-      showToast("Sessions indisponibles : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete(
+      "/api/admin/security/sessions",
+      {},
+      { schema: schemaReponseSessionsConsole },
+    );
+    if (r.type === "ok") securityOverview.value = r.valeur;
+    else signalerLecture(ctx, r, "Sessions indisponibles : demandez à votre administrateur.");
   }
 
   /** Confirmation globale : tous les utilisateurs connectés (sauf l'opérateur) seront déconnectés à leur prochaine requête. */
@@ -55,32 +50,23 @@ export function creerSecurite(b: BaseAdmin) {
     if (!confirme) return;
     securityBusy.value = true;
     try {
-      const res = await fetchAuth("/api/admin/security/sessions/revoke-all", { method: "POST" });
-      if (res?.ok) {
+      const r = await http.requete("/api/admin/security/sessions/revoke-all", { method: "POST" });
+      if (r.type === "ok") {
         showToast("Toutes les sessions ont été révoquées", "success");
         await loadSecurityOverview();
-      } else {
-        showToast("Échec de la révocation", "error");
-      }
-    } catch {
-      showToast("Erreur réseau", "error");
+      } else
+        signalerEchec(ctx, r, "Révocation impossible : demandez à votre administrateur.", {
+          ambigu: "Révocation non confirmée : vérifiez les sessions ou demandez à votre administrateur.",
+        });
     } finally {
       securityBusy.value = false;
     }
   }
 
   async function loadHttpsStatus(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/security/https", {}, true),
-        schemaReponseEtatHttps,
-        () => showToast("État HTTPS indisponible : demandez à votre administrateur.", "error"),
-      );
-      if (d) httpsStatus.value = d;
-    } catch (err) {
-      journal.avertir("[admin-securite] https status failed", err);
-      showToast("État HTTPS indisponible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/admin/security/https", {}, { schema: schemaReponseEtatHttps });
+    if (r.type === "ok") httpsStatus.value = r.valeur;
+    else signalerLecture(ctx, r, "État HTTPS indisponible : demandez à votre administrateur.");
   }
 
   /** Réaligne la copie locale du formulaire sur ce que la bascule vient d'écrire côté serveur. */
@@ -116,13 +102,13 @@ export function creerSecurite(b: BaseAdmin) {
     if (!confirme) return;
     httpsBusy.value = true;
     try {
-      const res = await fetchAuth("/api/admin/security/https", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ enabled: activation }),
-      });
-      if (res?.ok) {
-        const data = objet(await corpsJson(res));
+      const r = await http.requete(
+        "/api/admin/security/https",
+        { method: "POST" },
+        { json: { enabled: activation }, schema: schemaObjet },
+      );
+      if (r.type === "ok") {
+        const data = r.valeur;
         realignerFormulaireHttps(activation);
         if (data["ok"] === false) {
           showToast(REDEMARRAGE_MANUEL, "error");
@@ -139,14 +125,13 @@ export function creerSecurite(b: BaseAdmin) {
             window.location.href = cible;
           }, 8000);
         }
-      } else if (res && res.status === 409) {
-        showToast(detailErreur(await corpsJson(res)) || "Caddy non détecté — HTTPS non activé", "error");
+      } else if (r.type === "conflit") {
+        showToast(r.erreur.detail ?? "Caddy non détecté — HTTPS non activé", "error");
         await loadHttpsStatus();
-      } else {
-        showToast("Échec de la bascule HTTPS", "error");
-      }
-    } catch {
-      showToast("Erreur réseau", "error");
+      } else
+        signalerEchec(ctx, r, "Bascule HTTPS impossible : demandez à votre administrateur.", {
+          ambigu: "Bascule HTTPS non confirmée : vérifiez l'état ou demandez à votre administrateur.",
+        });
     } finally {
       httpsBusy.value = false;
     }
@@ -175,21 +160,22 @@ export function creerSecurite(b: BaseAdmin) {
     }
     httpsBusy.value = true;
     try {
-      const res = await fetchAuth("/api/admin/security/listen", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ listen }),
-      });
-      if (res?.ok && httpsStatus.value) {
+      const r = await http.requete(
+        "/api/admin/security/listen",
+        { method: "POST" },
+        { json: { listen }, schema: schemaObjet },
+      );
+      if (r.type === "ok" && httpsStatus.value) {
         httpsStatus.value = { ...httpsStatus.value, listen };
-        if (objet(await corpsJson(res))["ok"] === false) showToast(REDEMARRAGE_MANUEL, "error");
+        if (r.valeur["ok"] === false) showToast(REDEMARRAGE_MANUEL, "error");
         else showToast("Écoute modifiée — redémarrage en cours", "success");
-      } else {
-        showToast(detailErreur(await corpsJson(res)) || "Échec du changement d'écoute", "error");
+      } else if (r.type !== "ok") {
+        signalerEchec(ctx, r, "Changement d'écoute impossible : demandez à votre administrateur.", {
+          detail: true,
+          ambigu: "Changement d'écoute non confirmé : vérifiez l'état ou demandez à votre administrateur.",
+        });
         await loadHttpsStatus();
       }
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       httpsBusy.value = false;
       if (cible && httpsStatus.value) cible.value = httpsStatus.value.listen;

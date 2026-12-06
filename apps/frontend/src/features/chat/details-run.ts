@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/details-run.ts — « Détails » d'une réponse : chronologie de l'exécution, agrégats et export, côté compte ou console (porté de `chat/_run_details.js`). */
 import { ref } from "vue";
+import { z } from "zod";
 
 import { fmtTokenCount, tokenBreakdown } from "../../utils/utils-purs.ts";
 import type { DetailTokens } from "../../utils/utils-purs.ts";
 import { telechargerBlob } from "./export.ts";
-import type { FetchAuth } from "./stream/aides.ts";
+import type { ClientHttp } from "../../platform/http/client";
+import { messageEchec } from "../../platform/http/resultat";
 import { journal } from "../../platform/journal";
 
 interface EtatDetailsRun {
@@ -181,9 +183,9 @@ export function runClock(ts: unknown): string {
   }
 }
 
-export function setupRunDetails(_vue: unknown, ctx: { fetchAuth?: FetchAuth } | null) {
+export function setupRunDetails(_vue: unknown, ctx: { readonly http: ClientHttp }) {
   const runDetails = ref<EtatDetailsRun | null>(null);
-  const lire: FetchAuth = ctx && typeof ctx.fetchAuth === "function" ? ctx.fetchAuth : (u, o) => fetch(u, o);
+  const { http } = ctx;
   // Une réponse arrivée après fermeture ou changement d'onglet n'écrit rien.
   const courant = (id: string): EtatDetailsRun | null =>
     runDetails.value && runDetails.value.runId === id ? runDetails.value : null;
@@ -196,29 +198,29 @@ export function setupRunDetails(_vue: unknown, ctx: { fetchAuth?: FetchAuth } | 
     const liste = Array.isArray(ids) && ids.length ? [...ids] : [runId];
     const admin = opts && typeof opts.admin === "boolean" ? opts.admin : !!runDetails.value?.admin;
     runDetails.value = { runId, ids: liste, admin, loading: true, error: "", data: null, open: {} };
-    try {
-      const r = await lire(base(admin) + encodeURIComponent(runId) + "/timeline", {}, true);
-      const d = courant(runId);
-      if (!d) return;
-      if (!r || !r.ok) {
-        runDetails.value = {
-          ...d,
-          loading: false,
-          error:
-            r && r.status === 404
-              ? "Détails indisponibles (exécution purgée ou antérieure à cette version)."
-              : "Détails indisponibles.",
-        };
-        return;
-      }
-      const data = lireChronologie(await r.json());
-      const apres = courant(runId);
-      if (apres)
-        runDetails.value = { ...apres, loading: false, data, error: data ? "" : "Détails indisponibles." };
-    } catch {
-      const d = courant(runId);
-      if (d) runDetails.value = { ...d, loading: false, error: "Détails indisponibles (réseau)." };
+    const r = await http.requete(
+      base(admin) + encodeURIComponent(runId) + "/timeline",
+      {},
+      { schema: z.unknown() },
+    );
+    const d = courant(runId);
+    if (!d) return;
+    if (r.type !== "ok") {
+      const message =
+        r.type === "requete" && r.statut === 404
+          ? "Détails indisponibles (exécution purgée ou antérieure à cette version)."
+          : messageEchec(
+              r,
+              "Détails indisponibles. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+              {
+                reseau: "Détails indisponibles (réseau).",
+              },
+            );
+      runDetails.value = { ...d, loading: false, error: message ?? "Détails indisponibles." };
+      return;
     }
+    const data = lireChronologie(r.valeur);
+    runDetails.value = { ...d, loading: false, data, error: data ? "" : "Détails indisponibles." };
   }
 
   function openRunDetails(msg: { run_ids?: readonly unknown[] | null } | null | undefined): void {
@@ -249,20 +251,17 @@ export function setupRunDetails(_vue: unknown, ctx: { fetchAuth?: FetchAuth } | 
       if (d) runDetails.value = { ...d, exportError };
     };
     echec("");
-    try {
-      const r = await lire(runExportHref(id), { headers: { [ENTETE_CONSOLE]: "1" } }, true);
-      if (!r) return echec("Export impossible (réseau ou session).");
-      if (!r.ok) {
-        const corps = (await r.json().catch((err: unknown) => {
-          journal.debug("[chat] export error body unreadable", err);
-          return null;
-        })) as { detail?: unknown } | null;
-        return echec(typeof corps?.detail === "string" ? corps.detail : `Export refusé (HTTP ${r.status}).`);
-      }
-      telechargerBlob(await r.blob(), `execution-${id}.json`);
-    } catch {
-      echec("Export impossible (réseau).");
+    const r = await http.octets(runExportHref(id), { headers: { [ENTETE_CONSOLE]: "1" } });
+    if (r.type === "ok") {
+      telechargerBlob(r.valeur, `execution-${id}.json`);
+      return;
     }
+    const message = messageEchec(
+      r,
+      "Export impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      { detail: true, reseau: "Export impossible (réseau)." },
+    );
+    if (message !== null) echec(message);
   }
 
   return {

@@ -8,14 +8,13 @@ import {
 } from "@elpis/contracts";
 import type { Instantane } from "@elpis/contracts";
 import type { Ref } from "vue";
-import type { z } from "zod";
+import { z } from "zod";
 
 import { journal } from "../../platform/journal";
-import { corpsJson } from "../../utils/lecture-json";
+import { messageEchec } from "../../platform/http/resultat";
 import { networkAccess } from "./network-access";
 import type { CtxReglages, VueReglages } from "./types";
 
-const ENTETES_JSON = { "Content-Type": "application/json" };
 const FAILURE_TEXT = "Échec. Réessayez, ou demandez à votre administrateur.";
 
 interface ConteneurSandbox {
@@ -121,7 +120,7 @@ const etatInitial = (): EtatSandbox => ({
 
 export function creerSandbox(vue: VueReglages, ctx: CtxReglages) {
   const { computed, nextTick, ref } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm, http } = ctx;
   const sandboxState: Ref<EtatSandbox> = ref(etatInitial());
   const stateUnreadable = ref(false);
   const sandboxBusy = ref(false);
@@ -271,8 +270,8 @@ export function creerSandbox(vue: VueReglages, ctx: CtxReglages) {
   }
 
   /** Réponse de `POST /api/sandbox/me` validée par le contrat ; `null` (amorce ignorée) si elle n'y correspond pas. */
-  async function lireChoix(r: Response): Promise<z.infer<typeof schemaReponseChoixBac> | null> {
-    const lu = schemaReponseChoixBac.safeParse(await corpsJson(r));
+  function lireChoix(corps: unknown): z.infer<typeof schemaReponseChoixBac> | null {
+    const lu = schemaReponseChoixBac.safeParse(corps);
     if (lu.success) return lu.data;
     journal.avertir("[sandbox] réponse hors contrat : POST /api/sandbox/me", lu.error.issues);
     return null;
@@ -307,13 +306,13 @@ export function creerSandbox(vue: VueReglages, ctx: CtxReglages) {
     try {
       await runTransition(etapes, async (avancer) => {
         avancer(0);
-        const r = await fetchAuth("/api/sandbox/me", {
-          method: "POST",
-          headers: ENTETES_JSON,
-          body: JSON.stringify({ mode: "docker", network_profile_id: idProfil }),
-        });
-        if (!r || !r.ok) throw new Error(r ? await r.text() : "no response");
-        appliquerBootstrap(await lireChoix(r));
+        const r = await http.requete(
+          "/api/sandbox/me",
+          { method: "POST" },
+          { json: { mode: "docker", network_profile_id: idProfil }, schema: z.unknown() },
+        );
+        if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
+        appliquerBootstrap(lireChoix(r.valeur));
         avancer(1);
         await attendre(200);
         avancer(2);
@@ -377,41 +376,22 @@ export function creerSandbox(vue: VueReglages, ctx: CtxReglages) {
   }
 
   async function loadSandboxState(opts: { silent?: boolean } = {}): Promise<void> {
-    try {
-      const r = await fetchAuth("/api/sandbox/me");
-      if (!r || !r.ok) {
-        if (!opts.silent) stateUnreadable.value = true;
-        return;
-      }
-      const lu = schemaReponseBacMoi.safeParse(await corpsJson(r));
-      if (!lu.success) {
-        if (!opts.silent) {
-          journal.avertir("[sandbox] réponse hors contrat : GET /api/sandbox/me", lu.error.issues);
-          stateUnreadable.value = true;
-        }
-        return;
-      }
-      const d = lu.data;
-      stateUnreadable.value = false;
-      sandboxState.value = { ...d, idle_kill_hours: d.idle_kill_hours || 24, stats: d.stats ?? null };
-      if (doitSonder()) demarrerSondage();
-      else stopSandboxPolling();
-    } catch (e) {
-      if (!opts.silent) journal.erreur("loadSandboxState", e);
+    const r = await http.requete("/api/sandbox/me", {}, { schema: schemaReponseBacMoi });
+    if (r.type !== "ok") {
+      if (!opts.silent) stateUnreadable.value = true;
+      return;
     }
+    const d = r.valeur;
+    stateUnreadable.value = false;
+    sandboxState.value = { ...d, idle_kill_hours: d.idle_kill_hours || 24, stats: d.stats ?? null };
+    if (doitSonder()) demarrerSondage();
+    else stopSandboxPolling();
   }
 
   /** GET answer validated by its contract schema; `null`, logged, when it is missing or off contract. */
-  async function readChecked<S extends z.ZodType>(url: string, schema: S): Promise<z.infer<S> | null> {
-    const r = await fetchAuth(url, {}, true);
-    if (!r?.ok) {
-      journal.avertir(`[sandbox] GET ${url}: ${r ? "HTTP " + r.status : "no response"}`);
-      return null;
-    }
-    const read = schema.safeParse(await corpsJson(r));
-    if (read.success) return read.data;
-    journal.avertir(`[sandbox] off-contract answer: GET ${url}`, read.error.issues);
-    return null;
+  async function readChecked<T>(url: string, schema: z.ZodType<T>): Promise<T | null> {
+    const r = await http.requete(url, {}, { schema });
+    return r.type === "ok" ? r.valeur : null;
   }
 
   /** Disk space and snapshot list of the tab; a row whose answer is missing stays hidden. */
@@ -437,15 +417,13 @@ export function creerSandbox(vue: VueReglages, ctx: CtxReglages) {
       "Supprimer",
     );
     if (!ok) return;
-    const r = await fetchAuth(
-      "/api/sandbox/snapshots/" + encodeURIComponent(snap.id),
-      { method: "DELETE" },
-      true,
-    );
-    if (r?.ok) showToast("Snapshot supprimé.", "success");
+    const r = await http.requete("/api/sandbox/snapshots/" + encodeURIComponent(snap.id), {
+      method: "DELETE",
+    });
+    if (r.type === "ok") showToast("Snapshot supprimé.", "success");
     else {
-      journal.avertir(`[sandbox] snapshot delete: ${r ? "HTTP " + r.status : "no response"}`);
-      showToast(FAILURE_TEXT, "error");
+      const message = messageEchec(r, FAILURE_TEXT);
+      if (message !== null) showToast(message, "error");
     }
     await loadSpaceAndSnapshots();
   }
@@ -464,13 +442,13 @@ export function creerSandbox(vue: VueReglages, ctx: CtxReglages) {
     try {
       await runTransition(etapes, async (avancer) => {
         avancer(0);
-        const r = await fetchAuth("/api/sandbox/me", {
-          method: "POST",
-          headers: ENTETES_JSON,
-          body: JSON.stringify({ mode }),
-        });
-        if (!r || !r.ok) throw new Error(r ? await r.text() : "no response");
-        const choix = await lireChoix(r);
+        const r = await http.requete(
+          "/api/sandbox/me",
+          { method: "POST" },
+          { json: { mode }, schema: z.unknown() },
+        );
+        if (r.type !== "ok") throw new Error("POST /api/sandbox/me: " + r.type);
+        const choix = lireChoix(r.valeur);
         appliquerBootstrap(choix);
         sandboxState.value.user_mode = mode;
         sandboxState.value.effective_mode = "docker";
@@ -519,8 +497,8 @@ export function creerSandbox(vue: VueReglages, ctx: CtxReglages) {
     try {
       await runTransition(etapes, async (avancer) => {
         avancer(0);
-        const r = await fetchAuth("/api/sandbox/me/restart", { method: "POST" });
-        if (!r || !r.ok) throw new Error(r ? await r.text() : "no response");
+        const r = await http.requete("/api/sandbox/me/restart", { method: "POST" });
+        if (r.type !== "ok") throw new Error("POST /api/sandbox/me/restart: " + r.type);
         avancer(etapes.length - 2);
         await loadSandboxState();
       });

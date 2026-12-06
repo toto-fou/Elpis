@@ -123,6 +123,24 @@ setting), `agent_save` (personal agent saved disabled), and `rag_search`, `rag_r
 `rag_list` (only if a collection is active in the chat) and `rag_index` (write). `todowrite` is
 in the **hidden** `task` category.
 
+**Call arguments.** What a call meets before the tool runs, in this order:
+
+1. **Decoding by the loop** (`apps/core/src/loop/dispatch-outils.ts`). The arguments are read as
+   JSON with every integer beyond 2^53 kept exact (as a `bigint`, written back as its digits
+   in the history), up to 4,300 digits. Longer integers cannot be read exactly: the call is refused. The decoded value
+   may nest at most 1,000 levels (`CALL_ARGUMENTS_MAX_DEPTH`, counted by `nestedDeeperThan`
+   in `packages/contracts`); deeper, the call is refused. A refusal reaches the model as text that names the limit and the
+   argument at fault, for example `argument 'content' of 'write_file' is nested more than 1,000 levels deep
+   — tool NOT executed; resend it with less nesting` (or `holds an integer of more than 4,300
+   digits ... shorter numbers`). The tool does not run, and the call stays in the history with
+   `{}` as arguments so that no later request carries them.
+2. **Shape by schema** (`packages/mcp-tools/src/tool-arguments-schema.ts`). Each tool has an
+   argument schema that refuses unknown names, a missing required one and a wrong form; the model
+   gets one `invalid_argument` envelope naming up to 20 issues (the others counted) and the accepted
+   names. An argument typed as an integer accepts `5`, `5.0` or text of digits, and refuses an
+   integer beyond 2^53 (a free-form value, such as the data of a chart or an Office document,
+   keeps it exact instead).
+
 ## Files (`fs`)
 
 Six deliberately broad tools rather than fifteen narrow ones: `read_file`,

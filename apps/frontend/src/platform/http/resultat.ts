@@ -13,7 +13,7 @@ interface ErreurDecodee {
 }
 
 export type ApiResult<T> =
-  | { readonly type: "ok"; readonly statut: number; readonly valeur: T }
+  | { readonly type: "ok"; readonly statut: number; readonly valeur: T; readonly entetes: Headers }
   | { readonly type: "expiration"; readonly statut: 401 }
   | {
       readonly type: "refus";
@@ -22,7 +22,13 @@ export type ApiResult<T> =
       readonly motDePasseAChanger: boolean;
     }
   | { readonly type: "conflit"; readonly statut: 409; readonly erreur: ErreurDecodee }
-  | { readonly type: "requete"; readonly statut: number; readonly erreur: ErreurDecodee }
+  | {
+      readonly type: "requete";
+      readonly statut: number;
+      readonly erreur: ErreurDecodee;
+      /** En-têtes de la réponse (`Retry-After` d'un 429). */
+      readonly entetes?: Headers;
+    }
   | { readonly type: "serveur"; readonly statut: number; readonly erreur: ErreurDecodee }
   | { readonly type: "invalide"; readonly statut: number; readonly raison: string }
   | { readonly type: "annulation" }
@@ -64,6 +70,9 @@ export function decoderErreur(texte: string, typeContenu: string | null): Erreur
   return { detail: null, brut, validation: null };
 }
 
+const SUITE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+const PANNE_SERVEUR = "Le serveur a rencontré un problème. " + SUITE;
+
 /** Message d'interface pour une issue en échec (toasts des appelants historiques). */
 export function messageErreur(r: ApiResult<unknown>): string {
   switch (r.type) {
@@ -76,16 +85,46 @@ export function messageErreur(r: ApiResult<unknown>): string {
     case "conflit":
       return r.erreur.detail ?? "Conflit";
     case "requete":
-      return r.erreur.detail ?? `Requête refusée (HTTP ${r.statut})`;
+      return r.erreur.detail ?? "Requête refusée.";
     case "serveur":
-      return `Erreur serveur (HTTP ${r.statut})`;
+      return PANNE_SERVEUR;
     case "invalide":
-      return "Réponse serveur invalide";
+      return "Réponse inattendue du serveur. " + SUITE;
     case "annulation":
       return "Requête annulée";
     case "reseau":
       return "Erreur réseau";
     case "perime":
       return "";
+  }
+}
+
+export interface OptionsMessage {
+  /** Un refus du serveur donne son `detail` (sinon le texte de repli). */
+  readonly detail?: boolean;
+  /** Texte d'une coupure réseau quand l'écran a le sien (sinon « Erreur réseau »). */
+  readonly reseau?: string;
+  /** Mutation whose outcome is unknown (server failure, unreadable answer): this text instead of the fallback. */
+  readonly unconfirmed?: string;
+}
+
+/** Screen text of a failed outcome, or `null` when there is nothing to add (session end or forced password change already shown by the guard, stale answer, aborted request). */
+export function messageEchec(r: ApiResult<unknown>, repli: string, opts: OptionsMessage = {}): string | null {
+  switch (r.type) {
+    case "ok":
+    case "expiration":
+    case "perime":
+    case "annulation":
+      return null;
+    case "reseau":
+      return opts.reseau ?? "Erreur réseau";
+    case "refus":
+    case "conflit":
+    case "requete":
+      if (r.type === "refus" && r.motDePasseAChanger) return null;
+      return (opts.detail ? r.erreur.detail : null) ?? repli;
+    case "serveur":
+    case "invalide":
+      return opts.unconfirmed ?? repli;
   }
 }

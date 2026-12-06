@@ -3,12 +3,13 @@
 import { journal } from "../../platform/journal";
 import { ref } from "vue";
 
-import type { GestionnaireSession } from "../auth/session";
+import { schemaReponsePreControleEnvoi } from "@elpis/contracts";
+
+import type { ClientHttp } from "../../platform/http/client";
 import { envoyerXhr } from "../../platform/http/xhr";
 import type { ControleXhr, ReponseXhr } from "../../platform/http/xhr";
 import { depotDejaTraite } from "../../utils/depot";
 import { cheminsGlisses } from "./arbre";
-import type { FetchAuth } from "./etat";
 import { brancherImporteur } from "./importeur";
 
 interface ProgressionImport {
@@ -48,12 +49,14 @@ interface EditeurImport {
 }
 
 interface DependancesImport {
-  readonly session: GestionnaireSession;
-  readonly fetchAuth: FetchAuth;
+  readonly http: ClientHttp;
   showToast(message: string, type?: string): void;
   handleSessionExpired(): void;
   editeur(): EditeurImport | null;
 }
+
+/** Réponse du pré-contrôle, champs facultatifs : un champ absent ne doit pas bloquer l'import. */
+const schemaPrecontrole = schemaReponsePreControleEnvoi.partial();
 
 const MORCEAU = 8 * 1024 * 1024;
 const LOT_OCTETS = 12 * 1024 * 1024;
@@ -142,7 +145,8 @@ export function creerImportSandbox(dep: DependancesImport) {
   function supprimerMorceaux(rel: string, id: string): void {
     const url =
       "/api/sandbox/upload-chunk?path=" + encodeURIComponent(rel) + "&upload_id=" + encodeURIComponent(id);
-    const go = (): void => void dep.fetchAuth(url, { method: "DELETE" }, true);
+    // Nettoyage sans suite : un échec est consigné par le client, le serveur finit par purger les morceaux.
+    const go = (): void => void dep.http.requete(url, { method: "DELETE" });
     go();
     setTimeout(go, 2500);
   }
@@ -152,7 +156,7 @@ export function creerImportSandbox(dep: DependancesImport) {
     corps: XMLHttpRequestBodyInit,
     progression: (charge: number) => void,
     ctl: ControleImport,
-  ): Promise<ReponseXhr> => envoyerXhr(dep.session, url, corps, progression, ctl);
+  ): Promise<ReponseXhr> => envoyerXhr(dep.http.session, url, corps, progression, ctl);
 
   async function envoyerParMorceaux(
     url: string,
@@ -199,40 +203,23 @@ export function creerImportSandbox(dep: DependancesImport) {
         items.length <= PRECONTROLE_MAX ? items.map((it) => ({ path: it.rel, size: it.file.size || 0 })) : [],
     };
     ctl.fetchAbort = typeof AbortController !== "undefined" ? new AbortController() : null;
-    let res: Response | null;
-    try {
-      res = await dep.fetchAuth(
-        "/api/sandbox/upload-precheck",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(corps),
-          signal: ctl.fetchAbort?.signal,
-        },
-        true,
-      );
-    } catch {
-      res = null;
-    }
+    const r = await dep.http.requete(
+      "/api/sandbox/upload-precheck",
+      { method: "POST", signal: ctl.fetchAbort?.signal ?? null },
+      { json: corps, schema: schemaPrecontrole },
+    );
     ctl.fetchAbort = null;
-    if (!res?.ok) return { fits: true };
-    let d: Record<string, unknown>;
-    try {
-      const brut: unknown = await res.json();
-      if (!brut || typeof brut !== "object") return { fits: true };
-      d = brut as Record<string, unknown>;
-    } catch (err) {
-      journal.avertir("[editor] upload pre-check unreadable:", err instanceof Error ? err.name : "error");
-      return { fits: true };
-    }
-    if (d["fits"] !== false) return { fits: true };
+    // Échec ou réponse illisible (consignés par le client) : l'import part, le serveur reste l'autorité.
+    if (r.type !== "ok") return { fits: true };
+    const d = r.valeur;
+    if (d.fits !== false) return { fits: true };
     const borne =
-      d["reason"] === "remaining"
-        ? "espace restant " + formaterOctets(d["allowed_bytes"])
-        : "limite d'un import " + formaterOctets(d["allowed_bytes"]) + " (" + String(d["max_pct"]) + " %)";
+      d.reason === "remaining"
+        ? "espace restant " + formaterOctets(d.allowed_bytes)
+        : "limite d'un import " + formaterOctets(d.allowed_bytes) + " (" + String(d.max_pct) + " %)";
     return {
       fits: false,
-      message: "Import impossible : " + formaterOctets(d["needed_bytes"]) + " à importer, " + borne,
+      message: "Import impossible : " + formaterOctets(d.needed_bytes) + " à importer, " + borne,
     };
   }
 

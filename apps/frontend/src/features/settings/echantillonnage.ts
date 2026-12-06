@@ -4,6 +4,10 @@ import type { ParametresEffectifs } from "@elpis/contracts";
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 
+import { z } from "zod";
+
+import type { ClientHttp } from "../../platform/http/client";
+import { messageEchec } from "../../platform/http/resultat";
 import { journal } from "../../platform/journal.ts";
 
 const BUDGET_REFLEXION_DEFAUT = 8192;
@@ -60,7 +64,7 @@ interface PlaceFenetre {
 }
 
 export interface CtxEchantillonnage {
-  fetchAuth(url: string, init: RequestInit, silencieux: boolean): Promise<Response | null>;
+  readonly http: ClientHttp;
   /** Ancien stockage des réglages, relu pour la migration ; `localStorage` du navigateur par défaut. */
   stockage?: Pick<Storage, "getItem" | "removeItem">;
   showToast?(
@@ -277,19 +281,20 @@ export function setupEchantillonnage(
     if (texte === derniereEcrite) return;
     derniereEcrite = texte;
     settings.value.sampling_override = propre;
-    const res = await ctx.fetchAuth(
+    const r = await ctx.http.requete(
       "/api/settings",
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sampling_override: propre }),
-      },
-      true,
+      { method: "PUT" },
+      { json: { sampling_override: propre } },
     );
-    if (res?.ok) oublierAncienStockage();
+    if (r.type === "ok") oublierAncienStockage();
     else {
       derniereEcrite = "";
-      ctx.showToast?.("Génération : réglages non enregistrés.", "error");
+      const message = messageEchec(
+        r,
+        "Génération : réglages non enregistrés. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        { reseau: "Génération : réglages non enregistrés (erreur réseau)." },
+      );
+      if (message !== null) ctx.showToast?.(message, "error");
     }
   }
   watch(
@@ -351,23 +356,20 @@ export function setupEchantillonnage(
     effectiveParamsLoading.value = true;
     try {
       const cleMoteur = viaConnecteur() && meta() ? (meta()?.key ?? "") : "";
-      const res = await ctx.fetchAuth(
+      const r = await ctx.http.requete(
         `/api/llm/models/${encodeURIComponent(id)}/effective-params?task=chat` +
           (degrade ? "&degraded=1" : "") +
           (cleMoteur ? "&engine=" + encodeURIComponent(cleMoteur) : ""),
         {},
-        true,
+        { schema: z.unknown() },
       );
-      const lu = res && res.ok ? lireParametres(await res.json()) : null;
+      const lu = r.type === "ok" ? lireParametres(r.valeur) : null;
       if (lu) {
         effectiveParamsData.value = lu;
         appliquerDefauts(lu);
       } else {
         effectiveParamsData.value = repliDegrade(id);
       }
-    } catch (e) {
-      journal.avertir("[sampling] Impossible de charger effective-params", e);
-      effectiveParamsData.value = repliDegrade(id);
     } finally {
       effectiveParamsLoading.value = false;
     }

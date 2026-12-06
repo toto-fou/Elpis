@@ -10,32 +10,38 @@ import { analyse } from "@elpis/common/couleurs";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { shallowRef } from "vue";
 
-import { journal } from "../../platform/journal";
-import { corpsJson, estObjet, lireSchema } from "../../utils/lecture-json";
+import { z } from "zod";
 
-type FetchSkins = (url: string, init?: RequestInit) => Promise<Response | null>;
+import type { ClientHttp } from "../../platform/http/client";
+import type { ApiResult } from "../../platform/http/resultat";
+import { estObjet } from "../../utils/lecture-json";
 
 /** Les habillages du compte ont changé : la racine recharge la liste ; `appliquer` porte l'id `perso:<id>` à activer. */
 export const EVT_SKINS_PERSO = "elpis:skins-perso";
 /** Demande de correction : la racine ajoute `texte` au brouillon du composeur, sans l'envoyer. */
 export const EVT_SKIN_CORRECTION = "elpis:skin-correction";
 
-let lire: FetchSkins = (url, init) => fetch(url, { credentials: "same-origin", ...init });
+let client: ClientHttp | null = null;
 
-/** Requête par le client branché : un rejet est tracé et vaut « pas de réponse » (les appelants le disent à l'utilisateur). */
-async function lireTracee(quoi: string, url: string, init?: RequestInit): Promise<Response | null> {
-  try {
-    return await lire(url, init);
-  } catch (err) {
-    journal.avertir("[settings] personal skins: " + quoi + " request failed", err);
-    return null;
-  }
+/** Branche le client HTTP authentifié (celui de la racine) : requis avant tout appel. */
+export function configurerSkinsPerso(http: ClientHttp): void {
+  client = http;
 }
 
-/** Branche le client HTTP authentifié (appelé avec celui du rendu du chat). */
-export function configurerSkinsPerso(f: FetchSkins): void {
-  lire = f;
+function http(): ClientHttp {
+  if (!client) throw new Error("skins-perso: configurerSkinsPerso() was not called");
+  return client;
 }
+
+/** Pas de réponse exploitable : réseau, session finie ou requête abandonnée (déjà annoncé ou tracé par le client). */
+const sansReponse = (r: ApiResult<unknown>): boolean =>
+  r.type === "reseau" || r.type === "expiration" || r.type === "perime" || r.type === "annulation";
+
+/** Corps d'une erreur en JSON, lu tel quel (le `detail` d'un refus de validation est un objet). */
+const detailBrut = (r: ApiResult<unknown>): unknown =>
+  "erreur" in r && estObjet(r.erreur.brut) ? r.erreur.brut["detail"] : null;
+
+const schemaMaquette = z.looseObject({ content: z.string() });
 
 type AnalyseBloc = { ok: true; corps: CorpsPerso } | { ok: false; erreur: string };
 
@@ -70,7 +76,6 @@ export function pastillesSkin(corps: CorpsPerso): string[] {
 
 export type ResultatVerification = { ok: true; rapport: RapportPerso } | { ok: false; message: string };
 
-const ENTETES_JSON = { "Content-Type": "application/json" };
 const CLES_ENVOYEES = ["id", "label", "desc", "description", "darkBase", "tokens", "swatch", "sw"] as const;
 
 /** Corps envoyé au serveur : les seules clés d'un habillage, jamais un `overwrite` venu du modèle. */
@@ -81,17 +86,15 @@ function corpsEnvoye(corps: CorpsPerso): Record<string, unknown> {
 
 /** Interroge `/api/skins/perso/verifier` : le rapport est toujours rendu avec 200, un échec réseau est un message. */
 export async function verifierSkin(corps: CorpsPerso): Promise<ResultatVerification> {
-  const r = await lireTracee("verify", "/api/skins/perso/verifier", {
-    method: "POST",
-    headers: ENTETES_JSON,
-    body: JSON.stringify(corpsEnvoye(corps)),
-  });
-  if (!r) return { ok: false, message: "Vérification impossible (réseau ou session)." };
-  if (r.status === 403) return { ok: false, message: "Les habillages personnels sont désactivés." };
-  const rapport = await lireSchema(r, schemaRapportPerso);
-  return rapport
-    ? { ok: true, rapport }
-    : { ok: false, message: "Vérification impossible (réponse inattendue)." };
+  const r = await http().requete(
+    "/api/skins/perso/verifier",
+    { method: "POST" },
+    { json: corpsEnvoye(corps), schema: schemaRapportPerso },
+  );
+  if (r.type === "ok") return { ok: true, rapport: r.valeur };
+  if (sansReponse(r)) return { ok: false, message: "Vérification impossible (réseau ou session)." };
+  if (r.type === "refus") return { ok: false, message: "Les habillages personnels sont désactivés." };
+  return { ok: false, message: "Vérification impossible (réponse inattendue)." };
 }
 
 type ResultatImport =
@@ -105,15 +108,17 @@ export async function importerSkin(
   corps: CorpsPerso,
   options: { overwrite?: boolean; appliquer?: boolean } = {},
 ): Promise<ResultatImport> {
-  const r = await lireTracee("import", "/api/skins/perso", {
-    method: "POST",
-    headers: ENTETES_JSON,
-    body: JSON.stringify({ ...corpsEnvoye(corps), ...(options.overwrite ? { overwrite: true } : {}) }),
-  });
-  if (!r) return { type: "echec", message: "Import impossible (réseau ou session)." };
-  if (r.ok) {
-    const ok = await lireSchema(r, schemaReponseEnregistrementPerso);
-    if (!ok) return { type: "echec", message: "Réponse inattendue du serveur." };
+  const r = await http().requete(
+    "/api/skins/perso",
+    { method: "POST" },
+    {
+      json: { ...corpsEnvoye(corps), ...(options.overwrite ? { overwrite: true } : {}) },
+      schema: schemaReponseEnregistrementPerso,
+    },
+  );
+  if (sansReponse(r)) return { type: "echec", message: "Import impossible (réseau ou session)." };
+  if (r.type === "ok") {
+    const ok = r.valeur;
     const id = ok.skin.id;
     const detail: { appliquer?: string; promesse?: Promise<boolean> } = options.appliquer
       ? { appliquer: PREFIXE_PERSO + id }
@@ -122,11 +127,11 @@ export async function importerSkin(
     const applique = options.appliquer ? await (detail.promesse ?? false) : false;
     return { type: "ok", id, remplace: ok.remplace, demande: options.appliquer === true, applique };
   }
-  const dto = await corpsJson(r);
-  const detail = estObjet(dto) ? dto["detail"] : null;
-  if (r.status === 409 && typeof detail === "string")
+  if (r.type === "invalide") return { type: "echec", message: "Réponse inattendue du serveur." };
+  const detail = detailBrut(r);
+  if (r.type === "conflit" && typeof detail === "string")
     return /existe d[ée]j[aà]/i.test(detail) ? { type: "existe" } : { type: "refus", message: detail };
-  if (r.status === 403) return { type: "refus", message: "Les habillages personnels sont désactivés." };
+  if (r.type === "refus") return { type: "refus", message: "Les habillages personnels sont désactivés." };
   const rapport = schemaRapportPerso.safeParse(detail);
   if (rapport.success) return { type: "refus", message: rapport.data.erreurs.join(" ") };
   return { type: "echec", message: typeof detail === "string" ? detail : "Import refusé." };
@@ -145,17 +150,24 @@ export function libelleImport(r: ResultatImport): string {
 
 /** Habillages du compte et plafond ; `null` quand la fonction est coupée (403, 404) ou sans réponse (déjà annoncée par le client) ; une réponse en échec lève. */
 export async function listerSkinsPerso(): Promise<{ nombre: number; max: number } | null> {
-  const r = await lire("/api/skins/perso");
-  if (r === null || r.status === 403 || r.status === 404) return null;
-  const d = await lireSchema(r, schemaReponseListePerso);
-  if (!d) throw new Error("[settings] personal skins list unavailable");
-  return { nombre: d.skins.length, max: d.max };
+  const r = await http().requete("/api/skins/perso", {}, { schema: schemaReponseListePerso });
+  if (r.type === "ok") return { nombre: r.valeur.skins.length, max: r.valeur.max };
+  // Session finie, réponse périmée ou fonction coupée (403, 404) : pas de liste, sans message ; le reste est un échec à dire.
+  if (
+    r.type === "expiration" ||
+    r.type === "perime" ||
+    r.type === "annulation" ||
+    r.type === "refus" ||
+    (r.type === "requete" && r.statut === 404)
+  )
+    return null;
+  throw new Error("[settings] personal skins list unavailable");
 }
 
 /** Supprime un habillage du compte (id sans préfixe) ; prévient la racine. */
 export async function supprimerSkinPerso(id: string): Promise<boolean> {
-  const r = await lireTracee("delete", "/api/skins/perso/" + encodeURIComponent(id), { method: "DELETE" });
-  if (!r || !r.ok) return false;
+  const r = await http().requete("/api/skins/perso/" + encodeURIComponent(id), { method: "DELETE" });
+  if (r.type !== "ok") return false;
   window.dispatchEvent(new CustomEvent(EVT_SKINS_PERSO, { detail: {} }));
   return true;
 }
@@ -235,13 +247,13 @@ export async function ouvrirApercuEnregistre(skin: {
   darkBase?: boolean;
   css_url?: string;
 }): Promise<boolean> {
-  const r = skin.css_url ? await lireTracee("preview", skin.css_url) : null;
-  if (!r || !r.ok) return false;
+  const r = skin.css_url ? await http().texte(skin.css_url) : null;
+  if (r?.type !== "ok") return false;
   apercuSkin.value = {
     nom: skin.label,
     darkBase: skin.darkBase === true,
     pastilles: skin.sw,
-    css: await r.text(),
+    css: r.valeur,
   };
   return true;
 }
@@ -262,12 +274,14 @@ export function oublierArtefactApercu(): void {
 /** Maquette `assets/apercu.html` du skill livré `appearance` (lue une fois) ; `null` si introuvable. */
 export async function lireArtefactApercu(): Promise<string | null> {
   if (artefactApercu !== null) return artefactApercu;
-  const r = await lireTracee("mockup", "/api/skills/file?id=appearance&path=assets/apercu.html&scope=global");
-  if (!r || !r.ok) return null;
-  const d = await corpsJson(r);
-  const contenu = estObjet(d) ? d["content"] : null;
-  if (typeof contenu !== "string" || !contenu.includes(EMPLACEMENT_JETONS) || !contenu.includes(CORPS_APERCU))
-    return null;
+  const r = await http().requete(
+    "/api/skills/file?id=appearance&path=assets/apercu.html&scope=global",
+    {},
+    { schema: schemaMaquette },
+  );
+  if (r.type !== "ok") return null;
+  const contenu = r.valeur.content;
+  if (!contenu.includes(EMPLACEMENT_JETONS) || !contenu.includes(CORPS_APERCU)) return null;
   artefactApercu = contenu;
   return contenu;
 }

@@ -3,11 +3,9 @@
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 
-import type { HttpLegacy } from "../../platform/http/legacy";
 import type { SourceEvenements } from "../auth/sse-systeme";
 
 export type VueAdmin = Pick<typeof Vue, "computed" | "onUnmounted" | "ref" | "watch">;
-export type FetchAuth = HttpLegacy["fetchAuth"];
 
 interface UtilisateurAdmin {
   username?: string;
@@ -46,7 +44,6 @@ interface ApiTheme {
 /** Services de l'hôte (racine) que la console appelle. */
 export interface CtxAdmin {
   showToast(message: string, type?: string, options?: { duration?: number }): void;
-  fetchAuth: FetchAuth;
   openConfirm(
     titre: string,
     texte: string,

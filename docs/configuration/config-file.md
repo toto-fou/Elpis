@@ -33,3 +33,39 @@ Sections:
 | `skins` | `dir` (folder of imported or created skins, default `user_skins`, overridable with `APP_SKINS_DIR`, read at startup), `enabled` (`{id: boolean}`, re-read live: a built-in that is absent takes its value from `apps/frontend/css/skins/skins.json`, Kiki disabled; an imported skin that is absent is disabled; Ardoise and the default skin stay active), `default` (default `elpis`: skin of accounts with no choice or whose skin was disabled). Set from Admin console › System › Appearance; the folder is included in full backups |
 | `voice` | Voice engine — `enabled`, then two independent sub-blocks: `stt.*` (address, `format` among `whisper.cpp`/`openai`/`llama-audio`, language, vocabulary, `logprob_min`, caps) and `tts.*` (address, `format`, voice, speed, caps). Coercion and bounds in `apps/core/src/voice/config.ts`, re-read on EVERY call |
 | `image` | Image generation — `enabled`, `provider` (`sdcpp` \| `openai`), `url`, `model`, `verify`, `ca_pem`, `timeout_sec`, `max_concurrent`, `max_n`, `max_side`, `default_side`, `size_policy` (`free` \| `fixed`) + `sizes`, `edit_mode` (`init` \| `ref`), `keep_per_user`, `groups`, `tool_max_calls`, `enhance_enabled`. The API key is in the secrets vault, not here: a former `api_key_enc` is moved there at startup, then removed (also from `config.json.bak`). See [Image generation](image-generation.md#image-generation) |
+
+## Adding a configuration setting
+
+For a key of `config.json` (an instance setting an administrator edits). A setting of one
+account is another path: `apps/core/src/accounts/reglages.ts` and `packages/contracts/src/rest/reglages.ts`.
+
+1. **Schema.** Declare the key in `packages/config/src/config-file-schema.ts`, in its section's
+   object: the forms it accepts, its default, and (`failClosed`) the value a protection takes
+   when the written one does not read. Read it through `configFile()` (typed view) or `configView()`
+   (`packages/config/src/vivant.ts`), never from the raw file.
+2. **Reading.** Read it where it is used, inside the function that needs it. A key read once
+   at module load or at start is *restart-required*; the lint rule `elpis/reglages-vifs`
+   refuses a hot-reloaded key frozen into a constant at import.
+3. **Writing.** Nothing to add for a key edited by the raw editor or field by field:
+   `PATCH /api/admin/config` (`apps/core/src/admin/routes-config.ts`) takes any dotted path, up
+   to 200 changes. A section written by its own endpoint (`security.https`, `security.listen`,
+   `security.audit`, `agents`, `auth`, `database`...) is listed in `OWNED_PATHS`
+   (`apps/core/src/admin/config.ts`): add the key to that endpoint, not to the PATCH.
+4. **Frontend defaults.** If the admin form shows it, add its type in
+   `apps/frontend/src/features/admin/types.ts`, its default in `apps/frontend/src/features/admin/config.ts`
+   (`completer(section(c, "<section>"), { <key>: <default> })`), and the control in the
+   admin page that owns it.
+5. **Public configuration.** Only if the browser needs the value before sign-in: add it to
+   `configPublique` (`apps/core/src/web/routes.ts`, `/api/public-config`). Anything else stays
+   server side; `/api/config` of an account carries only `welcome`, `app_info` and `login_page`.
+6. **`config.example.json`.** Add the key with its default when an installation should see it
+   (`deploy/configure.py` starts from that file).
+7. **Docs.** Describe it in the table above (section, meaning, default, bounds), and in the
+   page of its area under `docs/configuration/` when it has one.
+8. **Live or restart-required.** A key read at use is live; one read at start appears in the
+   console as "Restart required" (`apps/core/src/events/redemarrage.ts`, `restartPaths`).
+   State which in the docs line.
+9. **Tests.** The accepted and refused forms and the default in
+   `packages/config/test/config-file-schema.test.ts`; a live re-read in
+   `packages/config/test/vivant.test.ts`; the reader that uses the key in its own test
+   (`apps/core/test/characterization/config-file-readers.test.ts` is the model).

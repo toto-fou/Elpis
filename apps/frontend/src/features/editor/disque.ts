@@ -4,12 +4,11 @@ import { journal } from "../../platform/journal";
 import { computed, nextTick, reactive, ref } from "vue";
 import type { ComputedRef, Ref } from "vue";
 
-import { lireJson, schemaVerification } from "./schemas-bac";
+import type { ClientHttp } from "../../platform/http/client";
+import { SUITE_ECHEC, signaler } from "./echec";
+import { schemaVerification } from "./schemas-bac";
 import type { Perime } from "./schemas-bac";
 
-type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
-
-const SUITE_ECHEC = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 const MESSAGE_RECHARGEMENT = "Rechargement impossible. " + SUITE_ECHEC;
 
 export interface LectureDisque {
@@ -67,7 +66,7 @@ interface RefsDisque<Mo extends ModeleTexte = ModeleTexte> {
 }
 
 interface CtxDisque {
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   showToast(message: string, type?: string): void;
   openConfirm(titre: string, texte: string, danger?: boolean, ok?: string): Promise<boolean>;
 }
@@ -103,9 +102,9 @@ const SONDAGE_MS = 30_000;
 const GROS_FICHIER = 20 * 1024 * 1024;
 
 /** mtime de la version disque lue dans `X-Mtime`, sinon null. */
-function mtimeDe(res: Response | null): number | null {
+function mtimeDe(entetes: Headers | null): number | null {
   try {
-    const mt = res?.headers.get("X-Mtime");
+    const mt = entetes?.get("X-Mtime");
     return mt ? parseFloat(mt) : null;
   } catch (err) {
     journal.avertir("[editor] X-Mtime header unreadable:", err);
@@ -114,9 +113,9 @@ function mtimeDe(res: Response | null): number | null {
 }
 
 /** sha256 hexadécimal lu dans `X-Sha256`, sinon null. */
-function shaDe(res: Response | null): string | null {
+function shaDe(entetes: Headers | null): string | null {
   try {
-    const h = res?.headers.get("X-Sha256");
+    const h = entetes?.get("X-Sha256");
     return h && /^[0-9a-f]{64}$/.test(h) ? h : null;
   } catch (err) {
     journal.avertir("[editor] X-Sha256 header unreadable:", err);
@@ -133,7 +132,7 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
   ctx: CtxDisque,
   r: RappelsDisque<Mo>,
 ) {
-  const { showToast, fetchAuth, openConfirm } = ctx;
+  const { showToast, http, openConfirm } = ctx;
   const { openTabs, activeTabPath, isEditorDirty, isDiffView, diskConflicts, assistantStash } = refs;
 
   const fileMtimes = ref<Record<string, number>>({});
@@ -211,30 +210,29 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
           !r.fluxActif(p),
       );
     if (chemins.length === 0) return;
-    try {
-      const res = await fetchAuth(
-        "/api/sandbox/check-mtimes",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            files: chemins.map((p) => {
-              const mt = fileMtimes.value[p];
-              const f: { path: string; mtime: number; sha256?: string } = {
-                path: p,
-                mtime: typeof mt === "number" ? mt : -1,
-              };
-              const sha = fileShas[p];
-              if (sha) f.sha256 = sha;
-              return f;
-            }),
+    // Sondage silencieux : un échec est consigné par le client, le suivant reprend.
+    const rep = await http.requete(
+      "/api/sandbox/check-mtimes",
+      { method: "POST" },
+      {
+        json: {
+          files: chemins.map((p) => {
+            const mt = fileMtimes.value[p];
+            const f: { path: string; mtime: number; sha256?: string } = {
+              path: p,
+              mtime: typeof mt === "number" ? mt : -1,
+            };
+            const sha = fileShas[p];
+            if (sha) f.sha256 = sha;
+            return f;
           }),
         },
-        true,
-      );
-      if (!res || !res.ok) return;
-      const data = await lireJson(res, schemaVerification);
-      if (!data) return;
+        schema: schemaVerification,
+      },
+    );
+    if (rep.type !== "ok") return;
+    const data = rep.valeur;
+    try {
       const fermes: string[] = [];
       for (const item of data.stale) {
         // Même contenu, date seule changée : la base avance en silence.
@@ -326,14 +324,14 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
     // Silencieux : un onglet devenu modifié pendant le téléchargement n'est pas écrasé.
     const etaitModifie = r.estModifie(chemin);
     try {
-      const res = await fetchAuth(r.url("download?path=") + encodeURIComponent(chemin), {}, true);
-      if (!res || !res.ok) {
-        if (!o.quiet) showToast("Rechargement impossible", "error");
+      const rep = await http.reponse(r.url("download?path=") + encodeURIComponent(chemin));
+      if (rep.type !== "ok") {
+        if (!o.quiet) signaler(showToast, rep, MESSAGE_RECHARGEMENT, { reseau: MESSAGE_RECHARGEMENT });
         return false;
       }
-      const mt = mtimeDe(res);
-      const sha = shaDe(res);
-      const lu = await r.lireTexte(res);
+      const mt = mtimeDe(rep.entetes);
+      const sha = shaDe(rep.entetes);
+      const lu = await r.lireTexte(rep.valeur);
       if (lu.binary || !refs.modeles.ok(chemin) || r.fluxActif(chemin)) return false;
       if (o.quiet && !etaitModifie && r.estModifie(chemin)) {
         _mapSet(diskConflicts, chemin, { mtime: mt, missing: false });
@@ -358,7 +356,7 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
       r.rafraichirScm(chemin);
       return true;
     } catch {
-      if (!o.quiet) showToast("Rechargement impossible", "error");
+      if (!o.quiet) showToast(MESSAGE_RECHARGEMENT, "error");
       return false;
     }
   }
@@ -366,9 +364,9 @@ export function setupEditorDisk<Mo extends ModeleTexte>(
   /** Contenu disque actuel pour une comparaison ; chaîne vide si absent, null si illisible. */
   async function _fetchDiskText(chemin: string): Promise<string | null> {
     try {
-      const res = await fetchAuth(r.url("download?path=") + encodeURIComponent(chemin), {}, true);
-      if (!res || !res.ok) return res && res.status === 404 ? "" : null;
-      const lu = await r.lireTexte(res);
+      const rep = await http.reponse(r.url("download?path=") + encodeURIComponent(chemin));
+      if (rep.type !== "ok") return rep.type === "requete" && rep.statut === 404 ? "" : null;
+      const lu = await r.lireTexte(rep.valeur);
       return lu.binary ? null : (lu.text ?? "");
     } catch (err) {
       journal.avertir("[editor] disk content unreadable:", err);

@@ -2,20 +2,38 @@
 /** apps/frontend/src/features/settings/persistance.ts — persistance du document `settings` : instantané « non enregistré », enregistrement automatique, écriture ciblée par clés et bascules immédiates. */
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, objet } from "../../utils/lecture-json";
+import { messageErreur } from "../../platform/http/resultat";
+import type { ApiResult } from "../../platform/http/resultat";
+import { objet } from "../../utils/lecture-json";
 import { clonerValeur } from "./types";
 import type { CtxReglages, OptionsPersistance, ReglagesApp, VueReglages } from "./types";
 import { journal } from "../../platform/journal";
 
-const ENTETES_JSON = { "Content-Type": "application/json" };
+const MESSAGE_RESEAU = "Erreur réseau : modification non enregistrée.";
 
-/** Message d'interface d'un enregistrement refusé selon le statut HTTP. */
-function messageErreurReglages(statut: number, corps: unknown): string {
-  if (statut === 401 || statut === 403) return "Session expirée : reconnectez-vous puis réessayez.";
-  if (statut === 413) return "Données trop volumineuses : raccourcissez le prompt système.";
-  if (statut >= 500) return "Erreur serveur : paramètres non enregistrés, réessayez.";
-  const d = detailErreur(corps);
-  return d && d.length < 120 ? d : "Paramètres non enregistrés : vérifiez les valeurs puis réessayez.";
+/** Message d'interface d'un enregistrement en échec ; `null` quand la fin de session est déjà annoncée. */
+function messageErreurReglages(r: ApiResult<unknown>): string | null {
+  switch (r.type) {
+    case "ok":
+    case "expiration":
+    case "perime":
+    case "annulation":
+      return null;
+    case "reseau":
+      return MESSAGE_RESEAU;
+    case "refus":
+      return "Session expirée : reconnectez-vous puis réessayez.";
+    case "serveur":
+      return "Paramètres non enregistrés : réessayez, ou demandez à votre administrateur si le problème persiste.";
+    case "invalide":
+      return messageErreur(r);
+    case "conflit":
+    case "requete": {
+      if (r.statut === 413) return "Données trop volumineuses : raccourcissez le prompt système.";
+      const d = r.erreur.detail;
+      return d && d.length < 120 ? d : "Paramètres non enregistrés : vérifiez les valeurs puis réessayez.";
+    }
+  }
 }
 
 /** Clés dont la valeur diffère entre deux états du document. */
@@ -174,18 +192,11 @@ export function creerPersistance(vue: VueReglages, settings: Ref<ReglagesApp>, c
     const avant = valeursInstantane(keys);
     const corps: Record<string, unknown> = {};
     for (const k of keys) corps[k] = settings.value[k];
-    let ok = false;
-    try {
-      const r = await ctx.fetchAuth("/api/settings", {
-        method: "PUT",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(corps),
-      });
-      ok = !!r && r.ok;
-      if (!r) ctx.showToast("Erreur réseau : modification non enregistrée.", "error");
-      else if (!ok) ctx.showToast(messageErreurReglages(r.status, await corpsJson(r)), "error");
-    } catch {
-      ctx.showToast("Erreur réseau : modification non enregistrée.", "error");
+    const r = await ctx.http.requete("/api/settings", { method: "PUT" }, { json: corps });
+    const ok = r.type === "ok";
+    if (!ok) {
+      const message = messageErreurReglages(r);
+      if (message !== null) ctx.showToast(message, "error");
     }
     if (!ok) {
       try {
@@ -221,23 +232,16 @@ export function creerPersistance(vue: VueReglages, settings: Ref<ReglagesApp>, c
     const keys = Object.keys(corps);
     const avant = valeursInstantane(keys);
     const annuler = (): void => restaurer(keys, avant);
-    try {
-      const r = await ctx.fetchAuth("/api/settings", {
-        method: "PUT",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(corps),
-      });
-      if (!r || !r.ok) {
-        annuler();
-        ctx.showToast(messages.echec, "error");
-        return;
-      }
-      majInstantane((s) => Object.assign(s, corps));
-      toastAnnulable(messages.succes ?? "Enregistré", keys, avant);
-    } catch {
+    const r = await ctx.http.requete("/api/settings", { method: "PUT" }, { json: corps });
+    if (r.type !== "ok") {
       annuler();
-      ctx.showToast(messages.reseau, "error");
+      if (r.type === "reseau") ctx.showToast(messages.reseau, "error");
+      else if (r.type !== "expiration" && r.type !== "perime" && r.type !== "annulation")
+        ctx.showToast(messages.echec, "error");
+      return;
     }
+    majInstantane((s) => Object.assign(s, corps));
+    toastAnnulable(messages.succes ?? "Enregistré", keys, avant);
   }
 
   return {

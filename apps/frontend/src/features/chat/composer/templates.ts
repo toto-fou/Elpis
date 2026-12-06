@@ -2,6 +2,9 @@
 /** apps/frontend/src/features/chat/composer/templates.ts — templates de prompt : analyse et rendu des variables ({{nom | type:…}}, variables système), cache, fenêtre de saisie, insertion au curseur du composeur. */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
+import { z } from "zod";
+
+import type { ClientHttp } from "../../../platform/http/client";
 
 import { listeServeur } from "./liste-serveur.ts";
 import { journal } from "../../../platform/journal";
@@ -246,9 +249,8 @@ interface RefsTemplates {
 }
 
 interface CtxTemplates {
-  fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
+  readonly http: ClientHttp;
   showToast(message: string, type?: string): void;
-  readonly readUser?: (() => unknown) | undefined;
   readonly userName?: string;
   readonly autoResize?: (() => void) | undefined;
   openSettingsTab?: (onglet: string) => unknown;
@@ -305,9 +307,9 @@ export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxT
   const { items: templatesAll, charger: loadTemplates } = listeServeur<Template>(
     "templates:changed",
     async () => {
-      const res = await ctx.fetchAuth("/api/prompt-templates", {}, true);
-      if (!res || !res.ok) return null;
-      const corps: unknown = await res.json();
+      const res = await ctx.http.requete("/api/prompt-templates", {}, { schema: z.unknown() });
+      if (res.type !== "ok") return null;
+      const corps = res.valeur;
       const items = corps && typeof corps === "object" ? (corps as { items?: unknown }).items : null;
       return Array.isArray(items) ? (items as Template[]) : [];
     },
@@ -316,7 +318,7 @@ export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxT
         "La liste des gabarits n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
         "error",
       ),
-    ctx.readUser,
+    ctx.http.session,
   );
 
   const templateFill = reactive<SaisieTemplate>(VIDE()) as SaisieTemplate;

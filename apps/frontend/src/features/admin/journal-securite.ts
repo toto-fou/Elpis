@@ -6,11 +6,13 @@ import {
   schemaVerificationJournal,
   type EtatJournal,
   type EvenementJournal,
+  type PageJournal,
   type VerificationJournal,
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, lireSchema } from "../../utils/lecture-json";
+import type { ApiResult } from "../../platform/http/resultat";
+import { messageEchec } from "../../platform/http/resultat";
 import type { BaseAdmin } from "./etat";
 import { ecrirePeriode, lirePeriode, periodeValide } from "./periode";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
@@ -128,9 +130,8 @@ export function parametresRecherche(o: ParametresRecherche): URLSearchParams {
 }
 
 export function creerJournalSecurite(b: BaseAdmin) {
-  const { vue, ctx, lien, estAdmin } = b;
+  const { vue, http, lien, estAdmin } = b;
   const { ref } = vue;
-  const { fetchAuth } = ctx;
 
   const plage: Ref<"periode" | "dates"> = ref("periode");
   const heures = ref(lirePeriode());
@@ -182,14 +183,10 @@ export function creerJournalSecurite(b: BaseAdmin) {
   async function loadJournalEtat(): Promise<void> {
     if (!estAdmin()) return;
     const moi = ++sequenceEtat;
-    try {
-      const lu = await lireSchema(await fetchAuth("/api/admin/audit/status", {}, true), schemaEtatJournal);
-      if (moi !== sequenceEtat) return;
-      etatEchec.value = lu === null;
-      if (lu !== null) etat.value = lu;
-    } catch {
-      if (moi === sequenceEtat) etatEchec.value = true;
-    }
+    const r = await http.requete("/api/admin/audit/status", {}, { schema: schemaEtatJournal });
+    if (moi !== sequenceEtat) return;
+    etatEchec.value = r.type !== "ok";
+    if (r.type === "ok") etat.value = r.valeur;
   }
 
   /** Relance la page affichée (bouton « Réessayer »). */
@@ -198,15 +195,15 @@ export function creerJournalSecurite(b: BaseAdmin) {
   }
 
   /** Requête de recherche ; un seul nouvel essai après un 429 (Retry-After, 2 s au plus) si la demande est toujours la plus récente. */
-  async function demander(url: string, moi: number): Promise<Response | null> {
-    const entetes = { "X-Elpis-Console": "1" };
-    const r = await fetchAuth(url, { headers: entetes }, true);
-    if (r?.status !== 429 || moi !== sequence) return r;
-    const entete = r.headers.get("Retry-After");
+  async function demander(url: string, moi: number): Promise<ApiResult<PageJournal>> {
+    const init = { headers: { "X-Elpis-Console": "1" } };
+    const r = await http.requete(url, init, { schema: schemaPageJournal });
+    if (r.type !== "requete" || r.statut !== 429 || moi !== sequence) return r;
+    const entete = r.entetes?.get("Retry-After") ?? null;
     const secondes = entete === null || entete === "" ? 1 : Number(entete);
     const attente = Math.min(2000, Math.max(0, Number.isFinite(secondes) ? secondes * 1000 : 1000));
     await new Promise<void>((fin) => setTimeout(fin, attente));
-    return moi === sequence ? fetchAuth(url, { headers: entetes }, true) : r;
+    return moi === sequence ? http.requete(url, init, { schema: schemaPageJournal }) : r;
   }
 
   /** Une page d'affichage : suit le curseur tant que le budget coupe la lecture (8 requêtes), filtres figés, jours UTC ; seule la dernière demande écrit ; `cible` adoptée au succès. */
@@ -250,12 +247,12 @@ export function creerJournalSecurite(b: BaseAdmin) {
         });
         const r = await demander(`/api/admin/audit/events?${qs.toString()}`, moi);
         if (moi !== sequence) return;
-        const page = await lireSchema(r, schemaPageJournal);
         if (moi !== sequence) return;
-        if (page === null) {
+        if (r.type !== "ok") {
           echoue = true;
           break;
         }
+        const page = r.valeur;
         const dans = depuis === null ? page.events : page.events.filter((l) => (l.ts ?? 0) >= depuis);
         recus.push(...dans);
         sautees += page.unreadable;
@@ -293,7 +290,11 @@ export function creerJournalSecurite(b: BaseAdmin) {
       }
       echec.value = echoue;
       if (echoue)
-        chargementEchoue("loadJournalSecurite", "Réponse du serveur inattendue ou en échec.", relancer);
+        chargementEchoue(
+          "loadJournalSecurite",
+          "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+          relancer,
+        );
       else {
         chargementReussi("loadJournalSecurite");
         derniereMaj.value = Date.now();
@@ -420,37 +421,25 @@ export function creerJournalSecurite(b: BaseAdmin) {
       return;
     }
     verification.value = { statut: "en_cours" };
-    try {
-      const r = await fetchAuth(
-        "/api/admin/audit/verify",
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ from: jours.du, to: jours.au }),
-        },
-        true,
-      );
-      if (!r) {
-        verification.value = { statut: "erreur", message: "Erreur réseau : la vérification n'a pas abouti." };
-        return;
-      }
-      if (r.status === 429) {
-        verification.value = {
-          statut: "erreur",
-          message: "Une vérification est déjà en cours. Réessayez dans quelques secondes.",
-        };
-        return;
-      }
-      const lu = r.ok ? schemaVerificationJournal.safeParse(await corpsJson(r)) : null;
-      if (lu?.success) verification.value = { statut: "resultat", resultat: lu.data, ...jours };
-      else
-        verification.value = {
-          statut: "erreur",
-          message:
-            detailErreur(await corpsJson(r), "") || `Réponse inattendue du serveur (HTTP ${r.status}).`,
-        };
-    } catch {
+    const r = await http.requete(
+      "/api/admin/audit/verify",
+      { method: "POST" },
+      { json: { from: jours.du, to: jours.au }, schema: schemaVerificationJournal },
+    );
+    if (r.type === "ok") verification.value = { statut: "resultat", resultat: r.valeur, ...jours };
+    else if (r.type === "reseau")
       verification.value = { statut: "erreur", message: "Erreur réseau : la vérification n'a pas abouti." };
+    else if (r.type === "requete" && r.statut === 429)
+      verification.value = {
+        statut: "erreur",
+        message: "Une vérification est déjà en cours. Réessayez dans quelques secondes.",
+      };
+    else {
+      const message = messageEchec(r, "La vérification n'a pas abouti : demandez à votre administrateur.", {
+        detail: true,
+      });
+      if (message !== null) verification.value = { statut: "erreur", message };
+      else verification.value = null;
     }
   }
   function fermerVerification(): void {

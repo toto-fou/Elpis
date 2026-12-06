@@ -813,9 +813,9 @@ export function creerVueFlux(c: CoeurChat) {
     void (async () => {
       let blob: string | null = null;
       try {
-        const rep = await ctx.fetchAuth(url);
-        if (!rep || !rep.ok) return;
-        blob = URL.createObjectURL(await rep.blob());
+        const rep = await ctx.http.octets(url);
+        if (rep.type !== "ok") return;
+        blob = URL.createObjectURL(rep.valeur);
         const m = l.getStreamMsgs();
         const c2 = m[idx];
         const ti =
@@ -852,23 +852,19 @@ export function creerVueFlux(c: CoeurChat) {
   async function lireFichierFinal(path: string): Promise<{ texte: string | null; disque: Objet | null }> {
     for (let essai = 0; essai < 3; essai++) {
       if (essai > 0) await new Promise((res) => setTimeout(res, 300));
-      try {
-        const rep = await ctx.fetchAuth("/api/sandbox/download?path=" + encodeURIComponent(path), {}, true);
-        if (rep && rep.ok) {
-          const dec = decoderTexte(new Uint8Array(await rep.arrayBuffer()));
-          const mt = parseFloat(rep.headers.get("X-Mtime") || "");
-          const sh = rep.headers.get("X-Sha256");
-          return {
-            texte: dec.text,
-            disque: {
-              ...dec,
-              mtime: Number.isFinite(mt) ? mt : null,
-              sha: sh && /^[0-9a-f]{64}$/.test(sh) ? sh : null,
-            },
-          };
-        }
-      } catch (err) {
-        journal.avertir("[chat] web capture fetch failed", err);
+      const rep = await ctx.http.octets("/api/sandbox/download?path=" + encodeURIComponent(path));
+      if (rep.type === "ok") {
+        const dec = decoderTexte(new Uint8Array(await rep.valeur.arrayBuffer()));
+        const mt = parseFloat(rep.entetes.get("X-Mtime") || "");
+        const sh = rep.entetes.get("X-Sha256");
+        return {
+          texte: dec.text,
+          disque: {
+            ...dec,
+            mtime: Number.isFinite(mt) ? mt : null,
+            sha: sh && /^[0-9a-f]{64}$/.test(sh) ? sh : null,
+          },
+        };
       }
     }
     return { texte: null, disque: null };
@@ -1090,30 +1086,16 @@ export function creerVueFlux(c: CoeurChat) {
   function annulationDifferee(run: ExecutionTache, cid: string): void {
     if (!run.cancelRequested || run.cancelSent) return;
     run.cancelSent = true;
-    void ctx
-      .fetchAuth("/api/chat/task-cancel", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ child_id: cid }),
-      })
-      .then(
-        (rep) => {
-          if (rep && rep.status >= 500) {
-            journal.avertir(`[chat] sub-agent cancel refused: HTTP ${rep.status}`);
-            ctx.showToast(
-              "L'arrêt de la tâche n'a pas pu être demandé. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-              "error",
-            );
-          }
-        },
-        (err: unknown) => {
-          journal.avertir("[chat] sub-agent cancel failed", err);
+    void ctx.http
+      .requete("/api/chat/task-cancel", { method: "POST" }, { json: { child_id: cid } })
+      .then((rep) => {
+        if (rep.type === "reseau" || rep.type === "serveur") {
           ctx.showToast(
             "L'arrêt de la tâche n'a pas pu être demandé. Réessayez, ou demandez à votre administrateur si le problème persiste.",
             "error",
           );
-        },
-      );
+        }
+      });
   }
 
   // Consommation rapportée par le moteur (étape « tick » à chaque requête, étape finale) ; `tokens` reste le contexte.

@@ -192,6 +192,8 @@ enforce it, with a suppression baseline that only shrinks.
   table or column = a migration added to `MIGRATIONS_TS`
   (`packages/db/src/migration.ts`); no DDL outside `packages/db` (only
   exception: the database transfer, `apps/core/src/ops/transfert.ts`).
+  A migration is forward only and additive: it never drops a table or deletes
+  data an install holds ([docs/database.md](docs/database.md)).
 
 **Organization**
 

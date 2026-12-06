@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/voice/voix.ts — dictée et lecture dans le chat : énoncés transcrits à la suite du brouillon, lecture phrase par phrase des réponses, garde anti-écho. */
-import { journal } from "../../platform/journal";
+import { schemaReponseEtatVoix, schemaReponseTranscription } from "@elpis/contracts";
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
+
+import type { ClientHttp } from "../../platform/http/client";
+import { messageEchec } from "../../platform/http/resultat";
+import { journal } from "../../platform/journal";
 
 import { voiceCompat } from "./compat.ts";
 import type { DiagnosticVoix } from "./compat.ts";
 import { createVoicePlayer } from "./lecture.ts";
-import type { FetchVocal, LecteurVocal } from "./lecture.ts";
+import type { LecteurVocal } from "./lecture.ts";
 import { createVoiceMic } from "./micro.ts";
 import type { EtatMicro, MicroVocal, OptionsMicro } from "./micro.ts";
 import { creeSegmenteur } from "./segmenteur.ts";
@@ -40,7 +44,7 @@ export interface RefsVoix {
 }
 
 export interface CtxVoix {
-  fetchAuth: FetchVocal;
+  http: ClientHttp;
   showToast(message: string, type?: string): void;
   announce?: (message: string) => void;
   autoResize?: () => void;
@@ -73,7 +77,7 @@ function delaiTranscription(dureeMs: unknown): number {
 
 export function creerVoix(refs: RefsVoix, ctx: CtxVoix) {
   const { settings, features, inputMessage, inputRef, messages } = refs;
-  const { fetchAuth, showToast } = ctx;
+  const { http, showToast } = ctx;
 
   const voiceState = ref<EtatMicro>("arrete");
   const voiceLevel = ref(0);
@@ -118,7 +122,7 @@ export function creerVoix(refs: RefsVoix, ctx: CtxVoix) {
   function joueur(): LecteurVocal {
     if (lecteur) return lecteur;
     const p = createVoicePlayer({
-      fetchAuth,
+      http,
       onState: (actif) => {
         voiceReading.value = actif;
         if (!actif && !(lecteur && lecteur.estActif())) voiceReadingIdx.value = -1;
@@ -341,46 +345,53 @@ export function creerVoix(refs: RefsVoix, ctx: CtxVoix) {
     }, delaiTranscription(dureeMs));
     let texte: string | null = null;
     try {
-      let r;
-      try {
-        r = await fetchAuth(
-          "/api/voice/transcribe",
-          { method: "POST", body: formulaire, signal: abandon.signal, rethrowAbort: true },
-          true,
-        );
-      } catch {
+      const r = await http.requete(
+        "/api/voice/transcribe",
+        { method: "POST", body: formulaire, signal: abandon.signal },
+        { schema: schemaReponseTranscription },
+      );
+      if (r.type === "annulation") {
         panneDictee(
           expire ? "Le moteur de dictée ne répond pas. Dictée arrêtée." : "Dictée interrompue.",
           maSeance,
         );
         return;
       }
-      if (!r) {
+      if (r.type === "expiration" || r.type === "perime") {
+        // La fin de session est annoncée par la garde : la dictée s'arrête sans second message.
+        if (maSeance === seance) {
+          nouvelleSeance();
+          void arrete(false);
+        }
+        return;
+      }
+      if (r.type === "reseau") {
         panneDictee("Moteur de dictée injoignable. Dictée arrêtée.", maSeance);
         return;
       }
-      if (!r.ok) {
-        let message = "Transcription impossible.";
-        try {
-          const j = (await r.json()) as { detail?: unknown } | null;
-          if (j && j.detail) message = String(j.detail);
-        } catch (err) {
-          journal.debug("[voice] error body is not JSON:", err);
-        }
+      if (r.type !== "ok") {
+        const message =
+          messageEchec(
+            r,
+            "Transcription impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+            {
+              detail: true,
+            },
+          ) ?? "Transcription impossible.";
         // Un énoncé refusé pour lui-même (trop long, format) n'est pas une panne ; tout le reste arrête la dictée.
-        if (r.status === 400 || r.status === 413 || r.status === 415) {
+        if (r.type === "requete" && (r.statut === 400 || r.statut === 413 || r.statut === 415)) {
           if (maSeance === seance) showToast(message, "error");
         } else {
           panneDictee(`${message} Dictée arrêtée.`, maSeance);
         }
         return;
       }
-      const j = (await r.json()) as { text?: unknown; duration_ms?: unknown; rejected?: unknown } | null;
-      const t = String((j && j.text) || "").trim();
+      const j = r.valeur;
+      const t = j.text.trim();
       if (!t) {
         // Le serveur répond 200 avec un texte vide pour un énoncé inexploitable : on le dit seulement sur une phrase d'une seconde ou plus.
-        const ms = Number(j && j.duration_ms) || 0;
-        const raison = j && j.rejected;
+        const ms = Number(j.duration_ms) || 0;
+        const raison = j.rejected;
         if (maSeance === seance && raison && raison !== "trop court" && ms >= 1000) {
           showToast("Phrase non reconnue. Parlez un peu plus près du micro.");
         }
@@ -403,27 +414,14 @@ export function creerVoix(refs: RefsVoix, ctx: CtxVoix) {
 
   /** Plafonds du serveur, relus à chaque démarrage : un changement dans la console vaut sans recharger. */
   async function chargePlafonds(): Promise<{ maxUtteranceSec: number; sampleRate: number }> {
-    try {
-      const r = await fetchAuth("/api/voice/status", {}, true);
-      if (r && r.ok) {
-        const j = (await r.json()) as { max_utterance_sec?: unknown; sample_rate?: unknown };
-        return {
-          maxUtteranceSec: Number(j.max_utterance_sec) || 30,
-          sampleRate: Number(j.sample_rate) || 16000,
-        };
-      }
-      journal.warnThrottled(
-        "voice:limits",
-        "[voice] voice limits unavailable, defaults kept:",
-        r ? `HTTP ${r.status}` : "no response",
-      );
-    } catch (err) {
-      journal.warnThrottled(
-        "voice:limits",
-        "[voice] voice limits unavailable, defaults kept:",
-        err instanceof Error ? err.name : "error",
-      );
+    const r = await http.requete("/api/voice/status", {}, { schema: schemaReponseEtatVoix });
+    if (r.type === "ok") {
+      return {
+        maxUtteranceSec: Number(r.valeur.max_utterance_sec) || 30,
+        sampleRate: Number(r.valeur.sample_rate) || 16000,
+      };
     }
+    journal.warnThrottled("voice:limits", "[voice] voice limits unavailable, defaults kept:", r.type);
     return { maxUtteranceSec: 30, sampleRate: 16000 };
   }
 

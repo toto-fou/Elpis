@@ -6,6 +6,39 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.3.1 — 2026-12-06
+
+### Upgrading
+
+- **Run `sudo ./elpis service install` after `./elpis upgrade`.** It removes the `elpis-rag` and `elpis-qdrant` units; `./elpis stop` stops their processes when they were started without systemd.
+- **RAG data is kept.** To delete it by hand: `rag_app/` (with the Qdrant binary and its storage, which holds the indexed passages of every account), `user_db/rag*`, `user_db/.rag_service_token`, `/etc/elpis/rag.token`, `/etc/elpis/credentials/{rag.token,qdrant.key}`, `/var/cache/elpis-rag`, `/var/lib/private/elpis-qdrant`, the `elpis-rag` account (`userdel elpis-rag`), the `rag_*` tables (`DROP TABLE`), the `rag` section of `config.json` (ignored, its secrets stay masked) and the `rag_hit` rows of `metric_events`. Deleting an account still removes its former RAG folder (`user_db/rag/<id>`).
+- **llama.cpp concurrency.** `llm.scheduling_mode`, `llama.max_models`, `llama.max_concurrency` and the limits of shared connectors are no longer read: set the number of parallel requests and loaded models on the llama.cpp server.
+
+### Changed
+
+- **Browser tool.** Pages with accented or non-Latin text are read in longer chunks (up to six times more text per chunk).
+- **Failure messages in the interface.** Each screen says what failed, once: a server failure asks to contact the administrator, a lost network says "Erreur réseau", a write whose result is unknown says it is not confirmed and what to check, and after a session ends only the "Session expirée" notice shows. Layout and animations are unchanged.
+- **Internals.** The 0.3.0 refactor is finished: outside the frozen zones (Studio and desktop agent, OAuth), the code no longer emulates Python and reads every input through a schema, the interface has one HTTP client, a lint rule by path keeps the Python-shaped helpers in `legacy/` folders, and the CI scope check is blocking. Path and I/O errors are plain English or Node's own texts, and tool errors no longer show Python forms.
+- **Unloading a model** waits for the generations in progress (up to 5 minutes) instead of refusing; the chat's model loading indicator ends as soon as the model answers.
+- **Sandbox agent.** File sizes, times and inode numbers travel as decimal text and integers beyond 2^53 stay exact in tool calls and results. A sandbox agent of the previous version is restarted; if it cannot be, its frames are refused and the user is told to ask the administrator.
+- **Settings: every page in view.** The collapsed **Avancé** group is gone: its pages join four groups (**Mon compte**, **Interface**, **Assistant**, **Outils et données**), and a part that is turned off or not installed stays listed with a padlock and the reason.
+
+### Fixed
+
+- **Chat illustrations.** An HTML page that draws in an SVG stays a code block with its preview instead of an empty illustration, and an SVG after an XML declaration, a DOCTYPE or a comment is shown.
+- **Token counting with a llama.cpp router.** `/tokenize` and `/apply-template` name the loaded model (without loading or swapping one), so counting no longer fails with a 400; the engine test in the console shows the tokenization as unavailable when no model is loaded.
+- **Requests and stored data.** A malformed request body answers 400 instead of 500, a stored item that cannot be read is skipped with one trace, and a reply that does not fit is refused as an invalid response.
+- **Installer and scripts.** `./elpis`, `install.sh`, `make_release.sh` and the `deploy/` scripts no longer discard errors without a reason: a failure reaches the operator, and a release without a version stops.
+
+### Removed
+
+- **Elpis's request queue in front of llama.cpp.** llama.cpp schedules its own requests, like vLLM and SGLang: the scheduling mode, the "Modèles" and "Requêtes" limits of the engine and of shared connectors, the waiting time of runs, the queue status routes, the LLM circuit breaker (`LLM_BREAKER*`) and the engine capabilities routes are gone. Existing `config.json` keys and database columns are kept and ignored. Image generation keeps its slots and priorities.
+- **The built-in RAG.** Collections, document indexing and search, the `rag_*` tools and their category, the RAG page, chat sources and chips, the console's RAG page, probes, quotas and widgets, the document extractor service (`rag_app`), the Qdrant vector database, their units, install steps, configure options (`--rag`, `--embed-*`, `--reranker-url`, `--ocr-url`) and docs are gone. The sandbox image's OCR and document tools stay. The model no longer receives the RAG tools, category or prompt fragment (the system prompt changes once). The HTTP stack of the former extractor (fastapi, starlette, uvicorn, websockets, httpx, PyYAML) is no longer installed; existing virtual environments keep these packages.
+
+### Security
+
+- **Dependencies.** Security updates of ws, DOMPurify, hono and cross-spawn; undici 8.14.0, @fastify/send 4.2.1, Chart.js 4.6.2, ESLint 10.16.0, lxml 6.2.0.
+
 ## 0.3.0 — 2026-11-29
 
 ### Upgrading

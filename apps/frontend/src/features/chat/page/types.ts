@@ -171,6 +171,10 @@ export interface DomaineComposeur {
   /** Puces `secret:<name>` des secrets attachés à la conversation ; la croix les détache. */
   readonly secretsAttaches: readonly Secret[];
   detacherSecret(id: number): unknown;
+  /** Sous-menu Secrets du « + » : attachés et attachables, `null` avant la première lecture du compte. */
+  readonly secretsMenu: readonly Secret[] | null;
+  ouvrirMenuSecrets(): unknown;
+  basculerSecret(s: Secret): unknown;
   readonly sharedPromptsList: readonly PromptPartage[];
   refreshInboxCount(): unknown;
   triggerFileUpload(): void;

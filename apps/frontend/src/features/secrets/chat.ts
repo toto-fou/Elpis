@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/secrets/chat.ts — secrets attachés à la conversation : puces `secret:<name>` (chat existant : `PUT /api/chats/:id/secrets`, une requête à la fois et réponses d'un autre chat ignorées ; chat neuf : sélection gardée puis envoyée avec le premier tour) et commande `/secret` (liste, attach, detach, complétion des noms). */
+/** apps/frontend/src/features/secrets/chat.ts — secrets attachés à la conversation : puces `secret:<name>` (chat existant : `PUT /api/chats/:id/secrets`, une requête à la fois et réponses d'un autre chat ignorées ; chat neuf : sélection gardée puis envoyée avec le premier tour), commande `/secret` (liste, attach, detach, complétion des noms) et sous-menu Secrets du « + » (cases à cocher). */
 import { SECRETS_ATTACHES_MAX } from "@elpis/contracts";
 import type { Secret } from "@elpis/contracts";
 import { computed, ref } from "vue";
@@ -72,8 +72,10 @@ export function creerSecretsChat(dep: DepsSecretsChat) {
   const maintenant = dep.maintenant ?? ((): number => Date.now());
   const attaches = ref<readonly Secret[]>([]);
   const compte = ref<readonly Secret[]>([]);
+  /** Liste du compte lue (ou refusée) au moins une fois : avant, le « + » montre des lignes squelettes. */
+  const compteLu = ref(false);
   let compteA = 0;
-  let lecture: Promise<void> | null = null;
+  let lecture: Promise<boolean> | null = null;
   /** Sélection faite sur un chat neuf, pas encore partie avec un tour. */
   let aSceller = false;
   /** Chat ouvert avec des secrets dont la lecture n'a pas encore abouti : les puces vides ne disent rien. */
@@ -85,16 +87,24 @@ export function creerSecretsChat(dep: DepsSecretsChat) {
   const disponibles = computed(() =>
     compte.value.filter((s) => estAttachable(s) && !attaches.value.some((a) => a.id === s.id)),
   );
+  /** Lignes du « + » : secrets attachés et attachables, par nom ; `null` avant la première lecture du compte. */
+  const menu = computed<readonly Secret[] | null>(() =>
+    compteLu.value
+      ? [...attaches.value, ...disponibles.value].sort((a, b) => a.name.localeCompare(b.name))
+      : null,
+  );
 
-  async function lireCompte(force = false): Promise<void> {
+  /** Secrets du compte relus au plus toutes les 10 s (ou `force`) ; `false` si la lecture a échoué. */
+  async function lireCompte(force = false): Promise<boolean> {
     if (lecture) return lecture;
-    if (!force && compteA && maintenant() - compteA < RELECTURE_MS) return;
+    if (!force && compteA && maintenant() - compteA < RELECTURE_MS) return true;
     lecture = (async () => {
       const r = await dep.api.lister("compte");
-      if (r.ok) {
-        compte.value = [...r.valeur].sort((a, b) => a.name.localeCompare(b.name));
-        compteA = maintenant();
-      }
+      compteLu.value = true;
+      if (!r.ok) return false;
+      compte.value = [...r.valeur].sort((a, b) => a.name.localeCompare(b.name));
+      compteA = maintenant();
+      return true;
     })().finally(() => {
       lecture = null;
     });
@@ -213,6 +223,7 @@ export function creerSecretsChat(dep: DepsSecretsChat) {
   function vider(): void {
     reinitialiser();
     compte.value = [];
+    compteLu.value = false;
     compteA = 0;
   }
 
@@ -238,6 +249,22 @@ export function creerSecretsChat(dep: DepsSecretsChat) {
   async function detacher(id: number): Promise<void> {
     const r = await muter((courants) => courants.filter((s) => s.id !== id));
     if (!r.ok && !("perime" in r)) dep.toast(r.message, "error");
+  }
+
+  /** Sous-menu Secrets du « + » ouvert : liste du compte relue (au plus toutes les 10 s), un échec est dit. */
+  async function ouvrirMenu(): Promise<void> {
+    if (!(await lireCompte()))
+      dep.toast(
+        "La liste des secrets n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        "error",
+      );
+  }
+
+  /** Case du « + » : un secret attaché est détaché, sinon attaché à la conversation comme par `/secret attach`. */
+  async function basculer(s: Secret): Promise<void> {
+    if (attaches.value.some((a) => a.id === s.id)) return detacher(s.id);
+    const r = await attacher([s.name]);
+    if (!r.ok && !r.silent && r.msg) dep.toast(r.msg, "error");
   }
 
   function valeurs(avant: readonly string[]): readonly ValeurMenuSecret[] {
@@ -347,6 +374,9 @@ export function creerSecretsChat(dep: DepsSecretsChat) {
     attaches,
     compte,
     disponibles,
+    menu,
+    ouvrirMenu,
+    basculer,
     actualiser,
     recharger,
     appliquerDuChat,

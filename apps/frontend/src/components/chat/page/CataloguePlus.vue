@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/CataloguePlus.vue — « + » du composeur en catalogue : joindre, partages reçus, insérer (skills, prompts, gabarits en sous-menus), mode plan et compactage, commande « / » en raccourci. -->
+<!-- apps/frontend/src/components/chat/page/CataloguePlus.vue — « + » du composeur en catalogue : joindre, partages reçus, insérer (skills, prompts, gabarits en sous-menus), conversation (secrets attachés en sous-menu, mode plan, compactage), commande « / » en raccourci. -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 
@@ -12,10 +12,12 @@ import {
   naviguerMenu,
 } from "../../../features/chat/page/menu-clavier";
 import type { GabaritCatalogue, PromptCatalogue, SkillCatalogue } from "../../../features/chat/page/types";
+import { resumeSecret } from "../../../features/secrets/format";
 import TransitionMenu from "../../common/TransitionMenu.vue";
 import PartagesRecus from "./PartagesRecus.vue";
 
-type SousMenu = "skills" | "prompts" | "gabarits";
+type SousMenu = "skills" | "prompts" | "gabarits" | "secrets";
+type EntreeSous = { id: SousMenu; libelle: string; icone: string; commande: string };
 
 const emit = defineEmits<{ ancre: [el: HTMLDivElement | null] }>();
 const comp = domaine(CLE_COMPOSEUR);
@@ -26,10 +28,20 @@ const menu = useTemplateRef<HTMLDivElement>("menu");
 const sousMenu: { el: HTMLDivElement | null } = { el: null };
 const sous = ref<SousMenu | null>(null);
 
-const INSERER: readonly { id: SousMenu; libelle: string; icone: string; commande: string }[] = [
-  { id: "skills", libelle: "Skills", icone: "ph-graduation-cap", commande: "/skills" },
-  { id: "prompts", libelle: "Prompts", icone: "ph-bookmark-simple", commande: "/prompt" },
-  { id: "gabarits", libelle: "Gabarits", icone: "ph-brackets-curly", commande: "/template" },
+// Les secrets restent attachés à la conversation, pas au message : rangés sous « Conversation », avant le mode plan.
+const SECTIONS: readonly { titre: string; entrees: readonly EntreeSous[] }[] = [
+  {
+    titre: "Insérer",
+    entrees: [
+      { id: "skills", libelle: "Skills", icone: "ph-graduation-cap", commande: "/skills" },
+      { id: "prompts", libelle: "Prompts", icone: "ph-bookmark-simple", commande: "/prompt" },
+      { id: "gabarits", libelle: "Gabarits", icone: "ph-brackets-curly", commande: "/template" },
+    ],
+  },
+  {
+    titre: "Conversation",
+    entrees: [{ id: "secrets", libelle: "Secrets", icone: "ph-key", commande: "/secret" }],
+  },
 ];
 
 const skills = computed(() => {
@@ -38,14 +50,17 @@ const skills = computed(() => {
 });
 const prompts = computed(() => (comp.cataloguePrompts ?? []).filter((pr) => !pr.shared));
 const gabarits = computed(() => comp.templatesAll ?? []);
+const secrets = computed(() => comp.secretsMenu ?? []);
 // Liste jamais lue : lignes squelettes au lieu d'un faux « Aucun … ».
 const connu = computed<Record<SousMenu, boolean>>(() => ({
   skills: comp.catalogueSkills !== null,
   prompts: comp.cataloguePrompts !== null,
   gabarits: comp.templatesAll !== null,
+  secrets: comp.secretsMenu !== null,
 }));
 const SQUELETTE = ["w-40", "w-32", "w-24"] as const;
 const epingles = computed(() => new Set(comp.pinnedSkills.map((s) => s.name)));
+const attaches = computed(() => new Set(comp.secretsAttaches.map((s) => s.id)));
 const compacterPossible = computed(() => !!comp.currentChatId && !comp.isStreaming);
 
 let parChoix = false;
@@ -79,7 +94,8 @@ watch(
 
 function ouvrirSous(id: SousMenu, clavier: boolean): void {
   sous.value = sous.value === id && !clavier ? null : id;
-  if (sous.value) comp.prechargerCatalogue();
+  if (sous.value === "secrets") comp.ouvrirMenuSecrets();
+  else if (sous.value) comp.prechargerCatalogue();
   if (clavier) void nextTick(() => focusPremiere(sousMenu.el));
 }
 
@@ -199,97 +215,120 @@ const RACCOURCI = "ml-auto font-mono text-[11px] text-slate-500";
           >
         </button>
 
-        <div class="h-px bg-slate-100 my-1" role="separator"></div>
-        <div class="px-3 pt-0.5 pb-0.5 text-xs font-semibold text-slate-500" aria-hidden="true">Insérer</div>
-        <div v-for="it in INSERER" :key="it.id" class="relative">
-          <button
-            type="button"
-            role="menuitem"
-            aria-haspopup="menu"
-            :aria-expanded="sous === it.id ? 'true' : 'false'"
-            :data-sous="it.id"
-            :class="[ITEM, sous === it.id ? 'bg-slate-100' : '']"
-            @click.stop="ouvrirSous(it.id, false)"
-          >
-            <i class="ph text-slate-500 text-base" :class="it.icone" aria-hidden="true"></i>
-            <span class="flex-1">{{ it.libelle }}</span>
-            <kbd :class="RACCOURCI">{{ it.commande }}</kbd>
-            <i class="ph ph-caret-right text-[11px] text-slate-500" aria-hidden="true"></i>
-          </button>
-          <TransitionMenu haut>
-            <div
-              v-if="sous === it.id"
-              :ref="(el) => (sousMenu.el = el as HTMLDivElement | null)"
-              role="menu"
-              :aria-label="it.libelle"
-              class="menu-ancre-gauche absolute left-full bottom-0 ml-1 w-60 max-w-[70vw] max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-[60] p-1.5 space-y-0.5"
-              :data-sous-menu="it.id"
-              @keydown="surToucheSous"
+        <template v-for="section in SECTIONS" :key="section.titre">
+          <div class="h-px bg-slate-100 my-1" role="separator"></div>
+          <div class="px-3 pt-0.5 pb-0.5 text-xs font-semibold text-slate-500" aria-hidden="true">
+            {{ section.titre }}
+          </div>
+          <div v-for="it in section.entrees" :key="it.id" class="relative">
+            <button
+              type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              :aria-expanded="sous === it.id ? 'true' : 'false'"
+              :data-sous="it.id"
+              :class="[ITEM, sous === it.id ? 'bg-slate-100' : '']"
+              @click.stop="ouvrirSous(it.id, false)"
             >
-              <template v-if="!connu[it.id]">
-                <span class="sr-only" role="status">Chargement…</span>
-                <div v-for="l in SQUELETTE" :key="l" class="px-3 py-2" aria-hidden="true">
-                  <span class="block h-3 rounded bg-slate-100" :class="l"></span>
-                </div>
-              </template>
-              <template v-else-if="it.id === 'skills'">
-                <button
-                  v-for="s in skills"
-                  :key="s.name"
-                  type="button"
-                  role="menuitemcheckbox"
-                  :aria-checked="epingles.has(s.name) ? 'true' : 'false'"
-                  :title="s.description"
-                  :class="ITEM"
-                  @click.stop="basculerSkill(s)"
-                >
-                  <span
-                    class="w-4 h-4 rounded border flex items-center justify-center shrink-0"
-                    :class="epingles.has(s.name) ? 'bg-blue-600 border-blue-600' : 'border-slate-300'"
-                    aria-hidden="true"
+              <i class="ph text-slate-500 text-base" :class="it.icone" aria-hidden="true"></i>
+              <span class="flex-1">{{ it.libelle }}</span>
+              <kbd :class="RACCOURCI">{{ it.commande }}</kbd>
+              <i class="ph ph-caret-right text-[11px] text-slate-500" aria-hidden="true"></i>
+            </button>
+            <TransitionMenu haut>
+              <div
+                v-if="sous === it.id"
+                :ref="(el) => (sousMenu.el = el as HTMLDivElement | null)"
+                role="menu"
+                :aria-label="it.libelle"
+                class="menu-ancre-gauche absolute left-full bottom-0 ml-1 w-60 max-w-[70vw] max-h-72 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-[60] p-1.5 space-y-0.5"
+                :data-sous-menu="it.id"
+                @keydown="surToucheSous"
+              >
+                <template v-if="!connu[it.id]">
+                  <span class="sr-only" role="status">Chargement…</span>
+                  <div v-for="l in SQUELETTE" :key="l" class="px-3 py-2" aria-hidden="true">
+                    <span class="block h-3 rounded bg-slate-100" :class="l"></span>
+                  </div>
+                </template>
+                <template v-else-if="it.id === 'skills'">
+                  <button
+                    v-for="s in skills"
+                    :key="s.name"
+                    type="button"
+                    role="menuitemcheckbox"
+                    :aria-checked="epingles.has(s.name) ? 'true' : 'false'"
+                    :title="s.description"
+                    :class="ITEM"
+                    @click.stop="basculerSkill(s)"
                   >
-                    <i v-if="epingles.has(s.name)" class="ph ph-check text-white text-[10px]"></i>
-                  </span>
-                  <span class="font-mono text-xs truncate">{{ s.name }}</span>
-                </button>
-                <div v-if="!skills.length" class="px-3 py-2 text-xs text-slate-500">Aucun skill</div>
-              </template>
-              <template v-else-if="it.id === 'prompts'">
-                <button
-                  v-for="pr in prompts"
-                  :key="pr.id"
-                  type="button"
-                  role="menuitem"
-                  :title="pr.content"
-                  :class="ITEM"
-                  @click.stop="insererPrompt(pr)"
-                >
-                  <span class="truncate">{{ pr.title || pr.content }}</span>
-                </button>
-                <div v-if="!prompts.length" class="px-3 py-2 text-xs text-slate-500">Aucun prompt</div>
-              </template>
-              <template v-else>
-                <button
-                  v-for="g in gabarits"
-                  :key="g.name"
-                  type="button"
-                  role="menuitem"
-                  :title="g.name"
-                  :class="ITEM"
-                  @click.stop="insererGabarit(g)"
-                >
-                  <span class="truncate">{{ g.title || g.name }}</span>
-                </button>
-                <div v-if="!gabarits.length" class="px-3 py-2 text-xs text-slate-500">Aucun gabarit</div>
-              </template>
-            </div>
-          </TransitionMenu>
-        </div>
-
-        <div class="h-px bg-slate-100 my-1" role="separator"></div>
-        <div class="px-3 pt-0.5 pb-0.5 text-xs font-semibold text-slate-500" aria-hidden="true">
-          Conversation
-        </div>
+                    <span
+                      class="w-4 h-4 rounded border flex items-center justify-center shrink-0"
+                      :class="epingles.has(s.name) ? 'bg-blue-600 border-blue-600' : 'border-slate-300'"
+                      aria-hidden="true"
+                    >
+                      <i v-if="epingles.has(s.name)" class="ph ph-check text-white text-[10px]"></i>
+                    </span>
+                    <span class="font-mono text-xs truncate">{{ s.name }}</span>
+                  </button>
+                  <div v-if="!skills.length" class="px-3 py-2 text-xs text-slate-500">Aucun skill</div>
+                </template>
+                <template v-else-if="it.id === 'prompts'">
+                  <button
+                    v-for="pr in prompts"
+                    :key="pr.id"
+                    type="button"
+                    role="menuitem"
+                    :title="pr.content"
+                    :class="ITEM"
+                    @click.stop="insererPrompt(pr)"
+                  >
+                    <span class="truncate">{{ pr.title || pr.content }}</span>
+                  </button>
+                  <div v-if="!prompts.length" class="px-3 py-2 text-xs text-slate-500">Aucun prompt</div>
+                </template>
+                <template v-else-if="it.id === 'secrets'">
+                  <button
+                    v-for="s in secrets"
+                    :key="s.id"
+                    type="button"
+                    role="menuitemcheckbox"
+                    :aria-checked="attaches.has(s.id) ? 'true' : 'false'"
+                    :title="resumeSecret(s)"
+                    :class="ITEM"
+                    @click.stop="comp.basculerSecret(s)"
+                  >
+                    <span
+                      class="w-4 h-4 rounded border flex items-center justify-center shrink-0"
+                      :class="attaches.has(s.id) ? 'bg-blue-600 border-blue-600' : 'border-slate-300'"
+                      aria-hidden="true"
+                    >
+                      <i v-if="attaches.has(s.id)" class="ph ph-check text-white text-[10px]"></i>
+                    </span>
+                    <span class="font-mono text-xs truncate">{{ s.name }}</span>
+                  </button>
+                  <div v-if="!secrets.length" class="px-3 py-2 text-xs text-slate-500">
+                    Aucun secret attachable
+                  </div>
+                </template>
+                <template v-else>
+                  <button
+                    v-for="g in gabarits"
+                    :key="g.name"
+                    type="button"
+                    role="menuitem"
+                    :title="g.name"
+                    :class="ITEM"
+                    @click.stop="insererGabarit(g)"
+                  >
+                    <span class="truncate">{{ g.title || g.name }}</span>
+                  </button>
+                  <div v-if="!gabarits.length" class="px-3 py-2 text-xs text-slate-500">Aucun gabarit</div>
+                </template>
+              </div>
+            </TransitionMenu>
+          </div>
+        </template>
         <button
           type="button"
           role="menuitemcheckbox"

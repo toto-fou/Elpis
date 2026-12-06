@@ -239,7 +239,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-@fastify/send 4.2.0 — MIT
+@fastify/send 4.2.1 — MIT
 ==============================================================================
 
 MIT License
@@ -2032,7 +2032,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ==============================================================================
-oauth4webapi 3.8.8 — MIT
+oauth4webapi 3.8.9 — MIT
 ==============================================================================
 
 The MIT License (MIT)
@@ -2104,7 +2104,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ==============================================================================
-openid-client 6.9.0 — MIT
+openid-client 6.9.1 — MIT
 ==============================================================================
 
 The MIT License (MIT)
@@ -3115,7 +3115,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-undici 8.12.4 — MIT
+undici 8.14.0 — MIT
 ==============================================================================
 
 MIT License
@@ -3190,7 +3190,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
 ==============================================================================
-ws 8.22.1 — MIT
+ws 8.23.1 — MIT
 ==============================================================================
 
 Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>

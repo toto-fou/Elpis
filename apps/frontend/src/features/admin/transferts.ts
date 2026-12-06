@@ -7,12 +7,14 @@ import {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { detailErreur, nombre, objet, texte } from "../../utils/lecture-json";
+import { nombre, objet, texte } from "../../utils/lecture-json";
 import { declarerBrouillon } from "./brouillons";
 import { schemaObjet, signalerEchec, signalerLecture, texteEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { formateurDate } from "./horodatage";
 import { journal } from "../../platform/journal";
+import { messageErreur } from "../../platform/http/resultat";
+import type { ApiResult } from "../../platform/http/resultat";
 
 const jourHeure = formateurDate({ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
@@ -79,6 +81,15 @@ export interface OptionsTelechargement {
   methode?: "GET" | "POST";
   /** Message affiché à la place du détail du serveur pour un statut d'erreur donné. */
   erreurs?: Readonly<Record<number, string>>;
+}
+
+/** Message de la modale pour un téléchargement refusé : le texte propre au statut, sinon le détail du serveur. */
+function messageTelechargement(r: ApiResult<Response>, erreurs: OptionsTelechargement["erreurs"]): string {
+  if ("statut" in r && erreurs?.[r.statut]) return erreurs[r.statut] as string;
+  if (r.type === "refus" || r.type === "conflit" || r.type === "requete") {
+    return r.erreur.detail || "HTTP " + r.statut;
+  }
+  return messageErreur(r);
 }
 
 interface ReponseEnvoi {
@@ -155,7 +166,7 @@ export function creerTransferts(b: BaseAdmin) {
       : "Échec : " + (err instanceof Error ? err.message : String(err));
   }
 
-  /** Téléchargement en flux avec progression (fetch brut : le 401 route vers la fin de session globale) ; `options` : méthode POST et messages propres à certains statuts. */
+  /** Téléchargement en flux avec progression (corps lu par morceaux sur la réponse du client typé) ; `options` : méthode POST et messages propres à certains statuts. */
   async function downloadWithModal(
     url: string,
     titre: string,
@@ -168,28 +179,20 @@ export function creerTransferts(b: BaseAdmin) {
     const ac = new AbortController();
     annulation = () => ac.abort();
     try {
-      const res = await fetch(url, {
-        credentials: "same-origin",
+      const r = await http.reponse(url, {
         // Les lectures tracées de la console exigent cet en-tête (inoffensif ailleurs, fetch de même origine).
         headers: { "X-Elpis-Console": "1" },
         signal: ac.signal,
         ...(options.methode ? { method: options.methode } : {}),
       });
       finirAttente();
-      if (res.status === 401) {
+      if (r.type === "expiration" || r.type === "perime") {
         transferModal.value.active = false;
-        ctx.handleSessionExpired?.();
         return;
       }
-      if (!res.ok) {
-        const detail = detailErreur(
-          await res.json().catch((err: unknown) => {
-            journal.debug("[admin-transferts] error body unreadable", err);
-            return null;
-          }),
-        );
-        throw new Error(options.erreurs?.[res.status] || detail || "HTTP " + res.status);
-      }
+      if (r.type === "annulation") throw new DOMException("Annulé", "AbortError");
+      if (r.type !== "ok") throw new Error(messageTelechargement(r, options.erreurs));
+      const res = r.valeur;
       const m = /filename="?([^";]+)"?/i.exec(res.headers.get("content-disposition") || "");
       if (m?.[1]) transferModal.value.filename = m[1];
       const total = Number(res.headers.get("content-length") || 0);

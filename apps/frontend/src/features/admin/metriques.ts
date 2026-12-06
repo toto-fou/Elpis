@@ -454,7 +454,9 @@ export function creerMetriques(b: BaseAdmin) {
       echecMaj.value = true;
       chargementEchoue(
         "loadAdminStats",
-        r.type === "reseau" ? "Erreur réseau." : "Réponse du serveur inattendue ou en échec.",
+        r.type === "reseau"
+          ? "Erreur réseau."
+          : "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
         loadAdminStats,
       );
     };

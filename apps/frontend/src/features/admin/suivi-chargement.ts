@@ -20,7 +20,7 @@ export function chargementEchoue(nom: string, message: string, reessayer: () => 
   echecs[nom] = { nom, message, reessayer };
 }
 
-/** Exécute un chargeur : vrai = succès, faux ou exception = échec (le message dit pourquoi, à défaut « Réponse inattendue »). */
+/** Exécute un chargeur : vrai = succès, faux ou exception = échec (le message dit pourquoi, à défaut « demandez à votre administrateur »). */
 export async function suivreChargement(
   nom: string,
   charger: () => Promise<boolean>,
@@ -31,7 +31,7 @@ export async function suivreChargement(
       chargementReussi(nom);
       return true;
     }
-    chargementEchoue(nom, "Réponse du serveur inattendue ou en échec.", relancer);
+    chargementEchoue(nom, "Le serveur n'a pas pu répondre : demandez à votre administrateur.", relancer);
   } catch (err) {
     chargementEchoue(nom, err instanceof Error && err.message ? err.message : "Erreur réseau.", relancer);
   }

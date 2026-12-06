@@ -10,7 +10,6 @@ import { PRODUCT_VERSION } from "../../platform/version";
 import { messageEchec } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
 import { adresseLogo } from "../common/logo";
-import type { Toast } from "../../platform/http/legacy";
 import type { Compte, GestionnaireSession } from "./session";
 import { adresseHttps, envNavigateur, setupSso } from "./sso";
 import type { EnvSso } from "./sso";
@@ -32,7 +31,7 @@ interface Jetable {
 
 /** Sous-ensemble du `ctx` d'app.js lu par ce module ; tout est facultatif (console séparée). */
 export interface CtxAuth {
-  readonly showToast: Toast;
+  readonly showToast: (message: string, type?: string, options?: { duration?: number }) => void;
   readonly appInfo?: Ref<unknown>;
   readonly adminAppUrl?: Ref<unknown>;
   readonly mainAppUrl?: Ref<unknown>;

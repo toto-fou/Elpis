@@ -150,7 +150,6 @@ describe("setupEditor (porté d'app-editor.js)", () => {
       { user: ref({ id: 1, username: "a" }), settings },
       {
         showToast: (m) => toasts.push(m),
-        fetchAuth: () => Promise.resolve(null),
         http: clientSurFetch(() => null, session),
         openConfirm: () => Promise.resolve(true),
         openPrompt: () => Promise.resolve(null),

@@ -68,10 +68,6 @@ it("vue scindée refermée, ou fichier d'à côté non modifié : la commande Mo
       { user: ref({ id: 1, username: "a" }), settings: ref({ enable_editor: true }) },
       {
         showToast: (m: string) => void toasts.push(m),
-        fetchAuth: (url: string) => {
-          requetes.push(url);
-          return Promise.resolve(null);
-        },
         http: clientSurFetch((url) => {
           requetes.push(url);
           return null;

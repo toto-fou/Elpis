@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setupEditorSave } from "../../src/features/editor/enregistrement";
 import { creerEtatEditeur } from "../../src/features/editor/etat";
+import { clientSurFetch } from "../aides";
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
@@ -15,7 +16,7 @@ afterEach(() => {
 function monde() {
   const e = creerEtatEditeur();
   e.monacoRef.instance = {} as never;
-  const modele = (texte: string) => ({ getValue: vi.fn(() => texte) });
+  const modele = (texte: string) => ({ getValue: vi.fn(() => texte), isDisposed: () => false });
   const models = { "a.py": modele("x = 1\n"), "notes.md": modele("# Titre\n") };
   const marqueurs = vi.fn();
   vi.stubGlobal("monaco", { editor: { setModelMarkers: marqueurs } });
@@ -24,7 +25,7 @@ function monde() {
     e,
     { models, modeles: { ok: () => true }, vis: {}, disque: {} } as never,
     {} as never,
-    { showToast: vi.fn(), fetchAuth } as never,
+    { showToast: vi.fn(), http: clientSurFetch(fetchAuth) } as never,
     ref({}),
     () => undefined,
   );

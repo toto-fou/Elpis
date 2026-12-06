@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setupEditorDisk } from "../../src/features/editor/disque";
 import type { ConflitDisque, CopieAssistant, RappelsDisque } from "../../src/features/editor/disque";
 import { remplacerContenu } from "../../src/features/editor/ecriture-modele";
-import { json } from "../aides";
+import { clientSurFetch, json } from "../aides";
 import { FauxModele } from "./faux-modele";
 
 class ModeleDisque extends FauxModele {
@@ -74,7 +74,11 @@ function monde() {
   };
   const d = setupEditorDisk(
     refs,
-    { fetchAuth, showToast: (m) => toasts.push(m), openConfirm: () => Promise.resolve(true) },
+    {
+      http: clientSurFetch(fetchAuth),
+      showToast: (m) => toasts.push(m),
+      openConfirm: () => Promise.resolve(true),
+    },
     rappels,
   );
   const ouvrir = (c: string, t: string): ModeleDisque => {

@@ -10,6 +10,7 @@ import { setupEditorSandboxFs } from "../../src/features/editor/fichiers";
 import type { Onglet, ResultatRecherche } from "../../src/features/editor/fichiers";
 import type { NoeudArbre } from "../../src/features/editor/schemas-bac";
 import { journal } from "../../src/platform/journal";
+import { clientSurFetch } from "../aides";
 
 const SUITE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
@@ -51,7 +52,7 @@ function monterFichiers(reponse: { current: Reponse }) {
       showToast: (m, t) => toasts.push([m, t]),
       openPrompt: () => Promise.resolve(null),
       openConfirm: () => Promise.resolve(true),
-      fetchAuth: () => Promise.resolve(reponse.current() as Response | null),
+      http: clientSurFetch(() => reponse.current() as Response | null),
     },
     {},
   );
@@ -147,7 +148,7 @@ describe("session history", () => {
       {} as never,
       {
         showToast: (m: string) => toasts.push(m),
-        fetchAuth: () => Promise.resolve(json({}, 500)),
+        http: clientSurFetch(() => json({}, 500)),
       } as never,
       ref({}),
       () => undefined,

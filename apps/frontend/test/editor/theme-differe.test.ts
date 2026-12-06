@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { setupEditor } from "../../src/features/editor/editeur";
+import { clientSurFetch } from "../aides";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,6 +23,7 @@ it("éditeur masqué : un changement de thème attend son affichage ; affiché, 
       {
         showToast: () => {},
         fetchAuth: () => Promise.resolve(null),
+        http: clientSurFetch(() => null),
         openConfirm: () => Promise.resolve(true),
         openPrompt: () => Promise.resolve(null),
         showSidebar: ref(true),

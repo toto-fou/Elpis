@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { analyserUrlServeur, setupEditorPreview } from "../../src/features/editor/apercu";
+import { ClientHttp } from "../../src/platform/http/client";
 import { COMPTE_A, COMPTE_B, fetchManuel, json } from "../aides";
 
 describe("saisie de l'URL du serveur (cas de l'ancien preview-url-unit.mjs)", () => {
@@ -40,7 +41,7 @@ function monde() {
   const enregistrements: string[] = [];
   let actif: string | null = "index.html";
   const a = setupEditorPreview(session, {
-    fetchAuth: (url, init) => f.fetch(url, init),
+    http: new ClientHttp(session, f.fetch),
     ongletActif: () => actif,
     apercuScinde: () => true,
     enregistrer: (o) => {

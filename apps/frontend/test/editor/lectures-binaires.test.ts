@@ -11,6 +11,7 @@ import { clientSurFetch, json } from "../aides";
 import { FauxModele } from "./faux-modele";
 
 const SHA = "d".repeat(64);
+const SUITE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 type Repond = (url: string, init?: RequestInit) => Response | null;
 
 class ModeleDisque extends FauxModele {
@@ -105,7 +106,7 @@ describe("rechargement depuis le disque", () => {
     for (const rep of [() => json({}, 500), () => null, () => json({}, 404)]) {
       const w = disque(rep);
       expect(await w.d._reloadFromDisk("a.py")).toBe(false);
-      expect(w.toasts).toEqual(["Rechargement impossible"]);
+      expect(w.toasts).toEqual(["Rechargement impossible. " + SUITE]);
       expect(w.table["a.py"]?.getValue()).toBe("avant");
       const q = disque(rep);
       expect(await q.d._reloadFromDisk("a.py", { quiet: true })).toBe(false);
@@ -188,11 +189,11 @@ describe("visionneuse hexadécimale", () => {
   it("échec : message d'erreur, le chargement est levé", async () => {
     const a = visionneuses(() => json({}, 500));
     await a.v._openHex("b.bin");
-    expect(a.toasts).toEqual(["Lecture binaire échouée"]);
+    expect(a.toasts).toEqual(["Lecture binaire échouée. " + SUITE]);
     expect(a.v.hexViewerLoading.value).toBe(false);
     expect(a.v.hexViewerData.value).toBeNull();
     const b = visionneuses(() => null);
     await b.v._openHex("b.bin");
-    expect(b.toasts.at(-1)).toBe("Lecture binaire échouée");
+    expect(b.toasts.at(-1)).toBe("Lecture binaire échouée. " + SUITE);
   });
 });

@@ -84,7 +84,18 @@ function monde(repond: (url: string, init?: RequestInit) => Reponse) {
     ecrire: (p, t, o) => enr._writeEditorContent(p, t, o),
     enregistre: () => undefined,
   });
-  return { e, enr, disque, toasts, corps, bases, choix, lectureSeule, binairesRefuses, invalide: () => invalide };
+  return {
+    e,
+    enr,
+    disque,
+    toasts,
+    corps,
+    bases,
+    choix,
+    lectureSeule,
+    binairesRefuses,
+    invalide: () => invalide,
+  };
 }
 
 beforeEach(() => {
@@ -202,7 +213,7 @@ describe("enregistrement : refus du serveur", () => {
     expect(w.toasts).toEqual([["Chemin interdit", "error"]]);
     const v = monde(() => json({}, 400));
     await v.enr.saveEditorContentOk();
-    expect(v.toasts).toEqual([["Erreur sauvegarde", "error"]]);
+    expect(v.toasts).toEqual([["Erreur sauvegarde. " + SUITE, "error"]]);
     const a = monde(() => json({}, 500));
     await a.enr.saveEditorContentOk({ silent: true });
     expect(a.toasts[0]?.[0]).toMatch(/^Enregistrement automatique impossible/);

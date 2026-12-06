@@ -8,6 +8,7 @@ import type { Onglet } from "../../src/features/editor/fichiers";
 import { setupEditorGit } from "../../src/features/editor/git";
 import type { RappelsGit } from "../../src/features/editor/git";
 import { FauxModele } from "./faux-modele";
+import { clientSurFetch } from "../aides";
 
 function json(corps: unknown, status = 200): Response {
   return new Response(JSON.stringify(corps), { status, headers: { "Content-Type": "application/json" } });
@@ -26,7 +27,7 @@ function monter(
     { openTabs, models, originalFileContent, readOnlyTabs },
     {
       showToast: (m) => toasts.push(m),
-      fetchAuth: repondre,
+      http: clientSurFetch(repondre),
       openPrompt: () => Promise.resolve(""),
       openConfirm: () => Promise.resolve(true),
     },

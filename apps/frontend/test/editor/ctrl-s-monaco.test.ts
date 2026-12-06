@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { setupEditor } from "../../src/features/editor/editeur";
+import { clientSurFetch } from "../aides";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -71,6 +72,10 @@ it("vue scindée refermée, ou fichier d'à côté non modifié : la commande Mo
           requetes.push(url);
           return Promise.resolve(null);
         },
+        http: clientSurFetch((url) => {
+          requetes.push(url);
+          return null;
+        }),
         openConfirm: () => Promise.resolve(true),
         openPrompt: () => Promise.resolve(null),
         showSidebar: ref(true),

@@ -97,10 +97,11 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
 - **Shared contracts**: `@elpis/contracts` (Zod schemas of the routes and the stream;
   `npm run generer -w @elpis/contracts` writes `.d.ts` and JSON schemas to `dist/`).
 - **No Python emulation**: the helpers that imitate Python live in `legacy/` folders
-  (`@elpis/common/legacy`, `@elpis/http/legacy`); lint (`elpis/legacy-path`) refuses
-  an import of one outside the frozen zones, `legacy/` itself and its tests; the one
-  list of files allowed is `ZONES_LEGACY` in `eslint.config.mjs`. Write the native
-  form, and a Zod schema where unknown input enters.
+  (`@elpis/common/legacy`, `@elpis/http/legacy`, and `@elpis/bureau/regex-py` for the
+  desktop zone); lint (`elpis/legacy-path`, `elpis/legacy-dynamic-import` for `import()`)
+  refuses them outside the frozen zones, `legacy/` itself and its tests; the one list
+  of files allowed is `ZONES_LEGACY` in `eslint.config.mjs`. Write the native form,
+  and a Zod schema where unknown input enters.
 - **JSON**: where bytes are signed or stored (audit journal, chat signatures),
   `@elpis/common` writes the fixed form through `canonicalJson` and
   `suffixSignatureJson`; everywhere else use `JSON.stringify` and `JSON.parse`.

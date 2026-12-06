@@ -224,6 +224,22 @@ describe("état des tâches de fond", () => {
     expect(ko.toasts[0]?.type).toBe("error");
   });
 
+  it("stop and wake failures: a server failure is unconfirmed or names the administrator", async () => {
+    const PERSISTE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+    const broken = monter((u) =>
+      u === "/api/jobs/stop" || u.endsWith("/wake") ? json({ detail: "trace" }, 500) : json(reponse()),
+    );
+    await broken.jobs.jobsArreter("j-x");
+    await broken.jobs.jobsBasculerReveil();
+    expect(broken.toasts.map((t) => t.message)).toEqual([
+      "Arrêt non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+      "Réglage du réveil impossible. " + PERSISTE,
+    ]);
+    const refused = monter((u) => (u === "/api/jobs/stop" ? json({ detail: "chat not found" }, 404) : null));
+    await refused.jobs.jobsArreter("j-x");
+    expect(refused.toasts.map((t) => t.message)).toEqual(["Arrêt impossible."]);
+  });
+
   it("Journal ouvre le fichier du bac dans l'éditeur, chemin relatif complété", () => {
     const b = monter(routesParDefaut);
     b.jobs.jobsOuvrirJournal(job());

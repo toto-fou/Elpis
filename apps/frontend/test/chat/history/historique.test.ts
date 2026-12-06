@@ -1120,7 +1120,10 @@ describe("historique : suppression et actions groupées", () => {
 
   it("archiver refusé par le serveur : la ligne revient à sa place, la conversation courante est rouverte, message d'erreur", async () => {
     for (const [echec, message] of [
-      [() => Promise.resolve(json({}, 500)), "Archivage impossible"],
+      [
+        () => Promise.resolve(json({}, 500)),
+        "Archivage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+      ],
       [() => Promise.reject(new Error("réseau")), "Erreur réseau"],
     ] as const) {
       const { api, refs, journal, toasts } = monter(conv([{ role: "user", content: "x" }], { id: "c1" }), {
@@ -1168,7 +1171,9 @@ describe("historique : suppression et actions groupées", () => {
       refuser(json({}, 500));
       await archivage;
       await new Promise((r) => setTimeout(r, 0));
-      expect(toasts.map((t) => t.message)).toContain("Archivage impossible");
+      expect(toasts.map((t) => t.message)).toContain(
+        "Archivage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+      );
       expect(refs.currentChatId.value).toBe(avant);
       expect(refs.chats.value.map((c) => c.id)).toEqual(["c1", "c2"]);
       if (ailleurs === "pièce jointe") expect(refs.attachedFiles.value).toHaveLength(1);
@@ -1247,7 +1252,46 @@ describe("historique : suppression et actions groupées", () => {
     expect(await refus).toBe(false);
     expect(refs.chats.value[0]?.title).toBe("Nouveau");
     expect(refs.currentChatTitle.value).toBe("Nouveau");
-    expect(toasts.map((t) => t.message)).toEqual(["Renommage impossible"]);
+    expect(toasts.map((t) => t.message)).toEqual([
+      "Renommage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+    ]);
+  });
+
+  it("server failures of history mutations are unconfirmed; a refusal keeps its own text", async () => {
+    const CHECK = " : vérifiez la liste ou demandez à votre administrateur.";
+    const failing = (): Promise<Response> => Promise.resolve(json({ detail: "trace" }, 500));
+    const rename = monter(null, { fetch: failing });
+    await rename.api._doRenameChat("c1", "Nouveau");
+    const remove = monter(null, { fetch: failing });
+    await remove.api.deleteChat("c1");
+    await remove.toasts[0]?.options?.onExpire?.();
+    const batch = monter(null, {
+      fetch: (url) => (url.includes("-batch") ? failing() : Promise.resolve(json({ items: [] }))),
+    });
+    batch.api.toggleChatSelectMode();
+    batch.api.toggleChatSelect("c2");
+    await batch.api.bulkArchiveChats();
+    batch.api.toggleChatSelectMode();
+    batch.api.toggleChatSelect("c1");
+    await batch.api.bulkDeleteChats();
+    const undo = monter(null, {
+      fetch: (url) => Promise.resolve(url.endsWith("/unarchive") ? json({}, 502) : json({ items: [] })),
+    });
+    await undo.api.archiveChat("c1");
+    undo.toasts[0]?.options?.onAction?.();
+    await vi.waitFor(() => expect(undo.toasts).toHaveLength(2));
+    expect([rename, remove, batch, undo].flatMap((m) => m.toasts.map((t) => t.message))).toEqual([
+      "Renommage non confirmé" + CHECK,
+      "Conversation supprimée",
+      "Suppression non confirmée" + CHECK,
+      "Archivage non confirmé" + CHECK,
+      "Suppression non confirmée" + CHECK,
+      "« A » archivée",
+      "Restauration non confirmée" + CHECK,
+    ]);
+    const refused = monter(null, { fetch: () => Promise.resolve(json({ detail: "chat not found" }, 404)) });
+    await refused.api._doRenameChat("c1", "Nouveau");
+    expect(refused.toasts.map((t) => t.message)).toEqual(["Renommage impossible"]);
   });
 
   it("renommer : un refus tardif n'écrase pas un titre posé entre-temps", async () => {

@@ -193,6 +193,17 @@ describe("enregistrement : refus du serveur", () => {
     expect(b.toasts).toEqual([["Fichier binaire sur disque", "error"]]);
   });
 
+  it("409 with a refusal object or an unreadable body: its message, else the administrator, never « binaire » made up", async () => {
+    const special = monde(() =>
+      json({ detail: { code: "not_file", message: "Ce chemin n'est pas un fichier ordinaire" } }, 409),
+    );
+    await special.enr.saveEditorContentOk();
+    expect(special.toasts).toEqual([["Ce chemin n'est pas un fichier ordinaire", "error"]]);
+    const unreadable = monde(() => new Response("conflict", { status: 409 }));
+    await unreadable.enr.saveEditorContentOk();
+    expect(unreadable.toasts).toEqual([["Sauvegarde refusée : demandez à votre administrateur.", "error"]]);
+  });
+
   it("503 : conteneur invalidé et message dédié ; en autosave, un seul toast d'échec par série", async () => {
     const w = monde(() => json({}, 503));
     await w.enr.saveEditorContentOk();

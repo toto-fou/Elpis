@@ -62,6 +62,18 @@ describe("downloadWithModal : échecs", () => {
     expect(v.transferModal.value.error).toBe("Échec : Erreur réseau");
   });
 
+  it("refusal without a detail: no status code, the administrator is named; forced password change: the modal closes", async () => {
+    const t = monter(new Response("", { status: 404 }));
+    await t.downloadBackup("db");
+    expect(t.transferModal.value.error).toBe(
+      "Échec : Le serveur a refusé le téléchargement. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    );
+    const u = monter(json({ detail: "must_change_password" }, 403));
+    await u.downloadBackup("db");
+    expect(u.transferModal.value.active).toBe(false);
+    expect(u.transferModal.value.error).toBeNull();
+  });
+
   it("session expirée : la modale se ferme, la garde de session parle", async () => {
     const t = monter(json({ detail: "not logged in" }, 401));
     await t.downloadBackup("db");

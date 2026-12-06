@@ -79,7 +79,13 @@ class FauxRO {
   unobserve(): void {}
 }
 
-function monde(supprimerOk = true) {
+/** Answers of the session routes: `null` is a network failure. */
+interface Answers {
+  supprimer?: () => Response | null;
+  renommer?: () => Response | null;
+}
+
+function monde(o: Answers = {}) {
   const session = new GestionnaireSession();
   session.ouvrir(COMPTE_A);
   let n = 0;
@@ -95,7 +101,8 @@ function monde(supprimerOk = true) {
       n++;
       return Promise.resolve(json({ ok: true, session: sessionTerminal("s" + n, "Terminal " + n), max: 4 }));
     }
-    if (m === "DELETE") return Promise.resolve(supprimerOk ? json({ ok: true }) : json({ detail: "x" }, 500));
+    if (m === "DELETE") return Promise.resolve(o.supprimer ? o.supprimer() : json({ ok: true }));
+    if (m === "PATCH") return Promise.resolve(o.renommer ? o.renommer() : json({ ok: true }));
     return Promise.resolve(json({}));
   };
   const t = setupEditorTerminal(
@@ -155,13 +162,37 @@ describe("panneau de terminaux", () => {
   });
 
   it("fermeture refusée par le serveur : l'onglet et son terminal restent", async () => {
-    const m = monde(false);
+    const m = monde({ supprimer: () => json({ detail: "invalid sid" }, 400) });
     await ouvrir(m);
     await m.t.termCloseSession("s1");
     expect(m.t.termSessions.value).toHaveLength(1);
     expect(vivants.terminaux).toBe(1);
     expect(m.toasts[0]).toMatch(/Fermeture impossible/);
     await m.t._destroyAllTerminals();
+  });
+
+  it("close or rename failures: a server failure is unconfirmed, a lost network says so", async () => {
+    const cases: [() => Response | null, string[]][] = [
+      [
+        () => json({ detail: "trace" }, 500),
+        [
+          "Fermeture non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+          "Renommage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+        ],
+      ],
+      [() => null, ["Erreur réseau", "Erreur réseau"]],
+    ];
+    for (const [answer, toasts] of cases) {
+      const m = monde({ supprimer: answer, renommer: answer });
+      await ouvrir(m);
+      await m.t.termCloseSession("s1");
+      m.t.termRenamingSid.value = "s1";
+      m.t.termRenameValue.value = "Nouveau";
+      await m.t.termCommitRename();
+      expect(m.t.termSessions.value.map((x) => x.name)).toEqual(["Terminal 1"]);
+      expect(m.toasts).toEqual(toasts);
+      await m.t._destroyAllTerminals();
+    }
   });
 
   it("fin de session : socket fermée sans reconnexion", async () => {

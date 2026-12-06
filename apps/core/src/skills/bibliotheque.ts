@@ -74,28 +74,28 @@ export {
 const log = (): ReturnType<typeof journal> => journal("skills");
 const texteErreur = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-const ERRNO: Readonly<Record<string, [number, string]>> = {
-  EPERM: [1, "Operation not permitted"],
-  ENOENT: [2, "No such file or directory"],
-  EIO: [5, "Input/output error"],
-  EACCES: [13, "Permission denied"],
-  EBUSY: [16, "Device or resource busy"],
-  EEXIST: [17, "File exists"],
-  EXDEV: [18, "Invalid cross-device link"],
-  ENOTDIR: [20, "Not a directory"],
-  EISDIR: [21, "Is a directory"],
-  EINVAL: [22, "Invalid argument"],
-  ENOSPC: [28, "No space left on device"],
-  EROFS: [30, "Read-only file system"],
-  ENAMETOOLONG: [36, "File name too long"],
-  ENOTEMPTY: [39, "Directory not empty"],
-  ELOOP: [40, "Too many levels of symbolic links"],
+const ERRNO: Readonly<Record<string, string>> = {
+  EPERM: "Operation not permitted",
+  ENOENT: "No such file or directory",
+  EIO: "Input/output error",
+  EACCES: "Permission denied",
+  EBUSY: "Device or resource busy",
+  EEXIST: "File exists",
+  EXDEV: "Invalid cross-device link",
+  ENOTDIR: "Not a directory",
+  EISDIR: "Is a directory",
+  EINVAL: "Invalid argument",
+  ENOSPC: "No space left on device",
+  EROFS: "Read-only file system",
+  ENAMETOOLONG: "File name too long",
+  ENOTEMPTY: "Directory not empty",
+  ELOOP: "Too many levels of symbolic links",
 };
 
 /** OS error text: « Directory not empty: "a" -> "b" ». */
 function messageOs(e: unknown, chemin: string, chemin2?: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
-  const raison = ERRNO[code]?.[1] ?? code;
+  const raison = ERRNO[code] ?? code;
   return `${raison}: ${JSON.stringify(chemin)}${chemin2 === undefined ? "" : ` -> ${JSON.stringify(chemin2)}`}`;
 }
 

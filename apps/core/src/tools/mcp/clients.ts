@@ -990,7 +990,7 @@ function decoderPourcent(s: string): string {
   }
 }
 
-/** URL sans identifiants (fetch les refuse) et l'en-tête Basic qu'httpx en tire ; l'identifiant de l'URL prime sur un Authorization configuré. */
+/** URL without credentials (fetch refuses them) and the Basic header derived from them; the URL's credentials win over a configured Authorization. */
 function separerIdentifiants(url: string, headers: Record<string, string>): [string, Record<string, string>] {
   let u: ReturnType<typeof urlsplit>;
   try {

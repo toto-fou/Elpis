@@ -15,7 +15,7 @@ export class ErreurOutil extends Error {
   override name = "ToolError";
 }
 
-/** `TokenBucketRateLimiter` de FastMCP : seau plein au départ, rempli au fil du temps écoulé. */
+/** Token-bucket rate limiter: bucket full at start, refilled with elapsed time. */
 export class SeauJetons {
   readonly capacite: number;
   readonly debit: number;

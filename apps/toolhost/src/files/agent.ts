@@ -536,13 +536,13 @@ function connexion(socket: string, attenteS: number): Connexion {
   };
 }
 
-/** Erreur de connexion (requête pas envoyée) : `httpx.ConnectError`. */
+/** Connection error (request not sent). */
 function estErreurConnexion(e: unknown): boolean {
   const x = e as { syscall?: unknown; code?: unknown } | null;
   return x?.syscall === "connect" || x?.code === "ECONNREFUSED" || x?.code === "ENOENT";
 }
 
-/** Nom httpx d'un délai (`ConnectTimeout`, `ReadTimeout`), `null` si ce n'en est pas un. */
+/** Name of a timeout (`ConnectTimeout`, `ReadTimeout`), `null` if it is not one. */
 function nomDelai(e: unknown): string | null {
   const code = (e as { code?: unknown } | null)?.code;
   if (code === "UND_ERR_CONNECT_TIMEOUT") return "ConnectTimeout";

@@ -64,7 +64,7 @@ export function tls(verify: boolean, caPem = ""): ContexteTls | false {
   return ctx;
 }
 
-/** `httpx.AsyncClient(timeout=Timeout(t, connect=10))` : un pool par appel, fermé par `fermer()`. */
+/** Image client: one pool per call, closed by `fermer()`, connect timeout 10 s. */
 export class ClientImages {
   readonly delaiLecture: number;
   private readonly agent: Agent;
@@ -133,7 +133,7 @@ type Multipart = {
 
 const ECHAPPEMENTS_FORM: Readonly<Record<string, string>> = { '"': "%22", "\\": "\\\\" };
 
-/** `_format_form_param` de httpx : guillemet, barre oblique inverse et contrôles (sauf ESC) échappés. */
+/** Form-data parameter: quote, backslash and control characters (except ESC) escaped. */
 function parametreForm(nom: string, valeur: string): string {
   let v = "";
   for (const c of valeur) {
@@ -146,7 +146,7 @@ function parametreForm(nom: string, valeur: string): string {
   return `${nom}="${v}"`;
 }
 
-/** Corps `multipart/form-data` de httpx : champs puis fichiers, frontière de 32 caractères hexadécimaux. */
+/** `multipart/form-data` body: fields then files, 32-hex-character boundary. */
 function multipartHttpx(
   m: Multipart,
   frontiere = randomBytes(16).toString("hex"),

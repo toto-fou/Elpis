@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/client-http.ts — clients HTTP du moteur sur undici : délais et pool comme httpx, TLS explicite, erreurs aux noms de httpx. */
+/** apps/core/src/llm/client-http.ts — HTTP clients of the engine on undici: timeouts, bounded pool, explicit TLS and named transport errors. */
 import * as tls from "node:tls";
 
 import { Agent, request } from "undici";
@@ -18,7 +18,7 @@ import { autoritesTls } from "@elpis/http";
 
 export { autoritesTls, CancelledError, corpsJsonSortant as corpsJson, estErreurAnnulation as estAnnulation };
 
-/** `httpx.HTTPError` : `name` porte le nom de la classe httpx (taxonomie, disjoncteur, `error_type`). */
+/** HTTP error whose `name` carries the error class (taxonomy, circuit breaker, `error_type`). */
 export class HTTPError extends Error {
   override name = "HTTPError";
 }
@@ -59,7 +59,7 @@ export class RemoteProtocolError extends ProtocolError {
   override name = "RemoteProtocolError";
 }
 
-/** Requête sur un client fermé : le `RuntimeError` de httpx. */
+/** Request on a closed client: the `RuntimeError` it raises. */
 class ClientFerme extends Error {
   override name = "RuntimeError";
   constructor(options?: ErrorOptions) {
@@ -67,7 +67,7 @@ class ClientFerme extends Error {
   }
 }
 
-/** Corps lu avant d'avoir été demandé (`httpx.ResponseNotRead`). */
+/** Body read before it was requested (`ResponseNotRead`). */
 export class ResponseNotRead extends Error {
   override name = "ResponseNotRead";
   constructor() {
@@ -92,7 +92,7 @@ interface ReponseLisible {
   readonly text: string;
 }
 
-/** `httpx.codes.get_reason_phrase`. */
+/** Standard reason phrase of an HTTP status code. */
 const LIBELLES: Readonly<Record<number, string>> = {
   100: "Continue",
   101: "Switching Protocols",
@@ -169,7 +169,7 @@ const TYPES_ERREUR: Readonly<Record<number, string>> = {
   5: "Server error",
 };
 
-/** `httpx.HTTPStatusError` : la réponse garde code, en-têtes et (si lu) corps. */
+/** Status error: the response keeps code, headers and (if read) body. */
 export class HTTPStatusError extends HTTPError {
   override name = "HTTPStatusError";
   readonly request: RequeteHttp;
@@ -182,7 +182,7 @@ export class HTTPStatusError extends HTTPError {
   }
 }
 
-/** `Response.raise_for_status()` de httpx : même message, redirection comprise. */
+/** Throws on a non-success status: message with the code and phrase, redirects included. */
 export function raiseForStatus<R extends ReponseLisible>(r: R): R {
   if (r.statusCode >= 200 && r.statusCode < 300) return r;
   const type = TYPES_ERREUR[Math.trunc(r.statusCode / 100)] ?? "Invalid status code";
@@ -214,7 +214,7 @@ function decodeJson(contenu: Uint8Array, read?: (text: string) => unknown): unkn
   return parseStoredJson(new TextDecoder("utf-8").decode(contenu), read);
 }
 
-/** Réponse lue en entier (`httpx.Response`). */
+/** Response read in full. */
 export class ReponseHttp implements ReponseLisible {
   readonly statusCode: number;
   readonly headers: Headers;
@@ -293,7 +293,7 @@ export class ReponseFlux implements ReponseLisible {
     return this.ferme;
   }
 
-  /** Morceaux bruts ; une erreur de transport est traduite en erreur httpx, la fin libère la connexion. */
+  /** Raw chunks; a transport error is translated to a named error, the end releases the connection. */
   async *aiterBytes(): AsyncGenerator<Uint8Array> {
     if (this.contenu !== null) {
       yield this.contenu;
@@ -310,7 +310,7 @@ export class ReponseFlux implements ReponseLisible {
     }
   }
 
-  /** Lignes du flux selon la norme SSE : `\n`, `\r\n`, `\r` (httpx coupe aussi sur \x0b, \x0c, \x1c-\x1e, U+0085, U+2028, U+2029). */
+  /** Stream lines per the SSE standard: `\n`, `\r\n`, `\r` (also split on \x0b, \x0c, \x1c-\x1e, U+0085, U+2028, U+2029). */
   async *aiterLines(): AsyncGenerator<string> {
     const decodeur = new TextDecoder("utf-8");
     let reste = "";
@@ -360,7 +360,7 @@ export class ReponseFlux implements ReponseLisible {
   }
 }
 
-/** `httpx.Timeout` en secondes ; `null` = sans limite. */
+/** Timeouts in seconds; `null` = no limit. */
 export interface Delais {
   readonly connect: number | null;
   readonly read: number | null;
@@ -368,7 +368,7 @@ export interface Delais {
   readonly pool: number | null;
 }
 
-/** `httpx.Timeout(t, connect=…, read=…)` : les champs absents valent `t`. */
+/** Timeouts from one default `t` with `connect`/`read`/... overrides: absent fields equal `t`. */
 export function delais(t: number | null, autres: Partial<Delais> = {}): Delais {
   return {
     connect: autres.connect !== undefined ? autres.connect : t,
@@ -382,7 +382,7 @@ function versDelais(t: number | Delais | null): Delais {
   return typeof t === "object" && t !== null ? t : delais(t);
 }
 
-/** `httpx.Limits`. */
+/** Connection pool limits. */
 export interface Limites {
   readonly maxConnections: number | null;
   readonly maxKeepaliveConnections: number | null;
@@ -393,7 +393,7 @@ export interface OptionsRequete {
   headers?: Readonly<Record<string, string>> | null;
   json?: unknown;
   params?: Readonly<Record<string, string | number>>;
-  /** `undefined` = délais du client ; un nombre = `httpx.Timeout(n)`. */
+  /** `undefined` = the client's timeouts; a number = that value for every phase. */
   timeout?: number | Delais | null;
   signal?: AbortSignal;
 }
@@ -460,7 +460,7 @@ function code(e: unknown): string {
   return typeof c === "string" ? c : "";
 }
 
-/** Erreur undici → famille et message de httpx (`entetes` : la réponse avait commencé). */
+/** undici error to named family and message (`entetes`: the response had started). */
 export function traduireErreur(e: unknown, entetes: boolean): unknown {
   if (e instanceof HTTPError || e instanceof CancelledError || e instanceof ClientFerme) return e;
   const c = code(e);
@@ -492,7 +492,7 @@ export function traduireErreur(e: unknown, entetes: boolean): unknown {
   return e instanceof Error && c.startsWith("UND_ERR") ? new TransportError(e.message, opts) : e;
 }
 
-/** Agent utilisateur des requêtes du moteur (httpx envoie le sien ; un pare-feu peut refuser une requête sans). */
+/** User agent of the engine's requests (a firewall may refuse a request without one). */
 export const AGENT_UTILISATEUR = "elpis-core";
 
 function valeurOu(v: number | null | undefined, defaut: number): number | null {
@@ -503,7 +503,7 @@ function enMs(s: number | null): number {
   return s === null ? 0 : Math.max(1, Math.round(s * 1000));
 }
 
-/** `httpx.AsyncClient` : délais par défaut et par requête, pool borné (attente ≤ `pool`), un agent undici par délai de connexion. */
+/** Client with default and per-request timeouts, a bounded pool (wait up to `pool`), one undici agent per connect timeout. */
 export class ClientHttp {
   readonly delais: Delais | null;
   readonly limites: Limites;

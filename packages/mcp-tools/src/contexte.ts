@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/mcp-tools/src/contexte.ts — contexte d'un appel d'outil (`fastmcp.Context`) et jeton d'accès de la requête en cours (`get_access_token`). */
+/** packages/mcp-tools/src/contexte.ts — context of a tool call and access token of the current request (`get_access_token`). */
 import { AsyncLocalStorage } from "node:async_hooks";
 
 import type { Dict } from "@elpis/common";
@@ -19,7 +19,7 @@ export const NIVEAUX_JOURNAL = [
 ] as const;
 export type NiveauJournal = (typeof NIVEAUX_JOURNAL)[number];
 
-/** `AccessToken` de FastMCP : `claims` porte `trusted_meta`, `username`, `families`, `client_kind`, `delegated`, `user_id`. */
+/** Access token: `claims` carries `trusted_meta`, `username`, `families`, `client_kind`, `delegated`, `user_id`. */
 export interface JetonAcces {
   readonly token: string;
   readonly client_id: string;

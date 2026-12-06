@@ -159,7 +159,7 @@ export async function appelerRestartSelf(
   return { statut: reponse.status, texte: await reponse.text() };
 }
 
-/** Texte d'une erreur réseau (`str(exc)` de httpx) : la cause d'undici quand elle existe. */
+/** Text of a network error: the undici cause when there is one. */
 export function messageErreurReseau(e: unknown): string {
   if (e instanceof Error && e.name === "TimeoutError") return "timed out";
   const cause = (e as { cause?: unknown }).cause;

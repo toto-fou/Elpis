@@ -59,7 +59,7 @@ const ROUTES_CONNUES = [
   "/tts",
 ];
 
-/** Schéma absent ou inconnu (`httpx.UnsupportedProtocol`). */
+/** Missing or unknown URL scheme. */
 class UnsupportedProtocol extends TransportError {
   override name = "UnsupportedProtocol";
 }
@@ -86,7 +86,7 @@ function entetes(token: string): Record<string, string> {
   return token !== "" ? { Authorization: `Bearer ${token}` } : {};
 }
 
-/** `charset` du Content-Type tel que le lit httpx (`email.message`), en minuscules ; `null` s'il manque. */
+/** `charset` of the Content-Type, lowercase; `null` when missing. */
 function charsetHttpx(type: string | null): string | null {
   if (!type) return null;
   for (const p of type.split(";").slice(1)) {
@@ -166,7 +166,7 @@ type OptionsEnvoi = {
   signal?: AbortSignal;
 };
 
-/** Une requête comme un `httpx.AsyncClient` jetable (`trust_env=False`) : délai de lecture et de connexion, `verify` par section, erreurs aux noms de httpx. */
+/** One request on a throwaway client (no environment proxy): read and connect timeouts, `verify` per section, named transport errors. */
 async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): Promise<ReponseHttp> {
   let schema: string;
   try {
@@ -263,7 +263,7 @@ function corpsJson(valeur: unknown): Corps {
   return { octets: Buffer.from(JSON.stringify(valeur), "utf-8"), type: "application/json" };
 }
 
-/** `_format_form_param` de httpx : `"` → `%22`, `\\` doublé, contrôles (sauf ESC) en `%XX`. */
+/** Form-data parameter: `"` to `%22`, `\\` doubled, control characters (except ESC) as `%XX`. */
 function encoderParametre(valeur: string): string {
   let sortie = "";
   for (const c of valeur) {
@@ -276,7 +276,7 @@ function encoderParametre(valeur: string): string {
   return sortie;
 }
 
-/** `files=` + `data=` de httpx : champs puis le fichier, frontière de 32 caractères hexadécimaux. */
+/** Multipart body: fields then the file, 32-hex-character boundary. */
 export function multipartHttpx(
   champs: readonly (readonly [string, string])[],
   fichier: { champ: string; nom: string; type: string; data: Uint8Array },

@@ -25,7 +25,8 @@ interface GlobalsEnrichissement {
 }
 
 interface DependancesEnrichissement {
-  fetch: (url: string) => Promise<Response>;
+  /** Corps JSON d'une route (rejette si la lecture échoue). */
+  lireJson: (url: string) => Promise<unknown>;
   chatCourant: () => string;
 }
 
@@ -39,7 +40,7 @@ const cacheGraphiques = new Map<string, unknown>();
 let compteurMermaid = 0;
 let compteurSvg = 0;
 let dependances: DependancesEnrichissement = {
-  fetch: (url) => fetch(url, { credentials: "same-origin" }),
+  lireJson: (url) => fetch(url, { credentials: "same-origin" }).then((r) => r.json() as Promise<unknown>),
   chatCourant: () => "",
 };
 
@@ -227,8 +228,7 @@ function blocReferenceGraphique(pre: Element, brut: string): void {
   const url =
     "/api/charts/" + encodeURIComponent(chartId) + (cid ? "?chat_id=" + encodeURIComponent(cid) : "");
   dependances
-    .fetch(url)
-    .then((r) => r.json() as Promise<unknown>)
+    .lireJson(url)
     .then((data) => {
       const d = (data ?? {}) as { ok?: unknown; config?: unknown; detail?: unknown };
       if (d.ok && d.config) {

@@ -11,14 +11,11 @@ import {
 import type { CorpsReglagesAgents } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { journal } from "../../platform/journal";
-import { corpsJson, detailErreur, lireSchema } from "../../utils/lecture-json";
+import { signalerEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
 
-const ENTETES_JSON = { "Content-Type": "application/json" };
-
 export function creerAgentsAdmin(b: BaseAdmin) {
-  const { vue, ctx, e, lien } = b;
+  const { vue, ctx, e, lien, http } = b;
   const { ref } = vue;
   const agentsBoundsReflexion: Ref<readonly [number, number]> = ref([...BORNES_BUDGET_REFLEXION_AGENTS]);
   const agentsBoundsTaches: Ref<readonly [number, number]> = ref([...BORNES_TACHES_PAR_TOUR_AGENTS]);
@@ -27,18 +24,15 @@ export function creerAgentsAdmin(b: BaseAdmin) {
   const agentsSaving = ref(false);
 
   async function loadAgentsConfig(): Promise<void> {
-    try {
-      const d = await lireSchema(await ctx.fetchAuth("/api/admin/agents"), schemaReponseReglagesAgents);
-      if (!d) return;
-      e.agentsConfig.value = d.config;
-      agentsBoundsReflexion.value = d.bounds.thinking_budget_tokens;
-      agentsBoundsTaches.value = d.bounds.max_tasks_per_turn;
-      agentsBoundsJetons.value = d.bounds.max_child_tokens_per_turn;
-      agentsBoundsDelaiFond.value = d.bounds.background_timeout_s;
-      lien.markAdminStoreClean("agents");
-    } catch (err) {
-      journal.avertir("[admin] loadAgentsConfig failed", err);
-    }
+    const r = await http.requete("/api/admin/agents", {}, { schema: schemaReponseReglagesAgents });
+    if (r.type !== "ok") return;
+    const d = r.valeur;
+    e.agentsConfig.value = d.config;
+    agentsBoundsReflexion.value = d.bounds.thinking_budget_tokens;
+    agentsBoundsTaches.value = d.bounds.max_tasks_per_turn;
+    agentsBoundsJetons.value = d.bounds.max_child_tokens_per_turn;
+    agentsBoundsDelaiFond.value = d.bounds.background_timeout_s;
+    lien.markAdminStoreClean("agents");
   }
 
   /** Section entière envoyée ; un type ou un mode inconnu, un nombre hors bornes est refusé par le core (400). */
@@ -47,33 +41,27 @@ export function creerAgentsAdmin(b: BaseAdmin) {
     agentsSaving.value = true;
     try {
       const corps: CorpsReglagesAgents = { agents: e.agentsConfig.value };
-      const res = await ctx.fetchAuth("/api/admin/agents", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(corps),
-      });
-      if (!res || !res.ok) {
-        if (!res) ctx.showToast("Sauvegarde impossible : serveur injoignable. Réessayez.", "error");
-        else
-          ctx.showToast(
-            "Sauvegarde refusée : " + detailErreur(await corpsJson(res), "HTTP " + res.status),
-            "error",
-          );
-        return false;
+      const r = await http.requete(
+        "/api/admin/agents",
+        { method: "POST" },
+        { json: corps, schema: schemaReponseReglagesAgentsEcrits },
+      );
+      if (r.type === "ok") {
+        e.agentsConfig.value = r.valeur.config;
+        return true;
       }
-      const d = await lireSchema(res, schemaReponseReglagesAgentsEcrits);
-      if (!d) {
-        ctx.showToast(
-          "Sauvegarde non confirmée : vérifiez les réglages ou demandez à votre administrateur.",
-          "error",
+      const detail =
+        r.type === "requete" || r.type === "refus" || r.type === "conflit" ? r.erreur.detail : null;
+      if (detail !== null) ctx.showToast("Sauvegarde refusée : " + detail, "error");
+      else
+        signalerEchec(
+          ctx,
+          r,
+          r.type === "invalide"
+            ? "Sauvegarde non confirmée : vérifiez les réglages ou demandez à votre administrateur."
+            : "Sauvegarde impossible : demandez à votre administrateur.",
+          { reseau: "Sauvegarde impossible : serveur injoignable. Réessayez." },
         );
-        return false;
-      }
-      e.agentsConfig.value = d.config;
-      return true;
-    } catch (err) {
-      journal.avertir("[admin-agents] save failed", err);
-      ctx.showToast("Sauvegarde impossible : demandez à votre administrateur.", "error");
       return false;
     } finally {
       agentsSaving.value = false;

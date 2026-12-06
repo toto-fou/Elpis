@@ -147,7 +147,12 @@ export function setupAdminRuns(http: ClientHttp) {
     if (!admRunsEchec.value) {
       chargementReussi("loadAdminRuns");
       admRunsDerniereMaj.value = Date.now();
-    } else chargementEchoue("loadAdminRuns", "Réponse du serveur inattendue ou en échec.", loadAdminRuns);
+    } else
+      chargementEchoue(
+        "loadAdminRuns",
+        "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+        loadAdminRuns,
+      );
   }
 
   /** Entrée sur l'onglet, période, Actualiser (`frais`) : comptes et liste. */

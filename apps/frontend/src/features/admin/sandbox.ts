@@ -12,17 +12,14 @@ import type { CompteProfilReseau, MachineReseau } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { copierTexte } from "../../utils/dom";
-import { lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
+import { signalerEchec, signalerLecture } from "./echec";
 import { DISQUE_PAR_DEFAUT, JOBS_PAR_DEFAUT } from "./etat";
 import type { BaseAdmin, ConfigExecEditee, ProfilReseauEdite } from "./etat";
 import { pluriel } from "./formats";
 import { domainesSansAdresse, IPV4, profilDurci, reglesPosees, texteRegles } from "./reseau-vue";
 import type { ContexteVue, EtatServeur } from "./reseau-vue";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
-import { journal } from "../../platform/journal";
 import { trimEndChars } from "@elpis/common/text-slicing";
-
-const ENTETES_JSON = { "Content-Type": "application/json" };
 
 type ConteneurBac = (typeof schemaReponseConteneurs._output)["containers"][number];
 interface SanteDocker {
@@ -217,10 +214,14 @@ export function netPortsMode(prof: ProfilReseauEdite): string {
   return prof._portsMode || ((prof.ports || []).length ? "list" : "all");
 }
 
+/** Bilans d'une écriture déjà faite : un champ absent ou inattendu ne la défait pas. */
+const schemaEcrits = schemaReponseExecuteursEcrits.partial().catch({});
+const schemaNettoyage = schemaReponseNettoyageBacs.partial().catch({});
+
 export function creerSandboxAdmin(b: BaseAdmin) {
-  const { vue, ctx, e, lien } = b;
+  const { vue, ctx, e, lien, http } = b;
   const { computed, ref } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   const { execConfig } = e;
   const execLoading = ref(false);
   const execCharge = ref(false);
@@ -433,12 +434,8 @@ export function creerSandboxAdmin(b: BaseAdmin) {
     let reussis = 0;
     try {
       for (const c of staleNetContainers.value) {
-        try {
-          const r = await fetchAuth(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
-          if (r?.ok) reussis++;
-        } catch (err) {
-          journal.avertir("[admin-sandbox] stale network cleanup failed for " + c.user_id, err);
-        }
+        const r = await http.requete(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
+        if (r.type === "ok") reussis++;
       }
       showToast(
         reussis === staleNetContainers.value.length
@@ -456,9 +453,18 @@ export function creerSandboxAdmin(b: BaseAdmin) {
   async function loadExecConfig(): Promise<void> {
     execLoading.value = true;
     try {
-      const r = await fetchAuth("/api/admin/executors");
-      const data = await lireSchema(r, schemaReponseExecuteurs);
-      if (!data) throw new Error("HTTP " + (r ? r.status : "?"));
+      const r = await http.requete("/api/admin/executors", {}, { schema: schemaReponseExecuteurs });
+      if (r.type !== "ok") {
+        chargementEchoue(
+          "loadExecConfig",
+          r.type === "reseau"
+            ? "Erreur réseau."
+            : "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+          () => loadExecConfig(),
+        );
+        return;
+      }
+      const data = r.valeur;
       const cfg = data.config;
       const limites = Object.keys(cfg.limits || {}).length
         ? cfg.limits
@@ -497,22 +503,19 @@ export function creerSandboxAdmin(b: BaseAdmin) {
   /** Domaines résolus, conteneurs à recréer, comptes et relevé de la machine, en arrière-plan : une résolution lente ne retient pas la page, un échec est dit par la vue. */
   async function loadExecStatus(): Promise<void> {
     const generation = generationEtat;
-    try {
-      const d = await lireSchema(await fetchAuth("/api/admin/executors/status"), schemaReponseEtatExecuteurs);
-      if (generation !== generationEtat) return;
-      if (!d) {
-        etatReseau.value = "echec";
-        return;
-      }
-      etatDomaines.value = d.domains_status;
-      comptesReseau.value = d.accounts;
-      machineReseau.value = d.machine;
-      hotesDistants.value = d.remote_toolhosts;
-      etatReseau.value = "charge";
-      if (d.stale_containers.length) staleNetContainers.value = d.stale_containers as ConteneurPerime[];
-    } catch {
-      if (generation === generationEtat) etatReseau.value = "echec";
+    const r = await http.requete("/api/admin/executors/status", {}, { schema: schemaReponseEtatExecuteurs });
+    if (generation !== generationEtat) return;
+    if (r.type !== "ok") {
+      etatReseau.value = "echec";
+      return;
     }
+    const d = r.valeur;
+    etatDomaines.value = d.domains_status;
+    comptesReseau.value = d.accounts;
+    machineReseau.value = d.machine;
+    hotesDistants.value = d.remote_toolhosts;
+    etatReseau.value = "charge";
+    if (d.stale_containers.length) staleNetContainers.value = d.stale_containers as ConteneurPerime[];
   }
   /** Domaines d'un profil sans adresse à l'instant (irrésolus, ou sans réponse à temps). */
   function domainesNonResolus(prof: ProfilReseauEdite): string[] {
@@ -557,12 +560,12 @@ export function creerSandboxAdmin(b: BaseAdmin) {
     }
   }
   async function loadExecHealthcheck(): Promise<void> {
-    try {
-      const r = await fetchAuth("/api/admin/executors/healthcheck");
-      execHealthcheck.value = r ? await lireSchema(r, schemaReponseSanteDocker) : null;
-    } catch (err) {
-      execHealthcheck.value = { daemon_ok: false, error: err instanceof Error ? err.message : String(err) };
-    }
+    const r = await http.requete(
+      "/api/admin/executors/healthcheck",
+      {},
+      { schema: schemaReponseSanteDocker },
+    );
+    execHealthcheck.value = r.type === "ok" ? r.valeur : null;
   }
   /** Le détail d'un refus serveur (règles de validation des profils) garde son propre toast ; le bilan est celui de la page. */
   async function saveExecConfig(): Promise<boolean> {
@@ -575,38 +578,38 @@ export function creerSandboxAdmin(b: BaseAdmin) {
         if (p.mode !== "allowlist_ip" || !p._draft) continue;
         for (const f of CHAMPS_RESEAU) commitNetValue(p, f.key);
       }
-      const r = await fetchAuth("/api/admin/executors", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ executors: execConfigPayload() }),
-      });
-      if (!r || !r.ok) throw new Error(r ? await r.text() : "no response");
-      const d = await lireSchema(r, schemaReponseExecuteursEcrits);
+      const r = await http.requete(
+        "/api/admin/executors",
+        { method: "POST" },
+        { json: { executors: execConfigPayload() }, schema: schemaEcrits },
+      );
+      if (r.type !== "ok") {
+        const detail =
+          r.type === "requete" || r.type === "refus" || r.type === "conflit" ? r.erreur.detail : null;
+        if (detail !== null) showToast("Sauvegarde refusée : " + detail, "error");
+        else
+          signalerEchec(ctx, r, "Sauvegarde impossible : demandez à votre administrateur.", {
+            ambigu: "Sauvegarde non confirmée : relisez la page ou demandez à votre administrateur.",
+          });
+        return false;
+      }
+      const d = r.valeur;
       for (const p of execConfig.value.network_profiles) p._idCharge = p.id;
-      for (const w of d?.warnings ?? []) showToast(w, "warn");
-      staleNetContainers.value = (d?.stale_containers ?? []) as typeof staleNetContainers.value;
+      for (const w of d.warnings ?? []) showToast(w, "warn");
+      staleNetContainers.value = (d.stale_containers ?? []) as typeof staleNetContainers.value;
       await loadExecHealthcheck();
       void loadExecStatus();
       return true;
-    } catch (err) {
-      showToast("Sauvegarde refusée : " + (err instanceof Error ? err.message : String(err)), "error");
-      return false;
     } finally {
       execLoading.value = false;
     }
   }
 
   async function loadSandboxContainers(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/sandbox/containers"),
-        schemaReponseConteneurs,
-        () => showToast("Liste des conteneurs indisponible : demandez à votre administrateur.", "error"),
-      );
-      sandboxContainers.value = d ? d.containers : [];
-    } catch (err) {
-      journal.avertir("[admin-sandbox] containers failed", err);
-      showToast("Liste des conteneurs indisponible : demandez à votre administrateur.", "error");
+    const r = await http.requete("/api/admin/sandbox/containers", {}, { schema: schemaReponseConteneurs });
+    if (r.type === "ok") sandboxContainers.value = r.valeur.containers;
+    else {
+      signalerLecture(ctx, r, "Liste des conteneurs indisponible : demandez à votre administrateur.");
       sandboxContainers.value = [];
     }
   }
@@ -618,14 +621,13 @@ export function creerSandboxAdmin(b: BaseAdmin) {
       "Arrêter",
     );
     if (!ok) return;
-    try {
-      const r = await fetchAuth(`/api/admin/sandbox/containers/${userId}/stop`, { method: "POST" });
-      if (!r || !r.ok) throw new Error(r ? await r.text() : "no response");
-      showToast("Conteneur arrêté.", "success");
-      await loadSandboxContainers();
-    } catch (err) {
-      showToast("Échec : " + (err instanceof Error ? err.message : String(err)), "error");
+    const r = await http.requete(`/api/admin/sandbox/containers/${userId}/stop`, { method: "POST" });
+    if (r.type !== "ok") {
+      signalerEchec(ctx, r, "Échec : demandez à votre administrateur.", { detail: true });
+      return;
     }
+    showToast("Conteneur arrêté.", "success");
+    await loadSandboxContainers();
   }
   async function adminDestroyUserSandbox(userId: number | string | null): Promise<void> {
     const ok = await openConfirm(
@@ -635,14 +637,13 @@ export function creerSandboxAdmin(b: BaseAdmin) {
       "Détruire",
     );
     if (!ok) return;
-    try {
-      const r = await fetchAuth(`/api/admin/sandbox/containers/${userId}`, { method: "DELETE" });
-      if (!r || !r.ok) throw new Error(r ? await r.text() : "no response");
-      showToast("Conteneur détruit.", "success");
-      await loadSandboxContainers();
-    } catch (err) {
-      showToast("Échec : " + (err instanceof Error ? err.message : String(err)), "error");
+    const r = await http.requete(`/api/admin/sandbox/containers/${userId}`, { method: "DELETE" });
+    if (r.type !== "ok") {
+      signalerEchec(ctx, r, "Échec : demandez à votre administrateur.", { detail: true });
+      return;
     }
+    showToast("Conteneur détruit.", "success");
+    await loadSandboxContainers();
   }
   async function triggerSandboxGc(): Promise<void> {
     const ok = await openConfirm(
@@ -652,15 +653,13 @@ export function creerSandboxAdmin(b: BaseAdmin) {
       "Lancer le GC",
     );
     if (!ok) return;
-    try {
-      const r = await fetchAuth("/api/admin/sandbox/gc", { method: "POST" });
-      if (!r || !r.ok) throw new Error(r ? await r.text() : "no response");
-      const d = await lireSchema(r, schemaReponseNettoyageBacs);
-      showToast(`GC terminé — ${(d?.stopped ?? []).length} container(s) arrêté(s).`, "success");
-      await loadSandboxContainers();
-    } catch (err) {
-      showToast("GC échec : " + (err instanceof Error ? err.message : String(err)), "error");
+    const r = await http.requete("/api/admin/sandbox/gc", { method: "POST" }, { schema: schemaNettoyage });
+    if (r.type !== "ok") {
+      signalerEchec(ctx, r, "Le nettoyage a échoué : demandez à votre administrateur.", { detail: true });
+      return;
     }
+    showToast(`GC terminé — ${(r.valeur.stopped ?? []).length} container(s) arrêté(s).`, "success");
+    await loadSandboxContainers();
   }
 
   return {

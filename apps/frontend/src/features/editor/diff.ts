@@ -13,7 +13,7 @@ import type { PropositionIa } from "./ia";
 import type { ReglagesEditeur } from "./instances";
 import { langageDe } from "./langages";
 import type { LiensEditeur, ServicesEditeur } from "./liens";
-import { lireJson, schemaGitFichier } from "./schemas-bac";
+import { schemaGitFichier } from "./schemas-bac";
 import type { StatutGit } from "./schemas-bac";
 
 interface Depot {
@@ -299,25 +299,16 @@ export function setupEditorDiff(
       tete[chemin] = { text: null };
       return null;
     }
-    let texte: string | null = null;
-    try {
-      const res = await ctx.fetchAuth(
-        "/api/sandbox/git/show-file?repo=" +
-          encodeURIComponent(depot.repo) +
-          "&hash=HEAD&path=" +
-          encodeURIComponent(chemin.slice(depot.pre.length)),
-        {},
-        true,
-      );
-      if (res && res.ok) texte = (await lireJson(res, schemaGitFichier))?.content ?? null;
-    } catch (err) {
-      journal.warnThrottled(
-        "editor:head text",
-        "[editor] committed text unavailable:",
-        err instanceof Error ? err.name : "error",
-      );
-      texte = null;
-    }
+    // Texte commité demandé en silence : un échec est consigné par le client, la comparaison reste sans référence.
+    const r = await ctx.http.requete(
+      "/api/sandbox/git/show-file?repo=" +
+        encodeURIComponent(depot.repo) +
+        "&hash=HEAD&path=" +
+        encodeURIComponent(chemin.slice(depot.pre.length)),
+      {},
+      { schema: schemaGitFichier },
+    );
+    const texte = r.type === "ok" ? r.valeur.content : null;
     tete[chemin] = { text: texte };
     return texte;
   }

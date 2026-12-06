@@ -29,7 +29,9 @@ import { setupReglages } from "../../features/settings/reglages";
 import { creerVoix } from "../../features/voice/voix";
 import { ClientHttp } from "../../platform/http/client";
 import { journal } from "../../platform/journal";
+import { brancherAffichageSession } from "../../features/auth/garde-session";
 import { creerHttpLegacy } from "../../platform/http/legacy";
+import type { HttpLegacy } from "../../platform/http/legacy";
 import { choixMouvementMemorise } from "../../platform/mouvement";
 import { creerAnnonceur, creerFenetre, creerMenuContextuel, creerToasts } from "./chrome";
 import type { ElementMenu } from "./chrome";
@@ -203,7 +205,11 @@ interface LiensCtx {
   readonly chrome: ReturnType<typeof creerToasts> &
     ReturnType<typeof creerAnnonceur> &
     ReturnType<typeof creerFenetre>;
-  readonly http: ReturnType<typeof creerHttpLegacy>;
+  /** Client REST typé : les fonctionnalités le lisent dans le contexte (`ctx.http`). */
+  readonly http: ClientHttp;
+  /** Ancien client (`Response | null`) : lu par Studio seul (zone gelée) ; aucune autre fonctionnalité ne le reçoit. */
+  readonly fetchAuth: HttpLegacy["fetchAuth"];
+  readonly handleSessionExpired: () => void;
   readonly etat: {
     systemAlert: Ref<string>;
     liveLogs: Ref<unknown[]>;
@@ -220,14 +226,14 @@ interface LiensCtx {
 
 // Contexte transmis aux modules : les modules sont lus à l'appel (ils n'existent pas encore à sa création).
 function creerCtx(l: LiensCtx) {
-  const { m, refs, chrome, http, etat } = l;
+  const { m, refs, chrome, http, fetchAuth, etat, handleSessionExpired } = l;
   const sortirPleinEcran = (): void => {
     if (m.editeur?.editorFullscreen.value) m.editeur.exitEditorFullscreen();
   };
   return {
     showToast: chrome.showToast,
-    fetchAuth: http.fetchAuth,
-    fetchJsonAuth: http.fetchJsonAuth,
+    http,
+    fetchAuth,
     announce: chrome.announce,
     openConfirm: chrome.openConfirm,
     openPrompt: chrome.openPrompt,
@@ -518,9 +524,7 @@ function creerCtx(l: LiensCtx) {
       return m.editeur?.resetOnLogout();
     },
     /** Point d'entrée unique « session morte » : un toast, puis l'écran de connexion (purge par l'observateur de `user`). */
-    handleSessionExpired(): void {
-      http.handleSessionExpired();
-    },
+    handleSessionExpired,
     onNotificationEvent(data: unknown): void {
       l.notifs().onNotificationEvent(data);
     },
@@ -642,18 +646,25 @@ export function creerRacine(options: OptionsRacine = {}) {
   const m = MODULES_VIDES();
   const session = new GestionnaireSession();
   const http = new ClientHttp(session);
-  const httpLegacy = creerHttpLegacy({
+  const deconnecterAffichage = (): void => {
+    user.value = null;
+  };
+  const gardeSession = brancherAffichageSession({
     session,
     showToast: toasts.showToast,
-    deconnecterAffichage() {
-      user.value = null;
-    },
+    deconnecterAffichage,
     exigerMotDePasse() {
       const doit = m.auth?.mustChangePassword;
       if (!doit || doit.value) return false;
       doit.value = true;
       return true;
     },
+  });
+  const httpLegacy = creerHttpLegacy({
+    session,
+    showToast: toasts.showToast,
+    deconnecterAffichage,
+    handleSessionExpired: gardeSession.handleSessionExpired,
   });
   const fetchAuth = httpLegacy.fetchAuth;
 
@@ -734,7 +745,9 @@ export function creerRacine(options: OptionsRacine = {}) {
     m,
     refs,
     chrome: { ...toasts, ...annonceur, ...fenetre },
-    http: httpLegacy,
+    http,
+    fetchAuth,
+    handleSessionExpired: gardeSession.handleSessionExpired,
     etat: { systemAlert, liveLogs, appInfo, showExportMenu, adminAppUrl, mainAppUrl },
     notifs: () => notifs as ReturnType<typeof creerNotifications>,
     session: () => sessionOnglet as ReturnType<typeof creerSessionOnglet>,
@@ -854,10 +867,9 @@ export function creerRacine(options: OptionsRacine = {}) {
   }
 
   const importBac = creerImportSandbox({
-    session,
-    fetchAuth,
+    http,
     showToast: toasts.showToast,
-    handleSessionExpired: httpLegacy.handleSessionExpired,
+    handleSessionExpired: gardeSession.handleSessionExpired,
     editeur: () => m.editeur,
   });
 
@@ -876,7 +888,7 @@ export function creerRacine(options: OptionsRacine = {}) {
   verrouDefilement.appliquer = defilement.verrouillerDefilementAuto;
 
   notifs = creerNotifications({
-    fetchAuth,
+    http,
     user,
     showToast: toasts.showToast,
     announce: annonceur.announce,
@@ -890,7 +902,7 @@ export function creerRacine(options: OptionsRacine = {}) {
     user,
     messages,
     currentChatId,
-    fetchAuth,
+    http,
     showToast: toasts.showToast,
     chat: () => m.chat,
   });
@@ -1106,7 +1118,7 @@ export function creerRacine(options: OptionsRacine = {}) {
     ...m.editeur,
     ...m.chat,
     chatEnOuverture,
-    prechargerChat: (id: string): void => precharger(fetchAuth, id, session.generation),
+    prechargerChat: (id: string): void => precharger(http, id, session.generation),
     groupedHistory,
     ...m.auth,
     user,

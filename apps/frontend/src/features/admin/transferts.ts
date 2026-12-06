@@ -7,22 +7,16 @@ import {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import {
-  corpsJson,
-  detailErreur,
-  lireSchema,
-  lireSchemaOuSignaler,
-  nombre,
-  objet,
-  texte,
-} from "../../utils/lecture-json";
+import { nombre, objet, texte } from "../../utils/lecture-json";
 import { declarerBrouillon } from "./brouillons";
+import { schemaObjet, signalerEchec, signalerLecture, texteEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { formateurDate } from "./horodatage";
 import { journal } from "../../platform/journal";
+import { messageEchec, messageErreur } from "../../platform/http/resultat";
+import type { ApiResult } from "../../platform/http/resultat";
 
 const jourHeure = formateurDate({ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const ENTETES_JSON = { "Content-Type": "application/json" };
 
 interface EtatTransfert {
   active: boolean;
@@ -89,6 +83,20 @@ export interface OptionsTelechargement {
   erreurs?: Readonly<Record<number, string>>;
 }
 
+/** Text of the modal for a failed download: the status's own text, the server's detail, else the referral to the administrator; `null` when the session guard has said it all. */
+function messageTelechargement(
+  r: ApiResult<Response>,
+  erreurs: OptionsTelechargement["erreurs"],
+): string | null {
+  if ("statut" in r && erreurs?.[r.statut]) return erreurs[r.statut] as string;
+  if (r.type === "serveur") return messageErreur(r);
+  return messageEchec(
+    r,
+    "Le serveur a refusé le téléchargement. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    { detail: true },
+  );
+}
+
 interface ReponseEnvoi {
   status: number;
   data: Record<string, unknown>;
@@ -102,9 +110,9 @@ export function fmtElapsed(sec: unknown): string {
 }
 
 export function creerTransferts(b: BaseAdmin) {
-  const { vue, ctx } = b;
+  const { vue, ctx, http } = b;
   const { computed, ref } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   const transferModal: Ref<EtatTransfert> = ref(transfertVide());
   let annulation: (() => void) | null = null;
   let minuterie: ReturnType<typeof setInterval> | null = null;
@@ -163,7 +171,7 @@ export function creerTransferts(b: BaseAdmin) {
       : "Échec : " + (err instanceof Error ? err.message : String(err));
   }
 
-  /** Téléchargement en flux avec progression (fetch brut : le 401 route vers la fin de session globale) ; `options` : méthode POST et messages propres à certains statuts. */
+  /** Téléchargement en flux avec progression (corps lu par morceaux sur la réponse du client typé) ; `options` : méthode POST et messages propres à certains statuts. */
   async function downloadWithModal(
     url: string,
     titre: string,
@@ -176,28 +184,23 @@ export function creerTransferts(b: BaseAdmin) {
     const ac = new AbortController();
     annulation = () => ac.abort();
     try {
-      const res = await fetch(url, {
-        credentials: "same-origin",
+      const r = await http.reponse(url, {
         // Les lectures tracées de la console exigent cet en-tête (inoffensif ailleurs, fetch de même origine).
         headers: { "X-Elpis-Console": "1" },
         signal: ac.signal,
         ...(options.methode ? { method: options.methode } : {}),
       });
       finirAttente();
-      if (res.status === 401) {
-        transferModal.value.active = false;
-        ctx.handleSessionExpired?.();
-        return;
+      if (r.type === "annulation") throw new DOMException("Annulé", "AbortError");
+      if (r.type !== "ok") {
+        const message = messageTelechargement(r, options.erreurs);
+        if (message === null) {
+          transferModal.value.active = false;
+          return;
+        }
+        throw new Error(message);
       }
-      if (!res.ok) {
-        const detail = detailErreur(
-          await res.json().catch((err: unknown) => {
-            journal.debug("[admin-transferts] error body unreadable", err);
-            return null;
-          }),
-        );
-        throw new Error(options.erreurs?.[res.status] || detail || "HTTP " + res.status);
-      }
+      const res = r.valeur;
       const m = /filename="?([^";]+)"?/i.exec(res.headers.get("content-disposition") || "");
       if (m?.[1]) transferModal.value.filename = m[1];
       const total = Number(res.headers.get("content-length") || 0);
@@ -349,7 +352,10 @@ export function creerTransferts(b: BaseAdmin) {
           if (portee === "db" || portee === "full") setTimeout(() => window.location.reload(), 1500);
         }
       } else {
-        transferModal.value.error = texte(r.data["detail"]) || "Erreur lors de la restauration";
+        transferModal.value.error =
+          r.status >= 500
+            ? "Restauration non confirmée : rechargez la page ou demandez à votre administrateur."
+            : texte(r.data["detail"]) || "Erreur lors de la restauration";
       }
     };
     entree.click();
@@ -398,21 +404,14 @@ export function creerTransferts(b: BaseAdmin) {
 
   let sauvegardeDistantePropre = "";
   async function loadRemoteBackup(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/backup/remote", {}, true),
-        schemaReponseSauvegardeDistante,
-        () => showToast("Sauvegarde distante indisponible : demandez à votre administrateur.", "error"),
-      );
-      if (d) {
-        remoteBackup.value = d as unknown as ConfigSauvegardeDistante;
-        remoteKeyFp.value = remoteBackup.value.key_present ? "Clé installée" : "";
-        sauvegardeDistantePropre = JSON.stringify(remoteBackup.value);
-      }
-    } catch (err) {
-      journal.avertir("[admin-transferts] remote backup config failed", err);
-      showToast("Sauvegarde distante indisponible : demandez à votre administrateur.", "error");
+    const r = await http.requete("/api/admin/backup/remote", {}, { schema: schemaReponseSauvegardeDistante });
+    if (r.type !== "ok") {
+      signalerLecture(ctx, r, "Sauvegarde distante indisponible : demandez à votre administrateur.");
+      return;
     }
+    remoteBackup.value = r.valeur as unknown as ConfigSauvegardeDistante;
+    remoteKeyFp.value = remoteBackup.value.key_present ? "Clé installée" : "";
+    sauvegardeDistantePropre = JSON.stringify(remoteBackup.value);
   }
   declarerBrouillon({
     id: "sauvegarde-distante",
@@ -432,47 +431,39 @@ export function creerTransferts(b: BaseAdmin) {
     },
   });
   async function stockerMotDePasseRsync(motDePasse: string): Promise<boolean> {
-    const res = await fetchAuth("/api/admin/backup/remote/password", {
-      method: "POST",
-      headers: ENTETES_JSON,
-      body: JSON.stringify({ password: motDePasse }),
-    });
-    const d = await lireSchema(res, schemaReponseMotDePasseSauvegarde);
-    if (d) {
-      remoteBackup.value.password_present = !!d.password_present;
+    const r = await http.requete(
+      "/api/admin/backup/remote/password",
+      { method: "POST" },
+      { json: { password: motDePasse }, schema: schemaReponseMotDePasseSauvegarde },
+    );
+    if (r.type === "ok") {
+      remoteBackup.value.password_present = !!r.valeur.password_present;
       return true;
     }
-    showToast(
-      (res
-        ? detailErreur(
-            await res.json().catch((err: unknown) => {
-              journal.debug("[admin-transferts] error body unreadable", err);
-              return null;
-            }),
-          )
-        : "") || "Mot de passe refusé",
-      "error",
-    );
+    signalerEchec(ctx, r, "Mot de passe refusé : demandez à votre administrateur.", { detail: true });
     return false;
   }
   async function saveRemoteBackup(): Promise<void> {
     remoteBackupBusy.value = true;
     try {
-      const res = await fetchAuth("/api/admin/backup/remote", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(remoteBackup.value),
-      });
-      if (res?.ok) {
+      const r = await http.requete(
+        "/api/admin/backup/remote",
+        { method: "POST" },
+        { json: remoteBackup.value },
+      );
+      if (r.type === "ok") {
         if (remoteBackup.value.connector === "rsync" && remoteRsyncPassword.value) {
           if (!(await stockerMotDePasseRsync(remoteRsyncPassword.value))) return;
           remoteRsyncPassword.value = "";
         }
         showToast("Configuration enregistrée", "success");
         await loadRemoteBackup();
-      } else showToast(detailErreur(await corpsJson(res)) || "Échec de l'enregistrement", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
+      } else
+        signalerEchec(ctx, r, "Enregistrement impossible : demandez à votre administrateur.", {
+          detail: true,
+          ambigu:
+            "Enregistrement non confirmé : relisez la configuration ou demandez à votre administrateur.",
+        });
     } finally {
       remoteBackupBusy.value = false;
     }
@@ -481,8 +472,6 @@ export function creerTransferts(b: BaseAdmin) {
     remoteBackupBusy.value = true;
     try {
       if (await stockerMotDePasseRsync("")) showToast("Mot de passe retiré", "success");
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       remoteBackupBusy.value = false;
     }
@@ -495,20 +484,18 @@ export function creerTransferts(b: BaseAdmin) {
     const cle = await fichier.text();
     remoteBackupBusy.value = true;
     try {
-      const res = await fetchAuth("/api/admin/backup/remote/key", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ key: cle }),
-      });
-      const d = await lireSchema(res, schemaReponseCleSauvegarde);
-      if (d) {
+      const r = await http.requete(
+        "/api/admin/backup/remote/key",
+        { method: "POST" },
+        { json: { key: cle }, schema: schemaReponseCleSauvegarde },
+      );
+      if (r.type === "ok") {
+        const d = r.valeur;
         remoteKeyFp.value =
           typeof d.fingerprint === "string" && d.fingerprint ? d.fingerprint : "Clé installée";
         remoteBackup.value.key_present = true;
         showToast("Clé SSH installée", "success");
-      } else showToast(detailErreur(await corpsJson(res)) || "Clé invalide", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
+      } else signalerEchec(ctx, r, "Clé refusée : demandez à votre administrateur.", { detail: true });
     } finally {
       remoteBackupBusy.value = false;
     }
@@ -517,11 +504,18 @@ export function creerTransferts(b: BaseAdmin) {
     remoteBackupBusy.value = true;
     try {
       await saveRemoteBackup();
-      const res = await fetchAuth("/api/admin/backup/remote/test", { method: "POST" });
-      const d = res?.ok ? objet(await corpsJson(res)) : { ok: false, error: "Erreur serveur" };
+      const r = await http.requete(
+        "/api/admin/backup/remote/test",
+        { method: "POST" },
+        { schema: schemaObjet },
+      );
+      if (r.type !== "ok") {
+        const failure = texteEchec(r, "demandez à votre administrateur.");
+        if (failure !== null) showToast("Échec : " + failure, "error");
+        return;
+      }
+      const d = r.valeur;
       showToast(d["ok"] ? "Connexion OK" : "Échec : " + texte(d["error"]), d["ok"] ? "success" : "error");
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       remoteBackupBusy.value = false;
     }
@@ -531,19 +525,23 @@ export function creerTransferts(b: BaseAdmin) {
     try {
       await saveRemoteBackup();
       showToast("Envoi en cours…", "info");
-      const res = await fetchAuth("/api/admin/backup/remote/send", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ scope: remoteBackup.value.scope }),
-      });
-      const d = res?.ok ? objet(await corpsJson(res)) : { ok: false, error: "Erreur serveur" };
-      showToast(
-        d["ok"] ? "Sauvegarde envoyée : " + texte(d["filename"]) : "Échec : " + texte(d["error"]),
-        d["ok"] ? "success" : "error",
+      const r = await http.requete(
+        "/api/admin/backup/remote/send",
+        { method: "POST" },
+        { json: { scope: remoteBackup.value.scope }, schema: schemaObjet },
       );
+      if (r.type !== "ok") {
+        const failure = texteEchec(r, "demandez à votre administrateur.");
+        if (failure === null) return;
+        showToast("Échec : " + failure, "error");
+      } else {
+        const d = r.valeur;
+        showToast(
+          d["ok"] ? "Sauvegarde envoyée : " + texte(d["filename"]) : "Échec : " + texte(d["error"]),
+          d["ok"] ? "success" : "error",
+        );
+      }
       await loadRemoteBackup();
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       remoteBackupBusy.value = false;
     }

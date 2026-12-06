@@ -4,7 +4,8 @@ import { schemaConflitConfig, schemaReponseFichierConfig } from "@elpis/contract
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
-import { corpsJson, estObjet, lireSchema, listeObjets, objet, texte } from "../../utils/lecture-json";
+import { estObjet, listeObjets, objet, texte } from "../../utils/lecture-json";
+import { schemaObjet, signalerEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { diffFeuilles, lireChemin, poserChemin } from "./etat";
 import { journal } from "../../platform/journal";
@@ -43,7 +44,6 @@ interface ModuleAccueil {
 
 const BASE_MASCOTTE = "/static/assets/mascotte/";
 const TOUTES_MASCOTTES = ["boite_or", "flamme", "flamme_bleue", "fantome", "elpis"];
-const ENTETES_JSON = { "Content-Type": "application/json" };
 // Au-delà, l'entrée sur une page de réglages relit config.json (modification faite ailleurs).
 const FRAICHEUR_CONFIG_MS = 30_000;
 
@@ -311,9 +311,9 @@ function completerConfig(brut: Noeud): ConfigAdmin {
 }
 
 export function creerConfig(b: BaseAdmin) {
-  const { vue, ctx, e, lien } = b;
+  const { vue, ctx, e, lien, http } = b;
   const { computed, ref, watch } = vue;
-  const { showToast, fetchAuth } = ctx;
+  const { showToast } = ctx;
   const configForm = e.configForm;
 
   // Moteur local : l'URL complète suit l'hôte et le port quand elle visait exactement l'ancien hôte:port.
@@ -358,16 +358,22 @@ export function creerConfig(b: BaseAdmin) {
   /** Remplace le formulaire seulement si le fichier a changé (ou s'il faut repartir du disque) et que rien n'a été saisi entre-temps. */
   async function lireConfig(): Promise<void> {
     try {
-      const d = await lireSchema(
-        await fetchAuth("/api/admin/config-file?type=main"),
-        schemaReponseFichierConfig,
+      const r = await http.requete(
+        "/api/admin/config-file?type=main",
+        {},
+        { schema: schemaReponseFichierConfig },
       );
-      if (!d) {
-        chargementEchoue("loadAdminConfig", "Réponse du serveur inattendue ou en échec.", () =>
-          loadAdminConfig("main"),
+      if (r.type !== "ok") {
+        chargementEchoue(
+          "loadAdminConfig",
+          r.type === "reseau"
+            ? "Erreur réseau."
+            : "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+          () => loadAdminConfig("main"),
         );
         return;
       }
+      const d = r.valeur;
       chargementReussi("loadAdminConfig");
       luA = Date.now();
       if (formulaireModifie()) {
@@ -428,31 +434,25 @@ export function creerConfig(b: BaseAdmin) {
       return c;
     });
     e.isSavingAdminConfig.value = true;
-    let res: Response | null;
+    let r;
     try {
-      res = await fetchAuth("/api/admin/config", {
-        method: "PATCH",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(
-          force === true ? { changes: changements, force: true } : { changes: changements },
-        ),
-      });
-    } catch {
-      res = null;
+      r = await http.requete(
+        "/api/admin/config",
+        { method: "PATCH" },
+        { json: force === true ? { changes: changements, force: true } : { changes: changements } },
+      );
     } finally {
       e.isSavingAdminConfig.value = false;
     }
-    if (!res) return false;
-    if (res.ok) {
+    if (r.type === "ok") {
       for (const c of changements) patchRaw(String(c["path"]), c["delete"] ? undefined : c["to"]);
       aRelire();
       void ctx.loadPublicConfig();
       void lien.loadRestartStatus();
       return true;
     }
-    const corps: unknown = await corpsJson(res);
-    const conflit = schemaConflitConfig.safeParse(corps);
-    if (res.status === 409 && conflit.success && conflit.data.conflicts.length) {
+    const conflit = r.type === "conflit" ? schemaConflitConfig.safeParse(r.erreur.brut) : null;
+    if (conflit?.success && conflit.data.conflicts.length) {
       const noms = conflit.data.conflicts
         .map((c) => lien.adminChangeLabel({ store: "config", path: c.path }))
         .join(", ");
@@ -483,8 +483,10 @@ export function creerConfig(b: BaseAdmin) {
       }
       return false;
     }
-    const detail = objet(corps)["detail"];
-    if (detail) showToast(typeof detail === "string" ? detail : "Enregistrement refusé", "error");
+    signalerEchec(ctx, r, "Enregistrement refusé : demandez à votre administrateur.", {
+      detail: true,
+      ambigu: "Enregistrement non confirmé : relisez la page ou demandez à votre administrateur.",
+    });
     return false;
   }
 
@@ -618,14 +620,9 @@ export function creerConfig(b: BaseAdmin) {
     { id: "elpis", label: "Elpis" },
   ]);
   void (async () => {
-    try {
-      const r = await fetchAuth(BASE_MASCOTTE + "mascottes.json", {}, true);
-      const d = r?.ok ? objet(await r.json()) : null;
-      const l = d ? listeObjets(d["mascottes"]).filter((m) => m["id"]) : [];
-      if (l.length) MASCOTTES_ADMIN.value = l as unknown as MascotteAdmin[];
-    } catch (err) {
-      journal.avertir("[admin-config] mascot list failed, default list kept", err);
-    }
+    const r = await http.requete(BASE_MASCOTTE + "mascottes.json", {}, { schema: schemaObjet });
+    const l = r.type === "ok" ? listeObjets(r.valeur["mascottes"]).filter((m) => m["id"]) : [];
+    if (l.length) MASCOTTES_ADMIN.value = l as unknown as MascotteAdmin[];
   })();
 
   const mascotteActive = (id: string): boolean =>

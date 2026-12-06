@@ -1,25 +1,33 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/outils-chat.ts — outils et réglages par conversation (portés d'`app-chat.js`) : catégories MCP, serveurs du manifeste, outils décochés, persistance par chat (PUT /tools), mode plan, occupation de contexte restaurée, fiche d'un outil. */
-import { journal } from "../../../platform/journal";
 import { nextTick, watch } from "vue";
+import { z } from "zod";
+
+import { messageEchec } from "../../../platform/http/resultat";
+import type { ApiResult } from "../../../platform/http/resultat";
+import { journal } from "../../../platform/journal";
 
 import type { CategorieMcp, ServeurManifeste } from "./etat.ts";
 import type { CoeurChat } from "./liens.ts";
-import { captureSessionGuard } from "./session-guard.ts";
+import { capturerSession } from "../../auth/garde-session";
+import type { GestionnaireSession } from "../../auth/session";
 import type { Objet } from "./types.ts";
 
 const estObjet = (v: unknown): v is Objet => !!v && typeof v === "object" && !Array.isArray(v);
 const consoleSeule = (): boolean => !!(window as { __ADMIN_ONLY_MODE__?: boolean }).__ADMIN_ONLY_MODE__;
 
-async function lireListe(rep: Response | null, cle: string): Promise<unknown[] | null> {
-  if (!rep || !rep.ok) return null;
-  const d: unknown = await rep.json();
+const schemaCorps = z.unknown();
+
+/** La liste `cle` d'une réponse `{ok, <cle>: [...]}` du registre, ou nul si la lecture a échoué. */
+function lireListe(rep: ApiResult<unknown>, cle: string): unknown[] | null {
+  if (rep.type !== "ok") return null;
+  const d = rep.valeur;
   if (!estObjet(d) || !d["ok"]) return null;
   const l = d[cle];
   return Array.isArray(l) ? (l as unknown[]) : [];
 }
 
-export function creerOutilsChat(c: CoeurChat) {
+export function creerOutilsChat(c: CoeurChat, session: GestionnaireSession) {
   const { r, ctx, e } = c;
   let minuteriePut: ReturnType<typeof setTimeout> | null = null;
   let putEnAttente: { chatId: string; tools: string[] } | null = null;
@@ -101,16 +109,16 @@ export function creerOutilsChat(c: CoeurChat) {
   }
 
   /** Les outils choisis ne sont pas gardés pour cette conversation : un avis au plus toutes les 30 s. */
-  function signalerOutilsNonEnregistres(cause: unknown, sessionActive: () => boolean): void {
-    journal.avertir("[chat] chat tools not saved", cause);
-    if (!sessionActive()) return;
+  function signalerOutilsNonEnregistres(res: ApiResult<unknown>, sessionActive: () => boolean): void {
+    const message = messageEchec(
+      res,
+      "Les outils choisis n'ont pas pu être enregistrés pour cette conversation. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    );
+    if (message === null || !sessionActive()) return;
     const maintenant = Date.now();
     if (maintenant - dernierAvisOutils < 30_000) return;
     dernierAvisOutils = maintenant;
-    ctx.showToast(
-      "Les outils choisis n'ont pas pu être enregistrés pour cette conversation. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      "error",
-    );
+    ctx.showToast(message, "error");
   }
 
   function envoyerOutils(): void {
@@ -122,24 +130,16 @@ export function creerOutilsChat(c: CoeurChat) {
     }
     if (!p || !p.chatId) return;
     derniereSignature = p.chatId + "|" + p.tools.join(",");
-    const sessionActive = captureSessionGuard(() => r.user.value);
-    void ctx
-      .fetchAuth(
+    const sessionActive = capturerSession(session);
+    void ctx.http
+      .requete(
         "/api/saved/chats/" + encodeURIComponent(p.chatId) + "/tools",
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tools: p.tools }),
-        },
-        true,
+        { method: "PUT" },
+        { json: { tools: p.tools } },
       )
-      .then(
-        (res) => {
-          if (!res || !res.ok)
-            signalerOutilsNonEnregistres(res ? `HTTP ${res.status}` : "no response", sessionActive);
-        },
-        (err: unknown) => signalerOutilsNonEnregistres(err, sessionActive),
-      );
+      .then((res) => {
+        if (res.type !== "ok") signalerOutilsNonEnregistres(res, sessionActive);
+      });
   }
 
   /** Restauration au chargement : null = chat d'avant la fonction (état courant gardé), [] = tout décoché. */
@@ -192,21 +192,12 @@ export function creerOutilsChat(c: CoeurChat) {
       e.planMode.value = !!on;
       return true;
     }
-    try {
-      const res = await ctx.fetchAuth(
-        "/api/saved/chats/" + encodeURIComponent(id) + "/plan-mode",
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ plan_mode: !!on }),
-        },
-        true,
-      );
-      if (!res || !res.ok) return false;
-    } catch (err) {
-      journal.avertir("[chat] plan mode request failed", err);
-      return false;
-    }
+    const res = await ctx.http.requete(
+      "/api/saved/chats/" + encodeURIComponent(id) + "/plan-mode",
+      { method: "PUT" },
+      { json: { plan_mode: !!on } },
+    );
+    if (res.type !== "ok") return false;
     e.planMode.value = !!on;
     return true;
   }
@@ -231,7 +222,10 @@ export function creerOutilsChat(c: CoeurChat) {
 
   async function loadManifestServers(): Promise<void> {
     try {
-      const liste = await lireListe(await ctx.fetchAuth("/api/mcp/manifest-servers"), "servers");
+      const liste = lireListe(
+        await ctx.http.requete("/api/mcp/manifest-servers", {}, { schema: schemaCorps }),
+        "servers",
+      );
       if (!liste) return;
       const serveurs = liste.filter(
         (s): s is ServeurManifeste => estObjet(s) && typeof s["name"] === "string",
@@ -250,7 +244,10 @@ export function creerOutilsChat(c: CoeurChat) {
   // Catégories visibles du registre ; les bascules existantes sont gardées, les disparues retirées.
   async function loadMcpUserCategories(): Promise<void> {
     try {
-      const liste = await lireListe(await ctx.fetchAuth("/api/mcp/categories"), "categories");
+      const liste = lireListe(
+        await ctx.http.requete("/api/mcp/categories", {}, { schema: schemaCorps }),
+        "categories",
+      );
       if (liste) {
         const cats = liste.filter((x): x is CategorieMcp => estObjet(x) && typeof x["name"] === "string");
         e.mcpUserCategories.value = cats;

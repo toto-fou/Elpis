@@ -3,6 +3,7 @@
 import { schemaErreurTour, schemaMetaOutils, schemaResumeReveil } from "@elpis/contracts";
 import type { MetaOutils } from "@elpis/contracts";
 import type { Ref } from "vue";
+import { z } from "zod";
 
 import { copyImageFields } from "../../images/formats.ts";
 import { lireBilanTache } from "../tools/bilan-tache.ts";
@@ -17,8 +18,12 @@ import {
   reprendrePrecharge,
   urlChat,
 } from "./ouverture";
-import type { FetchAuth, VueFabrique } from "./recherche";
+import type { VueFabrique } from "./recherche";
+import type { ClientHttp } from "../../../platform/http/client";
+import { messageEchec } from "../../../platform/http/resultat";
+import type { ApiResult, OptionsMessage } from "../../../platform/http/resultat";
 import { journal } from "../../../platform/journal";
+import { capturerSession } from "../../auth/garde-session";
 
 export interface ResumeChat {
   id: string;
@@ -49,7 +54,7 @@ interface OptionsToast {
 }
 
 interface CtxHistorique {
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   showToast(message: string, type?: string, options?: OptionsToast): void;
   openConfirm(
     titre: string,
@@ -103,11 +108,6 @@ export interface DepsHistorique {
   resetImageCompose?: Rappel;
   compterJobsActifs?: (chatIds: readonly string[]) => Promise<number>;
   [cle: string]: unknown;
-}
-
-/** Ce que l'historique lit de la session (L04) : un chargement parti avant une déconnexion n'écrit rien. */
-interface SessionGenerations {
-  readonly generation: number;
 }
 
 interface GlobalsHistorique {
@@ -323,12 +323,26 @@ export function construireMessages(
   });
 }
 
-async function lireJson(res: Response): Promise<Record<string, unknown>> {
-  const corps: unknown = await res.json().catch((err: unknown) => {
-    journal.avertir("[chat] chat response unreadable", err);
-    return {};
-  });
+/** Corps JSON tolérant : un objet ou rien (la liste et les actions groupées lisent champ par champ). */
+const schemaCorps = z.unknown();
+
+function objetOuVide(corps: unknown): Record<string, unknown> {
   return enregistrement(corps) ? corps : {};
+}
+
+const PERSISTE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+/** End of the text of a mutation whose outcome is unknown (server failure, unreadable answer). */
+const CHECK_LIST = " : vérifiez la liste ou demandez à votre administrateur.";
+
+/** Toast d'échec d'un écran de l'historique : rien quand la session a pris fin ou que la réponse est périmée. */
+function signaler(
+  showToast: CtxHistorique["showToast"],
+  r: ApiResult<unknown>,
+  repli: string,
+  opts: OptionsMessage = {},
+): void {
+  const message = messageEchec(r, repli, opts);
+  if (message !== null) showToast(message, "error");
 }
 
 function objetJson(texte: string): Record<string, unknown> {
@@ -342,7 +356,6 @@ export function creerHistoriqueChat(
   refs: RefsHistorique,
   ctx: CtxHistorique,
   deps: DepsHistorique,
-  session: SessionGenerations | null = null,
 ): HistoriqueChat {
   const { ref, nextTick } = vue;
   const {
@@ -356,7 +369,7 @@ export function creerHistoriqueChat(
     inputRef,
   } = refs;
   const user = refs.user ?? { value: null };
-  const { fetchAuth, showToast, openConfirm, openPrompt, showSidebar } = ctx;
+  const { http, showToast, openConfirm, openPrompt, showSidebar } = ctx;
 
   // Pièces jointes, édition, menus et questionnaire ne suivent pas vers une autre conversation ; la relecture de la même garde le questionnaire (réponses en cours).
   function remettreComposeur(memeChat: boolean): void {
@@ -379,37 +392,27 @@ export function creerHistoriqueChat(
 
   // Un seul avis tant que la liste n'a pas pu être relue (le sondage des runs la rappelle souvent).
   let listeSignalee = false;
-  function signalerListeIllisible(cause: unknown): void {
-    journal.avertir("[chat] chat list load failed", cause);
+  function signalerListeIllisible(r: ApiResult<unknown>): void {
     if (listeSignalee) return;
+    const message = messageEchec(r, `La liste des conversations n'a pas pu être mise à jour. ${PERSISTE}`);
+    if (message === null) return;
     listeSignalee = true;
-    showToast(
-      "La liste des conversations n'a pas pu être mise à jour. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      "error",
-    );
+    showToast(message, "error");
   }
 
   async function loadChatsList(): Promise<void> {
     if (globaux().__ADMIN_ONLY_MODE__) return;
-    try {
-      const res = await fetchAuth("/api/saved/chats?archived=0", {}, true);
-      if (!res) {
-        journal.avertir("[chat] chat list load: no response");
-        return;
-      }
-      if (!res.ok) {
-        signalerListeIllisible(`HTTP ${res.status}`);
-        return;
-      }
-      listeSignalee = false;
-      const items = (await lireJson(res)).items;
-      chats.value = Array.isArray(items) ? (items as ResumeChat[]) : [];
-      if (currentChatId.value) {
-        const cur = chats.value.find((c) => c.id === currentChatId.value);
-        if (cur) currentChatTitle.value = cur.title;
-      }
-    } catch (err) {
-      signalerListeIllisible(err);
+    const r = await http.requete("/api/saved/chats?archived=0", {}, { schema: schemaCorps });
+    if (r.type !== "ok") {
+      if (r.type !== "perime" && r.type !== "annulation") signalerListeIllisible(r);
+      return;
+    }
+    listeSignalee = false;
+    const items = objetOuVide(r.valeur).items;
+    chats.value = Array.isArray(items) ? (items as ResumeChat[]) : [];
+    if (currentChatId.value) {
+      const cur = chats.value.find((c) => c.id === currentChatId.value);
+      if (cur) currentChatTitle.value = cur.title;
     }
   }
 
@@ -463,9 +466,10 @@ export function creerHistoriqueChat(
   }
 
   function sonderRun(id: string, seq: number, opts: { noAttach?: boolean } | undefined): void {
-    fetchAuth("/api/chat/" + encodeURIComponent(id) + "/generation-status", {}, true)
-      .then((r) => (r && r.ok ? (r.json() as Promise<unknown>) : null))
-      .then((d) => {
+    void http
+      .requete("/api/chat/" + encodeURIComponent(id) + "/generation-status", {}, { schema: schemaCorps })
+      .then((r) => {
+        const d = r.type === "ok" ? r.valeur : null;
         if (seq !== sequence || !enregistrement(d)) return;
         const statut = d as StatutGeneration;
         if (!statut.generation_running || currentChatId.value !== id || isStreaming.value) return;
@@ -476,8 +480,7 @@ export function creerHistoriqueChat(
         } catch (err) {
           journal.avertir("[chat] run follow failed", err);
         }
-      })
-      .catch((err: unknown) => journal.debug("[chat] generation status unavailable", err));
+      });
   }
 
   /** Pose une conversation lue (réponse du serveur ou lecture gardée) ; `remplacer` remet d'abord le rendu à zéro. */
@@ -535,8 +538,9 @@ export function creerHistoriqueChat(
       return;
     }
     const seq = ++sequence;
-    const generation = session ? session.generation : 0;
-    const perime = (): boolean => seq !== sequence || (session !== null && session.generation !== generation);
+    const generation = http.session.generation;
+    const sessionVivante = capturerSession(http.session);
+    const perime = (): boolean => seq !== sequence || !sessionVivante();
     const memeChat = currentChatId.value === id;
     if (!memeChat) quitterFil();
     // Lecture gardée : le fil s'affiche aussitôt, la réponse du serveur ne le remplace que s'il a changé.
@@ -550,11 +554,10 @@ export function creerHistoriqueChat(
         appliquer(id, objetJson(apercu), true);
         aRelire = { id, seq };
       }
-      const res = await (reprendrePrecharge(id, generation) ?? fetchAuth(urlChat(id), {}, true));
+      const r = await (reprendrePrecharge(id, generation) ?? http.texte(urlChat(id)));
       if (perime()) return;
-      if (res && res.ok) {
-        const texte = await res.text();
-        if (perime()) return;
+      if (r.type === "ok") {
+        const texte = r.valeur;
         if (texte !== apercu) {
           // Un envoi parti depuis l'aperçu garde son fil : la conversation sera relue au prochain retour.
           if (apercu !== null && isStreaming.value) {
@@ -566,20 +569,15 @@ export function creerHistoriqueChat(
           garderConversation(id, generation, texte, Number(d.updated_at));
         }
         sonderRun(id, seq, opts);
-      } else if (!res && !user.value) {
-        /* 401 déjà traité par fetchAuth (écran de connexion) */
-      } else if (res && res.status === 404) {
+      } else if (r.type === "requete" && r.statut === 404) {
         oublierConversation(id);
         showToast("Cette conversation n’existe plus.", "error");
         if (apercu !== null) void startNewChat();
         void loadChatsList();
       } else {
-        showToast(
-          "Conversation impossible à charger" +
-            (res ? " (erreur " + res.status + ")" : " : serveur injoignable") +
-            " — réessayez.",
-          "error",
-        );
+        signaler(showToast, r, `Conversation impossible à charger. ${PERSISTE}`, {
+          reseau: "Conversation impossible à charger : serveur injoignable — réessayez.",
+        });
       }
     } catch {
       if (perime()) return;
@@ -593,28 +591,33 @@ export function creerHistoriqueChat(
     }
   }
 
-  /** Désarchive après « Annuler » : la conversation reprend sa place, ou la liste est relue si le serveur refuse. */
-  async function desarchiver(ids: readonly string[], remettre: () => void): Promise<void> {
+  /** Unarchives after « Annuler »: the row comes back, or the list is reloaded on a refusal; nothing under another session than the archiving one. */
+  async function desarchiver(
+    ids: readonly string[],
+    remettre: () => void,
+    sessionAlive: () => boolean,
+  ): Promise<void> {
+    if (!sessionAlive()) return;
     const reponses = await Promise.all(
-      ids.map((i) =>
-        fetchAuth("/api/saved/chats/" + i + "/unarchive", { method: "POST" }).catch((err: unknown) => {
-          journal.avertir("[chat] unarchive request failed", err);
-          return null;
-        }),
-      ),
+      ids.map((i) => http.requete("/api/saved/chats/" + i + "/unarchive", { method: "POST" })),
     );
-    if (reponses.every((r) => r && r.ok)) {
+    if (!sessionAlive()) return;
+    if (reponses.every((r) => r.type === "ok")) {
       remettre();
       showToast(ids.length > 1 ? "Conversations restaurées" : "Conversation restaurée");
     } else {
       void loadChatsList();
-      showToast("Restauration impossible", "error");
+      const echec = reponses.find((r) => r.type !== "ok");
+      signaler(showToast, echec ?? { type: "reseau", raison: "" }, "Restauration impossible", {
+        unconfirmed: "Restauration non confirmée" + CHECK_LIST,
+      });
     }
   }
 
   // Réversible et optimiste : la ligne part tout de suite, « Annuler » le défait, un refus du serveur la remet.
   async function archiveChat(id: string): Promise<void> {
     if (!id) return;
+    const sessionAlive = capturerSession(http.session);
     const idStr = String(id);
     const idx = chats.value.findIndex((c) => String(c.id) === idStr);
     const retire = idx >= 0 ? (chats.value[idx] as ResumeChat) : null;
@@ -623,27 +626,25 @@ export function creerHistoriqueChat(
         chats.value.splice(Math.min(idx, chats.value.length), 0, retire);
     };
     const etaitCourant = String(currentChatId.value) === idStr;
-    const envoi = fetchAuth("/api/saved/chats/" + id + "/archive", { method: "POST" }).then(
-      (r) => !!r && r.ok,
-      (err: unknown) => {
-        journal.avertir("[chat] archive request failed", err);
-        return false;
-      },
-    );
+    const envoi = http.requete("/api/saved/chats/" + id + "/archive", { method: "POST" });
     if (idx >= 0) chats.value.splice(idx, 1);
     if (etaitCourant) void startNewChat();
     showToast(retire?.title ? `« ${retire.title} » archivée` : "Conversation archivée", "success", {
       duration: 6000,
       actionLabel: "Annuler",
-      onAction: () => void envoi.then((ok) => (ok ? desarchiver([idStr], remettre) : undefined)),
+      onAction: () =>
+        void envoi.then((r) => (r.type === "ok" ? desarchiver([idStr], remettre, sessionAlive) : undefined)),
     });
-    if (await envoi) return;
+    const resultat = await envoi;
+    if (resultat.type === "ok" || !sessionAlive()) return;
     remettre();
     // Rouverte seulement si l'on est encore sur le chat vierge ouvert par l'archivage.
     const vierge =
       currentChatId.value === null && !messages.value.length && !refs.attachedFiles?.value.length;
     if (etaitCourant && vierge && !isStreaming.value) void loadChat(idStr);
-    showToast("Archivage impossible", "error");
+    signaler(showToast, resultat, "Archivage impossible", {
+      unconfirmed: "Archivage non confirmé" + CHECK_LIST,
+    });
   }
 
   // Optimiste : le titre change tout de suite et revient si le serveur refuse (sauf s'il a changé entre-temps).
@@ -657,19 +658,11 @@ export function creerHistoriqueChat(
     oublierConversation(String(id));
     if (chat) chat.title = title;
     if (courant) currentChatTitle.value = title;
-    try {
-      const res = await fetchAuth("/api/saved/chats/" + id, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title }),
-      });
-      if (res && res.ok) return true;
-    } catch (err) {
-      journal.avertir("[chat] rename request failed", err);
-    }
+    const r = await http.requete("/api/saved/chats/" + id, { method: "PATCH" }, { json: { title } });
+    if (r.type === "ok") return true;
     if (chat && avant !== undefined && chat.title === title) chat.title = avant;
     if (courant && currentChatTitle.value === title) currentChatTitle.value = avantCourant;
-    showToast("Renommage impossible", "error");
+    signaler(showToast, r, "Renommage impossible", { unconfirmed: "Renommage non confirmé" + CHECK_LIST });
     return false;
   }
 
@@ -686,9 +679,7 @@ export function creerHistoriqueChat(
     dechargementEcoute = true;
     g.addEventListener("beforeunload", () => {
       for (const pid of suppressionsEnAttente) {
-        fetchAuth("/api/saved/chats/" + pid, { method: "DELETE", keepalive: true }).catch((err: unknown) =>
-          journal.avertir("[chat] deletion on page unload failed", err),
-        );
+        void http.requete("/api/saved/chats/" + pid, { method: "DELETE", keepalive: true });
       }
       suppressionsEnAttente.clear();
     });
@@ -736,6 +727,7 @@ export function creerHistoriqueChat(
     chats.value.splice(idx, 1);
     if (String(currentChatId.value) === idStr) void startNewChat();
     let annule = false;
+    const sessionAlive = capturerSession(http.session);
     // Restauration par identité : la liste a pu changer pendant les 5 s du toast.
     const restaurer = (): void => {
       if (chats.value.some((c) => String(c.id) === idStr)) return;
@@ -748,23 +740,24 @@ export function creerHistoriqueChat(
       onAction: () => {
         annule = true;
         suppressionsEnAttente.delete(idStr);
+        if (!sessionAlive()) return;
         restaurer();
         showToast("Suppression annulée");
       },
       onExpire: async () => {
         if (annule) return;
-        try {
-          const res = await fetchAuth("/api/saved/chats/" + id, { method: "DELETE" });
-          if (!res || !res.ok) {
-            restaurer();
-            showToast("Échec de la suppression", "error");
-          }
-        } catch {
-          restaurer();
-          showToast("Erreur réseau", "error");
-        } finally {
+        if (!sessionAlive()) {
           suppressionsEnAttente.delete(idStr);
+          return;
         }
+        const r = await http.requete("/api/saved/chats/" + id, { method: "DELETE" });
+        if (r.type !== "ok" && sessionAlive()) {
+          restaurer();
+          signaler(showToast, r, "Échec de la suppression", {
+            unconfirmed: "Suppression non confirmée" + CHECK_LIST,
+          });
+        }
+        suppressionsEnAttente.delete(idStr);
       },
     });
   }
@@ -798,34 +791,27 @@ export function creerHistoriqueChat(
     cle: string,
     reussite: (n: number) => string,
     echec: string,
+    unconfirmed: string,
     annuler?: () => void,
   ): Promise<void> {
     const ensemble = new Set(ids.map(String));
     for (const id of ensemble) oublierConversation(id);
     chats.value = chats.value.filter((c) => !ensemble.has(String(c.id)));
     if (ensemble.has(String(currentChatId.value))) void startNewChat();
-    try {
-      const res = await fetchAuth(route, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
-      });
-      if (res && res.ok) {
-        const n = (await lireJson(res))[cle];
-        finirGroupe(reussite(n != null ? Number(n) : ids.length), "success", annuler);
-      } else {
-        void loadChatsList();
-        finirGroupe(echec, "error");
-      }
-    } catch {
+    const r = await http.requete(route, { method: "POST" }, { json: { ids }, schema: schemaCorps });
+    if (r.type === "ok") {
+      const n = objetOuVide(r.valeur)[cle];
+      finirGroupe(reussite(n != null ? Number(n) : ids.length), "success", annuler);
+    } else {
       void loadChatsList();
-      finirGroupe("Erreur réseau", "error");
+      finirGroupe(messageEchec(r, echec, { unconfirmed }) ?? "", "error");
     }
   }
 
   async function bulkArchiveChats(): Promise<void> {
     const ids = chatSelected.value.slice();
     if (!ids.length) return;
+    const sessionAlive = capturerSession(http.session);
     const avant = chats.value.slice();
     await groupe(
       ids,
@@ -833,14 +819,19 @@ export function creerHistoriqueChat(
       "archived",
       (n) => `${n} conversation(s) archivée(s)`,
       "Échec de l'archivage",
+      "Archivage non confirmé" + CHECK_LIST,
       () =>
-        void desarchiver(ids, () => {
-          const presents = new Set(chats.value.map((c) => String(c.id)));
-          chats.value = [
-            ...chats.value,
-            ...avant.filter((c) => ids.includes(String(c.id)) && !presents.has(String(c.id))),
-          ];
-        }),
+        void desarchiver(
+          ids,
+          () => {
+            const presents = new Set(chats.value.map((c) => String(c.id)));
+            chats.value = [
+              ...chats.value,
+              ...avant.filter((c) => ids.includes(String(c.id)) && !presents.has(String(c.id))),
+            ];
+          },
+          sessionAlive,
+        ),
     );
   }
 
@@ -864,6 +855,7 @@ export function creerHistoriqueChat(
       "deleted",
       (n) => `${n} conversation(s) supprimée(s)`,
       "Échec de la suppression",
+      "Suppression non confirmée" + CHECK_LIST,
     );
   }
 

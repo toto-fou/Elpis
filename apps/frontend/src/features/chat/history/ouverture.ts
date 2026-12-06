@@ -3,8 +3,8 @@
 import { ref } from "vue";
 import type { Ref } from "vue";
 
-import type { FetchAuth } from "./recherche";
-import { journal } from "../../../platform/journal";
+import type { ClientHttp } from "../../../platform/http/client";
+import type { ApiResult } from "../../../platform/http/resultat";
 
 /** Durée de vie d'une lecture lancée à l'appui et jamais reprise (appui relâché ailleurs, clic trop tardif). */
 export const DELAI_PRECHARGE_MS = 2000;
@@ -15,7 +15,7 @@ export const chatEnOuverture: Ref<string | null> = ref(null);
 interface Precharge {
   readonly id: string;
   readonly generation: number;
-  readonly reponse: Promise<Response | null>;
+  readonly reponse: Promise<ApiResult<string>>;
   readonly minuteur: ReturnType<typeof setTimeout>;
 }
 
@@ -23,26 +23,24 @@ let courant: Precharge | null = null;
 
 export const urlChat = (id: string): string => "/api/saved/chats/" + id;
 
-/** Libère la lecture en attente : sa réponse, si elle arrive, est refermée sans être lue. */
+/** Libère la lecture en attente : sa réponse, si elle arrive, n'est reprise par personne. */
 export function oublierPrecharge(): void {
   const p = courant;
   if (!p) return;
   courant = null;
   clearTimeout(p.minuteur);
-  void p.reponse.then(
-    (r) =>
-      r?.body?.cancel().catch((err: unknown) => journal.debug("[chat] prefetch body not cancelled", err)),
-    (err: unknown) => journal.debug("[chat] prefetch dropped", err),
-  );
 }
 
-/** Lance la lecture d'une conversation (sans effet de bord côté serveur) avant que le clic ne l'ouvre ; son rejet éventuel est vu par qui la reprend. */
-export function precharger(fetchAuth: FetchAuth, id: string, generation: number): void {
+/** Lance la lecture d'une conversation (sans effet de bord côté serveur) avant que le clic ne l'ouvre ; son échec est vu par qui la reprend. */
+export function precharger(http: ClientHttp, id: string, generation: number): void {
   if (courant && courant.id === id && courant.generation === generation) return;
   oublierPrecharge();
-  const reponse = fetchAuth(urlChat(id), {}, true);
-  reponse.catch((err: unknown) => journal.debug("[chat] prefetch failed", err));
-  courant = { id, generation, reponse, minuteur: setTimeout(oublierPrecharge, DELAI_PRECHARGE_MS) };
+  courant = {
+    id,
+    generation,
+    reponse: http.texte(urlChat(id)),
+    minuteur: setTimeout(oublierPrecharge, DELAI_PRECHARGE_MS),
+  };
 }
 
 /** Appui du bouton principal de la souris sur une ligne du volet : la lecture part, le clic l'ouvrira avec sa réponse. */
@@ -61,7 +59,7 @@ export function appuiLigne(
 }
 
 /** Reprend la lecture lancée pour cette conversation (une seule fois), ou rien. */
-export function reprendrePrecharge(id: string, generation: number): Promise<Response | null> | null {
+export function reprendrePrecharge(id: string, generation: number): Promise<ApiResult<string>> | null {
   const p = courant;
   if (!p || p.id !== id || p.generation !== generation) return null;
   courant = null;

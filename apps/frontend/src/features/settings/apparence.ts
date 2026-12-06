@@ -3,9 +3,10 @@
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import { getCurrentScope, onScopeDispose } from "vue";
 import type { Ref } from "vue";
+import { z } from "zod";
 
 import { definirMouvement } from "../../platform/mouvement";
-import { corpsJson, estObjet, liste, objet, texte } from "../../utils/lecture-json";
+import { estObjet, texte } from "../../utils/lecture-json";
 import { rethemerVisuels as rethemerRendus } from "../chat/render/enrichissement";
 import { lireMemoire, poserHabillage } from "./habillage";
 import type { Habillage, ModeTheme } from "./habillage";
@@ -45,6 +46,12 @@ export interface SkinApp {
   [cle: string]: unknown;
 }
 
+/** Liste lue comme avant : les entrées qui ne sont pas des objets sont écartées une à une, jamais la liste entière. */
+const schemaListeSkins = z.looseObject({
+  skins: z.array(z.unknown()).default([]),
+  default: z.unknown().optional(),
+});
+
 const SKINS_REPLI: readonly SkinApp[] = [
   { id: "elpis", label: "Elpis", desc: "", builtin: true, sw: ["#f3efe8", "#fcfbf9", "#b88a3d"] },
   { id: "", label: "Ardoise", desc: "", builtin: true, sw: ["#0f172a", "#f8fafc", "#2563eb"] },
@@ -63,18 +70,12 @@ export function creerApparence(
 
   /** Lit `/api/skins` (skins activés) ; faux si l'appel échoue. */
   async function loadAppSkins(): Promise<boolean> {
-    try {
-      const r = await ctx.fetchAuth("/api/skins", {}, true);
-      if (!r || !r.ok) return false;
-      const d = objet(await corpsJson(r));
-      const skins = liste(d["skins"]).filter(estObjet);
-      if (skins.length) APP_SKINS.value = skins as SkinApp[];
-      if (typeof d["default"] === "string") skinDefaut = d["default"];
-      return true;
-    } catch (err) {
-      journal.avertir("[settings] skin list failed", err);
-      return false;
-    }
+    const r = await ctx.http.requete("/api/skins", {}, { schema: schemaListeSkins });
+    if (r.type !== "ok") return false;
+    const skins = r.valeur.skins.filter(estObjet);
+    if (skins.length) APP_SKINS.value = skins as SkinApp[];
+    if (typeof r.valeur.default === "string") skinDefaut = r.valeur.default;
+    return true;
   }
 
   const skinCourant = computed<SkinApp>(() => {
@@ -166,8 +167,7 @@ export function creerApparence(
   const persoMax = ref(0);
   const skinsInstance = computed(() => APP_SKINS.value.filter((k) => !k.perso));
   const skinsPerso = computed(() => APP_SKINS.value.filter((k) => k.perso));
-  // La lecture de la liste n'est pas « douce » : une panne réseau ou une session expirée est déjà annoncée par fetchAuth.
-  configurerSkinsPerso((url, init) => ctx.fetchAuth(url, init, !(url === "/api/skins/perso" && !init)));
+  configurerSkinsPerso(ctx.http);
 
   async function chargerSkinsPerso(): Promise<void> {
     try {

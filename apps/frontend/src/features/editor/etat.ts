@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/etat.ts — état du composant éditeur : refs de l'interface, éditeurs Monaco (non réactifs), tables par chemin (contenu disque, états de vue, flux en cours). */
-import type { GardeSession } from "./session-garde";
+import type { GestionnaireSession } from "../auth/session";
+import type { ClientHttp } from "../../platform/http/client";
 import { journal } from "../../platform/journal";
 import { computed, markRaw, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
@@ -15,7 +16,6 @@ import type { NoeudArbre } from "./schemas-bac";
 export type Modele = M.editor.ITextModel;
 export type EditeurCode = M.editor.IStandaloneCodeEditor;
 export type EditeurDiff = M.editor.IStandaloneDiffEditor;
-export type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
 /** Éditeurs vivants : objets tiers jamais proxifiés, remis à `null` à la libération. */
 interface RefMonaco {
@@ -40,9 +40,10 @@ export interface Choix {
 
 /** Contexte fourni par la racine historique (app.js) : getters lus à l'appel. */
 export interface CtxEditeur {
-  session?: GardeSession;
+  session?: GestionnaireSession;
   showToast(message: string, type?: string): void;
-  fetchAuth: FetchAuth;
+  /** Client REST typé (donné par la racine) : tout l'éditeur, terminal compris, passe par lui. */
+  http: ClientHttp;
   openConfirm(
     titre: string,
     texte: string,

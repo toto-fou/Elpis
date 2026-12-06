@@ -2,6 +2,11 @@
 /** apps/frontend/src/features/chat/message/effets.ts — effets d'un message (écritures en mémoire) : lignes tirées des étapes d'outils, détail lu dans le journal des opérations, annulation. */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
+import { z } from "zod";
+
+import type { ClientHttp } from "../../../platform/http/client";
+import { messageEchec } from "../../../platform/http/resultat";
+import type { ApiResult } from "../../../platform/http/resultat";
 
 import type { DetailEffet, LigneEffet } from "./types.ts";
 import { journal } from "../../../platform/journal";
@@ -137,7 +142,7 @@ interface RefsEffets {
 }
 
 interface CtxEffets {
-  fetchAuth?: (url: string, options?: Record<string, unknown>, soft?: boolean) => Promise<Response | null>;
+  readonly http: ClientHttp;
   onMemoryChanged?: () => void;
   openSettingsTab?: (onglet: string) => unknown;
 }
@@ -157,28 +162,24 @@ interface CartesMemoire {
 
 const enregistrement = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object";
 
-async function corps(r: Response): Promise<unknown> {
-  try {
-    return (await r.json()) as unknown;
-  } catch (err) {
-    journal.avertir("[chat] memory response unreadable", err);
-    return null;
-  }
+const schemaCorps = z.unknown();
+
+/** Le `detail` du serveur dans le corps d'un refus, ou rien. */
+function detailRefus(r: ApiResult<unknown>): string | null {
+  if (!("erreur" in r)) return null;
+  const j = r.erreur.brut;
+  return enregistrement(j) && j.detail ? String(j.detail) : null;
 }
 
 /** Même contrat que l'ancien `setupChatMemoryCard(vue, refs, ctx)` de chat/_memory_card.js. */
 export function creerCartesMemoire(
   vue: Pick<typeof Vue, "reactive"> | null,
   refs: RefsEffets | null,
-  ctx: CtxEffets | null,
+  ctx: CtxEffets,
 ): CartesMemoire {
   const reactive = vue?.reactive ?? (<T extends object>(o: T) => o);
   const ouverts = reactive<Record<string, boolean>>({});
   const details = reactive<Record<string, DetailEffet>>({});
-  const lire = (u: string, o?: Record<string, unknown>): Promise<Response | null> =>
-    ctx && typeof ctx.fetchAuth === "function"
-      ? ctx.fetchAuth(u, o || {}, true)
-      : fetch(u, { credentials: "same-origin", ...o });
 
   function lignes(
     msg: { toolSteps?: readonly EtapeEffet[] | null } | null,
@@ -212,16 +213,18 @@ export function creerCartesMemoire(
 
   async function chargerDetail(op: string): Promise<void> {
     details[op] = { state: "loading", data: null, error: "" };
-    try {
-      const r = await lire("/api/memory/ops/" + encodeURIComponent(op));
-      if (!r) details[op] = { state: "error", data: null, error: "Détail indisponible (réseau)" };
-      else if (!r.ok) {
-        const j = await corps(r);
-        const msg = enregistrement(j) && j.detail ? String(j.detail) : "Détail indisponible";
-        details[op] = { state: "error", data: null, error: msg };
-      } else details[op] = { state: "ok", data: (await r.json()) as DetailEffet["data"], error: "" };
-    } catch {
-      details[op] = { state: "error", data: null, error: "Détail indisponible (réseau)" };
+    const r = await ctx.http.requete(
+      "/api/memory/ops/" + encodeURIComponent(op),
+      {},
+      { schema: schemaCorps },
+    );
+    if (r.type === "ok") details[op] = { state: "ok", data: r.valeur as DetailEffet["data"], error: "" };
+    else {
+      const error = messageEchec(r, "Détail indisponible : demandez à votre administrateur.", {
+        detail: true,
+        reseau: "Détail indisponible (réseau)",
+      });
+      details[op] = { state: "error", data: null, error: error ?? "" };
     }
   }
 
@@ -238,42 +241,42 @@ export function creerCartesMemoire(
     const cur: DetailEffet = details[op] || { state: "ok", data: null, error: "" };
     if (cur.undoing) return;
     details[op] = { ...cur, undoing: true, error: "" };
-    try {
-      const r = await lire("/api/memory/ops/" + encodeURIComponent(op) + "/undo", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-      const j = r ? await corps(r) : null;
-      if (r && r.ok && enregistrement(j) && j.op) {
-        details[op] = { state: "ok", data: j.op as DetailEffet["data"], error: "" };
-        try {
-          ctx?.onMemoryChanged?.();
-        } catch (err) {
-          journal.debug("[chat] memory change callback failed", err);
-        }
-      } else {
-        const msg = enregistrement(j) && j.detail ? String(j.detail) : "Annulation impossible";
-        let data = cur.data;
-        try {
-          const r2 = await lire("/api/memory/ops/" + encodeURIComponent(op));
-          if (r2 && r2.ok) data = (await r2.json()) as DetailEffet["data"];
-        } catch (err) {
-          journal.avertir("[chat] memory operation detail refresh failed", err);
-        }
-        details[op] = {
-          state: "ok",
-          data,
-          undoing: false,
-          error: msg.charAt(0).toUpperCase() + msg.slice(1),
-        };
+    const r = await ctx.http.requete(
+      "/api/memory/ops/" + encodeURIComponent(op) + "/undo",
+      { method: "POST" },
+      { schema: schemaCorps },
+    );
+    const j = r.type === "ok" ? r.valeur : null;
+    if (r.type === "ok" && enregistrement(j) && j.op) {
+      details[op] = { state: "ok", data: j.op as DetailEffet["data"], error: "" };
+      try {
+        ctx.onMemoryChanged?.();
+      } catch (err) {
+        journal.debug("[chat] memory change callback failed", err);
       }
-    } catch {
+    } else if (r.type === "reseau") {
       details[op] = { ...cur, undoing: false, error: "Annulation impossible (réseau)" };
+    } else {
+      const msg =
+        r.type === "ok" || r.type === "serveur" || r.type === "invalide"
+          ? "Annulation non confirmée : vérifiez la mémoire ou demandez à votre administrateur."
+          : (detailRefus(r) ?? "Annulation impossible");
+      const r2 = await ctx.http.requete(
+        "/api/memory/ops/" + encodeURIComponent(op),
+        {},
+        { schema: schemaCorps },
+      );
+      details[op] = {
+        state: "ok",
+        data: r2.type === "ok" ? (r2.valeur as DetailEffet["data"]) : cur.data,
+        undoing: false,
+        error: msg.charAt(0).toUpperCase() + msg.slice(1),
+      };
     }
   }
 
   function manageMemory(): void {
-    ctx?.openSettingsTab?.("memory");
+    ctx.openSettingsTab?.("memory");
   }
 
   return {

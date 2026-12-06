@@ -2,13 +2,9 @@
 /** apps/frontend/src/features/chat/jobs/client.ts — routes des tâches de fond : liste, arrêt, interrupteur de réveil, saisie en cours ; JSON validé par les schémas du contrat. */
 import { schemaReponseArretJobs, schemaReponseJobs, schemaReponseReveilChat } from "@elpis/contracts";
 import type { ReponseArretJobs, ReponseJobs } from "@elpis/contracts";
-import { journal } from "../../../platform/journal";
-
-export type FetchJobs = (
-  url: string,
-  options?: Record<string, unknown>,
-  soft?: boolean,
-) => Promise<Response | null>;
+import type { ClientHttp } from "../../../platform/http/client";
+import { valeurOuNull } from "../../../platform/http/resultat";
+import type { ApiResult } from "../../../platform/http/resultat";
 
 export interface CorpsArret {
   ids?: string[];
@@ -16,58 +12,33 @@ export interface CorpsArret {
   all?: boolean;
 }
 
-const JSON_ENTETES = { "Content-Type": "application/json" };
-
-async function lire<T>(
-  res: Response | null,
-  schema: { safeParse(x: unknown): { success: true; data: T } | { success: false } },
-): Promise<T | null> {
-  if (!res || !res.ok) return null;
-  const brut: unknown = await res.json().catch((err: unknown) => {
-    journal.avertir("[chat] jobs response unreadable", err);
-    return null;
-  });
-  const r = schema.safeParse(brut);
-  return r.success ? r.data : null;
-}
-
-/** `GET /api/jobs` : une conversation, ou tout le compte (`chatId` nul). */
-export async function chargerJobs(fetchAuth: FetchJobs, chatId: string | null): Promise<ReponseJobs | null> {
+/** `GET /api/jobs` : une conversation, ou tout le compte (`chatId` nul) ; nul si la lecture échoue (l'échec est consigné par le client). */
+export async function chargerJobs(http: ClientHttp, chatId: string | null): Promise<ReponseJobs | null> {
   const url = chatId ? "/api/jobs?chat_id=" + encodeURIComponent(chatId) : "/api/jobs?scope=all";
-  return lire(await fetchAuth(url, {}, true), schemaReponseJobs);
+  return valeurOuNull(await http.requete(url, {}, { schema: schemaReponseJobs }));
 }
 
 /** `POST /api/jobs/stop`. */
-export async function arreterJobs(fetchAuth: FetchJobs, corps: CorpsArret): Promise<ReponseArretJobs | null> {
-  const res = await fetchAuth(
-    "/api/jobs/stop",
-    { method: "POST", headers: JSON_ENTETES, body: JSON.stringify(corps) },
-    true,
-  );
-  return lire(res, schemaReponseArretJobs);
+export function arreterJobs(http: ClientHttp, corps: CorpsArret): Promise<ApiResult<ReponseArretJobs>> {
+  return http.requete("/api/jobs/stop", { method: "POST" }, { json: corps, schema: schemaReponseArretJobs });
 }
 
-/** `PUT /api/saved/chats/:id/wake` : rend la valeur effective, ou nul en cas d'échec. */
+/** `PUT /api/saved/chats/:id/wake` : la valeur effective du réglage, ou l'échec. */
 export async function reglerReveil(
-  fetchAuth: FetchJobs,
+  http: ClientHttp,
   chatId: string,
   desactive: boolean,
-): Promise<boolean | null> {
-  const res = await fetchAuth(
+): Promise<ApiResult<boolean>> {
+  const r = await http.requete(
     "/api/saved/chats/" + encodeURIComponent(chatId) + "/wake",
-    { method: "PUT", headers: JSON_ENTETES, body: JSON.stringify({ wake_disabled: desactive }) },
-    true,
+    { method: "PUT" },
+    { json: { wake_disabled: desactive }, schema: schemaReponseReveilChat },
   );
-  const r = await lire(res, schemaReponseReveilChat);
-  return r ? r.wake_disabled : null;
+  return r.type === "ok" ? { ...r, valeur: r.valeur.wake_disabled } : r;
 }
 
 /** `POST /api/chat/:id/composing` : prévient le core que l'utilisateur écrit (TTL 20 s côté core). */
-export async function signalerSaisie(fetchAuth: FetchJobs, chatId: string): Promise<boolean> {
-  const res = await fetchAuth(
-    "/api/chat/" + encodeURIComponent(chatId) + "/composing",
-    { method: "POST" },
-    true,
-  );
-  return !!res && res.ok;
+export async function signalerSaisie(http: ClientHttp, chatId: string): Promise<boolean> {
+  const r = await http.requete("/api/chat/" + encodeURIComponent(chatId) + "/composing", { method: "POST" });
+  return r.type === "ok";
 }

@@ -4,12 +4,11 @@ import { schemaReponseBase } from "@elpis/contracts";
 import type { ReponseBase } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, listeObjets, objet, texte } from "../../utils/lecture-json";
+import { listeObjets, objet, texte } from "../../utils/lecture-json";
+import { capturerSession } from "../auth/garde-session";
 import { declarerBrouillon } from "./brouillons";
+import { schemaObjet, signalerLecture, texteEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
-import { journal } from "../../platform/journal";
-
-const ENTETES_JSON = { "Content-Type": "application/json" };
 
 type Noeud = Record<string, unknown>;
 
@@ -98,9 +97,9 @@ const modelesVoixVide = (): ModelesVoix => ({
 });
 
 export function creerDonnees(b: BaseAdmin) {
-  const { vue, ctx, e, lien } = b;
+  const { vue, ctx, e, lien, http } = b;
   const { computed, ref, watch } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   const confirmerSaisie = (
     titre: string,
     texteConfirm: string,
@@ -140,23 +139,21 @@ export function creerDonnees(b: BaseAdmin) {
       password: f.password || "",
     };
   }
-  async function posterBase(chemin: string, corps?: Noeud): Promise<Noeud> {
-    const r = await fetchAuth("/api/admin/database" + chemin, {
-      method: "POST",
-      headers: ENTETES_JSON,
-      body: JSON.stringify(corps ?? {}),
-    });
-    if (!r) return { ok: false, error: "Session expirée ou réseau indisponible" };
-    const data = await corpsJson(r);
-    if (!r.ok) return { ok: false, error: detailErreur(data) || "HTTP " + r.status };
-    return data ? objet(data) : { ok: false, error: "Réponse vide" };
+  /** POST to a database route: its answer, a failure with its text, or `null` when the session guard has said it all. */
+  async function posterBase(chemin: string, corps?: Noeud): Promise<Noeud | null> {
+    const r = await http.requete(
+      "/api/admin/database" + chemin,
+      { method: "POST" },
+      { json: corps ?? {}, schema: schemaObjet },
+    );
+    if (r.type === "ok") return r.valeur;
+    const error = texteEchec(r);
+    return error === null ? null : { ok: false, error };
   }
   async function loadDatabase(): Promise<void> {
-    const r = await fetchAuth("/api/admin/database");
-    if (!r || !r.ok) return;
-    const brut = await corpsJson(r);
-    const lu = schemaReponseBase.safeParse(brut);
-    if (!lu.success) return;
+    const r = await http.requete("/api/admin/database", {}, { schema: schemaReponseBase });
+    if (r.type !== "ok") return;
+    const lu = { data: r.valeur };
     dbState.value = lu.data;
     const s = lu.data.saved;
     Object.assign(dbForm.value, {
@@ -176,12 +173,14 @@ export function creerDonnees(b: BaseAdmin) {
       : { state: "err", detail: texte(d["error"]) || "Erreur inconnue" };
   async function testDatabase(): Promise<void> {
     dbTest.value = { state: "busy", detail: null };
-    dbTest.value = issueEssai<DetailTestBase>(await posterBase("/test", corpsBase()));
+    const d = await posterBase("/test", corpsBase());
+    dbTest.value = d ? issueEssai<DetailTestBase>(d) : { state: "idle", detail: null };
   }
   async function saveDatabase(): Promise<void> {
     dbBusy.value = true;
     try {
       const d = await posterBase("/save", corpsBase());
+      if (!d) return;
       if (d["ok"]) {
         showToast("Réglages de base enregistrés", "success");
         dbForm.value.password = "";
@@ -193,15 +192,18 @@ export function creerDonnees(b: BaseAdmin) {
   }
   async function simulateDatabase(): Promise<void> {
     dbSim.value = { state: "busy", detail: null };
-    dbSim.value = issueEssai<DetailSimulation>(await posterBase("/simulate", corpsBase()));
+    const d = await posterBase("/simulate", corpsBase());
+    dbSim.value = d ? issueEssai<DetailSimulation>(d) : { state: "idle", detail: null };
   }
-  function sonderTache(): void {
+  /** Polls the job every 1.5 s while it runs, for as long as the session that started the poll lasts. */
+  function sonderTache(sessionAlive = capturerSession(http.session)): void {
     if (minuterieJob) clearTimeout(minuterieJob);
     minuterieJob = setTimeout(() => {
       void (async () => {
-        const r = await fetchAuth("/api/admin/database/job");
-        if (r?.ok) dbJob.value = objet(await corpsJson(r)) as EtatTacheBase;
-        if (dbJob.value["state"] === "running") sonderTache();
+        if (!sessionAlive()) return;
+        const r = await http.requete("/api/admin/database/job", {}, { schema: schemaObjet });
+        if (r.type === "ok") dbJob.value = r.valeur as EtatTacheBase;
+        if (sessionAlive() && dbJob.value["state"] === "running") sonderTache(sessionAlive);
       })();
     }, 1500);
   }
@@ -214,6 +216,7 @@ export function creerDonnees(b: BaseAdmin) {
     );
     if (!ok) return;
     const d = await posterBase("/migrate", corpsBase());
+    if (!d) return;
     if (!d["ok"]) {
       showToast(texte(d["error"]) || "Échec", "error");
       return;
@@ -230,6 +233,7 @@ export function creerDonnees(b: BaseAdmin) {
     );
     if (!ok) return;
     const d = await posterBase("/sqlite", {});
+    if (!d) return;
     if (!d["ok"]) {
       showToast(texte(d["error"]) || "Échec", "error");
       return;
@@ -252,11 +256,11 @@ export function creerDonnees(b: BaseAdmin) {
     const stt = cfg?.stt;
     const tts = cfg?.tts;
     voiceTest.value = { state: "busy", parts: [], voices: voiceTest.value.voices, allOk: false, error: null };
-    try {
-      const r = await fetchAuth("/api/admin/voice/test", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({
+    const r = await http.requete(
+      "/api/admin/voice/test",
+      { method: "POST" },
+      {
+        json: {
           enabled: !!cfg?.enabled,
           stt: {
             endpoint_url: stt?.endpoint_url || "",
@@ -275,62 +279,56 @@ export function creerDonnees(b: BaseAdmin) {
             token: tts?.token || "",
             verify: tts?.verify !== false,
           },
-        }),
-      });
-      if (!r) {
-        voiceTest.value = {
-          state: "err",
-          parts: [],
-          voices: [],
-          allOk: false,
-          error: "Session expirée ou réseau indisponible",
-        };
-        return;
-      }
-      const data = objet(await corpsJson(r));
-      const sttR = objet(data["stt"]);
-      const ttsR = objet(data["tts"]);
-      const voix = Array.isArray(ttsR["voices"]) ? ttsR["voices"] : [];
-      const detailErr = (x: Noeud): string =>
-        (texte(x["error"]) || "Erreur inconnue") + (x["detail"] ? " — " + texte(x["detail"]) : "");
+        },
+        schema: schemaObjet,
+      },
+    );
+    if (r.type !== "ok") {
+      const error = texteEchec(r);
       voiceTest.value = {
-        state: "done",
-        allOk: !!data["ok"],
-        error: null,
-        warnings: (Array.isArray(data["warnings"]) ? data["warnings"] : []).filter(
-          (w): w is string => typeof w === "string",
-        ),
-        voices: voix,
-        parts: [
-          {
-            id: "stt",
-            ok: !!sttR["ok"],
-            title: "Reconnaissance",
-            detail: sttR["ok"]
-              ? "Service joignable (" + (texte(sttR["format"]) || "—") + ")."
-              : detailErr(sttR),
-          },
-          {
-            id: "tts",
-            ok: !!ttsR["ok"],
-            title: "Synthèse",
-            detail: ttsR["ok"]
-              ? (Number(ttsR["bytes"]) || 0) +
-                " octets rendus" +
-                (voix.length ? ", " + voix.length + " voix installée(s)." : ".")
-              : detailErr(ttsR),
-          },
-        ],
-      };
-    } catch (err) {
-      voiceTest.value = {
-        state: "err",
+        state: error === null ? "idle" : "err",
         parts: [],
         voices: [],
         allOk: false,
-        error: String(err instanceof Error ? err.message : err),
+        error,
       };
+      return;
     }
+    const data = r.valeur;
+    const sttR = objet(data["stt"]);
+    const ttsR = objet(data["tts"]);
+    const voix = Array.isArray(ttsR["voices"]) ? ttsR["voices"] : [];
+    const detailErr = (x: Noeud): string =>
+      (texte(x["error"]) || "Erreur inconnue") + (x["detail"] ? " — " + texte(x["detail"]) : "");
+    voiceTest.value = {
+      state: "done",
+      allOk: !!data["ok"],
+      error: null,
+      warnings: (Array.isArray(data["warnings"]) ? data["warnings"] : []).filter(
+        (w): w is string => typeof w === "string",
+      ),
+      voices: voix,
+      parts: [
+        {
+          id: "stt",
+          ok: !!sttR["ok"],
+          title: "Reconnaissance",
+          detail: sttR["ok"]
+            ? "Service joignable (" + (texte(sttR["format"]) || "—") + ")."
+            : detailErr(sttR),
+        },
+        {
+          id: "tts",
+          ok: !!ttsR["ok"],
+          title: "Synthèse",
+          detail: ttsR["ok"]
+            ? (Number(ttsR["bytes"]) || 0) +
+              " octets rendus" +
+              (voix.length ? ", " + voix.length + " voix installée(s)." : ".")
+            : detailErr(ttsR),
+        },
+      ],
+    };
   }
 
   const voiceModels: Ref<Record<"stt" | "tts", ModelesVoix>> = ref({
@@ -355,28 +353,21 @@ export function creerDonnees(b: BaseAdmin) {
       return;
     }
     voiceModels.value[section] = { ...modelesVoixVide(), state: "busy" };
-    let res: Noeud | null;
-    try {
-      const r = await fetchAuth(
-        "/api/admin/voice/models",
-        {
-          method: "POST",
-          headers: ENTETES_JSON,
-          body: JSON.stringify({
-            section,
-            endpoint_url: sect.endpoint_url || "",
-            format: sect.format || "",
-            token: sect.token || "",
-            verify: sect.verify !== false,
-          }),
+    const r = await http.requete(
+      "/api/admin/voice/models",
+      { method: "POST" },
+      {
+        json: {
+          section,
+          endpoint_url: sect.endpoint_url || "",
+          format: sect.format || "",
+          token: sect.token || "",
+          verify: sect.verify !== false,
         },
-        true,
-      );
-      res = r?.ok ? objet(await corpsJson(r)) : null;
-    } catch (err) {
-      journal.avertir("[admin-donnees] voice models request failed", err);
-      res = null;
-    }
+        schema: schemaObjet,
+      },
+    );
+    const res: Noeud | null = r.type === "ok" ? r.valeur : null;
     if (seq !== sequenceVoix[section]) return;
     if (!res || !res["ok"]) {
       voiceModels.value[section] = {
@@ -447,21 +438,15 @@ export function creerDonnees(b: BaseAdmin) {
     return corps;
   }
   async function loadImageAdmin(): Promise<void> {
-    try {
-      const r = await fetchAuth("/api/admin/image/key", {}, true);
-      if (r?.ok) {
-        const d = objet(await corpsJson(r));
-        imageKey.value = { ...imageKey.value, has: !!d["has_key"], stale: !!d["stale"] };
-      } else {
-        showToast(
-          "État de la clé du moteur d'images indisponible : demandez à votre administrateur.",
-          "error",
-        );
-      }
-    } catch (err) {
-      journal.avertir("[admin-donnees] image key state failed", err);
-      showToast("État de la clé du moteur d'images indisponible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/admin/image/key", {}, { schema: schemaObjet });
+    if (r.type === "ok")
+      imageKey.value = { ...imageKey.value, has: !!r.valeur["has_key"], stale: !!r.valeur["stale"] };
+    else
+      signalerLecture(
+        ctx,
+        r,
+        "État de la clé du moteur d'images indisponible : demandez à votre administrateur.",
+      );
   }
   /** Ligne d'état du test : « ✓ Qwen-Image · 42 ms · max 2048 · 8/lot ». */
   function imageTestLine(res: ResultatImage | null): string {
@@ -480,54 +465,41 @@ export function creerDonnees(b: BaseAdmin) {
   }
   async function testImageEngine(): Promise<void> {
     imageTest.value = { state: "busy", res: null, error: null, adjusted: false };
-    try {
-      const r = await fetchAuth("/api/admin/image/test", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(corpsImage()),
-      });
-      if (!r) {
-        imageTest.value = {
-          state: "err",
-          res: null,
-          error: "Session expirée ou réseau indisponible",
-          adjusted: false,
-        };
-        return;
-      }
-      const res = objet(await r.json());
-      if (res["stale"] !== undefined) imageKey.value = { ...imageKey.value, stale: !!res["stale"] };
-      // Limites annoncées par le moteur : le formulaire s'y ajuste (modification à enregistrer, visible dans la barre).
-      let ajuste = false;
-      const form = e.configForm.value?.image;
-      const lim = res["ok"] ? objet(res["limits"]) : {};
-      const mx = Math.min(
-        Number(lim["max_width"]) || 0,
-        Number(lim["max_height"]) || Number(lim["max_width"]) || 0,
-      );
-      if (form) {
-        if (mx && Number(form.max_side) > mx) {
-          form.max_side = Math.floor(mx / 64) * 64;
-          ajuste = true;
-        }
-        if (Number(lim["max_batch_count"]) && Number(form.max_n) > Number(lim["max_batch_count"])) {
-          form.max_n = Number(lim["max_batch_count"]);
-          ajuste = true;
-        }
-        if (Number(form.default_side) > Number(form.max_side)) {
-          form.default_side = form.max_side;
-          ajuste = true;
-        }
-      }
-      imageTest.value = { state: "done", res: res as ResultatImage, error: null, adjusted: ajuste };
-    } catch (err) {
-      imageTest.value = {
-        state: "err",
-        res: null,
-        error: String(err instanceof Error ? err.message : err),
-        adjusted: false,
-      };
+    const r = await http.requete(
+      "/api/admin/image/test",
+      { method: "POST" },
+      { json: corpsImage(), schema: schemaObjet },
+    );
+    if (r.type !== "ok") {
+      const error = texteEchec(r);
+      imageTest.value = { state: error === null ? "idle" : "err", res: null, error, adjusted: false };
+      return;
     }
+    const res = r.valeur;
+    if (res["stale"] !== undefined) imageKey.value = { ...imageKey.value, stale: !!res["stale"] };
+    // Limites annoncées par le moteur : le formulaire s'y ajuste (modification à enregistrer, visible dans la barre).
+    let ajuste = false;
+    const form = e.configForm.value?.image;
+    const lim = res["ok"] ? objet(res["limits"]) : {};
+    const mx = Math.min(
+      Number(lim["max_width"]) || 0,
+      Number(lim["max_height"]) || Number(lim["max_width"]) || 0,
+    );
+    if (form) {
+      if (mx && Number(form.max_side) > mx) {
+        form.max_side = Math.floor(mx / 64) * 64;
+        ajuste = true;
+      }
+      if (Number(lim["max_batch_count"]) && Number(form.max_n) > Number(lim["max_batch_count"])) {
+        form.max_n = Number(lim["max_batch_count"]);
+        ajuste = true;
+      }
+      if (Number(form.default_side) > Number(form.max_side)) {
+        form.default_side = form.max_side;
+        ajuste = true;
+      }
+    }
+    imageTest.value = { state: "done", res: res as ResultatImage, error: null, adjusted: ajuste };
   }
   async function loadImageModels(): Promise<void> {
     const c = formImage();
@@ -537,21 +509,21 @@ export function creerDonnees(b: BaseAdmin) {
       return;
     }
     imageModels.value = { state: "busy", models: imageModels.value.models, error: "" };
-    let res: Noeud | null;
-    try {
-      const r = await fetchAuth(
-        "/api/admin/image/models",
-        { method: "POST", headers: ENTETES_JSON, body: JSON.stringify(corpsImage()) },
-        true,
-      );
-      res = r ? objet(await r.json()) : null;
-    } catch (err) {
-      journal.avertir("[admin-donnees] image models request failed", err);
-      res = null;
-    }
+    const r = await http.requete(
+      "/api/admin/image/models",
+      { method: "POST" },
+      { json: corpsImage(), schema: schemaObjet },
+    );
     if (seq !== sequenceImages) return;
-    if (!res || !res["ok"]) {
-      imageModels.value = { state: "err", models: [], error: texte(res?.["error"]) || "Liste indisponible" };
+    if (r.type !== "ok") {
+      const error = texteEchec(r, "Liste indisponible : demandez à votre administrateur.");
+      imageModels.value =
+        error === null ? { state: "idle", models: [], error: "" } : { state: "err", models: [], error };
+      return;
+    }
+    const res: Noeud = r.valeur;
+    if (!res["ok"]) {
+      imageModels.value = { state: "err", models: [], error: texte(res["error"]) || "Liste indisponible" };
       return;
     }
     // Lecture seule : rien n'est recopié dans le formulaire (ce serait une modification non demandée).
@@ -576,35 +548,19 @@ export function creerDonnees(b: BaseAdmin) {
     const cle = effacer ? "" : String(imageKey.value.draft || "").trim();
     if (!effacer && !cle) return;
     imageKey.value = { ...imageKey.value, state: "busy", error: "" };
-    try {
-      const r = await fetchAuth("/api/admin/image/key", {
-        method: "PUT",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ api_key: cle, url: String(formImage().url || "").trim() }),
-      });
-      const d = r
-        ? objet(
-            await r.json().catch((err: unknown) => {
-              journal.avertir("[admin-donnees] image key response unreadable", err);
-              return {};
-            }),
-          )
-        : {};
-      if (!r || !r.ok) {
-        const det = d["detail"];
-        throw new Error(
-          (typeof det === "string" && det) || texte(objet(det)["message"]) || "Enregistrement impossible",
-        );
-      }
-      imageKey.value = { has: !!d["has_key"], stale: !!d["stale"], draft: "", state: "idle", error: "" };
-      showToast(d["has_key"] ? "Clé enregistrée." : "Clé effacée.", "success");
-    } catch (err) {
-      imageKey.value = {
-        ...imageKey.value,
-        state: "err",
-        error: String(err instanceof Error ? err.message : err),
-      };
+    const r = await http.requete(
+      "/api/admin/image/key",
+      { method: "PUT" },
+      { json: { api_key: cle, url: String(formImage().url || "").trim() }, schema: schemaObjet },
+    );
+    if (r.type !== "ok") {
+      const error = texteEchec(r, "Enregistrement impossible : demandez à votre administrateur.");
+      imageKey.value = { ...imageKey.value, state: error === null ? "idle" : "err", error: error ?? "" };
+      return;
     }
+    const d = r.valeur;
+    imageKey.value = { has: !!d["has_key"], stale: !!d["stale"], draft: "", state: "idle", error: "" };
+    showToast(d["has_key"] ? "Clé enregistrée." : "Clé effacée.", "success");
   }
   declarerBrouillon({
     id: "cle-images",

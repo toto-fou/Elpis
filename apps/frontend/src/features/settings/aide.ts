@@ -2,7 +2,6 @@
 /** apps/frontend/src/features/settings/aide.ts — fenêtre d'aide : guide utilisateur (`/api/help/readme`) chargé une fois, rechargé après un échec, section demandée à l'ouverture. */
 import { schemaReponseAide } from "@elpis/contracts";
 
-import { lireSchema } from "../../utils/lecture-json";
 import type { CtxReglages, VueReglages } from "./types";
 
 const INDISPONIBLE =
@@ -34,13 +33,8 @@ export function creerAide(vue: VueReglages, ctx: CtxReglages) {
 
   async function charger(): Promise<void> {
     isLoadingReadme.value = true;
-    let texte: string;
-    try {
-      const d = await lireSchema(await ctx.fetchAuth("/api/help/readme", {}, true), schemaReponseAide);
-      texte = d?.content ?? "";
-    } catch {
-      texte = "";
-    }
+    const r = await ctx.http.requete("/api/help/readme", {}, { schema: schemaReponseAide });
+    const texte = r.type === "ok" ? r.valeur.content : "";
     charge = texte !== "";
     readmeContent.value = texte || INDISPONIBLE;
     isLoadingReadme.value = false;

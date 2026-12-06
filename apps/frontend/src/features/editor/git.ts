@@ -11,9 +11,8 @@ import { remplacerContenu } from "./ecriture-modele";
 import type { ModeleEditable } from "./ecriture-modele";
 import type { Onglet } from "./fichiers";
 import {
-  lireJson,
+  decoderJson,
   schemaCompletion,
-  schemaErreur,
   schemaGitApercuFusion,
   schemaGitArbre,
   schemaGitBranches,
@@ -29,17 +28,17 @@ import {
   schemaGitStatut,
 } from "./schemas-bac";
 import type { CommitGit, NoeudArbre } from "./schemas-bac";
-import { sessionVivante } from "./session-garde";
-import type { GardeSession } from "./session-garde";
-
-type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
-
-const SUITE_ECHEC = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+import { capturerSession } from "../auth/garde-session";
+import type { GestionnaireSession } from "../auth/session";
+import type { ClientHttp } from "../../platform/http/client";
+import { messageEchec } from "../../platform/http/resultat";
+import type { ApiResult } from "../../platform/http/resultat";
+import { SUITE_ECHEC, signaler } from "./echec";
 
 interface CtxGit {
-  session?: GardeSession | undefined;
+  session?: GestionnaireSession | undefined;
   showToast(message: string, type?: string): void;
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   openPrompt(titre: string, valeur: string, indice?: string): Promise<string | null | undefined>;
   openConfirm(titre: string, texte: string, danger?: boolean, ok?: string): Promise<boolean>;
   readonly availableModels?: Ref<string[]> | null | undefined;
@@ -99,13 +98,13 @@ const identifiantsCloneVides = (): IdentifiantsClone => ({
   refus: false,
 });
 
-const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" } } as const;
+const POST = { method: "POST" } as const;
 const BRANCHES_VIDES: Branches = { current: "", local: [], remote: [] };
 
 /** Git de l'éditeur : statut, branches, commits, distant, fusion, pastilles de l'arbre. */
 export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit = {}) {
   const { openTabs, models, originalFileContent, readOnlyTabs } = refs;
-  const { showToast, fetchAuth, openPrompt, openConfirm } = ctx;
+  const { showToast, http, openPrompt, openConfirm } = ctx;
   const openFile = rappels.openFile ?? (() => undefined);
   const reloadTab = rappels.reloadTab ?? (() => Promise.resolve(false));
   const checkDisk = rappels.checkDisk ?? (() => undefined);
@@ -197,30 +196,32 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
   }
   const prefixeDepot = (): string =>
     gitCurrentRepo.value && gitCurrentRepo.value !== "." ? gitCurrentRepo.value + "/" : "";
-  const poster = (url: string, corps: Record<string, unknown>): Promise<Response | null> =>
-    fetchAuth(url, { ...JSON_POST, body: JSON.stringify(corps) });
+  const poster = (url: string, corps: Record<string, unknown>): Promise<ApiResult<undefined>> =>
+    http.requete(url, POST, { json: corps });
+  /** Création de dépôt : le corps (dépôt choisi, message) ne doit jamais faire passer un dépôt créé pour un échec. */
+  const posterTexte = (url: string, corps: Record<string, unknown>): Promise<ApiResult<string>> =>
+    http.texte(url, POST, { json: corps });
 
-  async function detail(r: Response, repli: string): Promise<string> {
-    const e = await lireJson(r, schemaErreur);
-    return typeof e?.detail === "string" && e.detail ? e.detail : repli;
+  /** Statut et texte du serveur d'un échec HTTP (refus d'accès git reconnu à son texte), ou `null` (réseau, fin de session…). */
+  function refusHttp(r: ApiResult<unknown>): { statut: number; detail: string } | null {
+    if (r.type === "requete" || r.type === "refus" || r.type === "conflit" || r.type === "serveur")
+      return { statut: r.statut, detail: r.erreur.detail ?? "" };
+    return null;
   }
 
-  /** Échec d'une opération : `null` (401, réseau) a son propre message, sinon le `detail` du serveur. */
-  async function montrerErreur(r: Response | null, repli: string): Promise<void> {
-    if (!r) {
-      showToast("Session expirée / erreur réseau", "error");
-      return;
-    }
-    showToast(await detail(r, repli || "Erreur"), "error");
+  /** Échec d'une opération : le texte de git ou du relais pour un refus, sinon le repli ; rien après une fin de session. */
+  function montrerErreur(r: ApiResult<unknown>, repli: string): void {
+    signaler(showToast, r, repli + " " + SUITE_ECHEC, { detail: true });
   }
 
-  /** Opération qui occupe `gitLoading` : erreurs réseau rendues par un toast. */
-  async function occuper(fn: () => Promise<void>, messageExc = "Erreur réseau"): Promise<void> {
+  /** Opération qui occupe `gitLoading` ; une exception locale est consignée et dite. */
+  async function occuper(fn: () => Promise<void>): Promise<void> {
     gitLoading.value = true;
     try {
       await fn();
-    } catch {
-      showToast(messageExc, "error");
+    } catch (err) {
+      journal.avertir("[editor] git operation failed:", err);
+      showToast("Opération Git impossible. " + SUITE_ECHEC, "error");
     } finally {
       gitLoading.value = false;
     }
@@ -228,43 +229,31 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
 
   const echecsEnCours = new Set<string>();
   /** Shows a failed load once per streak and per list; 4xx refusals and dead sessions only log. */
-  function signalerEchec(
-    cle: string,
-    libelle: string,
-    cause: unknown,
-    r: Response | null,
-    gen: number | undefined,
-  ): void {
-    journal.warnThrottled(
-      "editor:git " + cle + " failed",
-      "[editor] git " + cle + " failed:",
-      cause instanceof Error ? cause.name : cause,
-    );
-    if (!sessionVivante(ctx.session, gen)) return;
-    if (echecsEnCours.has(cle) || (r !== null && !r.ok && r.status < 500)) return;
+  function signalerEchec(cle: string, libelle: string, r: ApiResult<unknown>, vivante: () => boolean): void {
+    journal.warnThrottled("editor:git " + cle + " failed", "[editor] git " + cle + " failed:", r.type);
+    if (
+      !vivante() ||
+      echecsEnCours.has(cle) ||
+      !(r.type === "serveur" || r.type === "reseau" || r.type === "invalide")
+    )
+      return;
     echecsEnCours.add(cle);
     showToast(libelle + " " + SUITE_ECHEC, "error");
   }
-  const statutHttp = (r: Response | null): string => (r ? `HTTP ${r.status}` : "no response");
 
   async function gitLoadRepos(): Promise<void> {
-    const gen = ctx.session?.generation();
-    try {
-      const r = await fetchAuth("/api/sandbox/git/repos", {}, true);
-      const d = r && r.ok ? await lireJson(r, schemaGitDepots) : null;
-      if (!d) {
-        signalerEchec("repos", "Dépôts Git non actualisés.", statutHttp(r), r, gen);
-        return;
-      }
-      echecsEnCours.delete("repos");
-      gitRepos.value = d.repos ?? [];
-      const premier = gitRepos.value[0];
-      if (premier && !gitRepos.value.find((x) => x.path === gitCurrentRepo.value))
-        gitCurrentRepo.value = premier.path;
-      else if (gitRepos.value.length === 0) gitCurrentRepo.value = "";
-    } catch (err) {
-      signalerEchec("repos", "Dépôts Git non actualisés.", err, null, gen);
+    const vivante = capturerSession(ctx.session);
+    const r = await http.requete("/api/sandbox/git/repos", {}, { schema: schemaGitDepots });
+    if (r.type !== "ok") {
+      signalerEchec("repos", "Dépôts Git non actualisés.", r, vivante);
+      return;
     }
+    echecsEnCours.delete("repos");
+    gitRepos.value = r.valeur.repos ?? [];
+    const premier = gitRepos.value[0];
+    if (premier && !gitRepos.value.find((x) => x.path === gitCurrentRepo.value))
+      gitCurrentRepo.value = premier.path;
+    else if (gitRepos.value.length === 0) gitCurrentRepo.value = "";
   }
 
   // Jeton de fraîcheur : chaque lecture capture son dépôt et jette la réponse si la sélection a changé.
@@ -274,37 +263,23 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       gitStatus.value = null;
       return;
     }
-    const gen = ctx.session?.generation();
-    try {
-      const r = await fetchAuth("/api/sandbox/git/status" + gq(), {}, true);
-      if (repo !== gitCurrentRepo.value) return;
-      const statut = r && r.ok ? await lireJson(r, schemaGitStatut) : null;
-      if (repo !== gitCurrentRepo.value) return;
-      if (statut) echecsEnCours.delete("status");
-      else signalerEchec("status", "Statut Git non actualisé.", statutHttp(r), r, gen);
-      gitStatus.value = statut;
-    } catch (err) {
-      if (repo !== gitCurrentRepo.value) return;
-      gitStatus.value = null;
-      signalerEchec("status", "Statut Git non actualisé.", err, null, gen);
-    }
+    const vivante = capturerSession(ctx.session);
+    const r = await http.requete("/api/sandbox/git/status" + gq(), {}, { schema: schemaGitStatut });
+    if (repo !== gitCurrentRepo.value) return;
+    if (r.type === "ok") echecsEnCours.delete("status");
+    else signalerEchec("status", "Statut Git non actualisé.", r, vivante);
+    gitStatus.value = r.type === "ok" ? r.valeur : null;
   }
 
   async function gitLoadBranches(): Promise<void> {
     const repo = gitCurrentRepo.value;
     if (!repo) return;
-    try {
-      const r = await fetchAuth("/api/sandbox/git/branches" + gq(), {}, true);
-      if (repo !== gitCurrentRepo.value || !r || !r.ok) return;
-      const b = await lireJson(r, schemaGitBranches);
-      if (b && repo === gitCurrentRepo.value) gitBranches.value = b;
-    } catch (err) {
-      journal.warnThrottled(
-        "editor:branches refresh failed",
-        "[editor] branches refresh failed:",
-        err instanceof Error ? err.name : "error",
-      );
-    }
+    const r = await http.requete("/api/sandbox/git/branches" + gq(), {}, { schema: schemaGitBranches });
+    if (repo !== gitCurrentRepo.value) return;
+    // Rafraîchissement silencieux : le client consigne un refus ou une réponse illisible.
+    if (r.type === "ok") gitBranches.value = r.valeur;
+    else if (r.type === "reseau")
+      journal.warnThrottled("editor:branches refresh failed", "[editor] branches refresh failed:", r.raison);
   }
 
   async function gitOpenTab(): Promise<void> {
@@ -327,8 +302,7 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     if (gitSectionOpen.value.log) void gitLoadLog();
   }
 
-  async function apresCreation(r: Response): Promise<void> {
-    const d = await lireJson(r, schemaGitDepotCree);
+  async function apresCreation(d: z.infer<typeof schemaGitDepotCree> | null): Promise<void> {
     await gitLoadRepos();
     if (d?.repo) gitCurrentRepo.value = d.repo;
     await gitRefresh();
@@ -339,12 +313,12 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     if (gitLoading.value) return;
     gitError.value = "";
     await occuper(async () => {
-      const r = await poster("/api/sandbox/git/init", gitInitForm.value);
-      if (r && r.ok) {
+      const r = await posterTexte("/api/sandbox/git/init", gitInitForm.value);
+      if (r.type === "ok") {
         showToast("Dépôt Git initialisé");
         showGitCloneModal.value = false;
-        await apresCreation(r);
-      } else await montrerErreur(r, "Erreur");
+        await apresCreation(decoderJson(r.valeur, schemaGitDepotCree));
+      } else montrerErreur(r, "Initialisation impossible.");
     });
   }
 
@@ -363,10 +337,10 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     }
     let enregistres = false;
     await occuper(async () => {
-      const r = await poster("/api/sandbox/git/clone", corps);
-      if (r && r.ok) {
+      const r = await posterTexte("/api/sandbox/git/clone", corps);
+      if (r.type === "ok") {
         showGitCloneModal.value = false;
-        const d = await lireJson(r, schemaGitDepotCree);
+        const d = decoderJson(r.valeur, schemaGitDepotCree);
         enregistres = !!d && "credentials_saved" in d && d.credentials_saved === true;
         const suite = enregistres
           ? " Identifiants enregistrés."
@@ -381,9 +355,11 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
         await gitRefresh();
         loadSandboxFiles();
       } else {
-        const message = r ? await detail(r, "Erreur") : "Session expirée / erreur réseau";
+        const message = messageEchec(r, "Clonage impossible. " + SUITE_ECHEC, { detail: true });
+        if (message === null) return;
         gitError.value = message;
-        if (r && refusDAcces(r.status, message))
+        const refus = refusHttp(r);
+        if (refus && refusDAcces(refus.statut, refus.detail))
           Object.assign(gitCloneCreds.value, { ouvert: true, refus: true });
         showToast(message, "error");
       }
@@ -417,22 +393,22 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     if (!cid) return;
     gitCloneReposLoading.value = true;
     try {
-      const r = await fetchAuth("/api/git/connectors/" + encodeURIComponent(cid) + "/repos", {}, true);
-      if (!r) {
-        gitCloneReposError.value = "Session expirée / erreur réseau";
-        return;
-      }
-      const d = await lireJson(r, schemaGitDepotsConnecteur);
-      if (r.ok && d && d.ok) {
-        gitCloneRepos.value = (d.repos ?? []) as DepotConnecteur[];
+      const r = await http.requete(
+        "/api/git/connectors/" + encodeURIComponent(cid) + "/repos",
+        {},
+        { schema: schemaGitDepotsConnecteur },
+      );
+      if (r.type === "ok" && r.valeur.ok) {
+        gitCloneRepos.value = (r.valeur.repos ?? []) as DepotConnecteur[];
         if (!gitCloneRepos.value.length) gitCloneReposError.value = "Aucun dépôt accessible";
-      } else {
-        const err = d?.error || (typeof d?.detail === "string" ? d.detail : "") || "Erreur";
+      } else if (r.type === "ok") {
+        const err = r.valeur.error || "Erreur";
         gitCloneReposError.value =
           err === "no_api" ? "Ce compte ne permet pas de lister ses dépôts" : "Listing impossible : " + err;
+      } else {
+        gitCloneReposError.value =
+          messageEchec(r, "Liste des dépôts indisponible. " + SUITE_ECHEC, { detail: true }) ?? "";
       }
-    } catch {
-      gitCloneReposError.value = "Erreur réseau";
     } finally {
       gitCloneReposLoading.value = false;
     }
@@ -455,19 +431,28 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     corps: Record<string, unknown>,
     repli: string,
     succes: () => Promise<void> | void,
-    messageExc?: string,
   ): Promise<void> {
     await occuper(async () => {
       const r = await poster(url, corps);
-      if (r && r.ok) await succes();
-      else await montrerErreur(r, repli);
-    }, messageExc);
+      if (r.type === "ok") await succes();
+      else montrerErreur(r, repli);
+    });
   }
 
   const gitStage = (paths?: string[]): Promise<void> =>
-    operation("/api/sandbox/git/stage", gb({ paths: paths || [] }), "Erreur stage", gitRefresh);
+    operation(
+      "/api/sandbox/git/stage",
+      gb({ paths: paths || [] }),
+      "Ajout à l'index impossible.",
+      gitRefresh,
+    );
   const gitUnstage = (paths?: string[]): Promise<void> =>
-    operation("/api/sandbox/git/unstage", gb({ paths: paths || [] }), "Erreur unstage", gitRefresh);
+    operation(
+      "/api/sandbox/git/unstage",
+      gb({ paths: paths || [] }),
+      "Retrait de l'index impossible.",
+      gitRefresh,
+    );
 
   async function gitDiscard(paths?: string[]): Promise<void> {
     const msg =
@@ -483,40 +468,49 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       ))
     )
       return;
-    await operation("/api/sandbox/git/discard", gb({ paths: paths || [] }), "Erreur", async () => {
-      await gitRefresh();
-      apresModificationDisque();
-      showToast("Modifications annulées");
-    });
+    await operation(
+      "/api/sandbox/git/discard",
+      gb({ paths: paths || [] }),
+      "Annulation impossible.",
+      async () => {
+        await gitRefresh();
+        apresModificationDisque();
+        showToast("Modifications annulées");
+      },
+    );
   }
 
   async function gitCommit(): Promise<void> {
     if (!gitCommitMsg.value.trim()) return;
-    await operation("/api/sandbox/git/commit", gb({ message: gitCommitMsg.value }), "Erreur", async () => {
-      showToast("Commit effectué");
-      gitCommitMsg.value = "";
-      await gitRefresh();
-      void gitLoadTree();
-    });
+    await operation(
+      "/api/sandbox/git/commit",
+      gb({ message: gitCommitMsg.value }),
+      "Commit impossible.",
+      async () => {
+        showToast("Commit effectué");
+        gitCommitMsg.value = "";
+        await gitRefresh();
+        void gitLoadTree();
+      },
+    );
   }
 
   /** Tente d'abord (identifiants des connecteurs côté serveur) ; la fenêtre d'authentification ne vient qu'après un refus d'authentification. */
   async function gitPush(force?: boolean): Promise<void> {
     await occuper(async () => {
       const r = await poster("/api/sandbox/git/push", gcreds(gb({ force: !!force })));
-      if (r && r.ok) {
+      if (r.type === "ok") {
         showToast("Push réussi");
         await gitRefresh();
-      } else if (!r) showToast("Session expirée / erreur réseau", "error");
-      else {
-        const msg = await detail(r, "Erreur push");
-        // 409 : refus du relais Git (pas une question d'identifiants, les redemander bouclerait).
-        if (refusDAcces(r.status, msg)) {
-          pushForceEnAttente = !!force;
-          showGitPushAuth.value = true;
-          showToast("Authentification requise", "error");
-        } else showToast(msg, "error");
+        return;
       }
+      // Refus d'authentification reconnu au texte de git ; un 409 est un refus du relais (redemander les identifiants bouclerait).
+      const refus = refusHttp(r);
+      if (refus && refusDAcces(refus.statut, refus.detail)) {
+        pushForceEnAttente = !!force;
+        showGitPushAuth.value = true;
+        showToast("Authentification requise", "error");
+      } else montrerErreur(r, "Push impossible.");
     });
   }
 
@@ -530,26 +524,31 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
   }
 
   const gitPull = (rebase?: boolean): Promise<void> =>
-    operation("/api/sandbox/git/pull", gcreds(gb({ rebase: !!rebase })), "Erreur pull", async () => {
+    operation("/api/sandbox/git/pull", gcreds(gb({ rebase: !!rebase })), "Pull impossible.", async () => {
       showToast("Pull réussi");
       await gitRefresh();
       apresModificationDisque();
     });
 
   const gitFetch = (): Promise<void> =>
-    operation("/api/sandbox/git/fetch", gb({}), "Erreur fetch", async () => {
+    operation("/api/sandbox/git/fetch", gb({}), "Fetch impossible.", async () => {
       showToast("Fetch terminé");
       await gitLoadBranches();
     });
 
   async function gitCheckout(branch: string, create?: boolean): Promise<void> {
     showGitBranchMenu.value = false;
-    await operation("/api/sandbox/git/checkout", gb({ branch, create: !!create }), "Erreur", async () => {
-      showToast("Branche : " + branch);
-      await gitRefresh();
-      await gitLoadBranches();
-      apresModificationDisque();
-    });
+    await operation(
+      "/api/sandbox/git/checkout",
+      gb({ branch, create: !!create }),
+      "Changement de branche impossible.",
+      async () => {
+        showToast("Branche : " + branch);
+        await gitRefresh();
+        await gitLoadBranches();
+        apresModificationDisque();
+      },
+    );
   }
 
   async function gitCreateBranch(): Promise<void> {
@@ -560,7 +559,7 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
 
   async function gitRebase(branch: string): Promise<void> {
     if (!branch) return;
-    await operation("/api/sandbox/git/rebase", gb({ branch }), "Erreur rebase", async () => {
+    await operation("/api/sandbox/git/rebase", gb({ branch }), "Rebase impossible.", async () => {
       showToast("Rebase terminé");
       await gitRefresh();
       apresModificationDisque();
@@ -582,7 +581,7 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     operation(
       "/api/sandbox/git/stash",
       gb({ action: action || "push", message: message || "" }),
-      "Erreur stash",
+      "Stash impossible.",
       async () => {
         showToast(action === "pop" ? "Stash appliqué" : "Stash créé");
         await gitRefresh();
@@ -596,11 +595,16 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
 
   async function gitSetRemote(): Promise<void> {
     if (!gitRemoteForm.value.url) return;
-    await operation("/api/sandbox/git/remote", gb({ url: gitRemoteForm.value.url }), "Erreur", async () => {
-      showToast("Remote configuré");
-      showGitRemoteModal.value = false;
-      await gitRefresh();
-    });
+    await operation(
+      "/api/sandbox/git/remote",
+      gb({ url: gitRemoteForm.value.url }),
+      "Configuration du remote impossible.",
+      async () => {
+        showToast("Remote configuré");
+        showGitRemoteModal.value = false;
+        await gitRefresh();
+      },
+    );
   }
 
   async function gitOpenMergeModal(): Promise<void> {
@@ -618,19 +622,16 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     gitMergeBranch.value = branch;
     gitLoading.value = true;
     try {
-      const r = await fetchAuth(
+      const r = await http.requete(
         "/api/sandbox/git/merge-preview" + gqEt("branch=" + encodeURIComponent(branch)),
         {},
-        true,
+        { schema: schemaGitApercuFusion },
       );
-      if (r && r.ok) gitMergePreview.value = await lireJson(r, schemaGitApercuFusion);
+      if (r.type === "ok") gitMergePreview.value = r.valeur;
       else {
-        await montrerErreur(r, "Erreur");
+        montrerErreur(r, "Aperçu du merge impossible.");
         gitMergePreview.value = null;
       }
-    } catch {
-      showToast("Erreur réseau", "error");
-      gitMergePreview.value = null;
     } finally {
       gitLoading.value = false;
     }
@@ -639,16 +640,19 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
   async function gitExecuteMerge(strategy?: string): Promise<void> {
     if (!gitMergeBranch.value) return;
     await occuper(async () => {
-      const r = await poster(
-        "/api/sandbox/git/merge",
-        gb({ branch: gitMergeBranch.value, strategy: strategy || "" }),
-      );
-      if (!r || !r.ok) {
-        await montrerErreur(r, "Erreur merge");
+      const r = await http.requete("/api/sandbox/git/merge", POST, {
+        json: gb({ branch: gitMergeBranch.value, strategy: strategy || "" }),
+        schema: schemaGitFusion,
+      });
+      if (r.type !== "ok") {
+        // Réponse illisible : la fusion a pu avoir lieu, le statut dira où en est le dépôt.
+        if (r.type === "invalide") {
+          showToast("Merge non confirmé : vérifiez le statut du dépôt.", "error");
+          await gitRefresh();
+        } else montrerErreur(r, "Merge impossible.");
         return;
       }
-      const d = await lireJson(r, schemaGitFusion);
-      if (!d) throw new Error("réponse illisible");
+      const d = r.valeur;
       if (d.conflicts) {
         // Marqueurs de conflit écrits sur le disque : onglets propres rechargés pour les montrer.
         loadSandboxFiles();
@@ -669,11 +673,11 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
         await gitRefresh();
         apresModificationDisque();
       }
-    }, "Erreur");
+    });
   }
 
   async function gitMergeAbort(): Promise<void> {
-    await operation("/api/sandbox/git/merge-abort", gb({}), "Erreur annulation merge", async () => {
+    await operation("/api/sandbox/git/merge-abort", gb({}), "Annulation du merge impossible.", async () => {
       showToast("Merge annulé");
       if (gitMergePreview.value) gitMergePreview.value.conflicts = null;
       await gitRefresh();
@@ -685,13 +689,18 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     const corps: Record<string, unknown> = { strategy };
     if (Array.isArray(files) && files.length) corps["files"] = files;
     await occuper(async () => {
-      const r = await poster("/api/sandbox/git/merge-resolve", gb(corps));
-      if (!r || !r.ok) {
-        await montrerErreur(r, "Erreur");
+      const r = await http.requete("/api/sandbox/git/merge-resolve", POST, {
+        json: gb(corps),
+        schema: schemaGitResolution,
+      });
+      if (r.type !== "ok") {
+        if (r.type === "invalide") {
+          showToast("Résolution non confirmée : vérifiez le statut du dépôt.", "error");
+          await gitRefresh();
+        } else montrerErreur(r, "Résolution impossible.");
         return;
       }
-      const d = await lireJson(r, schemaGitResolution);
-      if (!d) throw new Error("réponse illisible");
+      const d = r.valeur;
       if (d.all_resolved) {
         showToast("Conflits résolus -- merge commité");
         showGitMergeModal.value = false;
@@ -708,7 +717,7 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
         loadSandboxFiles();
         _gitReloadOpenTabs();
       }
-    }, "Erreur");
+    });
   }
 
   async function gitLoadTree(): Promise<void> {
@@ -717,34 +726,26 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       gitTree.value = [];
       return;
     }
-    const gen = ctx.session?.generation();
-    try {
-      const r = await fetchAuth("/api/sandbox/git/tree" + gq(), {}, true);
-      if (repo !== gitCurrentRepo.value) return;
-      const d = r && r.ok ? await lireJson(r, schemaGitArbre) : null;
-      if (!d) {
-        signalerEchec("tree", "Arborescence Git non actualisée.", statutHttp(r), r, gen);
-        return;
-      }
-      const items = d.items ?? [];
-      const pre = repo && repo !== "." ? repo + "/" : "";
-      if (pre) {
-        const prefixer = (noeuds: NoeudArbre[]): void => {
-          for (const n of noeuds) {
-            n.path = pre + n.path;
-            if (n.children) prefixer(n.children);
-          }
-        };
-        prefixer(items);
-      }
-      if (repo !== gitCurrentRepo.value) return;
-      echecsEnCours.delete("tree");
-      gitTree.value = partagerArbre(gitTree.value, items);
-    } catch (err) {
-      if (repo !== gitCurrentRepo.value) return;
-      gitTree.value = [];
-      signalerEchec("tree", "Arborescence Git non actualisée.", err, null, gen);
+    const vivante = capturerSession(ctx.session);
+    const r = await http.requete("/api/sandbox/git/tree" + gq(), {}, { schema: schemaGitArbre });
+    if (repo !== gitCurrentRepo.value) return;
+    if (r.type !== "ok") {
+      signalerEchec("tree", "Arborescence Git non actualisée.", r, vivante);
+      return;
     }
+    const items = r.valeur.items ?? [];
+    const pre = repo && repo !== "." ? repo + "/" : "";
+    if (pre) {
+      const prefixer = (noeuds: NoeudArbre[]): void => {
+        for (const n of noeuds) {
+          n.path = pre + n.path;
+          if (n.children) prefixer(n.children);
+        }
+      };
+      prefixer(items);
+    }
+    echecsEnCours.delete("tree");
+    gitTree.value = partagerArbre(gitTree.value, items);
   }
 
   async function gitLoadLog(): Promise<void> {
@@ -753,23 +754,15 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       gitLog.value = [];
       return;
     }
-    const gen = ctx.session?.generation();
-    try {
-      const r = await fetchAuth("/api/sandbox/git/log" + gqEt("n=40"), {}, true);
-      if (repo !== gitCurrentRepo.value) return;
-      const d = r && r.ok ? await lireJson(r, schemaGitJournal) : null;
-      if (repo !== gitCurrentRepo.value) return;
-      if (!d) {
-        signalerEchec("log", "Historique Git non actualisé.", statutHttp(r), r, gen);
-        return;
-      }
-      echecsEnCours.delete("log");
-      gitLog.value = d.commits ?? [];
-    } catch (err) {
-      if (repo !== gitCurrentRepo.value) return;
-      gitLog.value = [];
-      signalerEchec("log", "Historique Git non actualisé.", err, null, gen);
+    const vivante = capturerSession(ctx.session);
+    const r = await http.requete("/api/sandbox/git/log" + gqEt("n=40"), {}, { schema: schemaGitJournal });
+    if (repo !== gitCurrentRepo.value) return;
+    if (r.type !== "ok") {
+      signalerEchec("log", "Historique Git non actualisé.", r, vivante);
+      return;
     }
+    echecsEnCours.delete("log");
+    gitLog.value = r.valeur.commits ?? [];
   }
 
   function gitOpenRepoFile(relPath: string): void {
@@ -780,15 +773,14 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
 
   async function gitViewCommitDiff(hash: string): Promise<void> {
     gitLoading.value = true;
-    const gen = ctx.session?.generation();
     try {
-      const r = await fetchAuth(
+      const r = await http.requete(
         "/api/sandbox/git/commit-diff" + gqEt("hash=" + encodeURIComponent(hash)),
         {},
-        true,
+        { schema: schemaGitDiffCommit },
       );
-      const d = r && r.ok ? await lireJson(r, schemaGitDiffCommit) : null;
-      if (d)
+      if (r.type === "ok") {
+        const d = r.valeur;
         gitDiffData.value = {
           hash,
           files: d.files ?? [],
@@ -797,28 +789,23 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
           author: d.author,
           timestamp: d.timestamp,
         };
-      else {
-        journal.avertir("[editor] commit diff unavailable:", r ? `HTTP ${r.status}` : "no response");
-        if (r && sessionVivante(ctx.session, gen))
-          showToast("Diff du commit indisponible. " + SUITE_ECHEC, "error");
+      } else {
+        journal.avertir("[editor] commit diff unavailable:", r.type);
+        signaler(showToast, r, "Diff du commit indisponible. " + SUITE_ECHEC);
       }
-    } catch (err) {
-      journal.avertir("[editor] commit diff failed:", err instanceof Error ? err.name : "error");
-      if (sessionVivante(ctx.session, gen)) showToast("Diff du commit indisponible. " + SUITE_ECHEC, "error");
     } finally {
       gitLoading.value = false;
     }
   }
 
   async function lireVersion(hash: string, filePath: string): Promise<string> {
-    const r = await fetchAuth(
+    const r = await http.requete(
       "/api/sandbox/git/show-file" +
         gqEt("hash=" + encodeURIComponent(hash) + "&path=" + encodeURIComponent(filePath)),
       {},
-      true,
+      { schema: schemaGitFichier },
     );
-    if (!r || !r.ok) return "";
-    return (await lireJson(r, schemaGitFichier))?.content || "";
+    return r.type === "ok" ? r.valeur.content || "" : "";
   }
 
   /** Diff côte à côte d'un fichier entre `hash~1` et `hash` ; l'onglet passe en lecture seule (consultation). */
@@ -870,18 +857,12 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       "Restaurer",
     );
     if (!ok) return;
-    await operation(
-      "/api/sandbox/git/restore-commit",
-      gb({ hash }),
-      "Erreur",
-      async () => {
-        showToast("Restauré");
-        await gitRefresh();
-        await gitLoadLog();
-        apresModificationDisque();
-      },
-      "Erreur",
-    );
+    await operation("/api/sandbox/git/restore-commit", gb({ hash }), "Restauration impossible.", async () => {
+      showToast("Restauré");
+      await gitRefresh();
+      await gitLoadLog();
+      apresModificationDisque();
+    });
   }
 
   async function gitRevertLast(): Promise<void> {
@@ -892,18 +873,12 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       "Annuler le commit",
     );
     if (!ok) return;
-    await operation(
-      "/api/sandbox/git/revert-last",
-      gb({}),
-      "Erreur",
-      async () => {
-        showToast("Commit annulé");
-        await gitRefresh();
-        await gitLoadLog();
-        apresModificationDisque();
-      },
-      "Erreur",
-    );
+    await operation("/api/sandbox/git/revert-last", gb({}), "Annulation du commit impossible.", async () => {
+      showToast("Commit annulé");
+      await gitRefresh();
+      await gitLoadLog();
+      apresModificationDisque();
+    });
   }
 
   function gitResolveFile(strategy: string, file: string): Promise<void> | undefined {
@@ -928,12 +903,16 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     }
     gitCommitSuggesting.value = true;
     try {
-      const rd = await fetchAuth("/api/sandbox/git/diff" + gqEt("staged=1"), {}, true);
-      if (!rd || !rd.ok) {
-        await montrerErreur(rd, "Diff indisponible");
+      const rd = await http.requete(
+        "/api/sandbox/git/diff" + gqEt("staged=1"),
+        {},
+        { schema: schemaGitDiff },
+      );
+      if (rd.type !== "ok") {
+        montrerErreur(rd, "Diff indisponible.");
         return;
       }
-      const diff = ((await lireJson(rd, schemaGitDiff))?.diff || "").slice(0, 8000);
+      const diff = (rd.valeur.diff || "").slice(0, 8000);
       if (!diff.trim()) {
         showToast("Rien d'indexé", "info");
         return;
@@ -943,13 +922,15 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
         diff +
         "\n\nMessage de commit Git correspondant, une seule ligne, à l'impératif, " +
         "72 caractères maximum, sans guillemets :\n";
-      const r = await poster("/api/llm/infill", { input_prefix: prefix, input_suffix: "\n", model: modelId });
-      if (!r || !r.ok) {
-        await montrerErreur(r, "Suggestion impossible");
+      const r = await http.requete("/api/llm/infill", POST, {
+        json: { input_prefix: prefix, input_suffix: "\n", model: modelId },
+        schema: schemaCompletion,
+      });
+      if (r.type !== "ok") {
+        montrerErreur(r, "Suggestion impossible.");
         return;
       }
-      const d = await lireJson(r, schemaCompletion);
-      const contenu = d?.content;
+      const contenu = r.valeur.content;
       let ligne =
         String(contenu ?? "")
           .split("\n")
@@ -961,8 +942,6 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
         return;
       }
       gitCommitMsg.value = ligne;
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       gitCommitSuggesting.value = false;
     }

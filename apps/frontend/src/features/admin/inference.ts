@@ -14,12 +14,10 @@ import {
 import type { ConnecteurLlm, RapportMoteur, ReponseConnecteursPartages } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { corpsJson, detailErreur, lireSchema, lireSchemaOuSignaler } from "../../utils/lecture-json";
+import type { ApiResult } from "../../platform/http/resultat";
+import { signalerEchec, signalerLecture, texteEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
-import { journal } from "../../platform/journal";
 import { gardeFocus as creerGardeFocus, piegerTab } from "../../utils/focus";
-
-const ENTETES_JSON = { "Content-Type": "application/json" };
 
 /** Pourquoi la clé d'un connecteur partagé est inutilisable (`key_error`), dit à l'administrateur. */
 const MOTIFS_CLE: Readonly<Record<string, string>> = {
@@ -52,9 +50,9 @@ type ResultatTest = {
 };
 
 export function creerInference(b: BaseAdmin) {
-  const { vue, ctx, e, lien } = b;
+  const { vue, ctx, e, lien, http } = b;
   const { computed, ref } = vue;
-  const { showToast, openConfirm, fetchAuth } = ctx;
+  const { showToast, openConfirm } = ctx;
   const { llmScheduling, compressionCfg, admLlmAllowed } = e;
 
   // ── Mode d'ordonnancement ────────────────────────────────────────────────
@@ -62,32 +60,26 @@ export function creerInference(b: BaseAdmin) {
   const llmSchedulingSaving = ref(false);
 
   async function loadLlmScheduling(): Promise<void> {
-    try {
-      const d = await lireSchema(await fetchAuth("/api/admin/llm-capabilities"), schemaReponseCapacitesLlm);
-      if (d) {
-        llmScheduling.value = d;
-        lien.markAdminStoreClean("scheduling");
-      }
-    } catch (err) {
-      journal.avertir("[admin] loadLlmScheduling failed", err);
-    }
+    const r = await http.requete("/api/admin/llm-capabilities", {}, { schema: schemaReponseCapacitesLlm });
+    if (r.type !== "ok") return;
+    llmScheduling.value = r.valeur;
+    lien.markAdminStoreClean("scheduling");
   }
   /** Re-déclenche le probe côté serveur (llama-server redémarré, `--slots` ajouté). */
   async function probeLlmCapabilities(): Promise<void> {
     if (llmSchedulingProbing.value) return;
     llmSchedulingProbing.value = true;
     try {
-      const res = await fetchAuth("/api/admin/llm-capabilities/probe", { method: "POST" });
-      const d = await lireSchema(res, schemaReponseSondeCapacites);
-      if (d) {
-        if (llmScheduling.value) llmScheduling.value.capabilities = d.capabilities || {};
+      const r = await http.requete(
+        "/api/admin/llm-capabilities/probe",
+        { method: "POST" },
+        { schema: schemaReponseSondeCapacites },
+      );
+      if (r.type === "ok") {
+        if (llmScheduling.value) llmScheduling.value.capabilities = r.valeur.capabilities || {};
         showToast("Capacités llama re-détectées", "success");
-      } else {
-        showToast("Erreur lors du probe", "error");
-      }
+      } else signalerEchec(ctx, r, "La détection des capacités a échoué : demandez à votre administrateur.");
       await loadLlmScheduling();
-    } catch (err) {
-      showToast("Erreur: " + (err instanceof Error ? err.message : String(err)), "error");
     } finally {
       llmSchedulingProbing.value = false;
     }
@@ -97,20 +89,16 @@ export function creerInference(b: BaseAdmin) {
     if (!llmScheduling.value || llmSchedulingSaving.value) return false;
     llmSchedulingSaving.value = true;
     try {
-      const res = await fetchAuth("/api/admin/llm-scheduling-mode", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ mode: llmScheduling.value.configured_mode }),
-      });
-      const d = await lireSchema(res, schemaReponseModeOrdonnancement);
-      if (d && llmScheduling.value) {
-        llmScheduling.value.configured_mode = d.configured_mode;
-        llmScheduling.value.effective_mode = d.effective_mode;
+      const r = await http.requete(
+        "/api/admin/llm-scheduling-mode",
+        { method: "POST" },
+        { json: { mode: llmScheduling.value.configured_mode }, schema: schemaReponseModeOrdonnancement },
+      );
+      if (r.type === "ok" && llmScheduling.value) {
+        llmScheduling.value.configured_mode = r.valeur.configured_mode;
+        llmScheduling.value.effective_mode = r.valeur.effective_mode;
         return true;
       }
-      return false;
-    } catch (err) {
-      journal.avertir("[admin-inference] scheduling save failed", err);
       return false;
     } finally {
       llmSchedulingSaving.value = false;
@@ -121,29 +109,21 @@ export function creerInference(b: BaseAdmin) {
   const rapportMoteur: Ref<RapportMoteur | null> = ref(null);
   const rapportMoteurTest = ref(false);
   async function loadRapportMoteur(): Promise<void> {
-    try {
-      const d = await lireSchema(
-        await fetchAuth("/api/admin/llm/engine", {}, true),
-        schemaReponseRapportMoteur,
-      );
-      if (d) rapportMoteur.value = d.rapport;
-    } catch (err) {
-      journal.avertir("[admin] loadRapportMoteur failed", err);
-    }
+    const r = await http.requete("/api/admin/llm/engine", {}, { schema: schemaReponseRapportMoteur });
+    if (r.type === "ok") rapportMoteur.value = r.valeur.rapport;
   }
   /** « Tester » : sonde complète (adresses, version, modèle, contexte, métriques, options manquantes). */
   async function testerMoteurIntegre(): Promise<void> {
     if (rapportMoteurTest.value) return;
     rapportMoteurTest.value = true;
     try {
-      const d = await lireSchema(
-        await fetchAuth("/api/admin/llm/engine/test", { method: "POST" }),
-        schemaReponseRapportMoteur,
+      const r = await http.requete(
+        "/api/admin/llm/engine/test",
+        { method: "POST" },
+        { schema: schemaReponseRapportMoteur },
       );
-      if (d) rapportMoteur.value = d.rapport;
-      else showToast("Sonde du moteur impossible", "error");
-    } catch (err) {
-      showToast("Erreur: " + (err instanceof Error ? err.message : String(err)), "error");
+      if (r.type === "ok") rapportMoteur.value = r.valeur.rapport;
+      else signalerEchec(ctx, r, "Sonde du moteur impossible : demandez à votre administrateur.");
     } finally {
       rapportMoteurTest.value = false;
     }
@@ -152,34 +132,23 @@ export function creerInference(b: BaseAdmin) {
   // ── Compression conversationnelle ────────────────────────────────────────
   const compressionSaving = ref(false);
   async function loadCompressionCfg(): Promise<void> {
-    try {
-      const d = await lireSchema(await fetchAuth("/api/admin/compression-config"), schemaCompressionConfig);
-      if (d) {
-        compressionCfg.value = d;
-        lien.markAdminStoreClean("compression");
-      }
-    } catch (err) {
-      journal.avertir("[admin] loadCompressionCfg failed", err);
-    }
+    const r = await http.requete("/api/admin/compression-config", {}, { schema: schemaCompressionConfig });
+    if (r.type !== "ok") return;
+    compressionCfg.value = r.valeur;
+    lien.markAdminStoreClean("compression");
   }
   async function saveCompressionCfg(): Promise<boolean> {
     if (!compressionCfg.value || compressionSaving.value) return false;
     compressionSaving.value = true;
     try {
-      const res = await fetchAuth("/api/admin/compression-config", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(compressionCfg.value),
-      });
-      const d = await lireSchema(res, schemaCompressionConfig);
-      if (d) {
-        compressionCfg.value = d;
-        return true;
-      }
-      return false;
-    } catch (err) {
-      journal.avertir("[admin-inference] compression save failed", err);
-      return false;
+      const r = await http.requete(
+        "/api/admin/compression-config",
+        { method: "POST" },
+        { json: compressionCfg.value, schema: schemaCompressionConfig },
+      );
+      if (r.type !== "ok") return false;
+      compressionCfg.value = r.valeur;
+      return true;
     } finally {
       compressionSaving.value = false;
     }
@@ -196,36 +165,24 @@ export function creerInference(b: BaseAdmin) {
 
   async function loadAdminLlmConnectors(): Promise<void> {
     let signale = false;
-    const signaler = (): void => {
+    const signaler = (r: ApiResult<unknown>): void => {
       if (signale) return;
-      signale = true;
-      showToast("Connecteurs indisponibles : demandez à votre administrateur.", "error");
+      signale = signalerLecture(ctx, r, "Connecteurs indisponibles : demandez à votre administrateur.");
     };
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/llm/connectors", {}, true),
-        schemaReponseConnecteursPartages,
-        signaler,
-      );
-      if (d) {
-        admLlmConnectors.value = d.connectors;
-        admLlmPresets.value = d.presets;
-        admLlmAllProviders.value = d.all_provider_types;
-      }
-      const a = await lireSchemaOuSignaler(
-        await fetchAuth("/api/admin/llm/allowed-providers", {}, true),
-        schemaReponseFournisseursAutorises,
-        signaler,
-      );
-      if (a) {
-        admLlmAllowed.value = a.allowed;
-        admLlmCloudTypes.value = a.cloud_provider_types;
-        lien.markAdminStoreClean("allowed");
-      }
-    } catch (err) {
-      journal.avertir("[admin-inference] connectors load failed", err);
-      signaler();
-    }
+    const [c, a] = await Promise.all([
+      http.requete("/api/admin/llm/connectors", {}, { schema: schemaReponseConnecteursPartages }),
+      http.requete("/api/admin/llm/allowed-providers", {}, { schema: schemaReponseFournisseursAutorises }),
+    ]);
+    if (c.type === "ok") {
+      admLlmConnectors.value = c.valeur.connectors;
+      admLlmPresets.value = c.valeur.presets;
+      admLlmAllProviders.value = c.valeur.all_provider_types;
+    } else signaler(c);
+    if (a.type === "ok") {
+      admLlmAllowed.value = a.valeur.allowed;
+      admLlmCloudTypes.value = a.valeur.cloud_provider_types;
+      lien.markAdminStoreClean("allowed");
+    } else signaler(a);
   }
   const admLlmLabel = (pt: string): string => admLlmPresets.value[pt]?.label || pt;
   const admLlmMotifCle = (code: string | null | undefined): string =>
@@ -320,18 +277,16 @@ export function creerInference(b: BaseAdmin) {
           corps[k] = typeof v === "number" && v > 0 ? Math.round(v) : null;
         }
       }
-      const r = await fetchAuth(url, {
-        method: edition ? "PUT" : "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify(corps),
-      });
-      if (r?.ok) {
+      const r = await http.requete(url, { method: edition ? "PUT" : "POST" }, { json: corps });
+      if (r.type === "ok") {
         await loadAdminLlmConnectors();
         closeEngineDrawer();
         showToast(edition ? "Connecteur mis à jour" : "Connecteur ajouté", "success");
-      } else {
-        showToast(detailErreur(await corpsJson(r)) || "Échec", "error");
-      }
+      } else
+        signalerEchec(ctx, r, "Échec : demandez à votre administrateur.", {
+          detail: true,
+          ambigu: "Connecteur non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+        });
     } finally {
       admLlmBusy.value = false;
     }
@@ -343,26 +298,31 @@ export function creerInference(b: BaseAdmin) {
       true,
     );
     if (!ok) return;
-    const r = await fetchAuth("/api/admin/llm/connectors/" + c.id, { method: "DELETE" });
-    if (r?.ok) {
+    const r = await http.requete("/api/admin/llm/connectors/" + c.id, { method: "DELETE" });
+    if (r.type === "ok") {
       closeEngineDrawer();
       await loadAdminLlmConnectors();
       showToast("Supprimé", "success");
-    }
+    } else
+      signalerEchec(ctx, r, "Suppression impossible : demandez à votre administrateur.", {
+        detail: true,
+        ambigu: "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+      });
   }
   async function testAdmLlmConnector(c: ConnecteurLlm): Promise<void> {
     admLlmTest.value = { ...admLlmTest.value, [c.id]: { testing: true } };
-    try {
-      const r = await fetchAuth("/api/admin/llm/connectors/" + c.id + "/test?sonde=1", { method: "POST" });
-      const brut: unknown = r ? await r.json().catch(() => ({ ok: false })) : { ok: false };
-      const lu = schemaReponseTestConnecteurLlm.safeParse(brut);
-      const d: ResultatTest = lu.success
-        ? { ...lu.data }
-        : { ok: false, error: detailErreur(brut) || "Réponse illisible" };
-      admLlmTest.value = { ...admLlmTest.value, [c.id]: d };
-    } catch (err) {
-      admLlmTest.value = { ...admLlmTest.value, [c.id]: { ok: false, error: String(err) } };
+    const r = await http.requete(
+      "/api/admin/llm/connectors/" + c.id + "/test?sonde=1",
+      { method: "POST" },
+      { schema: schemaReponseTestConnecteurLlm },
+    );
+    if (r.type === "ok") {
+      admLlmTest.value = { ...admLlmTest.value, [c.id]: { ...r.valeur } };
+      return;
     }
+    const error = texteEchec(r);
+    const { [c.id]: _abandoned, ...others } = admLlmTest.value;
+    admLlmTest.value = error === null ? others : { ...others, [c.id]: { ok: false, error } };
   }
   function toggleAdmAllowed(pt: string): void {
     const cur = admLlmAllowed.value.slice();
@@ -372,22 +332,14 @@ export function creerInference(b: BaseAdmin) {
     admLlmAllowed.value = cur;
   }
   async function saveAdmAllowed(): Promise<boolean> {
-    try {
-      const r = await fetchAuth("/api/admin/llm/allowed-providers", {
-        method: "PUT",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ allowed: admLlmAllowed.value }),
-      });
-      const d = await lireSchema(r, schemaReponseFournisseursEcrits);
-      if (d) {
-        admLlmAllowed.value = d.allowed;
-        return true;
-      }
-      return false;
-    } catch (err) {
-      journal.avertir("[admin-inference] allowed providers save failed", err);
-      return false;
-    }
+    const r = await http.requete(
+      "/api/admin/llm/allowed-providers",
+      { method: "PUT" },
+      { json: { allowed: admLlmAllowed.value }, schema: schemaReponseFournisseursEcrits },
+    );
+    if (r.type !== "ok") return false;
+    admLlmAllowed.value = r.valeur.allowed;
+    return true;
   }
 
   return {

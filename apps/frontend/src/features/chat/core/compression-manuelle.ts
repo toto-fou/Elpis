@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/compression-manuelle.ts — compression manuelle (commande /compact, bouton près de la jauge) et état de compression du chat affiché (portés d'`app-chat.js`). */
 import { nextTick, watch } from "vue";
+import { z } from "zod";
 
 import { comprSkipLabel } from "./formats.ts";
 import type { CoeurChat } from "./liens.ts";
 import type { Objet } from "./types.ts";
+import { messageEchec } from "../../../platform/http/resultat";
 import { journal } from "../../../platform/journal";
+
+const schemaCorps = z.unknown();
+const ECHEC_COMPRESSION =
+  "Échec de la compression. Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
 interface IssueCompactage {
   ok?: boolean;
@@ -27,22 +33,22 @@ export function creerCompressionManuelle(c: CoeurChat) {
       e.compressionCapped.value = null;
       return;
     }
-    try {
-      const res = await ctx.fetchAuth("/api/chat/" + encodeURIComponent(id) + "/compression-state", {}, true);
-      if (String(r.currentChatId.value) !== String(id)) return;
-      if (res && res.ok) {
-        const d: unknown = await res.json();
-        e.compressionState.value = estObjet(d) ? d : null;
-        e.compressionCapped.value =
-          estObjet(d) && d["reason"] === "max_reached"
-            ? { round: Number(d["round"]) || 0, max: Number(d["max"]) || 0 }
-            : null;
-      } else {
-        e.compressionState.value = null;
-        e.compressionCapped.value = null;
-      }
-    } catch (err) {
-      journal.avertir("[chat] compression state refresh failed", err);
+    const res = await ctx.http.requete(
+      "/api/chat/" + encodeURIComponent(id) + "/compression-state",
+      {},
+      { schema: schemaCorps },
+    );
+    if (String(r.currentChatId.value) !== String(id)) return;
+    if (res.type === "ok") {
+      const d = res.valeur;
+      e.compressionState.value = estObjet(d) ? d : null;
+      e.compressionCapped.value =
+        estObjet(d) && d["reason"] === "max_reached"
+          ? { round: Number(d["round"]) || 0, max: Number(d["max"]) || 0 }
+          : null;
+    } else {
+      e.compressionState.value = null;
+      e.compressionCapped.value = null;
     }
   }
 
@@ -109,26 +115,17 @@ export function creerCompressionManuelle(c: CoeurChat) {
         };
     };
     try {
-      const res = await ctx.fetchAuth(
+      const res = await ctx.http.requete(
         "/api/chat/" + encodeURIComponent(id) + "/compress",
+        { method: "POST" },
         {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: e.selectedModel.value || null,
-            connector_id: e.selectedConnector.value || null,
-          }),
+          json: { model: e.selectedModel.value || null, connector_id: e.selectedConnector.value || null },
+          schema: schemaCorps,
         },
-        true,
       );
-      const brut: unknown = res
-        ? await res.json().catch((err: unknown) => {
-            journal.debug("[chat] compression response body unreadable", err);
-            return null;
-          })
-        : null;
+      const brut: unknown = res.type === "ok" ? res.valeur : "erreur" in res ? res.erreur.brut : null;
       const d = estObjet(brut) ? brut : null;
-      if (res && res.ok && d && d["compressed"]) {
+      if (res.type === "ok" && d && d["compressed"]) {
         const st = estObjet(d["stats"]) ? d["stats"] : {};
         try {
           l.recordCompressionDuration(String(st["path"] || "self"), Date.now() - t0);
@@ -146,7 +143,7 @@ export function creerCompressionManuelle(c: CoeurChat) {
           after: Number(st["tokens_after"]) || 0,
           summary: String(st["summary_xml"] || ""),
         });
-      } else if (res && res.status === 409) {
+      } else if (res.type === "conflit") {
         const raison = String((d && (d["detail"] || d["reason"] || d["error"])) || "");
         conclure({
           reason: raison.includes("generation")
@@ -156,8 +153,11 @@ export function creerCompressionManuelle(c: CoeurChat) {
               : "Compression déjà en cours",
         });
       } else if (d && d["reason"]) conclure({ reason: comprSkipLabel(d["reason"]) });
-      else conclure({ reason: "Échec de la compression" });
-    } catch {
+      else if (res.type === "perime" || res.type === "expiration")
+        conclure({ reason: "Échec de la compression" });
+      else conclure({ reason: messageEchec(res, ECHEC_COMPRESSION) ?? "Échec de la compression" });
+    } catch (err) {
+      journal.avertir("[chat] compression result not shown", err);
       conclure({ reason: "Échec de la compression" });
     } finally {
       e.manualCompressBusy.value = false;

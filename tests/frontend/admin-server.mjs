@@ -577,11 +577,11 @@ http.createServer((req, res) => {
         if (url.startsWith('/api/admin/runs/accounts')) return json(res, { hours: 24, items: [
             { user_id: 3, username: 'alice', runs: 2, failed: 1, subagents: 1, input_tokens: 14000, output_tokens: 1400,
               cache_read_tokens: 12600, cache_creation_tokens: 0, thinking_tokens: 900,
-              llm_ms: 6000, prefill_ms: 1500, decode_ms: 4500, wait_ms: 500, tool_calls: 2, tool_errors: 1, files_changed: 1,
+              llm_ms: 6000, prefill_ms: 1500, decode_ms: 4500, tool_calls: 2, tool_errors: 1, files_changed: 1,
               sandbox_cpu_peak: 80, sandbox_mem_peak_mb: 512, tool_tokens: 0, last_at: 1781000100 },
             { user_id: 9, username: 'carol', runs: 118, failed: 7, subagents: 0, input_tokens: 90000, output_tokens: 9000,
               cache_read_tokens: 0, cache_creation_tokens: 0, thinking_tokens: 0,
-              llm_ms: 60000, prefill_ms: 15000, decode_ms: 45000, wait_ms: 0, tool_calls: 100, tool_errors: 0, files_changed: 0,
+              llm_ms: 60000, prefill_ms: 15000, decode_ms: 45000, tool_calls: 100, tool_errors: 0, files_changed: 0,
               sandbox_cpu_peak: null, sandbox_mem_peak_mb: null, tool_tokens: 0, last_at: 1780990000 }] });
         if (url.startsWith('/api/admin/runs/chat-a1/timeline')) return json(res, {
             run: { id: 'chat-a1', status: 'ok', started_at: 1781000000, ended_at: 1781000060, input_tokens: 12345,
@@ -596,7 +596,7 @@ http.createServer((req, res) => {
             RUNS_URLS.push(req.url);
             const q = new URL(req.url, 'http://x').searchParams;
             const ligne = (l) => ({ chat_id: '', routine_id: null, model: '', error_kind: '', cache_read_tokens: 0,
-                thinking_tokens: 0, tool_tokens: 0, llm_calls: 0, wait_ms: 0, files_changed: 0, sandbox_cpu_peak: null,
+                thinking_tokens: 0, tool_tokens: 0, llm_calls: 0, files_changed: 0, sandbox_cpu_peak: null,
                 sandbox_mem_peak_mb: null, prefill_ms: 0, decode_ms: 0, tool_errors: 0, engine: '', ...l });
             const tous = [
                 ligne({ id: 'chat-a1', kind: 'chat', user_id: 3, username: 'alice', status: 'ok', started_at: 1781000000,

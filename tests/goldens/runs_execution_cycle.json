@@ -14,13 +14,6 @@
         }
       },
       {
-        "a": 1,
-        "attente": {
-          "cle": "chat-1",
-          "ms": 250
-        }
-      },
-      {
         "a": 2,
         "appel_llm": {
           "cle": "chat-1",
@@ -134,44 +127,6 @@
     {
       "a": 0,
       "op": "ouvrir",
-      "rendu": null,
-      "table": [
-        {
-          "cache_creation_tokens": 0,
-          "cache_read_tokens": 0,
-          "chat_id": "c1",
-          "decode_ms": 0,
-          "ended_at": null,
-          "engine": "builtin",
-          "error_kind": "",
-          "files_changed": 0,
-          "id": "chat-1",
-          "input_tokens": 0,
-          "kind": "chat",
-          "llm_calls": 0,
-          "model": "m",
-          "output_tokens": 0,
-          "parent_id": "",
-          "prefill_ms": 0,
-          "project_id": null,
-          "routine_id": null,
-          "sandbox_cpu_peak": null,
-          "sandbox_mem_peak_mb": null,
-          "started_at": 0,
-          "status": "running",
-          "thinking_tokens": 0,
-          "tool_calls": 0,
-          "tool_errors": 0,
-          "tool_families": {},
-          "tool_tokens": 0,
-          "user_id": 1,
-          "wait_ms": 0
-        }
-      ]
-    },
-    {
-      "a": 1,
-      "op": "attente",
       "rendu": null,
       "table": [
         {
@@ -941,7 +896,7 @@
           },
           "tool_tokens": 300,
           "user_id": 1,
-          "wait_ms": 250
+          "wait_ms": 0
         },
         {
           "cache_creation_tokens": 0,

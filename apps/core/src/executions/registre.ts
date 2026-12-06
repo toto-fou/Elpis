@@ -12,6 +12,7 @@ import {
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { schemaLigneExecution } from "@elpis/contracts";
 import type { Executeur, Valeur } from "@elpis/db";
 
 import { journal } from "../journal";
@@ -32,6 +33,8 @@ const FICHIERS_MAX = 10000;
 const TEXTE_MAX = 191;
 /** Une exécution « running » plus vieille que ceci est tenue pour perdue par l'entretien. */
 const RUNNING_STALE_S = 24 * 3600;
+/** The columns a run is read with: those of its REST row. */
+const RUN_COLUMNS = Object.keys(schemaLigneExecution.shape).join(", ");
 
 let horloge: () => number = () => Date.now() / 1000;
 let base: Executeur | null = null;
@@ -86,7 +89,6 @@ export class Execution {
   llm_calls = 0;
   prefill_ms = 0;
   decode_ms = 0;
-  wait_ms = 0;
   tool_calls = 0;
   tool_errors = 0;
   readonly tool_families = new Map<string, number>();
@@ -147,10 +149,6 @@ export class Execution {
     this.decode_ms += counter(t.predicted_ms ?? 0);
   }
 
-  addWait(ms: number): void {
-    this.wait_ms += counter(ms);
-  }
-
   addToolCall(category: string, status: string): void {
     this.tool_calls += 1;
     const cat = safeSlice(category || "other", 0, 64);
@@ -206,7 +204,6 @@ export class Execution {
       llm_calls: this.llm_calls,
       prefill_ms: this.prefill_ms,
       decode_ms: this.decode_ms,
-      wait_ms: this.wait_ms,
       tool_calls: this.tool_calls,
       tool_errors: this.tool_errors,
       tool_families: JSON.stringify(familles),
@@ -264,7 +261,7 @@ export function numberColumns(row: Dict): Dict {
 }
 
 export async function getRun(x: Executeur, runId: string): Promise<Dict | null> {
-  const r = await x.get("SELECT * FROM runs WHERE id = ?", [runId]);
+  const r = await x.get(`SELECT ${RUN_COLUMNS} FROM runs WHERE id = ?`, [runId]);
   if (r === undefined) return null;
   const d: Dict = numberColumns(r);
   const brut = d["tool_families"];

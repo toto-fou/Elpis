@@ -9,7 +9,7 @@ import { currentTarget } from "../cible";
 import { modelStatuses } from "../providers/llama-modeles";
 import { currentEngine, useEngine } from "../moteurs";
 import type { EngineRef } from "../moteurs";
-import { construireEtat, DEFAULT_ESTIMATE_MS } from "./etat";
+import { construireEtat } from "./etat";
 
 /** `loading` when the router has not loaded this model (inventory cached 3 s); an engine that does not load models on demand is ready. */
 export async function etatFile(
@@ -24,15 +24,8 @@ export async function etatFile(
   return {
     ...construireEtat({
       model: model || currentTarget().model || config.LLAMA_MODEL || "default",
-      exclModel: null,
-      exclCount: 0,
       statuts: statuts ?? null,
       chargeConnu: typeof charge === "string" && charge !== "" ? charge : null,
-      actifs: 0,
-      enAttente: 0,
-      plein: false,
-      dureeUnitaire: 0,
-      dureeChargement: DEFAULT_ESTIMATE_MS,
     }),
   };
 }

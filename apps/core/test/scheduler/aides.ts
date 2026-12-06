@@ -64,7 +64,7 @@ export function suivre<T>(p: Promise<T>): {
   return suivi;
 }
 
-/** File de test : serveurs en (1 modèle, 1 créneau) sauf mention, horloge logique, disjoncteur 5 échecs / 15 s. */
+/** Test queue: servers of one model and one slot unless given, on a logical clock. */
 export function fileDeTest(
   politiques: Record<string, Politique> = {},
   sources: Partial<SourcesFile> = {},
@@ -74,14 +74,7 @@ export function fileDeTest(
     politique: (s) => politiques[s] ?? { maxModels: 1, maxConcurrency: 1 },
     horloge: h.maintenant,
     planifier: h.planifier,
-    disjoncteur: { enabled: true, failsToOpen: 5, cooldownS: 15 },
-    classerErreur: (e) => (e instanceof EchecTransport ? "unreachable" : "unknown"),
     ...sources,
   });
   return { h, q };
-}
-
-/** Panne de transport simulée (serveur injoignable). */
-export class EchecTransport extends Error {
-  override name = "EchecTransport";
 }

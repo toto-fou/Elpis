@@ -61,7 +61,7 @@ node tests/perf/ab.mjs --a /arbre/A --b /arbre/B --only a_stream_code --n 3 --la
 | a_stream_code | stream ~9 Ko avec bloc python 200 lignes, 30/60/80 tok/s | envoi → fin du stream |
 | b_stream_longchat | même stream dans un chat de 40 messages (virtualisation) | envoi → fin |
 | c_open_longchat | ouverture d'un chat de 100 messages | clic → 1,2 s sans long task |
-| d_ui_anim | sidebar, modale settings, scroll+copy-btn, barre de queue | sous-fenêtre par interaction |
+| d_ui_anim | sidebar, modale settings, scroll+copy-btn | sous-fenêtre par interaction |
 | e_idle | repos 30 s (+ variante admin.html) | objectif 0 long task |
 | i_boot | démarrage à froid : navigation → montage de Vue | FCP, DCL, montage, requêtes, octets, CPU par fichier, arrivée de la police |
 | h_leak_cycles | N cycles d'un geste qui doit revenir au même état | pente par cycle du tas, des nœuds, des écouteurs, des timers |

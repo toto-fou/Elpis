@@ -63,8 +63,6 @@ const ROUTES: readonly [string, string, "admin" | "staff"][] = [
   ["PUT", "/api/admin/llm/allowed-providers", "admin"],
   ["GET", "/api/admin/llm/engine", "admin"],
   ["POST", "/api/admin/llm/engine/test", "admin"],
-  ["GET", "/api/admin/llm-capabilities", "staff"],
-  ["POST", "/api/admin/llm-capabilities/probe", "admin"],
   ["GET", "/api/admin/llm-traffic", "admin"],
   ["GET", "/api/admin/llm-traffic/:call_id([0-9]+)", "admin"],
   ["DELETE", "/api/admin/llm-traffic", "admin"],
@@ -72,6 +70,8 @@ const ROUTES: readonly [string, string, "admin" | "staff"][] = [
 
 /** Route of the scheduling mode, removed with Elpis's LLM queue: its recorded steps are not replayed. */
 const SCHEDULING_MODE = "/api/admin/llm-scheduling-mode";
+/** Routes of the engine capabilities and their probe, removed once nothing read them: their recorded steps are not replayed. */
+const CAPABILITIES = "/api/admin/llm-capabilities";
 
 /** Steps not replayed: they only checked the bounds of `max_concurrency`, a queue limit removed with the queue (the field is ignored). */
 const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
@@ -221,19 +221,16 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
     await t.fermer();
   });
 
-  it("inventory: 12 routes of the admin process (and the engine probe, TS only), guards (admin, staff for the capabilities), nothing in main; anonymous = 401", async () => {
+  it("inventory: 10 routes of the admin process (and the engine probe, TS only), admin guards, nothing in main; anonymous = 401", async () => {
     const inventaire = JSON.parse(
       readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; module: string }[] };
     const modules = [
       "shared_infra/routes/admin/llm_connectors.py",
-      "shared_infra/routes/admin/llm.py",
       "shared_infra/routes/admin/llm_traffic.py",
     ];
-    const attendues = inventaire.routes.filter(
-      (r) => modules.includes(r.module) && r.chemin !== SCHEDULING_MODE,
-    );
-    expect(attendues).toHaveLength(12);
+    const attendues = inventaire.routes.filter((r) => modules.includes(r.module));
+    expect(attendues).toHaveLength(10);
     const montees = app.elpis.routes.filter((r) => r.famille === "admin-llm");
     expect(montees.map((r) => [r.methodes[0], r.chemin, r.acces])).toEqual(ROUTES);
     for (const r of attendues) {
@@ -261,7 +258,7 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
-      if (RETIRED_STEPS.has(i) || chemin === SCHEDULING_MODE) continue;
+      if (RETIRED_STEPS.has(i) || chemin === SCHEDULING_MODE || chemin.startsWith(CAPABILITIES)) continue;
       vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
       const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
       const entetes: Record<string, string> = {};

@@ -14,7 +14,6 @@ import {
   viderAuChangement,
   viderInscrit,
 } from "../../src/llm/registre-caches";
-import { Disjoncteur } from "../../src/llm/scheduler/disjoncteur";
 
 const warn = vi.fn();
 brancherJournal(() => ({ debug: vi.fn(), info: vi.fn(), warn, error: vi.fn() }));
@@ -65,22 +64,6 @@ describe("errorBodyText", () => {
       },
     };
     expect(() => errorBodyText(e)).toThrow("unexpected");
-  });
-});
-
-describe("circuit breaker", () => {
-  it("traces an error it could not classify instead of dropping it", () => {
-    const d = new Disjoncteur(
-      { enabled: true, failsToOpen: 1, cooldownS: 5 },
-      () => 0,
-      () => {
-        throw new Error("classifier broke");
-      },
-    );
-    expect(() => d.noteTransportFailure("m", new Error("x"))).not.toThrow();
-    expect(messages().some((m) => m.includes("[llm] circuit breaker could not classify an error"))).toBe(
-      true,
-    );
   });
 });
 

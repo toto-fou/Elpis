@@ -204,7 +204,7 @@ export function dropEventAfterCancel(type: unknown, cancelled: boolean, status?:
 
 const suivis = new Map<string, AbortController>();
 
-/** Suit le chargement réel du modèle (`/models/sse`) et republie `queue_status` à chaque pas, puis `queue_cleared` ; un suivi par conversation. */
+/** Follows the model load (`/models/sse`), republishes `queue_status` at each step, then `queue_cleared` once the load is over or cannot be followed; one watch per conversation, none once stopped. */
 export function startLoadWatch(
   model: string,
   onEvent: (ev: Dict) => Promise<void>,
@@ -231,11 +231,8 @@ export function startLoadWatch(
         if (pct !== null) ev["progress_pct"] = Number(fixedText(pct, 1));
         await onEvent({ type: "queue_status", ...ev });
       };
-      if (
-        (await watchLoad(model, "", surPas, { timeoutS: 600.0, signal: arret.signal })) === true &&
-        !arret.signal.aborted
-      )
-        await onEvent({ type: "queue_cleared" });
+      await watchLoad(model, "", surPas, { timeoutS: 600.0, signal: arret.signal });
+      if (!arret.signal.aborted) await onEvent({ type: "queue_cleared" });
     } catch (e) {
       log.debug(`[queue_status] suivi de chargement abandonné : ${String(e).slice(0, 150)}`);
     } finally {

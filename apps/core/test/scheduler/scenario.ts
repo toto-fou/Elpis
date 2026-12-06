@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/scheduler/scenario.ts — rejeu d'un scénario au format des goldens `ordonnanceur_*.json`. */
-import { LLMCircuitOpen } from "../../src/llm/scheduler/disjoncteur";
 import { LLMQueueAborted } from "../../src/llm/scheduler/file";
 import type { LLMQueue, Priorite, Slot } from "../../src/llm/scheduler/file";
-import { EchecTransport, fileDeTest } from "./aides";
+import { fileDeTest } from "./aides";
 
-/** `enfants` (extension TS, absente des goldens) : sous-agents parallèles lancés pendant l'étape, chacun par un `withLLM` imbriqué. */
-export type Etape = { generer?: number; outil?: number; echec_transport?: boolean; enfants?: Enfant[] };
-export type Enfant = { modele: string; priorite?: Priorite; etapes: Etape[] };
+/** A step holds the slot for its duration, an engine call (`generer`) as a tool (`outil`). */
+export type Etape = { generer?: number; outil?: number };
 export type Demande = {
   id: string;
   arrivee: number;
@@ -17,10 +15,11 @@ export type Demande = {
   etapes: Etape[];
 };
 export type PolicyLimits = { max_models?: number; max_concurrency?: number };
+/** `mode`: the recorded scenarios name the queue's only mode, `classic`. */
 export type Entrees = {
   harnais: "ordonnanceur";
   serveurs: Record<string, PolicyLimits>;
-  mode?: "classic" | "optimized";
+  mode?: "classic";
   demandes: Demande[];
   actions?: { a: number; annuler?: string; politique?: Record<string, PolicyLimits> }[];
   instantanes?: number[];
@@ -30,12 +29,11 @@ export type Sorties = { ordre: string[]; instantanes: Record<string, Instantane>
 /** Appelé après chaque événement du scénario (vérification d'invariants). */
 export type Observateur = (q: LLMQueue, t: number, politiques: Record<string, PolicyLimits>) => void;
 
-export const FINS = ["fin", "abandon", "refus_disjoncteur", "echec_transport"];
+export const FINS = ["fin", "abandon"];
 const CLES = {
   entrees: ["harnais", "serveurs", "mode", "demandes", "actions", "instantanes"],
   demande: ["id", "arrivee", "serveur", "modele", "priorite", "etapes"],
-  etape: ["generer", "outil", "echec_transport", "enfants"],
-  enfant: ["modele", "priorite", "etapes"],
+  etape: ["generer", "outil"],
   action: ["a", "annuler", "politique"],
 };
 
@@ -48,19 +46,12 @@ export function verifier(entrees: Entrees): void {
     const inconnues = Object.keys(o).filter((k) => !CLES[quoi].includes(k));
     if (inconnues.length > 0) throw new Error(`${quoi} : clés inconnues ${inconnues.join(", ")}`);
   };
-  const etapes = (es: Etape[]): void => {
-    for (const e of es) {
-      cles("etape", e);
-      for (const x of e.enfants ?? []) {
-        cles("enfant", x);
-        etapes(x.etapes);
-      }
-    }
-  };
   cles("entrees", entrees);
+  if (entrees.mode !== undefined && entrees.mode !== "classic")
+    throw new Error(`unknown mode ${entrees.mode}`);
   for (const d of entrees.demandes) {
     cles("demande", d);
-    etapes(d.etapes);
+    for (const e of d.etapes) cles("etape", e);
   }
   for (const a of entrees.actions ?? []) cles("action", a);
 }
@@ -68,23 +59,18 @@ export function verifier(entrees: Entrees): void {
 type Evenement = { t: number; rang: number; k: number; id: string; ev: string };
 
 function photographier(journal: Evenement[], demandes: Demande[], t: number): Instantane {
-  const photo: Record<string, string[]> = { en_attente: [], en_cours: [], en_generation: [], terminees: [] };
+  const photo: Record<string, string[]> = { en_attente: [], en_cours: [], terminees: [] };
   const ranger = (cle: string, id: string): number | undefined => photo[cle]?.push(id);
   for (const d of demandes.filter((x) => x.arrivee <= t)) {
     const ev = journal.filter((e) => e.t <= t && e.id === d.id).map((e) => e.ev);
-    const compte = (x: string): number => ev.filter((e) => e === x).length;
     if (ev.some((e) => FINS.includes(e))) ranger("terminees", d.id);
     else if (!ev.includes("admis")) ranger("en_attente", d.id);
-    else {
-      ranger("en_cours", d.id);
-      if (compte("creneau") > compte("rend")) ranger("en_generation", d.id);
-    }
+    else ranger("en_cours", d.id);
   }
-  if (photo["en_generation"]?.length === 0) delete photo["en_generation"];
   return photo;
 }
 
-/** Rejeu d'un scénario : chaque demande passe par `withLLM` (chemin outils). */
+/** Replay of a scenario: each request takes a slot with `acquire`, runs its steps and gives the slot back. */
 export async function rejouer(
   entrees: Entrees,
   observer?: Observateur,
@@ -95,10 +81,7 @@ export async function rejouer(
     maxModels: p.max_models ?? 1,
     maxConcurrency: p.max_concurrency ?? 1,
   });
-  const { h, q } = fileDeTest(
-    {},
-    { politique: (s) => versPolitique(politiques[s]), modeConfigure: () => entrees.mode },
-  );
+  const { h, q } = fileDeTest({}, { politique: (s) => versPolitique(politiques[s]) });
   const journal: Evenement[] = [];
   const compteurs = new Map<string, number>();
   const finies = new Set<string>();
@@ -111,58 +94,30 @@ export async function rejouer(
   };
   const controleurs = new Map(entrees.demandes.map((d) => [d.id, new AbortController()]));
   const instantanes: Record<string, Instantane> = {};
-  const optimise = entrees.mode === "optimized";
 
-  const enfant = (d: Demande, x: Enfant) =>
-    q.withLLM(
-      x.modele,
-      x.priorite ?? "high",
-      undefined,
-      async (s) => {
-        for (const e of x.etapes)
-          await (e.outil === undefined ? s.appelLLM(() => generer(e)) : h.attendre(e.outil));
-      },
-      { moteur: { id: d.serveur, enFile: true }, outils: true },
-    );
-  const generer = async (e: Etape): Promise<void> => {
-    observer?.(q, h.t, politiques);
-    await h.attendre(e.generer ?? 0);
-  };
-  const etape = async (d: Demande, e: Etape, slot: Slot): Promise<void> => {
-    if (e.enfants) {
-      await Promise.all(e.enfants.map((x) => enfant(d, x)));
+  /** A Stop seen once the slot is granted ends the request too: the slot goes back without a step. */
+  const lancer = async (d: Demande): Promise<void> => {
+    const signal = controleurs.get(d.id)?.signal;
+    let slot: Slot;
+    try {
+      slot = await q.acquire({ server: d.serveur, model: d.modele, priority: d.priorite ?? "high", signal });
+    } catch (e) {
+      if (!(e instanceof LLMQueueAborted)) throw e;
+      noter(d, "abandon");
       return;
     }
-    if (e.outil !== undefined) return h.attendre(e.outil);
-    if (e.echec_transport) throw new EchecTransport("serveur injoignable (scénario)");
-    await slot.appelLLM(async () => {
-      if (optimise) noter(d, "creneau");
-      await h.attendre(e.generer ?? 0);
-    });
-    if (optimise) noter(d, "rend");
-  };
-
-  const lancer = async (d: Demande): Promise<void> => {
-    const options = { moteur: { id: d.serveur, enFile: true }, outils: true };
-    try {
-      const signal = controleurs.get(d.id)?.signal;
-      await q.withLLM(
-        d.modele,
-        d.priorite ?? "high",
-        signal,
-        async (slot) => {
-          noter(d, "admis");
-          for (const e of d.etapes) await etape(d, e, slot);
-        },
-        options,
-      );
-      noter(d, "fin");
-    } catch (e) {
-      if (e instanceof LLMCircuitOpen) noter(d, "refus_disjoncteur");
-      else if (e instanceof LLMQueueAborted) noter(d, "abandon");
-      else if (e instanceof EchecTransport) noter(d, "echec_transport");
-      else throw e;
+    if (signal?.aborted) {
+      slot.release();
+      noter(d, "abandon");
+      return;
     }
+    try {
+      noter(d, "admis");
+      for (const e of d.etapes) await h.attendre(e.outil ?? e.generer ?? 0);
+    } finally {
+      slot.release();
+    }
+    noter(d, "fin");
   };
 
   const lancees: Promise<void>[] = [];

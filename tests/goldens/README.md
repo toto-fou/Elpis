@@ -41,15 +41,14 @@ Tous les goldens de ce dossier ont ce format :
 
 ## Harnais `ordonnanceur`
 
-Neuf fichiers (`ordonnanceur_*.json`, v9 §7 bis) : l'admission des appels au
+Sept fichiers (`ordonnanceur_*.json`, v9 §7 bis) : l'admission des appels au
 moteur par `LLMQueue` (exclusivité de modèle, créneaux, priorités,
-mode optimized, disjoncteur, annulation, politique à chaud). Un fichier peut
+annulation, politique à chaud). Un fichier peut
 porter plusieurs serveurs indépendants, chacun étant un scénario. Rejeu :
 `apps/core/test/scheduler/`.
 
 Variante modélisée : un seul processus, verrou d'exclusivité local (sans
-Redis), chemin outils de la boucle, serveurs llama.cpp dont `/props` ne répond
-pas (la politique fait foi). Les temps sont des secondes logiques à partir de
+Redis), la politique fait foi. Les temps sont des secondes logiques à partir de
 0 ; le rejeu fait tourner l'ordonnanceur réel sous une horloge logique qui
 saute au prochain minuteur, sans sommeil réel.
 
@@ -84,35 +83,22 @@ Tout est propre à chaque serveur : deux serveurs ne se gênent jamais.
 
 **Niveau 2 : créneaux du modèle (`max_concurrency`).**
 
-8. En `classic`, une demande prend un créneau à son admission et le tient
-   jusqu'à sa fin : `admis` = niveau 1 franchi et créneau pris. En
-   `optimized`, `admis` = niveau 1 franchi ; chaque étape `generer` prend un
-   créneau pour sa durée (`creneau`, `rend`) ; le niveau 1 reste tenu pendant
-   les outils.
+8. Une demande prend un créneau à son admission et le tient
+   jusqu'à sa fin : `admis` = niveau 1 franchi et créneau pris.
 9. File des créneaux : `high` avant `low`, ordre d'entrée dans chaque
    priorité, jamais de préemption.
 10. **Plafond des créneaux.** À chaque créneau rendu, une `low` qui attend
     dans cette file depuis plus de 30 s (strictement) passe avant les `high`
     entrées dans la file après elle. Son attente compte depuis son entrée
-    dans la file : son admission au niveau 1 en `classic`, le début de
-    l'étape `generer` en `optimized`.
+    dans la file : son admission au niveau 1.
 11. **Politique à chaud** (`{"a": t, "politique": …}`) : la nouvelle
     `max_concurrency` s'applique à l'instant `t`. Une hausse sert aussitôt les
     demandes en file, dans l'ordre de la règle 9 ; une baisse ne préempte
     rien : les créneaux en trop disparaissent à mesure qu'ils sont rendus.
 
-**Disjoncteur**, propre à chaque couple (serveur, modèle) :
-
-12. Après 5 échecs de transport consécutifs, il s'ouvre pour 15 s : une
-    demande qui *arrive* pendant ce temps est refusée aussitôt
-    (`refus_disjoncteur`) ; une demande déjà en file ne l'est pas.
-13. Ensuite (demi-ouvert), toutes les demandes passent ; un échec le rouvre
-    aussitôt pour 15 s ; un succès le referme et remet le compte à zéro, sauf
-    si un échec a été noté pendant ce tour.
-
 **Annulation** (`{"a": t, "annuler": id}`) :
 
-14. Elle n'agit que pendant l'attente (avant `admis`) ; sinon elle est sans
+12. Elle n'agit que pendant l'attente (avant `admis`) ; sinon elle est sans
     effet. L'abandon est constaté à l'instant `a` même.
 
 ### Règles de construction (vérifiées par le rejeu)
@@ -122,8 +108,7 @@ Tout est propre à chaque serveur : deux serveurs ne se gênent jamais.
   tombe après l'arrivée de la demande visée. Une demande admise entre `a` et
   le multiple suivant serait refusé.
 - Une arrivée ou une politique ne tombe jamais au même instant qu'une
-  libération (`fin`, `rend`, `abandon`, `echec_transport`,
-  `refus_disjoncteur`) sur le même serveur.
+  libération (`fin`, `abandon`) sur le même serveur.
 - Arrivées simultanées : dans l'ordre de la liste `demandes` ; à un même
   instant, les actions (dans leur ordre) passent avant les arrivées.
 - Chaque instantané est à au moins 1 s de toute transition, arrivée ou
@@ -135,9 +120,9 @@ Tout est propre à chaque serveur : deux serveurs ne se gênent jamais.
 | Clé | Contenu |
 |---|---|
 | `serveurs` | `{nom: {"max_models": 1, "max_concurrency": n}}`, les deux clés requises |
-| `mode` | `classic` (défaut) ou `optimized` (règle 8) |
+| `mode` | `classic` (défaut) |
 | `demandes` | liste ordonnée, identifiants uniques (chaînes non vides) |
-| `actions` | `{"a": t, "annuler": id}` (règle 14) ou `{"a": t, "politique": {serveur: {"max_concurrency": n}}}` (règle 11) ; défaut `[]` |
+| `actions` | `{"a": t, "annuler": id}` (règle 12) ou `{"a": t, "politique": {serveur: {"max_concurrency": n}}}` (règle 11) ; défaut `[]` |
 | `instantanes` | instants croissants où l'état est relevé ; défaut `[]` |
 
 Une demande : `{"id", "arrivee", "serveur", "modele", "priorite", "etapes"}`,
@@ -148,7 +133,6 @@ exécutées une fois la demande admise :
 |---|---|
 | `{"generer": s}` | un appel au moteur de `s` secondes (`s` > 0) |
 | `{"outil": s}` | un outil de `s` secondes, sans appel au moteur |
-| `{"echec_transport": true}` | dernière étape seulement : l'appel au moteur échoue au transport, immédiatement (en `optimized`, sans prendre de créneau) ; la demande se termine en erreur et le disjoncteur compte un échec |
 
 ### Sorties
 
@@ -156,12 +140,10 @@ exécutées une fois la demande admise :
   la demande dans `demandes`, puis dans l'ordre propre à la demande.
   L'instant est écrit comme `String(t)` en JS : entier sans décimale (`10`),
   sinon l'écriture décimale la plus courte (`3.25`). Événements : `admis`,
-  `creneau` et `rend` (`optimized` seulement), `fin`, `abandon`,
-  `refus_disjoncteur`, `echec_transport`.
+  `fin`, `abandon`.
 - `instantanes` : pour chaque instant (clé `t=<instant>`), l'état déduit de
   `ordre` : les demandes arrivées réparties en `en_attente`, `en_cours`,
-  `terminees` (dans l'ordre de `demandes`), plus `en_generation` (créneau
-  tenu, `optimized` seulement) quand il n'est pas vide.
+  `terminees` (dans l'ordre de `demandes`).
 - Le fichier ne contient rien d'autre que `entrees`, `ordre` et `instantanes`.
 
 ## Harnais `boucle`
@@ -387,7 +369,7 @@ leur identifiant en base ; une opération ne vise qu'une exécution ouverte.
 | `ouvrir` `{"cle", "type", "compte"?, "chat"?, "routine"?, "parent"? ou "dans"?, "modele"?, "moteur"?}` | exécution `running` partie à `t`, ligne écrite. `type` parmi `chat`, `routine`, `subagent`, `compaction`, `image`. `parent` : identifiant parent donné ; `dans` : ouverte à l'intérieur de cette exécution ouverte, dont elle hérite le parent ; ni l'un ni l'autre : pas de parent |
 | `usage` `{"cle", "source", "statut", "entree"?, "sortie"?, "cache_lu"?, "cache_cree"?, "reflexion"?, "outils"?, "type_erreur"?}` | jetons cumulés ; si `source` est celle du genre (`chat` : chat ; `routine` : routine ou webhook ; `subagent` : subagent ; `compaction` : compression ; `image` : aucune), le statut de ce tour devient l'issue par défaut, et un `type_erreur` non vide remplace le précédent (jamais remis à vide) |
 | `appel_llm` `{"cle", "prompt_ms"?, "predicted_ms"?}` | un appel de plus, temps cumulés (`prefill_ms`, `decode_ms`) |
-| `attente` `{"cle", "ms"}`, `outil` `{"cle", "categorie", "statut"}`, `fichiers` `{"cle", "chemins"}` | attente cumulée ; appel d'outil compté par catégorie (erreur si `statut` ≠ `success`) ; chemins distincts comptés |
+| `outil` `{"cle", "categorie", "statut"}`, `fichiers` `{"cle", "chemins"}` | appel d'outil compté par catégorie (erreur si `statut` ≠ `success`) ; chemins distincts comptés |
 | `issue` `{"cle", "statut", "type_erreur"?}` | issue posée si aucune ne l'est encore (la première l'emporte), fin à `t` |
 | `fermer` `{"cle", "par"}` | sortie de la portée : `normale` (issue : celle posée, sinon le statut du dernier tour de la source, sinon `ok`), `annulation` (`cancelled`), `delai` (`timeout`), `erreur` (`error`), puis ligne finale écrite ; valeur rendue : nom de l'exception (`CancelledError`, `TimeoutError`, `Error`) ou `null` |
 | `perdre` `{"age_max_s"}` | exécutions `running` parties il y a plus de `age_max_s` → `lost`, fin à `t` ; nombre (une exécution encore ouverte écrase `lost` par son issue à sa fermeture) |

@@ -80,7 +80,7 @@ const SAVED_CHAT = {
 };
 const TIMELINE = {
     run: { id: 'chat-demo', status: 'ok', started_at: 1781000000, ended_at: 1781000042, input_tokens: 18400, output_tokens: 1250,
-           tool_calls: 4, tool_errors: 0, prefill_ms: 9100, decode_ms: 14200, wait_ms: 800, files_changed: 1, engine: 'llama',
+           tool_calls: 4, tool_errors: 0, prefill_ms: 9100, decode_ms: 14200, files_changed: 1, engine: 'llama',
            model: 'qwen3', sandbox_cpu_peak: 64, sandbox_mem_peak_mb: 310 },
     events: [
         { type: 'llm', at: 1781000000.5, model: 'qwen3', input_tokens: 4200, output_tokens: 80, cache_read_tokens: 3900, duration_ms: 2100, status: 'ok', source: 'chat' },

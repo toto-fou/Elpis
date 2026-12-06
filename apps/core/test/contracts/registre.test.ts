@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CONTRATS_REST, contratDe, schemasJson } from "@elpis/contracts";
+import { withoutRunWait } from "../aides";
 import { cle, demarrerCore, verifierReponse } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -70,7 +71,7 @@ describe("réponses enregistrées (vecteurs du core, rejoués à l'identique par
     const v = vecteurs<{ requetes: [number, string][]; reponses: Reponse[] }>("executions-chronologie");
     v.requetes.forEach(([, chemin], i) => {
       const r = v.reponses[i];
-      if (r !== undefined) verifierReponse("GET", chemin, r.statut, r.corps);
+      if (r !== undefined) verifierReponse("GET", chemin, r.statut, withoutRunWait(r.corps));
     });
     expect(v.requetes.length).toBeGreaterThan(3);
   });

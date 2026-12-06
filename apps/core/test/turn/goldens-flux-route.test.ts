@@ -130,7 +130,7 @@ interface Rejeu {
   sorties: Dict;
 }
 
-/** Database, account settings, model state, window, loop and title simulated. */
+/** Database, account settings, model state, window, loop and title simulated; the model load is not watched. */
 async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<void> {
   if (entrees["reglages_compte"])
     await mergeUserSettings(t.base, 1, (r) => void Object.assign(r, entrees["reglages_compte"]));
@@ -146,6 +146,7 @@ async function preparer(entrees: Dict, pendant: () => Promise<void>): Promise<vo
   const m = entrees["moteur"] as Dict;
   reglerExecutionPourTests({
     etatFile: async () => ({ ...(entrees["file"] as Dict) }),
+    loadWatch: () => undefined,
     contexteModele: async () => entrees["n_ctx"] as number,
     boucle: async (o) => {
       let attendre = true;
@@ -282,10 +283,11 @@ describe("goldens flux_route_outils_* (route de chat, chemin outils)", () => {
     await rejouerGolden(nom);
   });
 
-  it("outils : queue_cleared avant les outils, outils avant le final", async () => {
+  it("tools: the model state before the tools, the tools before the final; the turn leaves clearing the state to the load watch", async () => {
     const tt = types((await rejouerGolden("flux_route_outils")).evenements);
-    expect(tt.indexOf("queue_cleared")).toBeLessThan(tt.indexOf("tool_call"));
+    expect(tt.indexOf("queue_status")).toBeLessThan(tt.indexOf("tool_call"));
     expect(tt.indexOf("tool_call")).toBeLessThan(tt.indexOf("final"));
+    expect(tt).not.toContain("queue_cleared");
   });
 
   it("chat neuf : le titre du modèle part dans le final", async () => {

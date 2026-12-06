@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/scheduler/etat.test.ts — queue widget, duration estimate and mode; non-finite durations are written "nan" / "inf" / "-inf" in the recording. */
+/** apps/core/test/scheduler/etat.test.ts — the chat's model state from the recorded queue widget states. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import {
-  ajouterDuree,
-  construireEtat,
-  DEFAULT_ESTIMATE_MS,
-  estimerDuree,
-  RECENT_LLM_DURATIONS_MAX,
-  resoudreMode,
-} from "../../src/llm/scheduler/etat";
-import type { ModeOrdonnancement } from "../../src/llm/scheduler/etat";
+import { construireEtat, DEFAULT_ESTIMATE_MS } from "../../src/llm/scheduler/etat";
 
-type Nombre = number | "inf" | "-inf" | "nan";
 type EntreeStatut = {
   model: string;
   excl_model: string | null;
@@ -28,62 +19,37 @@ type EntreeStatut = {
 };
 type Vecteurs = {
   defaut_ms: number;
-  fenetre: number;
-  estimations: { durees: Nombre[]; estimation: number }[];
   statuts: { entree: EntreeStatut; sortie: Record<string, unknown> }[];
-  modes: { valeur: unknown; recommande: ModeOrdonnancement; mode: ModeOrdonnancement }[];
 };
 
 const vecteurs = JSON.parse(
   readFileSync(new URL("../vecteurs/ordonnanceur_etat.json", import.meta.url), "utf-8"),
 ) as Vecteurs;
-const nombre = (n: Nombre): number =>
-  n === "inf" ? Infinity : n === "-inf" ? -Infinity : n === "nan" ? Number.NaN : n;
-
-describe("estimation des durées", () => {
-  it("constantes de la file", () => {
-    expect([DEFAULT_ESTIMATE_MS, RECENT_LLM_DURATIONS_MAX]).toEqual([vecteurs.defaut_ms, vecteurs.fenetre]);
-  });
-
-  for (const [i, cas] of vecteurs.estimations.entries()) {
-    it(`${i} ${JSON.stringify(cas.durees).slice(0, 80)}`, () => {
-      const fenetres = new Map<string, number[]>();
-      for (const d of cas.durees) ajouterDuree(fenetres, "m", nombre(d));
-      expect(estimerDuree(fenetres.get("m") ?? [])).toBe(cas.estimation);
-    });
-  }
-});
+/** Retired rows: a held model, active or waiting requests, a full pool or a load estimate are inputs of the LLM queue's widget, gone with the queue. */
+const chatRows = vecteurs.statuts.filter(
+  ({ entree: e }) =>
+    e.excl_model === null &&
+    e.excl_count === 0 &&
+    e.actifs === 0 &&
+    e.en_attente === 0 &&
+    !e.plein &&
+    e.chargement_ms === null,
+);
 
 describe("état du widget (enregistrement)", () => {
-  it("couvre les cas générés", () => expect(vecteurs.statuts.length).toBeGreaterThan(250));
+  it("load estimate and the recorded rows the chat can produce", () => {
+    expect(DEFAULT_ESTIMATE_MS).toBe(vecteurs.defaut_ms);
+    expect(chatRows.length).toBe(14);
+  });
 
-  for (const [i, { entree: e, sortie }] of vecteurs.statuts.entries()) {
-    it(`${i} ${e.model} excl=${String(e.excl_model)}/${e.excl_count} statuts=${JSON.stringify(e.statuts)}`, () => {
+  for (const [i, { entree: e, sortie }] of chatRows.entries()) {
+    it(`${i} ${e.model} inventory=${JSON.stringify(e.statuts)} loaded=${String(e.charge_connu)}`, () => {
       const etat = construireEtat({
         model: e.model,
-        exclModel: e.excl_model,
-        exclCount: e.excl_count,
         statuts: e.statuts ? new Map(e.statuts) : null,
         chargeConnu: e.charge_connu,
-        actifs: e.actifs,
-        enAttente: e.en_attente,
-        plein: e.plein,
-        dureeUnitaire: estimerDuree(e.durees.slice(-RECENT_LLM_DURATIONS_MAX)),
-        dureeChargement: e.chargement_ms ?? DEFAULT_ESTIMATE_MS,
       });
       expect(etat).toEqual(sortie);
     });
   }
-});
-
-describe("mode d'ordonnancement (enregistrement)", () => {
-  for (const [i, cas] of vecteurs.modes.entries()) {
-    it(`${i} ${JSON.stringify(cas.valeur)} / ${cas.recommande}`, () => {
-      expect(resoudreMode(cas.valeur, cas.recommande)).toBe(cas.mode);
-    });
-  }
-
-  it("valeur absente : le mode recommandé", () => {
-    expect(resoudreMode(undefined, "optimized")).toBe("optimized");
-  });
 });

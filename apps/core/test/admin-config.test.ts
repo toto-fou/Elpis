@@ -67,6 +67,13 @@ describe("propriété des sections", () => {
     });
   });
 
+  it("a removed setting is not put back: `llm.scheduling_mode` dropped in the editor stays dropped", () => {
+    const entrant: Dict = { llm: { compression: { enabled: true } } };
+    const disque: Dict = { llm: { scheduling_mode: "classic", compression: { enabled: true } } };
+    expect(applySectionOwnership(entrant, disque)).toEqual([]);
+    expect(entrant).toEqual({ llm: { compression: { enabled: true } } });
+  });
+
   it("instance neuve : rien à restaurer", () => {
     const entrant: Dict = { security: { https: { enabled: false } } };
     expect(applySectionOwnership(entrant, {})).toEqual([]);

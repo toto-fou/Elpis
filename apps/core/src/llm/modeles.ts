@@ -134,7 +134,7 @@ export function invalidateContextSizeCache(modelId?: string | null): void {
 let cachedTotalSlots = 0;
 export const totalSlotsCache = new Map<string, [number, number]>();
 
-/** Vue « dernier connu » des slots de l'intégré (lue sans I/O par l'épinglage et l'ordonnanceur). */
+/** The built-in engine's last known slot total (0 = unknown), read without I/O by slot pinning and the sub-agent cap. */
 export function getCachedTotalSlots(): number {
   return cachedTotalSlots;
 }

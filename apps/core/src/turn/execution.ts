@@ -85,12 +85,13 @@ const CLOTURE_S = 10.0;
 
 const court = (s: string): string => Array.from(s).slice(0, 12).join("");
 
-/** Test substitution points (clock, loop, title, model state, window). */
+/** Test substitution points (clock, loop, title, model state and its load watch, window). */
 export interface ReglagesExecution {
   dormir: (s: number, signal?: AbortSignal) => Promise<void>;
   boucle: (o: OptionsRun) => Promise<SortieRun>;
   titre: typeof generateChatTitle;
   etatFile: (model: string | null, target: LlmTarget) => Promise<Dict>;
+  loadWatch: typeof startLoadWatch;
   contexteModele: (model: string) => Promise<number>;
 }
 
@@ -126,6 +127,7 @@ const DEFAUTS: ReglagesExecution = {
   boucle: runChatMultiMcp,
   titre: generateChatTitle,
   etatFile: (model, target) => etatFile(model, engineForTarget(target)),
+  loadWatch: startLoadWatch,
   contexteModele: (model) => getModelContextSize(model),
 };
 let reglages: ReglagesExecution = { ...DEFAUTS };
@@ -469,7 +471,6 @@ export async function* runTurn(
     let tourPersiste = false;
     let annule = false;
     let plante = false;
-    const fileAnnoncee = { v: false };
     const taskUsage: Dict = {};
     const imageSink: Dict = {};
     let titre: { fini: boolean; valeur: string | null } | null = null;
@@ -518,17 +519,12 @@ export async function* runTurn(
       const qstatus = await reglages.etatFile(selectedModel, target);
       // The title starts after the model state is read: its own request does not count in it.
       if (plan.titleWasGenerated && !plan.ephemeral && !plan.chatReadFailed) titre = lancerTitre();
-      if (qstatus["kind"] !== "ready") {
+      // A model being loaded: its watch clears the state, and the client clears it at the `final` anyway.
+      if (qstatus["kind"] === "loading") {
         await onEvent({ type: "queue_status", ...qstatus });
-        fileAnnoncee.v = true;
+        useLlmTarget(target, () => reglages.loadWatch(selectedModel ?? "", onEvent, uid, chatId, qstatus));
       }
-      if (qstatus["kind"] === "loading")
-        useLlmTarget(target, () => startLoadWatch(selectedModel ?? "", onEvent, uid, chatId, qstatus));
       await useLlmTarget(target, async () => {
-        if (fileAnnoncee.v) {
-          await onEvent({ type: "queue_cleared" });
-          fileAnnoncee.v = false;
-        }
         await onEvent({ type: "mode", text: "Outils prêts…" });
         let slotParent: number | null = null;
         const taskBuiltin = plan.agentsOn
@@ -761,12 +757,6 @@ export async function* runTurn(
         issueDuTour("cancelled");
         log.info("[chat_stream] Cancellation détectée, sauvegarde du partiel…");
       } else {
-        if (fileAnnoncee.v) {
-          fileAnnoncee.v = false;
-          await bestEffortUnlessAborted("[turn] queue_cleared event", () =>
-            onEvent({ type: "queue_cleared" }),
-          );
-        }
         log.error(`[chat_stream] échec de la génération : ${String(e).slice(0, 300)}`);
         plante = true;
         let texte: string;

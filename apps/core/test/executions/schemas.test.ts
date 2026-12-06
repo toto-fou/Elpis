@@ -49,8 +49,7 @@ describe("engine timings", () => {
   it("a count that is not finite adds nothing", () => {
     const e = new Execution({ id: "chat-n", kind: "chat" });
     e.addUsage({ source: "chat", status: "ok", input_tokens: Number.NaN, output_tokens: Infinity });
-    e.addWait(Number.NaN);
-    expect([e.input_tokens, e.output_tokens, e.wait_ms]).toEqual([0, 0, 0]);
+    expect([e.input_tokens, e.output_tokens]).toEqual([0, 0]);
   });
 });
 

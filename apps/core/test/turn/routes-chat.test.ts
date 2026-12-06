@@ -37,10 +37,10 @@ import {
 } from "../../src/turn/etat";
 import { currentUsageCtx } from "../../src/observability/usage-contexte";
 import type { UsageContext } from "../../src/observability/usage-contexte";
-import { FileEvenements } from "../../src/turn/evenements";
+import { FileEvenements, startLoadWatch, stopLoadWatch } from "../../src/turn/evenements";
 import { reglerExecutionPourTests, runTurn } from "../../src/turn/execution";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
-import { LlmTarget } from "../../src/llm/cible";
+import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { appTest } from "../aides";
 import { attendre, fauxLlama } from "../llm/faux-serveur";
 
@@ -332,5 +332,49 @@ describe("file du worker", () => {
     q.couper();
     await autre;
     expect([encore, q.taille]).toEqual([true, 1]);
+  });
+});
+
+describe("model load watch", () => {
+  const target = (url: string, connectorId: number): LlmTarget =>
+    new LlmTarget({ isDefault: false, providerType: "llamacpp", baseUrl: url, connectorId, model: "m" });
+
+  it("clears the model state when the load ends, at once when the engine cannot stream it, never once stopped", async () => {
+    const router = await fauxLlama({
+      props: { build_info: "b10600-x", role: "router" },
+      modeles: { data: [{ id: "m", status: { value: "loading" } }] },
+    });
+    const single = await fauxLlama({ props: { build_info: "b10600-x" } });
+    const events: Record<string, unknown>[] = [];
+    const onEvent = async (ev: Record<string, unknown>): Promise<void> => void events.push(ev);
+    const watch = (url: string, connectorId: number, chatId: string): void =>
+      useLlmTarget(target(url, connectorId), () =>
+        startLoadWatch("m", onEvent, 1, chatId, { kind: "loading", model: "m" }),
+      );
+    try {
+      router.sse("GET /models/sse", [
+        'data: {"model": "m", "event": "status_change", "data": {"status": "loading", "progress": 0.5}}',
+        'data: {"model": "m", "event": "model_status", "data": {"status": "loaded"}}',
+      ]);
+      watch(router.url, 7, "w1");
+      for (let i = 0; i < 200 && events.at(-1)?.["type"] !== "queue_cleared"; i++) await attendre(10);
+      expect(events.map((e) => e["type"])).toEqual(["queue_status", "queue_cleared"]);
+      events.length = 0;
+      watch(single.url, 8, "w2");
+      for (let i = 0; i < 200 && events.length === 0; i++) await attendre(10);
+      expect(events).toEqual([{ type: "queue_cleared" }]);
+      events.length = 0;
+      router.sse("GET /models/sse", [], { ouvert: true });
+      watch(router.url, 9, "w3");
+      for (let i = 0; i < 200 && router.sur("/models/sse").length < 2; i++) await attendre(10);
+      stopLoadWatch(1, "w3");
+      watch(single.url, 10, "w4");
+      stopLoadWatch(1, "w4");
+      await attendre(100);
+      expect(events).toEqual([]);
+    } finally {
+      await router.arreter();
+      await single.arreter();
+    }
   });
 });

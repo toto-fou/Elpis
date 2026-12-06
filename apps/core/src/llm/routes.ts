@@ -2,7 +2,6 @@
 /** apps/core/src/llm/routes.ts — `/api/llm`: the account's connectors, models and properties, health, loading, infill (shared_infra/llm/routes*.py). */
 
 import { ligneUtilisateur, readUserSettings } from "@elpis/auth";
-import type { DependancesAuth } from "@elpis/auth";
 import {
   schemaCorpsChargementModele,
   schemaCorpsCreationConnecteurLlm,
@@ -80,7 +79,6 @@ import { brancherDiffusionLlm, brancherLlm } from "./branchement";
 
 interface DependancesLlm {
   readonly base: Base;
-  readonly auth: DependancesAuth;
   readonly journal: Journal;
   readonly logMetric?: (nom: string, valeur: number, etiquettes: Record<string, unknown>) => void;
   /** Arrêt du process : les flux se ferment proprement. */
@@ -854,7 +852,6 @@ export const module: CoreModule = {
   routes: (ctx) =>
     creerFamilleLlm({
       base: ctx.base,
-      auth: ctx.auth,
       journal: ctx.journal.child({ domaine: "llm" }),
       arret: ctx.cycle.signalArret,
     }),

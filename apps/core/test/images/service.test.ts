@@ -91,7 +91,7 @@ describe("créneaux : un serveur d'images de plus dans la file commune", () => {
     b.rendre();
     autre.rendre();
     expect(attentes).toEqual(["b"]);
-    expect(fileImages().status("image:http://gpu", "image").kind).toBe("ready");
+    expect(fileImages().stats("image:http://gpu").active_models).toEqual([]);
   });
 
   it("`high` passe devant `low` ; Stop pendant l'attente : « cancelled », sans créneau pris", async () => {

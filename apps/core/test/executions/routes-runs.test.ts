@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { upsertChat } from "../../src/chat/stockage";
 import { argumentPrincipal, masquer } from "../../src/executions/chronologie";
 import { creerFamilleExecutions } from "../../src/executions/routes";
-import { appTest } from "../aides";
+import { appTest, withoutRunWait } from "../aides";
 
 type Dict = Record<string, unknown>;
 const V = JSON.parse(
@@ -90,7 +90,8 @@ describe.each(MOTEURS)("routes /api/runs (%s)", (moteur) => {
   it("réponses : statut, corps, en-têtes", async () => {
     for (const [i, [uid, url]] of V.requetes.entries()) {
       const r = await app.inject({ method: "GET", url, headers: { "x-uid": String(uid) } });
-      const attendu = V.reponses[i]!;
+      const recorded = V.reponses[i]!;
+      const attendu = { ...recorded, corps: withoutRunWait(recorded.corps) };
       const obtenu = {
         statut: r.statusCode,
         corps: r.body,

@@ -75,11 +75,11 @@ export interface OptionsSlotAsync {
   surSlot?: ((slot: number) => void) | null;
 }
 
-/** `total_slots` du serveur visé (cache de l'intégré, sonde d'un connecteur) ; 0 si inconnu ou sans slots, ne lève jamais. */
+/** The target server's `total_slots`: the built-in engine's last known total (probed while unknown), a connector's probe; 0 when unknown or slotless, never throws. */
 async function totalSlotsVises(): Promise<number> {
   try {
-    const total = getCachedTotalSlots();
-    return currentEngine().isBuiltin ? total : await getModelTotalSlots();
+    const known = currentEngine().isBuiltin ? getCachedTotalSlots() : 0;
+    return known > 0 ? known : await getModelTotalSlots();
   } catch (e) {
     warnThrottled("[llm] total slots lookup failed", e);
     return 0;

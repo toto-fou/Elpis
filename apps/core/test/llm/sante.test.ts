@@ -374,7 +374,7 @@ describe("santé du serveur", () => {
     s.texte("GET /v1/models", "panne", 500);
     expect(await m.sante.getCurrentlyLoadedModel()).toBe("y");
     m.sante.setLoadedModelCache("z");
-    expect(m.sante.getCurrentlyLoadedModelSync()).toBe("z");
+    expect(await m.sante.getCurrentlyLoadedModel()).toBe("z");
   });
 
   it("préflight : intégré joignable (mémorisé 10 s), injoignable = ConnectError au libellé de Python", async () => {

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/ports.ts — dépendances des images pas encore portées (appel LLM, portée d'usage) et file commune des créneaux : interfaces et pose. */
+/** apps/core/src/images/ports.ts — the images' dependencies not yet ported (LLM call, usage scope) and the image engines' slot queue: interfaces and installation. */
 import { reduireCapture } from "@elpis/images";
 
 import { LLMQueue } from "../llm/scheduler";
 import type { Politique, ServerId } from "../llm/scheduler";
 import type { PortImages } from "../llm/ports";
 
-/** Préfixe des serveurs d'images dans la file commune (un serveur par adresse de moteur). */
+/** Prefix of the image servers in the slot queue (one server per engine address). */
 export const PREFIXE_SERVEUR_IMAGES = "image:";
 
 const capacites = new Map<ServerId, number>();
@@ -19,12 +19,12 @@ export function politiqueServeurImages(server: ServerId): Politique | null {
 
 let file: LLMQueue | (() => LLMQueue) | null = null;
 
-/** Pose la file du process (B1-20), ou son accesseur (relu à chaque usage) ; ses sources doivent rendre `politiqueServeurImages(server)` pour les serveurs `image:`. */
+/** Installs a slot queue, or its accessor (read at each use), in place of the images' own; its policy must give `politiqueServeurImages(server)` for the `image:` servers. */
 export function installerFileImages(q: LLMQueue | (() => LLMQueue) | null): void {
   file = q;
 }
 
-/** File des créneaux d'images : celle posée par la composition, sinon une file propre à ces serveurs. */
+/** The image slot queue: the installed one, else the images' own. */
 export function fileImages(): LLMQueue {
   if (typeof file === "function") return file();
   file ??= new LLMQueue({

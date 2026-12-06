@@ -51,27 +51,26 @@ types; `<boucle>` stands for the other loop events
 ```ordre-du-flux
 1 mode
 2 queue_status
-3 queue_cleared
-4 mode <boucle>
-5 kv_cache error
-6 final
+3 mode <boucle>
+4 kv_cache error
+5 final
 ```
 
 1. **`mode`**: active MCP servers and/or "Images" (image tool active).
 2. **Model state**: `queue_status` if the engine has to load the chosen model first (router inventory).
-3. **`queue_cleared`**: only if a `queue_status` was sent.
-4. **Loop**: `mode` "Tools ready…", then the loop events (`tool_call`, `tool_result`, tokens,
+3. **Loop**: `mode` "Tools ready…", then the loop events (`tool_call`, `tool_result`, tokens,
    compression…).
-5. **End of work**: `kv_cache` if context occupancy could be measured; `error` on failure.
-6. **`final`**: answer, metrics and `persisted`, then end of stream.
+4. **End of work**: `kv_cache` if context occupancy could be measured; `error` on failure.
+5. **`final`**: answer, metrics and `persisted`, then end of stream.
 
 What can be interleaved, and the variants:
 
 - **`ping`**: at any time, when the stream is idle.
 - **`title`**: once, after `mode` and before `final`, as soon as the model's title of a new chat arrives and
   is saved (not sent if the chat was renamed meanwhile or the stream already ended).
-- **Model loading**: the tracking (`evenements.ts`) republishes `queue_status` at each step, then emits its own
-  `queue_cleared`, anywhere as long as loading lasts.
+- **Model loading**: the watch (`evenements.ts`) republishes `queue_status` at each step, then sends `queue_cleared`
+  once the load is over or cannot be followed, anywhere in the stream; the turn sends no `queue_cleared` itself and
+  the client also clears the model state at the `final`.
 - **Failure**: `error`, then a partial `final`.
 - **Stop during generation**: no more events, except the partial `final` and a subagent's `task_step` `status=final`
   (terminal state of its row). The `tool_history_partial` snapshot returns, for the in-flight `task` call, the

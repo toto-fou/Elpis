@@ -29,7 +29,7 @@ export const STREAM_EVENTS = {
   prune_state: "état de l'élagage du contexte",
   llm_user_suffix: "suffixe ajouté au message de l'utilisateur",
   queue_status: "chargement du modèle par le moteur",
-  queue_cleared: "créneau obtenu",
+  queue_cleared: "model ready: its load state is cleared",
   title: "titre de la conversation, posé dès son arrivée",
   image_progress: "avancée d'une génération d'images (file, calcul)",
   image: "images générées (références)",

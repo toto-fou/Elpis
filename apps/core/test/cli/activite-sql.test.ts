@@ -27,7 +27,7 @@ const COMPTES_ORIGINE =
   "COALESCE(SUM(r.thinking_tokens), 0) AS thinking_tokens, COALESCE(SUM(r.cache_read_tokens), 0) AS cache_read_tokens, " +
   "COALESCE(SUM(r.cache_creation_tokens), 0) AS cache_creation_tokens, COALESCE(SUM(r.tool_tokens), 0) AS tool_tokens, " +
   "COALESCE(SUM(r.prefill_ms + r.decode_ms), 0) AS llm_ms, COALESCE(SUM(r.prefill_ms), 0) AS prefill_ms, " +
-  "COALESCE(SUM(r.decode_ms), 0) AS decode_ms, COALESCE(SUM(r.wait_ms), 0) AS wait_ms, " +
+  "COALESCE(SUM(r.decode_ms), 0) AS decode_ms, " +
   "COALESCE(SUM(r.tool_calls), 0) AS tool_calls, COALESCE(SUM(r.tool_errors), 0) AS tool_errors, " +
   "COALESCE(SUM(r.files_changed), 0) AS files_changed, MAX(r.sandbox_cpu_peak) AS sandbox_cpu_peak, " +
   "MAX(r.sandbox_mem_peak_mb) AS sandbox_mem_peak_mb, MAX(r.started_at) AS last_at " +

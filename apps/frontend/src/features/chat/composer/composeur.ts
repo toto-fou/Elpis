@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/composer/composeur.ts — composeur du chat : @mention de fichiers de la sandbox (cache, récents, pages), cascade clavier, menus « / » et templates (slash.ts, templates.ts). */
 import type { Ref } from "vue";
+import { z } from "zod";
 
 import { creerMenuSlash } from "./slash.ts";
 import type { CtxSlash, VueSlash } from "./slash.ts";
@@ -8,7 +9,9 @@ import { creerTemplates } from "./templates.ts";
 import type { VueTemplates } from "./templates.ts";
 import { journal } from "../../../platform/journal";
 import { capturerSession } from "../../auth/garde-session";
-import type { GestionnaireSession } from "../../auth/session";
+import type { ClientHttp } from "../../../platform/http/client";
+import { messageEchec } from "../../../platform/http/resultat";
+import type { ApiResult } from "../../../platform/http/resultat";
 
 export interface PieceJointe {
   name: string;
@@ -40,9 +43,8 @@ interface RefsComposeur {
 }
 
 interface ContexteComposeur {
-  fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
+  readonly http: ClientHttp;
   showToast(message: string, type?: string): void;
-  readonly session?: GestionnaireSession | undefined;
   sendMessage(): unknown;
   readonly autoResize?: (() => void) | undefined;
   [cle: string]: unknown;
@@ -118,7 +120,7 @@ type VueComposeur = VueSlash & VueTemplates;
 
 export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: ContexteComposeur) {
   const { inputRef, inputMessage, attachedFiles, isStreaming } = refs;
-  const { fetchAuth, showToast, sendMessage } = ctx;
+  const { http, showToast, sendMessage } = ctx;
   const { ref, nextTick } = vue;
 
   const showMentionDropdown = ref(false);
@@ -139,14 +141,14 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
 
   // Un seul avis tant que l'arbre n'a pas pu être relu.
   let arbreSignale = false;
-  function signalerArbre(cause: unknown, sessionActive: () => boolean): void {
-    journal.avertir("[chat] file tree for mentions failed", cause);
-    if (arbreSignale || !sessionActive()) return;
-    arbreSignale = true;
-    showToast(
+  function signalerArbre(res: ApiResult<unknown>, sessionActive: () => boolean): void {
+    const message = messageEchec(
+      res,
       "La liste des fichiers n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      "error",
     );
+    if (message === null || arbreSignale || !sessionActive()) return;
+    arbreSignale = true;
+    showToast(message, "error");
   }
 
   // Relit l'arbre au-delà de 30 s ; pendant la lecture, la liste montrée reste celle en mémoire.
@@ -154,19 +156,17 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
     if (tous.length > 0 && Date.now() - dateCache < 30000) return Promise.resolve();
     if (enVol) return enVol;
     isMentionLoading.value = tous.length === 0;
-    const sessionActive = capturerSession(ctx.session);
+    const sessionActive = capturerSession(http.session);
     enVol = (async () => {
       try {
-        const res = await fetchAuth("/api/sandbox/tree", {}, true);
-        if (res && res.ok) {
-          const data = (await res.json()) as { items?: NoeudArbre[] } | null;
+        const res = await http.requete("/api/sandbox/tree", {}, { schema: z.unknown() });
+        if (res.type === "ok") {
+          const data = res.valeur as { items?: NoeudArbre[] } | null;
           tous = aplatir((data && data.items) || []);
           tries = null;
           dateCache = Date.now();
           arbreSignale = false;
-        } else signalerArbre(res ? `HTTP ${res.status}` : "no response", sessionActive);
-      } catch (err) {
-        signalerArbre(err, sessionActive);
+        } else signalerArbre(res, sessionActive);
       } finally {
         isMentionLoading.value = false;
         enVol = null;
@@ -288,23 +288,19 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
       return;
     }
     const proprietaire = attachedFiles.value;
-    try {
-      const res = await fetchAuth("/api/sandbox/download?path=" + encodeURIComponent(file.path), {}, true);
-      if (attachedFiles.value !== proprietaire) return;
-      if (res && res.ok) {
-        const content = await res.text();
-        if (attachedFiles.value !== proprietaire) return;
-        if (attachedFiles.value.some((f) => f.name === file.path)) return;
-        if (attachedFiles.value.length >= MAX_FICHIERS) {
-          showToast("Maximum " + MAX_FICHIERS + " fichiers joints", "error");
-          return;
-        }
-        attachedFiles.value.push({ name: file.path, content, isMention: true });
-      } else {
-        showToast("Impossible de lire " + file.name, "error");
+    const res = await http.texte("/api/sandbox/download?path=" + encodeURIComponent(file.path));
+    if (attachedFiles.value !== proprietaire) return;
+    if (res.type === "ok") {
+      const content = res.valeur;
+      if (attachedFiles.value.some((f) => f.name === file.path)) return;
+      if (attachedFiles.value.length >= MAX_FICHIERS) {
+        showToast("Maximum " + MAX_FICHIERS + " fichiers joints", "error");
+        return;
       }
-    } catch {
-      showToast("Erreur lecture fichier", "error");
+      attachedFiles.value.push({ name: file.path, content, isMention: true });
+    } else {
+      const message = messageEchec(res, "Impossible de lire " + file.name);
+      if (message !== null) showToast(message, "error");
     }
   }
 

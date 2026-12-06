@@ -31,7 +31,7 @@ import {
   fusionnerResultats,
   titreCorrespond,
 } from "../../../src/features/chat/history/recherche";
-import { sessionDeTest } from "../../aides";
+import { clientSurFetch, COMPTE_A, sessionDeTest } from "../../aides";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -45,9 +45,9 @@ const json = (corps: unknown, statut = 200): Response =>
 
 interface Options {
   courant?: string | null;
-  fetch?: (url: string, init?: Record<string, unknown>) => Promise<Response | null>;
+  fetch?: (url: string, init?: RequestInit) => Promise<Response | null>;
   deps?: Partial<DepsHistorique>;
-  session?: { generation: number };
+  session?: GestionnaireSession;
   confirmer?: boolean;
 }
 
@@ -73,7 +73,7 @@ function monter(payload: unknown, o: Options = {}) {
     attachedFiles: ref<unknown[]>([]),
     user: ref<unknown>({ id: 1 }),
   } satisfies RefsHistorique;
-  const fetchAuth = async (url: string, init?: Record<string, unknown>): Promise<Response | null> => {
+  const fetchAuth = async (url: string, init?: RequestInit): Promise<Response | null> => {
     journal.push(((init?.method as string) || "GET") + " " + url);
     if (o.fetch) return o.fetch(url, init);
     if (url.includes("generation-status")) return json({ generation_running: false });
@@ -94,7 +94,7 @@ function monter(payload: unknown, o: Options = {}) {
     Vue,
     refs,
     {
-      fetchAuth,
+      http: clientSurFetch(fetchAuth, o.session ?? sessionDeTest()),
       showToast: (message, _type, options) => toasts.push({ message, options }),
       openConfirm: (...args) => {
         confirmations.push(args);
@@ -104,7 +104,6 @@ function monter(payload: unknown, o: Options = {}) {
       showSidebar: ref(true),
     },
     deps,
-    o.session ?? null,
   );
   return { api, refs, journal, toasts, confirmations };
 }
@@ -418,12 +417,12 @@ describe("historique : garde-fous de chargement", () => {
   });
 
   it("une session changée pendant le chargement (déconnexion) n'écrit rien", async () => {
-    const session = { generation: 3 };
+    const session = sessionDeTest();
     const { api, refs } = monter(null, {
       session,
       fetch: (url) => {
         if (url.includes("generation-status")) return Promise.resolve(json({}));
-        session.generation = 4;
+        session.fermer("deconnexion");
         return Promise.resolve(json(conv([{ role: "user", content: "fuite" }])));
       },
     });
@@ -472,7 +471,8 @@ describe("historique : garde-fous de chargement", () => {
     refs.messages.value = [Object.freeze({ role: "user", content: "déjà là" })];
     await api.loadChat("autre");
     expect(refs.messages.value[0]?.content).toBe("déjà là");
-    expect(toasts[0]?.message).toContain("erreur 500");
+    expect(toasts[0]?.message).toContain("Conversation impossible à charger");
+    expect(toasts[0]?.message).toContain("demandez à votre administrateur");
   });
 
   it("nouveau chat : vide la conversation, invalide un chargement en vol, purge l'instantané de session", async () => {
@@ -492,7 +492,7 @@ describe("historique : garde-fous de chargement", () => {
       Vue,
       refs,
       {
-        fetchAuth: () => Promise.resolve(null),
+        http: clientSurFetch(() => null),
         showToast: () => {},
         openConfirm: () => Promise.resolve(true),
         openPrompt: () => Promise.resolve(null),
@@ -688,14 +688,14 @@ describe("historique : ouverture d'une autre conversation", () => {
   });
 
   it("session changée pendant l'ouverture : rien n'est remis à zéro, le marqueur tombe", async () => {
-    const session = { generation: 1 };
+    const session = sessionDeTest();
     const reset = vi.fn();
     const { api, refs } = monter(null, {
       session,
       courant: "ancien",
       deps: { _vsReset: reset },
       fetch: () => {
-        session.generation = 2;
+        session.fermer("deconnexion");
         return Promise.resolve(json(conv([{ role: "user", content: "fuite" }])));
       },
     });
@@ -709,26 +709,29 @@ describe("historique : ouverture d'une autre conversation", () => {
 
 describe("historique : lecture lancée à l'appui", () => {
   it("le clic reprend la lecture de l'appui : une seule requête par ouverture", async () => {
+    const session = sessionDeTest();
     const { api, journal, refs } = monter(conv([{ role: "user", content: "x" }], { id: "c2" }), {
       courant: "c1",
+      session,
     });
     const fetchAuth = async (url: string): Promise<Response> => {
       journal.push("GET " + url);
       return json(conv([{ role: "user", content: "x" }], { id: "c2" }));
     };
-    precharger(fetchAuth, "c2", 0);
+    precharger(clientSurFetch(fetchAuth, session), "c2", session.generation);
     await api.loadChat("c2");
     expect(journal.filter((j) => j === "GET /api/saved/chats/c2")).toHaveLength(1);
     expect(refs.currentChatId.value).toBe("c2");
   });
 
   it("la lecture n'est reprise qu'une fois, et seulement pour la même conversation", async () => {
-    const { api, journal } = monter(conv([], { id: "c2" }), { courant: "c1" });
+    const session = sessionDeTest();
+    const { api, journal } = monter(conv([], { id: "c2" }), { courant: "c1", session });
     const fetchAuth = async (url: string): Promise<Response> => {
       journal.push("préchargé " + url);
       return json(conv([], { id: "c2" }));
     };
-    precharger(fetchAuth, "c3", 0);
+    precharger(clientSurFetch(fetchAuth, session), "c3", session.generation);
     await api.loadChat("c2");
     expect(journal).toContain("GET /api/saved/chats/c2");
     await api.loadChat("c3", { force: true });
@@ -739,12 +742,14 @@ describe("historique : lecture lancée à l'appui", () => {
 
   it("appui relâché ailleurs ou clic trop tardif : la lecture est jetée au bout de deux secondes", async () => {
     vi.useFakeTimers();
-    const { api, journal } = monter(conv([], { id: "c2" }), { courant: "c1" });
-    const corps = { cancel: vi.fn(() => Promise.resolve()) };
-    const fetchAuth = (): Promise<Response> => Promise.resolve({ body: corps } as unknown as Response);
-    precharger(fetchAuth, "c2", 0);
+    const session = sessionDeTest();
+    const { api, journal } = monter(conv([], { id: "c2" }), { courant: "c1", session });
+    precharger(
+      clientSurFetch(() => json(conv([{ role: "user", content: "jetée" }], { id: "c2" })), session),
+      "c2",
+      session.generation,
+    );
     await vi.advanceTimersByTimeAsync(DELAI_PRECHARGE_MS + 1);
-    expect(corps.cancel).toHaveBeenCalledOnce();
     const ouverture = api.loadChat("c2");
     await vi.advanceTimersByTimeAsync(0);
     await ouverture;
@@ -752,17 +757,27 @@ describe("historique : lecture lancée à l'appui", () => {
   });
 
   it("session différente : la lecture d'une autre session n'est pas reprise", async () => {
-    const { api, journal } = monter(conv([], { id: "c2" }), { courant: "c1", session: { generation: 5 } });
-    precharger(async () => json(conv([{ role: "user", content: "autre compte" }], { id: "c2" })), "c2", 4);
+    const session = sessionDeTest();
+    const { api, journal } = monter(conv([], { id: "c2" }), { courant: "c1", session });
+    precharger(
+      clientSurFetch(async () => json(conv([{ role: "user", content: "autre compte" }], { id: "c2" }))),
+      "c2",
+      session.generation - 1,
+    );
     await api.loadChat("c2");
     expect(journal).toContain("GET /api/saved/chats/c2");
   });
 
   it("lecture en échec : l'échec est vu par le clic qui la reprend, pas par un rejet non traité", async () => {
-    const { api, toasts } = monter(null, { courant: "c1" });
-    precharger(() => Promise.reject(new Error("réseau")), "c2", 0);
+    const session = sessionDeTest();
+    const { api, toasts } = monter(null, { courant: "c1", session });
+    precharger(
+      clientSurFetch(() => Promise.reject(new Error("réseau")), session),
+      "c2",
+      session.generation,
+    );
     await api.loadChat("c2");
-    expect(toasts[0]?.message).toContain("illisible");
+    expect(toasts[0]?.message).toContain("injoignable");
   });
 });
 
@@ -890,9 +905,10 @@ describe("historique : lectures gardées (retour sans attente)", () => {
       m.srv.liberer();
       await retour;
     }
-    const session = { generation: 1 };
+    const session = sessionDeTest();
     const m = await ouvrirPuisQuitter({ session });
-    session.generation = 2;
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_A);
     m.srv.retenir(true);
     const retour = m.api.loadChat("c1");
     expect(m.refs.currentChatId.value).toBe("c2");
@@ -1103,7 +1119,10 @@ describe("historique : suppression et actions groupées", () => {
   });
 
   it("archiver refusé par le serveur : la ligne revient à sa place, la conversation courante est rouverte, message d'erreur", async () => {
-    for (const echec of [() => Promise.resolve(json({}, 500)), () => Promise.reject(new Error("réseau"))]) {
+    for (const [echec, message] of [
+      [() => Promise.resolve(json({}, 500)), "Archivage impossible"],
+      [() => Promise.reject(new Error("réseau")), "Erreur réseau"],
+    ] as const) {
       const { api, refs, journal, toasts } = monter(conv([{ role: "user", content: "x" }], { id: "c1" }), {
         courant: "c1",
         fetch: (url) =>
@@ -1119,7 +1138,7 @@ describe("historique : suppression et actions groupées", () => {
       });
       await api.archiveChat("c1");
       expect(refs.chats.value.map((c) => c.id)).toEqual(["c1", "c2"]);
-      expect(toasts.map((t) => t.message)).toEqual(["« A » archivée", "Archivage impossible"]);
+      expect(toasts.map((t) => t.message)).toEqual(["« A » archivée", message]);
       await vi.waitFor(() => expect(refs.currentChatId.value).toBe("c1"));
       expect(journal).toContain("GET /api/saved/chats/c1");
       // « Annuler » après un refus : rien à défaire, aucune requête.
@@ -1248,12 +1267,12 @@ describe("visible failures", () => {
     expect(toasts).toHaveLength(2);
   });
 
-  it("chat list: no response is traced only, without a message", async () => {
+  it("chat list: no response shows one plain network message", async () => {
     const { api, toasts } = monter(null, { fetch: async () => null });
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
     await api.loadChatsList();
-    expect(toasts).toEqual([]);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining("[chat] chat list load: no response"));
+    await api.loadChatsList();
+    expect(toasts.map((t) => t.message)).toEqual(["Erreur réseau"]);
   });
 });
 
@@ -1261,8 +1280,8 @@ describe("recherche", () => {
   const monterRecherche = (
     fetchAuth: (url: string) => Promise<Response | null>,
     showToast: (message: string, type?: string) => void = () => undefined,
-    session?: GestionnaireSession,
-  ) => creerRechercheChat(Vue, null, { fetchAuth, showToast, session });
+    session: GestionnaireSession = sessionDeTest(),
+  ) => creerRechercheChat(Vue, null, { http: clientSurFetch(fetchAuth, session), showToast });
 
   it("search: a refused or failed request shows a message", async () => {
     vi.useFakeTimers();

@@ -10,6 +10,7 @@ import { creerDefilementVirtuel } from "../../../src/features/chat/list/defileme
 import type { EntreeListe, RefsDefilement } from "../../../src/features/chat/list/defilement-virtuel";
 import type { MessageChat, RefsRacineChat } from "../../../src/features/chat/core/types";
 import { json, REVEIL } from "./outils-jobs";
+import { clientSurFetch } from "../../aides";
 
 const TEXTE = "[Automatic wake-up: background job event(s).]";
 
@@ -43,7 +44,7 @@ function monter(flux: string, userMessage = TEXTE, surEvenement?: (evt: Record<s
     },
   });
   const ctx = {
-    fetchAuth: () => Promise.resolve(json({})),
+    http: clientSurFetch(() => json({})),
     showToast: () => undefined,
   } as unknown as CoeurChat["ctx"];
   const c = { r, ctx, e: creerEtatChat(), f: creerEtatFlux(), md: null, l } as unknown as CoeurChat;

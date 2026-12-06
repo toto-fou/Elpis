@@ -9,6 +9,7 @@ import type { ModulesChat } from "../../src/features/chat/core/chat";
 import type { CtxChat, MessageChat, RefsRacineChat } from "../../src/features/chat/core/types";
 import type { SecretsChat } from "../../src/features/secrets/chat";
 import { fauxServeur, json, secret } from "./aides";
+import { clientSurFetch } from "../aides";
 
 type Api = Record<string, unknown> & {
   sendMessage(): Promise<void>;
@@ -74,12 +75,12 @@ function refs(chat: string | null): RefsRacineChat {
 function ctx(chats: Record<string, unknown> = {}): CtxChat {
   return {
     showToast: () => undefined,
-    fetchAuth: async (url: string) => {
+    http: clientSurFetch(async (url: string) => {
       if (url.startsWith("/api/saved/chats/new")) return new Response(JSON.stringify({ id: "n1" }));
       const id = /^\/api\/saved\/chats\/([^/?]+)$/u.exec(url)?.[1];
       if (id && chats[id]) return new Response(JSON.stringify(chats[id]));
       return new Response("{}", { status: 404 });
-    },
+    }),
     openConfirm: async () => true,
     openPrompt: async () => null,
     systemAlert: Vue.ref(null),

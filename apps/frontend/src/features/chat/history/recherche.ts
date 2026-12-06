@@ -2,15 +2,14 @@
 /** apps/frontend/src/features/chat/history/recherche.ts — recherche dans la conversation (surlignage différé) et dans l'historique des chats (titres du volet filtrés aussitôt, requête différée qui les complète, seule la dernière s'applique). */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
+import { z } from "zod";
+
+import type { ClientHttp } from "../../../platform/http/client";
 import { journal } from "../../../platform/journal";
 import { capturerSession } from "../../auth/garde-session";
-import type { GestionnaireSession } from "../../auth/session";
 
-export type FetchAuth = (
-  url: string,
-  options?: Record<string, unknown>,
-  soft?: boolean,
-) => Promise<Response | null>;
+/** Réponse de la recherche : la liste est lue champ par champ plus bas, un corps inattendu donne une liste vide. */
+const schemaRecherche = z.unknown();
 
 interface ResultatRecherche {
   id?: string;
@@ -71,19 +70,17 @@ export function fusionnerResultats<C extends LigneTrouvee, S extends LigneTrouve
   return out;
 }
 
-/** Même contrat que l'ancien `setupChatSearch(vue, refs, { fetchAuth })` de chat/_search.js. */
+/** Même contrat que l'ancien `setupChatSearch(vue, refs, { http })` de chat/_search.js. */
 export function creerRechercheChat(
   vue: VueFabrique,
   _refs: unknown,
   ctx: {
-    fetchAuth: FetchAuth;
+    http: ClientHttp;
     showToast(message: string, type?: string): void;
-    /** To stay silent when a null response only means the session ended. */
-    session?: GestionnaireSession | null;
   },
 ): RechercheChat {
   const { ref, watch, nextTick } = vue;
-  const { fetchAuth, showToast } = ctx;
+  const { http, showToast } = ctx;
   const messageSearch = ref("");
   const messageSearchActive = ref(false);
   // Miroir différé de la saisie : seul lui re-rend les lignes ; l'effacement est immédiat.
@@ -144,22 +141,20 @@ export function creerRechercheChat(
   }
 
   async function chercher(q: string, seq: number): Promise<void> {
-    const sessionActive = capturerSession(ctx.session);
-    try {
-      const res = await fetchAuth("/api/saved/chats/search?q=" + encodeURIComponent(q), {}, true);
-      if (res && res.ok) {
-        const corps: unknown = await res.json();
-        if (seq === sequence) {
-          echecSignale = false;
-          chatSearchResults.value = lireResultats(corps);
-        }
-      } else if (seq === sequence) {
-        signalerRechercheEchouee(res ? `HTTP ${res.status}` : "no response", sessionActive);
+    const sessionActive = capturerSession(http.session);
+    const r = await http.requete(
+      "/api/saved/chats/search?q=" + encodeURIComponent(q),
+      {},
+      { schema: schemaRecherche },
+    );
+    if (seq === sequence) {
+      if (r.type === "ok") {
+        echecSignale = false;
+        chatSearchResults.value = lireResultats(r.valeur);
+      } else if (r.type !== "perime" && r.type !== "annulation") {
+        signalerRechercheEchouee(r.type, sessionActive);
       }
-    } catch (err) {
-      if (seq === sequence) signalerRechercheEchouee(err, sessionActive);
-    } finally {
-      if (seq === sequence) isSearchingChats.value = false;
+      isSearchingChats.value = false;
     }
   }
 

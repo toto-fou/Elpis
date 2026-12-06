@@ -100,11 +100,7 @@ export function setupChat(
     { _getStreamMsgs: () => l.getStreamMsgs(), _patch: (i, p) => l.patch(i, p) },
   );
   const manuelle = creerCompressionManuelle(c);
-  const recherche = creerRechercheChat(
-    Vue,
-    {},
-    { fetchAuth: ctx.fetchAuth, showToast: ctx.showToast, session },
-  );
+  const recherche = creerRechercheChat(Vue, {}, { http: ctx.http, showToast: ctx.showToast });
   const echantillonnage = modules.echantillonnage(
     {
       selectedModel: e.selectedModel,
@@ -141,9 +137,8 @@ export function setupChat(
     Vue,
     { inputRef, inputMessage, attachedFiles: e.attachedFiles, isStreaming },
     {
-      fetchAuth: ctx.fetchAuth,
+      http: ctx.http,
       showToast: ctx.showToast,
-      session,
       sendMessage: () => l.sendMessage(),
       manualCompress: () => l.manualCompress(),
       setPlanMode: (on: boolean) => outils.setPlanMode(on),
@@ -179,7 +174,7 @@ export function setupChat(
   const voix = modules.voix(
     { settings, features: refs.features, inputMessage, inputRef, messages },
     {
-      fetchAuth: ctx.fetchAuth,
+      http: ctx.http,
       showToast: ctx.showToast,
       get announce() {
         return ctx.announce;
@@ -233,7 +228,7 @@ export function setupChat(
     Vue,
     { settings },
     {
-      fetchAuth: ctx.fetchAuth,
+      http: ctx.http,
       _getStreamMsgs: () => l.getStreamMsgs(),
       _patch: (i, p) => l.patch(i, p),
     },
@@ -279,7 +274,6 @@ export function setupChat(
       selectedEngineMeta: e.selectedEngineMeta,
     } as RefsModeles,
     ctx,
-    session,
   );
   const composeurTyped = composeur as typeof composeur & {
     pinnedSkills: { value: { name: string; description?: string; domain?: string }[] };
@@ -305,7 +299,7 @@ export function setupChat(
       user,
     } as unknown as RefsHistorique,
     {
-      fetchAuth: ctx.fetchAuth,
+      http: ctx.http,
       showToast: ctx.showToast,
       openConfirm: ctx.openConfirm,
       openPrompt: (t: string, v?: string) => ctx.openPrompt(t, v).then((x) => x ?? null),
@@ -347,7 +341,6 @@ export function setupChat(
       applyChatSecrets: (ids: unknown, id: string) => secretsChat.appliquerDuChat(ids, id),
       applyChatCtxUsage: (u: unknown, id: string) => outils.applyChatCtxUsage(u, id),
     } as unknown as DepsHistorique,
-    session,
   );
   // Un questionnaire ouvert, ou avec des réponses gardées, retient les réveils comme une saisie.
   const questionnaireActif = Vue.computed(() => {
@@ -357,7 +350,7 @@ export function setupChat(
   const jobs = creerJobs(
     { currentChatId, inputMessage, isStreaming, questionnaireActif },
     {
-      fetchAuth: ctx.fetchAuth,
+      http: ctx.http,
       showToast: ctx.showToast,
       openConfirm: (t, x, d, o) => ctx.openConfirm(t, x ?? "", d, o),
       ...(typeof ctx.openInEditor === "function"

@@ -20,6 +20,7 @@ import { chronologieTour } from "../../../src/features/chat/message/chronologie"
 import type { BlocFil } from "../../../src/features/chat/message/chronologie";
 import { moteurMarkdown } from "../../../src/features/chat/render/instance";
 import { fmtElapsed, fmtElapsedMs } from "../../../src/utils/utils-purs";
+import { clientSurFetch } from "../../aides";
 
 type Ev = Record<string, unknown>;
 type Api = Record<string, unknown> & {
@@ -83,7 +84,7 @@ function refs(messages: MessageChat[] = []): RefsRacineChat {
 function ctx(toasts: string[] = []): CtxChat {
   return {
     showToast: (m: string, t?: string) => void toasts.push((t || "") + ":" + m),
-    fetchAuth: async () => new Response("{}", { status: 404 }),
+    http: clientSurFetch(async () => new Response("{}", { status: 404 })),
     openConfirm: async () => true,
     openPrompt: async () => null,
     systemAlert: Vue.ref(null),
@@ -437,11 +438,11 @@ describe("tour complet", () => {
     );
     let lectures = 0;
     const c = ctx();
-    c.fetchAuth = (async (url: string) => {
+    c.http = clientSurFetch(async (url: string) => {
       if (url.startsWith("/api/saved/chats/new")) return new Response(JSON.stringify({ id: "n1" }));
       if (url.startsWith("/api/saved/chats?")) lectures++;
       return new Response("{}", { status: 404 });
-    }) as CtxChat["fetchAuth"];
+    });
     const r = refs([]);
     r.currentChatId.value = null;
     r.user.value = { username: "alice" };
@@ -577,10 +578,10 @@ describe("tour complet", () => {
   it("sous-agents parallèles dans le désordre et refus avant lancement : chaque étape sur la ligne de son appel, Arrêter vise le bon enfant", async () => {
     const annulations: unknown[] = [];
     const c = ctx();
-    c.fetchAuth = async (u: string, init?: RequestInit) => {
+    c.http = clientSurFetch(async (u: string, init?: RequestInit) => {
       if (u === "/api/chat/task-cancel") annulations.push(JSON.parse(String(init?.body)));
       return new Response("{}", { status: 200 });
-    };
+    });
     const r = refs([
       { role: "user", content: "Q" },
       { role: "assistant", content: "", isStreaming: true },
@@ -679,10 +680,10 @@ describe("tour complet", () => {
       ),
     );
     const c = ctx();
-    c.fetchAuth = async (u: string, init?: RequestInit) => {
+    c.http = clientSurFetch(async (u: string, init?: RequestInit) => {
       if (u === "/api/chat/cancel") annulations.push(JSON.parse(String(init?.body)));
       return new Response("{}", { status: 404 });
-    };
+    });
     const r = refs([{ role: "user", content: "Q" }]);
     const { api, scope } = monter(r, c);
     r.inputMessage.value = "Agis";
@@ -1006,10 +1007,10 @@ describe("captures du navigateur", () => {
     const lues: string[] = [];
     const c = {
       ...ctx(),
-      fetchAuth: async (u: string) => {
+      http: clientSurFetch(async (u: string) => {
         lues.push(u);
         return new Response("{}", { status: 404 });
-      },
+      }),
     } as unknown as CtxChat;
     const { api, scope } = monter(r, c);
     const url = "/api/playwright/screenshot/shot_sessAAAA1111_6.png?t=1000";
@@ -1187,7 +1188,7 @@ describe("jauge de contexte", () => {
   it("capacité du cache KV : fenêtre pour llama.cpp seulement (pool partagé chez vLLM et SGLang)", async () => {
     let type = "vllm";
     const c = ctx();
-    c.fetchAuth = (async (u: string) =>
+    c.http = clientSurFetch(async (u: string) =>
       u === "/api/llm/models"
         ? new Response(
             JSON.stringify({
@@ -1198,7 +1199,8 @@ describe("jauge de contexte", () => {
             }),
             { status: 200 },
           )
-        : new Response("{}", { status: 404 })) as CtxChat["fetchAuth"];
+        : new Response("{}", { status: 404 }),
+    );
     const flux = fluxPilote();
     vi.stubGlobal("fetch", async (_u: string, init: { signal: AbortSignal }) => flux.reponse(init.signal));
     const r = refs();

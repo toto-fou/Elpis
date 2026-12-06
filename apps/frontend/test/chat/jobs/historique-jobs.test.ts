@@ -11,6 +11,7 @@ import {
 } from "../../../src/features/chat/history/historique";
 import type { DepsHistorique, Message, RefsHistorique } from "../../../src/features/chat/history/historique";
 import { json, REVEIL } from "./outils-jobs";
+import { clientSurFetch } from "../../aides";
 
 const analyse = (c: unknown): { files?: unknown; displayContent?: unknown } => ({ displayContent: c });
 
@@ -75,7 +76,7 @@ function monter(compter?: (ids: readonly string[]) => Promise<number>) {
     Vue,
     refs,
     {
-      fetchAuth: () => Promise.resolve(json({})),
+      http: clientSurFetch(() => json({})),
       showToast: () => undefined,
       openConfirm: (titre, texte, _danger, _libelle, _annuler, suite) => {
         confirmations.push([titre, texte, suite]);
@@ -85,7 +86,6 @@ function monter(compter?: (ids: readonly string[]) => Promise<number>) {
       showSidebar: ref(true),
     },
     deps,
-    null,
   );
   return { api, refs, confirmations };
 }

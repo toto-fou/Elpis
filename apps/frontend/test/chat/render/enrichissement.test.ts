@@ -84,9 +84,9 @@ describe("enrichirBlocs", () => {
   it("référence de graphique : chargée par le client branché, erreur affichée sans moteur", async () => {
     const appels: string[] = [];
     configurerEnrichissement({
-      fetch: (url) => {
+      lireJson: (url) => {
         appels.push(url);
-        return Promise.resolve(new Response(JSON.stringify({ ok: false, detail: "absent" })));
+        return Promise.resolve({ ok: false, detail: "absent" });
       },
       chatCourant: () => "c1",
     });
@@ -100,9 +100,9 @@ describe("enrichirBlocs", () => {
   it("hors réponse finale (zone sans graphiques) : une mention à la place, aucun chargement", () => {
     const appels: string[] = [];
     configurerEnrichissement({
-      fetch: (url) => {
+      lireJson: (url) => {
         appels.push(url);
-        return Promise.resolve(new Response("{}"));
+        return Promise.resolve({});
       },
       chatCourant: () => "c1",
     });

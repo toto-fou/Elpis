@@ -7,6 +7,7 @@ import type { MockInstance } from "vitest";
 import { createVoiceMic } from "../../src/features/voice/micro";
 import type { OptionsMicro } from "../../src/features/voice/micro";
 import { creerVoix } from "../../src/features/voice/voix";
+import { clientSurFetch } from "../aides";
 
 vi.mock("../../src/features/voice/compat.ts", () => ({
   voiceCompat: () => ({
@@ -75,7 +76,7 @@ describe("server limits", () => {
         inputMessage: ref(""),
       },
       {
-        fetchAuth: () => Promise.resolve(reponse()),
+        http: clientSurFetch(() => reponse()),
         showToast: () => undefined,
         dependances: {
           creerMicro: (o) => {
@@ -100,7 +101,22 @@ describe("server limits", () => {
 
   it("limits sent by the server are applied", async () => {
     const o = await demarrerAvec(
-      () => new Response(JSON.stringify({ max_utterance_sec: 12, sample_rate: 8000 }), { status: 200 }),
+      () =>
+        new Response(
+          JSON.stringify({
+            stt: true,
+            tts: true,
+            dictation: true,
+            reply: false,
+            language: "fr",
+            sample_rate: 8000,
+            max_utterance_sec: 12,
+            max_upload_mb: 10,
+            max_chars: 5000,
+            voice: "x",
+          }),
+          { status: 200 },
+        ),
     );
     expect(o).toMatchObject({ maxUtteranceSec: 12, sampleRate: 8000 });
   });

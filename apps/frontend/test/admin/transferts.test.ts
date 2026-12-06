@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { creerTransferts } from "../../src/features/admin/transferts";
 import type { BaseAdmin } from "../../src/features/admin/etat";
 import { setupRunDetails } from "../../src/features/chat/details-run";
+import { clientSurFetch, json } from "../aides";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,8 +37,8 @@ describe("downloadWithModal", () => {
 
 describe("export d'une exécution depuis la console", () => {
   function monter(reponse: Response | null) {
-    const fetchAuth = vi.fn(async () => reponse);
-    const d = setupRunDetails(null, { fetchAuth });
+    const fetchAuth = vi.fn(async (_url: string, _init?: RequestInit) => reponse);
+    const d = setupRunDetails(null, { http: clientSurFetch(fetchAuth) });
     d.runDetails.value = {
       runId: "r1",
       ids: ["r1"],
@@ -55,11 +56,10 @@ describe("export d'une exécution depuis la console", () => {
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: creer, revokeObjectURL: () => {} }));
     const { d, fetchAuth } = monter(new Response("{}", { status: 200 }));
     await d.exporterRun("r1");
-    expect(fetchAuth).toHaveBeenCalledWith(
-      "/api/admin/runs/r1/export",
-      { headers: { "X-Elpis-Console": "1" } },
-      true,
-    );
+    expect(fetchAuth).toHaveBeenCalledOnce();
+    const [url, init] = fetchAuth.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/admin/runs/r1/export");
+    expect(init.headers).toEqual({ "X-Elpis-Console": "1" });
     expect(creer).toHaveBeenCalledOnce();
     expect(d.runDetails.value?.exportError).toBe("");
   });
@@ -67,9 +67,7 @@ describe("export d'une exécution depuis la console", () => {
   it("affiche le refus du serveur sans rien enregistrer", async () => {
     const creer = vi.fn(() => "blob:x");
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: creer, revokeObjectURL: () => {} }));
-    const refus = new Response(JSON.stringify({ detail: "Lecture refusée : requête sans l'en-tête." }), {
-      status: 403,
-    });
+    const refus = json({ detail: "Lecture refusée : requête sans l'en-tête." }, 403);
     const { d } = monter(refus);
     await d.exporterRun("r1");
     expect(d.runDetails.value?.exportError).toContain("Lecture refusée");

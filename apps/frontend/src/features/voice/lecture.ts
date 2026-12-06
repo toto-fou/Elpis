@@ -1,22 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/voice/lecture.ts — lecture des réponses en file : synthèses demandées au plus deux à la fois, jouées sans trou ni chevauchement, arrêt en fondu. */
+import type { ClientHttp } from "../../platform/http/client";
+import { messageEchec } from "../../platform/http/resultat";
 import { journal } from "../../platform/journal";
 
-interface ReponseVocale {
-  ok: boolean;
-  status: number;
-  blob(): Promise<Blob>;
-  json(): Promise<unknown>;
-}
-
-export type FetchVocal = (
-  url: string,
-  init: RequestInit & { rethrowAbort?: boolean },
-  soft?: boolean,
-) => Promise<ReponseVocale | null>;
-
 interface ContexteLecteur {
-  fetchAuth: FetchVocal;
+  http: ClientHttp;
   onState?: (actif: boolean) => unknown;
   onError?: (message: string) => unknown;
 }
@@ -56,7 +45,7 @@ class ErreurLecture extends Error {
 }
 
 export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
-  const fetchAuth = ctx.fetchAuth;
+  const http = ctx.http;
   const onState = ctx.onState || (() => undefined);
   const onError = ctx.onError || (() => undefined);
 
@@ -136,45 +125,30 @@ export function createVoicePlayer(ctx: ContexteLecteur): LecteurVocal {
       abandon.abort();
     }, DELAI_SYNTHESE_MS);
     element.promesse = (async (): Promise<Blob> => {
-      let r: ReponseVocale | null;
-      try {
-        // `rethrowAbort` : sinon fetchAuth avale l'abandon en « Erreur réseau » (deux toasts à chaque Échap).
-        r = await fetchAuth(
+      const r = await http
+        .octets(
           "/api/voice/speak",
+          { method: "POST", signal: abandon.signal },
+          { json: { text: element.texte, auto: !!element.auto } },
+        )
+        .finally(() => clearTimeout(minuteur));
+      if (r.type === "ok") return r.valeur;
+      if (r.type === "annulation" && expire) throw new Error("Le moteur de lecture ne répond pas.");
+      // Abandon voulu, fin de session ou réponse périmée : rien à montrer (la fin de session est annoncée ailleurs).
+      if (r.type === "annulation" || r.type === "expiration" || r.type === "perime")
+        throw new DOMException("playback request abandoned", "AbortError");
+      const message =
+        messageEchec(
+          r,
+          "Lecture impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
           {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: element.texte, auto: !!element.auto }),
-            signal: abandon.signal,
-            rethrowAbort: true,
+            detail: true,
+            reseau: "Lecture impossible : réseau indisponible.",
           },
-          true,
-        );
-      } catch (e) {
-        if (expire) throw new Error("Le moteur de lecture ne répond pas.", { cause: e });
-        throw e;
-      } finally {
-        clearTimeout(minuteur);
-      }
-      if (!r) throw new Error("Lecture impossible : réseau indisponible ou session expirée.");
-      if (!r.ok) {
-        let message = "Lecture impossible.";
-        try {
-          const j = (await r.json()) as { detail?: unknown } | null;
-          if (j && j.detail) message = String(j.detail);
-        } catch (err) {
-          journal.debug("[voice] error body is not JSON:", err);
-        }
-        const err = new ErreurLecture(message);
-        err.statut = r.status;
-        throw err;
-      }
-      try {
-        return await r.blob();
-      } catch (e) {
-        if (expire) throw new Error("Le moteur de lecture ne répond pas.", { cause: e });
-        throw e;
-      }
+        ) ?? "Lecture impossible.";
+      const err = new ErreurLecture(message);
+      if ("statut" in r) err.statut = r.statut;
+      throw err;
     })();
     // Sans ce puits, une requête abandonnée remonte en « unhandled rejection » à chaque Échap.
     element.promesse.catch((err: unknown) => journal.debug("[voice] playback request rejected:", err));

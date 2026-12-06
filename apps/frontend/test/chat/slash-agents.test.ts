@@ -4,6 +4,7 @@ import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { creerMenuSlash } from "../../src/features/chat/composer/slash";
 import type { AgentsSlash, CtxSlash } from "../../src/features/chat/composer/slash";
+import { clientSurFetch } from "../aides";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -25,7 +26,7 @@ function monter(o: { disponible?: boolean; agents?: boolean } = {}) {
     }),
   };
   const ctx: CtxSlash = {
-    fetchAuth: () => Promise.resolve(null),
+    http: clientSurFetch(() => null),
     showToast: (m) => toasts.push(m),
     agents: o.agents === false ? null : agents,
   };

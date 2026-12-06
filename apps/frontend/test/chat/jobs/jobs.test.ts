@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { creerJobs } from "../../../src/features/chat/jobs/jobs";
 import type { CtxJobs } from "../../../src/features/chat/jobs/jobs";
+import { clientSurFetch } from "../../aides";
 import { job, json, reponse, REVEIL } from "./outils-jobs";
 
 let portee: EffectScope | null = null;
@@ -54,10 +55,10 @@ function monter(
     questionnaireActif: ref(false),
   };
   const ctx: CtxJobs = {
-    fetchAuth: (url, init) => {
-      urls.push(((init?.method as string) || "GET") + " " + url);
-      return Promise.resolve(routes(url, init));
-    },
+    http: clientSurFetch((url, init) => {
+      urls.push((init?.method || "GET") + " " + url);
+      return routes(url, init as Record<string, unknown> | undefined);
+    }),
     showToast: (message, type) => toasts.push({ message, type }),
     openConfirm: (titre, texte) => {
       confirmations.push(titre + " | " + (texte ?? ""));
@@ -183,7 +184,7 @@ describe("état des tâches de fond", () => {
     expect(a.toasts[0]?.type).toBe("error");
     const b = monter(() => null);
     await b.jobs.jobsArreter("j-x");
-    expect(b.toasts[0]).toEqual({ message: "Arrêt impossible.", type: "error" });
+    expect(b.toasts[0]).toEqual({ message: "Erreur réseau", type: "error" });
   });
 
   it("JB-12 : Tout arrêter demande confirmation puis vise la conversation ; refus : rien", async () => {

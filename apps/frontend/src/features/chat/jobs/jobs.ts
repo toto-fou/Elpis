@@ -6,9 +6,12 @@ import type { Ref } from "vue";
 
 import type { ChatJobData, ChatWakeData } from "../../auth/sse-systeme";
 import { maintenantServeurS } from "../../../platform/horloge";
+import type { ClientHttp } from "../../../platform/http/client";
+import { messageEchec } from "../../../platform/http/resultat";
+import type { ApiResult } from "../../../platform/http/resultat";
 
 import { arreterJobs, chargerJobs, reglerReveil, signalerSaisie } from "./client";
-import type { CorpsArret, FetchJobs } from "./client";
+import type { CorpsArret } from "./client";
 import { jobActif } from "./format";
 
 export type PorteeJobs = "chat" | "all";
@@ -22,7 +25,7 @@ interface RefsJobs {
 }
 
 export interface CtxJobs {
-  fetchAuth: FetchJobs;
+  http: ClientHttp;
   showToast(message: string, type?: string): void;
   openConfirm(titre: string, texte?: string, danger?: boolean, libelle?: string): Promise<boolean>;
   openInEditor?: (chemin: string) => unknown;
@@ -50,6 +53,7 @@ interface ValeurId {
 }
 
 const PING_MS = 10_000;
+const MESSAGE_ARRET = "Arrêt impossible.";
 const RE_ID = /^j-[0-9a-f]{8}$/;
 
 const idServeur = (id: unknown): string | null => {
@@ -106,17 +110,17 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
       actifsChat.value = 0;
       reveilDesactive.value = false;
     } else {
-      const rep = await chargerJobs(ctx.fetchAuth, id);
+      const rep = await chargerJobs(ctx.http, id);
       if (mien === generation && rep && id === chatCourant()) appliquer(rep, false);
     }
     if (portee.value === "all" && ouvert.value) {
-      const rep = await chargerJobs(ctx.fetchAuth, null);
+      const rep = await chargerJobs(ctx.http, null);
       if (mien === generation && rep) appliquer(rep, true);
     }
   }
 
   async function chargerTous(): Promise<void> {
-    const rep = await chargerJobs(ctx.fetchAuth, null);
+    const rep = await chargerJobs(ctx.http, null);
     if (rep) appliquer(rep, true);
   }
 
@@ -230,15 +234,20 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
   }
 
   /** Demande l'arrêt puis relit les listes ; nul si la route a échoué. */
-  async function lancerArret(corps: CorpsArret): Promise<ReponseArretJobs | null> {
-    const rep = await arreterJobs(ctx.fetchAuth, corps);
-    if (rep) void recharger();
+  async function lancerArret(corps: CorpsArret): Promise<ApiResult<ReponseArretJobs>> {
+    const rep = await arreterJobs(ctx.http, corps);
+    if (rep.type === "ok") void recharger();
     return rep;
   }
 
-  function annoncerArret(rep: ReponseArretJobs | null): void {
-    if (!rep) ctx.showToast("Arrêt impossible.", "error");
-    else if (rep.not_found.length) ctx.showToast(`Tâche introuvable : ${rep.not_found.join(", ")}`, "error");
+  function annoncerArret(r: ApiResult<ReponseArretJobs>): void {
+    if (r.type !== "ok") {
+      const message = messageEchec(r, MESSAGE_ARRET);
+      if (message !== null) ctx.showToast(message, "error");
+      return;
+    }
+    const rep = r.valeur;
+    if (rep.not_found.length) ctx.showToast(`Tâche introuvable : ${rep.not_found.join(", ")}`, "error");
     else ctx.showToast(pluriel(rep.stopped.length, "tâche arrêtée", "tâches arrêtées"), "success");
   }
 
@@ -265,8 +274,9 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     const id = chatCourant();
     if (cible === "all" && !id)
       return { ok: true, info: true, msg: "Aucune tâche de fond dans une conversation non enregistrée." };
-    const rep = await lancerArret(cible === "all" ? { chat_id: id as string } : { ids: [cible] });
-    if (!rep) return { ok: false, msg: "Arrêt impossible." };
+    const r = await lancerArret(cible === "all" ? { chat_id: id as string } : { ids: [cible] });
+    if (r.type !== "ok") return { ok: false, msg: messageEchec(r, MESSAGE_ARRET) ?? MESSAGE_ARRET };
+    const rep = r.valeur;
     if (rep.not_found.length) return { ok: false, msg: `Tâche introuvable : ${rep.not_found.join(", ")}` };
     return { ok: true, msg: pluriel(rep.stopped.length, "tâche arrêtée", "tâches arrêtées") + "." };
   }
@@ -275,9 +285,12 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     const id = chatCourant();
     if (!id) return;
     const voulu = !reveilDesactive.value;
-    const effectif = await reglerReveil(ctx.fetchAuth, id, voulu);
-    if (effectif === null) ctx.showToast("Réglage du réveil impossible.", "error");
-    else reveilDesactive.value = effectif;
+    const r = await reglerReveil(ctx.http, id, voulu);
+    if (r.type === "ok") reveilDesactive.value = r.valeur;
+    else {
+      const message = messageEchec(r, "Réglage du réveil impossible.");
+      if (message !== null) ctx.showToast(message, "error");
+    }
   }
 
   function ouvrirJournal(job: ResumeJob): void {
@@ -293,7 +306,7 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
   /** Jobs actifs d'une conversation (confirmation de suppression) ; la liste du compte sert aux suppressions groupées. */
   async function compterActifs(chatIds: readonly string[]): Promise<number> {
     const ids = new Set(chatIds);
-    const rep = await chargerJobs(ctx.fetchAuth, null);
+    const rep = await chargerJobs(ctx.http, null);
     return rep ? rep.jobs.filter((j) => jobActif(j) && ids.has(j.chat_id)).length : 0;
   }
 
@@ -316,7 +329,7 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
   let minuterieSaisie: ReturnType<typeof setInterval> | null = null;
   function pingSaisie(): void {
     const id = chatCourant();
-    if (id) void signalerSaisie(ctx.fetchAuth, id);
+    if (id) void signalerSaisie(ctx.http, id);
   }
   function arreterPing(): void {
     if (minuterieSaisie) clearInterval(minuterieSaisie);

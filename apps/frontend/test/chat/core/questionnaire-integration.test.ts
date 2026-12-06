@@ -9,6 +9,7 @@ import { GestionnaireSession } from "../../../src/features/auth/session";
 import { setupChat } from "../../../src/features/chat/core/chat";
 import type { ModulesChat } from "../../../src/features/chat/core/chat";
 import type { CtxChat, MessageChat, RefsRacineChat } from "../../../src/features/chat/core/types";
+import { clientSurFetch } from "../../aides";
 
 type Api = Record<string, unknown> & {
   generateResponse(): Promise<void>;
@@ -73,7 +74,7 @@ function refs(messages: MessageChat[] = []): RefsRacineChat {
 const ctx = (): CtxChat =>
   ({
     showToast: () => undefined,
-    fetchAuth: async () => new Response("{}", { status: 404 }),
+    http: clientSurFetch(async () => new Response("{}", { status: 404 })),
     openConfirm: async () => true,
     openPrompt: async () => null,
     systemAlert: Vue.ref(null),

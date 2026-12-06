@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { setupEditorTerminal } from "../../src/features/terminal/sessions";
-import { bacMoi, COMPTE_A, json, sessionTerminal } from "../aides";
+import { bacMoi, clientSurFetch, COMPTE_A, json, sessionTerminal } from "../aides";
 
 const vivants = { terminaux: 0, sockets: 0, observateurs: 0 };
 const tailles: Array<(t: { rows: number; cols: number }) => void> = [];
@@ -101,7 +101,7 @@ function monde(supprimerOk = true) {
   const t = setupEditorTerminal(
     session,
     { user: ref<unknown>({ id: 1 }), monacoRef: { instance: null } },
-    { fetchAuth, showToast: (m) => toasts.push(m) },
+    { http: clientSurFetch(fetchAuth, session), showToast: (m) => toasts.push(m) },
     { verifierDisqueBientot: () => undefined, liens: () => undefined, apresCommande: () => undefined },
   );
   return { session, t, appels, toasts };

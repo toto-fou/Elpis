@@ -3,9 +3,7 @@
 import type { Ref } from "vue";
 
 import { canonPath } from "../../../utils/utils-purs.ts";
-import { journal } from "../../../platform/journal";
-
-export type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
+import type { ClientHttp } from "../../../platform/http/client";
 
 interface MessageDiff {
   _diffFiles?: Record<string, string | null> | null;
@@ -13,7 +11,7 @@ interface MessageDiff {
 }
 
 interface CtxAidesFlux {
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   _getStreamMsgs(): readonly MessageDiff[];
   _patch(idx: number, patch: Record<string, unknown>): void;
 }
@@ -32,13 +30,8 @@ export function setupChatHelpersMisc(
   }
 
   async function _prefetchSandboxFile(path: string): Promise<string | null> {
-    try {
-      const res = await ctx.fetchAuth("/api/sandbox/download?path=" + encodeURIComponent(path), {}, true);
-      if (res && res.ok) return await res.text();
-    } catch (err) {
-      journal.avertir("[chat] sandbox prefetch failed", err);
-    }
-    return null;
+    const res = await ctx.http.texte("/api/sandbox/download?path=" + encodeURIComponent(path));
+    return res.type === "ok" ? res.valeur : null;
   }
 
   /** Garde l'instantané du premier appel de ce tour pour chaque chemin (le diff couvre tout le tour). */

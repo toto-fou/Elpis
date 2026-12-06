@@ -14,6 +14,7 @@ import type { ContexteMessage, MessageAffiche } from "../../../src/features/chat
 import { CLE_FIL } from "../../../src/features/chat/page/domaines";
 import { CLE_PREFERENCES_CHAT, DEROULES } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
+import { clientSurFetch } from "../../aides";
 
 type Ev = Record<string, unknown>;
 type Api = Record<string, unknown> & {
@@ -86,11 +87,11 @@ function ctxCreation(toasts: string[] = []): { c: CtxChat; creation: Creation } 
   };
   const c = {
     showToast: (m: string, t?: string) => void toasts.push((t || "") + ":" + m),
-    fetchAuth: (u: string) => {
+    http: clientSurFetch((u: string) => {
       if (u !== "/api/saved/chats/new") return Promise.resolve(new Response("{}", { status: 404 }));
       creation.appels++;
       return new Promise<Response>((res) => (fin = res));
-    },
+    }),
     openConfirm: async () => true,
     openPrompt: async () => null,
     systemAlert: Vue.ref(null),
@@ -349,11 +350,12 @@ describe("Stop pendant la création du chat", () => {
     fluxCourt(corps);
     const { c, creation } = ctxCreation();
     const annulations: unknown[] = [];
-    const base = c.fetchAuth;
-    c.fetchAuth = ((u: string, init?: RequestInit) => {
-      if (u === "/api/chat/cancel") annulations.push(JSON.parse(String(init?.body)));
-      return base(u, init);
-    }) as CtxChat["fetchAuth"];
+    const base = c.http;
+    const requete = base.requete.bind(base);
+    c.http.requete = ((u: string, init?: RequestInit, opts?: { json?: unknown }) => {
+      if (u === "/api/chat/cancel") annulations.push(opts?.json);
+      return requete(u, init, opts as never);
+    }) as typeof base.requete;
     const r = refs([], "");
     const { api, scope } = monter(r, c);
     r.inputMessage.value = "Salut";

@@ -9,6 +9,7 @@ import PiecesJointes from "../../../src/components/chat/composer/PiecesJointes.v
 import ZoneSaisie from "../../../src/components/chat/composer/ZoneSaisie.vue";
 import { creerComposeur } from "../../../src/features/chat/composer/composeur";
 import type { FichierMention, PieceJointe } from "../../../src/features/chat/composer/composeur";
+import { clientSurFetch } from "../../aides";
 
 let app: App | null = null;
 
@@ -58,14 +59,14 @@ function monterComposeur(
     { ref, nextTick, computed, reactive },
     { inputRef, inputMessage, attachedFiles, isStreaming },
     {
-      fetchAuth: async (url: string) => {
+      http: clientSurFetch(async (url: string) => {
         urls.push(url);
         if (arbreSansReponse && url.startsWith("/api/sandbox/tree")) return null;
         const json = CATALOGUE[url];
         if (json) return new Response(JSON.stringify(json));
         const corps = url.startsWith("/api/sandbox/tree") ? JSON.stringify(await lireArbre()) : "print(1)\n";
         return new Response(corps);
-      },
+      }),
       showToast: (m: string) => toasts.push(m),
       sendMessage: () => {
         envois++;
@@ -87,9 +88,7 @@ describe("creerComposeur", () => {
     const m = monterComposeur(() => Promise.resolve({}), true);
     await m.taper("@a");
     await m.taper("@ab");
-    expect(m.toasts.filter((t) => t.includes("La liste des fichiers n'a pas pu être chargée"))).toHaveLength(
-      1,
-    );
+    expect(m.toasts.filter((t) => t === "Erreur réseau")).toHaveLength(1);
   });
 
   it("@ ouvre la liste filtrée ; le choix retire @requête et joint le fichier", async () => {

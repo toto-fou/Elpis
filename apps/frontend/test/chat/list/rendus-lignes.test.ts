@@ -13,6 +13,7 @@ import { CLE_FIL, CLE_LISTE } from "../../../src/features/chat/page/domaines";
 import { creerPorteur, synchroniserPorteur } from "../../../src/features/chat/render/porteur-flux";
 import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
 import { prefsDeroule } from "../preferences";
+import { clientSurFetch, json } from "../../aides";
 
 let app: App | null = null;
 
@@ -59,12 +60,11 @@ function monterFil() {
   );
   const detail = { op: "ab12cd34", added: ["note du compte"], removed: [], can_undo: true };
   // Mémoire : détail de l'écriture ; bac : version actuelle d'un fichier (statistiques calculées après une attente).
-  const fetchAuth = async (url: string): Promise<Response> =>
-    (url.startsWith("/api/sandbox/download")
-      ? { ok: true, arrayBuffer: async () => new TextEncoder().encode("a\nb\n").buffer }
-      : { ok: true, json: async () => detail }) as unknown as Response;
-  const memoire = creerCartesMemoire({ reactive }, { currentChatId: ref("c1") }, { fetchAuth });
-  const fichiers = creerCarteFichiers({ reactive }, { settings: ref({}) }, { fetchAuth });
+  const http = clientSurFetch(async (url) =>
+    url.startsWith("/api/sandbox/download") ? new Response("a\nb\n") : json(detail),
+  );
+  const memoire = creerCartesMemoire({ reactive }, { currentChatId: ref("c1") }, { http });
+  const fichiers = creerCarteFichiers({ reactive }, { settings: ref({}) }, { http });
   const etat = reactive({
     settings: { assistant_name: "Elpis" },
     user: { username: "alice", avatar: null },

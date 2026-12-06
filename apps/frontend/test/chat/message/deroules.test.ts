@@ -311,7 +311,7 @@ describe("graphiques : seulement dans la réponse finale", () => {
     }) as MessageAffiche;
 
   it("dans chaque déroulé, un seul graphique, tracé dans la réponse ou à sa suite ; le texte d'étape le mentionne", async () => {
-    configurerEnrichissement({ fetch: () => new Promise<Response>(() => {}), chatCourant: () => "c1" });
+    configurerEnrichissement({ lireJson: () => new Promise<unknown>(() => {}), chatCourant: () => "c1" });
     for (const d of DEROULES)
       for (const content of ["Le budget est prêt.", `Voici le budget :\n\n${REF}`]) {
         const hote = monter(avecGraphique(content), prefsDeroule(d, { reflexions: "expanded" }));

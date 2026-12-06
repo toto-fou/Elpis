@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { creerMenuSlash } from "../../src/features/chat/composer/slash";
 import type { CtxSlash } from "../../src/features/chat/composer/slash";
+import { clientSurFetch } from "../aides";
 
 function monter(avecAssistant = true) {
   const ta = document.createElement("textarea");
@@ -12,7 +13,7 @@ function monter(avecAssistant = true) {
   const inputMessage = Vue.ref("");
   const ouvrirAssistant = vi.fn();
   const ctx: CtxSlash = {
-    fetchAuth: () => Promise.resolve(null),
+    http: clientSurFetch(() => null),
     showToast: () => undefined,
     ...(avecAssistant ? { ouvrirAssistant } : {}),
   };

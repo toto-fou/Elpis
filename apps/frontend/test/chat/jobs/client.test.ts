@@ -8,14 +8,15 @@ import {
   reglerReveil,
   signalerSaisie,
 } from "../../../src/features/chat/jobs/client";
+import { clientSurFetch } from "../../aides";
 import { job, json, reponse } from "./outils-jobs";
 
 function faux(rep: Response | null) {
   const appels: { url: string; init?: Record<string, unknown> }[] = [];
-  const f = (url: string, init?: Record<string, unknown>): Promise<Response | null> => {
-    appels.push({ url, init });
-    return Promise.resolve(rep);
-  };
+  const f = clientSurFetch((url, init) => {
+    appels.push({ url, init: init as Record<string, unknown> | undefined });
+    return rep;
+  });
   return { f, appels };
 }
 
@@ -49,17 +50,17 @@ describe("client des tâches de fond", () => {
     expect(appels[0]?.url).toBe("/api/jobs/stop");
     expect(appels[0]?.init?.method).toBe("POST");
     expect(JSON.parse(String(appels[0]?.init?.body))).toEqual({ ids: ["j-3f2a1c9e"] });
-    expect(r?.stopped).toEqual(["j-3f2a1c9e"]);
-    expect(await arreterJobs(faux(json({ ok: false })).f, { all: true })).toBeNull();
+    expect(r.type === "ok" && r.valeur.stopped).toEqual(["j-3f2a1c9e"]);
+    expect((await arreterJobs(faux(json({ ok: false })).f, { all: true })).type).toBe("invalide");
   });
 
   it("JB-17 : interrupteur en PUT, valeur effective rendue", async () => {
     const { f, appels } = faux(json({ ok: true, wake_disabled: true }));
-    expect(await reglerReveil(f, "c1", true)).toBe(true);
+    expect(await reglerReveil(f, "c1", true)).toMatchObject({ type: "ok", valeur: true });
     expect(appels[0]?.url).toBe("/api/saved/chats/c1/wake");
     expect(appels[0]?.init?.method).toBe("PUT");
     expect(JSON.parse(String(appels[0]?.init?.body))).toEqual({ wake_disabled: true });
-    expect(await reglerReveil(faux(json({}, 403)).f, "c1", true)).toBeNull();
+    expect((await reglerReveil(faux(json({}, 403)).f, "c1", true)).type).toBe("refus");
   });
 
   it("JB-08 : ping de saisie en POST, vrai seulement si le serveur accepte", async () => {

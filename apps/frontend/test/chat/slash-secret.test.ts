@@ -7,6 +7,7 @@ import { creerMenuSlash } from "../../src/features/chat/composer/slash";
 import type { CtxSlash, SecretSlash, ValeurArgument } from "../../src/features/chat/composer/slash";
 import { creerSecretsChat } from "../../src/features/secrets/chat";
 import { fauxServeur, json, secret } from "../secrets/aides";
+import { clientSurFetch } from "../aides";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -31,7 +32,7 @@ function monter(chat: string | null = "c1") {
   });
   const sc = creerSecretsChat({ api, currentChatId: Vue.ref(chat), toast: () => undefined });
   const ctx: CtxSlash = {
-    fetchAuth: () => Promise.resolve(null),
+    http: clientSurFetch(() => null),
     showToast: (m, t) => toasts.push({ m, t }),
     secrets: sc.commande as SecretSlash,
   };
@@ -57,7 +58,7 @@ describe("/secret : menu", () => {
     const sans = creerMenuSlash(
       Vue,
       { inputRef: Vue.ref(null), inputMessage: Vue.ref("") },
-      { fetchAuth: () => Promise.resolve(null), showToast: () => undefined },
+      { http: clientSurFetch(() => null), showToast: () => undefined },
     );
     expect(sans.slashResolve("/secret attach x")).toBeNull();
   });

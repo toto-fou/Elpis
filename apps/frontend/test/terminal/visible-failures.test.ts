@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { setupEditorTerminal } from "../../src/features/terminal/sessions";
-import { COMPTE_A } from "../aides";
+import { clientSurFetch, COMPTE_A } from "../aides";
 
 let reponse: () => Response | null;
 
@@ -15,7 +15,7 @@ function monter() {
   const t = setupEditorTerminal(
     session,
     { user: ref<unknown>({ id: 1 }), monacoRef: { instance: null } },
-    { fetchAuth: () => Promise.resolve(reponse()), showToast: () => undefined },
+    { http: clientSurFetch(() => reponse(), session), showToast: () => undefined },
     { verifierDisqueBientot: () => undefined, liens: () => undefined, apresCommande: () => undefined },
   );
   const ecrit: string[] = [];
@@ -93,10 +93,10 @@ describe("terminal list failure", () => {
       session,
       { user: ref<unknown>({ id: 1 }), monacoRef: { instance: null } },
       {
-        fetchAuth: (url, init) => {
+        http: clientSurFetch((url, init) => {
           appels.push((init?.method ?? "GET") + " " + url);
-          return Promise.resolve(rep());
-        },
+          return rep();
+        }, session),
         showToast: (m, ty) => toasts.push([m, ty]),
       },
       { verifierDisqueBientot: () => undefined, liens: () => undefined, apresCommande: () => undefined },

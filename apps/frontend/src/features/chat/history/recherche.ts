@@ -70,7 +70,7 @@ export function fusionnerResultats<C extends LigneTrouvee, S extends LigneTrouve
   return out;
 }
 
-/** Même contrat que l'ancien `setupChatSearch(vue, refs, { fetchAuth })` de chat/_search.js. */
+/** Même contrat que l'ancien `setupChatSearch(vue, refs, { http })` de chat/_search.js. */
 export function creerRechercheChat(
   vue: VueFabrique,
   _refs: unknown,

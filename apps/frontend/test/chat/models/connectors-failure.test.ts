@@ -5,7 +5,7 @@ import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 import { setupChatModels } from "../../../src/features/chat/models/modeles";
-import { json, sessionDeTest } from "../../aides";
+import { clientSurFetch, json, sessionDeTest } from "../../aides";
 
 function mount(connectors: () => Promise<Response | null>, toasts: string[], connecte = true) {
   const refs = {
@@ -28,10 +28,9 @@ function mount(connectors: () => Promise<Response | null>, toasts: string[], con
     refs as never,
     {
       showToast: (m: string) => void toasts.push(m),
-      fetchAuth,
+      http: clientSurFetch(fetchAuth, sessionDeTest(connecte)),
       openConfirm: () => Promise.resolve(true),
     } as never,
-    sessionDeTest(connecte),
   );
   return { modeles, refs };
 }

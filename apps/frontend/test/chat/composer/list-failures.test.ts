@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { creerComposeur } from "../../../src/features/chat/composer/composeur";
 import { creerMenuSlash } from "../../../src/features/chat/composer/slash";
 import { creerTemplates } from "../../../src/features/chat/composer/templates";
-import { json, sessionDeTest } from "../../aides";
+import { clientSurFetch, json, sessionDeTest } from "../../aides";
 
 beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -26,9 +26,8 @@ function mount(a: Answer, connecte: boolean) {
   const inputMessage = Vue.ref("");
   const toasts: string[] = [];
   const ctx = {
-    fetchAuth: () => answer(a),
+    http: clientSurFetch(() => answer(a), sessionDeTest(connecte)),
     showToast: (m: string) => void toasts.push(m),
-    session: sessionDeTest(connecte),
   };
   const templates = creerTemplates(Vue, { inputRef, inputMessage }, ctx);
   const menu = creerMenuSlash(Vue, { inputRef, inputMessage, templates }, ctx);
@@ -70,9 +69,8 @@ describe("file tree for mentions", () => {
       { ref: Vue.ref, nextTick: Vue.nextTick, computed: Vue.computed, reactive: Vue.reactive },
       { inputRef, inputMessage, attachedFiles: Vue.ref([]), isStreaming: Vue.ref(false) },
       {
-        fetchAuth: () => Promise.resolve(null),
+        http: clientSurFetch(() => null, sessionDeTest(connecte)),
         showToast: (m: string) => void toasts.push(m),
-        session: sessionDeTest(connecte),
         sendMessage: () => undefined,
       },
     );
@@ -88,9 +86,7 @@ describe("file tree for mentions", () => {
   it("shows a message while logged in, none once the user is gone", async () => {
     const connecte = mountComposer(true);
     await connecte.taper("@a");
-    expect(connecte.toasts).toEqual([
-      expect.stringContaining("La liste des fichiers n'a pas pu être chargée"),
-    ]);
+    expect(connecte.toasts).toEqual(["Erreur réseau"]);
     const parti = mountComposer(false);
     await parti.taper("@a");
     expect(parti.toasts).toEqual([]);

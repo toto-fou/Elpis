@@ -5,7 +5,7 @@ import { ref } from "vue";
 import { describe, expect, it } from "vitest";
 
 import { setupChatModels } from "../../../src/features/chat/models/modeles";
-import { json } from "../../aides";
+import { clientSurFetch, json } from "../../aides";
 
 function monter(reponseListe: () => Promise<Response | null>, connecteurs: unknown = { connectors: [] }) {
   const refs = {
@@ -26,7 +26,11 @@ function monter(reponseListe: () => Promise<Response | null>, connecteurs: unkno
   const modeles = setupChatModels(
     Vue as never,
     refs as never,
-    { showToast: () => {}, fetchAuth, openConfirm: () => Promise.resolve(true) } as never,
+    {
+      showToast: () => {},
+      http: clientSurFetch(fetchAuth),
+      openConfirm: () => Promise.resolve(true),
+    } as never,
   );
   return { modeles, refs };
 }

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { creerMenuSlash } from "../../../src/features/chat/composer/slash";
 import type { CtxSlash } from "../../../src/features/chat/composer/slash";
 import type { JobsSlash } from "../../../src/features/chat/jobs/jobs";
+import { clientSurFetch } from "../../aides";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -38,7 +39,7 @@ function monter() {
     actualiser: () => appels.push("actualiser"),
   };
   const ctx: CtxSlash = {
-    fetchAuth: () => Promise.resolve(null),
+    http: clientSurFetch(() => null),
     showToast: (m, t) => toasts.push({ m, t }),
     jobs,
   };
@@ -152,7 +153,7 @@ describe("/jobs", () => {
     const menu = creerMenuSlash(
       Vue,
       { inputRef: Vue.ref(ta), inputMessage: Vue.ref("") },
-      { fetchAuth: () => Promise.resolve(null), showToast: () => undefined },
+      { http: clientSurFetch(() => null), showToast: () => undefined },
     );
     const hit = menu.slashResolve("/jobs");
     expect(hit && menu.slashCmdOk(hit.cmd)).toBe(false);

@@ -13,6 +13,7 @@ import { projeterPourPersistance } from "../../../src/features/chat/core/persist
 import type { CtxChat, MessageChat, RefsRacineChat } from "../../../src/features/chat/core/types";
 import { moteurMarkdown } from "../../../src/features/chat/render/instance";
 import { battementEnCours } from "../../../src/utils/battement";
+import { clientSurFetch } from "../../aides";
 
 vi.mock("../../../src/platform/vendor", () => ({
   ensureVendor: () => Promise.reject(new Error("Chargement impossible")),
@@ -82,7 +83,7 @@ function ctx(sup: Partial<CtxChat> = {}): CtxChat {
   return {
     ...sup,
     showToast: () => undefined,
-    fetchAuth: async () => new Response("{}", { status: 404 }),
+    http: clientSurFetch(async () => new Response("{}", { status: 404 })),
     openConfirm: async () => true,
     openPrompt: async () => null,
     systemAlert: Vue.ref(null),

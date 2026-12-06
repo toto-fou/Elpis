@@ -7,7 +7,7 @@ import type { GestionnaireSession } from "../../../src/features/auth/session";
 import { setupChat } from "../../../src/features/chat/core/chat";
 import type { ModulesChat } from "../../../src/features/chat/core/chat";
 import type { CtxChat, MessageChat, RefsRacineChat } from "../../../src/features/chat/core/types";
-import { sessionDeTest } from "../../aides";
+import { clientSurFetch, sessionDeTest } from "../../aides";
 
 type Api = Record<string, unknown> & { stopGeneration(): void };
 
@@ -64,7 +64,7 @@ function makeRefs(messages: MessageChat[] = []): RefsRacineChat {
 function makeCtx(toasts: string[] = []): CtxChat {
   return {
     showToast: (m: string, t?: string) => void toasts.push((t || "") + ":" + m),
-    fetchAuth: async () => new Response("{}", { status: 404 }),
+    http: clientSurFetch(async () => new Response("{}", { status: 404 })),
     openConfirm: async () => true,
     openPrompt: async () => null,
     systemAlert: Vue.ref(null),
@@ -75,9 +75,9 @@ function makeCtx(toasts: string[] = []): CtxChat {
 function mount(
   r: RefsRacineChat,
   c: CtxChat = makeCtx(),
+  session: GestionnaireSession = sessionDeTest(),
 ): { api: Api; scope: Vue.EffectScope; session: GestionnaireSession } {
   const scope = Vue.effectScope();
-  const session = sessionDeTest();
   const api = scope.run(() => setupChat(session, r, c, MODULES)) as unknown as Api;
   return { api, scope, session };
 }
@@ -99,13 +99,14 @@ function mountWith(
   delayMs = 0,
 ): { api: Api; r: RefsRacineChat; session: GestionnaireSession } {
   const c = makeCtx(toasts);
-  c.fetchAuth = async (): Promise<Response | null> => {
+  const session = sessionDeTest();
+  c.http = clientSurFetch(async (): Promise<Response | null> => {
     if (delayMs) await new Promise((ok) => setTimeout(ok, delayMs));
     if (statut === "null") return null;
     return new Response("{}", { status: statut });
-  };
+  }, session);
   const r = makeRefs([{ role: "user", content: "Q" }]);
-  const m = mount(r, c);
+  const m = mount(r, c, session);
   scopes.push(m.scope);
   return { api: m.api as Api, r, session: m.session };
 }
@@ -175,7 +176,7 @@ describe("saved tools", () => {
     const outils = api["localTools"] as Vue.Ref<Record<string, boolean>>;
     outils.value = { ...outils.value, shell: true };
     await vi.advanceTimersByTimeAsync(700);
-    expect(toasts.filter((t) => t.includes("outils choisis"))).toHaveLength(1);
+    expect(toasts.filter((t) => t.includes("Erreur réseau"))).toHaveLength(1);
   });
 
   it("warns once when the tool selection of a chat cannot be saved", async () => {

@@ -142,8 +142,8 @@ describe("composeur", () => {
     expect(hote.textContent).toContain("/p");
     const liste = hote.querySelector("#slash-list") as HTMLElement;
     Object.defineProperty(liste, "clientHeight", { value: 20 });
-    Object.defineProperty(lignes[1], "offsetTop", { value: 40 });
-    Object.defineProperty(lignes[1], "offsetHeight", { value: 20 });
+    Object.defineProperty(liste, "getBoundingClientRect", { value: () => new DOMRect(0, 0, 300, 20) });
+    Object.defineProperty(lignes[1], "getBoundingClientRect", { value: () => new DOMRect(0, 40, 300, 20) });
     comp.slashIdx = 1;
     await nextTick();
     await nextTick();

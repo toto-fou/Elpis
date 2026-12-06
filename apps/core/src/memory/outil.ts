@@ -2,6 +2,7 @@
 /** apps/core/src/memory/outil.ts — corps des outils `memory` et `session_search` (requête, bornes, erreurs guidées, portée du compte) en fonctions à brancher sur le socle MCP, port de llm_core/tools/memory_tools.py. */
 import { createHash } from "node:crypto";
 import { appendFile, mkdir } from "node:fs/promises";
+import path from "node:path";
 
 import {
   estAlnumPy,
@@ -23,7 +24,7 @@ import * as memoryJournal from "./journal";
 import type { memoryArgumentsSchema, sessionSearchArgumentsSchema } from "./memory-arguments-schema";
 import { sanitizeEntryText, StoreBusyError } from "./magasin";
 import type { MarkdownStore, StoreOpResult } from "./magasin";
-import { cheminPy, safeUsername, storeFor } from "./portee";
+import { safeUsername, storeFor } from "./portee";
 import { migrateLegacyMemory } from "./migration";
 import { sessionMessageByRef, sessionSearchSnippets } from "./sessions";
 
@@ -216,7 +217,7 @@ async function auditer(
       usage_pct: res.usage_pct,
       n_entries: res.n_entries,
     });
-    await appendFile(cheminPy(memDir, ".audit.jsonl"), ligne + "\n", "utf8");
+    await appendFile(path.posix.join(memDir, ".audit.jsonl"), ligne + "\n", "utf8");
   } catch (e) {
     if (estErreurAnnulation(e)) throw e;
     journalDe("memory").error(

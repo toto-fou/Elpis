@@ -8,7 +8,6 @@ import path from "node:path";
 import { getUsernameById } from "@elpis/auth";
 import { clesOrdonnees, estAlnumPy, estDict, isErrno, poserCle, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { pyPath } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { supprimerEntreeSous } from "@elpis/security";
 
@@ -68,14 +67,9 @@ export function idGraphiqueSur(id: string): string {
   return filtrer(id || "", estAlnumPy);
 }
 
-/** Base du cache : `CHART_CACHE_DIR`, sinon `<tmp>/elpis_charts` (cache écrit par la famille chart, servie par main). */
+/** Cache base: `CHART_CACHE_DIR`, else `<tmp>/elpis_charts` as the tool host reads it; readers open it resolved, so that O_NOFOLLOW judges the base itself and not a trailing dot or slash. */
 export function baseGraphiques(): string {
-  return process.env["CHART_CACHE_DIR"] || `${dossierTemporairePy()}/elpis_charts`;
-}
-
-/** `tempfile.gettempdir()` : TMPDIR, TEMP puis TMP, absolu et normalisé (`abspath`). */
-function dossierTemporairePy(): string {
-  return path.resolve(process.env["TMPDIR"] || process.env["TEMP"] || process.env["TMP"] || tmpdir());
+  return process.env["CHART_CACHE_DIR"] || path.join(tmpdir(), "elpis_charts");
 }
 
 const ABSENTS = new Set(["ENOENT", "ENOTDIR"]);
@@ -160,7 +154,7 @@ export async function purgerCacheGraphique(nom: string): Promise<void> {
   if (!parcoursPossible()) return;
   let base: number | null;
   try {
-    base = ouvrirDossier(pyPath(baseGraphiques()));
+    base = ouvrirDossier(path.resolve(baseGraphiques()));
   } catch (e) {
     if (e instanceof Ecarte) return void log.warn(`[charts] purge du cache écartée : ${e.message}`);
     throw e;
@@ -181,7 +175,7 @@ export function lireCacheGraphique(nom: string, id: string): Buffer | null {
   if (!HEXA.test(cid) || !parcoursPossible()) return null;
   const ouverts: number[] = [];
   try {
-    const base = ouvrirDossier(pyPath(baseGraphiques()));
+    const base = ouvrirDossier(path.resolve(baseGraphiques()));
     if (base === null) return null;
     ouverts.push(base);
     const dossier = ouvrirDossier(sous(base, nomSur(nom)));

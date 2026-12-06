@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/office/xlsx.ts — classeur .xlsx lu en flux (sandbox/office_xlsx.py) : feuilles, `<dimension>`, chaînes partagées, formats, valeurs « telles qu'affichées ». */
-import { arrondiEntierPy, fixedText, journalDe, pyJoin, pyParent, pyPath, reprFlottant } from "@elpis/common";
+import path from "node:path";
+
+import { arrondiEntierPy, fixedText, journalDe, reprFlottant } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
 import { decimalNumber, wholeNumber } from "./ooxml-numbers";
@@ -152,16 +154,19 @@ function rstripDe(s: string, c: string): string {
   return s.slice(0, i);
 }
 
-/** `PurePosixPath(p).name`. */
-function nomDe(p: string): string {
-  const n = pyPath(p);
-  return n === "." || n === "/" || n === "//" ? "" : n.slice(n.lastIndexOf("/") + 1);
+/** A part name without its empty and `.` segments; `..` stays a name (the office vectors pin parts named so). */
+function partName(p: string): string {
+  return p
+    .split("/")
+    .filter((s) => s !== "" && s !== ".")
+    .join("/");
 }
 
 /** `_rels_map` : `rId` → cible, relative au dossier de la partie. */
 async function relsMap(zf: ArchiveOffice, part: string): Promise<Map<string, string>> {
-  const base = pyParent(part);
-  const rels = lstripDe(`${base}/_rels/${nomDe(part)}.rels`, "./");
+  const name = partName(part);
+  const base = path.posix.dirname(name);
+  const rels = lstripDe(`${base}/_rels/${path.posix.basename(name)}.rels`, "./");
   const out = new Map<string, string>();
   const racine = await racineDe(zf, rels);
   if (racine === null) return out;
@@ -170,7 +175,7 @@ async function relsMap(zf: ArchiveOffice, part: string): Promise<Map<string, str
     const rid = rel.attrib.get("Id");
     const cible = rel.attrib.get("Target");
     if (!rid || !cible) continue;
-    out.set(rid, cible.startsWith("/") ? lstripDe(cible, "/") : lstripDe(pyJoin(base, cible), "./"));
+    out.set(rid, cible.startsWith("/") ? lstripDe(cible, "/") : lstripDe(partName(`${base}/${cible}`), "./"));
   }
   return out;
 }
@@ -198,7 +203,7 @@ export async function sheets(zf: ArchiveOffice): Promise<Feuille[]> {
   const racine = await racineDe(zf, wb);
   if (racine === null) return [];
   const rels = await relsMap(zf, wb);
-  const base = pyParent(wb);
+  const base = path.posix.dirname(partName(wb));
   let date1904 = false;
   const out: Feuille[] = [];
   for (const node of parcourir(racine)) {

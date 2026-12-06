@@ -48,10 +48,13 @@ const callUserIdForms = z.union([
     .pipe(z.int()),
 ]);
 /** The core sends integer text, in-process callers a JSON integer; absent or unreadable reads 0, and the tool host then asks the core for the id by the account name. */
-const callUserId = z.unknown().optional().transform((v) => {
-  const r = callUserIdForms.safeParse(v);
-  return r.success ? r.data : 0;
-});
+const callUserId = z
+  .unknown()
+  .optional()
+  .transform((v) => {
+    const r = callUserIdForms.safeParse(v);
+    return r.success ? r.data : 0;
+  });
 
 /** `_meta` of a tool call: only the account, the conversation, the network profile and the sub-agent are read; roles, administrator flag and forced profile never come from it. */
 export const callMetaSchema = z.object({

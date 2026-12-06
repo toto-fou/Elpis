@@ -7,12 +7,11 @@ import { getUsernameById } from "@elpis/auth";
 import {
   comparePointsDeCode,
   HttpError,
-  messageErreurPy,
   messageRmtree,
-  stMtimePy,
   bestEffort,
   isErrno,
   readEach,
+  statIfPresent,
   warnThrottled,
   trimKeyText,
   fixedText,
@@ -37,9 +36,10 @@ import type { MarkdownStore, StoreOpResult } from ".";
 import { auditLineSchema } from "./audit-schema";
 import type { JournalRecord } from "./journal-schema";
 import type { Origin } from "./journal";
-import { lireTextePy } from "./magasin";
+import { readTextLf } from "./magasin";
 import { appendOrReport } from "./write-trace";
 import { rmtree } from "../skills/chemins";
+import { journal } from "../journal";
 import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
@@ -57,29 +57,12 @@ const MAX_CARACTERES = 200_000;
 const OCCUPE_EFFACEMENT = "écriture mémoire en cours, réessaie";
 const OCCUPE_ECRITURE = "écriture mémoire en cours, réessayez";
 const OP_INCONNUE = "écriture inconnue (journal effacé ou trop ancien)";
-const ERRNO_IGNORES = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
-
-const code = (e: unknown): string => String((e as { code?: unknown } | null)?.code ?? "");
-
-/** `Path.exists()` de Python 3.13 : faux si absent, toute autre erreur d'E/S remonte. */
-async function existePy(p: string): Promise<boolean> {
-  try {
-    await stat(p);
-    return true;
-  } catch (e) {
-    if (ERRNO_IGNORES.has(code(e))) return false;
-    throw e;
-  }
-}
-
-/** `Path.is_dir()` de Python 3.13 : faux si absent, toute autre erreur d'E/S remonte. */
-async function estDossierPy(p: string): Promise<boolean> {
-  try {
-    return (await stat(p)).isDirectory();
-  } catch (e) {
-    if (ERRNO_IGNORES.has(code(e))) return false;
-    throw e;
-  }
+/** A memory file that could not be removed: the cause to the server log, a plain text in the reply. */
+function resetFailure(name: string, e: unknown): string {
+  journal("memory").warn(
+    `[memory] reset: ${name} not removed (${e instanceof Error ? e.message : String(e)})`,
+  );
+  return "suppression impossible";
 }
 
 /** `_limits` : `(memory, user)` relues sur disque comme l'outil `memory` (config illisible : limites courantes). */
@@ -111,7 +94,7 @@ function dossierMemoire(username: string): Promise<string> {
 async function etatFichier(p: string): Promise<Dict> {
   const [limMemoire, limUtilisateur] = limites();
   const limit = basename(p) === "USER.md" ? limUtilisateur : limMemoire;
-  if (!(await existePy(p)))
+  if (statIfPresent(p) === undefined)
     return {
       exists: false,
       path: p,
@@ -125,7 +108,7 @@ async function etatFichier(p: string): Promise<Dict> {
   const brut =
     (await bestEffort(
       "[memory] store state read",
-      () => lireTextePy(p),
+      () => readTextLf(p),
       (e) => isErrno(e, "ENOENT"),
     )) ?? "";
   const entries = parseEntries(brut);
@@ -139,7 +122,7 @@ async function etatFichier(p: string): Promise<Dict> {
     n_entries: entries.length,
     entries,
     entry_ids: entryIds(entries),
-    last_modified: stMtimePy((await stat(p, { bigint: true })).mtimeNs),
+    last_modified: Number((await stat(p, { bigint: true })).mtimeNs) / 1e9,
   };
 }
 
@@ -195,12 +178,12 @@ async function etatMemoire(base: Base, uid: number, username: string): Promise<D
   };
   await bestEffort("[memory] origins lookup", () => ajouterOrigines(base, uid, dossier, out));
   const scopes = join(dossier, "scopes");
-  if (await existePy(scopes)) {
+  if (statIfPresent(scopes) !== undefined) {
     for (const nom of (await readdir(scopes)).sort(comparePointsDeCode)) {
       const d = join(scopes, nom);
-      if (!(await estDossierPy(d))) continue;
+      if (statIfPresent(d)?.isDirectory() !== true) continue;
       const mf = join(d, "MEMORY.md");
-      if (!(await existePy(mf))) continue;
+      if (statIfPresent(mf) === undefined) continue;
       const etat = await etatFichier(mf);
       etat["scope_hash"] = nom;
       (out["scopes"] as Dict[]).push(etat);
@@ -214,23 +197,23 @@ async function supprimerSousVerrou(p: string): Promise<[boolean, string | null, 
   let contenu: string | null = null;
   const lireEtSupprimer = async (): Promise<void> => {
     try {
-      contenu = await lireTextePy(p);
+      contenu = await readTextLf(p);
     } catch {
       contenu = null;
     }
     await unlink(p);
   };
   try {
-    if (!(await existePy(p))) return [false, null, null];
+    if (statIfPresent(p) === undefined) return [false, null, null];
     if (p.endsWith(".md"))
       await storeTransaction(p, DEFAULT_LOCK_TIMEOUT_S, async () => {
-        if (await existePy(p)) await lireEtSupprimer();
+        if (statIfPresent(p) !== undefined) await lireEtSupprimer();
       });
     else await lireEtSupprimer();
     return [true, null, contenu];
   } catch (e) {
     if (e instanceof StoreBusyError) return [false, OCCUPE_EFFACEMENT, null];
-    return [false, messageErreurPy(e, p), null];
+    return [false, resetFailure(basename(p), e), null];
   }
 }
 
@@ -337,10 +320,10 @@ function resumeAudit(entries: readonly unknown[]): Dict {
 /** Les `limite` dernières lignes JSON lisibles de `.audit.jsonl` ; une ligne non JSON est sautée, une erreur arrête la lecture. */
 export async function lignesAudit(chemin: string, limite: number): Promise<unknown[]> {
   const sortie: unknown[] = [];
-  if (!(await existePy(chemin))) return sortie;
+  if (statIfPresent(chemin) === undefined) return sortie;
   let lignes: string[];
   try {
-    lignes = (await lireTextePy(chemin)).split("\n");
+    lignes = (await readTextLf(chemin)).split("\n");
   } catch (e) {
     warnThrottled("[memory] audit read", e);
     return sortie;
@@ -482,13 +465,11 @@ export function creerFamilleMemoire(dep: DependancesMemoire): Famille {
           try {
             if (await memoryJournal.purge(dossier)) removed.push(memoryJournal.JOURNAL_NAME);
           } catch (e) {
-            errors.push(
-              `${memoryJournal.JOURNAL_NAME}: ${messageErreurPy(e, memoryJournal.journalPath(dossier))}`,
-            );
+            errors.push(`${memoryJournal.JOURNAL_NAME}: ${resetFailure(memoryJournal.JOURNAL_NAME, e)}`);
           }
           const scopes = join(dossier, "scopes");
           try {
-            if (await existePy(scopes)) {
+            if (statIfPresent(scopes) !== undefined) {
               await rmtree(scopes);
               removed.push("scopes/");
             }

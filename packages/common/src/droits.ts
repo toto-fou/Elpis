@@ -91,10 +91,7 @@ export function ecrireSecret(
   mode: number,
   gid: number | null = null,
 ): void {
-  const tmp = path.join(
-    path.dirname(chemin),
-    `.${path.basename(chemin)}.${randomBytes(6).toString("hex")}.tmp`,
-  );
+  const tmp = `${path.dirname(chemin)}/.${path.basename(chemin)}.${randomBytes(6).toString("hex")}.tmp`;
   const fd = openSync(
     tmp,
     constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW,

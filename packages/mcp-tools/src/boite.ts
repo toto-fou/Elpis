@@ -4,7 +4,7 @@ import {
   fixedText,
   casefoldPy,
   estDict,
-  fnmatchPy,
+  matchesWildcard,
   parseStoredJson,
   safeSlice,
   sansAccentsPy,
@@ -257,7 +257,8 @@ export function globMatch(rel: string, motif: string): boolean {
   if (!motif) return true;
   let pat = motif.trim();
   while (pat.startsWith("./")) pat = pat.slice(2);
-  if (!pat.includes("/")) return fnmatchPy(rel.slice(rel.lastIndexOf("/") + 1), pat) || fnmatchPy(rel, pat);
+  if (!pat.includes("/"))
+    return matchesWildcard(rel.slice(rel.lastIndexOf("/") + 1), pat) || matchesWildcard(rel, pat);
   const psegs = trimChars(pat, "/")
     .split("/")
     .filter((s) => s !== "");
@@ -272,7 +273,7 @@ export function globMatch(rel: string, motif: string): boolean {
     else if (psegs[i] === "**") {
       r = false;
       for (let k = j; k <= rsegs.length && !r; k++) r = m(i + 1, k);
-    } else r = j < rsegs.length && fnmatchPy(rsegs[j] ?? "", psegs[i] ?? "") && m(i + 1, j + 1);
+    } else r = j < rsegs.length && matchesWildcard(rsegs[j] ?? "", psegs[i] ?? "") && m(i + 1, j + 1);
     memo.set(cle, r);
     return r;
   };

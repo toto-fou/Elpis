@@ -12,9 +12,10 @@ import {
   writeSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
+import path from "node:path";
 
-import { estDossierPy, pyPath } from "@elpis/common";
-import { config, pyJoin } from "@elpis/config";
+import { statIfPresent } from "@elpis/common";
+import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
 import { remplacerBase } from "../base";
@@ -95,11 +96,11 @@ export async function sauvegarder(argv: readonly string[], dep: DependancesSauve
   const versSortie = fdSortie !== null;
   const destBrut = lu.dest;
   const dest = versSortie
-    ? mkdtempSync(pyJoin(tmpdir(), "elpis-sauvegarde-"))
+    ? mkdtempSync(path.posix.join(tmpdir(), "elpis-sauvegarde-"))
     : typeof destBrut === "string" && destBrut
-      ? pyPath(destBrut)
-      : pyJoin(config.PROJECT_ROOT, "backups");
-  if (!estDossierPy(dest)) {
+      ? destBrut
+      : path.posix.join(config.PROJECT_ROOT, "backups");
+  if (!statIfPresent(dest)?.isDirectory()) {
     mkdirSync(dest, { recursive: true });
     chmodSync(dest, 0o700);
   }
@@ -116,7 +117,7 @@ export async function sauvegarder(argv: readonly string[], dep: DependancesSauve
   brancherTravail(dep.travail ?? portTravailHote(base, journal));
   try {
     const { chemin, nom } = await makeBackupZip(base, scope, { dossier: dest, journal });
-    const cible = pyJoin(dest, nom);
+    const cible = path.posix.join(dest, nom);
     renameSync(chemin, cible);
     const zf = await LecteurZip.ouvrir(cible);
     let noms: string[];

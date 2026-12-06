@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/image.ts — image des conteneurs : image livrée, image tierce de config.json, archive hors ligne (`_user_sandbox.py`, `_image_loader.py`). */
 import { statSync } from "node:fs";
+import path from "node:path";
 
 import { trimWhiteSpace } from "@elpis/common";
-import { pyJoin, pyPath, racineDepot } from "@elpis/config";
+import { racineDepot } from "@elpis/config";
+
+import { warnUnlessAbsent } from "./absence";
 
 /** Image livrée avec cette version d'Elpis (`deploy/docker/sandbox`). */
 export const DEFAULT_IMAGE = "elpis/sandbox:1.8.0";
@@ -28,20 +31,19 @@ export function candidateTarPaths(image: string): string[] {
   const racine = racineDepot();
   const chemins: string[] = [];
   const env = process.env["ELPIS_SANDBOX_IMAGE_TAR"];
-  if (env) chemins.push(pyPath(env));
-  for (const nom of noms) chemins.push(pyJoin(pyJoin(racine, "sandbox_images"), nom));
-  for (const nom of noms)
-    chemins.push(pyJoin(pyJoin(pyJoin(pyJoin(racine, "deploy"), "docker"), "sandbox"), nom));
+  if (env) chemins.push(env);
+  for (const nom of noms) chemins.push(path.posix.join(racine, "sandbox_images", nom));
+  for (const nom of noms) chemins.push(path.posix.join(racine, "deploy", "docker", "sandbox", nom));
   return chemins;
 }
 
-/** `find_image_archive` : premier chemin candidat qui est un fichier, sinon `null`. */
+/** First candidate that is a regular file, else `null`; a candidate unreadable for another reason than its absence is logged, then skipped. */
 export function findImageArchive(image: string): string | null {
   for (const p of candidateTarPaths(image)) {
     try {
       if (statSync(p).isFile()) return p;
-    } catch {
-      continue;
+    } catch (e) {
+      warnUnlessAbsent("[sandbox] image archive candidate unreadable", e);
     }
   }
   return null;

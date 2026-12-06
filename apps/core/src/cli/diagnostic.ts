@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/cli/diagnostic.ts — contrôles de `./elpis doctor` faits par le core : dossiers de données sur disque local (verrou_fichier fs-local), réglages lus dans la configuration. */
-import { pyPath, trimEndChars } from "@elpis/common";
-import { config, configRag, DB_BACKENDS_RETIRED, pyJoin, pyParent } from "@elpis/config";
+import path from "node:path";
+
+import { trimEndChars } from "@elpis/common";
+import { config, configRag, DB_BACKENDS_RETIRED } from "@elpis/config";
 import { systemesDistants } from "@elpis/locks";
 
 import type { Sorties } from "./commun";
@@ -9,15 +11,15 @@ import type { Sorties } from "./commun";
 /** `chemins_de_donnees` : dossiers où vivent des verrous partagés (base, bacs, mémoire, skills, historique, exécution). */
 export function cheminsDeDonnees(env: NodeJS.ProcessEnv = process.env): string[] {
   const out = [
-    pyParent(config.DB_PATH),
+    path.posix.dirname(config.DB_PATH),
     config.SANDBOX_DIR,
     config.MEMORY_DIR,
     config.SKILLS_DIR,
     config.USER_SKILLS_DIR,
-    env["APP_FILE_HISTORY_DIR"] || pyJoin(config.PROJECT_ROOT, "user_db/file_history"),
-  ].map(pyPath);
+    env["APP_FILE_HISTORY_DIR"] || path.posix.join(config.PROJECT_ROOT, "user_db/file_history"),
+  ];
   const execution = (env["ELPIS_RUNTIME_DIR"] ?? "").trim();
-  if (execution) out.push(pyPath(execution));
+  if (execution) out.push(execution);
   return out;
 }
 
@@ -36,7 +38,7 @@ export function fsLocal(chemins: readonly string[], s: Sorties, montages?: strin
 export function dossiersRag(env: NodeJS.ProcessEnv = process.env): { magasin: string; cache: string } {
   const magasin = configRag().store_dir;
   const cache = (env["RAG_CACHE_DIR"] ?? "").trim();
-  return { magasin, cache: cache ? pyPath(cache) : `${trimEndChars(magasin, "/")}-cache` };
+  return { magasin, cache: cache || `${trimEndChars(magasin, "/")}-cache` };
 }
 
 /** `config NOM` : réglage texte de la configuration (SANDBOX_DIR, LLAMA_URL, RAG_STORE_DIR, RAG_CACHE_DIR…) ; `base-retiree` : « oui » si le moteur est retiré. */

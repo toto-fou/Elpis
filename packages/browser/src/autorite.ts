@@ -27,7 +27,7 @@ import { createSecureContext } from "node:tls";
 import type { SecureContext } from "node:tls";
 
 import { groupeDonnees, journalDe, warnThrottled } from "@elpis/common";
-import { config, pyJoin } from "@elpis/config";
+import { config } from "@elpis/config";
 import { viaFd } from "@elpis/security";
 
 // ── DER ──────────────────────────────────────────────────────────────
@@ -188,7 +188,7 @@ function echeanceDe(pem: string): number {
 export function dossierAutorite(): string {
   return (
     (process.env["ELPIS_BROWSER_CA_DIR"] ?? "").trim() ||
-    pyJoin(pyJoin(config.PROJECT_ROOT, "user_db"), "browser-relay-ca")
+    path.posix.join(config.PROJECT_ROOT, "user_db", "browser-relay-ca")
   );
 }
 

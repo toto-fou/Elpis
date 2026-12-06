@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/demarrage.ts — démarrage de la base d'un process (`init_db`) : réglages de la config, droits, verrou de schéma, schéma et migrations, nettoyage sous verrou ; partagé par le core et l'hôte d'outils. */
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 
 import { isErrno, journalDe, warnThrottled } from "@elpis/common";
 import type { FabriqueJournal } from "@elpis/common";
-import { config, configFile, DB_BACKENDS_RETIRED, dbPassword, retiredBackendMessage } from "@elpis/config";
+import {
+  besideDatabase,
+  config,
+  configFile,
+  DB_BACKENDS_RETIRED,
+  dbPassword,
+  retiredBackendMessage,
+} from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 import type { Base } from "./base";
@@ -46,7 +52,7 @@ export function generationPubliee(): number {
   let depuisDrapeau = 0;
   try {
     const drapeau = parseMaintenanceFlag(
-      JSON.parse(readFileSync(join(dirname(config.DB_PATH), ".db_maintenance"), "utf-8")) as unknown,
+      JSON.parse(readFileSync(besideDatabase(".db_maintenance"), "utf-8")) as unknown,
     );
     if (drapeau.published) depuisDrapeau = drapeau.generation;
   } catch (e) {
@@ -83,7 +89,7 @@ export function creerGardeGeneration(
 }
 
 function verrouDeLaBase(nom: string, delaiMs: number | null): VerrouFichier {
-  return new VerrouFichier(join(dirname(config.DB_PATH), nom), {
+  return new VerrouFichier(besideDatabase(nom), {
     delaiMs,
     peremptionMs: PEREMPTION_SCHEMA_MS,
     battement: true,

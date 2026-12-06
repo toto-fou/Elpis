@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** packages/browser/src/mode.ts — service navigateur d'un compte, dans son bac (socket de `<P>/.elpis-agent`, jeton du bac), et la requête qui le joint. */
 import { closeSync, constants, fstatSync, openSync, readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 import { NOMS_HOTE } from "@elpis/sandbox";
 import { isErrno, warnThrottled } from "@elpis/common";
-import { config, pyJoin, racineDepot, safeSandboxName } from "@elpis/config";
+import { config, racineDepot, safeSandboxName } from "@elpis/config";
 import { O_PATH } from "@elpis/security";
 import { Agent, request } from "undici";
 
@@ -19,7 +20,7 @@ const DOSSIER_JETONS = "navigateur";
 /** Dossier des jetons du navigateur des bacs, privé à l'hôte d'outils (0700) : `RUNTIME_DIRECTORY` (son unité systemd), sinon `<racine>/user_db/run` ; jamais dans `<P>`. */
 export function dossierJetonsNavigateur(): string {
   const run = (process.env["RUNTIME_DIRECTORY"] ?? "").split(":")[0] ?? "";
-  return pyJoin(run !== "" ? run : pyJoin(pyJoin(racineDepot(), "user_db"), "run"), DOSSIER_JETONS);
+  return path.posix.join(run !== "" ? run : path.posix.join(racineDepot(), "user_db", "run"), DOSSIER_JETONS);
 }
 
 /** Bornes des lectures au service d'un bac (le bac est hostile) ; réglables par les tests. */
@@ -43,15 +44,15 @@ export function cheminsNavigateurBac(username: string): {
   jeton: string;
   jetonRelais: string;
 } {
-  const dossier = pyJoin(config.SANDBOX_DIR, safeSandboxName(username));
-  const run = pyJoin(dossier, DOSSIER_AGENT);
+  const dossier = path.posix.join(config.SANDBOX_DIR, safeSandboxName(username));
+  const run = path.posix.join(dossier, DOSSIER_AGENT);
   return {
     dossier,
-    socket: pyJoin(run, NOMS_HOTE.socket),
-    relais: pyJoin(run, NOMS_HOTE.relais),
-    ca: pyJoin(run, NOMS_HOTE.ca),
-    jeton: pyJoin(dossierJetonsNavigateur(), `${safeSandboxName(username)}.service.token`),
-    jetonRelais: pyJoin(dossierJetonsNavigateur(), `${safeSandboxName(username)}.relay.token`),
+    socket: path.posix.join(run, NOMS_HOTE.socket),
+    relais: path.posix.join(run, NOMS_HOTE.relais),
+    ca: path.posix.join(run, NOMS_HOTE.ca),
+    jeton: path.posix.join(dossierJetonsNavigateur(), `${safeSandboxName(username)}.service.token`),
+    jetonRelais: path.posix.join(dossierJetonsNavigateur(), `${safeSandboxName(username)}.relay.token`),
   };
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/remplacement.ts — the editor's multi-file replace (routes_files.py `_replace_*`, `_remplacement*`): the person's pattern and template read as the model's tools read theirs (mcp/fs/pattern.ts), line by line, with samples. */
-import { fnmatchPy, splitlinesPy } from "@elpis/common";
+import { matchesWildcard, splitlinesPy } from "@elpis/common";
 
 import { compilePattern, escapeLiteral, parseTemplate, PatternError, substitute } from "../mcp/fs/pattern";
 import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
@@ -159,7 +159,7 @@ export function dansLeChamp(rel: string, cachesAussi: boolean, motifNom: string)
   if (!parties.length || parties.some((p) => p === "" || p === "." || p === "..")) return false;
   if (parties.slice(0, -1).some((d) => GREP_IGNORED_DIRS.has(d))) return false;
   if (!cachesAussi && parties.some((p) => p.startsWith("."))) return false;
-  return !motifNom || fnmatchPy(parties[parties.length - 1] as string, motifNom);
+  return !motifNom || matchesWildcard(parties[parties.length - 1] as string, motifNom);
 }
 
 /** `PurePosixPath(p).parts` : `/` de tête comme partie, `//` gardé, `.` et vides retirés. */

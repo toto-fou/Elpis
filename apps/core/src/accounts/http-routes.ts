@@ -2,7 +2,7 @@
 /** apps/core/src/accounts/http-routes.ts — `/api/config` : configuration JSON du compte (sections publiques de config.json seulement), diagnostics de session, 200 Ko au plus (routes/config.py). */
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import type { BigIntStats } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 import {
@@ -22,13 +22,14 @@ import { config } from "@elpis/config";
 import { schemaCorpsConfigCompte } from "@elpis/contracts";
 import type { FastifyRequest } from "fastify";
 
-import { lireTextePy } from "../memory/magasin";
 import type { Famille } from "../routes";
 import { existe } from "../skills/chemins";
 import { parseBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 export const TAILLE_MAX_CONFIG = 200_000;
+/** JSON files are read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** PUT /api/config body cap: the config is at most 200,000 characters of compact JSON; margin for UTF-8 and escapes. */
 const CORPS_CONFIG_MAX = 2 * 1024 * 1024;
 
@@ -73,7 +74,7 @@ export async function sessionUidAny(req: FastifyRequest, dep: DependancesAuth): 
 export async function lireConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
   if (!(await existe(chemin))) return {};
   try {
-    const v: unknown = parseJsonNonFinite(await lireTextePy(chemin));
+    const v: unknown = parseJsonNonFinite(STRICT_UTF8.decode(await readFile(chemin)));
     return estDict(v) ? v : {};
   } catch (e) {
     warnThrottled("[accounts] config.json unreadable, using {}", e);
@@ -106,7 +107,7 @@ export async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH
 export async function lireJsonFichier(chemin: string): Promise<unknown> {
   if (!(await existe(chemin))) return {};
   try {
-    return parseJsonNonFinite(await lireTextePy(chemin));
+    return parseJsonNonFinite(STRICT_UTF8.decode(await readFile(chemin)));
   } catch (e) {
     warnThrottled("[accounts] JSON file unreadable, using {}", e);
     return {};

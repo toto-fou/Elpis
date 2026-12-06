@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/cycle.ts — verrou de cycle de vie par compte (`_lifecycle_lock`) : file du process, puis `<SANDBOX_DIR>/.lifecycle_locks/u<uid>.lock` partagé avec les services Python. */
 import { mkdirSync } from "node:fs";
+import path from "node:path";
 
 import { journalDe } from "@elpis/common";
-import { config, pyJoin } from "@elpis/config";
+import { config } from "@elpis/config";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
 /** `_LIFECYCLE_VERROU_DELAI_S` et `_LIFECYCLE_PEREMPTION_S` (ms), réglables par les tests. */
@@ -40,14 +41,14 @@ function attendre(p: Promise<unknown>, signal: AbortSignal | undefined): Promise
 /** `_lifecycle_verrou` : elpis.verrou.v1.1 avec battement ; délai dépassé ou erreur système : on continue sans (`null`). */
 export async function verrouDeCycle(uid: number, signal?: AbortSignal): Promise<VerrouFichier | null> {
   try {
-    const d = pyJoin(config.SANDBOX_DIR, ".lifecycle_locks");
+    const d = path.posix.join(config.SANDBOX_DIR, ".lifecycle_locks");
     mkdirSync(config.SANDBOX_DIR, { recursive: true });
     try {
       mkdirSync(d, { mode: 0o700 });
     } catch (e) {
       if ((e as { code?: unknown }).code !== "EEXIST") throw e;
     }
-    const verrou = new VerrouFichier(pyJoin(d, `u${uid}.lock`), {
+    const verrou = new VerrouFichier(path.posix.join(d, `u${uid}.lock`), {
       delaiMs: reglagesCycle.delaiMs,
       peremptionMs: reglagesCycle.peremptionMs,
       battement: true,

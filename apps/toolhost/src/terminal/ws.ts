@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/ws.ts — WebSocket ↔ PTY (`_terminal_ws_loop`) : trame d'accueil, sortie en binaire avec contre-pression, frappe limitée, redimensionnement, ping, quota, inactivité, 4001 du relais. */
-import {
-  ErreurPython,
-  estDict,
-  getPy,
-  intPy,
-  nomTypePy,
-  veritePy,
-  warnThrottled,
-} from "@elpis/common";
+import { ErreurPython, estDict, getPy, intPy, nomTypePy, veritePy, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import WebSocket from "ws";
 import type { RawData } from "ws";

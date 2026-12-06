@@ -2,6 +2,7 @@
 /** apps/core/src/memory/journal.ts — journal JSONL borné des écritures mémoire (avant/après, annulation, origine des notes), port de llm_core/memory/_journal.py. */
 import { randomBytes } from "node:crypto";
 import { appendFile, mkdir, rename, stat, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 import { estDict, isErrno, bestEffort, readEach, warnThrottled } from "@elpis/common";
 import { avecVerrou } from "@elpis/locks";
@@ -9,8 +10,7 @@ import type { Dict } from "@elpis/common";
 
 import { journalRecordSchema, undoLinkSchema } from "./journal-schema";
 import type { JournalRecord } from "./journal-schema";
-import { lireTextePy } from "./magasin";
-import { cheminPy } from "./portee";
+import { readTextLf } from "./magasin";
 
 export const JOURNAL_NAME = ".journal.jsonl";
 export const MAX_RECORDS = 200;
@@ -32,7 +32,7 @@ export function reglerJournalPourTests(remplacement: Partial<typeof sources>): (
 }
 
 export function journalPath(memDir: string): string {
-  return cheminPy(memDir, JOURNAL_NAME);
+  return path.posix.join(memDir, JOURNAL_NAME);
 }
 
 /** Absent file or a path through a non-directory: the journal simply does not exist. */
@@ -41,7 +41,7 @@ function isMissing(e: unknown): boolean {
 }
 
 async function lireLignes(chemin: string): Promise<string[]> {
-  const texte = await bestEffort("[memory] journal read", () => lireTextePy(chemin), isMissing);
+  const texte = await bestEffort("[memory] journal read", () => readTextLf(chemin), isMissing);
   return texte === undefined ? [] : texte.split("\n").filter((l) => l.trim() !== "");
 }
 

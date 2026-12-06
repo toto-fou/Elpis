@@ -10,16 +10,19 @@ import {
   mkdirSync,
   openSync,
   readdirSync,
+  readFileSync,
   renameSync,
   rmSync,
   statSync,
 } from "node:fs";
+import path from "node:path";
 
 import {
   bestEffort,
   bitsInterdits,
   comparePointsDeCode,
   groupeDonnees,
+  realpathLenient,
   reprPy,
   trimEndChars,
   trimWhiteSpace,
@@ -31,15 +34,11 @@ import {
   isAbsence,
   withFallback,
   estErreurSysteme,
-  lireTextePy,
   premiereLignePy,
-  pyJoin,
-  pyParent,
-  pyPath,
-  realpathPy,
   resolveConfigJsonPath,
   resolvePath,
   resolveRel,
+  STRICT_UTF8,
 } from "./brut";
 import type { Env } from "./brut";
 import { parseConfigFile, recordReads, SANDBOX_IMPORT_MAX_PCT_DEFAULT } from "./config-file-schema";
@@ -274,7 +273,8 @@ export function normaliserUrlCompression(url: string): string {
 export function lireJetonLocal(fichier: string): string {
   return withFallback(
     "[config] read local token file",
-    () => (statSync(fichier).isFile() ? premiereLignePy(lireTextePy(fichier)).trim() : ""),
+    () =>
+      statSync(fichier).isFile() ? premiereLignePy(STRICT_UTF8.decode(readFileSync(fichier))).trim() : "",
     "",
     isAbsence,
   );
@@ -285,12 +285,10 @@ function dossierNonVide(chemin: string): boolean {
   return withFallback("[config] list data folder", () => readdirSync(chemin).length > 0, false, isAbsence);
 }
 
-/** Défaut d'un dossier de données : celui du Python, sauf instance déplacée (base, lien non suivi, hors `<racine>/user_db`) où il suit le dossier de la base ; un ancien dossier garni sans voisin est gardé. */
-function defautDonnees(dbBrut: string, racine: string, nom: string, defautPython: string): string {
-  const base = pyPath(dbBrut);
-  const dossierBase = realpathPy(pyParent(base.startsWith("/") ? base : pyJoin(racine, base)));
-  if (dossierBase === realpathPy(pyJoin(racine, "user_db"))) return defautPython;
-  const voisin = pyJoin(dossierBase, nom);
+/** Default of a data folder: `defautPython`, unless the instance moved (`dbFolder`, the base's physical folder, is not `<racine>/user_db`) where it follows that folder; an old filled folder without a neighbour is kept. */
+function defautDonnees(dbFolder: string, racine: string, nom: string, defautPython: string): string {
+  if (dbFolder === realpathLenient(`${racine}/user_db`)) return defautPython;
+  const voisin = path.posix.join(dbFolder, nom);
   const ancien = resolvePath(defautPython, defautPython, racine);
   return !existsSync(voisin) && dossierNonVide(ancien) ? defautPython : voisin;
 }
@@ -300,8 +298,14 @@ function creerDossierTolerant(chemin: string): void {
   bestEffort("[config] create data folder", () => mkdirSync(chemin, { recursive: true }));
 }
 
+/** Prompt text, line ends brought to `\n` (the model reads it); missing or unreadable: empty. */
 function chargerPrompt(chemin: string): string {
-  return withFallback("[config] read prompt file", () => lireTextePy(chemin), "", isAbsence);
+  return withFallback(
+    "[config] read prompt file",
+    () => STRICT_UTF8.decode(readFileSync(chemin)).replace(/\r\n?/gu, "\n"),
+    "",
+    isAbsence,
+  );
 }
 
 function avertirSecretFaible(secret: string, source: string): void {
@@ -317,7 +321,7 @@ function avertirSecretFaible(secret: string, source: string): void {
 /** Secret lu (blancs retirés par `trim()` natif : `ELPIS_` + hex écrit par configure.py et `creerSecretExclusif`), `null` si le fichier manque ; un fichier qui n'est pas de l'UTF-8 lève comme Python. */
 function lireSecret(fichier: string): string | null {
   try {
-    return lireTextePy(fichier).trim();
+    return STRICT_UTF8.decode(readFileSync(fichier)).trim();
   } catch (e) {
     if (estErreurSysteme(e)) return null;
     throw e;
@@ -374,7 +378,7 @@ function secretEphemere(): string {
 
 /** Fichier `<dossier>/.session_secret` : relu s'il est valide (≥ 40 caractères), sinon créé sous `.session_secret.lock` (v1.1, comme Python) ; `null` s'il existe sans être lisible par ce compte (jamais remplacé) ; éphémère en dernier recours. */
 function chargerOuCreerSecret(dossier: string): string | null {
-  const fichier = pyJoin(dossier, ".session_secret");
+  const fichier = `${dossier}/.session_secret`;
   const existant = lireSecret(fichier);
   if (existant !== null && existant.length >= 40) {
     durcirModeSecret(fichier);
@@ -448,11 +452,11 @@ function resoudreSecretSession(env: Env, sessionJson: string, dbPath: string): s
   }
   if ((env["APP_SERVICE"] ?? "").toLowerCase() === "toolhost") return secretEphemere();
   if (explicite) return lireSecretExplicite(explicite);
-  const secret = chargerOuCreerSecret(pyParent(dbPath));
+  const secret = chargerOuCreerSecret(path.posix.dirname(dbPath));
   if (secret === null) {
     if (env["APP_MODE"])
       process.stderr.write(
-        `\n[CRITICAL] Elpis SESSION_SECRET illisible pour ce compte (${pyJoin(pyParent(dbPath), ".session_secret")}, jamais remplacé) — ` +
+        `\n[CRITICAL] Elpis SESSION_SECRET illisible pour ce compte (${path.posix.dirname(dbPath)}/.session_secret, jamais remplacé) — ` +
           "sessions cassées entre process et redémarrages. Donner à ce service la lecture du fichier, ou configurer APP_SESSION_SECRET.\n\n",
       );
     return secretEphemere();
@@ -677,9 +681,12 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const LOCAL_MCP_PORT = envInt(env, "LOCAL_MCP_PORT") ?? mcp.local_port;
   const LOCAL_MCP_SERVERS_RAW = mcp.local_servers;
   const DB_BRUT = envText(env, "APP_DB_PATH") ?? app.db_path;
-  let baseDuJeton = pyPath(DB_BRUT);
-  if (!baseDuJeton.startsWith("/")) baseDuJeton = pyJoin(racine, baseDuJeton);
-  const LOCAL_MCP_TOKEN_FILE = realpathPy(pyJoin(pyParent(baseDuJeton), ".local_mcp_token"));
+  // The base file as written under the root, not resolved: the local token and the data folders follow its folder.
+  const dbFolderAsWritten = path.posix.dirname(
+    resolveRel(DB_BRUT.startsWith("/") ? DB_BRUT : `${racine}/${DB_BRUT}`, racine),
+  );
+  const dbFolder = realpathLenient(dbFolderAsWritten);
+  const LOCAL_MCP_TOKEN_FILE = realpathLenient(`${dbFolderAsWritten}/.local_mcp_token`);
   const LOCAL_MCP_TOKEN =
     trimWhiteSpace(envText(env, "LOCAL_MCP_TOKEN") ?? mcp.local_token) ||
     lireJetonLocal(LOCAL_MCP_TOKEN_FILE);
@@ -702,7 +709,7 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const MCP_SERVERS_DIR = resolvePath(
     envText(env, "MCP_SERVERS_DIR") ??
       mcp.servers_dir ??
-      defautDonnees(DB_BRUT, racine, "mcp_custom_servers", "../mcp_custom_servers"),
+      defautDonnees(dbFolder, racine, "mcp_custom_servers", "../mcp_custom_servers"),
     "../mcp_custom_servers",
     racine,
   );
@@ -851,14 +858,14 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const USER_SKILLS_DIR = resolvePath(
     envText(env, "APP_USER_SKILLS_DIR") ??
       skills.user_dir ??
-      defautDonnees(DB_BRUT, racine, "user_skills", "user_skills"),
+      defautDonnees(dbFolder, racine, "user_skills", "user_skills"),
     "user_skills",
     racine,
   );
   const SKINS_DIR = resolvePath(
     envText(env, "APP_SKINS_DIR") ??
       file.skins.dir ??
-      defautDonnees(DB_BRUT, racine, "user_skins", "user_skins"),
+      defautDonnees(dbFolder, racine, "user_skins", "user_skins"),
     "user_skins",
     racine,
   );

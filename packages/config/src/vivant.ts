@@ -8,10 +8,12 @@ import {
   fsyncSync,
   mkdirSync,
   openSync,
+  readFileSync,
   renameSync,
   statSync,
   unlinkSync,
 } from "node:fs";
+import path from "node:path";
 
 import { bestEffort, copieProfondePy, Utf8EncodeError, isErrno, warnThrottled } from "@elpis/common";
 
@@ -22,11 +24,8 @@ import {
   gelerProfond,
   isAbsence,
   isExpectedReadError,
-  lireTextePy,
-  pyJoin,
-  pyParent,
-  pyPath,
   readJsonFile,
+  STRICT_UTF8,
   withFallback,
 } from "./brut";
 import type { Dict } from "./brut";
@@ -178,12 +177,17 @@ export function sandboxImportMaxPct(): number {
   return Math.max(1, Math.min(100, configFile().app.sandbox_import_max_pct));
 }
 
+/** `name` in the database's folder, joined as written: a `..` of DB_PATH applies after the links before it, as for the database file itself. */
+export function besideDatabase(name: string): string {
+  return `${path.posix.dirname(config.DB_PATH)}/${name}`;
+}
+
 /** `APP_DB_PASSWORD`, sinon `.db_password` du dossier de la base (relu à chaque connexion), sinon `""`. `trim()` natif suffit : le fichier est `ELPIS_` + hex écrit par deploy/configure.py. */
 export function dbPassword(): string {
   const explicite = process.env["APP_DB_PASSWORD"];
   if (explicite) return explicite;
   try {
-    return lireTextePy(pyJoin(pyParent(config.DB_PATH), ".db_password")).trim();
+    return STRICT_UTF8.decode(readFileSync(besideDatabase(".db_password"))).trim();
   } catch (e) {
     if (estErreurSysteme(e)) return "";
     throw e;
@@ -222,7 +226,7 @@ function creerTemporaire(dossier: string, prefixe: string, suffixe: string): { f
     let nom = "";
     for (let i = 0; i < 8; i++)
       nom += CARACTERES_TEMPORAIRES.charAt(randomInt(CARACTERES_TEMPORAIRES.length));
-    const chemin = pyJoin(dossier, `${prefixe}${nom}${suffixe}`);
+    const chemin = `${dossier}/${prefixe}${nom}${suffixe}`;
     try {
       return { fd: openSync(chemin, drapeaux, 0o600), chemin };
     } catch (e) {
@@ -242,10 +246,10 @@ function supprimerSiPossible(chemin: string): void {
 
 /** Écriture atomique : temporaire unique du même dossier, vidé sur disque, mode du fichier repris (0644 s'il est neuf), renommé. */
 export function writeTextAtomic(chemin: string, contenu: string): void {
-  const dossier = pyParent(chemin);
+  const dossier = path.posix.dirname(chemin);
   mkdirSync(dossier, { recursive: true });
   if (!contenu.isWellFormed()) throw new Utf8EncodeError("'utf-8' codec can't encode a lone surrogate");
-  const nom = pyPath(chemin).split("/").pop() ?? "";
+  const nom = path.posix.basename(chemin);
   const { fd, chemin: temporaire } = creerTemporaire(dossier, `${nom}.`, ".tmp");
   let aNettoyer: string | null = temporaire;
   try {

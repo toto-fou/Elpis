@@ -2,6 +2,7 @@
 /** apps/core/src/appearance/ecritures.ts — écritures des skins : état dans config.json sous verrou, dossiers mis en place par renommage, import et export zip, formulaire, suppression (shared_infra/appearance/skins.py). */
 import { randomBytes } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import path from "node:path";
 
 import {
   ArchiveZip,
@@ -13,12 +14,12 @@ import {
   ErreurZip,
   estDict,
   estErreurValeur,
-  lireTextePy,
   poserCle,
   safeSlice,
+  statIfPresent,
 } from "@elpis/common";
 import type { Dict, EntreeZipEcrite, MembreZip } from "@elpis/common";
-import { mettreAJourConfigJson, pyJoin, writeTextAtomic } from "@elpis/config";
+import { mettreAJourConfigJson, writeTextAtomic } from "@elpis/config";
 
 import { journal } from "../journal";
 import { estErreurOs, rmtree } from "../skills/chemins";
@@ -33,9 +34,6 @@ import {
   dossierCssIntegres,
   dossierIntegre,
   EDITEUR_CSS,
-  estDossierPy,
-  estFichierPy,
-  existePy,
   EXTRA_FILES,
   listSkins,
   MAX_ASSET_BYTES,
@@ -47,6 +45,7 @@ import {
   MAX_ZIP_FILES,
   MAX_ZIP_UNCOMPRESSED,
   oublierPlugin,
+  readSheet,
   SELF_CLASS,
   SkinError,
   SkinExistsError,
@@ -139,21 +138,21 @@ export async function ecrireNouveauDossier(
 ): Promise<boolean> {
   mkdirSync(racine, { recursive: true });
   const id = norm["id"] as string;
-  const dest = pyJoin(racine, id);
-  const existait = existePy(dest);
+  const dest = path.posix.join(racine, id);
+  const existait = statIfPresent(dest) !== undefined;
   if (existait && !ecraser) throw new SkinExistsError(`Un skin « ${id} » existe déjà.`);
-  let tmp: string | null = pyJoin(racine, `.tmp-${id}-${suffixe()}`);
+  let tmp: string | null = path.posix.join(racine, `.tmp-${id}-${suffixe()}`);
   try {
     mkdirSync(tmp);
-    writeFileSync(pyJoin(tmp, "skin.json"), encodeUtf8Strict(manifesteJson(norm)));
-    if (css) writeFileSync(pyJoin(tmp, "skin.css"), encodeUtf8Strict(css));
+    writeFileSync(path.posix.join(tmp, "skin.json"), encodeUtf8Strict(manifesteJson(norm)));
+    if (css) writeFileSync(path.posix.join(tmp, "skin.css"), encodeUtf8Strict(css));
     if (images.size > 0) {
-      mkdirSync(pyJoin(tmp, "assets"));
-      for (const [nom, octets] of images) writeFileSync(pyJoin(pyJoin(tmp, "assets"), nom), octets);
+      mkdirSync(path.posix.join(tmp, "assets"));
+      for (const [nom, octets] of images) writeFileSync(path.posix.join(tmp, "assets", nom), octets);
     }
-    for (const [nom, octets] of annexes) writeFileSync(pyJoin(tmp, nom), octets);
+    for (const [nom, octets] of annexes) writeFileSync(path.posix.join(tmp, nom), octets);
     if (existait) {
-      const ancien = pyJoin(racine, `.old-${id}-${suffixe()}`);
+      const ancien = path.posix.join(racine, `.old-${id}-${suffixe()}`);
       renameSync(dest, ancien);
       renameSync(tmp, dest);
       await rmtree(ancien, true);
@@ -327,10 +326,11 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
   if (hasCss) manifeste["css"] = "skin.css";
   const norm = validateManifest(manifeste, { hasCss });
   const id = norm["id"] as string;
-  const dest = pyJoin(skinsDir(), id);
-  if (miseAJour && !estDossierPy(dest)) throw new SkinNotFoundError("Skin à modifier introuvable.");
+  const dest = path.posix.join(skinsDir(), id);
+  if (miseAJour && statIfPresent(dest)?.isDirectory() !== true)
+    throw new SkinNotFoundError("Skin à modifier introuvable.");
   if (!miseAJour) {
-    if (existePy(dest)) throw new SkinExistsError(`Un skin « ${id} » existe déjà.`);
+    if (statIfPresent(dest) !== undefined) throw new SkinExistsError(`Un skin « ${id} » existe déjà.`);
     if (hasCss) validateCss(cssTexte, new Set());
     const annexes = new Map<string, Buffer>();
     if (hasEditeur) {
@@ -342,19 +342,19 @@ export async function saveFromEditor(payload: unknown): Promise<Dict> {
   } else {
     if (hasCss) validateCss(cssTexte, new Set(assetNames(dest)));
     if (hasEditeur) validateCss(editeurTexte, new Set(assetNames(dest)), EDITEUR_CSS);
-    writeTextAtomic(pyJoin(dest, "skin.json"), manifesteJson(norm));
-    if (hasCss) writeTextAtomic(pyJoin(dest, "skin.css"), cssTexte);
+    writeTextAtomic(path.posix.join(dest, "skin.json"), manifesteJson(norm));
+    if (hasCss) writeTextAtomic(path.posix.join(dest, "skin.css"), cssTexte);
     else {
       try {
-        unlinkSync(pyJoin(dest, "skin.css"));
+        unlinkSync(path.posix.join(dest, "skin.css"));
       } catch (e) {
         if ((e as { code?: unknown }).code !== "ENOENT") throw e;
       }
     }
-    if (hasEditeur) writeTextAtomic(pyJoin(dest, EDITEUR_CSS), editeurTexte);
+    if (hasEditeur) writeTextAtomic(path.posix.join(dest, EDITEUR_CSS), editeurTexte);
     else if (editeurTexte !== null) {
       try {
-        unlinkSync(pyJoin(dest, EDITEUR_CSS));
+        unlinkSync(path.posix.join(dest, EDITEUR_CSS));
       } catch (e) {
         if ((e as { code?: unknown }).code !== "ENOENT") throw e;
       }
@@ -371,8 +371,8 @@ export async function deleteSkin(skinId: string): Promise<void> {
   if (skinId === defaultSkin())
     throw new SkinError("C'est le skin par défaut : choisissez-en un autre d'abord.");
   const racine = skinsDir();
-  const dest = pyJoin(racine, skinId);
-  const ancien = pyJoin(racine, `.old-${skinId}-${suffixe()}`);
+  const dest = path.posix.join(racine, skinId);
+  const ancien = path.posix.join(racine, `.old-${skinId}-${suffixe()}`);
   renameSync(dest, ancien);
   await rmtree(ancien, true);
   oublierPlugin(dest);
@@ -415,7 +415,7 @@ function estLien(chemin: string): boolean {
 function feuilleEditeurModele(skinId: string): string {
   let css: string;
   try {
-    css = lireTextePy(pyJoin(dossierIntegre(skinId), EDITEUR_CSS));
+    css = readSheet(path.posix.join(dossierIntegre(skinId), EDITEUR_CSS));
   } catch (x) {
     if (estErreurOs(x)) return "";
     throw x;
@@ -434,7 +434,7 @@ export function exportZip(skinId: string): [string, Buffer] {
     let css = "";
     if (skinId) {
       try {
-        css = lireTextePy(pyJoin(pyJoin(dossierCssIntegres(), skinId), "skin.css"));
+        css = readSheet(path.posix.join(dossierCssIntegres(), skinId, "skin.css"));
       } catch (x) {
         if (!estErreurOs(x)) throw x;
       }
@@ -459,14 +459,15 @@ export function exportZip(skinId: string): [string, Buffer] {
     if (editeur) entrees.push(entreeEcrite(`${nouveau}/${EDITEUR_CSS}`, editeur));
     return [`skin-${nouveau}.zip`, ecrireZip(entrees)];
   }
-  const d = pyJoin(skinsDir(), skinId);
+  const d = path.posix.join(skinsDir(), skinId);
   const entrees: EntreeZipEcrite[] = [];
   for (const nom of ["skin.json", "skin.css", EDITEUR_CSS, ...EXTRA_FILES]) {
-    const p = pyJoin(d, nom);
-    if (estFichierPy(p) && !estLien(p)) entrees.push(entreeFichier(p, `${skinId}/${nom}`));
+    const p = path.posix.join(d, nom);
+    if (statIfPresent(p)?.isFile() === true && !estLien(p))
+      entrees.push(entreeFichier(p, `${skinId}/${nom}`));
   }
   for (const nom of assetNames(d)) {
-    const p = pyJoin(pyJoin(d, "assets"), nom);
+    const p = path.posix.join(d, "assets", nom);
     if (!estLien(p)) entrees.push(entreeFichier(p, `${skinId}/assets/${nom}`));
   }
   return [`skin-${skinId}.zip`, ecrireZip(entrees)];

@@ -29,12 +29,7 @@ import { jetonServiceDuManifeste } from "./identity/service-token";
 import { fraicheursDe, lecteurActifs } from "./identity/fraicheur";
 import { lireReglagesAuth } from "./identity/reglages";
 import { sessionAdmise } from "./identity/session";
-import {
-  brancherEvenements,
-  cheminJournalCommun,
-  ecrivainJournalCommun,
-  SOURCE_REDEMARRAGE,
-} from "./events";
+import { brancherEvenements, cheminJournalCommun, ecrivainJournalCommun, SOURCE_REDEMARRAGE } from "./events";
 import type { Evenements } from "./events";
 import type { BusHooks } from "./core-module";
 import { brancherJobs } from "./jobs/branchements";

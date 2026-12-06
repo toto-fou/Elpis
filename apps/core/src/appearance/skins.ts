@@ -2,7 +2,7 @@
 /** apps/core/src/appearance/skins.ts — registre des skins intégrés et importés : validation, état d'instance, feuille rendue, images servies (shared_infra/appearance/skins.py). */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import type { Stats } from "node:fs";
+import path from "node:path";
 
 import {
   BLANC_PY,
@@ -10,16 +10,17 @@ import {
   copieProfondePy,
   decoderUtf8,
   encodeUtf8Strict,
-  ErreurDecodage,
   estAlnumPy,
   estDict,
   estErreurValeur,
-  lireTextePy,
+  isErrno,
+  realpathLenient,
+  statIfPresent,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { config, configFile, pyJoin, realpathPy } from "@elpis/config";
+import { config, configFile } from "@elpis/config";
 
 import { journal } from "../journal";
 import { estErreurOs } from "../skills/chemins";
@@ -140,15 +141,15 @@ function fallbackMascots(): MascotEntry[] {
 }
 
 export function manifesteIntegres(): string {
-  return pyJoin(config.PROJECT_ROOT, "apps/frontend/css/skins/skins.json");
+  return path.posix.join(config.PROJECT_ROOT, "apps/frontend/css/skins/skins.json");
 }
 
 export function dossierCssIntegres(): string {
-  return pyJoin(config.PROJECT_ROOT, "apps/frontend/css/skins");
+  return path.posix.join(config.PROJECT_ROOT, "apps/frontend/css/skins");
 }
 
 export function registreMascottes(): string {
-  return pyJoin(config.PROJECT_ROOT, "apps/frontend/assets/mascotte/mascottes.json");
+  return path.posix.join(config.PROJECT_ROOT, "apps/frontend/assets/mascotte/mascottes.json");
 }
 
 /** Dossier des skins importés, relu à chaque appel. */
@@ -156,28 +157,16 @@ export function skinsDir(): string {
   return config.SKINS_DIR;
 }
 
-const IGNORES = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
+const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** `Path.stat()` des tests `is_file`/`is_dir`/`exists` : `null` si absent, les autres erreurs d'OS lèvent. */
-function statPy(chemin: string): Stats | null {
-  try {
-    return statSync(chemin);
-  } catch (e) {
-    if (IGNORES.has(String((e as { code?: unknown }).code))) return null;
-    throw e;
-  }
+/** A style sheet as the CSS checker reads it: strict UTF-8, BOM kept, CR LF and CR read as LF, as a browser reads line breaks. */
+export function readSheet(chemin: string): string {
+  return STRICT_UTF8.decode(readFileSync(chemin)).replace(/\r\n?/gu, "\n");
 }
 
-export function estFichierPy(chemin: string): boolean {
-  return statPy(chemin)?.isFile() ?? false;
-}
-
-export function estDossierPy(chemin: string): boolean {
-  return statPy(chemin)?.isDirectory() ?? false;
-}
-
-export function existePy(chemin: string): boolean {
-  return statPy(chemin) !== null;
+/** A strict UTF-8 decoding that refused the bytes. */
+function isUtf8Error(e: unknown): boolean {
+  return isErrno(e, "ERR_ENCODING_INVALID_ENCODED_DATA");
 }
 
 function message(e: unknown): string {
@@ -199,7 +188,7 @@ function lireJsonEnCache(chemin: string): unknown {
   const cle = `${st.mtimeNs}:${st.size}`;
   const vu = cacheJson.get(chemin);
   if (vu && vu[0] === cle) return copieProfondePy(vu[1]);
-  const donnees: unknown = JSON.parse(lireTextePy(chemin));
+  const donnees: unknown = JSON.parse(STRICT_UTF8.decode(readFileSync(chemin)));
   cacheJson.set(chemin, [cle, donnees]);
   return copieProfondePy(donnees);
 }
@@ -620,17 +609,17 @@ export function mascotIds(): string[] {
 
 /** État du dossier (mtime en ns et taille de skin.json, puis de skin.css ou `None`), au `repr` de Python. */
 function clePlugin(d: string): string {
-  const js = statSync(pyJoin(d, "skin.json"), { bigint: true });
+  const js = statSync(path.posix.join(d, "skin.json"), { bigint: true });
   let css = "None";
   try {
-    const c = statSync(pyJoin(d, "skin.css"), { bigint: true });
+    const c = statSync(path.posix.join(d, "skin.css"), { bigint: true });
     css = `(${c.mtimeNs}, ${c.size})`;
   } catch (e) {
     if (!estErreurOs(e)) throw e;
   }
   let editeur = "";
   try {
-    const e = statSync(pyJoin(d, EDITEUR_CSS), { bigint: true });
+    const e = statSync(path.posix.join(d, EDITEUR_CSS), { bigint: true });
     editeur = `, (${e.mtimeNs}, ${e.size})`;
   } catch (e) {
     if (!estErreurOs(e)) throw e;
@@ -644,13 +633,13 @@ function nomDe(chemin: string): string {
 
 /** Vrai si le dossier a un editeur.css valide ; invalide : journalisé, le skin garde l'éditeur classique. */
 function aFeuilleEditeur(d: string): boolean {
-  const chemin = pyJoin(d, EDITEUR_CSS);
-  if (!estFichierPy(chemin)) return false;
+  const chemin = path.posix.join(d, EDITEUR_CSS);
+  if (statIfPresent(chemin)?.isFile() !== true) return false;
   try {
-    validateCss(lireTextePy(chemin), new Set(assetNames(d)), EDITEUR_CSS);
+    validateCss(readSheet(chemin), new Set(assetNames(d)), EDITEUR_CSS);
     return true;
   } catch (x) {
-    if (!(x instanceof SkinError || x instanceof ErreurDecodage || estErreurOs(x))) throw x;
+    if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
     log.warn(`[skins] ${EDITEUR_CSS} de ${nomDe(d)} ignorée : ${message(x)}`);
     return false;
   }
@@ -680,9 +669,9 @@ function chargerPlugin(d: string): SkinEntry | null {
   const vu = cachePlugins.get(d);
   if (vu && vu[0] === cle) return copyEntry(vu[1]);
   let man: Manifest;
-  const hasCss = estFichierPy(pyJoin(d, "skin.css"));
+  const hasCss = statIfPresent(path.posix.join(d, "skin.css"))?.isFile() === true;
   try {
-    const brut = readFileSync(pyJoin(d, "skin.json"));
+    const brut = readFileSync(path.posix.join(d, "skin.json"));
     if (brut.length > MAX_JSON_BYTES) throw new SkinError("skin.json trop volumineux.");
     man = normalizeManifest(JSON.parse(decoderUtf8(brut)) as unknown, { hasCss });
     if (man.id !== nomDe(d))
@@ -722,7 +711,7 @@ export function oublierPlugin(d: string): void {
 /** Skins importés valides, triés par nom (`label.lower()`). */
 export function pluginSkins(): SkinEntry[] {
   const racine = skinsDir();
-  if (!estDossierPy(racine)) return [];
+  if (statIfPresent(racine)?.isDirectory() !== true) return [];
   const reserves = idsIntegres();
   reserves.add(SELF_ID);
   reserves.add(ID_PERSO);
@@ -730,8 +719,8 @@ export function pluginSkins(): SkinEntry[] {
   try {
     dossiers = readdirSync(racine)
       .sort(comparePointsDeCode)
-      .map((nom) => pyJoin(racine, nom))
-      .filter(estDossierPy);
+      .map((nom) => path.posix.join(racine, nom))
+      .filter((d) => statIfPresent(d)?.isDirectory() === true);
   } catch (e) {
     if (estErreurOs(e)) return [];
     throw e;
@@ -801,13 +790,13 @@ export function resolveUserSkin(valeur: unknown): string {
 
 /** Dossier d'un skin intégré : Ardoise (id vide) a le sien, pour sa seule feuille d'éditeur. */
 export function dossierIntegre(id: string): string {
-  return pyJoin(dossierCssIntegres(), id || "ardoise");
+  return path.posix.join(dossierCssIntegres(), id || "ardoise");
 }
 
 /** URL de la feuille d'éditeur d'un skin, si son dossier en a une : sinon l'éditeur reste classique. */
 function urlFeuilleEditeur(e: SkinEntry): string | null {
   if (!e.builtin) return e.has_editeur === true ? `/api/skins/${e.id}/${EDITEUR_CSS}?v=${e.rev ?? ""}` : null;
-  return estFichierPy(pyJoin(dossierIntegre(e.id), EDITEUR_CSS))
+  return statIfPresent(path.posix.join(dossierIntegre(e.id), EDITEUR_CSS))?.isFile() === true
     ? `/static/css/skins/${e.id || "ardoise"}/${EDITEUR_CSS}`
     : null;
 }
@@ -857,11 +846,11 @@ export function listSkins(includeDisabled = false): Dict[] {
 
 /** Images d'un dossier de plugin (noms conformes à `ASSET_RE`), triées. */
 export function assetNames(d: string): string[] {
-  const a = pyJoin(d, "assets");
-  if (!estDossierPy(a)) return [];
+  const a = path.posix.join(d, "assets");
+  if (statIfPresent(a)?.isDirectory() !== true) return [];
   try {
     return readdirSync(a)
-      .filter((nom) => estFichierPy(pyJoin(a, nom)) && ASSET_RE.test(nom))
+      .filter((nom) => statIfPresent(path.posix.join(a, nom))?.isFile() === true && ASSET_RE.test(nom))
       .sort(comparePointsDeCode);
   } catch (e) {
     if (estErreurOs(e)) return [];
@@ -873,11 +862,11 @@ export function assetNames(d: string): string[] {
 export function skinDetail(skinId: string): Dict {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined || e.builtin) throw new SkinNotFoundError("Skin importé inconnu.");
-  const d = pyJoin(skinsDir(), skinId);
+  const d = path.posix.join(skinsDir(), skinId);
   let css = "";
   if (e.has_css === true) {
     try {
-      css = lireTextePy(pyJoin(d, "skin.css"));
+      css = readSheet(path.posix.join(d, "skin.css"));
     } catch (x) {
       if (!estErreurOs(x)) throw x;
     }
@@ -896,12 +885,12 @@ export function skinDetail(skinId: string): Dict {
     css,
     assets: assetNames(d),
   };
-  const cheminEditeur = pyJoin(d, EDITEUR_CSS);
-  if (estFichierPy(cheminEditeur)) {
+  const cheminEditeur = path.posix.join(d, EDITEUR_CSS);
+  if (statIfPresent(cheminEditeur)?.isFile() === true) {
     try {
-      detail["editeur_css"] = lireTextePy(cheminEditeur);
+      detail["editeur_css"] = readSheet(cheminEditeur);
     } catch (x) {
-      if (!(x instanceof ErreurDecodage || estErreurOs(x))) throw x;
+      if (!(isUtf8Error(x) || estErreurOs(x))) throw x;
     }
   }
   return detail;
@@ -922,7 +911,7 @@ export function renderCss(skinId: string): string | null {
   if (e.builtin) {
     if (!skinId) return "";
     try {
-      return lireTextePy(pyJoin(pyJoin(dossierCssIntegres(), skinId), "skin.css"));
+      return readSheet(path.posix.join(dossierCssIntegres(), skinId, "skin.css"));
     } catch (x) {
       if (estErreurOs(x)) return "";
       throw x;
@@ -936,13 +925,13 @@ export function renderCss(skinId: string): string | null {
   if (sombre !== undefined && Object.keys(sombre).length > 0)
     parties.push(blocJetons(`body.elpis-skin-${skinId}.elpis-app-dark`, sombre));
   if (e.has_css === true) {
-    const d = pyJoin(skinsDir(), skinId);
+    const d = path.posix.join(skinsDir(), skinId);
     try {
-      const texte = lireTextePy(pyJoin(d, "skin.css"));
+      const texte = readSheet(path.posix.join(d, "skin.css"));
       validateCss(texte, new Set(assetNames(d)));
       parties.push(reecrireCss(texte, skinId));
     } catch (x) {
-      if (!(x instanceof SkinError || x instanceof ErreurDecodage || estErreurOs(x))) throw x;
+      if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
       log.warn(`[skins] skin.css de ${skinId} ignorée : ${message(x)}`);
     }
   }
@@ -953,13 +942,13 @@ export function renderCss(skinId: string): string | null {
 export function renderEditeur(skinId: string): string | null {
   const e = toutesLesSkins().get(skinId);
   if (e === undefined || e.builtin || e.has_editeur !== true) return null;
-  const d = pyJoin(skinsDir(), skinId);
+  const d = path.posix.join(skinsDir(), skinId);
   try {
-    const texte = lireTextePy(pyJoin(d, EDITEUR_CSS));
+    const texte = readSheet(path.posix.join(d, EDITEUR_CSS));
     validateCss(texte, new Set(assetNames(d)), EDITEUR_CSS);
     return reecrireCss(texte, skinId);
   } catch (x) {
-    if (!(x instanceof SkinError || x instanceof ErreurDecodage || estErreurOs(x))) throw x;
+    if (!(x instanceof SkinError || isUtf8Error(x) || estErreurOs(x))) throw x;
     log.warn(`[skins] ${EDITEUR_CSS} de ${skinId} ignorée : ${message(x)}`);
     return null;
   }
@@ -969,12 +958,12 @@ export function renderEditeur(skinId: string): string | null {
 export function assetPath(skinId: unknown, nom: unknown): string | null {
   if (typeof skinId !== "string" || !ID_RE.test(skinId)) return null;
   if (typeof nom !== "string" || !ASSET_RE.test(nom)) return null;
-  const base = pyJoin(pyJoin(skinsDir(), skinId), "assets");
+  const base = path.posix.join(skinsDir(), skinId, "assets");
   try {
-    const racine = realpathPy(base);
-    const p = realpathPy(pyJoin(base, nom));
+    const racine = realpathLenient(base);
+    const p = realpathLenient(path.posix.join(base, nom));
     if (p !== racine && !p.startsWith(racine.endsWith("/") ? racine : `${racine}/`)) return null;
-    return estFichierPy(p) ? p : null;
+    return statIfPresent(p)?.isFile() === true ? p : null;
   } catch (e) {
     if (estErreurOs(e) || estErreurValeur(e)) return null;
     throw e;

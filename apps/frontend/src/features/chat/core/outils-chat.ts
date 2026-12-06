@@ -271,10 +271,16 @@ export function creerOutilsChat(c: CoeurChat, session: GestionnaireSession) {
     return out;
   }
 
+  /** Accueil vierge au chargement (aucun chat ouvert ni repris) : les outils par défaut, comme « Nouveau chat ». */
+  function cocherDefautsAccueil(): void {
+    const cles = defaultToolKeys();
+    if (cles.length && !r.currentChatId.value && !r.messages.value.length) applyChatTools(cles);
+  }
+
   watch(
     r.user,
     (u) => {
-      if (u && !consoleSeule()) void loadMcpUserCategories();
+      if (u && !consoleSeule()) void loadMcpUserCategories().then(cocherDefautsAccueil);
       else {
         e.localTools.value = {};
         e.mcpUserCategories.value = [];

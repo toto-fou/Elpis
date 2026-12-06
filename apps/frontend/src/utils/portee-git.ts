@@ -2,7 +2,7 @@
 /** apps/frontend/src/utils/portee-git.ts — portée d'un compte git côté interface, avec les règles du serveur : chemin d'organisation ou de dépôt, casse selon le type de forge, saisie « hôte/chemin », niveaux proposés pour un dépôt, compte qui sert une URL de clonage. */
 
 /** Ce que la portée lit d'un compte git : son hôte, son chemin (`""` tout l'hôte, `null` sans portée) et son type de forge. */
-export interface PorteeCompte {
+interface PorteeCompte {
   readonly host: string;
   readonly path: string | null;
   readonly provider_type?: string | undefined;
@@ -69,7 +69,7 @@ export function lirePortee(brut: string): { host: string; path: string } | null 
 }
 
 /** Dépôt d'une URL de clonage, lu comme le serveur : schéma, hôte tel qu'écrit (port compris, en minuscules), chemin (`null` s'il n'est pas fait de segments simples ou n'en a qu'un) ; `servi` : le serveur cherche un compte pour cette adresse (au moins un propriétaire et un dépôt). */
-export interface DepotUrl {
+interface DepotUrl {
   readonly schema: "http" | "https";
   readonly host: string;
   readonly chemin: string | null;

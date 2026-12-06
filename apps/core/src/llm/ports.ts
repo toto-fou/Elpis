@@ -30,7 +30,7 @@ export interface PortConnecteurs {
   allowedProviderTypes(userId: number): readonly string[] | Promise<readonly string[]>;
 }
 
-/** Port appelé avant d'être posé : les appelants le traitent comme l'échec d'import de Python. */
+/** Port called before being set: callers treat it as an import failure. */
 export class ErreurPortAbsent extends Error {
   override name = "ErreurPortAbsent";
 }
@@ -49,7 +49,7 @@ export function connecteurs(): PortConnecteurs {
 // ── Fournisseurs, santé et tokens (B1-16) ───────────────────────────────────
 
 /** `current_run().add_llm_call(timings)` de l'observabilité : l'exécution courante compte un appel abouti. */
-export interface PortExecutions {
+interface PortExecutions {
   ajouterAppelLlm(timings: unknown): void;
 }
 
@@ -64,11 +64,11 @@ export interface PortAccesMoteurs {
 }
 
 /** `system_events.broadcast` : diffusion aux navigateurs abonnés (état des modèles). */
-export interface PortDiffusion {
+interface PortDiffusion {
   diffuser(message: Record<string, unknown>): void;
 }
 
-/** Réduction d'une capture PNG en JPEG (Pillow en Python, `images/traitement.ts` ici). */
+/** Downscale of a PNG capture to JPEG (`images/traitement.ts`). */
 export interface PortImages {
   reduireCapture(png: Uint8Array, largeurMax: number, qualite: number): Promise<Uint8Array | null>;
 }

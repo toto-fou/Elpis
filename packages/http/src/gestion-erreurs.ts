@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/gestion-erreurs.ts — erreurs vers réponses : `{"detail"}`, 422, 400 (dont l'OverflowError de server/app.py), et 500 en texte brut comme Starlette. */
-import { estErreurPython } from "@elpis/common";
+/** packages/http/src/gestion-erreurs.ts — errors to responses: `{"detail"}`, 422, 400 (including overflow errors), and 500 as plain text. */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 
 import type { Journal } from "./journal";
@@ -12,11 +11,16 @@ import { routeIntrouvable } from "./introuvable";
 const CODES_ENTREE_INVALIDE = new Set(["ENAMETOOLONG", "ELOOP", "EINVAL", "EILSEQ"]);
 const ENTETES_GARDES = new Set(ENTETES_SECURITE.map(([nom]) => nom));
 
+/** An integer out of range in the frozen desktop zone, whose helpers throw a typed "OverflowError": answered 400. */
+function isOverflowError(erreur: unknown): erreur is Error {
+  return erreur instanceof Error && "type" in erreur && erreur.type === "OverflowError";
+}
+
 function champ(erreur: unknown, nom: "code" | "statusCode" | "message"): unknown {
   return erreur !== null && typeof erreur === "object" ? (erreur as Record<string, unknown>)[nom] : undefined;
 }
 
-/** Une réponse d'erreur repart de zéro comme sous Starlette : seuls restent les en-têtes de sécurité et de CORS. */
+/** An error response starts from scratch: only the security and CORS headers remain. */
 function viderEntetes(reponse: FastifyReply): void {
   for (const nom of Object.keys(reponse.getHeaders())) {
     if (!ENTETES_GARDES.has(nom) && !nom.startsWith("access-control-") && nom !== "vary")
@@ -33,7 +37,7 @@ export function cheminJournal(requete: FastifyRequest): string {
 /** Exception inattendue d'une requête (le 500 de ServerErrorMiddleware), lue par le journal d'accès. */
 export const erreursInattendues = new WeakMap<FastifyRequest, unknown>();
 
-/** Réponse d'un chemin sans route (défaut : routeur Starlette). */
+/** Response for a path with no route (default router). */
 export type Introuvable = (requete: FastifyRequest, reponse: FastifyReply) => FastifyReply;
 
 export function installerGestionErreurs(
@@ -52,7 +56,7 @@ export function installerGestionErreurs(
       return reponse.code(erreur.statusCode).send({ detail: erreur.detail });
     }
     if (erreur instanceof ErreurValidation) return reponse.code(422).send({ detail: erreur.erreurs });
-    if (estErreurPython(erreur, "OverflowError")) {
+    if (isOverflowError(erreur)) {
       journal.warn(
         `[400] paramètre hors bornes sur ${cheminJournal(requete)} : OverflowError(${JSON.stringify(erreur.message)})`,
       );

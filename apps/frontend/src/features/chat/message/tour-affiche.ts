@@ -16,8 +16,8 @@ import type { BlocFil } from "./chronologie.ts";
 import { jobDeLEtape } from "./taches-fond.ts";
 import type { EntreeMessage } from "./types.ts";
 
-export type BlocJob = Extract<BlocFil, { k: "job" }>;
-export type BlocAgents = Extract<BlocFil, { k: "agents" }>;
+type BlocJob = Extract<BlocFil, { k: "job" }>;
+type BlocAgents = Extract<BlocFil, { k: "agents" }>;
 
 /** Résumé d'une compression de contexte : gain et durée, ou son état. */
 export function resumeCompression(s: EtapeOutil): string {

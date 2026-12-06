@@ -22,10 +22,10 @@ import { etatJournalSecurite } from "../audit-log/etat";
 import { faitsParDefaut, sondesParDefaut } from "./vue";
 
 /** Délai d'inactivité d'un terminal et nombre maximal de sessions par compte (hôte d'outils). */
-export const PTY_IDLE_TIMEOUT_SEC = 1800;
-export const MAX_SESSIONS_PER_USER = 4;
+const PTY_IDLE_TIMEOUT_SEC = 1800;
+const MAX_SESSIONS_PER_USER = 4;
 
-export interface DependancesAdminVue {
+interface DependancesAdminVue {
   readonly base: Base;
   readonly journal: Journal;
   readonly racine: string;

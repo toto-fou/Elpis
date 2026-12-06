@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/tools/mcp/famille-skill.ts — famille `skill` servie en processus (llm_core/tools/skill_tools.py, register_library) : définitions figées par le golden, signatures pydantic, corps de skills/outils.ts. */
+/** apps/core/src/tools/mcp/famille-skill.ts — in-process `skill` family: definitions frozen by the golden, lax signatures, bodies in skills/outils.ts. */
 import { getUsername, readMetaField, tokenIdentity, typedToolFromGolden } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import goldenSkill from "./skill.golden.json" with { type: "json" };
@@ -24,7 +24,7 @@ function appelDe(ctx: ContexteAppel): AppelSkill {
   };
 }
 
-/** Les quatre outils de `register_library` (ask_user est un intégré du core), dans l'ordre d'enregistrement Python. */
+/** The four library tools (ask_user is a core built-in), in registration order. */
 export function outilsSkill(): ToolDefinition[] {
   return [
     typedToolFromGolden(GOLDEN, "skill_save", {

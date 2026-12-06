@@ -17,7 +17,7 @@ export interface OptionsMicro {
   onError?: (message: string) => unknown;
 }
 
-export interface InfosMicro {
+interface InfosMicro {
   etat: EtatMicro;
   bruit: number;
   pic: number;

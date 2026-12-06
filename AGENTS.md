@@ -97,14 +97,15 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
 
 - **Shared contracts**: `@elpis/contracts` (Zod schemas of the routes and the stream;
   `npm run generer -w @elpis/contracts` writes `.d.ts` and JSON schemas to `dist/`).
-- **No Python emulation**: the helpers that imitate Python (`veritePy`,
-  `strPy`, `getPy`, `pyJsonDumps`, `py.*` validators…) are being removed; lint
-  refuses a new import of one (`elpis/no-python-shim`, baseline in
-  `eslint-suppressions.json`). Write the native form, and a Zod schema where
-  unknown input enters.
-- **JSON**: `@elpis/common` writes like Python's `json.dumps` (`pyJsonDumps`)
-  where the on-disk or on-the-wire form is shared with the remaining
-  Python; `JSON.stringify` neither writes nor sorts like Python.
+- **No Python emulation**: the helpers that imitate Python live in `legacy/` folders
+  (`@elpis/common/legacy`, `@elpis/http/legacy`, and `@elpis/bureau/regex-py` for the
+  desktop zone); lint (`elpis/legacy-path`, `elpis/legacy-dynamic-import` for `import()`)
+  refuses them outside the frozen zones, `legacy/` itself and its tests; the one list
+  of files allowed is `ZONES_LEGACY` in `eslint.config.mjs`. Write the native form,
+  and a Zod schema where unknown input enters.
+- **JSON**: where bytes are signed or stored (audit journal, chat signatures),
+  `@elpis/common` writes the fixed form through `canonicalJson` and
+  `suffixSignatureJson`; everywhere else use `JSON.stringify` and `JSON.parse`.
 - **Dependencies**: exact versions (`.npmrc`); permissive licenses (MIT,
   Apache-2.0, ISC, BSD) for everything shipped, MPL-2.0 or BlueOak allowed
   for non-distributed development tools only; the build rejects a
@@ -298,7 +299,7 @@ short, a change must never:
   the turn's AbortSignal;
 - read a console-editable setting into a constant frozen at
   import (`config` key reloaded by `packages/config/src/vivant.ts`,
-  `liveConfigValue()`, `maxRecentChats()`…): lint rule
+  `configFile()`, `maxRecentChats()`…): lint rule
   `elpis/reglages-vifs`;
 - reorganize the chat flow (`apps/core/src/chat/routes.ts` and
   `apps/core/src/turn/`) without rereading `apps/core/src/turn/README.md`: its

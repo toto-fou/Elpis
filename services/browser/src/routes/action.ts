@@ -533,11 +533,11 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
 
         // Si on a un Locator officiel, on l'utilise directement sur l'action
         if (officialLocator) {
-          // Quand un `selector` de repli est joint, l'essai officiel doit
-          // ÉCHOUER VITE : sinon il consomme les 10 s de budget, le client
-          // Python coupe, et le repli — qui aurait trouvé — ne s'exécute
-          // jamais. Mesuré sur un champ dans une <iframe> : timeout côté
-          // outil alors que smartResolveLocator le résout (audit 2026-08-08).
+          // When a fallback `selector` is given, the official try must
+          // FAIL FAST: otherwise it burns the 10 s budget, the tool client
+          // cuts, and the fallback, which would have found it, never runs.
+          // Measured on a field in an <iframe>: tool-side timeout while
+          // smartResolveLocator resolves it (audit 2026-08-08).
           const officialTimeout = rawSelector ? Math.min(timeout, OFFICIAL_TRY_MS) : timeout;
           const _t = officialTimeout;
           const cadresAvant = req.session!._recorder?.recording ? await cheminCadres(officialLocator) : [];
@@ -620,8 +620,8 @@ export function registerActionRoutes(app: Application, ctx: ServiceContext) {
               });
             }
             await postActionWait(page, wait_after);
-            // AX Memory : capture la chaine d'ancetres du locator
-            // pour construire la hierarchie DOM multi-niveaux cote Python
+            // AX Memory: captures the locator's ancestor chain
+            // to build the multi-level DOM hierarchy on the caller side
             const ancestors = await captureAncestors(officialLocator).catch(
               tolerated("action.captureAncestors", []),
             );

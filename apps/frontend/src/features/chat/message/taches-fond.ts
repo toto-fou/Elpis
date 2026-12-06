@@ -21,7 +21,7 @@ interface EntreeJobs {
 }
 
 /** Réveils de la conversation affichée, lus sur la page du chat. */
-export interface PageReveils {
+interface PageReveils {
   readonly currentChatId: string | null;
   readonly jobsChat: readonly ResumeJob[];
   readonly jobsReveilDesactive: boolean;
@@ -32,7 +32,7 @@ export interface PageReveils {
 
 export type SigneJob = "cours" | "ok" | "echec" | "arret" | "perdu" | "inconnu";
 
-export interface EtatJobFil {
+interface EtatJobFil {
   signe: SigneJob;
   texte: string;
   /** Durée totale ou écoulée (« 42 s »), pour l'infobulle ; vide si inconnue. */

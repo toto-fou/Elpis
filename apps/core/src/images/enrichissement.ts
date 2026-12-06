@@ -20,7 +20,7 @@ export const FALLBACK =
   "composition, medium, mood). Text to render stays verbatim inside double quotes.";
 const TIMEOUT_SEC = 60.0;
 const MAX_CHARS = 1500;
-/** `<think>…</think>` sous `re.I` : le `i` de Python reconnaît aussi « ı » et « İ ». */
+/** Case-insensitive `<think>…</think>`: the `i` flag also matches "ı" and "İ". */
 const THINK = /<th[iıİ]nk>[\s\S]*?<\/th[iıİ]nk>/giu;
 const PREAMBULE = /^(prompt|here [iıİ]s[^:]*|vo[iıİ]c[iıİ][^:]*)\p{White_Space}*:\p{White_Space}*/iu;
 const GUILLEMETS = new Set(['"', "'", "«"]);
@@ -72,7 +72,7 @@ export function clean(output: string, original: string): string | null {
   return safeSlice(t, 0, MAX_CHARS);
 }
 
-export type ResultatEnrichissement = { prompt: string | null; raison: string };
+type ResultatEnrichissement = { prompt: string | null; raison: string };
 
 /** `(prompt enrichi | null, raison)` ; `llmCall` remplace l'appel du chat (tests), un Stop remonte. */
 export async function enhancePrompt(

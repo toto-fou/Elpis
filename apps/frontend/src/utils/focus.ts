@@ -2,7 +2,7 @@
 /** apps/frontend/src/utils/focus.ts — focus des fenêtres : garde (mémorise puis restitue l'élément actif) et piège Tab. */
 import { journal } from "../platform/journal";
 
-export interface GardeFocus {
+interface GardeFocus {
   remember(): void;
   restore(): void;
 }

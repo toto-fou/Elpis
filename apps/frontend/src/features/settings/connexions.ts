@@ -15,21 +15,21 @@ import type { ApiResult } from "../../platform/http/resultat";
 
 const PLACEHOLDER = "<VOTRE_JETON>";
 
-export interface BlocConfig {
+interface BlocConfig {
   id: string;
   label: string;
   lang: string;
   text: string;
 }
 
-export interface FormulaireJeton {
+interface FormulaireJeton {
   kind: string;
   name: string;
   families: Record<string, boolean>;
   days: number | string | null;
 }
 
-export interface EtatConnexions {
+interface EtatConnexions {
   tokens: Jeton[];
   policy: ReponseJetons["policy"] | null;
   bridgeUrl: string;
@@ -45,7 +45,7 @@ export interface EtatConnexions {
   oauthEnabled: boolean;
 }
 
-export interface CtxConnexions {
+interface CtxConnexions {
   showToast?(message: string, type?: string): void;
   openConfirm?(titre: string, message: string, danger: boolean, libelle: string): Promise<boolean>;
 }

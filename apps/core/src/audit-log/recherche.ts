@@ -14,7 +14,7 @@ import type { EvenementJournal, PageJournal as PageJournalContrat } from "@elpis
 const BLOC = 64 * 1024;
 /** Ligne plus longue (octets nuls d'une coupure, ligne forgée) : comptée illisible et sautée, jamais réassemblée. */
 export const LIGNE_MAX = 64 * 1024;
-export const LIMITE_MAX = 500;
+const LIMITE_MAX = 500;
 /** Bornes de `Date` en secondes : au-delà, `toISOString` lève. */
 const TS_MAX = 8.64e12;
 
@@ -41,7 +41,7 @@ export interface FiltresJournal {
 export type EntreeJournal = EvenementJournal;
 export type PageJournal = Omit<PageJournalContrat, "from" | "to">;
 
-export interface OptionsRecherche {
+interface OptionsRecherche {
   dossier: string;
   filtres: FiltresJournal;
   limite?: number;
@@ -156,10 +156,7 @@ export function encoderCurseur(jour: string, offset: number, saut = false): stri
 }
 
 /** Curseur relu et contrôlé ; 400 s'il n'a pas la forme attendue ou sort de la période. */
-export function decoderCurseur(
-  c: string,
-  f: FiltresJournal,
-): { jour: string; offset: number; saut: boolean } {
+function decoderCurseur(c: string, f: FiltresJournal): { jour: string; offset: number; saut: boolean } {
   try {
     const brut: unknown = JSON.parse(Buffer.from(c, "base64url").toString("utf8"));
     const d = (typeof brut === "object" && brut !== null ? brut : {}) as {

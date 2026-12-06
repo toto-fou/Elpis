@@ -11,7 +11,7 @@ import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 import { jobsOf } from "../core-module";
 
-export interface DependancesFamilleJobs {
+interface DependancesFamilleJobs {
   readonly service: ServiceJobs;
 }
 

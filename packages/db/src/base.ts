@@ -72,7 +72,7 @@ const CONTROLE = new Set(["BEGIN", "START", "COMMIT", "END", "ROLLBACK", "SAVEPO
 const EN_COURS = "transaction imbriquée encore en cours à la fin de sa parente";
 
 /** Les transactions passent par transaction()/ecriture() : un BEGIN brut laisserait une connexion partagée en transaction. */
-export function verifierInstruction(sql: string): void {
+function verifierInstruction(sql: string): void {
   const mot = firstWord(sql);
   if (CONTROLE.has(mot)) {
     throw new ErreurProgrammation(
@@ -82,7 +82,7 @@ export function verifierInstruction(sql: string): void {
 }
 
 /** Comme verifierInstruction pour chaque instruction d'un script, sans entrer dans le corps d'un CREATE TRIGGER … BEGIN … END. */
-export function verifierScript(script: string): void {
+function verifierScript(script: string): void {
   let trigger = false;
   for (const instr of splitStatements(script)) {
     if (trigger) {
@@ -104,7 +104,7 @@ function exigerUtf8(texte: string): void {
   for (const c of texte) {
     const code = c.charCodeAt(0);
     if (c.length === 1 && code >= 0xd800 && code <= 0xdfff) {
-      const message = `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${position}: surrogates not allowed`;
+      const message = `lone surrogate '\\u${code.toString(16)}' at position ${position}, not encodable as UTF-8`;
       throw new Utf8EncodeError(message);
     }
     position++;

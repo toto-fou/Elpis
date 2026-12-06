@@ -6,7 +6,7 @@ import { estDict } from "@elpis/common";
 export type TypeMoteur = "llamacpp" | "vllm" | "sglang" | "generic";
 
 /** Adresses dérivées de la racine du serveur (sans `/v1`) ; `null` = le moteur ne l'expose pas. */
-export interface CheminsMoteur {
+interface CheminsMoteur {
   readonly chat: string;
   readonly modeles: string;
   readonly sante: string | null;
@@ -25,7 +25,7 @@ export interface CheminsMoteur {
 /** `props` : `/props` de llama.cpp ; `modeles` : `max_model_len` de `/v1/models` ; `aucune` : déclarée ou devinée. */
 export type SourceContexte = "props" | "modeles" | "aucune";
 /** Corps de `/tokenize` : `{content, add_special}` (llama.cpp) ou `{prompt | messages, add_special_tokens}` (vLLM, SGLang). */
-export type FormeTokenisation = "llamacpp" | "openai";
+type FormeTokenisation = "llamacpp" | "openai";
 
 export interface CapacitesMoteur {
   /** `/props` (gabarit, échantillonnage, build, slots) : llama.cpp seulement. */
@@ -54,7 +54,7 @@ export interface CapacitesMoteur {
 }
 
 /** Noms Prometheus normalisés (`:` → `_`) lus par la jauge et l'état du moteur. */
-export interface MetriquesMoteur {
+interface MetriquesMoteur {
   readonly enCours: string | null;
   readonly enAttente: string | null;
   /** Occupation du cache KV en fraction (0 à 1). */
@@ -80,7 +80,7 @@ export interface MetriquesMoteur {
 }
 
 /** Conseil de lancement quand une capacité manque (option exacte du moteur) ; `null` = rien à conseiller. */
-export interface DrapeauxMoteur {
+interface DrapeauxMoteur {
   readonly metriques: string | null;
   readonly jetonsEnCache: string | null;
   readonly reflexion: string | null;
@@ -114,7 +114,7 @@ export const CHAMPS_REFLEXION: readonly string[] = ["reasoning_content", "reason
 const AUCUN_CHAMP: ReadonlySet<string> = new Set();
 
 /** Dialecte de requête et de réponse du moteur. */
-export interface DialecteMoteur {
+interface DialecteMoteur {
   /** Tous les champs llama.cpp gardés : `sanitizePayload` n'y touche pas. */
   readonly natif: boolean;
   /** Dialecte OpenAI étendu (vLLM, SGLang) : interrupteur `chat_template_kwargs.enable_thinking`, effort, échantillonnage étendu. */
@@ -398,7 +398,7 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
 
 export const TYPES_MOTEUR: readonly TypeMoteur[] = Object.freeze(["llamacpp", "vllm", "sglang", "generic"]);
 
-/** Profil d'un type déjà normalisé (moteur intégré, connecteur) : correspondance exacte comme Python, sinon générique. */
+/** Profile of an already normalised type (built-in engine, connector): exact match, else generic. */
 export function profilDuType(type: string): ProfilMoteur {
   return Object.hasOwn(PROFILS, type) ? PROFILS[type as TypeMoteur] : PROFILS.generic;
 }

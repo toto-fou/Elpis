@@ -32,9 +32,9 @@ export const reglagesPont = {
   fluxFermetureMs: 2_000,
   /** `SpooledTemporaryFile(max_size=4 << 20)` : au-delà, copie sur le disque de l'hôte. */
   tamponMemoire: 4 << 20,
-  /** Au-delà (par flux), la copie complète est abandonnée : rien n'est sauvé (écart : le Python remplit le disque de l'hôte). */
+  /** Beyond this (per stream), the full copy is dropped: nothing is saved. */
   tamponMax: 256 << 20,
-  /** Purge de `.tool-output/` et `.bg/` (écart voulu au Python, qui n'en faisait pas) : âge, volume, fraîcheur protégée, intervalle par compte. */
+  /** Purge of `.tool-output/` and `.bg/`: age, volume, protected freshness, interval per account. */
   purgeAgeJours: 7,
   purgeMaxOctets: 200 * 1024 * 1024,
   purgeRecentS: 3600,
@@ -92,7 +92,7 @@ export interface AgentOutils {
 }
 
 /** Agent du bac vu par les outils ; `agent_unavailable` si la fabrique posée n'en est pas un. */
-export function agentOutils(bac: BacShell): AgentOutils {
+function agentOutils(bac: BacShell): AgentOutils {
   const a = bac.agent as unknown as Partial<AgentOutils>;
   if (typeof a.stat !== "function" || typeof a.write !== "function" || typeof a.changesBegin !== "function")
     throw erreurAgent("agent_unavailable", "sandbox agent client without the tool calls");
@@ -100,13 +100,9 @@ export function agentOutils(bac: BacShell): AgentOutils {
 }
 
 /** Bac d'un appel : `bacDeLOutil` de @elpis/sandbox (profil effectif commun aux familles de l'hôte) ; doublé par les tests. */
-export type FabriqueBacShell = (
-  uid: number,
-  username: string,
-  rappel: PortProfilRappel | null,
-) => Promise<BacShell>;
+type FabriqueBacShell = (uid: number, username: string, rappel: PortProfilRappel | null) => Promise<BacShell>;
 
-export interface DependancesPont {
+interface DependancesPont {
   readonly rappel?: PortProfilRappel | null;
   readonly journal?: Pick<Journal, "info" | "warn"> | null;
   readonly bac?: FabriqueBacShell;
@@ -153,7 +149,7 @@ export function enveloppeAnnulee(outil: string): Dict {
   );
 }
 
-/** Message d'une exception comme `str(e)` de Python (`AgentError` : `code: message`). */
+/** Message of an error (`AgentError`: `code: message`). */
 export function strErreur(e: unknown): string {
   if (estErreurAgent(e)) return e.message ? `${e.code}: ${e.message}` : e.code;
   return e instanceof Error ? e.message : String(e);
@@ -401,7 +397,7 @@ export function formatResult(r: ResultatExec, cmd: unknown, maxOutput: number, c
   };
 }
 
-/** Sortie sauvée : tête et queue injectées, environ 4 Ko en tout (écart voulu au Python, qui en injectait jusqu'à 20 000 caractères par flux). */
+/** Saved output: head and tail injected, about 4 KB in all. */
 export const APERCU_SAUVE = { tete: 1500, queue: 2500 };
 
 /** Tête et queue de `s` reliées par la ligne « … N chars omitted … » ; `null` si `s` tient dans le budget. */
@@ -434,7 +430,7 @@ function apercuSauve(formatted: Dict, r: ResultatExec, stdoutSeul: boolean): boo
 }
 
 /** Octets d'une sortie binaire montrés en hexadécimal (comme `read_file`). */
-export const APERCU_BINAIRE = 512;
+const APERCU_BINAIRE = 512;
 const ECHANTILLON_BINAIRE = 8192;
 /** Contrôles admis dans un texte : bip, retour arrière, tabulations, fins de ligne, saut de page, ESC (couleurs ANSI). */
 const CONTROLES_TEXTE = new Set([7, 8, 9, 10, 11, 12, 13, 27]);

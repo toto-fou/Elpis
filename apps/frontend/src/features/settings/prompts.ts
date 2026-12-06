@@ -26,9 +26,9 @@ import { journal } from "../../platform/journal";
 
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
-export type ModeTriPrompts = "recent" | "ancien" | "titre";
+type ModeTriPrompts = "recent" | "ancien" | "titre";
 
-export interface FormulaireTemplate {
+interface FormulaireTemplate {
   id: number | null;
   name: string;
   title: string;
@@ -36,22 +36,22 @@ export interface FormulaireTemplate {
 }
 
 type CompteLite = ReponseComptesLite["users"][number];
-export interface GroupeLite {
+interface GroupeLite {
   id: number;
   name: string;
 }
-export interface GroupeAffiche {
+interface GroupeAffiche {
   groupLabel: string | null;
   users: CompteLite[];
 }
 
 /** API des templates du composeur (analyse, validité d'un raccourci). */
-export interface ApiTemplates {
+interface ApiTemplates {
   parse(contenu: string): AnalyseTemplate;
   validName(nom: string): boolean;
 }
 
-export interface LiensPrompts {
+interface LiensPrompts {
   closeSettings(): Promise<void>;
 }
 

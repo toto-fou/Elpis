@@ -2,7 +2,7 @@
 /** apps/core/src/rag/sources-message.ts — sources structurées d'un message de l'assistant (`rag_sources`) : validées, bornées, fusionnées ; jamais renvoyées au modèle. */
 import { schemaSourceCiteeRag, SOURCES_MESSAGE_RAG_MAX } from "@elpis/contracts";
 import type { SourceCiteeRag } from "@elpis/contracts";
-import { FlottantPy } from "@elpis/common";
+import { FlottantPy } from "@elpis/common/legacy";
 
 /** Valeur lue par `pyJsonLoads` ramenée aux types natifs (flottants Python, entiers géants) avant validation. */
 function versNatif(v: unknown, profondeur = 0): unknown {

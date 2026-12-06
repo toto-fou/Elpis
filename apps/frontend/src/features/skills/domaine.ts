@@ -6,7 +6,7 @@ import type { InjectionKey, ShallowUnwrapRef } from "vue";
 import { journal } from "../../platform/journal";
 import type { SurfaceSkills } from "./skills";
 
-export interface RacineSkills {
+interface RacineSkills {
   settingsTab: string;
   renderMarkdown(source: string): string;
   handleMarkdownClick(ev: MouseEvent): unknown;

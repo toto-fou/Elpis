@@ -18,14 +18,14 @@ export interface LigneConsole {
 export type JournalReseau = EntreeReseau[] & { formes?: string[] | null };
 
 /** Download started by a page of the session; `fini` settles once the file is saved (or failed). */
-export interface Telechargement {
+interface Telechargement {
   debut: number;
   nom: string;
   fini: Promise<{ file: string; path?: string; size?: number; error?: string }>;
 }
 
 /** Native dialog seen by the session. */
-export interface DialogueVu {
+interface DialogueVu {
   type: string;
   message: string;
   action: string;
@@ -35,7 +35,7 @@ export interface DialogueVu {
 }
 
 /** Policy armed by pw_dialog for the next dialogs. */
-export interface PolitiqueDialogue {
+interface PolitiqueDialogue {
   action: string;
   input_text?: string;
   sticky?: boolean;
@@ -82,7 +82,7 @@ export interface GesteEnregistre extends EvenementEnregistre, EvenementSelect {
 }
 
 /** Recorder of a session (pw_recorder). */
-export interface Enregistreur {
+interface Enregistreur {
   recording: boolean;
   start_ts: number;
   stop_ts?: number;

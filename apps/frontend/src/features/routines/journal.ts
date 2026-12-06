@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/routines/journal.ts — affichage du journal des runs : libellés, classes, durées, texte de la réponse et aperçu. */
 
-export interface RunAffichable {
+interface RunAffichable {
   status?: string | null;
   summary?: string | null;
   error?: string | null;
@@ -9,7 +9,7 @@ export interface RunAffichable {
 }
 
 /** Le serveur tronque le résumé à 4000 caractères. */
-export const PLAFOND_RESUME_RUN = 4000;
+const PLAFOND_RESUME_RUN = 4000;
 
 const LIBELLES_STATUT: Readonly<Record<string, string>> = {
   ok: "Réussi",

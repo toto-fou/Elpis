@@ -13,7 +13,7 @@ const POINTS_SERVEUR = [
 /** Clé interne des métadonnées retenues : le point d'information annoncé est hors origine, donc ignoré. */
 export const USERINFO_HORS_ORIGINE = "elpis_userinfo_hors_origine";
 
-export type VerdictMetadonnees =
+type VerdictMetadonnees =
   | { readonly ok: true; readonly metadonnees: ServerMetadata }
   | { readonly ok: false; readonly raison: string };
 

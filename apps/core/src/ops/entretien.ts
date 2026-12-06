@@ -13,7 +13,7 @@ import { markLostRuns, purgeRuns } from "../executions/registre";
 import type { Journal } from "../journal";
 import { sweep as balayerJournauxRuns } from "../turn/journal-run";
 
-export const TICK_SECONDS = 1800;
+const TICK_SECONDS = 1800;
 
 /** Purges et balayages portés par d'autres lots (métriques, usage, routines, mémoire, bureau, toolhost, images, digest). */
 export type NomPurge =
@@ -29,7 +29,7 @@ export type NomPurge =
   | "generated_images"
   | "audit_files";
 
-/** Une purge reçoit la rétention (jours) quand le Python lui en passe une. */
+/** A purge receives the retention (days) when one is configured. */
 export type Purge = (retentionJours: number) => number | Promise<number>;
 
 const purges = new Map<NomPurge, Purge>();
@@ -56,7 +56,7 @@ export async function purgeSessionMessages(
   }
 }
 
-/** Inscrit (ou retire avec `null`) une purge ; absente, la passe la saute comme l'`except` correspondant du Python. */
+/** Registers (or removes with `null`) a purge; when absent, the pass skips it. */
 export function inscrirePurge(nom: NomPurge, f: Purge | null): void {
   if (f === null) purges.delete(nom);
   else purges.set(nom, f);
@@ -67,13 +67,13 @@ export function inscrireDigest(f: (() => unknown) | null): void {
   digest = f;
 }
 
-export interface OptionsEntretien {
+interface OptionsEntretien {
   readonly journal?: Journal;
   /** Faux sous les tests : balayages des dossiers partagés sautés (`"pytest" in sys.modules`). */
   readonly balayagesFs?: boolean;
 }
 
-/** `run_maintenance_once` : purges dans l'ordre du Python, WAL compacté en dernier, trace `maintenance_pass` ; rend les nombres par table. */
+/** Runs the purges in fixed order, WAL compacted last, `maintenance_pass` trace; returns the counts per table. */
 export async function runMaintenanceOnce(
   base: Base,
   options: OptionsEntretien = {},
@@ -148,7 +148,7 @@ function jourLocal(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export interface DependancesBoucleEntretien {
+interface DependancesBoucleEntretien {
   readonly base: Base;
   readonly journal: Journal;
   readonly arret: AbortSignal;

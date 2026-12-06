@@ -20,7 +20,7 @@ const SANS_CACHE = {
   expires: "0",
 };
 
-export interface OptionsJeton {
+interface OptionsJeton {
   secret?: string;
   maintenant?: number;
 }
@@ -91,7 +91,7 @@ export function previewPathIssuedAt(chemin: string): number | null {
   return null;
 }
 
-/** `GET /api/sandbox/preview-token` servi par main (jamais relayé) ; autre méthode : 405 de Starlette décidé avant le corps, jamais relayée. */
+/** `GET /api/sandbox/preview-token` served by main (never relayed); any other method gets a 405 decided before the body, never relayed. */
 export const familleJetonApercu: Famille = {
   nom: "jeton-apercu",
   routes: [

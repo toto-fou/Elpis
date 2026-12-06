@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/nombres.ts — Python's number rounding and fixed writing (`round`, `f"{x:.nf}"`), exact on the binary value. */
+/** packages/common/src/legacy/nombres.ts — Python's number rounding and fixed writing (`round`, `f"{x:.nf}"`), exact on the binary value. */
 
 /** Valeur exacte d'un double fini et positif : `mantisse × 2^exposant`. */
 function decomposer(x: number): { mantisse: bigint; exposant: number } {

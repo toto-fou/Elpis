@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/config-sous-verrou.ts — lire-modifier-écrire de config.json par la console, sous `config.json.lock` (le Python écrivait sans verrou). */
+/** apps/core/src/admin/config-sous-verrou.ts — read-modify-write of config.json by the console, under `config.json.lock`. */
 import { readFileSync } from "node:fs";
 
 import { estDict, HttpError, parseJsonNonFinite, statIfPresent, warnThrottled } from "@elpis/common";
@@ -9,7 +9,7 @@ import { config, sousVerrouConfigJson, writeConfigJson } from "@elpis/config";
 /** config.json is read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** config.json read from disk (a bare NaN or Infinity of the Python installer read as that number, for each key to decide); absent or unreadable: `{}`. */
+/** config.json read from disk (a bare NaN or Infinity written by the installer is read as that number, for each key to decide); absent or unreadable: `{}`. */
 export function lireConfigJson(): Dict {
   try {
     const chemin = config.CONFIG_JSON_PATH;
@@ -22,7 +22,7 @@ export function lireConfigJson(): Dict {
   }
 }
 
-/** Config à réécrire : absente = `{}`, illisible = refus (le Python repartait de `{}` et effaçait le reste du fichier). */
+/** Config to rewrite: absent = `{}`, unreadable = refusal (never restarts from `{}` and erases the rest of the file). */
 function configAReecrire(): Dict {
   const chemin = config.CONFIG_JSON_PATH;
   if (statIfPresent(chemin) === undefined) return {};

@@ -7,7 +7,7 @@ import type { Ref } from "vue";
 import type { HttpLegacy } from "../../platform/http/legacy";
 
 export type VueReglages = Pick<typeof Vue, "computed" | "nextTick" | "ref" | "watch">;
-export type FetchAuth = HttpLegacy["fetchAuth"];
+type FetchAuth = HttpLegacy["fetchAuth"];
 
 export interface PaireMcp {
   name: string;
@@ -48,7 +48,7 @@ export interface AgentPerso {
   [cle: string]: unknown;
 }
 
-export interface PreferencesImage {
+interface PreferencesImage {
   ratio: string;
   side: number;
   n: number;

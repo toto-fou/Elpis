@@ -37,7 +37,7 @@ export type FabriqueNative = (o: {
   journal: Journal;
 }) => FamilleNative;
 
-export interface OptionsNatives {
+interface OptionsNatives {
   readonly tc: ToolhostConfig;
   readonly fabriques: Readonly<Record<string, FabriqueNative>>;
   readonly rappel: ClientRappel;
@@ -62,7 +62,7 @@ export class ServiceNatif {
     this.configures = tc.transports;
   }
 
-  /** Requête MCP d'une famille native (`/mcp/<f>`, `/sse/<f>`), d'une session SSE ouverte ici (`/messages/`), ou racine `/mcp` (`/sse`) : toutes les familles natives, comme le point d'entrée agrégé du Python. */
+  /** MCP request of a native family (`/mcp/<f>`, `/sse/<f>`), of an SSE session opened here (`/messages/`), or root `/mcp` (`/sse`): all native families, as the aggregated entry point. */
   prend(chemin: string, requete: string): boolean {
     if (chemin === "/messages" || chemin.startsWith("/messages/")) return this.service.aSessionSse(requete);
     if (chemin === HTTP_MOUNT_PATH) return true;

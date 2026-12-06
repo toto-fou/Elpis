@@ -259,7 +259,7 @@ export function annoncerOnglets(req: Appel, res: Response): void {
 }
 
 /** Ce qu'une navigation qui a répondu ajoute à la réponse. */
-export interface DetailsNavigation {
+interface DetailsNavigation {
   http_status?: number;
   final_url?: string;
   tls_warning?: AvertissementTls;

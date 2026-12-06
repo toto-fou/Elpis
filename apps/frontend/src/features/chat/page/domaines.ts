@@ -27,7 +27,7 @@ export const CLE_BARRE: InjectionKey<DomaineBarre> = Symbol("elpis:chat:barre");
 export const CLE_PAGE: InjectionKey<DomainePage> = Symbol("elpis:chat:page");
 
 /** Les domaines que la racine fournit (clé → type), à étendre avec chaque composant converti. */
-export const DOMAINES = {
+const DOMAINES = {
   fil: CLE_FIL,
   liste: CLE_LISTE,
   entete: CLE_ENTETE,

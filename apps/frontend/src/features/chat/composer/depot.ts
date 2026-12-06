@@ -7,16 +7,16 @@ import { depotDejaTraite } from "../../../utils/depot.ts";
 import type { PieceJointe } from "./composeur";
 import { journal } from "../../../platform/journal";
 
-export interface RefsDepot {
+interface RefsDepot {
   attachedFiles: Ref<PieceJointe[]>;
 }
 
-export interface CtxDepot {
+interface CtxDepot {
   showToast(message: string, type?: string): void;
   readonly fileInput?: Ref<HTMLInputElement | null> | null;
 }
 
-export interface DepotChat {
+interface DepotChat {
   chatDragOver: Ref<boolean>;
   handleChatDragEnter(e: DragEvent): void;
   handleChatDragOver(e: DragEvent): void;

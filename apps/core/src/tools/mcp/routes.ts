@@ -82,7 +82,7 @@ import { outilsSkill } from "./famille-skill";
 import { dependancesTodo } from "../todo";
 import { outilsTodo } from "../todo/mcp";
 
-export interface DependancesMcp {
+interface DependancesMcp {
   readonly base: Base;
 }
 
@@ -124,10 +124,7 @@ function supprimerDossier(req: FastifyRequest): Dict {
   if (!dedans(cible, racine) || cible === racine) throw new HttpError(400, "Nom invalide");
   if (!existe(cible)) throw new HttpError(404, "Serveur introuvable");
   if (!statSync(cible).isDirectory())
-    throw new HttpError(
-      500,
-      `Erreur suppression: [Errno 20] Not a directory: PosixPath(${JSON.stringify(cible)})`,
-    );
+    throw new HttpError(500, `Erreur suppression: not a directory: ${JSON.stringify(cible)}`);
   try {
     rmSync(cible, { recursive: true });
   } catch (e) {
@@ -282,13 +279,13 @@ async function retirerPartage(dep: DependancesMcp, req: FastifyRequest): Promise
 
 // ── Bouton « Tester » ────────────────────────────────────────────────────────
 
-/** L'enveloppe « MCP HTTP <url> — … » du client masque la cause que `friendly_mcp_error` lisait en Python. */
+/** The client's "MCP HTTP <url> — …" envelope hides the cause that the friendly error mapper reads. */
 function causeDeConnexion(e: unknown): unknown {
   return e instanceof Error && e.message.startsWith("MCP HTTP ") && e.cause !== undefined ? e.cause : e;
 }
 
 /** `_probe_mcp` : connexion jetable hors pool, liste des outils, 20 s au plus ; jamais d'exception. */
-export async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
+async function sonderMcp(cfg: ConfigMcp): Promise<Dict> {
   let client: ClientMcp | null;
   try {
     client = resoudreClientMcp(cfg);
@@ -413,7 +410,7 @@ async function tester(dep: DependancesMcp, req: FastifyRequest): Promise<Dict> {
   return resultat;
 }
 
-export function creerFamilleMcp(dep: DependancesMcp): Famille {
+function creerFamilleMcp(dep: DependancesMcp): Famille {
   const route = (
     methode: "GET" | "POST" | "PUT" | "DELETE",
     chemin: string,
@@ -436,7 +433,7 @@ export function creerFamilleMcp(dep: DependancesMcp): Famille {
 }
 
 /** Pré-chauffage des outils MCP au démarrage de main seul, en arrière-plan (`prewarm_mcp_pool`) ; `MCP_PREWARM=0` le coupe. */
-export function brancherPrechauffageMcp(
+function brancherPrechauffageMcp(
   mode: ModeApp,
   cycle: CycleDeVie,
   env: NodeJS.ProcessEnv = process.env,

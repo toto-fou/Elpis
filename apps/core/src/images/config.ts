@@ -38,12 +38,12 @@ const BORNES = {
 } as const;
 
 const SIZE_RE = /^([0-9]{2,4})x([0-9]{2,4})$/;
-export const SIZE_MIN = 64;
-export const SIZE_MAX = 4096;
-export const SIZE_STEP = 64;
+const SIZE_MIN = 64;
+const SIZE_MAX = 4096;
+const SIZE_STEP = 64;
 export const RATIOS = ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16", "21:9", "9:21"] as const;
 const ALIAS: Readonly<Record<string, string>> = { square: "1:1", portrait: "2:3", landscape: "3:2" };
-export const SIDES = [512, 768, 1024, 1280, 1536, 2048] as const;
+const SIDES = [512, 768, 1024, 1280, 1536, 2048] as const;
 const FIXED_SIZES_DEFAUT = ["1024x1024", "1536x1024", "1024x1536"];
 /** `^dall-e-3` sous `re.I`. */
 const DALLE3 = /^dall-e-3/iu;

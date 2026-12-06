@@ -25,7 +25,7 @@ import { ArchiveTropGrosse, ErreurTar, extraireTarBorne } from "./tar";
 
 const MIO = 1024 * 1024;
 const MIROIR_MAX = 32 * MIO;
-export const IMPORT_MAX_BYTES = 2 * 1024 * MIO;
+const IMPORT_MAX_BYTES = 2 * 1024 * MIO;
 const WORK_MAX_BYTES = 8 * 1024 * MIO;
 const WORK_MAX_ENTREES = 500_000;
 const WORK_PARCOURS_S = 240.0;
@@ -48,7 +48,7 @@ async function archiveRecue(q: FastifyRequest, maxi: number): Promise<FichierRec
 }
 
 /** `time.strftime("Avant import du %d/%m/%Y %H:%M")` à l'heure locale de l'hôte. */
-export function nomInstantaneImport(d = new Date()): string {
+function nomInstantaneImport(d = new Date()): string {
   const deux = (n: number): string => String(n).padStart(2, "0");
   return `Avant import du ${deux(d.getDate())}/${deux(d.getMonth() + 1)}/${d.getFullYear()} ${deux(d.getHours())}:${deux(d.getMinutes())}`;
 }

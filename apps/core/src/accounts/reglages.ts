@@ -162,13 +162,13 @@ function selecteurDeModele(): boolean {
 /** `GET /api/settings` : réglages enregistrés complétés des défauts et des valeurs calculées côté serveur. */
 export async function lireReglages(base: Base, uid: number, journal: Journal, mode: ModeApp): Promise<Dict> {
   const { document: saved, settings } = await readUserSettingsDocument(base, uid, (m) => journal.error(m));
-  // Écart voulu au Python : l'avatar de l'assistant est le logo de l'application ; les anciens choix sont ignorés.
+  // Deliberate: the assistant avatar is the application logo; older choices are ignored.
   for (const k of AVATAR_ASSISTANT) delete saved[k];
   const liste = defauts("boite_or");
   const [allumees, actives, defautAdmin] = reglageMascottes();
   for (const [k, v] of liste)
     if (!Object.hasOwn(saved, k)) saved[k] = k === "welcome_mascot" ? defautAdmin : v;
-  // Écart voulu au Python : le nom de l'assistant se règle dans la console ; un ancien choix du compte est ignoré.
+  // Deliberate: the assistant name is set in the console; an older account choice is ignored.
   saved["assistant_name"] = nomAssistant();
   const mascotte = saved["welcome_mascot"];
   if (typeof mascotte !== "string" || (mascotte !== "" && !actives.includes(mascotte)))
@@ -231,7 +231,7 @@ function parIdentifiant(liste: readonly Dict[]): Map<string, Dict> {
   return out;
 }
 
-/** Entrées enregistrées ramenées à la forme que la fusion donne à leur vue renvoyée telle quelle (type, mode et utilisateur d'authentification, mode implicite d'un ancien `authorization` ou `basic_auth` compris, clés anciennes retirées) : la comparaison d'un non-admin se fait entre formes normalisées, jamais contre une entrée d'avant ces champs (le Python répond 403 à chaque PUT). */
+/** Stored entries normalised to the shape the merge gives their returned view (type, auth mode and user, implicit mode of a legacy `authorization` or `basic_auth`, legacy keys dropped): a non-admin comparison is between normalised shapes, never against a pre-field entry. */
 async function anciennesNormalisees(
   anciens: readonly StoredServer[],
   secrets: ReadonlyMap<string, EtatSecrets>,

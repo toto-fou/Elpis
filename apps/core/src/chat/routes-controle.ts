@@ -45,7 +45,7 @@ const log = journal("uvicorn.error");
 /** Clé d'un run de routine (`runChatKey`) : son arrêt passe par le planificateur, qui tient ses propres drapeaux. */
 const RUN_DE_ROUTINE = /^routine:(-?\d+):run:(-?\d+)$/u;
 
-export interface DependancesChatControle {
+interface DependancesChatControle {
   readonly base: Base;
   readonly auth: DependancesAuth;
   readonly arret?: AbortSignal | undefined;
@@ -84,7 +84,7 @@ async function reasoningEnd(dep: DependancesChatControle, req: FastifyRequest): 
 }
 
 /** Stop : drapeau d'annulation, contrôleur du tour abandonné, session du moteur arrêtée ; sans `chat_id`, seuls les tours sans chat. */
-/** Arrêt d'un run de routine : seulement s'il appartient au compte et à cette routine (le Python ne pose qu'un drapeau du compte). */
+/** Stop of a routine run: only if it belongs to the account and to this routine. */
 async function arreterRoutine(base: Base, uid: number, chatId: string): Promise<void> {
   const m = RUN_DE_ROUTINE.exec(chatId);
   const planificateur = planificateurDuProcess();

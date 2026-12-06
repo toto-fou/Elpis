@@ -4,7 +4,7 @@
 interface Style {
   itemSeparator: string;
   keySeparator: string;
-  /** Refuse NaN, Infinity and lone surrogates; otherwise write them as the old Python-era writer did. */
+  /** Refuse NaN, Infinity and lone surrogates; otherwise write them as the legacy writer did. */
   strict: boolean;
 }
 
@@ -167,7 +167,7 @@ function serialize(root: unknown, style: Style): string {
   }
 }
 
-/** Compact JSON with keys in code point order and non-ASCII verbatim; throws on NaN, ±Infinity or a lone surrogate; an integral number is written as integer digits, a fraction as Python's `repr` (`1e-05`). */
+/** Compact JSON with keys in code point order and non-ASCII verbatim; throws on NaN, ±Infinity or a lone surrogate; an integral number is written as integer digits, a fraction as its shortest float literal (`1e-05`). */
 export function canonicalJson(value: unknown): string {
   return serialize(value, COMPACT);
 }

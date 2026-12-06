@@ -24,7 +24,7 @@ interface GlobalsEnrichissement {
   echarts?: unknown;
 }
 
-export interface DependancesEnrichissement {
+interface DependancesEnrichissement {
   fetch: (url: string) => Promise<Response>;
   chatCourant: () => string;
 }
@@ -601,7 +601,7 @@ export function rethemerVisuels(): void {
   }
 }
 
-export interface ActionsClicMarkdown {
+interface ActionsClicMarkdown {
   ouvrirDansEditeur?: (chemin: string, ligne?: number | null, colonne?: number | null) => void;
   analyserChemin?: (texte: string) => { path: string; line?: number | null; col?: number | null } | null;
 }
@@ -639,7 +639,7 @@ export function clicMarkdown(event: Event, actions: ActionsClicMarkdown): void {
 }
 
 /** Cible d'une ancre interne `#id` : l'élément d'id `id`, sinon le premier titre de `conteneur` dont le texte donne `id`. */
-export function cibleAncre(href: string, conteneur: ParentNode): Element | null {
+function cibleAncre(href: string, conteneur: ParentNode): Element | null {
   let id = href.substring(1);
   try {
     id = decodeURIComponent(id);

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { estDict, FlottantPy, isErrno, journalDe, messageErreurOs, warnThrottled } from "@elpis/common";
+import { DecimalJson, estDict, isErrno, journalDe, messageErreurOs, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt, racineDepot } from "@elpis/config";
 import { compilerSchema, FAMILY_NAMES, meilleureErreur, metaText } from "@elpis/mcp";
@@ -31,7 +31,7 @@ import { estEnveloppeErreur } from "./modeles";
 import { jsonText } from "./json-text";
 import { famillesCachees } from "./portee";
 
-/** `SUPPORTED_PROTOCOL_VERSIONS` du SDK Python (mcp 1.27.1). */
+/** Protocol versions supported by the MCP SDK (1.27.1). */
 export const VERSIONS_PROTOCOLE: readonly string[] = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
 export const VERSION_PROTOCOLE_DEFAUT = "2025-03-26";
 
@@ -40,7 +40,7 @@ export const SERVER_INSTRUCTIONS =
   "skill scripts) or drives the caller's browser/desktop sessions. Tool failures " +
   "come back as isError results with a JSON envelope (error, message, fix).";
 
-/** Capacités annoncées par FastMCP 3.2.4 après `install_protocol_conformance` (aucune notification de changement). */
+/** Capabilities announced by the server after protocol conformance setup (no change notification). */
 export const CAPACITES = {
   experimental: {},
   logging: {},
@@ -83,7 +83,7 @@ export class ErreurProtocole extends Error {
   }
 }
 
-/** Résultat d'outil déjà mis en forme (contenus multimédias, `ToolResult` de FastMCP). */
+/** Tool result already formatted (media contents, a ready-made tool result). */
 export class ResultatBrut {
   readonly content: Dict[];
   readonly structuredContent: Dict | null;
@@ -94,11 +94,11 @@ export class ResultatBrut {
   }
 }
 
-/** Un outil d'une famille : définition publiée figée (golden `tools/list`), signature Python, traitement. */
+/** A tool of a family: frozen published definition (`tools/list` golden), signature, handler. */
 export interface DefinitionOutil {
   readonly nom: string;
   readonly famille: string;
-  /** Nom de la fonction Python (`call[<fonction>]` des erreurs de validation) ; défaut : le nom de l'outil. */
+  /** Function name (`call[<function>]` of validation errors); default: the tool name. */
   readonly fonction?: string;
   /** Objet `Tool` publié (`name`, `title`, `description`, `inputSchema`, `outputSchema`, `annotations`, `_meta`). */
   readonly definition: Dict;
@@ -119,7 +119,7 @@ export interface TypedToolDefinition<S extends ToolArgumentsSchema = ToolArgumen
   traiter(args: output<S>, ctx: ContexteAppel, raw: Dict): unknown;
 }
 
-/** A tool of a family: read by its own argument schema, or by its Pydantic-lax signature. */
+/** A tool of a family: read by its own argument schema, or by its lax typed signature. */
 export type ToolDefinition = DefinitionOutil | TypedToolDefinition;
 
 /** Ressource à gabarit d'URI d'une famille (`@mcp.resource("chart://{username}/{chart_id}")`) : lue en texte. */
@@ -239,7 +239,7 @@ export function decoderCurseur(curseur: string): number {
 
 /** Valeur JSON du `structuredContent` : flottants marqués rendus en nombres, entiers longs approchés. */
 function jsonable(v: unknown): unknown {
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? v.valeur : null;
+  if (v instanceof DecimalJson) return Number.isFinite(v.valeur) ? v.valeur : null;
   if (typeof v === "bigint") return Number(v);
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (Array.isArray(v)) return v.map(jsonable);
@@ -288,7 +288,7 @@ const CHAMPS_BLOC: Readonly<Record<string, readonly [readonly string[], readonly
   ],
 };
 
-/** Bloc de contenu (instance de `ContentBlock` côté Python) : type connu, champs requis présents, aucun autre champ ; un résultat d'outil qui porte seulement `type` reste un dict. */
+/** Content block: known type, required fields present, no other field; a tool result carrying only `type` stays a plain dict. */
 function estBloc(v: unknown): boolean {
   if (!estDict(v) || typeof v["type"] !== "string" || !Object.hasOwn(CHAMPS_BLOC, v["type"])) return false;
   const [requis, facultatifs] = CHAMPS_BLOC[v["type"]] as readonly [readonly string[], readonly string[]];
@@ -309,7 +309,7 @@ function contenus(v: unknown): Dict[] {
   return [texte(jsonText(v))];
 }
 
-/** Résultat brut de l'outil → `CallToolResult` (enveloppe `result`, validation de la sortie comme le SDK Python). */
+/** Raw tool result to `CallToolResult` (`result` envelope, output validated as the SDK does). */
 function resultatAppel(
   outil: ToolDefinition,
   valeur: unknown,
@@ -392,7 +392,7 @@ export class ServeurOutils {
     return [...this.familles];
   }
 
-  /** `register_family_on` : famille connue, une seule fois ; un nom d'outil déjà pris lève (FastMCP refuserait). */
+  /** `register_family_on`: a known family, once; a tool name already taken throws. */
   enregistrerFamille(
     famille: string,
     outils: readonly ToolDefinition[],
@@ -469,7 +469,7 @@ export class ServeurOutils {
     return fin < outils.length ? { nextCursor: encoderCurseur(fin), tools: page } : { tools: page };
   }
 
-  /** `resources/templates/list` : gabarits des familles enregistrées (non filtrés par la portée, comme FastMCP), page du curseur. */
+  /** `resources/templates/list`: templates of the registered families (not filtered by scope), page of the cursor. */
   listerModeles(curseur?: string | null): { resourceTemplates: Dict[]; nextCursor?: string } {
     const modeles = this.ressources.map((r): Dict => ({
       name: r.nom,
@@ -486,7 +486,7 @@ export class ServeurOutils {
       : { resourceTemplates: page };
   }
 
-  /** `resources/read` : URI normalisée comme `AnyUrl`, premier gabarit qui l'apparie, texte rendu en `text/plain` comme FastMCP. */
+  /** `resources/read`: URI normalised, first matching template, text rendered as `text/plain`. */
   async lireRessource(uri: string): Promise<Dict> {
     const href = normaliserUri(uri);
     if (href === null) throw parametresInvalides();
@@ -713,7 +713,7 @@ function parametresInvalides(): ErreurProtocole {
   return new ErreurProtocole(-32602, "Invalid request parameters", "");
 }
 
-/** Curseur d'une requête de liste (texte ou absent) ; décodé pour que « Invalid cursor » soit rendu comme FastMCP. */
+/** Cursor of a list request (text or absent); decoded so that « Invalid cursor » is reported. */
 function curseurDe(r: Dict): string | null {
   const params = estDict(r["params"]) ? r["params"] : {};
   const curseur = params["cursor"];
@@ -723,7 +723,7 @@ function curseurDe(r: Dict): string | null {
   return curseur;
 }
 
-/** Lecture d'une ressource ; un échec devient l'erreur 0 « Error reading resource … » de FastMCP, avec le texte d'un `OSError` Python. */
+/** Resource read; a failure becomes error 0 "Error reading resource …", with the text of the system error. */
 async function lireOuErreur(
   r: DefinitionRessource,
   params: Readonly<Record<string, string>>,

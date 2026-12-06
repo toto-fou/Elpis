@@ -58,7 +58,7 @@ export interface DepsRappels {
   readonly journal: Journal;
 }
 
-export interface ContexteRappels {
+interface ContexteRappels {
   readonly username: string;
   readonly signal: AbortSignal;
 }

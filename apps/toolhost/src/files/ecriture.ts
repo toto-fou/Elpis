@@ -74,7 +74,7 @@ const UPLOAD_ID_RE = /^[A-Za-z0-9_-]{1,40}$/u;
 const PRECHECK_MAX_ENTRIES = 20000;
 
 /** Mesure d'une écriture (`log_metric`) : posée par la composition (base de l'hôte) ; absente, rien n'est noté. */
-export type PortMetrique = (nom: string, valeur: number, etiquettes: Dict) => Promise<void>;
+type PortMetrique = (nom: string, valeur: number, etiquettes: Dict) => Promise<void>;
 let metrique: PortMetrique | null = null;
 
 export function installerMetrique(f: PortMetrique | null): void {
@@ -184,7 +184,7 @@ function detailRefus(e: HttpError): unknown {
   return d;
 }
 
-/** `str(detail)` de Python pour le motif `exec_failed: …`. */
+/** Detail text for the `exec_failed: …` reason. */
 function texteDetail(d: unknown): string {
   return typeof d === "string" ? d : d === null || d === undefined ? "None" : String(d);
 }
@@ -585,7 +585,7 @@ async function sauvegarder(ctx: ContexteFichiers, q: FastifyRequest): Promise<Di
   }
 }
 
-/** Erreur imprévue d'une route de structure : 500 « <libellé> error: … » comme le `except Exception` du Python. */
+/** Unexpected error of a structure route: 500 "<label> error: …". */
 async function sinon500<T>(libelle: string, f: () => Promise<T>): Promise<T> {
   try {
     return await f();

@@ -112,7 +112,7 @@ function refusPortee(message: string): ErreurSecret {
 }
 
 /** Propriétaire et nom d'un secret, dont dépend la portée d'un jeton. */
-export interface Titulaire {
+interface Titulaire {
   proprietaire: number | null;
   nom: string;
 }
@@ -123,7 +123,7 @@ function jetonAOrigines(t: Titulaire | undefined): boolean {
 }
 
 /** Préfixe réservé aux secrets des fournisseurs d'identité (secrets d'instance `auth-<id>`). */
-export const PREFIXE_SECRET_AUTH = "auth-";
+const PREFIXE_SECRET_AUTH = "auth-";
 
 /** Nom réservé aux fournisseurs d'identité : jamais créé, lu, modifié ni supprimé par les routes du coffre. */
 export function nomReserveAuth(nom: string): boolean {

@@ -7,7 +7,7 @@ import { captureSessionGuard } from "../core/session-guard";
 
 const CACHE_MS = 30000;
 
-export interface ListeServeur<T> {
+interface ListeServeur<T> {
   /** Dernière liste lue, `null` tant qu'aucune lecture n'a été tentée : les menus la montrent telle quelle. */
   readonly items: Ref<T[] | null>;
   /** Relit la liste si elle a plus de 30 s ou a été périmée ; `lire` rend `null` pour un échec (liste gardée, vide si inconnue). */

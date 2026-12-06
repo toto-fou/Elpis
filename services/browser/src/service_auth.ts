@@ -6,7 +6,7 @@ import type { IncomingHttpHeaders } from "node:http";
 import type { RequestHandler } from "express";
 
 /** Refus 401 d'un appel sans le jeton attendu. */
-export interface RefusAppel {
+interface RefusAppel {
   statut: number;
   error: string;
   code: string;

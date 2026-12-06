@@ -5,7 +5,7 @@ import { HttpError } from "@elpis/common";
 import type { FastifyRequest } from "fastify";
 
 /** En-tête que la console pose sur ses lectures tracées. */
-export const ENTETE_CONSOLE = "x-elpis-console";
+const ENTETE_CONSOLE = "x-elpis-console";
 
 /** Refuse (403), avant tout travail et toute trace, une lecture venue d'un autre site ou sans l'en-tête que seule la console pose (une navigation de premier niveau ne peut pas le porter). */
 export function exigerLectureConsole(req: FastifyRequest): void {

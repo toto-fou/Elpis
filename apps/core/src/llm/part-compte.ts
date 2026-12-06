@@ -10,7 +10,7 @@ interface Part {
   basse: (() => void)[];
 }
 
-export interface OptionsPart {
+interface OptionsPart {
   /** Passe après les appels interactifs du compte (agent en fond, routine). */
   readonly basse?: boolean;
   /** Compté sans attendre : l'appelant garde un créneau du moteur, attendre pourrait tout bloquer. */

@@ -46,8 +46,8 @@ export const ASSET_RE =
 const VERSION_RE = /^[0-9A-Za-z.+-]{1,20}$/;
 const LICENSE_RE = /^[A-Za-z0-9.+ ()-]{1,40}$/;
 
-export const MAX_TOKEN_VALUE = 200;
-export const MAX_TOKENS_PER_MODE = 300;
+const MAX_TOKEN_VALUE = 200;
+const MAX_TOKENS_PER_MODE = 300;
 export const MAX_CSS_BYTES = 256 * 1024;
 export const MAX_ASSET_BYTES = 2 * 1024 * 1024;
 export const MAX_ASSETS = 50;
@@ -62,10 +62,10 @@ export const EXTRA_FILES: readonly string[] = ["README.md", "LICENSE", "LICENSE.
 export const EDITEUR_CSS = "editeur.css";
 
 /** `.elpis-skin-self` désigne le skin lui-même dans sa feuille (réécrit au rendu). */
-export const SELF_ID = "self";
+const SELF_ID = "self";
 export const SELF_CLASS = `.elpis-skin-${SELF_ID}`;
 /** Classe des habillages personnels : un skin importé ne peut pas la prendre. */
-export const ID_PERSO = "perso";
+const ID_PERSO = "perso";
 
 const AT_RULES_OK: ReadonlySet<string> = new Set([
   "media",
@@ -136,7 +136,7 @@ function fallbackMascots(): MascotEntry[] {
   ];
 }
 
-export function manifesteIntegres(): string {
+function manifesteIntegres(): string {
   return path.posix.join(config.PROJECT_ROOT, "apps/frontend/css/skins/skins.json");
 }
 
@@ -144,7 +144,7 @@ export function dossierCssIntegres(): string {
   return path.posix.join(config.PROJECT_ROOT, "apps/frontend/css/skins");
 }
 
-export function registreMascottes(): string {
+function registreMascottes(): string {
   return path.posix.join(config.PROJECT_ROOT, "apps/frontend/assets/mascotte/mascottes.json");
 }
 
@@ -299,7 +299,7 @@ function jetonsVerifies(raw: unknown, where: string): Record<string, string> {
 const ECHAPPEMENT = /\\(?:([0-9a-fA-F]{1,6})\p{White_Space}?|(.)|$)/gsu;
 const COMMENTAIRE = /\/\*.*?\*\//gsu;
 const URL_CSS = /url\(\p{White_Space}*(['"]?)(.*?)\1\p{White_Space}*\)/gisu;
-// `re.I` Unicode de Python : i ↔ U+0130 U+0131, s ↔ U+017F, k ↔ U+212A, comme dans `_DATA_IMG_RE`.
+// Unicode case-insensitive match: i ↔ U+0130 U+0131, s ↔ U+017F, k ↔ U+212A, as in `_DATA_IMG_RE`.
 const DATA_IMG =
   /^[dD][aA][tT][aA]:[iI\u0130\u0131][mM][aA][gG][eE]\/(?:[pP][nN][gG]|[jJ][pP][eE][gG]|[wW][eE][bB][pP]|[gG][iI\u0130\u0131][fF])(?:;[bB][aA][sS\u017f][eE]64)?,[A-Za-z0-9+/=%._\-\u0130\u0131\u017f\u212a]*$/u;
 const REF_ASSET = /^(?:\.\/)?assets\/([^/\\?#]+)$/u;
@@ -525,7 +525,7 @@ export function normalizeManifest(data: unknown, options: { hasCss?: boolean } =
 }
 
 /** The editor's and importer's length caps (UTF-16 units) on a normalised manifest: applied when a skin is created, imported or edited, never when a stored one is loaded. */
-export function checkManifestLimits(norm: Manifest): void {
+function checkManifestLimits(norm: Manifest): void {
   borner(norm.label, "Nom", MAX_LABEL_SKIN);
   borner(norm.description, "Description", MAX_DESC_SKIN);
   borner(norm.author, "Auteur", 80);
@@ -605,7 +605,7 @@ export function mascotIds(): string[] {
   return mascotsCatalogue().map((m) => m.id);
 }
 
-/** État du dossier (mtime en ns et taille de skin.json, puis de skin.css ou `None`), au `repr` de Python. */
+/** Folder state (mtime in ns and size of skin.json, then of skin.css or `None`) as a string. */
 function clePlugin(d: string): string {
   const js = statSync(path.posix.join(d, "skin.json"), { bigint: true });
   let css = "None";

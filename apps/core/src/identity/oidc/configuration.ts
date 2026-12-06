@@ -24,7 +24,7 @@ import { RefusOidc } from "./refus";
 import { memoKey } from "../../core-module";
 import type { CoreContext } from "../../core-module";
 
-export const DUREE_DECOUVERTE_S = 3600;
+const DUREE_DECOUVERTE_S = 3600;
 const DELAI_BIBLIOTHEQUE_S = 10;
 const ECHEC_DECOUVERTE_S = 60;
 const ECHEC_CLES_S = 60;
@@ -56,7 +56,7 @@ export interface ConfigurationOuverte {
   terminer(): Promise<void>;
 }
 
-export interface OptionsConfigurations {
+interface OptionsConfigurations {
   readonly base: Base;
   readonly maintenant: () => number;
   readonly sortant?: OptionsSortant;

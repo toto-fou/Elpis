@@ -34,7 +34,7 @@ const USAGE_TRANSFER =
   "./elpis db transfer [-h] --to TO [--from SOURCE] [--dry-run]\n                           [--report REPORT]";
 const AIDE_COURTE = "options:\n  -h, --help  show this help message and exit\n";
 
-export const TEXTE_BASE: CommandText = {
+const TEXTE_BASE: CommandText = {
   prog: "./elpis db",
   usage: USAGE_DB,
   help:
@@ -158,7 +158,7 @@ export class SaisieInterrompue extends Error {
 }
 
 /** `getpass.getpass` : invite sur stderr, saisie sans écho ; Ctrl+C lève SaisieInterrompue, Ctrl+D une EOFError. */
-export function saisieMasquee(invite: string): Promise<string> {
+function saisieMasquee(invite: string): Promise<string> {
   const muet = new Writable({ write: (_b, _e, fin) => fin() });
   process.stderr.write(invite);
   const rl = createInterface({ input: process.stdin, output: muet, terminal: true });
@@ -192,7 +192,7 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Point d'entrée de `./elpis db` ; erreur inattendue : message sur stderr et code 1 (le Python affichait sa pile). */
+/** Entry point of `./elpis db`; unexpected error: message on stderr and exit code 1 (no stack). */
 export async function commandeBase(argv: readonly string[], dep: DependancesBase = {}): Promise<number> {
   const s = dep.sorties ?? sortiesProcessus;
   const env = dep.env ?? process.env;
@@ -323,7 +323,7 @@ async function utiliser(
       s.erreur("refusé : la base cible est vide — faire d'abord « transfer ».\n");
       return 2;
     }
-    if (lue.backend === "sqlite") throw Object.assign(new Error("'host'"), { name: "KeyError" });
+    if (lue.backend === "sqlite") throw new Error("the target has no host");
     const t = lue as CibleServeur;
     nouvelle["database"] = {
       backend: t.backend,

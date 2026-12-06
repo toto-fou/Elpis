@@ -17,9 +17,9 @@ const LISTE_MAX = 50;
 /** Fichiers supprimés par passe au plus : une horloge déréglée ou la levée d'un long gel n'efface pas tout d'un coup. */
 const SUPPRESSIONS_MAX = 31;
 
-export type StatutPurge = "ok" | "none" | "hold" | "forwarding_missing" | "error";
+type StatutPurge = "ok" | "none" | "hold" | "forwarding_missing" | "error";
 
-export interface ResultatPurge {
+interface ResultatPurge {
   statut: StatutPurge;
   ts: number;
   retention_days: number;
@@ -31,7 +31,7 @@ export interface ResultatPurge {
   erreur: string | null;
 }
 
-export interface OptionsPurge {
+interface OptionsPurge {
   dossier?: string;
   maintenant?: () => number;
   /** Réglages imposés (tests) ; sinon relus strictement sur disque, deux fois. */

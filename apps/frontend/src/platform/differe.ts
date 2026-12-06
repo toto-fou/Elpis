@@ -49,7 +49,7 @@ export function rechargerPage(): boolean {
   return true;
 }
 
-export interface RappelsMorceaux<K extends string> {
+interface RappelsMorceaux<K extends string> {
   /** Le morceau est là : l'appelant peut le monter. */
   charge(k: K): void;
   /** Coupure pendant une ouverture demandée par l'utilisateur. */

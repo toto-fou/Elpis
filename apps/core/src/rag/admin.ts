@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/rag/admin.ts — console d'administration du RAG : état des services, essais, collections (métadonnées seulement), suppression, quotas par compte, progression de la réindexation globale, travaux. */
 import { getUserSettings, reglagesDepuis } from "@elpis/auth";
-import { rstripPy } from "@elpis/common";
+import { rstripPy } from "@elpis/common/legacy";
 import { configRag, lireQuotasRag, QUOTAS_RAG_MAX } from "@elpis/config";
 import type { QuotasRag } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";

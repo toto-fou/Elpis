@@ -10,7 +10,7 @@ import { journal } from "../journal";
 
 const log = journal("tool_call_metrics");
 
-export interface AppelOutil {
+interface AppelOutil {
   runId: string;
   userId: number;
   toolName: string;

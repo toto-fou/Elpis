@@ -80,7 +80,7 @@ export interface OptionBrute {
   [cle: string]: unknown;
 }
 
-export interface OptionsRendu {
+interface OptionsRendu {
   height?: number;
   morph?: boolean;
   decal?: boolean;
@@ -176,7 +176,7 @@ export const HEIGHT: Readonly<Record<string, number>> = {
 
 const echarts = (): Echarts | undefined => (globalThis as { echarts?: Echarts }).echarts;
 
-export function isDark(): boolean {
+function isDark(): boolean {
   try {
     return document.body.classList.contains("elpis-dark-surface");
   } catch (err) {
@@ -530,7 +530,7 @@ function themeCarte(carte: HTMLElement): void {
   carte.classList.toggle("text-slate-100", sombre);
 }
 
-export function rethemeAll(): void {
+function rethemeAll(): void {
   for (const h of Array.from(vivants)) {
     if (!h.isConnected) {
       liberer(h);

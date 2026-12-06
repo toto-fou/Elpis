@@ -10,7 +10,7 @@ import type { ApiResult } from "./resultat";
 
 export type Fetch = (entree: string, init?: RequestInit) => Promise<Response>;
 
-export interface OptionsRequete<T> {
+interface OptionsRequete<T> {
   /** Schéma de la réponse ; absent : corps ignoré (204 ou réponse sans intérêt). */
   readonly schema?: ZodType<T>;
   /** Un 401 ne termine pas la session (connexion : identifiants refusés). */

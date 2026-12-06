@@ -43,7 +43,7 @@ import type { CoreModule } from "../core-module";
 
 const log = journal("uvicorn.error");
 
-export interface DependancesChatCompression {
+interface DependancesChatCompression {
   readonly base: Base;
 }
 

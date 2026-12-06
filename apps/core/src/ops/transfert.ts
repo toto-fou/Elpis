@@ -36,19 +36,19 @@ import type { Journal } from "../journal";
 
 type Dict = Record<string, unknown>;
 
-export const BATCH_ROWS = 2000;
-export const MAX_PARAMS = 30000;
-export const SAMPLE = 200;
+const BATCH_ROWS = 2000;
+const MAX_PARAMS = 30000;
+const SAMPLE = 200;
 const SKIP = new Set(["schema_migrations", "elpis_locks"]);
 /** Table témoin d'une copie en cours : une cible qui la porte a été laissée par une copie interrompue. */
-export const PARTIAL_MARK = "elpis_transfer_partiel";
+const PARTIAL_MARK = "elpis_transfer_partiel";
 
 /** `TransferError` : contrôle préalable refusé, rien n'a été écrit sur la cible. */
 export class ErreurTransfert extends Error {
   override name = "TransferError";
 }
 
-export interface CibleSqlite {
+interface CibleSqlite {
   backend: "sqlite";
   path: string;
 }
@@ -154,7 +154,7 @@ async function fermer(b: Base | null): Promise<void> {
   await bestEffort("[transfer] close connection", async () => b?.fermer());
 }
 
-export async function serverVersion(x: Executeur): Promise<string> {
+async function serverVersion(x: Executeur): Promise<string> {
   try {
     if (x.dialecte === "sqlite")
       return `SQLite ${String((await x.valeurs("SELECT sqlite_version()"))[0]?.[0])}`;
@@ -180,7 +180,7 @@ function colonne(t: Table, nom: string) {
   return c;
 }
 
-export function colKind(t: Table, nom: string, d: Dialecte): "int" | "real" | "text" {
+function colKind(t: Table, nom: string, d: Dialecte): "int" | "real" | "text" {
   const c = colonne(t, nom);
   const typ = c.types?.[d] ?? c.type;
   return typ === "id" || typ === "int" ? "int" : typ === "real" ? "real" : "text";
@@ -255,7 +255,7 @@ export function digest(lignes: readonly (readonly unknown[])[]): string {
   return h.digest("hex");
 }
 
-/** Clé d'égalité d'un n-uplet comme en Python (`5 == 5.0`, `"5" != 5`). */
+/** Tuple equality key (`5 == 5.0`, `"5" != 5`). */
 function cleTuple(valeurs: readonly unknown[]): string {
   return JSON.stringify(
     valeurs.map((v) => {
@@ -421,7 +421,7 @@ async function debuterInstantane(tx: Executeur, gel: boolean): Promise<void> {
   if (noms.length) await tx.run(`LOCK TABLE ${noms.map(q).join(", ")} IN SHARE MODE`);
 }
 
-/** Fichier SQLite autonome comme celui de Python : journal WAL fusionné, mode DELETE. */
+/** Standalone SQLite file: WAL journal merged, DELETE mode. */
 function rendreAutonome(chemin: string): void {
   const db = new Database(chemin, { timeout: 30_000 });
   try {
@@ -431,7 +431,7 @@ function rendreAutonome(chemin: string): void {
   }
 }
 
-export interface OptionsTransfert {
+interface OptionsTransfert {
   dryRun?: boolean;
   freeze?: boolean;
   progress?: (table: string, faits: number, total: number) => void;

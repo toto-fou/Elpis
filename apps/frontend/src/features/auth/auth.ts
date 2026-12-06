@@ -17,7 +17,7 @@ import { journal } from "../../platform/journal";
 
 export type UtilisateurAffiche = Compte;
 
-export interface RefsAuth {
+interface RefsAuth {
   readonly user: Ref<UtilisateurAffiche | null>;
   readonly isAdminView: Ref<boolean>;
   readonly messages: Ref<unknown[]>;
@@ -56,7 +56,7 @@ export interface CtxAuth {
   resetEditorOnLogout?(): unknown;
 }
 
-export interface DependancesAuth {
+interface DependancesAuth {
   readonly session: GestionnaireSession;
   readonly http: ClientHttp;
   readonly fenetre?: FenetreElpis;

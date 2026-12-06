@@ -6,14 +6,14 @@ import type { Ref } from "vue";
 
 import type { ReglagesEditeur } from "./instances";
 
-export interface RefsRedimension {
+interface RefsRedimension {
   terminalHeight: Ref<number>;
   explorerWidth: Ref<number>;
   settings: Ref<ReglagesEditeur>;
   readonly monacoRef: { instance: { layout(): void } | null };
 }
 
-export interface RappelsRedimension {
+interface RappelsRedimension {
   /** Ajustement du terminal actif, relu à chaque mouvement (l'onglet actif peut changer). */
   ajustement(): { fit(): void } | null;
 }

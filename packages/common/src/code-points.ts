@@ -17,7 +17,7 @@ function isStrippedWhitespace(code: number): boolean {
   );
 }
 
-/** Python's `str.strip()`: removes U+0009..U+000D, U+001C..U+0020, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; unlike `trim()` it strips U+001C..U+001F and U+0085 and keeps U+FEFF. */
+/** Whitespace strip: removes U+0009..U+000D, U+001C..U+0020, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F, U+205F, U+3000; unlike `trim()` it strips U+001C..U+001F and U+0085 and keeps U+FEFF. */
 export function trimKeyText(text: string): string {
   let start = 0;
   let end = text.length;

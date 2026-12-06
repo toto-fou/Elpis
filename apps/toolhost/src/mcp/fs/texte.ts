@@ -135,7 +135,7 @@ export function cleParcours(rel: string, dossier: boolean): Cle {
   ];
 }
 
-/** Comparaison de deux clés comme les listes de tuples Python. */
+/** Compares two keys element by element, like tuples. */
 export function comparerCles(a: Cle, b: Cle): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const [x, y] = [a[i] as [number, string], b[i] as [number, string]];
@@ -150,7 +150,7 @@ export class ErreurB64 extends Error {}
 
 const ALPHABET_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-/** Strict base64 decoding: a non-ASCII character is refused with its index, ASCII input follows `a2b_base64` in strict mode (CPython 3.13). */
+/** Strict base64 decoding: a non-ASCII character is refused with its index, ASCII input follows strict `a2b_base64` rules. */
 export function b64Strict(s: string): Buffer {
   const nonAscii = s.search(/[\u0080-\u{10ffff}]/u);
   if (nonAscii >= 0) throw new ErreurB64(`Non-ASCII character at index ${nonAscii}`);

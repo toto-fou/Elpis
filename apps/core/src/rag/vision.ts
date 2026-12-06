@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/rag/vision.ts — sonde du serveur de vision de l'OCR (`GET /v1/models`) pour l'essai de la console et `./elpis doctor`. */
-import { rstripPy } from "@elpis/common";
+import { rstripPy } from "@elpis/common/legacy";
 
 /** Modèles annoncés par un serveur de vision OpenAI-compatible (`GET /v1/models`, clé en Bearer), ou le motif d'échec lisible. */
 export async function modelesVision(

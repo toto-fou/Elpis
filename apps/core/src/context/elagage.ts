@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import {
   safeSlice,
   suffixSignatureJson,
-  utf8Remplace,
+  utf8Lossy,
   estDict,
   bestEffort,
   parseJsonLongInts,
@@ -74,7 +74,7 @@ export function truncateHeadTail(content: string, limit: number, reason = "tool 
   return `${head}\n…[${omitted} chars omitted — ${reason}]…\n${tail}`;
 }
 
-/** Marqueur fixe du Python : encore reconnu (historiques, vecteurs), plus émis. */
+/** Fixed marker: still recognised (histories, vectors), no longer emitted. */
 export const PRUNE_CLEARED_MARKER = "[Old tool output cleared — use session_search to retrieve it]";
 const MARQUEUR_TETE = "[Old tool output cleared";
 const MARQUEUR_QUEUE = "use session_search to retrieve it]";
@@ -101,7 +101,7 @@ const FAITS_NUMERIQUES: readonly [string, string][] = [
 ];
 const FAITS_LISTES = ["matches", "results", "hits", "entries", "files", "items"];
 /** Seuil (caractères) au-delà duquel les arguments d'un appel d'écriture ancien sont condensés. */
-export const ARGS_ELISION_MIN_CHARS = 2_000;
+const ARGS_ELISION_MIN_CHARS = 2_000;
 const ARGS_CLE_PREFIXE = "@args|";
 const ARGS_GARDES = new Set([
   "path",
@@ -285,7 +285,7 @@ export function mergeUserSuffix(content: unknown, suffix: string): unknown {
 /** Rang de la question + empreinte sha1 (16 hex) de son contenu. */
 export function userSuffixSig(index: number, content: unknown): string {
   const raw = typeof content === "string" ? content : suffixSignatureJson(content);
-  return `${Math.trunc(index)}:${createHash("sha1").update(utf8Remplace(raw)).digest("hex").slice(0, 16)}`;
+  return `${Math.trunc(index)}:${createHash("sha1").update(utf8Lossy(raw)).digest("hex").slice(0, 16)}`;
 }
 
 /** Message de contrôle injecté mi-tour (`_ephemeral`), jamais persisté ni compté comme un tour. */
@@ -365,7 +365,7 @@ export function applyPruneMarks(messages: unknown[], keys: Iterable<string> | nu
   });
 }
 
-/** Sorties à effacer (Python) : toutes celles au-delà des `protect` jetons récents si le gain atteint `minGain` ; un lot d'appels parallèles n'est jamais coupé. */
+/** Outputs to clear: all those beyond the `protect` most recent tokens if the gain reaches `minGain`; a batch of parallel calls is never cut. */
 function choisirSorties(
   candidates: readonly number[],
   toks: readonly number[],
@@ -685,7 +685,7 @@ function dropUnansweredCalls(out: unknown[], unanswered: ReadonlySet<string>): u
   });
 }
 
-export const ORPHAN_ANCHOR_TEXT =
+const ORPHAN_ANCHOR_TEXT =
   "[SYSTEM] Mission in progress — the original request was summarized into the context above. Continue from there.";
 export const LEADING_ANCHOR_TEXT =
   "[SYSTEM] Earlier turns of this conversation were summarized or trimmed to fit the context window. Continue from there.";
@@ -813,7 +813,7 @@ export interface FitStats extends Dict {
   budget?: number | null;
 }
 
-export interface OptionsBudgetDur {
+interface OptionsBudgetDur {
   modelId?: string | null;
   genCapTokens?: number | null;
   fixedOverheadTokens?: number | null;
@@ -924,7 +924,7 @@ export async function enforceContextBudget(
 
 const FASTPATH_MARGIN = 0.85;
 
-export interface OptionsFit {
+interface OptionsFit {
   ctxSize: number | null | undefined;
   modelId: string | null | undefined;
   thinkingMode: boolean;

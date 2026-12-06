@@ -18,7 +18,7 @@ import { familleEvenements, identiteDeSession } from "./routes";
 import { SystemEvents } from "./systeme";
 import type { EcrireJournal, Message } from "./systeme";
 
-/** URL de main vue de l'admin, sur la boucle locale (`MAIN_INTERNAL_URL` comme en Python). */
+/** Main URL as seen by the admin, on the loopback (`MAIN_INTERNAL_URL`). */
 export function urlMainInterne(env: Record<string, string | undefined> = process.env): string {
   return (env["MAIN_INTERNAL_URL"] ?? "").trim() || "http://127.0.0.1:8001";
 }

@@ -51,7 +51,7 @@ function urlDeSessionParHote(base: Executeur, owner: string): LireUrlSession {
   };
 }
 
-export function memoireAxDuProcess(base: Executeur): PortMemoireAx {
+function memoireAxDuProcess(base: Executeur): PortMemoireAx {
   return {
     detectSitesFromText,
     detectSessionUrl: (messages, owner) =>

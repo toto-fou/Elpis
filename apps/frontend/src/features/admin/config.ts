@@ -16,7 +16,7 @@ import { trimEndChars } from "@elpis/common/text-slicing";
 
 type Noeud = Record<string, unknown>;
 
-export interface MascotteAdmin {
+interface MascotteAdmin {
   id: string;
   label: string;
   apercu?: boolean;

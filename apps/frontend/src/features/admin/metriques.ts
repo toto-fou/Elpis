@@ -18,7 +18,7 @@ declare global {
   }
 }
 
-export interface WidgetMetrique {
+interface WidgetMetrique {
   id: string;
   title: string;
   type: string;
@@ -29,7 +29,7 @@ export interface WidgetMetrique {
   [cle: string]: unknown;
 }
 
-export interface DonneesWidget {
+interface DonneesWidget {
   labels?: unknown[];
   datasets?: { label?: string; data?: unknown[]; [cle: string]: unknown }[];
   error?: unknown;
@@ -45,13 +45,13 @@ export interface DonneesWidget {
   [cle: string]: unknown;
 }
 
-export interface DonneesTableauBord {
+interface DonneesTableauBord {
   layout: WidgetMetrique[];
   data: Record<string, DonneesWidget>;
   [cle: string]: unknown;
 }
 
-export interface CategorieKpi {
+interface CategorieKpi {
   id: string;
   label: string;
   icon: string;
@@ -70,7 +70,7 @@ const CLE_MASQUES = "elpis_hidden_widgets";
 const WIDGETS_LIVE: readonly string[] = ["system_load", "disk_io", "proc_live"];
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
-export const KPI_CATEGORIES: readonly CategorieKpi[] = Object.freeze([
+const KPI_CATEGORIES: readonly CategorieKpi[] = Object.freeze([
   { id: "activity", label: "Activité", icon: "ph-users-three", color: "blue" },
   { id: "volume", label: "Volume", icon: "ph-stack", color: "emerald" },
   { id: "performance", label: "Performance", icon: "ph-gauge", color: "rose" },

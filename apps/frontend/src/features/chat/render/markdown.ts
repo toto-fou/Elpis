@@ -21,7 +21,7 @@ export interface Analyseur {
   Parser: { parse(jetons: readonly JetonMarked[]): string };
 }
 
-export interface DependancesMoteur {
+interface DependancesMoteur {
   analyseur: Analyseur | undefined;
   /** Purificateur explicite : le crochet de `marked` ne s'exécute pas quand on appelle le parseur seul. */
   purifier: (html: unknown) => string;

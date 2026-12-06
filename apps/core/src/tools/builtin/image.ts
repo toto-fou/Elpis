@@ -26,7 +26,7 @@ import { checkBuiltinArguments } from "./published-arguments";
 
 const log = journal("image");
 
-export const TOOL_NAME = "generate_image";
+const TOOL_NAME = "generate_image";
 
 export function definitionOutilImage(maxN: number): Dict {
   return {
@@ -74,7 +74,7 @@ export function tailleOutil(cfg: ConfigImage, ratio: string, side: number): stri
   return `${bw}x${bh}`;
 }
 
-export interface OptionsOutilImage {
+interface OptionsOutilImage {
   readonly base: Base;
   readonly userId: number;
   readonly chatId: string | null;

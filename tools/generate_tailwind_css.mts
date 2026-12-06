@@ -192,11 +192,7 @@ ${tokens.map((t) => `<i class="${t.replace(/"/g, "&quot;")}"></i>`).join("")}
     );
   } finally {
     await browser.close();
-    try {
-      fs.unlinkSync(tmp);
-    } catch {
-      /* best effort */
-    }
+    fs.rmSync(tmp, { force: true });
   }
 }
 

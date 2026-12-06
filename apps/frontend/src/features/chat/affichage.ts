@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/affichage.ts — libellés des mentions du tour : sources RAG, journal tronqué, chargement du modèle. */
 
-export interface ChargementAffiche {
+interface ChargementAffiche {
   readonly model?: string;
   readonly pct?: number | null;
   readonly stage?: string;

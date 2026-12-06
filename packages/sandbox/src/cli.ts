@@ -19,7 +19,7 @@ export interface OptionsAppel {
   readonly env?: Readonly<Record<string, string>>;
 }
 
-/** Processus `docker exec` en cours : `fin` rend le `returncode` de Python (négatif si tué par un signal). */
+/** Running `docker exec` process: `fin` yields the return code (negative if killed by a signal). */
 export interface ProcessusDocker {
   readonly stdin: Writable | null;
   readonly stdout: Readable;
@@ -49,7 +49,7 @@ function estErreurLancement(e: unknown): boolean {
   return typeof (e as { syscall?: unknown } | null)?.syscall === "string";
 }
 
-/** `returncode` de Python : code de sortie, ou `-numéro` du signal. */
+/** Return code: exit code, or `-signal number`. */
 export function codeRetour(code: number | null, signal: NodeJS.Signals | null): number {
   if (code !== null) return code;
   return signal ? -(constants.signals[signal] ?? 0) : -1;

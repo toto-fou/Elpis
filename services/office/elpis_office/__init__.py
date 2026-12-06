@@ -381,7 +381,7 @@ def executer(nom: str, args: Dict[str, Any], env: Env) -> Dict[str, Any]:
             out["example"] = e.example
         if e.retryable:
             out["retryable"] = True
-    except Exception as e:                       # noqa: BLE001 — un outil ne lève jamais
+    except Exception as e:                       # noqa: BLE001 — a tool never raises: logged, answered as internal_error
         logger.exception("[office] %s : erreur imprévue", nom)
         out = {"ok": False, "error": "internal_error",
                "message": f"{nom} failed: {type(e).__name__}: {e}",

@@ -49,7 +49,7 @@ const liste = (l: readonly { fichier: string; ligne: number }[]): string =>
     .join(", ") + (l.length > 10 ? `, … (${l.length})` : "");
 
 /** Résumé lisible d'une vérification (une ligne par aspect, puis les anomalies). */
-export function resumeVerification(dossier: string, r: ResultatVerificationAudit): string {
+function resumeVerification(dossier: string, r: ResultatVerificationAudit): string {
   const n = (x: number): string => x.toLocaleString("fr-FR");
   const t = r.totaux;
   const periode = r.fichiers.length

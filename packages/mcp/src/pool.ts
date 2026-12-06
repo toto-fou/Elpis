@@ -25,7 +25,7 @@ export { estAnnulationDemandee as estAnnulation };
 /** Handshake bound in seconds (connection, initialize, list_tools): `MCP_HANDSHAKE_TIMEOUT_S` read at load; unset or unreadable: 30 (warned once when unreadable). */
 const RELISTE_INCOMPLET_S = 15;
 export const MCP_HANDSHAKE_TIMEOUT_S = envFloat(process.env, "MCP_HANDSHAKE_TIMEOUT_S") ?? 30;
-/** Bornes de Python : inactivité avant fermeture, période du nettoyage, drainage avant fermeture, exclusivité tentée par le nettoyage. */
+/** Pool bounds: idle time before closing, cleanup period, drain before closing, exclusivity tried by the cleanup. */
 export const IDLE_TIMEOUT_SEC = 600;
 export const CLEANUP_INTERVAL_SEC = 120;
 export const DRAINAGE_S = 10;
@@ -687,7 +687,7 @@ export class PoolMcp {
     return [client, outils];
   }
 
-  /** Reconnexion sous le verrou de clé ; une entrée saine posée entre-temps par un autre appel est reprise (Python la remplaçait). */
+  /** Reconnection under the key lock; a healthy entry put there meanwhile by another call is reused. */
   private reconnecter(
     key: string,
     cfg: ConfigMcp,

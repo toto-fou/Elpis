@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/temps.ts — `datetime` naïfs et `timedelta` de Python (microsecondes en bigint) pour le diagramme de Gantt. */
+/** apps/core/src/charts/moteur/temps.ts — naive `datetime` and `timedelta` (microseconds as bigint) for the Gantt chart. */
 import { ChartDataError } from "./errors";
 
 /** Date-heure naïve : microsecondes écoulées depuis 1970-01-01 00:00:00 sur l'horloge murale (sans fuseau). */
@@ -9,7 +9,7 @@ const US_PAR_SECONDE = 1_000_000n;
 const US_PAR_JOUR = 86_400_000_000n;
 
 /** Jours depuis 1970-01-01 d'une date du calendrier grégorien proleptique. */
-export function joursDepuis1970(y: number, m: number, d: number): number {
+function joursDepuis1970(y: number, m: number, d: number): number {
   const a = m <= 2 ? y - 1 : y;
   const ere = Math.floor(a / 400);
   const yoe = a - ere * 400;
@@ -32,15 +32,15 @@ function dateDepuisJours(z0: number): { y: number; m: number; d: number } {
   return { y: yoe + ere * 400 + (m <= 2 ? 1 : 0), m, d };
 }
 
-export function estBissextile(y: number): boolean {
+function estBissextile(y: number): boolean {
   return y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
 }
 
-export function joursDansMois(y: number, m: number): number {
+function joursDansMois(y: number, m: number): number {
   return m === 2 ? (estBissextile(y) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
 }
 
-/** `datetime.date(y, m, d)` accepté par Python (année 1 à 9999). */
+/** `datetime.date(y, m, d)` as accepted by the engine (year 1 to 9999). */
 export function dateValide(y: number, m: number, d: number): boolean {
   return y >= 1 && y <= 9999 && m >= 1 && m <= 12 && d >= 1 && d <= joursDansMois(y, m);
 }
@@ -54,7 +54,7 @@ function verifier(n: Naif): Naif {
 }
 
 /** Minuit d'un jour valide. */
-export function minuit(y: number, m: number, d: number): Naif {
+function minuit(y: number, m: number, d: number): Naif {
   return BigInt(joursDepuis1970(y, m, d)) * US_PAR_JOUR;
 }
 

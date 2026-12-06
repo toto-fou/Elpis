@@ -4,13 +4,13 @@ import { fixedText } from "@elpis/common";
 
 import type { ProfilMoteur } from "./profils";
 
-export interface Echantillon {
+interface Echantillon {
   readonly nom: string;
   readonly etiquettes: Readonly<Record<string, string>>;
   readonly valeur: number;
 }
 
-export interface JaugeKv {
+interface JaugeKv {
   used: number;
   total: number;
   pct: number;
@@ -179,7 +179,7 @@ function arrondi1(v: number | null): number | null {
 }
 
 /** Jauge KV d'après le profil : fraction du moteur si exposée, sinon utilisés ÷ capacité ; capacité lue sur les métriques ou donnée par l'appelant. */
-export function jaugeKv(
+function jaugeKv(
   profil: ProfilMoteur,
   echantillons: readonly Echantillon[],
   capaciteConnue = 0,

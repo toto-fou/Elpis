@@ -2,7 +2,7 @@
 /** packages/db/src/migration.ts — migrations propres au TS : registre des noms connu de tout process, contrat d'une implémentation (passée par le process qui l'applique), ports vers le coffre et l'ancien chiffrement Fernet, report. */
 import type { Base, Executeur } from "./base";
 
-/** Registre des migrations TS, dans l'ordre, numérotées à la suite des migrations Python : une base neuve les reçoit toutes tamponnées, quel que soit le process qui la crée. */
+/** Registry of TS migrations, in order, numbered after the earlier migrations: a new database receives them all stamped, whichever process creates it. */
 export const MIGRATIONS_TS: readonly string[] = [
   "0027_vault_git",
   "0028_vault_llm_images",

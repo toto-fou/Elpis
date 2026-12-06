@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/git/rf.ts — `git_rf` (git_tools.py) : bibliothèques Robot Framework d'un dépôt (Python lu comme `ast`, .robot/.resource par motifs), recherche d'un mot-clé, bloc *** Settings ***. */
+/** apps/toolhost/src/mcp/git/rf.ts — `git_rf`: Robot Framework libraries of a repository (Python parsed with an AST, .robot/.resource by patterns), keyword search, *** Settings *** block. */
 import type { Dict } from "@elpis/common";
 import { warnThrottled, safeSlice } from "@elpis/common";
 import { ok } from "@elpis/mcp-tools";
@@ -31,7 +31,7 @@ const RF_IGNORE_DIRS = new Set([
 const RF_IGNORE_FILES = new Set(["conftest.py", "setup.py", "setup.cfg", "pytest.ini"]);
 const MAX_LIB_FILE_BYTES = 500_000;
 
-export interface ArgsRf {
+interface ArgsRf {
   repo: string;
   action: string;
   subfolder: string;
@@ -135,8 +135,8 @@ function etendreTabs(s: string): string {
   return sortie;
 }
 
-/** `inspect.cleandoc` de Python 3.13 (espaces seulement). */
-export function cleandoc(doc: string): string {
+/** Docstring clean-up (leading indentation only). */
+function cleandoc(doc: string): string {
   const lignes = etendreTabs(doc).split("\n");
   let marge = Infinity;
   for (const l of lignes.slice(1)) {

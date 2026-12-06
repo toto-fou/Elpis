@@ -16,7 +16,7 @@ export interface ImageDecodee {
 }
 
 /** Poids maximal du fichier choisi, avant tout décodage. */
-export const POIDS_MAX = 40 * 1024 * 1024;
+const POIDS_MAX = 40 * 1024 * 1024;
 
 export class ErreurRecadrage extends Error {}
 

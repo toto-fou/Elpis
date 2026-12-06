@@ -27,7 +27,7 @@ import { redactedCause } from "../redacted-cause";
 export const DEFAULT_SID = "default";
 export const MAX_SESSIONS_PER_USER = 4;
 export const PTY_IDLE_TIMEOUT_S = 1800;
-export const TERM_RCFILE = "/tmp/.elpis-termrc";
+const TERM_RCFILE = "/tmp/.elpis-termrc";
 export const TERM_BOOTSTRAP =
   "umask 0022; " +
   '{ echo \'[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"\'; ' +
@@ -40,29 +40,29 @@ export const TERM_BOOTSTRAP =
   "exec /bin/bash";
 export const PTY_EXEC_USER = "10001:10001";
 const PATH_ENFANT = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
-/** Au-delà de 65 535, `struct.pack("HHHH")` lève : le Python ne redimensionne pas. */
+/** Above 65 535 the winsize packing overflows: no resize. */
 const TAILLE_MAX = 0xffff;
 /** `docker exec -it` perd un SIGWINCH reçu pendant son démarrage : une taille demandée avant sa première sortie est renvoyée peu après celle-ci, puis à 1 s et 3 s. */
 const RATTRAPAGES_MS = [1_000, 3_000];
 const APRES_PREMIERE_SORTIE_MS = 100;
-/** Frappe en attente d'écriture dans le maître (le shell ne lit pas) : au-delà, refusée (le Python levait sur EAGAIN). */
-export const PLAFOND_ECRITURE = 1024 * 1024;
+/** Keystrokes waiting to be written to the master (the shell is not reading): beyond this, refused. */
+const PLAFOND_ECRITURE = 1024 * 1024;
 const REESSAI_ECRITURE_MS = 5;
 
-export const CONTAINER_NOT_READY = {
+const CONTAINER_NOT_READY = {
   error: "container_not_ready",
   message:
     "Le container Docker n'est pas démarré. Démarre-le dans tes paramètres ou utilise la modal d'init.",
 } as const;
 
 /** État du conteneur illisible pour l'instant : rien à relancer. */
-export const CONTAINER_NOT_READY_INSPECTION = {
+const CONTAINER_NOT_READY_INSPECTION = {
   error: "container_not_ready",
   message: "La sandbox ne répond pas pour l'instant. Réessayez dans un instant.",
 } as const;
 
 /** Conteneur d'avant une mise à jour : la relance le recrée. */
-export const CONTAINER_A_RELANCER = {
+const CONTAINER_A_RELANCER = {
   error: "container_not_ready",
   message: "La sandbox doit être relancée avant d'ouvrir un terminal. Relancez-la depuis vos paramètres.",
 } as const;
@@ -135,10 +135,10 @@ function maitreFerme(pty: IPty): boolean {
   return (pty as unknown as PtyInterne)._socket?.destroyed === true;
 }
 
-export const lanceurNodePty: LanceurPty = (fichier, args, env) =>
+const lanceurNodePty: LanceurPty = (fichier, args, env) =>
   chargerNodePty().spawn(fichier, args, { name: "xterm-256color", cols: 80, rows: 24, env, encoding: null });
 
-/** État d'un PTY (`state` du Python) : le flux n'est lu que tant qu'un consommateur est branché et ne demande pas de pause. */
+/** PTY state: the stream is read only while a consumer is attached and does not ask for a pause. */
 export class Terminal {
   readonly uid: number;
   readonly sid: string;

@@ -28,7 +28,7 @@ function drapeau(nom: string): boolean {
   return VRAIS.has((process.env[nom] ?? "").trim().toLowerCase());
 }
 
-export function watchEnabled(): boolean {
+function watchEnabled(): boolean {
   return drapeau("LLAMA_WATCH");
 }
 
@@ -57,7 +57,7 @@ function ecrire(record: Dict): void {
 }
 
 /** Summary of ONE message of the assembled prompt (size, markers, excerpt). */
-export function msgEntry(i: number, m: HistoryMessage): Dict {
+function msgEntry(i: number, m: HistoryMessage): Dict {
   const role = m["role"];
   const text = textContent(m);
   const parts = contentParts(m);
@@ -92,7 +92,7 @@ export function msgEntry(i: number, m: HistoryMessage): Dict {
   return e;
 }
 
-export interface AppelSurveille {
+interface AppelSurveille {
   chatId: string | null;
   path: string;
   iteration: number | null;

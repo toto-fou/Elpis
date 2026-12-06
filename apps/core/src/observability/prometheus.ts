@@ -73,7 +73,7 @@ function put(lignes: string[], serie: string, valeur: string | null): void {
   if (valeur !== null) lignes.push(`${serie} ${valeur}`);
 }
 
-export interface SourcesPrometheus {
+interface SourcesPrometheus {
   readonly base: Executeur;
   readonly systeme: Pick<SystemeMetriques, "virtualMemory" | "diskUsage">;
   readonly cpuPourcent: () => number;
@@ -209,7 +209,7 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   put(lignes, "elpis_scheduler_skipped_minutes_24h", entier(sautees));
 }
 
-/** Lignes du serveur LLM ; une santé illisible arrête la section là où Python lèverait. */
+/** LLM server lines; an unreadable health stops the section by throwing. */
 function jaugesLlm(h: Dict, lignes: string[]): void {
   lignes.push(
     "# HELP elpis_llm_server_up LLM server reachable",

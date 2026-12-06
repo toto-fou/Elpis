@@ -2,7 +2,7 @@
 /** apps/core/src/rag/qdrant.ts — côté Qdrant de l'indexation : port du client, effacements (collection de toutes générations, document, génération) et marqueurs de reprise quand Qdrant est injoignable. */
 import { closeSync, constants, openSync, readdirSync, unlinkSync } from "node:fs";
 
-import { rstripPy } from "@elpis/common";
+import { rstripPy } from "@elpis/common/legacy";
 import { configRag } from "@elpis/config";
 import { ClientQdrant, ErreurRag } from "@elpis/rag";
 import type { Distance, InfoCollection, OptionsQdrant, PointAEcrire } from "@elpis/rag";

@@ -21,7 +21,7 @@ export interface PortCycleVie {
   programmerRechargement(delaiS: number): void;
 }
 
-export interface DependancesRedemarrage {
+interface DependancesRedemarrage {
   readonly journal: Journal;
   readonly diffuser: (message: Dict) => Promise<unknown>;
   readonly cycleVie?: PortCycleVie;

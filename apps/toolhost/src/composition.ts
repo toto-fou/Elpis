@@ -57,7 +57,7 @@ import { SessionsTerminal } from "./terminal/sessions";
 import { estErreurAnnulation } from "@elpis/common";
 
 /** `_local_cleanup_loop` : PTY inactifs et sessions abandonnées balayés toutes les 5 min. */
-export const NETTOYAGE_TERMINAUX_MS = 5 * 60_000;
+const NETTOYAGE_TERMINAUX_MS = 5 * 60_000;
 
 export interface OptionsComposition {
   readonly journal: Journal;

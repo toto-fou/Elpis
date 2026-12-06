@@ -52,12 +52,12 @@ export function tailleContexte(n: number): string {
   return fmtTokenCount(n);
 }
 
-export interface Capacite {
+interface Capacite {
   libelle: string;
   titre: string;
 }
 
-export interface CapacitesConnues {
+interface CapacitesConnues {
   contexte?: number;
   reflexion?: boolean;
   vision?: boolean;
@@ -78,7 +78,7 @@ export function capacites(c: CapacitesConnues): Capacite[] {
   return sortie;
 }
 
-export type EtatModele = "charge" | "disponible" | "echec" | "chargement" | "dechargement" | "inconnu";
+type EtatModele = "charge" | "disponible" | "echec" | "chargement" | "dechargement" | "inconnu";
 
 export const LIBELLES_ETAT: Readonly<Record<EtatModele, string>> = {
   charge: "Chargé",
@@ -111,13 +111,13 @@ export interface LigneModele {
   attenue: boolean;
 }
 
-export interface EtatServeur {
+interface EtatServeur {
   libelle: string;
   ton: "ok" | "neutre";
   reessayer: boolean;
 }
 
-export interface GroupeModeles {
+interface GroupeModeles {
   cle: string;
   nom: string;
   detail: string;

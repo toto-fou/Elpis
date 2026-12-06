@@ -17,7 +17,7 @@ import type { CoeurChat } from "./liens.ts";
 import type { MessageChat, Objet } from "./types.ts";
 
 /** Ce que l'envoi lit du composeur (menu « / ») et du module des images (session FONCTIONS). */
-export interface DependancesEnvoi {
+interface DependancesEnvoi {
   closeMentionDropdown(): void;
   slashResolve?: (texte: string) => unknown;
   slashRun?: (entree: unknown) => Promise<unknown> | unknown;
@@ -29,7 +29,7 @@ export interface DependancesEnvoi {
 }
 
 /** Partie du module des images lue par l'envoi. */
-export type ModuleImages = Pick<
+type ModuleImages = Pick<
   SurfaceImages,
   | "imageMode"
   | "imageAvailable"

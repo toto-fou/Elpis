@@ -22,7 +22,6 @@ export const notificationRowSchema = z.object({
   read_at: z.number().nullable(),
   created_at: z.number(),
 });
-export type NotificationRow = z.infer<typeof notificationRowSchema>;
 
 /** `SELECT created_at FROM notifications …` of a cursor row. */
 export const cursorRowSchema = z.object({ created_at: z.number() });

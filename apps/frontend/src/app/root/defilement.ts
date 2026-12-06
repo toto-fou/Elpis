@@ -9,7 +9,7 @@ const LOIN_DU_BAS_PX = 240;
 // 1,5 s couvre le pire défilement programmé observé (révélation Monaco sur un gros fichier).
 const VERROU_MS = 1500;
 
-export interface SourceDefilement {
+interface SourceDefilement {
   readonly conteneur: () => HTMLElement | null | undefined;
   readonly isUserScrolling: Ref<boolean>;
   onChatScroll?: () => unknown;

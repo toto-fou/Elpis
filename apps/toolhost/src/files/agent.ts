@@ -137,7 +137,7 @@ export class AgentError extends Error implements ErreurAgent {
     this.data = data ?? {};
   }
 
-  /** `str(AgentError)` de Python. */
+  /** Message of an AgentError: `code: message`. */
   override toString(): string {
     return this.message ? `${this.code}: ${this.message}` : this.code;
   }
@@ -221,7 +221,7 @@ export interface AgentListing {
 export type ResultatGitAgent = z.infer<typeof gitResultSchema>;
 
 /** End of a watch: the cursor (`last_seq`), the jobs still alive, whether the event counter was reset. A type alias, so it still fits the `Dict` its consumers declare. */
-export type WatchEnd = {
+type WatchEnd = {
   readonly last_seq: number;
   readonly running: number;
   readonly reset: boolean;
@@ -422,7 +422,7 @@ export async function* tramesArchive(
 
 /** `AgentArchive` : `debut` (plan), puis octets de l'archive ou objets (`progress`, `entry` en `raw`) ; `fin` (bilan) une fois tout lu. */
 /** An archive as the agent client reads it: the plan and the end report are the frames the agent sent, read by their schemas (the sandbox port types only the counts it needs). */
-export class ArchiveEnFlux implements ArchiveAgent {
+class ArchiveEnFlux implements ArchiveAgent {
   debut: ArchiveStart = { start: true, files: 0, dirs: 0, bytes: 0, truncated: false };
   fin: ArchiveDone | null = null;
   private readonly iterateur: AsyncIterator<[string, Buffer]>;
@@ -536,13 +536,13 @@ function connexion(socket: string, attenteS: number): Connexion {
   };
 }
 
-/** Erreur de connexion (requête pas envoyée) : `httpx.ConnectError`. */
+/** Connection error (request not sent). */
 function estErreurConnexion(e: unknown): boolean {
   const x = e as { syscall?: unknown; code?: unknown } | null;
   return x?.syscall === "connect" || x?.code === "ECONNREFUSED" || x?.code === "ENOENT";
 }
 
-/** Nom httpx d'un délai (`ConnectTimeout`, `ReadTimeout`), `null` si ce n'en est pas un. */
+/** Name of a timeout (`ConnectTimeout`, `ReadTimeout`), `null` if it is not one. */
 function nomDelai(e: unknown): string | null {
   const code = (e as { code?: unknown } | null)?.code;
   if (code === "UND_ERR_CONNECT_TIMEOUT") return "ConnectTimeout";

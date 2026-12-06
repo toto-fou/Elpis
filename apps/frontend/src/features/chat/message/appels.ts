@@ -2,9 +2,9 @@
 /** apps/frontend/src/features/chat/message/appels.ts — un tour regroupé par appel du modèle (sa réflexion, son texte, ce qu'il a fait), pour le déroulé « En bloc ». */
 import type { BlocFil } from "./chronologie.ts";
 
-export type BlocReflexion = Extract<BlocFil, { k: "reflexion" }>;
-export type BlocTexte = Extract<BlocFil, { k: "texte" }>;
-export type BlocAction = Exclude<BlocFil, BlocReflexion | BlocTexte>;
+type BlocReflexion = Extract<BlocFil, { k: "reflexion" }>;
+type BlocTexte = Extract<BlocFil, { k: "texte" }>;
+type BlocAction = Exclude<BlocFil, BlocReflexion | BlocTexte>;
 
 export interface AppelTour {
   cle: string;

@@ -11,7 +11,7 @@ import { cheminsGlisses } from "./arbre";
 import type { FetchAuth } from "./etat";
 import { brancherImporteur } from "./importeur";
 
-export interface ProgressionImport {
+interface ProgressionImport {
   active: boolean;
   phase: "prepare" | "upload";
   pct: number;
@@ -41,13 +41,13 @@ interface ControleImport extends ControleXhr {
 type ListeImport = readonly File[] | readonly FichierChemin[];
 
 /** Ce que l'import lit de l'éditeur, absent tant qu'il n'est pas monté. */
-export interface EditeurImport {
+interface EditeurImport {
   loadSandboxFiles?(): unknown;
   checkExternalModsSoon?(delai: number): unknown;
   moveItem(source: string, dossier: string): unknown;
 }
 
-export interface DependancesImport {
+interface DependancesImport {
   readonly session: GestionnaireSession;
   readonly fetchAuth: FetchAuth;
   showToast(message: string, type?: string): void;
@@ -565,5 +565,3 @@ export function creerImportSandbox(dep: DependancesImport) {
     finDeGlisser,
   };
 }
-
-export type ImportSandbox = ReturnType<typeof creerImportSandbox>;

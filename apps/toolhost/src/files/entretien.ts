@@ -8,10 +8,10 @@ import { balayerVerrousPerimes } from "@elpis/locks";
 import type { Journal } from "../journal";
 import { elaguerCacheOffice } from "../office/elagage";
 
-export const PERIODE_BALAYAGE_MS = 6 * 3600 * 1000;
+const PERIODE_BALAYAGE_MS = 6 * 3600 * 1000;
 
 /** Un balayage du passage : ce qu'il retire (pour le journal) et la fonction qui le fait. */
-export interface Balayage {
+interface Balayage {
   readonly quoi: string;
   readonly balayer: () => Promise<number>;
 }

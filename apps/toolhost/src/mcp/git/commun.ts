@@ -28,14 +28,14 @@ import { ToolRefusal } from "../../tool-refusal";
 import { noterHistoriqueIndisponible } from "../changements";
 import { parseGitPolicyFile } from "./git-policy-schema";
 
-/** `TIMEOUT` : commandes git LOCALES (le réseau a le sien, 120 s), lu une fois comme le Python. */
+/** `TIMEOUT`: LOCAL git commands (the network has its own, 120 s), read once. */
 export const TIMEOUT = Math.max(5, Math.trunc(Number(config.GIT_TOOL_TIMEOUT_S) || 60));
-export const MAX_OUT = 20_000;
+const MAX_OUT = 20_000;
 export const MAX_FILE_READ = 1_500_000;
 export const MAX_FILE_WRITE = 400_000;
 export const MAX_FILES = 2000;
 const BAD_CHARS = ";|&><`$\n\r";
-export const READONLY_SUBS: ReadonlySet<string> = new Set([
+const READONLY_SUBS: ReadonlySet<string> = new Set([
   "status",
   "diff",
   "log",
@@ -55,7 +55,7 @@ export const READONLY_SUBS: ReadonlySet<string> = new Set([
   "shortlog",
 ]);
 export const USER_GIT_SUBDIR = "git_repos";
-export const DEFAULT_PROTECTED_BRANCHES: readonly string[] = [
+const DEFAULT_PROTECTED_BRANCHES: readonly string[] = [
   "main",
   "master",
   "develop",
@@ -67,7 +67,7 @@ export const DEFAULT_PROTECTED_BRANCHES: readonly string[] = [
   "release/*",
   "hotfix/*",
 ];
-export const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
+const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
   "agent/",
   "ai/",
   "claude/",
@@ -76,7 +76,7 @@ export const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
 ];
 export const INIT_SCAFFOLD_MSG = "chore: initialize repository";
 
-/** `str(e)` d'une exception Python portée (AgentError : `code: message`). */
+/** Message of a carried error (AgentError: `code: message`). */
 export function strExc(e: unknown): string {
   return e instanceof Error ? strErreurAnglais(e) : String(e);
 }
@@ -86,13 +86,13 @@ const CODES_GIT: readonly (readonly [RegExp, string])[] = [
   [/^target\b.*\brequired\b/u, "target_required"],
   [/^repo must be a RELATIVE path/u, "repo_not_relative"],
   [/^repo path may not contain '\.\.'/u, "repo_traversal"],
-  [/codec can't encode/u, "invalid_text"],
+  [/codec can't encode|not encodable as UTF-8/u, "invalid_text"],
 ];
 
 /** Tête d'un message (avant `:`, ` —`, ` (`, un guillemet ou une fin de phrase) : là où commencent ses données. */
-export const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
+const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 
-/** Code stable sans donnée (écart voulu au Python, qui prenait le slug du message entier) : table, sinon tête du message en `[a-z0-9_]`, 40 au plus. */
+/** Stable code without data: table, otherwise head of the message in `[a-z0-9_]`, 40 at most. */
 export function codeGit(texte: string): string {
   for (const [re, code] of CODES_GIT) if (re.test(texte)) return code;
   const tete = (texte.split(FIN_DE_TETE, 1)[0] ?? "").toLowerCase().replace(/[^a-z0-9]+/gu, "_");
@@ -188,7 +188,7 @@ function partiesPosix(p: string): { absolu: boolean; parties: string[] } {
 }
 
 /** Conversation et sous-agent d'un appel d'outil, signés avec le compte dans chaque rappel git au core (politique et journal du coffre). */
-export interface AppelGit {
+interface AppelGit {
   readonly chat_id: string;
   readonly subagent: SousAgentHote | null;
 }
@@ -246,7 +246,7 @@ export class CompteGit {
     return this.espace;
   }
 
-  /** Id du compte : identité de l'enveloppe, sinon rappel au core ; jamais 0 pour un compte connu sur un hôte distant (défaut Python corrigé). */
+  /** Account id: envelope identity, otherwise asked back from the core; never 0 for an account known on a remote host. */
   async uid(): Promise<number> {
     if (this.idConnu !== null) return this.idConnu;
     let echec = false;
@@ -327,7 +327,7 @@ export function fichierDuDepot(rp: string, rel: string): string {
 }
 
 /** `posixpath.normpath` d'un chemin relatif. */
-export function normpathPosix(p: string): string {
+function normpathPosix(p: string): string {
   const pile: string[] = [];
   for (const c of p.split("/")) {
     if (c === "" || c === ".") continue;
@@ -337,7 +337,7 @@ export function normpathPosix(p: string): string {
   return pile.join("/") || ".";
 }
 
-export interface OptionsGit {
+interface OptionsGit {
   readonly timeout?: number;
   readonly maxOut?: number;
   readonly libres?: ReadonlySet<number>;
@@ -485,7 +485,7 @@ export function ligneEchec(r: Dict): string {
   return safeSlice(ligne ?? `exit code ${typeof rc === "number" ? rc : "unknown"}`, 0, 300);
 }
 
-/** Commande git sortie avec un code non nul : erreur au code stable, commande et sorties gardées (écart voulu au Python, qui rendait `ok: true`) ; toute autre enveloppe rendue telle quelle. */
+/** git command that exited non-zero: stable-code error, command and outputs kept; any other envelope returned as is. */
 export function echecGit(r: Dict, code: string, hint = "", kw: Dict = {}): Dict {
   const rc = r["returncode"];
   if (r["ok"] !== true || typeof rc !== "number" || rc === 0) return r;
@@ -598,7 +598,7 @@ export function estBrancheAgent(branche: string, pol: Politique): boolean {
   return pol.allowed_agent_prefixes.some((p) => branche.startsWith(p));
 }
 
-/** Intention mise en slug avant validation (écart voulu au Python, qui refusait) : minuscules, accents ôtés, blancs et `_` en `-`, le reste retiré. */
+/** Intent turned into a slug before validation: lowercase, accents removed, blanks and `_` to `-`, the rest dropped. */
 export function slugIntention(brut: string): string {
   return brut
     .trim()

@@ -225,7 +225,7 @@ function decouper(b: Buffer, sep: number): Buffer[] {
 const NOM_CAPATH = /^[0-9a-f]{8}\.\d+$/u;
 const autorites = new Map<string, string[]>();
 
-/** Nom de l'exception Python d'une lecture de fichier ratée. */
+/** Name of the error raised by a failed file read. */
 function nomOsError(e: unknown): string {
   const code = (e as { code?: unknown } | null)?.code;
   if (code === "ENOENT") return "FileNotFoundError";
@@ -271,7 +271,7 @@ function certificats(texte: string): string[] {
   });
 }
 
-/** `_tls` : magasin du système (PKI interne), plus la CA donnée à git sur l'hôte (`GIT_SSL_CAINFO`, `GIT_SSL_CAPATH`) ; lève `[nom Python]` si illisible. */
+/** System store (internal PKI), plus the CA given to git on the host (`GIT_SSL_CAINFO`, `GIT_SSL_CAPATH`); throws with the error name if unreadable. */
 export function autoritesGit(): string[] {
   const cainfo = process.env["GIT_SSL_CAINFO"] || "";
   const capath = process.env["GIT_SSL_CAPATH"] || "";
@@ -314,7 +314,7 @@ export function autoritesGit(): string[] {
   return ca;
 }
 
-/** Nom httpx d'une panne de l'amont. */
+/** Error name of an upstream failure. */
 function nomPanneAmont(e: unknown): string {
   const x = e as { code?: unknown; syscall?: unknown } | null;
   const code = typeof x?.code === "string" ? x.code : "";
@@ -343,7 +343,7 @@ function rechercheFigee(adresses: readonly string[]): LookupFunction {
   };
 }
 
-/** git parti en cours de réponse : rien à signaler (comme l'OSError ignorée du Python). */
+/** git gone mid-response: nothing to report (the ignored OSError case). */
 class ClientParti extends Error {}
 
 /** Attend que `res` se vide ; `ClientParti` si la connexion se ferme avant. */
@@ -743,7 +743,7 @@ export async function avecTicket<T>(
   o: OptionsTicket,
   f: (relay: SpecRelais, refus: string[], defie: () => boolean) => Promise<T>,
 ): Promise<T> {
-  if (o.service !== UPLOAD && o.service !== RECEIVE) throw new Error(`ValueError: ${o.service}`);
+  if (o.service !== UPLOAD && o.service !== RECEIVE) throw new Error(`unsupported git service: ${o.service}`);
   const [base, depot, origine] = amont(o.url);
   const t: Ticket = {
     uid: o.uid,

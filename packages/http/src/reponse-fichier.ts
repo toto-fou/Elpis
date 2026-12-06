@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/reponse-fichier.ts — `FileResponse` de Starlette 1.0 : en-têtes de stat (taille, date, ETag), Content-Disposition, plages d'octets (206, multipart, 400, 416) et If-Range. */
+/** packages/http/src/reponse-fichier.ts — file responses: stat headers (size, date, ETag), Content-Disposition, byte ranges (206, multipart, 400, 416) and If-Range. */
 import { createHash, randomBytes } from "node:crypto";
 import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
@@ -149,7 +149,7 @@ export function parseRangeHeader(httpRange: string, taille: number): [number, nu
   return fusion;
 }
 
-/** Première valeur d'un en-tête reçu (`Headers.get` de Starlette), sans la jonction des doublons de Node. */
+/** First value of a received header, without Node's joining of duplicates. */
 function entete(requete: FastifyRequest, nom: string): string | undefined {
   const brut = requete.raw.rawHeaders;
   for (let i = 0; i + 1 < brut.length; i += 2) if (brut[i]?.toLowerCase() === nom) return brut[i + 1];

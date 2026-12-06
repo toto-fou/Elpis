@@ -19,7 +19,7 @@ import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 import { pinnedAddressesSchema } from "./docker-inspect-schema";
 import { argsRunPermis } from "./options-run";
 
-/** Règles de la console (POST /api/admin/executors) ; `[a-zA-Z]` : l'IGNORECASE ASCII de Python. */
+/** Console rules (POST /api/admin/executors); `[a-zA-Z]` keeps the ASCII case-insensitive match. */
 export const PROFILE_ID_RE = /^[a-z0-9_-]+$/u;
 export const DOMAIN_RE =
   /^(?=.{1,253}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/u;
@@ -266,7 +266,7 @@ function optionsPermises(args: readonly string[], avertir: Avertir): string[] {
 }
 
 /** `uid:gid` numérique des commandes du compte ; toute autre forme, ou root quand sudo est refusé, revient à l'utilisateur de l'image avec un avertissement. */
-export const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
+const EXEC_USER_RE = /^[0-9]{1,7}:[0-9]{1,7}$/u;
 const EXEC_USER_DEFAUT = "10001:10001";
 function execUserValide(brut: string, sudo: boolean, avertir: Avertir): string {
   const texte = trimWhiteSpace(brut);

@@ -2,13 +2,13 @@
 /** packages/bureau/src/outils.ts — primitives `*_core` de desktop_tools : capture, observation (arbre a11y ⊕ vision, mémos dHash), action, OCR, lancement, écrans ; partagées par les routes du Studio et le rejeu. */
 import { writeFile } from "node:fs/promises";
 
+import { estDict } from "@elpis/common";
 import {
   arrondiEntierPy,
   arrondiPy,
   casefoldPy,
   copieDict,
   ErreurPython,
-  estDict,
   floatPy,
   getPy,
   intPy,
@@ -24,7 +24,7 @@ import {
   texteOu,
   veritePy,
   versFlottantPy,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { journal } from "@elpis/http";

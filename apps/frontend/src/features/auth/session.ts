@@ -14,9 +14,9 @@ export interface Compte {
 }
 
 /** Fin de session : `deconnexion` est volontaire, `expiration` subie (401, SSE, cookie échu), `mot_de_passe` un 403 de changement forcé. */
-export type RaisonFin = "deconnexion" | "expiration" | "mot_de_passe";
+type RaisonFin = "deconnexion" | "expiration" | "mot_de_passe";
 
-export type EtatSession =
+type EtatSession =
   | { readonly statut: "inconnu"; readonly generation: number }
   | { readonly statut: "deconnecte"; readonly generation: number; readonly raison: RaisonFin | null }
   | { readonly statut: "mot_de_passe_a_changer"; readonly generation: number }
@@ -115,7 +115,7 @@ export class Proprietaire {
   }
 }
 
-export type Abonne = (etat: EtatSession, precedent: EtatSession) => void;
+type Abonne = (etat: EtatSession, precedent: EtatSession) => void;
 
 /** Session du navigateur : chaque ouverture ou fin incrémente la génération, ce qui périme les réponses et ressources antérieures. */
 export class GestionnaireSession {

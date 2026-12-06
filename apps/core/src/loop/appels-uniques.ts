@@ -20,14 +20,14 @@ import { contentText } from "../context/history-message";
 const log = journal("boucle.appels-uniques");
 
 /** Affinité de slot llama.cpp d'un run (cf. `OptionsRun`), pour qu'un appel unique le suive. */
-export interface AffiniteSlot {
+interface AffiniteSlot {
   slotKey?: string | null;
   slotAvoid?: (() => Iterable<number>) | null;
   slotPrefere?: (() => number | null) | null;
   surSlot?: ((slot: number) => void) | null;
 }
 
-export interface OptionsAppelUnique extends AffiniteSlot {
+interface OptionsAppelUnique extends AffiniteSlot {
   userId?: string | null;
   modelOverride?: string | null;
   samplingOverride?: Dict | null;
@@ -186,7 +186,7 @@ export const TITLE_TIMEOUT_S = 45.0;
 export const TITLE_REASONING_BUDGET = 64;
 export const TITLE_MAX_TOKENS = 128;
 
-export const TITLE_PROMPT =
+const TITLE_PROMPT =
   "You are a title generator. Output ONLY a chat title for the conversation below. A single line, maximum 50 " +
   "characters, in the SAME language as the user message. Keep key technical terms, numbers and filenames. No " +
   "quotes, no trailing punctuation, no emoji. Never answer the question itself.";

@@ -8,14 +8,14 @@ import { configFile, gelerProfond } from "@elpis/config";
 import { REGEX_ID_FOURNISSEUR } from "@elpis/contracts";
 
 export const FOURNISSEURS_MAX = 5;
-export const CA_PEM_MAX = 64 * 1024;
+const CA_PEM_MAX = 64 * 1024;
 const CONTROLE = /\p{Cc}/u;
 const REGEX_REVENDICATION = /^[A-Za-z0-9_.:-]{1,64}$/u;
 const REGEX_JETON_SCOPE = /^[\x21\x23-\x5b\x5d-\x7e]+$/u;
 const REGEX_PEM = /^\s*(?:-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----\s*)+$/u;
 export const BLOC_PEM = /-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+?-----END CERTIFICATE-----/gu;
 
-export const ALGORITHMES_JETON = [
+const ALGORITHMES_JETON = [
   "RS256",
   "RS384",
   "RS512",
@@ -27,11 +27,11 @@ export const ALGORITHMES_JETON = [
   "ES512",
   "EdDSA",
 ] as const;
-export type AlgorithmeJeton = (typeof ALGORITHMES_JETON)[number];
+type AlgorithmeJeton = (typeof ALGORITHMES_JETON)[number];
 
-export type ModeLocal = "all" | "admins";
+type ModeLocal = "all" | "admins";
 
-export interface CorrespondanceGroupe {
+interface CorrespondanceGroupe {
   external: string;
   group_id: number;
 }
@@ -66,14 +66,14 @@ export interface Fournisseur {
   logout: { rp_initiated: boolean; backchannel: boolean };
 }
 
-export interface ReglagesAuth {
+interface ReglagesAuth {
   public_url: string;
   local: { mode: ModeLocal };
   providers: Fournisseur[];
 }
 
 /** Réglages lus : fournisseurs valides, et ceux du fichier qui ne le sont pas (id et libellé quand ils se lisent). */
-export interface ReglagesAuthLus extends ReglagesAuth {
+interface ReglagesAuthLus extends ReglagesAuth {
   invalides: { id: string | null; label: string | null; enabled: boolean }[];
 }
 
@@ -144,7 +144,7 @@ function choix<T extends string>(v: unknown, nom: string, permis: readonly T[]):
 }
 
 /** Origine https seule (ni chemin, ni requête, ni fragment, ni identifiants), sous sa forme normalisée ; `null` sinon. */
-export function origineHttps(brut: unknown): string | null {
+function origineHttps(brut: unknown): string | null {
   if (typeof brut !== "string") return null;
   const t = brut.trim();
   if (!t || t.length > 2048 || CONTROLE.test(t) || /[?#]/u.test(t) || !URL.canParse(t)) return null;

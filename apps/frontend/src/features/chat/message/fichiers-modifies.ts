@@ -290,7 +290,7 @@ interface Rangee {
   snapshot?: unknown;
 }
 
-export interface MessageFichiers {
+interface MessageFichiers {
   files_changed?: readonly unknown[] | null;
   _diffFiles?: Readonly<Record<string, unknown>> | null;
   _diffPath?: string | null;
@@ -303,14 +303,14 @@ interface ModeleMonaco {
   getValue(): string;
 }
 
-export interface CtxFichiers {
+interface CtxFichiers {
   fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
   showToast?: (message: string, type?: string) => void;
   readonly models?: Readonly<Record<string, ModeleMonaco | undefined>> | null;
   showToolDiff?: (path: string, avant: string | null) => unknown;
 }
 
-export interface CarteFichiers {
+interface CarteFichiers {
   resetDiffCardState(): void;
   diffFilesFor(msg: MessageFichiers | null | undefined, msgIdx: number): FichierModifie[];
   hasDiffFiles(msg: MessageFichiers | null | undefined): boolean;

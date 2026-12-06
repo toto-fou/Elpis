@@ -10,7 +10,7 @@ import {
   strPy,
   stripPy,
   veritePy,
-} from "@elpis/common";
+} from "@elpis/common/legacy";
 import type { Dict } from "@elpis/common";
 import { config, getDesktopTargets } from "@elpis/config";
 

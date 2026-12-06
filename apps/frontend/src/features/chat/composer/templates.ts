@@ -6,7 +6,7 @@ import type { Ref } from "vue";
 import { listeServeur } from "./liste-serveur.ts";
 import { journal } from "../../../platform/journal";
 
-export interface VariableTemplate {
+interface VariableTemplate {
   name: string;
   type: string;
   placeholder: string;
@@ -28,7 +28,7 @@ export interface Template {
   [cle: string]: unknown;
 }
 
-export type ValeursSysteme = Record<string, string>;
+type ValeursSysteme = Record<string, string>;
 
 // Un nom : lettres (accents compris), chiffres, « _ » et « - ».
 const TOKEN_RE = /\{\{\s*([\p{L}\p{N}_-]+)\s*(?:\|\s*([^{}]*?))?\s*\}\}/gu;
@@ -52,9 +52,9 @@ const SYSTEM: Readonly<Record<string, string>> = {
   iso_datetime: "iso_datetime",
 };
 
-export const SYSTEM_NAMES = Object.keys(SYSTEM);
+const SYSTEM_NAMES = Object.keys(SYSTEM);
 
-export function systemKey(name: unknown): string | null {
+function systemKey(name: unknown): string | null {
   return SYSTEM[String(name || "").toLowerCase()] || null;
 }
 
@@ -240,12 +240,12 @@ export const elpisTemplates = Object.freeze({
 
 export type VueTemplates = Pick<typeof Vue, "reactive" | "nextTick">;
 
-export interface RefsTemplates {
+interface RefsTemplates {
   inputRef: Ref<HTMLTextAreaElement | null>;
   inputMessage: Ref<string>;
 }
 
-export interface CtxTemplates {
+interface CtxTemplates {
   fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
   showToast(message: string, type?: string): void;
   readonly readUser?: (() => unknown) | undefined;
@@ -254,7 +254,7 @@ export interface CtxTemplates {
   openSettingsTab?: (onglet: string) => unknown;
 }
 
-export interface SaisieTemplate {
+interface SaisieTemplate {
   open: boolean;
   template: Template | null;
   fields: VariableTemplate[];

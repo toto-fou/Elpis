@@ -6,7 +6,7 @@ const MIN_THINKING_FOR_APPEND = 200;
 /** Raisonnement au moins 3 fois plus long que la réponse : la réponse est une intro creuse. */
 const RATIO_THINKING_OVER_CONTENT = 3;
 
-export interface OptionsReconciliation {
+interface OptionsReconciliation {
   inThink?: boolean;
   hadToolCalls?: boolean;
   finish?: string | null;

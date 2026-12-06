@@ -15,7 +15,7 @@ import { valeurOuNull } from "../../platform/http/resultat";
 type ClientOauth = (typeof schemaReponseClientsOauth)["_output"]["items"][number];
 type Manifeste = (typeof schemaReponseManifesteAdmin)["_output"]["manifest"];
 
-export interface CtxOutilsMcpAdmin {
+interface CtxOutilsMcpAdmin {
   showToast?(message: string, type?: string): void;
   openConfirm?(titre: string, message: string, danger: boolean, libelle?: string): Promise<boolean>;
 }

@@ -15,7 +15,7 @@ import { fmtTokenCount, tokenBreakdown } from "../../utils/utils-purs";
 
 type CompteExecutions = (typeof schemaReponseExecutionsParCompte)["_output"]["items"][number];
 
-export interface FiltreExecutions {
+interface FiltreExecutions {
   userId: number | null;
   username: string;
   kind: string;

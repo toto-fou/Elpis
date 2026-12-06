@@ -77,7 +77,7 @@ import type { CoreModule } from "../core-module";
 import { piloteBac } from "./pilote-bac";
 import { brancherPurgeRevocations } from "../ops/purge-revocations";
 
-export interface DependancesAdminComptes {
+interface DependancesAdminComptes {
   readonly base: Base;
   readonly auth: DependancesAuth & DependancesJetons;
   readonly journal: Journal;
@@ -300,7 +300,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     const { target_id: cible, new_password: mdp } = parseBody(req, schemaCorpsReinitialisationMotDePasse);
     if (cible === 0 || mdp === "") throw new HttpError(400, "Missing data");
     validerMotDePasse(mdp, auth.config());
-    // Compte inexistant : réponse `ok` comme le Python, sans ligne de succès au journal.
+    // Unknown account: `ok` reply, with no success line in the journal.
     let change: boolean;
     try {
       change = await resetUserPassword(base, cible, mdp);

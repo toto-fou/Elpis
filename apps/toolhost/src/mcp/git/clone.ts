@@ -20,11 +20,11 @@ import { ToolRefusal } from "../../tool-refusal";
 import { redactedCause } from "../../redacted-cause";
 
 /** Marche à suivre rendue à l'agent quand un dépôt exige un identifiant : seul l'utilisateur en saisit, dans ses réglages. */
-export const SANS_COMPTE_GIT =
+const SANS_COMPTE_GIT =
   "Private repo? Ask the user to add a Git account for this host in Settings › Secrets › Git accounts: " +
   "its token is then used automatically by clone / push / pull / git_submit. A token is never passed to a tool, nor in the URL.";
 
-export interface ArgsClone {
+interface ArgsClone {
   url: string;
   into_path: string;
   branch: string;

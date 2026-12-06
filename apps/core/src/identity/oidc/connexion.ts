@@ -35,7 +35,7 @@ const CODE_PAR_RAISON: Readonly<Record<string, CodeErreurConnexion>> = {
 };
 
 /** Durée d'une session ouverte par ce fournisseur : la plus courte de la durée globale et de la sienne si elle est réglée. */
-export function dureeDeSession(f: Fournisseur, globale: number): number {
+function dureeDeSession(f: Fournisseur, globale: number): number {
   return f.session_max_age_sec > 0 ? Math.min(globale, f.session_max_age_sec) : globale;
 }
 

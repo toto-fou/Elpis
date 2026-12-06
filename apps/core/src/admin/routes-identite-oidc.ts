@@ -28,7 +28,7 @@ import { SORTANT_OIDC, oidcConfigurations } from "../identity/oidc/configuration
 import { accountsDeps } from "../accounts/routes";
 import { maintenirDecouvertesChaudes } from "../identity/oidc/rechauffement";
 
-export interface DependancesAdminIdentiteOidc {
+interface DependancesAdminIdentiteOidc {
   readonly base: Base;
   readonly auth: Pick<DependancesAuth, "attributsCookie" | "maintenant">;
   readonly mandataires: readonly Reseau[];
@@ -51,7 +51,7 @@ function route(
   return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
-export function creerFamilleAdminIdentiteOidc(dep: DependancesAdminIdentiteOidc): Famille {
+function creerFamilleAdminIdentiteOidc(dep: DependancesAdminIdentiteOidc): Famille {
   const { base } = dep;
   const maintenant = (): number => (dep.auth.maintenant ? dep.auth.maintenant() : Date.now() / 1000);
   const cookieSecure = (): boolean => connexionSecurisee(dep.auth.attributsCookie().https_only === true);

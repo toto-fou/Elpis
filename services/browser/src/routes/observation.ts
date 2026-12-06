@@ -278,7 +278,7 @@ export function registerObserveRoutes(app: Application, ctx: ServiceContext): vo
                 return actual >= parseInt(value, 10);
               }
               case "attr-equals": {
-                // value format: "attr=NAME|val=VAL"  (parsed in Python before send)
+                // value format: "attr=NAME|val=VAL"  (parsed by the caller before send)
                 // Server-side we accept the parsed form already in `value`,
                 // OR a structured alt form in body.attr / body.attr_value.
                 let attrName = req.body.attr;

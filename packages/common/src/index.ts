@@ -11,52 +11,14 @@ export {
   parseStoredJson,
   stringifyExactInts,
 } from "./json-parse";
-export { FlottantPy, pyJsonDumps, versFlottantPy } from "./json";
-export {
-  chargerJsonPy,
-  ErreurJsonPy,
-  ErreurLecturePy,
-  pyJsonLoads,
-  pyJsonLoadsOctets,
-  texteJsonPy,
-} from "./json-lecture";
+export { DecimalJson } from "./json";
 export { ErreurValidation, HttpError } from "./erreurs-http";
 export type { Emplacement, ErreurPydantic } from "./erreurs-http";
-export {
-  BLANC_PY,
-  encoderUtf8Py,
-  entierOuNulPy,
-  ErreurPython,
-  estAlnumPy,
-  estBlancPy,
-  estChiffresPy,
-  estEntierPy,
-  estErreurPython,
-  floatPy,
-  intPy,
-  longueurPy,
-  lowerPy,
-  lstripPy,
-  maxPy,
-  minPy,
-  nonVidePy,
-  prefixePy,
-  reprPy,
-  rstripPy,
-  splitlinesPy,
-  splitPy,
-  stripPy,
-  strPy,
-  texteUtf8,
-  utf8Remplace,
-  veritePy,
-} from "./python";
 export {
   hostname,
   percentDecode,
   port,
   quoteLatin1,
-  quotePy,
   urljoin,
   urlparse,
   urlsplit,
@@ -64,26 +26,7 @@ export {
   urlunsplit,
 } from "./url";
 export type { UrlDecoupee } from "./url";
-export { arrondiEntierPy, arrondiPy } from "./nombres";
-export {
-  cleHashPy,
-  copieProfondePy,
-  copieDict,
-  ErreurCle,
-  estDict,
-  exigerDict,
-  getOu,
-  getPy,
-  iterExige,
-  iterPy,
-  lire,
-  nomTypePy,
-  objetNu,
-  ouPy,
-  poserCle,
-  texteNet,
-  texteOu,
-} from "./dict";
+export { estDict } from "./dict";
 export type { Dict } from "./dict";
 export {
   CancelledError,
@@ -93,20 +36,12 @@ export {
   estErreurAnnulation,
   raisonAnnulation,
 } from "./annulation";
-export { clesOrdonnees, estCleEntiere, noterOrdreDesCles } from "./ordre";
+export { estCleEntiere } from "./ordre";
 export { brancherJournal, journalDe, journalStderr } from "./journal";
 export type { FabriqueJournal, Journal } from "./journal";
 export { formatGabarit } from "./format";
-export { casefoldPy, isFolderNameAlnum, nfcPy, sansAccentsPy } from "./unicode";
-export {
-  decoderUtf8,
-  decoderUtf8Py,
-  ErreurDecodage,
-  estErreurValeur,
-  estFichierPy,
-  messageErreurOs,
-  messageRmtree,
-} from "./fichiers";
+export { caseFold, isFolderNameAlnum } from "./unicode";
+export { decoderUtf8, ErreurDecodage, estErreurValeur, messageErreurOs, messageRmtree } from "./fichiers";
 export { matchesWildcard, realpathLenient, statIfPresent, UnresolvablePathError } from "./paths";
 export {
   bitsInterdits,
@@ -116,22 +51,7 @@ export {
   groupeDonnees,
   modePartage,
 } from "./droits";
-export { egalPy } from "./comparaisons";
-export { JSONDecodeError, jsonLoads, rawDecodePy } from "./json-brut";
-export { motifPy } from "./motifs";
-export { contentTypeOf, guessTypePy } from "./mimetypes";
-export {
-  chercher,
-  chercherRe,
-  compilerPy,
-  compilerRe,
-  echapperPy,
-  ErreurPyRe,
-  ErreurRe,
-  RE_IGNORECASE,
-  RegexNonGeree,
-} from "./regex-py";
-export type { MotifPy } from "./regex-py";
+export { contentTypeOf } from "./mimetypes";
 export { blocsCorrespondants, getCloseMatches, ratio, unifiedDiff } from "./difflib";
 export { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "./tar";
 export {
@@ -168,4 +88,4 @@ export { safeSlice, trimChars, trimEndChars, trimStartChars } from "./text-slici
 export { decimalFromText, integerFromText } from "./number-text";
 export { fixedText, generalText } from "./number-format";
 export { trimWhiteSpace } from "./white-space";
-export { encodeUtf8Strict, Utf8EncodeError } from "./utf8-strict";
+export { encodeUtf8Strict, Utf8EncodeError, utf8Lossy } from "./utf8-strict";

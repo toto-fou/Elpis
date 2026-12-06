@@ -13,7 +13,7 @@ import { clientQdrant } from "../rag/qdrant";
 import { modelesVision } from "../rag/vision";
 import type { Sorties } from "./commun";
 
-export type NiveauDiagnostic = "ok" | "warn" | "info";
+type NiveauDiagnostic = "ok" | "warn" | "info";
 export interface LigneDiagnostic {
   readonly niveau: NiveauDiagnostic;
   readonly texte: string;

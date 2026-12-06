@@ -24,7 +24,7 @@ export function sortieArguments(lu: Exit, s: Sorties): number {
   return lu.code;
 }
 
-/** Base de la configuration ouverte au premier usage, comme la connexion paresseuse de Python (rien n'est créé avant). */
+/** Configuration database opened on first use (nothing is created before). */
 export function baseALaDemande(ouvrir: () => Base = () => ouvrirBase(reglagesBase())): {
   readonly base: Base;
   fermer(): Promise<void>;
@@ -45,7 +45,7 @@ export function baseALaDemande(ouvrir: () => Base = () => ouvrirBase(reglagesBas
   };
 }
 
-/** Journal muet : en ligne de commande, le Python verse ses journaux au seul bus SSE (rien sur la console). */
+/** Silent journal: on the command line, logs go to the SSE bus only (nothing on the console). */
 export function journalCli(): Journal {
   return new Journal({ niveau: "silent" });
 }

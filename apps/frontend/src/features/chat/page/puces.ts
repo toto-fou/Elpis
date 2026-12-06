@@ -42,7 +42,7 @@ export function puceContexte(
 /** Seuil à partir duquel la puce de contexte porte le signe d'alerte. */
 export const SEUIL_CONTEXTE = 80;
 
-export interface CompteTaches {
+interface CompteTaches {
   faites: number;
   total: number;
   enCours: string;

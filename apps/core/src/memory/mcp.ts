@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/mcp.ts — outils MCP `memory` et `session_search` (famille memory) : définitions figées par les goldens, signatures pydantic lax, identité et dépendances de l'appel. */
+/** apps/core/src/memory/mcp.ts — `memory` and `session_search` MCP tools (memory family): definitions frozen by the goldens, lax signatures, call identity and dependencies. */
 import { resolve } from "node:path";
 
 import { config } from "@elpis/config";
@@ -13,12 +13,12 @@ import { memory, sessionSearch } from "./outil";
 import type { PortComptesMemoire } from "./ports";
 
 /** `_memory_root` : `MCP_MEMORY_ROOT` s'il est posé, sinon `MEMORY_DIR` de la configuration (relu à chaque appel, comme les routes). */
-export function racineMemoire(): string {
+function racineMemoire(): string {
   const env = process.env["MCP_MEMORY_ROOT"];
   return env ? resolve(env) : config.MEMORY_DIR;
 }
 
-export interface DependancesOutilsMemoire {
+interface DependancesOutilsMemoire {
   /** Base lue par `session_search` (hors transaction : repli LIKE sous PostgreSQL). */
   base: Executeur;
   comptes: PortComptesMemoire;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/rag/src/reranker.ts — client `/v1/rerank` (llama.cpp, Jina, Cohere : `results[].relevance_score` ; TEI : `[{index, score}]`). */
-import { rstripPy } from "@elpis/common";
+import { rstripPy } from "@elpis/common/legacy";
 
 import { ErreurRag } from "./erreurs";
 import { appeler, estObjet, extrait, jsonOuNul } from "./reseau";

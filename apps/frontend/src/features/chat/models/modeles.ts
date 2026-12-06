@@ -7,12 +7,12 @@ import type { FetchAuth } from "../stream/aides.ts";
 import { journal } from "../../../platform/journal";
 import { captureSessionGuard } from "../core/session-guard";
 
-export type VueModeles = Pick<typeof Vue, "watch" | "ref" | "nextTick" | "computed"> &
+type VueModeles = Pick<typeof Vue, "watch" | "ref" | "nextTick" | "computed"> &
   Partial<Pick<typeof Vue, "onScopeDispose">>;
 
 type IdConnecteur = string | number;
 
-export interface ConnecteurModele {
+interface ConnecteurModele {
   id: IdConnecteur;
   label?: string;
   provider_type?: string;
@@ -23,7 +23,7 @@ export interface ConnecteurModele {
 }
 
 /** Profil du moteur déclaré, tel que le serveur le décrit (`llama.engine` ou type du connecteur). */
-export interface MoteurDeclare {
+interface MoteurDeclare {
   type: string;
   libelle: string;
   chargement: boolean;
@@ -32,7 +32,7 @@ export interface MoteurDeclare {
 }
 
 /** Charge lue sur les métriques du moteur ; `null` = non exposée. */
-export interface ChargeMoteur {
+interface ChargeMoteur {
   en_cours: number | null;
   en_attente: number | null;
   debit_tps: number | null;
@@ -41,13 +41,13 @@ export interface ChargeMoteur {
   prefill_tps: number | null;
 }
 
-export interface JaugeKv {
+interface JaugeKv {
   used: number;
   total: number;
   pct: number;
 }
 
-export interface EtatConnecteurModele {
+interface EtatConnecteurModele {
   ok: boolean;
   at: number;
   error: string;
@@ -97,7 +97,7 @@ export interface RefsModeles {
   selectedEngineMeta?: Ref<MetaMoteur | Record<string, unknown> | null>;
 }
 
-export interface CtxModeles {
+interface CtxModeles {
   showToast(message: string, type?: string): void;
   fetchAuth: FetchAuth;
   openConfirm(titre: string, texte: string, danger?: boolean, ok?: string): Promise<boolean>;

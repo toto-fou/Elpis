@@ -55,7 +55,7 @@ async function elementsDePage(ax: Base, site: string, chemin: string, limit: num
   };
 }
 
-/** Requête `op` sur la mémoire AX ; arguments manquants refusés avec leur message Python. */
+/** `op` request on the AX memory; missing arguments are refused with their message. */
 async function interroger(ax: Base, op: string, a: MemoryArgs): Promise<unknown> {
   const site = a.site;
   if (op === "sites") {

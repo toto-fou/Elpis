@@ -14,7 +14,7 @@ import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 
 /** Refusal of the edit engine (message read by `_edit_err`). */
-export class ErreurEdition extends ToolRefusal {
+class ErreurEdition extends ToolRefusal {
   override name = "ErreurEdition";
 
   readonly extra: Dict;
@@ -59,7 +59,7 @@ export function estValueError(e: unknown): e is Error {
   );
 }
 
-/** Messages connus du moteur et des chemins → code stable (sans donnée) ; écart voulu au Python : le code n'est plus le slug du message. */
+/** Known engine and path messages to stable code (no data); the code is not the message slug. */
 export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/path outside the sandbox root|'\.\.' component refused|absolute path refused/u, "path_outside_sandbox"],
   [/null byte in path|control character in path|^path required/u, "invalid_path"],
@@ -79,11 +79,11 @@ export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/edits \S+ and \S+ overlap/u, "edits_overlap"],
   [/leading spaces, can't dedent/u, "indent_underflow"],
   [/invalid literal for int\(\)/u, "invalid_integer"],
-  [/codec can't encode/u, "invalid_text"],
+  [/codec can't encode|not encodable as UTF-8/u, "invalid_text"],
 ];
 
 /** Code machine stable : code déjà propre gardé, sinon table, sinon préfixe `mot:` / `mot '…'`, sinon `fs_error`. */
-export function codeStable(texte: string): string {
+function codeStable(texte: string): string {
   if (/^[a-z][a-z0-9_]*$/u.test(texte)) return texte;
   for (const [re, code] of CODES_MESSAGE) if (re.test(texte)) return code;
   const pre = /^([a-z][a-z0-9_]*)(?::| ')/u.exec(texte);
@@ -97,7 +97,7 @@ export const HASH_PERIME =
 const cite = (v: unknown): string => (typeof v === "string" ? ` '${v}'` : "");
 const chemin = (kw: Dict): string => cite(kw["path"]);
 
-/** Phrases anglaises des codes nus (écart voulu au Python : `message` n'est plus le code seul) ; le chemin y figure quand il est connu. */
+/** English sentences of bare codes (`message` is not the code alone); the path appears when known. */
 export const PHRASES: Readonly<Record<string, (kw: Dict) => string>> = {
   not_found: (kw) => `No such file or directory${chemin(kw)}.`,
   is_directory: (kw) => `The path${chemin(kw)} is a directory, not a file.`,
@@ -144,7 +144,7 @@ export const PHRASES: Readonly<Record<string, (kw: Dict) => string>> = {
 };
 
 /** Phrase anglaise d'un code nu : celle de `PHRASES`, sinon le code mis en phrase (jamais le code seul). */
-export function phraseErreur(code: string, kw: Dict = {}): string {
+function phraseErreur(code: string, kw: Dict = {}): string {
   if (Object.hasOwn(PHRASES, code)) return (PHRASES[code] as (k: Dict) => string)(kw);
   const mots = code.replaceAll("_", " ");
   return `${mots.charAt(0).toUpperCase()}${mots.slice(1)}${chemin(kw)}.`;
@@ -162,7 +162,7 @@ const CORRECTIFS: Readonly<Record<string, string>> = {
 };
 
 /** Correctif par défaut d'un code, `null` s'il n'en a pas. */
-export function correctifDe(code: string): string | null {
+function correctifDe(code: string): string | null {
   return Object.hasOwn(CORRECTIFS, code) ? (CORRECTIFS[code] as string) : null;
 }
 
@@ -172,7 +172,7 @@ export function errFs(msg: unknown, hint = "", kw: Dict = {}): Dict {
   return err(codeStable(texte), texte, { fix: hint || null, ...kw });
 }
 
-/** Sortie d'outil : erreur dont le message n'est que le code (ou vide) → phrase anglaise, sans correctif → correctif du code (écart voulu au Python) ; lots de `read_file` compris. */
+/** Tool output: an error whose message is only the code (or empty) becomes an English sentence, without a fix the code's fix; `read_file` batches included. */
 export function enrichirErreur(r: Dict): Dict {
   const f = r["files"];
   if (r["ok"] === true && f !== null && typeof f === "object" && !Array.isArray(f))
@@ -353,7 +353,7 @@ export function blocsSouples(texte: string, cible: string): [number, number, str
 }
 
 /** `_shift_indent` : le décalage détecté appliqué aux lignes non vides de `new_str`. */
-export function decalerIndent(s: string, op: string, prefixe: string): string {
+function decalerIndent(s: string, op: string, prefixe: string): string {
   if (!op || !prefixe) return s;
   return s
     .split("\n")
@@ -394,7 +394,7 @@ export function candidatProche(texte: string, ancien: string): string {
 }
 
 /** `_resolve_anchor` : (ligne, position) d'insertion ; `occurrence` -1 = la dernière. */
-export async function resoudreAncre(
+async function resoudreAncre(
   texte: string,
   o: { str?: string; re?: string; pos?: string; occurrence?: number },
   fil: SessionCalcul,

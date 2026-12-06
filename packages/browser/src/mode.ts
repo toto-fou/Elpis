@@ -91,7 +91,7 @@ function enTetesDuService(s: ServiceNavigateur, autres: Record<string, string> =
   return s.jeton ? { ...autres, authorization: `Bearer ${s.jeton}` } : { ...autres };
 }
 
-export interface OptionsRequeteService {
+interface OptionsRequeteService {
   readonly methode?: string;
   readonly entetes?: Record<string, string>;
   readonly corps?: string | Buffer;

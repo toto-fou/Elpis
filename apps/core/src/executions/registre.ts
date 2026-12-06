@@ -31,7 +31,7 @@ const SOURCES: Readonly<Record<string, readonly string[]>> = {
 const FICHIERS_MAX = 10000;
 const TEXTE_MAX = 191;
 /** Une exécution « running » plus vieille que ceci est tenue pour perdue par l'entretien. */
-export const RUNNING_STALE_S = 24 * 3600;
+const RUNNING_STALE_S = 24 * 3600;
 
 let horloge: () => number = () => Date.now() / 1000;
 let base: Executeur | null = null;
@@ -54,7 +54,7 @@ export function reglerExecutionsPourTests(o: {
   if (o.dormir !== undefined && o.dormir !== null) dormir = o.dormir;
 }
 
-export function newRunId(kind: string, suffix = ""): string {
+function newRunId(kind: string, suffix = ""): string {
   return `${kind}-${suffix || randomBytes(8).toString("hex")}`;
 }
 
@@ -302,7 +302,7 @@ export async function markLostRuns(x: Executeur, maxAgeS: number = RUNNING_STALE
   }
 }
 
-export interface OptionsPortee {
+interface OptionsPortee {
   runId?: string;
   userId?: number | null;
   chatId?: string;

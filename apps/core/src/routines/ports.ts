@@ -19,7 +19,7 @@ export interface IssueRoutine {
 }
 
 /** `fn` dans la portée ; `issue` (qui ne lève jamais) n'est lue qu'après une fin sans erreur. */
-export type PortPorteeRoutine = (
+type PortPorteeRoutine = (
   p: PorteeRoutine,
   fn: () => Promise<void>,
   issue: () => Promise<IssueRoutine>,

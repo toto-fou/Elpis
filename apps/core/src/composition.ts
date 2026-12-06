@@ -118,7 +118,7 @@ function brancherBus(
 }
 
 /** Planificateur des routines : dans main seul, leader unique entre process (verrou rendu dès l'annonce de l'arrêt), démarré au cycle, runs drainés à l'arrêt. */
-export function brancherPlanificateur(
+function brancherPlanificateur(
   mode: ModeApp,
   base: Base,
   cycle: CycleDeVie,

@@ -301,7 +301,7 @@ secret relay in the tool host (`packages/browser/src/relais.ts`).
 - **Tools**: executing a call never throws (error returned as JSON);
   the MCP pool never replays a call that may already have acted.
 - **Configuration**: environment variable > `config.json` > default; a
-  console-editable setting is reread live (`liveConfigValue()`,
+  console-editable setting is reread live (`configFile()`, the typed view, or
   `configView()` of `packages/config/src/vivant.ts`, lint rule
   `elpis/reglages-vifs`), otherwise the console announces it as "Restart
   required"; never modify the dictionary returned by `configView()`.

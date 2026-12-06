@@ -48,7 +48,7 @@ export function binaireDocker(): string {
 export interface OptionsAppelDocker {
   /** Octets écrits sur l'entrée standard, fermée ensuite ; sans eux, l'entrée est fermée d'emblée. */
   readonly entree?: Buffer;
-  /** Annulation (la `CancelledError` de Python) : le processus est tué, sa fin attendue, puis la raison levée. */
+  /** Cancellation: the process is killed, its end awaited, then the reason thrown. */
   readonly signal?: AbortSignal;
   readonly binaire?: string;
   /** Variables ajoutées à l'environnement du processus (résolution de `-e NOM` par docker). */

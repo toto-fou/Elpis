@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/securite.ts — chiffrement des secrets du core : même clé et même précédence que le Python (env, config, fichier) ; clé du coffre « Secrets » (env, /etc/elpis/vault.key, repli à côté de la base). */
+/** apps/core/src/securite.ts — encryption of core secrets: same key and precedence (env, config, file); vault key "Secrets" (env, /etc/elpis/vault.key, fallback next to the database). */
 import { dirname } from "node:path";
 
 import { bootConfigFile, config } from "@elpis/config";
@@ -15,7 +15,7 @@ import { brancherJournal as brancherJournalVerrous } from "@elpis/locks";
 import { journal } from "./journal";
 
 /** Source de la clé du coffre (`ELPIS_VAULT_KEY`, `ELPIS_VAULT_KEY_PATH` ou /etc/elpis/vault.key, sinon `.vault.key` du dossier de la base), retirée de l'environnement aussitôt lue : aucun processus enfant n'en hérite. */
-export function configurerCoffreDuCore(env: NodeJS.ProcessEnv = process.env): void {
+function configurerCoffreDuCore(env: NodeJS.ProcessEnv = process.env): void {
   configurerCoffre(reglagesCoffreDeLEnvironnement(env, dirname(config.DB_PATH)));
   delete env["ELPIS_VAULT_KEY"];
   delete env["ELPIS_VAULT_KEY_PATH"];

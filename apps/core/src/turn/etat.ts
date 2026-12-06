@@ -60,7 +60,7 @@ export function clearChatCancellation(uid: number, chatId: string | null = null)
   annules.delete(cle(uid, normChatId(chatId)));
 }
 
-export interface OptionsEnregistrement {
+interface OptionsEnregistrement {
   presenceLock?: boolean;
   presenceToken?: JetonVerrou | null;
   /** Instantané du tour de premier niveau (sans secret ni adresse), relu à l'enregistrement d'un job. */

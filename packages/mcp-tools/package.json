@@ -7,7 +7,7 @@
   "description": "MCP server of the tool families: toolkit, argument readers, tokens and scope, streamable HTTP, SSE and in-memory transports",
   "exports": {
     ".": "./src/index.ts",
-    "./test": "./test/tool-arguments-agreement.ts"
+    "./test": "./test/index.ts"
   },
   "dependencies": {
     "@elpis/common": "*",

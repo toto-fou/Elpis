@@ -23,14 +23,14 @@ import { exigerJetonCanonique } from "./apercu-fichiers";
 import type { Famille } from "./app";
 import type { Journal } from "./journal";
 
-export interface ContexteMandataire {
+interface ContexteMandataire {
   readonly journal: Journal;
   readonly ipConteneur: IpConteneurApercu;
 }
 
-export const CHEMIN_PREVIEW = "/api/sandbox/preview/:port/*";
-export const CHEMIN_PVS = "/api/sandbox/pvs/:token/:port/*";
-// `{x}` = `[^/]+`, `{path:path}` = `.*` sans DOTALL, `$` admis avant un saut de ligne final (`re` de Python).
+const CHEMIN_PREVIEW = "/api/sandbox/preview/:port/*";
+const CHEMIN_PVS = "/api/sandbox/pvs/:token/:port/*";
+// `{x}` = `[^/]+`, `{path:path}` = `.*` without DOTALL, `$` accepted before a final newline.
 const MOTIF_PREVIEW = /^\/api\/sandbox\/preview\/([^/]+)\/([^\n]*)\n?$/u;
 const MOTIF_PVS = /^\/api\/sandbox\/pvs\/([^/]+)\/([^/]+)\/([^\n]*)\n?$/u;
 
@@ -45,7 +45,7 @@ const HOP_BY_HOP = new Set([
   "upgrade",
   "content-length",
 ]);
-// Agissent au niveau réseau sur l'origine réelle de l'app, hors de portée du `CSP: sandbox` (fixation de session…) ; les cinq derniers en plus du Python.
+// Act at network level on the app's real origin, out of reach of `CSP: sandbox` (session fixation…); the last five are extra hardening.
 const RETIRES_DE_LA_REPONSE = new Set([
   "set-cookie",
   "set-cookie2",
@@ -67,7 +67,7 @@ const RETIRES_DE_LA_REPONSE = new Set([
 ]);
 const TRANSMIS = ["accept", "accept-language", "content-type", "range", "if-none-match", "if-modified-since"];
 export const CORPS_MAX = 10 * 1024 * 1024;
-// Caractères laissés tels quels par `quote` d'httpx 0.28 (non réservés + PATH_SAFE / QUERY_SAFE, `%` compris).
+// Characters left as is when quoting a path or query (unreserved plus path/query-safe, `%` included).
 const A_CODER_CHEMIN = /[^\x21\x24-\x3b\x3d\x40-\x5f\x61-\x7a\x7c\x7e]/gu;
 const A_CODER_REQUETE = /[^\x21\x24-\x3b\x3d\x3f-\x7e]/gu;
 
@@ -90,7 +90,7 @@ function encoder(texte: string, motif: RegExp): string {
   );
 }
 
-/** `normalize_path` d'httpx : segments `.` et `..` retirés. */
+/** Path segments `.` and `..` removed. */
 function sansPoints(chemin: string): string {
   const parties = chemin.split("/");
   if (!parties.includes(".") && !parties.includes("..")) return chemin;
@@ -103,7 +103,7 @@ function sansPoints(chemin: string): string {
   return sortie.join("/");
 }
 
-/** Cible envoyée à l'amont pour `http://ip:port/{chemin}?{requête}` construite comme httpx (`?` et `#` du chemin décodé compris) ; caractère de contrôle : InvalidURL (500). */
+/** Target sent upstream for `http://ip:port/{path}?{query}` (`?` and `#` of the decoded path included); control character: invalid URL (500). */
 export function cibleAmont(chemin: string, requete: string): string {
   const url = `/${chemin}${requete ? `?${requete}` : ""}`;
   const controle = /(?=\p{ASCII})\p{Cc}/u.exec(url);
@@ -118,7 +118,7 @@ export function cibleAmont(chemin: string, requete: string): string {
 
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
 
-/** `request.url.query` de Starlette : URL refaite du chemin décodé (un `?` décodé y ouvre la requête) puis `urlsplit` (tabulations et sauts de ligne retirés, fragment coupé). */
+/** Request query: URL rebuilt from the decoded path (a decoded `?` opens the query) then split (tabs and newlines removed, fragment cut). */
 export function requeteStarlette(cheminDecode: string, brute: string): string {
   const requete = UTF8_STRICT.decode(Buffer.from(brute, "latin1"));
   const url = `${cheminDecode}${requete ? `?${requete}` : ""}`.replace(/[\t\r\n]/gu, "");
@@ -152,7 +152,7 @@ async function resoudre(ctx: ContexteMandataire, requete: FastifyRequest): Promi
   return { ...s, uid, ip: await ctx.ipConteneur.ip(uid, requete.identite?.username ?? `user_${uid}`) };
 }
 
-/** Port, compte et IP résolus une fois, avant la lecture du corps comme en Python (422, 400, 409 avant 413). */
+/** Port, account and IP resolved once, before the body is read (422, 400, 409 come before 413). */
 function demande(ctx: ContexteMandataire, requete: FastifyRequest): Promise<Demande> {
   let d = demandes.get(requete);
   if (d === undefined) {
@@ -186,7 +186,7 @@ function page(
     );
 }
 
-/** En-têtes de l'amont relayés (doublons joints comme `Headers.items()` d'httpx), Location ramenée sous le préfixe, origine opaque imposée. */
+/** Upstream headers relayed (duplicates joined), Location brought under the prefix, opaque origin imposed. */
 function entetesRelayes(
   amont: Dispatcher.ResponseData["headers"],
   base: string,
@@ -219,7 +219,7 @@ async function* relayer(corps: Readable, port: number, journal: Journal): AsyncG
   }
 }
 
-/** Requête relayée au serveur du conteneur ; en-tête non ASCII refusé comme httpx (500), amont injoignable : IP oubliée (le conteneur a pu changer d'adresse) et page 502 ; statut que Fastify refuse (hors 100–599) : flux et client fermés, 500. */
+/** Request relayed to the container's server; non-ASCII header refused (500), upstream unreachable: IP forgotten (the container may have changed address) and 502 page; status Fastify refuses (outside 100-599): stream and client closed, 500. */
 async function mandater(
   ctx: ContexteMandataire,
   requete: FastifyRequest,
@@ -248,8 +248,7 @@ async function mandater(
   const corps = requete.method === "POST" ? corpsLu(requete) : undefined;
   const brute = decouperCible(requete.originalUrl).requete;
   const cible = cibleAmont(d.chemin, requeteStarlette(cheminDecode(requete), brute));
-  if (Object.values(transmis).some((v) => /\P{ASCII}/u.test(v)))
-    throw new Error("'ascii' codec can't encode characters in header value");
+  if (Object.values(transmis).some((v) => /\P{ASCII}/u.test(v))) throw new Error("header value is not ASCII");
   const client = new Client(base, { connect: { timeout: 3_000 }, headersTimeout: 30_000, bodyTimeout: 0 });
   let amont: Dispatcher.ResponseData;
   try {

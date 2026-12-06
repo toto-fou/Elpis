@@ -41,7 +41,7 @@ export interface Bandeau {
   path: string;
 }
 
-export interface ModeleTexte {
+interface ModeleTexte {
   getValue(): string;
   getEOL(): string;
   pushEOL(eol: number): void;
@@ -51,7 +51,7 @@ interface Onglet {
   path: string;
 }
 
-export interface RefsDisque<Mo extends ModeleTexte = ModeleTexte> {
+interface RefsDisque<Mo extends ModeleTexte = ModeleTexte> {
   openTabs: Ref<Onglet[]>;
   activeTabPath: Ref<string | null>;
   isEditorDirty: Ref<boolean>;
@@ -66,7 +66,7 @@ export interface RefsDisque<Mo extends ModeleTexte = ModeleTexte> {
   readonly originalFileContent: Record<string, string | undefined>;
 }
 
-export interface CtxDisque {
+interface CtxDisque {
   fetchAuth: FetchAuth;
   showToast(message: string, type?: string): void;
   openConfirm(titre: string, texte: string, danger?: boolean, ok?: string): Promise<boolean>;
@@ -103,7 +103,7 @@ const SONDAGE_MS = 30_000;
 const GROS_FICHIER = 20 * 1024 * 1024;
 
 /** mtime de la version disque lue dans `X-Mtime`, sinon null. */
-export function mtimeDe(res: Response | null): number | null {
+function mtimeDe(res: Response | null): number | null {
   try {
     const mt = res?.headers.get("X-Mtime");
     return mt ? parseFloat(mt) : null;
@@ -114,7 +114,7 @@ export function mtimeDe(res: Response | null): number | null {
 }
 
 /** sha256 hexadécimal lu dans `X-Sha256`, sinon null. */
-export function shaDe(res: Response | null): string | null {
+function shaDe(res: Response | null): string | null {
   try {
     const h = res?.headers.get("X-Sha256");
     return h && /^[0-9a-f]{64}$/.test(h) ? h : null;

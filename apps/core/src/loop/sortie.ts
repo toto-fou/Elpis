@@ -32,12 +32,12 @@ export const MARKUP_ONLY_REPLY =
   "Ma dernière réponse était une tentative d'appel d'outil mal formée, qui n'a pas pu être exécutée. Relancez la " +
   "demande, au besoin en la reformulant.";
 
-export const MAX_STEPS_WRAPUP =
+const MAX_STEPS_WRAPUP =
   "[SYSTEM] MAXIMUM STEPS REACHED. The step budget for this task is exhausted and tools are disabled for this turn. " +
   "Respond with TEXT ONLY: state that the step limit was reached, summarize concisely what was actually accomplished " +
   "(real results only), list what remains to be done, and recommend the next action. Do not attempt any tool call.";
 
-export const WRAPUP_BY_KIND: Readonly<Record<string, string>> = {
+const WRAPUP_BY_KIND: Readonly<Record<string, string>> = {
   wrap_up:
     "[SYSTEM] WRAP-UP REQUESTED. Your parent agent asked you to conclude now (the step and time budgets were NOT " +
     "exhausted) and tools are disabled for this turn. Respond with TEXT ONLY: summarize concisely what was actually " +
@@ -70,7 +70,7 @@ export const WRAPUP_BY_KIND: Readonly<Record<string, string>> = {
 export type SortieRun = [string, Dict[], Dict];
 
 /** Forme de comparaison d'un raisonnement : blancs repliés. */
-export function normThinking(text: string): string {
+function normThinking(text: string): string {
   return text.trim().split(/\s+/).join(" ");
 }
 
@@ -284,7 +284,7 @@ export async function finishOk(
   return [finalClean, rec.events, metrics];
 }
 
-export interface CausesArret {
+interface CausesArret {
   effectiveIter: number;
   hardIter: number;
   wallclockStop: boolean;

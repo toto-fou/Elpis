@@ -25,7 +25,7 @@ const OAUTH_NEXT_MAX = 2000;
 const CARACTERES_INTERDITS = /[\p{Cc}\\\s]/u;
 
 /** Adresse de retour enregistrée chez le fournisseur : l'origine publique réglée plus le chemin du retour. */
-export function adresseCallback(publicUrl: string, id: string): string {
+function adresseCallback(publicUrl: string, id: string): string {
   return `${publicUrl}/api/auth/oidc/${id}/callback`;
 }
 
@@ -37,7 +37,7 @@ export function oauthNextAdmis(brut: unknown): string | null {
   return brut;
 }
 
-export interface DemandeDepart {
+interface DemandeDepart {
   readonly fournisseur: Fournisseur;
   readonly publicUrl: string;
   readonly cible: CibleFlux;

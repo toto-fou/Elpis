@@ -26,7 +26,7 @@ import type { RetenirAudit } from "./journal-cli";
 const USAGE_VAULT = "usage : ./elpis vault status | ./elpis vault rekey --from FICHIER\n";
 const USAGE_SECRET = "usage : ./elpis secret ls [--user COMPTE]\n";
 
-export interface OptionsCoffre {
+interface OptionsCoffre {
   env?: NodeJS.ProcessEnv;
   /** Source de la clé (défaut : l'environnement et le dossier de la base) ; les essais n'ont pas à lire /etc/elpis. */
   reglages?: ReglagesCoffre;

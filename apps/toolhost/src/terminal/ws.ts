@@ -16,7 +16,7 @@ export const WS_INPUT_RATE_REFILL = 100.0;
 export const WS_MAX_CTRL_BYTES = 1024;
 export const WS_QUOTA_INTERVAL_S = 20.0;
 export const WS_QUOTA_WARN_PCT = 0.9;
-export const WS_INACTIVITE_S = 300;
+const WS_INACTIVITE_S = 300;
 /** Réglages de la boucle, modifiables en test : tic d'inactivité (5 s), période de la sonde de quota. */
 export const reglagesWs = {
   ticMs: 5_000,
@@ -25,11 +25,11 @@ export const reglagesWs = {
 };
 /** Messages gardés pendant l'ouverture (`ws_max_queue` d'uvicorn) : au-delà, la socket cesse d'être lue jusqu'à la boucle. */
 const FILE_OUVERTURE = 32;
-/** Au-delà de ce qui attend l'envoi, le PTY cesse d'être lu (la file de 128 morceaux du Python), reprise sous le seuil bas. */
+/** Beyond what waits to be sent, the PTY stops being read (queue of 128 chunks), resumed under the low threshold. */
 const SEUIL_HAUT = 2 * 1024 * 1024;
 const SEUIL_BAS = 512 * 1024;
 
-export interface ContexteWs {
+interface ContexteWs {
   readonly terminaux: Terminaux;
   readonly base: () => Promise<Base>;
   readonly journal: Journal;
@@ -37,7 +37,7 @@ export interface ContexteWs {
 }
 
 /** Messages arrivés avant la boucle (contrôles d'ouverture), rejoués dans l'ordre ; fermeture notée. */
-export interface Tampon {
+interface Tampon {
   readonly messages: { donnees: RawData; binaire: boolean }[];
   ferme: { code: number } | null;
   liberer(): void;

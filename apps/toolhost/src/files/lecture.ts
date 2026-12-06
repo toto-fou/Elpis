@@ -69,7 +69,7 @@ export function nomDe(p: string): string {
   return parties[parties.length - 1] ?? "";
 }
 
-/** `PurePosixPath(p).suffix` (Python 3.13). */
+/** Extension of a POSIX path, from its last dot. */
 export function suffixeDe(p: string): string {
   const nom = nomDe(p);
   const i = nom.lastIndexOf(".");

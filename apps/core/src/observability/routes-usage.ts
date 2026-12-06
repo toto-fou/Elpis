@@ -8,7 +8,7 @@ import { utilisateur } from "../accounts/routes";
 import { parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesUsage {
+interface DependancesUsage {
   readonly base: Base;
 }
 

@@ -34,7 +34,7 @@ export interface RapportInit {
   colonnesImpossibles: string[];
 }
 
-/** Ordre du registre : migrations Python (vides), puis migrations TS numérotées à la suite, noms uniques. */
+/** Registry order: earlier migrations (empty), then numbered TS migrations, unique names. */
 export function registreMigrations(ts: readonly string[] = MIGRATIONS_TS): string[] {
   const noms = [...MIGRATIONS_PYTHON, ...ts];
   const derniere = MIGRATIONS_PYTHON[MIGRATIONS_PYTHON.length - 1] ?? "";
@@ -53,7 +53,7 @@ async function appliquees(x: Executeur): Promise<Set<string>> {
   return new Set((await x.all<{ name: string }>("SELECT name FROM schema_migrations")).map((r) => r.name));
 }
 
-/** Formes SQLite anciennes des tables AX que `upgrade_legacy_sqlite` du Python met à niveau (v1 `selector_json`, identifiants sans `owner`) ; vide sinon. */
+/** Old SQLite shapes of the AX tables that `upgrade_legacy_sqlite` upgrades (v1 `selector_json`, ids without `owner`); empty otherwise. */
 async function axHeritee(x: Executeur): Promise<string[]> {
   if (x.dialecte !== "sqlite") return [];
   const sql = async (table: string): Promise<string> =>
@@ -99,7 +99,7 @@ export interface OptionsInit {
   readonly annoncerTravail?: () => void;
 }
 
-/** `init_db` sous verrou d'écriture : base neuve créée d'un coup et tamponnée (registre entier) ; base existante exigée à jour côté Python, sans quoi rien n'est modifié ; `annoncerTravail` juste avant un travail réel ; migrations TS en attente jouées dans l'ordre du registre avec `secure_delete`, jusqu'à la première différée (implémentation absente de ce process, `MigrationDifferee`) ou en échec ; leur journal de sécurité part après la validation (`apresValidation`). */
+/** `init_db` under the write lock: new database created at once and stamped (whole registry); existing database required up to date by the earlier migrations, else nothing is modified; `annoncerTravail` just before real work; pending TS migrations run in registry order with `secure_delete`, up to the first deferred one (implementation absent from this process, `MigrationDifferee`) or failing one; their security log goes out after commit (`apresValidation`). */
 export async function initialiserBase(base: Base, o: OptionsInit = {}): Promise<RapportInit> {
   const ctx: ContexteMigration = { coffre: o.ports?.coffre ?? null, fernet: o.ports?.fernet ?? null };
   const implementations = new Map((o.migrations ?? []).map((m) => [m.name, m]));

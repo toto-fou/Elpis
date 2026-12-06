@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/images/src/traitement.ts — pixels des images (Pillow en Python) : refus lus sur l'en-tête, calcul dans un thread de travail (pixels.ts), sur place à défaut. */
+/** packages/images/src/traitement.ts — image pixels: refusals read from the header, computation in a worker thread (pixels.ts), in place otherwise. */
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";

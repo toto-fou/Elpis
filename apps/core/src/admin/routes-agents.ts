@@ -23,7 +23,7 @@ import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { parseBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminAgents {
+interface DependancesAdminAgents {
   readonly journal: Journal;
 }
 

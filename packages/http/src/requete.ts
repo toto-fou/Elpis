@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/requete.ts — lecture d'une requête comme Starlette : en-tête, premier en-tête d'un nom répété, paramètre de requête. */
+/** packages/http/src/requete.ts — request reading: header, first header of a repeated name, query parameter. */
 import type { FastifyRequest } from "fastify";
 
 import { analyserRequete } from "./url";
@@ -10,7 +10,7 @@ export function entete(requete: FastifyRequest, nom: string): string | undefined
   return Array.isArray(v) ? v[0] : v;
 }
 
-/** Premier en-tête de ce nom, comme `Headers.get` de Starlette (Node joint les doublons). */
+/** First header of this name (Node joins duplicates). */
 export function premierEntete(requete: FastifyRequest, nom: string): string | undefined {
   const distincts = (requete.raw as { headersDistinct?: Record<string, string[] | undefined> })
     .headersDistinct;

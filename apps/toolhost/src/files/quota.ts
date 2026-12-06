@@ -35,7 +35,7 @@ export async function quotaMb(rappel: Pick<RappelFichiers, "quotaCompte">, uid: 
   return compte !== null ? compte : configFile().app.sandbox_quota_mb;
 }
 
-/** `_user_quota_bytes` (import de /work) : quota effectif du compte en octets ; illimité ou illisible → 5120 Mo (le Python rend toujours 5120 Mo : `config_view().app` lève, écart). */
+/** Effective quota of the account in bytes (/work import); unlimited or unreadable gives 5120 MB. */
 export async function quotaOctetsImport(rappel: RappelFichiers, uid: number): Promise<number> {
   try {
     const mb = await quotaMb(rappel, uid);
@@ -155,7 +155,7 @@ export async function refusRemplissage(
     : null;
 }
 
-export interface Capacite {
+interface Capacite {
   unlimited: boolean;
   quota_bytes: number;
   used_bytes: number;

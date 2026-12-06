@@ -13,10 +13,10 @@ const COMPACTION_PCT_DEFAUT = 70;
 const COMPACTION_TOKENS_DEFAUT = 80000;
 const COMPACTION_ROUNDS_DEFAUT = 24;
 
-export type UniteCompaction = "auto" | "pct" | "tokens";
-export type ModeTours = "auto" | "custom" | "unlimited";
+type UniteCompaction = "auto" | "pct" | "tokens";
+type ModeTours = "auto" | "custom" | "unlimited";
 
-export interface DiagnosticVoix {
+interface DiagnosticVoix {
   navigateur: { nom: string; version: number };
   dictee: { ok: boolean; raison: string };
   lecture: { ok: boolean; raison: string };

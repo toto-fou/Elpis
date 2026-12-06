@@ -14,7 +14,7 @@ interface Seau {
 
 export const PAR_NOM_ET_ADRESSE: Regle = { capacite: 8, rechargeS: 300 };
 export const PAR_ADRESSE: Regle = { capacite: 50, rechargeS: 15 };
-export const PAR_PREFIXE: Regle = { capacite: 500, rechargeS: 3 };
+const PAR_PREFIXE: Regle = { capacite: 500, rechargeS: 3 };
 export const SEAUX_MAX = 10_000;
 const MENAGE_S = 60;
 

@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/chat/page/barres-defilement.ts — barres de défilement discrètes : la zone qui défile porte `.elpis-defile` une seconde (règles CSS en fin de style.css). */
 import { onBeforeUnmount, onMounted } from "vue";
 
-export const CLASSE_DEFILE = "elpis-defile";
+const CLASSE_DEFILE = "elpis-defile";
 const DUREE_MS = 1000;
 
 /** Écoute les défilements du document (capture) tant que le composant est monté. */

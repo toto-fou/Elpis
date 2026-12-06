@@ -939,7 +939,7 @@ export interface ConfigFallback {
   readonly restrictive: boolean;
 }
 
-export interface ParsedConfigFile {
+interface ParsedConfigFile {
   readonly file: ConfigFile;
   readonly fallbacks: readonly ConfigFallback[];
 }

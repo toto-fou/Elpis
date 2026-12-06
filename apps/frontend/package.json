@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "license": "MIT",
+  "exports": {
+    "./test": "./test/index.ts"
+  },
   "description": "Elpis frontend: Vite entries (chat, console)",
   "scripts": {
     "build": "vite build && node build-ssr.mts",

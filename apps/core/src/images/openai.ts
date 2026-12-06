@@ -18,7 +18,7 @@ import { parseImageEntry, parseImagesData, parseModelIds } from "./engine-reply-
 import { avecClient, fetch, jsonBody, LARGE_BYTES, raiseForStatus } from "./http";
 import type { ClientImages } from "./http";
 
-/** `^gpt-image` sous `re.I` de Python : le `i` y reconnaît aussi « ı » et « İ ». */
+/** Case-insensitive `^gpt-image`: the `i` flag also matches "ı" and "İ". */
 const SANS_RESPONSE_FORMAT = /^gpt-[iıİ]mage/iu;
 /** Plafond d'une image téléchargée par URL. */
 const MAX_DOWNLOAD = 40 * 1024 * 1024;
@@ -31,7 +31,7 @@ export function endpoint(base: string, suffix: string): string {
   return b + suffix;
 }
 
-export type OptionsOpenAI = {
+type OptionsOpenAI = {
   model?: string;
   apiKey?: string;
   timeoutSec?: number;

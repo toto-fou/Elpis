@@ -41,7 +41,7 @@ export interface EtatFlux {
   source: string;
 }
 
-export interface DependancesFlux {
+interface DependancesFlux {
   nouveauLexeur(): LexeurMarked;
   /** Rendu complet d'une suite de jetons : parseur, purification et habillage du code. */
   rendre(jetons: readonly JetonMarked[]): string;
@@ -49,7 +49,7 @@ export interface DependancesFlux {
   ecrireCache(cle: string, html: string): void;
 }
 
-export interface Avancee {
+interface Avancee {
   etat: EtatFlux;
   /** Texte du bloc actif : du dernier jeton non figé à la fin du texte, ligne inachevée comprise. */
   actif: string;

@@ -7,7 +7,7 @@ import { marquerDepotTraite } from "../../utils/depot";
 import { importeur } from "./importeur";
 import type { NoeudArbre } from "./schemas-bac";
 
-export interface EtatArbre {
+interface EtatArbre {
   open: Set<string>;
   selected: Set<string>;
   anchor: string;
@@ -18,14 +18,14 @@ export interface EtatArbre {
   revealSeq: number;
 }
 
-export type ModeSelection = "single" | "toggle" | "range";
+type ModeSelection = "single" | "toggle" | "range";
 
-export interface ElementNavigable {
+interface ElementNavigable {
   path: string;
   type: string;
 }
 
-export interface ArbrePartage {
+interface ArbrePartage {
   readonly state: EtatArbre;
   setUser(id: string | number | null): void;
   isOpen(p: string): boolean;
@@ -45,7 +45,7 @@ export interface ArbrePartage {
 /** Type MIME propre au glisser-déposer interne : un dépôt de fichiers depuis l'OS ne le porte jamais. */
 export const MIME_GLISSER = "application/x-elpis-paths";
 
-export function parentDe(p: string): string {
+function parentDe(p: string): string {
   const s = String(p || "");
   const i = s.lastIndexOf("/");
   return i > 0 ? s.slice(0, i) : "";

@@ -3,8 +3,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { rstripPy, strPy, stripPy, veritePy, estDict, lire, prefixePy } from "@elpis/common";
-import { config, configView, parseJsonPy } from "@elpis/config";
+import { estDict } from "@elpis/common";
+import { lire, prefixePy, pyJsonLoads, rstripPy, strPy, stripPy, veritePy } from "@elpis/common/legacy";
+import { config, configView } from "@elpis/config";
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 import type { Dict } from "@elpis/common";
@@ -119,7 +120,7 @@ export async function ping(
     throw new RagServiceError(`Auth refused (HTTP ${r.statusCode}).`);
   if (r.statusCode >= 400) throw new RagServiceError(`HTTP ${r.statusCode}: ${prefixePy(texte, 200)}`);
   try {
-    return parseJsonPy(texte);
+    return pyJsonLoads(texte, { mode: "natif" });
   } catch {
     return { ok: true, raw: prefixePy(texte, 200) };
   }

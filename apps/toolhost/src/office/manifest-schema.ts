@@ -19,7 +19,7 @@ const sourceSchema = z.object({ member: z.string(), date1904: z.boolean(), no_di
 export type SheetSource = z.infer<typeof sourceSchema>;
 
 /** A sheet of the grid: `raw` is the object of the manifest (the one a writer updates), the other fields are what the readers decide on. */
-export interface SheetEntry {
+interface SheetEntry {
   readonly raw: Dict;
   readonly rows: number;
   readonly cols: number;

@@ -28,16 +28,16 @@ export const OPEN_PATHS: readonly string[] = ["/health"];
 export const HTTP_MOUNT_PATH = "/mcp";
 export const SSE_MOUNT_PATH = "/sse";
 /** `SSE_PREFIXES` : flux et POST des messages du transport SSE. */
-export const SSE_PREFIXES: readonly string[] = ["/sse", "/messages"];
+const SSE_PREFIXES: readonly string[] = ["/sse", "/messages"];
 export const MCP_PREFIXES: readonly string[] = [HTTP_MOUNT_PATH, ...SSE_PREFIXES];
-export const MESSAGE_SANS_JETON = "hôte d'outils sans jeton de service : API sandbox fermée";
+const MESSAGE_SANS_JETON = "hôte d'outils sans jeton de service : API sandbox fermée";
 
-export interface ReglagesPorte {
+interface ReglagesPorte {
   readonly jeton: string;
   readonly decalageMaxS: number;
 }
 
-/** `bearer_matches` : `Bearer <jeton>` (casse du schéma libre, blancs retirés) comparé à temps constant ; texte non ASCII d'un côté ou de l'autre : jamais égal (Python : 500). */
+/** `bearer_matches`: `Bearer <token>` (scheme case-insensitive, blanks removed) compared in constant time; non-ASCII text on either side never matches. */
 export function bearerMatches(autorisation: string | undefined, jeton: string): boolean {
   if (!jeton || !estAscii(jeton)) return false;
   const auth = (autorisation ?? "").trim();
@@ -49,7 +49,7 @@ export function bearerMatches(autorisation: string | undefined, jeton: string): 
   return egauxEnTempsConstant(recu, attendu);
 }
 
-export function estAscii(texte: string): boolean {
+function estAscii(texte: string): boolean {
   return [...texte].every((c) => c.charCodeAt(0) < 0x80);
 }
 

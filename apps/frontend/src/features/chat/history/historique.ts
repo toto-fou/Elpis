@@ -48,7 +48,7 @@ interface OptionsToast {
   onExpire?: () => void | Promise<void>;
 }
 
-export interface CtxHistorique {
+interface CtxHistorique {
   fetchAuth: FetchAuth;
   showToast(message: string, type?: string, options?: OptionsToast): void;
   openConfirm(
@@ -106,7 +106,7 @@ export interface DepsHistorique {
 }
 
 /** Ce que l'historique lit de la session (L04) : un chargement parti avant une déconnexion n'écrit rien. */
-export interface SessionGenerations {
+interface SessionGenerations {
   readonly generation: number;
 }
 
@@ -114,7 +114,7 @@ interface GlobalsHistorique {
   __ADMIN_ONLY_MODE__?: boolean;
 }
 
-export interface HistoriqueChat {
+interface HistoriqueChat {
   loadChatsList(): Promise<void>;
   startNewChat(): Promise<void>;
   loadChat(id: string, opts?: { force?: boolean; noAttach?: boolean }): Promise<void>;

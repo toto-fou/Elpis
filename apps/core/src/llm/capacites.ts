@@ -12,7 +12,7 @@ import { builtinEngine } from "./moteurs";
 
 const log = journal("llama_caps");
 
-/** Capacités détectées (dict du module, muté en place comme en Python). */
+/** Detected capabilities (module dict, mutated in place). */
 export const LLAMA_CAPABILITIES: Dict = {
   probed: false,
   slots_endpoint: false,
@@ -22,7 +22,7 @@ export const LLAMA_CAPABILITIES: Dict = {
   recommended_mode: "classic",
 };
 
-export const PROBE_RETRY_TTL_S = 60.0;
+const PROBE_RETRY_TTL_S = 60.0;
 export const probeState: { ts: number; inflight: boolean } = { ts: 0.0, inflight: false };
 const resondages = new Set<Promise<void>>();
 

@@ -15,7 +15,7 @@ export interface MessageExporte {
   attachments?: readonly { name?: string; type?: string }[] | null;
 }
 
-export interface ConversationExportee {
+interface ConversationExportee {
   messages: readonly MessageExporte[];
   titre: string;
   chatId: string;

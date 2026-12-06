@@ -3,7 +3,7 @@
 import { Agent, request } from "undici";
 import type { Dispatcher } from "undici";
 
-import { rstripPy } from "@elpis/common";
+import { rstripPy } from "@elpis/common/legacy";
 import { configRag } from "@elpis/config";
 import type { ConfigRag } from "@elpis/config";
 import type { Bloc, Boite, GenreBloc } from "@elpis/rag";

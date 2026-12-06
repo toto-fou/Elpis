@@ -31,7 +31,7 @@ import type { Opt } from "./commun";
 import type { Column } from "../normalise";
 import type { Ligne } from "../readers";
 
-/** `len({r.get(col) for r in rows})` : valeurs distinctes à l'égalité de Python. */
+/** `len({r.get(col) for r in rows})`: distinct values under the engine equality. */
 function distincts(rows: readonly Ligne[], nom: string): number {
   return new Set(rows.map((r) => cellKey(lg(r, nom)))).size;
 }
@@ -576,13 +576,13 @@ export function floorDivide(vx: number, wx: number): number {
   return quotient < 0 || Object.is(quotient, -0) ? -0 : 0;
 }
 
-/** Pas de l'histogramme : valeur flottante et, si Python le garde `int`, sa valeur exacte. */
+/** Histogram step: float value and, when it stays an integer, its exact value. */
 interface Pas {
   n: number;
   entier: bigint | null;
 }
 
-/** Pas « rond » de l'histogramme : le plus petit des 1, 2, 2,5, 5, 10 × 10^k qui couvre `step` (`int` Python quand k ≥ 0 et le multiple est entier). */
+/** "Round" histogram step: the smallest of 1, 2, 2.5, 5, 10 × 10^k covering `step` (integer when k ≥ 0 and the multiple is whole). */
 function pasRond(step: number, stepEntier: boolean): Pas {
   const mag = step > 0 ? puissance10(plancherLog10(step)) : 1n;
   for (const k of [1, 2, 2.5, 5, 10]) {

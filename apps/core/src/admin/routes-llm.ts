@@ -48,7 +48,7 @@ import { exigerLectureConsole } from "./garde-console";
 import { acteurDe } from "../secrets/routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminLlm {
+interface DependancesAdminLlm {
   readonly base: Base;
   readonly journal: Journal;
 }

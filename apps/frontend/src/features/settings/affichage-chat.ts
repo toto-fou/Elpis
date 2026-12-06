@@ -12,9 +12,9 @@ export const DENSITES = ["comfortable", "compact"] as const;
 
 export type Deroule = (typeof DEROULES)[number];
 export type AffichageContexte = (typeof CONTEXTES)[number];
-export type AffichageReflexions = (typeof REFLEXIONS)[number];
-export type AffichageMetriques = (typeof METRIQUES)[number];
-export type Densite = (typeof DENSITES)[number];
+type AffichageReflexions = (typeof REFLEXIONS)[number];
+type AffichageMetriques = (typeof METRIQUES)[number];
+type Densite = (typeof DENSITES)[number];
 
 export interface PreferencesChat {
   readonly deroule: Deroule;
@@ -25,7 +25,7 @@ export interface PreferencesChat {
 }
 
 /** Réglages lus : les clés d'affichage et l'ancienne que `thinking_display` remplace. */
-export interface ReglagesAffichageChat {
+interface ReglagesAffichageChat {
   chat_workflow?: unknown;
   context_display?: unknown;
   thinking_display?: unknown;
@@ -93,7 +93,7 @@ export function preferencesChat(): PreferencesChat {
   return inject(CLE_PREFERENCES_CHAT, PREFERENCES_PAR_DEFAUT);
 }
 
-export interface ChoixAffichage {
+interface ChoixAffichage {
   readonly valeur: string;
   readonly libelle: string;
 }

@@ -26,7 +26,7 @@ interface Position {
 const urlBac = (endpoint: string): string => "/api/sandbox/" + endpoint;
 
 /** Copie hors contexte sécurisé (HTTP sur IP du LAN) : `navigator.clipboard` y est absent. */
-export function copierSecours(texte: string): boolean {
+function copierSecours(texte: string): boolean {
   try {
     const ta = document.createElement("textarea");
     ta.value = texte;

@@ -25,8 +25,8 @@ const LETTRES_TEMPORAIRES = "abcdefghijklmnopqrstuvwxyz0123456789_";
 /** Prompt files are strict UTF-8; a leading BOM is kept as a character of the text. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-/** Erreur du système de fichiers (OSError de Python), à distinguer d'une erreur de décodage. */
-export function estErreurOs(e: unknown): boolean {
+/** File-system error, to tell apart from a decoding error. */
+function estErreurOs(e: unknown): boolean {
   return typeof (e as { code?: unknown } | null)?.code === "string";
 }
 

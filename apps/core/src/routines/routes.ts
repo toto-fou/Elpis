@@ -42,7 +42,7 @@ import { refusDeCle } from "../secrets/erreurs";
 import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesRoutines {
+interface DependancesRoutines {
   readonly base: Base;
   readonly planificateur: Planificateur;
   /** `secrets.token_hex(32)` ; injectable pour les tests. */
@@ -60,7 +60,7 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
 const idRoutine = (req: FastifyRequest): number =>
   parseParams(req, { path: { routine_id: intParam() } }).path.routine_id;
 
-/** PUT partiel : une clé absente reste inchangée ; validations dans l'ordre de Python. */
+/** Partial PUT: a missing key stays unchanged; validations run in a fixed order. */
 async function champsModifies(
   base: Base,
   data: RoutineUpdateBody,

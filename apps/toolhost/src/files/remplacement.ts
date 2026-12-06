@@ -6,7 +6,7 @@ import { compilePattern, escapeLiteral, parseTemplate, PatternError, substitute 
 import type { ModelPattern, TemplatePiece } from "../mcp/fs/pattern";
 import { refusalMessage } from "./pattern-refusals";
 
-export const REPLACE_MAX_SAMPLES = 5;
+const REPLACE_MAX_SAMPLES = 5;
 export const GREP_MAX_FILE_BYTES = 5 * 1024 * 1024;
 export const GREP_IGNORED_DIRS: ReadonlySet<string> = new Set([
   ".git",
@@ -29,7 +29,7 @@ const FIN_DE_LIGNE = /(\r\n|\n|\r)$/u;
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** `_replace_template` (expression) : `$1`, `$&`, `$$` du JavaScript traduits en gabarit `re`. */
-export function gabaritJs(remplacement: string): string {
+function gabaritJs(remplacement: string): string {
   return remplacement.replace(JS_REF_RE, (_m, g: string) =>
     g === "$" ? "$" : g === "&" ? "\\g<0>" : `\\g<${g}>`,
   );
@@ -104,7 +104,7 @@ function lignesAvecFins(texte: string): string[] {
 }
 
 /** Résultat de `_remplacement` : à remplacer, raison d'ignorer, ou rien. */
-export type ResultatRemplacement =
+type ResultatRemplacement =
   { texte: string; nouveau: string; n: number; echantillons: Echantillon[] } | string | null;
 
 /** `_remplacement` : un fichier lu par l'agent (`kind`, `link` de son entrée) ; liens et fichiers spéciaux ignorés, binaire ou non UTF-8 strict hors champ. */
@@ -139,7 +139,7 @@ export function dansLeChamp(rel: string, cachesAussi: boolean, motifNom: string)
 }
 
 /** `PurePosixPath(p).parts` : `/` de tête comme partie, `//` gardé, `.` et vides retirés. */
-export function partiesPosix(p: string): string[] {
+function partiesPosix(p: string): string[] {
   const tete = p.startsWith("//") && !p.startsWith("///") ? ["//"] : p.startsWith("/") ? ["/"] : [];
   return [...tete, ...p.split("/").filter((x) => x !== "" && x !== ".")];
 }

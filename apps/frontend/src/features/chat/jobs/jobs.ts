@@ -13,7 +13,7 @@ import { jobActif } from "./format";
 
 export type PorteeJobs = "chat" | "all";
 
-export interface RefsJobs {
+interface RefsJobs {
   readonly currentChatId: Ref<unknown>;
   readonly inputMessage: Ref<string>;
   readonly isStreaming: Ref<boolean>;
@@ -30,7 +30,7 @@ export interface CtxJobs {
   reattachOrFollow(id: string, reveil?: ResumeReveil): Promise<void>;
 }
 
-export interface ResultatJobs {
+interface ResultatJobs {
   ok: boolean;
   msg: string;
   info?: boolean;
@@ -44,7 +44,7 @@ export interface JobsSlash {
   actualiser(): void;
 }
 
-export interface ValeurId {
+interface ValeurId {
   value: string;
   label: string;
 }
@@ -383,5 +383,3 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     jobsEstId: (s: string): boolean => RE_ID.test(s),
   };
 }
-
-export type SurfaceJobs = ReturnType<typeof creerJobs>;

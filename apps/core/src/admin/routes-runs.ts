@@ -103,7 +103,7 @@ export async function parCompte(
   return lignes.map(numberColumns);
 }
 
-export interface FiltreListe {
+interface FiltreListe {
   hours: number;
   userId: number | null;
   kind: string;
@@ -118,7 +118,7 @@ export interface FiltreListe {
 }
 
 /** Tri permis : clé de la requête vers expression SQL (liste blanche). */
-export const TRIS_LISTE: Readonly<Record<string, string>> = {
+const TRIS_LISTE: Readonly<Record<string, string>> = {
   started_at: "r.started_at",
   username: "u.username",
   kind: "r.kind",
@@ -204,7 +204,7 @@ export async function total(
   return Number(ligne[0]?.["n"] ?? 0);
 }
 
-export interface DependancesAdminRuns {
+interface DependancesAdminRuns {
   readonly base: Executeur;
   readonly maintenant?: () => number;
   /** Horloge (ms) du cache des comptes : injectée par les tests. */

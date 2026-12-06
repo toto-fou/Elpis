@@ -10,10 +10,10 @@ import type { Journal } from "../journal";
 import { purgerRattachementsPerimes } from "../identity/rattachement";
 import type { ModeApp } from "../mode";
 
-export const INTERVALLE_PURGE_REVOCATIONS_MS = 3_600_000;
+const INTERVALLE_PURGE_REVOCATIONS_MS = 3_600_000;
 export const MARGE_PURGE_REVOCATIONS_S = 3_600;
 
-export interface OptionsPurgeRevocations {
+interface OptionsPurgeRevocations {
   readonly intervalleMs?: number;
   readonly dormir?: (ms: number, signal: AbortSignal) => Promise<void>;
 }

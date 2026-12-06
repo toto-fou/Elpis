@@ -6,7 +6,7 @@ import path from "node:path";
 
 import {
   blocsCorrespondants,
-  casefoldPy,
+  caseFold,
   formatGabarit,
   trimKeyText,
   bestEffort,
@@ -45,7 +45,7 @@ export class StoreReadError extends Error {
   override name = "StoreReadError";
 }
 
-/** Résultat d'une opération de curation ; champs au nom Python (sérialisés par les routes et le journal). */
+/** Result of a curation operation; snake_case fields (serialized by the routes and the journal). */
 export interface StoreOpResult {
   ok: boolean;
   action: string;
@@ -73,7 +73,7 @@ export interface ResolutionCible {
   closest_score: number;
 }
 
-/** UTF-8 strict à l'écriture : une demi-paire isolée lève comme `UnicodeEncodeError` de Python. */
+/** Strict UTF-8 on write: a lone surrogate half throws. */
 export function exigerUtf8(texte: string): void {
   if (texte.isWellFormed()) return;
   let position = 0;
@@ -81,7 +81,7 @@ export function exigerUtf8(texte: string): void {
     const code = c.codePointAt(0) ?? 0;
     if (code >= 0xd800 && code <= 0xdfff)
       throw new Error(
-        `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${position}: surrogates not allowed`,
+        `lone surrogate '\\u${code.toString(16)}' at position ${position}, not encodable as UTF-8`,
       );
     position++;
   }
@@ -114,7 +114,7 @@ export function decouperReecriture(content: string): string[] {
 
 /** Comparison form of a target: NFC, full case folding, white space folded, edge ellipses removed. */
 export function normalizeForMatch(s: string | null | undefined): string {
-  let t = trimKeyText(casefoldPy((s ?? "").normalize("NFC")).replace(BLANCS, " "));
+  let t = trimKeyText(caseFold((s ?? "").normalize("NFC")).replace(BLANCS, " "));
   let change = true;
   while (change && t) {
     change = false;

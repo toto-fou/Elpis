@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/constantes.ts — constantes du moteur LLM (config et env lues au chargement, comme l'import Python) et leurs bornes. */
+/** apps/core/src/llm/constantes.ts — LLM engine constants (config and env read at load time) and their bounds. */
 import { createHash } from "node:crypto";
 
 import { warnThrottled } from "@elpis/common";

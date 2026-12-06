@@ -6,20 +6,20 @@ import type { InjectionKey, ShallowUnwrapRef } from "vue";
 import { journal } from "../../platform/journal";
 import type { CategorieMcp, SurfaceRoutines } from "./routines";
 
-export interface AgentPerso {
+interface AgentPerso {
   name: string;
   description?: string;
   [cle: string]: unknown;
 }
 
-export interface ConnecteurChoix {
+interface ConnecteurChoix {
   id: number | string;
   label?: string;
   name?: string;
   [cle: string]: unknown;
 }
 
-export interface ServeurEpingle {
+interface ServeurEpingle {
   id: number | string;
   name?: string;
   type?: string;
@@ -28,7 +28,7 @@ export interface ServeurEpingle {
 }
 
 /** Clés de la racine (chat, réglages) lues par les gabarits des routines. */
-export interface RacineRoutines {
+interface RacineRoutines {
   currentView: string;
   mcpUserCategories: CategorieMcp[];
   pinnedServers: ServeurEpingle[];
@@ -40,7 +40,7 @@ export interface RacineRoutines {
   ouvrirAssistant(id: string, pre?: Record<string, string>): void;
 }
 
-export type DomaineRoutines = ShallowUnwrapRef<Omit<SurfaceRoutines, `_${string}`>> & RacineRoutines;
+type DomaineRoutines = ShallowUnwrapRef<Omit<SurfaceRoutines, `_${string}`>> & RacineRoutines;
 
 export const CLE_ROUTINES: InjectionKey<DomaineRoutines> = Symbol("elpis:routines");
 
@@ -64,7 +64,7 @@ export function domaineRoutines(): DomaineRoutines {
   return valeur;
 }
 
-export function clesAbsentesRoutines(racine: object): string[] {
+function clesAbsentesRoutines(racine: object): string[] {
   return Object.keys(CLES).filter((k) => !(k in racine));
 }
 

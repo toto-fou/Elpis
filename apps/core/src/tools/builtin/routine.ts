@@ -17,7 +17,7 @@ import { checkBuiltinArguments } from "./published-arguments";
 import { routineSaveArgumentsSchema } from "./routine-arguments-schema";
 import type { RoutineSaveArguments } from "./routine-arguments-schema";
 
-export const TOOL_NAME = "routine_save";
+const TOOL_NAME = "routine_save";
 
 export function definitionOutilRoutine(): Dict {
   return {
@@ -141,7 +141,7 @@ async function moteurIntegreAccessible(base: Base, uid: number): Promise<boolean
 }
 
 /** `routine_save`: the turn's account, arguments read by their schema, then the validation shared with the routes, created paused; an `HttpError` comes back as a readable error. */
-export async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict> {
+async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict> {
   const parsed = parseToolArguments(TOOL_NAME, routineSaveArgumentsSchema, decoded);
   if (!parsed.ok) return parsed.refusal;
   const a = parsed.value;
@@ -169,7 +169,7 @@ export async function routineSave(base: Base, uid: number, decoded: Dict): Promi
   }
 }
 
-export interface OptionsOutilRoutine {
+interface OptionsOutilRoutine {
   readonly base: Base;
   readonly userId: number;
 }

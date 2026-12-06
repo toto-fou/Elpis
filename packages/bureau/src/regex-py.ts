@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/regex-py.ts — Python 3.13 `re` translated to RegExp (`v` flag) for the desktop zone (packages/bureau): re/_parser.py parsing (same errors and positions), case compared by lowercase like `_sre` (`_casefix`), Unicode \w \d \s \b, Python's ^ $ and . */
-import { lowerPy, reprPy } from "./python";
+/** packages/bureau/src/regex-py.ts — Python 3.13 `re` translated to RegExp (`v` flag) for the desktop zone (packages/bureau): re/_parser.py parsing (same errors and positions), case compared by lowercase like `_sre` (`_casefix`), Unicode \w \d \s \b, Python's ^ $ and . */
+import { lowerPy, reprPy } from "@elpis/common/legacy";
 
 export const RE_IGNORECASE = 2;
 const RE_LOCALE = 4;

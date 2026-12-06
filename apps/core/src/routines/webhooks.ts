@@ -4,9 +4,9 @@ import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 export const CORPS_MAX = 1024 * 1024;
-export const CTX_CAP = 2000;
-export const FENETRE_DEBIT_S = 60.0;
-export const DEBIT_MAX = 120;
+const CTX_CAP = 2000;
+const FENETRE_DEBIT_S = 60.0;
+const DEBIT_MAX = 120;
 const IPS_MAX = 1024;
 const CLES_GIT = ["repository", "pull_request", "head_commit", "pusher", "ref"];
 

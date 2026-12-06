@@ -13,7 +13,7 @@ import { isAcknowledged, readLiveStreams } from "./llama-control-schema";
 
 const log = journal("llama_stream");
 
-export const CONV_HEADER = "X-Conversation-Id";
+const CONV_HEADER = "X-Conversation-Id";
 
 /** Identifiant de session stable et non devinable : HMAC du secret d'instance sur `purpose:chat` (l'utilisateur n'y entre pas). */
 export function conversationId(_userId: unknown, chatId: string | null, purpose = "chat"): string {

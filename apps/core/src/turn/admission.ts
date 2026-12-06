@@ -11,12 +11,12 @@ import type { JetonVerrou } from "./etat";
 
 const log = journal("uvicorn.error");
 
-export const PENDING_GEN_LOCK_TTL_S = 120.0;
-export const PENDING_GEN_LOCK_WATCHDOG_S = 30.0;
+const PENDING_GEN_LOCK_TTL_S = 120.0;
+const PENDING_GEN_LOCK_WATCHDOG_S = 30.0;
 const HANDOVER_WAIT_S = 12.0;
 const HANDOVER_PAS_S = 0.2;
 
-export interface Reservation {
+interface Reservation {
   readonly jeton: JetonVerrou;
   readonly ts: number;
 }
@@ -24,12 +24,12 @@ export interface Reservation {
 /** Verrous pris par la route et pas encore réclamés par le tour, par `uid\0chat`. */
 export const pendingGenLocks = new Map<string, Reservation>();
 
-export const cleReservation = (uid: number, chatId: string): string => `${uid}\x00${chatId}`;
+const cleReservation = (uid: number, chatId: string): string => `${uid}\x00${chatId}`;
 
 const monotone = (): number => performance.now() / 1000;
 
 /** Relâche CETTE réservation si elle n'a toujours pas été réclamée (une plus récente du même chat n'est pas touchée). */
-export function releaseUnclaimedGenLock(cle: string, entree: Reservation): void {
+function releaseUnclaimedGenLock(cle: string, entree: Reservation): void {
   if (pendingGenLocks.get(cle) !== entree) return;
   pendingGenLocks.delete(cle);
   verrousChat.release(entree.jeton);

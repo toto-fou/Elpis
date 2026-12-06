@@ -13,8 +13,6 @@ import type { ClientHttp } from "../../platform/http/client";
 import { valeurOuNull } from "../../platform/http/resultat";
 import { cheminPourType, cibleCompte, lirePortee, niveauxPortee } from "../../utils/portee-git";
 
-export type { ConnecteurGit };
-
 /** Nom affiché d'un type de serveur Git. */
 const NOMS_TYPES: Readonly<Record<string, string>> = {
   github: "GitHub",
@@ -29,7 +27,7 @@ export function nomTypeGit(type: string): string {
   return NOMS_TYPES[type] ?? type;
 }
 
-export interface FormulaireGit {
+interface FormulaireGit {
   id?: ConnecteurGit["id"];
   provider_type: string;
   /** Champ « URL » : URL du serveur, d'une organisation ou d'un dépôt (sans schéma pour un compte modifié). */
@@ -48,7 +46,7 @@ export interface FormulaireGit {
   token: string;
 }
 
-export interface CtxConnecteursGit {
+interface CtxConnecteursGit {
   showToast?(message: string, type?: string): void;
   openConfirm?(titre: string, message: string, danger: boolean): Promise<boolean>;
 }

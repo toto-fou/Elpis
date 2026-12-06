@@ -95,7 +95,7 @@ export interface ConfigMcp {
   basic_auth?: { username: string; token: string };
 }
 
-// ── Environnement (racine du dépôt, interpréteurs Python et Node) ────────────
+// ── Environment (repository root, Python and Node interpreters) ────────────
 
 const surcharges: { racine: string | null; python: string | null; node: string | null } = {
   racine: null,
@@ -129,7 +129,7 @@ export function pythonInterpreter(): string {
   return existsSync(venv) ? venv : "python3";
 }
 
-/** Repli stdio de familles de l'hôte : `main.mjs --stdio` de l'hôte TS (écart : `python -m toolhost --stdio` en Python). */
+/** Stdio fallback for host families: `main.mjs --stdio` of the TS host. */
 export function commandeStdioHote(familles: readonly string[]): RepliStdio {
   return {
     type: TYPE_STDIO,
@@ -166,7 +166,7 @@ function lireTexteUtf8(p: string): string {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(p));
 }
 
-/** `${env:NOM}`, `${file:chemin}` (première ligne), `${python}`, `${root}` ; récursif ; une substitution impossible donne "" et un avertissement. */
+/** `${env:NAME}`, `${file:path}` (first line), `${python}`, `${root}`; recursive; an impossible substitution gives "" and a warning. */
 export function substitute(
   value: unknown,
   options: { root?: string; warnings?: string[] | null } = {},

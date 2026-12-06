@@ -23,7 +23,7 @@ export function cheminsDeDonnees(env: NodeJS.ProcessEnv = process.env): string[]
   return out;
 }
 
-/** `python -m shared_infra.runtime.verrou_fichier fs-local [CHEMIN…]` : code 1 et la liste si un dossier est sur un système réseau. */
+/** Local file-system check on [PATH…]: exit code 1 and the list if a folder is on a network file system. */
 export function fsLocal(chemins: readonly string[], s: Sorties, montages?: string): number {
   const distants = systemesDistants(chemins.length ? chemins : cheminsDeDonnees(), montages);
   if (distants === null) {

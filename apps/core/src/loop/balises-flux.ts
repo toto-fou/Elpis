@@ -3,14 +3,14 @@
 
 import type { DecoupeurPensee } from "../llm/providers/llamacpp";
 
-export type GenreSegment = "content" | "thinking";
-export type Segment = [GenreSegment, string];
+type GenreSegment = "content" | "thinking";
+type Segment = [GenreSegment, string];
 
-export const OPEN_TAGS: readonly string[] = ["<think>", "<|thinking|>"];
-export const CLOSE_TAGS: readonly string[] = ["</think>", "<|/thinking|>"];
+const OPEN_TAGS: readonly string[] = ["<think>", "<|thinking|>"];
+const CLOSE_TAGS: readonly string[] = ["</think>", "<|/thinking|>"];
 export const MAX_TAG_LEN = Math.max(...[...OPEN_TAGS, ...CLOSE_TAGS].map((b) => b.length));
 
-/** Ce que `re.IGNORECASE` de Python accepte pour chaque lettre des balises (İ et ı pour i, K de Kelvin pour k). */
+/** Letters each tag character matches case-insensitively (İ and ı for i, Kelvin sign for k). */
 const EQUIVALENTS_RE: Readonly<Record<string, string>> = {
   t: "tT",
   h: "hH",
@@ -20,7 +20,7 @@ const EQUIVALENTS_RE: Readonly<Record<string, string>> = {
   g: "gG",
 };
 
-/** Motif d'une balise insensible à la casse comme Python, sans le drapeau `i` de JS (qui ignore İ et ı). */
+/** Case-insensitive tag pattern built without the JS `i` flag (which ignores İ and ı). */
 export function motifBalise(balise: string): string {
   return Array.from(balise, (c) => {
     const equivalents = EQUIVALENTS_RE[c];

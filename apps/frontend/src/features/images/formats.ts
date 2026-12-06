@@ -47,14 +47,14 @@ export interface ProgressionImage {
   [cle: string]: unknown;
 }
 
-export interface ReferenceImage {
+interface ReferenceImage {
   id?: string;
   seed?: number | string | null;
   mime?: string;
   [cle: string]: unknown;
 }
 
-export interface CommandeImage {
+interface CommandeImage {
   prompt: string;
   ratio: string | null;
   n: number | null;

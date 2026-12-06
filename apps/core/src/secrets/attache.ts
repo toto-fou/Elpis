@@ -30,7 +30,7 @@ export function conversationRacine(chatId: string | null | undefined): string {
 }
 
 /** Clé d'un run de routine (une conversation racine qui n'en est pas une). */
-export function estRunRoutine(chatId: string | null | undefined): boolean {
+function estRunRoutine(chatId: string | null | undefined): boolean {
   return RUN_ROUTINE.test(conversationRacine(chatId));
 }
 
@@ -71,7 +71,7 @@ export function idsDemandes(brut: unknown): number[] | null {
 }
 
 /** Ids attachés enregistrés dans une méta de conversation, `SECRETS_ATTACHES_MAX` au plus. */
-export function idsDeMeta(meta: Dict): number[] {
+function idsDeMeta(meta: Dict): number[] {
   return (idsDemandes(meta["secrets"]) ?? []).slice(0, SECRETS_ATTACHES_MAX);
 }
 
@@ -138,7 +138,7 @@ async function creerConversationVierge(base: Base, uid: number, chatId: string):
   }
 }
 
-export interface OptionsRemplacement {
+interface OptionsRemplacement {
   /** Vrai (`PUT`) : un id invalide est refusé ; faux (corps d'un tour) : il est écarté. */
   readonly strict: boolean;
   /** Conversation absente créée vierge (premier tour d'un chat neuf). */

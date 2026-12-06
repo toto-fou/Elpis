@@ -46,9 +46,9 @@ const log = journal("voice");
 /** Section `stt` ou `tts` lue par `configVoix`. */
 export type SectionVoix = SttConfig | TtsConfig;
 
-export const STT_DELAI_FIXE_SEC = 10;
-export const STT_DELAI_PAR_SEC = 3;
-export const STT_DELAI_PLAFOND_SEC = 180;
+const STT_DELAI_FIXE_SEC = 10;
+const STT_DELAI_PAR_SEC = 3;
+const STT_DELAI_PLAFOND_SEC = 180;
 const DELAI_LISTE_SEC = 5.0;
 const ROUTES_CONNUES = [
   "/v1/audio/transcriptions",
@@ -59,7 +59,7 @@ const ROUTES_CONNUES = [
   "/tts",
 ];
 
-/** Schéma absent ou inconnu (`httpx.UnsupportedProtocol`). */
+/** Missing or unknown URL scheme. */
 class UnsupportedProtocol extends TransportError {
   override name = "UnsupportedProtocol";
 }
@@ -86,7 +86,7 @@ function entetes(token: string): Record<string, string> {
   return token !== "" ? { Authorization: `Bearer ${token}` } : {};
 }
 
-/** `charset` du Content-Type tel que le lit httpx (`email.message`), en minuscules ; `null` s'il manque. */
+/** `charset` of the Content-Type, lowercase; `null` when missing. */
 function charsetHttpx(type: string | null): string | null {
   if (!type) return null;
   for (const p of type.split(";").slice(1)) {
@@ -103,8 +103,8 @@ function charsetHttpx(type: string | null): string | null {
   return null;
 }
 
-/** `.text` de httpx : charset déclaré (codecs de Python), sinon UTF-8, octets invalides remplacés. */
-export function texteHttpx(r: ReponseHttp): string {
+/** Response text: declared charset, otherwise UTF-8, invalid bytes replaced. */
+function texteHttpx(r: ReponseHttp): string {
   return decoderRemplacement(r.content, charsetHttpx(r.headers.get("content-type")) ?? "utf-8");
 }
 
@@ -166,7 +166,7 @@ type OptionsEnvoi = {
   signal?: AbortSignal;
 };
 
-/** Une requête comme un `httpx.AsyncClient` jetable (`trust_env=False`) : délai de lecture et de connexion, `verify` par section, erreurs aux noms de httpx. */
+/** One request on a throwaway client (no environment proxy): read and connect timeouts, `verify` per section, named transport errors. */
 async function envoyer(methode: "GET" | "POST", url: string, o: OptionsEnvoi): Promise<ReponseHttp> {
   let schema: string;
   try {
@@ -263,7 +263,7 @@ function corpsJson(valeur: unknown): Corps {
   return { octets: Buffer.from(JSON.stringify(valeur), "utf-8"), type: "application/json" };
 }
 
-/** `_format_form_param` de httpx : `"` → `%22`, `\\` doublé, contrôles (sauf ESC) en `%XX`. */
+/** Form-data parameter: `"` to `%22`, `\\` doubled, control characters (except ESC) as `%XX`. */
 function encoderParametre(valeur: string): string {
   let sortie = "";
   for (const c of valeur) {
@@ -276,7 +276,7 @@ function encoderParametre(valeur: string): string {
   return sortie;
 }
 
-/** `files=` + `data=` de httpx : champs puis le fichier, frontière de 32 caractères hexadécimaux. */
+/** Multipart body: fields then the file, 32-hex-character boundary. */
 export function multipartHttpx(
   champs: readonly (readonly [string, string])[],
   fichier: { champ: string; nom: string; type: string; data: Uint8Array },
@@ -451,7 +451,7 @@ export async function synthesize(
   return [audio, mime];
 }
 
-/** `python -m piper.http_server` : `POST /synthesize` (Piper ≥ 1.5), repli sur `POST /` sur 404/405 ; vitesse en `length_scale`. */
+/** Piper HTTP server: `POST /synthesize` (Piper ≥ 1.5), fallback to `POST /` on 404/405; speed as `length_scale`. */
 async function synthesePiper(
   texteADire: string,
   cfg: TtsConfig,
@@ -500,13 +500,13 @@ export function silenceWav(): Uint8Array {
 }
 
 /** Bouton « Tester » (reconnaissance) : une seconde de silence ; une transcription vide est un succès. */
-export async function sondeStt(cfg: SttConfig): Promise<Dict> {
+async function sondeStt(cfg: SttConfig): Promise<Dict> {
   const r = await transcribe(silenceWav(), cfg, 1000.0);
   return { text: r.text, format: cfg.format };
 }
 
 /** Bouton « Tester » (synthèse) : trois mots, octets rendus et voix installées. */
-export async function sondeTts(cfg: TtsConfig): Promise<Dict> {
+async function sondeTts(cfg: TtsConfig): Promise<Dict> {
   const [audio, mime] = await synthesize("Essai du moteur vocal.", cfg);
   return { bytes: audio.length, mime, voices: await voixDisponibles(cfg) };
 }

@@ -17,7 +17,7 @@ import type { ApiResult } from "../../platform/http/resultat";
 type Connecteur = ReponseConnecteursLlm["connectors"][number] | ConnecteurLlm;
 type Presets = ReponseConnecteursLlm["presets"];
 
-export interface FormulaireConnecteurLlm {
+interface FormulaireConnecteurLlm {
   id?: number;
   provider_type: string;
   api_key: string;
@@ -25,7 +25,7 @@ export interface FormulaireConnecteurLlm {
   default_model: string;
 }
 
-export interface ResultatTestLlm {
+interface ResultatTestLlm {
   testing?: boolean;
   ok?: boolean;
   models_count?: number;
@@ -33,7 +33,7 @@ export interface ResultatTestLlm {
   hint?: string;
 }
 
-export interface CtxConnecteursLlm {
+interface CtxConnecteursLlm {
   showToast?(message: string, type?: string): void;
   openConfirm?(titre: string, message: string, danger: boolean): Promise<boolean>;
 }

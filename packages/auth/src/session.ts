@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/auth/src/session.ts — session de requête (lue / modifiée comme `Session` de Starlette) et portes de validité de deps.py. */
+/** packages/auth/src/session.ts — request session (read and modified as a mapping) and its validity gates. */
 import { estErreurAnnulation, readOne, warnThrottled, journalDe } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
 import { estTableAbsente } from "@elpis/db";

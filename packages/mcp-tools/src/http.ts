@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import type { IncomingMessage, OutgoingHttpHeaders, ServerResponse } from "node:http";
 
-import { estDict, journalDe, pyJsonLoads, trimEndChars, trimStartChars } from "@elpis/common";
+import { estDict, journalDe, parseJsonExactInts, trimEndChars, trimStartChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { analyserRequete, decouperCible, desechapper } from "@elpis/http";
 import { FAMILY_NAMES, originAllowed } from "@elpis/mcp";
@@ -271,41 +271,39 @@ class TransportSessionSse implements Transport {
   }
 }
 
-/** A message body read as UTF-8 JSON (a leading byte order mark dropped): its value and text, or `null` when it is not UTF-8 JSON. */
-function decodeBody(bytes: Uint8Array): { readonly value: unknown; readonly text: string } | null {
+/** A run of 16 digits or more: only then can a JSON number be an integer beyond 2^53. */
+const LONG_INTEGER = /[0-9]{16}/u;
+
+/** The message as JSON reads it, the arguments of a `tools/call` read again with their integers beyond 2^53 as `bigint`, so a tool's schema takes or refuses the digits and never gets them rounded; a RangeError when they cannot be read exactly (a literal of more than 4,300 digits, nesting too deep for the reviver). */
+function withExactIntegers(message: unknown, text: string): unknown {
+  if (!estDict(message) || message["method"] !== "tools/call" || !LONG_INTEGER.test(text)) return message;
+  const params = message["params"];
+  if (!estDict(params) || !estDict(params["arguments"])) return message;
+  const exact = parseJsonExactInts(text);
+  const exactParams = estDict(exact) ? exact["params"] : null;
+  if (estDict(exactParams) && estDict(exactParams["arguments"]))
+    params["arguments"] = exactParams["arguments"];
+  return message;
+}
+
+/** A message body read as UTF-8 JSON (a leading byte order mark dropped), with the exact integers of `withExactIntegers`; `null` when it is not UTF-8 JSON or those integers cannot be read exactly. */
+function decodeBody(bytes: Uint8Array): { readonly value: unknown } | null {
+  let text: string;
+  let value: unknown;
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    const value: unknown = JSON.parse(text);
-    return { value, text };
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    value = JSON.parse(text);
   } catch (e) {
     if (!(e instanceof TypeError || e instanceof SyntaxError)) throw e;
     return null;
   }
-}
-
-/** A number whose form JSON loses: a float (`1.0`, `1e2`) or an integer of 16 digits or more. */
-const NOMBRE_A_FORME = /[0-9][.eE]|[0-9]{16}/u;
-
-/** The body read again in the "valeurs" form (float wrappers, long integers) when it holds such a number; `null` otherwise or when that reading fails. */
-function relireValeurs(text: string): unknown {
-  if (!NOMBRE_A_FORME.test(text)) return null;
   try {
-    return pyJsonLoads(text);
+    return { value: withExactIntegers(value, text) };
   } catch (e) {
-    journalDe("outils-mcp").debug("tool arguments read without their number forms", e);
+    if (!(e instanceof RangeError)) throw e;
+    journalDe("outils-mcp").debug("tool call refused: its long integers could not be read exactly", e);
     return null;
   }
-}
-
-/** The message as JSON reads it, the arguments of a `tools/call` taken from the "valeurs" reading (`1.0` and long integers kept, contract K14). */
-function withArgumentForms(message: unknown, text: string): unknown {
-  if (!estDict(message) || message["method"] !== "tools/call") return message;
-  const params = message["params"];
-  if (!estDict(params) || !estDict(params["arguments"])) return message;
-  const read = relireValeurs(text);
-  const readParams = estDict(read) ? read["params"] : null;
-  if (estDict(readParams) && estDict(readParams["arguments"])) params["arguments"] = readParams["arguments"];
-  return message;
 }
 
 /** `JSONRPCMessage.model_validate` (forme seulement) : requête, notification, réponse ou erreur. */
@@ -513,7 +511,7 @@ export class ServiceMcpHttp {
       erreurTransport(res, 400, "Parse error", { code: -32700, session });
       return null;
     }
-    const message = withArgumentForms(body.value, body.text);
+    const message = body.value;
     if (!estMessageJsonRpc(message)) {
       erreurTransport(res, 400, "Validation error: invalid JSON-RPC message", { code: -32602, session });
       return null;
@@ -769,7 +767,7 @@ export class ServiceMcpHttp {
       bytes = null;
     }
     const body = bytes === null ? null : decodeBody(bytes);
-    const message = body === null ? null : withArgumentForms(body.value, body.text);
+    const message = body === null ? null : body.value;
     if (!estMessageJsonRpc(message)) {
       texte(res, 400, "Could not parse message");
       transport.erreurInterne();

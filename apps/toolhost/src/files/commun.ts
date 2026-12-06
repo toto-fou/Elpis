@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/files/commun.ts — socle des routes de fichiers, Git et Office de l'hôte (routes_files.py, routes_git.py, routes_office.py) : bac et agent du compte, chemins de l'éditeur, refus de l'agent. */
 import { bacDuCompte } from "@elpis/sandbox";
-import { comparePointsDeCode } from "@elpis/common";
+
 import { envInt } from "@elpis/config";
 import { AgentClient, AgentError, parAgent as parAgentFichiers } from ".";
 import type { GrepFileHit, GrepHit, ListEntry, SourceGit, StatEntry } from ".";
@@ -141,12 +141,14 @@ export function arbre(entrees: readonly ListEntry[]): Noeud[] {
     else noeuds.get(parent)?.children?.push(item);
   }
   const trier = (items: Noeud[]): void => {
-    items.sort(
-      (a, b) =>
+    items.sort((a, b) => {
+      const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()];
+      return (
         Number(a.type !== "folder") - Number(b.type !== "folder") ||
-        comparePointsDeCode(a.name.toLowerCase(), b.name.toLowerCase()) ||
-        comparePointsDeCode(a.name, b.name),
-    );
+        (x < y ? -1 : x > y ? 1 : 0) ||
+        (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+      );
+    });
     for (const i of items) if (i.children) trier(i.children);
   };
   trier(racine);

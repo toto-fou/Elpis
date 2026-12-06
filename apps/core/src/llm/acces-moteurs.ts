@@ -3,7 +3,7 @@
 import { closeSync, mkdirSync, openSync, renameSync, statSync, utimesSync } from "node:fs";
 import { join } from "node:path";
 
-import { comparePointsDeCode, HttpError, parseStoredJson } from "@elpis/common";
+import { HttpError, parseStoredJson } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
@@ -220,8 +220,7 @@ export async function normalizeEngineKeys(
     );
     const connus = new Set(lignes.map((r) => parseId(r[0])));
     const manquants = [...new Set(connIds.filter((c) => !connus.has(c)).map((c) => connectorKey(c)))];
-    if (manquants.length > 0)
-      throw new ValeurInvalide("Serveurs inconnus : " + manquants.sort(comparePointsDeCode).join(", "));
+    if (manquants.length > 0) throw new ValeurInvalide("Serveurs inconnus : " + manquants.sort().join(", "));
   }
   return out;
 }
@@ -610,11 +609,8 @@ export function jsonKeys(
 ): string[] | null {
   if (keys === null) return null;
   if (ordre && ordre.length > 0)
-    return [
-      ...ordre.filter((k) => keys.has(k)),
-      ...[...keys].filter((k) => !ordre.includes(k)).sort(comparePointsDeCode),
-    ];
-  return [...keys].sort(comparePointsDeCode);
+    return [...ordre.filter((k) => keys.has(k)), ...[...keys].filter((k) => !ordre.includes(k)).sort()];
+  return [...keys].sort();
 }
 
 /** `describe_users` sur des politiques déjà lues (une seule requête pour tous les comptes). */

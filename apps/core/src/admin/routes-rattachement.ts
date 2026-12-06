@@ -9,15 +9,11 @@ import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyRequest } from "fastify";
 
 import { auditer } from "./aides";
+import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { validerMotDePasse } from "../accounts/aides";
 import { fournisseurParId } from "../identity/fournisseurs";
 import { ancreIdentite } from "../identity/ancre";
-import {
-  attenduValide,
-  detacher,
-  revoquerOauthRattachement,
-  preparerRattachement,
-} from "../identity/rattachement";
+import { attenduValide, detacher, preparerRattachement } from "../identity/rattachement";
 import type { LigneRattachementPrepare, RaisonRefusPrepare } from "../identity/rattachement";
 import type { Fournisseur } from "../identity/reglages";
 import type { Journal } from "../journal";
@@ -35,6 +31,8 @@ export interface DependancesAdminRattachement {
 
 const SANS_CACHE = { "cache-control": "no-store" };
 const REQUETE_INVALIDE = "Requête invalide.";
+const DETACHED_GRANTS_KEPT =
+  "Compte détaché, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».";
 
 const REFUS_PREPARE: Readonly<Record<RaisonRefusPrepare, [number, string]>> = {
   account_not_found: [404, "Utilisateur introuvable."],
@@ -82,7 +80,11 @@ export function creerFamilleAdminRattachement(dep: DependancesAdminRattachement)
     } catch (e) {
       dep.journal.error({ err: e }, "[admin] publication session_revoked (détachement) échouée");
     }
-    await revoquerOauthRattachement({ acces: auth, journal: dep.journal }, cible);
+    const cut = await revokeAccountAccess(auth, cible);
+    if (!cut.revoked) {
+      reportRevocationFailure(req, dep.journal, "identity_unlink", cut.failure);
+      throw new HttpError(503, DETACHED_GRANTS_KEPT);
+    }
     return { ok: true };
   }
 

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/sql.ts — découpage de scripts, premier mot-clé et `?` → `$n` (comme pg8000). */
-const BLANC_PY = "\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-
 /** Découpe sur les « ; » hors littéraux ('…', "…", `…`) et commentaires `--`. */
 export function splitStatements(script: string): string[] {
   const out: string[] = [];
@@ -41,10 +39,8 @@ export function splitStatements(script: string): string[] {
   return out;
 }
 
-const PREMIER_MOT = new RegExp(
-  `^[${BLANC_PY}]*(?:--[^\\n]*\\n[${BLANC_PY}]*|/\\*[\\s\\S]*?\\*/[${BLANC_PY}]*)*([A-Za-z]+)`,
-  "u",
-);
+const PREMIER_MOT =
+  /^\p{White_Space}*(?:--[^\n]*\n\p{White_Space}*|\/\*[\s\S]*?\*\/\p{White_Space}*)*([A-Za-z]+)/u;
 
 export function firstWord(sql: string): string {
   return PREMIER_MOT.exec(sql)?.[1]?.toUpperCase() ?? "";

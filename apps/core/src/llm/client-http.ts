@@ -10,6 +10,7 @@ import {
   estErreurAnnulation,
   bestEffort,
   parseStoredJson,
+  stringifyExactInts,
   trimEndChars,
 } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -208,9 +209,9 @@ function decoderTexte(contenu: Uint8Array, headers: Headers): string {
   return new TextDecoder(encodage, { ignoreBOM: encodage === "utf-8" }).decode(contenu);
 }
 
-/** JSON of a UTF-8 body, a leading BOM skipped; text that is not JSON throws a SyntaxError. */
-function decodeJson(contenu: Uint8Array): unknown {
-  return parseStoredJson(new TextDecoder("utf-8").decode(contenu));
+/** JSON of a UTF-8 body read by `read` (`JSON.parse` by default), a leading BOM skipped; text that is not JSON throws a SyntaxError. */
+function decodeJson(contenu: Uint8Array, read?: (text: string) => unknown): unknown {
+  return parseStoredJson(new TextDecoder("utf-8").decode(contenu), read);
 }
 
 /** Réponse lue en entier (`httpx.Response`). */
@@ -243,8 +244,8 @@ export class ReponseHttp implements ReponseLisible {
     return this.texte;
   }
 
-  json(): unknown {
-    return decodeJson(this.content);
+  json(read?: (text: string) => unknown): unknown {
+    return decodeJson(this.content, read);
   }
 
   get isSuccess(): boolean {
@@ -412,9 +413,9 @@ function contexteTls(autorites: readonly string[]): tls.SecureContext {
 /** The escape `JSON.stringify` writes for a lone surrogate (a well-formed pair is written as is), after an even run of backslashes. */
 const LONE_SURROGATE_ESCAPE = /(?<!\\)(?:\\\\)*\\ud[89a-f][0-9a-f]{2}/u;
 
-/** Request body: compact JSON in UTF-8 (a non-finite number is written `null`); a lone surrogate is refused, as UTF-8 cannot carry it. */
+/** Request body: compact JSON in UTF-8 (a non-finite number is written `null`, a long integer with its digits); a lone surrogate is refused, as UTF-8 cannot carry it. */
 export function corpsJsonSortant(valeur: unknown): Buffer {
-  const texte = JSON.stringify(valeur);
+  const texte = stringifyExactInts(valeur);
   if (LONE_SURROGATE_ESCAPE.test(texte))
     throw new ErreurEncodage("'utf-8' codec can't encode character: surrogates not allowed");
   return Buffer.from(texte, "utf-8");

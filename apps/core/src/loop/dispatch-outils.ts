@@ -8,13 +8,13 @@ import {
   bestEffort,
   bestEffortDetached,
   CancelledError,
-  clesOrdonnees,
   estDict,
   estErreurAnnulation,
   formatGabarit,
+  parseJsonLongInts,
   parseStoredJson,
-  poserCle,
   safeSlice,
+  stringifyExactInts,
   trimChars,
 } from "@elpis/common";
 import type { ConfigMcp } from "@elpis/mcp";
@@ -26,12 +26,15 @@ import type { Dict } from "@elpis/common";
 
 import { CTX } from "../context/config-contexte";
 import {
+  argumentsTooDeep,
+  CALL_ARGUMENTS_MAX_DEPTH,
   callArguments,
   callFunction,
   callId as idOf,
   callName,
   roleOf,
   toolCallsOf,
+  tooDeepArgument,
 } from "../context/history-message";
 import { ephemeral, pruneOldVisionFrames, VISION_KEEP, VISION_SEUIL } from "../context/elagage";
 import { prepareToolResultForModel } from "../context/tool-result-view";
@@ -586,14 +589,14 @@ export function sansAlerteDisque(resultat: string): string {
   if (!resultat.includes('"disk_warning"')) return resultat;
   let d: unknown;
   try {
-    d = parseStoredJson(resultat);
+    d = parseStoredJson(resultat, parseJsonLongInts);
   } catch (e) {
-    if (!isJsonReadError(e)) throw e;
+    if (!(isJsonReadError(e) || e instanceof RangeError)) throw e;
     return resultat;
   }
   if (!estDict(d) || !Object.hasOwn(d, "disk_warning")) return resultat;
   delete d["disk_warning"];
-  return JSON.stringify(d);
+  return stringifyExactInts(d);
 }
 
 /** Outil du serveur LOCAL, reconnu par sa configuration (jamais par son nom). */
@@ -724,24 +727,53 @@ export const TEXTE: ChannelSpec = Object.freeze({
     "approach.",
 });
 
-/** A value as text: text as written, nothing for `undefined`, any other JSON value as compact JSON text. */
+/** A value as text: text as written, nothing for `undefined`, any other JSON value as compact JSON text (a long integer as its digits). */
 export function textOrJson(v: unknown): string {
   if (typeof v === "string") return v;
   if (v === undefined) return "";
-  return JSON.stringify(v);
+  return stringifyExactInts(v);
 }
 
-/** Arguments sans `_username`/`_chat_id` (l'identité voyage dans le `_meta`), ordre des clés gardé. */
+/** Arguments without `_username` and `_chat_id` (the identity travels in `_meta`). */
 function sansIdentite(args: Dict): Dict {
-  const sortie: Dict = {};
-  for (const k of clesOrdonnees(args))
-    if (k !== "_username" && k !== "_chat_id") poserCle(sortie, k, args[k]);
-  return sortie;
+  return Object.fromEntries(Object.entries(args).filter(([k]) => k !== "_username" && k !== "_chat_id"));
 }
 
-/** The native channel's arguments decoded by `JSON.parse` (no text means none); text that is not JSON throws a SyntaxError. */
+/** The native channel's arguments decoded as JSON, an integer beyond 2^53 as a `bigint` (no text means none); text that is not JSON throws a SyntaxError, an integer that cannot be read exactly a RangeError. */
 function argumentsNatifs(brut: string | null): unknown {
-  return JSON.parse(brut === null || brut === "" ? "{}" : brut) as unknown;
+  return parseJsonLongInts(brut === null || brut === "" ? "{}" : brut);
+}
+
+/** The refusal of arguments that cannot be read exactly, naming the argument (top-level key) at fault when it is known, else the tool's arguments. */
+function unreadableArguments(toolName: string, key: string | null, reason: Analyse.UnreadableReason): string {
+  const one = key !== null;
+  const subject = one ? `argument '${key}' of '${toolName}'` : `the arguments of '${toolName}'`;
+  const fault =
+    reason === "digits"
+      ? `${one ? "holds" : "hold"} an integer of more than 4,300 digits, which cannot be read exactly`
+      : `${one ? "is" : "are"} nested more than ${CALL_ARGUMENTS_MAX_DEPTH.toLocaleString("en-US")} levels deep`;
+  const fix = reason === "digits" ? "shorter numbers" : "less nesting";
+  return `${subject} ${fault} — tool NOT executed; resend ${one ? "it" : "them"} with ${fix}`;
+}
+
+/** The refusal of arguments text the exact reader cannot read; nested too deep for it, the argument a plain reading finds is named. */
+function unreadableText(toolName: string, text: string, e: RangeError): string {
+  const reason = Analyse.unreadableReason(e);
+  return unreadableArguments(
+    toolName,
+    reason === "depth" ? tooDeepArgument(parseStoredJson(text)) : null,
+    reason,
+  );
+}
+
+/** The refusal of decoded arguments nested deeper than the loop runs, naming the top-level key that is; `null` when they are not that deep. */
+function depthRefusal(toolName: string, args: unknown): string | null {
+  return argumentsTooDeep(args) ? unreadableArguments(toolName, tooDeepArgument(args), "depth") : null;
+}
+
+/** A call refused for arguments the loop cannot read exactly (too many digits, too deep), kept in the history with none: its refusal names them, no later request carries them. */
+function withoutArguments(tc: Dict): Dict {
+  return { ...tc, function: { ...callFunction(tc), arguments: "{}" } };
 }
 
 const ANY_OBJECT = z.looseObject({});
@@ -776,15 +808,8 @@ export async function openNativeRound(
   rec.deltaPendingIter = null;
   const avant = stripToolCallMarkup(o.live.parts.join(""));
   if (avant) await o.live.emitRest(avant, { replaceOnDivergence: false });
-  const round: Dict = { role: "assistant", content: o.iterClean || null, tool_calls: o.toolCalls };
-  if (o.msg["_anthropic_thinking"]) round["_anthropic_thinking"] = o.msg["_anthropic_thinking"];
-  const pensee = stripToolCallMarkup(o.iterThinking || "").trim();
-  const rendue =
-    pensee !== "" &&
-    (ctx.c.reflexionRendue ?? reflexionDuTourRendue(currentEngine().profil, ctx.c.samplingOverride));
-  workingMessages.push(rendue ? { ...round, reasoning_content: pensee } : round);
-  rec.runToolHistory.push(round);
   const prepared: PreparedCall[] = [];
+  const unreadable = new Set<unknown>();
   o.toolCalls.forEach((tc, idx) => {
     if (!estDict(tc)) {
       log.warn(
@@ -801,11 +826,20 @@ export async function openNativeRound(
     try {
       args = estDict(brut) ? brut : argumentsNatifs(brut);
     } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
+      if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
       args = {};
+      if (e instanceof RangeError) unreadable.add(tc);
       argsError =
-        `invalid JSON arguments for '${toolName}': ${jsonFailure(e)} — tool NOT executed; resend a valid JSON object ` +
-        "(double quotes, no trailing comma)";
+        e instanceof RangeError
+          ? unreadableText(toolName, typeof brut === "string" ? brut : "{}", e)
+          : `invalid JSON arguments for '${toolName}': ${jsonFailure(e)} — tool NOT executed; resend a valid JSON object ` +
+            "(double quotes, no trailing comma)";
+    }
+    const deep = argsError === null ? depthRefusal(toolName, args) : null;
+    if (deep !== null) {
+      argsError = deep;
+      args = {};
+      unreadable.add(tc);
     }
     if (!estDict(args)) {
       argsError = notAnObject(toolName, args);
@@ -833,6 +867,17 @@ export async function openNativeRound(
       args_error: argsError,
     });
   });
+  const calls = unreadable.size
+    ? o.toolCalls.map((tc) => (unreadable.has(tc) && estDict(tc) ? withoutArguments(tc) : tc))
+    : o.toolCalls;
+  const round: Dict = { role: "assistant", content: o.iterClean || null, tool_calls: calls };
+  if (o.msg["_anthropic_thinking"]) round["_anthropic_thinking"] = o.msg["_anthropic_thinking"];
+  const pensee = stripToolCallMarkup(o.iterThinking || "").trim();
+  const rendue =
+    pensee !== "" &&
+    (ctx.c.reflexionRendue ?? reflexionDuTourRendue(currentEngine().profil, ctx.c.samplingOverride));
+  workingMessages.push(rendue ? { ...round, reasoning_content: pensee } : round);
+  rec.runToolHistory.push(round);
   return prepared;
 }
 
@@ -868,11 +913,11 @@ export async function classifyTextReply(
     if (!retenus.length) {
       if (looksLikePureToolCallText(rawText)) {
         log.warn(
-          `[run_chat_multi_mcp] Tool call avec nom(s) inconnu(s) ${JSON.stringify(legacy.map(([n]) => n))} — JSON supprimé du flux final (itération ${iteration})`,
+          `[run_chat_multi_mcp] Tool call avec nom(s) inconnu(s) ${stringifyExactInts(legacy.map(([n]) => n))} — JSON supprimé du flux final (itération ${iteration})`,
         );
         unknownText = rawText;
         unknownNames = [
-          ...new Set(legacy.map(([n]) => (typeof n === "string" ? n : String(JSON.stringify(n))))),
+          ...new Set(legacy.map(([n]) => (typeof n === "string" ? n : String(stringifyExactInts(n))))),
         ];
         rawText = "";
         iterClean = "";
@@ -984,17 +1029,24 @@ export function openTextRound(
     if (vus.has(callId)) callId = `${callId}_${tokenHex(3)}`;
     vus.add(callId);
     let args: unknown = brut;
+    let refusal =
+      brut instanceof Analyse.UnreadableArguments
+        ? unreadableArguments(toolName, brut.key, brut.reason)
+        : null;
     if (typeof args === "string") {
+      const text = args;
       try {
-        args = Analyse.parseCallJson(args);
+        args = Analyse.parseCallJson(text);
       } catch (e) {
-        if (!isJsonReadError(e)) throw e;
-        args = { value: brut };
+        if (e instanceof RangeError) refusal = unreadableText(toolName, text, e);
+        else if (isJsonReadError(e)) args = { value: brut };
+        else throw e;
       }
     }
-    const callArgs = Analyse.isCallObject(args) ? args : null;
+    refusal ??= depthRefusal(toolName, args);
+    const callArgs = refusal === null && estDict(args) ? args : null;
     const argsError =
-      callArgs !== null || args === undefined ? null : notAnObject(toolName, Analyse.plainCallValue(args));
+      refusal ?? (callArgs !== null || args === undefined ? null : notAnObject(toolName, args));
     prepared.push({
       call_id: callId,
       tool_name: toolName,
@@ -1020,7 +1072,7 @@ export function openTextRound(
     tool_calls: prepared.map((p) => ({
       id: p.call_id,
       type: "function",
-      function: { name: p.tool_name, arguments: JSON.stringify(p.final_args) },
+      function: { name: p.tool_name, arguments: stringifyExactInts(p.final_args) },
     })),
   };
   workingMessages.push(round);

@@ -4,14 +4,7 @@ import { configFileOf } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 import { tokenDigest, tokenUrlsafe } from "@elpis/security";
 
-import {
-  bestEffort,
-  comparePointsDeCode,
-  integerFromText,
-  readEach,
-  readOne,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffort, integerFromText, readEach, readOne, safeSlice } from "@elpis/common";
 
 import { ownedTokenRowSchema, tokenRowSchema } from "./account-rows-schema";
 import type { TokenRow as Row } from "./account-rows-schema";
@@ -30,6 +23,19 @@ const COLONNES = "id, user_id, kind, name, token_hash, hint, families, created_a
 
 export class ErreurJeton extends Error {
   override name = "ErreurJeton";
+}
+
+/** The OAuth grants of an account could not be revoked; its tool tokens are already deleted. */
+export class AccessRevocationError extends Error {
+  override name = "AccessRevocationError";
+  readonly userId: number;
+  readonly tokens: number;
+
+  constructor(userId: number, tokens: number, cause: unknown) {
+    super(`OAuth grants of account ${userId} not revoked`, { cause });
+    this.userId = userId;
+    this.tokens = tokens;
+  }
 }
 
 export interface Politique {
@@ -65,7 +71,8 @@ export interface DependancesJetons extends PorteFraicheur {
   base: Base;
   config(): unknown;
   maintenant?(): number;
-  revoquerOauth?(userId: number): Promise<number>;
+  /** Revokes the OAuth grants of an account with base writes only (called inside a write, it joins it); returns how many were still valid. */
+  revoquerOauth(userId: number): Promise<number>;
   avertir?(message: string, erreur: unknown): void;
   informer?(message: string): void;
 }
@@ -119,9 +126,7 @@ export function validerDemandeOutils(
   const demandees = fams.map((f) => f.trim()).filter(Boolean);
   const refusees = demandees.filter((f) => !permises.includes(f));
   if (refusees.length)
-    throw new ErreurJeton(
-      `Famille non autorisée : ${[...new Set(refusees)].sort(comparePointsDeCode).join(", ")}.`,
-    );
+    throw new ErreurJeton(`Famille non autorisée : ${[...new Set(refusees)].sort().join(", ")}.`);
   const retenues = permises.filter((f) => demandees.includes(f));
   if (!retenues.length) throw new ErreurJeton("Cochez au moins une famille d'outils.");
   let d = jours === undefined ? 0 : typeof jours === "number" ? jours : integerFromText(jours);
@@ -336,7 +341,7 @@ export async function supprimerJetonsCompte(x: Executeur, userId: number): Promi
   await x.run("DELETE FROM tool_tokens WHERE user_id=?", [userId]);
 }
 
-/** Coupe tout accès non interactif d'un compte : jetons personnels et autorisations OAuth. */
+/** Cuts every non-interactive access of an account: tool tokens, then OAuth grants; a failure of the latter throws `AccessRevocationError`. */
 export async function revoquerTousAcces(
   dep: DependancesJetons,
   userId: number,
@@ -344,10 +349,9 @@ export async function revoquerTousAcces(
   const tokens = (await dep.base.run("DELETE FROM tool_tokens WHERE user_id=?", [userId])).changes;
   let oauth: number;
   try {
-    oauth = dep.revoquerOauth ? await dep.revoquerOauth(userId) : 0;
+    oauth = await dep.revoquerOauth(userId);
   } catch (e) {
-    dep.avertir?.(`[tokens] révocation OAuth du compte ${userId} impossible`, e);
-    oauth = 0;
+    throw new AccessRevocationError(userId, tokens, e);
   }
   if (tokens || oauth)
     dep.informer?.(`[tokens] compte ${userId} : ${tokens} jeton(s) et ${oauth} application(s) révoqués`);

@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/index.ts — point d'entrée des utilitaires partagés. */
-export { canonicalJson, suffixSignatureJson } from "./canonical-json";
+export { canonicalJson, floatLiteral, suffixSignatureJson } from "./canonical-json";
 export { trimKeyText } from "./code-points";
-export { parseJsonExactInts, parseJsonNonFinite, parseStoredJson } from "./json-parse";
-export { comparePointsDeCode, FlottantPy, pyJsonDumps, reprFlottant, versFlottantPy } from "./json";
+export {
+  bigintsAsRawJson,
+  IntegerTooLongError,
+  parseJsonExactInts,
+  parseJsonLongInts,
+  parseJsonNonFinite,
+  parseStoredJson,
+  stringifyExactInts,
+} from "./json-parse";
+export { FlottantPy, pyJsonDumps, versFlottantPy } from "./json";
 export {
   chargerJsonPy,
   ErreurJsonPy,

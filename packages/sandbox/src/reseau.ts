@@ -2,7 +2,7 @@
 /** packages/sandbox/src/reseau.ts — réseau Docker des bacs en mode ouvert ou liste blanche : pont dédié, trafic entre conteneurs coupé ; les relais de l'hôte reconnaissent son pont à son nom (`br-`) ; plages refusées par les protections d'un profil ouvert. */
 import { lookup } from "node:dns/promises";
 
-import { adresseIpOuNul, comparePointsDeCode, dansReseau, parseNetwork, texteIp } from "@elpis/common";
+import { adresseIpOuNul, dansReseau, parseNetwork, texteIp } from "@elpis/common";
 import type { AdresseIp, Reseau } from "@elpis/common";
 import { adresseCritique, hostAddresses, surLaMachine } from "@elpis/security";
 import type { HoteMachine } from "@elpis/security";
@@ -92,7 +92,7 @@ const DIFFUSIONS: readonly string[] = ["255.255.255.255/32", "224.0.0.0/4"];
 /** Ce que la protection « hôte » lit de la machine : ses adresses IPv4 et les diffusions IPv4 de ses sous-réseaux, boucle exclue, sans doublon, triées (la console en montre les règles). */
 export function releveHote(h: HoteMachine): { adresses: string[]; diffusions: string[] } {
   const ipv4 = (l: readonly AdresseIp[]): string[] =>
-    [...new Set(l.filter((a) => a.version === 4).map((a) => texteIp(a)))].sort(comparePointsDeCode);
+    [...new Set(l.filter((a) => a.version === 4).map((a) => texteIp(a)))].sort();
   return {
     adresses: ipv4(h.adresses).filter((t) => !t.startsWith("127.")),
     diffusions: ipv4(h.diffusions ?? []).filter((t) => !t.startsWith("127.")),
@@ -113,11 +113,11 @@ export async function plagesRefusees(
     for (const ip of [...adresses, ...diffusions]) plages.add(`${ip}/32`);
     for (const p of DIFFUSIONS) plages.add(p);
   }
-  return [...plages].sort(comparePointsDeCode);
+  return [...plages].sort();
 }
 
 /** Adresses IPv4 d'un nom, sans doublon et triées (forme relevée à la création du conteneur). */
 export async function resoudreIpv4(dom: string): Promise<string[]> {
   const adresses = await lookup(dom, { family: 4, all: true });
-  return [...new Set(adresses.map((a) => a.address))].sort(comparePointsDeCode);
+  return [...new Set(adresses.map((a) => a.address))].sort();
 }

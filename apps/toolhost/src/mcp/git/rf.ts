@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/rf.ts — `git_rf` (git_tools.py) : bibliothèques Robot Framework d'un dépôt (Python lu comme `ast`, .robot/.resource par motifs), recherche d'un mot-clé, bloc *** Settings ***. */
 import type { Dict } from "@elpis/common";
-import { BLANC_PY, comparePointsDeCode, warnThrottled, safeSlice } from "@elpis/common";
+import { warnThrottled, safeSlice } from "@elpis/common";
 import { ok } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";
@@ -83,7 +83,7 @@ async function* sources(esp: Espace, scan: string, rp: string): AsyncGenerator<[
   const cands = fichiers
     .filter((e) => Number(e.size) <= MAX_LIB_FILE_BYTES && candidat(sansDepot(rp, e.path)))
     .map((e) => e.path)
-    .sort(comparePointsDeCode);
+    .sort();
   for await (const [rel, data] of lireLots(esp, cands, MAX_LIB_FILE_BYTES))
     if (data !== null)
       yield [
@@ -369,12 +369,13 @@ function motsClesPython(relDepot: string, contenu: string, init: boolean): Dict 
   };
 }
 
-const B = BLANC_PY;
+/** White space between the cells of a Robot Framework line: the Unicode White_Space property. */
+const B = "\\p{White_Space}";
 const SECTION_MC = new RegExp(`^\\*+${B}*Keywords?${B}*\\*+`, "iu");
 const SECTION_REGLAGES = new RegExp(`^\\*+${B}*Settings?${B}*\\*+`, "iu");
 const IMPORT = new RegExp(`^(Library|Resource)${B}{2,}((?:(?!${B}).)+)`, "u");
 
-/** `str.split()` sans argument. */
+/** The words of `s`: its pieces between runs of white space. */
 function mots(s: string): string[] {
   const t = s.trim();
   return t ? t.split(new RegExp(`${B}+`, "u")) : [];
@@ -523,11 +524,10 @@ async function rfDepot(c: CompteGit, act: string, a: ArgsRf): Promise<Dict> {
             exact: kn === aiguille,
           });
       }
-    trouves.sort(
-      (x, y) =>
-        (x["exact"] ? 0 : 1) - (y["exact"] ? 0 : 1) ||
-        comparePointsDeCode(String(x["keyword"]), String(y["keyword"])),
-    );
+    trouves.sort((x, y) => {
+      const [p, q] = [String(x["keyword"]), String(y["keyword"])];
+      return (x["exact"] ? 0 : 1) - (y["exact"] ? 0 : 1) || (p < q ? -1 : p > q ? 1 : 0);
+    });
     return ok({ found: trouves.length > 0, query: a.keyword_name, count: trouves.length, matches: trouves });
   }
   if (act === "settings") {

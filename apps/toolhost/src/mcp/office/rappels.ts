@@ -7,8 +7,8 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import { pyJsonDumps, pyJsonLoads } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { jsonText, parseRelayedJson } from "@elpis/mcp-tools";
 import { MAX_FILE } from "../../files";
 import { ErreurCheminBac, lexicalRel, toContainer } from "@elpis/security";
 
@@ -16,6 +16,7 @@ import type { Journal } from "../../journal";
 import type { convertBytes } from "../../office/apercu";
 import { ErreurOffice, PDF_EXPORT_FILTERS } from "../../office/conversion";
 import type { Espace } from "../espace";
+import { AGENT_PERIME } from "../anglais";
 import { actuel, ecrireGarde, INJOIGNABLE, sauvegarde, sha256 } from "../fs/acces";
 import { RefusRappel } from "./worker";
 import type { Rappels, ReponseRappel } from "./worker";
@@ -73,6 +74,11 @@ function journalLimite(journal: Journal, cle: string, message: string): void {
 }
 
 function indisponible(e: ErreurAgent): RefusRappel {
+  if (e.code === "agent_outdated")
+    return new RefusRappel("office", "the sandbox agent is out of date", {
+      code: "sandbox_outdated",
+      fix: AGENT_PERIME,
+    });
   return new RefusRappel("office", `the sandbox did not answer (${e.code})`, {
     code: "sandbox_unavailable",
     fix: "retry in a moment; if it persists, the sandbox must be restarted",
@@ -80,15 +86,18 @@ function indisponible(e: ErreurAgent): RefusRappel {
   });
 }
 
+/** A failure of the sandbox, not a refusal about the file. */
+const panne = (e: ErreurAgent): boolean => INJOIGNABLE.has(e.code) || e.code === "agent_outdated";
+
 function erreurLecture(e: ErreurAgent, rel: string): RefusRappel {
   if (e.code === "not_found" || e.code === "missing") return new RefusRappel("introuvable", rel);
   if (e.code === "is_dir") return new RefusRappel("dossier", rel);
-  if (INJOIGNABLE.has(e.code)) return indisponible(e);
+  if (panne(e)) return indisponible(e);
   return new RefusRappel("valeur", `cannot read ${toContainer(rel)}: ${e.message || e.code}`);
 }
 
 function erreurEcriture(e: ErreurAgent, rel: string): RefusRappel {
-  if (INJOIGNABLE.has(e.code)) return indisponible(e);
+  if (panne(e)) return indisponible(e);
   const chemin = toContainer(rel);
   if (e.code === "no_space")
     return new RefusRappel("office", `cannot write ${chemin}: the sandbox disk is full`, {
@@ -135,7 +144,7 @@ export function rendreEchartsParNode(script: string): DepsRappels["rendreEcharts
     new Promise<Dict[]>((ok, ko) => {
       let entree: string;
       try {
-        entree = pyJsonDumps(options.map((option) => ({ option })));
+        entree = jsonText(options.map((option) => ({ option })));
       } catch (e) {
         ko(e);
         return;
@@ -282,7 +291,7 @@ export function creerRappels(c: ContexteRappels, d: DepsRappels): Rappels {
       return illisible(sid, e);
     }
     try {
-      return { valeur: { option: pyJsonLoads(texte) } };
+      return { valeur: { option: parseRelayedJson(texte) } };
     } catch (e) {
       return illisible(sid, e);
     }

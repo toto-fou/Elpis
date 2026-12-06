@@ -2,7 +2,7 @@
 /** packages/db/src/base.ts — contrat commun des bases : exécution, transactions réentrantes par contexte async, points de sauvegarde. */
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { FlottantPy, Utf8EncodeError, warnThrottled } from "@elpis/common";
+import { Utf8EncodeError, warnThrottled } from "@elpis/common";
 
 import type { Dialecte } from "./dialecte";
 import { ErreurProgrammation } from "./erreurs";
@@ -111,12 +111,11 @@ function exigerUtf8(texte: string): void {
   }
 }
 
-/** Paramètres liés comme sqlite3 / psycopg : entier exact en INTEGER (better-sqlite3 lierait REAL), FlottantPy en REAL, liste ou objet refusés. */
+/** Parameters bound like sqlite3 / psycopg: an exact integer as INTEGER (better-sqlite3 would bind REAL), a list or an object refused. */
 export function adapterParametres(params: Parametres | undefined, postgres: boolean): Valeur[] {
   return (params ?? []).map((v: unknown) => {
     if (v === undefined) throw new ErreurProgrammation("paramètre SQL indéfini");
     if (typeof v === "boolean") return postgres ? Number(v) : BigInt(v);
-    if (v instanceof FlottantPy) return v.valeur;
     if (typeof v === "string") {
       exigerUtf8(v);
       return postgres && v.includes("\0") ? v.replaceAll("\0", "") : v;

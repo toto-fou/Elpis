@@ -2,14 +2,7 @@
 /** packages/skills/src/chemins.ts — fichiers à la pathlib et shutil de Python 3.13 (rglob, tri des chemins, resolve, relative_to, rmtree, copytree, move) pour la bibliothèque de skills. */
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
-import {
-  comparePointsDeCode,
-  isErrno,
-  journalDe,
-  realpathLenient,
-  UnresolvablePathError,
-  warnThrottled,
-} from "@elpis/common";
+import { isErrno, journalDe, realpathLenient, UnresolvablePathError, warnThrottled } from "@elpis/common";
 
 /** Root (`/` or none) and names of `p`: empty and `.` segments dropped, `..` kept as a name. */
 function decomposer(p: string): [string, string[]] {
@@ -62,13 +55,13 @@ export function estSous(p: string, base: string): boolean {
   }
 }
 
-/** `sorted()` de chemins : comparaison partie par partie, au point de code (`a/b` avant `a-b/c`). */
+/** Paths compared part by part, in UTF-16 order (`a/b` before `a-b/c`). */
 export function comparerChemins(a: string, b: string): number {
   const pa = a.split("/");
   const pb = b.split("/");
   for (let i = 0; i < pa.length && i < pb.length; i++) {
-    const c = comparePointsDeCode(pa[i] ?? "", pb[i] ?? "");
-    if (c !== 0) return c;
+    const [x, y] = [pa[i] ?? "", pb[i] ?? ""];
+    if (x !== y) return x < y ? -1 : 1;
   }
   return pa.length - pb.length;
 }
@@ -94,7 +87,7 @@ export async function rglob(racine: string, convient: (nom: string) => boolean):
   return sortie;
 }
 
-/** `sorted(Path(racine).rglob(motif))`. */
+/** `rglob`, sorted by `comparerChemins`. */
 export async function rglobTrie(racine: string, convient: (nom: string) => boolean): Promise<string[]> {
   return (await rglob(racine, convient)).sort(comparerChemins);
 }

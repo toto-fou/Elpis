@@ -3,16 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import {
-  clesOrdonnees,
-  estDict,
-  FlottantPy,
-  isErrno,
-  journalDe,
-  messageErreurOs,
-  noterOrdreDesCles,
-  warnThrottled,
-} from "@elpis/common";
+import { estDict, FlottantPy, isErrno, journalDe, messageErreurOs, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envInt, racineDepot } from "@elpis/config";
 import { compilerSchema, FAMILY_NAMES, meilleureErreur, metaText } from "@elpis/mcp";
@@ -114,7 +105,7 @@ export interface DefinitionOutil {
   readonly signature: Signature["parametres"];
   /** Paramètres tous déclarés après `*` (`def f(*, a, b)`), comme les outils `chart_<type>`. */
   readonly motsClesSeuls?: boolean;
-  /** `brut` : arguments tels que reçus (flottants `1.0` et entiers longs gardés), pour les paramètres `Any` dont la forme compte. */
+  /** `brut`: the arguments as received (an integer beyond 2^53 as a `bigint`), for the `Any` parameters whose form counts. */
   readonly traiter: (args: Dict, ctx: ContexteAppel, brut: Dict) => unknown;
 }
 
@@ -260,23 +251,21 @@ function jsonable(v: unknown): unknown {
   return v;
 }
 
-/** `model_dump(mode="json")` du SDK Python sur la requête : NaN et ±Infinity deviennent `null` ; ce qui n'en contient pas est rendu tel quel (ordre Python des clés compris). */
+/** The request's arguments with NaN and ±Infinity as `null`; a part that holds none is returned as it is, not copied. */
 function nonFinisEnNul(v: unknown): unknown {
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? v : null;
   if (typeof v === "number") return Number.isFinite(v) ? v : null;
   if (Array.isArray(v)) {
     const copie = v.map(nonFinisEnNul);
     return copie.every((x, i) => x === v[i]) ? v : copie;
   }
   if (estDict(v)) {
-    const cles = clesOrdonnees(v);
+    const cles = Object.keys(v);
     const valeurs = cles.map((k) => nonFinisEnNul(v[k]));
     if (valeurs.every((x, i) => x === v[cles[i] as string])) return v;
     const copie: Dict = Object.create(null) as Dict;
     cles.forEach((k, i) => {
       copie[k] = valeurs[i];
     });
-    noterOrdreDesCles(copie, cles);
     return copie;
   }
   return v;

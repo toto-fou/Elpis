@@ -12,14 +12,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import {
-  comparePointsDeCode,
-  bestEffort,
-  isErrno,
-  realpathLenient,
-  safeSlice,
-  fixedText,
-} from "@elpis/common";
+import { bestEffort, isErrno, realpathLenient, safeSlice, fixedText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { noLimit } from "@elpis/db";
@@ -145,7 +138,7 @@ export function refFor(row: Pick<StoredImage, "id" | "width" | "height" | "mime"
 
 /** `_delete_ids` : dédoublonnées et triées (ordre de verrous stable), un `DELETE … IN` par tranche. */
 export async function supprimerIds(tx: Executeur, ids: Iterable<string>): Promise<void> {
-  const uniques = [...new Set([...ids].filter((i) => i !== ""))].sort(comparePointsDeCode);
+  const uniques = [...new Set([...ids].filter((i) => i !== ""))].sort();
   for (let k = 0; k < uniques.length; k += DELETE_CHUNK) {
     const tranche = uniques.slice(k, k + DELETE_CHUNK);
     await tx.run(`DELETE FROM generated_images WHERE id IN (${tranche.map(() => "?").join(",")})`, tranche);

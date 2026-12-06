@@ -9,7 +9,6 @@ import {
   casefoldPy,
   formatGabarit,
   trimKeyText,
-  BLANC_PY,
   bestEffort,
   isErrno,
   warnThrottled,
@@ -30,7 +29,7 @@ const SEPARATEUR_REECRITURE = /(?<![^\n])[ \t]*(?:-{3,}|§)[ \t]*(?![^\n])/u;
 const LIGNE_DELIM = /(?<![^\n])([ \t]*)§([ \t]*)(?![^\n])/gu;
 const ID_CROCHETS = /^\p{White_Space}*\[([0-9a-fA-F]{4,40})\]\p{White_Space}*([\s\S]*)$/u;
 const ID_NU = /^[0-9a-fA-F]{4,12}$/u;
-const BLANCS = new RegExp(`${BLANC_PY}+`, "gu");
+const BLANCS = /\p{White_Space}+/gu;
 const ELLIPSES = ["…", "..."] as const;
 const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const ALPHABET_TEMPORAIRE = "abcdefghijklmnopqrstuvwxyz0123456789_";

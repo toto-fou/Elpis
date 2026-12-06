@@ -34,7 +34,7 @@ export type Etat =
   | {
       kind: "file";
       mtime: number;
-      mtime_ns: number | bigint;
+      mtime_ns: string;
       size: number;
       sha256: string | null;
       readable: boolean;
@@ -92,10 +92,10 @@ export async function binaireExistant(agent: AgentClient, rel: string): Promise<
 export async function histAvant(
   agent: AgentClient,
   rel: string,
-  st: { kind: string; size?: number | bigint },
+  st: { kind: string; size?: number | string },
 ): Promise<ContenuHistorique> {
   if (st.kind !== "file") return null;
-  if ((st.size ?? 0) > MAX_FILE) return TOO_BIG;
+  if (Number(st.size ?? 0) > MAX_FILE) return TOO_BIG;
   try {
     return (await agent.read(rel, { maxBytes: MAX_FILE })).data;
   } catch (e) {

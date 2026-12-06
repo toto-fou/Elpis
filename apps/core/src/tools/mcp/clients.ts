@@ -7,14 +7,16 @@ import { runInNewContext } from "node:vm";
 
 import {
   adresseIpOuNul,
+  bigintsAsRawJson,
   delaiMinuterie,
   dormirMs,
   estDict,
   fixedText,
   hostname as urlHostname,
+  parseJsonLongInts,
   port as urlPort,
-  poserCle,
   safeSlice,
+  stringifyExactInts,
   trimEndChars,
   urlsplit,
   urlunsplit,
@@ -553,7 +555,10 @@ abstract class ClientMcpReseau implements ClientMcp {
     const client = this.exiger();
     const jeton = this.routeur.register(logCallToken(options.meta), nom, options.onLog ?? null);
     try {
-      const params: { name: string; arguments: Dict; _meta?: Dict } = { name: nom, arguments: args };
+      const params: { name: string; arguments: Dict; _meta?: Dict } = {
+        name: nom,
+        arguments: this.argumentsEnvoyes(args),
+      };
       if (options.meta && Object.keys(options.meta).length > 0) params._meta = { ...options.meta };
       const progression = options.onProgress;
       const resultat = await course(
@@ -577,6 +582,11 @@ abstract class ClientMcpReseau implements ClientMcp {
     } finally {
       this.routeur.unregister(jeton);
     }
+  }
+
+  /** Arguments as the transport sends them: its `JSON.stringify` writes an integer beyond 2^53 with its digits. */
+  protected argumentsEnvoyes(args: Dict): Dict {
+    return bigintsAsRawJson(args);
   }
 
   /** `_validate_tool_result` du SDK Python : contenu structuré exigé, validé par le brouillon de `$schema` ; schéma hors bornes, non compilable ou trop lent : outil servi sans validation. */
@@ -671,6 +681,11 @@ export class ClientMcpEnProcessus extends ClientMcpReseau {
     const t = transportEnProcessus(this.cfg);
     if (t === null) throw new TransportNonPrisEnCharge("serveur MCP en processus absent");
     return t;
+  }
+
+  /** Handed over as they are: the tools' schemas read an integer beyond 2^53 as a `bigint`. */
+  protected override argumentsEnvoyes(args: Dict): Dict {
+    return args;
   }
 }
 
@@ -950,11 +965,11 @@ function urlFamille(url: string, famille: string): string | null {
 
 /** Transport headers: `headers`, then the raw `authorization`, then `basic_auth` (empty values are left out). */
 export function buildAuthHeaders(cfg: ConfigMcp): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(cfg.headers ?? {})) {
-    const sv = v.trim();
-    if (sv) poserCle(out, k, sv);
-  }
+  const out = Object.fromEntries(
+    Object.entries(cfg.headers ?? {})
+      .map(([k, v]) => [k, v.trim()] as const)
+      .filter(([, v]) => v !== ""),
+  );
   const auth = (cfg.authorization ?? "").trim();
   if (auth) out["Authorization"] = auth;
   const basic = cfg.basic_auth;
@@ -992,8 +1007,9 @@ function separerIdentifiants(url: string, headers: Record<string, string>): [str
   const pass = sep < 0 ? "" : decoderPourcent(info.slice(sep + 1));
   const propre = urlunsplit({ ...u, netloc: u.netloc.slice(at + 1) });
   if (!user && !pass) return [propre, headers];
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() !== "authorization") poserCle(out, k, v);
+  const out = Object.fromEntries(
+    Object.entries(headers).filter(([k]) => k.toLowerCase() !== "authorization"),
+  );
   out["Authorization"] = `Basic ${Buffer.from(`${user}:${pass}`, "utf8").toString("base64")}`;
   return [propre, out];
 }
@@ -1279,17 +1295,20 @@ export function contentBlockText(item: Exclude<ContentBlock, TextBlock>): string
   }
 }
 
-function jsonOuNul(texte: string): unknown {
+function jsonOuNul(texte: string, read: (text: string) => unknown): unknown {
   try {
-    return JSON.parse(texte) as unknown;
+    return read(texte);
   } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
+    if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
     return null;
   }
 }
 
-/** Charge utile d'un `CallToolResult` : erreur protocolaire en `{ok: false}`, bloc texte unique décodé en JSON, multi-blocs concaténés. */
-export function pickToolPayload(resultat: ToolCallResult): unknown {
+/** Payload of a `CallToolResult`: a protocol error as `{ok: false}`, a single text block decoded as JSON by `read` (`parseJsonLongInts` for the text the model reads; a text it cannot read exactly stays text), several blocks joined. */
+export function pickToolPayload(
+  resultat: ToolCallResult,
+  read: (text: string) => unknown = (text) => JSON.parse(text) as unknown,
+): unknown {
   const contenu = resultat.content;
   if (resultat.isError === true) {
     const txt =
@@ -1298,7 +1317,7 @@ export function pickToolPayload(resultat: ToolCallResult): unknown {
         .map((i) => i.text)
         .join("\n\n")
         .trim() || "erreur outil (MCP isError)";
-    const decode = jsonOuNul(txt);
+    const decode = jsonOuNul(txt, read);
     if (estDict(decode) && (decode["ok"] === false || Object.hasOwn(decode, "error")))
       return { ...decode, ok: false };
     return { ok: false, error: safeSlice(txt, 0, 2000) };
@@ -1308,9 +1327,9 @@ export function pickToolPayload(resultat: ToolCallResult): unknown {
   if (rest.length === 0) {
     if (!isTextBlock(first)) return contentBlockText(first);
     try {
-      return JSON.parse(first.text) as unknown;
+      return read(first.text);
     } catch (e) {
-      if (!(e instanceof SyntaxError)) throw e;
+      if (!(e instanceof SyntaxError || e instanceof RangeError)) throw e;
       return first.text;
     }
   }
@@ -1370,7 +1389,7 @@ export async function executerOutilMcp(
       queueTimeoutS: options.queueTimeoutS ?? TOOL_QUEUE_WAIT_S,
       signal: options.signal,
     });
-    return JSON.stringify(pickToolPayload(res));
+    return stringifyExactInts(pickToolPayload(res, parseJsonLongInts));
   } catch (e) {
     if (estAnnulation(e, options.signal)) throw e;
     if (e instanceof DelaiDepasse) return toolTimeoutJson(toolName, options.timeoutS);

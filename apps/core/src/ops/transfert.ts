@@ -7,7 +7,6 @@ import Database from "better-sqlite3";
 
 import {
   bestEffort,
-  comparePointsDeCode,
   decimalFromText,
   generalText,
   hostname,
@@ -527,7 +526,7 @@ async function copier(
   const presentes = new Set(await tableNames(src));
   const connues = new Set(TABLES.map((t) => t.name));
   const ignorees = rapport["ignored"] as Dict;
-  for (const nom of [...presentes].filter((n) => !connues.has(n) && !SKIP.has(n)).sort(comparePointsDeCode)) {
+  for (const nom of [...presentes].filter((n) => !connues.has(n) && !SKIP.has(n)).sort()) {
     if (nom.startsWith("session_messages_fts") || nom.startsWith("sqlite_")) continue;
     try {
       ignorees[nom] = await compter(src, nom);
@@ -545,7 +544,7 @@ async function copier(
       const schema = new Set(t.cols.map((c) => c.name));
       tables[t.name] = {
         source: await compter(src, t.name),
-        dropped_columns: [...colsSrc].filter((c) => !schema.has(c)).sort(comparePointsDeCode),
+        dropped_columns: [...colsSrc].filter((c) => !schema.has(c)).sort(),
       };
     }
     rapport["ok"] = true;
@@ -586,7 +585,7 @@ async function copier(
       copied: 0,
       orphans: 0,
       rejected: 0,
-      dropped_columns: colsSrc.filter((c) => !cols.includes(c)).sort(comparePointsDeCode),
+      dropped_columns: colsSrc.filter((c) => !cols.includes(c)).sort(),
     };
     const aGarder = referencees.filter(([tb]) => tb === t.name).map(([, rc]) => rc);
     const accepter = (r: unknown[]): Valeur[] | null => {

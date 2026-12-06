@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/frontmatter.ts — frontmatter « YAML léger » (parseur maison) : dicts en Map, flottants en FlottantPy, à lire par strFrontmatter, veriteFrontmatter et frontmatterEnObjet. */
-import {
-  BLANC_PY,
-  decimalFromText,
-  FlottantPy,
-  integerFromText,
-  trimChars,
-  trimStartChars,
-} from "@elpis/common";
+import { decimalFromText, FlottantPy, integerFromText, trimChars, trimStartChars } from "@elpis/common";
 
 export { FlottantPy };
 
@@ -16,8 +9,8 @@ export type ValeurFrontmatter =
   string | number | FlottantPy | boolean | null | string[] | Map<string, ValeurFrontmatter>;
 export type Frontmatter = Map<string, ValeurFrontmatter>;
 
-/** `re.split(r"^---\s*$", texte, maxsplit=2, flags=re.M)` : `^`/`$` de ligne au sens de `\n` seul, `\s` Unicode de `re`. */
-const DELIMITEUR = new RegExp(`(?<=^|\\n)---${BLANC_PY}*(?=\\n|$)`, "g");
+/** A `---` line, white space allowed after the dashes; lines end at `\n`. */
+const DELIMITEUR = /(?<=^|\n)---\p{White_Space}*(?=\n|$)/gu;
 
 /** The text of a value: text as written, a decimal as it is written back (`1.0`), any other value as its JSON (a dict as an object). */
 export function strFrontmatter(v: unknown): string {

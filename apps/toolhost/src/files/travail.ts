@@ -40,8 +40,7 @@ function trame(genre: "J" | "D", corps: Buffer): Buffer {
 }
 
 function trameJson(objet: unknown): Buffer {
-  const texte = JSON.stringify(objet, (_c, v: unknown) => (typeof v === "bigint" ? Number(v) : v));
-  return trame("J", Buffer.from(texte));
+  return trame("J", Buffer.from(JSON.stringify(objet)));
 }
 
 /** Fichiers de l'agent (entrée puis octets), puis le bilan ; un refus de l'agent en route devient une trame d'erreur. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/rappel.ts — rappels de l'hôte vers l'API interne du core (`/api/internal/*`, shared_infra/toolhost/client.py) : jeton de service, cache court, jamais d'exception ; secrets du coffre (résolution, recherche, déclencheur, reprise AX) jamais gardés ni journalisés. */
-import { estDict, readEach, readOne, warnThrottled, trimEndChars } from "@elpis/common";
+import { estDict, readEach, readOne, stringifyExactInts, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { IMPORT_GARDE, parseGitCredential } from "./files";
 import type { PorteeGit } from "@elpis/sandbox/shared";
@@ -133,7 +133,7 @@ export class ClientRappel {
           ...(compte ? { [IDENTITY_HEADER]: sign(creerIdentite(compte), this.jeton) } : {}),
           ...(corps ? { "content-type": "application/json" } : {}),
         },
-        body: corps ? JSON.stringify(corps, sansGrandsEntiers) : null,
+        body: corps ? stringifyExactInts(corps) : null,
         signal: AbortSignal.timeout(delaiMs),
         ...(this.agent ? { dispatcher: this.agent } : {}),
       });
@@ -448,7 +448,7 @@ export class ClientRappel {
           [IDENTITY_HEADER]: sign(creerIdentite(compte), this.jeton),
           "content-type": "application/json",
         },
-        body: JSON.stringify(corps, sansGrandsEntiers),
+        body: stringifyExactInts(corps),
         signal: AbortSignal.timeout(delaiMs),
         ...(this.agent ? { dispatcher: this.agent } : {}),
       });
@@ -586,11 +586,6 @@ export class ClientRappel {
     const corps = { target: cible, query: requete, ...ancre };
     return (await this.appeler("POST", "/api/internal/desktop/anchor", undefined, corps, compte)) !== null;
   }
-}
-
-/** Entiers lus en `bigint` (JSON de l'agent) envoyés comme nombres. */
-function sansGrandsEntiers(_cle: string, v: unknown): unknown {
-  return typeof v === "bigint" ? Number(v) : v;
 }
 
 /** Compte d'une enveloppe signée par l'hôte pour un rappel au nom d'un utilisateur ; conversation et sous-agent de l'appel d'outil s'il y en a un. */

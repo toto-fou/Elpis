@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/comptes.ts — machines desktop d'un compte et accès aux serveurs d'inférence vus de la console (admin/users.py, groups.py). */
 import { getUserGroups, ligneUtilisateur } from "@elpis/auth";
-import { comparePointsDeCode, estDict, HttpError, trimWhiteSpace, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, trimWhiteSpace, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   getDesktopTargets,
@@ -91,7 +91,7 @@ export async function definirAccesBureau(username: string, noms: ReadonlySet<str
       if (noms.has(machine.name)) voulus.add(username);
       else voulus.delete(username);
       if (voulus.size !== actuels.size || [...voulus].some((u) => !actuels.has(u))) {
-        t["allowed_users"] = [...[...voulus].sort(comparePointsDeCode), ...listed.others];
+        t["allowed_users"] = [...[...voulus].sort(), ...listed.others];
         changees.push(nom);
       }
     }
@@ -119,7 +119,7 @@ export async function vueAccesLlm(base: Executeur, cibleId: number): Promise<Dic
   return {
     engine_keys: propre.engine_keys,
     can_manage_models: propre.can_manage_models,
-    effective_engine_keys: res.engine_keys === null ? null : [...res.engine_keys].sort(comparePointsDeCode),
+    effective_engine_keys: res.engine_keys === null ? null : [...res.engine_keys].sort(),
     engine_source: res.engine_source,
     effective_can_manage_models: res.can_manage_models,
     manage_source: res.manage_source,

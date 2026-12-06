@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/apercu-reecriture.ts — références absolues-racine d'une page en aperçu (preview_rewrite.py) : réécrites vers le résolveur `~r/d<dossier>/<chemin>` du jeton. */
-import { BLANC_PY, trimChars } from "@elpis/common";
+import { trimChars } from "@elpis/common";
 import { desechapper } from "@elpis/http";
 
 export const RESOLVER = "~r";
 export const MAX_REWRITE_BYTES = 4 * 1024 * 1024;
 
-const S = BLANC_PY;
+/** White space before an attribute name, around its `=`, inside `url(` and after `@import`: the Unicode White_Space property. */
+const S = "\\p{White_Space}";
 
 /** A name of HTML or CSS, its ASCII letters in either case: how browsers match tag, attribute and at-rule names. */
 function sansCasse(nom: string): string {
@@ -14,7 +15,6 @@ function sansCasse(nom: string): string {
 }
 
 const ATTRIBUTS = ["href", "src", "action", "poster", "data", "formaction"].map(sansCasse).join("|");
-// `\s` et `\b` de `re` (Unicode) : blancs de `str.isspace`, lettres et chiffres de toute écriture.
 const ATTR = new RegExp(`(${S}(?:${ATTRIBUTS})${S}*=${S}*)(["']?)/(?![/\\\\])`, "gu");
 const CSS_URL = new RegExp(`(${sansCasse("url")}\\(${S}*)(["']?)/(?![/\\\\])`, "gu");
 const CSS_IMPORT = new RegExp(`(@${sansCasse("import")}${S}+)(["'])/(?![/\\\\])`, "gu");

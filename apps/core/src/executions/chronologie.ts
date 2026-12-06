@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/executions/chronologie.ts — chronologie d'une exécution (tours LLM, appels d'outils, exécutions filles) et export aux secrets masqués (port de shared_infra/observability/runs_timeline.py). */
-import { BLANC_PY, bestEffort, estDict, readEach, readOne, safeSlice } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  parseJsonLongInts,
+  readEach,
+  readOne,
+  safeSlice,
+  stringifyExactInts,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
@@ -66,25 +74,25 @@ export async function enfants(x: Executeur, runId: string, profondeur = 0): Prom
   return rendu;
 }
 
-/** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué. */
+/** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué ; un entier au-delà de 2^53 garde ses chiffres. */
 export function argumentPrincipal(argumentsBruts: unknown): string {
   if (argumentsBruts === null || argumentsBruts === undefined) return "";
   const args = bestEffort(
     "[executions] parse tool arguments",
-    () => (typeof argumentsBruts === "string" ? (JSON.parse(argumentsBruts) as unknown) : argumentsBruts),
-    (e) => e instanceof SyntaxError,
+    () => (typeof argumentsBruts === "string" ? parseJsonLongInts(argumentsBruts) : argumentsBruts),
+    (e) => e instanceof SyntaxError || e instanceof RangeError,
   );
   if (args === undefined) return safeSlice(String(argumentsBruts), 0, ARGUMENT_MAX);
   if (!estDict(args)) {
     if (args === null) return "";
-    return safeSlice(typeof args === "string" ? args : JSON.stringify(args), 0, ARGUMENT_MAX);
+    return safeSlice(typeof args === "string" ? args : stringifyExactInts(args), 0, ARGUMENT_MAX);
   }
   for (const cle of CLES_PRINCIPALES) {
     const v = args[cle];
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) continue;
-    return safeSlice(`${cle}: ` + (typeof v === "string" ? v : JSON.stringify(v)), 0, ARGUMENT_MAX);
+    return safeSlice(`${cle}: ` + (typeof v === "string" ? v : stringifyExactInts(v)), 0, ARGUMENT_MAX);
   }
-  return safeSlice(JSON.stringify(args), 0, ARGUMENT_MAX);
+  return safeSlice(stringifyExactInts(args), 0, ARGUMENT_MAX);
 }
 
 /** `_appels_du_message`: `{call_id: {name, argument, result}}` from the `tool_history` of the message that carries `runId`; an entry that does not read is skipped. */
@@ -189,8 +197,8 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
 }
 
 // ── Export : secrets masqués ────────────────────────────────────────────────
-const BL = BLANC_PY;
-const BL_INTERIEUR = BLANC_PY.slice(1, -1);
+/** Gap around the `:` or `=` of a sensitive pair: white space or a separator U+001C–U+001F, so a pair split by one is still masked. */
+const GAP = "[\\p{White_Space}\\x1c-\\x1f]";
 const DEBUT_MOT = "(?<![\\p{L}\\p{N}_])";
 /** `[a-z0-9_]` under the `i` flag: capitals, the Kelvin sign and the long s included, plus the dotted and dotless i. */
 const ALNUM_I = "[a-zA-Z0-9_\\u212a\\u017f\\u0130\\u0131]";
@@ -198,20 +206,20 @@ const ALNUM_I = "[a-zA-Z0-9_\\u212a\\u017f\\u0130\\u0131]";
 const I = "[i\\u0130\\u0131]";
 const SECRETS = [
   new RegExp(
-    `${DEBUT_MOT}(proxy-author${I}zat${I}on|author${I}zat${I}on)${BL}*[:=]${BL}*(bearer|bas${I}c|token)?${BL}*[^${BL_INTERIEUR}"',;]+`,
+    `${DEBUT_MOT}(proxy-author${I}zat${I}on|author${I}zat${I}on)${GAP}*[:=]${GAP}*(bearer|bas${I}c|token)?${GAP}*[^\\p{White_Space}"',;]+`,
     "giu",
   ),
   new RegExp(
     `${DEBUT_MOT}(${ALNUM_I}*(?:token|secret|password|passwd|ap${I}[_-]?key|access[_-]?key)${ALNUM_I}*)` +
-      `(\\\\?["']?${BL}*[:=]${BL}*)` +
-      `(\\\\?"(?:[^"\\\\]|\\\\(?!"))*\\\\?"|'[^']*'|[^${BL_INTERIEUR}"',;&\\\\]+)`,
+      `(\\\\?["']?${GAP}*[:=]${GAP}*)` +
+      `(\\\\?"(?:[^"\\\\]|\\\\(?!"))*\\\\?"|'[^']*'|[^\\p{White_Space}"',;&\\\\]+)`,
     "giu",
   ),
   new RegExp(
     `${DEBUT_MOT}(?:pcr|ept|evt|ghp|gho|ghs|glpat|xox[abp]|sk|sk-ant)[-_][A-Za-z0-9_\\-]{12,}`,
     "gu",
   ),
-  new RegExp(`(http[s\\u017f]?://)[^/${BL_INTERIEUR}:@]+:[^/${BL_INTERIEUR}@]+@`, "giu"),
+  new RegExp(`(http[s\\u017f]?://)[^/\\p{White_Space}:@]+:[^/\\p{White_Space}@]+@`, "giu"),
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[\s\S]*$)/gu,
 ] as const;
 

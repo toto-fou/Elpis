@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { estDict, FlottantPy, HttpError, isErrno, modePartage, warnThrottled } from "@elpis/common";
+import { estDict, HttpError, isErrno, modePartage, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import type { ReglagesJournal as ReglagesJournalContrat } from "@elpis/contracts";
@@ -61,13 +61,7 @@ export const CHAMPS_REGLAGES = ["retention_days", "hold", "hold_reason", "forwar
 /** Nombre de jours d'une valeur écrite : entier, flottant ou texte numérique, arrondi vers le haut ; `null` si inexploitable. */
 function jours(v: unknown): number | null {
   const n =
-    v instanceof FlottantPy
-      ? v.valeur
-      : typeof v === "number"
-        ? v
-        : typeof v === "string" && /^\s*\d+(\.\d+)?\s*$/u.test(v)
-          ? Number(v)
-          : NaN;
+    typeof v === "number" ? v : typeof v === "string" && /^\s*\d+(\.\d+)?\s*$/u.test(v) ? Number(v) : NaN;
   return Number.isFinite(n) && n >= 0 ? Math.ceil(n) : null;
 }
 

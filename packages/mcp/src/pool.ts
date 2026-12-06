@@ -2,7 +2,7 @@
 /** packages/mcp/src/pool.ts — pool unique du process : connexions MCP persistantes, cache des outils, concurrence par entrée et par compte, reconnexion sans rejeu d'un outil qui a peut-être agi. */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 
-import { canonicalJson, comparePointsDeCode, estAnnulationDemandee, fixedText, estDict } from "@elpis/common";
+import { canonicalJson, estAnnulationDemandee, fixedText, estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { envFloat } from "@elpis/config";
 
@@ -225,7 +225,10 @@ export function makeKey(cfg: ConfigMcp): string {
         cfg.command ?? "",
         cfg.name ?? "",
         Array.isArray(categories)
-          ? [...categories].sort((a, b) => comparePointsDeCode(String(a), String(b)))
+          ? [...categories].sort((a, b) => {
+              const [x, y] = [String(a), String(b)];
+              return x < y ? -1 : x > y ? 1 : 0;
+            })
           : categories,
         authFingerprint(cfg),
       ];

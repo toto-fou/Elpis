@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/marqueurs-tour.ts — marqueurs de tour des gabarits de chat les plus courants (ChatML, Harmony, Llama, DeepSeek, Gemma, Mistral, MiniMax, Seed-OSS, Nemotron, GLM…) rendus inertes dans un texte tiers : un gluon invisible après le premier signe les empêche d'être lus comme jetons spéciaux par llama.cpp, vLLM et SGLang. */
 
-import { clesOrdonnees, noterOrdreDesCles } from "./ordre";
-
 /** Joint de mots (U+2060) : sans largeur, absent de tout jeton spécial, conservé par les tokenizers. */
 const GLUON = "\u2060";
 
@@ -69,7 +67,7 @@ function estObjetNu(v: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 
-/** Même inverse sur toutes les chaînes d'une valeur d'arguments (objets et listes parcourus) ; sans marqueur, la valeur d'origine est rendue telle quelle, et une copie garde l'ordre Python des clés. */
+/** The same inverse on every string of an arguments value (objects and lists walked); without a marker the original value is returned as it is, not copied. */
 export function restaurerMarqueursArgs<T>(valeur: T): T {
   if (typeof valeur === "string") return restaurerMarqueursTour(valeur) as T;
   if (Array.isArray(valeur)) {
@@ -84,7 +82,6 @@ export function restaurerMarqueursArgs<T>(valeur: T): T {
       if (r !== v) (copie ??= { ...src })[k] = r;
     }
     if (copie === null) return valeur;
-    noterOrdreDesCles(copie, clesOrdonnees(src));
     return copie as T;
   }
   return valeur;

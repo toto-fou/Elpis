@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/difflib.ts — `difflib.SequenceMatcher(None, a, b)`: longest match, matching blocks, ratio; `unified_diff` and `get_close_matches`. */
-import { comparePointsDeCode } from "./json";
+import { compareCodePoints } from "./canonical-json";
 
 /** `Match(a, b, size)` : `a[i:i+taille] == b[j:j+taille]`. */
 type Bloc = readonly [number, number, number];
@@ -153,6 +153,6 @@ export function getCloseMatches(
     const r = ratio(a, b, true);
     if (r >= cutoff) trouves.push([r, x]);
   }
-  trouves.sort((p, q) => q[0] - p[0] || comparePointsDeCode(q[1], p[1]));
+  trouves.sort((p, q) => q[0] - p[0] || compareCodePoints(q[1], p[1]));
   return trouves.slice(0, n).map(([, x]) => x);
 }

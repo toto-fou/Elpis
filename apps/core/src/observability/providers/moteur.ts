@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/observability/providers/moteur.ts — widgets historiques du tableau de bord : activité, volume, performance, système et graphiques (shared_infra/observability/metrics/engine.py). */
-import { bestEffort, comparePointsDeCode, estDict, fixedText, warnThrottled } from "@elpis/common";
+import { bestEffort, estDict, fixedText, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, configFile } from "@elpis/config";
 import { jsonGet, localStrftime, round as roundSql } from "@elpis/db";
@@ -1150,7 +1150,7 @@ export function fournisseursMoteur(): Fournisseur[] {
         } catch {
           archives.clear();
         }
-        const labels = [...new Set([...nouveaux.keys(), ...archives.keys()])].sort(comparePointsDeCode);
+        const labels = [...new Set([...nouveaux.keys(), ...archives.keys()])].sort();
         return {
           labels,
           datasets: [

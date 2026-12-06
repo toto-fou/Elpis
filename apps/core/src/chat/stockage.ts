@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/stockage.ts — conversations d'un compte (shared_infra/chat/store.py) : lecture, écriture, meta_json, rétention. */
 import {
-  clesOrdonnees,
   estDict,
-  poserCle,
   parseStoredJson,
   safeSlice,
   Utf8EncodeError,
@@ -345,25 +343,21 @@ function fusionnerSuffixes(
   depuisRang: number | null | undefined,
 ): void {
   const actuels = meta["llm_user_suffixes"];
-  const fusion: Dict = {};
-  if (estDict(actuels)) for (const k of clesOrdonnees(actuels)) poserCle(fusion, k, actuels[k]);
+  const fusion = new Map<string, unknown>(estDict(actuels) ? Object.entries(actuels) : []);
   if (depuisRang !== null && depuisRang !== undefined) {
-    for (const k of [...clesOrdonnees(fusion)]) {
+    for (const k of [...fusion.keys()]) {
       const rank = integerFromText(k.split(":", 1)[0] ?? "", { trim: false, sign: "none", unbounded: true });
-      if (rank !== undefined && rank >= Math.trunc(depuisRang)) delete fusion[k];
+      if (rank !== undefined && rank >= Math.trunc(depuisRang)) fusion.delete(k);
     }
   }
   if (ajouts) {
-    for (const k of clesOrdonnees(ajouts)) {
+    for (const [k, v] of Object.entries(ajouts)) {
       if (!k) continue;
-      delete fusion[k];
-      const v = ajouts[k];
-      if (typeof v === "string" && v) poserCle(fusion, safeSlice(k, 0, 64), safeSlice(v, 0, SUFFIXE_LLM_MAX));
+      fusion.delete(k);
+      if (typeof v === "string" && v) fusion.set(safeSlice(k, 0, 64), safeSlice(v, 0, SUFFIXE_LLM_MAX));
     }
   }
-  const garde: Dict = {};
-  for (const k of clesOrdonnees(fusion).slice(-40)) poserCle(garde, k, fusion[k]);
-  meta["llm_user_suffixes"] = garde;
+  meta["llm_user_suffixes"] = Object.fromEntries([...fusion].slice(-40));
 }
 
 /** `finalize_turn_meta` : écritures de fin de tour en une transaction ; chaque volet absent reste intact. */
@@ -381,7 +375,7 @@ export async function finalizeTurnMeta(
     if (tools !== null) meta["tools"] = tools;
     if (fin.planModeOff) meta["plan_mode"] = false;
     if (usage !== null) meta["ctx_usage"] = usage;
-    const ajouts = fin.userSuffixes && clesOrdonnees(fin.userSuffixes).length > 0 ? fin.userSuffixes : null;
+    const ajouts = fin.userSuffixes && Object.keys(fin.userSuffixes).length > 0 ? fin.userSuffixes : null;
     if (ajouts || (fin.suffixDropFromRank !== null && fin.suffixDropFromRank !== undefined))
       fusionnerSuffixes(meta, ajouts, fin.suffixDropFromRank);
   });
@@ -402,7 +396,9 @@ export async function setChatTodos(
       status: safeSlice(t.status || "pending", 0, 16),
       priority: safeSlice(t.priority || "medium", 0, 8),
     }));
-  return mergeMetaJson(base, uid, chatId, (meta) => poserCle(meta, "todos", propres));
+  return mergeMetaJson(base, uid, chatId, (meta) => {
+    meta["todos"] = propres;
+  });
 }
 
 /** `delete_chats_by_ids` : une transaction, `IN` par tranches de 500 ; rend le nombre de lignes supprimées. */

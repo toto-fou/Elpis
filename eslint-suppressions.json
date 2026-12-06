@@ -4,37 +4,17 @@
       "count": 1
     }
   },
-  "apps/core/src/audit-log/reglages.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/bureau.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
   },
-  "apps/core/src/charts/incrustation.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
   "apps/core/src/charts/moteur/readers.ts": {
     "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/chat/stockage.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/core/src/context/elagage.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/core/src/events/journal-commun.ts": {
     "elpis/no-python-shim": {
       "count": 1
     }
@@ -47,19 +27,9 @@
       "count": 3
     }
   },
-  "apps/core/src/identity/reglages.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/core/src/loop/analyse-appels.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/loop/dispatch-outils.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "apps/core/src/loop/flux-llm.ts": {
@@ -220,11 +190,6 @@
       "count": 1
     }
   },
-  "apps/core/src/tools/mcp/clients.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/core/src/tools/mcp/routes-oauth.ts": {
     "elpis/no-python-shim": {
       "count": 11
@@ -283,11 +248,6 @@
       "count": 1
     }
   },
-  "apps/toolhost/src/files/ecriture.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "apps/toolhost/src/files/index.ts": {
     "elpis/no-python-shim": {
       "count": 2
@@ -300,57 +260,7 @@
   },
   "apps/toolhost/src/mcp/fs/code/autres.ts": {
     "elpis/no-python-shim": {
-      "count": 4
-    }
-  },
-  "apps/toolhost/src/mcp/fs/code/expr-py.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/fs/lecture.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/fs/liste.ts": {
-    "elpis/no-python-shim": {
       "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/fs/navigation.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/office/cadres.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/office/rappels.ts": {
-    "elpis/no-python-shim": {
-      "count": 2
-    }
-  },
-  "apps/toolhost/src/mcp/shell/jobs/outil.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/mcp/skill-run/outil.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/office/xlsx.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
-  "apps/toolhost/src/reponse-agent.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
     }
   },
   "apps/toolhost/src/socle.ts": {
@@ -758,11 +668,6 @@
       "count": 1
     }
   },
-  "packages/db/src/base.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/db/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 12
@@ -798,11 +703,6 @@
       "count": 4
     }
   },
-  "packages/http/src/reponse-fichier.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/http/src/reponses.ts": {
     "elpis/no-python-shim": {
       "count": 1
@@ -833,11 +733,6 @@
       "count": 1
     }
   },
-  "packages/mcp-tools/src/http.ts": {
-    "elpis/no-python-shim": {
-      "count": 1
-    }
-  },
   "packages/mcp-tools/src/index.ts": {
     "elpis/no-python-shim": {
       "count": 10
@@ -845,7 +740,7 @@
   },
   "packages/mcp-tools/src/serveur.ts": {
     "elpis/no-python-shim": {
-      "count": 3
+      "count": 1
     }
   },
   "packages/mcp/src/index.ts": {
@@ -880,7 +775,7 @@
   },
   "packages/security/src/audit.ts": {
     "elpis/no-python-shim": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/security/src/index.ts": {

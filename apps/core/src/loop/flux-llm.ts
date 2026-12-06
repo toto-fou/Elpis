@@ -5,7 +5,6 @@ import { randomUUID } from "node:crypto";
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import {
   bestEffort,
-  comparePointsDeCode,
   estDict,
   estErreurAnnulation,
   safeSlice,
@@ -34,7 +33,12 @@ import {
   resumeRequest,
 } from "../llm/providers/llama-flux";
 import { assertToolCallsReadable } from "../llm/providers/openai-chunk-schema";
-import { buildLlamaPayload, consumeLlamaSse, SseStreamResult } from "../llm/providers/llamacpp";
+import {
+  buildLlamaPayload,
+  consumeLlamaSse,
+  parseObjectArgumentsAsText,
+  SseStreamResult,
+} from "../llm/providers/llamacpp";
 import * as oai from "../llm/providers/openai-compat";
 import { bornerLongueurALaFenetre } from "../llm/constantes";
 import { getModelContextSize } from "../llm/modeles";
@@ -62,7 +66,12 @@ import {
 } from "../llm/reprises";
 import { journal } from "../journal";
 import { sanitizeSchemaForGrammar } from "../tools/mcp/clients";
-import { extractToolCalls, recoverToolCallsFromReasoning, stripToolCallMarkup } from "./analyse-appels";
+import {
+  extractToolCalls,
+  nativeCallArguments,
+  recoverToolCallsFromReasoning,
+  stripToolCallMarkup,
+} from "./analyse-appels";
 import { ThinkTagSplitter } from "./balises-flux";
 import { coalesceSystemMessages, extractThinking, http4xx } from "./chat-commun";
 import { captureLlmExchange } from "./journal-llm";
@@ -344,7 +353,7 @@ async function repli500(
   try {
     const r = await client.post(url, { json: fb, headers: entetes, signal: o.signal });
     r.raiseForStatus();
-    const data = replyOf(r.json());
+    const data = replyOf(r.json((text) => parseObjectArgumentsAsText(text, "{}")));
     const msg = messageOf(firstChoice(data));
     assertToolCallsReadable(msg["tool_calls"]);
     let rc = texteReflexion(msg).trim();
@@ -397,7 +406,7 @@ async function repli500(
               tool_calls: appels.map(([nom, args], i) => ({
                 id: `call_${i}`,
                 type: "function",
-                function: { name: nom, arguments: JSON.stringify(args) },
+                function: { name: nom, arguments: nativeCallArguments(args) },
               })),
             },
           },
@@ -441,7 +450,10 @@ function outilsPourEnvoi(toolsPayload: readonly unknown[]): Dict[] {
   };
   const tries = normalises
     .map((t, i) => [t, i] as const)
-    .sort(([a, i], [b, j]) => comparePointsDeCode(nom(a), nom(b)) || i - j)
+    .sort(([a, i], [b, j]) => {
+      const [x, y] = [nom(a), nom(b)];
+      return x < y ? -1 : x > y ? 1 : i - j;
+    })
     .map(([t]) => t);
   OUTILS_ENVOI.set(toolsPayload, tries);
   return [...tries];

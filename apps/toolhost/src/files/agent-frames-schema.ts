@@ -2,12 +2,18 @@
 /** apps/toolhost/src/files/agent-frames-schema.ts — one schema per frame the sandbox agent (`services/sandbox-agent/server.py`) sends back; each is parsed once, where the response is decoded (`parseFrame` in agent.ts). */
 import { z } from "zod";
 
-/** A JSON integer as `parseJsonExactInts` yields it: a safe integer, or a `bigint` beyond 2^53 (`mtime_ns`, `ino`, sizes); never rounded. */
-export const exactInt = z.union([z.number().int(), z.bigint()]);
-export type ExactInt = z.infer<typeof exactInt>;
-/** Same, never negative (sizes, byte counts, inode and device numbers). */
-const exactCount = exactInt.refine((v) => v >= 0, "negative");
+/** An integer taken from `stat` that can pass 2^53 (`mtime_ns`), written by the agent as decimal text (`str(int)`), so no JSON reader rounds it: canonical digits, kept as text, 40 characters at most (64-bit values have 20 digits at most). */
+const decimal = z
+  .string()
+  .max(40)
+  .regex(/^(?:0|-?[1-9][0-9]*)$/u);
+/** Same, never negative (`size`, `ino`, the `bytes` total of `du`). */
+const unsignedDecimal = z
+  .string()
+  .max(40)
+  .regex(/^(?:0|[1-9][0-9]*)$/u);
 
+/** A JSON number the agent counts itself (entries, bytes bounded by the request, device numbers): a safe integer, never negative. */
 const count = z.number().int().nonnegative();
 const path = z.string();
 const specialKind = z.enum(["fifo", "socket", "char_device", "block_device"]);
@@ -25,11 +31,11 @@ const statPresent = z.object({
   path,
   kind: z.enum(["file", "dir", "other"]),
   link: z.boolean(),
-  size: exactCount,
-  mtime_ns: exactInt,
+  size: unsignedDecimal,
+  mtime_ns: decimal,
   mode: z.number().int(),
-  ino: exactCount,
-  dev: exactCount,
+  ino: unsignedDecimal,
+  dev: count,
   target: z.string().optional(),
   special: specialKind.optional(),
   sha256: z.string().optional(),
@@ -52,10 +58,10 @@ export const statReplySchema = z.object({ entries: z.array(statEntrySchema) });
 
 /** Header `X-Elpis-Stat` of every successful `GET /v1/read` (one code path in the agent). */
 export const readStatSchema = z.object({
-  size: exactCount,
-  mtime_ns: exactInt,
-  ino: exactCount,
-  dev: exactCount,
+  size: unsignedDecimal,
+  mtime_ns: decimal,
+  ino: unsignedDecimal,
+  dev: count,
   mode: z.number().int(),
 });
 export type ReadStat = z.infer<typeof readStatSchema>;
@@ -65,8 +71,8 @@ export type ReadStat = z.infer<typeof readStatSchema>;
 export const listEntrySchema = z.object({
   path,
   kind: z.enum(["file", "dir", "link", "other"]),
-  size: exactCount,
-  mtime_ns: exactInt,
+  size: unsignedDecimal,
+  mtime_ns: decimal,
   mode: z.number().int(),
   special: specialKind.optional(),
 });
@@ -120,20 +126,21 @@ export const readManyItemSchema = z.union([
 // ── write, append, fsop, extract ───────────────────────────────────────
 
 export const writeResultSchema = z.object({
-  size: exactCount,
+  size: unsignedDecimal,
   sha256: z.string(),
-  mtime_ns: exactInt,
+  mtime_ns: decimal,
   created: z.boolean(),
   written: count,
 });
 export type WriteResult = z.infer<typeof writeResultSchema>;
-export const appendResultSchema = z.object({ size: exactCount });
+export const appendResultSchema = z.object({ size: unsignedDecimal });
+export type AppendResult = z.infer<typeof appendResultSchema>;
 
 /** `POST /v1/fsop` for mkdir, remove, rename, copy, chmod and du: `ok` plus the counters of the operation. */
 export const fsopResultSchema = z.object({
   ok: z.literal(true),
   removed: count.optional(),
-  bytes: exactCount.optional(),
+  bytes: unsignedDecimal.optional(),
   entries: count.optional(),
   complete: z.boolean().optional(),
 });
@@ -145,7 +152,7 @@ export type ClearResult = z.infer<typeof clearResultSchema>;
 export const extractResultSchema = z.object({
   files: count,
   dirs: count,
-  bytes: exactCount,
+  bytes: count,
   omitted: count,
   conflicts: count,
   conflict_paths: z.array(z.string()),
@@ -195,7 +202,7 @@ export const archiveStartSchema = z.object({
   start: z.literal(true),
   files: count,
   dirs: count,
-  bytes: exactCount,
+  bytes: count,
   truncated: z.boolean(),
 });
 export type ArchiveStart = z.infer<typeof archiveStartSchema>;
@@ -203,7 +210,7 @@ export const archiveDoneSchema = z.object({
   done: z.literal(true),
   files: count,
   dirs: count,
-  bytes: exactCount,
+  bytes: count,
   truncated: z.boolean(),
   omitted: count,
   skipped: z.array(z.object({ path: z.string(), error: z.string() })),
@@ -212,8 +219,8 @@ export type ArchiveDone = z.infer<typeof archiveDoneSchema>;
 const archiveEntry = z.object({
   entry: z.string(),
   kind: z.enum(["file", "dir"]),
-  size: exactCount,
-  mtime_ns: exactInt,
+  size: unsignedDecimal,
+  mtime_ns: decimal,
   mode: z.number().int(),
 });
 export type ArchiveEntry = z.infer<typeof archiveEntry>;
@@ -221,7 +228,7 @@ const archiveProgress = z.object({
   progress: z.literal(true),
   files: count,
   dirs: count,
-  bytes: exactCount,
+  bytes: count,
   current: z.string(),
 });
 const archiveIncomplete = z.object({ incomplete: z.string(), code: z.string(), bytes: count });
@@ -297,7 +304,7 @@ export const jobEventSchema = z.object({
 export type JobEvent = z.infer<typeof jobEventSchema>;
 export const watchDoneSchema = z.object({
   done: z.literal(true),
-  last_seq: exactCount,
+  last_seq: count,
   running: count,
   reset: z.boolean(),
 });
@@ -309,11 +316,11 @@ export const refusalExtrasSchema = z.object({
   limit: z.string().optional(),
   state: z.string().optional(),
   version: z.string().optional(),
-  max: exactCount.optional(),
-  max_files: exactCount.optional(),
-  max_bytes: exactCount.optional(),
+  max: count.optional(),
+  max_files: count.optional(),
+  max_bytes: count.optional(),
   sha256: z.string().optional(),
-  mtime_ns: exactInt.optional(),
+  mtime_ns: decimal.optional(),
   stat: readStatSchema.optional(),
 });
 export type RefusalExtras = z.infer<typeof refusalExtrasSchema>;

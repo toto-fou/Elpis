@@ -2,7 +2,7 @@
 /** apps/core/src/context/config-contexte.ts — textes et réglages injectés au LLM (`context_config.json`), chargés au démarrage : défaut = littéral de l'appelant. */
 import { readFileSync } from "node:fs";
 
-import { comparePointsDeCode, bestEffort, isErrno, warnThrottled, trimWhiteSpace } from "@elpis/common";
+import { bestEffort, isErrno, warnThrottled, trimWhiteSpace } from "@elpis/common";
 import {
   cheminContextConfig,
   config,
@@ -157,7 +157,7 @@ export class ContextConfig {
     const noms = gated === UNREADABLE ? [] : Object.keys(gated);
     if (!this.gatingEnabled() || noms.length === 0) return;
     log.warn(
-      `tool_gating.gated liste ${noms.length} catégorie(s) (${[...noms].sort(comparePointsDeCode).join(", ")}) ` +
+      `tool_gating.gated liste ${noms.length} catégorie(s) (${[...noms].sort().join(", ")}) ` +
         "mais le gating par mots-clés n'est PAS câblé : aucune catégorie ne sera masquée. Réglage sans effet — " +
         "utilisez les toggles du panneau Outils, ou tools.<nom>.enabled=false pour retirer un outil.",
     );
@@ -169,11 +169,11 @@ export class ContextConfig {
     bestEffort("[context] tool gating categories check", () => {
       if (manifestSource() === "empty") return;
       const connues = new Set(getCategories(true).map((c) => c.name));
-      const inconnues = [...new Set(noms)].filter((n) => !connues.has(n)).sort(comparePointsDeCode);
+      const inconnues = [...new Set(noms)].filter((n) => !connues.has(n)).sort();
       if (inconnues.length > 0)
         log.warn(
           `tool_gating.gated : catégorie(s) inconnue(s) du registre : ${inconnues.join(", ")} ` +
-            `(connues : ${[...connues].sort(comparePointsDeCode).join(", ")})`,
+            `(connues : ${[...connues].sort().join(", ")})`,
         );
     });
   }

@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import { comparePointsDeCode, realpathLenient, trimChars } from "@elpis/common";
+import { realpathLenient, trimChars } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import { journal } from "@elpis/http";
 
@@ -321,8 +321,8 @@ export async function discoverSkills(
   if (options.includeLearned ?? true)
     for (const s of await scanTree(racineSkillsApprises(), "learned")) parId.set(s.id, s);
   if (userSkillsDir !== null) for (const s of await scanTree(userSkillsDir, "user")) parId.set(s.id, s);
-  return [...parId.values()].sort(
-    (a, b) => comparePointsDeCode(a.domain, b.domain) || comparePointsDeCode(a.id, b.id),
+  return [...parId.values()].sort((a, b) =>
+    a.domain !== b.domain ? (a.domain < b.domain ? -1 : 1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
   );
 }
 
@@ -336,7 +336,9 @@ export async function discoverSkillsBySource(
   else if (source === "learned") specs = await scanTree(racineSkillsApprises(), "learned");
   else if (source === "user") specs = userSkillsDir !== null ? await scanTree(userSkillsDir, "user") : [];
   else throw new Error(`source invalide : ${JSON.stringify(source)}`);
-  return specs.sort((a, b) => comparePointsDeCode(a.domain, b.domain) || comparePointsDeCode(a.name, b.name));
+  return specs.sort((a, b) =>
+    a.domain !== b.domain ? (a.domain < b.domain ? -1 : 1) : a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
+  );
 }
 
 /** Slug sûr pour un nom de dossier ou de fichier. */

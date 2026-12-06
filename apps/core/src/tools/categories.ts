@@ -4,7 +4,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
-import { comparePointsDeCode, estDict, safeSlice, warnThrottled, decimalFromText } from "@elpis/common";
+import { estDict, safeSlice, warnThrottled, decimalFromText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config, readJsonFile } from "@elpis/config";
 
@@ -176,7 +176,7 @@ function normaliserPolitique(cle: keyof ToolPolicy, v: unknown): ToolPolicy {
       const roles = (Array.isArray(v) ? v : [v])
         .filter((x): x is string => typeof x === "string" && x.trim() !== "")
         .map((x) => x.trim().toLowerCase());
-      return { deny_for: [...new Set(roles)].sort(comparePointsDeCode) };
+      return { deny_for: [...new Set(roles)].sort() };
     }
   }
 }
@@ -335,7 +335,7 @@ export function getCategories(includeHidden = false): (CategoryDescriptor & { de
   }
   return descs
     .map((d) => ({ ...d, default_on: actives.has(d.name) }))
-    .sort((a, b) => comparePointsDeCode(a.name, b.name));
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 /** `{catégorie: [outils]}` vivant ; vide tant qu'aucun pool n'a parlé : « inconnu », jamais « tout filtrer ». */
@@ -380,7 +380,7 @@ export function getHiddenCategories(): string[] {
   return Object.entries(descripteurs())
     .filter(([, d]) => d.hidden)
     .map(([nom]) => nom)
-    .sort(comparePointsDeCode);
+    .sort();
 }
 
 /** Politique d'exécution déclarée pour l'outil, `{}` si inconnue (les appelants gardent leurs replis). */

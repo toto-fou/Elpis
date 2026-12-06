@@ -220,8 +220,11 @@ enforce it, with a suppression baseline that only shrinks.
 - A change that does not alter a component's public API (its `index.ts`, its
   package `exports`, its contract schemas) touches only that component: code,
   its tests on `devs/main`. Touching
-  another component requires a changed public entry point or the pull request
-  label `mechanical` or `cross-component`; `tools/scope.mts` checks it.
+  more than two other components (the features of one app, `core:*`, `toolhost:*`
+  or `web:*`, count as one; tests, `tools/`, `.github/`, docs and root files count
+  as none) requires a changed public entry point or the pull request
+  label `mechanical` (broad mechanical change) or `cross-component`;
+  `tools/scope.mts` checks it and blocks the merge.
 - One pull request = one lot: never batch several `devs/main` lots into one
   pull request.
 

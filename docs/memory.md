@@ -1,0 +1,36 @@
+# Long-term memory
+
+> Long-term memory of the agents.
+> Overview and cross-cutting parts: [architecture.md](architecture.md).
+
+## Long-term memory
+
+`apps/core/src/memory/` — a
+`MarkdownStore` is a file view over a list
+of **entries** separated by `§` (alone on its line). Two stores:
+`MEMORY.md` (environment/projects) and `USER.md` (profile).
+
+- **Strict character limit**: an `add` that would exceed it returns an
+  explicit error — **never** silent truncation. This is what forces
+  the agent to consolidate. Defaults: 2200 chars (MEMORY) and 1375 chars (USER).
+- **Targeting v2**: each entry has a **stable short id** derived from the content,
+  shown as `[a1f4]` at the start. A target is resolved by id or by **normalized**
+  substring (case/spaces/newlines tolerated); on failure, the result
+  carries the closest candidate so the agent corrects itself on the next try.
+  Ids are **never** persisted — recomputed on every read.
+- `rewrite` accepts `---` or `§` as the entry separator. ⚠ It therefore re-splits
+  a DOCUMENT: an entry containing a Markdown horizontal rule would be
+  cut in two. Callers that already hold the entries one by one
+  (`PUT /api/memory/state/{kind}`) go through **`set_entries(list)`**, same
+  transaction and same safeguards, boundaries preserved.
+- **Manual editing** (Settings › Memory, "Edit" button): curation
+  remains the assistant's job, but a wrong entry must be fixable
+  without erasing everything. It uses the same store (so the same lock
+  and the same limit) and leaves a `source:"settings"` audit line — otherwise the
+  log would suggest all the content comes from the assistant.
+- `elpis.verrou.v1.1` lock with timeout (`StoreBusyError` on contention).
+- **Host-owned** store, outside the sandbox.
+- Per-user **opt-in** (`settings.memory_enabled`, default OFF); instance
+  switch `memory.enabled`.
+- **`session_search`** queries `session_messages` + FTS5 — this is what makes
+  pruning of tool outputs lossless.

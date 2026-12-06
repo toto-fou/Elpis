@@ -371,6 +371,8 @@ function appliquer(etat: EtatRendu, ev: EvenementFlux): EtatRendu {
       return { ...etat, annotation: ev.sig };
     case "prompt_progress":
       return { ...modelLoaded(etat), preRemplissagePct: preRemplissage(ev) };
+    case "decode_progress":
+      return modelLoaded(etat);
     case "kv_cache":
       return { ...etat, kv: { used: ev.used, total: ev.total, pct: ev.pct } };
     case "compression_start":

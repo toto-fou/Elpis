@@ -34,7 +34,7 @@ import {
   tachesSansChat,
 } from "../turn/etat";
 import { cancelEngineStream } from "../turn/evenements";
-import { currentRun, listActiveChatIds } from "../turn/journal-run";
+import { currentRun, heureJournal, listActiveChatIds } from "../turn/journal-run";
 import { ENTETES_NDJSON, ligneNdjson } from "../turn/ndjson";
 import { jobsTour } from "../turn/ports-jobs";
 import { evenementsDuRun, preparerSuivi } from "../turn/suivi-run";
@@ -154,7 +154,7 @@ function compress(req: FastifyRequest): Dict {
   };
 }
 
-/** Génération en cours ou non, et de quoi se rattacher au run (journal non terminé). */
+/** Génération en cours ou non, et de quoi se rattacher au run (journal non terminé), avec l'heure du serveur pour lire ses horodatages. */
 function generationStatus(req: FastifyRequest): Dict {
   const uid = utilisateur(req);
   const chatId = chatDuChemin(req);
@@ -168,6 +168,7 @@ function generationStatus(req: FastifyRequest): Dict {
         run_id: cur.run_id,
         resumable: true,
         started_at: cur.started_at ?? null,
+        server_now: heureJournal(),
         base_count: cur.base_count ?? null,
         is_continue: cur.is_continue,
         user_message: cur.user_message,

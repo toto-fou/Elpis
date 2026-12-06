@@ -84,12 +84,11 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
 
   function clearLiveCtx(): void {
     f.ctxLive = null;
-    f.inThinkPhase = false;
     stopGenTicker();
     e.liveGen.value = null;
   }
 
-  // Ligne de statistiques en direct : réassignée seulement quand l'affichage change.
+  // Ligne en direct (durée du run, jetons/s rapportés par le moteur) : réassignée seulement quand l'affichage change.
   function startGenTicker(): void {
     stopGenTicker();
     const tic = (): void => {
@@ -109,7 +108,7 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
         model: e.selectedModel.value || "",
         sec,
         secLabel: fmtElapsed(sec, { live: true }),
-        tokPerSec: f.inThinkPhase || !vivant.gen ? null : sec > 0.3 ? Math.round(vivant.gen / sec) : 0,
+        tokPerSec: vivant.debit === null ? null : Math.round(vivant.debit),
         ctxLabel:
           vivant.total > 0
             ? fmtTokens(utilise) +
@@ -136,7 +135,7 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     f.genTicker = setInterval(tic, 200);
   }
 
-  // Base = dernière occupation réelle connue (aucune estimation) ; les jetons reçus depuis s'y ajoutent en « en génération ».
+  // Base = dernière occupation réelle connue (aucune estimation) ; les jetons que le moteur rapporte depuis s'y ajoutent en « en génération ».
   function seedLiveCtx(): void {
     const applicable = ctxGaugeApplicable();
     const sante = e.llmHealth.value;
@@ -145,8 +144,14 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
         ? sante?.kv_cache || null
         : null;
     const total = applicable ? getCtxSize() || kv?.total || 0 : 0;
-    f.ctxLive = { base: f.lastCtxUsed > 0 ? f.lastCtxUsed : 0, gen: 0, enCours: 0, appel: 0, total };
-    f.inThinkPhase = false;
+    f.ctxLive = {
+      base: f.lastCtxUsed > 0 ? f.lastCtxUsed : 0,
+      enCours: 0,
+      appel: 0,
+      iter: null,
+      debit: null,
+      total,
+    };
     f.genStartMs = Date.now();
     startGenTicker();
   }

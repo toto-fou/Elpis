@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/turn/journal-run.ts — journal des événements d'un run de chat, relisible pour se rattacher au run (y compris après redémarrage) : un dossier par compte et chat, lignes `{"s", "e"}` (port de shared_infra/runtime/run_journal.py). */
+/** apps/core/src/turn/journal-run.ts — journal des événements d'un run de chat, relisible pour se rattacher au run (y compris après redémarrage) : un dossier par compte et chat, lignes `{"s", "t", "e"}` (numéro, heure d'émission en ms, événement ; port de shared_infra/runtime/run_journal.py). */
 import { createHash } from "node:crypto";
 import {
   closeSync,
@@ -52,6 +52,7 @@ const DROPPABLE: ReadonlySet<string> = new Set([
   "tool_call_delta",
   "shell_output",
   "prompt_progress",
+  "decode_progress",
   "tool_progress",
   "kv_cache",
   "ping",
@@ -85,6 +86,11 @@ let dernierBalayage = 0;
 
 export function reglerJournalPourTests(r: Partial<ReglagesJournal> | null): void {
   reglages = r === null ? { ...DEFAUTS } : { ...reglages, ...r };
+}
+
+/** Heure du journal en secondes : celle de `started_at` et des `t` de ses lignes. */
+export function heureJournal(): number {
+  return reglages.maintenant();
 }
 
 /** `RUN_DIR` : surcharge du canal, sinon `ELPIS_RUNTIME_DIR/chat_runs`, sinon le chemin historique. */
@@ -139,6 +145,8 @@ function memesCles(a: unknown[] | null, b: unknown[] | null): boolean {
 
 interface EnAttente extends Dict {
   _parts?: string[] | [string[], string[]];
+  /** Heure d'émission (ms), écrite en `t` sur la ligne : celle du premier événement d'une fusion. */
+  _t?: number;
 }
 
 function joinParts(ev: EnAttente): Dict {
@@ -316,7 +324,7 @@ export class RunJournal {
         (dernier._parts as string[]).push(textOf(ev["text"]));
         dernier["n"] = countOf(dernier["n"]) + countOf(ev["n"]);
       }
-    } else this.pending.push(ev as EnAttente);
+    } else this.pending.push({ ...ev, _t: Math.round(reglages.maintenant() * 1000) });
     if (this.pending.length >= FLUSH_MAX_EVENTS && this.ok) this.reveil.set();
   }
 
@@ -358,8 +366,8 @@ export class RunJournal {
     const lot = this.pending;
     this.pending = [];
     const lignes: string[] = [];
-    for (let ev of lot as Dict[]) {
-      if ("_parts" in ev) ev = joinParts(ev as EnAttente);
+    for (const enAttente of lot) {
+      const { _t: heure, ...ev } = "_parts" in enAttente ? joinParts(enAttente) : enAttente;
       const t = ev["type"];
       if (this.octets >= this.cap && typeof t === "string" && DROPPABLE.has(t)) {
         if (!this.truncated) {
@@ -372,7 +380,7 @@ export class RunJournal {
       let ligne: string;
       try {
         this.seq += 1;
-        ligne = stringifyExactInts({ s: this.seq, e: ev }) + "\n";
+        ligne = stringifyExactInts({ s: this.seq, t: heure, e: ev }) + "\n";
       } catch (e) {
         warnThrottled("[run-journal] event serialization", e);
         continue;

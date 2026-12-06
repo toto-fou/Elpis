@@ -734,7 +734,7 @@ function sansReflexion(corps: Dict): Dict {
   return copie;
 }
 
-/** Chemin outils : dict OpenAI non streamé (`choices`, `usage`, `model`), blocs de réflexion signés gardés pour le rejeu ; un refus lié à la réflexion est rejoué une fois sans elle. */
+/** Chemin outils : dict OpenAI non streamé (`choices`, `usage`, `model`, `timings` de génération mesurés du premier delta à la fin), blocs de réflexion signés gardés pour le rejeu ; un refus lié à la réflexion est rejoué une fois sans elle. */
 export async function anthropicChatWithToolsStream(
   messages: readonly unknown[],
   toolsPayload: readonly unknown[],
@@ -748,10 +748,12 @@ export async function anthropicChatWithToolsStream(
     stream: true,
     cache: true,
   });
+  let premierMs: number | null = null;
+  const vu = (): void => void (premierMs ??= performance.now());
   const callbacks: StreamCallbacks = {
-    onContentToken: options.onContentToken,
-    onThinkingToken: options.onThinkingToken,
-    onToolCallDelta: options.onToolCallDelta,
+    onContentToken: async (t) => (vu(), await options.onContentToken?.(t)),
+    onThinkingToken: async (t) => (vu(), await options.onThinkingToken?.(t)),
+    onToolCallDelta: async (i, n, a) => (vu(), await options.onToolCallDelta?.(i, n, a)),
     isCancelled: options.isCancelled,
     signal: options.signal,
   };
@@ -761,8 +763,18 @@ export async function anthropicChatWithToolsStream(
   } catch (e) {
     if (!refusReflexion(e)) throw e;
     log.warn("réflexion refusée par l'API (400) : nouvel essai sans blocs de réflexion");
+    premierMs = null;
     res = await consumeStream(options.target, sansReflexion(body), callbacks);
   }
+  const sortie = res.usage.completion_tokens;
+  const timings: Dict =
+    premierMs !== null && sortie > 0
+      ? {
+          predicted_n: sortie,
+          predicted_ms: Math.round((performance.now() - premierMs) * 10) / 10,
+          source: "elpis",
+        }
+      : {};
   const message: Dict = { role: "assistant", content: res.content || null };
   if (res.thinking) message["reasoning_content"] = res.thinking;
   if (res.tool_calls.length > 0) {
@@ -770,5 +782,10 @@ export async function anthropicChatWithToolsStream(
     if (res.thinking_blocks.length > 0) message["_anthropic_thinking"] = res.thinking_blocks;
   }
   const fin = finishFromStopReason(res.stop_reason, { hasToolCalls: res.tool_calls.length > 0 });
-  return { choices: [{ index: 0, message, finish_reason: fin }], usage: res.usage, model: res.model };
+  return {
+    choices: [{ index: 0, message, finish_reason: fin }],
+    usage: res.usage,
+    model: res.model,
+    timings,
+  };
 }

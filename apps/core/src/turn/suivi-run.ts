@@ -7,6 +7,7 @@ import { dormirMs, estErreurAnnulation, HttpError, integerFromText } from "@elpi
 import type { Dict } from "@elpis/common";
 
 import { verrousChat } from "./etat";
+import { wholeNumber } from "./fields";
 import { currentRun, isEnded, journalPath, lineNumber, readLines } from "./journal-run";
 import type { JournalLine } from "./journal-run";
 
@@ -66,7 +67,7 @@ interface OptionsSuivi {
   readonly revalider: () => Promise<boolean>;
 }
 
-/** Événements du run (`_s` = numéro de ligne), `replay_done` à la fin du rejeu, puis `run_end`, `run_lost` ou `session_expired`. */
+/** Événements du run (`_s` = numéro de ligne, `_t` = heure d'émission en ms si la ligne la porte), `replay_done` à la fin du rejeu, puis `run_end`, `run_lost` ou `session_expired`. */
 export async function* evenementsDuRun(s: SuiviRun, options: OptionsSuivi): AsyncGenerator<Dict> {
   const { signal } = options;
   let offset = 0;
@@ -79,7 +80,8 @@ export async function* evenementsDuRun(s: SuiviRun, options: OptionsSuivi): Asyn
     for (const it of items) {
       const seq = lineNumber(it);
       if (seq < s.fromSeq) continue;
-      const ev: Dict = { ...it.e, _s: seq };
+      const heure = wholeNumber(it["t"]);
+      const ev: Dict = heure === null ? { ...it.e, _s: seq } : { ...it.e, _s: seq, _t: heure };
       yield ev;
       if (ev["type"] === "run_end") return true;
     }

@@ -10,6 +10,7 @@ import type { ResultatFlux } from "../render/markdown.ts";
 import { CARET } from "../render/bloc-html.ts";
 import { creerPorteur, synchroniserPorteur } from "../render/porteur-flux.ts";
 import { creerBudget, noterCout, sauterImage } from "./budget-battement.ts";
+import { instantFlux } from "./etat.ts";
 import type { CoeurChat, EntreeAffichee } from "./liens.ts";
 import type { EtapeChat, MessageChat, Objet } from "./types.ts";
 import { creerVersement, noterArrivee, reinitialiserVersement, tranche } from "./versement.ts";
@@ -407,7 +408,7 @@ export function creerRenduFlux(c: CoeurChat) {
       cur._thinkingStartedAt && !neuve
         ? {}
         : {
-            _thinkingStartedAt: Date.now(),
+            _thinkingStartedAt: f.reflexionRecueA ?? Date.now(),
             _thinkingEndedAt: undefined,
             _thinkingMs: undefined,
             _reflexionPosee: false,
@@ -591,6 +592,7 @@ export function creerRenduFlux(c: CoeurChat) {
 
   function recevoirReflexion(texte: string): void {
     if (!texte) return;
+    if (!f.thinkBuf) f.reflexionRecueA = instantFlux(f);
     f.thinkBuf += texte;
     noterArrivee(vReflexion, maintenant(), texte.length);
     armer();

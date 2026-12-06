@@ -22,6 +22,8 @@ import { EFFORTS_DIALECTE_ETENDU } from "../profils";
 import { providerHttpError } from "../reprises";
 import type { ProviderError } from "../reprises";
 import { observerUsage } from "../sonde-moteur";
+import { readDecodeProgress } from "../usage";
+import type { DecodeProgress } from "../usage";
 import { engineCaps } from "./llama-capacites";
 import {
   errorOfLine,
@@ -104,7 +106,7 @@ interface OptionsPayload {
   surSlot?: ((slot: number) => void) | null;
 }
 
-/** Corps COMMUN aux moteurs : squelette, cache KV, plafond adapté au n_ctx, kwargs de gabarit (llama.cpp, vLLM, SGLang), épinglage de slot. */
+/** Corps COMMUN aux moteurs : squelette, cache KV, plafond adapté au n_ctx, kwargs de gabarit (llama.cpp, vLLM, SGLang), sortie comptée à chaque morceau (timings de llama.cpp, usage continu de vLLM et SGLang), épinglage de slot. */
 export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload): Promise<Dict> {
   const msgs = coalesceTrailingAssistants(ensureUserQuery(msgsEntree));
   const payload: Dict = {
@@ -112,7 +114,9 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
     messages: msgs,
     user: String(o.userId),
     stream: true,
-    stream_options: { include_usage: true },
+    stream_options: o.dialecteEtendu
+      ? { include_usage: true, continuous_usage_stats: true }
+      : { include_usage: true },
     ...o.samplingParams,
   };
   if (o.llamaNative) {
@@ -293,6 +297,7 @@ interface OptionsConsommation {
   onContentToken?: ((t: string) => Promise<void> | void) | null;
   onToolCallDelta?: ((i: unknown, nom: string, args: string) => Promise<void> | void) | null;
   onPromptProgress?: ((p: Dict) => Promise<void> | void) | null;
+  onDecodeProgress?: ((d: DecodeProgress) => Promise<void> | void) | null;
   sink?: SseStreamResult | null;
 }
 
@@ -451,6 +456,18 @@ async function showProgress(
   if (onProgress) await auMieux(() => onProgress(progress));
 }
 
+/** The decode progress a chunk reports, its time measured from the first delta when the engine sends none. */
+async function showDecode(r: SseStreamResult, chunk: ChunkHead, o: OptionsConsommation): Promise<void> {
+  const onDecode = o.onDecodeProgress;
+  if (!onDecode) return;
+  const d = readDecodeProgress(
+    chunk.timings,
+    chunk.usage,
+    r.premierMs === null ? null : performance.now() - r.premierMs,
+  );
+  if (d !== null) await auMieux(() => onDecode(d));
+}
+
 /** The first choice of a chunk: the slot logged once, then its reasoning, tool call fragments and content. */
 async function readChunk(r: SseStreamResult, chunk: OpenAiChunk, s: StreamState): Promise<void> {
   const choice = chunk.choices?.[0];
@@ -494,7 +511,10 @@ export async function consumeLlamaSse(resp: FluxSse, o: OptionsConsommation): Pr
     if (line.kind === "error") throw sseError(line.error);
     readHead(r, line.chunk);
     if (line.kind === "progress") await showProgress(r, line.progress, o);
-    else await readChunk(r, line.chunk, state);
+    else {
+      await readChunk(r, line.chunk, state);
+      await showDecode(r, line.chunk, o);
+    }
   }
   for (const [genre, segment] of o.tagSplitter.flush()) {
     if (genre === "thinking") {
@@ -510,7 +530,7 @@ export async function consumeLlamaSse(resp: FluxSse, o: OptionsConsommation): Pr
   return r;
 }
 
-/** End of the stream: timings and usage report read once (one that does not parse is dropped), the cache read derived from the details or `timings.cache_n` written into the forwarded report, timings measured where the engine sends none, the call counted for the current run. */
+/** End of the stream: timings and usage report read once (one that does not parse is dropped), the cache read derived from the details or `timings.cache_n` written into the forwarded report, timings measured where the engine sends none (the prefill only for an engine that declares it measurable), the call counted for the current run. */
 export function finDeFlux(r: SseStreamResult): void {
   r.timings = readTimings(r.timings);
   const reading = readOpenAiUsage(r.usage, r.timings);
@@ -519,8 +539,8 @@ export function finDeFlux(r: SseStreamResult): void {
     r.usage["cache_read_input_tokens"] = reading.usage.cache_read_input_tokens;
   observerUsage(r.usage);
   r.finMs ??= performance.now();
-  if (Object.keys(r.timings).length === 0 && moteurSansTimings()) {
-    const t = timingsMesures(r);
+  if (Object.keys(r.timings).length === 0) {
+    const t = timingsMesures(r, moteurSansTimings());
     if (t !== null) r.timings = t;
   }
   try {
@@ -539,19 +559,19 @@ function moteurSansTimings(): boolean {
   }
 }
 
-/** `timings` à la forme de llama.cpp mesurés par Elpis ; prefill (délai du premier delta) seulement si l'usage rapporte le cache. */
-export function timingsMesures(r: SseStreamResult): Dict | null {
+/** `timings` à la forme de llama.cpp mesurés par Elpis ; prefill (délai du premier delta) seulement si `prefill` et si l'usage rapporte le cache. */
+export function timingsMesures(r: SseStreamResult, prefill = true): Dict | null {
   if (r.debutMs === null || r.premierMs === null) return null;
   const reading = readOpenAiUsage(r.usage, r.timings);
   if (reading === undefined) return null;
   const { prompt_tokens: entree, completion_tokens: sortie } = reading.usage;
-  if (sortie <= 0 && (entree <= 0 || !reading.cacheReported)) return null;
+  if (sortie <= 0 && (!prefill || entree <= 0 || !reading.cacheReported)) return null;
   const fin = r.finMs ?? performance.now();
   const generation: Dict = {
     predicted_n: sortie,
     predicted_ms: Math.round(Math.max(0, fin - r.premierMs) * 10) / 10,
   };
-  if (!reading.cacheReported) return { ...generation, source: "elpis" };
+  if (!prefill || !reading.cacheReported) return { ...generation, source: "elpis" };
   const cache = Math.min(entree, reading.usage.cache_read_input_tokens);
   return {
     prompt_n: entree - cache,

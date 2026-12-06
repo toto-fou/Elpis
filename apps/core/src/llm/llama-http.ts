@@ -90,21 +90,27 @@ export async function perModelPath(path: string, engine?: EngineRef | null): Pro
   return routed;
 }
 
-async function routeToLoaded(path: string, engine?: EngineRef | null): Promise<string | null> {
-  let caps;
-  let loaded: string | null;
+/** Built-in llama.cpp router: `undefined` when not a router, `null` when no model is loaded, else the loaded model and its `autoload=false` query part. */
+export async function loadedRouterModel(
+  engine?: EngineRef | null,
+): Promise<{ model: string; autoload: string } | null | undefined> {
   try {
-    if (!moteur(engine).isBuiltin) return path;
-    caps = await engineCaps();
-    if (!caps.isRouter) return path;
-    loaded = await getCurrentlyLoadedModel();
+    if (!moteur(engine).isBuiltin) return undefined;
+    const caps = await engineCaps();
+    if (!caps.isRouter) return undefined;
+    const loaded = await getCurrentlyLoadedModel();
+    return loaded ? { model: loaded, autoload: caps.autoloadParam ? "autoload=false" : "" } : null;
   } catch (e) {
     log.debug(`modèle chargé inconnu (${String(e)})`);
-    return path;
+    return undefined;
   }
-  if (!loaded) return null;
-  const suffixe = caps.autoloadParam ? "&autoload=false" : "";
-  return `${path}?model=${encodeURIComponent(loaded)}${suffixe}`;
+}
+
+async function routeToLoaded(path: string, engine?: EngineRef | null): Promise<string | null> {
+  const loaded = await loadedRouterModel(engine);
+  if (loaded === undefined) return path;
+  if (loaded === null) return null;
+  return `${path}?model=${encodeURIComponent(loaded.model)}${loaded.autoload ? "&" + loaded.autoload : ""}`;
 }
 
 /** GET → JSON (`{"_raw": …}` s'il est illisible), `null` sur toute panne. */

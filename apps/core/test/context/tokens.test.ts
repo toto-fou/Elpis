@@ -429,3 +429,60 @@ describe("comptage exact sur le faux llama-server", () => {
     expect(pic).toBeGreaterThan(1);
   });
 });
+
+describe("llama.cpp router: tokenization names the loaded model and never loads one", () => {
+  const charge = (id: string, etat = "loaded"): void => {
+    s.json("GET /v1/models", { data: [{ id, status: { value: etat } }] });
+  };
+
+  beforeEach(() => {
+    m.caps.invalidate();
+    m.sante.loadedModelCache.ts = 0;
+    s.json("GET /props", { build_info: "b10545-abc", role: "router" });
+    charge("q/m");
+  });
+
+  it("probe: loaded model in the body, autoload=false, ok", async () => {
+    expect(await m.tokens.sonderTokenisation(m.moteurs.currentEngine())).toEqual({ statut: 200, ok: true });
+    const [r] = s.sur("/tokenize");
+    expect(r?.chemin).toBe("/tokenize?autoload=false");
+    expect(r?.json()).toEqual({ content: "Elpis", add_special: false, model: "q/m" });
+  });
+
+  it("no model loaded: no request, probe not testable, count null", async () => {
+    charge("q/m", "unloaded");
+    expect(await m.tokens.sonderTokenisation(m.moteurs.currentEngine())).toBeNull();
+    expect(await m.tokens.countTokensExact("bonjour")).toBeNull();
+    expect(await m.tokens.countRenderedPromptTokensExact([{ role: "user", content: "a" }])).toBeNull();
+    expect(s.sur("/tokenize")).toHaveLength(0);
+    expect(s.sur("/apply-template")).toHaveLength(0);
+  });
+
+  it("count without a model names the loaded one with autoload=false; with a model the body is unchanged", async () => {
+    expect(await m.tokens.countTokensExact("bonjour")).toBe(7);
+    expect(s.sur("/tokenize")[0]?.chemin).toBe("/tokenize?autoload=false");
+    expect(s.sur("/tokenize")[0]?.json()).toEqual({ content: "bonjour", add_special: false, model: "q/m" });
+    expect(await m.tokens.countTokensExact("salut", "autre")).toBe(5);
+    expect(s.sur("/tokenize")[1]?.chemin).toBe("/tokenize");
+    expect(s.sur("/tokenize")[1]?.json()).toEqual({ content: "salut", add_special: false, model: "autre" });
+  });
+
+  it("rendered prompt without a model: /apply-template then /tokenize name the loaded model", async () => {
+    s.route("POST /apply-template", rendre);
+    expect(await m.tokens.countRenderedPromptTokensExact([{ role: "user", content: "a" }])).toBe(
+      "<user>a".length,
+    );
+    expect(s.sur("/apply-template")[0]?.chemin).toBe("/apply-template?autoload=false");
+    expect(s.sur("/apply-template")[0]?.json()).toMatchObject({ model: "q/m" });
+    expect(s.sur("/tokenize")[0]?.json()).toMatchObject({ model: "q/m", add_special: true });
+  });
+
+  it("single-model server: body and path unchanged", async () => {
+    s.json("GET /props", { build_info: "b10545-abc", role: "model" });
+    expect(await m.tokens.sonderTokenisation(m.moteurs.currentEngine())).toEqual({ statut: 200, ok: true });
+    expect(await m.tokens.countTokensExact("bonjour")).toBe(7);
+    for (const r of s.sur("/tokenize")) expect(r.chemin).toBe("/tokenize");
+    expect(s.sur("/tokenize")[0]?.json()).toEqual({ content: "Elpis", add_special: false });
+    expect(s.sur("/tokenize")[1]?.json()).toEqual({ content: "bonjour", add_special: false });
+  });
+});

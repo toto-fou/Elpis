@@ -50,7 +50,7 @@ try {
         && !/none/.test(valeurs) && !/\bhigh\b/.test(valeurs.replace(/xhigh/g, '')), valeurs);
     await sousMenu.locator('[title="low"]').click();
     await sousMenu.waitFor({ state: 'detached', timeout: 3000 }).catch(() => {});
-    v.ok('choix « low » : « Réflexion › Basse », sous-menu refermé', (await puce.locator('[data-effort-courant]').textContent().catch(() => '')).trim() === 'Basse'
+    v.ok('choix « low » : « Réflexion › low », sous-menu refermé', (await puce.locator('[data-effort-courant]').textContent().catch(() => '')).trim() === 'low'
         && await sousMenu.count() === 0);
     await page.keyboard.press('Escape');
     const t1 = await envoyer('test effort low');

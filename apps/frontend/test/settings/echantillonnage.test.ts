@@ -3,7 +3,6 @@
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { libelleEffort } from "../../src/features/chat/page/puces";
 import { lireSurcharge, setupEchantillonnage } from "../../src/features/settings/echantillonnage";
 import type { MetaMoteur } from "../../src/features/settings/echantillonnage";
 import { clientSurFetch, json } from "../aides";
@@ -172,9 +171,8 @@ describe("Mode de longueur", () => {
 });
 
 describe("Effort de Claude", () => {
-  it("`max` relu depuis le compte et libellé ; une valeur inconnue est écartée", () => {
+  it("`max` relu depuis le compte ; une valeur inconnue est écartée", () => {
     expect(lireSurcharge({ reasoning_effort: "max" }).reasoning_effort).toBe("max");
     expect(lireSurcharge({ reasoning_effort: "ultra" }).reasoning_effort).toBeNull();
-    expect(libelleEffort("max")).toBe("Maximale");
   });
 });

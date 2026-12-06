@@ -187,7 +187,7 @@ describe("panneau Génération", () => {
 
     const groupe = hote.querySelector('[role="radiogroup"][aria-label="Effort"]') as HTMLElement;
     const radios = [...groupe.querySelectorAll<HTMLElement>('[role="radio"]')];
-    expect(radios.map(texte)).toEqual(["Auto", "Basse", "Élevée"]);
+    expect(radios.map(texte)).toEqual(["Auto", "low", "high"]);
     expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
     expect(radios.map((r) => r.tabIndex)).toEqual([0, -1, -1]);
     radios[1]?.click();
@@ -199,7 +199,7 @@ describe("panneau Génération", () => {
     groupe.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     await nextTick();
     expect(rg.samplingOverride.reasoning_effort).toBe("high");
-    expect(document.activeElement?.textContent?.trim()).toBe("Élevée");
+    expect(document.activeElement?.textContent?.trim()).toBe("high");
 
     const conserve = ligne(hote, "Raisonnement conservé");
     const bascule = conserve.querySelector('input[role="switch"]') as HTMLInputElement;

@@ -390,7 +390,7 @@ describe("menu du modèle", () => {
     await nextTick();
     const menu = hote.querySelector('[role="menu"][aria-label="Effort de réflexion"]') as HTMLElement;
     const radios = [...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
-    expect(radios.map(texte)).toEqual(["Auto", "Basse", "Moyenne", "Élevée"]);
+    expect(radios.map(texte)).toEqual(["Auto", "low", "medium", "high"]);
     expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false", "false", "false"]);
     expect(radios[1]?.title).toBe("low");
     await nextTick();
@@ -409,6 +409,14 @@ describe("menu du modèle", () => {
     await nextTick();
     expect(hote.querySelector('[aria-label="Effort de réflexion"]:not([inert])')).toBeNull();
     expect(hote.querySelector('[role="listbox"]')).not.toBeNull();
+  });
+
+  it("effort choisi : son nom d'API à droite de Réflexion (xhigh, max…)", () => {
+    const { hote } = monterMenu({
+      reasoningEffortValues: ["low", "high", "xhigh", "max"],
+      samplingOverride: { reasoning_effort: "xhigh" },
+    });
+    expect(texte(hote.querySelector("[data-effort-menu] > button"))).toBe("Réflexion xhigh");
   });
 
   it("sans effort annoncé par le modèle : pas de ligne Réflexion", () => {

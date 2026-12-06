@@ -299,7 +299,7 @@ describe("rangée courte", () => {
       [...hote.querySelectorAll("[data-effort-menu] [role='menuitemradio']")].map((b) =>
         b.textContent?.trim(),
       ),
-    ).toEqual(["Auto", "Basse", "Élevée"]);
+    ).toEqual(["Auto", "low", "high"]);
     (hote.querySelectorAll("[data-effort-menu] [role='menuitemradio']")[2] as HTMLElement).click();
     (hote.querySelector("[data-reglages-generation]") as HTMLElement).click();
     expect(noms()).toEqual(expect.arrayContaining(["pickReasoningEffort", "togglePanel"]));

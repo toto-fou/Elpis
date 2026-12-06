@@ -285,7 +285,7 @@ export default {
                 await efforts.waitFor();
                 await pause(400);
                 await efforts.locator('[title="high"]').click();
-                await reflexion.locator('[data-effort-courant]', { hasText: 'Élevée' }).waitFor();
+                await reflexion.locator('[data-effort-courant]', { hasText: /^\s*high\s*$/ }).waitFor();
                 await pause(200);
             },
         },

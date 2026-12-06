@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/PageChat.vue — colonne du chat : dépôt de fichiers, en-tête, fil, composeur (saisie, mentions, menus « / » et « + », micro, mode plan, tâches, modèle, envoi) et perchoir de la mascotte. -->
+<!-- apps/frontend/src/components/chat/page/PageChat.vue — colonne du chat : dépôt de fichiers, en-tête, fil, composeur (activité, saisie, mentions, menus « / » et « + », micro, mode plan, tâches, modèle, envoi) et perchoir de la mascotte. -->
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from "vue";
 
@@ -13,6 +13,7 @@ import PiecesJointes from "../composer/PiecesJointes.vue";
 import AlerteContexte from "./AlerteContexte.vue";
 import BarreComposeur from "./BarreComposeur.vue";
 import BoutonBas from "./BoutonBas.vue";
+import DockActivite from "./DockActivite.vue";
 import EnteteConversation from "./EnteteConversation.vue";
 import EpinglesComposeur from "./EpinglesComposeur.vue";
 import FilConversation from "./FilConversation.vue";
@@ -132,6 +133,7 @@ function surFichiers(e: Event): void {
             :anim="p.percheAnim"
             :dort="p.percheDort"
           />
+          <DockActivite />
           <QuestionnaireAssistant />
           <EpinglesComposeur />
           <PiecesJointes :fichiers="p.attachedFiles" @retirer="p.removeAttachedFile" />

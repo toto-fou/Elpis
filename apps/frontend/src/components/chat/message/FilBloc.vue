@@ -14,8 +14,7 @@ import { libelleEtape } from "../../../features/chat/tools/verbes";
 
 import ContenuMarkdown from "../ContenuMarkdown.vue";
 import CarteOutil from "../tools/CarteOutil.vue";
-import LigneJob from "../tools/LigneJob.vue";
-import LignesAgents from "../tools/LignesAgents.vue";
+import LigneLancement from "../tools/LigneLancement.vue";
 import EffetMemoire from "./EffetMemoire.vue";
 import LigneReflexion from "./LigneReflexion.vue";
 import TexteFlux from "../TexteFlux.vue";
@@ -39,7 +38,6 @@ const {
   agentsDe,
   jobDe,
   ouvrirJob,
-  agentActif,
 } = utiliserTour(() => props.entry);
 
 const appels = computed(() => appelsDuTour(blocs.value));
@@ -257,14 +255,13 @@ const etapeDetail = (liste: readonly EtapeNumerotee[]): EtapeNumerotee | null =>
               </div>
             </div>
           </div>
-          <LignesAgents
+          <LigneLancement
             v-else-if="b.k === 'agents'"
+            class="mb-1"
             :agents="agentsDe(b)"
-            :maintenant="maintenant"
-            :actif="agentActif"
             @ouvrir="(ri: number) => fil.openTaskModal(entry, ri)"
           />
-          <LigneJob v-else-if="b.k === 'job'" :etape="b.etape" :job="jobDe(b)" @ouvrir="ouvrirJob(b)" />
+          <LigneLancement v-else-if="b.k === 'job'" :etape="b.etape" :job="jobDe(b)" @ouvrir="ouvrirJob(b)" />
           <div v-else-if="b.k === 'memoire' && lignesMemoire[b.rang]" class="elpis-effects" data-effects>
             <EffetMemoire :line="lignesMemoire[b.rang]!" />
           </div>

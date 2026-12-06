@@ -74,7 +74,6 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
   const { currentChatId, inputMessage, isStreaming, questionnaireActif } = refs;
   const jobsChat = ref<ResumeJob[]>([]);
   const jobsTous = ref<ResumeJob[]>([]);
-  const portee = ref<PorteeJobs>("chat");
   const ouvert = ref(false);
   const fileReveil = ref<ReponseJobs["wake_queue"]>([]);
   const reveilEnCours = ref<ReponseJobs["wake_running"]>([]);
@@ -82,19 +81,15 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
   const reveilsPrevus = ref<string[]>([]);
   const reveilDesactive = ref(false);
   const limites = ref({ chat: 3, compte: 5 });
-  const actifsChat = ref(0);
-  const actifsTotal = ref(0);
   let relirePour: string | null = null;
   let generation = 0;
 
   const chatCourant = (): string | null => idServeur(currentChatId.value);
 
   function appliquer(rep: ReponseJobs, tous: boolean): void {
-    actifsTotal.value = rep.active_total;
     if (tous) jobsTous.value = rep.jobs;
     else {
       jobsChat.value = rep.jobs;
-      actifsChat.value = rep.jobs.filter(jobActif).length;
       if (rep.wake_disabled !== undefined) reveilDesactive.value = rep.wake_disabled;
     }
     fileReveil.value = rep.wake_queue;
@@ -102,21 +97,16 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     limites.value = { chat: rep.max_per_chat, compte: rep.max_per_user };
   }
 
-  /** Relit la liste de la conversation, et celle du compte si la vue « toutes » est ouverte. */
+  /** Relit la liste de la conversation. */
   async function recharger(): Promise<void> {
     const mien = ++generation;
     const id = chatCourant();
     if (!id) {
       jobsChat.value = [];
-      actifsChat.value = 0;
       reveilDesactive.value = false;
     } else {
       const rep = await chargerJobs(ctx.http, id);
       if (mien === generation && rep && id === chatCourant()) appliquer(rep, false);
-    }
-    if (portee.value === "all" && ouvert.value) {
-      const rep = await chargerJobs(ctx.http, null);
-      if (mien === generation && rep) appliquer(rep, true);
     }
   }
 
@@ -132,11 +122,9 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
   }
 
   function surChatJob(d: ChatJobData): void {
-    actifsTotal.value = d.active_total;
     jobsTous.value = fusionner(jobsTous.value, d.job);
     if (d.chat_id === chatCourant()) {
       jobsChat.value = fusionner(jobsChat.value, d.job);
-      actifsChat.value = d.active;
       // Fin réveillante (un arrêt par l'utilisateur ne réveille jamais) : le core décide du réveil après sa fenêtre de calme.
       const j = d.job;
       if (j.pending_events === 0) prevoir([j.id], false);
@@ -186,7 +174,6 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
 
   watch(currentChatId, () => {
     jobsChat.value = [];
-    actifsChat.value = 0;
     reveilsPrevus.value = [];
     reveilDesactive.value = false;
     void recharger();
@@ -197,18 +184,7 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     if (ouvert.value) void recharger();
   }
 
-  function choisirPortee(p: PorteeJobs): void {
-    portee.value = p;
-    if (p === "all") void chargerTous();
-  }
-
-  /** Ouvre le volet sur une vue et attend les listes (commandes `/jobs`). */
-  async function afficher(p: PorteeJobs): Promise<void> {
-    portee.value = p;
-    ouvert.value = true;
-    await Promise.all([recharger(), p === "all" ? chargerTous() : Promise.resolve()]);
-  }
-
+  // `/jobs` ouvre le dock de la conversation ; `/jobs all` ne fait que compter sur le compte.
   async function listerParCommande(p: PorteeJobs): Promise<ResultatJobs> {
     if (p === "chat" && !chatCourant())
       return {
@@ -216,8 +192,8 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
         info: true,
         msg: "Aucune tâche de fond : la conversation n'est pas encore enregistrée.",
       };
-    await afficher(p);
     if (p === "all") {
+      await chargerTous();
       const n = jobsTous.value.filter(jobActif).length;
       const q = fileReveil.value.length;
       return {
@@ -226,6 +202,8 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
         msg: `${pluriel(n, "tâche active", "tâches actives")} sur le compte, ${pluriel(q, "réveil en attente", "réveils en attente")}.`,
       };
     }
+    ouvert.value = true;
+    await recharger();
     const n = jobsChat.value.filter(jobActif).length;
     return {
       ok: true,
@@ -256,18 +234,17 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     annoncerArret(await lancerArret({ ids: [id] }));
   }
 
-  async function toutArreter(): Promise<void> {
-    const tous = portee.value === "all";
+  /** Après une seule confirmation : les tâches de fond de la conversation, et les agents du tour que le dock arrête avec elles. */
+  async function toutArreter(agents = 0, arreterAgents?: () => void): Promise<void> {
     const id = chatCourant();
-    const n = (tous ? jobsTous.value : jobsChat.value).filter(jobActif).length;
-    if (!n || (!tous && !id)) return;
-    const ok = await ctx.openConfirm(
-      "Tout arrêter ?",
-      `${pluriel(n, "tâche de fond sera arrêtée", "tâches de fond seront arrêtées")}${tous ? " (toutes les conversations)" : ""}.`,
-      true,
-      "Arrêter",
-    );
-    if (ok) annoncerArret(await lancerArret(tous ? { all: true } : { chat_id: id as string }));
+    const n = id ? jobsChat.value.filter(jobActif).length : 0;
+    if (!n && !agents) return;
+    const texte = agents
+      ? `À arrêter : ${pluriel(agents, "agent", "agents")}${n ? " et " + pluriel(n, "tâche de fond", "tâches de fond") : ""}.`
+      : `${pluriel(n, "tâche de fond sera arrêtée", "tâches de fond seront arrêtées")}.`;
+    if (!(await ctx.openConfirm("Tout arrêter ?", texte, true, "Arrêter"))) return;
+    arreterAgents?.();
+    if (n && id) annoncerArret(await lancerArret({ chat_id: id }));
   }
 
   /** Commandes `/jobs stop` : le résultat est rendu par la commande, sans toast propre. */
@@ -304,11 +281,6 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
   function ouvrirJournal(job: ResumeJob): void {
     const chemin = job.log.startsWith("/") ? job.log : "/work/" + job.log.replace(/^\.?\//, "");
     ctx.openInEditor?.(chemin);
-  }
-
-  async function ouvrirConversation(chatId: string): Promise<void> {
-    ouvert.value = false;
-    await ctx.loadChat(chatId);
   }
 
   /** Jobs actifs d'une conversation (confirmation de suppression) ; la liste du compte sert aux suppressions groupées. */
@@ -364,29 +336,21 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     fileReveil.value = [];
     reveilEnCours.value = [];
     reveilsPrevus.value = [];
-    actifsChat.value = 0;
-    actifsTotal.value = 0;
     ouvert.value = false;
   }
 
   return {
     jobsChat,
-    jobsTous,
-    jobsPortee: portee,
     jobsOuvert: ouvert,
     jobsFileReveil: fileReveil,
     jobsReveilEnCours: reveilEnCours,
     jobsReveilsPrevus: reveilsPrevus,
     jobsReveilDesactive: reveilDesactive,
     jobsLimites: limites,
-    jobsActifsChat: actifsChat,
-    jobsActifsTotal: actifsTotal,
     jobsRecharger: recharger,
     jobsSurChatJob: surChatJob,
     jobsSurChatWake: surChatWake,
     jobsBasculer: basculer,
-    jobsChoisirPortee: choisirPortee,
-    jobsAfficher: afficher,
     jobsArreter: arreterUn,
     jobsToutArreter: toutArreter,
     jobsSlash: {
@@ -397,7 +361,6 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     } satisfies JobsSlash,
     jobsBasculerReveil: basculerReveil,
     jobsOuvrirJournal: ouvrirJournal,
-    jobsOuvrirConversation: ouvrirConversation,
     jobsCompterActifs: compterActifs,
     jobsIdsActifs: idsActifs,
     jobsReinitialiser: reinitialiser,

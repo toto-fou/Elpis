@@ -116,12 +116,6 @@ const LIBELLES_ARRET: Readonly<Record<string, string>> = {
 /** Cause d'arrêt en français ; une cause inconnue reste telle quelle. */
 export const libelleArretTache = (r: string): string => LIBELLES_ARRET[r] ?? r;
 
-/** « réflexion » de la carte : des jetons de réflexion mesurés par le moteur (> 0). */
-export const aReflechi = (run: { think_tokens?: number | null }): boolean => (run.think_tokens ?? 0) > 0;
-
-/** Mention compacte de la ligne : l'agent a conclu de lui-même sur l'avertissement de fin de budget. */
-export const arretSurBudget = (b: BilanTache): boolean => b.stop_reason === "budget_wrap_up";
-
 /** Appels de ce lancement ; le cumul des reprises par `task_id` est rappelé à part par l'appelant. */
 export const fmtAppelsTache = (b: BilanTache): string => String(b.tool_calls);
 
@@ -136,7 +130,7 @@ const LIBELLES_CHANGEMENT: Readonly<Record<string, string>> = {
 
 export const libelleChangement = (c: string): string => LIBELLES_CHANGEMENT[c] ?? c;
 
-/** Résumé du bouton de détails : fichiers et commits comptés ; vide s'il n'y a rien. */
+/** Résumé court du bilan : fichiers et commits comptés ; vide s'il n'y a rien. */
 export function resumeDetailsTache(b: BilanTache): string {
   const parts: string[] = [];
   const nf = b.files_changed.length;
@@ -145,22 +139,4 @@ export function resumeDetailsTache(b: BilanTache): string {
   if (nc) parts.push(`${nc} commit${nc > 1 ? "s" : ""}`);
   if (b.git.index_changed) parts.push("index git modifié");
   return parts.join(" · ");
-}
-
-/** Vrai si le panneau de détails a quelque chose à montrer en plus de la ligne. */
-export function detailsTache(b: BilanTache): boolean {
-  return !!(
-    b.files_changed.length ||
-    b.git.branch ||
-    b.git.commits.length ||
-    b.git.index_changed ||
-    b.read_only ||
-    b.remaining_work ||
-    b.stop_reason ||
-    b.budget_warnings?.length ||
-    b.resumed ||
-    b.errors ||
-    b.report_saved_to ||
-    b.secrets_masked
-  );
 }

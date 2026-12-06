@@ -285,7 +285,7 @@ The files you mentioned recently come first, under **Récents** (Recent). You ca
 | `/compact` | Summarizes the beginning of the conversation to free up space |
 | `/help` | Opens this help |
 | `/image` | Generates an image: `/image 16:9 x2 description` |
-| `/jobs` | Lists background tasks (`/jobs all` for all conversations, `/jobs stop` to stop one) |
+| `/jobs` | Opens the activity list (`/jobs all` counts the tasks of your whole account, `/jobs stop` stops one) |
 | `/memory` | Opens the long-term memory |
 | `/plan` | Turns plan mode on or off (`/plan on`, `/plan off`) |
 | `/prompt` | Inserts a saved or received prompt |
@@ -437,18 +437,16 @@ What to know:
 
 A long command (a test suite, a development server) can run as a background task in your sandbox, your isolated workspace. The assistant starts it, hands control back to you, and resumes when it ends.
 
-1. Spot the **1 ici** (1 here) chip in the composer: a task is running for this conversation. Click it, or type `/jobs`.
-2. The **Tâches de fond** (Background tasks) pane lists each task: its name, its state ("en cours" running, "arrêté" stopped), its duration, and what will wake the assistant ("fin du programme" end of the program, "texte « … »" text, "port 8000").
-3. **Journal** (Log) opens the task's log in the editor. **Arrêter** (Stop) stops it. **Tout arrêter** (Stop all) stops all those in the list.
+1. In the answer, the line "Lance la commande" (Starts the command) records the launch. The task's name opens its log in the editor.
+2. Above the composer, on the left, a tab sums up the activity: "1 en cours" (1 running). Click it, or type `/jobs`.
+3. The activity list shows the agents and commands of the turn, and what still runs from an earlier turn: what is running first, then what has ended. The eye opens a task's log, **Arrêter** (Stop) stops it, **Tout arrêter** (Stop all) stops everything that runs.
 
 What to know:
 
 - While it waits for a task, the assistant ends its answer with "En attente de « tests » · 0 min 02 s" (Waiting for "tests"). When the task ends, it resumes by itself and continues the same answer.
 - If the task fails, a message "« tests » s'est arrêté : code 1" ("tests" stopped: code 1) offers **Aller au message** (Go to the message).
 - A task that you stop does not wake the assistant.
-- **Toutes les conversations** (All conversations) shows the tasks of your whole account, with a link to their conversation.
-- **Ne pas me réveiller dans cette conversation** (Do not wake me in this conversation): the assistant is no longer restarted, the result is attached to your next message. The general setting is in Paramètres › **Chat** › **Conversation**: **Me réveiller quand une tâche de fond se termine** (Wake me when a background task ends).
-- The counter "1 / 3" reminds you of the number of tasks allowed per conversation. The administrator sets this limit.
+- The list's **…** button gives the counter "1 / 3", the number of tasks allowed per conversation (the administrator sets this limit), and the **Ne pas me réveiller dans cette conversation** (Do not wake me in this conversation) box: the assistant is no longer restarted, the result is attached to your next message. The general setting is in Paramètres › **Chat** › **Conversation**: **Me réveiller quand une tâche de fond se termine** (Wake me when a background task ends).
 - Deleting a conversation stops its background tasks; the confirmation reminds you of it.
 
 ### Generating an image
@@ -696,17 +694,17 @@ Subagents are off by default. If **Agents** does not appear in **Plus**, or if t
 
 [Opening the window of an agent at work, then reading its report](media/aide/agents-suivi.webm)
 
-Each delegation adds a line in the answer: the agent's name, its mission and its context in tokens.
+Each delegation adds a line in the answer: "Lance 2 agents : explore · verify" (Starts 2 agents). Live follow-up happens in the activity list, above the composer: one line per agent, with its current step, its context in tokens and its progress.
 
-1. While the agent works, click the eye, **Voir le déroulé de l'agent** (View the agent's progress).
+1. While the agent works, open the list with the tab on the left, then click the eye on its line, **Voir le déroulé** (View the progress).
 2. The agent's window shows **Consigne reçue** (Instruction received), what the assistant asked of it, and **Déroulé** (Progress), its steps live.
 3. At the end, it adds **Bilan** (Summary; status, number of tool calls, duration) and **Rendu à l'assistant** (Returned to the assistant), its report. **Copier** (Copy) copies it.
-4. Close the window. The agent's line now carries its status, and the assistant answers from the report.
+4. Close the window. The agent's line now carries its summary, and the assistant answers from the report. Later, its name, in the answer's line, opens its window again.
 
 What to know:
 
-- To stop an agent, click the **Arrêter cet agent** (Stop this agent) cross on its line, or **Arrêter** (Stop) in its window. Only this agent stops: the assistant carries on.
-- **Détails** (Details), on the line, unfolds the modified files, the commits and the budget warnings.
+- To stop an agent, click **Arrêter** (Stop) on its line of the list, or in its window. Only this agent stops: the assistant carries on.
+- Its window details the modified files, the commits and the budget warnings.
 - The status comes from the agent's report, corrected by what the application observes: "terminé" (done), "partiel" (partial), "bloqué" (blocked), "statut inconnu" (unknown status), "budget épuisé" (budget exhausted), "délai dépassé" (timeout), "indisponible" (unavailable), "erreur" (error) or "annulé" (cancelled).
 - The green check mark is shown only for an agent that is "terminé". A `verify` agent whose tests fail did finish its work, but carries "vérification échouée" (verification failed).
 - After the end, the eye stays on the line when the agent has a progress record to show.
@@ -758,15 +756,15 @@ Two precautions:
 - It starts knowing nothing of the conversation: the assistant writes it a complete instruction.
 - A turn launches 12 agents at most by default. At the ceiling, the assistant finishes with what its agents reported, or asks you how to continue.
 - A mission lasts one hour at most by default. At the deadline, the agent stops and returns a partial report, which the assistant can pick up again.
-- Agents launched by the same message start together. When another agent was writing at the same time, **Détails** says so: some modified files may be its own.
+- Agents launched by the same message start together. When another agent was writing at the same time, its window says so: some modified files may be its own.
 - The assistant delegates neither in plan mode nor in a routine.
 - The administrator sets these ceilings and can turn off subagents for everyone.
 
 ### Background agents
 
-For a long mission it does not need right away, the assistant can launch an agent in the background. The agent's line then carries "en fond" (in the background). The assistant hands control back to you. The report arrives later: it joins the work in progress, or restarts the conversation if the assistant had finished.
+For a long mission it does not need right away, the assistant can launch an agent in the background. Its line in the activity list then carries "en fond" (in the background). The assistant hands control back to you. The report arrives later: it joins the work in progress, or restarts the conversation if the assistant had finished.
 
-- The answer's stop button does not stop it. Use its cross, or **Arrêter** in the background task list, where it carries the note "sous-agent" (subagent).
+- The answer's stop button does not stop it. Use **Arrêter** (Stop) on its line of the activity list, or in its window.
 - The **Ne pas me réveiller dans cette conversation** (Do not wake me in this conversation) setting applies to it as well. See [When the assistant acts](#when-the-assistant-acts).
 
 ### Getting the most out of it

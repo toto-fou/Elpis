@@ -1,14 +1,13 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/chat/message/CorpsMessage.vue — corps d'un message du fil : le travail selon le déroulé choisi (classique, en bloc, chronologie, journal), statut, contenu et pièces jointes, fichiers modifiés, interruption, pied (ou l'attente d'un réveil, `attente`), incidents. -->
 <script setup lang="ts">
-import { computed, inject } from "vue";
+import { computed } from "vue";
 
 import type { ResumeJob } from "@elpis/contracts";
 
 import { textesDuTour } from "../../../features/chat/message/chronologie";
 import { graphiquesNonCites } from "../../../features/chat/message/graphiques-tour";
-import { avecJobFond } from "../../../features/chat/tools/agents";
-import { CLE_FIL, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
+import { CLE_FIL, domaine } from "../../../features/chat/page/domaines";
 import { preferencesChat } from "../../../features/settings/affichage-chat";
 
 import FilBloc from "./FilBloc.vue";
@@ -18,7 +17,7 @@ import ReflexionMessage from "./ReflexionMessage.vue";
 import TravailAssistant from "./TravailAssistant.vue";
 import LibelleVivant from "../../common/LibelleVivant.vue";
 import ContenuMarkdown from "../ContenuMarkdown.vue";
-import SousAgents from "../tools/SousAgents.vue";
+import LigneLancement from "../tools/LigneLancement.vue";
 import CapturesWeb from "./CapturesWeb.vue";
 import EffetsMessage from "./EffetsMessage.vue";
 import FichiersModifies from "./FichiersModifies.vue";
@@ -35,11 +34,9 @@ const props = withDefaults(
   { pied: true, texte: undefined, attente: () => [] },
 );
 const fil = domaine(CLE_FIL);
-const page = inject(CLE_PAGE, null);
 const pref = preferencesChat();
-// Sous-agents en fond : leur état suit leur job une fois le tour fini (et au rechargement).
-const runsAffiches = computed(() =>
-  (props.entry.msg.taskRuns ?? []).map((r) => avecJobFond(r, page?.jobsChat ?? [])),
+const agentsLances = computed(() =>
+  (props.entry.msg.taskRuns ?? []).map((run, ri) => ({ run, ri, callId: run.callId ?? null })),
 );
 // Déroulé classique : le premier affichage (réflexion en tête, travail replié, captures en carrousel).
 const classique = computed(() => pref.deroule === "classic");
@@ -91,13 +88,12 @@ function masquerBouton(e: Event): void {
 
     <CapturesWeb :entry="entry" />
 
-    <SousAgents
-      v-if="runsAffiches.length"
-      :runs="runsAffiches"
-      :logo-app="fil.logoApp"
-      @deroule="fil.openTaskModal(entry, $event)"
-      @arreter="fil.cancelTaskRun"
-    ></SousAgents>
+    <LigneLancement
+      v-if="agentsLances.length"
+      class="mb-2"
+      :agents="agentsLances"
+      @ouvrir="fil.openTaskModal(entry, $event)"
+    />
 
     <EffetsMessage :entry="entry" />
   </template>

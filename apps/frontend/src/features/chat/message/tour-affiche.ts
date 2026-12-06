@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/message/tour-affiche.ts — état d'affichage d'un tour commun aux déroulés (chronologie, en bloc, journal) : horloge, blocs, replis, détail d'outil, texte vivant, captures, agents, tâches de fond. */
+/** apps/frontend/src/features/chat/message/tour-affiche.ts — état d'affichage d'un tour commun aux déroulés (chronologie, en bloc, journal) : horloge, blocs, replis, détail d'outil, texte vivant, captures, lancements d'agents et de tâches de fond. */
 import { computed, inject, onUnmounted, ref, watch } from "vue";
 
 import type { ResumeJob } from "@elpis/contracts";
 
 import { preferencesChat } from "../../settings/affichage-chat.ts";
-import { CLE_MODALES } from "../modals/domaine.ts";
-import { avecJobFond } from "../tools/agents.ts";
 import { fmtCompression, fmtDuree } from "../tools/format.ts";
 import type { EtapeOutil } from "../tools/types.ts";
 import { CLE_FIL, CLE_PAGE, domaine } from "../page/domaines.ts";
@@ -32,12 +30,11 @@ export function resumeCompression(s: EtapeOutil): string {
 export function utiliserTour(entree: () => EntreeMessage) {
   const fil = domaine(CLE_FIL);
   const pref = preferencesChat();
-  const modales = inject(CLE_MODALES, null);
   // Tâches de fond de la conversation (page du chat) ; absentes quand le fil est monté seul.
   const page = inject(CLE_PAGE, null);
   const msg = () => entree().msg;
 
-  // Horloge des durées vivantes (étape, agent, réflexion en cours) : une seconde, seulement tant qu'il y en a une.
+  // Horloge des durées vivantes (étape, réflexion en cours) : une seconde, seulement tant qu'il y en a une.
   const maintenant = ref(Date.now());
   let minuterie: ReturnType<typeof globalThis.setInterval> | null = null;
   watch(
@@ -45,10 +42,7 @@ export function utiliserTour(entree: () => EntreeMessage) {
       const m = msg();
       if (!m.isStreaming) return false;
       if (m._thinkingStartedAt && !m._thinkingEndedAt && typeof m._thinkingMs !== "number") return true;
-      return (
-        (m.toolSteps ?? []).some((s) => s.status === "running") ||
-        (m.taskRuns ?? []).some((r) => r.state === "running")
-      );
+      return (m.toolSteps ?? []).some((s) => s.status === "running");
     },
     (vivant) => {
       if (minuterie) globalThis.clearInterval(minuterie);
@@ -125,26 +119,18 @@ export function utiliserTour(entree: () => EntreeMessage) {
     const runs = msg().taskRuns ?? [];
     return b.agents.flatMap((a) => {
       const run = runs[a.ri];
-      return run
-        ? [{ run: avecJobFond(run, page?.jobsChat ?? []), ri: a.ri, callId: a.etape.callId ?? null }]
-        : [];
+      return run ? [{ run, ri: a.ri, callId: a.etape.callId ?? null }] : [];
     });
   }
   function jobDe(b: BlocJob): ResumeJob | null {
     return page ? jobDeLEtape(b.etape, page.jobsChat) : null;
   }
-  // Journal dans l'éditeur, sinon le volet des tâches de fond ; job inconnu : détail de l'appel.
+  // Journal dans l'éditeur ; sans éditeur ou job inconnu : détail de l'appel.
   function ouvrirJob(b: BlocJob): void {
     const job = jobDe(b);
-    if (!page || !job) basculerDetail(b.flat);
-    else if (fil.settings.enable_editor) page.jobsOuvrirJournal(job);
-    else page.jobsBasculer(true);
+    if (page && job && fil.settings.enable_editor) page.jobsOuvrirJournal(job);
+    else basculerDetail(b.flat);
   }
-  // Agent dont le volet est ouvert : sa ligne reste marquée.
-  const agentActif = computed(() => {
-    const tm = modales?.taskModal;
-    return tm && tm.idx === entree().idx ? tm.ri : null;
-  });
 
   return {
     fil,
@@ -167,6 +153,5 @@ export function utiliserTour(entree: () => EntreeMessage) {
     agentsDe,
     jobDe,
     ouvrirJob,
-    agentActif,
   };
 }

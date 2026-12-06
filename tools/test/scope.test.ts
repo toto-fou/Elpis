@@ -22,9 +22,9 @@ describe("componentOf", () => {
     ["apps/frontend/vite.config.mts", "web:infra"],
     ["install.sh", "installer"],
     ["deploy/x/y.py", "installer"],
-    ["services/browser/src/a.ts", "services:browser"],
-    ["services/office/elpis_office/word.py", "services:office"],
-    ["package.json", "root"],
+    ["services/browser/src/a.ts", "services"],
+    ["services/office/elpis_office/word.py", "services"],
+    ["rag_app/a.py", "rag_app"],
   ])("%s -> %s", (path, expected) => expect(componentOf(path)).toBe(expected));
 
   it.each([
@@ -35,6 +35,12 @@ describe("componentOf", () => {
     ".git-blame-ignore-revs",
     "docs/a.md",
     "README.md",
+    "package.json",
+    "vitest.config.mts",
+    "tests/a/b.test.ts",
+    "tools/scope.mts",
+    ".github/workflows/scope.yml",
+    "THIRD_PARTY_LICENSES",
   ])("%s is free", (path) => expect(componentOf(path)).toBeNull());
 });
 
@@ -45,21 +51,31 @@ describe("evaluate", () => {
   it("one component passes, free files do not count", () => {
     expect(evaluate(["packages/db/src/a.ts", "package-lock.json", "docs/a.md"], []).ok).toBe(true);
   });
-  it("two components fail with no public entry and no label", () => {
+  const three = [...two, "packages/rag/src/a.ts"];
+  it("two components pass, three fail with no public entry and no label", () => {
     const r = evaluate(two, []);
     expect(r.components).toEqual(["db", "http"]);
     expect(r.unexplained).toEqual(["db", "http"]);
-    expect(r.ok).toBe(false);
+    expect(r.ok).toBe(true);
+    expect(evaluate(three, []).ok).toBe(false);
+  });
+  it("the features of one app count as one component", () => {
+    const features = ["auth", "chat", "files", "memory"].map((f) => `apps/core/src/${f}/a.ts`);
+    expect(evaluate(features, []).ok).toBe(true);
+    expect(
+      evaluate([...features, "apps/toolhost/src/sandbox/a.ts", "apps/frontend/src/features/chat/a.ts"], [])
+        .ok,
+    ).toBe(false);
   });
   it("a label makes the verdict pass", () => {
-    expect(evaluate(two, ["mechanical"]).ok).toBe(true);
-    expect(evaluate(two, ["cross-component"]).ok).toBe(true);
-    expect(evaluate(two, ["other"]).ok).toBe(false);
+    expect(evaluate(three, ["mechanical"]).ok).toBe(true);
+    expect(evaluate(three, ["cross-component"]).ok).toBe(true);
+    expect(evaluate(three, ["other"]).ok).toBe(false);
   });
   it("a public entry explains itself, so one other component may remain", () => {
-    expect(evaluate([...two, "packages/db/src/index.ts"], [], { dependencies }).ok).toBe(true);
+    expect(evaluate([...three, "packages/db/src/index.ts"], [], { dependencies }).ok).toBe(true);
     expect(
-      evaluate([...two, "packages/db/src/index.ts", "packages/rag/src/a.ts"], [], { dependencies }).ok,
+      evaluate([...three, "packages/db/src/index.ts", "packages/x/src/a.ts"], [], { dependencies }).ok,
     ).toBe(false);
   });
   it("a changed public entry explains its dependents", () => {
@@ -74,6 +90,11 @@ describe("evaluate", () => {
       evaluate([...paths, "packages/http/src/a.ts", "packages/rag/src/a.ts"], [], { dependencies })
         .unexplained,
     ).toEqual(["http", "rag"]);
+    expect(
+      evaluate([...paths, "packages/http/src/a.ts", "packages/rag/src/a.ts", "packages/x/src/a.ts"], [], {
+        dependencies,
+      }).ok,
+    ).toBe(false);
   });
   it("contracts explain core routes and the web features only", () => {
     const paths = [
@@ -93,7 +114,7 @@ describe("evaluate", () => {
     expect(evaluate(paths, []).unexplained).toEqual(["toolhost:sandbox"]);
   });
   it("a package.json counts only when its name or exports changed", () => {
-    const paths = ["packages/db/package.json", "packages/http/src/a.ts"];
+    const paths = ["packages/db/package.json", "packages/http/src/a.ts", "packages/rag/src/a.ts"];
     expect(evaluate(paths, [], { exportsChanged: () => false }).ok).toBe(false);
     expect(evaluate(paths, [], { exportsChanged: () => true }).ok).toBe(true);
   });

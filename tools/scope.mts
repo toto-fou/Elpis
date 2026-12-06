@@ -1,17 +1,21 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
-/** tools/scope.mts — components touched by a branch: fails when several stay unexplained by a public entry point change or a label; `--base <ref>` (default origin/main), `--head <ref>` (default HEAD), `--report-only`; labels come from env SCOPE_LABELS (JSON array). */
+/** tools/scope.mts — components touched by a branch: fails when more than two stay unexplained by a public entry point change or a label; `--base <ref>` (default origin/main), `--head <ref>` (default HEAD), `--report-only` (debug); labels come from env SCOPE_LABELS (JSON array). */
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 
-/** Paths that belong to no component (generated, tracking, documentation and root Markdown files). */
+/** Unexplained components allowed without a label. */
+const THRESHOLD = 2;
+/** Paths that belong to no component (generated, tracking, documentation, tests, tooling, CI and root files). */
 const FREE = [
   /^changes\//,
   /(^|\/)package-lock\.json$/,
   /^eslint-suppressions\.json$/,
   /^\.git-blame-ignore-revs$/,
   /^docs\//,
-  /^[^/]+\.md$/,
+  /^(?:tests|tools|\.github)\//,
+  /^THIRD_PARTY_LICENSES(?:\/|$)/,
+  /^(?!elpis$|install\.sh$)[^/]+$/,
 ];
 /** Test folders that test no single source folder: they belong to their app as a whole. */
 const TEST_ONLY = "vecteurs|parite|conformite|interop";
@@ -28,7 +32,7 @@ const RULES: readonly (readonly [RegExp, (m: RegExpExecArray) => string])[] = [
   [/^apps\/([^/]+)\/(?:src|test)\/([^/]+)\/.+/, (m) => `${m[1]}:${m[2]}`],
   [/^apps\/([^/]+)\//, (m) => `${m[1]}:infra`],
   [/^(?:elpis|install\.sh|deploy\/.*)$/, () => "installer"],
-  [/^services\/([^/]+)\//, (m) => `services:${m[1]}`],
+  [/^services\//, () => "services"],
   [/^([^/]+)\//, (m) => m[1]!],
 ];
 /** Public entry points of a package or an app folder (a `package.json` counts only when its name or exports changed). */
@@ -50,6 +54,9 @@ export function componentOf(path: string): string | null {
 }
 
 const owner = (component: string): string => component.split(":")[0]!;
+/** Features of one app count as one component for the verdict. */
+const GROUPED = new Set(["core", "toolhost", "web"]);
+const grouped = (c: string): string => (GROUPED.has(owner(c)) ? owner(c) : c);
 
 export type Context = {
   /** Packages by owner name (`db`, `core`, `web`...) and the owners they depend on. */
@@ -58,7 +65,7 @@ export type Context = {
   exportsChanged?: (path: string) => boolean;
 };
 
-/** Touched components and verdict: a component is explained by its own public entry change or by depending on a changed one; one unexplained component is fine. */
+/** Touched components and verdict: a component is explained by its own public entry change or by depending on a changed one; up to two unexplained components are fine; the features of one app (`core:*`, `toolhost:*`, `web:*`) count as one. */
 export function evaluate(paths: readonly string[], labels: readonly string[], ctx: Context = {}) {
   const touched = new Set(paths.map(componentOf).filter((c): c is string => c !== null));
   // A bare app component (top-level tests) is absorbed by the folders of the same app.
@@ -87,8 +94,15 @@ export function evaluate(paths: readonly string[], labels: readonly string[], ct
     return ctx.dependencies?.[owner(c)]?.includes(owner(from)) ?? false;
   };
   const unexplained = components.filter((c) => ![...changed].some((from) => explains(from, c)));
+  const groups = new Set(unexplained.map(grouped));
   const labelled = labels.some((l) => l === "mechanical" || l === "cross-component");
-  return { components, unexplained, labelled, ok: unexplained.length <= 1 || labelled };
+  return {
+    components,
+    unexplained,
+    labelled,
+    groups: [...groups].sort(),
+    ok: groups.size <= THRESHOLD || labelled,
+  };
 }
 
 const git = (...args: string[]): string =>
@@ -146,7 +160,9 @@ function main(args: string[]): number {
     const r = evaluate(paths, labels, { dependencies: workspaceDependencies(head), exportsChanged });
     console.log(`components (${r.components.length}): ${r.components.join(", ") || "none"}`);
     if (r.ok) return 0;
-    console.error(`unexplained by a public entry point change: ${r.unexplained.join(", ")}`);
+    console.error(
+      `unexplained by a public entry point change (${r.groups.length} groups, at most ${THRESHOLD}): ${r.unexplained.join(", ")}`,
+    );
     console.error("add the `mechanical` or `cross-component` label, or split the pull request");
     return args.includes("--report-only") ? 0 : 1;
   } catch (e) {

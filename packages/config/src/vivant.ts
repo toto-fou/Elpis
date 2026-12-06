@@ -242,7 +242,7 @@ function supprimerSiPossible(chemin: string): void {
 export function writeTextAtomic(chemin: string, contenu: string): void {
   const dossier = path.posix.dirname(chemin);
   mkdirSync(dossier, { recursive: true });
-  if (!contenu.isWellFormed()) throw new Utf8EncodeError("'utf-8' codec can't encode a lone surrogate");
+  if (!contenu.isWellFormed()) throw new Utf8EncodeError("lone surrogate, not encodable as UTF-8");
   const nom = path.posix.basename(chemin);
   const { fd, chemin: temporaire } = creerTemporaire(dossier, `${nom}.`, ".tmp");
   let aNettoyer: string | null = temporaire;

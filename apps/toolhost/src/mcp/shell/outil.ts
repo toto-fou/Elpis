@@ -116,7 +116,7 @@ const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 
 /** Stable code without data: head of the message in `[a-z0-9_]`, 40 at most. */
 export function codeErreur(message: string): string {
-  if (/codec can't encode/u.test(message)) return "invalid_text";
+  if (/codec can't encode|not encodable as UTF-8/u.test(message)) return "invalid_text";
   const head = (message.split(FIN_DE_TETE, 1)[0] ?? "").toLowerCase().replace(/[^a-z0-9]+/gu, "_");
   const code = trimEndChars(trimChars(head, "_").slice(0, 40), "_");
   return code || "shell_error";

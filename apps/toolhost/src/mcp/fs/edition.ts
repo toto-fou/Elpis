@@ -79,7 +79,7 @@ export const CODES_MESSAGE: readonly (readonly [RegExp, string])[] = [
   [/edits \S+ and \S+ overlap/u, "edits_overlap"],
   [/leading spaces, can't dedent/u, "indent_underflow"],
   [/invalid literal for int\(\)/u, "invalid_integer"],
-  [/codec can't encode/u, "invalid_text"],
+  [/codec can't encode|not encodable as UTF-8/u, "invalid_text"],
 ];
 
 /** Code machine stable : code déjà propre gardé, sinon table, sinon préfixe `mot:` / `mot '…'`, sinon `fs_error`. */

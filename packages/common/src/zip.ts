@@ -78,7 +78,7 @@ export function decoderNom(octets: Uint8Array, utf8: boolean): string {
   try {
     return UTF8_STRICT.decode(octets);
   } catch {
-    throw new ErreurZip("UnicodeDecodeError", "'utf-8' codec can't decode the file name");
+    throw new ErreurZip("UnicodeDecodeError", "file name is not valid UTF-8");
   }
 }
 

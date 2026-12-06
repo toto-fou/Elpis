@@ -86,7 +86,7 @@ const CODES_GIT: readonly (readonly [RegExp, string])[] = [
   [/^target\b.*\brequired\b/u, "target_required"],
   [/^repo must be a RELATIVE path/u, "repo_not_relative"],
   [/^repo path may not contain '\.\.'/u, "repo_traversal"],
-  [/codec can't encode/u, "invalid_text"],
+  [/codec can't encode|not encodable as UTF-8/u, "invalid_text"],
 ];
 
 /** Tête d'un message (avant `:`, ` —`, ` (`, un guillemet ou une fin de phrase) : là où commencent ses données. */

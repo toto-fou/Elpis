@@ -1246,7 +1246,7 @@
     },
     {
       "statut": 200,
-      "corps": "{\"ok\":false,\"error\":\"Network: [Errno 111] Connection refused\",\"status\":0,\"host\":\"127.0.0.1:1\",\"api_base\":\"http://127.0.0.1:1/api/v1\",\"hint\":\"Pas de réponse de http://127.0.0.1:1/api/v1 : host/scheme/port erronés (Gitea en HTTP ? api_base doit être http://host:port/api/v1) ou service injoignable depuis l'app.\"}",
+      "corps": "{\"ok\":false,\"error\":\"Network: connection refused\",\"status\":0,\"host\":\"127.0.0.1:1\",\"api_base\":\"http://127.0.0.1:1/api/v1\",\"hint\":\"Pas de réponse de http://127.0.0.1:1/api/v1 : host/scheme/port erronés (Gitea en HTTP ? api_base doit être http://host:port/api/v1) ou service injoignable depuis l'app.\"}",
       "audits": [
         {
           "user_id": 2,

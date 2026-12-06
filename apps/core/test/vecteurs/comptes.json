@@ -2488,81 +2488,81 @@
   },
   {
    "hex": "ff",
-   "erreur": "'utf-8' codec can't decode byte 0xff in position 0: invalid start byte"
+   "erreur": "invalid UTF-8: byte 0xff at position 0, invalid start byte"
   },
   {
    "hex": "616280",
-   "erreur": "'utf-8' codec can't decode byte 0x80 in position 2: invalid start byte"
+   "erreur": "invalid UTF-8: byte 0x80 at position 2, invalid start byte"
   },
   {
    "hex": "e974",
-   "erreur": "'utf-8' codec can't decode byte 0xe9 in position 0: invalid continuation byte"
+   "erreur": "invalid UTF-8: byte 0xe9 at position 0, invalid continuation byte"
   },
   {
    "hex": "e28258",
-   "erreur": "'utf-8' codec can't decode bytes in position 0-1: invalid continuation byte"
+   "erreur": "invalid UTF-8: bytes at positions 0-1, invalid continuation byte"
   },
   {
    "hex": "78e282",
-   "erreur": "'utf-8' codec can't decode bytes in position 1-2: unexpected end of data"
+   "erreur": "invalid UTF-8: bytes at positions 1-2, unexpected end of data"
   },
   {
    "hex": "e08080",
-   "erreur": "'utf-8' codec can't decode byte 0xe0 in position 0: invalid continuation byte"
+   "erreur": "invalid UTF-8: byte 0xe0 at position 0, invalid continuation byte"
   },
   {
    "hex": "eda080",
-   "erreur": "'utf-8' codec can't decode byte 0xed in position 0: invalid continuation byte"
+   "erreur": "invalid UTF-8: byte 0xed at position 0, invalid continuation byte"
   },
   {
    "hex": "f09080",
-   "erreur": "'utf-8' codec can't decode bytes in position 0-2: unexpected end of data"
+   "erreur": "invalid UTF-8: bytes at positions 0-2, unexpected end of data"
   },
   {
    "hex": "f4908080",
-   "erreur": "'utf-8' codec can't decode byte 0xf4 in position 0: invalid continuation byte"
+   "erreur": "invalid UTF-8: byte 0xf4 at position 0, invalid continuation byte"
   },
   {
    "hex": "c0af",
-   "erreur": "'utf-8' codec can't decode byte 0xc0 in position 0: invalid start byte"
+   "erreur": "invalid UTF-8: byte 0xc0 at position 0, invalid start byte"
   },
   {
    "hex": "f580",
-   "erreur": "'utf-8' codec can't decode byte 0xf5 in position 0: invalid start byte"
+   "erreur": "invalid UTF-8: byte 0xf5 at position 0, invalid start byte"
   },
   {
    "hex": "6f6bc3",
-   "erreur": "'utf-8' codec can't decode byte 0xc3 in position 2: unexpected end of data"
+   "erreur": "invalid UTF-8: byte 0xc3 at position 2, unexpected end of data"
   },
   {
    "hex": "e282ace2",
-   "erreur": "'utf-8' codec can't decode byte 0xe2 in position 3: unexpected end of data"
+   "erreur": "invalid UTF-8: byte 0xe2 at position 3, unexpected end of data"
   }
  ],
  "erreurs_os": [
   {
    "code": "EACCES",
-   "message": "[Errno 13] Permission denied: '/a/b'"
+   "message": "Permission denied: '/a/b'"
   },
   {
    "code": "EISDIR",
-   "message": "[Errno 21] Is a directory: '/a/b'"
+   "message": "Is a directory: '/a/b'"
   },
   {
    "code": "ELOOP",
-   "message": "[Errno 40] Too many levels of symbolic links: '/a/b'"
+   "message": "Too many levels of symbolic links: '/a/b'"
   },
   {
    "code": "EIO",
-   "message": "[Errno 5] Input/output error: '/a/b'"
+   "message": "Input/output error: '/a/b'"
   },
   {
    "code": "ENAMETOOLONG",
-   "message": "[Errno 36] File name too long: '/a/b'"
+   "message": "File name too long: '/a/b'"
   },
   {
    "code": "EPERM",
-   "message": "[Errno 1] Operation not permitted: '/a/b'"
+   "message": "Operation not permitted: '/a/b'"
   }
  ]
 }

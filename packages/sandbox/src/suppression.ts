@@ -15,7 +15,7 @@ const ERREUR_SUPPRESSION = "Le dossier du bac n'a pas pu être supprimé. Demand
 /** Recursive removal: refused on a symbolic link (`OSError(None, None, path)`), then deleted by descriptors (a link swapped mid-way is never followed). */
 async function rmtree(chemin: string): Promise<void> {
   if ((await lstat(chemin)).isSymbolicLink())
-    throw new Error(`[Errno None] None: PosixPath(${JSON.stringify(chemin)})`);
+    throw new Error(`refusing to remove a symbolic link: ${JSON.stringify(chemin)}`);
   await supprimerArbreSous(chemin);
 }
 

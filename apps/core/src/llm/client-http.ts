@@ -416,8 +416,7 @@ const LONE_SURROGATE_ESCAPE = /(?<!\\)(?:\\\\)*\\ud[89a-f][0-9a-f]{2}/u;
 /** Request body: compact JSON in UTF-8 (a non-finite number is written `null`, a long integer with its digits); a lone surrogate is refused, as UTF-8 cannot carry it. */
 export function corpsJsonSortant(valeur: unknown): Buffer {
   const texte = stringifyExactInts(valeur);
-  if (LONE_SURROGATE_ESCAPE.test(texte))
-    throw new ErreurEncodage("'utf-8' codec can't encode character: surrogates not allowed");
+  if (LONE_SURROGATE_ESCAPE.test(texte)) throw new ErreurEncodage("lone surrogate, not encodable as UTF-8");
   return Buffer.from(texte, "utf-8");
 }
 
@@ -452,8 +451,8 @@ const CODES_CONNEXION = new Set([
 ]);
 /** Name-resolution failures (`getaddrinfo` errors). */
 const CODES_DNS: Readonly<Record<string, string>> = {
-  ENOTFOUND: "[Errno -2] Name or service not known",
-  EAI_AGAIN: "[Errno -3] Temporary failure in name resolution",
+  ENOTFOUND: "name or service not known",
+  EAI_AGAIN: "temporary failure in name resolution",
 };
 
 function code(e: unknown): string {

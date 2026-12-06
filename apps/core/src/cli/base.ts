@@ -323,7 +323,7 @@ async function utiliser(
       s.erreur("refusé : la base cible est vide — faire d'abord « transfer ».\n");
       return 2;
     }
-    if (lue.backend === "sqlite") throw Object.assign(new Error("'host'"), { name: "KeyError" });
+    if (lue.backend === "sqlite") throw new Error("the target has no host");
     const t = lue as CibleServeur;
     nouvelle["database"] = {
       backend: t.backend,

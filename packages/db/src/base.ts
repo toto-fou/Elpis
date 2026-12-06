@@ -104,7 +104,7 @@ function exigerUtf8(texte: string): void {
   for (const c of texte) {
     const code = c.charCodeAt(0);
     if (c.length === 1 && code >= 0xd800 && code <= 0xdfff) {
-      const message = `'utf-8' codec can't encode character '\\u${code.toString(16)}' in position ${position}: surrogates not allowed`;
+      const message = `lone surrogate '\\u${code.toString(16)}' at position ${position}, not encodable as UTF-8`;
       throw new Utf8EncodeError(message);
     }
     position++;

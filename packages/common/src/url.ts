@@ -253,7 +253,7 @@ export function quoteLatin1(url: string): string {
   let sortie = "";
   for (const c of url) {
     const code = c.codePointAt(0) ?? 0;
-    if (code > 0xff) throw new Error("'latin-1' codec can't encode character");
+    if (code > 0xff) throw new Error("character not encodable as Latin-1");
     sortie +=
       code < 0x80 && (ALPHANUM.test(c) || "_.-~".includes(c) || PONCTUATION.includes(c))
         ? c

@@ -1382,7 +1382,7 @@
     {
       "ok": false,
       "status": 0,
-      "error": "Network: [Errno 111] Connection refused"
+      "error": "Network: connection refused"
     },
     {
       "ok": true
@@ -2099,7 +2099,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -2124,7 +2124,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -2150,7 +2150,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -2175,7 +2175,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -2201,7 +2201,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -2226,7 +2226,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -3815,7 +3815,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -3839,7 +3839,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -3864,7 +3864,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -3888,7 +3888,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -3913,7 +3913,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -3937,7 +3937,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -5666,7 +5666,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -5690,7 +5690,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -5715,7 +5715,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -5739,7 +5739,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -5764,7 +5764,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -5788,7 +5788,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -7502,7 +7502,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -7526,7 +7526,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -7551,7 +7551,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -7575,7 +7575,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -7600,7 +7600,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -7624,7 +7624,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -9149,7 +9149,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -9173,7 +9173,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -9198,7 +9198,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -9222,7 +9222,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -9247,7 +9247,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0
         },
         "appels": [
@@ -9271,7 +9271,7 @@
       {
         "sortie": {
           "ok": false,
-          "error": "Network: [Errno 111] Connection refused",
+          "error": "Network: connection refused",
           "status": 0,
           "repos": []
         },
@@ -11704,7 +11704,7 @@
       {
         "ok": false,
         "status": 0,
-        "error": "Network: [Errno 111] Connection refused"
+        "error": "Network: connection refused"
       },
       {
         "ok": false,

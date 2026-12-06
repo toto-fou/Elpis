@@ -109,9 +109,7 @@ describe.each(MOTEURS)("%s", (moteur) => {
   it("demi-paire isolée : refusée pour les deux moteurs ; rien d'écrit", async () => {
     const essai = t.base.run("INSERT INTO k(nom) VALUES (?)", [`é\u{1f600}x${String.fromCharCode(0xdc00)}`]);
     await expect(essai).rejects.toThrow(Utf8EncodeError);
-    await expect(essai).rejects.toThrow(
-      "'utf-8' codec can't encode character '\\udc00' in position 3: surrogates not allowed",
-    );
+    await expect(essai).rejects.toThrow("lone surrogate '\\udc00' at position 3, not encodable as UTF-8");
     expect(await t.base.get("SELECT COUNT(*) AS n FROM k WHERE nom LIKE ?", ["é%"])).toEqual({ n: 0 });
     await t.base.run("INSERT INTO k(nom) VALUES (?)", ["é\u{1f600}"]);
   });

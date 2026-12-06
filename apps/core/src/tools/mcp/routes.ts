@@ -124,10 +124,7 @@ function supprimerDossier(req: FastifyRequest): Dict {
   if (!dedans(cible, racine) || cible === racine) throw new HttpError(400, "Nom invalide");
   if (!existe(cible)) throw new HttpError(404, "Serveur introuvable");
   if (!statSync(cible).isDirectory())
-    throw new HttpError(
-      500,
-      `Erreur suppression: [Errno 20] Not a directory: PosixPath(${JSON.stringify(cible)})`,
-    );
+    throw new HttpError(500, `Erreur suppression: not a directory: ${JSON.stringify(cible)}`);
   try {
     rmSync(cible, { recursive: true });
   } catch (e) {

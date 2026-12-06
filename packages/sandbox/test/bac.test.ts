@@ -591,7 +591,7 @@ describe("CLI Docker", () => {
   it("binaire absent : erreur de lancement au texte d'OSError", async () => {
     const absent = path.join(tmp, "absent", "docker");
     const cli = new DockerCli(absent);
-    await expect(cli.call(["version"])).rejects.toThrow(`[Errno 2] No such file or directory: '${absent}'`);
+    await expect(cli.call(["version"])).rejects.toThrow(`No such file or directory: '${absent}'`);
   });
 });
 

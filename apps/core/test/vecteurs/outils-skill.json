@@ -2273,7 +2273,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_save_failed",
-            "message": "write failed: 'utf-8' codec can't encode character '\\ud800' in position 46: surrogates not allowed",
+            "message": "write failed: lone surrogate '\\ud800' at position 46, not encodable as UTF-8",
             "fix": null,
             "next_action": null,
             "retryable": true
@@ -7011,7 +7011,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_failed",
-            "message": "write failed: 'utf-8' codec can't encode character '\\ud800' in position 1: surrogates not allowed",
+            "message": "write failed: lone surrogate '\\ud800' at position 1, not encodable as UTF-8",
             "fix": null,
             "next_action": null,
             "retryable": true
@@ -7070,7 +7070,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_failed",
-            "message": "write failed: [Errno 36] File name too long: '<R>/user_skills/alice/reset-qdrant/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'",
+            "message": "write failed: File name too long: '<R>/user_skills/alice/reset-qdrant/zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz'",
             "fix": null,
             "next_action": null,
             "retryable": true
@@ -7902,7 +7902,7 @@
           "resultat": {
             "ok": false,
             "error": "skill_add_file_failed",
-            "message": "write failed: [Errno 21] Is a directory: '<R>/user_skills/alice/mon-perso/scripts'",
+            "message": "write failed: Is a directory: '<R>/user_skills/alice/mon-perso/scripts'",
             "fix": null,
             "next_action": null,
             "retryable": true
@@ -9133,7 +9133,7 @@
             }
           },
           "resultat": {
-            "exception": "[Errno 36] File name too long: '<R>/global/lourd/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn/x'"
+            "exception": "File name too long: '<R>/global/lourd/nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn/x'"
           },
           "infos": []
         },
@@ -9152,9 +9152,9 @@
           "resultat": {
             "exception": {
               "$long": [
-                6049,
-                "01a10fc67738666d",
-                "[Errno 36] File name too long: '<R>/glob"
+                6038,
+                "c7a1d1658f26711d",
+                "File name too long: '<R>/global/lourd/a/"
               ]
             }
           },

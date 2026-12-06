@@ -49,7 +49,7 @@ function mots(ligne: string): string[] {
 /** Integer parse of a /proc field (digits, optional sign); throws otherwise. */
 function entierProc(texte: string | undefined): number {
   const n = texte === undefined ? undefined : integerFromText(texte, { trim: false, unbounded: true });
-  if (n === undefined) throw new Error(`invalid literal for int(): ${String(texte)}`);
+  if (n === undefined) throw new Error(`not an integer: ${String(texte)}`);
   return n;
 }
 
@@ -175,7 +175,7 @@ function lireMeminfo(r: Racines): Map<string, number> {
 
 function exiger(mems: Map<string, number>, cle: string): number {
   const v = mems.get(cle);
-  if (v === undefined) throw new Error(`KeyError: ${cle}`);
+  if (v === undefined) throw new Error(`missing key: ${cle}`);
   return v;
 }
 

@@ -92,11 +92,11 @@ const ERRNO: Readonly<Record<string, [number, string]>> = {
   ELOOP: [40, "Too many levels of symbolic links"],
 };
 
-/** `str(OSError)` : « [Errno 39] Directory not empty: 'a' -> 'b' ». */
+/** OS error text: « Directory not empty: "a" -> "b" ». */
 function messageOs(e: unknown, chemin: string, chemin2?: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
-  const [numero, raison] = ERRNO[code] ?? [Math.abs(Number((e as { errno?: unknown }).errno) || 0), code];
-  return `[Errno ${numero}] ${raison}: ${JSON.stringify(chemin)}${chemin2 === undefined ? "" : ` -> ${JSON.stringify(chemin2)}`}`;
+  const raison = ERRNO[code]?.[1] ?? code;
+  return `${raison}: ${JSON.stringify(chemin)}${chemin2 === undefined ? "" : ` -> ${JSON.stringify(chemin2)}`}`;
 }
 
 /** `a or b` sur une valeur de frontmatter. */

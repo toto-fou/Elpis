@@ -6,10 +6,8 @@ import { pwOwner } from "../src/session";
 
 describe("browser owner", () => {
   it("a name with a lone surrogate is refused, never turned into a shared owner", () => {
-    expect(() => pwOwner("ali\ud800ce")).toThrow(
-      "'utf-8' codec can't encode character: surrogates not allowed",
-    );
-    expect(() => pwOwner("\udfff")).toThrow("'utf-8' codec can't encode character: surrogates not allowed");
+    expect(() => pwOwner("ali\ud800ce")).toThrow("lone surrogate, not encodable as UTF-8");
+    expect(() => pwOwner("\udfff")).toThrow("lone surrogate, not encodable as UTF-8");
   });
 
   it("a name that needs the digest form is still readable", () => {

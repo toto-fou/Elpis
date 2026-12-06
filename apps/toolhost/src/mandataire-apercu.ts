@@ -248,8 +248,7 @@ async function mandater(
   const corps = requete.method === "POST" ? corpsLu(requete) : undefined;
   const brute = decouperCible(requete.originalUrl).requete;
   const cible = cibleAmont(d.chemin, requeteStarlette(cheminDecode(requete), brute));
-  if (Object.values(transmis).some((v) => /\P{ASCII}/u.test(v)))
-    throw new Error("'ascii' codec can't encode characters in header value");
+  if (Object.values(transmis).some((v) => /\P{ASCII}/u.test(v))) throw new Error("header value is not ASCII");
   const client = new Client(base, { connect: { timeout: 3_000 }, headersTimeout: 30_000, bodyTimeout: 0 });
   let amont: Dispatcher.ResponseData;
   try {

@@ -743,7 +743,7 @@ export async function avecTicket<T>(
   o: OptionsTicket,
   f: (relay: SpecRelais, refus: string[], defie: () => boolean) => Promise<T>,
 ): Promise<T> {
-  if (o.service !== UPLOAD && o.service !== RECEIVE) throw new Error(`ValueError: ${o.service}`);
+  if (o.service !== UPLOAD && o.service !== RECEIVE) throw new Error(`unsupported git service: ${o.service}`);
   const [base, depot, origine] = amont(o.url);
   const t: Ticket = {
     uid: o.uid,

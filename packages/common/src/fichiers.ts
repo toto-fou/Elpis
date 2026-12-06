@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/common/src/fichiers.ts — strict UTF-8 decoding and the texts of file errors (`[Errno 13] Permission denied: '/path'`, a tree that cannot be removed). */
+/** packages/common/src/fichiers.ts — strict UTF-8 decoding and the texts of file errors (`Permission denied: '/path'`, a tree that cannot be removed). */
 import { UnresolvablePathError } from "./paths";
 import { Utf8EncodeError } from "./utf8-strict";
 
@@ -21,11 +21,11 @@ const RAISONS_OS: Readonly<Record<string, [number, string]>> = {
   EROFS: [30, "Read-only file system"],
 };
 
-/** Error text for a file: « [Errno 13] Permission denied: '/path' ». */
+/** Error text for a file: « Permission denied: '/path' ». */
 export function messageErreurOs(e: unknown, chemin: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
-  const [numero, texte] = RAISONS_OS[code] ?? [Math.abs(Number((e as { errno?: unknown }).errno) || 0), code];
-  return `[Errno ${numero}] ${texte}: '${chemin}'`;
+  const texte = RAISONS_OS[code]?.[1] ?? code;
+  return `${texte}: '${chemin}'`;
 }
 
 /** Expected length of a UTF-8 sequence and bounds of its second byte, as a strict decoder. */
@@ -40,15 +40,15 @@ function sequenceUtf8(premier: number): [number, number, number] | null {
   return null;
 }
 
-/** Why bytes are not strict UTF-8, in the words the logs and clients read (`'utf-8' codec can't decode byte 0xff in position 0: invalid start byte`). */
+/** Why bytes are not strict UTF-8, in the words the logs and clients read (`invalid UTF-8: byte 0xff at position 0, invalid start byte`). */
 export function utf8DecodeMessage(octets: Buffer): string {
-  const debut = `'utf-8' codec can't decode`;
+  const debut = "invalid UTF-8";
   for (let i = 0; i < octets.length; i++) {
     const b = octets[i] ?? 0;
     if (b < 0x80) continue;
     const seq = sequenceUtf8(b);
     if (!seq)
-      return `${debut} byte 0x${b.toString(16).padStart(2, "0")} in position ${i}: invalid start byte`;
+      return `${debut}: byte 0x${b.toString(16).padStart(2, "0")} at position ${i}, invalid start byte`;
     let k = 1;
     while (k < seq[0] && i + k < octets.length) {
       const c = octets[i + k] ?? 0;
@@ -61,8 +61,8 @@ export function utf8DecodeMessage(octets: Buffer): string {
     }
     const fin = i + k >= octets.length ? "unexpected end of data" : "invalid continuation byte";
     return k === 1
-      ? `${debut} byte 0x${b.toString(16).padStart(2, "0")} in position ${i}: ${fin}`
-      : `${debut} bytes in position ${i}-${i + k - 1}: ${fin}`;
+      ? `${debut}: byte 0x${b.toString(16).padStart(2, "0")} at position ${i}, ${fin}`
+      : `${debut}: bytes at positions ${i}-${i + k - 1}, ${fin}`;
   }
   return debut;
 }
@@ -97,13 +97,11 @@ function osErrorText(e: unknown, chemin: string): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Erreur de `shutil.rmtree(Path)` : la racine refusée porte son `PosixPath`, un lien n'a ni errno ni message. */
+/** Text of a failed tree removal: a refused symbolic link root is named as such. */
 export function messageRmtree(e: unknown, racine: string): string {
   const enCause = (e as { path?: unknown } | null)?.path;
   if (typeof enCause === "string" && enCause !== racine) return osErrorText(e, enCause);
-  const repr = `PosixPath('${racine}')`;
   if (code(e) === "ELOOP" && e instanceof Error && e.message === "Cannot call rmtree on a symbolic link")
-    return `[Errno None] None: ${repr}`;
-  const texte = osErrorText(e, racine);
-  return texte.endsWith(`'${racine}'`) ? `${texte.slice(0, -(racine.length + 2))}${repr}` : texte;
+    return `refusing to remove a symbolic link: '${racine}'`;
+  return osErrorText(e, racine);
 }

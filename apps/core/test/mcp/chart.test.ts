@@ -234,7 +234,7 @@ describe("_finish", () => {
     expect(fichiers("guest")).toEqual([]);
   });
 
-  it("cache non inscriptible : chart_write_failed avec le message du système (« [Errno N] … »)", () => {
+  it("cache non inscriptible : chart_write_failed avec le message du système (system reason)", () => {
     mkdirSync(racine, { recursive: true });
     const fichier = join(racine, "pas-un-dossier");
     writeFileSync(fichier, "x");
@@ -242,9 +242,7 @@ describe("_finish", () => {
     const r = finish("bar", { data: VENTES }, null);
     expect(r["ok"]).toBe(false);
     expect(r["error"]).toBe("chart_write_failed");
-    expect(r["message"]).toMatch(
-      /^Could not save the chart: \[Errno (20|17)\] (Not a directory|File exists): '/u,
-    );
+    expect(r["message"]).toMatch(/^Could not save the chart: (Not a directory|File exists): '/u);
     expect(r["fix"]).toContain("cache directory is writable");
     if (process.geteuid?.() === 0) return;
     const lecture = join(racine, "lecture-seule");
@@ -253,7 +251,7 @@ describe("_finish", () => {
     try {
       vi.stubEnv("CHART_CACHE_DIR", lecture);
       expect(finish("bar", { data: VENTES }, null)["message"]).toBe(
-        `Could not save the chart: [Errno 13] Permission denied: '${join(lecture, "guest")}'`,
+        `Could not save the chart: Permission denied: '${join(lecture, "guest")}'`,
       );
     } finally {
       chmodSync(lecture, 0o700);

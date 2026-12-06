@@ -160,7 +160,7 @@ export function ouvrirFeuille(
     if (st.isFile()) return rouvrir(p);
     if (st.isDirectory() && options.dossierPermis) return rouvrir(p, O_RDONLY | O_DIRECTORY);
     if (st.isDirectory())
-      throw Object.assign(new Error(`[Errno 21] Is a directory: ${JSON.stringify(nom)}`), {
+      throw Object.assign(new Error(`is a directory: ${JSON.stringify(nom)}`), {
         code: "EISDIR",
         errno: -21,
         path: nom,

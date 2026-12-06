@@ -127,7 +127,7 @@ describe("primitives par descripteurs", () => {
       const ffd = saisirEntree(dfd, "f");
       expect(lire(rouvrir(ffd, constants.O_RDONLY))).toBe("contenu");
       closeSync(ffd);
-      expect(() => ouvrirFeuille(ouvrirDossierSous(racine), "d")).toThrow("Is a directory");
+      expect(() => ouvrirFeuille(ouvrirDossierSous(racine), "d")).toThrow("is a directory");
       const r = ouvrirDossierSous(racine);
       const dossier = ouvrirFeuille(r, "d", { dossierPermis: true });
       expect(readdirSync(`/proc/self/fd/${dossier}`).sort()).toEqual(["f", "l"]);

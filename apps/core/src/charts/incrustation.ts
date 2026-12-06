@@ -229,7 +229,7 @@ export function chartConfigFromCache(octets: Uint8Array): unknown {
   try {
     texte = STRICT_UTF8.decode(octets);
   } catch (e) {
-    throw new Error("'utf-8' codec can't decode bytes", { cause: e });
+    throw new Error("invalid UTF-8 bytes", { cause: e });
   }
   return JSON.parse(texte);
 }

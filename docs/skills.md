@@ -1,0 +1,78 @@
+# Skills
+
+> The skill loader.
+> Overview and cross-cutting parts: [architecture.md](architecture.md).
+
+## Skills: the loader
+
+`apps/core/src/skills/bibliotheque.ts` — three sources merged by precedence **user >
+learned > global**; **deterministic lexical** matching against the frontmatter
+`description`s; injection of the top-N bodies into the system prompt. Global = the
+instance library (`skills.dir`, default `user_db/global_skills/`, with `learned/`) over the
+read-only shipped library `apps/core/skills/`: an instance copy shadows the shipped skill
+of the same id (origin `shipped`, `modified` or `instance` in the summaries).
+
+| Setting | Default | Role |
+|---|---|---|
+| `skills.top_n` | 3 | Full bodies injected |
+| `skills.min_score` | 1.0 | Minimum lexical score |
+| `skills.char_budget` | 12000 | Budget of the assembled block |
+| `skills.index_max` | 100 | Entries in the injected index (0 = unlimited) |
+
+A skill is a **folder**: `[<domain>/]<name>/SKILL.md` + `scripts/`,
+`references/`, `assets/`. **Packages** can contain sub-skills
+(`parent/child`): only level-0 skills appear in the index, sub-skill
+bodies load on demand via `skill_get`.
+
+**Personal store outside the sandbox**: `USER_SKILLS_DIR/<user>/` is the source of
+truth; the sandbox only contains a **working copy**, re-synchronized on
+every write and self-repaired by `skill_get`. Previously skills lived
+in `<sandbox>/skills/`, mounted RW in the container — a model `rm -rf`
+destroyed the library.
+
+**Atomic writes**: in-process `RLock` + inter-process `elpis.verrou.v1.1` lock
+(`SKILLS_FILELOCK=1`). The check and the write are in the same critical
+section.
+
+Shipped library (`apps/core/skills/`): only the assistant skills (`create-a-skill`, `create-a-routine`, `create-an-agent`, `appearance`); the
+business skills are those of the accounts or the admin. ⚠ Do not bundle an orphan `.md`; purge the
+`__pycache__` before packaging.
+
+**Creation assistants.** On the frontend, `features/chat/core/assistants.ts` describes each assistant (scoping
+fields, tool categories, pinned skill, opener); a single `FormulaireAssistant` and a single `lancerAssistant`
+serve them. In the core, `routine_save` and `ask_user` are **built-in tools of the turn** (like `generate_image`,
+`task`), with no MCP family: `tools/builtin/routine.ts` creates a routine **always paused** through the
+shared validation `routines/validation.ts` (the form's), with only the known local categories and
+no external server; `tools/builtin/question.ts` shows the questionnaire. `routine_save` is offered when
+tools are active, outside plan mode, and the `routine_tool_enabled` setting is not unchecked; `ask_user` as soon as
+tools are active, plan mode included. Neither is offered to an ephemeral turn (Studio). They are
+hard-refused, whatever the registry: `deniedForRoutine` adds them to the `deny_for` policy, and
+`OUTILS_JAMAIS_SOUS_AGENT` as well as the subagents' deny list rule them out.
+
+**Agent assistant.** The `agent` entry of `ASSISTANTS` (name, mission, tools, constraints) pins the shipped skill
+`create-an-agent` (category `skill`); the Agents page opens it through the header's Assistant button and through a card
+as long as no personal agent exists. The `fonction:agents` prerequisite of `manquantes` reads `features`: with subagents
+turned off by the administrator, a toast says the agent will be drafted without being saved. In the core,
+`tools/builtin/agent-save.ts` (`agent_save`) checks the sheet in English (name outside shipped and reserved names,
+non-empty persona and description, known local categories, `mcp_server_ids` among the account's servers open
+to agents, bounded budgets, thinking), then passes it to `validateCustomAgents`, the validation of PUT
+`/api/settings`, and writes it to the account's `custom_agents` with `enabled: false`, under `mergeUserSettings`. A name
+already taken is refused (`agent_exists`) unless `replace: true`, which replaces the whole sheet (agent disabled, web
+session back to private: the result's note says so); beyond `CUSTOM_AGENTS_MAX`, `agents_limit`. It is offered
+when tools are active, outside plan mode, ephemeral turns and wake-up turns (`job_wake`: an injection read in
+a job event does not rewrite an account's agent), if `AGENTS_ENABLED` is true (the account's
+checkbox does not enter into it: a disabled agent is created even with subagents off), and hard-refused to subagents
+(`OUTILS_JAMAIS_SOUS_AGENT`, deny list) and to routines (`deniedForRoutine`). Under its result,
+the "Open in Agents" action (`elpis:ouvrir-agent`) reopens the Agents page, which re-reads the settings, on the agent's
+sheet.
+
+**Skin assistant.** The `apparence` entry of `ASSISTANTS` pins the shipped skill `appearance` (category `skill`
+only, to read the references; `ask_user` is a generic built-in); the model answers with a
+` ```elpis-skin ` block of tokens. `chat/render/carte-skin.ts` turns it into a card (final answer
+only) that calls `/api/skins/perso/verifier` once per content; Import and Import and apply are
+clicks (`settings/skins-perso.ts`, the only client of these routes, also used by Settings › My skins).
+The `ApercuSkin.vue` modal reads the skill's `assets/apercu.html` through
+`/api/skills/file`, injects the server-validated stylesheet into it and shows it in two `/apercu-code` iframes via
+`ouvrirApercu()` (the handshake shared with the HTML block preview): no return bridge, the contrast
+table is rendered by the application. The `elpis:skins-perso` events (list reloaded, skin to apply) and
+`elpis:skin-correction` (message to the chat) link the card's DOM to the root.

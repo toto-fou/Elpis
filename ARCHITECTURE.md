@@ -3,9 +3,28 @@
 Elpis code map: the processes, the packages, where everything lives and the
 invariants that hold it together. This document stays short and follows the code;
 the detail (API, schemas, sequences, subsystems) is in
-[docs/architecture.md](docs/architecture.md); where they differ, this file and
-the code are authoritative. The history of the core rules (agent loop, chat
+[docs/architecture.md](docs/architecture.md) and the per-domain pages below; where
+they differ, this file and the code are authoritative. The history of the core rules (agent loop, chat
 flow) is in the git history.
+
+## Where the detail is
+
+| Domain | Page |
+|---|---|
+| Overview, backend organization, shared state, short sequences, API, cross-cutting security | [docs/architecture.md](docs/architecture.md) |
+| Database | [docs/database.md](docs/database.md) |
+| Context harness, agent loop, chat turn | [docs/agent-loop.md](docs/agent-loop.md) |
+| LLM scheduling, inference targets, sampling | [docs/llm.md](docs/llm.md) |
+| Metrics engine | [docs/metrics.md](docs/metrics.md) |
+| Frontend | [docs/frontend.md](docs/frontend.md) |
+| Subagents and agent bank | [docs/subagents.md](docs/subagents.md) |
+| Docker sandbox and network profiles | [docs/sandbox.md](docs/sandbox.md) |
+| Skills | [docs/skills.md](docs/skills.md) |
+| Long-term memory | [docs/memory.md](docs/memory.md) |
+| Routines | [docs/routines.md](docs/routines.md) |
+| Voice engine | [docs/voice.md](docs/voice.md) |
+| Secrets vault, Git accounts, provider keys | [docs/secrets.md](docs/secrets.md) |
+| Known issues | [docs/known-issues.md](docs/known-issues.md) |
 
 ## Overview
 

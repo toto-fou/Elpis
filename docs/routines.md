@@ -1,0 +1,73 @@
+# Routines
+
+> The scheduler and the execution of a routine.
+> Overview and cross-cutting parts: [architecture.md](architecture.md).
+
+## Routines: the scheduler
+
+See [the diagram](#routine-execution). Additional notes:
+
+| Setting | Default |
+|---|---|
+| `ROUTINES_PER_USER_CAP` | 5 simultaneous runs |
+| `TICK_SECONDS` | 60 |
+| `HEARTBEAT_SECONDS` | 60 |
+| `ORPHAN_STALE_AFTER_S` | 300 |
+| `RUN_MAX_ATTEMPTS` / `RUN_RETRY_BACKOFF_S` | 2 / 3.0 s |
+| `ROUTINES_CHAIN_MAX_DEPTH` | 5 |
+
+- The scheduler (`apps/core/src/routines/planificateur.ts`) starts in
+  main only, and acts only if it holds the leader lock
+  (`routines/meneur.ts`). It is **not** started in admin mode (the admin
+  process would run users' LLM runs itself).
+- **Watchdog**: `schedulerAlive()` detects a leader whose loop is dead
+  but which keeps the lock.
+- A routine's **MCP snapshot** is stripped of every secret
+  (`MCP_SECRET_KEYS`: `auth`, `authorization`, `headers`, `token`, `api_key`,
+  `password`, `secret`, `secret_id`…) **before persistence**. At run time,
+  `rehydrateMcpSecrets` rebuilds the full configuration from the user's
+  settings and, for a `shared:<n>` id, from `resolveConfig`, reading each secret from the
+  vault when its policy allows routines (a server whose secret is refused or unreadable is
+  left out).
+- **Skills** are snapshotted only by **id**: a skill update
+  immediately benefits existing routines.
+
+## Routine execution
+
+```mermaid
+sequenceDiagram
+    participant T as Tick (60 s)
+    participant K as leader (lock)
+    participant S as scheduler
+    participant D as Database
+    participant R as runChatMultiMcp
+    T->>K: take the elpis.verrou.v1.1 lock (re-probed at EVERY tick)
+    K-->>S: leader? otherwise do nothing
+    S->>D: listEnabledRoutines + cron evaluation (CURRENT minute only)
+    S->>D: claimMinuteFire (anti double-fire at handoff)
+    S->>D: admitAndInsertRun (write transaction — per-user cap)
+    S->>R: headless execution, priority="low"
+    loop
+        S->>D: heartbeatRun (60 s)
+    end
+    R-->>S: summary + files + tokens
+    S->>D: markRunOk / markRunError
+    S->>D: listChainedRoutines → triggers downstream routines
+```
+
+- **Skip catch-up**: only the current minute is evaluated — a leader that
+  takes over after an outage does not replay the missed hours.
+- **Atomic admission** in a write transaction: correct even
+  mixed with "run-now" launched from the interface.
+- **Reconciliation**: a run whose heartbeat has been frozen > 5 min is marked
+  orphaned.
+- **Bounded retry**: an exception escaping the loop is almost always an **early**
+  failure (engine unreachable) before any side effect —
+  so a retry is safe. A cancellation is **never** retried.
+- **Chaining**: bounded depth (`ROUTINES_CHAIN_MAX_DEPTH`, 5) to
+  break cycles.
+- **Drain on shutdown**: the scheduler cancels and waits for its runs
+  (`drainer()`, `apps/core/src/routines/planificateur.ts`) **before** closing
+  the MCP pool and the LLM client.
+
+[↑ Contents](architecture.md#contents)

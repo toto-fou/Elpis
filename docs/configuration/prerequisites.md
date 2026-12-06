@@ -23,7 +23,7 @@ slots), **vLLM** and **SGLang**: the type declared in `llama.engine` is
 authoritative, and Elpis uses all of that engine's addresses and capabilities (see
 [Declared inference engine](llm-engine.md#declared-inference-engine-llamaengine)). Other
 OpenAI-compatible engines (TGI, Ollama, LM Studio) work as `generic` —
-see [Inference targets](../architecture.md#inference-targets-and-providers).
+see [Inference targets](../llm.md#inference-targets-and-providers).
 
 > **Recommended minimum version**: a version that includes the GLM XML
 > tool-call parser (look for `arg_key` / `arg_value` in `common/chat-auto-parser.h`).

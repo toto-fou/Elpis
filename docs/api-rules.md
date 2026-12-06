@@ -192,7 +192,7 @@ for inactive sessions.
   coexisting with personal IDs (`server_<timestamp>`) in the same panel. The
   prefix tells the chat route "resolve this one from the database". The secrets
   (auth, headers, variables) of a server, personal or shared, are one secret of the
-  [secrets vault](architecture.md#secrets-vault) (`secret_id`) and **never** go back to the browser;
+  [secrets vault](secrets.md#secrets-vault) (`secret_id`) and **never** go back to the browser;
   `resolveConfig` and `resolvePersonal` (host-side) read and decrypt them at each turn to
   rebuild the full config.
 - `settings.shared_mcp_visible` is a simple **display choice** (empty =

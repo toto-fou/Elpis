@@ -17,7 +17,7 @@ import { deleteForChats } from "../images/magasin";
 import { journal } from "../journal";
 import { finiteNumber, wholeNumber } from "../turn/fields";
 import { parseChatMeta, parseChatRow, parseChatSummaryRow, readStoredTodos } from "./rows-schema";
-import type { StoredTodo } from "./rows-schema";
+import type { MemorySnapshot, StoredTodo } from "./rows-schema";
 import type { ChatSummaryRow } from "./rows-schema";
 
 const log = journal("chats");
@@ -38,6 +38,7 @@ export type StoredChat = {
   ctx_usage: Dict | null;
   llm_user_suffixes: Dict;
   secrets?: unknown[];
+  memory_snapshot: MemorySnapshot | null;
 };
 
 /** `time.time()`. */
@@ -138,6 +139,7 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
     ctx_usage: meta.ctx_usage,
     llm_user_suffixes: meta.llm_user_suffixes,
     ...(meta.secrets ? { secrets: meta.secrets } : {}),
+    memory_snapshot: meta.memory_snapshot,
   };
 }
 
@@ -329,6 +331,8 @@ interface FinTour {
   ctxUsage?: unknown;
   userSuffixes?: Dict | null;
   suffixDropFromRank?: number | null;
+  /** Absent: kept; `null`: removed. */
+  memorySnapshot?: MemorySnapshot | null;
 }
 
 /** Longueur enregistrée d'un suffixe LLM de question (au-delà, coupé : le tour doit envoyer la même borne). */
@@ -376,6 +380,8 @@ export async function finalizeTurnMeta(
     const ajouts = fin.userSuffixes && Object.keys(fin.userSuffixes).length > 0 ? fin.userSuffixes : null;
     if (ajouts || (fin.suffixDropFromRank !== null && fin.suffixDropFromRank !== undefined))
       fusionnerSuffixes(meta, ajouts, fin.suffixDropFromRank);
+    if (fin.memorySnapshot === null) delete meta["memory_snapshot"];
+    else if (fin.memorySnapshot !== undefined) meta["memory_snapshot"] = fin.memorySnapshot;
   });
 }
 

@@ -8,7 +8,7 @@ import type { CtxSlash, VueSlash } from "./slash.ts";
 import { creerTemplates } from "./templates.ts";
 import type { VueTemplates } from "./templates.ts";
 import { journal } from "../../../platform/journal";
-import { capturerSession } from "../../auth/garde-session";
+import { capturerSession, onGenerationChange } from "../../auth/garde-session";
 import type { ClientHttp } from "../../../platform/http/client";
 import { messageEchec } from "../../../platform/http/resultat";
 import type { ApiResult } from "../../../platform/http/resultat";
@@ -141,15 +141,26 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
 
   // Un seul avis tant que l'arbre n'a pas pu être relu.
   let arbreSignale = false;
-  function signalerArbre(res: ApiResult<unknown>, sessionActive: () => boolean): void {
+  function signalerArbre(res: ApiResult<unknown>): void {
     const message = messageEchec(
       res,
       "La liste des fichiers n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
     );
-    if (message === null || arbreSignale || !sessionActive()) return;
+    if (message === null || arbreSignale) return;
     arbreSignale = true;
     showToast(message, "error");
   }
+
+  // The file tree and the open list of a former session are neither shown nor reused.
+  onGenerationChange(http.session, () => {
+    tous = [];
+    tries = null;
+    dateCache = 0;
+    enVol = null;
+    arbreSignale = false;
+    isMentionLoading.value = false;
+    closeMentionDropdown();
+  });
 
   // Relit l'arbre au-delà de 30 s ; pendant la lecture, la liste montrée reste celle en mémoire.
   function chargerFichiers(): Promise<void> {
@@ -157,22 +168,23 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
     if (enVol) return enVol;
     isMentionLoading.value = tous.length === 0;
     const sessionActive = capturerSession(http.session);
-    enVol = (async () => {
-      try {
-        const res = await http.requete("/api/sandbox/tree", {}, { schema: z.unknown() });
-        if (res.type === "ok") {
-          const data = res.valeur as { items?: NoeudArbre[] } | null;
-          tous = aplatir((data && data.items) || []);
-          tries = null;
-          dateCache = Date.now();
-          arbreSignale = false;
-        } else signalerArbre(res, sessionActive);
-      } finally {
-        isMentionLoading.value = false;
-        enVol = null;
-      }
-    })();
-    return enVol;
+    const pending = (async (): Promise<void> => {
+      const res = await http.requete("/api/sandbox/tree", {}, { schema: z.unknown() });
+      if (!sessionActive()) return;
+      if (res.type === "ok") {
+        const data = res.valeur as { items?: NoeudArbre[] } | null;
+        tous = aplatir((data && data.items) || []);
+        tries = null;
+        dateCache = Date.now();
+        arbreSignale = false;
+      } else signalerArbre(res);
+    })().finally(() => {
+      if (enVol !== pending) return;
+      isMentionLoading.value = false;
+      enVol = null;
+    });
+    enVol = pending;
+    return pending;
   }
 
   function triesTous(): FichierMention[] {

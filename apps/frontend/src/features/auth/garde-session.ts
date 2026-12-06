@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/auth/garde-session.ts — garde de session unique : affichage d'une fin subie (toasts, carte de connexion) et contrôle « la session de départ vit encore ». */
+import { getCurrentScope, onScopeDispose } from "vue";
+
 import type { GestionnaireSession } from "./session";
 
 type Toast = (message: string, type?: string, options?: { duration?: number }) => void;
@@ -42,4 +44,13 @@ export function capturerSession(session: GestionnaireSession | null | undefined)
   if (!session) return () => true;
   const generation = session.generation;
   return () => session.estCourante(generation) && session.compte !== null;
+}
+
+/** Calls `fn` at each change of session generation (logout, another account, expiry), until the current effect scope ends; without a session, never. */
+export function onGenerationChange(session: GestionnaireSession | null | undefined, fn: () => void): void {
+  if (!session) return;
+  const stop = session.surChangement((etat, precedent) => {
+    if (etat.generation !== precedent.generation) fn();
+  });
+  if (getCurrentScope()) onScopeDispose(stop);
 }

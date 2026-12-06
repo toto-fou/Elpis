@@ -38,12 +38,12 @@ import { suivreChargement } from "./suivi-chargement";
 const NOM_CHARGEUR = "loadEnterpriseAuth";
 const BASE = "/api/admin/auth";
 
-/** Message d'un écran SSO pour un appel en échec : coupure réseau, détail du serveur, ou renvoi à l'administrateur. */
-export function erreurServeur(r: ApiResult<unknown>): string {
+/** Text of an SSO screen for a failed call: network loss, the server's detail or the referral to the administrator; `null` when the session guard has said it all. */
+export function erreurServeur(r: ApiResult<unknown>): string | null {
   if (r.type === "reseau") return "Erreur réseau.";
   if (r.type === "serveur" || r.type === "invalide")
     return "Demande non aboutie : demandez à votre administrateur.";
-  return messageEchec(r, "Demande refusée par le serveur.", { detail: true }) ?? "Session expirée.";
+  return messageEchec(r, "Demande refusée par le serveur.", { detail: true });
 }
 
 export const ALGOS_JETON = [
@@ -666,14 +666,14 @@ export function creerIdentite(b: BaseAdmin) {
     const init = { method: methode };
     if (methode === "DELETE") {
       const r = await http.requete(BASE + chemin, init);
-      return r.type === "ok" ? {} : { erreur: erreurServeur(r) };
+      return r.type === "ok" ? {} : { erreur: erreurServeur(r) ?? "" };
     }
     const r = await http.requete(
       BASE + chemin,
       init,
       corps === undefined ? { schema: schemaReglagesAuth } : { json: corps, schema: schemaReglagesAuth },
     );
-    return r.type === "ok" ? { r: r.valeur } : { erreur: erreurServeur(r) };
+    return r.type === "ok" ? { r: r.valeur } : { erreur: erreurServeur(r) ?? "" };
   }
 
   async function loadEnterpriseAuth(): Promise<void> {
@@ -1095,7 +1095,7 @@ export function creerIdentite(b: BaseAdmin) {
     if (moi !== sequenceEssai) return;
     authEssaiEnCours.value = false;
     authEssai.value = r.type === "ok" ? r.valeur : null;
-    const erreur = r.type === "ok" ? "" : erreurServeur(r);
+    const erreur = r.type === "ok" ? "" : (erreurServeur(r) ?? "");
     authEssaiErreur.value = erreur;
   }
 
@@ -1150,7 +1150,7 @@ export function creerIdentite(b: BaseAdmin) {
         const h = rep.type === "conflit" ? schemaHoteNonCanonique.safeParse(rep.erreur.brut) : null;
         authTrialErreur.value = h?.success
           ? `Ouvrez la console depuis ${h.data.canonical} pour lancer l'essai.`
-          : erreurServeur(rep);
+          : (erreurServeur(rep) ?? "");
         return;
       }
       const r = rep.valeur;

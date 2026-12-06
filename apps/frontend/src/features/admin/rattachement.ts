@@ -78,7 +78,7 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
     if (r.type === "ok") {
       prelinks.value = r.valeur.items;
       prelinksErreur.value = "";
-    } else prelinksErreur.value = erreurServeur(r);
+    } else prelinksErreur.value = erreurServeur(r) ?? "";
   }
 
   // Autre fournisseur : liste et formulaire repartent de zéro ; état relu (enregistrement, activation) : liste relue.
@@ -132,7 +132,7 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
         },
       );
       if (r.type !== "ok") {
-        prelinksErreur.value = erreurServeur(r);
+        prelinksErreur.value = erreurServeur(r) ?? "";
         return;
       }
       prelinkForm.value = formPrelinkVide();
@@ -159,7 +159,7 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
       const r = await http.requete(`${BASE}/${encodeURIComponent(id)}/prelinks/${p.id}`, {
         method: "DELETE",
       });
-      if (r.type !== "ok") prelinksErreur.value = erreurServeur(r);
+      if (r.type !== "ok") prelinksErreur.value = erreurServeur(r) ?? "";
       else await prelinksCharger();
     } finally {
       prelinksBusy.value = false;
@@ -195,7 +195,7 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
         { json: { new_password: detachMotDePasse.value } },
       );
       if (r.type !== "ok") {
-        detachErreur.value = erreurServeur(r);
+        detachErreur.value = erreurServeur(r) ?? "";
         return;
       }
       detachFermer();

@@ -560,7 +560,7 @@ export function setupEditorTabs(
         modeles.assurer(chemin, texte, "plaintext");
       } else {
         if (!remplacerContenu(m, texte)) {
-          showToast("Lecture .docx échouée", "error");
+          showToast("Lecture .docx échouée. " + SUITE_ECHEC, "error");
           return;
         }
         window.monaco?.editor.setModelLanguage(m, "plaintext");

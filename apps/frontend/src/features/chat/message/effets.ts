@@ -252,7 +252,10 @@ export function creerCartesMemoire(
     } else if (r.type === "reseau") {
       details[op] = { ...cur, undoing: false, error: "Annulation impossible (réseau)" };
     } else {
-      const msg = detailRefus(r) ?? "Annulation impossible";
+      const msg =
+        r.type === "ok" || r.type === "serveur" || r.type === "invalide"
+          ? "Annulation non confirmée : vérifiez la mémoire ou demandez à votre administrateur."
+          : (detailRefus(r) ?? "Annulation impossible");
       const r2 = await ctx.http.requete(
         "/api/memory/ops/" + encodeURIComponent(op),
         {},

@@ -116,6 +116,23 @@ describe("prompts", () => {
     expect(b.toasts).toEqual([{ message: "Échec du partage", type: "error" }]);
   });
 
+  it("template save or delete: a server failure is unconfirmed, a refusal gives its detail", async () => {
+    const UNCONFIRMED = "non confirmé : vérifiez la liste ou demandez à votre administrateur.";
+    const form = { id: null, name: "bug", title: "", content: "x" };
+    const a = monter(() => texte("boom", 500));
+    a.p.templateForm.value = { ...form };
+    await a.p.saveTemplate();
+    expect(a.p.templateFormError.value).toBe("Enregistrement " + UNCONFIRMED);
+    await a.p.deleteTemplate({ id: 3, name: "bug" } as never);
+    expect(a.toasts.map((t) => t.message)).toEqual([
+      "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+    ]);
+    const b = monter(() => json({ detail: "Nom déjà pris" }, 409));
+    b.p.templateForm.value = { ...form };
+    await b.p.saveTemplate();
+    expect(b.p.templateFormError.value).toBe("Nom déjà pris");
+  });
+
   it("sauvegarde d'un prompt en échec : un message", async () => {
     const a = monter(() => texte("boom", 500));
     await a.p.saveThisPrompt("contenu");

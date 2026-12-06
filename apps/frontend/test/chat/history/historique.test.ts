@@ -31,7 +31,7 @@ import {
   fusionnerResultats,
   titreCorrespond,
 } from "../../../src/features/chat/history/recherche";
-import { clientSurFetch, COMPTE_A, sessionDeTest } from "../../aides";
+import { clientSurFetch, COMPTE_A, COMPTE_B, sessionDeTest } from "../../aides";
 
 afterEach(() => {
   vi.useRealTimers();
@@ -1120,7 +1120,10 @@ describe("historique : suppression et actions groupées", () => {
 
   it("archiver refusé par le serveur : la ligne revient à sa place, la conversation courante est rouverte, message d'erreur", async () => {
     for (const [echec, message] of [
-      [() => Promise.resolve(json({}, 500)), "Archivage impossible"],
+      [
+        () => Promise.resolve(json({}, 500)),
+        "Archivage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+      ],
       [() => Promise.reject(new Error("réseau")), "Erreur réseau"],
     ] as const) {
       const { api, refs, journal, toasts } = monter(conv([{ role: "user", content: "x" }], { id: "c1" }), {
@@ -1168,11 +1171,66 @@ describe("historique : suppression et actions groupées", () => {
       refuser(json({}, 500));
       await archivage;
       await new Promise((r) => setTimeout(r, 0));
-      expect(toasts.map((t) => t.message)).toContain("Archivage impossible");
+      expect(toasts.map((t) => t.message)).toContain(
+        "Archivage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+      );
       expect(refs.currentChatId.value).toBe(avant);
       expect(refs.chats.value.map((c) => c.id)).toEqual(["c1", "c2"]);
       if (ailleurs === "pièce jointe") expect(refs.attachedFiles.value).toHaveLength(1);
     }
+  });
+
+  it("another account logged in before the delete toast ends: no DELETE under it, « Annuler » restores nothing", async () => {
+    const session = sessionDeTest();
+    const { api, refs, journal, toasts } = monter(null, {
+      courant: "c2",
+      session,
+      fetch: () => Promise.resolve(json({})),
+    });
+    await api.deleteChat("c1");
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    refs.chats.value = [{ id: "b1", title: "Z" }];
+    await toasts[0]?.options?.onExpire?.();
+    expect(journal.some((l) => l.startsWith("DELETE"))).toBe(false);
+    toasts[0]?.options?.onAction?.();
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["b1"]);
+    expect(toasts.map((t) => t.message)).toEqual(["Conversation supprimée"]);
+  });
+
+  it("archive undone after a session change: no unarchive sent, the former row not put back", async () => {
+    const session = sessionDeTest();
+    const { api, refs, journal, toasts } = monter(null, {
+      courant: "c2",
+      session,
+      fetch: () => Promise.resolve(json({})),
+    });
+    await api.archiveChat("c1");
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    refs.chats.value = [{ id: "b1", title: "Z" }];
+    toasts[0]?.options?.onAction?.();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(journal.some((l) => l.endsWith("/unarchive"))).toBe(false);
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["b1"]);
+  });
+
+  it("archive answered after a session change: the row is not put back, nothing is shown", async () => {
+    let answer: (r: Response) => void = () => {};
+    const session = sessionDeTest();
+    const { api, refs, toasts } = monter(null, {
+      session,
+      fetch: (url) =>
+        url.endsWith("/archive") ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(json({})),
+    });
+    const archiving = api.archiveChat("c1");
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    refs.chats.value = [{ id: "b1", title: "Z" }];
+    answer(json({}, 500));
+    await archiving;
+    expect(refs.chats.value.map((c) => c.id)).toEqual(["b1"]);
+    expect(toasts.map((t) => t.message)).toEqual(["« A » archivée"]);
   });
 
   it("renommer : titre posé avant la réponse, ancien titre et message d'erreur si le serveur refuse", async () => {
@@ -1194,7 +1252,46 @@ describe("historique : suppression et actions groupées", () => {
     expect(await refus).toBe(false);
     expect(refs.chats.value[0]?.title).toBe("Nouveau");
     expect(refs.currentChatTitle.value).toBe("Nouveau");
-    expect(toasts.map((t) => t.message)).toEqual(["Renommage impossible"]);
+    expect(toasts.map((t) => t.message)).toEqual([
+      "Renommage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+    ]);
+  });
+
+  it("server failures of history mutations are unconfirmed; a refusal keeps its own text", async () => {
+    const CHECK = " : vérifiez la liste ou demandez à votre administrateur.";
+    const failing = (): Promise<Response> => Promise.resolve(json({ detail: "trace" }, 500));
+    const rename = monter(null, { fetch: failing });
+    await rename.api._doRenameChat("c1", "Nouveau");
+    const remove = monter(null, { fetch: failing });
+    await remove.api.deleteChat("c1");
+    await remove.toasts[0]?.options?.onExpire?.();
+    const batch = monter(null, {
+      fetch: (url) => (url.includes("-batch") ? failing() : Promise.resolve(json({ items: [] }))),
+    });
+    batch.api.toggleChatSelectMode();
+    batch.api.toggleChatSelect("c2");
+    await batch.api.bulkArchiveChats();
+    batch.api.toggleChatSelectMode();
+    batch.api.toggleChatSelect("c1");
+    await batch.api.bulkDeleteChats();
+    const undo = monter(null, {
+      fetch: (url) => Promise.resolve(url.endsWith("/unarchive") ? json({}, 502) : json({ items: [] })),
+    });
+    await undo.api.archiveChat("c1");
+    undo.toasts[0]?.options?.onAction?.();
+    await vi.waitFor(() => expect(undo.toasts).toHaveLength(2));
+    expect([rename, remove, batch, undo].flatMap((m) => m.toasts.map((t) => t.message))).toEqual([
+      "Renommage non confirmé" + CHECK,
+      "Conversation supprimée",
+      "Suppression non confirmée" + CHECK,
+      "Archivage non confirmé" + CHECK,
+      "Suppression non confirmée" + CHECK,
+      "« A » archivée",
+      "Restauration non confirmée" + CHECK,
+    ]);
+    const refused = monter(null, { fetch: () => Promise.resolve(json({ detail: "chat not found" }, 404)) });
+    await refused.api._doRenameChat("c1", "Nouveau");
+    expect(refused.toasts.map((t) => t.message)).toEqual(["Renommage impossible"]);
   });
 
   it("renommer : un refus tardif n'écrase pas un titre posé entre-temps", async () => {

@@ -2,7 +2,7 @@
 /** apps/frontend/test/chat/composer/liste-serveur.test.ts — liste des menus du composeur : une lecture en échec ne la laisse pas inconnue (pas de squelette sans fin), garde l'ancienne liste ; un premier échec est relu au prochain appel. */
 import { describe, expect, it, vi } from "vitest";
 
-import { sessionDeTest } from "../../aides";
+import { COMPTE_B, sessionDeTest } from "../../aides";
 import { listeServeur } from "../../../src/features/chat/composer/liste-serveur";
 
 describe("listeServeur", () => {
@@ -62,5 +62,47 @@ describe("listeServeur", () => {
     );
     await l.charger(true);
     expect(reports).toBe(0);
+  });
+
+  it("a session change drops the list and its cache: the next account's load sends a request", async () => {
+    const session = sessionDeTest();
+    const reads: string[] = [];
+    const l = listeServeur<string>(
+      "account:changed",
+      async () => {
+        const name = session.compte?.username ?? "";
+        reads.push(name);
+        return [name + "-item"];
+      },
+      undefined,
+      session,
+    );
+    expect(await l.charger()).toEqual(["alice-item"]);
+    session.fermer("deconnexion");
+    expect(l.items.value).toBeNull();
+    session.ouvrir(COMPTE_B);
+    expect(await l.charger()).toEqual(["bob-item"]);
+    expect(reads).toEqual(["alice", "bob"]);
+  });
+
+  it("an answer that lands after a session change is neither stored nor returned", async () => {
+    const session = sessionDeTest();
+    const pending: ((list: string[] | null) => void)[] = [];
+    const l = listeServeur<string>(
+      "late:changed",
+      () => new Promise<string[] | null>((resolve) => pending.push(resolve)),
+      undefined,
+      session,
+    );
+    const first = l.charger();
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    const second = l.charger();
+    expect(pending).toHaveLength(2);
+    pending[0]?.(["alice-item"]);
+    pending[1]?.(["bob-item"]);
+    expect(await first).not.toContain("alice-item");
+    expect(await second).toEqual(["bob-item"]);
+    expect(l.items.value).toEqual(["bob-item"]);
   });
 });

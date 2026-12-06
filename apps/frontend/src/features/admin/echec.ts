@@ -33,10 +33,8 @@ export function messageEchecAdmin(
   repli: string,
   opts: OptionsEchec = {},
 ): string | null {
-  const ambigu =
-    r.type === "serveur" || r.type === "invalide" || (r.type === "reseau" && opts.reseau === undefined);
-  if (opts.ambigu !== undefined && ambigu) return opts.ambigu;
-  return messageEchec(r, repli, opts);
+  if (opts.ambigu !== undefined && r.type === "reseau" && opts.reseau === undefined) return opts.ambigu;
+  return messageEchec(r, repli, { ...opts, unconfirmed: opts.ambigu });
 }
 
 /** Toast d'erreur d'une issue en échec ; rend `true` si un message a été affiché. */
@@ -52,10 +50,10 @@ export function signalerEchec(
   return true;
 }
 
-/** Texte d'un état d'écran (zone d'erreur d'un test, d'un formulaire) pour un appel en échec : le détail du serveur ou le renvoi à l'administrateur. */
+/** Text of a screen zone (a test's error area, a form) for a failed call: the server's detail or the referral to the administrator; `null` when the session guard has said it all (session end, stale answer, abort). */
 export function texteEchec(
   r: ApiResult<unknown>,
   repli = "Échec : demandez à votre administrateur.",
-): string {
-  return messageEchec(r, repli, { detail: true }) ?? "Session expirée.";
+): string | null {
+  return messageEchec(r, repli, { detail: true });
 }

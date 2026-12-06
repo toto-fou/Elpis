@@ -316,8 +316,13 @@ export function creerInference(b: BaseAdmin) {
       { method: "POST" },
       { schema: schemaReponseTestConnecteurLlm },
     );
-    const d: ResultatTest = r.type === "ok" ? { ...r.valeur } : { ok: false, error: texteEchec(r) };
-    admLlmTest.value = { ...admLlmTest.value, [c.id]: d };
+    if (r.type === "ok") {
+      admLlmTest.value = { ...admLlmTest.value, [c.id]: { ...r.valeur } };
+      return;
+    }
+    const error = texteEchec(r);
+    const { [c.id]: _abandoned, ...others } = admLlmTest.value;
+    admLlmTest.value = error === null ? others : { ...others, [c.id]: { ok: false, error } };
   }
   function toggleAdmAllowed(pt: string): void {
     const cur = admLlmAllowed.value.slice();

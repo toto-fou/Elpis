@@ -9,7 +9,7 @@ import PiecesJointes from "../../../src/components/chat/composer/PiecesJointes.v
 import ZoneSaisie from "../../../src/components/chat/composer/ZoneSaisie.vue";
 import { creerComposeur } from "../../../src/features/chat/composer/composeur";
 import type { FichierMention, PieceJointe } from "../../../src/features/chat/composer/composeur";
-import { clientSurFetch } from "../../aides";
+import { clientSurFetch, COMPTE_B, json, sessionDeTest } from "../../aides";
 
 let app: App | null = null;
 
@@ -187,6 +187,77 @@ describe("creerComposeur", () => {
       name: "README.md",
     });
     expect(m.toasts).toEqual(["Maximum 10 fichiers joints"]);
+  });
+});
+
+describe("creerComposeur: session change", () => {
+  /** Composer on a fake server whose answers name the account the request was sent for. */
+  function mountForAccounts(held: Record<string, () => Promise<void>> = {}) {
+    const session = sessionDeTest();
+    const ta = document.createElement("textarea");
+    document.body.appendChild(ta);
+    const inputRef = ref<HTMLTextAreaElement | null>(ta);
+    const inputMessage = ref("");
+    const urls: string[] = [];
+    const c = creerComposeur(
+      { ref, nextTick, computed, reactive },
+      { inputRef, inputMessage, attachedFiles: ref<PieceJointe[]>([]), isStreaming: ref(false) },
+      {
+        http: clientSurFetch(async (url: string) => {
+          urls.push(url);
+          const name = session.compte?.username ?? "";
+          await held[url]?.();
+          if (url.startsWith("/api/sandbox/tree"))
+            return json({ items: [{ type: "file", path: name + ".md", name: name + ".md" }] });
+          if (url === "/api/skills") return json({ skills: [{ name: name + "-skill" }] });
+          if (url === "/api/prompts")
+            return json({ items: [{ id: 1, title: name, content: name + " prompt" }] });
+          return json({ items: [] });
+        }, session),
+        showToast: () => undefined,
+        sendMessage: () => undefined,
+      },
+    );
+    const type = async (text: string): Promise<void> => {
+      inputMessage.value = text;
+      ta.value = text;
+      ta.setSelectionRange(text.length, text.length);
+      await (c.handleInputInput as () => Promise<void>)();
+    };
+    const paths = (): string[] => (c.mentionFiles as { value: FichierMention[] }).value.map((f) => f.path);
+    const flush = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
+    return { c, session, urls, type, paths, flush };
+  }
+
+  it("the file tree and the catalogue of the former account are neither shown nor reused", async () => {
+    const m = mountForAccounts();
+    await m.type("@");
+    expect(m.paths()).toEqual(["alice.md"]);
+    m.c.prechargerCatalogue();
+    await m.flush();
+    expect(m.c.catalogueSkills.value?.map((s) => s.name)).toEqual(["alice-skill"]);
+    m.session.fermer("deconnexion");
+    expect(m.paths()).toEqual([]);
+    expect(m.c.catalogueSkills.value).toBeNull();
+    m.session.ouvrir(COMPTE_B);
+    const reading = m.type("@");
+    expect(m.paths()).toEqual([]);
+    await reading;
+    expect(m.paths()).toEqual(["bob.md"]);
+    expect(m.urls.filter((u) => u.startsWith("/api/sandbox/tree"))).toHaveLength(2);
+  });
+
+  it("prompts: a merged answer partly read under the former account is dropped", async () => {
+    let release: () => void = () => undefined;
+    const shared = new Promise<void>((ok) => (release = ok));
+    const m = mountForAccounts({ "/api/prompts/shared": () => shared });
+    m.c.prechargerCatalogue();
+    await m.flush();
+    m.session.fermer("deconnexion");
+    m.session.ouvrir(COMPTE_B);
+    release();
+    await m.flush();
+    expect((m.c.cataloguePrompts.value ?? []).map((p) => p.title)).not.toContain("alice");
   });
 });
 

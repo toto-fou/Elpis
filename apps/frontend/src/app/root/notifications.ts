@@ -11,6 +11,7 @@ import {
   schemaReponseToutLu,
 } from "@elpis/contracts";
 
+import { capturerSession } from "../../features/auth/garde-session";
 import type { ClientHttp } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/resultat";
 import { maintenantServeurS } from "../../platform/horloge";
@@ -268,19 +269,21 @@ export function creerNotifications(dep: DependancesNotifications) {
     notifUnread.value = 0;
     notifNewIds.value = new Set();
     let annule = false;
+    const sessionAlive = capturerSession(dep.http.session);
     const n = avant.liste.length;
     dep.showToast(`${n} notification${n > 1 ? "s effacées" : " effacée"}`, "success", {
       duration: 6000,
       actionLabel: "Annuler",
       onAction: () => {
         annule = true;
+        if (!sessionAlive()) return;
         notifications.value = avant.liste;
         notifUnread.value = avant.nonLus;
         notifNewIds.value = avant.nouvelles;
         dep.showToast("Notifications restaurées");
       },
       onExpire: () => {
-        if (!annule)
+        if (!annule && sessionAlive())
           void dep.http.requete(
             "/api/notifications/clear",
             { method: "POST" },

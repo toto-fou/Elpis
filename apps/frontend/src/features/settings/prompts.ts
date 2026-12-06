@@ -339,7 +339,11 @@ export function creerPrompts(
         signaler("templates:changed");
       } else {
         templateFormError.value =
-          messageEchec(r, "Enregistrement refusé", { detail: true }) ?? templateFormError.value;
+          messageEchec(r, "Enregistrement refusé", {
+            detail: true,
+            unconfirmed:
+              "Enregistrement non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+          }) ?? templateFormError.value;
       }
     } finally {
       templateSaving.value = false;
@@ -355,7 +359,12 @@ export function creerPrompts(
       if (templateForm.value?.id === t.id) templateForm.value = null;
       await loadPromptTemplates();
       signaler("templates:changed");
-    } else echec(r, "Suppression refusée");
+    } else {
+      const message = messageEchec(r, "Suppression refusée", {
+        unconfirmed: "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+      });
+      if (message !== null) showToast(message, "error");
+    }
   }
 
   /** « Insérer » : même chemin que « /template » dans le chat, après fermeture des Paramètres. */

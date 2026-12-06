@@ -3,9 +3,11 @@
 import { DEFAUTS_REGLAGES_AGENTS } from "@elpis/contracts";
 import * as Vue from "vue";
 import { ref } from "vue";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { setupAdmin } from "../../src/features/admin/console";
+import { texteEchec } from "../../src/features/admin/echec";
+import { erreurServeur } from "../../src/features/admin/identite";
 import type { CtxAdmin, RefsAdmin } from "../../src/features/admin/types";
 import { abandon, clientSurFetch, faireClient, json, sessionDeTest, texte } from "../aides";
 
@@ -25,8 +27,8 @@ function monter(reponses: Routes) {
     loadPublicConfig: () => undefined,
     systemAlert: ref(""),
   };
-  const { http, appels } = faireClient(reponses, sessionDeTest());
-  return { A: setupAdmin(Vue, refs, ctx, http), toasts, appels };
+  const { http, appels, session } = faireClient(reponses, sessionDeTest());
+  return { A: setupAdmin(Vue, refs, ctx, http), toasts, appels, session };
 }
 
 const erreurs = (t: { message: string; type?: string }[]): string[] =>
@@ -172,6 +174,68 @@ describe("Prompts, sandbox, modèles, sauvegarde distante", () => {
     const { A, toasts } = monter({ "GET /api/admin/security/https": abandon() });
     await A.loadHttpsStatus();
     expect(toasts).toEqual([]);
+  });
+});
+
+describe("session end: the guard's notice only", () => {
+  const EXPIRED = json({ detail: "not logged in" }, 401);
+
+  it("screen texts give nothing for an expiry, a stale answer or an abort", () => {
+    for (const r of [
+      { type: "expiration", statut: 401 },
+      { type: "perime" },
+      { type: "annulation" },
+    ] as const) {
+      expect(texteEchec(r)).toBeNull();
+      expect(erreurServeur(r)).toBeNull();
+    }
+  });
+
+  it("database: saving, migrating or going back to SQLite toasts nothing after a 401", async () => {
+    const { A, toasts } = monter({
+      "POST /api/admin/database/save": EXPIRED,
+      "POST /api/admin/database/migrate": EXPIRED,
+      "POST /api/admin/database/sqlite": EXPIRED,
+    });
+    await A.saveDatabase();
+    await A.migrateDatabase();
+    await A.revertDatabaseToSqlite();
+    expect(toasts).toEqual([]);
+  });
+
+  it("remote backup: testing or sending toasts no « Session expirée » after a 401", async () => {
+    const { A, toasts } = monter({
+      "/api/admin/backup/remote": EXPIRED,
+      "/api/admin/backup/remote/test": EXPIRED,
+    });
+    A.remoteBackup.value = { connector: "rsync" } as never;
+    await A.testRemoteBackup();
+    const { A: B, toasts: other } = monter({
+      "/api/admin/backup/remote": EXPIRED,
+      "/api/admin/backup/remote/send": EXPIRED,
+    });
+    await B.sendRemoteBackup();
+    expect(erreurs(toasts)).toEqual([]);
+    expect(erreurs(other)).toEqual([]);
+  });
+
+  it("the database job poll stops when the session ends", async () => {
+    vi.useFakeTimers();
+    try {
+      const { A, appels, session } = monter({
+        "POST /api/admin/database/sqlite": json({ ok: true }),
+        "/api/admin/database/job": json({ state: "running", step: "copie" }),
+      });
+      await A.revertDatabaseToSqlite();
+      const polls = (): number => appels.filter((a) => a.url === "/api/admin/database/job").length;
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(polls()).toBe(1);
+      session.fermer("deconnexion");
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(polls()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

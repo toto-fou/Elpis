@@ -3,12 +3,15 @@
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { creerEtatEditeur } from "../../src/features/editor/etat";
 import { setupEditorSandboxFs } from "../../src/features/editor/fichiers";
 import type { Onglet, ResultatRecherche } from "../../src/features/editor/fichiers";
 import { setupEditorGit } from "../../src/features/editor/git";
 import { setupEditorFimAi } from "../../src/features/editor/ia";
+import { setupEditorTabs } from "../../src/features/editor/onglets-ouverts";
 import type { NoeudArbre } from "../../src/features/editor/schemas-bac";
 import { faireClient, json, sessionDeTest } from "../aides";
+import { FauxModele } from "./faux-modele";
 
 const SUITE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
@@ -53,6 +56,49 @@ function fichiers(reponses: Reponses, session = sessionDeTest(), nom: string | n
 }
 
 const ARBRE = { root: "work", items: [], truncated: false, max_entries: 0 };
+
+describe(".docx", () => {
+  it("extracted text that cannot be put in its tab: the administrator is named", async () => {
+    const e = creerEtatEditeur();
+    e.showEditor.value = true;
+    e.monacoRef.instance = { setModel: () => undefined, updateOptions: () => undefined } as never;
+    const released = new FauxModele("old text");
+    released.libere = true;
+    const toasts: string[] = [];
+    const { http } = faireClient({
+      "/api/sandbox/read-docx": json({
+        path: "a.docx",
+        text: "new text",
+        size: 8,
+        read_only: true,
+        format: "docx",
+      }),
+    });
+    const services = {
+      modeles: { ok: () => true, liberer: () => undefined, assurer: () => undefined },
+      models: { "a.docx": released },
+      vis: { _resolveFileViewMode: () => "docx", readOnlyTabs: ref(new Set<string>()) },
+    };
+    const links = {
+      canon: (p: string) => p,
+      initMonaco: () => Promise.resolve(),
+      robustLayout: () => undefined,
+    };
+    const tabs = setupEditorTabs(
+      e,
+      services as never,
+      links as never,
+      {
+        showToast: (m: string) => void toasts.push(m),
+        http,
+        openConfirm: () => Promise.resolve(true),
+      } as never,
+      ref({}),
+    );
+    await tabs.openFile("a.docx");
+    expect(toasts).toEqual(["Lecture .docx échouée. " + SUITE]);
+  });
+});
 
 describe("fichiers du bac", () => {
   it("création de dossier : le texte du serveur pour un refus, un message d'administrateur pour une panne, « Erreur réseau » à la coupure", async () => {

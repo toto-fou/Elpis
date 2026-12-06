@@ -46,6 +46,8 @@ const PARTAGE = {
 interface Options {
   retenirTest?: boolean;
   bibliothequeKo?: boolean;
+  /** Fixed answer of the publish, delete and test routes of shared servers. */
+  failure?: Response;
 }
 
 function monter(o: Options = {}) {
@@ -63,6 +65,7 @@ function monter(o: Options = {}) {
       return json({ ok: true });
     }
     if (url === "/api/settings") return json({ mcp_servers: stockes });
+    if (o.failure && methode !== "GET" && url.startsWith("/api/mcp/")) return o.failure.clone();
     if (url === "/api/mcp/shared-servers" && methode === "POST") {
       const s = { ...corps, id: "shared:9", shared: true, has_auth: false };
       partages.push(s);
@@ -92,14 +95,15 @@ function monter(o: Options = {}) {
     inputRef: ref(null),
   };
   const http = new ClientHttp(new GestionnaireSession(), fetchFaux);
+  const toasts: string[] = [];
   const ctx: CtxReglages = {
-    showToast: () => undefined,
+    showToast: (message: string) => void toasts.push(message),
     http,
     openConfirm: () => Promise.resolve(true),
     openPrompt: () => Promise.resolve(null),
   };
   const R = setupReglages(Vue, refs, ctx, http);
-  return { R, appels, settings, config, liberer: () => liberer() };
+  return { R, appels, settings, config, toasts, liberer: () => liberer() };
 }
 
 async function ouvert(o: Options = {}) {
@@ -319,6 +323,33 @@ describe("gestionnaire MCP à deux volets", () => {
     expect(R.showMcpManagerModal.value).toBe(true);
     await enCours;
     expect(R.mcpSel.value).toBe("p:server_1");
+  });
+
+  it("publish and delete of a shared server: a server failure is unconfirmed, a refusal gives its detail", async () => {
+    const UNCONFIRMED = "non confirmée : vérifiez la liste ou demandez à votre administrateur.";
+    const broken = await ouvert({ failure: json({ detail: "trace" }, 500) });
+    broken.R.mcpNouveau();
+    broken.R.mcpSetPortee("partage");
+    Object.assign(broken.R.mcpForm.value ?? {}, { name: "Docs", url: "http://docs.lan/mcp" });
+    expect(await broken.R.mcpEnregistrer()).toBe(false);
+    expect(broken.R.mcpErreur.value).toBe("Publication " + UNCONFIRMED);
+    const deleting = await ouvert({ failure: json({ detail: "trace" }, 500) });
+    deleting.R.mcpChoisir("s:shared:3");
+    await deleting.R.mcpSupprimer();
+    expect(deleting.toasts).toEqual(["Suppression " + UNCONFIRMED]);
+    const refused = await ouvert({ failure: json({ detail: "Nom requis" }, 400) });
+    refused.R.mcpChoisir("s:shared:3");
+    await refused.R.mcpSupprimer();
+    expect(refused.toasts).toEqual(["Nom requis"]);
+  });
+
+  it("test of a server refused without a detail: no status code, the administrator is named", async () => {
+    const { R } = await ouvert({ failure: new Response("", { status: 404 }) });
+    await R.mcpTester();
+    expect(R.mcpTests.value["server_1"]).toMatchObject({
+      ok: false,
+      msg: "Test refusé : demandez à votre administrateur.",
+    });
   });
 
   it("publication : la réponse du core fait foi si la relecture de la bibliothèque échoue", async () => {

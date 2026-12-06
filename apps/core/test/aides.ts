@@ -120,3 +120,8 @@ export function sansActionsTs(lignes: readonly string[]): string[] {
     (l) => !ACTIONS_PROPRES_AU_TS.has(String((JSON.parse(l) as { action?: unknown }).action)),
   );
 }
+
+/** A recorded run body without `wait_ms`, a run measure no longer served (old rows keep the column). */
+export function withoutRunWait(corps: string): string {
+  return corps.replaceAll(/"wait_ms":\d+,|\n *"wait_ms": \d+,/gu, "");
+}

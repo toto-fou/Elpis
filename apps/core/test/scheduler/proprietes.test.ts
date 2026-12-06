@@ -17,7 +17,7 @@ function aleatoire(graine: number): () => number {
   };
 }
 
-/** Serveurs, demandes (sous-agents compris), abandons et politiques relevées à chaud (jamais abaissées : le plafond reste un invariant). */
+/** Servers, requests, cancellations and policies raised on the fly (never lowered: the cap stays an invariant). */
 function scenario(graine: number): Entrees {
   const r = aleatoire(graine);
   const entier = (a: number, b: number): number => a + Math.floor(r() * (b - a + 1));
@@ -25,18 +25,7 @@ function scenario(graine: number): Entrees {
   const serveurs: Record<string, Required<PolicyLimits>> = {};
   for (const s of ["A", "B"].slice(0, entier(1, 2)))
     serveurs[s] = { max_models: entier(1, 2), max_concurrency: entier(1, 3) };
-  const simple = (): Etape => (r() < 0.6 ? { generer: entier(1, 6) } : { outil: entier(1, 5) });
-  const enfant = () => ({
-    modele: choix(["m1", "m2", "m3"], "m1"),
-    priorite: r() < 0.6 ? ("high" as const) : ("low" as const),
-    etapes: Array.from({ length: entier(1, 3) }, simple),
-  });
-  const etape = (): Etape =>
-    r() < 0.08
-      ? { echec_transport: true }
-      : r() < 0.15
-        ? { enfants: Array.from({ length: entier(1, 3) }, enfant) }
-        : simple();
+  const etape = (): Etape => (r() < 0.6 ? { generer: entier(1, 6) } : { outil: entier(1, 5) });
   const demandes: Demande[] = Array.from({ length: entier(3, 14) }, (_, i) => ({
     id: `D${i}`,
     arrivee: entier(0, 60) / 2,
@@ -64,7 +53,7 @@ function scenario(graine: number): Entrees {
     p.max_concurrency += 1;
     actions.push({ a, politique: { [s]: { ...p } } });
   }
-  return { harnais: "ordonnanceur", serveurs, mode: r() < 0.5 ? "classic" : "optimized", demandes, actions };
+  return { harnais: "ordonnanceur", serveurs, demandes, actions };
 }
 
 describe("propriétés de LLMQueue sur 400 scénarios aléatoires", () => {

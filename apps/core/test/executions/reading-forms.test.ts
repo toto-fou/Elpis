@@ -49,12 +49,6 @@ describe("counters of a run", () => {
     e.addLlmCall(timings);
     expect([e.llm_calls, e.prefill_ms, e.decode_ms]).toEqual([1, ...ms]);
   });
-
-  it("a wait adds its whole milliseconds, a negative one nothing", () => {
-    const e = new Execution({ id: "chat-d", kind: "chat" });
-    for (const ms of [250, -9, 40.6]) e.addWait(ms);
-    expect(e.wait_ms).toBe(290);
-  });
 });
 
 describe("ownership of a run and its timeline", () => {

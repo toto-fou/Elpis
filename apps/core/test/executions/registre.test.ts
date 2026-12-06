@@ -44,14 +44,13 @@ afterEach(async () => {
 });
 
 describe("mesures d'une exécution", () => {
-  it("jetons, timings et attentes (négatif ou rapport illisible ignoré), familles d'outils en JSON ASCII trié", () => {
+  it("jetons et timings (négatif ou rapport illisible ignoré), familles d'outils en JSON ASCII trié", () => {
     const e = new Execution({ id: "chat-x", kind: "chat" });
     e.addUsage({ source: "chat", status: " ", input_tokens: 12, output_tokens: 1.5, tool_tokens: -3 });
     e.addLlmCall({ prompt_ms: 12.7, predicted_ms: -5 });
     // Timings given as text or as a boolean ("12.7", true) are a report that does not read: the call counts, no duration.
     e.addLlmCall({ prompt_ms: "abc", predicted_ms: true });
     e.addLlmCall([1]);
-    e.addWait(40);
     e.addToolCall("é", "error");
     e.addToolCall("", "success");
     e.addFiles([{ path: "a" }, "a", 3, { path: "" }, "b"]);
@@ -63,9 +62,7 @@ describe("mesures d'une exécution", () => {
       0,
       "ok",
     ]);
-    expect([ligne["llm_calls"], ligne["prefill_ms"], ligne["decode_ms"], ligne["wait_ms"]]).toEqual([
-      3, 12, 0, 40,
-    ]);
+    expect([ligne["llm_calls"], ligne["prefill_ms"], ligne["decode_ms"]]).toEqual([3, 12, 0]);
     expect([ligne["tool_families"], ligne["tool_errors"], ligne["files_changed"]]).toEqual([
       '{"other":1,"é":1}',
       1,

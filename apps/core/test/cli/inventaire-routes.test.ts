@@ -93,7 +93,12 @@ const LLM_QUEUE_ROUTES: readonly string[] = [
   "GET /api/llm/queue-status",
   "GET /api/llm/queue-status/stream",
 ];
-const RETIRED_AFTER_RECORDING: readonly string[] = [...RAG_ROUTES, ...LLM_QUEUE_ROUTES];
+/** Routes of the engine capabilities and their probe, retired once nothing read them: their recorded state stays "ts". */
+const CAPABILITY_ROUTES: readonly string[] = [
+  "GET /api/admin/llm-capabilities",
+  "POST /api/admin/llm-capabilities/probe",
+];
+const RETIRED_AFTER_RECORDING: readonly string[] = [...RAG_ROUTES, ...LLM_QUEUE_ROUTES, ...CAPABILITY_ROUTES];
 
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
 const RETIREES: Readonly<Record<string, string>> = {
@@ -106,6 +111,7 @@ const RETIREES: Readonly<Record<string, string>> = {
     "sans effet ni appelant : lever une coupure ne ressuscite jamais d'anciennes sessions",
   ...Object.fromEntries(RAG_ROUTES.map((k) => [k, "the RAG is removed"])),
   ...Object.fromEntries(LLM_QUEUE_ROUTES.map((k) => [k, "Elpis's LLM queue is removed"])),
+  ...Object.fromEntries(CAPABILITY_ROUTES.map((k) => [k, "nothing reads the engine capabilities any more"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 

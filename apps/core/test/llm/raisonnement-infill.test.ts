@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/raisonnement-infill.test.ts — tokens de réflexion (enregistrements, compte exact simulé) et complétion FIM `/infill` avec signal au disjoncteur. */
+/** apps/core/test/llm/raisonnement-infill.test.ts — tokens de réflexion (enregistrements, compte exact simulé) et complétion FIM `/infill`. */
 import "./environnement-fournisseurs";
 
 import { readFileSync } from "node:fs";

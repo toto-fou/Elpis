@@ -79,7 +79,7 @@ describe("contrats REST : LLM de la console (core réel)", () => {
     await core.appeler("GET", "/api/admin/llm/connectors", { cookie: cookieLou });
   });
 
-  it("fournisseurs autorisés, capacités, sonde, mode d'ordonnancement", async () => {
+  it("allowed providers", async () => {
     expect(await core.appeler("GET", "/api/admin/llm/allowed-providers", { cookie })).toMatchObject({
       allowed: expect.any(Array),
     });
@@ -90,11 +90,6 @@ describe("contrats REST : LLM de la console (core réel)", () => {
       }),
     ).toEqual({ ok: true, allowed: ["openai"] });
     await core.appeler("PUT", "/api/admin/llm/allowed-providers", { cookie, corps: { allowed: "openai" } });
-    expect(await core.appeler("GET", "/api/admin/llm-capabilities", { cookie: cookieModerateur })).toEqual({
-      capabilities: expect.any(Object),
-    });
-    await core.appeler("GET", "/api/admin/llm-capabilities", { cookie: cookieLou });
-    await core.appeler("POST", "/api/admin/llm-capabilities/probe", { cookie });
   });
 
   it("moteur intégré : rapport de sonde et « Tester », réservés à l'administrateur", async () => {

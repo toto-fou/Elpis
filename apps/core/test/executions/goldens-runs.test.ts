@@ -116,8 +116,7 @@ async function rejouer(base: Base, operations: Dict[]): Promise<Dict[]> {
       e!.addLlmCall(
         Object.fromEntries(["prompt_ms", "predicted_ms"].filter((k) => k in c).map((k) => [k, c[k]])),
       );
-    } else if (nom === "attente") e!.addWait(Number(c["ms"]));
-    else if (nom === "outil") e!.addToolCall(String(c["categorie"]), String(c["statut"]));
+    } else if (nom === "outil") e!.addToolCall(String(c["categorie"]), String(c["statut"]));
     else if (nom === "fichiers") e!.addFiles(c["chemins"] as unknown[]);
     else if (nom === "issue") e!.finish(String(c["statut"]), String(c["type_erreur"] ?? ""));
     else if (nom === "fermer") {

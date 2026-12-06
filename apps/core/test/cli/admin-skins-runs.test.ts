@@ -29,7 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { viderCachesSkins } from "../../src/appearance/skins";
 import { creerFamilleAdminRuns } from "../../src/admin/routes-runs";
 import { creerFamilleAdminSkins } from "../../src/admin/routes-skins";
-import { appTest } from "../aides";
+import { appTest, withoutRunWait } from "../aides";
 import { withoutBuiltinSkins } from "../appearance/without-builtin-skins";
 import { journalDeTest } from "../audit-log/aides-journal";
 import { comptesDeTest, formulaire, gardesDeTest } from "./aides";
@@ -149,6 +149,18 @@ function vue(r: { statusCode: number; headers: Dict; rawPayload: Buffer; body: s
     corps = { texte: r.body };
   }
   return { statut: r.statusCode, entetes, corps };
+}
+
+/** A recorded view without `wait_ms` (see `withoutRunWait`). */
+function withoutWait(v: unknown): unknown {
+  if (typeof v === "string") return withoutRunWait(v);
+  if (Array.isArray(v)) return v.map(withoutWait);
+  if (v === null || typeof v !== "object") return v;
+  return Object.fromEntries(
+    Object.entries(v)
+      .filter(([k]) => k !== "wait_ms")
+      .map(([k, x]) => [k, withoutWait(x)]),
+  );
 }
 
 function sansRevision(v: unknown): unknown {
@@ -294,7 +306,7 @@ for (const moteur of ["sqlite", "postgres"] as const) {
         // The traced reads of the console need its header.
         if (/^\/api\/admin\/runs\/[^/]+\/export/u.test(chemin)) headers["x-elpis-console"] = "1";
         const r = await app.inject({ method: "GET", url: chemin, headers });
-        expect(vue(r), `requête ${i} : ${qui} ${chemin}`).toEqual(V.runs[i]);
+        expect(vue(r), `requête ${i} : ${qui} ${chemin}`).toEqual(withoutWait(V.runs[i]));
       }
       // Journal de sécurité : seul l'export réussi (admin, exécution connue) laisse une ligne.
       expect(jDeTest.de("admin.runs.export").map((l) => l.details)).toEqual([{ run_id: "chat-aaa" }]);

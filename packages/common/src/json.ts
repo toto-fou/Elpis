@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/json.ts — JSON écrit comme `json.dumps` de Python, et forme canonique des goldens. */
+import { compareCodePoints, floatLiteral } from "./canonical-json";
 import { clesOrdonnees } from "./ordre";
 
 /** `JSON.rawJSON` (Node 21+), absent des déclarations de TypeScript 6. */
-const rawJSON = (JSON as unknown as { rawJSON(texte: string): unknown }).rawJSON;
+export const rawJSON = (JSON as unknown as { rawJSON(texte: string): unknown }).rawJSON;
 
 export interface OptionsDumps {
   ensureAscii?: boolean;
@@ -30,29 +31,18 @@ export class FlottantPy {
     const x = this.valeur;
     if (Number.isNaN(x)) return "nan";
     if (!Number.isFinite(x)) return x > 0 ? "inf" : "-inf";
-    return reprFlottant(x);
+    return floatLiteral(x);
   }
 
   /** `JSON.stringify` écrit le repr Python (`1.0`, `1e+16`) ; non fini, le nombre, que serialiserReponse refuse. */
   toJSON(): unknown {
-    return Number.isFinite(this.valeur) ? rawJSON(reprFlottant(this.valeur)) : this.valeur;
+    return Number.isFinite(this.valeur) ? rawJSON(floatLiteral(this.valeur)) : this.valeur;
   }
 }
 
 /** `float(x)` à écrire : entier ou non fini en FlottantPy (comme le mode « valeurs » de pyJsonLoads), sinon tel quel. */
 export function versFlottantPy(x: number): number | FlottantPy {
   return Number.isInteger(x) || !Number.isFinite(x) ? new FlottantPy(x) : x;
-}
-
-/** Ordre des points de code, celui de `sorted()` en Python (pas celui des unités UTF-16). */
-export function comparePointsDeCode(a: string, b: string): number {
-  for (let i = 0; i < a.length && i < b.length;) {
-    const pa = a.codePointAt(i) ?? 0;
-    const pb = b.codePointAt(i) ?? 0;
-    if (pa !== pb) return pa - pb;
-    i += pa > 0xffff ? 2 : 1;
-  }
-  return a.length - b.length;
 }
 
 const ECHAPPEMENTS_COURTS: Readonly<Record<string, string>> = {
@@ -87,23 +77,6 @@ function ecrireChaine(s: string, ensureAscii: boolean): string {
   return sortie + '"';
 }
 
-/** `repr(float)` d'un flottant fini : chiffres les plus courts de `toExponential()`, écrits comme Python. */
-export function reprFlottant(x: number): string {
-  if (x === 0) return Object.is(x, -0) ? "-0.0" : "0.0";
-  const [mantisse = "", exposantTexte = "0"] = x.toExponential().split("e");
-  const signe = mantisse.startsWith("-") ? "-" : "";
-  const chiffres = mantisse.replace("-", "").replace(".", "");
-  const exposant = Number(exposantTexte);
-  const decpt = exposant + 1;
-  if (decpt > -4 && decpt <= 16) {
-    if (decpt <= 0) return `${signe}0.${"0".repeat(-decpt)}${chiffres}`;
-    if (decpt >= chiffres.length) return `${signe}${chiffres}${"0".repeat(decpt - chiffres.length)}.0`;
-    return `${signe}${chiffres.slice(0, decpt)}.${chiffres.slice(decpt)}`;
-  }
-  const tete = chiffres.length > 1 ? `${chiffres[0]}.${chiffres.slice(1)}` : chiffres;
-  return `${signe}${tete}e${exposant < 0 ? "-" : "+"}${String(Math.abs(exposant)).padStart(2, "0")}`;
-}
-
 /** Un nombre entier s'écrit en entier Python (JS ne distingue pas `1` de `1.0`). */
 function ecrireNombre(x: number, allowNan: boolean): string {
   if (!Number.isFinite(x)) {
@@ -111,11 +84,11 @@ function ecrireNombre(x: number, allowNan: boolean): string {
     return Number.isNaN(x) ? "NaN" : x > 0 ? "Infinity" : "-Infinity";
   }
   if (Number.isInteger(x)) return Number.isSafeInteger(x) ? String(x === 0 ? 0 : x) : BigInt(x).toString();
-  return reprFlottant(x);
+  return floatLiteral(x);
 }
 
 function ecrireFlottant(x: number, allowNan: boolean): string {
-  if (Number.isFinite(x)) return reprFlottant(x);
+  if (Number.isFinite(x)) return floatLiteral(x);
   if (!allowNan) throw new RangeError(`valeur flottante hors JSON : ${x}`);
   return Number.isNaN(x) ? "NaN" : x > 0 ? "Infinity" : "-Infinity";
 }
@@ -193,7 +166,7 @@ function ecrire(racine: unknown, ctx: Contexte): string | undefined {
       const objet = v as object;
       if (ctx.enCours.has(objet)) throw new TypeError("référence circulaire détectée");
       let cles = Array.isArray(objet) ? null : clesOrdonnees(objet);
-      if (cles !== null && ctx.sortKeys) cles = [...cles].sort(comparePointsDeCode);
+      if (cles !== null && ctx.sortKeys) cles = [...cles].sort(compareCodePoints);
       const cadre: CadreEcriture = { objet, cles, i: 0, parties: [], niveau: pile.length };
       if ((cles ?? (objet as unknown[])).length > 0) {
         ctx.enCours.add(objet);

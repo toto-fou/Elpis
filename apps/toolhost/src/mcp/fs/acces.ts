@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import { comparePointsDeCode, contentTypeOf, warnThrottled, safeSlice } from "@elpis/common";
+import { contentTypeOf, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   AgentError,
@@ -22,7 +22,7 @@ import { unquote } from "@elpis/mcp-tools";
 import { lexicalRel, toContainer } from "@elpis/security";
 
 import { ToolRefusal } from "../../tool-refusal";
-import { agentEnAnglais } from "../anglais";
+import { AGENT_PERIME, agentEnAnglais } from "../anglais";
 import type { Espace, FoundEntry } from "../espace";
 import { errFs, HASH_PERIME } from "./edition";
 import { redactedCause } from "../../redacted-cause";
@@ -55,16 +55,16 @@ export function octalMode(mode: number): string {
   return `0o${mode.toString(8)}`;
 }
 
-/** Whole seconds of a time in nanoseconds, rounded down. */
-export function secondes(ns: number | bigint): number {
+/** Whole seconds of a time in nanoseconds (decimal text), rounded down. */
+export function secondes(ns: string): number {
   const n = BigInt(ns);
   const q = n / 1_000_000_000n;
   return Number(n < 0n && q * 1_000_000_000n !== n ? q - 1n : q);
 }
 
-/** Modification time of an entry in nanoseconds, 0 for one without (missing, a link not followed). */
-function mtimeNs(e: ShownEntry): number | bigint {
-  return "mtime_ns" in e ? e.mtime_ns : 0;
+/** Modification time of an entry in nanoseconds, as decimal text; "0" for one without (missing, a link not followed). */
+function mtimeNs(e: ShownEntry): string {
+  return "mtime_ns" in e ? e.mtime_ns : "0";
 }
 
 /** Size of an entry, 0 for one without (missing, a link not followed). */
@@ -241,6 +241,7 @@ export const ERREURS_AGENT: Readonly<Record<string, readonly [string, string]>> 
   too_large: ["too_large", "Read a range (offset/length, head, tail) instead."],
   timeout: ["timeout", "The sandbox took too long to answer: narrow the request (path, pattern) and retry."],
   inside: ["dest_inside_source", "Cannot copy or move a directory into itself."],
+  agent_outdated: ["sandbox_outdated", AGENT_PERIME],
 };
 export const INJOIGNABLE = new Set(["agent_unavailable", "container_down", "transport", "bad_response"]);
 
@@ -329,7 +330,7 @@ export async function avecVerrou<T>(esp: Espace, rel: string, f: () => Promise<T
 
 /** `_locks_for` : verrous de plusieurs chemins, dans l'ordre des clés. */
 export async function avecVerrous<T>(esp: Espace, rels: readonly string[], f: () => Promise<T>): Promise<T> {
-  const cles = [...new Set(await Promise.all(rels.map((r) => cleVerrou(esp, r))))].sort(comparePointsDeCode);
+  const cles = [...new Set(await Promise.all(rels.map((r) => cleVerrou(esp, r))))].sort();
   const prendre = (i: number): Promise<T> =>
     i >= cles.length ? f() : avecVerrouEcriture(cles[i] as string, () => prendre(i + 1));
   return prendre(0);
@@ -426,7 +427,7 @@ export async function ecrireGarde(
           ? { ifAbsent: true }
           : baseSha
             ? { ifSha256: baseSha }
-            : { ifMtimeNs: BigInt(mtimeNs(eActuel)) };
+            : { ifMtimeNs: mtimeNs(eActuel) };
       let r: Dict;
       try {
         const mode = modeEcrit(eActuel);
@@ -519,7 +520,7 @@ export async function* lireLots(
 export async function instantane(
   esp: Espace,
   rel: string,
-  e: { readonly kind: string; readonly size?: number | bigint },
+  e: { readonly kind: string; readonly size?: string },
   maxFiles = 200,
   maxTotal = 32 * 1024 * 1024,
 ): Promise<[string, Buffer | typeof TOO_BIG][]> {

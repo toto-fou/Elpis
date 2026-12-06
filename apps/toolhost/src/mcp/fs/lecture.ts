@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/lecture.ts — `read_file` (fs_tools.py) : un fichier ou un lot, texte (modes, auto-troncature, JSON/YAML) ou binaire, gros texte lu en flux par plages de l'agent. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { poserCle, safeSlice } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
@@ -864,18 +864,18 @@ export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promis
           "too_many_paths",
           `Max ${MAX_BATCH_PATHS} paths per call. Split across multiple calls if needed.`,
         );
-      const fichiers: Dict = {};
+      const fichiers = new Map<string, Dict>();
       let reussis = 0;
       for (const c of chemins) {
         if (!c) {
-          poserCle(fichiers, c, errFs("bad_path", "Each entry must be a non-empty string."));
+          fichiers.set(c, errFs("bad_path", "Each entry must be a non-empty string."));
           continue;
         }
         const r = await lireUn(c, a, plages, esp, fil).catch((e: unknown) => {
           if (!estValueError(e)) throw e;
           return errFs(e.message, "", { path: c });
         });
-        poserCle(fichiers, c, r);
+        fichiers.set(c, r);
         if (r["ok"] === true) reussis++;
       }
       return ok({
@@ -883,7 +883,7 @@ export async function readFile(a: ReadFileArguments, ctx: ContexteAppel): Promis
         count: chemins.length,
         succeeded: reussis,
         failed: chemins.length - reussis,
-        files: fichiers,
+        files: Object.fromEntries(fichiers),
       });
     }
     if (!a.path) return errFs("path_required", "Pass path=<file> or paths=[<file1>, <file2>, ...].");

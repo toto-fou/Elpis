@@ -26,9 +26,9 @@ import {
   bestEffort,
   canonicalJson,
   estCleEntiere,
+  floatLiteral,
   FlottantPy,
   modePartage,
-  reprFlottant,
 } from "@elpis/common";
 
 import { journalDe } from "./ports";
@@ -343,9 +343,9 @@ function propreTrie(v: unknown, profondeur: number): unknown {
   if (typeof v === "number") {
     if (!Number.isFinite(v)) return null;
     if (Number.isSafeInteger(v)) return v;
-    return rawJSON(Number.isInteger(v) ? BigInt(v).toString() : reprFlottant(v));
+    return rawJSON(Number.isInteger(v) ? BigInt(v).toString() : floatLiteral(v));
   }
-  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? rawJSON(reprFlottant(v.valeur)) : null;
+  if (v instanceof FlottantPy) return Number.isFinite(v.valeur) ? rawJSON(floatLiteral(v.valeur)) : null;
   if (v === null || v === undefined || typeof v === "boolean") return v;
   if (typeof v === "function" || typeof v === "symbol") return undefined;
   if (typeof v !== "object") throw HORS_DOMAINE;
@@ -394,7 +394,7 @@ const jsonDetails = (details: unknown): string =>
 
 /** Ligne v1 : champs dans un ordre fixe, JSON compact, `details` déjà sérialisés ; `kid` présent quand la ligne est signée. */
 function corpsV1(r: Enregistrement, details: string, kid: string | null): string {
-  return `{"v":${VERSION_AUDIT},"time":${canonicalJson(r.time)},"ts":${reprFlottant(r.ts)},${r.entete},"seq":${r.seq},"action":${canonicalJson(r.action)},"outcome":${canonicalJson(r.outcome)},"user_id":${canonicalJson(r.userId)},"username":${canonicalJson(r.username)},"ip":${canonicalJson(r.ip)},"details":${details}${kid === null ? "" : `,"kid":${canonicalJson(kid)}`}}`;
+  return `{"v":${VERSION_AUDIT},"time":${canonicalJson(r.time)},"ts":${floatLiteral(r.ts)},${r.entete},"seq":${r.seq},"action":${canonicalJson(r.action)},"outcome":${canonicalJson(r.outcome)},"user_id":${canonicalJson(r.userId)},"username":${canonicalJson(r.username)},"ip":${canonicalJson(r.ip)},"details":${details}${kid === null ? "" : `,"kid":${canonicalJson(kid)}`}}`;
 }
 
 /** Signature HMAC-SHA256 du corps, ajoutée en dernier champ : la vérification retire `,"hmac":"…"` et recalcule, sans re-sérialiser. */

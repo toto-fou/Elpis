@@ -3,14 +3,7 @@
 import { constants } from "node:fs";
 import { lstat, open, readdir, readlink, stat } from "node:fs/promises";
 
-import {
-  comparePointsDeCode,
-  finishTarArchive,
-  paxRecord,
-  signTarHeader,
-  TAR_BLOCK_SIZE,
-  tarPadding,
-} from "@elpis/common";
+import { finishTarArchive, paxRecord, signTarHeader, TAR_BLOCK_SIZE, tarPadding } from "@elpis/common";
 import { rglob } from "@elpis/skills";
 
 const BLOC = TAR_BLOCK_SIZE;
@@ -164,7 +157,7 @@ async function ajouter(
     parties.push(...membre(nom, await readlink(chemin), { ...base, taille: 0, type: "2" }, null));
   } else if (s.isDirectory()) {
     parties.push(...membre(`${nom}/`, "", { ...base, taille: 0, type: "5" }, null));
-    const enfants = (await readdir(chemin)).sort(comparePointsDeCode);
+    const enfants = (await readdir(chemin)).sort();
     for (const f of enfants) await ajouter(`${chemin}/${f}`, `${nom}/${f}`, inodes, parties);
   } else if (s.isFIFO()) {
     parties.push(...membre(nom, "", { ...base, taille: 0, type: "6" }, null));

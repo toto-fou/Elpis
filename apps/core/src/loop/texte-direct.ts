@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/texte-direct.ts — émission directe du contenu d'une itération, fenêtre de retenue et portail contre le balisage d'appel. */
-import { BLANC_PY } from "@elpis/common";
-
 import { emit } from "./evenements";
 import type { SurEvenement } from "./evenements";
 
 export const LIVE_HOLDBACK_CHARS = 48;
-const B = BLANC_PY;
+/** White space inside suspected markup: the Unicode White_Space property. */
+const B = "\\p{White_Space}";
 export const LIVE_MARKUP_SUSPECT_RE = new RegExp(
   `<${B}*/?${B}*(?i:tool_call|function|parameter|tools?(?![\\p{L}\\p{N}_])|arg_key|arg_value)` +
     `|<\\||\\{${B}*"(?i:name)"${B}*:`,

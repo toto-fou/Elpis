@@ -5,7 +5,6 @@ import { basename, dirname, join } from "node:path";
 
 import { getUsernameById } from "@elpis/auth";
 import {
-  comparePointsDeCode,
   HttpError,
   messageRmtree,
   bestEffort,
@@ -128,7 +127,7 @@ async function etatFichier(p: string): Promise<Dict> {
 
 /** `_chat_titles` : titres des chats du compte (best-effort, `{}` en échec). */
 async function titresDesChats(base: Base, uid: number, ids: readonly string[]): Promise<Map<string, string>> {
-  const uniques = [...new Set(ids.filter((c) => c))].sort(comparePointsDeCode);
+  const uniques = [...new Set(ids.filter((c) => c))].sort();
   if (uniques.length === 0) return new Map();
   try {
     const lignes = await base.all(
@@ -179,7 +178,7 @@ async function etatMemoire(base: Base, uid: number, username: string): Promise<D
   await bestEffort("[memory] origins lookup", () => ajouterOrigines(base, uid, dossier, out));
   const scopes = join(dossier, "scopes");
   if (statIfPresent(scopes) !== undefined) {
-    for (const nom of (await readdir(scopes)).sort(comparePointsDeCode)) {
+    for (const nom of (await readdir(scopes)).sort()) {
       const d = join(scopes, nom);
       if (statIfPresent(d)?.isDirectory() !== true) continue;
       const mf = join(d, "MEMORY.md");

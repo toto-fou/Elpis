@@ -3,15 +3,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
-import {
-  bestEffort,
-  comparePointsDeCode,
-  estDict,
-  fixedText,
-  isErrno,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { bestEffort, estDict, fixedText, isErrno, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -227,7 +219,7 @@ export function report(chemins: readonly string[]): string {
   const calls = recs.filter((r) => r["kind"] === "llm_call");
   const tools = recs.filter((r) => r["kind"] === "tool");
   const lignes: string[] = [];
-  const chats = [...new Set(recs.map((r) => text(r["chat"])))].sort(comparePointsDeCode);
+  const chats = [...new Set(recs.map((r) => text(r["chat"])))].sort();
   for (const chat of chats) {
     const cc = calls.filter((r) => r["chat"] === chat);
     const ct = tools.filter((r) => r["chat"] === chat);

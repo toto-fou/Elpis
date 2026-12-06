@@ -19,7 +19,14 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { bestEffort, estDict, isErrno, isFolderNameAlnum, warnThrottled } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  isErrno,
+  isFolderNameAlnum,
+  stringifyExactInts,
+  warnThrottled,
+} from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 
@@ -365,7 +372,7 @@ export class RunJournal {
       let ligne: string;
       try {
         this.seq += 1;
-        ligne = JSON.stringify({ s: this.seq, e: ev }) + "\n";
+        ligne = stringifyExactInts({ s: this.seq, e: ev }) + "\n";
       } catch (e) {
         warnThrottled("[run-journal] event serialization", e);
         continue;

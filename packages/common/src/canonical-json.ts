@@ -22,7 +22,7 @@ const SHORT_ESCAPES: Readonly<Record<string, string>> = {
 };
 
 /** Code point order (not UTF-16 order), the order the keys have always been sorted in. */
-function compareCodePoints(a: string, b: string): number {
+export function compareCodePoints(a: string, b: string): number {
   for (let i = 0; i < a.length && i < b.length;) {
     const ca = a.codePointAt(i) ?? 0;
     const cb = b.codePointAt(i) ?? 0;
@@ -47,8 +47,9 @@ function writeString(s: string, style: Style): string {
   return out + '"';
 }
 
-/** Shortest round-trip digits laid out like Python's `repr(float)` (`1e-05`, `1.5e+16`), for a finite non-integer. */
-function writeFloat(x: number): string {
+/** A finite double as a float literal: shortest round-trip digits, `.0` on an integral value, an exponent from 1e16 and below 1e-4 (`1e+16`, `1e-05`); the bytes of the audit log's `ts`, of the md5 bases of file ETags, of a spreadsheet's General numbers and of a float constant of analysed Python source. */
+export function floatLiteral(x: number): string {
+  if (x === 0) return Object.is(x, -0) ? "-0.0" : "0.0";
   const [mantissa = "", exponentText = "0"] = x.toExponential().split("e");
   const sign = mantissa.startsWith("-") ? "-" : "";
   const digits = mantissa.replace("-", "").replace(".", "");
@@ -56,6 +57,7 @@ function writeFloat(x: number): string {
   const pointAt = exponent + 1;
   if (pointAt > -4 && pointAt <= 16) {
     if (pointAt <= 0) return `${sign}0.${"0".repeat(-pointAt)}${digits}`;
+    if (pointAt >= digits.length) return `${sign}${digits}${"0".repeat(pointAt - digits.length)}.0`;
     return `${sign}${digits.slice(0, pointAt)}.${digits.slice(pointAt)}`;
   }
   const head = digits.length > 1 ? `${digits[0]}.${digits.slice(1)}` : digits;
@@ -69,7 +71,7 @@ function writeNumber(x: number, style: Style): string {
   }
   // An integral double is written as its exact integer digits (never an exponent, never `-0`).
   if (Number.isInteger(x)) return Number.isSafeInteger(x) ? String(x === 0 ? 0 : x) : BigInt(x).toString();
-  return writeFloat(x);
+  return floatLiteral(x);
 }
 
 /** A `JSON.rawJSON` wrapper (what `toJSON` of a float written as `1.0` returns), or null. */

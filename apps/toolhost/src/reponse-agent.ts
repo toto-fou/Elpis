@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 
 import { estErreurAgent } from "@elpis/sandbox";
-import { HttpError, reprFlottant } from "@elpis/common";
+import { floatLiteral, HttpError } from "@elpis/common";
 import { AgentError, agentHttp, parAgent } from "./files";
 import type { AgentClient, StatEntry } from "./files";
 import { premierEntete } from "@elpis/http";
@@ -25,9 +25,9 @@ const TYPES_ACTIFS = new Set([
 export const PREVIEW_CSP = "sandbox allow-scripts allow-forms allow-popups allow-modals";
 
 type OptionsVersion = {
-  expectSize: number | bigint;
-  expectMtimeNs: number | bigint;
-  expectIno: number | bigint;
+  expectSize: string;
+  expectMtimeNs: string;
+  expectIno: string;
 };
 /** A `stat` entry that exists and was read: a file, a folder or something else (not missing, in error or a link that could not be followed). */
 export type StatPresent = Exclude<StatEntry, { kind: "missing" | "error" | "link" }>;
@@ -39,7 +39,7 @@ const PREMIERE_SECONDE = -62_135_596_800;
 const DERNIERE_SECONDE = 253_402_300_799;
 
 /** `_mtime_s` : mtime en secondes calculé comme `os.stat().st_mtime`, au bit près (division entière par défaut). */
-export function mtimeS(ns: number | bigint): number {
+export function mtimeS(ns: string): number {
   const n = BigInt(ns);
   let q = n / MILLIARD;
   let r = n % MILLIARD;
@@ -86,8 +86,8 @@ export function dateHttp(t: number): string {
 }
 
 /** ETag de `_reponse_agent` : md5 de mtime, taille et inode (un remplacement de même taille et même date change l'ETag). */
-export function etagAgent(taille: number | bigint, mtimeNs: number | bigint, ino: number | bigint): string {
-  const cle = `${reprFlottant(mtimeS(mtimeNs))}-${String(taille)}-${String(ino)}`;
+export function etagAgent(taille: number, mtimeNs: string, ino: string): string {
+  const cle = `${floatLiteral(mtimeS(mtimeNs))}-${String(taille)}-${String(ino)}`;
   return `"${createHash("md5").update(cle, "utf8").digest("hex")}"`;
 }
 

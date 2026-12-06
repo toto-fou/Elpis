@@ -2,7 +2,7 @@
 /** apps/toolhost/src/office/xlsx.ts — classeur .xlsx lu en flux (sandbox/office_xlsx.py) : feuilles, `<dimension>`, chaînes partagées, formats, valeurs « telles qu'affichées ». */
 import path from "node:path";
 
-import { fixedText, journalDe, reprFlottant } from "@elpis/common";
+import { fixedText, floatLiteral, journalDe } from "@elpis/common";
 
 import type { ArchiveOffice, FluxMembre } from "./archive";
 import { decimalNumber, wholeNumber } from "./ooxml-numbers";
@@ -498,7 +498,7 @@ export function fmtNumber(valeur: number, fmt: Format): string {
   if (fmt.general) {
     const e = entierExact(valeur);
     if (Number(e) === valeur && Math.abs(valeur) < 1e15) return e.toString();
-    const texte = reprFlottant(valeur);
+    const texte = floatLiteral(valeur);
     return texte.includes(".") && !texte.includes("e") ? rstripDe(rstripDe(texte, "0"), ".") : texte;
   }
   let v = valeur;

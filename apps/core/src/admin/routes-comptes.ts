@@ -22,7 +22,6 @@ import {
   mergeUserSettings,
   resetUserPassword,
   ErreurSansMotDePasseLocal,
-  revoquerTousAcces,
   setUserGroups,
   updateGroup,
   validerNomUtilisateur,
@@ -30,7 +29,7 @@ import {
 } from "@elpis/auth";
 import { chargerConfigBac } from "@elpis/sandbox/shared";
 import type { DependancesAuth, DependancesJetons, StoredSettings } from "@elpis/auth";
-import { comparePointsDeCode, fixedText, HttpError, warnThrottled } from "@elpis/common";
+import { fixedText, HttpError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import {
@@ -52,6 +51,7 @@ import { mettreBacDeCoteDuCompte, sandboxUsageBytes, travailBac } from "./bac";
 import type { BacMisDeCote, PortBac } from "./bac";
 import { purgerCompteSurHotes } from "./pilote-bac";
 import { definirAccesBureau, lireCorpsAccesLlm, vueAccesLlm, vueCiblesBureau } from "./comptes";
+import { reportRevocationFailure, revokeAccountAccess } from "../accounts/access-revocation";
 import { validerMotDePasse } from "../accounts/aides";
 import { reactiver, suspendre } from "../accounts/etat";
 import { bacDuNomMisDeCote, deleteUserFull } from "../accounts/suppression";
@@ -100,6 +100,12 @@ function route(
 
 /** Level stored in `users.is_admin` for each role. */
 const LEVELS: Readonly<Record<Role, number>> = { user: 0, admin: 1, moderator: 2 };
+const SUSPENDED_GRANTS_KEPT =
+  "Compte désactivé, mais ses applications autorisées n'ont pas pu être révoquées : utilisez « Tout révoquer ».";
+const RESET_GRANTS_KEPT =
+  "Mot de passe réinitialisé, mais les applications autorisées du compte n'ont pas pu être révoquées : utilisez « Tout révoquer ».";
+const TOKENS_ONLY_REVOKED =
+  "Jetons révoqués, mais les applications autorisées n'ont pas pu l'être : réessayez.";
 
 function targetIdOf(requete: FastifyRequest): number {
   return parseParams(requete, { path: { target_id: intParam() } }).path.target_id;
@@ -200,17 +206,27 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
       cible,
       "admin",
     );
+    const { access } = bilan;
     if (bilan.change)
       auditer(req, "admin.user.suspend", {
         target_user_id: cible,
         by: utilisateur(req),
         propagated: bilan.propage,
         sandbox_stopped: bilan.bacArrete,
-        tokens_revoked: bilan.tokens,
-        oauth_revoked: bilan.oauth,
+        tokens_revoked: access.revoked ? access.tokens : access.failure.tokens,
+        oauth_revoked: access.revoked ? access.oauth : null,
         ...(bilan.remplace === null ? {} : { replaced_origin: bilan.remplace }),
       });
-    return { ok: true, propagated: bilan.propage, tokens_revoked: bilan.tokens, oauth_revoked: bilan.oauth };
+    if (!access.revoked) {
+      reportRevocationFailure(req, dep.journal, "suspend", access.failure);
+      throw new HttpError(503, SUSPENDED_GRANTS_KEPT);
+    }
+    return {
+      ok: true,
+      propagated: bilan.propage,
+      tokens_revoked: access.tokens,
+      oauth_revoked: access.oauth,
+    };
   }
 
   async function reactiverCompte(req: FastifyRequest): Promise<Dict> {
@@ -299,9 +315,13 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     } catch (e) {
       dep.journal.error({ err: e }, "[admin] publication session_revoked (reset-password) échouée");
     }
-    await revoquerTousAcces(auth, cible);
     await base.run("UPDATE users SET must_change_pwd=1 WHERE id=?", [cible]);
     if (change) auditer(req, "admin.user.password_reset", { target_user_id: cible, must_change: true });
+    const cut = await revokeAccountAccess(auth, cible);
+    if (!cut.revoked) {
+      reportRevocationFailure(req, dep.journal, "password_reset", cut.failure);
+      throw new HttpError(503, RESET_GRANTS_KEPT);
+    }
     return { ok: true };
   }
 
@@ -369,7 +389,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     auditer(req, "admin.user.desktop_targets", {
       target_user_id: cible,
       target_username: username,
-      targets: [...noms].sort(comparePointsDeCode),
+      targets: [...noms].sort(),
       changed: modifiees,
     });
     return { ok: true, changed: modifiees, desktop_targets: vueCiblesBureau() };
@@ -487,9 +507,17 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
   async function couperAcces(req: FastifyRequest): Promise<Dict> {
     const cible = targetIdOf(req);
     if (!(await ligneUtilisateur(base, cible))) throw new HttpError(404, "Utilisateur introuvable");
-    const bilan = await revoquerTousAcces(auth, cible);
-    auditer(req, "admin.users.access.revoke", { target_user_id: cible, ...bilan });
-    return { ok: true, ...bilan };
+    const cut = await revokeAccountAccess(auth, cible);
+    if (!cut.revoked) {
+      reportRevocationFailure(req, dep.journal, "access_revoke", cut.failure);
+      throw new HttpError(503, TOKENS_ONLY_REVOKED);
+    }
+    auditer(req, "admin.users.access.revoke", {
+      target_user_id: cible,
+      tokens: cut.tokens,
+      oauth: cut.oauth,
+    });
+    return { ok: true, tokens: cut.tokens, oauth: cut.oauth };
   }
 
   async function groupes(): Promise<Dict> {

@@ -6,6 +6,7 @@ export * from "./capture";
 export * from "./chargeur-image";
 export * from "./cli";
 export {
+  BAC_A_RELANCER,
   CAPABILITIES,
   ExecError,
   loadAdminConfig,

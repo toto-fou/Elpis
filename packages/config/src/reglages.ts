@@ -20,7 +20,6 @@ import path from "node:path";
 import {
   bestEffort,
   bitsInterdits,
-  comparePointsDeCode,
   groupeDonnees,
   realpathLenient,
   trimEndChars,
@@ -164,7 +163,7 @@ export function normalizeDesktopTargets(entries: readonly DesktopTargetEntry[]):
         agent_token: trimWhiteSpace(t.agent_token),
         default: t.default,
         access: t.access,
-        allowed_users: [...users].sort(comparePointsDeCode),
+        allowed_users: [...users].sort(),
       },
     ];
   });

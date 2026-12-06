@@ -5,7 +5,6 @@ import path from "node:path";
 import { racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import {
-  clesOrdonnees,
   estDict,
   messageErreurOs,
   realpathLenient,
@@ -111,7 +110,7 @@ export function dossierPersoDuCompte(username: string): string {
 function environnement(env: Dict | null): [Dict | null, Record<string, string>] {
   const retenu = Object.create(null) as Record<string, string>;
   if (env === null) return [null, retenu];
-  const cles = clesOrdonnees(env);
+  const cles = Object.keys(env);
   if (cles.length > SKILL_RUN_MAX_ENV)
     return [
       enveloppe("skill_run_rejected", `too many env vars (${cles.length} > ${SKILL_RUN_MAX_ENV}).`, {

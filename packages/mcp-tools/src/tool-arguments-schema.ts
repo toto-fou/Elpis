@@ -35,6 +35,12 @@ function reader<T>(expected: string, read: (value: unknown) => T | undefined): A
     });
 }
 
+/** The number a JSON integer beyond 2^53 (decoded as a `bigint`) stands for, when a double holds it exactly. */
+function exactDouble(v: bigint): number | undefined {
+  const n = Number(v);
+  return BigInt(n) === v ? n : undefined;
+}
+
 /** A whole number written in JSON (`5`, `5.0`) or as text of ASCII digits with an optional sign, optional `.0` and surrounding white space (`"5"`, `" +5 "`, `"5.0"`); `min`/`max` bound it. Not `true`, `"1_000"`, other digits, fractions or unsafe integers (2^53 and above). */
 export function integer(
   bounds: { readonly min?: number; readonly max?: number } = {},
@@ -49,7 +55,12 @@ export function integer(
           ? ` of at most ${max}`
           : "";
   return reader(`an integer${range}`, (v) => {
-    const n = typeof v === "string" ? integerFromText(v, { zeroFraction: true }) : v;
+    const n =
+      typeof v === "string"
+        ? integerFromText(v, { zeroFraction: true })
+        : typeof v === "bigint"
+          ? exactDouble(v)
+          : v;
     if (
       typeof n !== "number" ||
       !Number.isSafeInteger(n) ||
@@ -61,10 +72,10 @@ export function integer(
   });
 }
 
-/** A finite JSON number, or a decimal written as text (`"2.5"`, `" 1e3 "`). Not booleans, `"nan"`, `"inf"` or `"1_0.5"`. */
+/** A finite JSON number, an integer beyond 2^53 that a double holds exactly (`100000000000000000000`), or a decimal written as text (`"2.5"`, `" 1e3 "`). Not an integer a double would round, booleans, `"nan"`, `"inf"` or `"1_0.5"`. */
 export function number(): ArgumentSchema<number> {
   return reader("a number", (v) => {
-    const n = typeof v === "string" ? decimalFromText(v) : v;
+    const n = typeof v === "string" ? decimalFromText(v) : typeof v === "bigint" ? exactDouble(v) : v;
     return typeof n === "number" && Number.isFinite(n) ? n : undefined;
   });
 }
@@ -129,7 +140,7 @@ export function choiceValues(schema: z.core.$ZodType): readonly string[] | undef
   return undefined;
 }
 
-/** Any JSON value, handed over as decoded: the tool reads it itself (Office documents, chart data). Only its absence is refused. */
+/** Any JSON value, handed over as decoded (an integer beyond 2^53 as a `bigint`, with its digits): the tool reads it itself (Office documents, chart data). Only its absence is refused. */
 export function forwarded(): ArgumentSchema<unknown> {
   return reader("a value", (v) => v);
 }
@@ -246,18 +257,6 @@ export function map<T>(value: ArgumentSchema<T>): ArgumentSchema<Record<string, 
       }
       return refused > 0 ? z.NEVER : Object.fromEntries(out);
     });
-}
-
-/** Decoded arguments as plain JSON values: a number object (the float wrapper of the "valeurs" decoding) reads as its primitive, a long integer as its nearest number (`integer()` refuses it: not a safe integer). */
-function plainJson(v: unknown): unknown {
-  if (typeof v === "bigint") return Number(v);
-  if (Array.isArray(v)) return v.map(plainJson);
-  if (isPlainObject(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plainJson(x)]));
-  if (v !== null && typeof v === "object") {
-    const primitive: unknown = v.valueOf();
-    if (typeof primitive === "number") return primitive;
-  }
-  return v;
 }
 
 /** One thing wrong with a call's arguments, at `path` (argument, then items or keys). */
@@ -399,9 +398,8 @@ export function readToolArguments<S extends ToolArgumentsSchema>(
   schema: S,
   decoded: unknown,
 ): ParsedToolArguments<z.output<S>> {
-  const plain = plainJson(decoded);
-  const r = schema.safeParse(plain);
-  return r.success ? { ok: true, value: r.data } : { ok: false, ...issuesOf(r.error, schema, plain) };
+  const r = schema.safeParse(decoded);
+  return r.success ? { ok: true, value: r.data } : { ok: false, ...issuesOf(r.error, schema, decoded) };
 }
 
 /** The arguments of a call to `tool` read by `schema`, or the correction envelope to give back to the model. */

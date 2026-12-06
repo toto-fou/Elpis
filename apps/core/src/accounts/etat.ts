@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/accounts/etat.ts — suspension et réactivation d'un compte : état et coupure des sessions posés en une écriture, puis flux, terminaux, exécutions et bac coupés. */
-import { getUsernameById, readUserSettings, revoquerTousAcces } from "@elpis/auth";
+import { getUsernameById, readUserSettings } from "@elpis/auth";
 import type { DependancesJetons } from "@elpis/auth";
 import type { Base, Executeur } from "@elpis/db";
 
@@ -9,6 +9,8 @@ import type { PortBac } from "../admin/bac";
 import { exigerAdminLocal } from "../identity/etat";
 import { profilReseauDesReglages } from "../relay/identite";
 import type { Journal } from "../journal";
+import { revokeAccountAccess } from "./access-revocation";
+import type { AccessCut } from "./access-revocation";
 
 export interface DependancesEtat {
   readonly base: Base;
@@ -28,10 +30,8 @@ export interface BilanSuspension {
   readonly propage: boolean;
   /** Le conteneur du compte est détruit. */
   readonly bacArrete: boolean;
-  /** Jetons d'API révoqués. */
-  readonly tokens: number;
-  /** Accès OAuth révoqués. */
-  readonly oauth: number;
+  /** API tokens and OAuth grants revoked, or why their revocation did not complete. */
+  readonly access: AccessCut;
   /** Origine `provider:*` ou `stale:*` remplacée par `admin`, `null` sinon. */
   readonly remplace: string | null;
 }
@@ -42,6 +42,7 @@ export interface OptionsCoupure {
 }
 
 const ORIGINE_FOURNISSEUR = /^(provider|stale):/u;
+const NOTHING_REVOKED: AccessCut = { revoked: true, tokens: 0, oauth: 0 };
 
 /** Pose la suspension (voir `poserSuspension`) ; `remplace` rend l'origine posée par un fournisseur qu'une suspension d'administrateur a prise à sa place. */
 export async function poserSuspensionDetaillee(
@@ -87,7 +88,7 @@ export async function suspendre(
   const t = dep.maintenant();
   const r = await dep.base.ecriture((x) => poserSuspensionDetaillee(x, uid, par, t));
   if (!r.change)
-    return { change: false, propage: false, bacArrete: false, tokens: 0, oauth: 0, remplace: null };
+    return { change: false, propage: false, bacArrete: false, access: NOTHING_REVOKED, remplace: null };
   return { change: true, remplace: r.remplace, ...(await couperAcces(dep, uid, options)) };
 }
 
@@ -97,8 +98,7 @@ export async function couperAcces(
   uid: number,
   options: OptionsCoupure = {},
 ): Promise<Omit<BilanSuspension, "change" | "remplace">> {
-  const { tokens, oauth } =
-    options.revoquerAcces === false ? { tokens: 0, oauth: 0 } : await revoquerAcces(dep, uid);
+  const access = options.revoquerAcces === false ? NOTHING_REVOKED : await revoquerAcces(dep, uid);
   let propage = false;
   try {
     propage = (await dep.publierSuspension(uid)) !== false;
@@ -106,16 +106,15 @@ export async function couperAcces(
     dep.journal.error({ err: e }, "[admin] publication account_suspended échouée");
   }
   const bacArrete = await detruireBac(dep, uid);
-  return { propage, bacArrete, tokens, oauth };
+  return { propage, bacArrete, access };
 }
 
-/** Jetons d'API et accès OAuth du compte révoqués (au mieux : une panne est journalisée, l'état suspendu les refuse déjà). */
-async function revoquerAcces(dep: DependancesEtat, uid: number): Promise<{ tokens: number; oauth: number }> {
+/** API tokens and OAuth grants of the account revoked; any failure is returned for the caller to report, and the rest of the cut goes on. */
+async function revoquerAcces(dep: DependancesEtat, uid: number): Promise<AccessCut> {
   try {
-    return await revoquerTousAcces(dep.acces, uid);
+    return await revokeAccountAccess(dep.acces, uid);
   } catch (e) {
-    dep.journal.error({ err: e }, "[admin] révocation des accès du compte suspendu échouée");
-    return { tokens: 0, oauth: 0 };
+    return { revoked: false, failure: { userId: uid, tokens: null, cause: e } };
   }
 }
 

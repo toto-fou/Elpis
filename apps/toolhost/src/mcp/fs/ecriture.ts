@@ -214,7 +214,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
       if (refus !== null) return refus;
       return ok({
         path: p,
-        bytes: (r as Dict)["size"],
+        bytes: Number((r as Dict)["size"]),
         action: "b64_write",
         old_sha256: ancienSha,
         new_sha256: nouveauSha,
@@ -349,7 +349,7 @@ export async function writeFile(a: WriteFileArguments, ctx: ContexteAppel): Prom
     const [ajoutees, retirees] = statsDiff(ancienTexte, nouveau);
     return ok({
       path: p,
-      bytes: (r as Dict)["size"],
+      bytes: Number((r as Dict)["size"]),
       action: mode,
       old_sha256: ancienSha,
       new_sha256: nouveauSha,

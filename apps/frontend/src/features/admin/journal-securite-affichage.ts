@@ -12,6 +12,7 @@ export const LIBELLES_ACTIONS: Readonly<Record<string, string>> = Object.freeze(
   "auth.logout": "Déconnexion",
   "auth.role.denied": "Rôle insuffisant",
   "auth.csrf.denied": "Requête intersite refusée",
+  "auth.access.revoke.failed": "Révocation incomplète",
   "code.exec.tools.shell": "Commande dans la sandbox",
   "user.sandbox.mode": "Mode de la sandbox changé",
   "token.create": "Jeton personnel créé",

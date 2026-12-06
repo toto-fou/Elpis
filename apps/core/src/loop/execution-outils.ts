@@ -5,8 +5,10 @@ import {
   CancelledError,
   estDict,
   estErreurAnnulation,
+  parseJsonLongInts,
   warnThrottled,
   safeSlice,
+  stringifyExactInts,
 } from "@elpis/common";
 import type { SousAgent } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -59,6 +61,18 @@ const octetsUtf8 = (s: string): number => Buffer.byteLength(s, "utf8");
 /** A thrown value is an `Error`: anything else is wrapped, its original kept as `cause`. */
 function enErreur(e: unknown): Error {
   return e instanceof Error ? e : new Error("non-error value thrown by a tool", { cause: e });
+}
+
+/** The todo list of a `todowrite` result, its long integers kept; `null` for a result that holds none or that `parseJsonLongInts` cannot read exactly (the model reads it as written). */
+function todoList(r: string): Dict | null {
+  let charge: unknown;
+  try {
+    charge = parseJsonLongInts(r);
+  } catch (e) {
+    if (!(isJsonReadError(e) || e instanceof RangeError)) throw e;
+    return null;
+  }
+  return estDict(charge) && Array.isArray(charge["todos"]) ? charge : null;
 }
 
 function chargerDict(texte: string): Dict | null {
@@ -191,10 +205,10 @@ export const NON_DEMARRE = JSON.stringify({
   message: "interrupted before starting: the tool was NOT run and nothing changed; run it again if needed",
 });
 
-/** A tool's result as the text the model reads: text as returned, any other value as its JSON (a value JSON cannot write throws). */
+/** A tool's result as the text the model reads: text as returned, any other value as its JSON (a long integer as its digits; a value JSON cannot write throws). */
 function resultText(r: unknown): string {
   if (typeof r === "string") return r;
-  const texte: string | undefined = JSON.stringify(r);
+  const texte: string | undefined = stringifyExactInts(r);
   if (texte === undefined) throw new TypeError("tool result is not JSON");
   return texte;
 }
@@ -349,7 +363,7 @@ export async function executeToolBatch(
       );
       const ecrire = (): void => {
         logMetric("tool_call", 1, { tool: nom, user: o.username, status: statut });
-        const argsTxt = JSON.stringify(p.final_args);
+        const argsTxt = stringifyExactInts(p.final_args);
         o.recordMetric(o.username, o.chatId, nom, etat, duree, {
           errorShort: etat !== "success" ? safeSlice(r, 0, 500) : null,
           callId: p.call_id,
@@ -371,23 +385,21 @@ export async function executeToolBatch(
       const tele = Promise.resolve().then(() => bestEffort("[loop] tool call telemetry", ecrire));
       await Promise.race([tele, attendreMs(TELEMETRY_WAIT_S * 1000)]);
 
-      if (nom === "todowrite" && statut === "ok") {
+      const charge = nom === "todowrite" && statut === "ok" ? todoList(r) : null;
+      if (charge !== null) {
         try {
-          const charge: unknown = JSON.parse(r);
-          if (estDict(charge) && Array.isArray(charge["todos"])) {
-            await emit(o.onEvent, {
-              type: "todo_updated",
-              todos: charge["todos"],
-              remaining: charge["remaining"] ?? null,
-            });
-            if (Object.hasOwn(charge, "checklist")) {
-              const mince = Object.fromEntries(Object.entries(charge).filter(([k]) => k !== "todos"));
-              resultats.set(idx, JSON.stringify(mince));
-            }
+          await emit(o.onEvent, {
+            type: "todo_updated",
+            todos: charge["todos"],
+            remaining: charge["remaining"] ?? null,
+          });
+          if (Object.hasOwn(charge, "checklist")) {
+            const mince = Object.fromEntries(Object.entries(charge).filter(([k]) => k !== "todos"));
+            resultats.set(idx, stringifyExactInts(mince));
           }
         } catch (e) {
           if (estErreurAnnulation(e)) throw e;
-          if (!isJsonReadError(e)) warnThrottled("[loop] todo update event", e);
+          warnThrottled("[loop] todo update event", e);
         }
       }
     } catch (e) {

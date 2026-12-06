@@ -4,7 +4,6 @@ import { lookup } from "node:dns/promises";
 
 import {
   adresseIpOuNul,
-  comparePointsDeCode,
   dansReseau,
   hostname,
   ipv4Mappee,
@@ -548,7 +547,7 @@ export async function findRepos(
     if (i < 0 || p.slice(i + 1) !== ".git") continue;
     if (e.kind === "dir" || e.kind === "file") depots.add(p.slice(0, i));
   }
-  const tries = [...depots].sort(comparePointsDeCode);
+  const tries = [...depots].sort();
   const hauts = tries.filter((d) => !tries.some((x) => d.startsWith(x + "/")));
   return hauts.slice(0, o.limit ?? 50);
 }

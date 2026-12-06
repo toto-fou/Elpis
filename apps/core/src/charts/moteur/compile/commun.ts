@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/commun.ts — briques communes des compilateurs ECharts : mise en forme française, catégories × séries, options de base (port de _chart/compile_echarts.py, début). */
-import { comparePointsDeCode, fixedText, trimEndChars } from "@elpis/common";
+import { fixedText, trimEndChars } from "@elpis/common";
 
 import { ChartDataError } from "../errors";
 import {
@@ -178,7 +178,10 @@ export function cartesian(spec: Spec, multi = true): [string[], Serie[], string,
   let keys = [...cats.keys()];
   if (x !== null && (x.dates || x.months)) {
     const sk = (k: string): string => (x.dates ? toDate(cats.get(k)) : monthKey(cats.get(k))) ?? "";
-    const triees = [...keys].sort((a, b) => comparePointsDeCode(sk(a), sk(b)));
+    const triees = [...keys].sort((a, b) => {
+      const [x, y] = [sk(a), sk(b)];
+      return x < y ? -1 : x > y ? 1 : 0;
+    });
     if (keys.some((k, i) => k !== triees[i])) {
       keys = triees;
       notes.fix(`'${x.name}' sorted chronologically`);

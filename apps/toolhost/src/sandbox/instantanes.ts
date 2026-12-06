@@ -19,7 +19,7 @@ import type { FileHandle } from "node:fs/promises";
 import { open } from "node:fs/promises";
 import path from "node:path";
 
-import { agentFor, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
+import { agentFor, BAC_A_RELANCER, estErreurAgent, PANNES_AGENT } from "@elpis/sandbox";
 import type { ArchiveAgent, ErreurAgent, ExtractReport } from "@elpis/sandbox";
 import {
   fixedText,
@@ -243,6 +243,7 @@ function messageAgent(e: ErreurAgent, quoi: string): string {
   }
   if (e.code === "bad_archive") return `Archive invalide : ${e.message}`;
   if (e.code === "timeout") return `Erreur ${quoi} : délai dépassé`;
+  if (e.code === "agent_outdated") return BAC_A_RELANCER;
   if (PANNES_AGENT.includes(e.code)) return "Environnement sandbox indisponible — réessayez dans un instant.";
   return `Erreur ${quoi} : ${e.code}${e.message ? " — " + e.message : ""}`;
 }
@@ -294,7 +295,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       deadlineS: 240,
     });
     const totalFichiers = flux.debut.files;
-    const totalOctets = Number(flux.debut.bytes);
+    const totalOctets = flux.debut.bytes;
     yield ev({ event: "start", phase: "snapshot", total_files: totalFichiers, total_bytes: totalOctets });
     for await (const x of flux) {
       if (Buffer.isBuffer(x)) {
@@ -303,7 +304,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       }
       if (!("progress" in x)) continue;
       const faits = x.files;
-      const octets = Number(x.bytes);
+      const octets = x.bytes;
       const pct =
         totalOctets > 0
           ? (octets / totalOctets) * 100
@@ -332,7 +333,7 @@ async function* fluxCreation(uid: number, nom: string): AsyncGenerator<string> {
       ts: Math.trunc(Date.now() / 1000),
       duration_sec: Number(fixedText(Date.now() / 1000 - debut, 2)),
       file_count: endReport.files,
-      src_bytes: Number(endReport.bytes),
+      src_bytes: endReport.bytes,
       archive_bytes: lstatSync(provisoire).size,
     };
     renameSync(provisoire, final);
@@ -497,7 +498,7 @@ async function* fluxRestauration(uid: number, snapId: string): AsyncGenerator<st
       event: "done",
       phase: "restore",
       files_restored: res.files,
-      bytes_restored: Number(res.bytes),
+      bytes_restored: res.bytes,
       conflicts: res.conflicts,
       conflict_paths: res.conflict_paths.slice(0, 50).map((x) => safeSlice(x, 0, 512)),
     });

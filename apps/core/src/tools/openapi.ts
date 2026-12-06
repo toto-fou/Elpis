@@ -2,7 +2,7 @@
 /** apps/core/src/tools/openapi.ts — façade OpenAPI des outils du service partagé (mcp/openapi.py) : spec tirée de tools/list, appel au nom du propriétaire du jeton. */
 import { randomBytes } from "node:crypto";
 
-import { comparePointsDeCode, estDict, safeSlice } from "@elpis/common";
+import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   compilerSchema,
@@ -101,7 +101,7 @@ export async function familyTools(family: string, pool: PoolOutils = poolMcp): P
     throw new FamilyUnavailable(family);
   }
   const outils = filtrerFamille(family, readToolDescriptors(brut, family), cfg).sort((a, b) =>
-    comparePointsDeCode(a.name, b.name),
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0,
   );
   cache.set(family, [maintenant, outils]);
   return outils;

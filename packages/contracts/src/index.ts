@@ -46,7 +46,7 @@ export * from "./rest/outils";
 export * from "./rest/webhooks";
 export * from "./rest/prompts";
 export * from "./rest/reglages";
-export { DECALAGE_MAX, schemaOk } from "./rest/commun";
+export { DECALAGE_MAX, nestedDeeperThan, schemaOk } from "./rest/commun";
 export type { ReponseOk } from "./rest/commun";
 export * from "./rest/registre";
 export * from "./rest/registre-toolhost";

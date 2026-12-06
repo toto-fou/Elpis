@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/familles.ts — familles d'outils MCP : table partagée et grammaire `all,-x`. */
-import { comparePointsDeCode } from "@elpis/common";
 
 /** Noms de toutes les familles d'outils, dans l'ordre canonique. */
 export const FAMILY_NAMES: readonly string[] = [
@@ -51,7 +50,7 @@ export function parseFamilies(raw: string | null | undefined, warn?: Avertir): s
   if (toks.length === 0) return [...FAMILY_NAMES];
   const exclues = new Set(toks.filter((t) => t.startsWith("-")).map((t) => t.slice(1)));
   const incluses = toks.filter((t) => !t.startsWith("-") && t !== "all");
-  const triees = [...exclues].sort(comparePointsDeCode);
+  const triees = [...exclues].sort();
   for (const u of [...incluses, ...triees].filter((t) => !FAMILY_NAMES.includes(t)))
     warn?.(`famille d'outils inconnue ignorée : ${JSON.stringify(u)}`);
   const connues = FAMILY_NAMES.filter((n) => incluses.includes(n));

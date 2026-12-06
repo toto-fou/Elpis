@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/texte.ts — aides pures de fs_tools.py : texte ou binaire, encodage du BOM, conventions (fins de ligne, BOM, perte), troncature, numéros de ligne, diff unifié et statistiques +X/-Y. */
-import { comparePointsDeCode, safeSlice, unifiedDiff } from "@elpis/common";
+import { safeSlice, unifiedDiff } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { compterDiff } from "../changements";
@@ -140,40 +140,20 @@ export function comparerCles(a: Cle, b: Cle): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     const [x, y] = [a[i] as [number, string], b[i] as [number, string]];
     if (x[0] !== y[0]) return x[0] - y[0];
-    const c = comparePointsDeCode(x[1], y[1]);
-    if (c) return c;
+    if (x[1] !== y[1]) return x[1] < y[1] ? -1 : 1;
   }
   return a.length - b.length;
 }
 
-/** `binascii.Error` ou `UnicodeEncodeError` d'un base64 refusé (message de Python). */
+/** A refused base64 input; the message says why. */
 export class ErreurB64 extends Error {}
 
 const ALPHABET_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-/** `base64.b64decode(s.encode("ascii"), validate=True)` : `a2b_base64` en mode strict de CPython 3.13. */
+/** Strict base64 decoding: a non-ASCII character is refused with its index, ASCII input follows `a2b_base64` in strict mode (CPython 3.13). */
 export function b64Strict(s: string): Buffer {
   const nonAscii = s.search(/[\u0080-\u{10ffff}]/u);
-  if (nonAscii >= 0) {
-    const points = Array.from(s);
-    const i0 = Array.from(s.slice(0, nonAscii)).length;
-    let fin = i0 + 1;
-    while (fin < points.length && (points[fin]?.codePointAt(0) as number) >= 0x80) fin++;
-    if (fin - i0 > 1)
-      throw new ErreurB64(
-        `'ascii' codec can't encode characters in position ${i0}-${fin - 1}: ordinal not in range(128)`,
-      );
-    const c = points[i0]?.codePointAt(0) as number;
-    const r =
-      c <= 0xff
-        ? `\\x${c.toString(16).padStart(2, "0")}`
-        : c <= 0xffff
-          ? `\\u${c.toString(16).padStart(4, "0")}`
-          : `\\U${c.toString(16).padStart(8, "0")}`;
-    throw new ErreurB64(
-      `'ascii' codec can't encode character '${r}' in position ${i0}: ordinal not in range(128)`,
-    );
-  }
+  if (nonAscii >= 0) throw new ErreurB64(`Non-ASCII character at index ${nonAscii}`);
   if (s.length % 4 === 0 && /^[A-Za-z0-9+/]*={0,2}$/u.test(s)) return Buffer.from(s, "base64");
   if (s.startsWith("=")) throw new ErreurB64("Leading padding not allowed");
   const sortie: number[] = [];

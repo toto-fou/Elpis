@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/expr-py.ts — expressions Python (décorateurs, bases de classe) lues sur les jetons puis réécrites comme `ast.unparse` de Python 3.13. */
-import { reprFlottant } from "@elpis/common";
+import { floatLiteral } from "@elpis/common";
 
 import { ErreurSource } from "./jetons-py";
 import type { Jeton } from "./jetons-py";
@@ -574,7 +574,7 @@ function pythonStringLiteral(s: string): string {
 
 function reprNombre(x: number): string {
   if (!Number.isFinite(x)) return Number.isNaN(x) ? "(1e309-1e309)" : x > 0 ? "1e309" : "-1e309";
-  return reprFlottant(x);
+  return floatLiteral(x);
 }
 
 /** `ast.unparse` du nœud, `prio` étant la priorité posée par le parent. */

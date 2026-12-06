@@ -103,7 +103,7 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
           : {
               path: toContainer(r),
               type: genre(e),
-              size: genre(e) === "file" && "size" in e ? e.size : null,
+              size: genre(e) === "file" && "size" in e ? sizeOf(e) : null,
               status: a.dry_run ? "would_delete" : "pending",
             },
       );

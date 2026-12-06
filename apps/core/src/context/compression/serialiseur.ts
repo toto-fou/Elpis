@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/compression/serialiseur.ts — entrée du résumeur (budget dérivé du n_ctx) et registre déterministe des fichiers touchés. */
-import { estDict, safeSlice } from "@elpis/common";
+import { estDict, safeSlice, stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { resultIsError } from "../../loop/contrat-resultat";
@@ -106,13 +106,11 @@ export function renderEntry(e: ArtifactEntry): string {
   return `- ${e.op} ${e.path} (${e.sizeChars} chars, ${status})`;
 }
 
-const rawJson = Reflect.get(JSON, "rawJSON") as (text: string) => unknown;
-
 /** Arguments of a call as the summariser reads them: the JSON text, or an object (older histories) written as JSON (integers beyond 2^53 and floats as stored); `""` without arguments. */
 function argumentsText(args: string | Dict | null): string {
   if (args === null) return "";
   if (typeof args === "string") return args;
-  return JSON.stringify(args, (_key, v: unknown) => (typeof v === "bigint" ? rawJson(v.toString()) : v));
+  return stringifyExactInts(args);
 }
 
 /** Appels mutants à chemin extractible des tours à résumer, statut tiré du résultat apparié (inconnu si illisible). */

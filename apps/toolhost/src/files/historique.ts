@@ -18,7 +18,6 @@ import path from "node:path";
 import { deflateSync, inflateSync } from "node:zlib";
 
 import {
-  comparePointsDeCode,
   estDict,
   estErreurValeur,
   HttpError,
@@ -236,7 +235,7 @@ export async function sessions(uid: number): Promise<string[]> {
       continue;
     }
   }
-  return dossiers.sort(comparePointsDeCode);
+  return dossiers.sort();
 }
 
 /** `_dir_size` : `os.walk` sans suivre les liens de dossiers, tailles des fichiers (liens suivis), erreurs ignorées. */

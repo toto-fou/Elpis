@@ -23,7 +23,6 @@ import {
   estDict,
   fixedText,
   journalDe,
-  parseJsonExactInts,
   readEach,
   readOne,
   safeSlice,
@@ -32,6 +31,7 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { nestedDeeperThan } from "@elpis/contracts";
 import { O_PATH } from "@elpis/security";
 import { Client } from "undici";
 import type { Dispatcher } from "undici";
@@ -70,6 +70,7 @@ import {
   writeResultSchema,
 } from "./agent-frames-schema";
 import type {
+  AppendResult,
   ArchiveDone,
   ArchiveEntry,
   ArchiveNote,
@@ -79,7 +80,6 @@ import type {
   ChangesSummary,
   ClearResult,
   ErrorFrame,
-  ExactInt,
   ExtractResult,
   FsopResult,
   GrepFileHit,
@@ -143,10 +143,43 @@ export class AgentError extends Error implements ErreurAgent {
   }
 }
 
-/** Decodes one frame of the agent: a frame that does not fit its schema is refused as `bad_response` with the text of its site; only the path of the first problem is traced, never a value. */
+/** Integers of `stat` the agent of this version writes as decimal text; an older agent wrote them as JSON numbers. */
+const TEXT_INTEGERS: ReadonlySet<PropertyKey> = new Set(["size", "mtime_ns", "ino", "bytes"]);
+
+/** The value at `at` in `v` (`undefined` past a value that is no object). */
+const valueAt = (v: unknown, at: readonly PropertyKey[]): unknown =>
+  at.reduce<unknown>((x, k) => (typeof x === "object" && x !== null ? Reflect.get(x, k) : undefined), v);
+
+/** Whether `issues` refuse one of those integers because it came as a whole JSON number: the reply of an agent older than this host. */
+function oldAgentForm(
+  issues: readonly z.core.$ZodIssue[],
+  raw: unknown,
+  at: readonly PropertyKey[] = [],
+): boolean {
+  return issues.some((i) => {
+    const where = [...at, ...i.path];
+    if (i.code === "invalid_union") return i.errors.some((e) => oldAgentForm(e, raw, where));
+    return (
+      i.code === "invalid_type" &&
+      TEXT_INTEGERS.has(where.at(-1) ?? "") &&
+      Number.isInteger(valueAt(raw, where))
+    );
+  });
+}
+
+/** Decodes one frame of the agent: a frame that does not fit its schema is refused as `bad_response` with the text of its site, or as `agent_outdated` when it holds the integers of an older agent; only the path of the first problem is traced, never a value. */
 export function parseFrame<T>(schema: z.ZodType<T>, raw: unknown, message: string): T {
   const r = schema.safeParse(raw);
   if (r.success) return r.data;
+  if (oldAgentForm(r.error.issues, raw)) {
+    warnThrottled(
+      `[files] sandbox agent out of date (${message})`,
+      new Error(
+        "its stat integers arrive as JSON numbers: the sandbox must restart to run the agent of this version",
+      ),
+    );
+    throw new AgentError("agent_outdated", message);
+  }
   warnThrottled(
     `[files] agent frame refused (${message})`,
     new Error(r.error.issues[0]?.path.join(".") ?? ""),
@@ -229,11 +262,16 @@ export function relSous(p: unknown, base: string): boolean {
 }
 
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
+/** Nesting no frame of the agent reaches (it writes a few levels); deeper, `JSON.stringify` could not write the value back. */
+const FRAME_MAX_DEPTH = 1000;
 
-/** `_objet`: a JSON object (exact integers) of UTF-8 bytes, else `null`. */
+/** `_objet`: a JSON object of UTF-8 bytes, nested at most `FRAME_MAX_DEPTH` levels, else `null`. */
 export function objetJson(brut: Uint8Array): Dict | null {
   try {
-    const d = parseJsonExactInts(UTF8_STRICT.decode(brut));
+    const text = UTF8_STRICT.decode(brut);
+    const d: unknown = JSON.parse(text);
+    if (text.length > 2 * FRAME_MAX_DEPTH && nestedDeeperThan(d, FRAME_MAX_DEPTH))
+      throw new RangeError("nesting too deep");
     return estDict(d) ? d : null;
   } catch (e) {
     warnNameOnly("[files] agent response is not a JSON object", e);
@@ -248,7 +286,7 @@ function chemin(p: string): string {
 }
 
 /** `_entier_borne` : entier dans `[mini, maxi]`. */
-function entierBorne(v: ExactInt, mini: bigint, maxi: bigint): void {
+function entierBorne(v: string | number, mini: bigint, maxi: bigint): void {
   const b = BigInt(v);
   if (b < mini || b > maxi) throw new AgentError("bad_response", "valeur d'entrée invalide");
 }
@@ -666,7 +704,7 @@ interface OptionsFlux {
   readonly delaiS?: number;
   readonly sansActivite?: boolean;
   readonly attenteS?: number;
-  readonly params?: Record<string, string | number | bigint>;
+  readonly params?: Record<string, string | number>;
   readonly json?: unknown;
   readonly corps?: CorpsPret;
 }
@@ -714,7 +752,7 @@ function course<T>(promesse: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-function requete(route: string, params?: Record<string, string | number | bigint>): string {
+function requete(route: string, params?: Record<string, string | number>): string {
   if (!params) return route;
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) q.set(k, String(v));
@@ -769,13 +807,13 @@ export class AgentClient implements AgentBac {
       offset?: number;
       length?: number;
       maxBytes?: number;
-      expectSize?: number | bigint;
-      expectMtimeNs?: number | bigint;
-      expectIno?: number | bigint;
+      expectSize?: string;
+      expectMtimeNs?: string;
+      expectIno?: string;
     } = {},
   ): Promise<AgentRead> {
     const maxBytes = o.maxBytes ?? 64 << 20;
-    const params: Record<string, string | number | bigint> = {
+    const params: Record<string, string | number> = {
       path: chemin(p),
       offset: o.offset ?? 0,
       max: maxBytes,
@@ -961,12 +999,12 @@ export class AgentClient implements AgentBac {
       parents?: boolean;
       ifAbsent?: boolean;
       ifSha256?: string;
-      ifMtimeNs?: number | bigint;
+      ifMtimeNs?: string;
     } = {},
   ): Promise<WriteResult> {
     const corps = await corpsEnvoi(data);
     try {
-      const params: Record<string, string | number | bigint> = { path: chemin(p), max: corps.taille };
+      const params: Record<string, string | number> = { path: chemin(p), max: corps.taille };
       if (o.mode !== undefined) params["mode"] = o.mode;
       if (o.parents) params["parents"] = 1;
       if (o.ifAbsent) params["if_absent"] = 1;
@@ -1030,10 +1068,10 @@ export class AgentClient implements AgentBac {
     p: string,
     data: DonneesEnvoi,
     o: { parents?: boolean; truncate?: boolean } = {},
-  ): Promise<{ size: ExactInt }> {
+  ): Promise<AppendResult> {
     const corps = await corpsEnvoi(data);
     try {
-      const params: Record<string, string | number | bigint> = { path: chemin(p), max: corps.taille };
+      const params: Record<string, string | number> = { path: chemin(p), max: corps.taille };
       if (o.parents) params["parents"] = 1;
       if (o.truncate) params["truncate"] = 1;
       return await this.json("PUT", "/v1/append", PETIT, appendResultSchema, "réponse d'ajout invalide", {
@@ -1141,7 +1179,7 @@ export class AgentClient implements AgentBac {
   async extract(p: string, data: DonneesEnvoi, o: OptionsExtraction): Promise<ExtractResult> {
     const corps = await corpsEnvoi(data, o.onSent);
     try {
-      const params: Record<string, string | number | bigint> = {
+      const params: Record<string, string | number> = {
         path: chemin(p),
         max: corps.taille,
         max_bytes: o.maxBytes,
@@ -1260,7 +1298,7 @@ export class AgentClient implements AgentBac {
         }
         if (Object.hasOwn(obj, "done")) {
           const f = parseFrame(watchDoneSchema, obj, "ligne de veille invalide");
-          return { events, done: { last_seq: Number(f.last_seq), running: f.running, reset: f.reset } };
+          return { events, done: { last_seq: f.last_seq, running: f.running, reset: f.reset } };
         }
         if (++seen > JOBS_LOT) throw new AgentError("bad_response", "plus d'événements que permis");
         // The events are read back from a file of the sandbox: one that does not parse is skipped, the cursor moves on with the end frame.
@@ -1489,7 +1527,7 @@ export class AgentClient implements AgentBac {
       const version = d.version;
       if (version !== attendue)
         journalDe("sandbox").warn(
-          `[agent] ${this.socketPath} : version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${attendue} (code mis à jour sans redémarrage de l'app ?)`,
+          `[agent] ${this.socketPath} : agent du bac périmé (version ${safeSlice(version ?? "inconnue", 0, 32)}, attendue ${attendue}), toujours là après sa relance : la sandbox doit être relancée pour lancer l'agent de cette version, ses réponses d'ici là peuvent être refusées (code mis à jour sans redémarrage de l'app ?)`,
         );
       this.versionOk = true;
     }

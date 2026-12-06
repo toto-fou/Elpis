@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** packages/db/src/sql.ts — découpage de scripts, premier mot-clé et `?` → `$n` (comme pg8000). */
-const BLANC_PY = "\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-
 /** Découpe sur les « ; » hors littéraux ('…', "…", `…`) et commentaires `--`. */
 export function splitStatements(script: string): string[] {
   const out: string[] = [];
@@ -41,13 +39,26 @@ export function splitStatements(script: string): string[] {
   return out;
 }
 
-const PREMIER_MOT = new RegExp(
-  `^[${BLANC_PY}]*(?:--[^\\n]*\\n[${BLANC_PY}]*|/\\*[\\s\\S]*?\\*/[${BLANC_PY}]*)*([A-Za-z]+)`,
-  "u",
-);
+const BLANC = /\p{White_Space}/u;
+const MOT = /[A-Za-z]+/y;
 
+/** First keyword after white space, line comments and block comments, scanned once (no backtracking). */
 export function firstWord(sql: string): string {
-  return PREMIER_MOT.exec(sql)?.[1]?.toUpperCase() ?? "";
+  let i = 0;
+  for (;;) {
+    while (i < sql.length && BLANC.test(sql[i] as string)) i += 1;
+    if (sql.startsWith("--", i)) {
+      const fin = sql.indexOf("\n", i);
+      if (fin < 0) return "";
+      i = fin + 1;
+    } else if (sql.startsWith("/*", i)) {
+      const fin = sql.indexOf("*/", i + 2);
+      if (fin < 0) return "";
+      i = fin + 2;
+    } else break;
+  }
+  MOT.lastIndex = i;
+  return MOT.exec(sql)?.[0]?.toUpperCase() ?? "";
 }
 
 /** Placeholders `?` → `$1…$n` hors littéraux, identifiants cités, E'…', $$…$$, commentaires `--` et commentaires en bloc (imbriqués comme PostgreSQL). */

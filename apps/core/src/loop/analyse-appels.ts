@@ -1,7 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/analyse-appels.ts — appels d'outils écrits en texte (Qwen, GLM, `<function=…>`, JSON) et nettoyage de leur balisage visible. */
-import { BLANC_PY, bestEffort, estDict, parseStoredJson, poserCle, safeSlice } from "@elpis/common";
+import {
+  bestEffort,
+  estDict,
+  IntegerTooLongError,
+  parseJsonLongInts,
+  parseStoredJson,
+  safeSlice,
+  stringifyExactInts,
+} from "@elpis/common";
 
+import { argumentsTooDeep } from "../context/history-message";
 import { journal } from "../journal";
 
 const log = journal("boucle.analyse-appels");
@@ -17,7 +26,8 @@ const PARSE_DIAGNOSTIC_MSG =
 
 export type AppelTexte = [unknown, unknown];
 
-const B = BLANC_PY;
+/** White space between pieces of markup: the Unicode White_Space property. */
+const B = "\\p{White_Space}";
 const NOM = "[\\p{L}\\p{N}_.\\-]";
 const FIN_PY = "(?=\\n?$)";
 const GLM_NAME_RE = new RegExp(`^${NOM}{1,128}$`, "u");
@@ -28,66 +38,50 @@ const FUNCTION_RE = new RegExp(`<function=(${NOM}+)>(.*?)(?:</function>|${FIN_PY
 const PARAMETER_RE = new RegExp(`<parameter=(${NOM}+)>(.*?)(?:</parameter>|${FIN_PY})`, "gsu");
 const DEBUT_APPEL_JSON = new RegExp(`^\\{${B}*"(?:name|tool_call)"`, "u");
 
-const INTEGER_LITERAL = /^-?\d+$/u;
-/** `JSON.rawJSON` and `JSON.isRawJSON` (Node 21+), absent from TypeScript's declarations. */
-const rawJson = Reflect.get(JSON, "rawJSON") as (text: string) => unknown;
-const isRawJson = Reflect.get(JSON, "isRawJSON") as (value: unknown) => boolean;
-
-/** An integer literal beyond 2^53 kept as raw JSON text (written back with the digits as written), any other value as `JSON.parse` reads it. */
-function keepLongInteger(_key: string, value: unknown, context?: { source?: string }): unknown {
-  const source = context?.source;
-  return typeof value === "number" &&
-    !Number.isSafeInteger(value) &&
-    source !== undefined &&
-    INTEGER_LITERAL.test(source)
-    ? rawJson(source)
-    : value;
-}
-
-/** A run of 16 digits: every integer literal beyond 2^53 holds one. */
-const LONG_DIGITS = /\d{16}/u;
-
-/** `JSON.parse` keeping the digits of an integer beyond 2^53; a text nested too deeply for the reviver's recursion is read plainly (those digits rounded), with a warning. */
-function parseKeepingDigits(text: string): unknown {
-  if (!LONG_DIGITS.test(text)) return JSON.parse(text) as unknown;
-  try {
-    return JSON.parse(text, keepLongInteger) as unknown;
-  } catch (e) {
-    if (!(e instanceof RangeError)) throw e;
-    log.warn(
-      `[tool_parsing] JSON too deeply nested to keep the digits of its long integers (${text.length} chars)`,
-    );
-    return JSON.parse(text) as unknown;
-  }
-}
-
-/** JSON text an engine wrote in its reply: an integer beyond 2^53 keeps its digits; a bare NaN or Infinity reads as null (integers are then read as `JSON.parse` reads them); a SyntaxError when the text is no JSON. */
+/** JSON text an engine wrote in its reply: an integer beyond 2^53 as a `bigint`, a bare NaN or Infinity as null; a SyntaxError when the text is no JSON, a RangeError when an integer in it cannot be read exactly (more than 4,300 digits, nesting too deep). */
 export function parseCallJson(text: string): unknown {
-  try {
-    return parseKeepingDigits(text);
-  } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    return parseStoredJson(text);
+  return parseStoredJson(text, parseJsonLongInts);
+}
+
+/** Why JSON cannot be read exactly: an integer of more than 4,300 digits, or nesting too deep for the exact reader. */
+export type UnreadableReason = "digits" | "depth";
+
+/** The reason a RangeError of the exact reader gives. */
+export function unreadableReason(e: RangeError): UnreadableReason {
+  return e instanceof IntegerTooLongError ? "digits" : "depth";
+}
+
+/** Arguments of a call written as text whose JSON cannot be read exactly, refused by the loop as on the native channel; `text`: the JSON it was found in (the arguments, one of their values, or the whole call); `key`: the argument at fault when the parser knows it. */
+export class UnreadableArguments {
+  readonly text: string;
+  readonly reason: UnreadableReason;
+  readonly key: string | null;
+  constructor(text: string, reason: UnreadableReason, key: string | null) {
+    this.text = text;
+    this.reason = reason;
+    this.key = key;
   }
 }
 
-/** The arguments object of a call: a JSON object, never an integer kept as raw JSON text. */
-export function isCallObject(v: unknown): v is Record<string, unknown> {
-  return estDict(v) && !isRawJson(v);
+/** Arguments whose JSON cannot be read exactly: an object nested deeper than the loop runs as read plainly (refused, never run, its argument named), anything else unreadable. */
+function notExact(text: string, reason: UnreadableReason, plain: unknown): unknown {
+  return reason === "depth" && estDict(plain) && argumentsTooDeep(plain)
+    ? plain
+    : new UnreadableArguments(text, reason, null);
 }
 
-/** A value of a call as `JSON.parse` reads it: an integer kept as raw JSON text is its nearest number. */
-export function plainCallValue(v: unknown): unknown {
-  return isRawJson(v) ? (JSON.parse(JSON.stringify(v)) as unknown) : v;
-}
-
-/** JSON text read like an engine reply (`parseCallJson`); `undefined` when the text is no JSON. */
-function jsonOrUndefined(text: string): unknown {
+/** JSON text read like an engine reply; `undefined` when it is no JSON, `exact` false when it cannot be read exactly (`valeur` is then its plain reading, enough to name the calls to refuse). */
+function lire(
+  text: string,
+):
+  { valeur: unknown; exact: true } | { valeur: unknown; exact: false; reason: UnreadableReason } | undefined {
   try {
-    return parseCallJson(text);
+    return { valeur: parseCallJson(text), exact: true };
   } catch (e) {
-    if (!(e instanceof SyntaxError)) throw e;
-    return undefined;
+    if (e instanceof RangeError)
+      return { valeur: parseStoredJson(text), exact: false, reason: unreadableReason(e) };
+    if (e instanceof SyntaxError) return undefined;
+    throw e;
   }
 }
 
@@ -97,13 +91,15 @@ export function parseGlmToolBlock(block: string): AppelTexte | null {
   const head = (m ? block.slice(0, m.index) : block).trim();
   const name = (head.split(/\r\n|\n|\r/u)[0] ?? "").trim();
   if (!name || !GLM_NAME_RE.test(name)) return null;
-  const args: Record<string, unknown> = {};
+  const args = new Map<string, unknown>();
   for (const [, k, v] of block.matchAll(GLM_ARG_RE)) {
     const valeur = (v ?? "").trim();
-    const lu = jsonOrUndefined(valeur);
-    poserCle(args, (k ?? "").trim(), lu === undefined ? valeur : lu);
+    const key = (k ?? "").trim();
+    const lu = lire(valeur);
+    if (lu?.exact === false) return [name, new UnreadableArguments(valeur, lu.reason, key)];
+    args.set(key, lu === undefined ? valeur : lu.valeur);
   }
-  return [name, args];
+  return [name, Object.fromEntries(args)];
 }
 
 /** Un seul `\n` (ou `\r\n`) retiré en tête et en fin ; une valeur sans saut de ligne est strippée. */
@@ -134,40 +130,47 @@ export function cleanJsonText(text: string): string {
 
 function normArgs(args: unknown): unknown {
   if (typeof args === "string") {
-    const lu = jsonOrUndefined(args);
+    const lu = lire(args);
     if (lu === undefined) return { value: args };
-    args = lu;
+    if (!lu.exact) return notExact(args, lu.reason, lu.valeur);
+    args = lu.valeur;
   }
-  return isCallObject(args) ? args : {};
+  return estDict(args) ? args : {};
 }
 
-/** Lit `obj` dans `trouves` ; `true` seulement si la valeur entière n'est faite que d'appels. */
-function processObj(obj: unknown, trouves: AppelTexte[]): boolean {
+/** Reads `obj` into `trouves`; `true` only when the whole value is made of calls; `illisible`: the arguments of each call when the JSON `obj` comes from cannot be read exactly (its calls are refused). */
+function processObj(obj: unknown, trouves: AppelTexte[], illisible: UnreadableArguments | null): boolean {
+  const args = (v: unknown): unknown =>
+    illisible === null ? normArgs(v) : notExact(illisible.text, illisible.reason, v);
   if (estDict(obj)) {
     if (Object.hasOwn(obj, "tool_call")) {
       const tc = obj["tool_call"];
       if (!estDict(tc) || !Object.hasOwn(tc, "name")) return false;
-      trouves.push([tc["name"], normArgs(Object.hasOwn(tc, "arguments") ? tc["arguments"] : {})]);
+      trouves.push([tc["name"], args(Object.hasOwn(tc, "arguments") ? tc["arguments"] : {})]);
       return true;
     }
     if (!Object.hasOwn(obj, "name")) return false;
-    if (Object.hasOwn(obj, "arguments")) trouves.push([obj["name"], normArgs(obj["arguments"])]);
-    else if (Object.hasOwn(obj, "parameters")) trouves.push([obj["name"], normArgs(obj["parameters"])]);
+    if (Object.hasOwn(obj, "arguments")) trouves.push([obj["name"], args(obj["arguments"])]);
+    else if (Object.hasOwn(obj, "parameters")) trouves.push([obj["name"], args(obj["parameters"])]);
     else return false;
     return true;
   }
-  return Array.isArray(obj) && obj.length > 0 && obj.every((x) => processObj(x, trouves));
+  return Array.isArray(obj) && obj.length > 0 && obj.every((x) => processObj(x, trouves, illisible));
 }
 
-function argumentsDeBloc(obj: Record<string, unknown>): unknown {
-  const args = Object.hasOwn(obj, "arguments")
+function argumentsField(obj: Record<string, unknown>): unknown {
+  return Object.hasOwn(obj, "arguments")
     ? obj["arguments"]
     : Object.hasOwn(obj, "parameters")
       ? obj["parameters"]
       : {};
+}
+
+function argumentsDeBloc(obj: Record<string, unknown>): unknown {
+  const args = argumentsField(obj);
   if (typeof args !== "string") return args;
-  const lu = jsonOrUndefined(args);
-  return lu === undefined ? {} : lu;
+  const lu = lire(args);
+  return lu === undefined ? {} : lu.exact ? lu.valeur : notExact(args, lu.reason, lu.valeur);
 }
 
 /** Appels en balisage explicite : blocs `<tool_call>` (JSON ou GLM), sinon `<function=…>` ; les blocs illisibles vont dans `blocsRates`. */
@@ -176,9 +179,13 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
   for (const [, brut] of text.matchAll(TOOL_CALL_BLOCK_RE)) {
     const block = (brut ?? "").trim();
     let lu = false;
-    const obj = jsonOrUndefined(block);
+    const json = lire(block);
+    const obj = json?.valeur;
     if (estDict(obj) && Object.hasOwn(obj, "name")) {
-      trouves.push([obj["name"], argumentsDeBloc(obj)]);
+      trouves.push([
+        obj["name"],
+        json?.exact === false ? notExact(block, json.reason, argumentsField(obj)) : argumentsDeBloc(obj),
+      ]);
       lu = true;
     }
     if (!lu) {
@@ -198,11 +205,11 @@ function lireBalisage(text: string, blocsRates: string[]): AppelTexte[] {
   if (trouves.length) return trouves;
 
   for (const [, nom, corps] of text.matchAll(FUNCTION_RE)) {
-    const params: Record<string, unknown> = {};
+    const params = new Map<string, string>();
     for (const [, cle, valeur] of (corps ?? "").matchAll(PARAMETER_RE))
-      poserCle(params, cle ?? "", stripParamValue(valeur ?? ""));
+      params.set(cle ?? "", stripParamValue(valeur ?? ""));
     const plein = (corps ?? "").trim();
-    trouves.push([nom, Object.keys(params).length === 0 && plein ? { input: plein } : params]);
+    trouves.push([nom, params.size === 0 && plein ? { input: plein } : Object.fromEntries(params)]);
   }
   return trouves;
 }
@@ -237,10 +244,11 @@ function lireJsonEntier(text: string): { appels: AppelTexte[]; debutRate: boolea
     if (pos >= nu.length) return { appels, debutRate: false };
     if (nu[pos] !== "{" && nu[pos] !== "[") return { appels: [], debutRate: false };
     const fin = valueEnd(nu, pos);
-    const obj = fin === null ? undefined : jsonOrUndefined(nu.slice(pos, fin));
-    if (fin === null || obj === undefined)
+    const json = fin === null ? undefined : lire(nu.slice(pos, fin));
+    if (fin === null || json === undefined)
       return { appels: [], debutRate: DEBUT_APPEL_JSON.test(safeSlice(nu.slice(pos), 0, 40)) };
-    if (!processObj(obj, appels)) return { appels: [], debutRate: false };
+    const illisible = json.exact ? null : new UnreadableArguments(nu.slice(pos, fin), json.reason, null);
+    if (!processObj(json.valeur, appels, illisible)) return { appels: [], debutRate: false };
     pos = fin;
   }
 }
@@ -276,6 +284,16 @@ const NETTOYAGES: readonly RegExp[] = [
   /<\/?(?i:arg_key)>/gu,
   /<\/?(?i:arg_value)>/gu,
 ];
+
+/** Arguments of a call written as text, as the arguments text of a native call: JSON with each long integer's digits; arguments that cannot be read exactly keep their JSON, which the loop refuses. */
+export function callArgumentsText(args: unknown): string {
+  return args instanceof UnreadableArguments ? args.text : stringifyExactInts(args);
+}
+
+/** Arguments of a call written as text, for the native call made of it: decoded arguments nested deeper than the loop runs as they are (refused, never written), any other as `callArgumentsText` writes them. */
+export function nativeCallArguments(args: unknown): unknown {
+  return argumentsTooDeep(args) ? args : callArgumentsText(args);
+}
 
 /** Le texte sans aucun bloc ni balise d'appel d'outil (y compris un bloc resté ouvert en fin de flux). */
 export function stripToolCallMarkup<T extends string | null | undefined>(text: T): T {
@@ -344,7 +362,7 @@ export function looksLikePureToolCallText(rawText: string | null | undefined): b
   if (!rawText) return false;
   const s = rawText.trim();
   if (!s) return false;
-  return PUR_TOOL_CALL.test(s) || PUR_FUNCTION.test(s) || jsonOrUndefined(cleanJsonText(s)) !== undefined;
+  return PUR_TOOL_CALL.test(s) || PUR_FUNCTION.test(s) || lire(cleanJsonText(s)) !== undefined;
 }
 
 const MARQUE_APPEL = new RegExp(`<${TC}>|<${FN}=`, "u");
@@ -365,6 +383,6 @@ export function recoverToolCallsFromReasoning(
   return rec.map(([n, a], i) => ({
     id: `call_${i}`,
     type: "function",
-    function: { name: n, arguments: JSON.stringify(a) },
+    function: { name: n, arguments: nativeCallArguments(a) },
   }));
 }

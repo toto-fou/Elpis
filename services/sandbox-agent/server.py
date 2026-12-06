@@ -92,6 +92,10 @@ corps de requête par Content-Length seulement :
 
 En-tête ``X-Elpis-Passive: 1`` : requête de l'hôte qui ne compte pas comme une
 activité de la sandbox (sondage périodique de l'éditeur, veille des jobs).
+
+Integers taken from ``stat`` that can pass 2^53 (``size``, ``mtime_ns``, ``ino``,
+and the ``bytes`` total of ``du``) travel as decimal text, so no JSON reader
+rounds them; counts bounded by the request stay JSON numbers.
 """
 from __future__ import annotations
 
@@ -649,8 +653,8 @@ class _Brut:
         self._s = sortie
 
     def _entree(self, nom: str, genre: str, st: os.stat_result) -> None:
-        self._s.json({"entry": nom, "kind": genre, "size": st.st_size if genre == "file" else 0,
-                      "mtime_ns": st.st_mtime_ns, "mode": stat.S_IMODE(st.st_mode)})
+        self._s.json({"entry": nom, "kind": genre, "size": str(st.st_size if genre == "file" else 0),
+                      "mtime_ns": str(st.st_mtime_ns), "mode": stat.S_IMODE(st.st_mode)})
 
     def dossier(self, nom: str, st: os.stat_result) -> None:
         self._entree(nom, "dir", st)
@@ -843,8 +847,8 @@ class Agent:
         except OSError:
             d["kind"] = "link"                           # lien cassé
             return d
-        d.update(kind=_genre(st.st_mode), size=st.st_size, mtime_ns=st.st_mtime_ns,
-                 mode=stat.S_IMODE(st.st_mode), ino=st.st_ino, dev=st.st_dev)
+        d.update(kind=_genre(st.st_mode), size=str(st.st_size), mtime_ns=str(st.st_mtime_ns),
+                 mode=stat.S_IMODE(st.st_mode), ino=str(st.st_ino), dev=st.st_dev)
         if _special(st.st_mode):
             d["special"] = _special(st.st_mode)
         if hacher and d["kind"] == "file" and st.st_size <= hash_max:
@@ -925,8 +929,8 @@ class Agent:
                         if ((not contient or contient in entree.name.lower())
                                 and (not genres or genre in genres)
                                 and (not motif or fnmatch.fnmatchcase(entree.name, motif))):
-                            vu = {"path": erel, "kind": genre, "size": st.st_size,
-                                  "mtime_ns": st.st_mtime_ns, "mode": stat.S_IMODE(st.st_mode)}
+                            vu = {"path": erel, "kind": genre, "size": str(st.st_size),
+                                  "mtime_ns": str(st.st_mtime_ns), "mode": stat.S_IMODE(st.st_mode)}
                             if _special(st.st_mode):
                                 vu["special"] = _special(st.st_mode)
                             yield vu
@@ -1131,7 +1135,7 @@ class Agent:
                 if ancien is not None and si_mtime_ns is not None \
                         and ancien.st_mtime_ns != si_mtime_ns:
                     raise Refus(412, "changed", "fichier modifié entre-temps",
-                                mtime_ns=ancien.st_mtime_ns)
+                                mtime_ns=str(ancien.st_mtime_ns))
                 if ancien is not None and si_sha256:
                     courant = _sha256_chemin(p)
                     if courant != si_sha256:
@@ -1149,7 +1153,7 @@ class Agent:
             if isinstance(e, OSError):
                 raise _refus_os(e) from None
             raise
-        return {"size": st.st_size, "sha256": h.hexdigest(), "mtime_ns": st.st_mtime_ns,
+        return {"size": str(st.st_size), "sha256": h.hexdigest(), "mtime_ns": str(st.st_mtime_ns),
                 "created": ancien is None, "written": taille}
 
     def ajouter(self, rel: str, corps: Iterable[bytes], *, parents: bool = False,
@@ -1186,7 +1190,7 @@ class Agent:
             raise _refus_os(e) from None
         finally:
             os.close(fd)
-        return {"size": taille}
+        return {"size": str(taille)}
 
     def fsop(self, d: Dict[str, Any]) -> Dict[str, Any]:
         op = d.get("op")
@@ -1248,13 +1252,13 @@ class Agent:
         suivi) et de son contenu ; ``complete`` à faux si le délai a coupé."""
         st = os.lstat(p)
         if not stat.S_ISDIR(st.st_mode):
-            return {"ok": True, "bytes": st.st_size, "entries": 1, "complete": True}
+            return {"ok": True, "bytes": str(st.st_size), "entries": 1, "complete": True}
         total = n = 0
         echeance = time.monotonic() + delai_s
         pile = [(p, (st.st_dev, st.st_ino))]
         while pile:
             if time.monotonic() > echeance:
-                return {"ok": True, "bytes": total, "entries": n, "complete": False}
+                return {"ok": True, "bytes": str(total), "entries": n, "complete": False}
             dossier, attendu = pile.pop()
             try:
                 with _dossier_sans_lien(dossier, attendu) as it:
@@ -1270,7 +1274,7 @@ class Agent:
                             total += s.st_size
             except OSError:
                 continue
-        return {"ok": True, "bytes": total, "entries": n, "complete": True}
+        return {"ok": True, "bytes": str(total), "entries": n, "complete": True}
 
     def _deplacer(self, op: str, src: str, dst: str, ecraser: bool, parents: bool,
                   suivre: bool = False) -> Dict[str, Any]:
@@ -2269,6 +2273,9 @@ def _nom_signal(code: Optional[int]) -> Optional[str]:
         return None
 
 
+_SEQ_MAX = 1 << 52                   # a read-back seq stays below 2^52: the events after it stay safe integers for the host
+
+
 def _entier_sur(v: Any) -> Optional[int]:
     return v if isinstance(v, int) and not isinstance(v, bool) else None
 
@@ -2983,7 +2990,7 @@ class _Jobs:
                 e = _json_fini(ligne)
             except (ValueError, RecursionError):
                 continue
-            if (isinstance(e, dict) and (_entier_sur(e.get("seq")) or 0) > 0
+            if (isinstance(e, dict) and 0 < (_entier_sur(e.get("seq")) or 0) < _SEQ_MAX
                     and isinstance(e.get("job_id"), str) and _JOB_ID.fullmatch(e["job_id"])):
                 evenements.append(e)
         fins: Dict[str, Dict[str, Any]] = {}
@@ -3676,7 +3683,7 @@ class _Gestionnaire(BaseHTTPRequestHandler):
         fd = _ouvrir_fichier(agent.reel(normaliser(q.get("path"))))
         try:
             st = os.fstat(fd)
-            infos = {"size": st.st_size, "mtime_ns": st.st_mtime_ns, "ino": st.st_ino,
+            infos = {"size": str(st.st_size), "mtime_ns": str(st.st_mtime_ns), "ino": str(st.st_ino),
                      "dev": st.st_dev, "mode": stat.S_IMODE(st.st_mode)}
             if (_entier(q, "expect_size") not in (None, st.st_size)
                     or _entier(q, "expect_mtime_ns", mini=None) not in (None, st.st_mtime_ns)

@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/since.ts — the `since=` forms of list_files: an epoch in seconds, a relative duration, a local date. */
-import { BLANC_PY } from "@elpis/common";
-
 /** What `since=` accepts, as the correction to the model names it. */
 export const SINCE_FORMS =
   "a relative duration (30m, 1h, 7d, 2w), a date (2025-01-01 or 2025-01-01 12:30:00) or an epoch in seconds";
 
-const DUREE = new RegExp(`^([0-9]+)${BLANC_PY}*([smhdw])$`, "u");
+const DUREE = /^([0-9]+)\p{White_Space}*([smhdw])$/u;
 const UNITES: Readonly<Record<string, number>> = { s: 1, m: 60, h: 3600, d: 86400, w: 604800 };
 const D = "[0-9]";
 const JOUR = `(3[01]|[12]${D}|0[1-9]|[1-9]| [1-9])`;
@@ -16,7 +14,7 @@ const HEURE = `(2[0-3]|[01]${D}|${D}):([0-5]${D}|${D}):(6[01]|[0-5]${D}|${D})`;
 const FORMATS_ISO = [
   new RegExp(`^${DATE}`, "iu"),
   new RegExp(`^${DATE}T${HEURE}`, "iu"),
-  new RegExp(`^${DATE}${BLANC_PY}+${HEURE}`, "iu"),
+  new RegExp(`^${DATE}\\p{White_Space}+${HEURE}`, "iu"),
 ];
 
 function bissextile(a: number): boolean {

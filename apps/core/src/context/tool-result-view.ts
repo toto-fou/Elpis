@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/context/tool-result-view.ts — the view of a tool result the model is shown at emission: desktop perception reduced, diff removed, changed files on one line each, harness tags made inert, a cap derived from the context size. */
-import { estDict, safeSlice } from "@elpis/common";
+import { estDict, safeSlice, stringifyExactInts } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import { neutraliserMarqueursTour } from "@elpis/security";
@@ -33,12 +33,12 @@ export function compactDesktopElements(contentStr: unknown): unknown {
     if (typeof v === "string" && v.length > 300) se["value"] = safeSlice(v, 0, 300) + "…";
     const st = Object.hasOwn(e, "states") ? e["states"] : undefined;
     if (Array.isArray(st) && st.length)
-      se["states"] = st.slice(0, 6).map((s: unknown) => (typeof s === "string" ? s : JSON.stringify(s)));
+      se["states"] = st.slice(0, 6).map((s: unknown) => (typeof s === "string" ? s : stringifyExactInts(s)));
     slim.push(se);
   }
   const out: Dict = Object.fromEntries(Object.entries(data).filter(([k]) => !DESKTOP_FRAME_DROP.has(k)));
   out["elements"] = slim;
-  return JSON.stringify(out);
+  return stringifyExactInts(out);
 }
 
 /** Cap d'émission d'un résultat d'outil en tokens : clamp(plancher, ratio × n_ctx, plafond). */
@@ -59,9 +59,10 @@ export function emitCapChars(ctxTokens: number | null | undefined, modelId: stri
   return Math.max(200, Math.min(cap, filet - 5_000));
 }
 
-/** A figure or a name of a tool result as shown: text as written, a finite number other than 0; `null` for anything else. */
+/** A figure or a name of a tool result as shown: text as written, a finite number other than 0 or a `bigint` as its digits; `null` for anything else. */
 export function figureText(v: unknown): string | null {
   if (typeof v === "string") return v === "" ? null : v;
+  if (typeof v === "bigint") return String(v);
   return typeof v === "number" && Number.isFinite(v) && v !== 0 ? String(v) : null;
 }
 
@@ -86,7 +87,7 @@ function stripModelDiff(content: string): string {
     d["diff_stat"] = `${typeof diff === "string" ? lineCount(diff) : 0} diff lines`;
   }
   d["diff_note"] = "full diff shown to the user; re-read the file if you need the exact content";
-  return JSON.stringify(d);
+  return stringifyExactInts(d);
 }
 
 /** Lien ou fichier spécial relevé (harnais B-10) : `symlink -> cible`, et ce qu'il était (`was …`). */
@@ -117,12 +118,12 @@ function compactFilesChanged(content: string): string {
     const from = figureText(e["from"]);
     if (from !== null) bits.push(`from ${from}`);
     const added = e["lines_added"];
-    if (typeof added === "number" && Number.isInteger(added))
+    if ((typeof added === "number" && Number.isInteger(added)) || typeof added === "bigint")
       bits.push(`+${String(added)}/-${figureText(e["lines_removed"]) ?? "0"}`);
     out.push(`${path} (${bits.join(", ")})`);
   }
   d["files_changed"] = out;
-  return JSON.stringify(d);
+  return stringifyExactInts(d);
 }
 
 /** Note d'un résultat coupé à l'émission : qui coupe, combien, et comment lire le reste (écart voulu au Python, qui ne donnait que le nombre de caractères omis). */

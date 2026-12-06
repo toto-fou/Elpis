@@ -17,7 +17,7 @@ import {
 import { copyFile, open, unlink } from "node:fs/promises";
 import path from "node:path";
 
-import { estErreurAgent } from "@elpis/sandbox";
+import { BAC_A_RELANCER, estErreurAgent } from "@elpis/sandbox";
 import { estDict, journalDe, Utf8EncodeError, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -147,10 +147,12 @@ export function keyDir(userDir: string, cle: string): string {
 /** État de la source vu par l'agent (`_Etat`). */
 export interface EtatSource {
   readonly size: number;
-  readonly mtimeNs: bigint;
+  /** Decimal text, as the agent sends it. */
+  readonly mtimeNs: string;
   readonly mtime: number;
-  readonly dev: bigint;
-  readonly ino: bigint;
+  readonly dev: number;
+  /** Decimal text, as the agent sends it. */
+  readonly ino: string;
 }
 
 export interface Source {
@@ -191,6 +193,7 @@ export function refusAgent(e: { code: string }): ErreurOffice {
     );
   if (e.code === "bad_response")
     return new ErreurOffice("unavailable", 502, "Réponse invalide de l'environnement sandbox");
+  if (e.code === "agent_outdated") return new ErreurOffice("unavailable", 503, BAC_A_RELANCER);
   if (e.code === "changed")
     return new ErreurOffice("changed", 409, "Fichier en cours de modification, réessayez");
   return new ErreurOffice("not_found", 404, "Fichier introuvable");
@@ -219,13 +222,12 @@ export async function openSource(agent: AgentClient, racine: string, userPath: s
     throw new Error(`not enough values to unpack (expected 1, got ${entrees.length})`);
   const e = entrees[0];
   if (e?.kind !== "file") throw new ErreurOffice("not_found", 404, "Fichier introuvable");
-  const ns = BigInt(e.mtime_ns);
   const st: EtatSource = {
     size: Number(e.size),
-    mtimeNs: ns,
-    mtime: Number(ns) / 1e9,
-    dev: BigInt(e.dev),
-    ino: BigInt(e.ino),
+    mtimeNs: e.mtime_ns,
+    mtime: Number(e.mtime_ns) / 1e9,
+    dev: e.dev,
+    ino: e.ino,
   };
   if (st.size > maxBytes(kind))
     throw new ErreurOffice(
@@ -280,9 +282,9 @@ export async function snapshotTo(src: Source, dest: string): Promise<void> {
             offset: pos,
             length: n,
             maxBytes: n,
-            expectSize: taille,
+            expectSize: String(taille),
             expectMtimeNs: src.st.mtimeNs,
-            ...(src.st.ino ? { expectIno: src.st.ino } : {}),
+            ...(src.st.ino !== "0" ? { expectIno: src.st.ino } : {}),
           })
         ).data;
       } catch (ex) {

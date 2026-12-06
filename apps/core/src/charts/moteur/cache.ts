@@ -89,7 +89,7 @@ function optionJson(cfg: unknown): string {
   });
 }
 
-/** Id of an option: the first 12 hexadecimal digits of the SHA-1 of its JSON text with sorted keys and the separators `", "` and `": "`, the text the cache files of existing charts are named from (an option keeps its file). */
+/** Id of an option: the first 12 hexadecimal digits of the SHA-1 of its JSON text with sorted keys and the separators `", "` and `": "`; an option keeps the id and file it had, except one holding a whole-number float (written `100`, once `100.0`), which gets a new id and file while the earlier file is still served. */
 function chartIdOf(cfg: unknown): string {
   return createHash("sha1").update(suffixSignatureJson(cfg), "utf8").digest("hex").slice(0, 12);
 }

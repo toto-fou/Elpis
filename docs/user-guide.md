@@ -176,7 +176,7 @@ The chat is the main screen: you write a request, the assistant answers, and the
 
 ### While the assistant answers
 
-- **An indicator** says what is happening under the assistant's name: **En attente…** (Waiting) when other requests go before yours, **Connexion aux outils…** (Connecting to tools), **Réflexion…** (Reasoning), or the name of the tool in progress.
+- **An indicator** says what is happening under the assistant's name: **Chargement du modèle** (Loading the model) when the server loads the chosen model, **Connexion aux outils…** (Connecting to tools), **Réflexion…** (Reasoning), or the name of the tool in progress.
 - **The composer** shows the elapsed time, the writing speed and the share taken by the conversation.
 - **You can already write the follow-up.** The text area stays active: `Enter` starts a new line in it; send once the answer is finished.
 - **Nothing is lost if you reload the page**: the answer keeps being written on the server and the display catches up.
@@ -2206,7 +2206,7 @@ The connection with the server has been cut. The application tries twice. If the
 | **accès refusé** (access denied), **requête refusée** (request denied) | Your account or this model does not allow this request: tell your administrator |
 | **erreur interne** (internal error) | **Reprendre**; if the error comes back, click **Copier le détail** (Copy the detail) and pass it on |
 
-#### "En attente…" (Waiting…) lasts a long time, or the answers are very slow
+#### The answer is slow to start, or very slow
 
 Many people are using the model at the same time, or the chosen model is heavy. Wait, or choose a lighter model. See [Models and providers](#models-and-providers).
 
@@ -2321,7 +2321,7 @@ What you need to know:
 
 - **Vue d'ensemble**: **À traiter**, the state of the **Services** with **Tout tester** (Test all), the figures for the **Dernières 24 h** (Last 24 h) and the **Installation**.
 - **Supervision**: **Métriques** (Metrics) (widgets of your choice, CSV export, Prometheus collection), **Rapport** (Report) (archived daily digest, preview before printing), **Activité** (Activity) (**Exécutions** (Runs) and **Appels d'outils** (Tool calls) tabs, with search, sorting and error filters), **Journaux** (Logs) (**Technique** (Technical) tab, and **Sécurité** (Security) tab for administrators).
-- **Modèles & services** (Models & services): **Inférence** (engines, request scheduling), **Compression**, **Vision & machines** (annotation, the Studio's target machines), **Voix**, **Images**, **Outils MCP** (MCP tools), **Prompts** (system prompts by category; a prompt you edit is marked "modifié" and **Texte livré** goes back to the text shipped with the application), **Secrets** (those of the instance).
+- **Modèles & services** (Models & services): **Inférence** (engines, shared connectors), **Compression**, **Vision & machines** (annotation, the Studio's target machines), **Voix**, **Images**, **Outils MCP** (MCP tools), **Prompts** (system prompts by category; a prompt you edit is marked "modifié" and **Texte livré** goes back to the text shipped with the application), **Secrets** (those of the instance).
 - **Utilisateurs & accès**: **Comptes**, **Groupes**, **Droits par défaut** (Default rights) (features, providers open to accounts), **Mots de passe & sessions**, **SSO OpenID Connect** (OpenID Connect single sign-on: providers, accounts to link).
 - **Sandbox**: **Limites & politique** (Limits & policy) (memory, processor, processes, duration of a command, inactivity shutdown), **Réseau** (profiles), **Hôtes d'outils** (Tool hosts), **Conteneurs** (Containers), **Sous-agents** (Subagents).
 - **Système** (System): **Instance** (identity, welcome screen, login page), **Apparence** (skins offered), **Accès HTTPS** (HTTPS access), **Données** (Data) (backup, database, restore), **Journalisation** (Logging), **Entretien** (Maintenance) (periodic maintenance, restart, metrics purge).

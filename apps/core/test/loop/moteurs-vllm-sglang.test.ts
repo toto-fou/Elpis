@@ -15,7 +15,7 @@ import { installerCrochetJournal } from "../../src/journal";
 import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { finDeFlux, SseStreamResult, timingsMesures } from "../../src/llm/providers/llamacpp";
 import { readReportedTimings } from "../../src/llm/usage";
-import { installerDisjoncteur, installerExecutions } from "../../src/llm/ports";
+import { installerExecutions } from "../../src/llm/ports";
 import { oublierSondes } from "../../src/llm/sonde-moteur";
 import { lignesSse, reponseEntiere } from "../llm/faux-vllm-sglang";
 import type { Dialecte, Scenario } from "../llm/faux-vllm-sglang";
@@ -87,7 +87,6 @@ beforeEach(() => {
 });
 afterEach(() => {
   restaurer();
-  installerDisjoncteur(null);
   etat.client = null;
 });
 

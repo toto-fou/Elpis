@@ -153,7 +153,7 @@ http.createServer((req, res) => {
             return json(res, overviewPayload());
         }
         if (url === '/api/admin/restart-status') return json(res, {
-            paths: ['llama.ip', 'llama.port', 'llama.max_models', 'maintenance.hour', 'maintenance.metrics_retention_days',
+            paths: ['llama.ip', 'llama.port', 'llama.model', 'maintenance.hour', 'maintenance.metrics_retention_days',
                     'app_info.name_boot_demo', 'llm.task.enabled'],
             pending: OVERVIEW.pending,
         });
@@ -258,7 +258,7 @@ http.createServer((req, res) => {
         if (url === '/api/admin/config-file' && req.method === 'GET') return json(res, { content: JSON.stringify({
             llama: { ip: '127.0.0.1', port: 8080, url: '', model: 'local-model',
                      timeout_sec: 120, retries: 1, retry_backoff_sec: 0.6,
-                     max_msgs: 30, max_models: 1, max_concurrency: 3 },
+                     max_msgs: 30 },
             app: { db_path: 'user_db/app.db', max_recent_chats: 50,
                    upload_dir: 'user_db/uploads', sandbox_dir: '../user_sandboxes',
                    enable_model_selector: true },
@@ -346,28 +346,13 @@ http.createServer((req, res) => {
                            label: 'vLLM interne', base_url: 'http://10.0.0.5:8000/v1',
                            default_model: 'qwen3-coder-30b', models_json: '', enabled: true,
                            key_scheme: 'v1', created_at: 1755000000, updated_at: 1755000000, last_used: null,
-                           has_key: true, context_window: null, max_models: null, max_concurrency: null }],
+                           has_key: true, context_window: null }],
             presets: { vllm: { wire: 'openai', base_url: '', label: 'vLLM', admin_only: false, user_base_locked: false },
                        openai: { wire: 'openai', base_url: 'https://api.openai.com/v1', label: 'OpenAI', admin_only: false, user_base_locked: true } },
             all_provider_types: ['vllm', 'openai', 'anthropic', 'generic'] });
         if (url === '/api/admin/llm/allowed-providers') return json(res, {
             allowed: ['openai'], cloud_provider_types: ['openai', 'anthropic', 'mistral'],
             presets: { openai: { wire: 'openai', base_url: 'https://api.openai.com/v1', label: 'OpenAI', admin_only: false, user_base_locked: true } } });
-        if (url === '/api/admin/llm-capabilities') return json(res, {
-            configured_mode: 'auto', effective_mode: 'classic', capabilities: {} });
-        // Sauvegarde unifiée : le POST doit renvoyer la forme attendue par
-        // saveLlmSchedulingMode (sinon configured_mode devient undefined et le
-        // bloc reste « sale » après enregistrement).
-        if (url === '/api/admin/llm-scheduling-mode' && req.method === 'POST') {
-            let body = '';
-            req.on('data', (c) => { body += c; });
-            req.on('end', () => {
-                let mode = 'auto';
-                try { mode = JSON.parse(body).mode || 'auto'; } catch (_) {}
-                json(res, { configured_mode: mode, effective_mode: mode === 'auto' ? 'classic' : mode });
-            });
-            return;
-        }
         // POST compression-config : renvoie CE QU'ON LUI ENVOIE, comme le vrai
         // endpoint. Un mock qui renverrait les valeurs par défaut annulerait
         // l'édition et masquerait une régression de la sauvegarde.

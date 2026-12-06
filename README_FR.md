@@ -42,9 +42,10 @@ avec un agent :
   les tests et versionne dans un vrai environnement, isolé des autres.
 - **Un runtime agentique durable** : verrous entre process, annulation,
   reprise d'une exécution détachée, enregistrement sans écrasement.
-- **Une inférence locale partagée** : ordonnanceur llama.cpp (exclusivité de
-  modèle, créneaux, disjoncteur) pour plusieurs utilisateurs sur les mêmes
-  GPU.
+- **Une inférence locale partagée** : llama.cpp, vLLM ou SGLang servent
+  plusieurs utilisateurs sur les mêmes GPU, chaque moteur gérant sa propre
+  concurrence ; un plafond par compte évite qu'un compte prenne toutes les
+  requêtes.
 - **Éditeur, Git et terminal dans la même sandbox** que l'agent : ce qu'il
   fait se relit, se teste et se corrige au même endroit.
 - **Une console d'administration** : comptes, connecteurs, sandbox, base,

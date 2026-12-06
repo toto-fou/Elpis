@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/infill.ts — the editor's fill-in-the-middle completion (`/infill`); a silent server is reported to the breaker (the route wraps it in `withLLM`). */
+/** apps/core/src/llm/infill.ts — the editor's fill-in-the-middle completion (`/infill`). */
 import { z } from "zod";
 import type { Dict } from "@elpis/common";
 
-import { journal } from "../journal";
 import { parseByField } from "./engine-replies-schema";
 import { llamaPost } from "./llama-http";
 import { currentEngine } from "./moteurs";
-import { BREAKER_TRANSPORT_ERRORS } from "./scheduler/disjoncteur";
 import { resolveSampling } from "./parametres";
-import { disjoncteur, ErreurPortAbsent } from "./ports";
-
-const log = journal("infill");
 
 const infillSchema = z.object({
   content: z.string().optional(),
@@ -26,17 +21,6 @@ export const FIM_STOP: readonly string[] = [
   "<|file_separator|>",
   "```",
 ];
-
-/** Panne de transport : comptée par le disjoncteur comme pour un tour de chat (le garde ne voit qu'un succès). */
-function signalerServeurMuet(r: Dict, model: string | null): void {
-  if (!BREAKER_TRANSPORT_ERRORS.has(String(r["error_type"]))) return;
-  try {
-    disjoncteur().signalerPanneTransport(currentEngine(), model);
-  } catch (e) {
-    if (!(e instanceof ErreurPortAbsent)) throw e;
-    log.debug("disjoncteur non branché : panne non comptée");
-  }
-}
 
 /** `/infill` with the model's sampling (profile `infill`) and the FIM stops: `{ok, content, model}` or `{ok:false, error, hint}`. */
 export async function llmInfill(
@@ -61,7 +45,6 @@ export async function llmInfill(
   };
   if (model) corps["model"] = model;
   const r = await llamaPost(chemin, corps, 60.0);
-  if (r["_status"] === 0) signalerServeurMuet(r, model);
   if (r["_status"] === 200) {
     const reply = parseByField("/infill", infillSchema, r).value;
     const first = reply?.choices?.[0];

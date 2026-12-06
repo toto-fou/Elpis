@@ -92,14 +92,12 @@ describe("état d'un run", () => {
     expect(vus).toEqual([{ type: "prune_state", keys: ["c1|9|abc|abc"] }]);
   });
 
-  it("contexte : annulation par drapeau ou par signal ; appel moteur dans le slot", async () => {
+  it("context: cancellation by flag or by signal; a direct engine call", async () => {
     const ctrl = new AbortController();
     let drapeau = false;
-    const appels: string[] = [];
     const ctx = new RunContext({
       isCancelled: () => drapeau,
       signal: ctrl.signal,
-      slot: { appelLLM: async <T>(f: () => Promise<T>) => (appels.push("slot"), f()) },
     } as unknown as ChampsRun);
     expect(ctx.cancelled()).toBe(false);
     drapeau = true;
@@ -108,6 +106,5 @@ describe("état d'un run", () => {
     ctrl.abort();
     expect(ctx.cancelled()).toBe(true);
     expect(await ctx.appelLLM(async () => 7)).toBe(7);
-    expect(appels).toEqual(["slot"]);
   });
 });

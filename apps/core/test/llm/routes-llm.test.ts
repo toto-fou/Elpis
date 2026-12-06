@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/routes-llm.test.ts — famille `/api/llm` de bout en bout contre de faux serveurs (llama-server, OpenAI, Anthropic) : gardes, connecteurs sans secret, modèles, propriétés, cycle de vie, infill sous l'ordonnanceur, file ; SQLite et PostgreSQL. */
+/** apps/core/test/llm/routes-llm.test.ts — the `/api/llm` family end to end against fake servers (llama-server, OpenAI, Anthropic): guards, connectors without secret, models, properties, life cycle, infill; SQLite and PostgreSQL. */
 import "./environnement-fournisseurs";
 
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -31,21 +30,11 @@ import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacit
 import { viderInventaires } from "../../src/llm/providers/llama-modeles";
 import { closeAdminClient } from "../../src/llm/llama-http";
 import { invalidateAllModelCaches } from "../../src/llm/modeles";
-import { builtinEngine } from "../../src/llm/moteurs";
-import { LLMQueue } from "../../src/llm/scheduler";
-import type { Moteur } from "../../src/llm/scheduler";
-import {
-  installerOrdonnanceur,
-  occupation,
-  ordonnanceur,
-  sourcesDuProcess,
-  tenirModele,
-} from "../../src/llm/scheduler/process";
 import { describeEffectiveParams, describeEffectiveParamsDegraded } from "../../src/llm/parametres";
 import { installerDiffusion } from "../../src/llm/ports";
 import { loadedModelCache } from "../../src/llm/sante";
 import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
-import { attendreQue, failSessionLookups, ouvrirFlux } from "../events/aides";
+import { attendreQue } from "../events/aides";
 import { fauxLlama, FauxServeur, portFerme } from "./faux-serveur";
 
 type Dict = Record<string, unknown>;
@@ -107,9 +96,10 @@ const ANONYMES: readonly [Methode, string][] = [
   ["GET", "/api/llm/models/load-progress"],
   ["POST", "/api/llm/models/unload"],
   ["POST", "/api/llm/infill"],
-  ["GET", "/api/llm/queue-status"],
-  ["GET", "/api/llm/queue-status/stream"],
 ];
+
+/** Routes of Elpis's LLM queue state, removed with the queue. */
+const QUEUE_STATUS: readonly string[] = ["/api/llm/queue-status", "/api/llm/queue-status/stream"];
 
 let dossier: string;
 const envAvant = {
@@ -143,7 +133,7 @@ function cookie(uid: number): string {
   return `mcpwebui_session=${signerSession({ user_id: uid, _login_ts: T - 10 }, SECRET, T)}`;
 }
 
-/** Caches du moteur et ordonnanceur remis à neuf, comme dans un process qui démarre. */
+/** Engine caches reset, as in a process that starts. */
 function moteurANeuf(): void {
   arreterSondeModeles();
   viderCacheModeles();
@@ -152,34 +142,7 @@ function moteurANeuf(): void {
   invalidateAllModelCaches();
   loadedModelCache.id = null;
   loadedModelCache.ts = 0;
-  installerOrdonnanceur(null);
   oublierAcces();
-}
-
-/** Une génération tenue sur `modele` (modèle et créneau) jusqu'à `lacher()`. */
-function tenir(
-  modele: string,
-  moteur?: Moteur,
-): { lacher: () => void; tenu: Promise<void>; fini: Promise<void> } {
-  let lacher = (): void => undefined;
-  const fin = new Promise<void>((ok) => {
-    lacher = ok;
-  });
-  let entrer = (): void => undefined;
-  const tenu = new Promise<void>((ok) => {
-    entrer = ok;
-  });
-  const fini = ordonnanceur().withLLM(
-    modele,
-    "high",
-    undefined,
-    async () => {
-      entrer();
-      await fin;
-    },
-    moteur ? { moteur } : {},
-  );
-  return { lacher, tenu, fini };
 }
 
 function repondreJson(statut: number, corps: unknown) {
@@ -270,9 +233,6 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       LLAMA_URL: `${llama.url}/v1/chat/completions`,
       LLAMA_PROVIDER_TYPE: "llamacpp",
       LLAMA_MODEL: "golden-model",
-      LLAMA_MAX_MODELS: 1,
-      LLAMA_MAX_CONCURRENCY: 1,
-      LLM_SCHEDULING_MODE: "classic",
       CONFIG_JSON_PATH: configJson,
     });
     ecrireConfig({ allowed_provider_types: TOUS_CLOUD });
@@ -295,14 +255,16 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     await t.fermer();
   });
 
-  it("inventaire : les 16 routes de main sous une garde de session, rien dans l'admin ; anonyme = 401 avant toute validation", async () => {
+  it("inventory: the 14 routes of main under a session guard, nothing in the admin; anonymous = 401 before any validation", async () => {
     const inventaire = JSON.parse(
       readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; gardes: string[] }[] };
-    const attendues = inventaire.routes.filter((r) => r.chemin.startsWith("/api/llm/"));
-    expect(attendues).toHaveLength(16);
+    const attendues = inventaire.routes.filter(
+      (r) => r.chemin.startsWith("/api/llm/") && !QUEUE_STATUS.includes(r.chemin),
+    );
+    expect(attendues).toHaveLength(14);
     const montees = app.elpis.routes.filter((r) => r.famille === "llm");
-    expect(montees).toHaveLength(15);
+    expect(montees).toHaveLength(13);
     for (const r of attendues) {
       const chemin = r.chemin
         .replace("{cid}", ":cid")
@@ -812,7 +774,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect(r.json()).toMatchObject({ server_reachable: true, status: "ok" });
   });
 
-  it("chargement et déchargement de l'intégré : droits, exclusivité de modèle tenue, refus pendant une génération, journal et métriques", async () => {
+  it("load and unload of the built-in server: rights, log and metrics; running generations are the engine's business", async () => {
     llama.route("POST /models/load", repondreJson(200, { success: true }));
     llama.route("POST /models/unload", repondreJson(200, { success: true }));
     await setPolicy(t.base, "user", CAROL, { engine_keys: null, can_manage_models: false });
@@ -830,15 +792,10 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     });
     expect((await decharger(BOB, { model_id: " " })).json()).toEqual({ detail: "model_id requis" });
 
-    const generation = tenir("golden-model");
-    await generation.tenu;
-    const enCours = charger(BOB, { model_path: "m" });
-    await attendreQue(() => diffuses.some((d) => d["message"] === "[LLM] Chargement modèle: m (par bob)"));
-    await new Promise((ok) => setTimeout(ok, 100));
-    expect(llama.sur("/models/load")).toEqual([]);
-    generation.lacher();
-    await generation.fini;
-    expect((await enCours).json()).toMatchObject({ ok: true, method: "models_load" });
+    expect((await charger(BOB, { model_path: "m" })).json()).toMatchObject({
+      ok: true,
+      method: "models_load",
+    });
     expect(llama.sur("/models/load").map((q) => q.json())).toEqual([{ model: "m" }]);
     expect(diffuses.filter((d) => d["type"] === "log")).toEqual([
       { type: "log", message: "[LLM] Chargement modèle: m (par bob)", level: "INFO" },
@@ -847,7 +804,6 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect(diffuses.some((d) => d["type"] === "model_status")).toBe(true);
     expect(metriques).toEqual([["model_load", 1, { model: "m", user: "bob" }]]);
     expect(loadedModelCache.id).toBe("m");
-    expect(occupation(builtinEngine())).toEqual({ current_model: null, active_count: 0 });
 
     llama.route("POST /models/load", repondreJson(500, { error: "boom" }));
     diffuses.length = 0;
@@ -858,27 +814,12 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       level: "ERROR",
     });
 
-    const seconde = tenir("golden-model");
-    await seconde.tenu;
-    const refus = await decharger(BOB, { model_id: "golden-model" });
-    expect(refus.body).toBe(
-      JSON.stringify({
-        ok: false,
-        error: "Génération en cours sur « golden-model » — déchargement refusé",
-        busy_model: "golden-model",
-        active_count: 1,
-      }),
-    );
-    expect(lignes.join("\n")).toContain(
-      "[LLM] déchargement de golden-model refusé (par bob) : 1 génération(s) en cours sur golden-model",
-    );
-    expect(llama.sur("/models/unload")).toEqual([]);
     diffuses.length = 0;
-    expect((await decharger(BOB, { model_id: "golden-model", force: true })).json()).toEqual({
+    expect((await decharger(BOB, { model_id: "golden-model" })).json()).toEqual({
       ok: true,
       method: "models_unload",
     });
-    seconde.lacher();
+    expect(llama.sur("/models/unload").map((q) => q.json())).toEqual([{ model: "golden-model" }]);
     expect(diffuses.filter((d) => d["type"] === "log")).toEqual([
       {
         type: "log",
@@ -891,7 +832,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect(loadedModelCache.id).toBeNull();
   });
 
-  it("chargement et déchargement sur un connecteur llama.cpp : serveur visé seul, refus pendant une génération, serveur sans gestion", async () => {
+  it("load and unload on a llama.cpp connector: only the target server, a server without model management", async () => {
     const routeur = await fauxLlama({ props: PROPS_ROUTEUR, modeles: INVENTAIRE_ROUTEUR });
     routeur.route("POST /models/load", repondreJson(200, { success: true }));
     routeur.route("POST /models/unload", repondreJson(200, { success: true }));
@@ -929,22 +870,11 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       expect(lignes.join("\n")).toContain(`[LLM] chargement r2 sur conn:${r} (par bob) → ok`);
       expect(diffuses.filter((d) => d["type"] === "log")).toEqual([]);
 
-      const generation = tenir("r1", { id: `conn:${r}`, enFile: true });
-      await generation.tenu;
-      expect(
-        (await appel(BOB, "POST", "/api/llm/models/unload", { model_id: "r1", engine: `conn:${r}` })).json(),
-      ).toEqual({
-        ok: false,
-        error: "Génération en cours sur « r1 » — déchargement refusé",
-        busy_model: "r1",
-        active_count: 1,
-      });
       expect((await appel(BOB, "POST", "/api/llm/models/unload", { model_id: "m" })).json()).toEqual({
         ok: true,
         method: "models_unload",
       });
-      generation.lacher();
-      await generation.fini;
+      expect(routeur.sur("/models/unload")).toEqual([]);
       expect(
         (await appel(BOB, "POST", "/api/llm/models/unload", { model_id: "r1", engine: `conn:${r}` })).json(),
       ).toEqual({ ok: true, method: "models_unload" });
@@ -982,7 +912,7 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect((await progression("?model_id=m")).body).toBe('data: {"supported": false}\n\n');
   });
 
-  it("infill sous l'ordonnanceur : intégré seul, attente bornée puis « Modèle occupé », disjoncteur ouvert après des pannes de transport", async () => {
+  it("infill: required fields, access policy, the server's completion, a transport failure without an HTTP error", async () => {
     llama.route("POST /infill", repondreJson(200, { content: "x + 1", model: "golden-model" }));
     const completer = (uid: number, corps: unknown) => appel(uid, "POST", "/api/llm/infill", corps);
     expect((await completer(BOB, { input_prefix: "", input_suffix: "" })).json()).toEqual({
@@ -1005,122 +935,13 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
       detail: "Serveur non autorisé",
     });
 
-    reglagesLlm.infillAttenteMaxS = 0.2;
-    const autre = await tenirModele(builtinEngine(), "autre");
-    const debut = performance.now();
-    expect((await completer(BOB, { input_prefix: "a", model: "golden-model" })).json()).toEqual({
-      ok: false,
-      error: "Modèle occupé par une autre génération — réessayez plus tard.",
-    });
-    expect(performance.now() - debut).toBeLessThan(5_000);
-    autre.release();
     expect(llama.sur("/infill")).toHaveLength(1);
-    expect(ordonnanceur().stats("builtin").slot_waiters).toEqual([]);
 
-    installerOrdonnanceur(
-      new LLMQueue({ ...sourcesDuProcess(), disjoncteur: { enabled: true, failsToOpen: 2, cooldownS: 60 } }),
-    );
     surchargerConfig({ LLAMA_URL: `http://127.0.0.1:${await portFerme()}/v1/chat/completions` });
-    const panne = {
+    expect((await completer(BOB, { input_prefix: "a", model: "golden-model" })).json()).toEqual({
       ok: false,
       error: "All connection attempts failed",
       hint: "Vérifiez que le modèle supporte FIM (Fill-In-the-Middle).",
-    };
-    for (let i = 0; i < 2; i++)
-      expect(
-        (await completer(BOB, { input_prefix: "a", model: "golden-model" })).json(),
-        `panne ${i}`,
-      ).toEqual(panne);
-    expect((await completer(BOB, { input_prefix: "a", model: "golden-model" })).json()).toEqual({
-      ok: false,
-      error: "Service LLM temporairement indisponible (circuit ouvert) — réessaie dans quelques secondes.",
-    });
-  });
-
-  it("état de la file : instantané du serveur intégré (compact), génération en cours comptée", async () => {
-    const vide = await appel(BOB, "GET", "/api/llm/queue-status");
-    expect(vide.headers["cache-control"]).toBe("no-cache");
-    expect(vide.headers["content-type"]).toMatch(/^application\/json/u);
-    expect(vide.body).toMatch(
-      /^\{"llm":\{"in_flight":0,"waiting":0,"capacity":0,"saturation_ratio":0,"models":\[\]\},"chat":\{"active_estimate":0\},"ts":\d+(?:\.\d+)?\}$/u,
-    );
-    const generation = tenir("golden-model");
-    await generation.tenu;
-    expect((await appel(BOB, "GET", "/api/llm/queue-status")).body).toMatch(
-      /^\{"llm":\{"in_flight":1,"waiting":0,"capacity":1,"saturation_ratio":1,"models":\[\{"model":"golden-model","holders":1,"max":1,"waiters":0\}\]\},"chat":\{"active_estimate":1\},"ts":\d+(?:\.\d+)?\}$/u,
-    );
-    generation.lacher();
-    await generation.fini;
-  });
-
-  describe("flux de la file", () => {
-    async function ecouter(): Promise<string> {
-      await app.listen({ port: 0, host: "127.0.0.1" });
-      return `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/api/llm/queue-status/stream`;
-    }
-
-    it("instantané immédiat puis périodique, en-têtes du flux, désabonnement à la déconnexion", async () => {
-      Object.assign(reglagesLlm, { intervalleMs: 30 });
-      const flux = await ouvrirFlux(await ecouter(), { cookie: cookie(BOB) });
-      expect([
-        flux.statut,
-        flux.entetes["content-type"],
-        flux.entetes["cache-control"],
-        flux.entetes["x-accel-buffering"],
-      ]).toEqual([200, "text/event-stream; charset=utf-8", "no-cache, no-transform", "no"]);
-      await flux.attendreTexte('"in_flight":0');
-      expect(flux.texte()).toMatch(
-        /^data: \{"llm":\{"in_flight":0,"waiting":0,"capacity":0,"saturation_ratio":0,/u,
-      );
-      const generation = tenir("golden-model");
-      await generation.tenu;
-      await flux.attendreTexte('"in_flight":1');
-      generation.lacher();
-      flux.fermer();
-      await flux.fini;
-      await attendreQue(() => lignes.join("\n").includes(`[queue-status/stream] unsubscribed uid=${BOB}`));
-      expect(lignes.join("\n")).toContain(`[queue-status/stream] subscribe uid=${BOB}`);
-    });
-
-    it("keep-alive pendant le silence, puis session révoquée : session_expired et fin du flux", async () => {
-      Object.assign(reglagesLlm, { intervalleMs: 60_000, keepaliveMs: 40, revalidationMs: 150 });
-      const flux = await ouvrirFlux(await ecouter(), { cookie: cookie(BOB) });
-      await flux.attendreTexte(": keep-alive\n\n");
-      expect(flux.texte()).toMatch(/^data: \{"llm":.*\}\n\n(: keep-alive\n\n)+$/su);
-      await t.base.run("UPDATE users SET session_min_ts=? WHERE id=?", [T, BOB]);
-      await flux.fini;
-      expect(flux.texte().endsWith('data: {"type": "session_expired"}\n\n')).toBe(true);
-    });
-
-    it("a lookup failure keeps the stream once, a success resets the count, three in a row close it", async () => {
-      Object.assign(reglagesLlm, { intervalleMs: 60_000, keepaliveMs: 20, revalidationMs: 40 });
-      const flux = await ouvrirFlux(await ecouter(), { cookie: cookie(BOB) });
-      await flux.attendreTexte(": keep-alive\n\n");
-      const intermittent = failSessionLookups(t.base, (n) => n % 3 !== 0);
-      await attendreQue(() => intermittent.count() >= 7, 5_000, "seven revalidations");
-      expect(flux.texte()).not.toContain("session_expired");
-      intermittent.restore();
-      await new Promise((resume) => setTimeout(resume, 150));
-      const persistent = failSessionLookups(t.base, () => true);
-      await flux.fini;
-      expect(flux.texte().endsWith('data: {"type": "session_expired"}\n\n')).toBe(true);
-      expect(persistent.count()).toBe(3);
-      persistent.restore();
-    });
-
-    it("a non-transient lookup failure closes the stream on the first check", async () => {
-      Object.assign(reglagesLlm, { intervalleMs: 60_000, keepaliveMs: 20, revalidationMs: 40 });
-      const flux = await ouvrirFlux(await ecouter(), { cookie: cookie(BOB) });
-      await flux.attendreTexte(": keep-alive\n\n");
-      const broken = failSessionLookups(
-        t.base,
-        () => true,
-        () => new Error("no such table: users"),
-      );
-      await flux.fini;
-      expect(flux.texte().endsWith('data: {"type": "session_expired"}\n\n')).toBe(true);
-      expect(broken.count()).toBe(1);
-      broken.restore();
     });
   });
 });

@@ -87,6 +87,14 @@ const REMOTE_CODE: readonly string[] = [
 /** Routes of the RAG, retired after the inventory was recorded: their recorded state stays "ts". */
 const RAG_ROUTES: readonly string[] = ["POST /api/admin/rag-service/test", "GET /api/rag/collections"];
 
+/** Routes of Elpis's LLM queue (scheduling mode, queue state), retired after the inventory was recorded: their recorded state stays "ts". */
+const LLM_QUEUE_ROUTES: readonly string[] = [
+  "POST /api/admin/llm-scheduling-mode",
+  "GET /api/llm/queue-status",
+  "GET /api/llm/queue-status/stream",
+];
+const RETIRED_AFTER_RECORDING: readonly string[] = [...RAG_ROUTES, ...LLM_QUEUE_ROUTES];
+
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
 const RETIREES: Readonly<Record<string, string>> = {
   "POST /api/mcp/upload":
@@ -97,6 +105,7 @@ const RETIREES: Readonly<Record<string, string>> = {
   "POST /api/admin/security/sessions/clear-user-revocation/{user_id}":
     "sans effet ni appelant : lever une coupure ne ressuscite jamais d'anciennes sessions",
   ...Object.fromEntries(RAG_ROUTES.map((k) => [k, "the RAG is removed"])),
+  ...Object.fromEntries(LLM_QUEUE_ROUTES.map((k) => [k, "Elpis's LLM queue is removed"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 
@@ -342,7 +351,8 @@ describe("inventaire des routes du Python sur l'app composée", () => {
     expect(ecarts).toEqual([]);
 
     const differences = inventaire.routes.filter(
-      (r) => etats.get(r) !== (RAG_ROUTES.includes(cle(r)) && r.etat === "ts" ? "retiré" : r.etat),
+      (r) =>
+        etats.get(r) !== (RETIRED_AFTER_RECORDING.includes(cle(r)) && r.etat === "ts" ? "retiré" : r.etat),
     );
     if (process.env["ELPIS_INVENTAIRE_ECRIRE"] === "1" && differences.length) {
       for (const r of inventaire.routes) r.etat = etats.get(r)!;

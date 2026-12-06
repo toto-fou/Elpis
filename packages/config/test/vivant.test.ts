@@ -134,7 +134,6 @@ describe("readConfigJson gives a copy, configFile the frozen typed view", () => 
   it("configFile: frozen, a section of another form reads as its defaults", () => {
     expect(Object.isFrozen(configFile().security.session)).toBe(true);
     ecrireAilleurs({ llm: "pas-un-dict", liste: [1, { a: 2 }] });
-    expect(configFile().llm.scheduling_mode).toBeNull();
     expect(configFile().llm.max_requests_per_user).toBe(0);
   });
 });

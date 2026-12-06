@@ -86,8 +86,7 @@ flowchart TB
 
 `runChatMultiMcp` (`apps/core/src/loop/orchestrateur.ts`) chains LLM ↔
 tools up to the iteration budget; it is the only chat function (a
-turn without tools takes the same path). The `optimized` mode releases the LLM
-slot during tools. The **orchestrator** holds: prelude (vision, tool catalog,
+turn without tools takes the same path). The **orchestrator** holds: prelude (vision, tool catalog,
 assembly of the system head, todo reminder), loop and counters,
 routing of each turn, budget checkpoint (`<harness_status>`, ephemeral
 message at the tail). Even on cancellation, it purges the last screenshot
@@ -115,7 +114,7 @@ the orchestrator: it imports them.
 | `run.ts` | run state | `RunContext` (run constants), `RunRecord` (trace: events, tool history delta, reasoning, usage, current batch, context window, pruning marks, messages sent on the engine's last call), `LoopDeps` (injected dependencies) |
 | `apps/core/src/tools/catalogue.ts` | turn tools | `collectMcpTools`: MCP and built-in tools in one `tools[]` payload, then filters (denials, checked categories, plan mode, memory); `ContexteParent` (request, send to engine, turn tools), read by `task` |
 | `tour-llm.ts` | one LLM turn | `callLlm(…) → LLMTurn` (context measurement, compactions, recovery series) |
-| `flux-llm.ts` | call transport | SSE stream → OpenAI-format response, fallbacks (no stream, then text parsing), resume of a cut stream, engine-side stop, circuit breaker |
+| `flux-llm.ts` | call transport | SSE stream → OpenAI-format response, fallbacks (no stream, then text parsing), resume of a cut stream, engine-side stop |
 | `texte-direct.ts` | direct emission | `LiveText`: holdback window and markup gate |
 | `reprise.ts`, `reprise-raisonnement.ts` | automatic resumes | `ResumeState` (`take`, `restore`, `resetChain`, `plan`) |
 | `dispatch-outils.ts` | tool call execution | `openNativeRound`, `classifyTextReply`, `relaunchUnparsedCall`, `openTextRound`, `runToolBatch → BatchOutcome` (refusal outside the scope of a run with a frozen catalog, parent context passed to `task`), `ChannelSpec` (`NATIF`, `TEXTE`), `CycleGuard`, `TruncationGuard`, a single call (`executeSingleToolCall`) |

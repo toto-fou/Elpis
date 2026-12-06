@@ -69,7 +69,7 @@ export interface RapportMoteur {
   parseurs_connus: boolean;
   parseur_reflexion: string | null;
   parseur_outils: string | null;
-  concurrence: { mode: "file" | "moteur"; max: number | null };
+  concurrence: { max: number | null };
   chargement: boolean;
   cle_api: boolean;
   adresses: AdresseSondee[];
@@ -401,7 +401,7 @@ export async function sonderMoteur(
     parseurs_connus: false,
     parseur_reflexion: null,
     parseur_outils: null,
-    concurrence: { mode: profil.capacites.file ? "file" : "moteur", max: null },
+    concurrence: { max: null },
     chargement: profil.capacites.chargement,
     cle_api: h !== null,
     adresses,
@@ -492,9 +492,7 @@ function resumeRapport(r: RapportMoteur): string {
   if (r.metriques !== null) morceaux.push(`métriques ${r.metriques ? "oui" : "non"}`);
   if (r.tokenisation !== null) morceaux.push(`tokenisation exacte ${r.tokenisation ? "oui" : "non"}`);
   morceaux.push(
-    r.concurrence.mode === "moteur"
-      ? `concurrence gérée par le moteur${r.concurrence.max ? ` (${r.concurrence.max} requêtes)` : ""}`
-      : `file d'Elpis${r.concurrence.max ? ` (${r.concurrence.max} créneaux)` : ""}`,
+    `concurrence gérée par le moteur${r.concurrence.max ? ` (${r.concurrence.max} requêtes)` : ""}`,
   );
   return morceaux.join(", ");
 }

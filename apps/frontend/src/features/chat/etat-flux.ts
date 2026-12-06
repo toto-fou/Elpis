@@ -54,7 +54,7 @@ interface ChargementModele {
 }
 
 interface FileAttente {
-  readonly kind: "waiting" | "loading" | "ready";
+  readonly kind: "loading" | "ready";
   readonly modele: string;
   readonly position: number;
   readonly actives: number;

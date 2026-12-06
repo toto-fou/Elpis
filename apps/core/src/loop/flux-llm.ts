@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/flux-llm.ts — UN appel LLM en flux avec `tools[]` : replis sans flux puis texte, reprise d'un flux coupé, borne du raisonnement, tentatives, disjoncteur. */
+/** apps/core/src/loop/flux-llm.ts — ONE streamed LLM call with `tools[]`: fallbacks without stream then text, resume of a cut stream, reasoning bound, attempts. */
 import { randomUUID } from "node:crypto";
 
 import { CHARS_PER_TOKEN, config } from "@elpis/config";
@@ -50,20 +50,10 @@ import {
   sanitizePreserveReasoning,
   sanitizeReasoningEffort,
 } from "../llm/parametres";
-import { disjoncteur } from "../llm/ports";
 import { contentText, textContent } from "../context/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
-import {
-  KIND_TIMEOUT,
-  KIND_UNREACHABLE,
-  llmErrorDetail,
-  llmErrorIsFatal,
-  llmErrorKind,
-  LLMFailure,
-  noteLlmSuccess,
-  retryPause,
-} from "../llm/reprises";
+import { llmErrorDetail, llmErrorIsFatal, LLMFailure, noteLlmSuccess, retryPause } from "../llm/reprises";
 import { journal } from "../journal";
 import { sanitizeSchemaForGrammar } from "../tools/mcp/clients";
 import {
@@ -458,17 +448,6 @@ function outilsPourEnvoi(toolsPayload: readonly unknown[]): Dict[] {
   return [...tries];
 }
 
-/** Le moteur n'a pas répondu : alimente le disjoncteur du serveur de la cible (transport seulement). */
-function noterPanneTransport(model: string, err: unknown): void {
-  try {
-    const cause = (err instanceof LLMFailure ? err.cause : null) || err;
-    if ([KIND_UNREACHABLE, KIND_TIMEOUT].includes(llmErrorKind(cause)))
-      disjoncteur().signalerPanneTransport(currentEngine(), model);
-  } catch (e) {
-    log.debug(`disjoncteur : ${String(e)}`);
-  }
-}
-
 async function auMieux(etiquette: string, fn: () => unknown): Promise<void> {
   try {
     await fn();
@@ -845,6 +824,5 @@ export async function llamaChatWithToolsStream(
       error: safeSlice(llmErrorDetail(lastErr), 0, 1000),
     }),
   );
-  noterPanneTransport(targetModel, lastErr);
   throw new LLMFailure(lastErr, { attempts: llmErrorIsFatal(lastErr) ? 1 : retries + 1 });
 }

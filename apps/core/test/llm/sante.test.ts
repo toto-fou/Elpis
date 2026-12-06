@@ -284,7 +284,7 @@ describe("santé du serveur", () => {
       kv_cache: { used: 1024, total: 8192, pct: 12.5 },
       metrics: { llamacpp_kv_cache_tokens: 1024, llamacpp_n_ctx_total: 8192 },
       props: { n_ctx: 8192, total_slots: 2 },
-      moteur: { type: "llamacpp", libelle: "llama.cpp", chargement: true, file: true, contexte: true },
+      moteur: { type: "llamacpp", libelle: "llama.cpp", chargement: true, contexte: true },
     });
   });
 
@@ -310,7 +310,7 @@ describe("santé du serveur", () => {
         models_loaded: [],
         kv_cache: { used: 0, total: 0, pct: 0 },
         metrics: {},
-        moteur: { type: "llamacpp", libelle: "llama.cpp", chargement: true, file: true, contexte: true },
+        moteur: { type: "llamacpp", libelle: "llama.cpp", chargement: true, contexte: true },
       });
       expect(await mort.sante.getLlmHealthSync()).toMatchObject({ server_reachable: false });
     } finally {

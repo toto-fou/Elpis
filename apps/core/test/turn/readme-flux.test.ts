@@ -42,7 +42,7 @@ describe("invariant 8 : README du flux de chat", () => {
   it("chaque golden flux_route_outils_* suit l'ordre écrit", () => {
     const ordre = etapes();
     const fichiers = readdirSync(GOLDENS).filter((f) => /^flux_route_outils.*\.json$/.test(f));
-    expect(fichiers.length).toBeGreaterThanOrEqual(11);
+    expect(fichiers.length).toBeGreaterThanOrEqual(9);
     for (const f of fichiers) {
       const g = JSON.parse(readFileSync(path.join(GOLDENS, f), "utf8")) as Record<string, unknown>;
       const evenements = (g["evenements"] ?? g["evenements_avant_depart"]) as { type: string }[];

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-llm.ts — console : connecteurs LLM partagés, fournisseurs autorisés, capacités du moteur, mode d'ordonnancement, trafic déboguable. */
+/** packages/contracts/src/rest/admin-llm.ts — console: shared LLM connectors, allowed providers, engine capabilities, debuggable traffic. */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
@@ -12,7 +12,7 @@ export const schemaReponseConnecteursPartages = z.object({
 });
 export type ReponseConnecteursPartages = z.infer<typeof schemaReponseConnecteursPartages>;
 
-/** A shared connector takes the three capacity limits besides the account fields; an empty or `null` key keeps the stored key, a `null` text counts as empty. */
+/** A shared connector takes its context window besides the account fields; an empty or `null` key keeps the stored key, a `null` text counts as empty. */
 export const schemaCorpsConnecteurPartage = z.object({
   provider_type: z.string(),
   api_key: z.string().nullable().optional(),
@@ -21,8 +21,6 @@ export const schemaCorpsConnecteurPartage = z.object({
   default_model: z.string().nullable().optional(),
   models_json: z.string().nullable().optional(),
   context_window: z.union([entier, z.string(), z.null()]).optional(),
-  max_models: z.union([entier, z.string(), z.null()]).optional(),
-  max_concurrency: z.union([entier, z.string(), z.null()]).optional(),
 });
 export const schemaCorpsMajConnecteurPartage = schemaCorpsConnecteurPartage
   .partial()
@@ -42,18 +40,8 @@ export const schemaReponseFournisseursEcrits = z.object({
 /** Moteur intégré : dernier rapport de sonde (démarrage ou « Tester »), `null` avant la première. */
 export const schemaReponseRapportMoteur = z.object({ rapport: schemaRapportMoteur.nullable() });
 
-const schemaModeOrdonnancement = z.enum(["auto", "classic", "optimized"]);
-export const schemaReponseCapacitesLlm = z.object({
-  capabilities: dictionnaire,
-  configured_mode: z.string(),
-  effective_mode: z.enum(["classic", "optimized"]),
-});
+export const schemaReponseCapacitesLlm = z.object({ capabilities: dictionnaire });
 export const schemaReponseSondeCapacites = z.object({ capabilities: dictionnaire });
-export const schemaCorpsModeOrdonnancement = z.object({ mode: schemaModeOrdonnancement });
-export const schemaReponseModeOrdonnancement = z.object({
-  configured_mode: schemaModeOrdonnancement,
-  effective_mode: z.enum(["classic", "optimized"]),
-});
 
 export const schemaResumeEchangeLlm = z.object({
   id: entier,

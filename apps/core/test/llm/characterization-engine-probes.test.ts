@@ -335,11 +335,11 @@ const DOWNLOAD_BODY: Row[] = [
 
 // prettier-ignore
 const DETECT_PROPS_BODY: Row[] = [
-  [{}, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [[], { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object", recommended_mode: "classic" }],
-  [null, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object", recommended_mode: "classic" }],
-  [{ role: "router" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
-  [{ role: "single-model", total_slots: 2 }, { probed: true, slots_endpoint: false, total_slots: 2, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
+  [{}, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [[], { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object" }],
+  [null, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: null, max_instances: null, probe_error: "/props: the reply is not a JSON object" }],
+  [{ role: "router" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
+  [{ role: "single-model", total_slots: 2 }, { probed: true, slots_endpoint: false, total_slots: 2, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
 ];
 
 // prettier-ignore
@@ -369,28 +369,28 @@ const DETECT_MODEL_FORMS: Cols[] = [
 
 // prettier-ignore
 const DETECT_MODEL_ORDER: Row[] = [
-  [{ model_alias: "a", model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "c", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "d", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ default_generation_settings: null }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ default_generation_settings: "x", model: "b" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ default_generation_settings: 0 }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ default_generation_settings: {} }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
+  [{ model_alias: "a", model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ model: "b", default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ default_generation_settings: { model: "c" }, model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "c", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ model_path: "/d.gguf" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "d", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ default_generation_settings: null }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ default_generation_settings: "x", model: "b" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ default_generation_settings: 0 }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ default_generation_settings: {} }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "single-model", max_instances: null, probe_error: SLOTS_HINT }],
 ];
 
 // prettier-ignore
 const DETECT_ROUTER_MODELS: Row[] = [
-  [{ data: [{ id: "a", status: { value: "unloaded" } }, { id: "b", status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ data: [{ id: "a", status: "loaded" }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ data: [{ status: { value: "loaded" } }, { id: "", status: { value: "loaded" } }, { id: 5, status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
-  [{ data: [{ id: "a", status: { value: "loaded", failed: true } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ data: [{ id: "a", status: { value: ["loaded"] } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
-  [{ data: [null, "x", [1], { id: "z", status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "z", role: "router", max_instances: null, probe_error: SLOTS_HINT, recommended_mode: "optimized" }],
-  [{ data: "x" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
-  [{ data: null }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
-  [{}, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
-  [null, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, recommended_mode: "optimized", slots_pending: true }],
+  [{ data: [{ id: "a", status: { value: "unloaded" } }, { id: "b", status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "b", role: "router", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ data: [{ id: "a", status: "loaded" }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ data: [{ status: { value: "loaded" } }, { id: "", status: { value: "loaded" } }, { id: 5, status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
+  [{ data: [{ id: "a", status: { value: "loaded", failed: true } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "a", role: "router", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ data: [{ id: "a", status: { value: ["loaded"] } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
+  [{ data: [null, "x", [1], { id: "z", status: { value: "loaded" } }] }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: "z", role: "router", max_instances: null, probe_error: SLOTS_HINT }],
+  [{ data: "x" }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
+  [{ data: null }, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
+  [{}, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
+  [null, { probed: true, slots_endpoint: false, total_slots: null, loaded_model: null, role: "router", max_instances: null, probe_error: null, slots_pending: true }],
 ];
 
 // prettier-ignore

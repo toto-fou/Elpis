@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/inference.ts — console › Inférence : mode d'ordonnancement LLM, compression conversationnelle, connecteurs LLM partagés avec fournisseurs autorisés et sélecteur de moteur unique. */
+/** apps/frontend/src/features/admin/inference.ts — console › Inference: conversation compression, shared LLM connectors with allowed providers, and the single engine selector. */
 import {
   schemaCompressionConfig,
-  schemaReponseCapacitesLlm,
   schemaReponseConnecteursPartages,
   schemaReponseFournisseursAutorises,
   schemaReponseFournisseursEcrits,
-  schemaReponseModeOrdonnancement,
   schemaReponseRapportMoteur,
-  schemaReponseSondeCapacites,
   schemaReponseTestConnecteurLlm,
 } from "@elpis/contracts";
 import type { ConnecteurLlm, RapportMoteur, ReponseConnecteursPartages } from "@elpis/contracts";
@@ -37,8 +34,6 @@ interface FormulaireConnecteurPartage {
   default_model: string;
   models_json: string;
   context_window: number | null;
-  max_models: number | null;
-  max_concurrency: number | null;
 }
 
 type ResultatTest = {
@@ -53,57 +48,7 @@ export function creerInference(b: BaseAdmin) {
   const { vue, ctx, e, lien, http } = b;
   const { computed, ref } = vue;
   const { showToast, openConfirm } = ctx;
-  const { llmScheduling, compressionCfg, admLlmAllowed } = e;
-
-  // ── Mode d'ordonnancement ────────────────────────────────────────────────
-  const llmSchedulingProbing = ref(false);
-  const llmSchedulingSaving = ref(false);
-
-  async function loadLlmScheduling(): Promise<void> {
-    const r = await http.requete("/api/admin/llm-capabilities", {}, { schema: schemaReponseCapacitesLlm });
-    if (r.type !== "ok") return;
-    llmScheduling.value = r.valeur;
-    lien.markAdminStoreClean("scheduling");
-  }
-  /** Re-déclenche le probe côté serveur (llama-server redémarré, `--slots` ajouté). */
-  async function probeLlmCapabilities(): Promise<void> {
-    if (llmSchedulingProbing.value) return;
-    llmSchedulingProbing.value = true;
-    try {
-      const r = await http.requete(
-        "/api/admin/llm-capabilities/probe",
-        { method: "POST" },
-        { schema: schemaReponseSondeCapacites },
-      );
-      if (r.type === "ok") {
-        if (llmScheduling.value) llmScheduling.value.capabilities = r.valeur.capabilities || {};
-        showToast("Capacités llama re-détectées", "success");
-      } else signalerEchec(ctx, r, "La détection des capacités a échoué : demandez à votre administrateur.");
-      await loadLlmScheduling();
-    } finally {
-      llmSchedulingProbing.value = false;
-    }
-  }
-  /** Le mode choisi est pris en compte à la requête suivante, sans redémarrage ; le bilan est affiché par la page. */
-  async function saveLlmSchedulingMode(): Promise<boolean> {
-    if (!llmScheduling.value || llmSchedulingSaving.value) return false;
-    llmSchedulingSaving.value = true;
-    try {
-      const r = await http.requete(
-        "/api/admin/llm-scheduling-mode",
-        { method: "POST" },
-        { json: { mode: llmScheduling.value.configured_mode }, schema: schemaReponseModeOrdonnancement },
-      );
-      if (r.type === "ok" && llmScheduling.value) {
-        llmScheduling.value.configured_mode = r.valeur.configured_mode;
-        llmScheduling.value.effective_mode = r.valeur.effective_mode;
-        return true;
-      }
-      return false;
-    } finally {
-      llmSchedulingSaving.value = false;
-    }
-  }
+  const { compressionCfg, admLlmAllowed } = e;
 
   // ── Moteur intégré : sonde du profil déclaré ─────────────────────────────
   const rapportMoteur: Ref<RapportMoteur | null> = ref(null);
@@ -196,8 +141,6 @@ export function creerInference(b: BaseAdmin) {
       default_model: "",
       models_json: "",
       context_window: null,
-      max_models: null,
-      max_concurrency: null,
     };
   }
   function editAdmLlmConnector(c: ConnecteurLlm): void {
@@ -210,8 +153,6 @@ export function creerInference(b: BaseAdmin) {
       default_model: c.default_model || "",
       models_json: c.models_json || "",
       context_window: c.context_window || null,
-      max_models: c.max_models || null,
-      max_concurrency: c.max_concurrency || null,
     };
   }
 
@@ -270,12 +211,10 @@ export function creerInference(b: BaseAdmin) {
       };
       if (!edition) corps["provider_type"] = f.provider_type;
       if ((f.api_key || "").trim()) corps["api_key"] = f.api_key.trim();
-      // Capacité d'un serveur llama.cpp : vide = découverte (null côté serveur).
+      // Window of a llama.cpp server: empty means read on the server (null on the server side).
       if (f.provider_type === "llamacpp") {
-        for (const k of ["context_window", "max_models", "max_concurrency"] as const) {
-          const v = f[k];
-          corps[k] = typeof v === "number" && v > 0 ? Math.round(v) : null;
-        }
+        const v = f.context_window;
+        corps["context_window"] = typeof v === "number" && v > 0 ? Math.round(v) : null;
       }
       const r = await http.requete(url, { method: edition ? "PUT" : "POST" }, { json: corps });
       if (r.type === "ok") {
@@ -347,12 +286,6 @@ export function creerInference(b: BaseAdmin) {
     rapportMoteurTest,
     loadRapportMoteur,
     testerMoteurIntegre,
-    llmScheduling,
-    llmSchedulingProbing,
-    llmSchedulingSaving,
-    loadLlmScheduling,
-    probeLlmCapabilities,
-    saveLlmSchedulingMode,
     compressionCfg,
     compressionSaving,
     loadCompressionCfg,

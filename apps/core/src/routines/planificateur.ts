@@ -42,7 +42,7 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 import { extractThinking } from "../loop/chat-commun";
 import { runChatMultiMcp } from "../loop/orchestrateur";
 import type { OptionsRun } from "../loop/orchestrateur";
-import { fileLlm, logMetric } from "../loop/ports";
+import { logMetric } from "../loop/ports";
 import type { SortieRun } from "../loop/sortie";
 import { cronMatches } from "../events/cron";
 import { journal } from "../journal";
@@ -50,7 +50,6 @@ import { canUseEngine } from "../llm/acces-moteurs";
 import { EngineUnavailable, resolveLlmTarget, useLlmTarget } from "../llm/cible";
 import type { LlmTarget } from "../llm/cible";
 import { BUILTIN_KEY, connectorKey, currentEngine } from "../llm/moteurs";
-import type { Slot } from "../llm/scheduler";
 import { getLlmHealth } from "../llm/sante";
 import { pousserNotification } from "../notifications/envoi";
 import { pruneRefNotifications } from "../notifications/stockage";
@@ -828,32 +827,26 @@ export class Planificateur {
         const refuses = deniedForRoutine();
         for (let essai = 1; essai <= REGLAGES.runMaxAttempts; essai++) {
           try {
-            const boucle = (slot: Slot | null): Promise<SortieRun> =>
-              this.runner({
-                messages,
-                mcpConfigs,
-                onEvent: null,
-                username,
-                userId: compte,
-                model: modele,
-                builtinTools: null,
-                isCancelled: estAnnule,
-                signal,
-                chatId: cleRun,
-                thinkingMode: routine.thinking_mode,
-                priority: "low",
-                memoryEnabled: memoire,
-                denyToolNames: refuses,
-                slot,
-                slotPrefere: () => slotParent,
-                surSlot: (pris) => {
-                  slotParent = pris;
-                },
-              });
-            const file = fileLlm();
-            sortie = file
-              ? await file.withLLM(modele, "low", signal, (slot) => boucle(slot), { outils: true })
-              : await boucle(null);
+            sortie = await this.runner({
+              messages,
+              mcpConfigs,
+              onEvent: null,
+              username,
+              userId: compte,
+              model: modele,
+              builtinTools: null,
+              isCancelled: estAnnule,
+              signal,
+              chatId: cleRun,
+              thinkingMode: routine.thinking_mode,
+              priority: "low",
+              memoryEnabled: memoire,
+              denyToolNames: refuses,
+              slotPrefere: () => slotParent,
+              surSlot: (pris) => {
+                slotParent = pris;
+              },
+            });
             break;
           } catch (e) {
             if (estErreurAnnulation(e) || signal.aborted) throw e;

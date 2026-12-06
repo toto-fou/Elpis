@@ -24,8 +24,6 @@ const CONNECTEUR = {
   last_used: null,
   has_key: true,
   context_window: null,
-  max_models: null,
-  max_concurrency: null,
   provider_allowed: true,
 };
 const LISTE = {

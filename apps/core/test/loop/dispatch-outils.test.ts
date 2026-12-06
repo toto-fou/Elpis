@@ -97,7 +97,6 @@ function contexte(champs: Partial<ChampsRun> = {}): RunContext {
     thinkingMode: false,
     isCancelled: null,
     signal: undefined,
-    slot: null,
     compressionEnabled: false,
     compactionMaxRounds: null,
     priority: "high",

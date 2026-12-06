@@ -78,16 +78,14 @@ describe("table des profils", () => {
     expect(PROFILS.generic.chemins).toMatchObject({ sante: null, metriques: null, tokenisation: null });
   });
 
-  it("capacités : file et chargement pour llama.cpp seul, fenêtre lue sur /v1/models pour vLLM et SGLang", () => {
+  it("capabilities: loading for llama.cpp only, window read on /v1/models for vLLM and SGLang", () => {
     expect(PROFILS.llamacpp.capacites).toMatchObject({
-      file: true,
       chargement: true,
       slots: true,
       contexte: "props",
     });
     for (const t of ["vllm", "sglang"] as const)
       expect(PROFILS[t].capacites, t).toMatchObject({
-        file: false,
         chargement: false,
         slots: false,
         contexte: "modeles",
@@ -96,7 +94,8 @@ describe("table des profils", () => {
         modelesServisCharges: true,
         jetonsEnCache: "option",
       });
-    expect(PROFILS.generic.capacites).toMatchObject({ contexte: "aucune", tokenisation: null, file: false });
+    expect(PROFILS.generic.capacites).toMatchObject({ contexte: "aucune", tokenisation: null });
+    for (const p of Object.values(PROFILS)) expect(Object.hasOwn(p.capacites, "file")).toBe(false);
   });
 
   it("dialecte (lot M1) : étendu pour vllm et sglang au type exact, natif pour llama.cpp, réflexion des deux champs", () => {
@@ -389,7 +388,6 @@ describe.each(["vllm", "sglang"] as const)("moteur intégré %s (faux serveur fi
       type,
       libelle: type === "vllm" ? "vLLM" : "SGLang",
       chargement: false,
-      file: false,
       contexte: true,
     });
     expect(h["props"]).toMatchObject({ n_ctx: faux.options.contexte });
@@ -444,27 +442,12 @@ describe.each(["vllm", "sglang"] as const)("moteur intégré %s (faux serveur fi
     expect(faux.etat.requetes).toEqual([]);
   });
 
-  it("concurrence : hors file d'Elpis, deux générations simultanées atteignent le moteur ensemble", async () => {
+  it("model state: no on-demand loading, the model is always ready", async () => {
     const process = await import("../../src/llm/scheduler/process");
-    const eng = m.moteurs.builtinEngine();
-    expect(process.moteurDeFile(eng).enFile).toBe(false);
-    expect(await process.etatFile(faux.options.modele, eng)).toEqual({
+    expect(await process.etatFile(faux.options.modele, m.moteurs.builtinEngine())).toEqual({
       kind: "ready",
       model: faux.options.modele,
     });
-    faux.etat.maxEnCours = 0;
-    faux.etat.script.push({ contenu: "un", delaiMs: 300 }, { contenu: "deux", delaiMs: 300 });
-    const generer = () =>
-      process.avecLLM(eng, faux.options.modele, "high", undefined, async () => {
-        const r = await fetch(`${faux.url}/v1/chat/completions`, {
-          method: "POST",
-          headers: { "content-type": "application/json", authorization: `Bearer ${CLE}` },
-          body: JSON.stringify({ model: faux.options.modele, messages: [{ role: "user", content: "x" }] }),
-        });
-        return r.status;
-      });
-    expect(await Promise.all([generer(), generer()])).toEqual([200, 200]);
-    expect(faux.etat.maxEnCours).toBe(2);
   });
 
   it("sonde : version, modèle servi, contexte, métriques, tokenisation, clé jamais rendue", async () => {
@@ -480,7 +463,7 @@ describe.each(["vllm", "sglang"] as const)("moteur intégré %s (faux serveur fi
       tokenisation: true,
       cle_api: true,
       chargement: false,
-      concurrence: { mode: "moteur", max: type === "sglang" ? faux.options.maxRequetes : null },
+      concurrence: { max: type === "sglang" ? faux.options.maxRequetes : null },
     });
     expect(r.adresses.every((a) => a.ok)).toBe(true);
     expect(JSON.stringify(r)).not.toContain(CLE);

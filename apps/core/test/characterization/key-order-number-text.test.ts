@@ -32,7 +32,6 @@ function context(): RunContext {
     thinkingMode: false,
     isCancelled: null,
     signal: undefined,
-    slot: null,
     compressionEnabled: false,
     compactionMaxRounds: null,
     priority: "high",

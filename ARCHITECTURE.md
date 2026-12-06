@@ -14,7 +14,7 @@ flow) is in the git history.
 | Overview, backend organization, shared state, short sequences, API, cross-cutting security | [docs/architecture.md](docs/architecture.md) |
 | Database | [docs/database.md](docs/database.md) |
 | Context harness, agent loop, chat turn | [docs/agent-loop.md](docs/agent-loop.md) |
-| LLM scheduling, inference targets, sampling | [docs/llm.md](docs/llm.md) |
+| LLM concurrency, inference targets, sampling | [docs/llm.md](docs/llm.md) |
 | Metrics engine | [docs/metrics.md](docs/metrics.md) |
 | Frontend | [docs/frontend.md](docs/frontend.md) |
 | Subagents and agent bank | [docs/subagents.md](docs/subagents.md) |
@@ -71,8 +71,9 @@ A chat turn, from the request to the last event:
    `turn/evenements.ts`, tokens batched every 25 ms. The order of
    events and the stream invariants are written in
    [apps/core/src/turn/README.md](apps/core/src/turn/README.md).
-4. **Scheduling.** For a llama.cpp target, `apps/core/src/llm/scheduler/`
-   applies model exclusivity, slots and the circuit breaker.
+4. **Model state.** Each engine manages its own concurrency; when it loads its
+   models on demand (llama.cpp in router mode), the turn reads its inventory
+   and reports a model being loaded (`apps/core/src/llm/scheduler/process.ts`).
 5. **Loop.** A single path, with tools: the orchestrator
    (`apps/core/src/loop/orchestrateur.ts`) collects the tools from the MCP
    pool and assembles the system head, then, at each iteration, an LLM turn

@@ -62,7 +62,6 @@ describe("worker failure", () => {
     reglerExecutionPourTests({
       etatFile: async () => ({ kind: "ready" }),
       contexteModele: async () => 0,
-      admission: async (_o, fn) => fn(null),
     });
     const ouvert = await ouvrirTour({ base: t.base }, 1, {
       chat_id: "c1",

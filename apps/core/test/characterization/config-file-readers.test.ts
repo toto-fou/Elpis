@@ -14,7 +14,6 @@ import { lireReglagesJournal } from "../../src/audit-log/reglages";
 import { EmpreinteDemarrage, SOURCE_REDEMARRAGE } from "../../src/events";
 import { connexionSecurisee } from "../../src/identity/fournisseurs";
 import { lireReglagesAuth } from "../../src/identity/reglages";
-import { LLAMA_CAPABILITIES, resolveSchedulingMode } from "../../src/llm/capacites";
 import { plafondRequetesParCompte } from "../../src/llm/part-compte";
 import { modeCspConfigure } from "../../src/web/pages";
 import { journalMuet } from "../aides";
@@ -247,40 +246,6 @@ describe("SSO gate: the session cookie is Secure and `security.https.enabled` is
   });
 });
 
-describe("scheduling mode applied (`llm.scheduling_mode`, the process setting when the file has none)", () => {
-  const recommended = LLAMA_CAPABILITIES["recommended_mode"];
-  afterEach(() => {
-    LLAMA_CAPABILITIES["recommended_mode"] = recommended;
-  });
-  /** File value → the effective mode, with "optimized" recommended and "classic" in the process setting. */
-  const ROWS: [unknown, string][] = [
-    [undefined, "classic"],
-    ["classic", "classic"],
-    ["CLASSIC", "classic"],
-    ["optimized", "optimized"],
-    ["auto", "optimized"],
-    [" classic ", "optimized"],
-    ["", "classic"],
-    [null, "classic"],
-    [5, "classic"],
-    [{}, "classic"],
-  ];
-  it("per form", () => {
-    LLAMA_CAPABILITIES["recommended_mode"] = "optimized";
-    const back = surchargerConfig({ LLM_SCHEDULING_MODE: "classic" });
-    try {
-      expect(
-        readEach(
-          ROWS.map(([v]) => (v === undefined ? {} : { llm: { scheduling_mode: v } })),
-          resolveSchedulingMode,
-        ),
-      ).toEqual(ROWS.map(([, e]) => e));
-    } finally {
-      back();
-    }
-  });
-});
-
 describe("per-account engine cap (`llm.max_requests_per_user`)", () => {
   const ROWS: [unknown, number][] = [
     [undefined, 0],
@@ -349,9 +314,14 @@ describe("restart needed: settings read at start-up changed since", () => {
   });
   /** File at start-up → file now → the paths reported. */
   const ROWS: [unknown, unknown, string[]][] = [
-    [{ llama: { max_concurrency: 4 } }, { llama: { max_concurrency: 4 } }, []],
-    [{ llama: { max_concurrency: 4 } }, { llama: { max_concurrency: 8 } }, ["llama.max_concurrency"]],
-    [{ llama: { max_concurrency: 4 } }, { llama: { max_concurrency: "4" } }, []],
+    [{ llama: { max_tool_iterations: 200 } }, { llama: { max_tool_iterations: 200 } }, []],
+    [
+      { llama: { max_tool_iterations: 200 } },
+      { llama: { max_tool_iterations: 300 } },
+      ["llama.max_tool_iterations"],
+    ],
+    [{ llama: { max_tool_iterations: 200 } }, { llama: { max_tool_iterations: "200" } }, []],
+    [{ llama: { max_concurrency: 4 } }, { llama: { max_concurrency: 8 } }, []],
     [{ llama: { timeout_sec: 600 } }, {}, []],
     [{}, { llama: { timeout_sec: 600 } }, []],
     [{ llama: { timeout_sec: 600 } }, { llama: { timeout_sec: "abc" } }, []],

@@ -48,7 +48,7 @@ describe("contrats REST : LLM de la console (core réel)", () => {
         base_url: `${faux.url}/v1`,
         label: "Local",
         api_key: "sk-x",
-        max_concurrency: 2,
+        context_window: 8192,
       },
     })) as { id: number };
     await core.appeler("POST", "/api/admin/llm/connectors", { cookie, corps: { provider_type: "inconnu" } });
@@ -57,7 +57,7 @@ describe("contrats REST : LLM de la console (core réel)", () => {
       corps: { provider_type: "generic" },
     });
     expect(await core.appeler("GET", "/api/admin/llm/connectors", { cookie })).toMatchObject({
-      connectors: [{ id: cree.id, scope: "shared", has_key: true, max_concurrency: 2 }],
+      connectors: [{ id: cree.id, scope: "shared", has_key: true, context_window: 8192 }],
     });
     expect(await core.appeler("POST", `/api/admin/llm/connectors/${cree.id}/test`, { cookie })).toEqual({
       ok: true,
@@ -68,7 +68,7 @@ describe("contrats REST : LLM de la console (core réel)", () => {
     expect(
       await core.appeler("PUT", `/api/admin/llm/connectors/${cree.id}`, {
         cookie,
-        corps: { label: "Renommé", enabled: false, max_concurrency: "" },
+        corps: { label: "Renommé", enabled: false, context_window: "" },
       }),
     ).toEqual({ ok: true });
     await core.appeler("PUT", "/api/admin/llm/connectors/99", { cookie, corps: { label: "x" } });
@@ -90,17 +90,11 @@ describe("contrats REST : LLM de la console (core réel)", () => {
       }),
     ).toEqual({ ok: true, allowed: ["openai"] });
     await core.appeler("PUT", "/api/admin/llm/allowed-providers", { cookie, corps: { allowed: "openai" } });
-    expect(
-      await core.appeler("GET", "/api/admin/llm-capabilities", { cookie: cookieModerateur }),
-    ).toMatchObject({
-      configured_mode: expect.any(String),
+    expect(await core.appeler("GET", "/api/admin/llm-capabilities", { cookie: cookieModerateur })).toEqual({
+      capabilities: expect.any(Object),
     });
     await core.appeler("GET", "/api/admin/llm-capabilities", { cookie: cookieLou });
     await core.appeler("POST", "/api/admin/llm-capabilities/probe", { cookie });
-    expect(
-      await core.appeler("POST", "/api/admin/llm-scheduling-mode", { cookie, corps: { mode: "classic" } }),
-    ).toEqual({ configured_mode: "classic", effective_mode: "classic" });
-    await core.appeler("POST", "/api/admin/llm-scheduling-mode", { cookie, corps: { mode: "rapide" } });
   });
 
   it("moteur intégré : rapport de sonde et « Tester », réservés à l'administrateur", async () => {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Faux serveur du widget de file : `queue_status` de chargement (avec et sans pourcentage) puis d'attente de créneau, `queue_cleared`, journal tronqué, réponse.
+// Faux serveur du chargement de modèle d'un tour : `queue_status` de chargement (avec et sans pourcentage), `queue_cleared`, journal tronqué, réponse.
 //   PERF_PORT=8931 node tests/frontend/load-progress-server.mjs
 import http from 'http';
 import fs from 'fs';
@@ -40,9 +40,7 @@ const SCRIPT = [
     [600,  { ...base, progress_pct: 12, stage: 'text_model', stages: ['text_model', 'mmproj_model'] }],
     [600,  { ...base, progress_pct: 62, stage: 'mmproj_model', stages: ['text_model', 'mmproj_model'] }],
     [600,  { ...base, progress_pct: 100, stage: 'mmproj_model', stages: ['text_model', 'mmproj_model'] }],
-    // 2. Attente d'un créneau (slots saturés) : le bandeau, avec l'estimation animée.
-    [600,  { type: 'queue_status', kind: 'waiting', model: M, position: 2, active: 3, est_ms: 9000 }],
-    [1500, { type: 'queue_cleared' }],
+    [600,  { type: 'queue_cleared' }],
     // 3. Journal du run plein (vu au rattachement ; même gestionnaire pour le flux d'envoi).
     [100,  { type: 'journal_truncated' }],
     [500,  { type: 'content_token', text: 'Modèle prêt, voici la réponse.' }],

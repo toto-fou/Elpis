@@ -140,7 +140,6 @@ export async function creerBanc(): Promise<Banc> {
   reglerExecutionPourTests({
     etatFile: async () => ({ ...MOTEUR }),
     contexteModele: async () => 8192,
-    admission: async (_o, fn) => fn(null),
     boucle: async (o) => {
       banc.tours.push(o.messages as Dict[]);
       banc.outilsTours.push({

@@ -68,6 +68,21 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/llm-connecteurs.json", im
   limites_admin: ({ corps: unknown } & Issue)[];
 };
 
+/** Connector queue limits, removed with Elpis's LLM queue: the recorded outcomes are read without them. */
+const QUEUE_LIMITS: ReadonlySet<string> = new Set(["max_models", "max_concurrency"]);
+
+/** A recorded outcome that was only the refusal of a queue limit: not replayed, the field is ignored. */
+const isQueueLimitRefusal = (attendu: Issue): boolean =>
+  "http" in attendu && /^max_(?:models|concurrency) /u.test(String(attendu.http[1]));
+
+/** A recorded outcome without the queue limits. */
+function withoutQueueLimits(attendu: Issue): Issue {
+  if (!("valeur" in attendu)) return attendu;
+  const v = attendu.valeur;
+  if (v === null || typeof v !== "object" || Array.isArray(v)) return attendu;
+  return { valeur: Object.fromEntries(Object.entries(v).filter(([k]) => !QUEUE_LIMITS.has(k))) };
+}
+
 /** Issue d'un appel : valeur, ou statut et détail HTTP. */
 function issue(f: () => unknown): Issue {
   try {
@@ -135,18 +150,20 @@ describe("enregistrements", () => {
       expect(
         issue(() => readLimits(ligne)),
         JSON.stringify(ligne),
-      ).toEqual(attendu);
+      ).toEqual(withoutQueueLimits(attendu));
   });
 
   it("vues publique (sans clé) et avec clé : mêmes champs, même ordre, `key_error` en plus", () => {
-    for (const { ligne, ...attendu } of V.publiques) {
+    for (const { ligne, ...recorded } of V.publiques) {
+      const attendu = withoutQueueLimits(recorded);
       const r = issue(() => vuePublique(ligne));
       expect(r).toEqual(attendu);
       if ("valeur" in r)
         expect(Object.keys(r.valeur as Dict)).toEqual(Object.keys((attendu as { valeur: Dict }).valeur));
       expect(JSON.stringify(r)).not.toContain('"api_key"');
     }
-    for (const { ligne, ...attendu } of V.avec_cle) {
+    for (const { ligne, ...recorded } of V.avec_cle) {
+      const attendu = withoutQueueLimits(recorded);
       const r = issue(() => vueAvecCle(ligne));
       expect(r).toEqual(attendu);
       if ("valeur" in r)
@@ -162,7 +179,10 @@ describe("enregistrements", () => {
       ).toEqual(attendu);
   });
 
-  it.each(V.creations.map((c, i) => [i, c] as const))("_resolve_create_fields %i", (_i, c) => {
+  const creations = V.creations
+    .map((c, i) => [i, c] as const)
+    .filter(([, { corps: _c, admin: _a, liste: _l, ...attendu }]) => !isQueueLimitRefusal(attendu));
+  it.each(creations)("_resolve_create_fields %i", (_i, c) => {
     const { corps, admin, liste, ...attendu } = c;
     const config = liste === null ? {} : { llm: { allowed_provider_types: liste } };
     const body = routeBody(corps);
@@ -170,17 +190,18 @@ describe("enregistrements", () => {
     const r = issue(() =>
       champsDeCreation(body, admin, () => withConfig(config, () => allowedProviderTypes())),
     );
-    expect(r, JSON.stringify(corps).slice(0, 120)).toEqual(attendu);
+    expect(r, JSON.stringify(corps).slice(0, 120)).toEqual(withoutQueueLimits(attendu));
   });
 
   it("_limit_fields", () => {
     for (const { corps, ...attendu } of V.limites_admin) {
+      if (isQueueLimitRefusal(attendu)) continue;
       const body = routeBody(corps);
       if (body === null) throw new Error(`the route schema refuses ${JSON.stringify(corps)}`);
       expect(
         issue(() => champsDeLimites(body)),
         JSON.stringify(corps),
-      ).toEqual(attendu);
+      ).toEqual(withoutQueueLimits(attendu));
     }
   });
 });
@@ -305,34 +326,21 @@ describe.each(MOTEURS)("magasin des connecteurs (%s)", (moteur) => {
       provider_type: "llamacpp",
       wire: "openai",
       base_url: "http://l",
-      max_models: 3,
       context_window: "0",
-      max_concurrency: "x",
     });
     let meta = (await getMeta(t.base, sid)) as Dict;
-    expect([meta["max_models"], meta["context_window"], meta["max_concurrency"], meta["enabled"]]).toEqual([
-      3,
-      null,
-      null,
-      true,
-    ]);
+    expect([meta["context_window"], meta["enabled"]]).toEqual([null, true]);
     const avant = meta["updated_at"] as number;
     await new Promise((ok) => setTimeout(ok, 5));
     expect(
       await updateSharedConnector(t.base, sid, {
         enabled: false,
         api_key: "nouvelle",
-        max_models: "",
         context_window: 65536,
       }),
     ).toBe(true);
     meta = (await getMeta(t.base, sid)) as Dict;
-    expect([meta["max_models"], meta["context_window"], meta["enabled"], meta["has_key"]]).toEqual([
-      null,
-      65536,
-      false,
-      true,
-    ]);
+    expect([meta["context_window"], meta["enabled"], meta["has_key"]]).toEqual([65536, false, true]);
     expect(meta["updated_at"] as number).toBeGreaterThan(avant);
     expect((await getSharedSecret(t.base, sid))?.["api_key"]).toBe("nouvelle");
     expect(await getMeta(t.base, 999)).toBeNull();

@@ -272,8 +272,8 @@ MCP. Chemin `classique` : appel avec les seuls `messages`, modèle par défaut
 Un tour de `POST /api/chat-saved-stream3` de bout en bout, pour le compte 1
 (`alice`) d'une base neuve. Rejeu :
 `apps/core/test/turn/goldens-flux-route.test.ts`.
-Environnement figé : mode d'ordonnancement `classic`, `/tokenize`
-indisponible (estimation), contrôle des URL de serveurs personnels désactivé.
+Environnement figé : `/tokenize` indisponible (estimation), contrôle des URL
+de serveurs personnels désactivé.
 
 ### Entrées
 
@@ -283,15 +283,10 @@ indisponible (estimation), contrôle des URL de serveurs personnels désactivé.
 | `reglages_compte` | réglages du compte (`enable_mcp`, `mcp_servers`) ; facultatif |
 | `requete` | corps de la requête : `messages`, `chat_id`, `use_rag`, `active_mcp_servers`, `resumable`, `is_continue` |
 | `moteur` | faux moteur (ci-dessous) |
-| `pendant` | ce qui se passe au milieu de la réponse (ci-dessous) ; facultatif, seulement si un événement du moteur est un `content_token` ; `abandon_file`, `stop_en_file` et `pendant` s'excluent |
-| `file` | état de file rapporté par `queue_status` |
-| `abandon_file` | `true` : l'ordonnanceur rapporte une attente de 0,25 s puis abandonne la file, sans drapeau d'annulation |
-| `stop_en_file` | l'ordonnanceur rapporte une attente de 0,25 s puis attend, en sondant le drapeau d'annulation, et abandonne la file dès qu'il est posé. Dès que le client a reçu ce `queue_status` (celui qui porte `waited_ms`) : `ce_worker`, `/api/chat/cancel` réel (drapeau puis annulation de la tâche ; l'arrêt du flux du moteur est neutralisé) ; `autre_worker`, le drapeau seul (Stop reçu par un autre worker) |
+| `pendant` | ce qui se passe au milieu de la réponse (ci-dessous) ; facultatif, seulement si un événement du moteur est un `content_token` |
+| `file` | état rapporté par `queue_status`, tel que la lecture simulée le rend |
 | `n_ctx` | entier positif : fenêtre du modèle |
 | `releve_base_au_final` | `true` : relève la base quand le `final` arrive (`base_au_final`) ; pas avec `stop` ni `deconnexion` |
-
-Sans `abandon_file` ni `stop_en_file`, l'ordonnanceur rapporte l'attente puis
-admet. Avec `stop_en_file`, le moteur n'est jamais appelé.
 
 Moteur (le seul : le chemin outillé) :
 
@@ -303,8 +298,8 @@ Moteur (le seul : le chemin outillé) :
   `{"finish_reason": "stop"}` ; sans `titre`, ou pour tout autre appel hors
   boucle, il lève une `Error` (le titre retombe alors sur le début de la
   question). Les fichiers `flux_route_outils_*` figent les scénarios de la route (titre,
-  conflit, continuer, détaché, reprenable, Stop en file, Stop pendant la
-  génération, panne), raisonnement compris. Un run est détaché à la
+  conflit, continuer, détaché, reprenable, Stop pendant la génération,
+  panne), raisonnement compris. Un run est détaché à la
   déconnexion s'il est reprenable ou si un outil a déjà tourné :
   `flux_route_outils_detache` (reprenable) émet son premier `content_token`
   avant les outils, `flux_route_outils_detache_outil` (non reprenable) après.

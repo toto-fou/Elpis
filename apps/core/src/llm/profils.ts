@@ -37,8 +37,6 @@ export interface CapacitesMoteur {
   /** Charger et décharger un modèle : llama.cpp en mode routeur (rôle lu sur `/props`). */
   readonly chargement: boolean;
   readonly slots: boolean;
-  /** Les appels passent par la file d'Elpis (créneaux, exclusivité de modèle) ; sinon le moteur regroupe les requêtes lui-même. */
-  readonly file: boolean;
   /** Session de flux reprenable, arrêt et fin de réflexion côté moteur (llama.cpp récent). */
   readonly fluxReprenable: boolean;
   /** Un 503 ou un redémarrage s'attend en sondant la santé. */
@@ -207,7 +205,6 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       tokenisationMessages: false,
       chargement: true,
       slots: true,
-      file: true,
       fluxReprenable: true,
       attenteSante: true,
       reflexionRenvoyee: false,
@@ -259,7 +256,6 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       tokenisationMessages: true,
       chargement: false,
       slots: false,
-      file: false,
       fluxReprenable: false,
       attenteSante: true,
       reflexionRenvoyee: false,
@@ -315,7 +311,6 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       tokenisationMessages: true,
       chargement: false,
       slots: false,
-      file: false,
       fluxReprenable: false,
       attenteSante: true,
       reflexionRenvoyee: true,
@@ -375,7 +370,6 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       tokenisationMessages: false,
       chargement: false,
       slots: false,
-      file: false,
       fluxReprenable: false,
       attenteSante: false,
       reflexionRenvoyee: false,
@@ -424,19 +418,17 @@ export function texteReflexion(d: unknown): string {
   return "";
 }
 
-/** Ce que l'interface lit d'un profil : type, libellé, chargement possible, passage par la file, fenêtre lue sur le moteur. */
+/** What the interface reads of a profile: type, label, on-demand loading, window read on the engine. */
 export function vuePubliqueProfil(p: ProfilMoteur): {
   type: TypeMoteur;
   libelle: string;
   chargement: boolean;
-  file: boolean;
   contexte: boolean;
 } {
   return {
     type: p.type,
     libelle: p.libelle,
     chargement: p.capacites.chargement,
-    file: p.capacites.file,
     contexte: p.capacites.contexte !== "aucune",
   };
 }

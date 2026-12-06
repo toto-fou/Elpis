@@ -131,10 +131,10 @@ turn's target), with its authentication header; outside a chat turn,
 the built-in one.
 A provider that is not llama.cpp receives none of these probes. Per-model
 caches are indexed by server (`EngineRef.cache_key`: key unchanged for the
-built-in one, `conn:<id>|<model>` otherwise). Each llama.cpp connector
-has its own queue in the process scheduler
-(`apps/core/src/llm/scheduler/process.ts`, sized by `max_models` /
-`max_concurrency`, re-read from the database) and its own circuit breaker.
+built-in one, `conn:<id>|<model>` otherwise). Elpis queues no engine call:
+llama.cpp, like vLLM and SGLang, manages its own concurrency; the router
+inventory of each llama.cpp server tells the chat when a model is being
+loaded (`apps/core/src/llm/scheduler/process.ts`).
 
 ⚠ Before: a turn aimed at a second server sent `/tokenize` and
 `/props?model=` to the **built-in** server with the remote model's name — on a
@@ -152,8 +152,8 @@ never a silent fallback to the built-in server.
 manual compaction, the mini-chat and the Studio AI helper (they reuse the
 chat's server), and **routines** via their `connector_id` column — validated
 at save time (existence, activation, owner's access policy) and
-set in the task context at run time, so it is followed by the probes,
-the scheduler, the circuit breaker and the calls.
+set in the task context at run time, so it is followed by the probes
+and the calls.
 
 Access policies (`apps/core/src/llm/acces-moteurs.ts`): a 3 s per-process
 cache, **plus** a shared fingerprint (mtime of a marker in the runtime

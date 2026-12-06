@@ -30,13 +30,6 @@ export const routes: readonly ContratRoute[] = [
   c("admin-llm", "POST", "/api/admin/llm/engine/test", adminLlm.schemaReponseRapportMoteur),
   c("admin-llm", "GET", "/api/admin/llm-capabilities", adminLlm.schemaReponseCapacitesLlm),
   c("admin-llm", "POST", "/api/admin/llm-capabilities/probe", adminLlm.schemaReponseSondeCapacites),
-  c(
-    "admin-llm",
-    "POST",
-    "/api/admin/llm-scheduling-mode",
-    adminLlm.schemaReponseModeOrdonnancement,
-    adminLlm.schemaCorpsModeOrdonnancement,
-  ),
   c("admin-llm", "GET", "/api/admin/llm-traffic", adminLlm.schemaReponseTraficLlm),
   c("admin-llm", "GET", "/api/admin/llm-traffic/:call_id([0-9]+)", adminLlm.schemaDetailEchangeLlm),
   c("admin-llm", "DELETE", "/api/admin/llm-traffic", adminLlm.schemaReponseEffacementTrafic),

@@ -71,7 +71,6 @@ async function tour(
   reglerExecutionPourTests({
     etatFile: async () => ({ kind: "ready" }),
     contexteModele: async () => 0,
-    admission: async (_o, fn) => fn(null),
     titre: async () => null,
     boucle: async (b) => {
       vu.outils = (b.builtinTools ?? {}) as Readonly<Record<string, OutilIntegre>>;

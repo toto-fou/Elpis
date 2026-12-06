@@ -53,7 +53,6 @@ beforeEach(async () => {
   reglerExecutionPourTests({
     etatFile: async () => ({ kind: "ready" }),
     contexteModele: async () => 0,
-    admission: async (_o, fn) => fn(null),
     boucle: async () => ["ok", [], {}],
     titre: async () => null,
   });

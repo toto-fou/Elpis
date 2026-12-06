@@ -49,6 +49,9 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+/** Recorded constants removed since: `LLAMA_MAX_MODELS` left with Elpis's LLM queue (llama.cpp manages its own models). */
+const RETIRED_CONSTANTS: ReadonlySet<string> = new Set(["LLAMA_MAX_MODELS"]);
+
 function nomTs(nomPython: string): string {
   return nomPython.startsWith("_") ? nomPython.slice(1) : nomPython;
 }
@@ -62,8 +65,10 @@ describe("enregistrements des constantes du moteur", () => {
   for (const scenario of vecteurs.scenarios) {
     it(`scénario ${scenario.nom}`, async () => {
       const C = await demarrer(scenario);
-      for (const [nom, valeur] of Object.entries(scenario.constantes))
-        expect(C[nomTs(nom) as keyof typeof C], nom).toEqual(valeur);
+      for (const [nom, valeur] of Object.entries(scenario.constantes)) {
+        if (RETIRED_CONSTANTS.has(nom)) expect(Object.hasOwn(C, nomTs(nom)), nom).toBe(false);
+        else expect(C[nomTs(nom) as keyof typeof C], nom).toEqual(valeur);
+      }
       for (const c of scenario.slots) {
         const occupes = c.occupes === null ? null : new Set(c.occupes);
         expect(C.resolveSlotId(c.chat, c.total, occupes, { avoidOwn: c.eviter }), JSON.stringify(c)).toBe(

@@ -22,8 +22,7 @@
   "entrees": {
     "base": [],
     "file": {
-      "ahead": 1,
-      "kind": "waiting",
+      "kind": "loading",
       "position": 1
     },
     "harnais": "flux_route",
@@ -109,17 +108,9 @@
       "type": "mode"
     },
     {
-      "ahead": 1,
-      "kind": "waiting",
+      "kind": "loading",
       "position": 1,
       "type": "queue_status"
-    },
-    {
-      "ahead": 1,
-      "kind": "waiting",
-      "position": 1,
-      "type": "queue_status",
-      "waited_ms": 250
     },
     {
       "type": "queue_cleared"

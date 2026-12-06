@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/admin/admin-llm.test.ts — `/api/admin` du moteur LLM rejoué sur les enregistrements sur SQLite et PostgreSQL : connecteurs partagés, liste blanche, capacités, mode d'ordonnancement, trafic ; gardes, verrou de config.json et secrets. */
+/** apps/core/test/admin/admin-llm.test.ts — `/api/admin` of the LLM engine replayed on the recordings on SQLite and PostgreSQL: shared connectors, allow-list, capabilities, traffic; guards, config.json lock and secrets. */
 import "../llm/environnement-fournisseurs";
 
 import { createHash, randomBytes } from "node:crypto";
@@ -20,13 +20,12 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { composer } from "../../src/composition";
-import { LLAMA_CAPABILITIES, probeState } from "../../src/llm/capacites";
+import { LLAMA_CAPABILITIES } from "../../src/llm/capacites";
 import { closeLlmClient } from "../../src/llm/client-http";
 import { getSharedSecret } from "../../src/llm/connecteurs";
 import { invalidate as oublierCaps } from "../../src/llm/providers/llama-capacites";
 import { closeAdminClient } from "../../src/llm/llama-http";
-import { installerOrdonnanceur } from "../../src/llm/scheduler/process";
-import { appTest, journalMuet, lignesAuditRecentes, lignesJournal } from "../aides";
+import { appTest, journalMuet, lignesAuditRecentes } from "../aides";
 import { FauxServeur } from "../llm/faux-serveur";
 
 type Dict = Record<string, unknown>;
@@ -66,11 +65,27 @@ const ROUTES: readonly [string, string, "admin" | "staff"][] = [
   ["POST", "/api/admin/llm/engine/test", "admin"],
   ["GET", "/api/admin/llm-capabilities", "staff"],
   ["POST", "/api/admin/llm-capabilities/probe", "admin"],
-  ["POST", "/api/admin/llm-scheduling-mode", "admin"],
   ["GET", "/api/admin/llm-traffic", "admin"],
   ["GET", "/api/admin/llm-traffic/:call_id([0-9]+)", "admin"],
   ["DELETE", "/api/admin/llm-traffic", "admin"],
 ];
+
+/** Route of the scheduling mode, removed with Elpis's LLM queue: its recorded steps are not replayed. */
+const SCHEDULING_MODE = "/api/admin/llm-scheduling-mode";
+
+/** Steps not replayed: they only checked the bounds of `max_concurrency`, a queue limit removed with the queue (the field is ignored). */
+const RETIRED_STEPS: ReadonlyMap<number, string> = new Map([
+  [8, "`max_concurrency` out of bounds"],
+  [9, "`max_concurrency` not an integer"],
+]);
+
+/** A recorded answer without what left with the queue: connector queue limits, recommended, configured and effective scheduling modes. */
+function withoutQueue(corps: string): string {
+  return corps
+    .replaceAll(/,"max_models":(?:null|\d+),"max_concurrency":(?:null|\d+)/gu, "")
+    .replaceAll(/,"recommended_mode":"\w+"/gu, "")
+    .replaceAll(/,"configured_mode":"\w+","effective_mode":"\w+"/gu, "");
+}
 
 let dossier: string;
 const envAvant = {
@@ -108,8 +123,6 @@ function cookie(uid: number): string {
 function capacitesANeuf(): void {
   for (const cle of Object.keys(LLAMA_CAPABILITIES)) Reflect.deleteProperty(LLAMA_CAPABILITIES, cle);
   Object.assign(LLAMA_CAPABILITIES, CAPS_INITIALES);
-  probeState.ts = 0;
-  probeState.inflight = false;
   oublierCaps();
 }
 
@@ -188,14 +201,12 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
     restaurer = surchargerConfig({
       LLAMA_URL: `${faux.url}/v1/chat/completions`,
       LLAMA_PROVIDER_TYPE: "llamacpp",
-      LLM_SCHEDULING_MODE: "auto",
       LLM_DEBUG_ENABLED: true,
       LLM_DEBUG_MAX_ENTRIES: 500,
       CONFIG_JSON_PATH: configJson,
     });
     invalidateConfigCache();
     capacitesANeuf();
-    installerOrdonnanceur(null);
     app = await monter("admin");
   });
 
@@ -204,14 +215,13 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
     await app.close();
     restaurer();
     capacitesANeuf();
-    installerOrdonnanceur(null);
     await closeLlmClient();
     await closeAdminClient();
     await faux.arreter();
     await t.fermer();
   });
 
-  it("inventaire : 13 routes du process admin (et la sonde du moteur, propre au TS), gardes (admin, staff pour les capacités), rien dans main ; anonyme = 401", async () => {
+  it("inventory: 12 routes of the admin process (and the engine probe, TS only), guards (admin, staff for the capabilities), nothing in main; anonymous = 401", async () => {
     const inventaire = JSON.parse(
       readFileSync(new URL("../vecteurs/routes-inventory.json", import.meta.url), "utf-8"),
     ) as { routes: { methodes: string[]; chemin: string; process: string[]; module: string }[] };
@@ -220,8 +230,10 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       "shared_infra/routes/admin/llm.py",
       "shared_infra/routes/admin/llm_traffic.py",
     ];
-    const attendues = inventaire.routes.filter((r) => modules.includes(r.module));
-    expect(attendues).toHaveLength(13);
+    const attendues = inventaire.routes.filter(
+      (r) => modules.includes(r.module) && r.chemin !== SCHEDULING_MODE,
+    );
+    expect(attendues).toHaveLength(12);
     const montees = app.elpis.routes.filter((r) => r.famille === "admin-llm");
     expect(montees.map((r) => [r.methodes[0], r.chemin, r.acces])).toEqual(ROUTES);
     for (const r of attendues) {
@@ -249,15 +261,17 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
   it("rejoue les étapes et rend les mêmes réponses, au texte près (vecteurs)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     for (const [i, [nom, methode, chemin, corps]] of V.etapes.entries()) {
+      if (RETIRED_STEPS.has(i) || chemin === SCHEDULING_MODE) continue;
       vi.setSystemTime(Math.round((T0 + 10 * i) * 1000));
       const r = await appel(V.ids[nom] ?? 0, methode, chemin, corps);
       const entetes: Record<string, string> = {};
       const cc = r.headers["cache-control"];
       if (typeof cc === "string") entetes["cache-control"] = cc;
+      const expectedReply = V.reponses[i];
       expect(
         { statut: r.statusCode, corps: r.body.replaceAll(faux.url, "{llm}"), entetes },
         `step ${i}: ${methode} ${chemin}`,
-      ).toEqual(V.reponses[i]);
+      ).toEqual(expectedReply && { ...expectedReply, corps: withoutQueue(expectedReply.corps) });
       for (const cle of CLES_FACTICES) expect(r.body).not.toContain(cle);
     }
     const audit = lignesAuditRecentes({ limit: 200, actionPrefix: "llm." }).map((l) => JSON.stringify(l));
@@ -265,7 +279,7 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
     const configFinale = readFileSync(configJson, "utf-8");
     const lignes = await t.base.all(
       "SELECT id, scope, owner_user_id, provider_type, wire, label, base_url, key_scheme, default_model, models_json, " +
-        "enabled, context_window, max_models, max_concurrency, created_at, updated_at FROM llm_connectors ORDER BY id",
+        "enabled, context_window, created_at, updated_at FROM llm_connectors ORDER BY id",
     );
     const connecteurs = lignes.map((l) => ({
       ...l,
@@ -286,8 +300,10 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
       "SELECT principal_type, principal_id, engine_keys, can_manage_models, updated_at FROM llm_engine_policies " +
         "ORDER BY principal_type, principal_id",
     );
-    expect(configFinale).toBe(V.config_finale);
-    expect(connecteurs).toEqual(V.connecteurs);
+    expect(configFinale).toBe(V.config_finale.replace(',\n    "scheduling_mode": "classic"', ""));
+    expect(connecteurs).toEqual(
+      V.connecteurs.map(({ max_models: _m, max_concurrency: _c, ...reste }) => reste),
+    );
     expect(claires).toEqual(V.cles);
     expect(politiques).toEqual(V.politiques_finales);
     expect(audit).toHaveLength(9);
@@ -317,21 +333,5 @@ describe.each(MOTEURS)("famille /api/admin du moteur LLM (%s)", (moteur) => {
     expect(JSON.parse(readFileSync(configJson, "utf-8"))).toEqual({
       llm: { allowed_provider_types: ["groq"] },
     });
-  });
-
-  it("mode d'ordonnancement : config.json impossible à écrire = avertissement, réglage appliqué au process quand même", async () => {
-    restaurer();
-    restaurer = surchargerConfig({
-      LLM_SCHEDULING_MODE: "auto",
-      CONFIG_JSON_PATH: path.join(configJson, "sous-un-fichier", "config.json"),
-    });
-    lignesJournal.length = 0;
-    const r = await appel(1, "POST", "/api/admin/llm-scheduling-mode", { mode: "classic" });
-    expect([r.statusCode, r.json()]).toEqual([
-      200,
-      { configured_mode: "classic", effective_mode: "classic" },
-    ]);
-    expect(config.LLM_SCHEDULING_MODE).toBe("classic");
-    expect(lignesJournal.some((l) => l.includes("[admin] persist scheduling_mode échoué"))).toBe(true);
   });
 });

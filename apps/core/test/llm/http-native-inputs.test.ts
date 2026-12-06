@@ -36,7 +36,7 @@ const KEYS_READ: readonly [{ readonly shape: object }, readonly string[]][] = [
   ],
   [schemaCorpsMajConnecteurLlm, ["label", "default_model", "models_json", "enabled", "api_key"]],
   [schemaCorpsChargementModele, ["model_path", "engine"]],
-  [schemaCorpsDechargementModele, ["model_id", "engine", "force"]],
+  [schemaCorpsDechargementModele, ["model_id", "engine"]],
   [schemaCorpsInfill, ["input_prefix", "input_suffix", "model"]],
 ];
 

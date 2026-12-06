@@ -133,11 +133,6 @@ export function sessionCookieAttrs(): AttributsCookie {
   };
 }
 
-/** `llm.scheduling_mode` as configured, read at each call: the file's text, else the process setting (environment at start-up, or the console's last choice). */
-export function configuredSchedulingMode(): string {
-  return configFile().llm.scheduling_mode ?? config.LLM_SCHEDULING_MODE;
-}
-
 /** Cap of active chats, read at each call: an integer `APP_MAX_RECENT_CHATS` wins, else config.json; floor 1. */
 export function maxRecentChats(): number {
   return Math.max(1, envInt(process.env, "APP_MAX_RECENT_CHATS") ?? configFile().app.max_recent_chats);

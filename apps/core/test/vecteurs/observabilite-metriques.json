@@ -7445,18 +7445,6 @@
             }
           },
           {
-            "id": "kpi_llm_wait",
-            "title": "Attente d'un créneau LLM",
-            "type": "value",
-            "width": "1/4",
-            "category": "performance",
-            "default": false,
-            "purge": {
-              "target": "metric_events",
-              "event_types": ["llm_wait_time_ms"]
-            }
-          },
-          {
             "id": "kpi_kv_prefix_reuse",
             "title": "Requêtes servies par le cache",
             "type": "value",
@@ -8107,13 +8095,6 @@
             "unit": "sec (99e)",
             "color": "red",
             "icon": "ph-warning"
-          },
-          "kpi_llm_wait": {
-            "value": 2775.2,
-            "unit": "ms (moy.)",
-            "color": "amber",
-            "icon": "ph-hourglass-medium",
-            "detail": "P95 3853 ms · attentes non nulles sur 24 h"
           },
           "kpi_kv_prefix_reuse": {
             "value": "—",
@@ -10192,18 +10173,6 @@
             }
           },
           {
-            "id": "kpi_llm_wait",
-            "title": "Attente d'un créneau LLM",
-            "type": "value",
-            "width": "1/4",
-            "category": "performance",
-            "default": false,
-            "purge": {
-              "target": "metric_events",
-              "event_types": ["llm_wait_time_ms"]
-            }
-          },
-          {
             "id": "kpi_kv_prefix_reuse",
             "title": "Requêtes servies par le cache",
             "type": "value",
@@ -10854,13 +10823,6 @@
             "unit": "sec (99e)",
             "color": "red",
             "icon": "ph-warning"
-          },
-          "kpi_llm_wait": {
-            "value": 2775.2,
-            "unit": "ms (moy.)",
-            "color": "amber",
-            "icon": "ph-hourglass-medium",
-            "detail": "P95 3853 ms · attentes non nulles sur 24 h"
           },
           "kpi_kv_prefix_reuse": {
             "value": "—",
@@ -12945,18 +12907,6 @@
             }
           },
           {
-            "id": "kpi_llm_wait",
-            "title": "Attente d'un créneau LLM",
-            "type": "value",
-            "width": "1/4",
-            "category": "performance",
-            "default": false,
-            "purge": {
-              "target": "metric_events",
-              "event_types": ["llm_wait_time_ms"]
-            }
-          },
-          {
             "id": "kpi_kv_prefix_reuse",
             "title": "Requêtes servies par le cache",
             "type": "value",
@@ -13607,13 +13557,6 @@
             "unit": "sec (99e)",
             "color": "red",
             "icon": "ph-warning"
-          },
-          "kpi_llm_wait": {
-            "value": 2775.2,
-            "unit": "ms (moy.)",
-            "color": "amber",
-            "icon": "ph-hourglass-medium",
-            "detail": "P95 3853 ms · attentes non nulles sur 24 h"
           },
           "kpi_kv_prefix_reuse": {
             "value": "—",
@@ -15698,18 +15641,6 @@
             }
           },
           {
-            "id": "kpi_llm_wait",
-            "title": "Attente d'un créneau LLM",
-            "type": "value",
-            "width": "1/4",
-            "category": "performance",
-            "default": false,
-            "purge": {
-              "target": "metric_events",
-              "event_types": ["llm_wait_time_ms"]
-            }
-          },
-          {
             "id": "kpi_kv_prefix_reuse",
             "title": "Requêtes servies par le cache",
             "type": "value",
@@ -16360,13 +16291,6 @@
             "unit": "sec (99e)",
             "color": "red",
             "icon": "ph-warning"
-          },
-          "kpi_llm_wait": {
-            "value": 2068.6,
-            "unit": "ms (moy.)",
-            "color": "amber",
-            "icon": "ph-hourglass-medium",
-            "detail": "P95 3853 ms · attentes non nulles sur 7 j"
           },
           "kpi_kv_prefix_reuse": {
             "value": "—",
@@ -18359,18 +18283,6 @@
             }
           },
           {
-            "id": "kpi_llm_wait",
-            "title": "Attente d'un créneau LLM",
-            "type": "value",
-            "width": "1/4",
-            "category": "performance",
-            "default": false,
-            "purge": {
-              "target": "metric_events",
-              "event_types": ["llm_wait_time_ms"]
-            }
-          },
-          {
             "id": "kpi_kv_prefix_reuse",
             "title": "Requêtes servies par le cache",
             "type": "value",
@@ -19021,13 +18933,6 @@
             "unit": "sec (99e)",
             "color": "red",
             "icon": "ph-warning"
-          },
-          "kpi_llm_wait": {
-            "value": 2027.7,
-            "unit": "ms (moy.)",
-            "color": "amber",
-            "icon": "ph-hourglass-medium",
-            "detail": "P95 3853 ms · attentes non nulles sur 30 j"
           },
           "kpi_kv_prefix_reuse": {
             "value": "—",

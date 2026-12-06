@@ -66,7 +66,6 @@ beforeEach(async () => {
   reglerExecutionPourTests({
     etatFile: async () => ({ kind: "ready" }),
     contexteModele: async () => 0,
-    admission: async (_o, fn) => fn(null),
     boucle: async (o) => {
       vus.push((o.messages as Dict[]).map((m) => ({ ...m })));
       return ["Réponse.", [], {}];

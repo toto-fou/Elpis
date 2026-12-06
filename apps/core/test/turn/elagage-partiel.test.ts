@@ -52,7 +52,6 @@ beforeEach(async () => {
   reglerExecutionPourTests({
     etatFile: async () => ({ kind: "ready" }),
     contexteModele: async () => 0,
-    admission: async (_o, fn) => fn(null),
     titre: async () => null,
     boucle: async (o) => {
       vues.push(o);

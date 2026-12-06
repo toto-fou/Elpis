@@ -58,7 +58,7 @@ function source(extra: Record<string, unknown> = {}): Record<string, unknown> {
     builtinAllowed: true,
     noEngineAllowed: false,
     chargementIntegre: true,
-    moteurIntegre: { type: "llamacpp", libelle: "llama.cpp", chargement: true, file: true, contexte: true },
+    moteurIntegre: { type: "llamacpp", libelle: "llama.cpp", chargement: true, contexte: true },
     llmHealth: {
       status: "ok",
       server_reachable: true,

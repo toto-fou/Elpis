@@ -111,7 +111,7 @@ const RETIREES: Readonly<Record<string, string>> = {
     "sans effet ni appelant : lever une coupure ne ressuscite jamais d'anciennes sessions",
   ...Object.fromEntries(RAG_ROUTES.map((k) => [k, "the RAG is removed"])),
   ...Object.fromEntries(LLM_QUEUE_ROUTES.map((k) => [k, "Elpis's LLM queue is removed"])),
-  ...Object.fromEntries(CAPABILITY_ROUTES.map((k) => [k, "nothing reads the engine capabilities any more"])),
+  ...Object.fromEntries(CAPABILITY_ROUTES.map((k) => [k, "the engine capability routes are removed"])),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 

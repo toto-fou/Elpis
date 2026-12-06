@@ -552,7 +552,7 @@ describe("partiels et reprise d'un flux coupé", () => {
   });
 });
 
-describe("erreurs et tentatives", () => {
+describe("errors and retries", () => {
   it("dépassement de contexte en cours de flux : une seule tentative, famille remontée", async () => {
     const c = installer(
       new FauxClient([

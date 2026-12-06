@@ -53,15 +53,16 @@ describe("1. saturation des créneaux", () => {
     expect(cinquieme.etat).toBe("tenue");
   });
 
-  it("release is idempotent", async () => {
-    const { q } = fileDeTest();
+  it("release is idempotent: a second release frees no other slot", async () => {
+    const { q } = fileDeTest({ A: { maxModels: 1, maxConcurrency: 2 } });
     const slot = await prendre(q, "m");
+    await prendre(q, "m");
     slot.release();
     slot.release();
-    expect(q.stats("A").active_models).toEqual([]);
-    const suivant = suivre(prendre(q, "m"));
+    expect(q.stats("A").active_models[0]?.holders).toBe(1);
+    const [next, after] = [suivre(prendre(q, "m")), suivre(prendre(q, "m"))];
     await vider();
-    expect(suivant.etat).toBe("tenue");
+    expect([next.etat, after.etat]).toEqual(["tenue", "attente"]);
   });
 });
 
@@ -370,15 +371,15 @@ describe("7. annulation pendant l'attente", () => {
 
   it("the abort listener is removed at admission and at release", async () => {
     const { q } = fileDeTest();
-    const tenu = await prendre(q, "m");
+    const held = await prendre(q, "m");
     const stop = new AbortController();
-    const tour = suivre(prendre(q, "m", { signal: stop.signal }));
+    const waiting = suivre(prendre(q, "m", { signal: stop.signal }));
     await vider();
     expect(getEventListeners(stop.signal, "abort")).toHaveLength(1);
-    tenu.release();
+    held.release();
     await vider();
-    expect([tour.etat, getEventListeners(stop.signal, "abort").length]).toEqual(["tenue", 0]);
-    tour.valeur?.release();
+    expect([waiting.etat, getEventListeners(stop.signal, "abort").length]).toEqual(["tenue", 0]);
+    waiting.valeur?.release();
     expect(getEventListeners(stop.signal, "abort")).toHaveLength(0);
   });
 
@@ -465,11 +466,11 @@ describe("9. deux serveurs indépendants", () => {
   it("saturation and model change stay per server", async () => {
     const { q } = fileDeTest();
     await prendre(q, "m1");
-    const surA = suivre(prendre(q, "m2"));
-    const surB = suivre(q.acquire({ server: "B", model: "m2" }));
+    const onA = suivre(prendre(q, "m2"));
+    const onB = suivre(q.acquire({ server: "B", model: "m2" }));
     await vider();
-    expect([surA.etat, surB.etat]).toEqual(["attente", "tenue"]);
-    surB.valeur?.release();
+    expect([onA.etat, onB.etat]).toEqual(["attente", "tenue"]);
+    onB.valeur?.release();
   });
 });
 

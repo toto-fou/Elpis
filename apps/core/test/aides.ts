@@ -121,7 +121,7 @@ export function sansActionsTs(lignes: readonly string[]): string[] {
   );
 }
 
-/** A recorded run body without `wait_ms`, a run measure no longer served (old rows keep the column). */
+/** A recorded run body without `wait_ms`, a stored run measure the REST rows do not serve. */
 export function withoutRunWait(corps: string): string {
   return corps.replaceAll(/"wait_ms":\d+,|\n *"wait_ms": \d+,/gu, "");
 }

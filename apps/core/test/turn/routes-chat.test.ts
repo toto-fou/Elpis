@@ -368,7 +368,9 @@ describe("model load watch", () => {
       watch(router.url, 9, "w3");
       for (let i = 0; i < 200 && router.sur("/models/sse").length < 2; i++) await attendre(10);
       stopLoadWatch(1, "w3");
-      await attendre(50);
+      watch(single.url, 10, "w4");
+      stopLoadWatch(1, "w4");
+      await attendre(100);
       expect(events).toEqual([]);
     } finally {
       await router.arreter();

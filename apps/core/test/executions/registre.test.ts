@@ -44,7 +44,7 @@ afterEach(async () => {
 });
 
 describe("mesures d'une exécution", () => {
-  it("jetons et timings (négatif ou rapport illisible ignoré), familles d'outils en JSON ASCII trié", () => {
+  it("tokens and timings (a negative or unreadable report ignored), tool families as sorted ASCII JSON", () => {
     const e = new Execution({ id: "chat-x", kind: "chat" });
     e.addUsage({ source: "chat", status: " ", input_tokens: 12, output_tokens: 1.5, tool_tokens: -3 });
     e.addLlmCall({ prompt_ms: 12.7, predicted_ms: -5 });

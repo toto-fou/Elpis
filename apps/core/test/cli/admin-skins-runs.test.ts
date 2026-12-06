@@ -306,7 +306,7 @@ for (const moteur of ["sqlite", "postgres"] as const) {
         // The traced reads of the console need its header.
         if (/^\/api\/admin\/runs\/[^/]+\/export/u.test(chemin)) headers["x-elpis-console"] = "1";
         const r = await app.inject({ method: "GET", url: chemin, headers });
-        expect(vue(r), `requête ${i} : ${qui} ${chemin}`).toEqual(withoutWait(V.runs[i]));
+        expect(vue(r), `request ${i}: ${qui} ${chemin}`).toEqual(withoutWait(V.runs[i]));
       }
       // Journal de sécurité : seul l'export réussi (admin, exécution connue) laisse une ligne.
       expect(jDeTest.de("admin.runs.export").map((l) => l.details)).toEqual([{ run_id: "chat-aaa" }]);

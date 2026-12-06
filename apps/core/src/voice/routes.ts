@@ -34,7 +34,7 @@ const log = journal("voice");
 /** The dictation form: one recorded file part, as `lireFormulaire` gives it. */
 const transcribeForm = z.object({ file: receivedFile });
 
-/** Moteur appelé par les routes : remplaçable dans les tests (`_TRANSPORT` de Python). */
+/** Engine called by the routes: replaceable in tests. */
 export interface MoteurVoix {
   transcribe(wav: Uint8Array, cfg: SttConfig, dureeMs: number): Promise<Transcription>;
   synthesize(texte: string, cfg: TtsConfig): Promise<[Uint8Array, string]>;
@@ -45,7 +45,7 @@ interface DependancesVoix {
   readonly moteur?: MoteurVoix;
 }
 
-/** Réglages des gardes (attente d'un créneau, fenêtre et plafonds de débit), modifiables par les tests comme en Python. */
+/** Guard settings (slot wait, rate window and caps), adjustable by tests. */
 export const REGLAGES_VOIX = {
   attenteCreneauMaxSec: 15,
   fenetreSec: 60.0,

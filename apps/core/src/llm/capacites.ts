@@ -12,7 +12,7 @@ import { builtinEngine } from "./moteurs";
 
 const log = journal("llama_caps");
 
-/** Capacités détectées (dict du module, muté en place comme en Python). */
+/** Detected capabilities (module dict, mutated in place). */
 export const LLAMA_CAPABILITIES: Dict = {
   probed: false,
   slots_endpoint: false,

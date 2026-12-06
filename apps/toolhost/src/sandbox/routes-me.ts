@@ -109,7 +109,7 @@ function estDelai(e: unknown): boolean {
   return e instanceof Error && e.name === "TimeoutError";
 }
 
-/** `str(e)` de Python : vide pour un dépassement de délai (`TimeoutError()`). */
+/** Error text: empty for a timeout (`TimeoutError()`). */
 function texteErreur(e: unknown): string {
   return estDelai(e) ? "" : e instanceof Error ? e.message : String(e);
 }

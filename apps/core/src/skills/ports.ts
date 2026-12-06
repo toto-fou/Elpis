@@ -2,7 +2,7 @@
 /** apps/core/src/skills/ports.ts — dépendances des skills pas encore portées (nom du compte, racine de sa sandbox) : interface et pose. */
 import { ErreurPortAbsent } from "../llm/ports";
 
-/** `get_username_by_id` et `_get_sandbox_path` de Python. */
+/** Username lookup by id and sandbox path resolution. */
 interface PortComptesSkills {
   nomUtilisateur(uid: number): Promise<string | null>;
   /** Racine de la sandbox du compte (où vit le miroir `skills/`), `null` si inconnue. */

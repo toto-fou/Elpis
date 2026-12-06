@@ -32,7 +32,7 @@ export const MSG_OVERHEAD_TOKENS = 8;
 
 /** Poids d'un caractère « large » (CJK, kana, hangul, écritures indiennes, thaï, birman, pleine chasse, emoji). */
 const WIDE_CHAR_WEIGHT = CHARS_PER_TOKEN;
-/** Même table que Python : U+0900–U+109F, U+1100–U+11FF, U+2E80–U+10FFFF (points de code). */
+/** Same table as the reference tokeniser: U+0900–U+109F, U+1100–U+11FF, U+2E80–U+10FFFF (code points). */
 const WIDE_CHARS_RE = /[ऀ-႟ᄀ-ᇿ⺀-\u{10ffff}]/gu;
 /** `str.isascii()` : tous les points de code sous U+0080. */
 function estAscii(s: string): boolean {
@@ -137,7 +137,7 @@ function imageTokenCost(): number {
   return config.CTX_IMAGE_TOKEN_COST;
 }
 
-/** Figé au chargement, comme l'import Python (comptage par message). */
+/** Frozen at load time (per-message counting). */
 export const IMAGE_TOKEN_COST = imageTokenCost();
 
 /** Un message estimé au ratio MESURÉ (surcoût fixe et forfait image inclus), sans I/O. */
@@ -484,7 +484,7 @@ function signatureMemo(m: Dict, modelId: string | null): string {
   ]);
 }
 
-/** Mémo par OBJET message (le `id(m)` de Python, sans adresse recyclable) : signature, contenu tenu, tokens. */
+/** Memo per message OBJECT (no recyclable address): signature, held content, tokens. */
 const memoMessages = new WeakMap<object, [string, unknown, number]>();
 const SHORT_TOKEN_MEMO_MAX = 512;
 const SHORT_TOKEN_CHARS = 512;

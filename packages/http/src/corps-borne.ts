@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/corps-borne.ts — corps lu en flux avant tout analyseur, borné, après les contrôles que Python fait avant de le lire. */
+/** packages/http/src/corps-borne.ts — body streamed before any parser, bounded, after the checks made before reading it. */
 import { Readable } from "node:stream";
 
 import { HttpError, integerFromText } from "@elpis/common";

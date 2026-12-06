@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/index.ts — entry of @elpis/http: the HTTP base of the core and the tool host (Fastify app, bodies, forms, validation, replies, process log); the old Python-shaped layer is @elpis/http/legacy. */
+/** packages/http/src/index.ts — entry of @elpis/http: the HTTP base of the core and the tool host (Fastify app, bodies, forms, validation, replies, process log); the old layer is @elpis/http/legacy. */
 export * from "./app";
 export { installerLecteurCorps } from "./corps";
 export { corpsLu, installerCorpsBorne } from "./corps-borne";

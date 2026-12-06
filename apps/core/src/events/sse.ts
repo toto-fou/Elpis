@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/events/sse.ts — trames SSE de sse-starlette (`\r\n`), flux écrit à la main et analyseur côté client. */
+/** apps/core/src/events/sse.ts — SSE frames (`\r\n`), hand-written stream and client-side parser. */
 import { integerFromText } from "@elpis/common";
 import type { FastifyReply } from "fastify";
 
 import type { Journal } from "../journal";
 import { entetesFlux } from "@elpis/http";
 
-/** En-têtes d'`EventSourceResponse` (sse-starlette 3.4.4) ; les en-têtes de sécurité s'y ajoutent. */
+/** Event-stream response headers; security headers are added on top. */
 export const ENTETES_SSE: Readonly<Record<string, string>> = {
   "cache-control": "no-store",
   connection: "keep-alive",

@@ -134,7 +134,7 @@ const SCRIPT_TUER_EXEC =
   'k=$(m); [ -n "$k" ] || { sleep 1; k=$(m); }; [ -n "$k" ] || exit 0; kill -TERM $k 2>/dev/null; n=0; ' +
   'while [ "$n" -lt 5 ] && [ -n "$(m)" ]; do sleep 1; n=$((n + 1)); done; kill -KILL $(m) 2>/dev/null; exit 0';
 
-/** Délais et attentes du Python, réglables par les tests. */
+/** Delays and waits, adjustable by tests. */
 export const reglagesBac = {
   /** Recréation reportée faute d'image : délai avant de réessayer (s). */
   configRetryS: 60,

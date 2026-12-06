@@ -34,7 +34,7 @@ function messageTransport(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** Nom de capture accepté et identifiant de session qu'il porte ; 400 sinon (même contrôle que le Python). */
+/** Accepted capture name and the session identifier it carries; 400 otherwise. */
 export function sessionDeLaCapture(filename: string): string {
   const sur = filename.slice(filename.lastIndexOf("/") + 1);
   if (sur !== filename || sur.includes("..") || !/\.(?:png|jpg)$/u.test(sur.toLowerCase()))

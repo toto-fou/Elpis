@@ -67,7 +67,7 @@ const ENCODAGES = new Set([".gz", ".z", ".bz2", ".xz", ".br"]);
 const UNSERVABLE_PATH = ["ENOENT", "ENOTDIR", "ENAMETOOLONG", "ELOOP", "ERR_INVALID_ARG_VALUE"];
 const MISSING_FILE = (e: unknown): boolean => UNSERVABLE_PATH.some((code) => isErrno(e, code));
 
-/** Type de `mimetypes` (Python 3.13, ajouts de server/app.py ; `x.js.gz` prend le type intérieur), charset sur les `text/*`. */
+/** MIME type table (`x.js.gz` takes the inner type), charset on `text/*`. */
 export function typeStatique(chemin: string): string {
   let ext = extname(chemin).toLowerCase();
   if (ENCODAGES.has(ext)) ext = extname(chemin.slice(0, -ext.length)).toLowerCase();
@@ -118,7 +118,7 @@ function repondre(
     .send(corps ?? r.stream);
 }
 
-/** Le chemin brut (encodé) part à `send`, qui le décode une seule fois ; un lien qui sort de `apps/frontend/` est refusé comme sous Starlette ; texte compressé selon `Accept-Encoding` (variante du build, sinon en mémoire), jamais une plage. */
+/** The raw (encoded) path goes to `send`, which decodes it once; a link leaving `apps/frontend/` is refused; text compressed per `Accept-Encoding` (build variant, else in memory), never a range. */
 export function servirStatique(frontend: string, prefixe = "/static") {
   const racineReelle = realpathSync(frontend);
   const variantes = new VariantesEnMemoire();

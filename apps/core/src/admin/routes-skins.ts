@@ -29,7 +29,7 @@ import {
 } from "@elpis/http";
 import type { FichierRecu } from "@elpis/http";
 
-/** Erreurs d'E/S que le gestionnaire commun rend en 400 : le moteur Python les laisse en 500 (R6 de B1-25). */
+/** I/O errors the shared handler turns into 400 (not 500; R6 of B1-25). */
 const CODES_REQUALIFIES = new Set(["ENAMETOOLONG", "ELOOP", "EINVAL", "EILSEQ"]);
 
 function charge(): Record<string, unknown> {

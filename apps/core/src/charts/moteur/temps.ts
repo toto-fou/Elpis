@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/charts/moteur/temps.ts — `datetime` naïfs et `timedelta` de Python (microsecondes en bigint) pour le diagramme de Gantt. */
+/** apps/core/src/charts/moteur/temps.ts — naive `datetime` and `timedelta` (microseconds as bigint) for the Gantt chart. */
 import { ChartDataError } from "./errors";
 
 /** Date-heure naïve : microsecondes écoulées depuis 1970-01-01 00:00:00 sur l'horloge murale (sans fuseau). */
@@ -40,7 +40,7 @@ function joursDansMois(y: number, m: number): number {
   return m === 2 ? (estBissextile(y) ? 29 : 28) : [4, 6, 9, 11].includes(m) ? 30 : 31;
 }
 
-/** `datetime.date(y, m, d)` accepté par Python (année 1 à 9999). */
+/** `datetime.date(y, m, d)` as accepted by the engine (year 1 to 9999). */
 export function dateValide(y: number, m: number, d: number): boolean {
   return y >= 1 && y <= 9999 && m >= 1 && m <= 12 && d >= 1 && d <= joursDansMois(y, m);
 }

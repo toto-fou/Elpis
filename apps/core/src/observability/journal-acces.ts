@@ -121,7 +121,7 @@ export function oublierJournalProcess(): void {
   installerCrochetJournal(null);
 }
 
-/** Sans `configure`, le fichier du dépôt et le service d'`APP_SERVICE` (main par défaut), comme le module Python à l'import. */
+/** Without `configure`, the repository file and the `APP_SERVICE` service (main by default), as at module import. */
 function ecrivainCourant(): EcrivainJournal {
   if (processus === null) {
     const service = (process.env["APP_SERVICE"] ?? "main").toLowerCase();

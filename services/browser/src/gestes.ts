@@ -101,12 +101,12 @@ export interface Glisser {
 
 // ── <select> natif : choisir SANS essai-erreur ────────────────────────
 //
-// L'ancienne échelle tentait selectOption({value}) puis, en cas d'échec,
-// selectOption({label}). Or un selectOption qui ne matche rien consomme la
-// TOTALITÉ de son timeout avant de lever : mesuré à 10,05 s pour un choix par
-// libellé (0,05 s par valeur), pendant que le client Python coupe à 10 s.
-// Autrement dit : choisir une option par son texte affiché — le cas NORMAL,
-// puisque c'est la seule chose que le modèle voit — échouait par construction.
+// The old ladder tried selectOption({value}) then, on failure,
+// selectOption({label}). A selectOption that matches nothing burns its
+// WHOLE timeout before throwing: measured at 10.05 s for a choice by
+// label (0.05 s per value), while the tool client cuts at 10 s.
+// So choosing an option by its displayed text, the NORMAL case
+// (the only thing the model sees), failed by construction.
 //
 // On lit donc la liste des options UNE fois (un evaluate, ~1 ms), on décide en
 // JS, et on ne fait qu'un seul selectOption qui ne peut plus échouer.

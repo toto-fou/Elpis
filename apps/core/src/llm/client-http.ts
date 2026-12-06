@@ -197,7 +197,7 @@ export function raiseForStatus<R extends ReponseLisible>(r: R): R {
   throw new HTTPStatusError(message, { request: r.request, response: r });
 }
 
-/** `.text` de httpx : charset de la réponse (UTF-8 sinon), BOM UTF-8 gardé comme le codec `utf-8` de Python. */
+/** Response text: charset of the response (UTF-8 otherwise), UTF-8 BOM kept as the `utf-8` codec does. */
 function decoderTexte(contenu: Uint8Array, headers: Headers): string {
   const m = /charset=["']?([^"';\s]+)/i.exec(headers.get("content-type") ?? "");
   let encodage: string;
@@ -450,7 +450,7 @@ const CODES_CONNEXION = new Set([
   "EADDRNOTAVAIL",
   "EHOSTDOWN",
 ]);
-/** Échecs de résolution : le `socket.gaierror` de Python. */
+/** Name-resolution failures (`getaddrinfo` errors). */
 const CODES_DNS: Readonly<Record<string, string>> = {
   ENOTFOUND: "[Errno -2] Name or service not known",
   EAI_AGAIN: "[Errno -3] Temporary failure in name resolution",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/skills/src/chemins.ts — fichiers à la pathlib et shutil de Python 3.13 (rglob, tri des chemins, resolve, relative_to, rmtree, copytree, move) pour la bibliothèque de skills. */
+/** packages/skills/src/chemins.ts — file helpers (rglob, path sorting, resolve, relative_to, rmtree, copytree, move) for the skills library. */
 import { cp, lstat, readdir, rename, rm, stat } from "node:fs/promises";
 
 import { isErrno, journalDe, realpathLenient, UnresolvablePathError, warnThrottled } from "@elpis/common";
@@ -115,13 +115,13 @@ function absentOuIllisible(e: unknown): false {
   return false;
 }
 
-/** `OSError` de Python : erreur système de Node (`ENOENT`, `EACCES`…), pas une erreur interne `ERR_*`. */
+/** System error from Node (`ENOENT`, `EACCES`…), not an internal `ERR_*` error. */
 export function estErreurOs(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;
   return typeof code === "string" && !code.startsWith("ERR_");
 }
 
-/** Erreur d'OS avec son code, comme une `OSError` de Python. */
+/** OS error with its code. */
 function erreurOs(code: string, message: string): Error {
   return Object.assign(new Error(message), { code });
 }

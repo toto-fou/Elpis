@@ -31,10 +31,10 @@ const OID_INT8 = 20;
 const OID_NUMERIC = 1700;
 const OID_BOOL = 16;
 const NOM_SCHEMA = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/u;
-/** Verrou consultatif des créations d'amorçage (schéma de test, table du verrou d'écriture), distinct de celui des migrations Python. */
+/** Advisory lock for bootstrap creations (test schema, write-lock table), distinct from the migrations' lock. */
 const VERROU_AMORCAGE = 727733002;
 
-/** int8 / numeric : nombre comme `to_python`, BigInt pour un entier hors de la plage sûre (aucune perte silencieuse). */
+/** int8 / numeric: a number, or BigInt for an integer outside the safe range (no silent loss). */
 function nombre(v: string): number | bigint {
   const n = Number(v);
   return Number.isInteger(n) && !Number.isSafeInteger(n) && /^-?\d+$/u.test(v) ? BigInt(v) : n;

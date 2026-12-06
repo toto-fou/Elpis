@@ -62,7 +62,7 @@ export function normText(s: unknown): string {
   return trimEndChars(t.trim(), " .;:");
 }
 
-/** `_similar` : deux libellés décrivent-ils la même tâche (rapport de séquence d'au moins 0,6, autojunk de Python compris) ? */
+/** Whether two labels describe the same task (sequence ratio of at least 0.6, autojunk included). */
 export function similar(a: unknown, b: unknown): boolean {
   const x = normText(a);
   const y = normText(b);

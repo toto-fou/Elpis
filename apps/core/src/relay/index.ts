@@ -198,7 +198,7 @@ export function creerRelais(options: OptionsRelais = {}): Relais {
   }
   options.arret?.addEventListener("abort", arreter, { once: true });
 
-  /** Corps jamais lu ni validé (l'hôte applique ses limites), routes hors CORS de l'app comme derrière le middleware Python, refus au format du relais. */
+  /** Body never read nor validated (the host applies its limits), routes outside the app CORS, refusals in the relay format. */
   async function contexte(sous: FastifyInstance): Promise<void> {
     sous.removeAllContentTypeParsers();
     sous.addContentTypeParser("*", (_requete, _flux, fini) => {

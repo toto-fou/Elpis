@@ -27,7 +27,7 @@ import { migrateLegacyMemory } from "./migration";
 import { queryWords, sessionMessageByRef, sessionSearchSnippets } from "./sessions";
 
 const MEMORY_SCOPE = "user";
-/** Plafond de mots d'une requête de `session_search` (écart : Python les cherche tous dans un fil à part, ici le SQL bloque la boucle de main : 50 000 mots = 4 s). */
+/** Word cap of a `session_search` query (SQL blocks the main loop: 50,000 words = 4 s). */
 export const MAX_MOTS_REQUETE = 1000;
 const ENTRY_EXCERPT_CHARS = 60;
 

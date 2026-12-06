@@ -282,7 +282,7 @@ async function retirerPartage(dep: DependancesMcp, req: FastifyRequest): Promise
 
 // ── Bouton « Tester » ────────────────────────────────────────────────────────
 
-/** L'enveloppe « MCP HTTP <url> — … » du client masque la cause que `friendly_mcp_error` lisait en Python. */
+/** The client's "MCP HTTP <url> — …" envelope hides the cause that the friendly error mapper reads. */
 function causeDeConnexion(e: unknown): unknown {
   return e instanceof Error && e.message.startsWith("MCP HTTP ") && e.cause !== undefined ? e.cause : e;
 }

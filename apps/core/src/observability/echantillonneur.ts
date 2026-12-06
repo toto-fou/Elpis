@@ -60,7 +60,7 @@ function walMo(chemin: string = config.DB_PATH): number {
 
 export type Echantillons = readonly (readonly [string, () => number])[];
 
-/** `_SAMPLES` : les dix jauges dans l'ordre Python, puis la latence de la boucle ; un accesseur qui lève est omis de l'échantillon. */
+/** The ten gauges in fixed order, then the loop latency; a throwing accessor is omitted from the sample. */
 export function echantillonsDuProcess(proc: SondeProcessus | null = new SondeProcessus()): Echantillons {
   const exigerProc = (): SondeProcessus => {
     if (proc === null) throw new Error("psutil indisponible");

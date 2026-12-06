@@ -299,7 +299,7 @@ function jetonsVerifies(raw: unknown, where: string): Record<string, string> {
 const ECHAPPEMENT = /\\(?:([0-9a-fA-F]{1,6})\p{White_Space}?|(.)|$)/gsu;
 const COMMENTAIRE = /\/\*.*?\*\//gsu;
 const URL_CSS = /url\(\p{White_Space}*(['"]?)(.*?)\1\p{White_Space}*\)/gisu;
-// `re.I` Unicode de Python : i ↔ U+0130 U+0131, s ↔ U+017F, k ↔ U+212A, comme dans `_DATA_IMG_RE`.
+// Unicode case-insensitive match: i ↔ U+0130 U+0131, s ↔ U+017F, k ↔ U+212A, as in `_DATA_IMG_RE`.
 const DATA_IMG =
   /^[dD][aA][tT][aA]:[iI\u0130\u0131][mM][aA][gG][eE]\/(?:[pP][nN][gG]|[jJ][pP][eE][gG]|[wW][eE][bB][pP]|[gG][iI\u0130\u0131][fF])(?:;[bB][aA][sS\u017f][eE]64)?,[A-Za-z0-9+/=%._\-\u0130\u0131\u017f\u212a]*$/u;
 const REF_ASSET = /^(?:\.\/)?assets\/([^/\\?#]+)$/u;
@@ -605,7 +605,7 @@ export function mascotIds(): string[] {
   return mascotsCatalogue().map((m) => m.id);
 }
 
-/** État du dossier (mtime en ns et taille de skin.json, puis de skin.css ou `None`), au `repr` de Python. */
+/** Folder state (mtime in ns and size of skin.json, then of skin.css or `None`) as a string. */
 function clePlugin(d: string): string {
   const js = statSync(path.posix.join(d, "skin.json"), { bigint: true });
   let css = "None";

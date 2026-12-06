@@ -106,7 +106,7 @@ export interface DependancesComptes {
 
 const SANS_CACHE = { "cache-control": "no-cache" };
 const ROLES: Readonly<Record<number, string>> = { 0: "user", 1: "admin", 2: "moderator" };
-/** Corps de `login-lite` : identifiant et mot de passe, lus avant toute session (Python sans limite). */
+/** Body of `login-lite`: identifier and password, read before any session (no size limit). */
 const CORPS_CONNEXION_MAX = 64 * 1024;
 const REFUS_DEBIT_CONNEXION = "Trop de tentatives de connexion : réessayez dans quelques minutes.";
 const REFUS_AVATAR_ASSISTANT =
@@ -626,7 +626,7 @@ export function creerFamilleComptes(dep: DependancesComptes): Famille {
         chemin: "/api/settings/assistant-avatar",
         processus: ["main"],
         acces: "session",
-        // Écart voulu au Python : route gardée (inventaire, contrats) mais refusée pour tous ; fichiers déjà déposés conservés.
+        // Deliberate: route kept (inventory, contracts) but refused for everyone; already uploaded files are kept.
         traiter: () => {
           throw new HttpError(403, REFUS_AVATAR_ASSISTANT);
         },

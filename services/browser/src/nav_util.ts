@@ -18,7 +18,7 @@
 //   • goto lève MAIS on a CHANGÉ de page   → 200 success + nav_warning
 //     (succès partiel ; ex. IP:port chargée sans domcontentloaded)
 //   • goto lève ET on n'a pas bougé        → 502 nav_error, message clair
-//     (plus de 500 opaque ; le tool Python relaie un hint actionnable)
+//     (no more opaque 500; the tool relays an actionable hint)
 //
 // Note cruciale : un goto REFUSÉ laisse page.url() sur la page PRÉCÉDENTE, ou
 // Chromium engage sa page d'erreur (chrome-error://chromewebdata/) : ni l'un ni

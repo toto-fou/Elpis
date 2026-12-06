@@ -35,7 +35,7 @@ interface DependancesAx {
 
 const PROCESSUS = ["main", "admin"] as const;
 
-/** Rôle relu en base (`is_admin` : 1 admin, 2 modérateur) ; 403 avec le message du Python sinon. */
+/** Role re-read from the database (`is_admin`: 1 admin, 2 moderator); 403 with the standard message otherwise. */
 async function exigerRole(
   base: Base,
   req: FastifyRequest,

@@ -5,7 +5,7 @@ import type { Dict } from "@elpis/common";
 import { baseHote } from "../base-hote";
 import type { Journal } from "../journal";
 
-/** Une ligne `metric_events`, compte d'après `tags.user` (sans le cache de noms du Python) ; hôte sans base : rien ; erreur journalisée. */
+/** One `metric_events` row, user taken from `tags.user`; host without a database: nothing; error logged. */
 export async function metriqueHote(
   journal: Journal,
   eventType: string,

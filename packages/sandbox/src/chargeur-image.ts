@@ -20,7 +20,7 @@ export interface ImageLoadState {
   readonly progress_msg: string;
 }
 
-/** Délais du Python (ms), réglables par les tests. */
+/** Delays (ms), adjustable by tests. */
 export const reglagesChargement = {
   inspectMs: 10_000,
   chargementMs: 300_000,
@@ -118,7 +118,7 @@ async function chargerEnFond(archive: string, image: string): Promise<void> {
   else journalDe("sandbox").error(`[image-loader] ✗ ${image} : ${message}`);
 }
 
-/** File d'exclusion du process (l'`asyncio.Lock` du Python). */
+/** Process-wide exclusion queue. */
 async function sousVerrou<T>(f: () => Promise<T>): Promise<T> {
   const avant = fileVerrou;
   let liberer = (): void => undefined;

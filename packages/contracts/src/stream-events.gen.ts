@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/stream-events.gen.ts — registre des événements NDJSON, généré depuis le Python jusqu'à son retrait (B1-36) ; le TS en est désormais la source. */
+/** packages/contracts/src/stream-events.gen.ts — NDJSON event registry; TS is its source. */
 
 export const STREAM_EVENTS = {
   mode: "mode du tour (classique, avec outils)",

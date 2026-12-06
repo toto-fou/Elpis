@@ -14,7 +14,7 @@ import {
   titleOnlySchema,
 } from "./session-rows-schema";
 
-/** Message à indexer : champs absents ou vides remplacés comme en Python (`app or "chat"`…). */
+/** Message to index: missing or empty fields are replaced by defaults (`app` falls back to "chat", etc.). */
 export type MessageAIndexer = Partial<Omit<MessageIndexe, "user_id" | "ts">> & {
   user_id: number | null;
   ts?: number | null;
@@ -173,7 +173,7 @@ function replier(texte: string): string {
   return queryWords(texte).join(" ");
 }
 
-/** `_manual_excerpt` : repli sans plein texte, ~220 caractères autour de la première occurrence (positions de la forme repliée appliquées au texte, comme Python). */
+/** Manual excerpt: fallback without full text, ~220 characters around the first occurrence (positions of the folded form applied to the text). */
 export function manualExcerpt(content: string, tokens: readonly string[]): string {
   const text = replier(content);
   const low = caseFold(text);

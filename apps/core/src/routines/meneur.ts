@@ -16,14 +16,14 @@ export function cheminVerrouMeneur(): string {
   return cheminExecution("cron.lock", "CRON_LOCK_PATH", "/tmp/.elpis_cron.lock");
 }
 
-/** Erreur d'E/S (`OSError` de Python) : la prise échoue sans lever. */
+/** I/O error: the lock attempt fails without throwing. */
 function estErreurSysteme(e: unknown): boolean {
   return e instanceof Error && typeof (e as { code?: unknown }).code === "string";
 }
 
 const hex2 = (n: bigint): string => n.toString(16).padStart(2, "0");
 
-/** PID du détenteur d'un `flock` sur ce fichier (cron_lock.py d'un process Python), lu dans /proc/locks ; `null` sinon ou hors Linux. */
+/** PID of the holder of a `flock` on this file, read from /proc/locks; `null` otherwise or outside Linux. */
 export async function detenteurFlock(chemin: string, table = "/proc/locks"): Promise<number | null> {
   const lu = await bestEffort(
     "[CRON] read flock holder",

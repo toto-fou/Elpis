@@ -155,7 +155,7 @@ export interface Editeurs<
   liberer(): void;
 }
 
-// Une fois par page (Monaco est global) : formateur Python et suivi des marqueurs.
+// Once per page (Monaco is global): Python formatter and marker tracking.
 let globauxEnregistres = false;
 
 /** Défilement et curseur animés, sauf en mouvement réduit : choix du compte lu dans les réglages reçus (l'état de la page peut ne pas l'avoir encore pris), sinon poste ; le curseur animé est celui de l'éditeur principal. */

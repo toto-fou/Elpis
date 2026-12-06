@@ -11,7 +11,7 @@ const BLOC = TAR_BLOCK_SIZE;
 const MAX8 = 0o7777777n;
 /** Largest value of a 12-byte numeric field (`8**11 - 1`). */
 const MAX12 = 0o77777777777;
-/** Erreurs que `Path.is_file()` de Python 3.13 rend en « faux » ; les autres lèvent. */
+/** Errors that an `is_file` check reports as false; the others throw. */
 const IGNOREES: ReadonlySet<string> = new Set(["ENOENT", "ENOTDIR", "EBADF", "ELOOP"]);
 
 /** A failure while staging a skill folder, with the text of the error behind it. */

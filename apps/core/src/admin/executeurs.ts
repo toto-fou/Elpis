@@ -276,7 +276,7 @@ export function profilsAssainis(nouveau: Dict, avertissements: string[]): Dict[]
   return sortie;
 }
 
-/** Bornes des limites cgroups, dans l'ordre des contrôles du Python. */
+/** Bounds of the cgroup limits, in the order they are checked. */
 const BORNES: readonly [string, number, number][] = [
   ["memory_mb", 256, 65536],
   ["cpu_quota_pct", 10, 1600],

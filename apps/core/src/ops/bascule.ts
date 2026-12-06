@@ -304,7 +304,7 @@ function horodatage(d = new Date()): string {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
-/** Fichier neuf à la place de l'ancien (annexes WAL comprises, mises de côté en `.bak-`) ; un échec remet l'ancien en place (Python le laissait de côté). */
+/** New file in place of the old one (WAL sidecars included, set aside as `.bak-`); on failure the old one is put back. */
 export function echangerFichiers(e: { live: string; fresh: string; bak: string }): void {
   const faits: [string, string][] = [];
   try {

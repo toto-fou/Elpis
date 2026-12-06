@@ -321,7 +321,7 @@ export function setupEditorTools(
     );
   }
 
-  /** Liens cliquables de la sortie du terminal (`src/a.py:12`, traces Python) vers les fichiers de l'arbre. */
+  /** Clickable terminal output links (`src/a.py:12`, Python tracebacks) to the files of the tree. */
   function _registerTermLinks(t: Terminal): void {
     if (typeof t.registerLinkProvider !== "function") return;
     try {

@@ -25,7 +25,7 @@ export const reglagesWs = {
 };
 /** Messages gardés pendant l'ouverture (`ws_max_queue` d'uvicorn) : au-delà, la socket cesse d'être lue jusqu'à la boucle. */
 const FILE_OUVERTURE = 32;
-/** Au-delà de ce qui attend l'envoi, le PTY cesse d'être lu (la file de 128 morceaux du Python), reprise sous le seuil bas. */
+/** Beyond what waits to be sent, the PTY stops being read (queue of 128 chunks), resumed under the low threshold. */
 const SEUIL_HAUT = 2 * 1024 * 1024;
 const SEUIL_BAS = 512 * 1024;
 

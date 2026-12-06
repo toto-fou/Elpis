@@ -298,7 +298,7 @@ export function creerFamilleAdminComptes(dep: DependancesAdminComptes): Famille 
     const { target_id: cible, new_password: mdp } = parseBody(req, schemaCorpsReinitialisationMotDePasse);
     if (cible === 0 || mdp === "") throw new HttpError(400, "Missing data");
     validerMotDePasse(mdp, auth.config());
-    // Compte inexistant : réponse `ok` comme le Python, sans ligne de succès au journal.
+    // Unknown account: `ok` reply, with no success line in the journal.
     let change: boolean;
     try {
       change = await resetUserPassword(base, cible, mdp);

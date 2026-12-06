@@ -74,7 +74,7 @@ export function truncateHeadTail(content: string, limit: number, reason = "tool 
   return `${head}\n…[${omitted} chars omitted — ${reason}]…\n${tail}`;
 }
 
-/** Marqueur fixe du Python : encore reconnu (historiques, vecteurs), plus émis. */
+/** Fixed marker: still recognised (histories, vectors), no longer emitted. */
 export const PRUNE_CLEARED_MARKER = "[Old tool output cleared — use session_search to retrieve it]";
 const MARQUEUR_TETE = "[Old tool output cleared";
 const MARQUEUR_QUEUE = "use session_search to retrieve it]";
@@ -365,7 +365,7 @@ export function applyPruneMarks(messages: unknown[], keys: Iterable<string> | nu
   });
 }
 
-/** Sorties à effacer (Python) : toutes celles au-delà des `protect` jetons récents si le gain atteint `minGain` ; un lot d'appels parallèles n'est jamais coupé. */
+/** Outputs to clear: all those beyond the `protect` most recent tokens if the gain reaches `minGain`; a batch of parallel calls is never cut. */
 function choisirSorties(
   candidates: readonly number[],
   toks: readonly number[],

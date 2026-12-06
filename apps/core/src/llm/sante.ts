@@ -217,7 +217,7 @@ function chargeVisible(charge: EtatCharge): Dict {
   };
 }
 
-/** Santé directe pour le moteur de métriques (le `get_llm_health_sync` de Python, asynchrone ici) : client neuf, 4 s. */
+/** Direct health probe for the metrics engine (async): fresh client, 4 s. */
 export async function getLlmHealthSync(): Promise<Dict> {
   const eng = builtinEngine();
   const profil = eng.profil;

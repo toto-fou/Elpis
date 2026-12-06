@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/memory/mcp.ts — outils MCP `memory` et `session_search` (famille memory) : définitions figées par les goldens, signatures pydantic lax, identité et dépendances de l'appel. */
+/** apps/core/src/memory/mcp.ts — `memory` and `session_search` MCP tools (memory family): definitions frozen by the goldens, lax signatures, call identity and dependencies. */
 import { resolve } from "node:path";
 
 import { config } from "@elpis/config";

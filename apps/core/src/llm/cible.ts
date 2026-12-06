@@ -70,7 +70,7 @@ export function defaultTarget(): LlmTarget {
 
 const cibleCourante = new AsyncLocalStorage<LlmTarget | null>();
 
-/** Cible posée par le contexte async courant, `null` hors de toute portée (le `_current.get()` de Python). */
+/** Target set by the current async context, `null` outside any scope. */
 export function cibleDuContexte(): LlmTarget | null {
   return cibleCourante.getStore() ?? null;
 }

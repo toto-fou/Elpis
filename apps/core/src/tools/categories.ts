@@ -100,7 +100,7 @@ function ecrireCache(reg: CategoryRegistry): void {
   }
 }
 
-/** `unlink()` dont l'OSError est ignorée, comme le nettoyage du temporaire en Python. */
+/** `unlink()` whose OSError is ignored, as when cleaning up the temporary file. */
 function supprimerSansErreur(chemin: string): void {
   try {
     rmSync(chemin, { force: true });
@@ -236,7 +236,7 @@ function mergeRegistries(ancien: CategoryRegistry, neuf: CategoryRegistry): Cate
   };
 }
 
-/** Union des registres des services intégrés : une catégorie servie par deux d'entre eux (`skill` et `skill_run`) garde les outils des deux (écart : le Python ne gardait que ceux du dernier listé). */
+/** Union of the built-in service registries: a category served by two of them (`skill` and `skill_run`) keeps the tools of both. */
 function unirSources(registres: readonly CategoryRegistry[]): CategoryRegistry {
   return registres.reduce((fusion, partie) => {
     const reg = mergeRegistries(fusion, partie);

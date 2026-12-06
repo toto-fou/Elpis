@@ -21,14 +21,14 @@ const RAISONS_OS: Readonly<Record<string, [number, string]>> = {
   EROFS: [30, "Read-only file system"],
 };
 
-/** `str(OSError)` de Python pour un fichier : « [Errno 13] Permission denied: '/chemin' ». */
+/** Error text for a file: « [Errno 13] Permission denied: '/path' ». */
 export function messageErreurOs(e: unknown, chemin: string): string {
   const code = String((e as { code?: unknown }).code ?? "");
   const [numero, texte] = RAISONS_OS[code] ?? [Math.abs(Number((e as { errno?: unknown }).errno) || 0), code];
   return `[Errno ${numero}] ${texte}: '${chemin}'`;
 }
 
-/** Longueur attendue d'une séquence UTF-8 et bornes de son deuxième octet, comme le décodeur strict de CPython. */
+/** Expected length of a UTF-8 sequence and bounds of its second byte, as a strict decoder. */
 function sequenceUtf8(premier: number): [number, number, number] | null {
   if (premier >= 0xc2 && premier <= 0xdf) return [2, 0x80, 0xbf];
   if (premier === 0xe0) return [3, 0xa0, 0xbf];
@@ -75,7 +75,7 @@ export class ErreurDecodage extends Error {
   }
 }
 
-/** `octets.decode("utf-8")` strict, avec le message de CPython. */
+/** Strict UTF-8 decode of bytes, with the decoder's error message. */
 export function decoderUtf8(octets: Buffer): string {
   try {
     return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(octets);

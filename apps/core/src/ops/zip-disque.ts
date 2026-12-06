@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/zip-disque.ts — archives .zip sur disque comme zipfile de Python 3.13 : écriture en flux (deflate, zip64, en-tête local réécrit) et lecture membre par membre. */
+/** apps/core/src/ops/zip-disque.ts — .zip archives on disk: streamed writing (deflate, zip64, rewritten local header) and member-by-member reading. */
 import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 import { crc32, createDeflateRaw, inflateRawSync } from "node:zlib";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/sauvegarde.ts — archive de sauvegarde de la console (base, user_db, images, sandboxes, MCP, skins, skills) au format de Python (routes/_helpers.py : _make_backup_zip). */
+/** apps/core/src/ops/sauvegarde.ts — console backup archive (database, user_db, images, sandboxes, MCP, skins, skills) in the established backup format. */
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -230,7 +230,7 @@ export async function comptesDesSandboxes(base: Base, journal?: Journal): Promis
 /** Fichiers et dossiers temporaires des sauvegardes en cours (archive, instantané de la base), pour un arrêt par signal. */
 const temporaires = new Set<string>();
 
-/** Supprime les temporaires des sauvegardes en cours (Ctrl+C de `./elpis backup`, comme `except BaseException` en Python). */
+/** Removes the temporaries of in-progress backups (Ctrl+C of `./elpis backup`). */
 export function nettoyerTemporaires(): void {
   for (const t of temporaires) rmSync(t, { recursive: true, force: true });
   temporaires.clear();

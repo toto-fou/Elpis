@@ -16,7 +16,7 @@ import { journal } from "../journal";
 
 const log = journal("charts");
 
-/** `_CHART_REF_RE` : bloc chart-ref (6 à 32 hex) ou poignée `!<12 hex>`, avec le `\s` et le `\b` de Python. */
+/** `_CHART_REF_RE`: chart-ref block (6 to 32 hex) or `!<12 hex>` handle, with the same `\s` and `\b` semantics. */
 const REF_GRAPHIQUE = new RegExp(
   "```chart-ref" +
     "\\p{White_Space}*[\\r\\n]+\\p{White_Space}*([0-9a-fA-F]{6,32})\\p{White_Space}*[\\r\\n]*" +

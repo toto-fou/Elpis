@@ -46,7 +46,7 @@ const BOM_UTF8 = Buffer.from([0xef, 0xbb, 0xbf]);
 
 const CHAMPS_ECRITS = ["content", "new_str", "replacement", "b64"] as const;
 
-/** Écarts voulus au Python : refus, avant toute écriture, d'un champ écrit qui est le marqueur de contenu condensé (H-04) ou qui recopie une ligne coupée par read_file. */
+/** Deliberate refusals, before any write, of a written field that is the condensed-content marker (H-04) or copies a line cut by read_file. */
 function refusContenuElide(p: string, args: object, edits: readonly unknown[] = []): Dict | null {
   for (const [i, source] of [args, ...edits].entries()) {
     if (!estDict(source)) continue;
@@ -144,7 +144,7 @@ async function essayerFormat(nom: string, contenu: string): Promise<[string, str
   return [texte, outil, { tool: outil, status: "applied", message: `Formatted with ${outil}.` }];
 }
 
-/** Message d'`encoding_mismatch` : position de l'octet ou du caractère fautif quand Python la connaît. */
+/** `encoding_mismatch` message: position of the faulty byte or character when known. */
 function position(e: ErreurCodec): number | null {
   return e.kind === "lookup" ? null : e.start;
 }

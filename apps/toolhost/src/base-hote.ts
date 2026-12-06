@@ -11,7 +11,7 @@ export function baseHote(): Base | null {
   return courante;
 }
 
-/** `init_db` : schéma et migrations sous `.init_db.lock` (même verrou que main), emprunts refusés après une bascule de base, WAL compacté hors de `.startup_cleanup.lock` (laissé à la purge de main) ; échec : avertissement et hôte sans base, comme le Python qui démarre quand même. */
+/** `init_db`: schema and migrations under `.init_db.lock` (same lock as main), borrowing refused after a database switch, WAL compacted outside `.startup_cleanup.lock` (left to main's purge); on failure: warning and a host without a database. */
 export async function ouvrirBaseHote(journal: FabriqueJournal): Promise<Base | null> {
   await fermerBaseHote();
   try {

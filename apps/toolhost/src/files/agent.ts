@@ -137,7 +137,7 @@ export class AgentError extends Error implements ErreurAgent {
     this.data = data ?? {};
   }
 
-  /** `str(AgentError)` de Python. */
+  /** Message of an AgentError: `code: message`. */
   override toString(): string {
     return this.message ? `${this.code}: ${this.message}` : this.code;
   }

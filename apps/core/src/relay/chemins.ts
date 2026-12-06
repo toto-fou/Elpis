@@ -108,7 +108,7 @@ export function raisonFermeture(raison: string): string {
   return points.join("");
 }
 
-/** En-têtes du navigateur retenus pour l'hôte, depuis `rawHeaders` : le dernier l'emporte, comme le dict de Python. */
+/** Browser headers kept for the host, from `rawHeaders`: the last one wins. */
 export function entetesRequete(rawHeaders: readonly string[]): Record<string, string> {
   const retenus: Record<string, string> = {};
   for (let i = 0; i + 1 < rawHeaders.length; i += 2) {

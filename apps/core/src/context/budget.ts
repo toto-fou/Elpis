@@ -12,7 +12,7 @@ function wholeTokens(n: number): number {
   return Math.trunc(n);
 }
 
-/** `ContextBudget` Python : objet gelé, chargé une fois au démarrage. */
+/** `ContextBudget`: frozen object, loaded once at startup. */
 export class ContextBudget implements ValeursBudget {
   readonly outputReserveRatio: number;
   readonly outputReserveMin: number;

@@ -108,7 +108,7 @@ export function configFile(): ConfigFile {
   return configFileOf(configView());
 }
 
-/** Cache vidé et repères de rechargement à zéro, comme après un import neuf du module Python. */
+/** Cache cleared and reload markers reset, as after a fresh import of the module. */
 export function reinitialiserCaches(): void {
   invalidateConfigCache();
   forgetReportedFallbacks();
@@ -281,7 +281,7 @@ function mtimeConfig(): number | null {
   }
 }
 
-/** Recomputes VISION_* and DESKTOP_* (Python's subset) as at boot, env first; true when reread. */
+/** Recomputes VISION_* and DESKTOP_* as at boot, env first; true when reread. */
 export function reloadDesktopConfigFromDisk(force = false): boolean {
   const mtime = mtimeConfig();
   if (mtime === null || (!force && mtime <= derniersRechargements.desktop)) return false;

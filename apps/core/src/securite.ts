@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/securite.ts — chiffrement des secrets du core : même clé et même précédence que le Python (env, config, fichier) ; clé du coffre « Secrets » (env, /etc/elpis/vault.key, repli à côté de la base). */
+/** apps/core/src/securite.ts — encryption of core secrets: same key and precedence (env, config, file); vault key "Secrets" (env, /etc/elpis/vault.key, fallback next to the database). */
 import { dirname } from "node:path";
 
 import { bootConfigFile, config } from "@elpis/config";

@@ -16,9 +16,9 @@ import type { SpecRemplacement } from "./remplacement";
 
 /** Marge laissée au thread au-delà de l'échéance d'un lot avant de le tuer. */
 const GRACE_MS = 2_000;
-/** Délai d'un fichier à l'application (le Python n'en a pas : son thread reste occupé). */
+/** Time limit for applying one file. */
 const DELAI_UN_MS = 30_000;
-/** Délai du texte d'un .docx (10 Mo au plus ; le Python n'en a pas). */
+/** Time limit for the text of a .docx (10 MB at most). */
 const DELAI_DOCX_MS = 60_000;
 /** Délai d'une recherche de motif (un fichier, ou un paquet de lignes d'un gros fichier). */
 const DELAI_REGEX_MS = 10_000;

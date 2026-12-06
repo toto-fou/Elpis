@@ -114,7 +114,7 @@ export function applySectionOwnership(entrant: Dict, disque: Dict, disqueLu = tr
   return restaures;
 }
 
-/** Sections réservées propres au TS (sans équivalent Python) : écrites seulement par leur route. */
+/** Reserved sections specific to this server: written only by their own route. */
 const PROPRES_AU_TS: ReadonlySet<string> = new Set(["security.audit", "agents", "auth"]);
 
 /** Parmi elles, celles que l'éditeur ne crée pas même sur un disque illisible (une réparation de config.json n'allume aucun fournisseur d'identité). */

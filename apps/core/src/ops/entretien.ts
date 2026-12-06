@@ -29,7 +29,7 @@ export type NomPurge =
   | "generated_images"
   | "audit_files";
 
-/** Une purge reçoit la rétention (jours) quand le Python lui en passe une. */
+/** A purge receives the retention (days) when one is configured. */
 export type Purge = (retentionJours: number) => number | Promise<number>;
 
 const purges = new Map<NomPurge, Purge>();
@@ -56,7 +56,7 @@ export async function purgeSessionMessages(
   }
 }
 
-/** Inscrit (ou retire avec `null`) une purge ; absente, la passe la saute comme l'`except` correspondant du Python. */
+/** Registers (or removes with `null`) a purge; when absent, the pass skips it. */
 export function inscrirePurge(nom: NomPurge, f: Purge | null): void {
   if (f === null) purges.delete(nom);
   else purges.set(nom, f);
@@ -73,7 +73,7 @@ interface OptionsEntretien {
   readonly balayagesFs?: boolean;
 }
 
-/** `run_maintenance_once` : purges dans l'ordre du Python, WAL compacté en dernier, trace `maintenance_pass` ; rend les nombres par table. */
+/** Runs the purges in fixed order, WAL compacted last, `maintenance_pass` trace; returns the counts per table. */
 export async function runMaintenanceOnce(
   base: Base,
   options: OptionsEntretien = {},

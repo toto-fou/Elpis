@@ -193,7 +193,7 @@ export function deriveFernetKey(secret: string): string {
   return urlsafeB64Encode(createHash("sha256").update(encodeUtf8Strict(secret)).digest());
 }
 
-/** Clé Fernet acceptée telle quelle (décodage tolérant de Python compris), sinon dérivée de la chaîne. */
+/** Fernet key accepted as is (tolerant decoding included), otherwise derived from the string. */
 export function coerceToFernetKey(value: string): string {
   const brute = trimKeyText(value);
   return keyParts(brute) === null ? deriveFernetKey(brute) : brute;

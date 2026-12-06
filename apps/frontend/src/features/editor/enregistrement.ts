@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/enregistrement.ts — enregistrement des onglets (retard automatique, précondition disque, refus 409/412/503 et fenêtre de conflit), « Tout enregistrer », formatage et lint Python (ruff), historique de la session (comparer, restaurer). */
+/** apps/frontend/src/features/editor/enregistrement.ts — tab saving (auto-delay, disk precondition, 409/412/503 refusals, conflict window), Save All, Python format and lint (ruff), session history. */
 import { sessionVivante } from "./session-garde";
 import { journal } from "../../platform/journal";
 import { nextTick, ref } from "vue";
@@ -383,7 +383,7 @@ export function setupEditorSave(
     if (premierConflit && activeTabPath.value !== premierConflit) void l.switchTab(premierConflit);
   }
 
-  /** « Formater le document » en Python : `ruff format` côté serveur ; une erreur de syntaxe laisse le document intact. */
+  /** « Format document » for Python: `ruff format` on the server; a syntax error leaves the document intact. */
   async function _formatPython(
     m: Modele,
   ): Promise<Array<{ range: ReturnType<Modele["getFullModelRange"]>; text: string }>> {
@@ -448,7 +448,7 @@ export function setupEditorSave(
   }
 
   let minuterieLint: ReturnType<typeof setTimeout> | null = null;
-  /** Lint retardé (800 ms) ; sans `code`, le contenu d'un fichier Python est lu au tir (pas à chaque frappe), les autres ne sont pas lus. */
+  /** Debounced lint (800 ms); without `code`, a Python file's content is read when it fires (not on each keystroke), others are not read. */
   function scheduleLint(chemin: string, code?: string): void {
     if (minuterieLint) clearTimeout(minuterieLint);
     minuterieLint = setTimeout(() => {

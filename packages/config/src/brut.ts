@@ -16,7 +16,7 @@ export type { Dict };
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
-/** Erreur système (l'`OSError` de Python), par opposition à une erreur de programmation ou de décodage. */
+/** System error (an OS-level failure), as opposed to a programming or decoding error. */
 export function estErreurSysteme(e: unknown): boolean {
   const code = (e as { code?: unknown } | null)?.code;
   return e instanceof Error && typeof code === "string" && !code.startsWith("ERR_");

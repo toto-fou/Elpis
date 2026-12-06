@@ -19,7 +19,7 @@ import type { ExecutorsSection, NetworkProfileEntry } from "@elpis/config";
 import { pinnedAddressesSchema } from "./docker-inspect-schema";
 import { argsRunPermis } from "./options-run";
 
-/** Règles de la console (POST /api/admin/executors) ; `[a-zA-Z]` : l'IGNORECASE ASCII de Python. */
+/** Console rules (POST /api/admin/executors); `[a-zA-Z]` keeps the ASCII case-insensitive match. */
 export const PROFILE_ID_RE = /^[a-z0-9_-]+$/u;
 export const DOMAIN_RE =
   /^(?=.{1,253}$)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+$/u;

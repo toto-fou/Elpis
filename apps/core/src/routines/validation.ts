@@ -238,7 +238,7 @@ export function mcpDuCorps(data: Pick<RoutineUpdateBody, "mcp_servers" | "active
   return data.mcp_servers ?? data.active_mcp_servers ?? [];
 }
 
-/** `_routine_payload` : champs d'une création, validés dans l'ordre de Python. */
+/** Fields of a creation, validated in a fixed order. */
 export async function chargeRoutine(base: Base, data: RoutineBody, uid: number): Promise<ChampsRoutine> {
   const name = data.name.trim();
   if (!name) throw new HttpErrorEn(400, "Nom requis", "Name required");

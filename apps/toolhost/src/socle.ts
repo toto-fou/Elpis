@@ -71,7 +71,7 @@ function vue(ctx: ContexteSocle): VueHote {
   };
 }
 
-/** Chemins de montage : `/mcp` toujours (monté sans condition en Python), `/sse` seulement s'il est servi. */
+/** Mount paths: `/mcp` always, `/sse` only if served. */
 function chemins(ctx: ContexteSocle): { mcp_path: string; sse_path: string } {
   return {
     mcp_path: HTTP_MOUNT_PATH,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/journal.ts — journal que les paquets attendent de leur hôte : un seul branchement au démarrage, stderr sinon. */
 
-/** Sous-ensemble du `Journal` du core (`warn` = WARNING, `fatal` = CRITICAL de Python). */
+/** Subset of the core's `Journal` (`warn` = WARNING, `fatal` = CRITICAL). */
 export interface Journal {
   debug(...args: unknown[]): void;
   info(...args: unknown[]): void;

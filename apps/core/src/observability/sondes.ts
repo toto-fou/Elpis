@@ -46,7 +46,7 @@ function mots(ligne: string): string[] {
   return ligne.split(/[ \t\n\r\v\f]+/u).filter((m) => m !== "");
 }
 
-/** `int(texte)` d'un champ de /proc (chiffres, signe facultatif) ; ValueError comme Python sinon. */
+/** Integer parse of a /proc field (digits, optional sign); throws otherwise. */
 function entierProc(texte: string | undefined): number {
   const n = texte === undefined ? undefined : integerFromText(texte, { trim: false, unbounded: true });
   if (n === undefined) throw new Error(`invalid literal for int(): ${String(texte)}`);

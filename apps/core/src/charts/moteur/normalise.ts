@@ -214,7 +214,7 @@ const CURRENCIES: readonly (readonly [string, string])[] = [
   ["¥", "¥"],
   ["jpy", "¥"],
 ];
-/** Devises par longueur décroissante (tri stable de Python). */
+/** Currencies by decreasing length (stable sort). */
 const CURRENCIES_TRIEES = [...CURRENCIES].sort((a, b) => b[0].length - a[0].length);
 const SCALES = new Map<string, number>([
   ["k", 1e3],
@@ -441,7 +441,7 @@ export class Notes {
 
 const RE_LIGNE_SEPARATEUR = new RegExp(`^[${BLANC_CLASSE}:|-]+$`, "u");
 
-/** Longueur maximale d'un champ du module csv de Python. */
+/** Maximum length of a CSV field. */
 const CSV_LIMITE_CHAMP = 131_072;
 
 /** `list(csv.reader(io.StringIO("\n".join(lignes)), delimiter=delim))` (dialecte excel). */

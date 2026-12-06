@@ -203,7 +203,7 @@ export async function updateUserAvatar(x: Executeur, uid: number, fichier: strin
   await x.run("UPDATE users SET avatar=? WHERE id=?", [fichier, uid]);
 }
 
-/** The stored settings document as plain JSON values (a bare NaN or Infinity of the old Python core read as null), objects only; a text that is not JSON gives `{}`, reported to `corrompu`. */
+/** The stored settings document as plain JSON values (a bare NaN or Infinity written by earlier versions reads as null), objects only; a text that is not JSON gives `{}`, reported to `corrompu`. */
 export function reglagesDepuis(texte: unknown, corrompu?: () => void): Record<string, unknown> {
   if (typeof texte !== "string" || !texte) return {};
   let v: unknown;

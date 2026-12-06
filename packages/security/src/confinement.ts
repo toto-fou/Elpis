@@ -231,7 +231,7 @@ function* parcourirFd(fd: number, relDir: string, racine = false): Generator<Dos
   }
 }
 
-/** L'erreur d'une opération faite par /proc/self/fd porte le chemin réel, comme dans le message de Python. */
+/** The error of an operation done through /proc/self/fd carries the real path. */
 function avecChemin(e: unknown, chemin: string): unknown {
   if (e !== null && typeof e === "object" && typeof (e as { path?: unknown }).path === "string")
     (e as { path: string }).path = chemin;

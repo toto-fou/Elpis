@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/office/worker.ts — worker Python des outils Office (`python -m elpis_office`) : un process partagé, appels multiplexés sur son stdin et son descripteur 3 (stdout et stderr : journal), rappels vers l'hôte pour les fichiers, graphiques et conversions. */
+/** apps/toolhost/src/mcp/office/worker.ts — Python worker of the Office tools (`python -m elpis_office`): one shared process, calls multiplexed on its stdin and descriptor 3 (stdout and stderr: log), callbacks to the host for files, charts and conversions. */
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import path from "node:path";
@@ -34,7 +34,7 @@ export interface ReponseRappel {
   readonly corps?: Uint8Array;
 }
 
-/** Refus d'un rappel, rendu au Python comme l'exception que le moteur sait présenter. */
+/** Refusal of a callback, returned to the worker as the exception the engine can present. */
 export class RefusRappel extends Error {
   override name = "RefusRappel";
   readonly genre: "introuvable" | "dossier" | "valeur" | "office" | "execution";

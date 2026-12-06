@@ -6,7 +6,7 @@ import { CONFIG_ILLISIBLE, lireConfigDisque } from "@elpis/config";
 
 export const HORS_BORNES = "Paramètre hors bornes.";
 
-/** config.json à réécrire : illisible = 500, jamais écrasé par une config vide (le Python le remplaçait). */
+/** config.json to rewrite: unreadable = 500, never overwritten by an empty config. */
 export function lireConfigPourEcrire(): Dict {
   const cfg = lireConfigDisque();
   if (cfg === null) throw new HttpError(500, CONFIG_ILLISIBLE);

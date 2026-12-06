@@ -91,7 +91,7 @@ async function announcedModel(cfg: ConfigImage): Promise<string> {
   }
 }
 
-/** Fichier purgé entre la lecture de la ligne et l'envoi : 404 comme une image expirée (Python : 500). */
+/** File purged between the row read and the send: 404 like an expired image. */
 async function envoyerImage(...args: Parameters<typeof reponseFichier>): Promise<FastifyReply> {
   try {
     return await reponseFichier(...args);

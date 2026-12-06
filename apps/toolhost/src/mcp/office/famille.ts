@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/office/famille.ts — famille `office` servie par l'hôte : 7 outils Word et PowerPoint sur les définitions du golden, moteur Python (`services/office/elpis_office`) en worker, fichiers, graphiques et conversions faits par l'hôte. */
+/** apps/toolhost/src/mcp/office/famille.ts — `office` family served by the host: 7 Word and PowerPoint tools on the golden definitions, Python engine (`services/office/elpis_office`) as a worker, files, charts and conversions done by the host. */
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -32,7 +32,7 @@ const GOLDEN = goldenOffice as Golden;
 
 let canalPartage: CanalOffice | null = null;
 
-/** Arrêt de l'hôte : le worker Python est prié de finir, puis tué après un délai. */
+/** Host shutdown: the Python worker is asked to finish, then killed after a delay. */
 export async function arreterWorkerOffice(): Promise<void> {
   const canal = canalPartage;
   canalPartage = null;

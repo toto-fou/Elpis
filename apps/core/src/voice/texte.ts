@@ -10,7 +10,7 @@ const ENTREE_MAX = 8000;
 
 type Remplacement = string | ((m: string, g1: string | undefined) => string);
 
-/** `\w` of Python: letters, digits and `_` of any script (JavaScript's own is ASCII only). */
+/** Unicode `\w`: letters, digits and `_` of any script (JavaScript's own is ASCII only). */
 const W = String.raw`\p{L}\p{N}_`;
 
 /** Unicode pattern, applied to the whole text like `re.sub`. */

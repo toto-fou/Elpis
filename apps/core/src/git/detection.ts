@@ -8,7 +8,7 @@ const DETECTE_VERS_TYPE: ReadonlyMap<string, string> = new Map([
   ["bitbucket", "bitbucket-cloud"],
 ]);
 
-// `.` de Python sans DOTALL : tout sauf `\n` (le `.` de JS refuse aussi `\r`, U+2028 et U+2029).
+// `.` without DOTALL: anything but `\n` (the JS `.` also refuses `\r`, U+2028 and U+2029).
 const URL_HTTP = /^https?:\/\/(?:[^@]+@)?([^/]+)\/([^\n]+?)(?:\.git)?\/?$/u;
 const URL_SSH = /^(?:[^@/]+@)?([^:/]+):([^\n]+?)(?:\.git)?$/u;
 

@@ -255,7 +255,7 @@ export function digest(lignes: readonly (readonly unknown[])[]): string {
   return h.digest("hex");
 }
 
-/** Clé d'égalité d'un n-uplet comme en Python (`5 == 5.0`, `"5" != 5`). */
+/** Tuple equality key (`5 == 5.0`, `"5" != 5`). */
 function cleTuple(valeurs: readonly unknown[]): string {
   return JSON.stringify(
     valeurs.map((v) => {
@@ -421,7 +421,7 @@ async function debuterInstantane(tx: Executeur, gel: boolean): Promise<void> {
   if (noms.length) await tx.run(`LOCK TABLE ${noms.map(q).join(", ")} IN SHARE MODE`);
 }
 
-/** Fichier SQLite autonome comme celui de Python : journal WAL fusionné, mode DELETE. */
+/** Standalone SQLite file: WAL journal merged, DELETE mode. */
 function rendreAutonome(chemin: string): void {
   const db = new Database(chemin, { timeout: 30_000 });
   try {

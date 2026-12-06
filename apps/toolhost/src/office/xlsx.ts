@@ -141,7 +141,7 @@ async function racineDe(zf: ArchiveOffice, nom: string): Promise<ElementXml | nu
   }
 }
 
-/** `str.lstrip(caracteres)` / `str.rstrip(caracteres)` de Python. */
+/** Strips the given characters from the start / end of a string. */
 function lstripDe(s: string, c: string): string {
   let i = 0;
   while (i < s.length && c.includes(s.charAt(i))) i++;

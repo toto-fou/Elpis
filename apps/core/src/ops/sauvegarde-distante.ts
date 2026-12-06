@@ -292,7 +292,7 @@ export class BackupSecretError extends Error {
   }
 }
 
-/** `str.encode("utf-8")` d'un texte écrit : une demi-paire isolée lève l'`UnicodeEncodeError` (ValueError) de Python. */
+/** UTF-8 encoding of a written text: a lone surrogate half throws. */
 function encoderTexte(s: string): Buffer {
   const points = Array.from(s);
   const i = points.findIndex((c) => /^\p{Cs}$/u.test(c));

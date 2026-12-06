@@ -30,7 +30,7 @@ interface ContexteMandataire {
 
 const CHEMIN_PREVIEW = "/api/sandbox/preview/:port/*";
 const CHEMIN_PVS = "/api/sandbox/pvs/:token/:port/*";
-// `{x}` = `[^/]+`, `{path:path}` = `.*` sans DOTALL, `$` admis avant un saut de ligne final (`re` de Python).
+// `{x}` = `[^/]+`, `{path:path}` = `.*` without DOTALL, `$` accepted before a final newline.
 const MOTIF_PREVIEW = /^\/api\/sandbox\/preview\/([^/]+)\/([^\n]*)\n?$/u;
 const MOTIF_PVS = /^\/api\/sandbox\/pvs\/([^/]+)\/([^/]+)\/([^\n]*)\n?$/u;
 
@@ -45,7 +45,7 @@ const HOP_BY_HOP = new Set([
   "upgrade",
   "content-length",
 ]);
-// Agissent au niveau réseau sur l'origine réelle de l'app, hors de portée du `CSP: sandbox` (fixation de session…) ; les cinq derniers en plus du Python.
+// Act at network level on the app's real origin, out of reach of `CSP: sandbox` (session fixation…); the last five are extra hardening.
 const RETIRES_DE_LA_REPONSE = new Set([
   "set-cookie",
   "set-cookie2",
@@ -118,7 +118,7 @@ export function cibleAmont(chemin: string, requete: string): string {
 
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true });
 
-/** `request.url.query` de Starlette : URL refaite du chemin décodé (un `?` décodé y ouvre la requête) puis `urlsplit` (tabulations et sauts de ligne retirés, fragment coupé). */
+/** Request query: URL rebuilt from the decoded path (a decoded `?` opens the query) then split (tabs and newlines removed, fragment cut). */
 export function requeteStarlette(cheminDecode: string, brute: string): string {
   const requete = UTF8_STRICT.decode(Buffer.from(brute, "latin1"));
   const url = `${cheminDecode}${requete ? `?${requete}` : ""}`.replace(/[\t\r\n]/gu, "");
@@ -152,7 +152,7 @@ async function resoudre(ctx: ContexteMandataire, requete: FastifyRequest): Promi
   return { ...s, uid, ip: await ctx.ipConteneur.ip(uid, requete.identite?.username ?? `user_${uid}`) };
 }
 
-/** Port, compte et IP résolus une fois, avant la lecture du corps comme en Python (422, 400, 409 avant 413). */
+/** Port, account and IP resolved once, before the body is read (422, 400, 409 come before 413). */
 function demande(ctx: ContexteMandataire, requete: FastifyRequest): Promise<Demande> {
   let d = demandes.get(requete);
   if (d === undefined) {

@@ -38,7 +38,7 @@ interface DependancesAdminCycle {
   readonly invaliderCaches?: () => Record<string, unknown>;
 }
 
-/** `resp.json() or {}` puis `.get` : un JSON vrai qui n'est pas un objet lève (500) comme en Python. */
+/** `resp.json() or {}` then `.get`: a truthy JSON that is not an object throws (500). */
 function corpsDeMain(texte: string): Record<string, unknown> {
   let corps: unknown;
   try {

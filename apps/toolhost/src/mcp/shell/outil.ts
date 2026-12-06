@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/shell/outil.ts — famille `shell` servie par l'hôte (llm_core/tools/shell_tools.py) : `execute_shell` dans le conteneur du compte, définition figée par le golden Python. */
+/** apps/toolhost/src/mcp/shell/outil.ts — `shell` family served by the host: `execute_shell` in the account's container, definition frozen by the golden file. */
 import { randomBytes } from "node:crypto";
 
 import { estErreurAgent, racineTravail } from "@elpis/sandbox";
@@ -46,7 +46,7 @@ const DEFAULT_MAX_OUTPUT = 20_000;
 /** Commande en argument positionnel (`$1`), jamais réinterpolée ; `;` et `setsid` : `$!` est le PID de la commande. */
 export const WRAPPER_FOND =
   'mkdir -p "$(dirname "$2")"; nohup setsid bash -c "$1" >"$2" 2>&1 </dev/null & echo "$!"';
-/** Options de bash de `strict=true` (écart voulu au Python, sans ce paramètre). */
+/** bash options of `strict=true`. */
 const BASH_STRICT: readonly string[] = ["-euo", "pipefail"];
 const CLE_ENV = /^[A-Z_][A-Z0-9_]*$/u;
 const PYTHON_NU = /(?:^|[^\p{L}\p{N}_.])python(?:$|[^\p{L}\p{N}_3])/u;
@@ -72,7 +72,7 @@ export function b64Valide(s: string): Buffer | null {
   return Buffer.from(s, "base64");
 }
 
-/** Points d'appui de l'outil : bac, agent, identité, relevé et pont (doublés par les tests comme les `monkeypatch` du Python). */
+/** Tool anchors: sandbox, agent, identity, readout and bridge (replaced by test doubles). */
 export interface AppuisShell {
   racine(username: string): Promise<string>;
   stats(username: string, racine: string, rels: readonly string[]): Promise<Dict[]>;
@@ -114,7 +114,7 @@ class ValeurRefusee extends Error {}
 /** Tête d'un message (avant `:`, ` —`, ` (`, un guillemet ou une fin de phrase) : là où commencent ses données. */
 const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 
-/** Code stable sans donnée (écart voulu au Python, qui prenait le slug du message entier) : tête du message en `[a-z0-9_]`, 40 au plus. */
+/** Stable code without data: head of the message in `[a-z0-9_]`, 40 at most. */
 export function codeErreur(message: string): string {
   if (/codec can't encode/u.test(message)) return "invalid_text";
   const head = (message.split(FIN_DE_TETE, 1)[0] ?? "").toLowerCase().replace(/[^a-z0-9]+/gu, "_");

@@ -43,7 +43,7 @@ export interface ToolhostConfig {
   warnings: string[];
 }
 
-/** `ToolhostConfig()` du Python : défauts du dataclass. */
+/** `ToolhostConfig` defaults. */
 export function configParDefaut(): ToolhostConfig {
   return {
     host: "127.0.0.1",
@@ -93,7 +93,7 @@ function racine(): string {
   return config.PROJECT_ROOT;
 }
 
-/** `Path.expanduser()` pour `~` et `~/…` (le Python lève sur un `~utilisateur` inconnu ; ici gardé tel quel). */
+/** Expands `~` and `~/…`; an unknown `~user` is kept as is. */
 function expanduser(p: string): string {
   if (p !== "~" && !p.startsWith("~/")) return p;
   return (process.env["HOME"] || homedir()) + p.slice(1);
@@ -232,7 +232,7 @@ function decalage(file: ToolhostFile, warnings: string[]): number {
   return 60;
 }
 
-/** Erreurs du schéma `docs/schemas/toolhost.schema.json` (Ajv) ; le Python ne valide pas : de simples avertissements. */
+/** Errors against the schema `docs/schemas/toolhost.schema.json` (Ajv), reported as plain warnings. */
 export function erreursDuSchema(raw: unknown): string[] {
   let schema: unknown;
   try {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/http/src/multipart.ts — formulaires comme `request.form()` de Starlette : limites, fichiers en temporaire, 400 et 422 de FastAPI. */
+/** packages/http/src/multipart.ts — form parsing: limits, uploads spooled to temp files, 400 and 422 errors. */
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -26,7 +26,7 @@ export interface FichierRecu {
 
 export type ValeurFormulaire = string | FichierRecu;
 
-/** `FormData` de Starlette : entrées dans l'ordre, `get` rend la dernière valeur du nom. */
+/** Form entries in arrival order; `get` returns the last value of a name. */
 export class Formulaire {
   readonly entrees: readonly (readonly [string, ValeurFormulaire])[];
 
@@ -90,7 +90,7 @@ function suivre(requete: FastifyRequest, reponse: FastifyReply, limiteCorps: num
   });
 }
 
-/** Greffon multipart aux limites de Starlette (1000 champs, 1000 fichiers, 1 Mo par champ) ; fichier ou formulaire au-delà du plafond du corps = 413 ; temporaires suivis par requête. */
+/** Multipart plugin: 1000 fields, 1000 files, 1 MB per field; a file or form past the body cap gives 413; temp files tracked per request. */
 export async function installerMultipart(app: FastifyInstance, limiteFichier: number): Promise<void> {
   await app.register(multipart, {
     preservePath: true,
@@ -152,7 +152,7 @@ function decodageSur(s: string): string {
   }
 }
 
-/** Chemin Windows complet (IE6) réduit au nom, comme python-multipart ; les chemins `/` restent tels quels. */
+/** A full Windows path (IE6) is reduced to its file name; `/` paths are left as they are. */
 function nomDeFichier(nom: string): string {
   return nom.slice(1, 3) === ":\\" || nom.startsWith("\\\\") ? (nom.split("\\").pop() ?? "") : nom;
 }

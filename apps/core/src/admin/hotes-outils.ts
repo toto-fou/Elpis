@@ -123,7 +123,7 @@ function hoteDe(hostId: string): SandboxHost | null {
   return hostFromSpec(hostId, lireHotes().hotes.get(hostId) ?? {});
 }
 
-/** Hôte qui sert un compte sans affectation (`_local_export` du Python, sans bac à sable local en TS) : celui du placement, sinon le premier déclaré. */
+/** Host serving an account with no assignment (no local sandbox here): the placement one, else the first declared. */
 function hoteParDefaut(): string {
   const { hotes, placement } = lireHotes();
   const id = placement.host ?? "";

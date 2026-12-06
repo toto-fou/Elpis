@@ -162,7 +162,7 @@ function lireManifeste(chemin: string): Record<string, Morceau> | null {
     : null;
 }
 
-/** Lecture en mode texte de Python : `\r\n` et `\r` deviennent `\n`. */
+/** Text-mode read: `\r\n` and `\r` become `\n`. */
 function lireTexte(chemin: string): string {
   return readFileSync(chemin, "utf-8").replace(/\r\n?/g, "\n");
 }

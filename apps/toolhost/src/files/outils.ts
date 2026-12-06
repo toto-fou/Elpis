@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/files/outils.ts — analyse et formatage du Python de l'éditeur par `ruff` (routes_files.py `/lint`, `/format`), lancé sur l'hôte avec le texte sur l'entrée standard. */
+/** apps/toolhost/src/files/outils.ts — editor lint and format of Python files with `ruff` (`/lint`, `/format`), run on the host with the text on standard input. */
 import { spawn } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
@@ -20,7 +20,7 @@ import { warnUnlessAbsent } from "../redacted-cause";
 
 const FORMAT_MAX_BYTES = 2 * 1024 * 1024;
 
-/** `_find_ruff` : `ruff` du PATH, sinon celui du dossier de l'interpréteur Python des services. */
+/** `ruff` from the PATH, otherwise the one next to the services' Python interpreter. */
 export function trouverRuff(): string | null {
   const trouve = which("ruff");
   if (trouve !== null) return trouve;
@@ -108,7 +108,7 @@ async function analyser(q: FastifyRequest): Promise<Dict> {
   }
 }
 
-/** `api_sandbox_format` : `ruff format` d'un fichier Python ; erreur de syntaxe en 422 avec le message de ruff. */
+/** `ruff format` of a Python file; a syntax error gives 422 with ruff's message. */
 async function formater(q: FastifyRequest): Promise<Dict> {
   const d = parseBody(q, schemaCorpsDiagnostics);
   const code = d.content;

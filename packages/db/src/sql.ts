@@ -39,11 +39,26 @@ export function splitStatements(script: string): string[] {
   return out;
 }
 
-const PREMIER_MOT =
-  /^\p{White_Space}*(?:--[^\n]*\n\p{White_Space}*|\/\*[\s\S]*?\*\/\p{White_Space}*)*([A-Za-z]+)/u;
+const BLANC = /\p{White_Space}/u;
+const MOT = /[A-Za-z]+/y;
 
+/** First keyword after white space, line comments and block comments, scanned once (no backtracking). */
 export function firstWord(sql: string): string {
-  return PREMIER_MOT.exec(sql)?.[1]?.toUpperCase() ?? "";
+  let i = 0;
+  for (;;) {
+    while (i < sql.length && BLANC.test(sql[i] as string)) i += 1;
+    if (sql.startsWith("--", i)) {
+      const fin = sql.indexOf("\n", i);
+      if (fin < 0) return "";
+      i = fin + 1;
+    } else if (sql.startsWith("/*", i)) {
+      const fin = sql.indexOf("*/", i + 2);
+      if (fin < 0) return "";
+      i = fin + 2;
+    } else break;
+  }
+  MOT.lastIndex = i;
+  return MOT.exec(sql)?.[0]?.toUpperCase() ?? "";
 }
 
 /** Placeholders `?` → `$1…$n` hors littéraux, identifiants cités, E'…', $$…$$, commentaires `--` et commentaires en bloc (imbriqués comme PostgreSQL). */

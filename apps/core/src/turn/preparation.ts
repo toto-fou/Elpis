@@ -7,6 +7,7 @@ import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
+  BUILTIN_SENTINEL,
   builtinClientCfg,
   clientBuiltinRef,
   resolveConfig,
@@ -497,9 +498,11 @@ export async function prepareTurn(
   }
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
+  // Sans filtre, seul le serveur intégré sert toutes les familles : un serveur externe sans filtre n'apporte pas l'index des skills.
   const skillsOn = activeMcpServers.some((s) => {
     const fc = s.filter_categories;
-    return fc === null || fc === undefined || (Array.isArray(fc) && fc.includes("skill"));
+    if (fc === null || fc === undefined) return s.command === BUILTIN_SENTINEL;
+    return Array.isArray(fc) && fc.includes("skill");
   });
   let modelLabel = (target.model || selectedModel || "").trim();
   if (!modelLabel && target.isDefault) {

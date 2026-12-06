@@ -496,7 +496,11 @@ export function creerMcp(
       return r.type === "ok" ? r.valeur.server.id : f.id || null;
     }
     mcpErreur.value =
-      messageEchec(r, "Publication refusée.", { detail: true, reseau: "Erreur réseau." }) ?? "";
+      messageEchec(r, "Publication refusée.", {
+        detail: true,
+        reseau: "Erreur réseau.",
+        unconfirmed: "Publication non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+      }) ?? "";
     return null;
   }
 
@@ -561,7 +565,15 @@ export function creerMcp(
         : { busy: false, ok: false, msg: r.valeur.error || "Échec", outils: 0, ms: 0 };
     else if (r.type === "invalide") etat = { busy: false, ok: false, msg: "Échec", outils: 0, ms: 0 };
     else if (r.type === "requete" || r.type === "refus" || r.type === "conflit")
-      etat = { busy: false, ok: false, msg: r.erreur.detail || `Erreur ${r.statut}`, outils: 0, ms: 0 };
+      etat = {
+        busy: false,
+        ok: false,
+        msg:
+          messageEchec(r, "Test refusé : demandez à votre administrateur.", { detail: true }) ??
+          "Requête impossible",
+        outils: 0,
+        ms: 0,
+      };
     else if (r.type === "serveur") etat = { busy: false, ok: false, msg: messageErreur(r), outils: 0, ms: 0 };
     else etat = { busy: false, ok: false, msg: "Requête impossible", outils: 0, ms: 0 };
     const cible = testsEnVol.get(n);
@@ -600,7 +612,10 @@ export function creerMcp(
           method: "DELETE",
         });
         if (r.type !== "ok") {
-          const message = messageEchec(r, "Suppression refusée", { detail: true });
+          const message = messageEchec(r, "Suppression refusée", {
+            detail: true,
+            unconfirmed: "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+          });
           if (message !== null) showToast(message, "error");
           return;
         }

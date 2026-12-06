@@ -969,7 +969,11 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
         res.type === "conflit"
       ) {
         showToast(String(d["error"] || d["detail"] || "Échec"), res.type === "refus" ? "warning" : "error");
-      } else signalerModele(res, "Le chargement du modèle a échoué.");
+      } else
+        signalerModele(
+          res,
+          charge ? "Le déchargement du modèle a échoué." : "Le chargement du modèle a échoué.",
+        );
     } finally {
       arreterSuivi();
       modelLoadingId.value = "";

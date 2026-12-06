@@ -311,7 +311,8 @@ export function setupEditorSave(
       vis._binaryRefused.add(chemin);
       vis.readOnlyTabs.value.add(chemin);
       if (activeTabPath.value === chemin) vis._applyActiveReadOnly();
-      showToast((typeof det === "string" && det) || "Fichier binaire : sauvegarde refusée", "error");
+      const refusal = typeof det === "string" ? det : det?.message;
+      showToast(refusal || "Sauvegarde refusée : demandez à votre administrateur.", "error");
     } else if (silent && r.type === "serveur") {
       signalerAutoEnEchec("HTTP " + r.statut);
     } else {

@@ -327,18 +327,16 @@ export function setupEditorTerminal(
     });
     return message === null ? { error: "silent" } : { error: res.type, message };
   }
-  /** Vrai si le serveur a retiré la ligne (404 compris) : un échec ne doit pas faire disparaître l'onglet. */
-  async function _apiDeleteSession(sid: string): Promise<boolean> {
-    const res = await http.requete(urlSessions + "/" + encodeURIComponent(sid), { method: "DELETE" });
-    return res.type === "ok" || (res.type === "requete" && res.statut === 404);
+  /** Removal of a session row; its caller counts a 404 as removed, so that a failure never drops the tab. */
+  function _apiDeleteSession(sid: string): Promise<ApiResult<undefined>> {
+    return http.requete(urlSessions + "/" + encodeURIComponent(sid), { method: "DELETE" });
   }
-  async function renommerSession(sid: string, nom: string): Promise<boolean> {
-    const res = await http.requete(
+  function renommerSession(sid: string, nom: string): Promise<ApiResult<undefined>> {
+    return http.requete(
       urlSessions + "/" + encodeURIComponent(sid),
       { method: "PATCH" },
       { json: { name: nom } },
     );
-    return res.type === "ok";
   }
 
   function redimensionnerHistorique(rows: number, cols: number): void {
@@ -786,11 +784,14 @@ export function setupEditorTerminal(
     if (!termMultiSession.value || sid === SID_HISTORIQUE) return;
     const idx = termSessions.value.findIndex((s) => s.id === sid);
     if (idx < 0) return;
-    const ok = await _apiDeleteSession(sid);
-    if (!ok) {
-      // La fin de session est déjà annoncée : pas de second message.
-      if (session.compte !== null)
-        showToast("Fermeture impossible — le terminal est toujours ouvert côté serveur. Réessayez.", "error");
+    const r = await _apiDeleteSession(sid);
+    if (r.type !== "ok" && !(r.type === "requete" && r.statut === 404)) {
+      const message = messageEchec(
+        r,
+        "Fermeture impossible — le terminal est toujours ouvert côté serveur. Réessayez.",
+        { unconfirmed: "Fermeture non confirmée : vérifiez la liste ou demandez à votre administrateur." },
+      );
+      if (message !== null) showToast(message, "error");
       return;
     }
     _unmountSessionPane(sid);
@@ -842,11 +843,15 @@ export function setupEditorTerminal(
     termRenameValue.value = "";
     const s = termSessions.value.find((x) => x.id === sid);
     if (!s || !nom || nom === s.name) return;
-    if (await renommerSession(sid, nom)) {
+    const r = await renommerSession(sid, nom);
+    if (r.type === "ok") {
       termSessions.value = termSessions.value.map((x) => (x.id === sid ? { ...x, name: nom } : x));
-    } else if (session.compte !== null) {
-      showToast("Renommage échoué", "error");
+      return;
     }
+    const message = messageEchec(r, "Renommage échoué", {
+      unconfirmed: "Renommage non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+    });
+    if (message !== null) showToast(message, "error");
   }
 
   function termCancelRename(): void {

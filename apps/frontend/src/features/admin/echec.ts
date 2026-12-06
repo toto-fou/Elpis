@@ -33,10 +33,8 @@ export function messageEchecAdmin(
   repli: string,
   opts: OptionsEchec = {},
 ): string | null {
-  const ambigu =
-    r.type === "serveur" || r.type === "invalide" || (r.type === "reseau" && opts.reseau === undefined);
-  if (opts.ambigu !== undefined && ambigu) return opts.ambigu;
-  return messageEchec(r, repli, opts);
+  if (opts.ambigu !== undefined && r.type === "reseau" && opts.reseau === undefined) return opts.ambigu;
+  return messageEchec(r, repli, { ...opts, unconfirmed: opts.ambigu });
 }
 
 /** Toast d'erreur d'une issue en échec ; rend `true` si un message a été affiché. */

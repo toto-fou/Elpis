@@ -54,6 +54,7 @@ interface ValeurId {
 
 const PING_MS = 10_000;
 const MESSAGE_ARRET = "Arrêt impossible.";
+const STOP_UNCONFIRMED = "Arrêt non confirmé : vérifiez la liste ou demandez à votre administrateur.";
 const RE_ID = /^j-[0-9a-f]{8}$/;
 
 const idServeur = (id: unknown): string | null => {
@@ -242,7 +243,7 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
 
   function annoncerArret(r: ApiResult<ReponseArretJobs>): void {
     if (r.type !== "ok") {
-      const message = messageEchec(r, MESSAGE_ARRET);
+      const message = messageEchec(r, MESSAGE_ARRET, { unconfirmed: STOP_UNCONFIRMED });
       if (message !== null) ctx.showToast(message, "error");
       return;
     }
@@ -275,7 +276,11 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     if (cible === "all" && !id)
       return { ok: true, info: true, msg: "Aucune tâche de fond dans une conversation non enregistrée." };
     const r = await lancerArret(cible === "all" ? { chat_id: id as string } : { ids: [cible] });
-    if (r.type !== "ok") return { ok: false, msg: messageEchec(r, MESSAGE_ARRET) ?? MESSAGE_ARRET };
+    if (r.type !== "ok")
+      return {
+        ok: false,
+        msg: messageEchec(r, MESSAGE_ARRET, { unconfirmed: STOP_UNCONFIRMED }) ?? MESSAGE_ARRET,
+      };
     const rep = r.valeur;
     if (rep.not_found.length) return { ok: false, msg: `Tâche introuvable : ${rep.not_found.join(", ")}` };
     return { ok: true, msg: pluriel(rep.stopped.length, "tâche arrêtée", "tâches arrêtées") + "." };
@@ -288,7 +293,10 @@ export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
     const r = await reglerReveil(ctx.http, id, voulu);
     if (r.type === "ok") reveilDesactive.value = r.valeur;
     else {
-      const message = messageEchec(r, "Réglage du réveil impossible.");
+      const message = messageEchec(
+        r,
+        "Réglage du réveil impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      );
       if (message !== null) ctx.showToast(message, "error");
     }
   }

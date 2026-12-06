@@ -99,11 +99,13 @@ export function messageErreur(r: ApiResult<unknown>): string {
   }
 }
 
-interface OptionsMessage {
+export interface OptionsMessage {
   /** Un refus du serveur donne son `detail` (sinon le texte de repli). */
   readonly detail?: boolean;
   /** Texte d'une coupure réseau quand l'écran a le sien (sinon « Erreur réseau »). */
   readonly reseau?: string;
+  /** Mutation whose outcome is unknown (server failure, unreadable answer): this text instead of the fallback. */
+  readonly unconfirmed?: string;
 }
 
 /** Screen text of a failed outcome, or `null` when there is nothing to add (session end or forced password change already shown by the guard, stale answer, aborted request). */
@@ -123,6 +125,6 @@ export function messageEchec(r: ApiResult<unknown>, repli: string, opts: Options
       return (opts.detail ? r.erreur.detail : null) ?? repli;
     case "serveur":
     case "invalide":
-      return repli;
+      return opts.unconfirmed ?? repli;
   }
 }

@@ -13,7 +13,7 @@ import { schemaObjet, signalerEchec, signalerLecture, texteEchec } from "./echec
 import type { BaseAdmin } from "./etat";
 import { formateurDate } from "./horodatage";
 import { journal } from "../../platform/journal";
-import { messageErreur } from "../../platform/http/resultat";
+import { messageEchec, messageErreur } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
 
 const jourHeure = formateurDate({ day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -83,13 +83,18 @@ export interface OptionsTelechargement {
   erreurs?: Readonly<Record<number, string>>;
 }
 
-/** Message de la modale pour un téléchargement refusé : le texte propre au statut, sinon le détail du serveur. */
-function messageTelechargement(r: ApiResult<Response>, erreurs: OptionsTelechargement["erreurs"]): string {
+/** Text of the modal for a failed download: the status's own text, the server's detail, else the referral to the administrator; `null` when the session guard has said it all. */
+function messageTelechargement(
+  r: ApiResult<Response>,
+  erreurs: OptionsTelechargement["erreurs"],
+): string | null {
   if ("statut" in r && erreurs?.[r.statut]) return erreurs[r.statut] as string;
-  if (r.type === "refus" || r.type === "conflit" || r.type === "requete") {
-    return r.erreur.detail || "HTTP " + r.statut;
-  }
-  return messageErreur(r);
+  if (r.type === "serveur") return messageErreur(r);
+  return messageEchec(
+    r,
+    "Le serveur a refusé le téléchargement. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    { detail: true },
+  );
 }
 
 interface ReponseEnvoi {
@@ -186,12 +191,15 @@ export function creerTransferts(b: BaseAdmin) {
         ...(options.methode ? { method: options.methode } : {}),
       });
       finirAttente();
-      if (r.type === "expiration" || r.type === "perime") {
-        transferModal.value.active = false;
-        return;
-      }
       if (r.type === "annulation") throw new DOMException("Annulé", "AbortError");
-      if (r.type !== "ok") throw new Error(messageTelechargement(r, options.erreurs));
+      if (r.type !== "ok") {
+        const message = messageTelechargement(r, options.erreurs);
+        if (message === null) {
+          transferModal.value.active = false;
+          return;
+        }
+        throw new Error(message);
+      }
       const res = r.valeur;
       const m = /filename="?([^";]+)"?/i.exec(res.headers.get("content-disposition") || "");
       if (m?.[1]) transferModal.value.filename = m[1];

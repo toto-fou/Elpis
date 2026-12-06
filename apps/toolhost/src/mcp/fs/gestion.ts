@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/gestion.ts — `manage_files` (fs_tools.py) : copy, move, delete, chmod, mkdir et batch_delete par l'agent, verrous de fichier, historique de session et `files_changed`. */
 import { estErreurAgent } from "@elpis/sandbox";
-import { intPy, veritePy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import type { TOO_BIG } from "../../files";
+import type { StatEntry, TOO_BIG } from "../../files";
 import { getUsername, ok } from "@elpis/mcp-tools";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 import { toContainer } from "@elpis/security";
 
 import { Espace } from "../espace";
+import type { FoundEntry } from "../espace";
 import {
   avecVerrou,
   avecVerrous,
@@ -16,13 +16,16 @@ import {
   errAgent,
   FC_MAX,
   instantane,
+  isLink,
+  isOutsideLink,
   noterDeplacement,
   noterEcriture,
-  octPy,
+  octalMode,
   PROFONDEUR,
   refusDansGitReel,
   resumerChangements,
   relDe,
+  sizeOf,
   strErreur,
 } from "./acces";
 import { errFs, estValueError } from "./edition";
@@ -31,14 +34,13 @@ import { MAX_WALK } from "./liste";
 
 type Instantane = [string, Buffer | typeof TOO_BIG][];
 
-/** `(e.get(k), …) == (ed.get(k), …)` sur des entiers de l'agent (nombre ou bigint, absent = None). */
-function memeValeur(a: unknown, b: unknown): boolean {
-  const n = (v: unknown): string => (v === undefined || v === null ? "None" : String(v));
-  return n(a) === n(b);
+/** Two entries the agent found for the same file on the same device (`ino`, `dev`). */
+function sameFile(a: FoundEntry, b: FoundEntry): boolean {
+  return "ino" in a && "ino" in b && BigInt(a.ino) === BigInt(b.ino) && BigInt(a.dev) === BigInt(b.dev);
 }
 
-function genre(e: Dict): string {
-  return veritePy(e["link"]) ? "symlink" : e["kind"] === "dir" ? "dir" : "file";
+function genre(e: StatEntry): string {
+  return isLink(e) ? "symlink" : e.kind === "dir" ? "dir" : "file";
 }
 
 /** `manage_files`. */
@@ -50,9 +52,9 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
     const act = (a.action || "").trim().toLowerCase();
     const suivi = esp.uid > 0;
 
-    const enlever = async (r: string, e: Dict, missingOk = false): Promise<Instantane | null> => {
-      const retire = (res: Dict): boolean => veritePy(Object.hasOwn(res, "removed") ? res["removed"] : 1);
-      if (veritePy(e["link"])) {
+    const enlever = async (r: string, e: FoundEntry, missingOk = false): Promise<Instantane | null> => {
+      const retire = (res: { readonly removed?: number }): boolean => res.removed !== 0;
+      if (isLink(e)) {
         const res = await esp.fsop("remove", { path: r, missing_ok: missingOk });
         return retire(res) ? [] : null;
       }
@@ -61,7 +63,7 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
         const res = await esp.fsop("remove", { path: r, recursive: true, missing_ok: missingOk });
         return retire(res) ? instant : null;
       };
-      return e["kind"] === "file" ? avecVerrou(esp, r, faire) : faire();
+      return e.kind === "file" ? avecVerrou(esp, r, faire) : faire();
     };
     const noterSuppressions = async (instant: Instantane | null, fc: Dict[]): Promise<void> => {
       for (const [f, b] of instant ?? []) {
@@ -88,21 +90,20 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
         if (refus !== null) return refus;
       }
       const entrees = await esp.stats(rels);
-      for (let k = 0; k < Math.min(a.paths.length, entrees.length); k++) {
-        const e = entrees[k] as Dict;
-        if (e["kind"] === "error")
-          return errFs(
-            `bad_path '${a.paths[k] as string}': ${String(veritePy(e["message"]) ? e["message"] : e["error"])}`,
-          );
+      const paires: [string, FoundEntry][] = [];
+      for (const [k, e] of entrees.entries()) {
+        const [r, p] = [rels[k], a.paths[k]];
+        if (r === undefined || p === undefined) break;
+        if (e.kind === "error") return errFs(`bad_path '${p}': ${e.message || e.error}`);
+        paires.push([r, e]);
       }
-      const paires = rels.map((r, k) => [r, entrees[k] as Dict] as const).slice(0, entrees.length);
       const plan: Dict[] = paires.map(([r, e]) =>
-        e["kind"] === "missing"
+        e.kind === "missing"
           ? { path: toContainer(r), status: "not_found" }
           : {
               path: toContainer(r),
               type: genre(e),
-              size: genre(e) === "file" ? (e["size"] ?? null) : null,
+              size: genre(e) === "file" && "size" in e ? e.size : null,
               status: a.dry_run ? "would_delete" : "pending",
             },
       );
@@ -111,7 +112,7 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
       const fc: Dict[] = [];
       for (const [r, e] of paires) {
         rel = r;
-        if (e["kind"] === "missing") continue;
+        if (e.kind === "missing") continue;
         if (genre(e) === "dir" && !a.recursive)
           return errFs("is_dir", `${toContainer(r)} is dir; pass recursive=True.`, {
             already_deleted: supprimes,
@@ -139,26 +140,26 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
     const e = await esp.stat(rel);
 
     if (act === "chmod") {
-      if (e["kind"] === "missing") return errFs("not_found");
-      if (e["kind"] !== "file" && e["kind"] !== "dir") return errFs("not_a_regular_file");
-      const cur = intPy(e["mode"] || 0);
+      if (e.kind === "missing") return errFs("not_found");
+      if (e.kind !== "file" && e.kind !== "dir") return errFs("not_a_regular_file");
+      const cur = e.mode;
       const nouveau = (cur | 0o111) & 0o777;
       if (a.dry_run)
         return ok({
           path: p,
           action: "chmod",
           dry_run: true,
-          current_mode: octPy(cur & 0o777),
-          would_set: octPy(nouveau),
+          current_mode: octalMode(cur & 0o777),
+          would_set: octalMode(nouveau),
         });
       await esp.fsop("chmod", { path: rel, mode: nouveau });
-      return ok({ path: p, action: "chmod", mode: octPy(nouveau) });
+      return ok({ path: p, action: "chmod", mode: octalMode(nouveau) });
     }
 
     if (act === "mkdir") {
-      if (e["kind"] !== "missing" && e["kind"] !== "dir")
+      if (e.kind !== "missing" && e.kind !== "dir")
         return errFs("exists_not_dir", `${p} already exists and is not a directory.`);
-      const existait = e["kind"] === "dir";
+      const existait = e.kind === "dir";
       const jumeau = await esp.jumeauUnicode(rel);
       const avert: Dict = jumeau ? { warning: jumeau } : {};
       if (a.dry_run)
@@ -168,21 +169,21 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
     }
 
     if (act === "delete") {
-      if (e["kind"] === "missing") return errFs("not_found");
-      if (veritePy(e["link"])) {
+      if (e.kind === "missing") return errFs("not_found");
+      if (isLink(e)) {
         if (a.dry_run) return ok({ action: "delete", dry_run: true, path: p, type: "symlink" });
         await esp.fsop("remove", { path: rel });
         return ok({ action: "delete", symlink: true, path: p });
       }
-      if (e["kind"] === "dir" && !a.recursive)
+      if (e.kind === "dir" && !a.recursive)
         return errFs("is_dir", "Pass recursive=True to delete directory.");
       if (a.dry_run) {
         const info: Dict = { path: p, type: genre(e) };
-        if (e["kind"] === "dir") {
+        if (e.kind === "dir") {
           const liste = await esp.lister(rel, { depth: PROFONDEUR, maxEntries: MAX_WALK, hidden: true });
           info["items_inside"] = liste.entries.length;
           if (liste.truncated) info["truncated"] = true;
-        } else info["size"] = intPy(e["size"] || 0);
+        } else info["size"] = sizeOf(e);
         return ok({ action: "delete", dry_run: true, ...info });
       }
       const fc: Dict[] = [];
@@ -196,9 +197,9 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
 
     if (act === "copy" || act === "move") {
       if (!a.dest) return errFs("dest_required");
-      const lien = act === "move" && veritePy(e["link"]);
-      if (e["kind"] === "missing" || (!lien && e["kind"] === "link"))
-        return veritePy(e["outside"])
+      const lien = act === "move" && isLink(e);
+      if (e.kind === "missing" || (!lien && e.kind === "link"))
+        return isOutsideLink(e)
           ? errFs(
               "path_outside_sandbox",
               "A symlink on this path leaves /work: copy a regular file or directory.",
@@ -210,20 +211,9 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
       let drel = relDe(esp.racine, a.dest);
       const gitDest = await refusDansGitReel(esp, drel);
       if (gitDest !== null) return gitDest;
-      const meme = (ed: Dict): boolean => {
-        if (lien) return drel === rel;
-        return (
-          ed["kind"] !== "missing" &&
-          Object.hasOwn(e, "ino") &&
-          memeValeur(e["ino"], ed["ino"]) &&
-          memeValeur(e["dev"], ed["dev"])
-        );
-      };
+      const meme = (ed: FoundEntry): boolean => (lien ? drel === rel : sameFile(e, ed));
       let ed = await esp.stat(drel);
-      if (
-        !meme(ed) &&
-        (ed["kind"] === "dir" || (a.dest.trimEnd().endsWith("/") && ed["kind"] === "missing"))
-      ) {
+      if (!meme(ed) && (ed.kind === "dir" || (a.dest.trimEnd().endsWith("/") && ed.kind === "missing"))) {
         const nom = rel.slice(rel.lastIndexOf("/") + 1);
         drel = drel ? `${drel}/${nom}` : nom;
         const gitNom = await refusDansGitReel(esp, drel);
@@ -239,13 +229,13 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
           noop: true,
           hint: "Source and destination are identical: nothing was done.",
         });
-      const srcDossier = e["kind"] === "dir" && !lien;
+      const srcDossier = e.kind === "dir" && !lien;
       if (srcDossier && (!rel || drel.startsWith(`${rel}/`)))
         return errFs("dest_inside_source", "Cannot copy or move a directory into itself.");
-      const ecrase = ed["kind"] !== "missing";
+      const ecrase = ed.kind !== "missing";
       if (ecrase) {
         if (!a.overwrite) return errFs("dest_exists", "Pass overwrite=True to replace.", { dest: etiquette });
-        if (ed["kind"] === "dir" && !veritePy(ed["link"]))
+        if (ed.kind === "dir" && !isLink(ed))
           return errFs(
             "dest_is_directory",
             "Refusing to replace an existing directory: delete it first (manage_files delete, recursive=True) or choose another destination.",
@@ -271,14 +261,14 @@ export async function manageFiles(a: ManageFilesArguments, ctx: ContexteAppel): 
           ...avert,
         });
       }
-      const fichier = e["kind"] === "file" && !lien;
+      const fichier = e.kind === "file" && !lien;
       let avant: Instantane = [];
       let apres: Instantane = [];
       const operer = async (): Promise<Dict | null> => {
         try {
           if (act === "copy") {
             if (fichier && suivi) {
-              avant = veritePy(ed["link"]) ? [] : await instantane(esp, drel, ed);
+              avant = isLink(ed) ? [] : await instantane(esp, drel, ed);
               apres = await instantane(esp, rel, e);
             }
             await esp.fsop("copy", { src: rel, dst: drel, overwrite: true, parents: true, follow: true });

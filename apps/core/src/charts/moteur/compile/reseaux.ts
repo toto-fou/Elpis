@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/reseaux.ts — flux, cordes et graphes de liens (port de _chart/compile_echarts.py). */
-import { versFlottantPy } from "@elpis/common";
 
 import { item, maxListe, rounded } from "../numerics";
 
@@ -89,7 +88,7 @@ export function cSankey(spec: Spec): [Opt, string] {
     {
       type: "sankey",
       data: nodes.map((n) => ({ name: n })),
-      links: liens.map(([a, b, v]) => ({ source: a, target: b, value: versFlottantPy(v) })),
+      links: liens.map(([a, b, v]) => ({ source: a, target: b, value: v })),
       top: o["title"] ? 60 : 16,
       bottom: 16,
       left: 8,
@@ -116,7 +115,7 @@ export function cChord(spec: Spec): [Opt, string] {
     {
       type: "chord",
       data: nodes.map((n) => ({ name: n })),
-      links: liens.map(([a, b, v]) => ({ source: a, target: b, value: versFlottantPy(v) })),
+      links: liens.map(([a, b, v]) => ({ source: a, target: b, value: v })),
       center: ["50%", "55%"],
       radius: ["70%", "80%"],
       padAngle: 3,
@@ -165,8 +164,8 @@ export function cGraph(spec: Spec): [Opt, string] {
   const data: Opt[] = nodes.map((n) => {
     const it: Opt = {
       name: n,
-      symbolSize: versFlottantPy(rounded(10 + 26 * Math.sqrt((deg.get(n) ?? 0) / mx), 1)),
-      value: versFlottantPy(deg.get(n) ?? 0),
+      symbolSize: rounded(10 + 26 * Math.sqrt((deg.get(n) ?? 0) / mx), 1),
+      value: deg.get(n) ?? 0,
     };
     if (cats.length > 0) {
       const c = catOf.get(n);
@@ -181,8 +180,8 @@ export function cGraph(spec: Spec): [Opt, string] {
     links: liens.map(([a, b, v]) => ({
       source: a,
       target: b,
-      value: versFlottantPy(v),
-      lineStyle: { width: versFlottantPy(rounded(1 + (4 * v) / vmax, 2)) },
+      value: v,
+      lineStyle: { width: rounded(1 + (4 * v) / vmax, 2) },
     })),
     roam: true,
     draggable: true,

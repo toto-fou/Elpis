@@ -9,7 +9,6 @@ import {
   estDict,
   fixedText,
   isErrno,
-  pyJsonDumps,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
@@ -140,10 +139,7 @@ export function recordLlmCall(a: AppelSurveille): Dict {
     rec["msgs"] = entrees;
   }
   if (a.toolsPayload && a.toolsPayload.length) {
-    const chars = bestEffort(
-      "[watch] tools payload size",
-      () => pyJsonDumps(a.toolsPayload ?? [], { ensureAscii: false, sortKeys: true }).length,
-    );
+    const chars = bestEffort("[watch] tools payload size", () => JSON.stringify(a.toolsPayload ?? []).length);
     rec["tools"] = chars === undefined ? { n: a.toolsPayload.length } : { n: a.toolsPayload.length, chars };
   }
   const pt = usage.prompt;

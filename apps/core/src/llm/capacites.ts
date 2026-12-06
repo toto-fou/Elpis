@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/capacites.ts — capacités du llama-server intégré (`/props`, `/slots`) et mode d'ordonnancement effectif (`auto` re-sondé après un échec). */
 import { estDict, bestEffort, warnThrottled } from "@elpis/common";
-import { config, liveConfigValue } from "@elpis/config";
+import { config, configuredSchedulingMode } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
@@ -159,8 +159,7 @@ export function getLlamaCapabilities(): Dict {
 
 /** Mode effectif : `classic`, `optimized`, ou celui recommandé par la sonde en `auto` (jamais `auto`). */
 export function resolveSchedulingMode(): "classic" | "optimized" {
-  const valeur = liveConfigValue("llm.scheduling_mode", config.LLM_SCHEDULING_MODE);
-  const mode = typeof valeur === "string" ? valeur.toLowerCase() : "auto";
+  const mode = configuredSchedulingMode().toLowerCase();
   if (mode === "classic") return "classic";
   if (mode === "optimized") return "optimized";
   maybeReprobeCapabilities();

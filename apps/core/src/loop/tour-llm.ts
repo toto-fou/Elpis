@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/loop/tour-llm.ts — un tour LLM de la boucle : rappels de flux, compaction, élagage, ajustement au contexte, appel dans le slot, récupérations, décodage. */
 import { config, reloadCompressionConfigFromDisk } from "@elpis/config";
-import { arrondiEntierPy, CancelledError, estDict, estErreurAnnulation } from "@elpis/common";
+import { CancelledError, estDict, estErreurAnnulation } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import {
@@ -791,7 +791,7 @@ export async function callLlm(
       type: "kv_cache",
       used: ptReel,
       total: kvTotal,
-      pct: Math.min(100, arrondiEntierPy((ptReel / kvTotal) * 100)),
+      pct: Math.min(100, Math.round((ptReel / kvTotal) * 100)),
     });
   if (ptReel > kvTotal && kvTotal > 0 && !st.fenetreDepasseeSignalee) {
     st.fenetreDepasseeSignalee = true;

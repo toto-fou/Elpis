@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/routes.ts — routes utilisateur des images : état proposé au compte, galerie, fichier (vignette), suppression ; images d'autrui en 404 (shared_infra/image/routes.py). */
-import { estAlnumPy, HttpError } from "@elpis/common";
+import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import type { FastifyReply } from "fastify";
@@ -28,13 +28,14 @@ const EXT: Readonly<Record<string, string>> = {
 /** Attente maximale de la sonde de sd-server par la route d'état (secondes). */
 const STATUS_PROBE_S = 3.0;
 const INTROUVABLE = "Image introuvable ou expirée.";
+const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
 
 /** Nom proposé au téléchargement, celui de l'interface : `<description>-<graine>.<ext>`, les 8 premiers caractères de l'id à défaut de graine. */
 export function downloadName(prompt: string, seed: number | null, mime: string, imageId = ""): string {
   let slug = "";
   let tiret = false;
   for (const c of prompt || "") {
-    if (estAlnumPy(c)) {
+    if (LETTER_OR_DIGIT.test(c)) {
       slug += c;
       tiret = false;
     } else if (!tiret) {

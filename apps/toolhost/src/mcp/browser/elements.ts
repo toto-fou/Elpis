@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/browser/elements.ts — `pw_find`, `pw_act` (crochets de la mémoire AX avant et après le geste) et `pw_chain` : cibles en DSL traduites pour le service. */
-import { estDict, veritePy } from "@elpis/common";
+import { estDict } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { messageErreur } from "@elpis/mcp";
@@ -19,7 +19,7 @@ import {
 } from "@elpis/browser";
 import type { ContexteAppel } from "@elpis/mcp-tools";
 
-import { ouChamps, ouvrirAppel, rappelOngletActif, refusUrlAppel, urlApres } from "./appel";
+import { ouvrirAppel, rappelOngletActif, refusUrlAppel, urlApres } from "./appel";
 import type { ServicesBrowser } from "./appel";
 import { fichiersUpload } from "./fichiers";
 import type {
@@ -125,28 +125,32 @@ export function pwFind(s: ServicesBrowser) {
   };
 }
 
-/** Rôle et nom retenus pour la mémoire AX d'un geste : paramètres, puis résultat, puis valeurs déduites du geste. */
-function roleEtNom(geste: string, resolus: Dict, resultat: unknown): [unknown, unknown] {
-  let role: unknown = veritePy(resolus["role"]) ? resolus["role"] : "";
-  let nom: unknown = veritePy(resolus["name"]) ? resolus["name"] : "";
-  if (estDict(resultat)) {
-    if (!veritePy(role)) role = ouChamps(resultat, "element_role", "role");
-    if (!veritePy(nom)) nom = ouChamps(resultat, "element_name", "accessible_name");
-  }
-  if (!veritePy(nom)) nom = ouChamps(resolus, "text", "label", "placeholder", "test_id");
-  if (!veritePy(role)) {
+/** A value as text: itself when it is one, `""` otherwise. */
+const texte = (v: unknown): string => (typeof v === "string" ? v : "");
+
+/** The first non-empty text among the `cles` of `d` (a locator resolved from the arguments or a target), `""` otherwise. */
+function texteDe(d: Dict, ...cles: string[]): string {
+  for (const k of cles) if (texte(d[k])) return texte(d[k]);
+  return "";
+}
+
+/** Rôle et nom retenus pour la mémoire AX d'un geste : paramètres, puis valeurs déduites du geste. */
+function roleEtNom(geste: string, resolus: Dict): [string, string] {
+  let role = texteDe(resolus, "role");
+  let nom = texteDe(resolus, "name", "text", "label", "placeholder", "test_id");
+  if (!role) {
     if (geste === "fill" || geste === "type") role = "textbox";
     else if (
       (geste === "click" || geste === "dblclick") &&
-      veritePy(ouChamps(resolus, "text", "label", "test_id", "css"))
+      texteDe(resolus, "text", "label", "test_id", "css")
     )
       role = "button";
     else if (geste === "select") role = "combobox";
     else if (geste === "check" || geste === "uncheck") role = "checkbox";
     else role = "generic";
   }
-  if (!veritePy(nom) && veritePy(ouChamps(resolus, "css", "xpath", "ref")))
-    nom = ouChamps(resolus, "css", "xpath") || `ref:${String(resolus["ref"])}`;
+  if (!nom)
+    nom = texteDe(resolus, "css", "xpath") || (texteDe(resolus, "ref") && `ref:${texteDe(resolus, "ref")}`);
   return [role, nom];
 }
 
@@ -265,12 +269,12 @@ export function pwAct(s: ServicesBrowser) {
     if (ax !== null) {
       try {
         const apres = await urlApres(client, r, sid);
-        const [role, nom] = roleEtNom(geste, resolus, r);
-        if (veritePy(role) && veritePy(nom))
+        const [role, nom] = roleEtNom(geste, resolus);
+        if (nom)
           await recordAction(ax, {
-            url: apres as string,
-            role: role as string,
-            name: nom as string,
+            url: apres,
+            role,
+            name: nom,
             result: r,
             locatorKw: resolus,
             urlBefore: urlAvant,
@@ -292,35 +296,29 @@ function etape(brute: Dict): Dict {
     delete e[k];
     return v;
   };
-  let verbe = prendre("do");
-  if (!veritePy(verbe)) verbe = prendre("type");
-  if (!veritePy(verbe)) verbe = prendre("action");
-  if (veritePy(verbe)) e["type"] = verbe;
-  if (Object.hasOwn(e, "target") && veritePy(e["target"])) {
-    const d = parseTargetDsl(e["target"] as string);
-    if (veritePy(d["ref"])) e["ref"] = d["ref"];
-    for (const [k, by] of BY_DSL) if (veritePy(d[k])) e[by] = d[k];
-    if (typeof d["nth"] === "number" || typeof d["nth"] === "bigint") e["nth"] = d["nth"];
-    const repli = veritePy(d["ref"])
-      ? `ref:${String(d["ref"])}`
-      : veritePy(d["test_id"])
-        ? `[data-testid="${String(d["test_id"])}"]`
-        : veritePy(d["label"])
-          ? `label=${String(d["label"])}`
-          : veritePy(d["placeholder"])
-            ? `placeholder=${String(d["placeholder"])}`
-            : veritePy(d["text"])
-              ? d["text"]
-              : veritePy(d["css"])
-                ? d["css"]
-                : veritePy(d["xpath"])
-                  ? `xpath=${String(d["xpath"])}`
-                  : veritePy(d["role"]) && veritePy(d["name"])
-                    ? d["name"]
-                    : null;
+  const verbe = texte(prendre("do")) || texte(prendre("type")) || texte(prendre("action"));
+  if (verbe) e["type"] = verbe;
+  const cible = e["target"];
+  if (typeof cible === "string" && cible) {
+    const d = parseTargetDsl(cible);
+    const champ = (k: string): string => texte(d[k]);
+    if (champ("ref")) e["ref"] = champ("ref");
+    for (const [k, by] of BY_DSL) if (champ(k)) e[by] = champ(k);
+    if (typeof d["nth"] === "number") e["nth"] = d["nth"];
+    const repli = champ("ref")
+      ? `ref:${champ("ref")}`
+      : champ("test_id")
+        ? `[data-testid="${champ("test_id")}"]`
+        : champ("label")
+          ? `label=${champ("label")}`
+          : champ("placeholder")
+            ? `placeholder=${champ("placeholder")}`
+            : champ("text") ||
+              champ("css") ||
+              (champ("xpath") ? `xpath=${champ("xpath")}` : champ("role") && champ("name"));
     // Cible sans clé (`#resultats`, un texte) : lue par le service comme un sélecteur ou un texte, jamais perdue.
-    const nue = Object.keys(d).length === 0 ? (e["target"] as string).trim() : "";
-    if ((repli !== null || nue) && !Object.hasOwn(e, "selector")) e["selector"] = repli ?? nue;
+    const nue = Object.keys(d).length === 0 ? cible.trim() : "";
+    if ((repli || nue) && !Object.hasOwn(e, "selector")) e["selector"] = repli || nue;
     delete e["target"];
   }
   const choix = e["type"] === "select" || e["type"] === "select_option";
@@ -328,7 +326,7 @@ function etape(brute: Dict): Dict {
   if (v === null && !choix) v = prendre("value");
   if (v !== null) {
     const cle = e["type"] === "press" ? "key" : choix ? "value" : "text";
-    e[cle] = veritePy(e[cle]) ? e[cle] : v;
+    if (e[cle] === undefined || e[cle] === null || e[cle] === "") e[cle] = v;
   }
   return e;
 }
@@ -343,12 +341,12 @@ async function apprendreEtapes(s: ServicesBrowser, ax: Base, actions: Dict[], r:
     try {
       const resolus = parseTargetDsl(mergeTarget(brute["target"] as string, brute["selector"] as string));
       const geste = String(first(brute["do"], brute["action"], brute["type"]) || res["action"] || "");
-      const [role, nom] = roleEtNom(geste, resolus, res);
-      if (veritePy(role) && veritePy(nom))
+      const [role, nom] = roleEtNom(geste, resolus);
+      if (nom)
         await recordAction(ax, {
           url: String(res["url"] ?? ""),
-          role: role as string,
-          name: nom as string,
+          role,
+          name: nom,
           result: res,
           locatorKw: resolus,
           urlBefore: String(res["url_before"] ?? ""),

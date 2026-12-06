@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/action.ts — `git_action` (git_tools.py) : init, clone, switch, stage, unstage, restore, fetch, pull, stash, merge, cherry_check ; aucun commit ni push ici. */
 import type { Dict } from "@elpis/common";
-import { splitlinesPy } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError } from "../../files";
 import { ok } from "@elpis/mcp-tools";
@@ -21,6 +20,7 @@ import {
   estProtegee,
   executer,
   executerReseau,
+  gitLines,
   INIT_SCAFFOLD_MSG,
   lectureGit,
   politique,
@@ -97,7 +97,7 @@ async function echecFusion(c: CompteGit, rp: string, b: string, courante: string
       { branch: b, current_branch: ici },
     );
   const cr = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
-  const conflits = splitlinesPy(sortie(cr)).filter((l) => l.trim());
+  const conflits = gitLines(sortie(cr)).filter((l) => l.trim());
   if (conflits.length)
     return echecGit(r, "merge_conflict", SORTIE_CONFLIT, {
       branch: b,
@@ -215,7 +215,7 @@ async function cherryCheck(c: CompteGit, rp: string, cible: string): Promise<Dic
   const ref = refSure(cible);
   const st = await lectureGit(c, rp, ["status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
   if (st["ok"] !== true) return st;
-  const sale = splitlinesPy(sortie(st)).filter((l) => l.trim());
+  const sale = gitLines(sortie(st)).filter((l) => l.trim());
   if (sale.length)
     return errGit(
       "dirty_tree",
@@ -224,7 +224,7 @@ async function cherryCheck(c: CompteGit, rp: string, cible: string): Promise<Dic
     );
   const r = await executer(c, rp, ["git", "cherry-pick", "--no-commit", ref]);
   const cr = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
-  const conflits = splitlinesPy(sortie(cr)).filter((l) => l.trim());
+  const conflits = gitLines(sortie(cr)).filter((l) => l.trim());
   await executer(c, rp, ["git", "cherry-pick", "--abort"]);
   await executer(c, rp, ["git", "reset", "--hard", "HEAD"]);
   if (!conflits.length && !reussi(r))

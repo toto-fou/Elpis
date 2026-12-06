@@ -2,13 +2,14 @@
 /** apps/toolhost/src/mcp/git/requete.ts — `git_query` (git_tools.py) : requêtes en lecture seule (status, log, diff, show, blame, branches, tags, remotes, conflicts, grep, files, find_text, read, repos). */
 
 import type { Dict } from "@elpis/common";
-import { intPy, splitlinesPy, warnThrottled, safeSlice } from "@elpis/common";
+import { warnThrottled, safeSlice } from "@elpis/common";
 import { AgentError } from "../../files";
 import { globMatch, ok, unquote } from "@elpis/mcp-tools";
 
 import type { Espace } from "../espace";
-import { PROFONDEUR } from "../fs/acces";
+import { PROFONDEUR, sizeOf } from "../fs/acces";
 import { MAX_WALK } from "../fs/liste";
+import { textLines } from "../fs/lines";
 import { cleParcours, comparerCles } from "../fs/texte";
 import {
   baseParDefaut,
@@ -18,10 +19,11 @@ import {
   cwdConteneur,
   depotSur,
   echecGit,
-  entierPy,
   errGit,
   fichierDuDepot,
+  gitLines,
   lectureGit,
+  parseGitNumber,
   MAX_FILE_READ,
   MAX_FILES,
   refSure,
@@ -55,7 +57,7 @@ const STAT_MAX = 6000;
 
 /** `--stat` borné : premières lignes tenant dans `STAT_MAX`, fichiers omis comptés, ligne de bilan gardée. */
 function statBorne(texte: string): [string, boolean] {
-  const lignes = splitlinesPy(texte).filter((l) => l.trim());
+  const lignes = gitLines(texte).filter((l) => l.trim());
   if (texte.length <= STAT_MAX) return [lignes.join("\n"), false];
   const bilan = BILAN_STAT.test(lignes[lignes.length - 1] ?? "") ? (lignes.pop() as string) : "";
   const gardees: string[] = [];
@@ -68,6 +70,12 @@ function statBorne(texte: string): [string, boolean] {
   gardees.push(`... ${lignes.length - gardees.length} more file(s)`);
   if (bilan) gardees.push(bilan);
   return [gardees.join("\n"), true];
+}
+
+/** Lines of a git output; the empty text after its last line end is not one. */
+function lineCount(text: string): number {
+  const lines = gitLines(text);
+  return lines.length - (lines[lines.length - 1] === "" ? 1 : 0);
 }
 
 /** `diff` et `show` bornés : un petit diff rendu tel quel ; au-delà de `DIFF_APERCU`, `--stat` complet, début coupé sur une fin de ligne, taille totale et `hint`. */
@@ -91,7 +99,7 @@ async function diffBorne(c: CompteGit, rp: string, args: string[], argsStat: str
     returncode: 0,
     truncated: true,
     total_chars: total,
-    total_lines: entier ? splitlinesPy(texte).length : null,
+    total_lines: entier ? lineCount(texte) : null,
     shown_chars: n,
     files_changed: bilan ? Number(bilan[1]) : null,
     insertions: bilan ? Number(bilan[2] ?? 0) : null,
@@ -131,7 +139,7 @@ export async function octetsSous(esp: Espace, rel: string, maxOctets: number): P
     const e = await esp.stat(rel);
     if (e["kind"] === "missing") throw new ToolRefusal("not_found");
     if (e["kind"] === "dir") throw new ToolRefusal("is_dir");
-    const taille = intPy(e["size"] || 0);
+    const taille = sizeOf(e);
     if (taille > maxOctets) throw new ToolRefusal(`too_large: ${taille}B`);
     return (await esp.lire(rel, { maxBytes: maxOctets })).data;
   } catch (x) {
@@ -211,11 +219,11 @@ async function trouverTexte(
       "Check the pattern: plain text by default, an extended regex (ERE) after 're:'.",
     );
   const hits: Dict[] = [];
-  for (const ligne of splitlinesPy(sortie(r))) {
+  for (const ligne of gitLines(sortie(r))) {
     const i = ligne.indexOf(":");
     const j = i < 0 ? -1 : ligne.indexOf(":", i + 1);
     if (j < 0) continue;
-    const n = entierPy(ligne.slice(i + 1, j));
+    const n = parseGitNumber(ligne.slice(i + 1, j));
     if (n === null) continue;
     hits.push({ file: ligne.slice(0, i), line: n, text: safeSlice(ligne.slice(j + 1), 0, 260) });
     if (hits.length >= cap) break;
@@ -279,7 +287,7 @@ async function requeteDepot(c: CompteGit, act: string, a: ArgsRequete): Promise<
     case "conflicts": {
       const r = await lectureGit(c, rp, ["diff", "--name-only", "--diff-filter=U"]);
       if (!reussi(r)) return echecGit(r, "conflicts_failed");
-      const liste = splitlinesPy(sortie(r)).filter((l) => l.trim());
+      const liste = gitLines(sortie(r)).filter((l) => l.trim());
       return ok({
         count: liste.length,
         files: liste,
@@ -301,7 +309,7 @@ async function requeteDepot(c: CompteGit, act: string, a: ArgsRequete): Promise<
       return trouverTexte(c, rp, a, motif, cible);
     case "read": {
       if (!cible) return errGit("target=filepath required");
-      const lignes = splitlinesPy(await texteTolerant(c.esp, fichierDuDepot(rp, cible), MAX_FILE_READ));
+      const lignes = textLines(await texteTolerant(c.esp, fichierDuDepot(rp, cible), MAX_FILE_READ));
       const s = Math.max(a.start_line - 1, 0);
       const morceau = lignes.slice(s, s + Math.max(1, Math.min(a.max_lines, 2000)));
       return ok({ path: cible, start_line: s + 1, total_lines: lignes.length, content: morceau.join("\n") });

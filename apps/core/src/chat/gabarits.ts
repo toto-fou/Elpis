@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/chat/gabarits.ts — templates de prompt d'un compte (shared_infra/chat/prompt_templates_store.py), appelés par « /template <nom> ». */
-import { estDict, getOu, strPy, veritePy, safeSlice } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 import { ErreurIntegrite } from "@elpis/db";
 import type { Base, Executeur, Ligne } from "@elpis/db";
 
@@ -29,26 +29,26 @@ export interface Gabarit {
   content: string;
 }
 
-/** `str(d.get(cle) or "")`. */
-function champ(d: Record<string, unknown>, cle: string): string {
-  const v = getOu(d, cle, null);
-  return strPy(veritePy(v) ? v : "");
+/** A template as the request body gives it (the route contract checks the types). */
+interface PostedTemplate {
+  readonly name: string;
+  readonly content: string;
+  readonly title?: string | undefined;
 }
 
 /** `normalize` : champs reçus du client → valeurs validées, ErreurGabarit (400) sinon. */
-export function normaliser(data: unknown): Gabarit {
-  const d = estDict(data) ? data : {};
-  let name = champ(d, "name").trim().toLowerCase();
+export function normaliser(data: PostedTemplate): Gabarit {
+  let name = data.name.trim().toLowerCase();
   if (name.startsWith("/")) name = name.slice(1);
   if (!NOM.test(name))
     throw new ErreurGabarit(
       "Raccourci invalide : lettres minuscules, chiffres, - et _ (40 caractères au plus), sans espace.",
     );
-  const content = champ(d, "content");
+  const content = data.content;
   if (!content.trim()) throw new ErreurGabarit("Contenu requis.");
   if (content.length > CONTENU_MAX)
     throw new ErreurGabarit(`Contenu trop long (${CONTENU_MAX} caractères au plus).`);
-  const title = safeSlice(champ(d, "title").trim().split(/\s+/).join(" "), 0, TITRE_MAX) || name;
+  const title = safeSlice((data.title ?? "").trim().split(/\s+/).join(" "), 0, TITRE_MAX) || name;
   return { name, title, content };
 }
 
@@ -64,7 +64,7 @@ function doublon(name: string): ErreurGabarit {
 export async function createTemplate(
   base: Base,
   uid: number,
-  data: unknown,
+  data: PostedTemplate,
 ): Promise<Record<string, unknown>> {
   const t = normaliser(data);
   const quand = maintenant();
@@ -93,7 +93,7 @@ export async function updateTemplate(
   base: Base,
   uid: number,
   templateId: number,
-  data: unknown,
+  data: PostedTemplate,
 ): Promise<Ligne | null> {
   const t = normaliser(data);
   const quand = maintenant();

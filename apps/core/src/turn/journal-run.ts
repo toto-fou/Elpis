@@ -19,7 +19,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 
-import { bestEffort, estAlnumPy, estDict, isErrno, pyJsonDumps, warnThrottled } from "@elpis/common";
+import { bestEffort, estDict, isErrno, isFolderNameAlnum, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 
@@ -187,9 +187,12 @@ function chatDir(userId: number, chatId: string): string {
   return join(runDir(), `u${Math.trunc(userId)}-${h}`);
 }
 
-/** Run id: Unicode letters and digits only, 32 at most; a value that is not text gives none. */
+/** Run id: letters and digits of Unicode 15.1 only (it names the folder of existing runs), 32 at most; a value that is not text gives none. */
 export function safeRunId(runId: unknown): string {
-  return Array.from(textOf(runId)).filter(estAlnumPy).slice(0, 32).join("");
+  return Array.from(textOf(runId))
+    .filter((c) => isFolderNameAlnum(c))
+    .slice(0, 32)
+    .join("");
 }
 
 function ecrireJsonAtomique(chemin: string, data: Dict): void {
@@ -355,14 +358,14 @@ export class RunJournal {
         if (!this.truncated) {
           this.truncated = true;
           this.seq += 1;
-          lignes.push(pyJsonDumps({ s: this.seq, e: { type: "journal_truncated" } }) + "\n");
+          lignes.push(JSON.stringify({ s: this.seq, e: { type: "journal_truncated" } }) + "\n");
         }
         continue;
       }
       let ligne: string;
       try {
         this.seq += 1;
-        ligne = pyJsonDumps({ s: this.seq, e: ev }, { ensureAscii: false }) + "\n";
+        ligne = JSON.stringify({ s: this.seq, e: ev }) + "\n";
       } catch (e) {
         warnThrottled("[run-journal] event serialization", e);
         continue;

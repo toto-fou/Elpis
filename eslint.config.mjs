@@ -95,7 +95,7 @@ const TESTS = ["apps/*/test/**/*.ts", "packages/*/test/**/*.ts", "services/brows
 const WEB_APP = "apps/frontend";
 const WEB_FILES = `${WEB_APP}/**`;
 
-/** Invariant 7 : clés de `config` rechargées à chaud (vivant.ts, ou affectées par la console ailleurs dans src) et lecteurs vivants de config.json, jamais lus au chargement d'un module (limite : fonction locale appelée au chargement, alias local de `config`). */
+/** Invariant 7: keys of `config` a hot reload or the console assigns, and live readers of config.json, are never read at module load (limits: a local function called at load, a local alias of `config`). */
 const SOURCES = ["apps", "packages"].flatMap((d) =>
   readdirSync(new URL(`${d}/`, import.meta.url), { withFileTypes: true })
     .filter((e) => e.isDirectory() && `${d}/${e.name}` !== WEB_APP)
@@ -105,25 +105,43 @@ const SOURCES = ["apps", "packages"].flatMap((d) =>
         .map((f) => new URL(`${d}/${e.name}/src/${f}`, import.meta.url)),
     ),
 );
-const CLES_VIVES = new Set(
-  SOURCES.flatMap((f) => {
-    const texte = readFileSync(f, "utf-8");
-    const motif = f.pathname.endsWith("/packages/config/src/vivant.ts")
-      ? /\b(?:c|config)\.([A-Z][A-Z0-9_]*)\s*=(?!=)/gu
-      : /\bconfig\.([A-Z][A-Z0-9_]*)\s*=(?!=)/gu;
-    return [...texte.matchAll(motif)].map((m) => m[1]);
-  }),
-);
+/** Keys the hot reloads assign: the properties of the object each `…HotSettings` function of packages/config/src/reglages.ts returns. */
+function hotSettingKeys(file) {
+  const { ast } = tseslint.parser.parseForESLint(readFileSync(file, "utf-8"), {});
+  const groups = ast.body
+    .map((n) => (n.type === "ExportNamedDeclaration" ? n.declaration : n))
+    .filter((f) => f?.type === "FunctionDeclaration" && /HotSettings$/u.test(f.id?.name ?? ""));
+  if (groups.length === 0)
+    throw new Error("invariant 7: no hot settings group in packages/config/src/reglages.ts");
+  return groups.flatMap((f) => {
+    const returned = f.body.body.find((s) => s.type === "ReturnStatement")?.argument;
+    if (returned?.type !== "ObjectExpression")
+      throw new Error(`invariant 7: ${f.id.name} returns no object literal`);
+    return returned.properties.map((p) => {
+      if (p.type !== "Property" || p.key.type !== "Identifier")
+        throw new Error(`invariant 7: ${f.id.name} returns a key that is not a plain name`);
+      return p.key.name;
+    });
+  });
+}
+const CLES_VIVES = new Set([
+  ...hotSettingKeys(new URL("packages/config/src/reglages.ts", import.meta.url)),
+  ...SOURCES.flatMap((f) =>
+    [...readFileSync(f, "utf-8").matchAll(/\bconfig\.([A-Z][A-Z0-9_]*)\s*=(?!=)/gu)].map((m) => m[1]),
+  ),
+]);
 const LECTEURS_CONFIG = [
+  "configFile",
   "configRag",
+  "configuredSchedulingMode",
   "configView",
+  "corsOrigins",
   "featureEnabled",
   "getDesktopTarget",
   "getDesktopTargets",
   "httpsEnabled",
   "httpsPorts",
   "lireConfigDisque",
-  "liveConfigValue",
   "maxRecentChats",
   "readConfigJson",
   "sandboxImportMaxPct",
@@ -281,7 +299,7 @@ const regleErreurs = builtinRules.get("no-restricted-syntax");
 /** Python-emulation helpers (own rule id: the baseline in eslint-suppressions.json counts what is left and only shrinks). */
 const CALES_SANS_SUFFIXE = [
   "getOu lire texteOu texteNet poserCle iterExige exigerDict ErreurCle",
-  "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul serialiserReponse",
+  "utf8Remplace texteUtf8 reprFlottant repondreAnnote nonFinisEnNul",
   "corpsJsonValeurs valeursFormulaire erreurValidation",
   "compilerRe chercherRe ErreurRe RegexNonGeree",
   "clesOrdonnees noterOrdreDesCles objetNu",
@@ -475,7 +493,6 @@ export default defineConfig(
       "apps/toolhost/src/mcp/desktop.ts",
       "apps/core/src/rag/**",
       "apps/core/src/tools/mcp/routes-oauth.ts",
-      "apps/core/src/admin/routes-comptes.ts",
       "packages/http/src/**",
       "packages/mcp-tools/src/serveur.ts",
       // The frozen argument validator itself and the package entry that re-exports it.

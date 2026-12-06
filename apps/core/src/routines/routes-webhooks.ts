@@ -3,7 +3,7 @@
 import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 
-import { ErreurValidation, estDict, estErreurAnnulation, HttpError, lire } from "@elpis/common";
+import { ErreurValidation, estDict, estErreurAnnulation, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base } from "@elpis/db";
 import { compteSuspendu, ligneUtilisateur } from "@elpis/auth";
@@ -190,7 +190,7 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
       log.warn(`[webhooks] payload nested too deep routine=${id} ip=${ip}`);
       return rep.code(400).send(TOO_DEEP);
     }
-    const champEvent = lire(payload, "event");
+    const champEvent = payload["event"];
     if (!event && typeof champEvent === "string") event = champEvent.trim().toLowerCase();
     const raison = horsFiltre(r, event, payload);
     if (raison !== null) return ok(rep, { filtered: true, reason: raison });

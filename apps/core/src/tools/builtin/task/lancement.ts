@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/lancement.ts — appel `task` : lecture et refus avant lancement, cadre de l'enfant (lecture seule, session web, échéances), inscription parmi les runs actifs, puis run attendu ou détaché en fond. */
-import { estErreurAnnulation, intPy, strPy, safeSlice } from "@elpis/common";
+import { estErreurAnnulation, safeSlice } from "@elpis/common";
 import { parseToolArguments } from "@elpis/mcp-tools";
 import type { SessionNavigateur } from "@elpis/security";
 import type { Dict } from "@elpis/common";
@@ -121,6 +121,12 @@ function refusBudget(t: TourTaches, d: Demande, raison: string): Promise<string>
   );
 }
 
+/** Calls the resumed agent had made, as its stored record counts them; 0 for a new agent. */
+function resumedCallCount(resumed: Dict | null): number {
+  const n = resumed?.["tool_calls_total"];
+  return typeof n === "number" && Number.isFinite(n) ? Math.trunc(n) : 0;
+}
+
 /** Cadre de l'enfant : lecture seule (celle du lancement pour une reprise), session web du compte si le réglage actuel de l'agent et l'administrateur la permettent (une reprise ne fait que la resserrer), budget, échéances depuis l'entrée dans `task`. */
 function cadrer(t: TourTaches, d: Demande, s: AgentSpec, lus: TaskArguments, resumed: Dict | null): Cadre {
   const o = t.o;
@@ -157,7 +163,7 @@ function cadrer(t: TourTaches, d: Demande, s: AgentSpec, lus: TaskArguments, res
     echeanceDureMs,
     echeanceSoupleMs: echeanceDureMs - reserveS * 1000,
     travailS: dureeMax - reserveS,
-    appelsAvant: intPy(resumed?.["tool_calls_total"] || 0),
+    appelsAvant: resumedCallCount(resumed),
     signalTour,
     tourAnnule: d.fond ? null : o.isCancelled,
     compte: { username: o.username, userId: o.userId ?? null, chatId: o.chatId, signal: signalTour },
@@ -262,7 +268,7 @@ export async function handleTask(t: TourTaches, args: Dict, appel?: AppelIntegre
         `no resumable agent '${d.taskId}' on this server (expired or never existed)`,
         { fix: "omit task_id and start a fresh agent with a complete, autonomous brief" },
       );
-    d.agentType = strPy(resumed["agent"]);
+    d.agentType = typeof resumed["agent"] === "string" ? resumed["agent"] : "";
   }
   const s = t.agents.get(d.agentType);
   if (s === undefined && resumed !== null)

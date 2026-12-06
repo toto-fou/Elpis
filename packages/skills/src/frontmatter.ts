@@ -2,19 +2,16 @@
 /** packages/skills/src/frontmatter.ts — frontmatter « YAML léger » (parseur maison) : dicts en Map, flottants en FlottantPy, à lire par strFrontmatter, veriteFrontmatter et frontmatterEnObjet. */
 import {
   BLANC_PY,
+  decimalFromText,
   FlottantPy,
-  reprPy,
-  splitlinesPy,
+  integerFromText,
   trimChars,
   trimStartChars,
-  veritePy,
-  decimalFromText,
-  integerFromText,
 } from "@elpis/common";
 
 export { FlottantPy };
 
-/** `dict` de Python : `Map` pour garder l'ordre d'insertion et n'importe quelle clé. */
+/** A value of the frontmatter: a decimal is a `FlottantPy` (a rewrite keeps `1.0`), an inline or nested dict a `Map`, which keeps the order and any key. */
 export type ValeurFrontmatter =
   string | number | FlottantPy | boolean | null | string[] | Map<string, ValeurFrontmatter>;
 export type Frontmatter = Map<string, ValeurFrontmatter>;
@@ -22,17 +19,11 @@ export type Frontmatter = Map<string, ValeurFrontmatter>;
 /** `re.split(r"^---\s*$", texte, maxsplit=2, flags=re.M)` : `^`/`$` de ligne au sens de `\n` seul, `\s` Unicode de `re`. */
 const DELIMITEUR = new RegExp(`(?<=^|\\n)---${BLANC_PY}*(?=\\n|$)`, "g");
 
-/** `str(valeur)` de Python : texte tel quel, `repr` sinon (dict compris). */
+/** The text of a value: text as written, a decimal as it is written back (`1.0`), any other value as its JSON (a dict as an object). */
 export function strFrontmatter(v: unknown): string {
-  return typeof v === "string" ? v : reprFrontmatter(v);
-}
-
-function reprFrontmatter(v: unknown): string {
+  if (typeof v === "string") return v;
   if (v instanceof FlottantPy) return v.toString();
-  if (v instanceof Map)
-    return `{${[...v].map(([k, x]) => `${reprPy(k)}: ${reprFrontmatter(x)}`).join(", ")}}`;
-  if (Array.isArray(v)) return `[${v.map(reprFrontmatter).join(", ")}]`;
-  return reprPy(v);
+  return JSON.stringify(frontmatterEnObjet(v)) ?? "";
 }
 
 /** Frontmatter vers JSON (réponse HTTP, stockage) : `Map` en objet, `FlottantPy` en nombre. */
@@ -42,10 +33,12 @@ export function frontmatterEnObjet(v: unknown): unknown {
   return Array.isArray(v) ? v.map(frontmatterEnObjet) : v;
 }
 
-/** Vérité de Python : dict (`Map`) vide et flottant nul faux. */
+/** A value is given unless it is absent, `null`, `false`, zero, the empty text, an empty list or an empty dict. */
 export function veriteFrontmatter(v: unknown): boolean {
+  if (v === undefined || v === null || v === false || v === 0 || v === "") return false;
   if (v instanceof FlottantPy) return v.valeur !== 0;
-  return v instanceof Map ? v.size > 0 : veritePy(v);
+  if (Array.isArray(v)) return v.length > 0;
+  return v instanceof Map ? v.size > 0 : true;
 }
 
 /** Valeur simple : texte, entier, flottant, booléen, nul, liste `[a, b]` ou dict `{a: b}` en ligne. */
@@ -89,7 +82,7 @@ export function parseValue(raw: string): ValeurFrontmatter {
 export function parseFrontmatterBlock(block: string): Frontmatter {
   const out: Frontmatter = new Map();
   let parentPossible: string | null = null;
-  for (const brute of splitlinesPy(block)) {
+  for (const brute of block.split(/\r\n|[\n\r]/u)) {
     const ligne = brute.trimEnd();
     if (!ligne || ligne.trimStart().startsWith("#")) continue;
     if (ligne.startsWith(" ") || ligne.startsWith("\t")) {

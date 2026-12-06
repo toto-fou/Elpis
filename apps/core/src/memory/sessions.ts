@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/memory/sessions.ts — index plein texte de l'historique des sessions : écriture, recherche (messages entiers, extraits, lecture par référence) en FTS5 et PostgreSQL (shared_infra/memory/store.py). */
-import { casefoldPy, readEach, readOne, splitPy, warnThrottled, safeSlice } from "@elpis/common";
+import { casefoldPy, readEach, readOne, warnThrottled, safeSlice } from "@elpis/common";
 import { ciLike } from "@elpis/db";
 import type { Base, Dialecte, Executeur, Valeur } from "@elpis/db";
 
@@ -112,7 +112,7 @@ export interface MessageSession {
 export function ftsTerms(rawTokens: readonly string[], dialecte: Dialecte): string {
   if (dialecte === "postgres") {
     const phrases = rawTokens.map((t) =>
-      splitPy(
+      queryWords(
         Array.from(t)
           .map((c) => (PONCTUATION.has(c) ? " " : c))
           .join(""),
@@ -163,9 +163,14 @@ export function ftsSnippetSql(
   ];
 }
 
-/** `" ".join(texte.split())` : blancs de Python repliés. */
+/** The words of a text: runs of Unicode white space separate them, no empty word. */
+export function queryWords(text: string): string[] {
+  return text.split(/\p{White_Space}+/u).filter((w) => w !== "");
+}
+
+/** The text with each run of white space replaced by one space, ends trimmed. */
 function replier(texte: string): string {
-  return splitPy(texte).join(" ");
+  return queryWords(texte).join(" ");
 }
 
 /** `_manual_excerpt` : repli sans plein texte, ~220 caractères autour de la première occurrence (positions de la forme repliée appliquées au texte, comme Python). */
@@ -212,7 +217,7 @@ export async function sessionSearchSnippets(
 ): Promise<ExtraitSession[]> {
   if (!query || !query.trim() || userId === null || userId === undefined) return [];
   const lim = Math.max(1, Math.min(50, limit));
-  const brut = splitPy(query).filter((t) => t.trim());
+  const brut = queryWords(query);
   if (!brut.length) return [];
   const rolesRetenus = roles && roles.length ? roles : SEARCH_ROLES;
   const uid = userId;

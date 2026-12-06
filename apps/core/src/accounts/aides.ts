@@ -3,7 +3,7 @@
 import { enteteEffacement, netlocUrl } from "@elpis/auth";
 import { HttpError, trimEndChars } from "@elpis/common";
 import { configFileOf } from "@elpis/config";
-import type { AttributsCookie } from "@elpis/config";
+import type { AttributsCookie, ConfigFile } from "@elpis/config";
 import type { FastifyRequest } from "fastify";
 import { entete } from "@elpis/http";
 
@@ -20,8 +20,8 @@ interface PasswordPolicy {
   readonly requireSpecial: boolean;
 }
 
-export function passwordPolicy(config: unknown): PasswordPolicy {
-  const policy = configFileOf(config).security.password_policy;
+export function passwordPolicy(file: ConfigFile): PasswordPolicy {
+  const policy = file.security.password_policy;
   return {
     minLength: policy.min_length,
     requireUppercase: policy.require_uppercase,
@@ -33,7 +33,7 @@ export function passwordPolicy(config: unknown): PasswordPolicy {
 
 /** `validate_password` : politique `security.password_policy` relue à chaque appel (longueur en points de code, `\d` Unicode). */
 export function validerMotDePasse(motDePasse: string, config: unknown): void {
-  const politique = passwordPolicy(config);
+  const politique = passwordPolicy(configFileOf(config));
   const longueur = politique.minLength;
   if (longueur > 0 && Array.from(motDePasse).length < longueur)
     throw new HttpError(400, `Le mot de passe doit faire au moins ${longueur} caractères.`);

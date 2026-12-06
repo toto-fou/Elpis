@@ -4,11 +4,22 @@ import { bacDeLOutil } from "@elpis/sandbox";
 import type { PortProfilRappel, UserSandbox } from "@elpis/sandbox";
 import type { Dict } from "@elpis/common";
 import { AgentError, findRepos, importLegacyCredentials, pull, remoteUrl, run, runNetwork } from "../files";
-import type { AgentClient, AgentListing, AgentRead, GitResult, OptionsReseau } from "../files";
+import type {
+  AgentClient,
+  AgentListing,
+  AgentRead,
+  GitResult,
+  ListEntry,
+  OptionsReseau,
+  StatEntry,
+} from "../files";
 import { foldConfusable, twinMessage } from "@elpis/mcp-tools";
 import { userIdFor } from "@elpis/security";
 
 type DonneesEcrites = Parameters<AgentClient["write"]>[1];
+
+/** A stat entry of a path that exists, is missing, or is a link the agent does not follow. */
+export type FoundEntry = Exclude<StatEntry, { kind: "error" }>;
 
 /** Espace d'un compte : bac du process (`get_user_sandbox`, profil de `profilDuBac`) et son agent ; remplaçable par les tests. */
 export type FabriqueEspace = (username: string) => Promise<Espace>;
@@ -59,15 +70,18 @@ export class Espace {
     return fabrique(username);
   }
 
-  /** Une entrée ; son refus (lien hors de /work, droits…) en `AgentError`. */
-  async stat(rel: string, o: { hash?: boolean; hashMax?: number } = {}): Promise<Dict> {
-    const e = (await this.stats([rel], o))[0] ?? {};
-    if (e["kind"] === "error")
-      throw new AgentError(String(e["error"] || "io_error"), String(e["message"] || ""));
+  /** One entry; its refusal (link out of /work, rights…) thrown as `AgentError`. `Dict` keeps `e["size"]` readable where a caller does not narrow on `kind`. */
+  async stat(rel: string, o: { hash?: boolean; hashMax?: number } = {}): Promise<FoundEntry> {
+    const e = (await this.stats([rel], o))[0];
+    if (e === undefined) throw new AgentError("bad_response", "stat reply without an entry");
+    if (e.kind === "error") throw new AgentError(e.error || "io_error", e.message);
     return e;
   }
 
-  stats(rels: Iterable<string>, o: { hash?: boolean; hashMax?: number } = {}): Promise<Dict[]> {
+  stats(
+    rels: Iterable<string>,
+    o: { hash?: boolean; hashMax?: number } = {},
+  ): ReturnType<AgentClient["stat"]> {
     return this.agent.stat(rels, { hash: o.hash ?? false, hashMax: o.hashMax ?? 64 << 20 });
   }
 
@@ -82,7 +96,11 @@ export class Espace {
     return this.agent.readMany(rels, o);
   }
 
-  ecrire(rel: string, data: DonneesEcrites, o: Parameters<AgentClient["write"]>[2] = {}): Promise<Dict> {
+  ecrire(
+    rel: string,
+    data: DonneesEcrites,
+    o: Parameters<AgentClient["write"]>[2] = {},
+  ): ReturnType<AgentClient["write"]> {
     return this.agent.write(rel, data, o);
   }
 
@@ -94,20 +112,26 @@ export class Espace {
     rels: Iterable<string>,
     aiguille: string,
     o: Parameters<AgentClient["grep"]>[2] = {},
-  ): Promise<[Dict[], Dict]> {
+  ): ReturnType<AgentClient["grep"]> {
     return this.agent.grep(rels, aiguille, o);
   }
 
   /** Relevé avant une commande (cf. `changements.ts`). */
-  releveDebut(skip: Iterable<string>, o: Parameters<AgentClient["changesBegin"]>[1] = {}): Promise<Dict> {
+  releveDebut(
+    skip: Iterable<string>,
+    o: Parameters<AgentClient["changesBegin"]>[1] = {},
+  ): ReturnType<AgentClient["changesBegin"]> {
     return this.agent.changesBegin(skip, o);
   }
 
-  releveFin(ident: string, o: Parameters<AgentClient["changesEnd"]>[1] = {}): Promise<[Dict[], Dict]> {
+  releveFin(
+    ident: string,
+    o: Parameters<AgentClient["changesEnd"]>[1] = {},
+  ): ReturnType<AgentClient["changesEnd"]> {
     return this.agent.changesEnd(ident, o);
   }
 
-  fsop(op: string, args: Dict = {}): Promise<Dict> {
+  fsop(op: string, args: Dict = {}): ReturnType<AgentClient["fsop"]> {
     return this.agent.fsop(op, args);
   }
 
@@ -149,10 +173,10 @@ export class Espace {
   async jumeauUnicode(rel: string, maxScan = 500): Promise<string | null> {
     const parties = rel.split("/").filter((c) => c);
     let i: number;
-    let voisins: Dict[];
+    let voisins: ListEntry[];
     try {
       const entrees = await this.stats(parties.map((_, k) => parties.slice(0, k + 1).join("/")));
-      i = entrees.findIndex((e) => e["kind"] === "missing");
+      i = entrees.findIndex((e) => e.kind === "missing");
       if (i < 0) return null;
       voisins = (await this.lister(parties.slice(0, i).join("/"), { maxEntries: maxScan })).entries;
     } catch (e) {
@@ -163,7 +187,7 @@ export class Espace {
     const plie = foldConfusable(nom);
     return twinMessage(
       voisins
-        .map((v) => String(v["path"]).split("/").pop() ?? "")
+        .map((v) => v.path.split("/").pop() ?? "")
         .filter((n) => n !== nom && foldConfusable(n) === plie)
         .map((n) => [n, nom] as const),
     );

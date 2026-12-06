@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp-tools/src/arguments.ts — arguments d'un outil validés comme `TypeAdapter(fonction).validate_python` (pydantic lax) et texte de la ValidationError. */
-import { clesOrdonnees, estDict, FlottantPy, nomTypePy, objetNu, reprPy } from "@elpis/common";
+import { estDict, FlottantPy, nomTypePy, reprPy } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { validerPy } from "@elpis/http";
 import type { Champs, ErreurPy } from "@elpis/http";
@@ -25,8 +25,8 @@ function ordinaire(v: unknown): unknown {
   if (typeof v === "bigint") return Number(v);
   if (Array.isArray(v)) return v.map(ordinaire);
   if (estDict(v)) {
-    const copie: Dict = objetNu();
-    for (const k of clesOrdonnees(v)) copie[k] = ordinaire(v[k]);
+    const copie: Dict = Object.create(null) as Dict;
+    for (const k of Object.keys(v)) copie[k] = ordinaire(v[k]);
     return copie;
   }
   return v;
@@ -72,7 +72,7 @@ export function validerArguments(signature: Signature, args: Dict): ResultatArgu
     else
       erreurs.push({ type: "missing_argument", loc: [cle], msg: "Missing required argument", input: copie });
   }
-  for (const k of clesOrdonnees(copie))
+  for (const k of Object.keys(copie))
     if (!acceptees.has(k))
       erreurs.push({
         type: "unexpected_keyword_argument",

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/voix.ts — tests du moteur vocal par la console : formulaire fusionné à la config enregistrée, écarts non enregistrés, avertissements, sondes et listes par le client vocal (shared_infra/routes/admin/integrations.py). */
-import { estDict, estErreurPython, getPy, intPy, ouPy, strPy, texteOu, trimEndChars } from "@elpis/common";
+import { estDict, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { parseConfigFile } from "@elpis/config";
 
 import { MASQUE_SECRET } from "./config";
 import type { Journal } from "../journal";
@@ -9,6 +10,8 @@ import type { SectionVoix } from "../voice/client";
 import { configVoix, drapeauxVoix } from "../voice/config";
 import type { ConfigVoix, SttConfig, TtsConfig } from "../voice/config";
 import { VoiceError } from "../voice/erreurs";
+import { readVoiceSection } from "./voice-form-schema";
+import type { VoiceFormInput } from "./voice-form-schema";
 import { clientVoix } from "../voice/ports";
 
 const CHAMPS_VOIX = ["endpoint_url", "format", "model", "language", "prompt", "token", "voice"] as const;
@@ -20,38 +23,14 @@ function messageDe(e: unknown): string {
 
 /** Jeton masqué revenu du formulaire : le jeton enregistré, pour la même adresse seulement ; pour une autre, aucun. */
 function sansMasque(enregistree: SectionVoix, brut: Dict): Dict {
-  if (getPy(brut, "token") !== MASQUE_SECRET) return brut;
-  const envoyee = trimEndChars(texteOu(getPy(brut, "endpoint_url"), ""), "/");
+  if (brut["token"] !== MASQUE_SECRET) return brut;
+  const envoyee = trimEndChars(typeof brut["endpoint_url"] === "string" ? brut["endpoint_url"] : "", "/");
   const memeAdresse = !envoyee || envoyee === enregistree.endpoint_url;
   return { ...brut, token: memeAdresse ? enregistree.token : "" };
 }
 
-/** What the form sends for a section: the texts, `verify` and the timeout (read from the request body). */
-type FormInput = Partial<Record<(typeof CHAMPS_VOIX)[number], string>> & {
-  verify?: boolean;
-  timeout_sec?: number;
-};
-
-function formInputOf(brut: Dict): FormInput {
-  const input: FormInput = {};
-  for (const cle of CHAMPS_VOIX) {
-    const v = getPy(brut, cle);
-    if (v !== null) input[cle] = strPy(v).trim();
-  }
-  const verify = getPy(brut, "verify");
-  if (verify !== null)
-    input.verify = verify !== false && !["false", "0"].includes(strPy(verify).trim().toLowerCase());
-  try {
-    const delai = getPy(brut, "timeout_sec");
-    if (delai !== null) input.timeout_sec = Math.max(2, Math.min(60, intPy(delai)));
-  } catch (e) {
-    if (!estErreurPython(e, "TypeError", "ValueError")) throw e;
-  }
-  return input;
-}
-
 /** The fields both sections share: address without a final `/`, format in lower case, timeout capped at 30 s for a test. */
-function sharedFields<T extends SectionVoix>(base: T, s: FormInput): T {
+function sharedFields<T extends SectionVoix>(base: T, s: VoiceFormInput): T {
   return {
     ...base,
     endpoint_url: trimEndChars((s.endpoint_url ?? base.endpoint_url).trim(), "/"),
@@ -68,9 +47,8 @@ export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: "stt"):
 export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: "tts"): TtsConfig;
 export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section): SectionVoix;
 export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section): SectionVoix {
-  const saisi = getPy(data, section);
-  const brut = estDict(saisi) ? sansMasque(enregistree[section], saisi) : saisi;
-  const s = estDict(brut) ? formInputOf(brut) : {};
+  const saisi = data[section];
+  const s = estDict(saisi) ? readVoiceSection(section, sansMasque(enregistree[section], saisi)) : {};
   if (section === "stt")
     return {
       ...enregistree.stt,
@@ -83,18 +61,19 @@ export function fusionVoix(enregistree: ConfigVoix, data: Dict, section: Section
 
 /** `_ecarts_voix` : champs ENVOYÉS qui diffèrent de la config enregistrée (vide contre défaut n'en est pas un). */
 export function ecartsVoix(enregistree: ConfigVoix, data: Dict): string[] {
-  const defauts = configVoix({});
+  const defauts = configVoix(parseConfigFile({}).file);
   const ecarts: string[] = [];
-  if (Object.hasOwn(data, "enabled") && (getPy(data, "enabled") === true) !== enregistree.enabled)
+  if (Object.hasOwn(data, "enabled") && (data["enabled"] === true) !== enregistree.enabled)
     ecarts.push("enabled");
   for (const section of ["stt", "tts"] as const) {
-    const brut = getPy(data, section);
+    const brut = data[section];
     if (!estDict(brut)) continue;
+    const sent = readVoiceSection(section, brut);
     const fusion: Record<string, unknown> = fusionVoix(enregistree, data, section);
     const actuelle: Record<string, unknown> = enregistree[section];
     const defaut: Record<string, unknown> = defauts[section];
     for (const cle of [...CHAMPS_VOIX, "verify"]) {
-      if (getPy(brut, cle) === null || !Object.hasOwn(actuelle, cle)) continue;
+      if (!(cle in sent) || !Object.hasOwn(actuelle, cle)) continue;
       const valeur = fusion[cle];
       if (valeur === "" && actuelle[cle] === defaut[cle]) continue;
       if (valeur !== actuelle[cle]) ecarts.push(`${section}.${cle}`);
@@ -170,9 +149,8 @@ export async function testerVoix(data: Dict, https: boolean, journal: Journal): 
 /** `POST /api/admin/voice/models` : modèles ou voix chargés par le serveur, valeurs du formulaire (sinon enregistrées). */
 export async function modelesVoix(data: Dict, journal: Journal): Promise<Dict> {
   const echec = (error: string): Dict => ({ ok: false, models: [], current: null, source: "", error });
-  const section = strPy(ouPy(getPy(data, "section"), ""))
-    .trim()
-    .toLowerCase();
+  const asked = data["section"];
+  const section = typeof asked === "string" ? asked.trim().toLowerCase() : "";
   if (section !== "stt" && section !== "tts") return echec("Section inconnue : « stt » ou « tts ».");
   const cfg = fusionVoix(configVoix(), { [section]: data }, section);
   if (cfg.endpoint_url === "") return echec("Aucune adresse renseignée.");

@@ -4,17 +4,15 @@ import { randomBytes } from "node:crypto";
 
 import type { Dict } from "@elpis/common";
 import {
-  estBlancPy,
   matchesWildcard,
   journalDe,
+  parseJsonNonFinite,
   safeSlice,
-  splitlinesPy,
-  strPy,
   trimChars,
   trimEndChars,
   warnThrottled,
 } from "@elpis/common";
-import { config, parseJsonPy } from "@elpis/config";
+import { config } from "@elpis/config";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import { AgentError } from "../../files";
 import type { CompteRappel, GitResult, SourceGit } from "../../files";
@@ -28,6 +26,7 @@ import type { Espace } from "../espace";
 import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 import { noterHistoriqueIndisponible } from "../changements";
+import { parseGitPolicyFile } from "./git-policy-schema";
 
 /** `TIMEOUT` : commandes git LOCALES (le réseau a le sien, 120 s), lu une fois comme le Python. */
 export const TIMEOUT = Math.max(5, Math.trunc(Number(config.GIT_TOOL_TIMEOUT_S) || 60));
@@ -102,8 +101,7 @@ export function codeGit(texte: string): string {
 }
 
 /** `_err` : code stable (`codeGit`), message tel quel, conseil en `fix`. */
-export function errGit(m: unknown, hint = "", kw: Dict = {}): Dict {
-  const texte = strPy(m);
+export function errGit(texte: string, hint = "", kw: Dict = {}): Dict {
   return err(codeGit(texte), texte, { fix: hint || null, ...kw });
 }
 
@@ -162,11 +160,14 @@ export function refSure(ref: string): string {
   return ref;
 }
 
+/** White space and control characters: not allowed in a branch name (git refuses the ASCII controls in a ref name). */
+const BRANCH_BLANK = /[\p{White_Space}\p{Cc}]/u;
+
 /** `_validate_branch`. */
 export function brancheValide(b: string): string {
   if (
     !b ||
-    [...b].some((c) => estBlancPy(c.codePointAt(0) ?? 0)) ||
+    BRANCH_BLANK.test(b) ||
     b.startsWith("-") ||
     b.includes("..") ||
     b.includes("~") ||
@@ -469,13 +470,19 @@ export async function tirer(
   return enveloppe(cmd, rel, r, timeout, MAX_OUT);
 }
 
+/** Lines of git output: `\r\n`, `\r` (progress) and `\n` end a line; what follows a final end is an empty last line. */
+export function gitLines(text: string): string[] {
+  return text.split(/\r\n|\r|\n/u);
+}
+
 /** Ligne qui dit l'échec d'une commande git : `fatal:`, `error:` ou `CONFLICT` d'abord, sinon la première ligne qui n'est pas un `hint:`. */
 export function ligneEchec(r: Dict): string {
   const lignes = [r["stderr"], r["stdout"]]
-    .flatMap((s) => splitlinesPy(typeof s === "string" ? s : "").map((x) => x.trim()))
+    .flatMap((s) => (typeof s === "string" ? gitLines(s) : []).map((x) => x.trim()))
     .filter((l) => l && !l.startsWith("hint:"));
   const ligne = lignes.find((l) => /^(?:fatal:|error:|CONFLICT\b)/u.test(l)) ?? lignes[0];
-  return safeSlice(ligne ?? `exit code ${strPy(r["returncode"])}`, 0, 300);
+  const rc = r["returncode"];
+  return safeSlice(ligne ?? `exit code ${typeof rc === "number" ? rc : "unknown"}`, 0, 300);
 }
 
 /** Commande git sortie avec un code non nul : erreur au code stable, commande et sorties gardées (écart voulu au Python, qui rendait `ok: true`) ; toute autre enveloppe rendue telle quelle. */
@@ -527,16 +534,15 @@ export async function tetePristine(c: CompteGit, rp: string): Promise<boolean> {
   if (await teteNonNee(c, rp)) return true;
   const n = await lectureGit(c, rp, ["rev-list", "--count", "HEAD"], { timeout: 4, maxOut: 200 });
   if (!reussi(n)) return false;
-  if (entierPy(sortie(n).trim() || "0") !== 1) return false;
+  if (parseGitNumber(sortie(n)) !== 1) return false;
   const s = await lectureGit(c, rp, ["log", "-1", "--pretty=format:%s"], { timeout: 4, maxOut: 500 });
   return s["ok"] === true && sortie(s).trim() === INIT_SCAFFOLD_MSG;
 }
 
-/** `int(texte)` de Python (blancs et `_` entre chiffres admis), `null` sinon. */
-export function entierPy(texte: string): number | null {
-  const t = texte.trim();
-  if (!/^[+-]?\d+(?:_\d+)*$/u.test(t)) return null;
-  return Number(t.replaceAll("_", ""));
+/** A count or line number as git prints it: ASCII digits, white space around ignored; `null` otherwise. */
+export function parseGitNumber(text: string): number | null {
+  const t = text.trim();
+  return /^[0-9]+$/u.test(t) ? Number(t) : null;
 }
 
 export interface Politique {
@@ -554,7 +560,7 @@ export async function politique(c: CompteGit, rp: string): Promise<Politique> {
   try {
     const rel = `${rp || "."}/.git-tool-policy.json`;
     const brut = (await c.esp.lire(rel, { maxBytes: 64 * 1024 })).data;
-    lu = parseJsonPy(new TextDecoder("utf-8", { ignoreBOM: true }).decode(brut));
+    lu = parseJsonNonFinite(new TextDecoder("utf-8", { ignoreBOM: true }).decode(brut));
   } catch (e) {
     if (e instanceof AgentError) {
       if (["not_found", "is_dir", "not_file", "too_large", "denied", "outside_root"].includes(e.code))
@@ -563,17 +569,16 @@ export async function politique(c: CompteGit, rp: string): Promise<Politique> {
         `policy_unreadable: ${e.code} — the branch policy of this repo could not be read; retry in a moment`,
       );
     }
+    if (!(e instanceof SyntaxError)) throw e;
+    warnThrottled("[git] repository policy file ignored", new Error("not JSON"));
     return pol;
   }
-  if (lu === null || typeof lu !== "object" || Array.isArray(lu)) return pol;
-  const d = lu as Dict;
-  const textes = (cle: string): string[] | null => {
-    const v = d[cle];
-    return Array.isArray(v) && v.every((x) => typeof x === "string") ? (v as string[]) : null;
-  };
+  const policyFile = parseGitPolicyFile(lu);
+  if (policyFile.unreadable.length)
+    warnThrottled("[git] repository policy keys ignored", new Error(policyFile.unreadable.join(", ")));
   const defauts = [...pol.protected_branches];
-  pol.protected_branches.push(...(textes("protected_branches") ?? []).filter((b) => !defauts.includes(b)));
-  const etroit = textes("allowed_agent_prefixes");
+  pol.protected_branches.push(...(policyFile.protectedBranches ?? []).filter((b) => !defauts.includes(b)));
+  const etroit = policyFile.agentPrefixes;
   if (etroit !== null)
     pol.allowed_agent_prefixes = pol.allowed_agent_prefixes.filter((x) => etroit.includes(x));
   return pol;

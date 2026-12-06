@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/fiche-agent.ts — fiche d'un agent du compte (`custom_agents`) : bornes, nom libre, description, budget, catégories et serveurs MCP normalisés. */
-import { ErreurPython, intPy, warnThrottled, splitPy, texteOu, safeSlice } from "@elpis/common";
+import { integerFromText, warnThrottled, safeSlice } from "@elpis/common";
 
 import { tokenHex } from "../../../loop/ports";
 import { manifesteMcp } from "../../ports";
@@ -27,12 +27,13 @@ export function customDefaultCategories(): string[] {
   return actives.length ? [...new Set(actives)].sort() : [...CUSTOM_DEFAULT_CATEGORIES];
 }
 
-/** Nom d'agent ou slug normalisé (blancs retirés, minuscules). */
-export const nomDe = (v: unknown): string => texteOu(v, "").trim().toLowerCase();
+/** Nom d'agent ou slug normalisé (blancs retirés, minuscules) ; ce qui n'est pas du texte vaut "". */
+export const nomDe = (v: unknown): string => (typeof v === "string" ? v.trim().toLowerCase() : "");
 
-/** Description sur UNE ligne (blancs repliés), bornée. */
+/** Description sur UNE ligne (blancs repliés), bornée ; ce qui n'est pas du texte vaut "". */
 export function normDesc(raw: unknown): string {
-  return safeSlice(splitPy(texteOu(raw, "")).join(" "), 0, CUSTOM_DESC_MAX);
+  const words = typeof raw === "string" ? raw.split(/\p{White_Space}+/u).filter((m) => m !== "") : [];
+  return safeSlice(words.join(" "), 0, CUSTOM_DESC_MAX);
 }
 
 /** Nom libre dérivé d'un nom devenu réservé. */
@@ -44,17 +45,14 @@ export function freeAgentName(base: string, taken: ReadonlySet<string>): string 
   return `${sansBords(safeSlice(stem, 0, 20)) || "agent"}-${tokenHex(3)}`;
 }
 
-/** Iteration budget of an agent being saved, bounded to 1..200; `null` = follow the default, for text or a number that is not a usable integer; an infinity raises the overflow error. */
+/** Iteration budget of an agent being saved, bounded to 1..200: a number truncated or integer text; `null` = follow the default for anything else (NaN included); an infinity throws a RangeError. */
 export function normMaxItersStrict(raw: unknown): number | null {
-  if (raw === null || raw === undefined || raw === "") return null;
-  let v: number;
-  try {
-    v = intPy(raw);
-  } catch (e) {
-    if (e instanceof ErreurPython && e.type !== "OverflowError") return null;
-    throw e;
-  }
-  return v <= 0 ? null : Math.min(v, CUSTOM_ITERS_MAX);
+  let v: number | undefined;
+  if (typeof raw === "number") {
+    if (raw === Infinity || raw === -Infinity) throw new RangeError("max_iters is not a finite number");
+    v = Number.isNaN(raw) ? undefined : Math.trunc(raw);
+  } else if (typeof raw === "string") v = integerFromText(raw, { unbounded: true });
+  return v === undefined || v <= 0 ? null : Math.min(v, CUSTOM_ITERS_MAX);
 }
 
 /** Iteration budget read from a stored agent: as `normMaxItersStrict`, and an infinity gives the default with one trace. */
@@ -62,7 +60,7 @@ export function normMaxIters(raw: unknown): number | null {
   try {
     return normMaxItersStrict(raw);
   } catch (e) {
-    if (!(e instanceof ErreurPython)) throw e;
+    if (!(e instanceof RangeError)) throw e;
     warnThrottled("[task_tool] max_iters ignored: not a finite number", e);
     return null;
   }
@@ -78,12 +76,28 @@ export function catsOf(raw: unknown): string[] {
   return cats;
 }
 
-/** Serveurs MCP lus en fermant (ids non vides, bornés, sans doublon). */
-export function mcpIdsOf(raw: unknown): string[] {
+/** An item of `mcp_server_ids`: the id (trimmed text of 1 to 64 characters, or a whole number as its digits: a server row may hold its id as a number), `null` for an item that names no server (blank or longer text, `null`), `undefined` for an item of another form, which does not read. */
+export function serverIdOf(v: unknown): string | null | undefined {
+  if (v === null) return null;
+  if (typeof v === "number") return Number.isSafeInteger(v) ? String(v) : undefined;
+  if (typeof v !== "string") return undefined;
+  const id = v.trim();
+  return id !== "" && id.length <= 64 ? id : null;
+}
+
+/** MCP servers of a stored agent read item by item (no duplicate), and whether an item did not read: it is skipped, with one warning naming the agent and never the value. */
+export function mcpIdsOf(raw: unknown, agent: string): { ids: string[]; unread: boolean } {
   const ids: string[] = [];
+  let unread = 0;
   for (const s of Array.isArray(raw) ? raw.slice(0, CUSTOM_MCP_MAX) : []) {
-    const sid = texteOu(s, "").trim();
-    if (sid && sid.length <= 64 && !ids.includes(sid)) ids.push(sid);
+    const sid = serverIdOf(s);
+    if (sid === undefined) unread += 1;
+    else if (sid !== null && !ids.includes(sid)) ids.push(sid);
   }
-  return ids;
+  if (unread > 0)
+    warnThrottled(
+      "[task_tool] custom agent MCP server ids skipped",
+      new Error(`agent '${agent}': ${unread} item(s) of mcp_server_ids do not read`),
+    );
+  return { ids, unread: unread > 0 };
 }

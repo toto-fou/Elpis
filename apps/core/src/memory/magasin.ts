@@ -8,7 +8,6 @@ import {
   blocsCorrespondants,
   casefoldPy,
   formatGabarit,
-  nfcPy,
   trimKeyText,
   BLANC_PY,
   bestEffort,
@@ -114,9 +113,9 @@ export function decouperReecriture(content: string): string[] {
     .filter((p) => p !== "");
 }
 
-/** Forme de comparaison d'une cible : NFC, casefold, blancs repliés, ellipses de bord retirées. */
+/** Comparison form of a target: NFC, full case folding, white space folded, edge ellipses removed. */
 export function normalizeForMatch(s: string | null | undefined): string {
-  let t = trimKeyText(casefoldPy(nfcPy(s || "")).replace(BLANCS, " "));
+  let t = trimKeyText(casefoldPy((s ?? "").normalize("NFC")).replace(BLANCS, " "));
   let change = true;
   while (change && t) {
     change = false;

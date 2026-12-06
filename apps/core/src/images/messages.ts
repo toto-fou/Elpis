@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/images/messages.ts — champs « image » des messages du chat, assainis à chaque aller-retour : références refaites depuis l'id, demande, méta, erreur, légende lue par le modèle (shared_infra/image/messages.py). */
-import { estDict, splitPy, safeSlice, fixedText } from "@elpis/common";
+import { estDict, safeSlice, fixedText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
 import { urlFor, validId } from "./magasin";
@@ -21,7 +21,10 @@ const ERROR_CODES: readonly string[] = [
 ];
 /** Légende persistée : le fil la montre sous l'image, le modèle la lit aux tours suivants à la place de l'image. */
 export function caption(prompt: string, n: number): string {
-  let p = splitPy(prompt || "").join(" ");
+  let p = (prompt || "")
+    .split(/\p{White_Space}+/u)
+    .filter((word) => word !== "")
+    .join(" ");
   if (p.length > CAPTION_PROMPT_MAX) p = safeSlice(p, 0, CAPTION_PROMPT_MAX).trimEnd() + "…";
   const tete = n <= 1 ? "Image générée" : `${n} images générées`;
   return `[${tete} : « ${p} »]`;

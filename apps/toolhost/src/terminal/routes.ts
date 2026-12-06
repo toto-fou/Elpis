@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/terminal/routes.ts — `/api/terminal/*` et `/ws/terminal[/{sid}]` (terminal/routes.py) sous jeton de service et enveloppe : session par défaut (frappe, taille, flux SSE, arrêt), sessions nommées, WebSocket. */
 import { estInterSite } from "@elpis/auth";
-import { HttpError, utf8Remplace, warnThrottled } from "@elpis/common";
+import { HttpError, warnThrottled } from "@elpis/common";
 import {
   schemaCorpsCreerSessionTerminal,
   schemaCorpsRenommerSessionTerminal,
@@ -20,6 +20,7 @@ import { uidDe } from "../sandbox/routes-me";
 import type { Journal } from "../journal";
 import { introuvable } from "../porte";
 import { reponseJson } from "../socle";
+import { lireTaille } from "./control-frame-schema";
 import { DEFAULT_SID, MAX_SESSIONS_PER_USER } from "./pty";
 import type { Consommateur, Terminaux } from "./pty";
 import { quotaOctets, usageBac } from "./quota";
@@ -50,7 +51,7 @@ async function entree(
   if (!texte) return reponseJson(reponse, { ok: true });
   const term = await ctx.terminaux.obtenir(uid);
   try {
-    term.ecrire(utf8Remplace(texte));
+    term.ecrire(Buffer.from(texte, "utf-8"));
   } catch (e) {
     if (!(e instanceof Error && e.message === "terminal closed"))
       warnThrottled("terminal: writing to the PTY", redactedCause(e));
@@ -184,11 +185,6 @@ async function creerSession(
 /** Name asked for at creation, trimmed and bounded (empty: the default name); an absent body asks for none. */
 export function nomDeCreation(corps: z.output<typeof schemaCorpsCreerSessionTerminal> | undefined): string {
   return nomBorne(corps?.name ?? "");
-}
-
-/** Rows and columns asked for, at least 1 each (24 × 80 when absent). */
-export function lireTaille(data: z.output<typeof schemaCorpsTailleTerminal>): [number, number] {
-  return [Math.max(1, data.rows ?? 24), Math.max(1, data.cols ?? 80)];
 }
 
 function sidDe(requete: FastifyRequest): string {

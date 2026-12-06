@@ -10,7 +10,6 @@ import {
   urlunsplit,
   estDict,
   parseJsonNonFinite,
-  reprPy,
   trimEndChars,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -128,8 +127,8 @@ function racineProjet(): string {
   return surcharges.racine ?? config.PROJECT_ROOT;
 }
 
-/** `sys.executable` du core Python : `ELPIS_PYTHON`, sinon le venv du dépôt, sinon `python3` (le core TS n'a pas d'interpréteur). */
-export function interpreteurPython(): string {
+/** Interpreter of the Python services (Office worker, `python` entries of the manifest): `ELPIS_PYTHON`, else the venv of the repository, else `python3`. */
+export function pythonInterpreter(): string {
   if (surcharges.python !== null) return surcharges.python;
   const env = (process.env["ELPIS_PYTHON"] ?? "").trim();
   if (env) return env;
@@ -169,13 +168,6 @@ export function manifestPath(): string {
   return brut ? underRoot(racineProjet(), brut) : path.posix.join(racineProjet(), "mcp.json");
 }
 
-const FINS_DE_LIGNE = new Set([0x0a, 0x0b, 0x0c, 0x0d, 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029]);
-
-function premiereLigne(s: string): string {
-  for (let i = 0; i < s.length; i++) if (FINS_DE_LIGNE.has(s.charCodeAt(i))) return s.slice(0, i);
-  return s;
-}
-
 /** `p.read_text(encoding="utf-8")` : décodage strict, BOM conservé. */
 function lireTexteUtf8(p: string): string {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(p));
@@ -203,13 +195,13 @@ export function substitute(
     if (kind === "file") {
       try {
         const contenu = lireTexteUtf8(underRoot(root, arg));
-        return contenu ? premiereLigne(contenu).trim() : "";
+        return (contenu.split(/\r\n|\r|\n/u, 1)[0] ?? "").trim();
       } catch {
         warnings?.push(`fichier illisible : ${arg}`);
         return "";
       }
     }
-    if (kind === "python") return interpreteurPython();
+    if (kind === "python") return pythonInterpreter();
     return root;
   });
 }
@@ -668,7 +660,7 @@ function familyNames(
   if (typeof value === "string") return parseFamilies(value, (m) => warnings.push(`${where} : ${m}`));
   const wanted = new Set(value.map((x) => x.trim().toLowerCase()));
   for (const u of [...wanted].filter((x) => !FAMILY_NAMES.includes(x)).sort(comparePointsDeCode))
-    warnings.push(`${where} : famille d'outils inconnue ignorée : ${reprPy(u)}`);
+    warnings.push(`${where} : famille d'outils inconnue ignorée : ${JSON.stringify(u)}`);
   return FAMILY_NAMES.filter((f) => wanted.has(f));
 }
 

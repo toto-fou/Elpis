@@ -1,21 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/connecteurs.ts — connecteurs LLM en base (`shared_infra/llm/connectors.py`) : clés rangées dans le coffre et jamais renvoyées, vues publiques, champs de création, port du moteur. */
-import {
-  ErreurPython,
-  getPy,
-  HttpError,
-  intPy,
-  reprPy,
-  strPy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { HttpError, integerFromText, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { configFile } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
 
 import type { Acteur } from "../secrets/stockage";
 import { ACTEUR_SYSTEME, ecrireCle, lireCle, lireLien, SELECT_CONNECTEUR, supprimerCle } from "./cle-coffre";
+import { readConnectorRow } from "./connector-row-schema";
 import { parseId } from "./identifiers";
 import type { ConnecteurPublic, ConnecteurSecret, PortConnecteurs } from "./ports";
 
@@ -108,33 +100,7 @@ export async function compteAdmin(base: Executeur, userId: number): Promise<bool
   }
 }
 
-const PUBLIC_COLS = [
-  "id",
-  "owner_user_id",
-  "scope",
-  "provider_type",
-  "wire",
-  "label",
-  "base_url",
-  "default_model",
-  "models_json",
-  "enabled",
-  "key_scheme",
-  "created_at",
-  "updated_at",
-  "last_used",
-] as const;
 const LIMIT_COLS = ["context_window", "max_models", "max_concurrency"] as const;
-
-/** `int(v)` of a request body field; `null` where Python raised TypeError or ValueError. */
-function entierOuNul(v: unknown): number | null {
-  try {
-    return intPy(v);
-  } catch (e) {
-    if (e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError")) return null;
-    throw e;
-  }
-}
 
 /** A whole number above 0, else `null` (automatic discovery). */
 export function posOrNone(v: unknown): number | null {
@@ -142,46 +108,36 @@ export function posOrNone(v: unknown): number | null {
   return n !== null && n > 0 ? n : null;
 }
 
-/** Capacity settings (migration 0019); an absent column is `null`. */
-export function limitsOf(row: Dict): Dict {
-  const out: Dict = {};
-  for (const k of LIMIT_COLS) {
-    const v = Object.hasOwn(row, k) ? row[k] : null;
-    out[k] = v === null || v === undefined ? null : posOrNone(v);
-  }
-  return out;
-}
-
-/** A 0/1 column (or a boolean) as a boolean; anything else is not set. */
-function isSet(v: unknown): boolean {
-  return v === true || (typeof v === "number" && v !== 0) || (typeof v === "bigint" && v !== 0n);
-}
-
-function colonnesPubliques(row: Dict): Dict {
-  const d: Dict = {};
-  for (const k of PUBLIC_COLS) {
-    if (!Object.hasOwn(row, k)) throw new Error(`connector row has no column ${k}`);
-    d[k] = row[k];
-  }
-  return d;
-}
-
-/** Vue SANS clé (`_public`) : `has_key` vrai pour une clé du coffre déchiffrable avec la clé courante, sinon `key_error` dit pourquoi. */
-export function vuePublique(row: Dict): Dict {
-  const d = colonnesPubliques(row);
+/** The view without the key (`_public`): `has_key` true for a vault key the current vault key decrypts, else `key_error` says why; `null` for a row whose id does not read. */
+export function vuePublique(row: Dict): Dict | null {
+  const c = readConnectorRow(row);
+  if (c === null) return null;
+  const { context_window, max_models, max_concurrency, ...columns } = c;
   const { cle, erreur } = lireCle(row);
-  d["has_key"] = erreur === null && cle !== "";
-  d["key_error"] = erreur;
-  d["enabled"] = isSet(d["enabled"]);
-  return { ...d, ...limitsOf(row) };
+  return {
+    ...columns,
+    has_key: erreur === null && cle !== "",
+    key_error: erreur,
+    context_window,
+    max_models,
+    max_concurrency,
+  };
 }
 
-/** Vue AVEC clé déchiffrée du coffre (`_with_key`) : côté serveur seulement, jamais sérialisée vers HTTP ; clé inutilisable : `api_key` vide et `key_error`. */
-export function vueAvecCle(row: Dict): Dict {
-  const d = colonnesPubliques(row);
-  d["enabled"] = isSet(d["enabled"]);
+/** The view with the key the vault decrypts (`_with_key`), server side only, never sent over HTTP: an unusable key is an empty `api_key` and its `key_error`; `null` for a row whose id does not read. */
+export function vueAvecCle(row: Dict): Dict | null {
+  const c = readConnectorRow(row);
+  if (c === null) return null;
   const { cle, erreur } = lireCle(row);
-  return { ...d, ...limitsOf(row), api_key: cle, key_error: erreur };
+  return { ...c, api_key: cle, key_error: erreur };
+}
+
+/** The public views of the rows a query gives, a row without a readable id left out. */
+function publicViews(lignes: readonly Dict[]): Dict[] {
+  return lignes.flatMap((r) => {
+    const vue = vuePublique(r);
+    return vue === null ? [] : [vue];
+  });
 }
 
 export async function listUserConnectors(base: Executeur, ownerUserId: number): Promise<Dict[]> {
@@ -189,12 +145,12 @@ export async function listUserConnectors(base: Executeur, ownerUserId: number): 
     `${SELECT_CONNECTEUR} WHERE c.owner_user_id=? AND c.scope='user' ORDER BY c.label ASC, c.id ASC`,
     [ownerUserId],
   );
-  return lignes.map(vuePublique);
+  return publicViews(lignes);
 }
 
 export async function listSharedConnectors(base: Executeur): Promise<Dict[]> {
   const lignes = await base.all(`${SELECT_CONNECTEUR} WHERE c.scope='shared' ORDER BY c.label ASC, c.id ASC`);
-  return lignes.map(vuePublique);
+  return publicViews(lignes);
 }
 
 /** Vue publique d'un connecteur quelle que soit sa portée (réglages lus côté serveur, sans contrôle d'accès). */
@@ -450,9 +406,9 @@ export function portConnecteurs(base: Executeur): PortConnecteurs {
 
 export const MAX_CHAMP = 300;
 
-/** `_clean` : `str(s).strip()[:n]`, `None` = vide. */
-export function nettoyer(s: unknown, n = MAX_CHAMP): string {
-  return safeSlice((s === null || s === undefined ? "" : strPy(s)).trim(), 0, n);
+/** A text field of a body, trimmed and cut to `n` characters; absent or `null` is empty. */
+export function nettoyer(s: string | null | undefined, n = MAX_CHAMP): string {
+  return safeSlice((s ?? "").trim(), 0, n);
 }
 
 /** Presets montrés au navigateur (aucun secret). */
@@ -460,11 +416,27 @@ export function presetsPublics(): Record<string, Preset> {
   return Object.fromEntries(Object.entries(PROVIDER_PRESETS).map(([p, v]) => [p, { ...v }]));
 }
 
+/** The fields of a connector body that set its capacity, as the body contracts give them. */
+type LimitFields = Partial<Record<(typeof LIMIT_COLS)[number], number | string | null>>;
+
+/** The fields of a creation body this reader uses, as the body contracts of accounts and of the console give them. */
+interface CreationFields extends LimitFields {
+  readonly provider_type: string;
+  readonly base_url?: string | null;
+  readonly label?: string | null;
+  readonly default_model?: string | null;
+  readonly models_json?: string | null;
+}
+
 /** `_resolve_create_fields` : type, liste blanche et réservation admin, base_url verrouillée pour un compte. */
-export function champsDeCreation(data: unknown, admin: boolean, autorises: () => readonly string[]): Dict {
-  const ptype = nettoyer(getPy(data, "provider_type"));
+export function champsDeCreation(
+  data: CreationFields,
+  admin: boolean,
+  autorises: () => readonly string[],
+): Dict {
+  const ptype = nettoyer(data.provider_type);
   if (!Object.hasOwn(PROVIDER_PRESETS, ptype))
-    throw new HttpError(400, `provider_type invalide (${reprPy(Object.keys(PROVIDER_PRESETS))})`);
+    throw new HttpError(400, `provider_type invalide (${Object.keys(PROVIDER_PRESETS).join(", ")})`);
   const preset = PROVIDER_PRESETS[ptype] as Preset;
   if (!admin) {
     if (!autorises().includes(ptype))
@@ -472,17 +444,15 @@ export function champsDeCreation(data: unknown, admin: boolean, autorises: () =>
     if (preset.admin_only) throw new HttpError(403, "Connecteur réservé à l'administrateur");
   }
   const baseUrl =
-    !admin && preset.user_base_locked
-      ? preset.base_url
-      : nettoyer(getPy(data, "base_url"), 500) || preset.base_url;
+    !admin && preset.user_base_locked ? preset.base_url : nettoyer(data.base_url, 500) || preset.base_url;
   if (!baseUrl) throw new HttpError(400, "base_url requise (ex. http://llm.example.lan:8000/v1)");
   const out: Dict = {
     provider_type: ptype,
     wire: preset.wire,
     base_url: baseUrl,
-    label: nettoyer(getPy(data, "label")) || preset.label,
-    default_model: nettoyer(getPy(data, "default_model")),
-    models_json: nettoyer(getPy(data, "models_json"), 4000),
+    label: nettoyer(data.label) || preset.label,
+    default_model: nettoyer(data.default_model),
+    models_json: nettoyer(data.models_json, 4000),
   };
   return admin ? { ...out, ...champsDeLimites(data) } : out;
 }
@@ -493,18 +463,18 @@ const BORNES_LIMITES: readonly (readonly [(typeof LIMIT_COLS)[number], number])[
   ["max_concurrency", 256],
 ];
 
-/** `_limit_fields` (administration) : seules les clés présentes ; vide ou 0 = découverte automatique. */
-export function champsDeLimites(data: unknown): Dict {
+/** `_limit_fields`: capacity fields of a console body, only the keys present; empty or 0 means automatic discovery; an integer written as text is read in ASCII digits. */
+export function champsDeLimites(data: LimitFields): Dict {
   const out: Dict = {};
   for (const [k, max] of BORNES_LIMITES) {
-    if (!Object.hasOwn(data as object, k)) continue;
-    const brut = getPy(data, k);
+    const brut = data[k];
+    if (brut === undefined) continue;
     if (brut === null || brut === "") {
       out[k] = null;
       continue;
     }
-    const v = entierOuNul(brut);
-    if (v === null) throw new HttpError(400, `${k} doit être un entier`);
+    const v = typeof brut === "number" ? brut : integerFromText(brut, { unbounded: true });
+    if (v === undefined) throw new HttpError(400, `${k} doit être un entier`);
     if (v < 0 || v > max) throw new HttpError(400, `${k} hors bornes (0-${max})`);
     out[k] = v || null;
   }

@@ -90,6 +90,27 @@ const metaSchema = z.object({
   secrets: z.preprocess(unsetWhenNull, list.optional()),
 });
 
+/** A todo item as `setChatTodos` writes it; a status or priority left out reads as empty. */
+const storedTodoSchema = z.object({ content: text, status: text.default(""), priority: text.default("") });
+
+/** A todo item of a chat. */
+export type StoredTodo = z.output<typeof storedTodoSchema>;
+
+/** The stored todo list read item by item: an item that is not a written todo is skipped and reported once a minute, never its value. */
+export function readStoredTodos(items: readonly unknown[]): StoredTodo[] {
+  const out: StoredTodo[] = [];
+  for (const item of items) {
+    const r = storedTodoSchema.safeParse(item);
+    if (r.success) out.push(r.data);
+    else
+      warnThrottled(
+        `[chats] meta_json.todos item unreadable (${r.error.issues[0]?.message ?? ""})`,
+        "skipped",
+      );
+  }
+  return out;
+}
+
 /** The keys of `meta_json` a chat is read with. */
 type ChatMeta = z.output<typeof metaSchema>;
 

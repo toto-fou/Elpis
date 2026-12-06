@@ -2,10 +2,9 @@
 /** packages/config/src/instance.ts — réglages du process : objet `config` mutable, calculé au premier import. */
 import path from "node:path";
 
-import { copieProfondePy, realpathLenient } from "@elpis/common";
+import { realpathLenient } from "@elpis/common";
 
-import { gelerProfond, readJsonFile, resolveConfigJsonPath } from "./brut";
-import type { Dict } from "./brut";
+import { readJsonFile, resolveConfigJsonPath } from "./brut";
 import type { ConfigFile } from "./config-file-schema";
 import { calculerReglages, propagerEnv } from "./reglages";
 import type { Reglages } from "./reglages";
@@ -15,26 +14,19 @@ export function racineDepot(): string {
   return realpathLenient(process.env["ELPIS_RACINE"] || path.resolve(import.meta.dirname, "..", "..", ".."));
 }
 
-function calculerDepuisProcessus(): { reglages: Reglages; brut: Dict; file: ConfigFile } {
+function calculerDepuisProcessus(): { reglages: Reglages; file: ConfigFile } {
   const racine = racineDepot();
   const cheminConfig = resolveConfigJsonPath(process.env, racine);
-  const brut = readJsonFile(cheminConfig);
-  const { reglages, file } = calculerReglages(process.env, brut, racine, cheminConfig);
+  const { reglages, file } = calculerReglages(process.env, readJsonFile(cheminConfig), racine, cheminConfig);
   propagerEnv(process.env, reglages);
-  return { reglages, brut, file };
+  return { reglages, file };
 }
 
 const initial = calculerDepuisProcessus();
 
 export const config: Reglages = initial.reglages;
 
-let brutDemarrage: Readonly<Dict> = gelerProfond(copieProfondePy(initial.brut));
 let bootView: ConfigFile = initial.file;
-
-/** config.json tel que lu au démarrage (le `_RAW` de Python), gelé. */
-export function bootRaw(): Readonly<Dict> {
-  return brutDemarrage;
-}
 
 /** config.json as read at boot, typed by its schema (frozen). */
 export function bootConfigFile(): ConfigFile {
@@ -45,6 +37,5 @@ export function bootConfigFile(): ConfigFile {
 export function remplacerConfig(): void {
   const nouveau = calculerDepuisProcessus();
   Object.assign(config, nouveau.reglages);
-  brutDemarrage = gelerProfond(copieProfondePy(nouveau.brut));
   bootView = nouveau.file;
 }

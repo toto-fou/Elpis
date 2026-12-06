@@ -74,3 +74,35 @@ export function parseAncestors(decoded: unknown): z.infer<typeof ancestorSchema>
   const list = readOne(z.array(z.unknown()), decoded, "[browser] ancestors of an action reply");
   return list === null ? [] : readEach(ancestorSchema, list, "[browser] ancestor");
 }
+
+const startReplySchema = z.object({
+  session_id: z.string().optional(),
+  sid: z.string().optional(),
+  ok: z.boolean().optional(),
+  error: z.string().optional(),
+});
+/** Reply of `/start` as the tool host receives it: the service's success (`session_id`; `sid` from older services) or the client's error envelope (`ok: false`, `error`, and the `session_id` of a 409 that names the open session). */
+export const parseStartReply = (decoded: unknown): Reply<z.infer<typeof startReplySchema>> | null =>
+  readReply(startReplySchema, decoded, "[browser] start reply");
+
+const sessionsReplySchema = z.object({ sessions: z.array(z.unknown()) });
+const sessionItemSchema = z.object({
+  session_id: z.string(),
+  url: z.string(),
+  origin: z.string().optional(),
+  tabs: z.int(),
+  active_tab: z.int(),
+});
+
+/** The sessions of a `/sessions` reply, each read on its own beside the item as sent (`raw`: what a filtered list forwards), and whether all of them were readable; `null` when the reply has no list. An odd item is skipped and traced. */
+export function parseSessionsList(
+  decoded: unknown,
+): { sessions: Reply<z.infer<typeof sessionItemSchema>>[]; complete: boolean } | null {
+  const reply = readReply(sessionsReplySchema, decoded, "[browser] sessions reply");
+  if (reply === null) return null;
+  const sessions = reply.fields.sessions.flatMap((item) => {
+    const session = readReply(sessionItemSchema, item, "[browser] session item");
+    return session === null ? [] : [session];
+  });
+  return { sessions, complete: sessions.length === reply.fields.sessions.length };
+}

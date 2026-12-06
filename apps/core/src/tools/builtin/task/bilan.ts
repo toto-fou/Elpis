@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/bilan.ts — bloc du harnais d'un run de `task` : statut, fichiers, git et erreurs relevés sur les outils de l'enfant, rapport masqué et plafonné, rendu `<task>`. */
-import { estDict, parseStoredJson, safeSlice, strPy } from "@elpis/common";
+import { estDict, parseStoredJson, safeSlice } from "@elpis/common";
 import { masquerSecretsTexte, relatifBac } from "@elpis/security";
 import type { Dict } from "@elpis/common";
 
@@ -78,7 +78,7 @@ function fusionner(m: Map<string, FichierSuivi>, f: Dict): void {
   const chemin = f["path"] as string;
   const cle = relatifBac(chemin) ?? chemin;
   const avant = m.get(cle);
-  const change = strPy(f["change"] || "modified");
+  const change = typeof f["change"] === "string" && f["change"] !== "" ? f["change"] : "modified";
   const e: FichierSuivi = {
     path: avant?.path ?? chemin,
     change: avant?.change === "created" && change !== "deleted" ? "created" : change,

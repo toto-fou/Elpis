@@ -242,7 +242,7 @@ export function creerFamilleAdminSecurite(dep: DependancesAdminSecurite): Famill
       const cfg = lireConfigPourEcrire();
       const sec = sectionDict(cfg, "security");
       avant = modeEcoute(cfg);
-      if (configFileOf(cfg).security.https.enabled)
+      if (configFileOf(cfg).security.https.enabled !== false)
         throw new HttpError(409, "HTTPS actif : l'application écoute déjà en local derrière Caddy.");
       if (ecoute === "local" && !clientLocal(req)) throw new HttpError(409, REFUS_LOCAL);
       sec["listen"] = ecoute;

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/voice/config.ts — the `voice` section of config.json read at each call through its schema (bounds applied), and the flags for the front. */
 import { trimEndChars, fixedText } from "@elpis/common";
-import { configFileOf, configView } from "@elpis/config";
+import { configFile } from "@elpis/config";
+import type { ConfigFile } from "@elpis/config";
 
 const BORNES = {
   logprob_min: [-5.0, 0.0],
@@ -49,8 +50,8 @@ const within = ([low, high]: readonly [number, number], v: number): number =>
   Math.max(low, Math.min(high, v));
 
 /** The `voice` section as applied: schema values within their bounds (a fractional integer key keeps its integer part, decimals are rounded to 3 places). */
-export function configVoix(vue: unknown = configView()): ConfigVoix {
-  const v = configFileOf(vue).voice;
+export function configVoix(file: ConfigFile = configFile()): ConfigVoix {
+  const v = file.voice;
   const { stt, tts } = v;
   return {
     enabled: v.enabled,

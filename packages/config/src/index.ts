@@ -4,7 +4,7 @@ import { config, remplacerConfig } from "./instance";
 import type { Reglages } from "./reglages";
 import { invalidateConfigCache, reinitialiserCaches } from "./vivant";
 
-export { bootConfigFile, bootRaw, config, racineDepot } from "./instance";
+export { bootConfigFile, config, racineDepot } from "./instance";
 export {
   absentWhenNull,
   absentWhenUnset,
@@ -12,6 +12,7 @@ export {
   failClosed,
   int,
   intOrUnset,
+  namedOrigins,
   parseConfigFile,
   parseJsonFile,
   section,
@@ -19,7 +20,7 @@ export {
   UNREADABLE,
   UNREADABLE_FORM,
 } from "./config-file-schema";
-export type { ConfigFallback } from "./config-file-schema";
+export type { ConfigFallback, OriginsAsWritten } from "./config-file-schema";
 export {
   BUDGET_DEFAUTS,
   errorLabelOf,

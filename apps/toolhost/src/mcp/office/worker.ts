@@ -7,11 +7,13 @@ import type { Readable } from "node:stream";
 
 import type { Dict } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
-import { interpreteurPython } from "@elpis/mcp";
+import { pythonInterpreter } from "@elpis/mcp";
 
 import type { Journal } from "../../journal";
 import { DecodeurCadres, encoderCadre } from "./cadres";
 import type { Cadre } from "./cadres";
+import { parseWorkerFrame } from "./worker-frame-schema";
+import type { WorkerFrame } from "./worker-frame-schema";
 import { warnThrottled } from "@elpis/common";
 import { redactedCause } from "../../redacted-cause";
 
@@ -53,7 +55,7 @@ export class RefusRappel extends Error {
   }
 }
 
-export type Rappels = (op: string, args: Dict, corps: Buffer) => Promise<ReponseRappel>;
+export type Rappels = (op: string, args: unknown, corps: Buffer) => Promise<ReponseRappel>;
 
 export interface AppelOffice {
   readonly outil: string;
@@ -74,7 +76,7 @@ export type LanceurWorker = () => ChildProcess;
 export function lancerWorkerPython(): ChildProcess {
   const office = path.join(racineDepot(), "services/office");
   const parallele = process.env["ELPIS_OFFICE_PARALLELE"];
-  return spawn(interpreteurPython(), ["-X", "utf8", "-m", "elpis_office"], {
+  return spawn(pythonInterpreter(), ["-X", "utf8", "-m", "elpis_office"], {
     cwd: office,
     stdio: ["pipe", "pipe", "pipe", "pipe"],
     env: {
@@ -214,7 +216,8 @@ export class CanalOffice {
             this.recevoir(enfant, cadre);
             continue;
           }
-          if (cadre.entete["type"] !== "pret" || cadre.entete["version"] !== VERSION_CANAL) {
+          const annonceLue = parseWorkerFrame(cadre.entete);
+          if (annonceLue?.type !== "pret" || annonceLue.version !== VERSION_CANAL) {
             abandonner(new ErreurWorker("worker Office : annonce inattendue"));
             return;
           }
@@ -269,11 +272,16 @@ export class CanalOffice {
   }
 
   private recevoir(enfant: ChildProcess, { entete, corps }: Cadre): void {
-    const id = Number(entete["id"]);
-    const c = this.appels.get(id);
-    switch (entete["type"]) {
+    const cadre = parseWorkerFrame(entete);
+    if (cadre === null) return;
+    if (cadre.type === "pret") {
+      this.journal.warn(`[office] cadre inconnu du worker ignoré : ${cadre.type}`);
+      return;
+    }
+    const c = this.appels.get(cadre.id);
+    switch (cadre.type) {
       case "resultat": {
-        const v = entete["valeur"];
+        const v = cadre.valeur;
         if (c === undefined) return;
         if (v === null || typeof v !== "object" || Array.isArray(v))
           c.finir(() => c.ko(new ErreurWorker("worker Office : résultat illisible")));
@@ -281,29 +289,26 @@ export class CanalOffice {
         return;
       }
       case "echec":
-        c?.finir(() => c.ko(new ErreurWorker(`worker Office : ${String(entete["message"])}`)));
+        c?.finir(() => c.ko(new ErreurWorker(`worker Office : ${cadre.message}`)));
         return;
       case "rappel":
-        void this.servir(enfant, c, entete, corps);
-        return;
-      default:
-        this.journal.warn(`[office] cadre inconnu du worker ignoré : ${String(entete["type"])}`);
+        void this.servir(enfant, c, cadre, corps);
     }
   }
 
   private async servir(
     enfant: ChildProcess,
     c: EnCours | undefined,
-    entete: Dict,
+    cadre: Extract<WorkerFrame, { type: "rappel" }>,
     corps: Buffer,
   ): Promise<void> {
-    const reponse = { type: "reponse", id: entete["id"], rid: entete["rid"] };
+    const reponse = { type: "reponse", id: cadre.id, rid: cadre.rid };
     if (c === undefined || c.appel.signal.aborted) {
       envoyer(enfant, { ...reponse, ok: false, erreur: { genre: "annule", message: "appel annulé" } });
       return;
     }
     try {
-      const r = await c.appel.rappels(String(entete["op"]), (entete["args"] ?? {}) as Dict, corps);
+      const r = await c.appel.rappels(cadre.op, cadre.args, corps);
       envoyer(enfant, { ...reponse, ok: true, valeur: r.valeur ?? {} }, r.corps);
     } catch (e) {
       const erreur =

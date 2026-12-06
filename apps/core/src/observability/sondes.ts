@@ -6,7 +6,6 @@ import path from "node:path";
 
 import { bestEffort, fixedText, integerFromText } from "@elpis/common";
 
-import { sommePython } from "../llm/scheduler/etat";
 import { isFsAbsent } from "./expected-errors";
 
 export interface Racines {
@@ -37,8 +36,8 @@ function lireTexte(chemin: string): string {
   return readFileSync(chemin, "latin1");
 }
 
-/** Itération d'un fichier texte comme Python : lignes fin comprise, aucune ligne vide ajoutée après le dernier saut. */
-function lignesPy(texte: string): string[] {
+/** The lines of a text file, line ends kept, no empty line after the last end. */
+function textLines(texte: string): string[] {
   return texte === "" ? [] : texte.split(/(?<=\n)/u);
 }
 
@@ -75,7 +74,7 @@ function champ(t: TempsCpu, nom: string): number {
 
 /** `_cpu_tot_time` : `sum()` compensé des champs, moins `guest` et `guest_nice` déjà comptés dans user/nice. */
 function totalCpu(t: TempsCpu): number {
-  return sommePython(t.valeurs) - champ(t, "guest") - champ(t, "guest_nice");
+  return t.valeurs.reduce((total, v) => total + v, 0) - champ(t, "guest") - champ(t, "guest_nice");
 }
 
 /** `cpu_percent` entre deux relevés : écarts négatifs ramenés à 0, `iowait` compté comme inactif, arrondi à 0,1. */
@@ -166,7 +165,7 @@ export function usagePercent(used: number, total: number, chiffres: number | nul
 
 function lireMeminfo(r: Racines): Map<string, number> {
   const mems = new Map<string, number>();
-  for (const ligne of lignesPy(lireTexte(path.join(r.proc, "meminfo")))) {
+  for (const ligne of textLines(lireTexte(path.join(r.proc, "meminfo")))) {
     const f = mots(ligne);
     if (f.length === 0) throw new Error("a /proc/meminfo line holds no field");
     mems.set(f[0] as string, entierProc(f[1]) * 1024);
@@ -195,7 +194,7 @@ function memoireDisponibleEstimee(mems: Map<string, number>, r: Racines): number
   );
   if (zoneinfo === undefined) return repli;
   let bas = 0;
-  for (const brute of lignesPy(zoneinfo)) {
+  for (const brute of textLines(zoneinfo)) {
     const ligne = brute.trim();
     if (ligne.startsWith("low")) bas += entierProc(mots(ligne)[1]);
   }
@@ -253,7 +252,7 @@ export function estPeripheriqueStockage(nom: string, r: Racines = RACINES_SYSTEM
 type CompteursDisque = [number, number, number, number, number, number, number, number, number];
 
 function* lignesDiskstats(texte: string): Generator<[string, ...CompteursDisque]> {
-  for (const ligne of lignesPy(texte.replace(/\r\n?/gu, "\n"))) {
+  for (const ligne of textLines(texte.replace(/\r\n?/gu, "\n"))) {
     const f = mots(ligne);
     const n = f.length;
     if (n === 15) {
@@ -430,7 +429,7 @@ export function diskIoCounters(
 
 /** `boot_time()` : ligne `btime` de `stat`. */
 export function bootTime(r: Racines = RACINES_SYSTEME): number {
-  for (const ligne of lignesPy(lireTexte(path.join(r.proc, "stat")))) {
+  for (const ligne of textLines(lireTexte(path.join(r.proc, "stat")))) {
     if (ligne.startsWith("btime")) return Number(mots(ligne.trim())[1]);
   }
   throw new Error(`line 'btime' not found in ${path.join(r.proc, "stat")}`);
@@ -493,7 +492,7 @@ export function cpuCountLogical(r: Racines = RACINES_SYSTEME): number | null {
   const n = bestEffort(
     "[observability] count cpus",
     () =>
-      lignesPy(lireTexte(path.join(r.proc, "stat"))).filter((l) => /^cpu\d/u.test(l.split(" ")[0] ?? ""))
+      textLines(lireTexte(path.join(r.proc, "stat"))).filter((l) => /^cpu\d/u.test(l.split(" ")[0] ?? ""))
         .length,
     isFsAbsent,
   );
@@ -519,7 +518,7 @@ export function cpuCountCores(r: Racines = RACINES_SYSTEME): number | null {
   if (listes.size) return listes.size;
   const parSocle = new Map<number, number>();
   let courant = new Map<string, number>();
-  for (const brute of lignesPy(lireTexte(path.join(r.proc, "cpuinfo")))) {
+  for (const brute of textLines(lireTexte(path.join(r.proc, "cpuinfo")))) {
     const ligne = brute.trim().toLowerCase();
     if (!ligne) {
       const socle = courant.get("physical id");
@@ -538,7 +537,7 @@ export function cpuCountCores(r: Racines = RACINES_SYSTEME): number | null {
 }
 
 function frequencesCpuinfo(r: Racines): number[] {
-  return lignesPy(lireTexte(path.join(r.proc, "cpuinfo")))
+  return textLines(lireTexte(path.join(r.proc, "cpuinfo")))
     .filter((l) => l.toLowerCase().startsWith("cpu mhz"))
     .map((l) => Number(l.slice(l.indexOf(":") + 1).trim()));
 }

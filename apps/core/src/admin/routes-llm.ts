@@ -8,7 +8,7 @@ import {
   schemaCorpsMajConnecteurPartage,
   schemaCorpsModeOrdonnancement,
 } from "@elpis/contracts";
-import { config, liveConfigValue } from "@elpis/config";
+import { config, configuredSchedulingMode } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -199,7 +199,7 @@ function capacites(rep: FastifyReply): Dict {
   void rep.headers(SANS_CACHE);
   return {
     capabilities: getLlamaCapabilities(),
-    configured_mode: liveConfigValue("llm.scheduling_mode", config.LLM_SCHEDULING_MODE),
+    configured_mode: configuredSchedulingMode(),
     effective_mode: resolveSchedulingMode(),
   };
 }

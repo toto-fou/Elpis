@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/admin/comptes.ts — machines desktop d'un compte et accès aux serveurs d'inférence vus de la console (admin/users.py, groups.py). */
 import { getUserGroups, ligneUtilisateur } from "@elpis/auth";
-import {
-  cleHashPy,
-  comparePointsDeCode,
-  copieProfondePy,
-  estDict,
-  getPy,
-  HttpError,
-  iterExige,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+import { comparePointsDeCode, estDict, HttpError, trimWhiteSpace, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   getDesktopTargets,
   lireConfigDisque,
+  parseConfigFile,
   reloadDesktopConfigFromDisk,
   sousVerrouConfigJson,
   writeConfigJson,
@@ -46,33 +37,68 @@ export function vueCiblesBureau(): Dict[] {
   }));
 }
 
-/** `_set_desktop_membership` : `username` ajouté aux machines `noms` en accès `list`, retiré des autres ; rend les machines modifiées. */
+/** The machines of the desktop section as the reader takes them: a list, or one machine written alone. */
+function desktopMachines(cfg: Dict): unknown[] {
+  const bureau = cfg["desktop"];
+  const machines = estDict(bureau) ? bureau["targets"] : undefined;
+  return Array.isArray(machines) ? machines : estDict(machines) ? [machines] : [];
+}
+
+/** A machine as the desktop reader reads it: its name (trimmed of white space) and whether its access is a list. */
+function readerView(target: Dict): { name: string; isList: boolean } {
+  const entry = parseConfigFile({ desktop: { targets: [target] } }).file.desktop.targets[0];
+  return { name: trimWhiteSpace(entry?.name ?? ""), isList: entry?.access === "list" };
+}
+
+/** The users a machine lists as the desktop reader reads them (each text trimmed of white space, blank text naming nobody), and its items that are not text, kept as stored; `null` when allowed_users is set to something other than a list. */
+function listedUsers(target: Dict): { users: string[]; others: unknown[] } | null {
+  const v = target["allowed_users"];
+  if (v === undefined || v === null || (typeof v === "string" && trimWhiteSpace(v) === ""))
+    return { users: [], others: [] };
+  if (!Array.isArray(v)) return null;
+  const users: string[] = [];
+  const others: unknown[] = [];
+  for (const u of v) {
+    const name = typeof u === "string" ? trimWhiteSpace(u) : null;
+    if (name === null) others.push(u);
+    else if (name !== "") users.push(name);
+  }
+  return { users, others };
+}
+
+/** `_set_desktop_membership`: `username` added to the machines `noms` whose access the reader reads as a list, removed from the others in every form the reader reads as that name; returns the machines changed. */
 export async function definirAccesBureau(username: string, noms: ReadonlySet<string>): Promise<unknown[]> {
   const modifiees = await sousVerrouConfigJson(() => {
-    const cfg = copieProfondePy(lireConfigDisque() ?? {});
-    const bureau = getPy(cfg, "desktop", null);
-    const cibles = getPy(veritePy(bureau) ? bureau : {}, "targets", null);
-    if (!Array.isArray(cibles)) return [];
+    const cfg = structuredClone(lireConfigDisque() ?? {});
     const changees: unknown[] = [];
-    for (const t of cibles) {
+    const withOthers: unknown[] = [];
+    for (const t of desktopMachines(cfg)) {
       if (!estDict(t)) continue;
-      const acces = getPy(t, "access", null);
-      if (strPy(veritePy(acces) ? acces : "all") !== "list") continue;
-      const autorises = getPy(t, "allowed_users", null);
-      const actuels = new Set(
-        iterExige(veritePy(autorises) ? autorises : [])
-          .map((u) => strPy(u))
-          .filter((u) => u.trim()),
-      );
-      const nom = getPy(t, "name", null);
+      const machine = readerView(t);
+      if (!machine.isList) continue;
+      const nom = t["name"];
+      const listed = listedUsers(t);
+      if (listed === null) {
+        warnThrottled(
+          "[admin] desktop machine users left as stored",
+          new Error(`machine ${JSON.stringify(nom)}: allowed_users is not a list`),
+        );
+        continue;
+      }
+      if (listed.others.length) withOthers.push(nom);
+      const actuels = new Set(listed.users);
       const voulus = new Set(actuels);
-      if (noms.has(cleHashPy(nom) as string)) voulus.add(username);
+      if (noms.has(machine.name)) voulus.add(username);
       else voulus.delete(username);
       if (voulus.size !== actuels.size || [...voulus].some((u) => !actuels.has(u))) {
-        t["allowed_users"] = [...voulus].sort(comparePointsDeCode);
+        t["allowed_users"] = [...[...voulus].sort(comparePointsDeCode), ...listed.others];
         changees.push(nom);
       }
     }
+    if (withOthers.length)
+      log.warn(
+        `[admin] desktop machines whose allowed_users hold items that are not text, kept as stored: ${withOthers.map((n) => JSON.stringify(n)).join(", ")}`,
+      );
     if (changees.length) writeConfigJson(cfg);
     return changees;
   });

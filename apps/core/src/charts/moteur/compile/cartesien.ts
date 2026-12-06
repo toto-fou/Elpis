@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/charts/moteur/compile/cartesien.ts — barres, courbes, aires et flux temporel (port de _chart/compile_echarts.py, c_bar_line et c_stream). */
-import { fixedText, versFlottantPy } from "@elpis/common";
+import { fixedText } from "@elpis/common";
 
 import { item, rounded, sommeTermes } from "../numerics";
 
@@ -17,16 +17,14 @@ import {
   markLines,
   ou0,
   regression,
-  val,
-  valN,
   valueLabel,
   zoom,
 } from "./commun";
-import type { Nb, Opt } from "./commun";
+import type { Opt } from "./commun";
 
 /** `x or 0` sur une valeur de série : l'entier 0 pour l'absence ou un zéro, sinon la valeur. */
-export function ou0Nb(x: Nb | null): Nb {
-  return x === null || val(x) === 0 ? 0 : x;
+export function ou0Nb(x: number | null): number {
+  return x === null || x === 0 ? 0 : x;
 }
 
 export function cBarLine(spec: Spec): [Opt, string] {
@@ -37,10 +35,10 @@ export function cBarLine(spec: Spec): [Opt, string] {
   const stack = spec.opts.stack;
   if (stack === "percent") {
     for (let i = 0; i < cats.length; i++) {
-      const tot = sommeTermes(series.map((s) => ou0(Math.abs(valN(item(s.data, i)) ?? 0)))).v;
+      const tot = sommeTermes(series.map((s) => ou0(Math.abs(item(s.data, i) ?? 0)))).v;
       for (const s of series) {
         const v = item(s.data, i);
-        s.data[i] = v === null || !tot ? null : versFlottantPy(rounded((100 * val(v)) / tot, 2));
+        s.data[i] = v === null || !tot ? null : rounded((100 * v) / tot, 2);
       }
     }
     unit = "%";
@@ -121,7 +119,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
     for (const s of series.slice(0, 3)) {
       const reg = regression(
         cats.map((_, i) => i),
-        s.data.map(valN),
+        s.data,
       );
       if (reg !== null) {
         const [a, b, r2] = reg;
@@ -129,7 +127,7 @@ export function cBarLine(spec: Spec): [Opt, string] {
           type: "line",
           name: `Tendance ${s.name}`,
           symbol: "none",
-          data: cats.map((_, i) => versFlottantPy(rounded(a * i + b, 4))),
+          data: cats.map((_, i) => rounded(a * i + b, 4)),
           lineStyle: { type: "dashed", width: 1.5, color: "@ink2" },
           itemStyle: { color: "@ink2" },
           tooltip: { show: false },

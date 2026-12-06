@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/index.ts — code_intel.py : langage d'après l'extension, plans, symboles, définitions, références et résumé (Python par un analyseur TS, autres langages par les replis sans tree-sitter). */
 import type { Dict } from "@elpis/common";
-import { estAlnumPy, splitlinesPy, safeSlice } from "@elpis/common";
+import { safeSlice } from "@elpis/common";
 import { isMap, isScalar, isSeq } from "yaml";
 import type { YAMLMap } from "yaml";
 
 import { compilePattern, escapeLiteral, matcher } from "../pattern";
+import { textLines } from "../lines";
 import { parseYamlDocuments, yamlValue } from "../yaml-read";
 import {
   localiserCle,
@@ -17,7 +18,7 @@ import {
   outlineRobot,
   sansChainesNiCommentaires,
 } from "./autres";
-import { outlinePython, referencesPython } from "./python";
+import { pythonOutline, pythonReferences } from "./python";
 
 const EXTENSIONS: Readonly<Record<string, string>> = {
   ".py": "python",
@@ -269,7 +270,7 @@ export function outline(texte: string, langage: string, maxDepth = 4, fidele = t
   try {
     switch (langage) {
       case "python":
-        return outlinePython(texte, maxDepth, fidele);
+        return pythonOutline(texte, maxDepth, fidele);
       case "javascript":
       case "typescript":
         return outlineJs(texte);
@@ -321,8 +322,8 @@ function normRobot(s: string): string {
 
 function parLigne(texte: string, nettoye: string, nom: string, max: number): Dict[] {
   const trouve = matcher(compilePattern(`\\b${escapeLiteral(nom)}\\b`));
-  const orig = splitlinesPy(texte);
-  const net = splitlinesPy(nettoye);
+  const orig = textLines(texte);
+  const net = textLines(nettoye);
   const sortie: Dict[] = [];
   for (let i = 0; i < Math.min(orig.length, net.length); i++)
     if (trouve(net[i] as string)) {
@@ -332,15 +333,18 @@ function parLigne(texte: string, nettoye: string, nom: string, max: number): Dic
   return sortie;
 }
 
+/** A symbol name the references search accepts once `_`, `-` and spaces are left out: letters and digits. */
+const NAME = /^[\p{L}\p{N}]+$/u;
+
 /** `find_references` : lignes où `nom` apparaît comme identifiant (hors chaînes et commentaires selon le langage). */
 export function trouverReferences(texte: string, langage: string, nom: string, max = 200): Dict[] {
   const net = nom.replaceAll("_", "").replaceAll("-", "").replaceAll(" ", "");
-  if (!nom || !net || !Array.from(net).every((c) => estAlnumPy(c))) return [];
-  if (langage === "python") return referencesPython(texte, nom, max);
+  if (!nom || !NAME.test(net)) return [];
+  if (langage === "python") return pythonReferences(texte, nom, max);
   if (langage === "javascript" || langage === "typescript")
     return parLigne(texte, sansChainesNiCommentaires(texte), nom, max);
   if (langage === "bash") {
-    const sansCommentaires = texte.replace(/(^|\s)#[^\n]*/gu, (tout: string, tete: string) => {
+    const sansCommentaires = texte.replace(/(^|\s)#[^\r\n]*/gu, (tout: string, tete: string) => {
       return tete + " ".repeat(tout.length - tete.length);
     });
     return parLigne(texte, sansChainesNiCommentaires(sansCommentaires), nom, max);
@@ -348,7 +352,7 @@ export function trouverReferences(texte: string, langage: string, nom: string, m
   if (langage === "robot") {
     const cible = normRobot(nom);
     const sortie: Dict[] = [];
-    splitlinesPy(texte).forEach((ln, i) => {
+    textLines(texte).forEach((ln, i) => {
       if (sortie.length >= max) return;
       if (normRobot(ln).includes(cible)) sortie.push({ line: i + 1, text: safeSlice(ln, 0, 200).trimEnd() });
     });

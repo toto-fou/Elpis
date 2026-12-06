@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/git/travail.ts — outils d'intention de git_tools.py : git_inspect, git_start_work, git_commit, git_submit (push par le relais, PR ouverte par le core), git_abandon. */
 import type { Dict } from "@elpis/common";
-import { BLANC_PY, splitlinesPy, strPy, warnThrottled, safeSlice } from "@elpis/common";
+import { warnThrottled, safeSlice } from "@elpis/common";
 import { RelayRefused } from "@elpis/sandbox/shared";
 import type { CompteRappel } from "../../files";
 import { ok } from "@elpis/mcp-tools";
@@ -17,16 +17,17 @@ import {
   brancheCourante,
   cheminSur,
   depotSur,
-  entierPy,
   errGit,
   estBrancheAgent,
   estProtegee,
   executer,
   executerReseau,
+  gitLines,
   intentionValide,
   jetonDisponible,
   lectureGit,
   ligneEchec,
+  parseGitNumber,
   politique,
   reussi,
   sortie,
@@ -43,10 +44,9 @@ import { redactedCause } from "../../redacted-cause";
 /** Diff indexé lu pour la recherche de secrets (caractères) ; au-delà, scan incomplet signalé. */
 const DIFF_SCANNE_MAX = 2_000_000;
 
-/** `str.split()` sans argument : mots séparés par les blancs de Python. */
-function motsPy(s: string): string[] {
-  const t = s.trim();
-  return t ? t.split(new RegExp(`${BLANC_PY}+`, "u")) : [];
+/** Words of a line of git output, split at white space. */
+function words(s: string): string[] {
+  return s.split(/\s+/u).filter((w) => w !== "");
 }
 
 /** `str.strip('"')` sur les deux bords. */
@@ -80,7 +80,7 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
     const st = await lectureGit(c, rp, ["status", "--porcelain=v1"], { timeout: 6, maxOut: 10_000 });
     let [indexes, modifies, nonSuivis] = [0, 0, 0];
     const fichiers: Dict[] = [];
-    for (const ligne of splitlinesPy(sortie(st))) {
+    for (const ligne of gitLines(sortie(st))) {
       if (!ligne) continue;
       const xy = safeSlice(ligne, 0, 2);
       let p = sansGuillemets([...ligne].slice(3).join("").trim());
@@ -97,8 +97,8 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
       maxOut: 200,
     });
     if (reussi(ab)) {
-      const parties = motsPy(sortie(ab));
-      const [g, d] = parties.map(entierPy);
+      const parties = words(sortie(ab));
+      const [g, d] = parties.map(parseGitNumber);
       if (parties.length === 2 && g !== null && g !== undefined && d !== null && d !== undefined)
         [retard, avance] = [g, d];
     }
@@ -108,7 +108,7 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
     });
     const commits: Dict[] = [];
     if (log["ok"] === true)
-      for (const ligne of splitlinesPy(sortie(log))) {
+      for (const ligne of gitLines(sortie(log))) {
         const p = ligne.split("|");
         if (p.length < 4) continue;
         commits.push({
@@ -121,8 +121,8 @@ export function gitInspect(c: CompteGit, a: { repo: string }): Promise<Dict> {
     const rem = await lectureGit(c, rp, ["remote", "-v"], { timeout: 3, maxOut: 2000 });
     const remotes = new Map<string, string>();
     if (rem["ok"] === true)
-      for (const ligne of splitlinesPy(sortie(rem))) {
-        const p = motsPy(ligne);
+      for (const ligne of gitLines(sortie(rem))) {
+        const p = words(ligne);
         if (p.length >= 2 && !remotes.has(p[0] as string)) remotes.set(p[0] as string, p[1] as string);
       }
     return ok({
@@ -277,7 +277,7 @@ export function gitCommit(
       if (!reussi(stg)) return errGit("stage_failed", `git add failed: ${champ(stg, "stderr", 200)}`);
     }
     const chk = await lectureGit(c, rp, ["diff", "--cached", "--name-only"], { timeout: 4, maxOut: 10_000 });
-    if (!splitlinesPy(sortie(chk)).some((l) => l.trim()))
+    if (!gitLines(sortie(chk)).some((l) => l.trim()))
       return errGit(
         "nothing_to_commit",
         `No staged changes for scope=${JSON.stringify(scope)}. If you expected changes, check git_inspect to see the dirty state. For untracked files, use scope='auto' or stage explicitly via scope='paths'.`,
@@ -319,7 +319,7 @@ export function gitCommit(
       maxOut: 5000,
     });
     let [n, ajouts, retraits] = [0, 0, 0];
-    for (const ligne of splitlinesPy(sortie(stat))) {
+    for (const ligne of gitLines(sortie(stat))) {
       const m = BILAN_STAT.exec(ligne);
       if (!m) continue;
       [n, ajouts, retraits] = [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)];
@@ -445,7 +445,7 @@ export function gitSubmit(
       timeout: 4,
       maxOut: 200,
     });
-    const pousses = entierPy((sortie(av) || "0").trim()) ?? 0;
+    const pousses = parseGitNumber(sortie(av) || "0") ?? 0;
     let corps: string;
     if (!a.body || !a.body.trim()) {
       const cm = await lectureGit(c, rp, ["log", `origin/${base}..HEAD`, "--pretty=format:* %s"], {
@@ -491,7 +491,10 @@ export function gitSubmit(
 /** Réponse de `git_submit` selon l'issue rendue par le core (messages du Python). */
 function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: boolean): Dict {
   const s = (cle: string): string => (typeof r[cle] === "string" ? (r[cle] as string) : "");
-  const brut = (cle: string, defaut: string): string => (Object.hasOwn(r, cle) ? strPy(r[cle]) : defaut);
+  const shown = (cle: string, absent: string): string => {
+    const v = r[cle];
+    return typeof v === "string" || typeof v === "number" ? String(v) : absent;
+  };
   switch (r.outcome) {
     case "error":
       return errGit(
@@ -502,7 +505,7 @@ function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: b
     case "rejected":
       return errGit(
         "pr_request_rejected",
-        `Pushed to origin/${br}, but the application refused the PR request (HTTP ${brut("status", "?")}): open the PR manually.`,
+        `Pushed to origin/${br}, but the application refused the PR request (HTTP ${shown("status", "?")}): open the PR manually.`,
         { branch: br, commits_pushed: pousses },
       );
     case "fallback": {
@@ -530,8 +533,8 @@ function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: b
       });
     case "failed":
       return errGit(
-        r["error_code"] ?? "pr_open_failed",
-        `PR API call failed: ${brut("error", "unknown")}. Status: ${brut("status", "None")}. Push succeeded though — you can open the PR manually via fallback_url.`,
+        typeof r["error_code"] === "string" ? r["error_code"] : "pr_open_failed",
+        `PR API call failed: ${shown("error", "unknown")}. Status: ${shown("status", "none")}. Push succeeded though — you can open the PR manually via fallback_url.`,
         {
           fallback_url: s("fallback_url"),
           branch: br,
@@ -549,12 +552,12 @@ function issuePr(r: IssuePr, br: string, pousses: number, base: string, draft: b
         draft,
         already_open: r["already_open"] ?? false,
         base,
-        message: `PR opened: ${brut("pr_url", "None")} (draft=${draft ? "True" : "False"}). Hand this URL to a human for review/merge.`,
+        message: `PR opened: ${shown("pr_url", "unknown")} (draft=${String(draft)}). Hand this URL to a human for review/merge.`,
       });
     default:
       return errGit(
         "pr_service_error",
-        `Pushed to origin/${br}, but the application returned an unknown PR outcome (${JSON.stringify(brut("outcome", ""))}): open the PR manually.`,
+        `Pushed to origin/${br}, but the application returned an unknown PR outcome (${JSON.stringify(r.outcome)}): open the PR manually.`,
         { branch: br, commits_pushed: pousses },
       );
   }
@@ -587,7 +590,7 @@ async function sauverAvantAbandon(
   const ref = `${REF_ABANDON}${br}-${horodatage()}`;
   const refus = (etape: string, r: Dict): { refus: Dict } => ({
     refus: errGit(
-      `abandon_not_saved: ${etape} failed (${r["ok"] === true ? ligneEchec(r) : strPy(r["message"])}); nothing was discarded`,
+      `abandon_not_saved: ${etape} failed (${r["ok"] === true ? ligneEchec(r) : typeof r["message"] === "string" ? r["message"] : ""}); nothing was discarded`,
       "The branch and its changes are untouched (uncommitted changes may now be staged). Fix the cause, or keep the work with git_commit, then retry git_abandon.",
       { branch: br },
     ),
@@ -597,7 +600,7 @@ async function sauverAvantAbandon(
   const tete = await lectureGit(c, rp, ["rev-parse", "HEAD"], { timeout: 4, maxOut: 200 });
   if (!reussi(tete)) return refus("git rev-parse HEAD", tete);
   const sha = sortie(tete).trim();
-  const sale = splitlinesPy(sortie(st)).filter((l) => l.trim());
+  const sale = gitLines(sortie(st)).filter((l) => l.trim());
   let changes: Dict | null = null;
   if (sale.length) {
     await assurerConfig(c, rp);
@@ -627,7 +630,7 @@ async function sauverAvantAbandon(
       timeout: 10,
       maxOut: 200,
     });
-    const enAvance = reussi(n) ? entierPy(sortie(n).trim()) : null;
+    const enAvance = reussi(n) ? parseGitNumber(sortie(n)) : null;
     if (enAvance !== 0) {
       const maj = await executer(c, rp, ["git", "update-ref", ref, sha, ""], { timeout: 10 });
       if (!reussi(maj)) return refus("git update-ref", maj);

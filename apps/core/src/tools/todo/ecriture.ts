@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/todo/ecriture.ts — corps de `todowrite` : compte, liste précédente et persistance du chat par des ports, sans inscription MCP. */
-import { estDict, getOu, warnThrottled } from "@elpis/common";
+import { estDict, warnThrottled } from "@elpis/common";
 import type { Base } from "@elpis/db";
 
 import { getChatTodos, setChatTodos } from "../../chat/stockage";
@@ -8,13 +8,14 @@ import { journal } from "../../journal";
 import type { PortComptesMemoire } from "../../memory/ports";
 import { safeUsername } from "../../memory/portee";
 import { buildResult } from "./resultat";
+import type { TodoNormalise } from "./normalisation";
 import type { ResultatTodoWrite } from "./resultat";
 
 /** Ce que `todowrite` lit et écrit hors de la liste : compte, liste du chat, enregistrement ; chaque fonction est best-effort côté appelant. */
 export interface DependancesTodo {
   idUtilisateur(username: string): Promise<number | null>;
   lireTodos(uid: number, chatId: string): Promise<unknown[]>;
-  ecrireTodos(uid: number, chatId: string, todos: unknown): Promise<boolean>;
+  ecrireTodos(uid: number, chatId: string, todos: readonly TodoNormalise[]): Promise<boolean>;
 }
 
 /** Ports de production : compte par `PortComptesMemoire`, liste dans `chats.meta_json["todos"]`. */
@@ -30,7 +31,10 @@ export function dependancesTodo(base: Base, comptes: PortComptesMemoire): Depend
 export function todoItemDump(it: unknown): { content: unknown; status: unknown } {
   if (typeof it === "string") return { content: it, status: "" };
   if (!estDict(it)) return { content: it, status: "" };
-  return { content: getOu(it, "content", null), status: getOu(it, "status", "") };
+  return {
+    content: Object.hasOwn(it, "content") ? it["content"] : null,
+    status: Object.hasOwn(it, "status") ? it["status"] : "",
+  };
 }
 
 /** `_user_id` : id du compte, `null` si inconnu ou en erreur. */
@@ -63,7 +67,7 @@ export async function persister(
   dep: DependancesTodo,
   uid: number | null,
   chatId: string,
-  todos: unknown,
+  todos: readonly TodoNormalise[],
 ): Promise<boolean> {
   if (uid === null || !chatId || chatId === "default") return false;
   try {

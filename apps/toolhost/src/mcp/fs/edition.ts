@@ -1,14 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/edition.ts — moteur d'édition de edit_file (fs_tools.py) : str_replace (repli tolérant), contexte, regex, lignes, ancres, indentation, lots `multi` ordonnés. */
-import {
-  BLANC_PY,
-  ErreurLecturePy,
-  ErreurPython,
-  getCloseMatches,
-  splitlinesPy,
-  warnThrottled,
-  safeSlice,
-} from "@elpis/common";
+import { BLANC_PY, getCloseMatches, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { err } from "@elpis/mcp-tools";
 import { ErreurCheminBac } from "@elpis/security";
@@ -17,6 +9,7 @@ import type { SessionCalcul } from "../../files/calcul-execution";
 import { ErreurCodec } from "./codecs";
 import type { Edit } from "./fs-arguments-schema";
 import { compilePattern, PatternError } from "./pattern";
+import { lineIndexAt, lineStarts, textLines, textLinesWithEnds } from "./lines";
 import { redactedCause } from "../../redacted-cause";
 import { ToolRefusal } from "../../tool-refusal";
 
@@ -34,9 +27,9 @@ export class ErreurEdition extends ToolRefusal {
 
 /** Occurrences (5 au plus) de positions `offs` : {line, text coupé à 80} et total. */
 function occurrencesDe(texte: string, offs: readonly number[]): Dict {
-  const lignes = texte.split("\n");
+  const lignes = textLines(texte);
   const occurrences = offs.slice(0, 5).map((o) => {
-    const ligne = compterNl(texte, o);
+    const ligne = lineIndexAt(texte, o);
     const t = lignes[ligne] ?? "";
     return { line: ligne + 1, text: t.length > 80 ? safeSlice(t, 0, 80) : t };
   });
@@ -57,12 +50,10 @@ function lignesMessage(d: Dict): string {
   return `lines ${occ.map((o) => o.line).join(", ")}${(d["total"] as number) > occ.length ? ", …" : ""}`;
 }
 
-/** A failure the fs tools answer with its message: a refusal, a coercion failure of a received value (intPy), an unreadable JSON, a codec error other than an unknown codec, a path that cannot be resolved. */
+/** A failure the fs tools answer with its message: a refusal, a codec error other than an unknown codec, a path that cannot be resolved. */
 export function estValueError(e: unknown): e is Error {
   return (
     e instanceof ToolRefusal ||
-    (e instanceof ErreurPython && e.type === "ValueError") ||
-    (e instanceof ErreurLecturePy && e.nature !== "RecursionError") ||
     (e instanceof ErreurCodec && e.kind !== "lookup") ||
     e instanceof ErreurCheminBac
   );
@@ -233,21 +224,6 @@ export function verifierRegexSure(motif: string): void {
     });
 }
 
-/** `str.splitlines(keepends=True)` (fins de ligne de Python). */
-export function splitlinesGarde(s: string): string[] {
-  const nues = splitlinesPy(s);
-  const sortie: string[] = [];
-  let pos = 0;
-  for (const l of nues) {
-    let fin = pos + l.length;
-    if (s.charCodeAt(fin) === 0x0d && s.charCodeAt(fin + 1) === 0x0a) fin += 2;
-    else if (fin < s.length) fin += 1;
-    sortie.push(s.slice(pos, fin));
-    pos = fin;
-  }
-  return sortie;
-}
-
 /** `str.count(sous)` sans chevauchement. */
 export function compter(texte: string, sous: string): number {
   if (!sous) return texte.length + 1;
@@ -266,12 +242,6 @@ function remplacerN(texte: string, ancien: string, nouveau: string, n: number): 
     pos = i + ancien.length;
   }
   return sortie + texte.slice(pos);
-}
-
-function compterNl(texte: string, fin: number): number {
-  let n = 0;
-  for (let i = texte.indexOf("\n"); i >= 0 && i < fin; i = texte.indexOf("\n", i + 1)) n++;
-  return n;
 }
 
 const BLANCS_PY = new RegExp(`${BLANC_PY}+`, "gu");
@@ -296,9 +266,9 @@ export function trouverAvecContexte(
       offs.push(j);
     return offs;
   }
-  const lignes = splitlinesPy(texte);
+  const lignes = textLines(texte);
   const debuts = [0];
-  for (const l of splitlinesGarde(texte)) debuts.push((debuts[debuts.length - 1] as number) + l.length);
+  for (const l of textLinesWithEnds(texte)) debuts.push((debuts[debuts.length - 1] as number) + l.length);
   const ligneDe = (off: number): number => {
     let [lo, hi] = [0, debuts.length - 1];
     while (lo < hi) {
@@ -328,20 +298,14 @@ function indentDe(s: string): string {
   return s.slice(0, s.length - s.replace(/^[ \t]+/u, "").length);
 }
 
-/** `_flexible_block_matches` : blocs alignés sur les lignes, tolérant blancs de fin et décalage d'indentation uniforme. */
+/** `_flexible_block_matches`: blocks aligned on the lines (ended by `\r\n`, `\r` or `\n`), tolerating trailing blanks and a uniform indentation shift; a block stops before the line end of its last line unless `cible` ends with one. */
 export function blocsSouples(texte: string, cible: string): [number, number, string, string][] {
-  let tl = cible.split("\n");
+  const tl = textLines(cible);
   if (!tl.some((l) => l.trim())) return [];
-  const finNl = cible.endsWith("\n");
-  if (finNl) tl = tl.slice(0, -1);
-  const debuts: number[] = [];
-  const corps: string[] = [];
-  let pos = 0;
-  for (const l of texte.split("\n")) {
-    debuts.push(pos);
-    corps.push(l);
-    pos += l.length + 1;
-  }
+  const finNl = /[\r\n]$/u.test(cible);
+  const debuts = lineStarts(texte);
+  const corps = textLines(texte);
+  if (corps.length < debuts.length) corps.push("");
   const [n, nt] = [corps.length, tl.length];
   if (nt === 0 || nt > n) return [];
   const sortie: [number, number, string, string][] = [];
@@ -379,7 +343,7 @@ export function blocsSouples(texte: string, cible: string): [number, number, str
     if (ok) {
       const derniere = i + nt - 1;
       const fin = finNl
-        ? Math.min((debuts[derniere] as number) + (corps[derniere] as string).length + 1, texte.length)
+        ? (debuts[derniere + 1] ?? texte.length)
         : (debuts[derniere] as number) + (corps[derniere] as string).length;
       sortie.push([debuts[i] as number, fin, op ?? "", prefixe]);
       i += nt;
@@ -402,12 +366,12 @@ export function decalerIndent(s: string, op: string, prefixe: string): string {
 /** `_nearest_candidate` : fenêtre du fichier la plus proche d'un `old_str` introuvable (vide si aucune). */
 export function candidatProche(texte: string, ancien: string): string {
   try {
-    const aiguilles = splitlinesPy(ancien)
+    const aiguilles = textLines(ancien)
       .map((x) => x.trim())
       .filter((l) => l)
       .sort((a, b) => b.length - a.length);
     if (!aiguilles.length) return "";
-    const lignes = splitlinesPy(texte);
+    const lignes = textLines(texte);
     const meilleur = getCloseMatches(
       aiguilles[0] as string,
       lignes.map((x) => x.trim()),
@@ -458,7 +422,7 @@ export async function resoudreAncre(
   if (occ === -1) occ = total;
   if (occ < 1 || occ > total) throw new ErreurEdition(`anchor: occurrence=${occ} out of range (1..${total})`);
   const pos = corr[2 * (occ - 1) + (o.pos === "before" ? 0 : 1)] as number;
-  return [compterNl(texte, pos) + 1, pos];
+  return [lineIndexAt(texte, pos) + 1, pos];
 }
 
 /** Actions addressed by line numbers, ordered bottom-up in a batch. */
@@ -600,7 +564,7 @@ export async function appliquerEdition(
       );
     if (offs.length > 1)
       throw new ErreurEdition(
-        `str_replace_ctx: still ambiguous — ${offs.length} matches at lines [${offs.map((o) => compterNl(ancien, o) + 1).join(", ")}]. Add more context lines to disambiguate.`,
+        `str_replace_ctx: still ambiguous — ${offs.length} matches at lines [${offs.map((o) => lineIndexAt(ancien, o) + 1).join(", ")}]. Add more context lines to disambiguate.`,
         occurrencesDe(ancien, offs),
       );
     const off = offs[0] as number;
@@ -610,7 +574,7 @@ export async function appliquerEdition(
         action: "str_replace_ctx",
         replacements: 1,
         match_offset: ancien.slice(0, off).length,
-        match_line: compterNl(ancien, off) + 1,
+        match_line: lineIndexAt(ancien, off) + 1,
       },
     ];
   }
@@ -649,7 +613,7 @@ export async function appliquerEdition(
     if (contenu === "") throw new ErreurEdition("insert: content required");
     if (!contenu.endsWith("\n")) contenu += "\n";
     const debut = edit.start_line ?? -1;
-    const lignes = splitlinesGarde(ancien);
+    const lignes = textLinesWithEnds(ancien);
     if (debut === -1) {
       if (lignes.length && !(lignes[lignes.length - 1] as string).endsWith("\n"))
         lignes[lignes.length - 1] += "\n";
@@ -678,7 +642,7 @@ export async function appliquerEdition(
       throw new ErreurEdition(
         act === "delete" ? "delete: start_line required (1-based)" : "replace: start_line required",
       );
-    const lignes = splitlinesGarde(ancien);
+    const lignes = textLinesWithEnds(ancien);
     const total = lignes.length;
     const s = debut - 1;
     if (s >= total) throw new ErreurEdition(`${act}: start_line ${debut} > total ${total}`);
@@ -704,14 +668,11 @@ export async function appliquerEdition(
     { str: ancreStr, re: ancreRe, pos: position, occurrence },
     fil,
   );
-  let pos = pos0;
-  if (position === "after" && !(pos > 0 && ancien[pos - 1] === "\n")) {
-    const nl = ancien.indexOf("\n", pos);
-    pos = nl >= 0 ? nl + 1 : ancien.length;
-  } else {
-    const prec = pos > 0 ? ancien.lastIndexOf("\n", pos - 1) : -1;
-    pos = prec >= 0 ? prec + 1 : 0;
-  }
+  const starts = lineStarts(ancien);
+  const pos =
+    position === "after" && !(pos0 > 0 && starts.includes(pos0))
+      ? (starts.find((d) => d > pos0) ?? ancien.length)
+      : (starts.findLast((d) => d <= pos0) ?? 0);
   if (!contenu.endsWith("\n")) contenu += "\n";
   return [
     ancien.slice(0, pos) + contenu + ancien.slice(pos),
@@ -720,7 +681,7 @@ export async function appliquerEdition(
 }
 
 function indenter(ancien: string, debut: number, fin: number, delta: number): [string, Dict] {
-  const lignes = splitlinesGarde(ancien);
+  const lignes = textLinesWithEnds(ancien);
   const total = lignes.length;
   const s = debut - 1;
   if (s >= total) throw new ErreurEdition(`indent: start_line ${debut} > total ${total}`);

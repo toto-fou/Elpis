@@ -1,17 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/mcp/src/serveurs.ts — serveurs MCP des comptes : bibliothèque partagée (admin, en base) et serveurs perso ; leurs secrets (jeton, en-têtes, variables) forment un secret du coffre par serveur, relu à chaque connexion, jamais renvoyé au navigateur ; reprise des anciens champs (Fernet, clair). */
-import {
-  strPy,
-  veritePy,
-  ErreurCle,
-  estDict,
-  lire,
-  poserCle,
-  reprPy,
-  texteNet,
-  warnThrottled,
-  integerFromText,
-} from "@elpis/common";
+import { estDict, integerFromText, trimWhiteSpace, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Base, LectureFernet, Ligne } from "@elpis/db";
 import { decryptStrict, EncryptionUnavailable, InvalidToken } from "@elpis/security";
@@ -20,7 +9,6 @@ import { coffreMcp, estVide, SecretMcpIndisponible, secretsVides, serveurDePorte
 import type { ActeurMcp, ContexteSecretMcp, MotifSecretMcp, SecretsServeur } from "./coffre";
 import { BUILTIN_SENTINEL } from "./manifeste";
 import type { ConfigMcp } from "./manifeste";
-import { texte } from "./outils";
 import { gardeUrlBranchee, journalDe, marquerConfiance } from "./ports";
 import { vaultSecretSchema } from "./vault-secret-schema";
 import { readSharedRow } from "./shared-server-row-schema";
@@ -85,6 +73,11 @@ function estHttp(type: unknown): boolean {
   return type === "sse" || type === "http";
 }
 
+/** A text field: its text; absent, `null` or any other form gives the empty text. */
+function textOf(v: unknown): string {
+  return typeof v === "string" ? v : "";
+}
+
 /** `s[:n]` en points de code. */
 function prefixe(s: string, n: number): string {
   let fin = 0;
@@ -103,32 +96,23 @@ function nomPaireOk(name: string, kind: string): boolean {
 }
 
 /** Un nom d'en-tête est-il utilisable comme créneau d'auth `header` ? */
-export function headerNameOk(name: unknown): boolean {
-  return nomPaireOk(texteNet(name), "headers");
+export function headerNameOk(name: string): boolean {
+  return nomPaireOk(trimWhiteSpace(name), "headers");
 }
 
-/** `(raw or [])[:80]` : une liste est tranchée, un texte ne donne aucun dict, un dict lève KeyError (Python ≥ 3.12), le reste TypeError. */
-function quatreVingtsPremiers(raw: unknown): unknown[] {
-  if (!veritePy(raw)) return [];
-  if (Array.isArray(raw)) return raw.slice(0, MAX_PAIRS * 4);
-  if (typeof raw === "string") return [];
-  if (estDict(raw)) throw new ErreurCle(`slice(None, ${MAX_PAIRS * 4}, None)`);
-  throw new Error(`a list of pairs is expected, got ${typeof raw}`);
-}
-
-/** Liste client → paires propres ; `strict` lève `InvalidPair` sur un nom refusé ; doublons : la dernière valeur gagne, la première place reste. */
+/** A list of `{name, value}` objects → clean pairs (anything else gives none; an item without a text name is left out, a value that is not text is empty); `strict` throws `InvalidPair` on a refused name; duplicates: the last value wins, the first place stays. */
 export function sanitizePairs(raw: unknown, kind: string, strict = false): Paire[] {
   const out: Paire[] = [];
   const vus = new Map<string, number>();
-  for (const item of quatreVingtsPremiers(raw)) {
-    if (!estDict(item)) continue;
-    const name = prefixe(texteNet(lire(item, "name")), MAX_PAIR_NAME);
+  for (const item of Array.isArray(raw) ? raw.slice(0, MAX_PAIRS * 4) : []) {
+    if (!estDict(item) || typeof item["name"] !== "string") continue;
+    const name = prefixe(trimWhiteSpace(item["name"]), MAX_PAIR_NAME);
     if (!name) continue;
     if (!nomPaireOk(name, kind)) {
       if (strict) throw new InvalidPair(name);
       continue;
     }
-    const value = prefixe(texte(lire(item, "value")), MAX_PAIR_VALUE).trim();
+    const value = prefixe(textOf(item["value"]), MAX_PAIR_VALUE).trim();
     const deja = vus.get(name);
     if (deja !== undefined) {
       const p = out[deja];
@@ -142,27 +126,31 @@ export function sanitizePairs(raw: unknown, kind: string, strict = false): Paire
   return out;
 }
 
+/** The stored pairs of a list (`{name, value}` objects with a text name; a value that is not text is empty). */
+function storedPairs(pairs: unknown): Paire[] {
+  const out: Paire[] = [];
+  for (const p of Array.isArray(pairs) ? pairs : [])
+    if (estDict(p) && typeof p["name"] === "string" && p["name"] !== "")
+      out.push({ name: p["name"], value: textOf(p["value"]) });
+  return out;
+}
+
 /** Fusion « vide = inchangé » par nom : une valeur vide reprend celle déjà stockée sous le même nom. */
 export function mergePairs(oldPairs: unknown, newPairs: unknown, kind: string, strict = false): Paire[] {
-  const stockees = new Map<string, unknown>();
-  for (const p of Array.isArray(oldPairs) ? oldPairs : [])
-    if (estDict(p) && veritePy(lire(p, "name"))) stockees.set(strPy(p["name"]), p["value"]);
+  const stockees = new Map(storedPairs(oldPairs).map((p) => [p.name, p.value]));
   const out = sanitizePairs(newPairs, kind, strict);
-  for (const p of out) if (!p.value) p.value = strPy(stockees.get(p.name) ?? "");
+  for (const p of out) if (!p.value) p.value = stockees.get(p.name) ?? "";
   return out;
 }
 
 /** Vue navigateur : le nom, jamais la valeur (`value` vide, `has_value`). */
 export function pairsPublic(pairs: unknown): Dict[] {
-  if (!Array.isArray(pairs)) return [];
-  return pairs
-    .filter((p) => estDict(p) && veritePy(lire(p, "name")))
-    .map((p) => ({ name: (p as Dict)["name"], value: "", has_value: veritePy(lire(p, "value")) }));
+  return storedPairs(pairs).map((p) => ({ name: p.name, value: "", has_value: p.value !== "" }));
 }
 
 /** Une paire reçue porte une valeur neuve (une valeur vide laisse l'ancienne). */
 function pairesSaisies(raw: unknown): boolean {
-  return Array.isArray(raw) && raw.some((p) => estDict(p) && texte(lire(p, "value")).trim() !== "");
+  return Array.isArray(raw) && raw.some((p) => estDict(p) && textOf(p["value"]).trim() !== "");
 }
 
 const signales = new Set<string>();
@@ -176,23 +164,22 @@ export function oublierAvertissementsPaires(): void {
 }
 
 /** Paires → dict pour le transport : valeur vide = créneau en attente ; nom refusé par la validation ignoré, signalé une fois par processus. */
-function pairesEnDict(pairs: unknown, kind: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const p of Array.isArray(pairs) ? pairs : []) {
-    if (!(estDict(p) && veritePy(lire(p, "name")) && veritePy(lire(p, "value")))) continue;
-    const nom = strPy(p["name"]);
-    if (!nomPaireOk(nom, kind)) {
-      if (!signales.has(`${kind}\u0000${nom}`)) {
-        signales.add(`${kind}\u0000${nom}`);
+function pairesEnDict(pairs: readonly Paire[], kind: string): Record<string, string> {
+  const kept: [string, string][] = [];
+  for (const p of pairs) {
+    if (p.name === "" || p.value === "") continue;
+    if (!nomPaireOk(p.name, kind)) {
+      if (!signales.has(`${kind}\u0000${p.name}`)) {
+        signales.add(`${kind}\u0000${p.name}`);
         journalDe("mcp").warn(
-          `${kind} : nom enregistré refusé par la validation, paire ignorée : ${reprPy(nom)}`,
+          `${kind} : nom enregistré refusé par la validation, paire ignorée : ${JSON.stringify(p.name)}`,
         );
       }
       continue;
     }
-    poserCle(out, nom, p["value"]);
+    kept.push([p.name, p.value]);
   }
-  return out;
+  return Object.fromEntries(kept);
 }
 
 export const ID_PREFIX = "shared:";
@@ -208,8 +195,8 @@ export function sharedId(publicValue: unknown): number | null {
 }
 
 /** Secret nettoyé avant stockage ; en mode `bearer`, le jeton nu (« Bearer eyJ… » collé tel quel est retaillé). */
-export function normalizeSecret(mode: unknown, secret: unknown): string {
-  let s = texte(secret).trim();
+export function normalizeSecret(mode: string | undefined, secret: string): string {
+  let s = secret.trim();
   if (mode === "bearer" && s.slice(0, 7).toLowerCase() === "bearer ") s = s.slice(7).trim();
   return s;
 }
@@ -223,15 +210,6 @@ export function secretsEnJson(v: SecretsServeur): string {
   if (v.headers.length > 0) o["headers"] = v.headers.map((p) => ({ name: p.name, value: p.value }));
   if (v.env.length > 0) o["env"] = v.env.map((p) => ({ name: p.name, value: p.value }));
   return JSON.stringify(o);
-}
-
-/** Paires d'un chiffré d'avant le coffre (liste `{name, value}` ou objet `{nom: valeur}`) : noms vérifiés à la connexion seulement (`pairesEnDict`). */
-function pairesBrutes(brut: unknown): Paire[] {
-  const liste = estDict(brut) ? Object.entries(brut).map(([name, value]) => ({ name, value })) : brut;
-  if (!Array.isArray(liste)) return [];
-  return liste
-    .filter((p) => estDict(p) && veritePy(lire(p, "name")))
-    .map((p) => ({ name: texte(lire(p, "name")), value: texte(lire(p, "value")) }));
 }
 
 /** Valeur lue au coffre : un objet JSON (`auth`, `headers`, `env`) ; tout autre texte est le jeton d'authentification. Un objet qui n'est pas ce que `secretsEnJson` écrit est un secret illisible (jamais écrasé sans nouvelle saisie). */
@@ -314,18 +292,26 @@ const MOTIFS: Readonly<Record<MotifSecretMcp, string>> = {
   not_migrated: "resté hors du coffre à la migration",
 };
 
+/** A legacy secret field or flag still filled: non-empty text, an object with keys; absent and `null` hold nothing; a form no version wrote counts as filled, so the server stays unconnected. */
+function legacyFieldFilled(v: unknown): boolean {
+  if (v === undefined || v === null || v === "") return false;
+  return !estDict(v) || Object.keys(v).length > 0;
+}
+
 /** Une partie des secrets n'est pas au coffre : drapeau de la migration (`secret_error`), ou ancien champ secret encore rempli (migration pas encore passée). */
 export function drapeauSecret(src: unknown): MotifSecretMcp | null {
   if (!estDict(src)) return null;
-  const d = texte(src["secret_error"]);
-  if (d) return d === "not_migrated" ? "not_migrated" : "undecryptable";
-  const reste = CLES_HERITEES.some((k) => k !== "key_scheme" && k !== "extra_scheme" && veritePy(src[k]));
+  const d = src["secret_error"];
+  if (legacyFieldFilled(d)) return d === "not_migrated" ? "not_migrated" : "undecryptable";
+  const reste = CLES_HERITEES.some(
+    (k) => k !== "key_scheme" && k !== "extra_scheme" && legacyFieldFilled(src[k]),
+  );
   return reste ? "not_migrated" : null;
 }
 
 /** Serveur laissé de côté à la connexion faute de pouvoir lire son secret (jamais connecté avec une partie de ses secrets) : signalé une fois par heure et par motif, pas à chaque tour. */
-export function signalerServeurIgnore(nom: unknown, motif: MotifSecretMcp): void {
-  const libelle = reprPy(prefixe(strPy(nom ?? "?"), 80));
+export function signalerServeurIgnore(nom: string | number | undefined, motif: MotifSecretMcp): void {
+  const libelle = JSON.stringify(prefixe(String(nom ?? "?"), 80));
   const cle = `${motif}\u0000${libelle}`;
   const t = Date.now();
   const vu = ignores.get(cle);
@@ -385,11 +371,12 @@ function lireFernet(jeton: string): LectureFernet {
   }
 }
 
-/** Chiffré d'avant le coffre : texte, `null` s'il est illisible (jeton invalide, clé Fernet changée ou absente, notée dans `h`). */
+/** A ciphertext written before the vault: its text, `null` when it cannot be read (invalid token, Fernet key changed or absent, noted in `h`; a value that is not text). */
 function lireChiffre(enc: unknown, scheme: unknown, lire: LecteurFernet, h: Heritage): string | null {
-  if (!veritePy(enc)) return "";
-  if (scheme !== "fernet") return strPy(enc);
-  const r = lire(strPy(enc));
+  if (!legacyFieldFilled(enc)) return "";
+  if (typeof enc !== "string") return null;
+  if (scheme !== "fernet") return enc;
+  const r = lire(enc);
   if ("clair" in r) return r.clair;
   if (r.erreur === "cle_absente") h.cleAbsente = true;
   return null;
@@ -416,7 +403,7 @@ function pairesChiffrees(
     );
     return null;
   }
-  return Array.isArray(data) ? pairesBrutes(data) : null;
+  return Array.isArray(data) ? storedPairs(data) : null;
 }
 
 function pairesEnClair(brut: unknown, kind: string): Paire[] {
@@ -430,19 +417,17 @@ function pairesEnClair(brut: unknown, kind: string): Paire[] {
 /** Secrets d'avant le coffre d'une entrée perso ou d'une ligne partagée, lus comme à la connexion : chiffré d'abord, sinon clair hérité ; chiffré illisible (ou sans clé Fernet) : partie signalée. */
 export function secretsHerites(src: Dict, lire: LecteurFernet = lireFernet): Heritage {
   const h: Heritage = { valeur: secretsVides(), illisibles: [], cleAbsente: false, mode: null };
-  if (veritePy(src["auth_enc"])) {
-    const t = lireChiffre(
-      src["auth_enc"],
-      veritePy(src["key_scheme"]) ? src["key_scheme"] : "plain",
-      lire,
-      h,
-    );
+  if (legacyFieldFilled(src["auth_enc"])) {
+    const t = lireChiffre(src["auth_enc"], src["key_scheme"], lire, h);
     if (t === null) h.illisibles.push("auth");
     else h.valeur.auth = t;
   } else {
     const b = src["basic_auth"];
-    const u = estDict(b) ? texteNet(b["username"]) : "";
-    const p = estDict(b) ? texteNet(veritePy(b["password"]) ? b["password"] : b["token"]) : "";
+    const basic: Dict = estDict(b) ? b : {};
+    const u = typeof basic["username"] === "string" ? trimWhiteSpace(basic["username"]) : "";
+    const password = basic["password"];
+    const secret = typeof password === "string" && password !== "" ? password : basic["token"];
+    const p = typeof secret === "string" ? trimWhiteSpace(secret) : "";
     const a = typeof src["authorization"] === "string" ? src["authorization"].trim() : "";
     if (u && p) {
       h.valeur.auth = p;
@@ -453,9 +438,8 @@ export function secretsHerites(src: Dict, lire: LecteurFernet = lireFernet): Her
       h.mode = { auth_mode: bearer ? "bearer" : "raw", auth_user: "" };
     }
   }
-  const scheme = veritePy(src["extra_scheme"]) ? src["extra_scheme"] : "plain";
   for (const kind of ["headers", "env"] as const) {
-    const lues = pairesChiffrees(src[`${kind}_enc`], scheme, lire, h, {
+    const lues = pairesChiffrees(src[`${kind}_enc`], src["extra_scheme"], lire, h, {
       nom: typeof src["name"] === "string" ? src["name"] : "?",
       kind,
     });
@@ -482,13 +466,11 @@ export function repriseHeritee(src: Dict, lire: LecteurFernet = lireFernet): Rep
   const cles = CLES_HERITEES.filter((k) => Object.hasOwn(src, k));
   if (cles.length === 0) return null;
   const h = secretsHerites(src, lire);
-  const brut = texte(veritePy(src["type"]) ? src["type"] : "sse")
-    .trim()
-    .toLowerCase();
+  const brut = textOf(src["type"]).trim().toLowerCase();
   const type = (SERVER_TYPES as readonly string[]).includes(brut) ? brut : "sse";
   const http = estHttp(type);
   const mode = http ? h.mode : null;
-  const avecAuth = http && (mode?.auth_mode ?? texte(src["auth_mode"]).trim()) !== "";
+  const avecAuth = http && (mode?.auth_mode ?? textOf(src["auth_mode"]).trim()) !== "";
   const utile = (p: PartieSecrete): boolean =>
     p === "auth" ? avecAuth : p === "headers" ? http : type === "stdio";
   const valeur: SecretsServeur = {
@@ -504,7 +486,7 @@ export function repriseHeritee(src: Dict, lire: LecteurFernet = lireFernet): Rep
     cleAbsente: h.cleAbsente && illisibles.length > 0,
     mode,
     aReprendre: !estVide(valeur),
-    aVider: cles.some((k) => k !== "key_scheme" && k !== "extra_scheme" && veritePy(src[k])),
+    aVider: cles.some((k) => k !== "key_scheme" && k !== "extra_scheme" && legacyFieldFilled(src[k])),
     cles,
     gardees: illisibles.flatMap((p) => CLES_DES_PARTIES[p]),
   };
@@ -518,12 +500,15 @@ export function drapeauReprise(r: RepriseHeritee): "not_migrated" | "undecryptab
 
 /** Entrée perso telle que la migration la laisse : type et mode repris, champs hérités retirés sauf les chiffrés illisibles (signalés, sinon le drapeau d'avant est levé), `secret_id` posé. */
 export function entreeReprise(srv: Dict, r: RepriseHeritee, secretId: number | null): void {
-  if (srv["type"] !== r.type) poserCle(srv, "type", r.type);
-  if (r.mode !== null) for (const [k, v] of Object.entries(r.mode)) poserCle(srv, k, v);
+  if (srv["type"] !== r.type) srv["type"] = r.type;
+  if (r.mode !== null) {
+    srv["auth_mode"] = r.mode.auth_mode;
+    srv["auth_user"] = r.mode.auth_user;
+  }
   for (const k of r.cles) if (!r.gardees.includes(k)) delete srv[k];
-  if (secretId !== null) poserCle(srv, "secret_id", secretId);
+  if (secretId !== null) srv["secret_id"] = secretId;
   const drapeau = drapeauReprise(r);
-  if (drapeau) poserCle(srv, "secret_error", drapeau);
+  if (drapeau) srv["secret_error"] = drapeau;
   else delete srv["secret_error"];
 }
 
@@ -601,8 +586,8 @@ function fusionnerSecrets(s: Saisie, etat: EtatSecrets, herite: Heritage | null)
 function garderIllisibles(cible: Dict, ancien: Dict, illisibles: readonly PartieSecrete[]): void {
   if (illisibles.length === 0) return;
   for (const k of illisibles.flatMap((p) => CLES_DES_PARTIES[p]))
-    if (Object.hasOwn(ancien, k)) poserCle(cible, k, ancien[k]);
-  poserCle(cible, "secret_error", "undecryptable");
+    if (Object.hasOwn(ancien, k)) cible[k] = ancien[k];
+  cible["secret_error"] = "undecryptable";
 }
 
 // ── Bibliothèque partagée : lectures ─────────────────────────────────────────
@@ -627,7 +612,7 @@ function secretsMontres(r: RepriseHeritee | null, etat: EtatSecrets): SecretsSer
 function vuePublique(row: SharedServerRow, admin: boolean, etat: EtatSecrets | null): Dict {
   const r = row.raw;
   const d: Dict = {};
-  for (const k of admin ? COLONNES_ADMIN : COLONNES_COMPTE) poserCle(d, k, r[k]);
+  for (const k of admin ? COLONNES_ADMIN : COLONNES_COMPTE) d[k] = r[k];
   d["id"] = publicId(row.id);
   d["enabled"] = row.enabled;
   d["shared"] = true;
@@ -638,7 +623,7 @@ function vuePublique(row: SharedServerRow, admin: boolean, etat: EtatSecrets | n
     return d;
   }
   const vus = secretsMontres(repriseHeritee(r), etat);
-  d["has_auth"] = veritePy(vus.auth);
+  d["has_auth"] = vus.auth !== "";
   d["headers"] = pairsPublic(vus.headers);
   d["env"] = pairsPublic(vus.env);
   const erreur = etat.erreur ?? drapeauSecret(r);
@@ -760,12 +745,12 @@ export async function updateShared(
     }
     if (f.enabled !== null && f.enabled !== undefined) poserCol("enabled", f.enabled ? 1 : 0);
     if (f.auth_mode !== null && f.auth_mode !== undefined) poserCol("auth_mode", f.auth_mode);
-    const type = f.type ?? (texte(r["type"]) || "sse");
+    const type = f.type ?? (textOf(r["type"]) || "sse");
     const fusion = fusionnerSecrets(
       {
         type,
-        mode: f.auth_mode ?? texte(r["auth_mode"]),
-        secret: texte(f.auth_secret),
+        mode: f.auth_mode ?? textOf(r["auth_mode"]),
+        secret: f.auth_secret ?? "",
         headers: f.headers ?? undefined,
         env: f.env ?? undefined,
       },
@@ -814,20 +799,22 @@ export async function deleteShared(base: Base, rid: number, acteur: ActeurMcp): 
 // ── Résolution côté serveur (secret inclus : jamais sérialisée vers HTTP) ────
 
 /** Pose le créneau d'auth principal ; le mode prime sur un en-tête homonyme de la liste. */
-function appliquerModeAuth(cfg: ConfigMcp, mode: unknown, user: unknown, secret: string): void {
-  const m = texte(mode);
-  const u = texte(user);
+function appliquerModeAuth(
+  cfg: ConfigMcp,
+  mode: string | undefined,
+  user: string | undefined,
+  secret: string,
+): void {
+  const m = mode ?? "";
+  const u = user ?? "";
   if (!secret) return;
   if (m === "basic" && u) cfg.basic_auth = { username: u, token: secret };
   else if (m === "bearer") cfg.authorization = `Bearer ${secret}`;
   else if (m === "raw") cfg.authorization = secret;
   else if (m === "header") {
     const nom = u.trim() || DEFAULT_HEADER_NAME;
-    if (headerNameOk(nom)) {
-      const h: Record<string, string> = { ...cfg.headers };
-      poserCle(h, nom, secret);
-      cfg.headers = h;
-    }
+    if (headerNameOk(nom))
+      cfg.headers = Object.fromEntries([...Object.entries(cfg.headers ?? {}), [nom, secret]]);
   }
 }
 
@@ -925,18 +912,20 @@ const CLES_PRIVEES_PERSO = new Set([...CLES_HERITEES, "has_auth", "secret_id", "
 /** Vue navigateur d'un serveur perso : sans secret ni champ hérité ; `has_auth`, `has_value` lisibles avec la clé actuelle (coffre, et anciens champs encore en place, mode implicite compris) ; `secret_error` quand un secret ne peut pas être lu. */
 export function personalPublic(e: StoredServer, etat: EtatSecrets = etatSansSecret()): Dict {
   const srv = e.raw;
-  const out: Dict = {};
-  for (const [k, v] of Object.entries(srv)) if (!CLES_PRIVEES_PERSO.has(k)) poserCle(out, k, v);
+  const out: Dict = Object.fromEntries(Object.entries(srv).filter(([k]) => !CLES_PRIVEES_PERSO.has(k)));
   const visible = visibleOf(srv);
   if (visible !== undefined && Object.hasOwn(out, "visible")) out["visible"] = visible;
   const r = repriseHeritee(srv);
-  if (r?.mode) for (const [k, v] of Object.entries(r.mode)) poserCle(out, k, v);
+  if (r?.mode) {
+    out["auth_mode"] = r.mode.auth_mode;
+    out["auth_user"] = r.mode.auth_user;
+  }
   const vus = secretsMontres(r, etat);
-  out["has_auth"] = veritePy(vus.auth);
-  poserCle(out, "headers", pairsPublic(vus.headers));
-  poserCle(out, "env", pairsPublic(vus.env));
+  out["has_auth"] = vus.auth !== "";
+  out["headers"] = pairsPublic(vus.headers);
+  out["env"] = pairsPublic(vus.env);
   const erreur = etat.erreur ?? drapeauSecret(srv);
-  if (erreur !== null) poserCle(out, "secret_error", erreur);
+  if (erreur !== null) out["secret_error"] = erreur;
   return out;
 }
 
@@ -981,11 +970,11 @@ export async function prechaufferGardeUrl(
   }
   for (const srv of Array.isArray(recus) ? recus : []) {
     if (!estDict(srv)) continue;
-    const type = texte(veritePy(srv["type"]) ? srv["type"] : "sse")
-      .trim()
-      .toLowerCase();
-    const url = prefixe(texte(srv["url"]), 2000);
-    if (estHttp(type) && connues.get(strPy(srv["id"] ?? null)) !== url) await personalUrlBlockReason(url);
+    const type = textOf(srv["type"]).trim().toLowerCase() || "sse";
+    const url = prefixe(textOf(srv["url"]), 2000);
+    const key = objectKey(srv);
+    if (estHttp(type) && (key === null ? undefined : connues.get(key)) !== url)
+      await personalUrlBlockReason(url);
   }
 }
 
@@ -1080,20 +1069,19 @@ export async function mergePersonalMcp(
       continue;
     }
     const entry: Dict = {};
-    for (const k of CLES_CLIENT_PERSO) if (Object.hasOwn(srv, k)) poserCle(entry, k, srv[k]);
-    const stype = texte(veritePy(entry["type"]) ? entry["type"] : "sse")
-      .trim()
-      .toLowerCase();
-    poserCle(entry, "type", (SERVER_TYPES as readonly string[]).includes(stype) ? stype : "sse");
-    const idClient = strPy(srv["id"] ?? null);
-    if (entry["type"] === "stdio") {
-      const prec = veritePy(srv["id"])
-        ? anciens.get(idClient)
-        : stdioSansId.get(`${texte(srv["name"])}\u0000${texte(srv["command"])}`);
+    for (const k of CLES_CLIENT_PERSO) if (Object.hasOwn(srv, k)) entry[k] = srv[k];
+    const stype = textOf(entry["type"]).trim().toLowerCase();
+    const type = (SERVER_TYPES as readonly string[]).includes(stype) ? stype : "sse";
+    entry["type"] = type;
+    const idClient = objectKey(srv);
+    const ancien = idClient === null ? undefined : anciens.get(idClient);
+    if (type === "stdio") {
+      const prec =
+        idClient !== null ? ancien : stdioSansId.get(`${textOf(srv["name"])}\u0000${textOf(srv["command"])}`);
       if (
         prec === undefined ||
         (prec.type ?? "").trim().toLowerCase() !== "stdio" ||
-        (prec.command ?? "") !== texte(entry["command"])
+        (prec.command ?? "") !== textOf(entry["command"])
       )
         throw new StdioRefused(STDIO_REFUSE);
       out.push({
@@ -1103,10 +1091,9 @@ export async function mergePersonalMcp(
       });
       continue;
     }
-    if (estHttp(entry["type"]) && !confiance) {
-      const prec = anciens.get(idClient);
-      const url = prefixe(texte(entry["url"]), 2000);
-      if (prec === undefined || (prec.url ?? "") !== url) {
+    if (estHttp(type) && !confiance) {
+      const url = prefixe(textOf(entry["url"]), 2000);
+      if (ancien === undefined || (ancien.url ?? "") !== url) {
         const why = await personalUrlBlockReason(url);
         if (why)
           throw new UrlNotAllowed(
@@ -1116,38 +1103,42 @@ export async function mergePersonalMcp(
           );
       }
     }
-    const mode = texte(entry["auth_mode"]).trim().toLowerCase();
-    poserCle(entry, "auth_mode", (AUTH_MODES as readonly string[]).includes(mode) ? mode : "");
-    poserCle(entry, "name", prefixe(texte(entry["name"]), 120));
+    const requested = textOf(entry["auth_mode"]).trim().toLowerCase();
+    let mode = (AUTH_MODES as readonly string[]).includes(requested) ? requested : "";
+    entry["auth_mode"] = mode;
+    entry["name"] = prefixe(textOf(entry["name"]), 120);
     for (const k of ["url", "command"])
-      if (Object.hasOwn(entry, k)) poserCle(entry, k, prefixe(texte(entry[k]), 2000));
-    poserCle(entry, "auth_user", prefixe(texte(entry["auth_user"]), 200));
-    if (entry["auth_mode"] === "header") {
-      const nom = (entry["auth_user"] as string).trim() || DEFAULT_HEADER_NAME;
-      if (headerNameOk(nom)) poserCle(entry, "auth_user", nom);
-      else poserCle(entry, "auth_mode", "");
+      if (Object.hasOwn(entry, k)) entry[k] = prefixe(textOf(entry[k]), 2000);
+    let user = prefixe(textOf(entry["auth_user"]), 200);
+    if (mode === "header") {
+      const nom = user.trim() || DEFAULT_HEADER_NAME;
+      if (headerNameOk(nom)) user = nom;
+      else mode = "";
     }
-    if (!entry["auth_mode"]) poserCle(entry, "auth_user", "");
+    if (!mode) user = "";
+    entry["auth_mode"] = mode;
+    entry["auth_user"] = user;
 
-    const ancien = anciens.get(idClient);
     const fusion = fusionnerSecrets(
       {
-        type: texte(entry["type"]),
-        mode: texte(entry["auth_mode"]),
-        secret: texte(srv["auth_secret"]),
+        type,
+        mode,
+        secret: textOf(srv["auth_secret"]),
         headers: Object.hasOwn(srv, "headers") ? srv["headers"] : undefined,
         env: Object.hasOwn(srv, "env") ? srv["env"] : undefined,
       },
-      ancien === undefined ? etatSansSecret() : (options.secrets?.get(idClient) ?? etatSansSecret()),
+      ancien === undefined || idClient === null
+        ? etatSansSecret()
+        : (options.secrets?.get(idClient) ?? etatSansSecret()),
       ancien === undefined ? null : secretsHerites(ancien.raw),
     );
     if (ancien !== undefined) {
       const sid = idSecretServeur(ancien.secret_id);
-      if (sid !== null) poserCle(entry, "secret_id", sid);
+      if (sid !== null) entry["secret_id"] = sid;
       garderIllisibles(entry, ancien.raw, fusion.illisibles);
     }
-    if (fusion.utilisateur !== null && entry["auth_mode"] === "basic" && !texte(entry["auth_user"]).trim())
-      poserCle(entry, "auth_user", fusion.utilisateur);
+    if (fusion.utilisateur !== null && mode === "basic" && !user.trim())
+      entry["auth_user"] = fusion.utilisateur;
     out.push({ entree: entry, valeur: fusion.valeur, changee: fusion.changee });
   }
   return out;
@@ -1186,7 +1177,7 @@ export async function appliquerSecretsPerso(
     }
     if (sid !== null) {
       pris.add(sid);
-      poserCle(e, "secret_id", sid);
+      e["secret_id"] = sid;
     }
     out.push(e);
   }
@@ -1206,9 +1197,10 @@ export async function appliquerSecretsPerso(
 /** Entrée « outils locaux » reçue d'un client → sentinelle reconstruite (nom et catégories seulement). */
 export function clientBuiltinRef(raw: unknown): ConfigMcp | null {
   if (!estDict(raw) || raw["command"] !== BUILTIN_SENTINEL) return null;
+  const name = textOf(raw["name"]);
   const cfg: ConfigMcp = {
     type: "stdio",
-    name: prefixe(texte(veritePy(raw["name"]) ? raw["name"] : "Outils Locaux"), 120),
+    name: prefixe(name || "Outils Locaux", 120),
     command: BUILTIN_SENTINEL,
   };
   const cats = raw["filter_categories"];

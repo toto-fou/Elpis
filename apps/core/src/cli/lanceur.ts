@@ -2,15 +2,16 @@
 /** apps/core/src/cli/lanceur.ts — réglages que `./elpis` lisait par des scripts Python intégrés (écoute, HTTPS, PostgreSQL local, sauvegarde par SSH, unité de la base, dossiers d'écriture hors du dépôt, chemins de config.json) : config.json et environnement, sans charger la configuration de l'app. */
 import { readFileSync } from "node:fs";
 
+import { bestEffort, estDict, isErrno, parseJsonNonFinite, statIfPresent } from "@elpis/common";
+
 import {
-  bestEffort,
-  estDict,
-  isErrno,
-  parseJsonNonFinite,
-  statIfPresent,
-  strPy,
-  veritePy,
-} from "@elpis/common";
+  isSwitchOn,
+  isSwitchSet,
+  readDatabaseSettings,
+  readListenSettings,
+  readRemoteBackupSettings,
+  textOrDefault,
+} from "./launcher-config-schema";
 
 export const QUESTIONS = [
   "ecoute",
@@ -57,26 +58,16 @@ function charger(env: NodeJS.ProcessEnv): unknown {
   );
 }
 
-/** `o.get(cle)` : `null` si absente ; AttributeError (levée) si `o` n'est pas un dict. */
-function get(o: unknown, cle: string): unknown {
-  if (!estDict(o)) throw new TypeError(`AttributeError: ${cle}`);
-  return Object.hasOwn(o, cle) ? o[cle] : null;
-}
-
-function ou(v: unknown, defaut: unknown): unknown {
-  return veritePy(v) ? v : defaut;
-}
-
 /** `_bind_default` : HTTPS → loopback ; `security.listen` « lan » → 0.0.0.0, autre → loopback ; clé absente → 0.0.0.0 ; illisible → loopback. */
 export function ecoute(s: SourcesLanceur): string {
   if (!(s.existe ?? entryExists)(cheminConfig(s.env))) return "127.0.0.1";
   return (
     lireConfig("[launcher] read listen setting", () => {
-      const sec = ou(get(charger(s.env), "security"), {});
-      if (veritePy(get(ou(get(sec, "https"), {}), "enabled"))) return "127.0.0.1";
-      const listen = get(sec, "listen");
-      if (listen === null) return "0.0.0.0";
-      return strPy(listen).trim().toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
+      const security = readListenSettings(charger(s.env));
+      if (isSwitchSet(security?.https?.enabled, "security.https.enabled")) return "127.0.0.1";
+      const listen = security?.listen;
+      if (listen === undefined || listen === null) return "0.0.0.0";
+      return typeof listen === "string" && listen.trim().toLowerCase() === "lan" ? "0.0.0.0" : "127.0.0.1";
     }) ?? "127.0.0.1"
   );
 }
@@ -85,7 +76,7 @@ export function ecoute(s: SourcesLanceur): string {
 export function httpsActif(s: SourcesLanceur): boolean {
   return (
     lireConfig("[launcher] read https setting", () =>
-      veritePy(get(ou(get(ou(get(charger(s.env), "security"), {}), "https"), {}), "enabled")),
+      isSwitchSet(readListenSettings(charger(s.env))?.https?.enabled, "security.https.enabled"),
     ) ?? false
   );
 }
@@ -94,11 +85,10 @@ export function httpsActif(s: SourcesLanceur): boolean {
 function baseLocale(s: SourcesLanceur): string | null {
   return (
     lireConfig("[launcher] read database setting", () => {
-      const db = ou(get(charger(s.env), "database"), {});
-      const moteur = s.env["APP_DB_BACKEND"] || ou(get(db, "backend"), "sqlite");
-      if (typeof moteur !== "string") return null;
-      const hote = s.env["APP_DB_HOST"] || ou(get(db, "host"), "127.0.0.1");
-      return typeof hote === "string" && LOCAUX.includes(hote) ? moteur.toLowerCase() : "";
+      const db = readDatabaseSettings(charger(s.env));
+      const moteur = s.env["APP_DB_BACKEND"] || textOrDefault(db?.backend, "sqlite");
+      const hote = s.env["APP_DB_HOST"] || textOrDefault(db?.host, "127.0.0.1");
+      return LOCAUX.includes(hote) ? moteur.toLowerCase() : "";
     }) ?? null
   );
 }
@@ -113,9 +103,9 @@ export function postgresLocal(s: SourcesLanceur): boolean {
 export function sauvegardeSsh(s: SourcesLanceur): boolean {
   return (
     lireConfig("[launcher] read backup setting", () => {
-      const r = ou(get(ou(get(charger(s.env), "backup"), {}), "remote"), {});
-      if (!veritePy(get(r, "enabled"))) return false;
-      const connecteur = ou(get(r, "connector"), "sftp");
+      const remote = readRemoteBackupSettings(charger(s.env));
+      if (!isSwitchOn(remote?.enabled, "backup.remote.enabled")) return false;
+      const connecteur = remote?.connector || "sftp";
       return connecteur === "sftp" || connecteur === "rsync";
     }) ?? false
   );

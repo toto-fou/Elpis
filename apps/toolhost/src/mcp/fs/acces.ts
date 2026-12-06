@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { estErreurAgent } from "@elpis/sandbox";
 import type { ErreurAgent } from "@elpis/sandbox";
-import { comparePointsDeCode, guessTypePy, intPy, veritePy, warnThrottled, safeSlice } from "@elpis/common";
+import { comparePointsDeCode, contentTypeOf, warnThrottled, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   AgentError,
@@ -17,13 +17,13 @@ import {
   shaOf,
   TOO_BIG,
 } from "../../files";
-import type { ContenuHistorique } from "../../files";
+import type { ContenuHistorique, GrepFound, ListEntry, StatEntry } from "../../files";
 import { unquote } from "@elpis/mcp-tools";
 import { lexicalRel, toContainer } from "@elpis/security";
 
 import { ToolRefusal } from "../../tool-refusal";
 import { agentEnAnglais } from "../anglais";
-import type { Espace } from "../espace";
+import type { Espace, FoundEntry } from "../espace";
 import { errFs, HASH_PERIME } from "./edition";
 import { redactedCause } from "../../redacted-cause";
 
@@ -36,7 +36,9 @@ export const FC_MAX = 50;
 /** Contenu relu avant un remplacement : octets, absent (`null`) ou trop gros (`TOO_BIG`). */
 export type Contenu = Buffer | null | typeof TOO_BIG;
 /** `(entrée stat, contenu, sha256)` de `_actuel`. */
-export type Etat = [Dict, Contenu, string];
+export type Etat = [Awaited<ReturnType<Espace["stat"]>>, Contenu, string];
+/** An entry of the agent that the tools show: from `stat`, or from a listing. */
+export type ShownEntry = FoundEntry | ListEntry;
 
 /** `_rel` : chemin du modèle relatif à /work, sans lire le disque (guillemets tolérés, contrôle, NUL et vide refusés). */
 export function relDe(racine: string, chemin: unknown, allowRoot = true): string {
@@ -48,23 +50,41 @@ export function relDe(racine: string, chemin: unknown, allowRoot = true): string
   return lexicalRel(racine, p, { allowRoot });
 }
 
-/** `int(x or 0)` d'un entier de l'agent (bigint au-delà de 2^53). */
-export function grand(v: unknown): bigint {
-  if (typeof v === "bigint") return v;
-  if (!veritePy(v)) return 0n;
-  return BigInt(intPy(v));
+/** A permission mode as the tools show it (`0o644`); `mode` is never negative. */
+export function octalMode(mode: number): string {
+  return `0o${mode.toString(8)}`;
 }
 
-/** `oct(n)`. */
-export function octPy(n: number): string {
-  return n < 0 ? `-0o${(-n).toString(8)}` : `0o${n.toString(8)}`;
-}
-
-/** `int(e.get("mtime_ns") or 0) // 1_000_000_000`. */
-export function secondes(ns: unknown): number {
-  const n = grand(ns);
+/** Whole seconds of a time in nanoseconds, rounded down. */
+export function secondes(ns: number | bigint): number {
+  const n = BigInt(ns);
   const q = n / 1_000_000_000n;
   return Number(n < 0n && q * 1_000_000_000n !== n ? q - 1n : q);
+}
+
+/** Modification time of an entry in nanoseconds, 0 for one without (missing, a link not followed). */
+function mtimeNs(e: ShownEntry): number | bigint {
+  return "mtime_ns" in e ? e.mtime_ns : 0;
+}
+
+/** Size of an entry, 0 for one without (missing, a link not followed). */
+export function sizeOf(e: ShownEntry): number {
+  return "size" in e ? Number(e.size) : 0;
+}
+
+/** An entry the agent reports as a link (followed or not). */
+export function isLink(e: StatEntry): boolean {
+  return "link" in e && e.link;
+}
+
+/** A link the agent does not follow because it leaves /work. */
+export function isOutsideLink(e: StatEntry): boolean {
+  return e.kind === "link" && e.outside === true;
+}
+
+/** Target of an entry the agent reports as a link, `null` otherwise. */
+export function linkTarget(e: ShownEntry): string | null {
+  return "link" in e && e.link && e.target !== undefined ? e.target : null;
 }
 
 /** `p.name` de `sb / rel`. */
@@ -91,24 +111,24 @@ export function typeAffiche(genre: unknown, special?: unknown): string {
 }
 
 /** `_stat_entree` : name, path, type, size, mtime, mode, rel d'une entrée `stat` de l'agent. */
-export function statEntree(esp: Espace, rel: string, e: Dict): Dict {
+export function statEntree(esp: Espace, rel: string, e: ShownEntry): Dict {
   return {
     name: nomDe(esp, rel),
     path: toContainer(rel),
-    type: typeAffiche(e["kind"], e["special"]),
-    size: intPy(e["size"] || 0),
-    mtime: secondes(e["mtime_ns"]),
-    mode: octPy(intPy(e["mode"] || 0) & 0o777),
+    type: typeAffiche(e.kind, "special" in e ? e.special : undefined),
+    size: sizeOf(e),
+    mtime: secondes(mtimeNs(e)),
+    mode: octalMode(("mode" in e ? e.mode : 0) & 0o777),
     rel,
   };
 }
 
-/** `_mime` : type MIME d'après le nom, ou la cible d'un lien ; `application/octet-stream` sinon. */
-export function mime(esp: Espace, rel: string, ent: Dict = {}): string {
-  const cible = ent["link"] === true && typeof ent["target"] === "string" ? ent["target"] : "";
-  const parCible = cible ? guessTypePy(cible)[0] : null;
+/** Content type by the name of the entry, or of a link's target; `application/octet-stream` when unknown. */
+export function mime(esp: Espace, rel: string, ent?: ShownEntry): string {
+  const cible = ent === undefined ? null : linkTarget(ent);
+  const parCible = cible ? contentTypeOf(cible) : null;
   return (
-    parCible ?? guessTypePy(rel ? path.join(esp.racine, rel) : esp.racine)[0] ?? "application/octet-stream"
+    parCible ?? contentTypeOf(rel ? path.join(esp.racine, rel) : esp.racine) ?? "application/octet-stream"
   );
 }
 
@@ -153,9 +173,9 @@ async function cheminReel(esp: Espace, rel: string): Promise<string | null> {
       fait.pop();
       continue;
     }
-    const e = (await esp.stats([[...fait, nom].join("/")]))[0] ?? {};
-    const cible = e["target"];
-    if (e["link"] !== true || typeof cible !== "string") {
+    const e = (await esp.stats([[...fait, nom].join("/")]))[0];
+    const cible = e === undefined || e.kind === "error" ? null : linkTarget(e);
+    if (cible === null) {
       fait.push(nom);
       continue;
     }
@@ -174,17 +194,14 @@ async function cheminReel(esp: Espace, rel: string): Promise<string | null> {
 export async function dansDossierGit(esp: Espace, rel: string): Promise<boolean> {
   const temoins = (r: string): string[] =>
     parents(r).flatMap((d) => [sous(d, "HEAD"), sous(d, "objects"), sous(d, "refs")]);
-  const forme = (r: string, st: Dict[]): boolean =>
+  const forme = (r: string, st: readonly StatEntry[]): boolean =>
     r.split("/").some((n) => n.toLowerCase() === ".git") ||
     parents(r).some(
-      (_, i) =>
-        st[3 * i]?.["kind"] === "file" &&
-        st[3 * i + 1]?.["kind"] === "dir" &&
-        st[3 * i + 2]?.["kind"] === "dir",
+      (_, i) => st[3 * i]?.kind === "file" && st[3 * i + 1]?.kind === "dir" && st[3 * i + 2]?.kind === "dir",
     );
   const n = parents(rel).length;
   const st = await esp.stats([...temoins(rel), ...parents(rel).filter(Boolean), rel]);
-  if (!st.slice(3 * n).some((e) => e["link"] === true)) return forme(rel, st);
+  if (!st.slice(3 * n).some(isLink)) return forme(rel, st);
   const reel = await cheminReel(esp, rel);
   return reel !== null && forme(reel, await esp.stats(temoins(reel)));
 }
@@ -254,11 +271,11 @@ export async function errAgentLien(esp: Espace, e: ErreurAgent, rel: string): Pr
   const prefixes = parties.map((_, k) => parties.slice(0, k + 1).join("/"));
   try {
     const st = await esp.stats(prefixes);
-    const k = st.findIndex((x) => x["link"] === true && veritePy(x["outside"]));
+    const k = st.findIndex(isOutsideLink);
     const lien = st[k];
-    if (lien !== undefined)
+    if (lien?.kind === "link")
       r["message"] =
-        `Path leaves the sandbox through a symlink: '${prefixes[k] as string}' -> '${String(lien["target"])}'`;
+        `Path leaves the sandbox through a symlink: '${prefixes[k] as string}' -> '${lien.target}'`;
   } catch (x) {
     if (!estErreurAgent(x)) throw x;
   }
@@ -272,25 +289,24 @@ export function strErreur(e: unknown): string {
 }
 
 /** `_actuel` : le fichier `rel` avant de le remplacer ; absent ou lien pendant sous /work : `(e, null, "")`. */
-export async function actuel(esp: Espace, rel: string, e?: Dict, maxContenu = CONTENU_MAX): Promise<Etat> {
+export async function actuel(esp: Espace, rel: string, e?: Etat[0], maxContenu = CONTENU_MAX): Promise<Etat> {
   const ent = e ?? (await esp.stat(rel));
-  if (ent["kind"] === "missing" || (ent["kind"] === "link" && !veritePy(ent["outside"])))
-    return [ent, null, ""];
-  if (ent["kind"] !== "file") {
-    const code = ent["kind"] === "dir" ? "is_dir" : veritePy(ent["outside"]) ? "outside_root" : "not_file";
-    throw new AgentError(code, String(ent["kind"]));
+  if (ent.kind === "missing" || (ent.kind === "link" && !isOutsideLink(ent))) return [ent, null, ""];
+  if (ent.kind !== "file") {
+    const code = ent.kind === "dir" ? "is_dir" : isOutsideLink(ent) ? "outside_root" : "not_file";
+    throw new AgentError(code, ent.kind);
   }
-  if (intPy(ent["size"] || 0) > maxContenu) {
+  if (Number(ent.size) > maxContenu) {
     const h = await esp.stat(rel, { hash: true, hashMax: HASH_MAX });
-    return [h, TOO_BIG, veritePy(h["sha256"]) ? String(h["sha256"]) : ""];
+    return [h, TOO_BIG, h.kind === "file" ? (h.sha256 ?? "") : ""];
   }
   const data = (await esp.lire(rel, { maxBytes: maxContenu })).data;
   return [ent, data, sha256(data)];
 }
 
 /** `_mode_ecrit` : droits du fichier remplacé, `undefined` : défaut de l'agent. */
-export function modeEcrit(e: Dict): string | undefined {
-  return e["kind"] === "file" ? (intPy(e["mode"] || 0) & 0o777).toString(8) : undefined;
+export function modeEcrit(e: FoundEntry): string | undefined {
+  return e.kind === "file" ? (e.mode & 0o777).toString(8) : undefined;
 }
 
 /** Clé du verrou d'écriture partagé avec l'éditeur : `racine/rel` après résolution des liens PAR L'AGENT (jamais de realpath sur l'hôte, invariant 9). */
@@ -298,8 +314,7 @@ async function cleVerrou(esp: Espace, rel: string): Promise<string> {
   let reel: string | null = rel;
   try {
     const prefixes = rel ? rel.split("/").map((_, i, p) => p.slice(0, i + 1).join("/")) : [];
-    if (prefixes.length && (await esp.stats(prefixes)).some((e) => e["link"] === true))
-      reel = await cheminReel(esp, rel);
+    if (prefixes.length && (await esp.stats(prefixes)).some(isLink)) reel = await cheminReel(esp, rel);
   } catch (e) {
     if (!(e instanceof AgentError)) throw e;
   }
@@ -411,7 +426,7 @@ export async function ecrireGarde(
           ? { ifAbsent: true }
           : baseSha
             ? { ifSha256: baseSha }
-            : { ifMtimeNs: grand(eActuel["mtime_ns"]) };
+            : { ifMtimeNs: BigInt(mtimeNs(eActuel)) };
       let r: Dict;
       try {
         const mode = modeEcrit(eActuel);
@@ -428,7 +443,7 @@ export async function ecrireGarde(
             errFs(
               "concurrent_modification",
               "The file changed while this edit was being computed (editor save, shell or another agent). Nothing was written: re-read the file then retry.",
-              { expected: baseSha, actual: veritePy(e.data["sha256"]) ? String(e.data["sha256"]) : "" },
+              { expected: baseSha, actual: typeof e.data["sha256"] === "string" ? e.data["sha256"] : "" },
             ),
           ];
         [eActuel, base, baseSha] = await actuel(esp, rel);
@@ -443,15 +458,22 @@ export async function ecrireGarde(
   });
 }
 
+/** What a search over several batches reports besides its hits. */
+export interface GrepTotals {
+  hits_truncated: boolean;
+  skipped_large: number;
+  skipped_binary: number;
+}
+
 /** `_grep_lots` : `esp.grep` par lots de chemins, même résultat et même bilan qu'un seul appel. */
 export async function grepLots(
   esp: Espace,
   chemins: readonly string[],
   aiguille: string,
   o: { maxHits: number; ignoreCase?: boolean; maxFileBytes?: number; filesOnly?: boolean },
-): Promise<[Dict[], Dict]> {
-  const trouves: Dict[] = [];
-  const bilan: Dict = { hits_truncated: false, skipped_large: 0, skipped_binary: 0 };
+): Promise<[GrepFound[], GrepTotals]> {
+  const trouves: GrepFound[] = [];
+  const bilan: GrepTotals = { hits_truncated: false, skipped_large: 0, skipped_binary: 0 };
   for (let i = 0; i < chemins.length; i += GREP_LOT) {
     const [t, b] = await esp.grep(chemins.slice(i, i + GREP_LOT), aiguille, {
       maxHits: o.maxHits - trouves.length,
@@ -460,10 +482,10 @@ export async function grepLots(
       ...(o.filesOnly === undefined ? {} : { filesOnly: o.filesOnly }),
     });
     trouves.push(...t);
-    bilan["skipped_large"] = (bilan["skipped_large"] as number) + intPy(b["skipped_large"] || 0);
-    bilan["skipped_binary"] = (bilan["skipped_binary"] as number) + intPy(b["skipped_binary"] || 0);
-    if (veritePy(b["hits_truncated"]) || trouves.length >= o.maxHits) {
-      bilan["hits_truncated"] = veritePy(b["hits_truncated"]);
+    bilan.skipped_large += b.skipped_large;
+    bilan.skipped_binary += b.skipped_binary;
+    if (b.hits_truncated || trouves.length >= o.maxHits) {
+      bilan.hits_truncated = b.hits_truncated;
       break;
     }
   }
@@ -497,19 +519,19 @@ export async function* lireLots(
 export async function instantane(
   esp: Espace,
   rel: string,
-  e: Dict,
+  e: { readonly kind: string; readonly size?: number | bigint },
   maxFiles = 200,
   maxTotal = 32 * 1024 * 1024,
 ): Promise<[string, Buffer | typeof TOO_BIG][]> {
   const sortie: [string, Buffer | typeof TOO_BIG][] = [];
   try {
     let fichiers: [string, number][];
-    if (e["kind"] === "file") fichiers = [[rel, intPy(e["size"] || 0)]];
-    else if (e["kind"] === "dir") {
+    if (e.kind === "file") fichiers = [[rel, Number(e.size ?? 0)]];
+    else if (e.kind === "dir") {
       const liste = await esp.lister(rel, { depth: PROFONDEUR, maxEntries: maxFiles * 4, hidden: true });
       fichiers = liste.entries
-        .filter((x) => x["kind"] === "file")
-        .map((x) => [String(x["path"]), intPy(x["size"] || 0)] as [string, number])
+        .filter((x) => x.kind === "file")
+        .map((x): [string, number] => [x.path, Number(x.size)])
         .slice(0, maxFiles);
     } else return sortie;
     const petits = fichiers.filter(([, t]) => t <= MAX_FILE).map(([f]) => f);

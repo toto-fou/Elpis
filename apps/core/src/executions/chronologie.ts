@@ -1,15 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/executions/chronologie.ts — chronologie d'une exécution (tours LLM, appels d'outils, exécutions filles) et export aux secrets masqués (port de shared_infra/observability/runs_timeline.py). */
-import {
-  BLANC_PY,
-  bestEffort,
-  estDict,
-  motifPy,
-  pyJsonDumps,
-  readEach,
-  readOne,
-  safeSlice,
-} from "@elpis/common";
+import { BLANC_PY, bestEffort, estDict, readEach, readOne, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { Executeur } from "@elpis/db";
 
@@ -75,9 +66,6 @@ export async function enfants(x: Executeur, runId: string, profondeur = 0): Prom
   return rendu;
 }
 
-/** Tool calls and results come from the chat history, decoded with float wrappers and long integers: shown with the serializer paired with that decoder. */
-const jsonPy = (v: unknown): string => pyJsonDumps(v, { ensureAscii: false });
-
 /** `_argument_principal` : l'argument qui résume l'appel (commande, chemin, requête…), tronqué. */
 export function argumentPrincipal(argumentsBruts: unknown): string {
   if (argumentsBruts === null || argumentsBruts === undefined) return "";
@@ -89,14 +77,14 @@ export function argumentPrincipal(argumentsBruts: unknown): string {
   if (args === undefined) return safeSlice(String(argumentsBruts), 0, ARGUMENT_MAX);
   if (!estDict(args)) {
     if (args === null) return "";
-    return safeSlice(typeof args === "string" ? args : jsonPy(args), 0, ARGUMENT_MAX);
+    return safeSlice(typeof args === "string" ? args : JSON.stringify(args), 0, ARGUMENT_MAX);
   }
   for (const cle of CLES_PRINCIPALES) {
     const v = args[cle];
     if (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) continue;
-    return safeSlice(`${cle}: ` + (typeof v === "string" ? v : jsonPy(v)), 0, ARGUMENT_MAX);
+    return safeSlice(`${cle}: ` + (typeof v === "string" ? v : JSON.stringify(v)), 0, ARGUMENT_MAX);
   }
-  return safeSlice(jsonPy(args), 0, ARGUMENT_MAX);
+  return safeSlice(JSON.stringify(args), 0, ARGUMENT_MAX);
 }
 
 /** `_appels_du_message`: `{call_id: {name, argument, result}}` from the `tool_history` of the message that carries `runId`; an entry that does not read is skipped. */
@@ -131,7 +119,7 @@ async function appelsDuMessage(
           });
         }
       } else if (h.role === "tool" && h.tool_call_id) {
-        const texte = typeof h.content === "string" ? h.content : jsonPy(h.content);
+        const texte = typeof h.content === "string" ? h.content : JSON.stringify(h.content);
         entree(h.tool_call_id)["result"] = safeSlice(texte || "", 0, RESULTAT_MAX);
       }
     }
@@ -204,24 +192,26 @@ export async function timeline(x: Executeur, run: Dict): Promise<Dict> {
 const BL = BLANC_PY;
 const BL_INTERIEUR = BLANC_PY.slice(1, -1);
 const DEBUT_MOT = "(?<![\\p{L}\\p{N}_])";
-/** `[a-z0-9_]` sous `re.IGNORECASE` : majuscules, K de Kelvin, ſ, İ et ı compris. */
+/** `[a-z0-9_]` under the `i` flag: capitals, the Kelvin sign and the long s included, plus the dotted and dotless i. */
 const ALNUM_I = "[a-zA-Z0-9_\\u212a\\u017f\\u0130\\u0131]";
+/** The letter i of a key word: the dotted capital I and the dotless i are spellings of it. */
+const I = "[i\\u0130\\u0131]";
 const SECRETS = [
   new RegExp(
-    `${DEBUT_MOT}(${motifPy("proxy-authorization")}|${motifPy("authorization")})${BL}*[:=]${BL}*(${motifPy("bearer")}|${motifPy("basic")}|${motifPy("token")})?${BL}*[^${BL_INTERIEUR}"',;]+`,
-    "gu",
+    `${DEBUT_MOT}(proxy-author${I}zat${I}on|author${I}zat${I}on)${BL}*[:=]${BL}*(bearer|bas${I}c|token)?${BL}*[^${BL_INTERIEUR}"',;]+`,
+    "giu",
   ),
   new RegExp(
-    `${DEBUT_MOT}(${ALNUM_I}*(?:${["token", "secret", "password", "passwd"].map(motifPy).join("|")}|${motifPy("api")}[_-]?${motifPy("key")}|${motifPy("access")}[_-]?${motifPy("key")})${ALNUM_I}*)` +
+    `${DEBUT_MOT}(${ALNUM_I}*(?:token|secret|password|passwd|ap${I}[_-]?key|access[_-]?key)${ALNUM_I}*)` +
       `(\\\\?["']?${BL}*[:=]${BL}*)` +
       `(\\\\?"(?:[^"\\\\]|\\\\(?!"))*\\\\?"|'[^']*'|[^${BL_INTERIEUR}"',;&\\\\]+)`,
-    "gu",
+    "giu",
   ),
   new RegExp(
     `${DEBUT_MOT}(?:pcr|ept|evt|ghp|gho|ghs|glpat|xox[abp]|sk|sk-ant)[-_][A-Za-z0-9_\\-]{12,}`,
     "gu",
   ),
-  new RegExp(`(${motifPy("http")}[sS\\u017f]?://)[^/${BL_INTERIEUR}:@]+:[^/${BL_INTERIEUR}@]+@`, "gu"),
+  new RegExp(`(http[s\\u017f]?://)[^/${BL_INTERIEUR}:@]+:[^/${BL_INTERIEUR}@]+@`, "giu"),
   /-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[\s\S]*$)/gu,
 ] as const;
 

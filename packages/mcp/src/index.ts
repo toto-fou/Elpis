@@ -72,11 +72,11 @@ export {
   objectKey,
   readStoredServer,
   readStoredServers,
-  receivedEntryProblem,
   splitStoredServers,
   storedItems,
   unreadablePlaceholder,
 } from "./stored-server-schema";
+export { receivedEntryProblem } from "./received-server-schema";
 export type { StoredItem, StoredServer } from "./stored-server-schema";
 export * from "./origines";
 export * from "./delegation";

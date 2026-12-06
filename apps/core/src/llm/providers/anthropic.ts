@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/llm/providers/anthropic.ts — adaptateur natif de l'API Messages d'Anthropic : traduction OpenAI → Anthropic, flux SSE normalisé vers les mêmes rappels. */
-import {
-  strPy,
-  veritePy,
-  estDict,
-  getPy,
-  iterExige,
-  parseStoredJson,
-  warnThrottled,
-  trimEndChars,
-} from "@elpis/common";
+import { estDict, parseStoredJson, warnThrottled, trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
+import {
+  callFunction,
+  callName,
+  idText,
+  partText,
+  resultName,
+  roleOf,
+  textContent,
+  toolCallsOf,
+} from "../../context/history-message";
 import { journal } from "../../journal";
 import { avecFlux, CancelledError, getLlmClient } from "../client-http";
 import type { ReponseFlux } from "../client-http";
@@ -78,11 +79,6 @@ export function parseDataUrl(url: unknown): [string, string] | null {
   return [media, url.slice(virgule + 1)];
 }
 
-function exigerTexte(v: unknown): string {
-  if (typeof v !== "string") throw new Error(`'${typeof v}' object has no attribute 'strip'`);
-  return v;
-}
-
 /** `content` OpenAI (texte ou liste multimodale) → blocs Anthropic ; jamais de bloc texte vide ou blanc. */
 export function contentToAnthropicBlocks(content: unknown): Dict[] {
   if (content === null || content === undefined) return [];
@@ -94,27 +90,68 @@ export function contentToAnthropicBlocks(content: unknown): Dict[] {
         if (typeof part === "string" && part.trim()) blocs.push({ type: "text", text: part });
         continue;
       }
-      const type = getPy(part, "type");
+      const type = part["type"];
       if (type === "text") {
-        const brut = getPy(part, "text");
-        const texte = exigerTexte(veritePy(brut) ? brut : "");
+        const texte = partText(part) ?? "";
         if (texte.trim()) blocs.push({ type: "text", text: texte });
       } else if (type === "image_url") {
-        const iu = getPy(part, "image_url");
-        const u = getPy(veritePy(iu) ? iu : {}, "url");
-        const url = veritePy(u) ? u : "";
+        const url = imageUrl(part["image_url"]);
         const lu = parseDataUrl(url);
         if (lu) blocs.push({ type: "image", source: { type: "base64", media_type: lu[0], data: lu[1] } });
-        else if (veritePy(url)) blocs.push({ type: "image", source: { type: "url", url } });
+        else if (url) blocs.push({ type: "image", source: { type: "url", url } });
       }
     }
   }
   return blocs;
 }
 
+/** URL of an `image_url` part: the text of its `url`, "" for any other form. */
+function imageUrl(imageUrlField: unknown): string {
+  const url = estDict(imageUrlField) ? imageUrlField["url"] : undefined;
+  return typeof url === "string" ? url : "";
+}
+
 /** JSON text of a value; `undefined` is written `null`. */
 function jsonText(v: unknown): string {
   return JSON.stringify(v === undefined ? null : v);
+}
+
+/** An id as written when it is one (text or a whole number), else "". */
+function idOrEmpty(v: unknown): unknown {
+  return idText(v) === null ? "" : v;
+}
+
+/** Arguments of a call: JSON text decoded (blank text is no argument, text that is not JSON is kept under `_raw`), any other value as written. */
+function callArgumentsOf(fn: Readonly<Dict> | null): unknown {
+  const args = fn?.["arguments"];
+  if (typeof args !== "string") return args;
+  if (!args.trim()) return {};
+  try {
+    return JSON.parse(args) as unknown;
+  } catch (e) {
+    if (!(e instanceof SyntaxError)) throw e;
+    return { _raw: args };
+  }
+}
+
+/** Assistant message → blocks: its content, thinking given back before its calls (with tools), then each call that is an object as `tool_use` or as text. */
+function assistantBlocks(m: Readonly<Dict>, withTools: boolean): Dict[] {
+  let blocks = contentToAnthropicBlocks(m["content"]);
+  const calls = toolCallsOf(m);
+  const thinking = withTools ? m["_anthropic_thinking"] : null;
+  if (Array.isArray(thinking) && Array.isArray(calls))
+    blocks = [...thinking.filter(estDict).map((b) => ({ ...b })), ...blocks];
+  for (const tc of Array.isArray(calls) ? calls : []) {
+    if (!estDict(tc)) continue;
+    const args = callArgumentsOf(callFunction(tc));
+    const name = callName(tc) ?? "";
+    if (!withTools) {
+      blocks.push({ type: "text", text: `[appel d'outil ${name}] ${jsonText(args)}` });
+      continue;
+    }
+    blocks.push({ type: "tool_use", id: idOrEmpty(tc["id"]), name, input: estDict(args) ? args : {} });
+  }
+  return blocks;
 }
 
 /** `[system, messages]` Anthropic depuis l'historique OpenAI (pure) ; sans outils, appels et résultats rendus en texte. */
@@ -126,41 +163,35 @@ export function toAnthropicMessages(
   const systeme: string[] = [];
   const sortie: Dict[] = [];
   for (const m of messages ?? []) {
-    const role = getPy(m, "role");
+    if (!estDict(m)) continue;
+    const role = roleOf(m);
     if (role === "system") {
-      const c = getPy(m, "content");
-      if (typeof c === "string" && c) systeme.push(c);
-      else if (Array.isArray(c))
-        for (const b of contentToAnthropicBlocks(c))
-          if (b["type"] === "text") systeme.push(b["text"] as string);
+      const c = textContent(m);
+      if (c) systeme.push(c);
+      else
+        for (const b of contentToAnthropicBlocks(m["content"]))
+          if (typeof b["text"] === "string") systeme.push(b["text"]);
       continue;
     }
     if (role === "tool" && !avecOutils) {
-      let res = getPy(m, "content");
-      if (typeof res !== "string") res = jsonText(res);
-      if (((res as string) || "").trim()) {
-        const nom = getPy(m, "name");
+      const c = m["content"];
+      const res = typeof c === "string" ? c : jsonText(c);
+      if (res.trim())
         sortie.push({
           role: "user",
-          content: [
-            {
-              type: "text",
-              text: `[résultat d'outil ${strPy(veritePy(nom) ? nom : "")}]\n${res as string}`.trim(),
-            },
-          ],
+          content: [{ type: "text", text: `[résultat d'outil ${resultName(m) ?? ""}]\n${res}`.trim() }],
         });
-      }
       continue;
     }
     if (role === "tool") {
-      const c = getPy(m, "content");
-      const id = veritePy(getPy(m, "tool_call_id")) ? getPy(m, "tool_call_id") : getPy(m, "id");
+      const c = m["content"];
+      const id = idText(m["tool_call_id"]) === null ? m["id"] : m["tool_call_id"];
       sortie.push({
         role: "user",
         content: [
           {
             type: "tool_result",
-            tool_use_id: veritePy(id) ? id : "",
+            tool_use_id: idOrEmpty(id),
             content: typeof c === "string" ? c : jsonText(c),
           },
         ],
@@ -168,41 +199,11 @@ export function toAnthropicMessages(
       continue;
     }
     if (role === "assistant") {
-      let blocs = contentToAnthropicBlocks(getPy(m, "content"));
-      const pense = avecOutils ? getPy(m, "_anthropic_thinking") : null;
-      if (Array.isArray(pense) && veritePy(getPy(m, "tool_calls")))
-        blocs = [...pense.filter((b) => estDict(b)).map((b) => ({ ...(b as Dict) })), ...blocs];
-      for (const tc of iterExige(veritePy(getPy(m, "tool_calls")) ? getPy(m, "tool_calls") : [])) {
-        const fnBrut = getPy(tc, "function");
-        const fn = veritePy(fnBrut) ? fnBrut : {};
-        let args = getPy(fn, "arguments");
-        if (typeof args === "string") {
-          try {
-            args = args.trim() ? (JSON.parse(args) as unknown) : {};
-          } catch {
-            args = { _raw: args };
-          }
-        }
-        const nom = getPy(fn, "name");
-        if (!avecOutils) {
-          blocs.push({
-            type: "text",
-            text: `[appel d'outil ${strPy(veritePy(nom) ? nom : "")}] ${jsonText(args)}`,
-          });
-          continue;
-        }
-        const id = getPy(tc, "id");
-        blocs.push({
-          type: "tool_use",
-          id: veritePy(id) ? id : "",
-          name: veritePy(nom) ? nom : "",
-          input: estDict(args) ? args : {},
-        });
-      }
+      const blocs = assistantBlocks(m, avecOutils);
       if (blocs.length > 0) sortie.push({ role: "assistant", content: blocs });
       continue;
     }
-    const blocs = contentToAnthropicBlocks(getPy(m, "content"));
+    const blocs = contentToAnthropicBlocks(m["content"]);
     if (blocs.length > 0) sortie.push({ role: "user", content: blocs });
   }
   return [
@@ -229,27 +230,34 @@ export function mergeSameRoles(msgs: Dict[]): Dict[] {
   for (const m of sortie) {
     if (m["role"] !== "user") continue;
     const blocs = m["content"] as Dict[];
-    const resultats = blocs.filter((b) => getPy(b, "type") === "tool_result");
+    const resultats = blocs.filter((b) => b["type"] === "tool_result");
     if (resultats.length > 0)
-      m["content"] = [...resultats, ...blocs.filter((b) => getPy(b, "type") !== "tool_result")];
+      m["content"] = [...resultats, ...blocs.filter((b) => b["type"] !== "tool_result")];
   }
   return sortie;
+}
+
+/** An input schema with at least one key; an empty one reads as none. */
+function inputSchema(parameters: unknown): Dict {
+  return estDict(parameters) && Object.keys(parameters).length > 0
+    ? parameters
+    : { type: "object", properties: {} };
 }
 
 /** `tools[]` OpenAI → schéma d'outils Anthropic (pure). */
 export function toAnthropicTools(toolsPayload: readonly unknown[] | null | undefined): Dict[] {
   const sortie: Dict[] = [];
   for (const t of toolsPayload ?? []) {
-    const f = getPy(t, "function");
-    const fn = veritePy(f) ? f : t;
-    const nom = getPy(fn, "name");
-    if (!veritePy(nom)) continue;
-    const description = getPy(fn, "description");
-    const parametres = getPy(fn, "parameters");
+    if (!estDict(t)) continue;
+    const f = t["function"];
+    const fn = estDict(f) ? f : t;
+    const nom = fn["name"];
+    if (typeof nom !== "string" || nom === "") continue;
+    const description = fn["description"];
     sortie.push({
       name: nom,
-      description: veritePy(description) ? description : "",
-      input_schema: veritePy(parametres) ? parametres : { type: "object", properties: {} },
+      description: typeof description === "string" ? description : "",
+      input_schema: inputSchema(fn["parameters"]),
     });
   }
   return sortie;
@@ -258,7 +266,7 @@ export function toAnthropicTools(toolsPayload: readonly unknown[] | null | undef
 function resolveMaxTokens(samplingOverride: unknown, thinkingMode: boolean): number {
   if (estDict(samplingOverride)) {
     for (const k of ["max_tokens", "max_completion_tokens"]) {
-      const v = getPy(samplingOverride, k);
+      const v = samplingOverride[k];
       if ((typeof v === "number" || typeof v === "boolean") && Number(v) > 0)
         return Math.min(Math.trunc(Number(v)), MAX_TOKENS_CEILING);
     }
@@ -306,7 +314,8 @@ export function poserPointsCache(corps: Dict): void {
   if (typeof systeme === "string" && systeme)
     corps["system"] = [{ type: "text", text: systeme, cache_control: { type: "ephemeral" } }];
   const msgs = corps["messages"];
-  const blocs = Array.isArray(msgs) ? getPy(msgs.at(-1), "content") : null;
+  const dernier: unknown = Array.isArray(msgs) ? msgs.at(-1) : undefined;
+  const blocs = estDict(dernier) ? dernier["content"] : null;
   if (!Array.isArray(blocs)) return;
   for (let i = blocs.length - 1; i >= 0; i--) {
     const b: unknown = blocs[i];
@@ -343,9 +352,7 @@ export function buildBody(
     const cfg = thinkingConfig(corps["model"] as string, corps["max_tokens"] as number);
     if (cfg && (outils.length === 0 || cfg["type"] === "adaptive")) corps["thinking"] = cfg;
   }
-  const effort = estDict(options.samplingOverride)
-    ? getPy(options.samplingOverride, "reasoning_effort")
-    : null;
+  const effort = estDict(options.samplingOverride) ? options.samplingOverride["reasoning_effort"] : null;
   if (typeof effort === "string" && effortsClaude(corps["model"] as string).includes(effort))
     corps["output_config"] = { effort };
   if (options.cache) poserPointsCache(corps);

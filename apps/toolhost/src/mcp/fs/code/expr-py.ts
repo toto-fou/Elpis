@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/expr-py.ts — expressions Python (décorateurs, bases de classe) lues sur les jetons puis réécrites comme `ast.unparse` de Python 3.13. */
-import { reprFlottant, reprPy } from "@elpis/common";
+import { reprFlottant } from "@elpis/common";
 
 import { ErreurSource } from "./jetons-py";
 import type { Jeton } from "./jetons-py";
@@ -42,8 +42,8 @@ interface Gen {
 
 const MOTS = new Set(["False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"]); // prettier-ignore
 
-/** Identifiant tel que l'AST le garde (NFKC). */
-export function identPy(s: string): string {
+/** A Python identifier as the parser keeps it: NFKC-normalised when it is not ASCII (PEP 3131). */
+export function pythonIdentifier(s: string): string {
   return /^\p{ASCII}*$/u.test(s) ? s : s.normalize("NFKC");
 }
 
@@ -100,7 +100,7 @@ class Lecteur {
 
   nommee(): Noeud {
     if (this.t?.type === "NAME" && this.j[this.i + 1]?.texte === ":=") {
-      const cible: Noeud = { k: "Name", id: identPy(this.t.texte) };
+      const cible: Noeud = { k: "Name", id: pythonIdentifier(this.t.texte) };
       this.i += 2;
       return { k: "Named", cible, v: this.test() };
     }
@@ -140,7 +140,7 @@ class Lecteur {
     const t = this.t;
     if (t?.type !== "NAME" || MOTS.has(t.texte)) throw this.erreur();
     this.i++;
-    return identPy(t.texte);
+    return pythonIdentifier(t.texte);
   }
 
   private ou(): Noeud {
@@ -549,6 +549,29 @@ function reprOctets(b: Uint8Array): string {
   return `b${q}${r}${q}`;
 }
 
+/** Characters Python's `str.isprintable` refuses beyond ASCII: control, format, surrogate, private use, unassigned, separators other than the space. */
+const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Cs}\p{Co}\p{Cn}\p{Zl}\p{Zp}\p{Zs}]/u;
+
+/** A Python string literal as `ast.unparse` writes it: single quotes unless the text holds only single ones, non-printable characters escaped. */
+function pythonStringLiteral(s: string): string {
+  const q = s.includes("'") && !s.includes('"') ? '"' : "'";
+  const hex = (code: number, width: number): string => code.toString(16).padStart(width, "0");
+  let r = "";
+  for (const c of s) {
+    const code = c.codePointAt(0) ?? 0;
+    if (c === q || c === "\\") r += "\\" + c;
+    else if (c === "\t") r += "\\t";
+    else if (c === "\n") r += "\\n";
+    else if (c === "\r") r += "\\r";
+    else if (code < 0x20 || code === 0x7f) r += "\\x" + hex(code, 2);
+    else if (code < 0x7f || !NOT_PRINTABLE.test(c)) r += c;
+    else if (code <= 0xff) r += "\\x" + hex(code, 2);
+    else if (code <= 0xffff) r += "\\u" + hex(code, 4);
+    else r += "\\U" + hex(code, 8);
+  }
+  return `${q}${r}${q}`;
+}
+
 function reprNombre(x: number): string {
   if (!Number.isFinite(x)) return Number.isNaN(x) ? "(1e309-1e309)" : x > 0 ? "1e309" : "-1e309";
   return reprFlottant(x);
@@ -564,7 +587,7 @@ export function unparse(n: Noeud, prio: number = P.TEST): string {
       if (n.ell) return "...";
       if (n.bytes) return reprOctets(n.bytes);
       if (n.imag !== undefined) return `${reprNombre(n.imag).replace(/\.0$/u, "")}j`;
-      if (typeof n.v === "string") return (n.u ? "u" : "") + reprPy(n.v);
+      if (typeof n.v === "string") return (n.u ? "u" : "") + pythonStringLiteral(n.v);
       if (typeof n.v === "bigint") return n.v.toString();
       if (typeof n.v === "number") return reprNombre(n.v);
       return n.v === null ? "None" : n.v ? "True" : "False";

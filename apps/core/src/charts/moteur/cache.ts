@@ -14,7 +14,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { modePartage, pyJsonDumps, bestEffort, isErrno } from "@elpis/common";
+import { modePartage, bestEffort, isErrno, suffixSignatureJson } from "@elpis/common";
 import { envInt } from "@elpis/config";
 
 import { ChartDataError } from "./errors";
@@ -78,32 +78,32 @@ export function pruneCharts(d: string, keep: number = chartCacheMax()): void {
   );
 }
 
-/** The UTF-8 bytes of a text; a lone surrogate cannot be written. */
-function utf8Bytes(text: string): Buffer {
-  if (!text.isWellFormed())
-    throw new ChartDataError("'utf-8' codec can't encode character: surrogates not allowed");
-  return Buffer.from(text, "utf8");
+/** JSON text of an option, a long integer as its nearest number; a number that is not finite or a text holding a lone surrogate cannot be written. */
+function optionJson(cfg: unknown): string {
+  return JSON.stringify(cfg, (key, v: unknown) => {
+    if (!key.isWellFormed() || (typeof v === "string" && !v.isWellFormed()))
+      throw new ChartDataError("the chart option holds a text that is not valid Unicode");
+    if (typeof v === "number" && !Number.isFinite(v))
+      throw new ChartDataError("the chart option holds a number that is not finite");
+    return typeof v === "bigint" ? Number(v) : v;
+  });
 }
 
-function jsonStrict(cfg: unknown, triee: boolean): string {
-  try {
-    return pyJsonDumps(cfg, { ensureAscii: false, sortKeys: triee, allowNan: false });
-  } catch (e) {
-    if (e instanceof RangeError) throw new ChartDataError("Out of range float values are not JSON compliant");
-    throw e;
-  }
+/** Id of an option: the first 12 hexadecimal digits of the SHA-1 of its JSON text with sorted keys and the separators `", "` and `": "`, the text the cache files of existing charts are named from (an option keeps its file). */
+function chartIdOf(cfg: unknown): string {
+  return createHash("sha1").update(suffixSignatureJson(cfg), "utf8").digest("hex").slice(0, 12);
 }
 
-/** `_save_chart_config` : écrit l'option (si absente) et rend son identifiant, les 12 premiers hexa du SHA-1 de sa forme triée ; ValueError (nombre non fini, texte non encodable) ou erreur du système de fichiers. */
+/** `_save_chart_config`: writes the option as JSON text (when its file is absent) and returns its id; ChartDataError (a number that is not finite, a text that is not valid Unicode) or a file system error. */
 export function saveChartConfig(cfg: unknown, username: string | null | undefined): string {
-  const payload = jsonStrict(cfg, true);
-  const chartId = createHash("sha1").update(utf8Bytes(payload)).digest("hex").slice(0, 12);
+  const payload = optionJson(cfg);
+  const chartId = chartIdOf(cfg);
   const d = chartsDir(username);
   const chemin = path.join(d, `${chartId}.json`);
   if (!existsSync(chemin)) {
     const tmp = `${chemin}.tmp`;
     try {
-      writeFileSync(tmp, utf8Bytes(jsonStrict(cfg, false)));
+      writeFileSync(tmp, payload, "utf8");
       renameSync(tmp, chemin);
     } catch (e) {
       supprimerSiPresent(tmp);

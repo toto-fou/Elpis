@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/enregistrement.ts — enregistrement des onglets (retard automatique, précondition disque, refus 409/412/503 et fenêtre de conflit), « Tout enregistrer », formatage et lint Python (ruff), historique de la session (comparer, restaurer). */
-import { sessionVivante } from "./session-garde";
+import { capturerSession } from "../auth/garde-session";
 import { journal } from "../../platform/journal";
 import { nextTick, ref } from "vue";
 import type { Ref } from "vue";
@@ -190,9 +190,9 @@ export function setupEditorSave(
 
   let autoEnEchec = false;
   /** Autosave failure: one toast per streak (never one per attempt), nothing when the session is gone. */
-  function signalerAutoEnEchec(gen: number | undefined, cause: unknown): void {
+  function signalerAutoEnEchec(vivante: () => boolean, cause: unknown): void {
     journal.warnThrottled("editor:autosave failed", "[editor] autosave failed:", cause);
-    if (!sessionVivante(ctx.session, gen) || autoEnEchec) return;
+    if (!vivante() || autoEnEchec) return;
     autoEnEchec = true;
     showToast(
       "Enregistrement automatique impossible. Vos modifications restent dans l'onglet. Réessayez, ou demandez à votre administrateur si le problème persiste.",
@@ -222,7 +222,7 @@ export function setupEditorSave(
       if (disque.fileShas[chemin]) corps["expected_sha256"] = disque.fileShas[chemin];
       else if (typeof base === "number") corps["expected_mtime"] = base;
     }
-    const gen = ctx.session?.generation();
+    const vivante = capturerSession(ctx.session);
     try {
       const res = await fetchAuth(urlBac("save"), { ...JSON_POST, body: JSON.stringify(corps) }, silent);
       if (res && res.ok) {
@@ -261,11 +261,11 @@ export function setupEditorSave(
         return true;
       }
       if (!res) {
-        if (silent) signalerAutoEnEchec(gen, "no response");
+        if (silent) signalerAutoEnEchec(vivante, "no response");
         else showToast("Non enregistré — le contenu reste dans l'onglet", "error");
       } else if (res.status === 503) {
         invaliderConteneur();
-        if (silent) signalerAutoEnEchec(gen, "HTTP 503");
+        if (silent) signalerAutoEnEchec(vivante, "HTTP 503");
         else
           showToast(
             "Environnement sandbox indisponible — redémarrage en cours, réessayez dans quelques instants (le fichier reste ouvert, rien n'est perdu)",
@@ -310,13 +310,13 @@ export function setupEditorSave(
         if (activeTabPath.value === chemin) vis._applyActiveReadOnly();
         showToast((typeof det === "string" && det) || "Fichier binaire : sauvegarde refusée", "error");
       } else if (silent && res.status >= 500) {
-        signalerAutoEnEchec(gen, "HTTP " + res.status);
+        signalerAutoEnEchec(vivante, "HTTP " + res.status);
       } else {
         const det = (await lireJson(res, schemaErreur))?.detail;
         showToast((typeof det === "string" && det) || "Erreur sauvegarde", "error");
       }
     } catch (err) {
-      if (silent) signalerAutoEnEchec(gen, err instanceof Error ? err.name : "error");
+      if (silent) signalerAutoEnEchec(vivante, err instanceof Error ? err.name : "error");
       else showToast("Erreur réseau", "error");
     }
     return false;
@@ -466,13 +466,13 @@ export function setupEditorSave(
   const historyLoading = ref(false);
   const textesHistorique = new Map<string, string>();
 
-  function signalerHistoriqueEnEchec(cause: unknown, gen: number | undefined): void {
+  function signalerHistoriqueEnEchec(cause: unknown, vivante: () => boolean): void {
     journal.warnThrottled(
       "editor:history load failed",
       "[editor] session history load failed:",
       cause instanceof Error ? cause.name : cause,
     );
-    if (!sessionVivante(ctx.session, gen)) return;
+    if (!vivante()) return;
     showToast(
       "Historique indisponible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       "error",
@@ -481,15 +481,15 @@ export function setupEditorSave(
 
   async function loadHistorySession(): Promise<void> {
     historyLoading.value = true;
-    const gen = ctx.session?.generation();
+    const vivante = capturerSession(ctx.session);
     try {
       const res = await fetchAuth("/api/sandbox/history", {}, true);
       const d = res && res.ok ? await lireJson(res, schemaSessionHistorique) : null;
       if (d) historySession.value = d;
-      else signalerHistoriqueEnEchec(res ? `HTTP ${res.status}` : "no response", gen);
+      else signalerHistoriqueEnEchec(res ? `HTTP ${res.status}` : "no response", vivante);
       for (const p of Object.keys(historyEntries.value)) void lireEntree(p);
     } catch (err) {
-      signalerHistoriqueEnEchec(err, gen);
+      signalerHistoriqueEnEchec(err, vivante);
     } finally {
       historyLoading.value = false;
     }

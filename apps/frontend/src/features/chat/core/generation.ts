@@ -11,7 +11,7 @@ import { cloreTour } from "./cloture.ts";
 import type { RunLu } from "./etat.ts";
 import { fmtTokens } from "./formats.ts";
 import type { CoeurChat } from "./liens.ts";
-import { captureSessionGuard } from "./session-guard.ts";
+import { capturerSession } from "../../auth/garde-session";
 import { garderPourPersistance, projeterPourPersistance } from "./persistance.ts";
 import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./rendu-flux.ts";
 import type { DonneesFlux, MessageChat, Objet } from "./types.ts";
@@ -797,7 +797,7 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
 
   /** Demande l'arrêt côté serveur ; un refus serveur ou une panne de transport est signalé à l'utilisateur. */
   function demanderArret(cid: string): void {
-    const sessionActive = captureSessionGuard(() => r.user.value, session);
+    const sessionActive = capturerSession(session);
     const prevenir = (): void => {
       if (!sessionActive()) return;
       ctx.showToast(

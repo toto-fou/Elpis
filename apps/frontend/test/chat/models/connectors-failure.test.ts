@@ -5,13 +5,9 @@ import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 import { setupChatModels } from "../../../src/features/chat/models/modeles";
-import { json } from "../../aides";
+import { json, sessionDeTest } from "../../aides";
 
-function mount(
-  connectors: () => Promise<Response | null>,
-  toasts: string[],
-  readUser: () => unknown = () => ({ id: 1 }),
-) {
+function mount(connectors: () => Promise<Response | null>, toasts: string[], connecte = true) {
   const refs = {
     availableModels: ref<string[]>([]),
     selectedModel: ref(""),
@@ -35,7 +31,7 @@ function mount(
       fetchAuth,
       openConfirm: () => Promise.resolve(true),
     } as never,
-    readUser,
+    sessionDeTest(connecte),
   );
   return { modeles, refs };
 }
@@ -59,11 +55,7 @@ describe("model connectors failure", () => {
   it("shows nothing when the null answer only means the session ended", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const toasts: string[] = [];
-    const { modeles } = mount(
-      () => Promise.resolve(null),
-      toasts,
-      () => null,
-    );
+    const { modeles } = mount(() => Promise.resolve(null), toasts, false);
     await modeles.loadLlmConnectors();
     expect(toasts).toEqual([]);
   });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/platform/http/legacy.ts — `fetchAuth` et `fetchJsonAuth` des scripts historiques (Response ou `null`), sur la session TS. */
+/** apps/frontend/src/platform/http/legacy.ts — `fetchAuth` des scripts historiques (Response ou `null`), sur la session TS ; l'affichage des fins de session est dans `features/auth/garde-session.ts`. */
 import type { GestionnaireSession } from "../../features/auth/session";
 import type { Fetch } from "./client";
 import { estAbandon } from "./client";
@@ -12,8 +12,8 @@ interface DependancesHttpLegacy {
   readonly showToast: Toast;
   /** Bascule l'affichage sur la carte de connexion (`user = null`). */
   readonly deconnecterAffichage: () => void;
-  /** 403 `must_change_password` : carte de changement ; vrai si l'état vient de changer (toast à faire). */
-  readonly exigerMotDePasse: () => boolean;
+  /** Fin de session sur un 401 (garde de session : ferme, détache l'affichage). */
+  readonly handleSessionExpired: () => void;
   readonly fetch?: Fetch;
 }
 
@@ -22,41 +22,13 @@ interface OptionsFetchAuth extends RequestInit {
   readonly rethrowAbort?: boolean;
 }
 
-interface OptionsFetchJsonAuth {
-  readonly soft?: boolean;
-  readonly silent?: boolean;
-  readonly errorMsg?: string;
-}
-
 export interface HttpLegacy {
   fetchAuth(url: string, options?: OptionsFetchAuth, soft?: boolean): Promise<Response | null>;
-  fetchJsonAuth(url: string, options?: OptionsFetchAuth, opts?: OptionsFetchJsonAuth): Promise<unknown>;
-  handleSessionExpired(): void;
 }
-
-const MESSAGE_EXPIRATION =
-  "Session expirée — reconnectez-vous. Les modifications non enregistrées seront perdues.";
 
 export function creerHttpLegacy(dep: DependancesHttpLegacy): HttpLegacy {
   const faireFetch: Fetch = dep.fetch ?? ((u, i) => globalThis.fetch(u, i));
-
-  /** Fin subie vue par n'importe quel client (401, SSE, 403 de mot de passe) : un toast par session, affichage détaché. */
-  dep.session.surChangement((etat, precedent) => {
-    if (precedent.statut !== "connecte") return;
-    if (etat.statut === "deconnecte" && etat.raison === "expiration") {
-      dep.showToast(MESSAGE_EXPIRATION, "warning", { duration: 12000 });
-      dep.deconnecterAffichage();
-    } else if (etat.statut === "mot_de_passe_a_changer") {
-      if (dep.exigerMotDePasse())
-        dep.showToast("Votre mot de passe doit être changé avant de continuer.", "warning");
-      dep.deconnecterAffichage();
-    }
-  });
-
-  function handleSessionExpired(): void {
-    dep.session.fermer("expiration");
-    dep.deconnecterAffichage();
-  }
+  const handleSessionExpired = dep.handleSessionExpired;
 
   async function fetchAuth(
     url: string,
@@ -99,24 +71,5 @@ export function creerHttpLegacy(dep: DependancesHttpLegacy): HttpLegacy {
     return res;
   }
 
-  async function fetchJsonAuth(
-    url: string,
-    options?: OptionsFetchAuth,
-    opts: OptionsFetchJsonAuth = {},
-  ): Promise<unknown> {
-    const res = await fetchAuth(url, options, opts.soft);
-    if (!res) return null;
-    if (!res.ok) {
-      if (!opts.silent) dep.showToast(opts.errorMsg || `Erreur serveur (HTTP ${res.status})`, "error");
-      return null;
-    }
-    try {
-      return (await res.json()) as unknown;
-    } catch {
-      if (!opts.silent) dep.showToast("Réponse serveur invalide", "error");
-      return null;
-    }
-  }
-
-  return { fetchAuth, fetchJsonAuth, handleSessionExpired };
+  return { fetchAuth };
 }

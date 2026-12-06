@@ -13,7 +13,7 @@ interface ErreurDecodee {
 }
 
 export type ApiResult<T> =
-  | { readonly type: "ok"; readonly statut: number; readonly valeur: T }
+  | { readonly type: "ok"; readonly statut: number; readonly valeur: T; readonly entetes: Headers }
   | { readonly type: "expiration"; readonly statut: 401 }
   | {
       readonly type: "refus";
@@ -64,6 +64,9 @@ export function decoderErreur(texte: string, typeContenu: string | null): Erreur
   return { detail: null, brut, validation: null };
 }
 
+const SUITE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+const PANNE_SERVEUR = "Le serveur a rencontré un problème. " + SUITE;
+
 /** Message d'interface pour une issue en échec (toasts des appelants historiques). */
 export function messageErreur(r: ApiResult<unknown>): string {
   switch (r.type) {
@@ -76,11 +79,11 @@ export function messageErreur(r: ApiResult<unknown>): string {
     case "conflit":
       return r.erreur.detail ?? "Conflit";
     case "requete":
-      return r.erreur.detail ?? `Requête refusée (HTTP ${r.statut})`;
+      return r.erreur.detail ?? "Requête refusée.";
     case "serveur":
-      return `Erreur serveur (HTTP ${r.statut})`;
+      return PANNE_SERVEUR;
     case "invalide":
-      return "Réponse serveur invalide";
+      return "Réponse inattendue du serveur. " + SUITE;
     case "annulation":
       return "Requête annulée";
     case "reseau":

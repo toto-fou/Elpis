@@ -103,7 +103,7 @@ export function setupChat(
   const recherche = creerRechercheChat(
     Vue,
     {},
-    { fetchAuth: ctx.fetchAuth, showToast: ctx.showToast, readUser: () => user.value, session },
+    { fetchAuth: ctx.fetchAuth, showToast: ctx.showToast, session },
   );
   const echantillonnage = modules.echantillonnage(
     {
@@ -130,7 +130,7 @@ export function setupChat(
     if (ouvrir && nom === "sampling") void echantillonnage.loadEffectiveParams(e.selectedModel.value);
   }
 
-  const outils = creerOutilsChat(c);
+  const outils = creerOutilsChat(c, session);
   const secretsChat = creerSecretsChat({
     api: modules.secrets?.() ?? creerApiSecrets(new ClientHttp(session)),
     currentChatId,
@@ -143,7 +143,7 @@ export function setupChat(
     {
       fetchAuth: ctx.fetchAuth,
       showToast: ctx.showToast,
-      readUser: () => user.value,
+      session,
       sendMessage: () => l.sendMessage(),
       manualCompress: () => l.manualCompress(),
       setPlanMode: (on: boolean) => outils.setPlanMode(on),
@@ -279,7 +279,7 @@ export function setupChat(
       selectedEngineMeta: e.selectedEngineMeta,
     } as RefsModeles,
     ctx,
-    () => user.value,
+    session,
   );
   const composeurTyped = composeur as typeof composeur & {
     pinnedSkills: { value: { name: string; description?: string; domain?: string }[] };

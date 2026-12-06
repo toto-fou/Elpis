@@ -2,6 +2,7 @@
 /** apps/frontend/test/chat/composer/liste-serveur.test.ts — liste des menus du composeur : une lecture en échec ne la laisse pas inconnue (pas de squelette sans fin), garde l'ancienne liste ; un premier échec est relu au prochain appel. */
 import { describe, expect, it, vi } from "vitest";
 
+import { sessionDeTest } from "../../aides";
 import { listeServeur } from "../../../src/features/chat/composer/liste-serveur";
 
 describe("listeServeur", () => {
@@ -48,16 +49,16 @@ describe("listeServeur", () => {
 
   it("does not report a failing read once the user is gone", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    let user: { id: number } | null = { id: 1 };
+    const session = sessionDeTest();
     let reports = 0;
     const l = listeServeur<string>(
       "session:changed",
       async () => {
-        user = null;
+        session.fermer("expiration");
         return null;
       },
       () => reports++,
-      () => user,
+      session,
     );
     await l.charger(true);
     expect(reports).toBe(0);

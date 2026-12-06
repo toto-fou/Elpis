@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { creerComposeur } from "../../../src/features/chat/composer/composeur";
 import { creerMenuSlash } from "../../../src/features/chat/composer/slash";
 import { creerTemplates } from "../../../src/features/chat/composer/templates";
-import { json } from "../../aides";
+import { json, sessionDeTest } from "../../aides";
 
 beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -19,7 +19,7 @@ afterEach(() => {
 type Answer = "500" | "null";
 const answer = (a: Answer): Promise<Response | null> => Promise.resolve(a === "null" ? null : json({}, 500));
 
-function mount(a: Answer, user: { value: { id: number } | null }) {
+function mount(a: Answer, connecte: boolean) {
   const ta = document.createElement("textarea");
   document.body.appendChild(ta);
   const inputRef = Vue.ref<HTMLTextAreaElement | null>(ta);
@@ -28,7 +28,7 @@ function mount(a: Answer, user: { value: { id: number } | null }) {
   const ctx = {
     fetchAuth: () => answer(a),
     showToast: (m: string) => void toasts.push(m),
-    readUser: () => user.value,
+    session: sessionDeTest(connecte),
   };
   const templates = creerTemplates(Vue, { inputRef, inputMessage }, ctx);
   const menu = creerMenuSlash(Vue, { inputRef, inputMessage, templates }, ctx);
@@ -41,7 +41,7 @@ function mount(a: Answer, user: { value: { id: number } | null }) {
 
 describe("skills, prompts and templates lists", () => {
   it.each<Answer>(["500", "null"])("shows one message per list when the server answers %s", async (a) => {
-    const m = mount(a, { value: { id: 1 } });
+    const m = mount(a, true);
     m.menu.prechargerCatalogue();
     await m.flush();
     expect(m.toasts).toHaveLength(3);
@@ -52,7 +52,7 @@ describe("skills, prompts and templates lists", () => {
   });
 
   it("stays silent when the user is gone (401 or logout)", async () => {
-    const m = mount("null", { value: null });
+    const m = mount("null", false);
     m.menu.prechargerCatalogue();
     await m.flush();
     expect(m.toasts).toEqual([]);
@@ -60,7 +60,7 @@ describe("skills, prompts and templates lists", () => {
 });
 
 describe("file tree for mentions", () => {
-  function mountComposer(user: { value: { id: number } | null }) {
+  function mountComposer(connecte: boolean) {
     const ta = document.createElement("textarea");
     document.body.appendChild(ta);
     const inputRef = Vue.ref<HTMLTextAreaElement | null>(ta);
@@ -72,7 +72,7 @@ describe("file tree for mentions", () => {
       {
         fetchAuth: () => Promise.resolve(null),
         showToast: (m: string) => void toasts.push(m),
-        readUser: () => user.value,
+        session: sessionDeTest(connecte),
         sendMessage: () => undefined,
       },
     );
@@ -86,12 +86,12 @@ describe("file tree for mentions", () => {
   }
 
   it("shows a message while logged in, none once the user is gone", async () => {
-    const connecte = mountComposer({ value: { id: 1 } });
+    const connecte = mountComposer(true);
     await connecte.taper("@a");
     expect(connecte.toasts).toEqual([
       expect.stringContaining("La liste des fichiers n'a pas pu être chargée"),
     ]);
-    const parti = mountComposer({ value: null });
+    const parti = mountComposer(false);
     await parti.taper("@a");
     expect(parti.toasts).toEqual([]);
   });

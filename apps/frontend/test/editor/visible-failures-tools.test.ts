@@ -9,6 +9,7 @@ import { creerEtatEditeur } from "../../src/features/editor/etat";
 import type { Onglet } from "../../src/features/editor/fichiers";
 import { setupEditorGit } from "../../src/features/editor/git";
 import { setupEditorTools } from "../../src/features/editor/outils-editeur";
+import { sessionDeTest } from "../aides";
 
 const SUITE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
@@ -107,7 +108,7 @@ describe("git status, tree and log", () => {
         readOnlyTabs: ref(new Set<string>()),
       },
       {
-        session: { generation: () => 1, vivante: () => vivante.current },
+        session: sessionDeTest(vivante.current),
         showToast: (m, t) => toasts.push([m, t]),
         fetchAuth: () => Promise.resolve(reponse.current()),
         openPrompt: () => Promise.resolve(""),
@@ -160,7 +161,7 @@ describe("automatic save", () => {
       } as never,
       { isStreamActive: () => false } as never,
       {
-        session: { generation: () => 1, vivante: () => vivante.current },
+        session: sessionDeTest(vivante.current),
         showToast: (m: string, t?: string) => toasts.push([m, t]),
         fetchAuth: () => Promise.resolve(reponse.current()),
       } as never,

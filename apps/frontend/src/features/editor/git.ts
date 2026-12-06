@@ -29,15 +29,15 @@ import {
   schemaGitStatut,
 } from "./schemas-bac";
 import type { CommitGit, NoeudArbre } from "./schemas-bac";
-import { sessionVivante } from "./session-garde";
-import type { GardeSession } from "./session-garde";
+import { capturerSession } from "../auth/garde-session";
+import type { GestionnaireSession } from "../auth/session";
 
 type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
 const SUITE_ECHEC = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
 interface CtxGit {
-  session?: GardeSession | undefined;
+  session?: GestionnaireSession | undefined;
   showToast(message: string, type?: string): void;
   fetchAuth: FetchAuth;
   openPrompt(titre: string, valeur: string, indice?: string): Promise<string | null | undefined>;
@@ -233,14 +233,14 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     libelle: string,
     cause: unknown,
     r: Response | null,
-    gen: number | undefined,
+    vivante: () => boolean,
   ): void {
     journal.warnThrottled(
       "editor:git " + cle + " failed",
       "[editor] git " + cle + " failed:",
       cause instanceof Error ? cause.name : cause,
     );
-    if (!sessionVivante(ctx.session, gen)) return;
+    if (!vivante()) return;
     if (echecsEnCours.has(cle) || (r !== null && !r.ok && r.status < 500)) return;
     echecsEnCours.add(cle);
     showToast(libelle + " " + SUITE_ECHEC, "error");
@@ -248,12 +248,12 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
   const statutHttp = (r: Response | null): string => (r ? `HTTP ${r.status}` : "no response");
 
   async function gitLoadRepos(): Promise<void> {
-    const gen = ctx.session?.generation();
+    const vivante = capturerSession(ctx.session);
     try {
       const r = await fetchAuth("/api/sandbox/git/repos", {}, true);
       const d = r && r.ok ? await lireJson(r, schemaGitDepots) : null;
       if (!d) {
-        signalerEchec("repos", "Dépôts Git non actualisés.", statutHttp(r), r, gen);
+        signalerEchec("repos", "Dépôts Git non actualisés.", statutHttp(r), r, vivante);
         return;
       }
       echecsEnCours.delete("repos");
@@ -263,7 +263,7 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
         gitCurrentRepo.value = premier.path;
       else if (gitRepos.value.length === 0) gitCurrentRepo.value = "";
     } catch (err) {
-      signalerEchec("repos", "Dépôts Git non actualisés.", err, null, gen);
+      signalerEchec("repos", "Dépôts Git non actualisés.", err, null, vivante);
     }
   }
 
@@ -274,19 +274,19 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       gitStatus.value = null;
       return;
     }
-    const gen = ctx.session?.generation();
+    const vivante = capturerSession(ctx.session);
     try {
       const r = await fetchAuth("/api/sandbox/git/status" + gq(), {}, true);
       if (repo !== gitCurrentRepo.value) return;
       const statut = r && r.ok ? await lireJson(r, schemaGitStatut) : null;
       if (repo !== gitCurrentRepo.value) return;
       if (statut) echecsEnCours.delete("status");
-      else signalerEchec("status", "Statut Git non actualisé.", statutHttp(r), r, gen);
+      else signalerEchec("status", "Statut Git non actualisé.", statutHttp(r), r, vivante);
       gitStatus.value = statut;
     } catch (err) {
       if (repo !== gitCurrentRepo.value) return;
       gitStatus.value = null;
-      signalerEchec("status", "Statut Git non actualisé.", err, null, gen);
+      signalerEchec("status", "Statut Git non actualisé.", err, null, vivante);
     }
   }
 
@@ -717,13 +717,13 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       gitTree.value = [];
       return;
     }
-    const gen = ctx.session?.generation();
+    const vivante = capturerSession(ctx.session);
     try {
       const r = await fetchAuth("/api/sandbox/git/tree" + gq(), {}, true);
       if (repo !== gitCurrentRepo.value) return;
       const d = r && r.ok ? await lireJson(r, schemaGitArbre) : null;
       if (!d) {
-        signalerEchec("tree", "Arborescence Git non actualisée.", statutHttp(r), r, gen);
+        signalerEchec("tree", "Arborescence Git non actualisée.", statutHttp(r), r, vivante);
         return;
       }
       const items = d.items ?? [];
@@ -743,7 +743,7 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     } catch (err) {
       if (repo !== gitCurrentRepo.value) return;
       gitTree.value = [];
-      signalerEchec("tree", "Arborescence Git non actualisée.", err, null, gen);
+      signalerEchec("tree", "Arborescence Git non actualisée.", err, null, vivante);
     }
   }
 
@@ -753,14 +753,14 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
       gitLog.value = [];
       return;
     }
-    const gen = ctx.session?.generation();
+    const vivante = capturerSession(ctx.session);
     try {
       const r = await fetchAuth("/api/sandbox/git/log" + gqEt("n=40"), {}, true);
       if (repo !== gitCurrentRepo.value) return;
       const d = r && r.ok ? await lireJson(r, schemaGitJournal) : null;
       if (repo !== gitCurrentRepo.value) return;
       if (!d) {
-        signalerEchec("log", "Historique Git non actualisé.", statutHttp(r), r, gen);
+        signalerEchec("log", "Historique Git non actualisé.", statutHttp(r), r, vivante);
         return;
       }
       echecsEnCours.delete("log");
@@ -768,7 +768,7 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
     } catch (err) {
       if (repo !== gitCurrentRepo.value) return;
       gitLog.value = [];
-      signalerEchec("log", "Historique Git non actualisé.", err, null, gen);
+      signalerEchec("log", "Historique Git non actualisé.", err, null, vivante);
     }
   }
 
@@ -780,7 +780,7 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
 
   async function gitViewCommitDiff(hash: string): Promise<void> {
     gitLoading.value = true;
-    const gen = ctx.session?.generation();
+    const vivante = capturerSession(ctx.session);
     try {
       const r = await fetchAuth(
         "/api/sandbox/git/commit-diff" + gqEt("hash=" + encodeURIComponent(hash)),
@@ -799,12 +799,11 @@ export function setupEditorGit(refs: RefsGit, ctx: CtxGit, rappels: RappelsGit =
         };
       else {
         journal.avertir("[editor] commit diff unavailable:", r ? `HTTP ${r.status}` : "no response");
-        if (r && sessionVivante(ctx.session, gen))
-          showToast("Diff du commit indisponible. " + SUITE_ECHEC, "error");
+        if (r && vivante()) showToast("Diff du commit indisponible. " + SUITE_ECHEC, "error");
       }
     } catch (err) {
       journal.avertir("[editor] commit diff failed:", err instanceof Error ? err.name : "error");
-      if (sessionVivante(ctx.session, gen)) showToast("Diff du commit indisponible. " + SUITE_ECHEC, "error");
+      if (vivante()) showToast("Diff du commit indisponible. " + SUITE_ECHEC, "error");
     } finally {
       gitLoading.value = false;
     }

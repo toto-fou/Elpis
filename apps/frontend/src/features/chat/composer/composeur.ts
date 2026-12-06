@@ -7,7 +7,8 @@ import type { CtxSlash, VueSlash } from "./slash.ts";
 import { creerTemplates } from "./templates.ts";
 import type { VueTemplates } from "./templates.ts";
 import { journal } from "../../../platform/journal";
-import { captureSessionGuard } from "../core/session-guard";
+import { capturerSession } from "../../auth/garde-session";
+import type { GestionnaireSession } from "../../auth/session";
 
 export interface PieceJointe {
   name: string;
@@ -41,7 +42,7 @@ interface RefsComposeur {
 interface ContexteComposeur {
   fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
   showToast(message: string, type?: string): void;
-  readonly readUser?: (() => unknown) | undefined;
+  readonly session?: GestionnaireSession | undefined;
   sendMessage(): unknown;
   readonly autoResize?: (() => void) | undefined;
   [cle: string]: unknown;
@@ -153,7 +154,7 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
     if (tous.length > 0 && Date.now() - dateCache < 30000) return Promise.resolve();
     if (enVol) return enVol;
     isMentionLoading.value = tous.length === 0;
-    const sessionActive = captureSessionGuard(ctx.readUser);
+    const sessionActive = capturerSession(ctx.session);
     enVol = (async () => {
       try {
         const res = await fetchAuth("/api/sandbox/tree", {}, true);

@@ -64,10 +64,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
   const { user, settings } = refs;
   const ctx: CtxEditeur = {
     ...ctxEntree,
-    session: {
-      generation: () => session.generation,
-      vivante: (generation) => session.estCourante(generation) && session.compte !== null,
-    },
+    session,
   };
   const { showToast, fetchAuth, openConfirm } = ctx;
   const e = creerEtatEditeur();

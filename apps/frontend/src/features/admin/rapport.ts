@@ -116,10 +116,11 @@ export function elementsGraphiques(r: RapportQuotidien | null): {
   return { series, tableaux };
 }
 
-/** Raison lisible d'un échec : détail du serveur d'abord, statut HTTP ajouté s'il n'y figure pas déjà. */
+/** Raison lisible d'un échec : détail du serveur d'abord, statut HTTP ajouté s'il n'y figure pas déjà (sauf pour un message de repli sans détail). */
 function raisonEchec(r: ApiResult<unknown>): string {
   const detail = "erreur" in r ? r.erreur.detail : null;
   const base = detail || messageErreur(r) || "Échec";
+  if (!detail && (r.type === "serveur" || r.type === "invalide")) return base;
   return "statut" in r && r.statut && !base.includes(String(r.statut)) ? `${base} (HTTP ${r.statut})` : base;
 }
 

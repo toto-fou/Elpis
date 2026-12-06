@@ -7,6 +7,7 @@ import { DELAI_SESSION_MS, setupAuth } from "../../src/features/auth/auth";
 import type { CtxAuth, FenetreElpis, UtilisateurAffiche } from "../../src/features/auth/auth";
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { ClientHttp } from "../../src/platform/http/client";
+import { brancherAffichageSession } from "../../src/features/auth/garde-session";
 import { creerHttpLegacy } from "../../src/platform/http/legacy";
 import { fetchManuel, json, texte } from "../aides";
 
@@ -27,12 +28,21 @@ function monter(
   };
   const toasts: string[] = [];
   const showToast = (m: string) => toasts.push(m);
+  const deconnecterAffichage = (): void => {
+    refs.user.value = null;
+  };
+  const garde = brancherAffichageSession({
+    session,
+    showToast,
+    deconnecterAffichage,
+    exigerMotDePasse: () => true,
+  });
   const legacy = creerHttpLegacy({
     session,
     fetch,
     showToast,
-    deconnecterAffichage: () => (refs.user.value = null),
-    exigerMotDePasse: () => true,
+    deconnecterAffichage,
+    handleSessionExpired: garde.handleSessionExpired,
   });
   const resetChat = vi.fn();
   const ctx: CtxAuth = {

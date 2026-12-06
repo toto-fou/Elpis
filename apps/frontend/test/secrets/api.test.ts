@@ -78,10 +78,13 @@ describe("client du coffre", () => {
     const { api } = fauxServeur((url) =>
       url === "/api/secrets" ? json({ secrets: [{ id: "x" }] }) : new Response("boom", { status: 500 }),
     );
-    expect(await api.lister("compte")).toMatchObject({ ok: false, message: "Réponse serveur invalide" });
+    expect(await api.lister("compte")).toMatchObject({
+      ok: false,
+      message: expect.stringContaining("Réponse inattendue du serveur."),
+    });
     expect(await api.verifier(1)).toMatchObject({
       ok: false,
-      message: "Erreur serveur (HTTP 500)",
+      message: expect.stringContaining("Le serveur a rencontré un problème."),
       code: null,
     });
   });

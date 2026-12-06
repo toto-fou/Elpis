@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/editor/etat.ts — état du composant éditeur : refs de l'interface, éditeurs Monaco (non réactifs), tables par chemin (contenu disque, états de vue, flux en cours). */
-import type { GardeSession } from "./session-garde";
+import type { GestionnaireSession } from "../auth/session";
 import { journal } from "../../platform/journal";
 import { computed, markRaw, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
@@ -40,7 +40,7 @@ export interface Choix {
 
 /** Contexte fourni par la racine historique (app.js) : getters lus à l'appel. */
 export interface CtxEditeur {
-  session?: GardeSession;
+  session?: GestionnaireSession;
   showToast(message: string, type?: string): void;
   fetchAuth: FetchAuth;
   openConfirm(

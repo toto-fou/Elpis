@@ -10,6 +10,7 @@ import { ServiceSauvegarde } from "../../src/features/editor/sauvegarde";
 import { setupEditorRescue } from "../../src/features/editor/secours";
 import type { NoeudArbre } from "../../src/features/editor/schemas-bac";
 import { FauxModele } from "./faux-modele";
+import { COMPTE_A, sessionDeTest } from "../aides";
 
 const CLE = "elpis.editor.rescue.alice";
 
@@ -194,7 +195,7 @@ describe("scheduled save", () => {
 describe("failures after a logout", () => {
   it("a null tree response on a dead session shows no toast", async () => {
     const toasts: string[] = [];
-    const vivante = { current: false };
+    const session = sessionDeTest(false);
     const refs = {
       sandboxFiles: ref<NoeudArbre[]>([]),
       sandboxQuota: ref<unknown>(null),
@@ -216,7 +217,7 @@ describe("failures after a logout", () => {
     const api = setupEditorSandboxFs(
       refs,
       {
-        session: { generation: () => 1, vivante: () => vivante.current },
+        session,
         showToast: (m) => toasts.push(m),
         openPrompt: () => Promise.resolve(null),
         openConfirm: () => Promise.resolve(true),
@@ -227,7 +228,7 @@ describe("failures after a logout", () => {
     await api.loadSandboxFiles();
     await api.loadSnapshots();
     expect(toasts).toEqual([]);
-    vivante.current = true;
+    session.ouvrir(COMPTE_A);
     await api.loadSandboxFiles();
     expect(toasts).toHaveLength(1);
   });

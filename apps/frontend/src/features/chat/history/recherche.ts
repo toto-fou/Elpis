@@ -3,8 +3,8 @@
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 import { journal } from "../../../platform/journal";
-import { captureSessionGuard } from "../core/session-guard";
-import type { SessionGenerations } from "../core/session-guard";
+import { capturerSession } from "../../auth/garde-session";
+import type { GestionnaireSession } from "../../auth/session";
 
 export type FetchAuth = (
   url: string,
@@ -78,9 +78,8 @@ export function creerRechercheChat(
   ctx: {
     fetchAuth: FetchAuth;
     showToast(message: string, type?: string): void;
-    /** Current user, to stay silent when a null response only means the session ended. */
-    readUser?: () => unknown;
-    session?: SessionGenerations | null;
+    /** To stay silent when a null response only means the session ended. */
+    session?: GestionnaireSession | null;
   },
 ): RechercheChat {
   const { ref, watch, nextTick } = vue;
@@ -145,7 +144,7 @@ export function creerRechercheChat(
   }
 
   async function chercher(q: string, seq: number): Promise<void> {
-    const sessionActive = captureSessionGuard(ctx.readUser, ctx.session);
+    const sessionActive = capturerSession(ctx.session);
     try {
       const res = await fetchAuth("/api/saved/chats/search?q=" + encodeURIComponent(q), {}, true);
       if (res && res.ok) {

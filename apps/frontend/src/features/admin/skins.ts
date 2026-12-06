@@ -11,6 +11,7 @@ import { computed, ref } from "vue";
 import type { Ref } from "vue";
 
 import type { ClientHttp } from "../../platform/http/client";
+import { messageEchec } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
 import { avecFeuilles } from "../settings/habillage";
 import { journal } from "../../platform/journal";
@@ -100,12 +101,11 @@ interface EtatSkins {
   default: string;
 }
 
-const erreurHttp = (r: ApiResult<unknown>): r is Extract<ApiResult<unknown>, { erreur: unknown }> =>
-  r.type === "requete" || r.type === "refus" || r.type === "serveur" || r.type === "conflit";
+const CHECK_LIST = " : vérifiez la liste ou demandez à votre administrateur.";
 
-function messageEchec(r: ApiResult<unknown>, repli: string): string {
-  if (erreurHttp(r)) return r.erreur.detail || repli;
-  return r.type === "invalide" ? repli : "Erreur réseau.";
+/** Text of a failed call: the server's detail for a refusal, `unconfirmed` for a write of unknown outcome; `null` once the session guard has spoken. */
+function failureText(r: ApiResult<unknown>, repli: string, unconfirmed?: string): string | null {
+  return messageEchec(r, repli, { detail: true, reseau: "Erreur réseau.", unconfirmed });
 }
 
 function nomsJetons(baseId: string): string[] {
@@ -219,10 +219,9 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
       if (r.type === "ok") {
         appliquer(r.valeur);
         skinAdm.value.loaded = true;
-      } else if (erreurHttp(r)) {
-        skinAdm.value.error = r.erreur.detail || "Erreur " + r.statut;
       } else {
-        skinAdm.value.error = "Erreur réseau.";
+        skinAdm.value.error =
+          failureText(r, "Liste des skins indisponible : demandez à votre administrateur.") ?? "";
       }
     } finally {
       skinAdm.value.loading = false;
@@ -236,7 +235,8 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
         schema: schemaReponseSkinsConsole,
       });
       if (r.type !== "ok") {
-        toast(messageEchec(r, "Modification refusée."), "error");
+        const message = failureText(r, "Modification refusée.", "Modification non confirmée" + CHECK_LIST);
+        if (message !== null) toast(message, "error");
         return false;
       }
       appliquer(r.valeur);
@@ -278,7 +278,8 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
         { schema: schemaReponseSkinSupprime },
       );
       if (r.type !== "ok") {
-        toast(messageEchec(r, "Suppression refusée."), "error");
+        const message = failureText(r, "Suppression refusée.", "Suppression non confirmée" + CHECK_LIST);
+        if (message !== null) toast(message, "error");
         return;
       }
       appliquer(r.valeur);
@@ -341,11 +342,12 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
         r = await envoyerZip(file, true);
       }
       if (r.type !== "ok") {
-        skinImportErr.value = erreurHttp(r)
-          ? r.erreur.detail || "Import refusé (" + r.statut + ")."
-          : r.type === "invalide"
-            ? "Import refusé (" + r.statut + ")."
-            : "Erreur réseau.";
+        skinImportErr.value =
+          failureText(
+            r,
+            "Import refusé : demandez à votre administrateur.",
+            "Import non confirmé" + CHECK_LIST,
+          ) ?? "";
         return;
       }
       appliquer(r.valeur);
@@ -527,11 +529,12 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
         schema: schemaReponseSkinEcrit,
       });
       if (r.type !== "ok") {
-        ed.error = erreurHttp(r)
-          ? r.erreur.detail || "Refusé (" + r.statut + ")."
-          : r.type === "invalide"
-            ? "Refusé (" + r.statut + ")."
-            : "Erreur réseau.";
+        ed.error =
+          failureText(
+            r,
+            "Enregistrement refusé : demandez à votre administrateur.",
+            "Enregistrement non confirmé" + CHECK_LIST,
+          ) ?? "";
         return;
       }
       appliquer(r.valeur);

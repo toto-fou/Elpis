@@ -187,7 +187,9 @@ export function creerJournaux(b: BaseAdmin) {
         logsEchec.value = true;
         chargementEchoue(
           "loadRecentLogs",
-          r.type === "reseau" ? "Erreur réseau." : "Réponse du serveur inattendue ou en échec.",
+          r.type === "reseau"
+            ? "Erreur réseau."
+            : "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
           loadRecentLogs,
         );
         return;

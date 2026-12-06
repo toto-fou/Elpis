@@ -158,7 +158,10 @@ export function creerObservabilite(b: BaseAdmin) {
         }
       }
       if (moi === sequenceOutils)
-        fin(rErreurs.type === "ok" && !echecSynthese, "Réponse du serveur inattendue ou en échec.");
+        fin(
+          rErreurs.type === "ok" && !echecSynthese,
+          "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+        );
       if (rechargerPageVide && moi === sequenceOutils) void loadErreursOutils();
     } finally {
       if (moi === sequenceOutils) obsLoading.value = false;

@@ -3,7 +3,6 @@
 import { journal } from "../../platform/journal";
 import { computed, nextTick, onScopeDispose, ref, watch } from "vue";
 
-import { ClientHttp } from "../../platform/http/client";
 import { canonPath } from "../../utils/utils-purs";
 import type { GestionnaireSession } from "../auth/session";
 import { setupEditorTerminal } from "../terminal/sessions";
@@ -67,7 +66,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     ...ctxEntree,
     session,
   };
-  const { showToast, http, fetchAuth, openConfirm } = ctx;
+  const { showToast, http, openConfirm } = ctx;
   const e = creerEtatEditeur();
   const { monacoRef, showEditor, openTabs, activeTabPath, originalFileContent, isEditorDirty } = e;
   const disposition = lireDisposition();
@@ -261,7 +260,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     session,
     { user, monacoRef },
     {
-      http: new ClientHttp(session),
+      http,
       showToast,
       handleSessionExpired: () => {
         void ctx.handleSessionExpired?.();

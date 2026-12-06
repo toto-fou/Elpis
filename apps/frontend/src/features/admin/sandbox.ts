@@ -457,7 +457,9 @@ export function creerSandboxAdmin(b: BaseAdmin) {
       if (r.type !== "ok") {
         chargementEchoue(
           "loadExecConfig",
-          r.type === "reseau" ? "Erreur réseau." : "Réponse du serveur inattendue ou en échec.",
+          r.type === "reseau"
+            ? "Erreur réseau."
+            : "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
           () => loadExecConfig(),
         );
         return;

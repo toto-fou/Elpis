@@ -20,9 +20,12 @@ function reponseCsv(): Response {
 describe("downloadWithModal", () => {
   it("envoie l'en-tête de la console sur l'export des métriques et sur la sauvegarde", async () => {
     const fetchSimule = vi.fn(async () => reponseCsv());
-    vi.stubGlobal("fetch", fetchSimule);
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => {} }));
-    const base = { vue: Vue, ctx: { showToast: () => {}, openConfirm: async () => true } };
+    const base = {
+      vue: Vue,
+      http: clientSurFetch(fetchSimule),
+      ctx: { showToast: () => {}, openConfirm: async () => true },
+    };
     const t = creerTransferts(base as unknown as BaseAdmin);
     await t.exportMetrics(3);
     await t.downloadBackup("db");
@@ -32,6 +35,38 @@ describe("downloadWithModal", () => {
       "/api/admin/backup?scope=db",
     ]);
     for (const [, init] of appels) expect(init.headers).toEqual({ "X-Elpis-Console": "1" });
+  });
+});
+
+describe("downloadWithModal : échecs", () => {
+  function monter(reponse: Response | null) {
+    const base = {
+      vue: Vue,
+      http: clientSurFetch(async () => reponse),
+      ctx: { showToast: () => {}, openConfirm: async () => true },
+    };
+    return creerTransferts(base as unknown as BaseAdmin);
+  }
+
+  it("panne serveur : renvoi à l'administrateur ; refus : détail du serveur ; coupure : réseau", async () => {
+    const t = monter(json({ detail: "trace interne" }, 500));
+    await t.downloadBackup("db");
+    expect(t.transferModal.value.error).toBe(
+      "Échec : Le serveur a rencontré un problème. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    );
+    const u = monter(json({ detail: "Accès refusé ici." }, 403));
+    await u.downloadBackup("db");
+    expect(u.transferModal.value.error).toBe("Échec : Accès refusé ici.");
+    const v = monter(null);
+    await v.downloadBackup("db");
+    expect(v.transferModal.value.error).toBe("Échec : Erreur réseau");
+  });
+
+  it("session expirée : la modale se ferme, la garde de session parle", async () => {
+    const t = monter(json({ detail: "not logged in" }, 401));
+    await t.downloadBackup("db");
+    expect(t.transferModal.value.active).toBe(false);
+    expect(t.transferModal.value.error).toBeNull();
   });
 });
 

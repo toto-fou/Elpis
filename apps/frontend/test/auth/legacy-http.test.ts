@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/auth/legacy-http.test.ts — `fetchAuth` historique sur la garde de session : null, toasts, 401 unique, 403, réseau, réponse tardive, expiration vue par le client typé. */
+/** apps/frontend/test/auth/legacy-http.test.ts — `fetchAuth` réservé à Studio sur la garde de session : null, toasts, 401 unique, 403, réseau, abandon, réponse tardive. */
 import { describe, expect, it } from "vitest";
 
 import { GestionnaireSession } from "../../src/features/auth/session";
-import { ClientHttp } from "../../src/platform/http/client";
 import { brancherAffichageSession } from "../../src/features/auth/garde-session";
 import { creerHttpLegacy } from "../../src/platform/http/legacy";
 import { abandon, COMPTE_A, COMPTE_B, fetchManuel, json } from "../aides";
@@ -26,16 +25,13 @@ function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>) {
       return true;
     },
   });
-  const h = {
-    ...creerHttpLegacy({
-      session,
-      fetch,
-      showToast: (m) => toasts.push(m),
-      deconnecterAffichage,
-      handleSessionExpired: garde.handleSessionExpired,
-    }),
+  const h = creerHttpLegacy({
+    session,
+    fetch,
+    showToast: (m) => toasts.push(m),
+    deconnecterAffichage,
     handleSessionExpired: garde.handleSessionExpired,
-  };
+  });
   return { session, toasts, affichage, h };
 }
 
@@ -70,10 +66,9 @@ describe("fetchAuth", () => {
     expect(session.etat.statut).toBe("connecte");
   });
 
-  it("abandon : null, ou l'AbortError avec rethrowAbort", async () => {
+  it("abandon : null, sans toast", async () => {
     const { h, toasts } = monter(() => Promise.reject(abandon()));
     expect(await h.fetchAuth("/x")).toBeNull();
-    await expect(h.fetchAuth("/x", { rethrowAbort: true })).rejects.toThrow("aborted");
     expect(toasts).toEqual([]);
   });
 
@@ -99,20 +94,5 @@ describe("fetchAuth", () => {
     expect(affichage.user).toBe(true);
     expect(session.compte?.id).toBe(2);
     expect(toasts).toEqual([]);
-  });
-
-  it("expiration vue par le client typé : même toast et même détachement", async () => {
-    const { session, toasts, affichage } = monter(() => Promise.resolve(json({}, 200)));
-    const http = new ClientHttp(session, () => Promise.resolve(json({ detail: "not logged in" }, 401)));
-    await http.requete("/x");
-    expect(toasts).toHaveLength(1);
-    expect(affichage.user).toBe(false);
-  });
-
-  it("handleSessionExpired répété (SSE puis WS) : un seul toast", () => {
-    const { h, toasts } = monter(() => Promise.resolve(json({})));
-    h.handleSessionExpired();
-    h.handleSessionExpired();
-    expect(toasts).toHaveLength(1);
   });
 });

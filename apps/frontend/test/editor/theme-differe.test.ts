@@ -22,7 +22,6 @@ it("éditeur masqué : un changement de thème attend son affichage ; affiché, 
       { user: ref({ id: 1, username: "a" }), settings },
       {
         showToast: () => {},
-        fetchAuth: () => Promise.resolve(null),
         http: clientSurFetch(() => null),
         openConfirm: () => Promise.resolve(true),
         openPrompt: () => Promise.resolve(null),

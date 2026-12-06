@@ -16,7 +16,6 @@ import type { NoeudArbre } from "./schemas-bac";
 export type Modele = M.editor.ITextModel;
 export type EditeurCode = M.editor.IStandaloneCodeEditor;
 export type EditeurDiff = M.editor.IStandaloneDiffEditor;
-export type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
 /** Éditeurs vivants : objets tiers jamais proxifiés, remis à `null` à la libération. */
 interface RefMonaco {
@@ -43,10 +42,8 @@ export interface Choix {
 export interface CtxEditeur {
   session?: GestionnaireSession;
   showToast(message: string, type?: string): void;
-  /** Client REST typé (donné par la racine) : tout l'éditeur, terminal excepté, passe par lui. */
+  /** Client REST typé (donné par la racine) : tout l'éditeur, terminal compris, passe par lui. */
   http: ClientHttp;
-  /** Ancien client, encore lu par le terminal (lot chat, voix et terminal) puis retiré. */
-  fetchAuth: FetchAuth;
   openConfirm(
     titre: string,
     texte: string,

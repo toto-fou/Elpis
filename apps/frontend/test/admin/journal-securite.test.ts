@@ -527,15 +527,14 @@ describe("vérification", () => {
 describe("export", () => {
   it("POST avec les filtres de la liste, marqueurs compris ; un blob est téléchargé", async () => {
     const appels: { url: string; methode?: string }[] = [];
-    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => {
-      appels.push({ url, ...(init?.method ? { methode: init.method } : {}) });
-      return Promise.resolve(
-        new Response("a,b\n", { headers: { "content-disposition": 'attachment; filename="x.csv"' } }),
-      );
-    });
     URL.createObjectURL = vi.fn(() => "blob:x");
     URL.revokeObjectURL = vi.fn();
-    const { A } = monter(() => json({}));
+    const { A } = monter((url, init) => {
+      if (url.startsWith("/api/admin/audit/export")) {
+        appels.push({ url, ...(init?.method ? { methode: init.method } : {}) });
+      }
+      return new Response("a,b\n", { headers: { "content-disposition": 'attachment; filename="x.csv"' } });
+    });
     A.secuFiltres.value.compte = "zoe";
     A.secuExportFormat.value = "csv";
     A.ouvrirExport();
@@ -557,8 +556,7 @@ describe("export", () => {
 
   it("429 et 503 : messages clairs dans la modale de transfert", async () => {
     let statut = 429;
-    vi.stubGlobal("fetch", () => Promise.resolve(json({ detail: "brut" }, statut)));
-    const { A } = monter(() => json({}));
+    const { A } = monter(() => json({ detail: "brut" }, statut));
     A.secuExportDu.value = "2026-11-01";
     A.secuExportAu.value = "2026-11-07";
     await A.lancerExport();
@@ -569,9 +567,8 @@ describe("export", () => {
   });
 
   it("plus de 366 jours ou dates invalides : refusé avant tout appel", async () => {
-    const fetchEspion = vi.fn();
-    vi.stubGlobal("fetch", fetchEspion);
-    const { A } = monter(() => json({}));
+    const fetchEspion = vi.fn(() => json({}));
+    const { A } = monter((url) => (url.includes("/audit/export") ? fetchEspion() : json({})));
     A.secuExportOuvert.value = true;
     A.secuExportDu.value = "2025-01-01";
     A.secuExportAu.value = "2026-11-07";

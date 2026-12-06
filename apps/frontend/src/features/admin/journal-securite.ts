@@ -290,7 +290,11 @@ export function creerJournalSecurite(b: BaseAdmin) {
       }
       echec.value = echoue;
       if (echoue)
-        chargementEchoue("loadJournalSecurite", "Réponse du serveur inattendue ou en échec.", relancer);
+        chargementEchoue(
+          "loadJournalSecurite",
+          "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+          relancer,
+        );
       else {
         chargementReussi("loadJournalSecurite");
         derniereMaj.value = Date.now();

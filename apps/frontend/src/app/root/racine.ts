@@ -205,7 +205,7 @@ interface LiensCtx {
     ReturnType<typeof creerFenetre>;
   /** Client REST typé : les fonctionnalités le lisent dans le contexte (`ctx.http`). */
   readonly http: ClientHttp;
-  /** Ancien client (`Response | null`), le temps que chaque fonctionnalité passe au client typé. */
+  /** Ancien client (`Response | null`) : lu par Studio seul (zone gelée) ; aucune autre fonctionnalité ne le reçoit. */
   readonly fetchAuth: HttpLegacy["fetchAuth"];
   readonly handleSessionExpired: () => void;
   readonly etat: {

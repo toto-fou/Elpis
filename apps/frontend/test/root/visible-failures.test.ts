@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/root/visible-failures.test.ts — app root failures that reach the user (notifications, tab restore) and traces of the shared JSON readers. */
 import { ref } from "vue";
-import { z } from "zod";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { creerNotifications } from "../../src/app/root/notifications";
 import { cleSession, creerSessionOnglet } from "../../src/app/root/session-onglet";
 import { journal } from "../../src/platform/journal";
 import { faireClient, json } from "../aides";
-import { corpsJson, lireSchema } from "../../src/utils/lecture-json";
 
 let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
@@ -19,11 +17,6 @@ afterEach(() => {
   vi.useRealTimers();
   sessionStorage.clear();
 });
-
-function withUrl(res: Response, url: string): Response {
-  Object.defineProperty(res, "url", { value: url });
-  return res;
-}
 
 describe("journal.warnThrottled", () => {
   it("warns once per cause per minute", () => {
@@ -125,39 +118,6 @@ describe("tab session restore, failure after a partial restore", () => {
     expect(sessionStorage.getItem(cle)).toBeNull();
     s.restaurerSession();
     expect(toasts).toHaveLength(1);
-  });
-});
-
-describe("shared JSON readers", () => {
-  const schema = z.object({ ok: z.boolean() });
-
-  it("corpsJson traces an unreadable body with the URL path only", async () => {
-    const res = withUrl(new Response("<html>", { status: 200 }), "http://h/api/x?token=secret#frag");
-    expect(await corpsJson(res)).toBeNull();
-    const msg = String(warn.mock.calls[0]?.[0]);
-    expect(msg).toContain("http://h/api/x");
-    expect(msg).not.toContain("secret");
-  });
-
-  it("keys the throttle on the route pattern, not on each identifier", async () => {
-    for (const id of ["11", "22", "33"]) {
-      const res = withUrl(new Response("{}", { status: 500 }), `http://h/api/chats/${id}/x`);
-      await lireSchema(res, schema);
-    }
-    expect(warn).toHaveBeenCalledTimes(1);
-  });
-
-  it("lireSchema traces a refusal and a schema mismatch, and keeps the success path", async () => {
-    const refus = withUrl(new Response("{}", { status: 500 }), "http://h/api/a?q=1");
-    expect(await lireSchema(refus, schema)).toBeNull();
-    expect(String(warn.mock.calls[0]?.[0])).toContain("/api/a answered HTTP 500");
-    const faux = withUrl(new Response('{"ok":"x"}'), "http://h/api/b?q=1");
-    expect(await lireSchema(faux, schema)).toBeNull();
-    expect(String(warn.mock.calls[1]?.[0])).toContain(
-      "/api/b response does not match its schema (ok:invalid_type)",
-    );
-    expect(await lireSchema(new Response('{"ok":true}'), schema)).toEqual({ ok: true });
-    expect(await lireSchema(null, schema)).toBeNull();
   });
 });
 

@@ -12,9 +12,8 @@ import { shallowRef } from "vue";
 
 import { z } from "zod";
 
-import { ClientHttp } from "../../platform/http/client";
+import type { ClientHttp } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/resultat";
-import { GestionnaireSession } from "../auth/session";
 import { estObjet } from "../../utils/lecture-json";
 
 /** Les habillages du compte ont changé : la racine recharge la liste ; `appliquer` porte l'id `perso:<id>` à activer. */
@@ -22,11 +21,16 @@ export const EVT_SKINS_PERSO = "elpis:skins-perso";
 /** Demande de correction : la racine ajoute `texte` au brouillon du composeur, sans l'envoyer. */
 export const EVT_SKIN_CORRECTION = "elpis:skin-correction";
 
-let client = new ClientHttp(new GestionnaireSession());
+let client: ClientHttp | null = null;
 
-/** Branche le client HTTP authentifié (appelé avec celui de la racine). */
+/** Branche le client HTTP authentifié (celui de la racine) : requis avant tout appel. */
 export function configurerSkinsPerso(http: ClientHttp): void {
   client = http;
+}
+
+function http(): ClientHttp {
+  if (!client) throw new Error("skins-perso: configurerSkinsPerso() was not called");
+  return client;
 }
 
 /** Pas de réponse exploitable : réseau, session finie ou requête abandonnée (déjà annoncé ou tracé par le client). */
@@ -82,7 +86,7 @@ function corpsEnvoye(corps: CorpsPerso): Record<string, unknown> {
 
 /** Interroge `/api/skins/perso/verifier` : le rapport est toujours rendu avec 200, un échec réseau est un message. */
 export async function verifierSkin(corps: CorpsPerso): Promise<ResultatVerification> {
-  const r = await client.requete(
+  const r = await http().requete(
     "/api/skins/perso/verifier",
     { method: "POST" },
     { json: corpsEnvoye(corps), schema: schemaRapportPerso },
@@ -104,7 +108,7 @@ export async function importerSkin(
   corps: CorpsPerso,
   options: { overwrite?: boolean; appliquer?: boolean } = {},
 ): Promise<ResultatImport> {
-  const r = await client.requete(
+  const r = await http().requete(
     "/api/skins/perso",
     { method: "POST" },
     {
@@ -146,7 +150,7 @@ export function libelleImport(r: ResultatImport): string {
 
 /** Habillages du compte et plafond ; `null` quand la fonction est coupée (403, 404) ou sans réponse (déjà annoncée par le client) ; une réponse en échec lève. */
 export async function listerSkinsPerso(): Promise<{ nombre: number; max: number } | null> {
-  const r = await client.requete("/api/skins/perso", {}, { schema: schemaReponseListePerso });
+  const r = await http().requete("/api/skins/perso", {}, { schema: schemaReponseListePerso });
   if (r.type === "ok") return { nombre: r.valeur.skins.length, max: r.valeur.max };
   // Session finie, réponse périmée ou fonction coupée (403, 404) : pas de liste, sans message ; le reste est un échec à dire.
   if (
@@ -162,7 +166,7 @@ export async function listerSkinsPerso(): Promise<{ nombre: number; max: number 
 
 /** Supprime un habillage du compte (id sans préfixe) ; prévient la racine. */
 export async function supprimerSkinPerso(id: string): Promise<boolean> {
-  const r = await client.requete("/api/skins/perso/" + encodeURIComponent(id), { method: "DELETE" });
+  const r = await http().requete("/api/skins/perso/" + encodeURIComponent(id), { method: "DELETE" });
   if (r.type !== "ok") return false;
   window.dispatchEvent(new CustomEvent(EVT_SKINS_PERSO, { detail: {} }));
   return true;
@@ -243,7 +247,7 @@ export async function ouvrirApercuEnregistre(skin: {
   darkBase?: boolean;
   css_url?: string;
 }): Promise<boolean> {
-  const r = skin.css_url ? await client.texte(skin.css_url) : null;
+  const r = skin.css_url ? await http().texte(skin.css_url) : null;
   if (r?.type !== "ok") return false;
   apercuSkin.value = {
     nom: skin.label,
@@ -270,7 +274,7 @@ export function oublierArtefactApercu(): void {
 /** Maquette `assets/apercu.html` du skill livré `appearance` (lue une fois) ; `null` si introuvable. */
 export async function lireArtefactApercu(): Promise<string | null> {
   if (artefactApercu !== null) return artefactApercu;
-  const r = await client.requete(
+  const r = await http().requete(
     "/api/skills/file?id=appearance&path=assets/apercu.html&scope=global",
     {},
     { schema: schemaMaquette },

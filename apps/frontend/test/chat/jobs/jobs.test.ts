@@ -225,7 +225,7 @@ describe("état des tâches de fond", () => {
   });
 
   it("stop and wake failures: a server failure is unconfirmed or names the administrator", async () => {
-    const PERSISTE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
+    const RETRY = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
     const broken = monter((u) =>
       u === "/api/jobs/stop" || u.endsWith("/wake") ? json({ detail: "trace" }, 500) : json(reponse()),
     );
@@ -233,7 +233,7 @@ describe("état des tâches de fond", () => {
     await broken.jobs.jobsBasculerReveil();
     expect(broken.toasts.map((t) => t.message)).toEqual([
       "Arrêt non confirmé : vérifiez la liste ou demandez à votre administrateur.",
-      "Réglage du réveil impossible. " + PERSISTE,
+      "Réglage du réveil impossible. " + RETRY,
     ]);
     const refused = monter((u) => (u === "/api/jobs/stop" ? json({ detail: "chat not found" }, 404) : null));
     await refused.jobs.jobsArreter("j-x");

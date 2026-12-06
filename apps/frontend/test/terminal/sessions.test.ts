@@ -81,8 +81,8 @@ class FauxRO {
 
 /** Answers of the session routes: `null` is a network failure. */
 interface Answers {
-  supprimer?: () => Response | null;
-  renommer?: () => Response | null;
+  remove?: () => Response | null;
+  rename?: () => Response | null;
 }
 
 function monde(o: Answers = {}) {
@@ -101,8 +101,8 @@ function monde(o: Answers = {}) {
       n++;
       return Promise.resolve(json({ ok: true, session: sessionTerminal("s" + n, "Terminal " + n), max: 4 }));
     }
-    if (m === "DELETE") return Promise.resolve(o.supprimer ? o.supprimer() : json({ ok: true }));
-    if (m === "PATCH") return Promise.resolve(o.renommer ? o.renommer() : json({ ok: true }));
+    if (m === "DELETE") return Promise.resolve(o.remove ? o.remove() : json({ ok: true }));
+    if (m === "PATCH") return Promise.resolve(o.rename ? o.rename() : json({ ok: true }));
     return Promise.resolve(json({}));
   };
   const t = setupEditorTerminal(
@@ -162,7 +162,7 @@ describe("panneau de terminaux", () => {
   });
 
   it("fermeture refusée par le serveur : l'onglet et son terminal restent", async () => {
-    const m = monde({ supprimer: () => json({ detail: "invalid sid" }, 400) });
+    const m = monde({ remove: () => json({ detail: "invalid sid" }, 400) });
     await ouvrir(m);
     await m.t.termCloseSession("s1");
     expect(m.t.termSessions.value).toHaveLength(1);
@@ -183,7 +183,7 @@ describe("panneau de terminaux", () => {
       [() => null, ["Erreur réseau", "Erreur réseau"]],
     ];
     for (const [answer, toasts] of cases) {
-      const m = monde({ supprimer: answer, renommer: answer });
+      const m = monde({ remove: answer, rename: answer });
       await ouvrir(m);
       await m.t.termCloseSession("s1");
       m.t.termRenamingSid.value = "s1";

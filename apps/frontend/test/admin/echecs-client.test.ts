@@ -178,7 +178,7 @@ describe("Prompts, sandbox, modèles, sauvegarde distante", () => {
 });
 
 describe("session end: the guard's notice only", () => {
-  const EXPIRE = json({ detail: "not logged in" }, 401);
+  const EXPIRED = json({ detail: "not logged in" }, 401);
 
   it("screen texts give nothing for an expiry, a stale answer or an abort", () => {
     for (const r of [
@@ -193,9 +193,9 @@ describe("session end: the guard's notice only", () => {
 
   it("database: saving, migrating or going back to SQLite toasts nothing after a 401", async () => {
     const { A, toasts } = monter({
-      "POST /api/admin/database/save": EXPIRE,
-      "POST /api/admin/database/migrate": EXPIRE,
-      "POST /api/admin/database/sqlite": EXPIRE,
+      "POST /api/admin/database/save": EXPIRED,
+      "POST /api/admin/database/migrate": EXPIRED,
+      "POST /api/admin/database/sqlite": EXPIRED,
     });
     await A.saveDatabase();
     await A.migrateDatabase();
@@ -205,14 +205,14 @@ describe("session end: the guard's notice only", () => {
 
   it("remote backup: testing or sending toasts no « Session expirée » after a 401", async () => {
     const { A, toasts } = monter({
-      "/api/admin/backup/remote": EXPIRE,
-      "/api/admin/backup/remote/test": EXPIRE,
+      "/api/admin/backup/remote": EXPIRED,
+      "/api/admin/backup/remote/test": EXPIRED,
     });
     A.remoteBackup.value = { connector: "rsync" } as never;
     await A.testRemoteBackup();
     const { A: B, toasts: other } = monter({
-      "/api/admin/backup/remote": EXPIRE,
-      "/api/admin/backup/remote/send": EXPIRE,
+      "/api/admin/backup/remote": EXPIRED,
+      "/api/admin/backup/remote/send": EXPIRED,
     });
     await B.sendRemoteBackup();
     expect(erreurs(toasts)).toEqual([]);

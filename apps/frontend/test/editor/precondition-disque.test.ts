@@ -193,7 +193,7 @@ describe("enregistrement : refus du serveur", () => {
     expect(b.toasts).toEqual([["Fichier binaire sur disque", "error"]]);
   });
 
-  it("409 with a refusal object or an unreadable body: its message, else the administrator, never « binaire » made up", async () => {
+  it("409 with a refusal object or an unreadable body: its message, else the referral to the administrator", async () => {
     const special = monde(() =>
       json({ detail: { code: "not_file", message: "Ce chemin n'est pas un fichier ordinaire" } }, 409),
     );

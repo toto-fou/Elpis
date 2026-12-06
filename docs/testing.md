@@ -15,7 +15,57 @@ releases ship without it.
 
 `npm run typecheck` and `npm run lint` cover the test files too.
 `tests/frontend/app-fluidity-verify.mjs` measures every gesture of both pages against the real core (latency to the painted answer, long tasks, slow frames, layout shifts, profile of the slowest); its header lists the options.
-`tests/README.md` (French) has the conventions of the kit.
+[`tests/README.md`](../tests/README.md) has the conventions of the kit (French text: [`tests/README_FR.md`](../tests/README_FR.md)).
+
+## Recordings and goldens
+
+Three kinds of frozen file, all plain JSON that a test replays and compares value for value:
+
+| Files | What they freeze | Read by |
+|---|---|---|
+| `*/test/vecteurs/*.json` (`apps/core/test/vecteurs/`, `apps/toolhost/test/vecteurs/`, `packages/*/test/vecteurs/`) | recordings: inputs and the output the TypeScript code gives for pure or deterministic functions | the neighbouring test, which loads it by name and checks with `toEqual` |
+| `tests/goldens/*.json` | whole scenarios of the agent loop, the chat stream, the scheduler, run journals (format: `tests/goldens/README.md`) | the harness tests under `apps/core/test/loop/`, `turn/`, `scheduler/`, `executions/`, `routines/` |
+| `*.golden.json` in `src/` (next to each tool family) | the tool lists: for each family the published definition of every tool (name, description, input schema, annotations) | the family itself at run time, then the tests below |
+| `*.golden.json` in `test/` (`url-verdicts`, `ip-parse`, `percent-decode`) | frozen verdicts of the URL, IP and percent-decoding readers | the test of the package |
+
+**A tool-list golden is not only test data.** The family builds each tool from it
+(`typedToolFromGolden`, `packages/mcp-tools/src/goldens.ts`): the model reads the golden's
+description and schema, and the build throws when the tool's argument schema and the golden
+do not name the same arguments with the same required ones. The tests that pin it:
+`apps/toolhost/test/tool-arguments-agreement.test.ts` (each tool's schema accepts what the
+golden publishes, enum values and defaults included, and refuses the rest),
+`tool-arguments-characterization.test.ts` (the exact refusal texts),
+the family tests (for example `apps/toolhost/test/git-famille.test.ts`) and
+`apps/core/test/tools/mcp/familles-hote.test.ts` (the published lists, in order, equal the golden's).
+
+**When a row may change.** Only for a deliberate change of behaviour, edited in the same
+commit as the code and listed in the pull request description (file and rows). A refactor
+changes none: a diff in a recording or a golden after a code move is a regression, not an
+update.
+
+**How to update one.** By hand. No script and no test option regenerates them wholesale; the
+tests only read them. Edit the row, run the test that reads the file from the repository
+root (a test started from a sub-folder skips `vitest.config.mts` and its environment), read the diff
+before committing it. Keep the file's form (sorted keys, two-space indent, trailing
+newline; scenario goldens: `tests/goldens/README.md`).
+
+**Adding an action to a tool family whose list is a golden** (for example a new `action`
+of `git_query`):
+
+1. In the family's `<family>.golden.json`, add the value to the `enum` of `action` in
+   `inputSchema.properties`, add a line for it in the tool's `description` (the text the
+   model reads: what it does, which arguments it uses), and add any new argument to
+   `properties` (and to `required` only if it has no default).
+2. In the family's argument schema (`apps/toolhost/src/mcp/<family>/*-arguments-schema.ts`, or
+   next to the family in `apps/core/src/`), add the value to the `choice(...)` and any new
+   argument with its default, so the schema and the golden agree.
+3. Implement the action in the family's code, with the tool's usual `ok` / `err` envelopes.
+4. If the capability needs a word in the system head, update `apps/core/systems/FRAGMENT_<X>.md`
+   (English, no emoji).
+5. Tests: a row in the family's recording (`apps/toolhost/test/vecteurs/<family>.json`) or a
+   test of the new action; `tool-arguments-agreement.test.ts` passes when schema and
+   golden agree; update the expected tool list or count in the family test if it changed.
+   Describe the added rows in the pull request.
 
 ## Environment
 

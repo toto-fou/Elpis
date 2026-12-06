@@ -108,6 +108,8 @@ export const schemaEtatGeneration = z.object({
   run_id: z.string().nullable(),
   resumable: z.boolean(),
   started_at: horodatage.nullable().optional(),
+  /** Server clock when answering, to read `started_at` and the replayed `_t` without the client's clock offset. */
+  server_now: horodatage.optional(),
   base_count: entier.nullable().optional(),
   is_continue: z.boolean().optional(),
   user_message: z.string().optional(),

@@ -41,8 +41,8 @@ import { declaredWindow } from "../llm/fenetre-contexte";
 import { getModelContextSize } from "../llm/modeles";
 import { currentEngine } from "../llm/moteurs";
 import { reflexionDuTourRendue } from "../llm/parametres";
-import { readPromptProgress, readReportedTimings, readReportedUsage } from "../llm/usage";
-import type { ReportedUsage } from "../llm/usage";
+import { readDecodeProgress, readPromptProgress, readReportedTimings, readReportedUsage } from "../llm/usage";
+import type { DecodeProgress, ReportedUsage } from "../llm/usage";
 import {
   errorBodyText,
   KIND_CONTEXT_OVERFLOW,
@@ -227,6 +227,12 @@ interface LLMTurn {
   rawContentExact: string;
 }
 
+/** `decode_progress` of iteration `iter`: the counts as reported, the speed in tokens per second to one decimal. */
+function decodeEvent(d: DecodeProgress, iter: number): Dict {
+  const tps = Math.round((d.tokens * 10000) / d.ms) / 10;
+  return { type: "decode_progress", tokens: d.tokens, ms: Math.round(d.ms), tps, source: d.source, iter };
+}
+
 /** Compaction automatique : décision de l'appelant, sinon interrupteur maître relu du disque. */
 function autoCompactionOn(ctx: RunContext): boolean {
   if (ctx.c.compressionEnabled !== null) return Boolean(ctx.c.compressionEnabled);
@@ -379,6 +385,14 @@ export async function callLlm(
         `[run_chat_multi_mcp] pré-remplissage iter ${iteration} : ${total} tokens, ${cache} réutilisés du cache KV`,
       );
     }
+  };
+
+  let dpDernier = 0;
+  const onDecodeProgress = async (d: DecodeProgress): Promise<void> => {
+    const maintenant = performance.now() / 1000;
+    if (maintenant - dpDernier < 0.5) return;
+    dpDernier = maintenant;
+    await emit(onEvent, decodeEvent(d, iteration));
   };
 
   let resumeConsumed = false;
@@ -597,6 +611,7 @@ export async function callLlm(
           onContentToken: (t) => live.onToken(t),
           onToolCallDelta,
           onPromptProgress,
+          onDecodeProgress,
           isCancelled: ctx.c.isCancelled,
           signal: signalFlux,
           samplingOverride,
@@ -742,6 +757,8 @@ export async function callLlm(
   st.ctxOverflowRetries = 0;
   const usage = readReportedUsage(raw["usage"]);
   const timings = readReportedTimings(raw["timings"]);
+  const debitFinal = readDecodeProgress(raw["timings"], null, null);
+  if (debitFinal !== null) await emit(onEvent, decodeEvent(debitFinal, iteration));
   rec.lastUsage = usage;
   rec.lastTimings = timings;
   rec.cumulIn += usage.prompt;

@@ -269,7 +269,8 @@ export async function finishOk(
     status: "ok",
   });
   rec.usageNote({ effectiveIter: o.effectiveIter, model: modeleDe(ctx), recorded: true });
-  logMetric("write_tps", Number(metrics["write_tps"] ?? 0), { model: modeleReel });
+  const debit = Number(metrics["write_tps"] ?? 0);
+  if (debit > 0) logMetric("write_tps", debit, { model: modeleReel });
   logMetric("llm_latency", Date.now() / 1000 - startTime, { model: modeleReel });
   logMetric("llm_tool_iterations", o.effectiveIter, { model: modeleReel });
   effacerCapture(ctx);

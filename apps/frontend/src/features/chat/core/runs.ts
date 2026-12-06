@@ -376,7 +376,7 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
     }
   }
 
-  /** Se rattache au run en cours de la conversation affichée : rejoue son journal puis suit le direct. */
+  /** Se rattache au run en cours de la conversation affichée : rejoue son journal à l'heure de ses événements (horloge du serveur ramenée à celle du client), puis suit le direct. */
   async function attachRun(
     chatId: unknown,
     st: StatutGeneration | null | undefined,
@@ -409,6 +409,9 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
     e.abortController.value = ctl;
     markRunActive(id);
     l.seedLiveCtx();
+    const decalage = typeof st.server_now === "number" ? Date.now() - st.server_now * 1000 : null;
+    if (decalage !== null && typeof st.started_at === "number")
+      f.genStartMs = Math.min(Date.now(), st.started_at * 1000 + decalage);
     void nextTick(() => l.scrollToBottom(true));
 
     let finalVu = false;
@@ -458,10 +461,14 @@ export function creerRuns(c: CoeurChat, session: GestionnaireSession) {
             break;
           }
           if (t === "final") finalVu = true;
+          f.instantRejoue =
+            f.replaying && decalage !== null && typeof ev._t === "number" ? ev._t + decalage : null;
           try {
             await l.handleStreamEvent(ev as unknown as DonneesFlux);
           } catch (err) {
             journal.erreur("[chat] rattachement : événement en échec", err, t);
+          } finally {
+            f.instantRejoue = null;
           }
         }
       }

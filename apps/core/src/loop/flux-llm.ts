@@ -53,6 +53,7 @@ import {
 import { contentText, textContent } from "../context/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
+import type { DecodeProgress } from "../llm/usage";
 import { llmErrorDetail, llmErrorIsFatal, LLMFailure, noteLlmSuccess, retryPause } from "../llm/reprises";
 import { journal } from "../journal";
 import { sanitizeSchemaForGrammar } from "../tools/mcp/clients";
@@ -81,6 +82,8 @@ export interface OptionsFlux {
   onContentToken?: SurTexte;
   onToolCallDelta?: SurDelta;
   onPromptProgress?: ((p: Dict) => void | Promise<void>) | null;
+  /** Output so far and decode time of the request, at every chunk that reports them (llama.cpp, vLLM, SGLang). */
+  onDecodeProgress?: ((d: DecodeProgress) => void | Promise<void>) | null;
   isCancelled?: (() => boolean) | null;
   signal?: AbortSignal;
   samplingOverride?: Dict | null;
@@ -244,6 +247,7 @@ interface ContexteReprise {
   signal: AbortSignal | undefined;
   onThinkingToken: SurTexte;
   onContentToken: SurTexte;
+  onDecodeProgress: OptionsFlux["onDecodeProgress"];
   streamTimeout: Delais | null;
 }
 
@@ -288,6 +292,7 @@ async function resumeCutStream(
         onThinkingToken: skipping(c.onThinkingToken, vusPensee),
         onContentToken: skipping(c.onContentToken, vusContenu),
         onToolCallDelta: null,
+        onDecodeProgress: c.onDecodeProgress ?? null,
         sink: fresh,
       });
     } finally {
@@ -632,6 +637,7 @@ export async function llamaChatWithToolsStream(
             onContentToken: o.onContentToken ?? null,
             onToolCallDelta: o.onToolCallDelta ?? null,
             onPromptProgress: o.onPromptProgress ?? null,
+            onDecodeProgress: o.onDecodeProgress ?? null,
             sink: sse,
           });
         } catch (coupure) {
@@ -644,6 +650,7 @@ export async function llamaChatWithToolsStream(
             signal: o.signal,
             onThinkingToken: o.onThinkingToken,
             onContentToken: o.onContentToken,
+            onDecodeProgress: o.onDecodeProgress,
             streamTimeout: streamTo,
           });
           if (reprise === null) throw coupure;

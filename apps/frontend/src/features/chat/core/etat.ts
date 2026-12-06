@@ -189,11 +189,14 @@ export type EtatChat = ReturnType<typeof creerEtatChat>;
 
 interface CompteurDirect {
   base: number;
-  gen: number;
   /** Jetons générés hors de la dernière occupation réelle (`base`) : réflexion et réponse encore dans le cache du moteur. */
   enCours: number;
-  /** Jetons reçus depuis le dernier `kv_cache` : ceux de l'appel que la prochaine mesure couvrira. */
+  /** Jetons de la requête en cours rapportés par le moteur (`decode_progress`), que la prochaine mesure couvrira. */
   appel: number;
+  /** Itération de la requête dont `appel` compte la sortie. */
+  iter: number | null;
+  /** Jetons/s de la requête en cours rapportés par le moteur ; `null` tant qu'il n'en a rapporté aucun. */
+  debit: number | null;
   total: number;
 }
 
@@ -217,9 +220,12 @@ export interface EtatFlux {
   toolsExecutedThisTurn: boolean;
   streamToolPhase: boolean;
   ctxLive: CompteurDirect | null;
-  inThinkPhase: boolean;
   lastCtxUsed: number;
   genStartMs: number;
+  /** Heure du client (ms) de l'événement rejoué en cours d'application ; `null` en direct. */
+  instantRejoue: number | null;
+  /** Arrivée du premier morceau du tampon de réflexion : début d'une réflexion qui s'ouvre. */
+  reflexionRecueA: number | null;
   genTicker: ReturnType<typeof setInterval> | null;
   streamingForChatId: string | null;
   currentRun: RunLu | null;
@@ -242,9 +248,10 @@ export function creerEtatFlux(): EtatFlux {
     toolsExecutedThisTurn: false,
     streamToolPhase: false,
     ctxLive: null,
-    inThinkPhase: false,
     lastCtxUsed: 0,
     genStartMs: 0,
+    instantRejoue: null,
+    reflexionRecueA: null,
     genTicker: null,
     streamingForChatId: null,
     currentRun: null,
@@ -257,4 +264,9 @@ export function creerEtatFlux(): EtatFlux {
     todoTouchedThisTurn: false,
     shellPend: new Map(),
   };
+}
+
+/** Instant d'un événement du flux : son heure d'émission pendant le rejeu, sinon maintenant. */
+export function instantFlux(f: EtatFlux): number {
+  return f.instantRejoue ?? Date.now();
 }

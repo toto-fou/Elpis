@@ -170,3 +170,21 @@ describe("first word of a statement: the characters skipped before it", () => {
     expect(firstWord(`-- note\n${c}BEGIN`)).toBe(word);
   });
 });
+
+describe("first word of a statement: comments are skipped in one pass", () => {
+  it.each([
+    ["/* a */ /* b */\n-- c\nselect 1", "SELECT"],
+    ["/* unclosed select", ""],
+    ["-- no newline select", ""],
+    ["/**/insert", "INSERT"],
+  ])("%j", (sql, word) => {
+    expect(firstWord(sql)).toBe(word);
+  });
+
+  it("long runs of comment markers answer at once", () => {
+    const debut = performance.now();
+    expect(firstWord("/*" + "*//*".repeat(50_000))).toBe("");
+    expect(firstWord("--" + "*/--".repeat(50_000))).toBe("");
+    expect(performance.now() - debut).toBeLessThan(1_000);
+  });
+});

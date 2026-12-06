@@ -86,6 +86,22 @@ describe("reducer du flux", () => {
     expect(suite(e, [{ type: "queue_cleared" }]).chargementModele).toBeNull();
   });
 
+  it("the engine's first output ends the model loading state", () => {
+    const chargement = { type: "queue_status", kind: "loading", model: "m", stage: "lecture" } as const;
+    for (const sortie of [
+      { type: "content_token", text: "a" },
+      { type: "thinking_token", text: "r" },
+      { type: "prompt_progress", total: 2, processed: 1, cache: 0, time_ms: 5, iter: 0 },
+      { type: "tool_call_delta", iter: 0, index: 0, name_delta: "f" },
+    ] as const) {
+      const e = suite(etatInitial(1, null), [chargement, sortie]);
+      expect(e.chargementModele, sortie.type).toBeNull();
+      expect(e.file, sortie.type).toBeNull();
+    }
+    const avant = suite(etatInitial(1, null), [chargement, { type: "mode", text: "Outils prêts…" }]);
+    expect(avant.chargementModele).not.toBeNull();
+  });
+
   it("un tour dont un outil a pu agir, ou un tour image, n'est jamais rejoué", () => {
     const e0 = etatInitial(1, null);
     expect(peutRejouer(suite(e0, [{ type: "content_token", text: "a" }]))).toBe(true);

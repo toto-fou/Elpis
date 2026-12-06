@@ -54,13 +54,14 @@ function monter(pol: LectureSeuleAgents, agents: AgentPerso[] = [], sessionWeb =
     inputMessage: ref(""),
     inputRef: ref(null),
   };
+  const http = new ClientHttp(new GestionnaireSession(), fetchFaux);
   const ctx: CtxReglages = {
     showToast: () => undefined,
-    fetchAuth: (url, options) => fetchFaux(url, options),
+    http,
     openConfirm: () => Promise.resolve(true),
     openPrompt: () => Promise.resolve(null),
   };
-  const R = setupReglages(Vue, refs, ctx, new ClientHttp(new GestionnaireSession(), fetchFaux));
+  const R = setupReglages(Vue, refs, ctx, http);
   const rangee = (nom: string): RangeeAgent | undefined => R.agentBank.value.find((a) => a.name === nom);
   return { R, puts, settings, rangee };
 }

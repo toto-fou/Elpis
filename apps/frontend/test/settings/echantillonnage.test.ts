@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { libelleEffort } from "../../src/features/chat/page/puces";
 import { lireSurcharge, setupEchantillonnage } from "../../src/features/settings/echantillonnage";
 import type { MetaMoteur } from "../../src/features/settings/echantillonnage";
+import { clientSurFetch, json } from "../aides";
 
 const BASE = {
   task: "chat",
@@ -34,7 +35,7 @@ function monter(reponse: Record<string, unknown>, connecteur = "") {
       ctxUsage: Vue.ref(null),
     },
     {
-      fetchAuth: async () => new Response(JSON.stringify({ model_id: "m", ...BASE, ...reponse })),
+      http: clientSurFetch(async () => json({ model_id: "m", ...BASE, ...reponse })),
       stockage: {
         getItem: (k) => stock.get(k) ?? null,
         removeItem: (k) => void stock.delete(k),
@@ -89,10 +90,10 @@ function monterCompte(ancien: string | null, compte: Record<string, unknown> | n
       ctxUsage: Vue.ref(null),
     },
     {
-      fetchAuth: async (_url, init) => {
-        puts.push(JSON.parse(String(init.body)));
-        return new Response("{}");
-      },
+      http: clientSurFetch(async (_url, init) => {
+        puts.push(JSON.parse(String(init?.body)));
+        return json({ ok: true });
+      }),
       stockage: { getItem: (k) => stock.get(k) ?? null, removeItem: (k) => void stock.delete(k) },
     },
   );

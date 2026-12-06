@@ -4,13 +4,14 @@ import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 import { creerNotifications } from "../../src/app/root/notifications";
+import { faireClient } from "../aides";
 
 function monter(existantes: { id: number }[]) {
   const toasts: string[] = [];
   const openRoutinesPage = vi.fn(() => Promise.resolve());
   const viewRoutine = vi.fn();
   const n = creerNotifications({
-    fetchAuth: () => Promise.resolve(new Response("{}")),
+    http: faireClient({}).http,
     user: ref({ id: 1 }),
     showToast: (m: string) => void toasts.push(m),
     announce: () => undefined,

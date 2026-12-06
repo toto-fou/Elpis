@@ -9,6 +9,7 @@ import ModaleReglages from "../../src/components/settings/ModaleReglages.vue";
 import SousMenuReglages from "../../src/components/settings/SousMenuReglages.vue";
 import { CLE_REGLAGES } from "../../src/features/settings/domaine";
 import { creerModale } from "../../src/features/settings/modale";
+import { clientSurFetch } from "../aides";
 import { GROUPES_RAIL, entreeRail, filtrerRail } from "../../src/features/settings/rail";
 import { sectionCourante, sectionTrouvee } from "../../src/features/settings/sections";
 import type { ContexteSections } from "../../src/features/settings/sections";
@@ -172,7 +173,7 @@ describe("openSettingsTab", () => {
       reinitialisations: [],
       etatsSales: [],
     };
-    const ctx = { showToast: vi.fn(), fetchAuth: vi.fn(async () => null), openConfirm: vi.fn() };
+    const ctx = { showToast: vi.fn(), http: clientSurFetch(async () => null), openConfirm: vi.fn() };
     const persistance = {
       snapshot: Vue.ref(""),
       viderEnAttente: vi.fn(async () => {}),

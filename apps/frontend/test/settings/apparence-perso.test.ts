@@ -10,7 +10,7 @@ import { creerApparence } from "../../src/features/settings/apparence";
 import { classeSkin } from "../../src/features/settings/habillage";
 import type { SkinApp } from "../../src/features/settings/apparence";
 import type { CtxReglages, ReglagesApp, VueReglages } from "../../src/features/settings/types";
-import { json } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 const PERSO: SkinApp = {
   id: "perso:mon-style",
@@ -38,7 +38,7 @@ function monter(skin: string) {
   const ctx = {
     showToast: () => undefined,
     openConfirm: async () => confirmer,
-    fetchAuth: async (url: string, init?: RequestInit) => {
+    http: clientSurFetch(async (url: string, init?: RequestInit) => {
       appels.push((init?.method ?? "GET") + " " + url);
       if (url.startsWith("/api/skins/perso") && init?.method === "DELETE") return json({ ok: true });
       if (url === "/api/skins/perso") return json({ skins: [], max: 7 });
@@ -49,7 +49,7 @@ function monter(skin: string) {
             mascottes: [],
           })
         : null;
-    },
+    }),
   } as unknown as CtxReglages;
   const persistance = { persistKeys: async () => true } as never;
   const a = creerApparence(Vue as unknown as VueReglages, settings, ctx, persistance);

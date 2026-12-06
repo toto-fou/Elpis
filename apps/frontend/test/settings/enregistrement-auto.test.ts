@@ -27,6 +27,8 @@ function monter(refuser: { valeur: boolean }, showToast?: CtxReglages["showToast
     }
     if (url === "/api/settings")
       return Promise.resolve(json({ assistant_name: "Elpis", system_prompt: "Avant" }));
+    if (url === "/api/mcp/shared-servers")
+      return Promise.resolve(json({ ok: true, servers: [], can_publish: false }));
     // Listes lues à l'ouverture : un corps invalide serait signalé à l'utilisateur.
     return Promise.resolve(json({ items: [] }));
   };
@@ -39,13 +41,14 @@ function monter(refuser: { valeur: boolean }, showToast?: CtxReglages["showToast
     inputMessage: ref(""),
     inputRef: ref(null),
   };
+  const http = new ClientHttp(new GestionnaireSession(), fetchFaux);
   const ctx: CtxReglages = {
     showToast: showToast ?? ((message, type, o) => toasts.push({ message, type, ...o })),
-    fetchAuth: (url, options) => fetchFaux(url, options),
+    http,
     openConfirm: () => Promise.resolve(true),
     openPrompt: () => Promise.resolve(null),
   };
-  const R = setupReglages(Vue, refs, ctx, new ClientHttp(new GestionnaireSession(), fetchFaux));
+  const R = setupReglages(Vue, refs, ctx, http);
   return { R, puts, settings, toasts };
 }
 

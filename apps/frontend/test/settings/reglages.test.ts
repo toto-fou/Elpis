@@ -242,13 +242,14 @@ function monter(route: (url: string, init?: RequestInit) => Response) {
     inputMessage: ref(""),
     inputRef: ref(null),
   };
+  const http = new ClientHttp(new GestionnaireSession(), fetchFaux);
   const ctx: CtxReglages = {
     showToast: (m) => toasts.push(m),
-    fetchAuth: (url, options) => fetchFaux(url, options),
+    http,
     openConfirm: () => Promise.resolve(true),
     openPrompt: () => Promise.resolve(null),
   };
-  const R = setupReglages(Vue, refs, ctx, new ClientHttp(new GestionnaireSession(), fetchFaux));
+  const R = setupReglages(Vue, refs, ctx, http);
   return { R, appels, toasts, settings };
 }
 
@@ -310,7 +311,7 @@ describe("setupReglages", () => {
     refuser = true;
     expect(await R.setThemeMode("dark")).toBe(false);
     expect(settings.value.dark_mode).toBe(false);
-    expect(toasts.at(-1)).toContain("Erreur serveur");
+    expect(toasts.at(-1)).toContain("demandez à votre administrateur");
     refuser = false;
     expect(await R.setThemeMode("dark")).toBe(true);
     const put = appels.filter((a) => a.methode === "PUT").at(-1);

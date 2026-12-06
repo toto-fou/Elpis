@@ -10,7 +10,6 @@ import { setupSso } from "../../src/features/auth/sso";
 import type { EnvSso } from "../../src/features/auth/sso";
 import { ClientHttp } from "../../src/platform/http/client";
 import { brancherAffichageSession } from "../../src/features/auth/garde-session";
-import { creerHttpLegacy } from "../../src/platform/http/legacy";
 import { journal } from "../../src/platform/journal";
 import { json } from "../aides";
 
@@ -34,20 +33,13 @@ function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>, loadUs
   const deconnecterAffichage = (): void => {
     refs.user.value = null;
   };
-  const garde = brancherAffichageSession({
+  brancherAffichageSession({
     session,
     showToast,
     deconnecterAffichage,
     exigerMotDePasse: () => true,
   });
-  const legacy = creerHttpLegacy({
-    session,
-    fetch,
-    showToast,
-    deconnecterAffichage,
-    handleSessionExpired: garde.handleSessionExpired,
-  });
-  const ctx: CtxAuth = { showToast, fetchAuth: legacy.fetchAuth, ...(loadUsers ? { loadUsers } : {}) };
+  const ctx: CtxAuth = { showToast, ...(loadUsers ? { loadUsers } : {}) };
   const auth = setupAuth(refs, ctx, { session, http, fenetre: { location: { href: "/" } } });
   return { auth, toasts };
 }

@@ -19,7 +19,7 @@ import {
   verifierSkin,
 } from "../../src/features/settings/skins-perso";
 import type { CorpsPerso } from "@elpis/contracts";
-import { json } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 const CORPS = {
   id: "mon-style",
@@ -41,10 +41,12 @@ const SKIN = {
 let appels: { url: string; init?: RequestInit }[] = [];
 function brancher(reponse: (url: string, init?: RequestInit) => Response | null): void {
   appels = [];
-  configurerSkinsPerso(async (url, init) => {
-    appels.push({ url, ...(init ? { init } : {}) });
-    return reponse(url, init);
-  });
+  configurerSkinsPerso(
+    clientSurFetch(async (url, init) => {
+      appels.push({ url, ...(init ? { init } : {}) });
+      return reponse(url, init);
+    }),
+  );
 }
 
 beforeEach(() => brancher(() => null));

@@ -13,7 +13,7 @@ import {
   ouvrirApercuSkin,
 } from "../../src/features/settings/skins-perso";
 import type { CorpsPerso, RapportPerso } from "@elpis/contracts";
-import { json } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 const MAQUETTE = '<html><style id="elpis-jetons"></style><body class="elpis-skin-perso"></body></html>';
 const RAPPORT: RapportPerso = {
@@ -44,10 +44,12 @@ let urls: string[] = [];
 
 function monter(reponse: () => Response | null): void {
   urls = [];
-  configurerSkinsPerso(async (url) => {
-    urls.push(url);
-    return reponse();
-  });
+  configurerSkinsPerso(
+    clientSurFetch(async (url) => {
+      urls.push(url);
+      return reponse();
+    }),
+  );
   hote = document.createElement("div");
   document.body.appendChild(hote);
   app = createApp(ApercuSkin);
@@ -126,13 +128,15 @@ describe("ApercuSkin", () => {
     const corps: string[] = [];
     let n = 0;
     monter(() => json({ content: MAQUETTE }));
-    configurerSkinsPerso(async (url, init) => {
-      if (url !== "/api/skins/perso") return json({ content: MAQUETTE });
-      corps.push(String(init?.body));
-      return n++ === 0
-        ? json({ detail: "L'habillage « a-b » existe déjà." }, 409)
-        : json({ ok: true, remplace: true, skin: SKIN, rapport: RAPPORT });
-    });
+    configurerSkinsPerso(
+      clientSurFetch(async (url, init) => {
+        if (url !== "/api/skins/perso") return json({ content: MAQUETTE });
+        corps.push(String(init?.body));
+        return n++ === 0
+          ? json({ detail: "L'habillage « a-b » existe déjà." }, 409)
+          : json({ ok: true, remplace: true, skin: SKIN, rapport: RAPPORT });
+      }),
+    );
     ouvrirApercuSkin(CORPS, { ...RAPPORT, erreurs: [] });
     await attendre();
     const clic = (t: string): void =>

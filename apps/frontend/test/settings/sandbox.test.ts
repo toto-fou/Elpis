@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { creerSandbox } from "../../src/features/settings/sandbox";
 import { journal } from "../../src/platform/journal";
-import { bacMoi, json, sessionTerminal } from "../aides";
+import { bacMoi, clientSurFetch, json, sessionTerminal } from "../aides";
 
 const FAILURE_TEXT = "Échec. Réessayez, ou demandez à votre administrateur.";
 const SNAPSHOT = {
@@ -43,10 +43,10 @@ function monter(repondre: (url: string, init?: RequestInit) => Response) {
     { computed, nextTick, ref, watch },
     {
       showToast: (m) => toasts.push(m),
-      fetchAuth: (url, init) => {
+      http: clientSurFetch((url, init) => {
         appels.push((init?.method ?? "GET") + " " + url);
         return Promise.resolve(repondre(url, init));
-      },
+      }),
       openConfirm: () => Promise.resolve(true),
       openPrompt: () => Promise.resolve(null),
     },
@@ -78,8 +78,8 @@ describe("reglages/sandbox", () => {
     expect(sb.sandboxStatus.value.tone).toBe("ok");
   });
 
-  it("une réponse hors contrat laisse l'état tel quel et se journalise, sauf en sondage silencieux", async () => {
-    const avertir = vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+  it("une réponse hors contrat laisse l'état tel quel et se journalise, sans message en sondage silencieux", async () => {
+    const avertir = vi.spyOn(journal, "warnThrottled").mockImplementation(() => undefined);
     const { sb } = monter(() => json({ container: { running: true } }));
     await sb.loadSandboxState();
     expect(sb.sandboxState.value.effective_mode).toBe("folder");
@@ -87,7 +87,8 @@ describe("reglages/sandbox", () => {
     expect(sb.sandboxStatus.value.label).toBe("Indisponible");
     expect(avertir).toHaveBeenCalledTimes(1);
     await sb.loadSandboxState({ silent: true });
-    expect(avertir).toHaveBeenCalledTimes(1);
+    expect(sb.sandboxStatus.value.label).toBe("Indisponible");
+    expect(avertir).toHaveBeenCalledTimes(2);
   });
 
   it("a failed bootstrap shows the generic text and logs its cause", async () => {
@@ -137,7 +138,7 @@ describe("reglages/sandbox", () => {
   });
 
   it("an off-contract space or snapshot answer hides its row and is logged", async () => {
-    const avertir = vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+    const avertir = vi.spyOn(journal, "warnThrottled").mockImplementation(() => undefined);
     const { sb } = monter((url) => (url === "/api/sandbox/me" ? json(bacMoi()) : json({})));
     await sb.loadSandboxTab();
     expect(sb.sandboxSpace.value).toBeNull();

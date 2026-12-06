@@ -267,9 +267,9 @@ describe("login", () => {
     expect((await essai(() => json({ detail: "x" }, 429))).auth.loginError.value).toMatch(
       /^Trop de tentatives/,
     );
-    expect((await essai(() => texte("Internal Server Error", 500))).auth.loginError.value).toMatch(
-      /erreur 500/,
-    );
+    const failure = (await essai(() => texte("Internal Server Error", 500))).auth.loginError.value;
+    expect(failure).toMatch(/^Service momentanément indisponible\..*demandez à votre administrateur/);
+    expect(failure).not.toMatch(/500/);
     const r = monter(() => Promise.reject(new TypeError("Failed to fetch")));
     await r.auth.login();
     expect(r.auth.loginError.value).toMatch(/^Serveur injoignable/);

@@ -56,10 +56,7 @@ export function estAscii(texte: string): boolean {
 /** Refusal reply `{"detail"}` as compact JSON in UTF-8, with `WWW-Authenticate: Bearer` on a 401. */
 function rejeter(reponse: FastifyReply, statut: number, detail: string): FastifyReply {
   if (statut === 401) void reponse.header("www-authenticate", "Bearer");
-  return reponse
-    .code(statut)
-    .type("application/json; charset=utf-8")
-    .send(JSON.stringify({ detail }));
+  return reponse.code(statut).type("application/json; charset=utf-8").send(JSON.stringify({ detail }));
 }
 
 /** 403 `{"error"}` (origin refused) or 404 `{"error"}` (unknown family), as compact JSON. */

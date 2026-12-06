@@ -13,9 +13,9 @@ import {
   statSync,
   writeSync,
 } from "node:fs";
+import path from "node:path";
 
 import { isErrno, journalDe, warnThrottled } from "@elpis/common";
-import { pyJoin } from "@elpis/config";
 import { VerrouFichier } from "@elpis/locks";
 
 import { warnUnlessAbsent } from "./absence";
@@ -91,14 +91,14 @@ function estDossier(chemin: string): boolean {
 
 /** `ensure_work_subdir` : rend `P/work` ; migre une fois, sous `P/.work-migrating.lock` (elpis.verrou.v1.1, partagé avec les services Python), le marqueur écrit en dernier. */
 export async function ensureWorkSubdir(perUserDir: string): Promise<string> {
-  const work = pyJoin(perUserDir, WORK_SUBDIR);
-  const marqueur = pyJoin(perUserDir, WORK_MARKER);
+  const work = path.posix.join(perUserDir, WORK_SUBDIR);
+  const marqueur = path.posix.join(perUserDir, WORK_MARKER);
   if (lireMarqueur(marqueur) !== null) {
     mkdirSync(work, { recursive: true });
     return work;
   }
   mkdirSync(perUserDir, { recursive: true });
-  const verrou = new VerrouFichier(pyJoin(perUserDir, WORK_LOCK), { battement: true });
+  const verrou = new VerrouFichier(path.posix.join(perUserDir, WORK_LOCK), { battement: true });
   await verrou.acquerir();
   const log = journalDe("sandbox");
   try {
@@ -113,8 +113,8 @@ export async function ensureWorkSubdir(perUserDir: string): Promise<string> {
     mkdirSync(work, { recursive: true });
     for (const nom of readdirSync(perUserDir)) {
       if (WORK_RESERVED.has(nom) || nom.startsWith(WORK_LOCK + ".")) continue;
-      const source = pyJoin(perUserDir, nom);
-      const dest = pyJoin(work, nom);
+      const source = path.posix.join(perUserDir, nom);
+      const dest = path.posix.join(work, nom);
       if (existsSync(dest)) {
         log.warn(`[sandbox] work-subdir: destination exists, leaving ${source} in place`);
         continue;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** packages/common/src/fichiers.ts — fichiers et erreurs d'E/S à la Python 3.13 : existence, texte UTF-8 strict, messages d'OSError et de shutil.rmtree, st_mtime. */
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 
-import { UnresolvablePathError } from "./chemins";
+import { UnresolvablePathError } from "./paths";
 import { Utf8EncodeError } from "./utf8-strict";
 import { ErreurJsonPy, ErreurLecturePy } from "./json-lecture";
 import { ErreurPython } from "./python";
@@ -96,11 +96,6 @@ export function decoderUtf8(octets: Buffer): string {
   }
 }
 
-/** `Path.read_text(encoding="utf-8")` : UTF-8 strict, fins de ligne `\r\n` et `\r` ramenées à `\n`. */
-export function lireTextePy(chemin: string): string {
-  return decoderUtf8(readFileSync(chemin)).replace(/\r\n?/gu, "\n");
-}
-
 /** `ValueError` de Python (JSON invalide, UTF-8 invalide, entier trop long) ; `RecursionError` n'en est pas une. */
 export function estErreurValeur(e: unknown): boolean {
   return (
@@ -126,29 +121,12 @@ function statPy(p: string): ReturnType<typeof statSync> | null {
   }
 }
 
-/** `Path.exists()` de Python 3.13. */
-export function existePy(p: string): boolean {
-  return statPy(p) !== null;
-}
-
 export function estFichierPy(p: string): boolean {
   return statPy(p)?.isFile() ?? false;
 }
 
-export function estDossierPy(p: string): boolean {
-  return statPy(p)?.isDirectory() ?? false;
-}
-
-/** `st_mtime` de CPython (`sec + nsec * 1e-9` en double) depuis `mtimeNs`. */
-export function stMtimePy(ns: bigint): number {
-  let sec = ns / 1_000_000_000n;
-  let nsec = ns % 1_000_000_000n;
-  if (nsec < 0n) [sec, nsec] = [sec - 1n, nsec + 1_000_000_000n];
-  return Number(sec) + Number(nsec) * 1e-9;
-}
-
-/** `str(OSError)` de Python, chemin en cause compris. */
-export function messageErreurPy(e: unknown, chemin: string): string {
+/** Text of a system error with the path it names (`messageErreurOs`), any other error as its message. */
+function osErrorText(e: unknown, chemin: string): string {
   const c = code(e);
   const enCause = (e as { path?: unknown } | null)?.path;
   if (c && !c.startsWith("ERR_")) return messageErreurOs(e, typeof enCause === "string" ? enCause : chemin);
@@ -158,10 +136,10 @@ export function messageErreurPy(e: unknown, chemin: string): string {
 /** Erreur de `shutil.rmtree(Path)` : la racine refusée porte son `PosixPath`, un lien n'a ni errno ni message. */
 export function messageRmtree(e: unknown, racine: string): string {
   const enCause = (e as { path?: unknown } | null)?.path;
-  if (typeof enCause === "string" && enCause !== racine) return messageErreurPy(e, enCause);
+  if (typeof enCause === "string" && enCause !== racine) return osErrorText(e, enCause);
   const repr = `PosixPath('${racine}')`;
   if (code(e) === "ELOOP" && e instanceof Error && e.message === "Cannot call rmtree on a symbolic link")
     return `[Errno None] None: ${repr}`;
-  const texte = messageErreurPy(e, racine);
+  const texte = osErrorText(e, racine);
   return texte.endsWith(`'${racine}'`) ? `${texte.slice(0, -(racine.length + 2))}${repr}` : texte;
 }

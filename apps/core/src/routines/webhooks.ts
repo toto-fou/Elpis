@@ -62,7 +62,8 @@ export function resumeEvenement(event: string, payload: Dict): string {
     if (action) lignes.push(`- action: ${action}`);
   }
   const subject = text(field(field(payload, "head_commit"), "message")).trim();
-  if (subject !== "") lignes.push("- last commit: " + safeSlice(subject.split(/\r\n|[\r\n]/u)[0] ?? "", 0, 200));
+  if (subject !== "")
+    lignes.push("- last commit: " + safeSlice(subject.split(/\r\n|[\r\n]/u)[0] ?? "", 0, 200));
   const auteur =
     text(field(field(payload, "pusher"), "login")) || text(field(field(payload, "sender"), "login"));
   if (auteur) lignes.push(`- author: ${auteur}`);

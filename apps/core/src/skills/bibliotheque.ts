@@ -2,6 +2,7 @@
 /** apps/core/src/skills/bibliotheque.ts — bibliothèque de skills (mémoire procédurale) : découverte global/learned/user, matching lexical, écritures folder-aware sous verrou, magasin perso protégé et son miroir, paquets .zip ; port de llm_core/skills.py. */
 import { randomBytes } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 import {
   ArchiveZip,
@@ -21,9 +22,10 @@ import {
   poserCle,
   safeSlice,
   fixedText,
+  realpathLenient,
 } from "@elpis/common";
 import type { EntreeZipEcrite, MembreZip, Dict } from "@elpis/common";
-import { config, envInt, pyJoin, pyParent, pyPath, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, envInt, safeSandboxName } from "@elpis/config";
 import {
   comparerChemins,
   copytree,
@@ -56,7 +58,7 @@ import {
 import type { Frontmatter, ValeurFrontmatter } from "@elpis/skills";
 
 import { journal } from "../journal";
-import { exigerUtf8, lireTextePy } from "../memory/magasin";
+import { exigerUtf8, readTextLf } from "../memory/magasin";
 import { pousserMiroir } from "./miroir-distant";
 import { comptesSkills } from "./ports";
 
@@ -337,8 +339,8 @@ export function rendreSkillMd(
 const isMissing = (e: unknown): boolean => isErrno(e, "ENOENT");
 
 async function ecrireAtomique(dest: string, contenu: string): Promise<void> {
-  await mkdir(pyParent(dest), { recursive: true });
-  const tmp = pyJoin(pyParent(dest), `${stemDe(dest)}.md.tmp`);
+  await mkdir(path.posix.dirname(dest), { recursive: true });
+  const tmp = path.posix.join(path.posix.dirname(dest), `${stemDe(dest)}.md.tmp`);
   try {
     exigerUtf8(contenu);
     await writeFile(tmp, contenu, "utf8");
@@ -410,7 +412,7 @@ async function majSkillMd(
 ): Promise<void> {
   let precedent: Frontmatter = new Map();
   try {
-    precedent = splitFrontmatter(await lireTextePy(skillmd))[0];
+    precedent = splitFrontmatter(await readTextLf(skillmd))[0];
   } catch (e) {
     if (!estErreurOs(e)) throw e;
   }
@@ -475,14 +477,14 @@ export function findLearnedEntry(ident: string): Promise<SkillSpec | null> {
 
 /** Skill PERSO par ident (`find_user_entry`). */
 export function findUserEntry(userSkillsDir: string | null, ident: string): Promise<SkillSpec | null> {
-  return userSkillsDir === null ? Promise.resolve(null) : trouverEntree(pyPath(userSkillsDir), "user", ident);
+  return userSkillsDir === null ? Promise.resolve(null) : trouverEntree(userSkillsDir, "user", ident);
 }
 
 /** Résout `p` relativement à la racine `learned` résolue ; faux hors de `learned` ou sans exclusion. */
 function dansApprises(p: string, apprises: string | null): boolean {
   if (apprises === null) return false;
   try {
-    return partiesRelatives(realpathPy(p), apprises) !== null;
+    return partiesRelatives(realpathLenient(p), apprises) !== null;
   } catch (e) {
     warnThrottled("[skills] learned-root check", e);
     return false;
@@ -497,19 +499,19 @@ async function purgerEntreesSlug(
   exclureApprises = false,
 ): Promise<void> {
   if (!(await estDossier(racine))) return;
-  const garderReel = realpathPy(garder);
-  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
+  const garderReel = realpathLenient(garder);
+  const apprises = exclureApprises ? realpathLenient(racineSkillsApprises()) : null;
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
-    if (realpathPy(p) === garderReel) continue;
+    if (realpathLenient(p) === garderReel) continue;
     await bestEffort("[skills] duplicate cleanup", () => unlink(p), isMissing);
   }
-  const racineReelle = realpathPy(racine);
+  const racineReelle = realpathLenient(racine);
   for (const sm of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = pyParent(sm);
+    const d = path.posix.dirname(sm);
     if (nomDe(d) !== slug || dansApprises(d, apprises)) continue;
-    if (realpathPy(d) === racineReelle || !estSous(d, racine)) continue;
-    if (realpathPy(sm) === garderReel || estSous(garder, d)) continue;
+    if (realpathLenient(d) === racineReelle || !estSous(d, racine)) continue;
+    if (realpathLenient(sm) === garderReel || estSous(garder, d)) continue;
     await bestEffort("[skills] duplicate folder cleanup", () => rmtree(d), isMissing);
   }
 }
@@ -517,7 +519,7 @@ async function purgerEntreesSlug(
 /** `_delete_slug_copies` : toutes les copies `<slug>.md` (hors `learned` si demandé). */
 async function supprimerCopiesSlug(racine: string, slug: string, exclureApprises = false): Promise<boolean> {
   if (!(await estDossier(racine))) return false;
-  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
+  const apprises = exclureApprises ? realpathLenient(racineSkillsApprises()) : null;
   let supprime = false;
   for (const p of await rglobTrie(racine, (n) => n === `${slug}.md`)) {
     if (!(await estFichier(p)) || dansApprises(p, apprises)) continue;
@@ -545,7 +547,8 @@ async function supprimerEntreesSlug(
     const spec = await trouverEntree(racine, source, id, exclureApprises ? ["learned"] : []);
     if (spec === null) return false;
     const cible = spec.skillDir ?? spec.path;
-    if (cible === null || !estSous(cible, racine) || realpathPy(cible) === realpathPy(racine)) return false;
+    if (cible === null || !estSous(cible, racine) || realpathLenient(cible) === realpathLenient(racine))
+      return false;
     try {
       if (await estDossier(cible)) await rmtree(cible);
       else await unlink(cible);
@@ -559,12 +562,12 @@ async function supprimerEntreesSlug(
   const slug = slugifyName(id);
   if (!slug) return false;
   let supprime = await supprimerCopiesSlug(racine, slug, exclureApprises);
-  const apprises = exclureApprises ? realpathPy(racineSkillsApprises()) : null;
-  const racineReelle = realpathPy(racine);
+  const apprises = exclureApprises ? realpathLenient(racineSkillsApprises()) : null;
+  const racineReelle = realpathLenient(racine);
   for (const sm of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = pyParent(sm);
+    const d = path.posix.dirname(sm);
     if (nomDe(d) !== slug || dansApprises(d, apprises)) continue;
-    if (realpathPy(d) === racineReelle || !estSous(d, racine)) continue;
+    if (realpathLenient(d) === racineReelle || !estSous(d, racine)) continue;
     try {
       await rmtree(d);
       supprime = true;
@@ -617,7 +620,7 @@ async function enregistrerEntree(
           `'${slug}' already exists elsewhere: rename refused`,
         );
       if (ancien?.skillDir) {
-        const nouveau = pyJoin(pyParent(ancien.skillDir), slug);
+        const nouveau = path.posix.join(path.posix.dirname(ancien.skillDir), slug);
         if (await existe(nouveau))
           throw new SkillSaveError(
             `'${slug}' existe déjà à cet emplacement — renommage refusé`,
@@ -632,12 +635,12 @@ async function enregistrerEntree(
             `cannot rename the folder: ${messageOs(e, ancien.skillDir, nouveau)}`,
           );
         }
-        const dest = pyJoin(nouveau, "SKILL.md");
+        const dest = path.posix.join(nouveau, "SKILL.md");
         await majSkillMd(dest, slug, desc, corps, etiquettes, ancien.depth === 0 ? domaineSlug : null);
         return finir(dest);
       }
       if (ancien?.path) {
-        const dest = pyJoin(domaineSlug ? pyJoin(racine, domaineSlug) : racine, `${slug}.md`);
+        const dest = path.posix.join(racine, domaineSlug, `${slug}.md`);
         await ecrireAtomique(dest, rendreSkillMd(slug, desc, corps, etiquettes, domaineSlug));
         const ancienPath = ancien.path;
         await bestEffort("[skills] old file cleanup", () => unlink(ancienPath), isMissing);
@@ -647,16 +650,16 @@ async function enregistrerEntree(
   }
   const existant = await trouverEntree(racine, source, slug, exclusions);
   if (existant?.skillDir) {
-    const dest = pyJoin(existant.skillDir, "SKILL.md");
+    const dest = path.posix.join(existant.skillDir, "SKILL.md");
     await majSkillMd(dest, existant.name, desc, corps, etiquettes, existant.depth === 0 ? domaineSlug : null);
     return finir(dest);
   }
   if (existant?.path) {
-    const dest = pyJoin(domaineSlug ? pyJoin(racine, domaineSlug) : racine, `${slug}.md`);
+    const dest = path.posix.join(racine, domaineSlug, `${slug}.md`);
     await ecrireAtomique(dest, rendreSkillMd(slug, desc, corps, etiquettes, domaineSlug));
     return finir(dest);
   }
-  const dossier = domaineSlug ? pyJoin(pyJoin(racine, domaineSlug), slug) : pyJoin(racine, slug);
+  const dossier = path.posix.join(racine, domaineSlug, slug);
   if (await estDossier(dossier))
     for (const p of await rglob(dossier, (n) => n.endsWith(".md")))
       if ((await estFichier(p)) && nomDe(p) !== "SKILL.md")
@@ -664,7 +667,7 @@ async function enregistrerEntree(
           `un dossier '${slug}' existe déjà et contient des skills mono-fichier — choisis un autre name (ou migre d'abord ce dossier en package)`,
           `a folder '${slug}' already exists and holds single-file skills: choose another name (or first migrate that folder to a package)`,
         );
-  const dest = pyJoin(dossier, "SKILL.md");
+  const dest = path.posix.join(dossier, "SKILL.md");
   const fm: Frontmatter = new Map<string, ValeurFrontmatter>([
     ["name", slug],
     ["description", desc],
@@ -720,10 +723,10 @@ export async function promoteLearnedSkill(name: string): Promise<string> {
     const rel = partiesRelatives(src, racineSkillsApprises());
     if (rel === null) throw new SkillSaveError(`'${spec.id}' est hors du dossier des skills appris`);
     const relatif = rel.join("/") || ".";
-    const cible = pyJoin(racineSkillsGlobale(), relatif);
+    const cible = path.posix.join(racineSkillsGlobale(), relatif);
     if (await existe(cible))
       throw new SkillSaveError(`'${relatif}' existe déjà côté global — résous le conflit à la main`);
-    await mkdir(pyParent(cible), { recursive: true });
+    await mkdir(path.posix.dirname(cible), { recursive: true });
     await rename(src, cible);
     return cible;
   });
@@ -743,7 +746,7 @@ export async function saveUserSkill(
   options: OptionsSauvegarde = {},
 ): Promise<string> {
   const dest = await verrouEcriture.avec(() =>
-    enregistrerEntree(pyPath(userSkillsDir), "user", name, description, body, tags, domain, {
+    enregistrerEntree(userSkillsDir, "user", name, description, body, tags, domain, {
       prevName: options.prevName,
     }),
   );
@@ -753,7 +756,7 @@ export async function saveUserSkill(
 
 /** Supprime un skill perso (id qualifié : ce seul sous-skill ; slug : toutes ses copies). */
 export async function deleteUserSkill(userSkillsDir: string, name: string): Promise<boolean> {
-  const supprime = await verrouEcriture.avec(() => supprimerEntreesSlug(pyPath(userSkillsDir), "user", name));
+  const supprime = await verrouEcriture.avec(() => supprimerEntreesSlug(userSkillsDir, "user", name));
   if (supprime) log().info(`user skill deleted: ${name}`);
   return supprime;
 }
@@ -805,17 +808,16 @@ export async function deleteGlobalSkill(name: string): Promise<boolean> {
 
 /** Garantit le magasin (hors sandbox) et y déplace une fois l'ancien `<sandbox>/skills` (compte unique : sinon le dossier des bacs est à l'hôte d'outils) ; ne lève jamais. */
 export async function ensureUserSkillsStore(
-  storeDir: string,
+  store: string,
   sandboxDir: string | null = null,
 ): Promise<string> {
-  const store = pyPath(storeDir);
   let migre = false;
   try {
-    const ancien = sandboxDir && groupeDonnees() === null ? pyJoin(sandboxDir, "skills") : null;
+    const ancien = sandboxDir && groupeDonnees() === null ? path.posix.join(sandboxDir, "skills") : null;
     if (ancien !== null && !(await existe(store)) && (await estDossier(ancien))) {
       await verrouEcriture.avec(async () => {
         if (!(await existe(store)) && (await estDossier(ancien))) {
-          await mkdir(pyParent(store), { recursive: true });
+          await mkdir(path.posix.dirname(store), { recursive: true });
           await deplacer(ancien, store);
           migre = true;
         }
@@ -835,9 +837,9 @@ export async function syncUserSkillsMirror(
   sandboxDir: string | null,
 ): Promise<string | null> {
   if (!sandboxDir || groupeDonnees() !== null) return null;
-  const miroir = pyJoin(sandboxDir, "skills");
-  const store = storeDir ? pyPath(storeDir) : null;
-  const tmp = pyJoin(sandboxDir, ".skills-mirror.tmp");
+  const miroir = path.posix.join(sandboxDir, "skills");
+  const store = storeDir || null;
+  const tmp = path.posix.join(sandboxDir, ".skills-mirror.tmp");
   try {
     await verrouEcriture.avec(async () => {
       await rmtree(tmp, true);
@@ -860,7 +862,7 @@ export async function userSandboxRoot(uid: number | null): Promise<string | null
   if (uid === null) return null;
   try {
     const racine = await comptesSkills().racineSandbox(uid);
-    return racine ? pyPath(racine) : null;
+    return racine || null;
   } catch (e) {
     log().debug(`sandbox du compte ${uid} inconnue : ${texteErreur(e)}`);
     return null;
@@ -873,7 +875,7 @@ export async function userSkillsDir(uid: number | null): Promise<string | null> 
   try {
     const nom = (await comptesSkills().nomUtilisateur(uid)) || `user_${uid}`;
     return await ensureUserSkillsStore(
-      pyJoin(config.USER_SKILLS_DIR, safeSandboxName(nom)),
+      path.posix.join(config.USER_SKILLS_DIR, safeSandboxName(nom)),
       await userSandboxRoot(uid),
     );
   } catch (e) {
@@ -899,8 +901,7 @@ export async function syncUserMirror(uid: number | null): Promise<void> {
 }
 
 /** Dossier d'un skill perso par slug ou id qualifié ; le chemin finissant par l'id gagne, sinon le premier trié. */
-export async function findUserSkillDir(userSkillsDir: string, ident: string): Promise<string | null> {
-  const store = pyPath(userSkillsDir);
+export async function findUserSkillDir(store: string, ident: string): Promise<string | null> {
   const parts = ident
     .split("/")
     .filter((p) => p.trim())
@@ -915,7 +916,7 @@ export async function findUserSkillDir(userSkillsDir: string, ident: string): Pr
       const info = await bestEffort("[skills] lstat", () => lstat(d), isMissing);
       if (!(info?.isDirectory() ?? false)) continue;
     }
-    if ((await estDossier(d)) && (await estFichier(pyJoin(d, "SKILL.md")))) candidats.push(d);
+    if ((await estDossier(d)) && (await estFichier(path.posix.join(d, "SKILL.md")))) candidats.push(d);
   }
   candidats.sort(comparerChemins);
   if (candidats.length === 0) return null;
@@ -965,10 +966,10 @@ export async function addUserSkillFile(
         `skill perso « ${name} » introuvable au format dossier — crée-le d'abord avec skill_save`,
         `personal skill « ${name} » not found in folder format: create it first with skill_save`,
       );
-    const c = pyJoin(d, rel);
-    if (!realpathPy(c).startsWith(`${realpathPy(d)}/`))
+    const c = path.posix.join(d, rel);
+    if (!realpathLenient(c).startsWith(`${realpathLenient(d)}/`))
       throw new SkillSaveError("chemin hors du dossier du skill", "path outside the skill folder");
-    await mkdir(pyParent(c), { recursive: true });
+    await mkdir(path.posix.dirname(c), { recursive: true });
     await writeFile(c, donnees);
     return c;
   });
@@ -1010,7 +1011,7 @@ export async function exportSkillZip(spec: SkillSpec): Promise<Buffer> {
   } else if (spec.path !== null) {
     let texte: string;
     try {
-      texte = await lireTextePy(spec.path);
+      texte = await readTextLf(spec.path);
     } catch (e) {
       if (!estErreurOs(e)) throw e;
       throw new SkillSaveError(`lecture du skill échouée : ${messageOs(e, spec.path)}`);
@@ -1114,15 +1115,14 @@ export async function installSkillZip(
   const garder = membres.filter(([arc]) =>
     dossiersSkills.some((d) => arc === `${d}/SKILL.md` || arc.startsWith(`${d}/`)),
   );
-  const racine = pyPath(destRoot);
-  const racineReelle = realpathPy(racine);
+  const racineReelle = realpathLenient(destRoot);
   await verrouEcriture.avec(async () => {
     const cibles: [string, string][] = [];
     for (const r of [...new Set(dossiersSkills.map((d) => d.split("/")[0] ?? ""))].sort(
       comparePointsDeCode,
     )) {
-      const cible = realpathPy(pyJoin(racine, r));
-      if (pyParent(cible) !== racineReelle)
+      const cible = realpathLenient(path.posix.join(racineReelle, r));
+      if (path.posix.dirname(cible) !== racineReelle)
         throw new SkillSaveError(`dossier de skill invalide : ${r} (chemin résolu hors de la bibliothèque)`);
       cibles.push([r, cible]);
     }
@@ -1135,14 +1135,17 @@ export async function installSkillZip(
     try {
       for (const [, c] of cibles)
         if (presentes.has(c)) {
-          const bak = pyJoin(pyParent(c), `.${nomDe(c)}.bak-${randomBytes(4).toString("hex")}`);
+          const bak = path.posix.join(
+            path.posix.dirname(c),
+            `.${nomDe(c)}.bak-${randomBytes(4).toString("hex")}`,
+          );
           await rename(c, bak);
           miseDeCote.push([c, bak]);
         }
       for (const [arc, info] of garder) {
-        const sortie = realpathPy(pyJoin(racine, arc));
-        if (!estSous(sortie, racine)) throw new SkillSaveError(`chemin d'extraction hors cible : ${arc}`);
-        await mkdir(pyParent(sortie), { recursive: true });
+        const sortie = realpathLenient(path.posix.join(racineReelle, arc));
+        if (!estSous(sortie, destRoot)) throw new SkillSaveError(`chemin d'extraction hors cible : ${arc}`);
+        await mkdir(path.posix.dirname(sortie), { recursive: true });
         await writeFile(sortie, zf.lire(info));
       }
     } catch (e) {

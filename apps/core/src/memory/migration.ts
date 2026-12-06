@@ -3,6 +3,7 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, fstatSync, readFileSync } from "node:fs";
 import { mkdir, rename, stat, utimes, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
 import { config } from "@elpis/config";
@@ -10,7 +11,7 @@ import { ErreurCheminBac, ouvrirFeuille, parcourirSous, supprimerEntreeSous } fr
 import type { DossierParcouru } from "@elpis/security";
 
 import { journal } from "../journal";
-import { cheminPy, LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR, safeUsername } from "./portee";
+import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR, safeUsername } from "./portee";
 
 /** Dossier des instantanés de l'ancienne disposition, jamais pris pour un compte. */
 const INSTANTANES = "_snapshots";
@@ -44,11 +45,13 @@ async function recopier(base: string, rel: string, cible: string, aCeCompte: boo
     for (; !suivant.done; suivant = parcours.next()) {
       const d = suivant.value;
       if (premier && aCeCompte && fstatSync(d.fd).uid !== process.geteuid?.()) {
-        journal("memory").warn(`ancien magasin ${cheminPy(base, rel)} laissé : il n'est pas à ce compte`);
+        journal("memory").warn(
+          `ancien magasin ${path.posix.join(base, rel)} laissé : il n'est pas à ce compte`,
+        );
         return 0;
       }
       premier = false;
-      const ici = d.relDir === rel ? cible : cheminPy(cible, d.relDir.slice(rel.length + 1));
+      const ici = d.relDir === rel ? cible : path.posix.join(cible, d.relDir.slice(rel.length + 1));
       await mkdir(ici, { recursive: true });
       for (const nom of d.fichiers) {
         let fd: number;
@@ -61,10 +64,12 @@ async function recopier(base: string, rel: string, cible: string, aCeCompte: boo
         try {
           const st = fstatSync(fd);
           if (st.size > PLAFOND_FICHIER) {
-            journal("memory").warn(`ancien magasin : ${cheminPy(base, d.relDir, nom)} trop gros, laissé`);
+            journal("memory").warn(
+              `ancien magasin : ${path.posix.join(base, d.relDir, nom)} trop gros, laissé`,
+            );
             continue;
           }
-          const vers = cheminPy(ici, nom);
+          const vers = path.posix.join(ici, nom);
           await writeFile(vers, readFileSync(fd), { flag: "wx" });
           await utimes(vers, st.atime, st.mtime);
           n += 1;
@@ -86,23 +91,23 @@ export async function migrateLegacyMemory(
   sandboxDir: string = String(config.SANDBOX_DIR),
 ): Promise<string> {
   const nom = safeUsername(username);
-  const base = cheminPy(racine, nom);
-  const neuf = cheminPy(base, MEMORY_SUBDIR);
+  const base = path.posix.join(racine, nom);
+  const neuf = path.posix.join(base, MEMORY_SUBDIR);
   try {
     if (await existe(neuf)) return neuf;
     const sources: [string, string, boolean][] = [[racine, `${nom}/${LEGACY_MEMORY_SUBDIR}`, false]];
-    if (nom !== INSTANTANES && cheminPy(sandboxDir) !== cheminPy(racine))
+    if (nom !== INSTANTANES && path.posix.resolve(sandboxDir) !== path.posix.resolve(racine))
       sources.push(
         [sandboxDir, `${nom}/${MEMORY_SUBDIR}`, true],
         [sandboxDir, `${nom}/${LEGACY_MEMORY_SUBDIR}`, true],
       );
     await mkdir(base, { recursive: true });
     for (const [r, rel, aCeCompte] of sources) {
-      const tmp = cheminPy(base, `.memory-reprise-${randomBytes(6).toString("hex")}`);
+      const tmp = path.posix.join(base, `.memory-reprise-${randomBytes(6).toString("hex")}`);
       try {
         if ((await recopier(r, rel, tmp, aCeCompte)) === 0) continue;
         await rename(tmp, neuf);
-        journal("memory").info(`store migré ${cheminPy(r, rel)} → ${neuf}`);
+        journal("memory").info(`store migré ${path.posix.join(r, rel)} → ${neuf}`);
         break;
       } finally {
         await bestEffort("[memory] migration temp cleanup", () => supprimerEntreeSous(tmp));

@@ -2,18 +2,19 @@
 /** apps/core/src/appearance/comptes-perso.ts — habillages personnels d'un compte : réglages admin, stockage `_comptes/<uid>/<id>/skin.json`, lecture revérifiée, feuille, suppression, résolution du skin choisi. */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
-import { decoderUtf8, isErrno, warnThrottled } from "@elpis/common";
+import { decoderUtf8, isErrno, statIfPresent, warnThrottled } from "@elpis/common";
 import { PREFIXE_PERSO } from "@elpis/contracts";
 import type { Dict } from "@elpis/common";
-import { configFile, pyJoin } from "@elpis/config";
+import { configFile } from "@elpis/config";
 
 import type { ModeApp } from "../mode";
 import { estErreurOs, rmtree } from "../skills/chemins";
 import { ecrireNouveauDossier } from "./ecritures";
 import { evaluerSkinPerso } from "./perso";
 import type { RapportPerso } from "./perso";
-import { defaultSkin, estDossierPy, existePy, ID_RE, resolveUserSkin, skinsDir } from "./skins";
+import { defaultSkin, ID_RE, resolveUserSkin, skinsDir } from "./skins";
 
 const DOSSIER_COMPTES = "_comptes";
 
@@ -39,7 +40,7 @@ export function persoMax(): number {
 /** Dossier d'un compte (l'identifiant numérique ne sort jamais d'un chemin arbitraire). */
 export function dossierCompte(uid: number): string {
   if (!Number.isSafeInteger(uid) || uid < 0) throw new Error("identifiant de compte invalide");
-  return pyJoin(pyJoin(skinsDir(), DOSSIER_COMPTES), String(uid));
+  return path.posix.join(skinsDir(), DOSSIER_COMPTES, String(uid));
 }
 
 interface Lu {
@@ -53,7 +54,7 @@ function lire(uid: number, id: string): Lu | null {
   if (!ID_RE.test(id)) return null;
   let octets: Buffer;
   try {
-    octets = readFileSync(pyJoin(pyJoin(dossierCompte(uid), id), "skin.json"));
+    octets = readFileSync(path.posix.join(dossierCompte(uid), id, "skin.json"));
     const ev = evaluerSkinPerso(JSON.parse(decoderUtf8(octets)) as unknown);
     if (!ev.rapport.ok || ev.manifeste === null || ev.manifeste["id"] !== id) return null;
     return {
@@ -82,10 +83,10 @@ function vue({ manifeste, rev }: Lu): SkinPerso {
 /** Identifiants des dossiers valides du compte, triés. */
 function identifiants(uid: number): string[] {
   const racine = dossierCompte(uid);
-  if (!estDossierPy(racine)) return [];
+  if (statIfPresent(racine)?.isDirectory() !== true) return [];
   try {
     return readdirSync(racine)
-      .filter((n) => ID_RE.test(n) && estDossierPy(pyJoin(racine, n)))
+      .filter((n) => ID_RE.test(n) && statIfPresent(path.posix.join(racine, n))?.isDirectory() === true)
       .sort();
   } catch (e) {
     if (estErreurOs(e)) return [];
@@ -115,15 +116,15 @@ export async function enregistrerPerso(
   ecraser: boolean,
 ): Promise<boolean | null> {
   const id = String(manifeste["id"]);
-  const existe = existePy(pyJoin(dossierCompte(uid), id));
+  const existe = statIfPresent(path.posix.join(dossierCompte(uid), id)) !== undefined;
   if (!existe && listerPerso(uid).length >= persoMax()) return null;
   return ecrireNouveauDossier(manifeste as Dict, null, new Map(), new Map(), ecraser, dossierCompte(uid));
 }
 
 /** Supprime un habillage du compte, lisible ou non (dossier à l'id valide) ; `false` s'il n'existait pas. */
 export async function supprimerPerso(uid: number, id: string): Promise<boolean> {
-  const d = pyJoin(dossierCompte(uid), id);
-  if (!ID_RE.test(id) || !existePy(d)) return false;
+  const d = path.posix.join(dossierCompte(uid), id);
+  if (!ID_RE.test(id) || statIfPresent(d) === undefined) return false;
   await rmtree(d, true);
   return true;
 }

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/resolution.ts — un skill désigné par le modèle (llm_core/tools/skill_tools.py `_resolve_skill_spec`, `_safe_skill_file`) : commun aux outils skill_get, skill_read_file (core) et skill_run_script (hôte d'outils). */
-import { UnresolvablePathError } from "@elpis/common";
+import { realpathLenient, UnresolvablePathError } from "@elpis/common";
 import { asStr } from "@elpis/mcp-tools";
-import { pyJoin, realpathPy } from "@elpis/config";
 
 import { partiesRelatives } from "./chemins";
 import { discoverSkills, slugifyName } from "./decouverte";
@@ -34,10 +33,12 @@ export function fichierSousSkill(
 ): { chemin: string } | { erreur: string } | { tropLong: string } {
   const brut = asStr(rel).trim().replace(/^\/+/u, "");
   if (!brut || brut.includes("\0")) return { erreur: "path required" };
-  const base = realpathPy(dossier);
-  if (Buffer.byteLength(`${base}/${brut}`) > PATH_MAX) return { tropLong: pyJoin(base, brut) };
+  const base = realpathLenient(dossier);
+  const joined = `${base}/${brut}`;
+  if (Buffer.byteLength(joined) > PATH_MAX)
+    return { tropLong: [base, ...brut.split("/").filter((s) => s !== "" && s !== ".")].join("/") };
   try {
-    const cible = realpathPy(pyJoin(base, brut));
+    const cible = realpathLenient(joined);
     return partiesRelatives(cible, base) === null
       ? { erreur: "path outside the skill folder" }
       : { chemin: cible };

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
 /** packages/skills/src/decouverte.ts — découverte des skills partagée par le core et l'hôte d'outils (llm_core/skills.py) : racines, verrou des écritures, chargement des dossiers et des `.md`, scan mis en cache, fusion par id, slug. */
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 
-import { comparePointsDeCode, sansAccentsPy, trimChars } from "@elpis/common";
-import { pyJoin, pyParent, pyPath, racineDepot, realpathPy } from "@elpis/config";
+import { comparePointsDeCode, realpathLenient, sansAccentsPy, trimChars } from "@elpis/common";
+import { racineDepot } from "@elpis/config";
 import { journal } from "@elpis/http";
 
 import {
@@ -45,21 +46,21 @@ function texteFm(v: unknown): string {
 
 // ── Racines ───────────────────────────────────────────────────────────────
 
-/** Instance library written by the administrators (`APP_SKILLS_DIR`, else `<root>/user_db/global_skills`), `learned/` inside it. */
+/** Instance library written by the administrators (`APP_SKILLS_DIR`, else `<root>/user_db/global_skills`) in physical form, so writes joined under it land where discovery scans; `learned/` inside it. */
 export function racineSkillsGlobale(): string {
   const override = (process.env["APP_SKILLS_DIR"] ?? "").trim();
-  return override ? pyPath(override) : pyJoin(racineDepot(), "user_db/global_skills");
+  return realpathLenient(override || path.posix.join(racineDepot(), "user_db/global_skills"));
 }
 
 /** Read-only library shipped with the application (`APP_SHIPPED_SKILLS_DIR`, else `<root>/apps/core/skills`). */
 export function shippedSkillsRoot(): string {
   const override = (process.env["APP_SHIPPED_SKILLS_DIR"] ?? "").trim();
-  return override ? pyPath(override) : pyJoin(racineDepot(), "apps/core/skills");
+  return override || path.posix.join(racineDepot(), "apps/core/skills");
 }
 
 /** SAS de curation admin : brouillons non injectés avant promotion. */
 export function racineSkillsApprises(): string {
-  return pyJoin(racineSkillsGlobale(), "learned");
+  return `${racineSkillsGlobale()}/learned`;
 }
 
 /** Verrou des mutations (`_write_lock`) : les routes le tiennent autour de « contrôle + écriture ». */
@@ -161,7 +162,7 @@ async function chargerFichier(p: string, source: string, domaine = ""): Promise<
 
 /** `_load_spec_from_dir` : `name` = nom du dossier ; fichiers groupés sans ceux des sous-skills. */
 async function chargerDossier(d: string, source: string, domaine = ""): Promise<SkillSpec | null> {
-  const skillmd = pyJoin(d, "SKILL.md");
+  const skillmd = `${d}/SKILL.md`;
   let contenu: string;
   try {
     contenu = await lireTexte(skillmd);
@@ -175,10 +176,10 @@ async function chargerDossier(d: string, source: string, domaine = ""): Promise<
   const md = fm.get("metadata");
   const files: string[] = [];
   try {
-    const dReel = realpathPy(d);
+    const dReel = realpathLenient(d);
     const enfants = (await rglob(d, (n) => n === "SKILL.md"))
-      .map(pyParent)
-      .filter((p) => realpathPy(p) !== dReel);
+      .map((p) => path.posix.dirname(p))
+      .filter((p) => realpathLenient(p) !== dReel);
     for (const f of await rglobTrie(d, () => true)) {
       if (!(await estFichier(f)) || nomDe(f) === "SKILL.md") continue;
       const rel = partiesRelatives(f, d) ?? [];
@@ -227,12 +228,12 @@ export async function scanTree(
   source: string,
   exclusions: readonly string[] = [],
 ): Promise<SkillSpec[]> {
-  if (verrouEcriture.tenuIci()) return scanTreeSansCache(pyPath(racine), source, exclusions);
-  const cle = JSON.stringify([pyPath(racine), source, exclusions]);
+  if (verrouEcriture.tenuIci()) return scanTreeSansCache(racine, source, exclusions);
+  const cle = JSON.stringify([racine, source, exclusions]);
   const maintenant = performance.now() / 1000;
   const touche = cacheScan.get(cle);
   if (touche !== undefined && maintenant - touche.t < SCAN_CACHE_TTL_S) return [...touche.specs];
-  const specs = await scanTreeSansCache(pyPath(racine), source, exclusions);
+  const specs = await scanTreeSansCache(racine, source, exclusions);
   if (cacheScan.size > 32)
     for (const [k, v] of cacheScan) if (maintenant - v.t >= SCAN_CACHE_TTL_S) cacheScan.delete(k);
   cacheScan.set(cle, { t: maintenant, specs });
@@ -246,12 +247,12 @@ async function scanTreeSansCache(
   exclusions: readonly string[],
 ): Promise<SkillSpec[]> {
   if (!(await estDossier(racine))) return [];
-  const racineReelle = realpathPy(racine);
+  const racineReelle = realpathLenient(racine);
   const specs: SkillSpec[] = [];
   const dossiersSkills = new Set<string>();
   for (const skillmd of await rglobTrie(racine, (n) => n === "SKILL.md")) {
-    const d = pyParent(skillmd);
-    if (realpathPy(d) === racineReelle) continue;
+    const d = path.posix.dirname(skillmd);
+    if (realpathLenient(d) === racineReelle) continue;
     const rel = partiesRelatives(d, racine) ?? [];
     if (rel.length > 0 && exclusions.includes(rel[0] ?? "")) continue;
     if (rel.some((x) => x.startsWith(".") || x.startsWith("_"))) continue;
@@ -259,7 +260,7 @@ async function scanTreeSansCache(
       const spec = await chargerDossier(d, source, domaineDuChemin(d, racine));
       if (spec !== null) {
         specs.push(spec);
-        dossiersSkills.add(realpathPy(d));
+        dossiersSkills.add(realpathLenient(d));
       }
     } catch (e) {
       log().warn(`parse error (dir) ${d}: ${texteErreur(e)}`);
@@ -269,7 +270,8 @@ async function scanTreeSansCache(
     if (nomDe(entree) === "SKILL.md") continue;
     const rel = partiesRelatives(entree, racine) ?? [];
     if (rel.length > 0 && exclusions.includes(rel[0] ?? "")) continue;
-    if (dossiersSkills.size > 0 && ancetres(realpathPy(entree)).some((a) => dossiersSkills.has(a))) continue;
+    if (dossiersSkills.size > 0 && ancetres(realpathLenient(entree)).some((a) => dossiersSkills.has(a)))
+      continue;
     if (!estFichierSkill(entree)) continue;
     try {
       const spec = await chargerFichier(entree, source, domaineDuChemin(entree, racine));
@@ -279,10 +281,10 @@ async function scanTreeSansCache(
     }
   }
   const parDossier = new Map<string, SkillSpec>();
-  for (const s of specs) if (s.skillDir !== null) parDossier.set(realpathPy(s.skillDir), s);
+  for (const s of specs) if (s.skillDir !== null) parDossier.set(realpathLenient(s.skillDir), s);
   const assigner = (sp: SkillSpec): void => {
     if (sp.id) return;
-    const parent = ancetres(realpathPy(sp.skillDir ?? "")).find((a) => parDossier.has(a));
+    const parent = ancetres(realpathLenient(sp.skillDir ?? "")).find((a) => parDossier.has(a));
     const psp = parent === undefined ? undefined : parDossier.get(parent);
     if (psp === undefined) {
       [sp.parentId, sp.id, sp.depth] = [null, sp.name, 0];

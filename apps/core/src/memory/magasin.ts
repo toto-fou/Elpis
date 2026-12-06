@@ -15,8 +15,8 @@ import {
   isErrno,
   warnThrottled,
   fixedText,
+  realpathLenient,
 } from "@elpis/common";
-import { realpathPy } from "@elpis/config";
 import { DelaiDepasse, Verrou } from "@elpis/mcp";
 import { VerrouFichier, VerrouOccupe } from "@elpis/locks";
 
@@ -235,7 +235,7 @@ function verrouInterne(cle: string): Verrou {
 export async function storeTransaction<T>(chemin: string, delaiS: number, f: () => Promise<T>): Promise<T> {
   const nom = path.basename(chemin);
   const delaiMs = Math.max(0, delaiS) * 1000;
-  const interne = verrouInterne(path.isAbsolute(chemin) ? realpathPy(chemin) : chemin);
+  const interne = verrouInterne(path.isAbsolute(chemin) ? realpathLenient(chemin) : chemin);
   try {
     await interne.acquerir({ delaiMs });
   } catch (e) {
@@ -262,8 +262,8 @@ export async function storeTransaction<T>(chemin: string, delaiS: number, f: () 
   }
 }
 
-/** `read_text(encoding="utf-8")` : UTF-8 strict, BOM gardé, fins de ligne universelles. */
-export async function lireTextePy(chemin: string): Promise<string> {
+/** Text of a memory, skill or prompt file: strict UTF-8, BOM kept, CR LF and CR read as LF (the store's entry separator matches LF only; prompt and skill text reaches the model with LF). */
+export async function readTextLf(chemin: string): Promise<string> {
   return DECODEUR.decode(await readFile(chemin)).replace(/\r\n?/g, "\n");
 }
 
@@ -312,7 +312,7 @@ export class MarkdownStore {
   async entries(): Promise<string[]> {
     const texte = await bestEffort(
       "[memory] store read",
-      () => lireTextePy(this.path),
+      () => readTextLf(this.path),
       (e) => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR"),
     );
     return texte === undefined ? [] : parseEntries(texte);
@@ -493,7 +493,7 @@ export class MarkdownStore {
   /** Lecture stricte (mutation) : vide si absent ; toute autre erreur rendue en `StoreReadError` (jamais d'écrasement). */
   private async entriesStrict(): Promise<string[] | StoreReadError> {
     try {
-      return parseEntries(await lireTextePy(this.path));
+      return parseEntries(await readTextLf(this.path));
     } catch (e) {
       if ((e as { code?: unknown }).code === "ENOENT") return [];
       return new StoreReadError(e instanceof Error ? e.message : String(e));

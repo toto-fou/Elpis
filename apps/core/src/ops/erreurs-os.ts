@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/erreurs-os.ts — system errors of Node in the backup, restore and CLI messages: how they are recognized and the text an administrator reads. */
-
+/** apps/core/src/ops/erreurs-os.ts — system errors of Node in the backup, restore and CLI code: how they are recognized and the text an administrator reads. */
 interface ErreurSysteme {
   code: string;
 }

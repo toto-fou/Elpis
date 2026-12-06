@@ -7,11 +7,10 @@ import { Writable } from "node:stream";
 import { bestEffort, ecrireSecret, modePartage } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
+  besideDatabase,
   config,
   DB_BACKENDS_RETIRED,
   lireConfigDisque,
-  pyJoin,
-  pyParent,
   readConfigJson,
   retiredBackendMessage,
   sousVerrouConfigJson,
@@ -335,11 +334,7 @@ async function utiliser(
       tls: t.tls,
     };
     if (t.password)
-      ecrireSecret(
-        pyJoin(pyParent(config.DB_PATH), ".db_password"),
-        Buffer.from(t.password, "utf8"),
-        modePartage(0o600, true),
-      );
+      ecrireSecret(besideDatabase(".db_password"), Buffer.from(t.password, "utf8"), modePartage(0o600, true));
   }
   // Seule la section database change, relue sous le verrou : un réglage posé pendant la sonde (gel du journal…) reste.
   await sousVerrouConfigJson(() => {

@@ -94,25 +94,12 @@ export {
   decoderUtf8,
   decoderUtf8Py,
   ErreurDecodage,
-  estDossierPy,
   estErreurValeur,
   estFichierPy,
-  existePy,
-  lireTextePy,
   messageErreurOs,
-  messageErreurPy,
   messageRmtree,
-  stMtimePy,
 } from "./fichiers";
-export {
-  fnmatchPy,
-  normpathPy,
-  pyJoin,
-  pyParent,
-  pyPath,
-  realpathPy,
-  UnresolvablePathError,
-} from "./chemins";
+export { matchesWildcard, realpathLenient, statIfPresent, UnresolvablePathError } from "./paths";
 export {
   bitsInterdits,
   dossierDeConfiance,

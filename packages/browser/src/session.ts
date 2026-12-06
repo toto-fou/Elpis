@@ -2,6 +2,7 @@
 /** packages/browser/src/session.ts — sessions Playwright : propriétaire transmis au service navigateur, propriété des sessions (mémoire et fichiers compagnons), captures du fil. */
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 import {
   dossierDeConfiance,
@@ -12,7 +13,7 @@ import {
   warnThrottled,
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { pyJoin, safeSandboxName } from "@elpis/config";
+import { safeSandboxName } from "@elpis/config";
 
 import { parsePwToolResult, parseSessionId, parseVerb } from "./tool-call-schema";
 import type { PwToolResult } from "./tool-call-schema";
@@ -78,7 +79,7 @@ const TTL_S = 24 * 3600;
 export function pwOwnersDir(): string {
   return (
     process.env["PW_OWNERS_DIR"] ||
-    pyJoin((process.env["ELPIS_RUNTIME_DIR"] ?? "").trim() || "/tmp", "elpis_pw_owners")
+    path.posix.join((process.env["ELPIS_RUNTIME_DIR"] ?? "").trim() || "/tmp", "elpis_pw_owners")
   );
 }
 
@@ -102,7 +103,7 @@ async function dossierOk(): Promise<boolean> {
 
 /** Chemin du compagnon d'une session, `null` si l'identifiant permettrait une traversée. */
 export function pwOwnerPath(sid: string): string | null {
-  return SID_RE.test(sid) ? pyJoin(pwOwnersDir(), `${sid}.owner`) : null;
+  return SID_RE.test(sid) ? path.posix.join(pwOwnersDir(), `${sid}.owner`) : null;
 }
 
 async function elaguer(): Promise<void> {
@@ -118,7 +119,7 @@ async function elaguer(): Promise<void> {
   for (const nom of noms) {
     if (!nom.endsWith(".owner")) continue;
     try {
-      const chemin = pyJoin(dossier, nom);
+      const chemin = path.posix.join(dossier, nom);
       if (maintenant - (await stat(chemin)).mtimeMs / 1000 > TTL_S) await unlink(chemin);
     } catch {
       continue;

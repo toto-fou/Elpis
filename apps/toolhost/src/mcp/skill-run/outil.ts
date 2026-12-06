@@ -1,23 +1,23 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/skill-run/outil.ts — famille `skill_run` servie par l'hôte (llm_core/tools/skill_tools.py `register_run`) : script d'un skill du compte exécuté dans SON conteneur par le pont d'exécution du shell, définition figée par le golden. */
+import path from "node:path";
+
 import { racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import {
   clesOrdonnees,
   estDict,
-  estDossierPy,
-  estFichierPy,
-  existePy,
   intPy,
   messageErreurOs,
-  messageErreurPy,
+  realpathLenient,
   reprPy,
+  statIfPresent,
   veritePy,
   warnThrottled,
   safeSlice,
 } from "@elpis/common";
 import type { Dict, Journal } from "@elpis/common";
-import { config, pyJoin, realpathPy, safeSandboxName } from "@elpis/config";
+import { config, safeSandboxName } from "@elpis/config";
 import { asList, asStr, getUsername, readMetaField, typedToolFromGolden } from "@elpis/mcp-tools";
 import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import { skillRunScriptArgumentsSchema } from "./skill-run-arguments-schema";
@@ -93,36 +93,17 @@ function enveloppe(error: string, message: string, o: { fix?: string; retryable?
   return { ok: false, error, message, fix: o.fix ?? null, next_action: null, retryable: o.retryable ?? null };
 }
 
-/** Une erreur d'OS sort comme l'`OSError` que Python laisse remonter de l'outil. */
-function osVersPython(e: unknown, chemin: string): unknown {
-  const code = (e as { code?: unknown } | null)?.code;
-  return typeof code === "string" && /^E[A-Z0-9]+$/u.test(code) ? new Error(messageErreurPy(e, chemin)) : e;
-}
-
-function estDossier(p: string): boolean {
-  try {
-    return estDossierPy(p);
-  } catch (e) {
-    throw osVersPython(e, p);
-  }
-}
-
-function estFichier(p: string): boolean {
-  try {
-    return estFichierPy(p);
-  } catch (e) {
-    throw osVersPython(e, p);
-  }
-}
-
 /** `_user_skills_dir` côté hôte : le magasin protégé s'il existe (hôte local, comme le Python), sinon le miroir `<compte>/skills` que main pousse, lu sur place (écart : le Python le déplaçait dans un magasin propre à l'hôte, figé ensuite). */
 export function dossierPersoDuCompte(username: string): string {
   const nom = safeSandboxName(username);
-  const magasin = pyJoin(realpathPy(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR), nom);
+  const magasin = path.posix.join(
+    realpathLenient(process.env["APP_USER_SKILLS_DIR"] || config.USER_SKILLS_DIR),
+    nom,
+  );
   try {
-    if (existePy(magasin)) return magasin;
-    const miroir = pyJoin(realpathPy(pyJoin(config.SANDBOX_DIR, nom)), "skills");
-    return estDossierPy(miroir) ? miroir : magasin;
+    if (statIfPresent(magasin) !== undefined) return magasin;
+    const miroir = path.posix.join(realpathLenient(path.posix.join(config.SANDBOX_DIR, nom)), "skills");
+    return statIfPresent(miroir)?.isDirectory() === true ? miroir : magasin;
   } catch (e) {
     warnThrottled("skill-run: resolving the account skills directory", redactedCause(e));
     return magasin;
@@ -171,7 +152,7 @@ async function scriptDuSkill(
     return enveloppe("skill_not_found", `no skill named '${asStr(args.name)}'.`, {
       fix: "Use a name present in the skills index.",
     });
-  if (!spec.skillDir || !estDossier(spec.skillDir))
+  if (!spec.skillDir || statIfPresent(spec.skillDir)?.isDirectory() !== true)
     return enveloppe("skill_no_files", "this skill bundles no executable scripts.", {
       fix: "skill_get(name) renvoie le corps (SKILL.md) du skill.",
     });
@@ -182,7 +163,7 @@ async function scriptDuSkill(
       fix: "script relatif au dossier du skill, ex. 'scripts/run.py'.",
     });
   if ("tropLong" in sous) throw new Error(messageErreurOs({ code: "ENAMETOOLONG" }, sous.tropLong));
-  if (!estFichier(sous.chemin))
+  if (statIfPresent(sous.chemin)?.isFile() !== true)
     return enveloppe("skill_script_not_found", `script not found: ${rel}`, {
       fix: "Use a path from `files` (skill_get) ending in .py/.sh/.js…",
     });

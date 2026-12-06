@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** packages/sandbox/src/navigateur.ts — navigateur dans le bac de chaque compte : montages en lecture seule (bundle du service, ses modules, runtime Node, headless shell), chemins dans le conteneur et script de démarrage. */
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, statSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 
 import { warnUnlessAbsent } from "./absence";
-import { config, pyJoin, racineDepot, realpathPy } from "@elpis/config";
+import { realpathLenient } from "@elpis/common";
+import { config, racineDepot } from "@elpis/config";
 
 /** Socket du service navigateur dans le conteneur (dossier de l'agent, `<P>/.elpis-agent` sur l'hôte). */
 export const BROWSER_SOCKET = "/run/elpis/browser.sock";
@@ -46,7 +47,7 @@ export const reglagesNavigateurBac: {
 
 function dossier(p: string): string | null {
   try {
-    const r = realpathPy(p);
+    const r = realpathSync.native(p);
     return statSync(r).isDirectory() ? r : null;
   } catch (e) {
     warnUnlessAbsent("[sandbox] browser mount source unreadable", e);
@@ -61,11 +62,13 @@ export function sourcesNavigateur(): {
   node: string | null;
   playwright: string | null;
 } {
-  const service = dossier(reglagesNavigateurBac.service ?? pyJoin(racineDepot(), "services/browser"));
-  const modules = service === null ? null : dossier(pyJoin(service, "node_modules"));
+  const service = dossier(
+    reglagesNavigateurBac.service ?? path.posix.join(racineDepot(), "services/browser"),
+  );
+  const modules = service === null ? null : dossier(path.posix.join(service, "node_modules"));
   const node =
-    dossier(reglagesNavigateurBac.node ?? pyJoin(config.PROJECT_ROOT, "node")) ??
-    dossier(path.dirname(path.dirname(realpathPy(process.execPath))));
+    dossier(reglagesNavigateurBac.node ?? path.posix.join(config.PROJECT_ROOT, "node")) ??
+    dossier(path.dirname(path.dirname(realpathLenient(process.execPath))));
   const playwright = dossier(
     reglagesNavigateurBac.playwright ??
       (process.env["PLAYWRIGHT_BROWSERS_PATH"] || path.join(homedir(), ".cache", "ms-playwright")),
@@ -75,7 +78,7 @@ export function sourcesNavigateur(): {
 
 /** Bundle du service (fichier ordinaire, lien exclu), `null` s'il n'est pas construit. */
 export function bundleService(service: string): string | null {
-  const f = pyJoin(service, BUNDLE_SERVICE);
+  const f = path.posix.join(service, BUNDLE_SERVICE);
   try {
     return lstatSync(f).isFile() ? f : null;
   } catch (e) {
@@ -88,7 +91,7 @@ export function bundleService(service: string): string | null {
 export function montagesNavigateur(): string[] | null {
   const s = sourcesNavigateur();
   if (s.service === null || s.modules === null || s.node === null || s.playwright === null) return null;
-  if (!existsSync(pyJoin(s.node, "bin/node"))) return null;
+  if (!existsSync(path.posix.join(s.node, "bin/node"))) return null;
   const bundle = bundleService(s.service);
   if (bundle === null) return null;
   const v = [

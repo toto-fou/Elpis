@@ -22,7 +22,7 @@ import {
 import { lstat, open, readdir, rmdir, unlink } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
 
-import { bestEffort, pyPath, realpathPy, trimChars } from "@elpis/common";
+import { bestEffort, realpathLenient, trimChars } from "@elpis/common";
 
 import { errnoIn } from "./trace";
 
@@ -424,24 +424,6 @@ export function toContainer(rel: string | null | undefined): string {
   return r === "" || r === "." ? CONTAINER_ROOT : `${CONTAINER_ROOT}/${r}`;
 }
 
-/** `PurePath.relative_to` lexical de deux chemins absolus normalisés ; `null` hors de la base. */
-function relatifA(cible: string, base: string): string | null {
-  if (cible === base) return ".";
-  if (base === "/") return cible.startsWith("/") && !cible.startsWith("//") ? cible.slice(1) : null;
-  return cible.startsWith(base + "/") ? cible.slice(base.length + 1) : null;
-}
-
-/** `rel_under` : cible relative gardée (normalisée) ; absolue, rendue relative à `base` puis à `base` résolue, sans lire la cible. */
-export function relUnder(base: string, cible: string): string {
-  const t = pyPath(cible);
-  if (!t.startsWith("/")) return t;
-  const direct = relatifA(t, pyPath(base));
-  if (direct !== null) return direct;
-  const viaResolu = relatifA(t, realpathPy(base));
-  if (viaResolu !== null) return viaResolu;
-  throw new ErreurCheminBac(`path outside the sandbox root: ${JSON.stringify(cible)}`);
-}
-
 export interface OptionsLexical {
   readonly allowRoot?: boolean;
   /** Faux pour l'éditeur : `~` y est un nom. */
@@ -459,7 +441,7 @@ export function lexicalRel(
   let s = stripWorkPrefix(brut);
   if ((o.tilde ?? true) && (s === "~" || s.startsWith("~/"))) s = s.slice(1).replace(/^\/+/u, "");
   if (s.startsWith("/")) {
-    const b = [pyPath(base), realpathPy(base)].find((x) => s === x || s.startsWith(x + "/"));
+    const b = [base, realpathLenient(base)].find((x) => s === x || s.startsWith(x + "/"));
     if (b === undefined) throw new ErreurCheminBac(`path outside the sandbox root: ${JSON.stringify(brut)}`);
     s = s.slice(b.length);
   }

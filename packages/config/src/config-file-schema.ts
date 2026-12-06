@@ -455,8 +455,6 @@ const llama = section({
   resumable_stream: flag(true),
   reasoning_control: flag(true),
   reasoning_soft_budget_tokens: int(0),
-  max_concurrency: int(4),
-  max_models: int(1),
   max_tool_iterations: int(200),
   tool_timeout_s: int(300),
   tool_loop_max_s: int(0),
@@ -472,8 +470,6 @@ const llama = section({
 const llm = section({
   detach_run_on_disconnect: flag(false),
   ctx_image_token_cost: int(1500),
-  /** Unset: the process setting applies (environment at start-up, or the console's last choice). */
-  scheduling_mode: textOrUnset(),
   /** Engine requests one account may have in flight at once; 0 or less is no cap, a value that does not read caps at 1. */
   max_requests_per_user: failClosed(int(0), 1),
   /** Cap of one run journal, in MB (1 MB at least). */

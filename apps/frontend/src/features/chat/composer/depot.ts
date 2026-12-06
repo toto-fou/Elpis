@@ -47,6 +47,12 @@ function contientFichiers(e: DragEvent): boolean {
   }
 }
 
+/** Fichiers d'un collage (capture d'écran, image copiée) ; aucun quand il porte du texte (cellules d'un tableur, page web), qui se colle tel quel. */
+export function fichiersColles(donnees: DataTransfer | null): File[] {
+  if (!donnees?.files.length || donnees.types.includes("text/plain")) return [];
+  return Array.from(donnees.files);
+}
+
 // Un dépôt de texte sur une zone éditable garde le comportement natif.
 function cibleEditable(e: Event): boolean {
   const t = e.target as HTMLElement | null;

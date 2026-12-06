@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/composer/ZoneSaisie.vue — zone de saisie du composeur (combobox des menus « / » et « @ ») : texte (v-model:texte), élément publié au parent (focus, curseur, hauteur), touches et saisie transmises ; deux lignes au moins (60 px) sur la page de nouveau chat. -->
+<!-- apps/frontend/src/components/chat/composer/ZoneSaisie.vue — zone de saisie du composeur (combobox des menus « / » et « @ ») : texte (v-model:texte), élément publié au parent (focus, curseur, hauteur), touches, saisie et collage transmis ; deux lignes au moins (60 px) sur la page de nouveau chat. -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, useTemplateRef, watch } from "vue";
 
@@ -17,6 +17,7 @@ const emit = defineEmits<{
   element: [el: HTMLTextAreaElement | null];
   touche: [e: KeyboardEvent];
   saisie: [e: Event];
+  colle: [e: ClipboardEvent];
 }>();
 
 const zone = useTemplateRef<HTMLTextAreaElement>("zone");
@@ -56,5 +57,6 @@ onBeforeUnmount(() => emit("element", null));
     :style="{ minHeight: props.nouveauChat ? '60px' : '40px' }"
     @keydown="emit('touche', $event)"
     @input="emit('saisie', $event)"
+    @paste="emit('colle', $event)"
   ></textarea>
 </template>

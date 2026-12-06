@@ -37,18 +37,19 @@ describe("core import boundary", () => {
 });
 
 describe("Python-emulation helpers", () => {
-  it("a new import of a Python-named helper is refused, a native helper is not", async () => {
+  it("an import of a legacy folder is refused outside the frozen zones, allowed inside", async () => {
     const eslint = new ESLint({ cwd: ROOT });
     const source = [
-      'import { isErrno, veritePy } from "@elpis/common";',
+      'import { veritePy } from "@elpis/common/legacy";',
       'import { lire } from "@elpis/common";',
-      "export const probe = [isErrno, veritePy, lire];",
+      "export const probe = [veritePy, lire];",
       "",
     ].join("\n");
-    const [result] = await eslint.lintText(source, { filePath: path.join(ROOT, "apps/core/src/version.ts") });
-    const refused = (result?.messages ?? [])
-      .filter((m) => m.ruleId === "elpis/no-python-shim")
-      .map((m) => /'([^']+)' import/u.exec(m.message)?.[1]);
-    expect(refused).toEqual(["veritePy", "lire"]);
+    const refused = async (file: string): Promise<number> => {
+      const [result] = await eslint.lintText(source, { filePath: path.join(ROOT, file) });
+      return (result?.messages ?? []).filter((m) => m.ruleId === "elpis/legacy-path").length;
+    };
+    expect(await refused("apps/core/src/version.ts")).toBe(1);
+    expect(await refused("packages/bureau/src/session.ts")).toBe(0);
   });
 });

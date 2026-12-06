@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/characterization/config-file-readers.test.ts — what the core's readers of config.json give for each form of their keys: saved database target, page CSP, public flags and logos, legacy image key, SSO gate, scheduling mode, per-account engine cap, audit and sign-in settings, and the "restart needed" detector. */
+/** apps/core/test/characterization/config-file-readers.test.ts — what the core's readers of config.json give for each form of their keys: saved database target, page CSP, public flags and logos, legacy image key, SSO gate, per-account engine cap, audit and sign-in settings, and the "restart needed" detector. */
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

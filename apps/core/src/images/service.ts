@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/service.ts — orchestration : moteur configuré, capacités en cache, validation, créneaux de la file commune, génération, magasin. */
+/** apps/core/src/images/service.ts — orchestration: configured engine, cached capabilities, validation, slots of the image queue, generation, store. */
 import { createHash } from "node:crypto";
 
 import { warnThrottled, safeSlice, fixedText, integerFromText, decimalFromText } from "@elpis/common";
@@ -171,7 +171,7 @@ export async function buildRequest(
   return req;
 }
 
-/** Créneau d'un service OpenAI dans la file commune ; gardé après un Stop jusqu'à la fin estimée du calcul distant. */
+/** Slot of an OpenAI service in the image queue; kept after a Stop until the remote computation's estimated end. */
 class Creneau {
   private rendu = false;
   private readonly slot: Slot;
@@ -261,7 +261,7 @@ export async function prendreCreneau(
 
 type OptionsGeneration = { etaS?: number | null; priorite?: Priorite; horloges?: Horloges };
 
-/** Génère `req.n` images ; un service OpenAI passe par la file commune (sd-server tient sa propre file et en publie la position). */
+/** Generates `req.n` images; an OpenAI service goes through the image queue (sd-server keeps its own queue and publishes the position). */
 export async function runGeneration(
   cfg: Readonly<EngineConfig>,
   req: ImageRequest,

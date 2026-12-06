@@ -11,8 +11,7 @@ import { libelleEtape } from "../../../features/chat/tools/verbes";
 import ContenuMarkdown from "../ContenuMarkdown.vue";
 import TexteFlux from "../TexteFlux.vue";
 import CarteOutil from "../tools/CarteOutil.vue";
-import LigneJob from "../tools/LigneJob.vue";
-import LignesAgents from "../tools/LignesAgents.vue";
+import LigneLancement from "../tools/LigneLancement.vue";
 import EffetMemoire from "./EffetMemoire.vue";
 
 const props = defineProps<{ entry: EntreeMessage }>();
@@ -32,7 +31,6 @@ const {
   agentsDe,
   jobDe,
   ouvrirJob,
-  agentActif,
 } = utiliserTour(() => props.entry);
 
 /** « Verbe(objet) » : le geste et son argument, comme une commande. */
@@ -156,14 +154,13 @@ function puce(s: EtapeOutil): string {
         </div>
       </template>
 
-      <LignesAgents
+      <LigneLancement
         v-else-if="b.k === 'agents'"
+        class="mb-1"
         :agents="agentsDe(b)"
-        :maintenant="maintenant"
-        :actif="agentActif"
         @ouvrir="(ri: number) => fil.openTaskModal(entry, ri)"
       />
-      <LigneJob v-else-if="b.k === 'job'" :etape="b.etape" :job="jobDe(b)" @ouvrir="ouvrirJob(b)" />
+      <LigneLancement v-else-if="b.k === 'job'" :etape="b.etape" :job="jobDe(b)" @ouvrir="ouvrirJob(b)" />
       <div v-else-if="b.k === 'memoire' && lignesMemoire[b.rang]" class="elpis-effects" data-effects>
         <EffetMemoire :line="lignesMemoire[b.rang]!" />
       </div>

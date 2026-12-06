@@ -1,131 +1,35 @@
 /* ================================================================
- * Sous-agents (outil `task`) — lignes PERSISTANTES sous le thinking
- *   Une ligne calme par agent : branche « └─ » vers l'agent principal,
- *   icône d'ÉTAT (spinner en cours / check / warning — pas de mascotte),
- *   nom de l'agent, compteur de tokens live, étape x/N puis bilan.
- *   La ligne EST le statut live (aucune pill « task » en doublon).
+ * Dock d'activité (DockActivite.vue), en haut de la carte du composeur
+ *   comme le questionnaire : l'onglet replié se pose sur le bord haut de la
+ *   carte (fond et bordure hérités d'elle : un seul bloc dans tous les
+ *   skins), la liste ouverte a une hauteur fixe (3 lignes de 52 px, le reste
+ *   défile) et glisse à l'ouverture, le chat suit.
+ * Puis la fenêtre d'un sous-agent (ModaleAgent) : badges et bilan.
  * ================================================================ */
-.task-runs { margin: 0.25rem 0 0.5rem; }
-.task-run {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    padding: 0.15rem 0;
-    /* 680px : les libellés passent à 5-6 mots — l'ellipse
-       du titre reste le garde-fou au-delà. */
-    max-width: min(680px, 88vw);
-    font-size: 13px;
-    color: var(--text-600);
-    user-select: none;
+.elpis-compose-card:has(> .elpis-dock-onglet) { margin-top: 24px; }
+.elpis-dock-onglet {
+    position: absolute;
+    bottom: 100%;
+    left: 18px;
+    height: 24px;
+    border: inherit;
+    border-bottom: 0;
+    border-radius: 9px 9px 0 0;
+    background: inherit;
 }
-/* Branche « └─ » : le connecteur visuel vers l'agent principal (au-dessus). */
-.task-branch {
-    flex: none;
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 13px;
-    line-height: 1;
-    color: var(--text-400);
-    transform: translateY(-1px);
-}
-/* Icône d'état : la couleur porte l'état (accent = en cours, vert = fini,
-   rouge = échec/timeout) — sémantique seulement, jamais décorative. */
-.task-run-ico { flex: none; font-size: 14px; }
-.task-run-ico.is-running { color: var(--accent); }
-.task-run-ico.is-done    { color: var(--ok-text); }
-.task-run-ico.is-error   { color: var(--danger-text); }
-.task-run-ico.is-warn    { color: var(--warn-text); }
-.task-run-ico.is-neutral { color: var(--text-400); }
-.task-run-title {
-    flex: 0 1 auto;
-    min-width: 0;
+.elpis-dock { container-type: inline-size; box-sizing: content-box; height: 208px; border-bottom: 1px solid var(--border); }
+.elpis-dock__corps { flex: none; height: 164px; overflow-y: auto; overscroll-behavior: contain; }
+.elpis-dock__ligne { height: 52px; overflow: hidden; }
+@container (max-width: 420px) { .elpis-dock__long { display: none; } }
+.elpis-dock-enter-active, .elpis-dock-leave-active {
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-weight: 600;
-    color: var(--text-700);
+    transition: height var(--duree) var(--courbe-volet), opacity var(--duree) var(--courbe-fondu);
 }
-/* Compteur de tokens : discret, accentué pendant qu'il monte en direct. */
-.task-run-tokens {
-    flex: none;
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 11.5px;
-    color: var(--text-500);
-    padding: 0.05rem 0.35rem;
-    border-radius: 4px;
-    font-variant-numeric: tabular-nums;
+.elpis-dock-enter-from, .elpis-dock-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+    .elpis-dock-enter-from, .elpis-dock-leave-to { height: 0; }
 }
-.task-run-tokens.is-live {
-    color: var(--accent-text);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-.task-run-meta {
-    flex: none;
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 11.5px;
-    color: var(--text-500);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-}
-.task-run-meta.is-error { color: var(--danger-text); }
-/* Arrêt de CET agent : bouton discret, visible pendant le run (affordance de
-   contrôle, pas de hover-reveal — découvrabilité d'abord). */
-.task-run-cancel {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    margin-left: 0.15rem;
-    border-radius: 4px;
-    border: none;
-    background: transparent;
-    color: var(--text-400);
-    cursor: pointer;
-    font-size: 11px;
-    transition: color .15s ease, background-color .15s ease;
-}
-.task-run-cancel:hover,
-.task-run-cancel:focus-visible {
-    color: var(--danger-text);
-    background: color-mix(in srgb, var(--danger-text) 10%, transparent);
-}
-/* Œil « déroulé de l'agent » : même gabarit que le ✕,
-   hover accent (consultation, pas destruction). Ouvre la modale transcript. */
-.task-run-eye {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    margin-left: 0.15rem;
-    border-radius: 4px;
-    border: none;
-    background: transparent;
-    color: var(--text-400);
-    cursor: pointer;
-    font-size: 12px;
-    transition: color .15s ease, background-color .15s ease;
-}
-.task-run-eye:hover,
-.task-run-eye:focus-visible {
-    color: var(--accent-text);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-/* Ligne du bilan sous le titre du run fini, alignée sur « Reste » et les détails. */
-.task-run-bilan {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.1rem 0.45rem;
-    margin: 0 0 0.1rem 1.6rem;
-    max-width: min(680px, 88vw);
-    user-select: none;
-}
-/* Bilan du harnais (fin du run) : badge de statut coloré par son ton,
-   appels/budget et durée en méta, pastille « lecture seule », détails
-   dépliables (fichiers, git, droits) sous la ligne. */
+/* Bilan du harnais dans la fenêtre d'un sous-agent : badge de statut coloré par son ton. */
 .task-run-badge {
     flex: none;
     font-size: 11px;
@@ -141,58 +45,6 @@
 .task-run-badge.is-ok::before { content: "✓ "; color: var(--ok-text); }
 .task-run-badge.is-warn  { color: var(--warn-text-strong); background: color-mix(in srgb, var(--warn-text) 14%, transparent); }
 .task-run-badge.is-error { color: var(--danger-text); background: color-mix(in srgb, var(--danger-text) 12%, transparent); }
-.task-run-ro {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    font-size: 11px;
-    color: var(--text-500);
-    white-space: nowrap;
-}
-.task-run-more {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.2rem;
-    padding: 0.05rem 0.3rem;
-    border: none;
-    border-radius: 4px;
-    background: transparent;
-    color: var(--text-500);
-    font-size: 11.5px;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: color .15s ease, background-color .15s ease;
-}
-.task-run-more:hover,
-.task-run-more:focus-visible {
-    color: var(--accent-text);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-}
-.task-run-caret { font-size: 10px; transition: transform .15s ease; }
-.task-run-caret.is-open { transform: rotate(90deg); }
-/* « Reste : … » : deux lignes, en entier une fois les détails ouverts. */
-.task-run-reste {
-    margin: 0 0 0.15rem 1.6rem;
-    max-width: min(680px, 88vw);
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--text-500);
-    white-space: pre-wrap;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-}
-.task-run-reste.is-open { display: block; -webkit-line-clamp: unset; line-clamp: unset; }
-.task-run-details {
-    margin: 0.15rem 0 0.4rem 1.6rem;
-    padding: 0.35rem 0 0.35rem 0.75rem;
-    max-width: min(680px, 88vw);
-    border-left: 2px solid var(--border);
-}
 /* Liste du bilan : intitulé court en gras, valeur dessous ; chemins en mono. */
 .task-bilan { font-size: 12px; line-height: 1.45; color: var(--text-600); }
 .task-bilan dt { font-weight: 600; color: var(--text-700); margin-top: 0.35rem; }

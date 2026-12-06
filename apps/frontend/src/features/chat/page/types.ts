@@ -6,6 +6,7 @@ import type { SurfaceChat } from "../core/chat";
 import type { PieceJointe } from "../composer/composeur";
 import type { CacheConversation } from "../core/formats";
 import type { DonneesParametres, SurchargeEchantillonnage } from "../../settings/echantillonnage";
+import type { ExecutionSousAgent } from "../tools/types";
 
 interface ReglagesPage {
   enable_model_selector?: boolean;
@@ -518,23 +519,17 @@ export type DomainePage = Pick<
   | "handleInputKeydown"
   | "imageMode"
   | "jobsChat"
-  | "jobsTous"
-  | "jobsPortee"
   | "jobsOuvert"
   | "jobsFileReveil"
   | "jobsReveilEnCours"
   | "jobsReveilsPrevus"
   | "jobsReveilDesactive"
   | "jobsLimites"
-  | "jobsActifsChat"
-  | "jobsActifsTotal"
   | "jobsBasculer"
-  | "jobsChoisirPortee"
   | "jobsArreter"
   | "jobsToutArreter"
   | "jobsBasculerReveil"
   | "jobsOuvrirJournal"
-  | "jobsOuvrirConversation"
   | "isMentionLoading"
   | "mentionFiles"
   | "mentionHasMore"
@@ -577,4 +572,5 @@ export type DomainePage = Pick<
   ): unknown;
   /** Ouvre le déroulé d'un sous-agent (entrée de message et rang de l'exécution). */
   openTaskModal(entree: { idx?: number; msg: unknown }, ri: number): void;
+  cancelTaskRun(run: ExecutionSousAgent): unknown;
 };

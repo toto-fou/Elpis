@@ -35,7 +35,6 @@ export function creerClicExterieur(s: EtatClicExterieur): (e: MouseEvent) => voi
     if (chat) {
       if (chat.imagePop.value && hors("[data-image-pop]")) chat.imagePop.value = "";
       if (chat.todoPanelOpen.value && hors("[data-todo-flyout]")) chat.todoPanelOpen.value = false;
-      if (chat.jobsOuvert.value && hors("[data-jobs-flyout]")) chat.jobsOuvert.value = false;
     }
     if (s.showExportMenu.value && hors("[data-export-menu]")) s.showExportMenu.value = false;
     if (s.showNotifPanel.value && horsDe(s.notifDropdownRef.value)) s.showNotifPanel.value = false;

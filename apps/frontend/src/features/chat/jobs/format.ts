@@ -1,18 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/jobs/format.ts — libellés français des tâches de fond : durée, état et issue (code de sortie, issue d'un sous-agent en fond), déclencheurs, progression d'un sous-agent, résumé d'un réveil. */
-import type { EtatJob, ResumeJob, StatutTache } from "@elpis/contracts";
-
-import { fmtTokenCount } from "../../../utils/utils-purs.ts";
-import { libelleStatutTache } from "../tools/bilan-tache.ts";
-
-const ETATS: Readonly<Record<EtatJob, string>> = {
-  starting: "démarrage",
-  running: "en cours",
-  exited: "terminé",
-  killed: "arrêté",
-  lost: "perdu",
-  failed: "échec du lancement",
-};
+/** apps/frontend/src/features/chat/jobs/format.ts — tâches de fond en français : issue (code de sortie, issue d'un sous-agent en fond), durée, déclencheurs. */
+import type { ResumeJob } from "@elpis/contracts";
 
 export const jobActif = (j: Pick<ResumeJob, "state">): boolean =>
   j.state === "starting" || j.state === "running";
@@ -29,30 +17,6 @@ export function issueJob(j: IssueLue): IssueJob {
   if (j.state === "exited") return j.exit_code === 0 && !j.signal ? "reussi" : "echec";
   if (j.state === "killed") return "arrete";
   return j.state === "lost" ? "perdu" : "echec";
-}
-
-const ISSUES_AGENT: Readonly<Record<string, string>> = {
-  incomplete: "inachevé",
-  timeout: "délai dépassé",
-  failed: "échec",
-  cancelled: "arrêté",
-};
-
-/** « terminé », « échec, code 1 », « échec (SIGSEGV) », « arrêté »… ; un sous-agent : « inachevé », « délai dépassé », « terminé (partiel) »… */
-export function libelleJob(j: IssueLue): string {
-  if (j.state === "lost" && j.kind === "agent") return "interrompu (redémarrage)";
-  if (j.state !== "exited" || issueJob(j) === "reussi") return ETATS[j.state];
-  if (j.kind === "agent") {
-    const e = j.agent?.state ?? "";
-    return (
-      ISSUES_AGENT[e] ??
-      (j.agent?.status
-        ? `terminé (${libelleStatutTache(j.agent.status as StatutTache) ?? j.agent.status})`
-        : "terminé")
-    );
-  }
-  if (j.signal) return `échec (${j.signal})`;
-  return j.exit_code == null ? "échec" : `échec, code ${j.exit_code}`;
 }
 
 /** « 10 min 03 s », « 42 s », « 1 h 02 min » ; vide si la durée est inconnue. */
@@ -93,15 +57,4 @@ export function libelleArme(entree: string): string {
     default:
       return entree;
   }
-}
-
-/** Progression d'un sous-agent en fond pour la liste des tâches : « étape 4/60 · 12,3 k jetons » (contexte de sa dernière requête, rapporté par le moteur) ; vide pour une commande. */
-export function progressionAgent(j: Pick<ResumeJob, "kind" | "agent">): string {
-  const a = j.agent;
-  if (j.kind !== "agent" || !a) return "";
-  const parts: string[] = [];
-  if (typeof a.step === "number") parts.push(`étape ${a.step}${a.max_steps ? `/${a.max_steps}` : ""}`);
-  const ctx = a.context_tokens ?? 0;
-  if (ctx > 0) parts.push(`${fmtTokenCount(ctx)} jetons`);
-  return parts.join(" · ");
 }

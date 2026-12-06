@@ -6,7 +6,7 @@ import { computed } from "vue";
 import { libelleArretTache, libelleChangement } from "../../../features/chat/tools/bilan-tache";
 import type { BilanTache } from "../../../features/chat/tools/bilan-tache";
 
-const props = withDefaults(defineProps<{ bilan: BilanTache; avecReste?: boolean }>(), { avecReste: true });
+const props = defineProps<{ bilan: BilanTache }>();
 
 const indexes = computed(() =>
   (props.bilan.git.staged ?? []).map((c) => (c === "." ? "toutes les modifications" : c)).join(", "),
@@ -58,7 +58,7 @@ const reprise = computed(() => `Reprise : ${props.bilan.tool_calls_total} appels
       <dt>Droits</dt>
       <dd data-task-bilan-ro>Lecture seule</dd>
     </template>
-    <template v-if="props.avecReste && props.bilan.remaining_work">
+    <template v-if="props.bilan.remaining_work">
       <dt>Reste à faire</dt>
       <dd class="task-bilan-text" data-task-bilan-reste>{{ props.bilan.remaining_work }}</dd>
     </template>

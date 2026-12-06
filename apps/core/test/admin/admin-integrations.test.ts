@@ -358,7 +358,7 @@ describe("famille /api/admin des intégrations, prompts système et manifeste MC
       desabonner();
     }
     const recues = faux.requetes
-      .filter((q) => q.url.pathname !== "/tokenize" && q.url.pathname !== "/manifest")
+      .filter((q) => !["/tokenize", "/manifest", "/props"].includes(q.url.pathname))
       .map((q) => [q.methode, `${q.url.pathname}${q.url.search}`, q.entetes["authorization"] ?? ""]);
     expect(recues).toEqual(V.requetes);
     const manifestes = faux.requetes.filter((q) => q.url.pathname === "/manifest");

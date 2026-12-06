@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tools/test/lint-boundaries.test.ts — lint guards that must never switch off silently: the core import boundary and the ban on new Python-emulation imports. */
+/** tools/test/lint-boundaries.test.ts — lint guards that must never switch off silently: the core import boundary and the ban on new Python-emulation imports, static or dynamic. */
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 
@@ -36,20 +36,100 @@ describe("core import boundary", () => {
   });
 });
 
-describe("Python-emulation helpers", () => {
+describe("Python-emulation helpers", { timeout: 120_000 }, () => {
+  const eslint = new ESLint({ cwd: ROOT });
+  const STATIC = "elpis/legacy-path";
+  const DYNAMIC = "elpis/legacy-dynamic-import";
+  /** Each refusal of a legacy guard (`elpis/legacy-*`) that `lines` meet in `file`, as `<rule>:<line>`. */
+  const refusals = async (file: string, lines: readonly string[]): Promise<string[]> => {
+    const [result] = await eslint.lintText(`${lines.join("\n")}\n`, { filePath: path.join(ROOT, file) });
+    return (result?.messages ?? []).flatMap((m) =>
+      m.ruleId?.startsWith("elpis/legacy") === true ? [`${m.ruleId}:${m.line}`] : [],
+    );
+  };
+
   it("an import of a legacy folder is refused outside the frozen zones, allowed inside", async () => {
-    const eslint = new ESLint({ cwd: ROOT });
     const source = [
       'import { veritePy } from "@elpis/common/legacy";',
       'import { lire } from "@elpis/common";',
       "export const probe = [veritePy, lire];",
-      "",
-    ].join("\n");
-    const refused = async (file: string): Promise<number> => {
-      const [result] = await eslint.lintText(source, { filePath: path.join(ROOT, file) });
-      return (result?.messages ?? []).filter((m) => m.ruleId === "elpis/legacy-path").length;
-    };
-    expect(await refused("apps/core/src/version.ts")).toBe(1);
-    expect(await refused("packages/bureau/src/session.ts")).toBe(0);
+    ];
+    expect(await refusals("apps/core/src/version.ts", source)).toEqual([`${STATIC}:1`]);
+    expect(await refusals("packages/bureau/src/session.ts", source)).toEqual([]);
+  });
+
+  it("the MCP tool server and its entry may reach the frozen validator, never a legacy folder", async () => {
+    const server = [
+      'import { validerArguments } from "./arguments";',
+      'import { veritePy } from "@elpis/common/legacy";',
+      "export const probe = [validerArguments, veritePy];",
+    ];
+    expect(await refusals("packages/mcp-tools/src/serveur.ts", server)).toEqual([`${STATIC}:2`]);
+    const entry = ['export * from "./arguments";', 'export { py } from "@elpis/http/legacy";'];
+    expect(await refusals("packages/mcp-tools/src/index.ts", entry)).toEqual([`${STATIC}:2`]);
+  });
+
+  it("a sub-path of @elpis/bureau is refused outside its zone and the tests listed, its entry allowed", async () => {
+    const subPath = [
+      'import { compilerRe } from "@elpis/bureau/regex-py";',
+      "export const probe = compilerRe;",
+    ];
+    expect(await refusals("apps/core/src/version.ts", subPath)).toEqual([`${STATIC}:1`]);
+    expect(await refusals("apps/toolhost/test/fs-regex.test.ts", subPath)).toEqual([]);
+    expect(await refusals("packages/bureau/src/session.ts", subPath)).toEqual([]);
+    const entry = ['import { TOKEN_RE } from "@elpis/bureau";', "export const probe = TOKEN_RE;"];
+    expect(await refusals("apps/toolhost/src/trames.ts", entry)).toEqual([]);
+  });
+
+  it("the frontend refuses the legacy sub-paths of the packages and of @elpis/bureau, not its own platform/http/legacy", async () => {
+    const source = [
+      'import { veritePy } from "@elpis/common/legacy";',
+      'import { py } from "@elpis/http/legacy";',
+      'import { compilerRe } from "@elpis/bureau/regex-py";',
+      'import { creerHttpLegacy } from "../../platform/http/legacy";',
+      "export const probe = [veritePy, py, compilerRe, creerHttpLegacy];",
+    ];
+    expect(await refusals("apps/frontend/src/app/root/racine.ts", source)).toEqual([
+      `${STATIC}:1`,
+      `${STATIC}:2`,
+      `${STATIC}:3`,
+    ]);
+  });
+
+  it("a dynamic import() of a legacy path is refused outside the list, allowed inside", async () => {
+    const source = [
+      'export const common = () => import("@elpis/common/legacy");',
+      'export const regex = () => import("@elpis/bureau/regex-py");',
+      'export const folder = () => import("./legacy/dict");',
+      'export const entry = () => import("@elpis/bureau");',
+    ];
+    expect(await refusals("apps/toolhost/src/trames.ts", source)).toEqual([
+      `${DYNAMIC}:1`,
+      `${DYNAMIC}:2`,
+      `${DYNAMIC}:3`,
+    ]);
+    expect(await refusals("packages/bureau/src/session.ts", source)).toEqual([]);
+    const web = [
+      'export const http = () => import("@elpis/http/legacy");',
+      'export const own = () => import("../../platform/http/legacy");',
+    ];
+    expect(await refusals("apps/frontend/src/app/root/racine.ts", web)).toEqual([`${DYNAMIC}:1`]);
+  });
+
+  it("the frozen validator's names are refused outside the list, through @elpis/mcp-tools as through ./arguments", async () => {
+    const source = [
+      'import { validerArguments } from "@elpis/mcp-tools";',
+      'import type { Signature } from "@elpis/mcp-tools";',
+      'import { ServeurOutils } from "@elpis/mcp-tools";',
+      "export const probe = [validerArguments, ServeurOutils];",
+      "export type Probe = Signature;",
+    ];
+    expect(await refusals("apps/toolhost/src/trames.ts", source)).toEqual([`${STATIC}:1`, `${STATIC}:2`]);
+    expect(await refusals("packages/mcp-tools/test/arguments.test.ts", source)).toEqual([]);
+    const relative = [
+      'import { validerArguments } from "./arguments";',
+      "export const probe = validerArguments;",
+    ];
+    expect(await refusals("apps/core/src/cli/base.ts", relative)).toEqual([`${STATIC}:1`]);
   });
 });

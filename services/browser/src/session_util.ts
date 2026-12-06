@@ -19,7 +19,7 @@ import { lockIdle } from "./session_lock.ts";
 import type { Verrou } from "./session_lock.ts";
 
 /** Verdict d'une sonde de page. */
-export type VerdictPing = "ok" | "crashed" | "frozen";
+type VerdictPing = "ok" | "crashed" | "frozen";
 
 /** Capture du dossier des captures, pour le quota par session. */
 export interface EntreeCapture {
@@ -67,7 +67,7 @@ export type PlanPlace =
   | { evict: null; refuse: false };
 
 /** Plafonds et choix des sessions cessibles d'un plan de place. */
-export interface OptionsPlace {
+interface OptionsPlace {
   maxPerOwner: number;
   group?: string;
   maxPerGroup?: number;

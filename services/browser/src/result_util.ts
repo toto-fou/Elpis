@@ -22,7 +22,7 @@ export interface EntreeReseau {
 }
 
 /** Résumé d'un journal réseau. */
-export interface ResumeReseau {
+interface ResumeReseau {
   logs: EntreeReseau[];
   count: number;
   total: number;
@@ -58,7 +58,7 @@ export interface EvenementSelect {
 }
 
 /** Nœud actionnable d'un instantané ARIA. */
-export interface NoeudAria {
+interface NoeudAria {
   role: string;
   name: string;
 }
@@ -69,7 +69,7 @@ export interface SuggestionCible extends NoeudAria {
 }
 
 /** Valeur tenue sous un plafond : coupée ou non, et ce qui manque. */
-export interface ValeurBornee<T> {
+interface ValeurBornee<T> {
   value: T | null;
   truncated: boolean;
   omitted?: string;

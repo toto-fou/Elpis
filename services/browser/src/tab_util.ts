@@ -8,7 +8,7 @@ export interface OngletUrl {
 }
 
 /** Onglet ouvert par la page et annoncé dans la réponse. */
-export interface OngletAnnonce {
+interface OngletAnnonce {
   index: number;
   url: string;
   active: boolean;

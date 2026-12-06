@@ -27,7 +27,7 @@ export interface Boite {
   w: number;
   h: number;
 }
-export interface ZoneModifiee extends Boite {
+interface ZoneModifiee extends Boite {
   pixels: number;
 }
 

@@ -18,7 +18,7 @@ import {
 import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** Portée d'un localisateur : la page ou l'un de ses cadres (même API Locator). */
-export type Portee = Page | Frame;
+type Portee = Page | Frame;
 
 /** Paramètres lus par resolveOfficialLocator : la cible, plus le nom accessible entier (`whole_name`) et un filtre CSS de descendant (`filter_has`). */
 export interface ParamsLocalisateur extends ParamsCible {
@@ -27,10 +27,10 @@ export interface ParamsLocalisateur extends ParamsCible {
 }
 
 /** Paramètres de cible d'un outil (ref ou by_*) tels que reçus : `nth` peut arriver vide (''). */
-export type ParamsOutil = Omit<ParamsLocalisateur, "nth"> & { nth?: number | string | null };
+type ParamsOutil = Omit<ParamsLocalisateur, "nth"> & { nth?: number | string | null };
 
 /** Liste retenue pour une cible by_* : `n` éléments, par nom entier (`exact`, `partial` = correspondances par sous-chaîne) ou par sous-chaîne. */
-export interface ListeCible {
+interface ListeCible {
   liste: Locator;
   n: number;
   nameMatch: "exact" | "substring" | null;
@@ -46,10 +46,10 @@ export interface CibleResolue extends ListeCible {
 }
 
 /** Élément trouvé dans la page avec son point de clic vérifié. */
-export type PointTrouve = PointDeClic & { found: true };
+type PointTrouve = PointDeClic & { found: true };
 
 /** Élément trouvé par l'échelle de repli : son localisateur et la page ou le cadre qui le contient. */
-export interface RepliLocator {
+interface RepliLocator {
   locator: Locator;
   frame: Portee;
   strategy: string;
@@ -57,7 +57,7 @@ export interface RepliLocator {
 }
 
 /** Élément atteignable seulement par sa position (shadow DOM, parcours du texte) : point de clic vérifié. */
-export interface RepliPoint {
+interface RepliPoint {
   locator: null;
   frame: Page;
   strategy: "shadow-dom" | "shadow-dom-text" | "js-text-walk";
@@ -68,7 +68,7 @@ export interface RepliPoint {
 }
 
 /** Texte pris pour un sélecteur qui ne correspond à rien. */
-export interface RepliAbsent {
+interface RepliAbsent {
   locator: null;
   frame: Page;
   strategy: "not_found";
@@ -105,7 +105,7 @@ type ElementLu = Element &
 type RoleAria = Parameters<Page["getByRole"]>[0];
 
 /** Candidat d'une cible ambiguë, avec une ref que pw_act peut réutiliser. */
-export interface CandidatCible {
+interface CandidatCible {
   index: number;
   ref: string;
   role: string | null;
@@ -114,10 +114,10 @@ export interface CandidatCible {
 }
 
 /** État de clic d'un localisateur : son point de clic vérifié quand il est visible. */
-export type EtatClic = (PointDeClic & { visible: true }) | { visible: false };
+type EtatClic = (PointDeClic & { visible: true }) | { visible: false };
 
 /** Élément interactif visible proche d'un sélecteur en échec. */
-export interface Alternative {
+interface Alternative {
   selector: string;
   tag: string;
   text: string;

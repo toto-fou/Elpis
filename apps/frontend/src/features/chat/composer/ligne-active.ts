@@ -13,9 +13,11 @@ export function suivreLigneActive(
     const el = liste.value;
     const ligne = el?.querySelectorAll<HTMLElement>(selecteur)[i];
     if (!el || !ligne) return;
-    const haut = el.scrollTop;
-    const fin = ligne.offsetTop + ligne.offsetHeight;
-    if (fin > haut + el.clientHeight) el.scrollTop = fin - el.clientHeight;
-    else if (ligne.offsetTop < haut) el.scrollTop = ligne.offsetTop;
+    // Mesurée dans la zone visible de la liste (offsetTop comptait l'en-tête du menu) ; la première ligne ramène en haut, comme à l'ouverture.
+    const cadre = el.getBoundingClientRect().top + el.clientTop;
+    const r = ligne.getBoundingClientRect();
+    if (i === 0) el.scrollTop = 0;
+    else if (r.bottom - cadre > el.clientHeight) el.scrollTop += r.bottom - cadre - el.clientHeight;
+    else if (r.top < cadre) el.scrollTop -= cadre - r.top;
   });
 }

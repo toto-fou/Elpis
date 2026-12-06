@@ -14,7 +14,6 @@ import {
   SEUIL_RECHERCHE,
 } from "../../../features/chat/page/menu-modele";
 import type { ActionModele, LigneModele } from "../../../features/chat/page/menu-modele";
-import { libelleEffort } from "../../../features/chat/page/puces";
 import { clesModifiees } from "../../../features/settings/echantillonnage";
 import { fmtTokenCount } from "../../../utils/utils-purs";
 import TransitionMenu from "../../common/TransitionMenu.vue";
@@ -56,9 +55,8 @@ const titre = computed(() =>
     ? `${mod.selectedModelLabel} · ${mod.selectedEngineMeta.label}`
     : mod.selectedModelLabel,
 );
-const effortCourant = computed(() =>
-  mod.samplingOverride.reasoning_effort ? libelleEffort(mod.samplingOverride.reasoning_effort) : "Auto",
-);
+// Valeurs de l'API (low, medium, high, xhigh, max…), les noms que tout le monde connaît.
+const effortCourant = computed(() => mod.samplingOverride.reasoning_effort || "Auto");
 const modifies = computed(() => clesModifiees(mod.samplingOverride).length);
 
 // Pied du menu : moteur à pool KV partagé (vLLM, SGLang) → contexte de la conversation ouverte ; sinon cache du moteur visé.
@@ -540,7 +538,7 @@ const ITEM =
                     :class="mod.samplingOverride.reasoning_effort === v ? 'text-blue-600' : 'invisible'"
                     aria-hidden="true"
                   ></i>
-                  {{ libelleEffort(v) }}
+                  {{ v }}
                 </button>
               </div>
             </TransitionMenu>

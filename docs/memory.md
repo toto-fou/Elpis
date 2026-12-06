@@ -29,6 +29,12 @@ of **entries** separated by `§` (alone on its line). Two stores:
   and the same limit) and leaves a `source:"settings"` audit line — otherwise the
   log would suggest all the content comes from the assistant.
 - `elpis.verrou.v1.1` lock with timeout (`StoreBusyError` on contention).
+- **Frozen for the conversation**: the memory block is taken on the first turn
+  and replayed byte-identical in the system head (`meta_json.memory_snapshot`),
+  so a memory write never invalidates the prompt prefix cache. A later change
+  (by the agent, another conversation or Settings) is announced once as
+  `<memory_update>` after the next question, stored with it and replayed; a
+  compaction refreshes the block (`apps/core/src/turn/memoire-figee.ts`).
 - **Host-owned** store, outside the sandbox.
 - Per-user **opt-in** (`settings.memory_enabled`, default OFF); instance
   switch `memory.enabled`.

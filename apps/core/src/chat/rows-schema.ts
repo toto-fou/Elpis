@@ -70,6 +70,16 @@ const PLAN_MODE = z.union([z.boolean(), z.literal([0, 1]).transform((n) => n ===
   error: "expected a boolean",
 });
 
+/** Memory block frozen in the system head of a conversation: its text, the compaction round it was taken at, the fingerprint of the memory last shown to the model. */
+const memorySnapshotSchema = z.object({
+  text,
+  round: z.number({ error: "expected an integer" }).int().nonnegative(),
+  seen: text,
+});
+
+/** The frozen memory of a conversation (`meta_json.memory_snapshot`). */
+export type MemorySnapshot = z.output<typeof memorySnapshotSchema>;
+
 const metaSchema = z.object({
   tools: z.preprocess(unsetWhenNull, list.nullable().default(null)),
   plan_mode: z.preprocess(unsetWhenNull, PLAN_MODE.default(false)),
@@ -87,6 +97,7 @@ const metaSchema = z.object({
     object.default(() => ({})),
   ),
   secrets: z.preprocess(unsetWhenNull, list.optional()),
+  memory_snapshot: z.preprocess(unsetWhenNull, memorySnapshotSchema.nullable().default(null)),
 });
 
 /** A todo item as `setChatTodos` writes it; a status or priority left out reads as empty. */

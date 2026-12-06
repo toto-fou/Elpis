@@ -8,6 +8,7 @@ prerequis_groupes() { awk '/^# /{ print $2 }' "$PREREQUIS_APT"; }
 
 # Systèmes dont le fichier connaît les noms (Debian 12 et 13, Ubuntu 24.04) ; ailleurs, seul le socle est portable.
 prerequis_os_connu() {
+    # unreadable os-release: ID empty, so the system counts as unknown
     ( . "${PREREQUIS_OS_RELEASE:-/etc/os-release}" 2>/dev/null
       case "${ID:-}:${VERSION_ID:-}" in debian:12|debian:13|ubuntu:24.04) exit 0 ;; *) exit 1 ;; esac )
 }
@@ -30,6 +31,7 @@ prerequis_manquants() {
     mapfile -t lignes < <(prerequis_lignes "$@")
     [ "${#lignes[@]}" -gt 0 ] || return 0
     for l in "${lignes[@]}"; do read -ra parts <<< "${l//|/ }"; noms+=("${parts[@]}"); done
+    # unknown package: dpkg-query errors, the installed list just stays shorter
     installes=" $(dpkg-query -W -f='${Package}\t${db:Status-Status}\n' "${noms[@]}" 2>/dev/null \
         | awk -F'\t' '$2 == "installed" { printf "%s ", $1 }')"
     for l in "${lignes[@]}"; do
@@ -48,6 +50,7 @@ prerequis_choix() {
     local noms=() parts=() l a choisi dispo
     for l in "$@"; do read -ra parts <<< "${l//|/ }"; noms+=("${parts[@]}"); done
     [ "${#noms[@]}" -gt 0 ] || return 0
+    # unknown package: no candidate, the alternative is tried
     dispo=" $(LC_ALL=C apt-cache policy "${noms[@]}" 2>/dev/null \
         | awk '/^[^ ].*:$/ { p = substr($0, 1, length($0) - 1) } /^  Candidate:/ && $2 != "(none)" { printf "%s ", p }')"
     for l in "$@"; do

@@ -110,14 +110,14 @@ if [ "$SANS_BUILD" = "1" ]; then
     echo "--- 1/5 + 2/5  Binaire conservé (--skip-build) ---"
     [ -x "$LOT/bin/whisper-server" ] \
         || { echo "Aucun binaire dans $LOT/bin : --skip-build n a rien a conserver." >&2; exit 1; }
-    echo "    $(cat "$LOT/DISTRIBUTION" 2>/dev/null || echo 'origine inconnue')"
+    echo "    $(cat "$LOT/DISTRIBUTION" 2>/dev/null || echo 'origine inconnue')"  # no DISTRIBUTION file: shown as unknown
 else
 
 echo "--- 1/5  Source whisper.cpp ($WHISPER_VERSION) ---"
 SRC="$LOT/src/whisper.cpp"
 # Le conteneur de compilation tourne en root : git de l hote refuse ensuite de
 # travailler dans un depot dont le proprietaire a change (« dubious ownership »).
-git config --global --add safe.directory "$SRC" 2>/dev/null || true
+git config --global --add safe.directory "$SRC" || echo "[warn] safe.directory non posé : git peut refuser le dépôt (dubious ownership)." >&2
 if [ -d "$SRC/.git" ]; then
     git -C "$SRC" fetch --depth 1 origin "$WHISPER_VERSION" && git -C "$SRC" checkout -f FETCH_HEAD
 else
@@ -136,7 +136,7 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 # Le conteneur tourne en root : sans ce piege, un echec de compilation laisse
 # une arborescence root sur l hote, que la relance ne peut plus effacer.
-trap "chown -R $UIDGID /lot 2>/dev/null || true" EXIT
+trap "chown -R $UIDGID /lot 2>/dev/null || true" EXIT  # best effort at exit: host ownership only
 echo "  distribution du conteneur : $(. /etc/os-release && echo "$PRETTY_NAME")"
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
@@ -161,7 +161,7 @@ for c in /lot/src/whisper.cpp/build/bin/whisper-server \
 done
 [ -x /lot/bin/whisper-server ] || { echo "whisper-server introuvable" >&2; exit 1; }
 find /lot/src/whisper.cpp/build \( -name "libggml*.so*" -o -name "libwhisper*.so*" \) \
-     -exec install -m 0644 {} /lot/bin/ \; 2>/dev/null || true
+     -exec install -m 0644 {} /lot/bin/ \; || echo "[warn] bibliothèques GPU non copiées : le binaire retombera en CPU." >&2
 # Dependances HORS glibc : presentes ici parce que build-essential les tire,
 # absentes dune Debian minimale et de beaucoup de serveurs nus. Le lot doit
 # etre autonome : on les embarque a cote du binaire, ou LD_LIBRARY_PATH les
@@ -186,8 +186,8 @@ chown -R "$UIDGID" /lot
     # L image est le renseignement qui permet de REFAIRE le lot a l identique ;
     # elle n est connue que de l hote, pas du conteneur qui a ecrit le fichier.
     [ -s "$LOT/DISTRIBUTION" ] && sed -i "1s|^|$IMAGE — |" "$LOT/DISTRIBUTION"
-    echo "    $(cat "$LOT/DISTRIBUTION" 2>/dev/null)"
-    echo "    $(cat "$LOT/PYTHON_CIBLE" 2>/dev/null)"
+    echo "    $(cat "$LOT/DISTRIBUTION" 2>/dev/null)"  # display only
+    echo "    $(cat "$LOT/PYTHON_CIBLE" 2>/dev/null)"  # display only: absent without wheels
 
     # ── Python de la cible, en paquets ──────────────────────────────────────
     # Une Debian nue n a pas python3, et celles qui l ont n ont presque jamais
@@ -200,13 +200,13 @@ chown -R "$UIDGID" /lot
     docker run --rm -v "$LOT:/lot" -e UIDGID="$(id -u):$(id -g)" "$IMAGE" bash -c '
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
-trap "chown -R $UIDGID /lot/debs 2>/dev/null || true" EXIT
+trap "chown -R $UIDGID /lot/debs 2>/dev/null || true" EXIT  # best effort at exit: host ownership only
 mkdir -p /lot/debs && rm -f /lot/debs/*.deb
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends --download-only python3 python3-venv
 cp /var/cache/apt/archives/*.deb /lot/debs/
 ' >/dev/null 2>&1 || { echo "    ATTENTION : paquets python non recuperes" >&2; }
-    echo "    $(ls "$LOT/debs"/*.deb 2>/dev/null | wc -l) paquet(s), $(du -sh "$LOT/debs" 2>/dev/null | cut -f1)"
+    echo "    $(ls "$LOT/debs"/*.deb 2>/dev/null | wc -l) paquet(s), $(du -sh "$LOT/debs" 2>/dev/null | cut -f1)"  # display only
     fi
 else
 
@@ -237,7 +237,7 @@ done
 install -m 0755 "$TROUVE" "$LOT/bin/whisper-server"
 # Les backends (BLAS, CUDA, Vulkan) sont des bibliothèques chargées
 # dynamiquement À CÔTÉ du binaire : sans elles, il retombe en CPU nu.
-find "$SRC/build" \( -name 'libggml*.so*' -o -name 'libwhisper*.so*' \) -exec install -m 0644 {} "$LOT/bin/" \; 2>/dev/null || true
+find "$SRC/build" \( -name 'libggml*.so*' -o -name 'libwhisper*.so*' \) -exec install -m 0644 {} "$LOT/bin/" \; || echo "[warn] bibliothèques GPU non copiées : le binaire retombera en CPU." >&2
 echo "    binaire + $(find "$LOT/bin" -name '*.so*' | wc -l) bibliothèque(s)"
 
 fi
@@ -276,7 +276,7 @@ echo "    python : $("$PY" -V 2>&1) — la cible doit avoir le même x.y"
 fi
 
 echo "--- Sources GPL (piper-tts) ---"
-PIPER_VERSION="$(ls "$LOT/wheels" 2>/dev/null | sed -n 's/^piper_tts-\([^-]*\)-.*/\1/p' | head -1)"
+PIPER_VERSION="$(ls "$LOT/wheels" 2>/dev/null | sed -n 's/^piper_tts-\([^-]*\)-.*/\1/p' | head -1)"  # no wheels folder: version unknown below
 PIPER_VERSION="${PIPER_VERSION:-inconnue}"
 {
     echo "piper-tts $PIPER_VERSION : GPL-3.0-or-later, livré sous forme de roue dans wheels/ (avec ses dépendances sous leurs licences)."
@@ -311,13 +311,13 @@ echo "--- MANIFEST ---"
 {
     echo "# Lot hors-ligne du moteur vocal Elpis"
     echo "# produit le $(date -Iseconds) sur $(uname -srm)"
-    echo "# whisper.cpp $(cat "$LOT/src/REVISION") compilé pour : $(cat "$LOT/CIBLE" 2>/dev/null || echo "$CIBLE")"
+    echo "# whisper.cpp $(cat "$LOT/src/REVISION") compilé pour : $(cat "$LOT/CIBLE" 2>/dev/null || echo "$CIBLE")"  # no CIBLE file: current target
     # La provenance décrit le BINAIRE DU LOT, pas la machine qui lance le
     # script : avec --skip-build, ce sont deux distributions différentes, et
     # c est la première qui décide si le binaire démarrera sur la cible.
     if [ -s "$LOT/DISTRIBUTION" ]; then
         echo "# compilé dans : $(cat "$LOT/DISTRIBUTION")"
-        echo "# python des roues : $(cat "$LOT/PYTHON_CIBLE" 2>/dev/null)"
+        echo "# python des roues : $(cat "$LOT/PYTHON_CIBLE" 2>/dev/null)"  # display only
     else
         echo "# compilé sur : $(. /etc/os-release && echo "$PRETTY_NAME")"
         echo "# python des roues : $("$PY" -V 2>&1)"
@@ -346,7 +346,7 @@ if [ -n "$IMAGE" ] && [ "$SANS_BUILD" != "1" ] && [ -x "$LOT/bin/whisper-server"
     # tournera sur la cible, pas la distribution du conteneur.
     besoin="$(docker run --rm -v "$LOT:/lot:ro" "$IMAGE" bash -c \
         'apt-get install -y -qq binutils >/dev/null 2>&1; objdump -T /lot/bin/whisper-server 2>/dev/null \
-         | grep -oE "GLIBC_[0-9]+\.[0-9]+" | sort -uV | tail -1' 2>/dev/null || true)"
+         | grep -oE "GLIBC_[0-9]+\.[0-9]+" | sort -uV | tail -1' 2>/dev/null || true)"  # glibc line is informational: shown only when found
     [ -n "$besoin" ] && echo "    glibc exigée : ${besoin#GLIBC_}"
 
     # Et l'autre moitié du lot : les roues s'installent-elles VRAIMENT, hors
@@ -370,7 +370,7 @@ fi
 
 echo
 echo "Lot prêt : $LOT ($(du -sh "$LOT" | cut -f1))"
-du -sh "$LOT"/bin "$LOT"/models "$LOT"/voices "$LOT"/wheels "$LOT"/debs 2>/dev/null | sed 's/^/    /'
+du -sh "$LOT"/bin "$LOT"/models "$LOT"/voices "$LOT"/wheels "$LOT"/debs 2>/dev/null | sed 's/^/    /'  # summary only: a part may be absent in this lot
 echo
 echo "Transportez le dossier deploy/voice/ tel quel, puis sur la cible :"
 echo "    sudo bash deploy/voice/install_offline.sh"

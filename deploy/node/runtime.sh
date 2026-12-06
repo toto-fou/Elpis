@@ -24,7 +24,7 @@ runtime_licence() {
 # Retire npm, npx et corepack d'une archive officielle extraite ; son LICENSE ne garde que ce qui reste.
 runtime_epurer() {
     rm -rf "$1/lib/node_modules/npm" "$1/lib/node_modules/corepack" "$1/bin/npm" "$1/bin/npx" "$1/bin/corepack"
-    rmdir "$1/lib/node_modules" "$1/lib" 2>/dev/null || true
+    rmdir "$1/lib/node_modules" "$1/lib" 2>/dev/null || true  # non-empty folder is kept on purpose
     runtime_licence < "$1/LICENSE" > "$1/LICENSE.epure" && mv "$1/LICENSE.epure" "$1/LICENSE" && chmod 644 "$1/LICENSE"
 }
 

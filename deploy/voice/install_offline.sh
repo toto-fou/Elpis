@@ -104,7 +104,7 @@ if [ "$AVEC_STT" = "1" ]; then
                 [ -x "$c" ] && install -m 0755 "$c" "$DEST/bin/whisper-server" && break
             done
             find "$DEST/build" \( -name 'libggml*.so*' -o -name 'libwhisper*.so*' \) \
-                 -exec install -m 0644 {} "$DEST/bin/" \; 2>/dev/null || true
+                 -exec install -m 0644 {} "$DEST/bin/" \; || echo "[warn] bibliothèques GPU non copiées : le binaire retombera en CPU." >&2
             LD_LIBRARY_PATH="$DEST/bin" "$DEST/bin/whisper-server" --help >/dev/null 2>&1 \
                 || { echo "  échec : le binaire recompilé ne démarre pas non plus." >&2; exit 1; }
             echo "  recompilé sur place"
@@ -117,22 +117,23 @@ if [ "$AVEC_STT" = "1" ]; then
         echo "  binaire vendorisé fonctionnel"
     fi
 
-    cp -a "$LOT/models/." "$DEST/models/" 2>/dev/null || true
+    cp -a "$LOT/models/." "$DEST/models/" || echo "[warn] copie des modèles du lot en échec." >&2
     if [ -n "$MODELE_VOULU" ]; then
         MODELE="$DEST/models/ggml-${MODELE_VOULU}.bin"
         [ -s "$MODELE" ] || { echo "  modèle absent du lot : $MODELE_VOULU" >&2
-                              echo "  présents : $(cd "$DEST/models" && ls ggml-*.bin 2>/dev/null | tr '\n' ' ')" >&2
+                              echo "  présents : $(cd "$DEST/models" && ls ggml-*.bin 2>/dev/null | tr '\n' ' ')" >&2  # none: empty list
                               exit 1; }
     else
         # Le PLUS PETIT par défaut. Un lot peut en embarquer plusieurs ; sur une
         # machine dont on ne sait rien, le léger tourne partout, le gros ne
         # tourne bien qu'avec un GPU. On dit comment changer juste en dessous.
+        # no models folder: empty result, refused just below
         MODELE="$(find "$DEST/models" -name 'ggml-*.bin' -printf '%s %p\n' 2>/dev/null \
                   | sort -n | head -1 | cut -d' ' -f2-)"
     fi
     [ -n "$MODELE" ] || { echo "  aucun modèle ggml-*.bin dans le lot" >&2; exit 1; }
     echo "  modèle : $(basename "$MODELE") ($(du -h "$MODELE" | cut -f1))"
-    AUTRES="$(cd "$DEST/models" && ls ggml-*.bin 2>/dev/null | grep -v "^$(basename "$MODELE")$" | tr '\n' ' ')"
+    AUTRES="$(cd "$DEST/models" && ls ggml-*.bin 2>/dev/null | grep -v "^$(basename "$MODELE")$" | tr '\n' ' ')"  # list only
     [ -n "$AUTRES" ] && echo "  aussi dans le lot : $AUTRES(--model <nom-sans-ggml-ni-.bin> pour en choisir un)"
 
     sed -e "s#/opt/elpis-voice#$DEST#g" \
@@ -146,7 +147,7 @@ if [ "$AVEC_TTS" = "1" ]; then
     echo "--- Synthèse ---"
     install -m 0644 "$ICI/tts/tts_service.py"   "$DEST/tts/tts_service.py"
     install -m 0644 "$ICI/tts/requirements.txt" "$DEST/tts/requirements.txt"
-    cp -a "$LOT/voices/." "$DEST/voices/" 2>/dev/null || true
+    cp -a "$LOT/voices/." "$DEST/voices/" || echo "[warn] copie des voix du lot en échec." >&2
     # La voix par défaut du service doit être celle que `config.json` demande
     # côté Elpis, sinon le service charge une voix au démarrage et l'application
     # en réclame une autre à la première phrase. Un ordre alphabétique aurait
@@ -160,6 +161,7 @@ if [ "$AVEC_TTS" = "1" ]; then
         [ -n "$VOIX" ] || { echo "  aucune voix .onnx dans le lot" >&2; exit 1; }
         VOIX="$(basename "$VOIX" .onnx)"
     fi
+    # list only: no other voice is fine
     AUTRES_VOIX="$(cd "$DEST/voices" && ls *.onnx 2>/dev/null | sed 's/\.onnx$//' \
                    | grep -v "^$VOIX$" | tr '\n' ' ')"
     echo "  voix : $VOIX"
@@ -172,7 +174,7 @@ if [ "$AVEC_TTS" = "1" ]; then
     if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import venv, ensurepip' 2>/dev/null; then
         if ls "$LOT"/debs/*.deb >/dev/null 2>&1; then
             echo "  python3/venv incomplet : installation des paquets vendorisés"
-            dpkg -i "$LOT"/debs/*.deb >/dev/null 2>&1 || dpkg --configure -a >/dev/null 2>&1 || true
+            dpkg -i "$LOT"/debs/*.deb >/dev/null 2>&1 || dpkg --configure -a >/dev/null 2>&1 || true  # python3/venv re-checked just below
         fi
         command -v python3 >/dev/null 2>&1 && python3 -c 'import venv, ensurepip' 2>/dev/null || {
             echo "  python3 avec le module venv est indispensable au service de synthèse." >&2
@@ -213,7 +215,7 @@ echo "Démarrage :"
 [ "$AVEC_STT" = "1" ] && echo "    sudo systemctl enable --now elpis-whisper"
 [ "$AVEC_TTS" = "1" ] && echo "    sudo systemctl enable --now elpis-tts"
 echo
-IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+IP="$(hostname -I 2>/dev/null | awk '{print $1}')"  # no address: placeholder below
 [ -n "$IP" ] || IP="<ip-de-cette-machine>"
 case "$ECOUTE" in
     127.0.0.1) IP=127.0.0.1

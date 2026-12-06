@@ -155,13 +155,13 @@ fi
 #   2. /work en 0755 ;
 #   3. umask 0022 dans /etc/profile + /etc/bash.bashrc (l'app force aussi
 #      `umask 0022` autour de chaque exec et dans le terminal).
-mkdir -p /work/.python-user /work/.local/bin /work/.npm-global 2>/dev/null || true
+mkdir -p /work/.python-user /work/.local/bin /work/.npm-global || log "mkdir des dossiers utilisateur de /work en échec."
 
 # Best-effort chown : si /work contient des centaines de Mo le -R peut
 # prendre quelques secondes — c'est OK, c'est au boot du container et
 # c'est amorti par le `sleep infinity`.
-chown -R 10001:10001 /work 2>/dev/null || true
-chmod 0755 /work 2>/dev/null || true
+chown -R 10001:10001 /work 2>/dev/null || log "chown de /work incomplet : des fichiers hérités gardent leur propriétaire."  # one line, not one per file
+chmod 0755 /work || log "chmod de /work en échec."
 
 # Umask des shells lancés via `docker exec` (sh -l, bash interactif).
 for f in /etc/profile /etc/bash.bashrc; do

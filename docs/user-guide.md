@@ -433,7 +433,7 @@ What to know:
 
 ### Background tasks
 
-[Opening the background tasks and stopping the one that is running](media/aide/chat-taches-de-fond.webm)
+[Opening the activity list and stopping the task that is running](media/aide/chat-taches-de-fond.webm)
 
 A long command (a test suite, a development server) can run as a background task in your sandbox, your isolated workspace. The assistant starts it, hands control back to you, and resumes when it ends.
 

@@ -433,7 +433,7 @@ Le mode plan fait préparer un travail sans rien toucher. L'assistant peut lire 
 
 ### Les tâches de fond
 
-[Ouvrir les tâches de fond et arrêter celle qui tourne](../media/aide/chat-taches-de-fond.webm)
+[Ouvrir l'activité et arrêter la tâche qui tourne](../media/aide/chat-taches-de-fond.webm)
 
 Une commande longue (une suite de tests, un serveur de développement) peut tourner en tâche de fond dans votre sandbox, votre espace de travail isolé. L'assistant la lance, vous rend la main, et reprend quand elle se termine.
 

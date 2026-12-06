@@ -292,7 +292,7 @@ export async function demarrerInstance(scene: string, o: OptionsInstance = {}): 
     const r = await fetch(`${URL_MAIN}/api/settings`, {
       method: "PUT",
       headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ memory_enabled: true }),
+      body: JSON.stringify({ memory_enabled: true, chat_workflow: "timeline" }),
     });
     if (!r.ok) throw new Error(`réglages : ${r.status} ${await r.text()}`);
     await modeleAnnonce(cookie);

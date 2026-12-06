@@ -120,7 +120,10 @@ async function monter(brut: string): Promise<void> {
 }
 
 /** Chromium en fenêtre d'application dans l'écran Xvfb ; la capture couvre la scène seule. */
-async function filmer(scene: { jouer(page: Page): Promise<void> }, brut: string): Promise<void> {
+async function filmer(
+  scene: { jouer(page: Page): Promise<void>; avant?(page: Page): Promise<void> },
+  brut: string,
+): Promise<void> {
   // Fenêtre d'application (--app) : ni onglets ni barre d'adresse ; profil jetable sous .instance/.
   const ctx = await chromium.launchPersistentContext(path.join(RACINE, "chromium"), {
     headless: false,
@@ -159,6 +162,7 @@ async function filmer(scene: { jouer(page: Page): Promise<void> }, brut: string)
         await page.reload();
       }
     }
+    await scene.avant?.(page);
     await deplacer(page, 980, 640);
     await pause(page, 1500);
     const ffmpeg = capturer(brut);
@@ -182,6 +186,7 @@ async function main(): Promise<void> {
   mkdirSync(SORTIE, { recursive: true });
   const scene = (await import(pathToFileURL(fichierScene).href)) as {
     jouer(page: Page): Promise<void>;
+    avant?(page: Page): Promise<void>;
   } & OptionsInstance;
   // Écran plus grand que la fenêtre : à taille égale, X la rogne d'un pixel.
   const xvfb = spawn(

@@ -460,13 +460,13 @@ function typeJson(v: unknown): string {
 const UNEXPECTED_TOKEN = /^Unexpected token '([\s\S])', (\.{3})?"([\s\S]*)"(\.{3})? is not valid JSON$/u;
 const TOKEN_CONTEXT = 10;
 
-/** The offset of the token an "Unexpected token" message names, when the source it quotes occurs once in `texte` and places the token without doubt. */
-function unexpectedTokenOffset(texte: string, message: string): number | undefined {
+/** The offset of the token an "Unexpected token" message names, when the source it quotes occurs once in `text` and places the token without doubt. */
+function unexpectedTokenOffset(text: string, message: string): number | undefined {
   const m = UNEXPECTED_TOKEN.exec(message);
   if (m === null) return undefined;
   const [, token = "", cutBefore, quoted = "", cutAfter] = m;
-  const at = texte.indexOf(quoted);
-  if (at < 0 || texte.includes(quoted, at + 1)) return undefined;
+  const at = text.indexOf(quoted);
+  if (at < 0 || text.includes(quoted, at + 1)) return undefined;
   if (cutBefore !== undefined || cutAfter !== undefined) {
     const index = cutBefore !== undefined ? TOKEN_CONTEXT : quoted.length - TOKEN_CONTEXT;
     return quoted[index] === token ? at + index : undefined;
@@ -476,12 +476,12 @@ function unexpectedTokenOffset(texte: string, message: string): number | undefin
 }
 
 /** The line of a JSON syntax error: the one V8 names, else that of the token or of the end of input it reports; `undefined` when unsure. */
-function errorLine(texte: string, message: string): number | undefined {
+function errorLine(text: string, message: string): number | undefined {
   const named = /\(line (\d+) column \d+\)$/u.exec(message);
   if (named !== null) return Number(named[1]);
   const offset =
-    message === "Unexpected end of JSON input" ? texte.length : unexpectedTokenOffset(texte, message);
-  return offset === undefined ? undefined : lignesDe(texte).de(offset);
+    message === "Unexpected end of JSON input" ? text.length : unexpectedTokenOffset(text, message);
+  return offset === undefined ? undefined : lignesDe(text).de(offset);
 }
 
 /** The top-level keys of a JSON file with their type and size; a read failure as one `error` item, without a line when none is certain. */

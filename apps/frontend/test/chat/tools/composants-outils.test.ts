@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/tools/composants-outils.test.ts — segments d'outils : dropdown, carte détail, console shell échappée et suivie, sous-agents, puce Tâches. */
+/** apps/frontend/test/chat/tools/composants-outils.test.ts — segments d'outils : dropdown, carte détail, console shell échappée et suivie, puce Tâches. */
 import { createApp, h, nextTick, shallowRef } from "vue";
 import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import GroupeOutils from "../../../src/components/chat/tools/GroupeOutils.vue";
-import SousAgents from "../../../src/components/chat/tools/SousAgents.vue";
 import { htmlConsoleShell } from "../../../src/features/chat/tools/format";
 import type {
   EtapeOutil,
@@ -120,48 +119,5 @@ describe("GroupeOutils", () => {
     const a = htmlConsoleShell(grp);
     expect(htmlConsoleShell(grp)).toBe(a);
     expect(a).toContain("sh-cursor");
-  });
-});
-
-describe("SousAgents", () => {
-  it("sous-agents : états, déroulé et arrêt", () => {
-    const evts: unknown[] = [];
-    const hote = monter(() =>
-      h(SousAgents, {
-        runs: [
-          {
-            id: "r1",
-            agent: "explore",
-            label: "lire",
-            state: "running",
-            tokens: 8_200,
-            input_tokens: 40_100,
-            output_tokens: 5_100,
-            cache_tokens: 32_000,
-            think_tokens: 2_000,
-          },
-          { agent: "plan", state: "completed", steps_total: 3, transcript: [{}] },
-          { id: "r3", agent: "verify", state: "running", background: true },
-        ],
-        logoApp: "/api/app-logo?v=0123456789abcdef",
-        onDeroule: (i: number) => evts.push(["deroule", i]),
-        onArreter: (r: unknown) => evts.push(["arreter", r]),
-      }),
-    );
-    const logos = [...hote.querySelectorAll("img[data-logo-sous-agent]")].map((i) => i.getAttribute("src"));
-    expect(logos).toHaveLength(3);
-    expect(hote.querySelector("[data-task-conso]")?.textContent).toBe("8,2 k jetons");
-    expect(hote.querySelector("[data-task-contexte]")).toBeNull();
-    expect(hote.textContent).not.toContain("ctx");
-    expect(hote.querySelector("[data-task-conso]")?.getAttribute("title")).toBe(
-      "Contexte 8,2 k à la dernière requête au moteur\nEntrée 40,1 k cumulée sur ses appels au moteur · cache 32 k (80 %)\nSortie 5,1 k · réflexion 2 k · réponse 3,1 k",
-    );
-    expect(hote.querySelectorAll("[data-task-conso]")).toHaveLength(1);
-    expect([...hote.querySelectorAll("[data-task-fond]")].map((e) => e.textContent)).toEqual(["· en fond"]);
-    expect(hote.textContent).toContain("3 appels");
-    hote.querySelectorAll<HTMLButtonElement>(".task-run-eye")[1]?.click();
-    hote.querySelector<HTMLButtonElement>(".task-run-cancel")?.click();
-    expect(evts[0]).toEqual(["deroule", 1]);
-    expect((evts[1] as [string, { id: string }])[1].id).toBe("r1");
   });
 });

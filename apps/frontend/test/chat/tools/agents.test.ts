@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/tools/agents.test.ts — sous-agents : ligne comme une étape, groupe « 2 agents · 1 fini », volet non modal de l'agent (consigne, rendu, chronologie, Arrêter, fermer). */
+/** apps/frontend/test/chat/tools/agents.test.ts — sous-agents : étape courante et bilan court, ligne de lancement du fil (sans état, nom cliquable), volet non modal de l'agent (consigne, rendu, chronologie, Arrêter, fermer). */
 import { createApp, h, nextTick, reactive } from "vue";
 import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import ModaleAgent from "../../../src/components/chat/modals/ModaleAgent.vue";
-import LignesAgents from "../../../src/components/chat/tools/LignesAgents.vue";
+import LigneLancement from "../../../src/components/chat/tools/LigneLancement.vue";
 import { CLE_MODALES } from "../../../src/features/chat/modals/domaine";
 import type { DomaineModalesChat } from "../../../src/features/chat/modals/domaine";
 import {
@@ -14,7 +14,6 @@ import {
   chronologieAgent,
   etapeCouranteAgent,
   jetonsAgent,
-  resumeAgents,
 } from "../../../src/features/chat/tools/agents";
 import { lireBilanTache } from "../../../src/features/chat/tools/bilan-tache";
 import type { ExecutionSousAgent } from "../../../src/features/chat/tools/types";
@@ -71,11 +70,11 @@ function monter(rendu: () => VNode, o: { modales?: object; fil?: object } = {}):
 }
 
 describe("sous-agent dit comme une étape", () => {
-  it("étape courante, bilan court, état traduit, résumé du groupe", () => {
-    expect(etapeCouranteAgent(enCours)).toBe("Étape 6 · Lit query.ts");
+  it("étape courante (son numéro est dit à part), bilan court, état traduit", () => {
+    expect(etapeCouranteAgent(enCours)).toBe("Lit query.ts");
+    expect(etapeCouranteAgent({ ...enCours, transcript: [] })).toBe("");
     expect(bilanCourtAgent(fini)).toBe("14 appels");
     expect(bilanCourtAgent({ ...fini, state: "cancelled" })).toBe("annulé · 14 appels");
-    expect(resumeAgents([enCours, fini])).toBe("2 agents · 1 fini");
     const blocs = chronologieAgent(enCours);
     expect(blocs.map((b) => b.k)).toEqual(["etapes", "texte", "etapes"]);
     expect(blocs[2]).toMatchObject({
@@ -83,35 +82,30 @@ describe("sous-agent dit comme une étape", () => {
     });
   });
 
-  it("lignes : nom, étape courante, contexte de la dernière requête, horloge ; fini : bilan ; cumuls en infobulle ; clic → fenêtre", () => {
+  it("ligne de lancement : « Lance 2 agents : performances · sécurité », libellé en infobulle, sans état ni horloge ; un nom ouvre sa fenêtre", () => {
     const ouverts: number[] = [];
     const hote = monter(() =>
-      h(LignesAgents, {
+      h(LigneLancement, {
         agents: [
           { run: enCours, ri: 0, callId: "t1" },
           { run: fini, ri: 1, callId: "t2" },
         ],
-        maintenant: T0,
-        actif: null,
         onOuvrir: (ri: number) => ouverts.push(ri),
       }),
     );
-    expect(hote.querySelector("[data-resume-agents]")?.textContent).toBe("2 agents · 1 fini");
-    const lignes = hote.querySelectorAll<HTMLButtonElement>("[data-ligne-agent]");
-    expect(lignes[0]?.textContent?.replace(/\s+/g, " ")).toContain("performances · Étape 6 · Lit query.ts");
-    expect(lignes[0]?.textContent).toContain("2 min 05 s");
-    expect(lignes[0]?.querySelector("[data-jetons-agent]")?.textContent).toBe("8,2 k jetons");
-    expect(lignes[0]?.textContent).not.toContain("ctx");
-    expect(lignes[0]?.getAttribute("title")).toBe(
-      "Relire le diff\nContexte 8,2 k à la dernière requête au moteur\nEntrée 12 k cumulée sur ses appels au moteur\nSortie 300",
-    );
-    expect(lignes[1]?.querySelector("[data-jetons-agent]")).toBeNull();
-    expect(lignes[0]?.getAttribute("data-etape")).toBe("t1");
-    expect(lignes[1]?.textContent?.replace(/\s+/g, " ")).toContain("sécurité · 14 appels");
-    expect(lignes[1]?.textContent).toContain("1 min 48 s");
-    expect(hote.textContent).not.toContain("tokens");
-    lignes[1]?.click();
+    const ligne = hote.querySelector("[data-lancement]");
+    expect(ligne?.textContent?.replace(/\s+/g, " ").trim()).toBe("Lance 2 agents : performances · sécurité");
+    const noms = hote.querySelectorAll<HTMLButtonElement>("[data-lancement] button");
+    expect([...noms].map((b) => [b.getAttribute("data-etape"), b.getAttribute("title")])).toEqual([
+      ["t1", "Relire le diff"],
+      ["t2", null],
+    ]);
+    expect(hote.querySelector(".animate-spin, .ph-check, [data-jetons-agent]")).toBeNull();
+    noms[1]?.click();
     expect(ouverts).toEqual([1]);
+    app?.unmount();
+    const seul = monter(() => h(LigneLancement, { agents: [{ run: fini, ri: 0, callId: null }] }));
+    expect(seul.textContent?.replace(/\s+/g, " ").trim()).toBe("Lance l'agent sécurité");
   });
 });
 

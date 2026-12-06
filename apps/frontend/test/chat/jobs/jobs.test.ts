@@ -102,17 +102,7 @@ describe("état des tâches de fond", () => {
     await b.jobs.jobsRecharger();
     expect(b.urls).toEqual(["GET /api/jobs?chat_id=c1"]);
     expect(b.jobs.jobsChat.value.map((j) => j.id)).toEqual(["j-3f2a1c9e"]);
-    expect(b.jobs.jobsActifsChat.value).toBe(1);
     expect(b.jobs.jobsLimites.value).toEqual({ chat: 3, compte: 5 });
-  });
-
-  it("conversation sans job, jobs actifs ailleurs : le total du compte vient de la réponse (puce visible dès le chargement)", async () => {
-    const b = monter((url) =>
-      url.startsWith("/api/jobs?chat_id=") ? json(reponse({ jobs: [], active_total: 2 })) : null,
-    );
-    await b.jobs.jobsRecharger();
-    expect(b.urls).toEqual(["GET /api/jobs?chat_id=c1"]);
-    expect([b.jobs.jobsActifsChat.value, b.jobs.jobsActifsTotal.value]).toEqual([0, 2]);
   });
 
   it("changement de conversation : la liste précédente disparaît puis la nouvelle est relue", async () => {
@@ -130,7 +120,7 @@ describe("état des tâches de fond", () => {
     expect(b.urls).toEqual([]);
   });
 
-  it("chat_job de la conversation affichée : job inséré ou remplacé, compteurs mis à jour", () => {
+  it("chat_job de la conversation affichée : job inséré ou remplacé", () => {
     const b = monter(routesParDefaut);
     b.jobs.jobsSurChatJob({ chat_id: "c1", job: job(), active: 1, active_total: 2 });
     b.jobs.jobsSurChatJob({
@@ -141,11 +131,9 @@ describe("état des tâches de fond", () => {
     });
     expect(b.jobs.jobsChat.value).toHaveLength(1);
     expect(b.jobs.jobsChat.value[0]?.state).toBe("exited");
-    expect(b.jobs.jobsActifsChat.value).toBe(0);
-    expect(b.jobs.jobsActifsTotal.value).toBe(1);
   });
 
-  it("chat_job d'une autre conversation : seul le total du compte et la vue « toutes » bougent", () => {
+  it("chat_job d'une autre conversation : la liste de la conversation affichée ne bouge pas", () => {
     const b = monter(routesParDefaut);
     b.jobs.jobsSurChatJob({
       chat_id: "c2",
@@ -154,18 +142,18 @@ describe("état des tâches de fond", () => {
       active_total: 1,
     });
     expect(b.jobs.jobsChat.value).toEqual([]);
-    expect(b.jobs.jobsTous.value.map((j) => j.id)).toEqual(["j-00000002"]);
-    expect(b.jobs.jobsActifsTotal.value).toBe(1);
   });
 
-  it("vue « toutes les conversations » : scope=all, file de réveil et titres lus", async () => {
+  it("/jobs ouvre le dock sur la conversation ; /jobs all compte sur le compte (scope=all) sans rien ouvrir", async () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsBasculer(true);
-    b.jobs.jobsChoisirPortee("all");
-    await vi.waitFor(() => expect(b.jobs.jobsTous.value).toHaveLength(2));
-    expect(b.urls).toContain("GET /api/jobs?scope=all");
+    const tous = await b.jobs.jobsSlash.lister("all");
+    expect(b.urls).toEqual(["GET /api/jobs?scope=all"]);
+    expect(tous.msg).toBe("2 tâches actives sur le compte, 1 réveil en attente.");
+    expect(b.jobs.jobsOuvert.value).toBe(false);
     expect(b.jobs.jobsFileReveil.value[0]?.chat_title).toBe("Docs");
-    expect(b.jobs.jobsActifsTotal.value).toBe(2);
+    const ici = await b.jobs.jobsSlash.lister("chat");
+    expect(ici.msg).toBe("1 tâche de fond active dans cette conversation.");
+    expect(b.jobs.jobsOuvert.value).toBe(true);
   });
 
   it("JB-12 : Arrêter envoie l'id, annonce le résultat et relit", async () => {
@@ -200,17 +188,23 @@ describe("état des tâches de fond", () => {
     expect(refus.urls.some((u) => u.startsWith("POST"))).toBe(false);
   });
 
-  it("Tout arrêter dans la vue « toutes » vise le compte entier", async () => {
+  it("Tout arrêter du dock : une seule confirmation pour les agents du tour et les tâches de fond ; refus : rien", async () => {
     const corps: string[] = [];
+    const agents: string[] = [];
     const b = monter((url, init) => {
       if (init?.body) corps.push(String(init.body));
       return routesParDefaut(url);
     });
-    b.jobs.jobsBasculer(true);
-    await b.jobs.jobsAfficher("all");
-    await b.jobs.jobsToutArreter();
-    expect(corps).toContain('{"all":true}');
-    expect(b.confirmations[0]).toContain("2 tâches de fond seront arrêtées (toutes les conversations)");
+    await b.jobs.jobsRecharger();
+    await b.jobs.jobsToutArreter(2, () => agents.push("arrêtés"));
+    expect(b.confirmations).toEqual(["Tout arrêter ? | À arrêter : 2 agents et 1 tâche de fond."]);
+    expect(agents).toEqual(["arrêtés"]);
+    expect(corps).toContain('{"chat_id":"c1"}');
+    const refus = monter(routesParDefaut, { confirmer: false });
+    await refus.jobs.jobsToutArreter(1, () => agents.push("non"));
+    expect(refus.confirmations).toEqual(["Tout arrêter ? | À arrêter : 1 agent."]);
+    expect(agents).toEqual(["arrêtés"]);
+    expect(refus.urls.some((u) => u.startsWith("POST"))).toBe(false);
   });
 
   it("JB-17 : l'interrupteur envoie la valeur inverse et garde la valeur effective", async () => {

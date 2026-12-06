@@ -18,7 +18,6 @@ vi.mock("../../../src/components/voice/BoutonMicro.vue", () => bouchon("BoutonMi
 vi.mock("../../../src/components/chat/composer/MenuMention.vue", () => bouchon("MenuMention"));
 vi.mock("../../../src/components/chat/composer/PiecesJointes.vue", () => bouchon("PiecesJointes"));
 vi.mock("../../../src/components/chat/composer/ZoneSaisie.vue", () => bouchon("ZoneSaisie"));
-vi.mock("../../../src/components/chat/tools/PuceJobs.vue", () => bouchon("PuceJobs"));
 vi.mock("../../../src/components/chat/page/AlerteContexte.vue", () => bouchon("AlerteContexte"));
 vi.mock("../../../src/components/chat/page/BarreComposeur.vue", () => bouchon("BarreComposeur"));
 vi.mock("../../../src/components/chat/page/BarreImage.vue", () => bouchon("BarreImage"));
@@ -49,7 +48,6 @@ function rendre(panneau: unknown = null): string[] {
     showEditor: false,
     planMode: true,
     todoList: [{ content: "a", status: "pending" }],
-    jobsActifsTotal: 1,
     jobsChat: [],
     jobsFileReveil: [],
     jobsOuvert: false,

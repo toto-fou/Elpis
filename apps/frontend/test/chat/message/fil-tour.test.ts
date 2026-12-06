@@ -288,16 +288,18 @@ describe("FilTour", () => {
     expect(arrete.querySelector(".animate-spin")).toBeNull();
   });
 
-  it("sous-agent : une ligne à sa place dans le fil, le clic ouvre son volet par openTaskModal", () => {
+  it("sous-agent : son lancement à sa place dans le fil, sans état ; son nom ouvre son volet par openTaskModal", () => {
     const hote = monter({
       role: "assistant",
       segTexts: ["Je lance une revue."],
       toolSteps: [{ name: "task", _kind: "task", status: "running", seg: 0, callId: "t1" }],
       taskRuns: [{ id: "k", agent: "revue", state: "running", callId: "t1" } as never],
     });
-    expect(hote.querySelector(".task-runs")).toBeNull();
-    const ligne = hote.querySelector<HTMLButtonElement>("[data-ligne-agent][data-etape='t1']");
-    expect(ligne?.textContent).toContain("revue");
+    expect(hote.querySelector("[data-lancement]")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Lance l'agent revue",
+    );
+    expect(hote.querySelector("[data-lancement] .animate-spin")).toBeNull();
+    const ligne = hote.querySelector<HTMLButtonElement>("[data-lancement] button[data-etape='t1']");
     ligne?.click();
     expect(appels).toContainEqual(["openTaskModal", { idx: 1, msg: expect.anything() }, 0]);
   });

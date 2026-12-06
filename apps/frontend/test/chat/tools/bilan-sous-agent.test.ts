@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/tools/bilan-sous-agent.test.ts — bloc du harnais d'un sous-agent : lecture validée, libellés français, carte du chat (badge, appels, durée, arrêt sur budget, lecture seule, détails dépliables : fichiers et autre agent en même temps, avertissements, reste à faire) ; rien pour un ancien run. */
+/** apps/frontend/test/chat/tools/bilan-sous-agent.test.ts — bloc du harnais d'un sous-agent : lecture validée, libellés français, détails de la fenêtre de l'agent (fichiers et autre agent en même temps, git, lecture seule, reste à faire, cause, avertissements, index). */
 import type { BilanTache } from "@elpis/contracts";
-import { createApp, h, nextTick } from "vue";
+import { createApp, h } from "vue";
 import type { App, Component } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import SousAgents from "../../../src/components/chat/tools/SousAgents.vue";
+import DetailsSousAgent from "../../../src/components/chat/tools/DetailsSousAgent.vue";
 import {
   classeStatutTache,
   libelleArretTache,
   libelleStatutTache,
   lireBilanTache,
 } from "../../../src/features/chat/tools/bilan-tache";
-import type { ExecutionSousAgent } from "../../../src/features/chat/tools/types";
 
 const BILAN: BilanTache = {
   status: "budget_exhausted",
@@ -94,30 +93,9 @@ describe("bloc du harnais : lecture et libellés", () => {
   });
 });
 
-describe("carte du sous-agent", () => {
-  it("budget épuisé : badge, 95 appels, durée, lecture seule, reste ; détails dépliables au clavier", async () => {
-    const runs: ExecutionSousAgent[] = [
-      { id: "r1", agent: "implement", label: "brancher", state: "incomplete", tokens: 900, harness: BILAN },
-    ];
-    const hote = monter(SousAgents, { runs, logoApp: "/logo" });
-    const badge = hote.querySelector("[data-task-status]");
-    expect(badge?.textContent).toBe("budget épuisé");
-    expect(badge?.classList.contains("is-warn")).toBe(true);
-    expect(hote.querySelector("[data-task-calls]")?.textContent).toBe("95 appels");
-    expect(hote.querySelector("[data-task-duration]")?.textContent).toContain("1 min 12 s");
-    expect(hote.querySelector("[data-task-ro]")?.getAttribute("title")).toBe("Lecture seule");
-    expect(hote.querySelector("[data-task-reste]")?.textContent).toContain("Brancher la route");
-    expect(hote.querySelector("[data-task-arret]")).toBeNull();
-    expect(hote.textContent).not.toContain("incomplete");
-    const bouton = hote.querySelector<HTMLButtonElement>("[data-task-more]");
-    expect(bouton?.textContent).toContain("2 fichiers · 1 commit");
-    expect(bouton?.getAttribute("aria-expanded")).toBe("false");
-    const panneau = hote.querySelector<HTMLElement>("#" + (bouton?.getAttribute("aria-controls") ?? "x"));
-    expect(panneau?.style.display).toBe("none");
-    bouton?.click();
-    await nextTick();
-    expect(bouton?.getAttribute("aria-expanded")).toBe("true");
-    expect(panneau?.style.display).toBe("");
+describe("détails du bilan (fenêtre de l'agent)", () => {
+  it("budget épuisé : fichiers et autre agent en même temps, git, lecture seule, reste à faire", () => {
+    const hote = monter(DetailsSousAgent, { bilan: BILAN });
     const fichiers = [...hote.querySelectorAll("[data-task-bilan-file]")].map((l) =>
       [...l.children].map((c) => c.textContent?.trim()),
     );
@@ -134,10 +112,10 @@ describe("carte du sous-agent", () => {
     );
     expect(hote.querySelector("[data-task-bilan-commit]")?.textContent?.trim()).toBe("abc1234 Ajout");
     expect(hote.querySelector("[data-task-bilan-ro]")?.textContent).toContain("Lecture seule");
-    expect(hote.querySelector("[data-task-bilan-reste]")).toBeNull();
+    expect(hote.querySelector("[data-task-bilan-reste]")?.textContent).toContain("Brancher la route");
   });
 
-  it("N6/N7 : arrêt sur budget dans la ligne, cause en français et avertissements dans les détails", async () => {
+  it("N6/N7 : arrêt sur budget, cause en français et avertissements", () => {
     const arret: BilanTache = {
       ...BILAN,
       status: "partial",
@@ -149,14 +127,7 @@ describe("carte du sous-agent", () => {
       ],
     };
     expect(lireBilanTache(arret)).toEqual(arret);
-    const hote = monter(SousAgents, {
-      runs: [{ id: "r4", agent: "explore", state: "completed", harness: arret }],
-      logoApp: "/logo",
-    });
-    expect(hote.querySelector("[data-task-status]")?.textContent).toBe("partiel");
-    expect(hote.querySelector("[data-task-arret]")?.textContent).toBe("· arrêt sur budget");
-    hote.querySelector<HTMLButtonElement>("[data-task-more]")?.click();
-    await nextTick();
+    const hote = monter(DetailsSousAgent, { bilan: arret });
     expect(hote.querySelector("[data-task-bilan-cause]")?.textContent?.trim()).toBe(
       "arrêt sur budget : conclu après l'avertissement de fin de budget",
     );
@@ -171,44 +142,7 @@ describe("carte du sous-agent", () => {
     expect(libelleArretTache("autre_cause")).toBe("autre_cause");
   });
 
-  it("ancien run sans bloc, ou run en cours : aucune trace du bilan", () => {
-    const hote = monter(SousAgents, {
-      runs: [
-        { agent: "explore", state: "completed", steps_total: 3 },
-        { id: "r2", agent: "verify", state: "running", progress: { step: 2, max_steps: 9 }, harness: BILAN },
-      ],
-      logoApp: "/logo",
-    });
-    expect(hote.querySelector("[data-task-status]")).toBeNull();
-    expect(hote.querySelector("[data-task-more]")).toBeNull();
-    expect(hote.querySelector("[data-task-reste]")).toBeNull();
-    expect(hote.textContent).toContain("3 appels");
-    expect(hote.textContent).toContain("étape 2/9");
-  });
-
-  it("terminé sans fichier ni commit ni droit particulier : badge seul, pas de bouton de détails", () => {
-    const fini: BilanTache = {
-      ...BILAN,
-      status: "done",
-      tool_calls: 4,
-      files_changed: [],
-      concurrent: undefined,
-      git: { commits: [] },
-      errors: 0,
-      read_only: false,
-      remaining_work: undefined,
-    };
-    const hote = monter(SousAgents, {
-      runs: [{ id: "r3", agent: "explore", state: "completed", harness: fini }],
-      logoApp: "/logo",
-    });
-    expect(hote.querySelector("[data-task-status]")?.textContent).toBe("terminé");
-    expect(hote.querySelector("[data-task-calls]")?.textContent).toBe("4 appels");
-    expect(hote.querySelector("[data-task-ro]")).toBeNull();
-    expect(hote.querySelector("[data-task-more]")).toBeNull();
-  });
-
-  it("index git modifié sans fichier ni commit : détails proposés, chemins indexés (`.` : toutes les modifications)", async () => {
+  it("index git modifié sans fichier ni commit : chemins indexés (`.` : toutes les modifications)", () => {
     const indexe: BilanTache = {
       ...BILAN,
       status: "done",
@@ -218,16 +152,10 @@ describe("carte du sous-agent", () => {
       read_only: false,
       remaining_work: undefined,
     };
-    const hote = monter(SousAgents, {
-      runs: [{ id: "r4", agent: "implement", state: "completed", harness: indexe }],
-      logoApp: "/logo",
-    });
-    const bouton = hote.querySelector<HTMLButtonElement>("[data-task-more]");
-    expect(bouton?.textContent).toContain("index git modifié");
-    bouton?.click();
-    await nextTick();
+    const hote = monter(DetailsSousAgent, { bilan: indexe });
     expect(hote.querySelector("[data-task-bilan-index]")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
       "Index modifié : app.py, toutes les modifications",
     );
+    expect(hote.querySelector("[data-task-bilan-reste]")).toBeNull();
   });
 });

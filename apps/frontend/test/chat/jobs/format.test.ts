@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { toolIconFor } from "../../../src/features/chat/core/formats";
 import { texteEtape } from "../../../src/features/chat/tools/verbes";
-import { dureeFr, issueJob, libelleArme, libelleJob } from "../../../src/features/chat/jobs/format";
+import { dureeFr, issueJob, libelleArme } from "../../../src/features/chat/jobs/format";
 
 describe("format des tâches de fond", () => {
   it("durées lisibles", () => {
@@ -19,17 +19,13 @@ describe("format des tâches de fond", () => {
     const j = (state: string, exit_code: number | null, signal: string | null = null) =>
       ({ state, exit_code, signal }) as Parameters<typeof issueJob>[0];
     expect(issueJob(j("running", null))).toBe("actif");
-    expect([issueJob(j("exited", 0)), libelleJob(j("exited", 0))]).toEqual(["reussi", "terminé"]);
-    expect([issueJob(j("exited", 1)), libelleJob(j("exited", 1))]).toEqual(["echec", "échec, code 1"]);
-    expect(libelleJob(j("exited", null, "SIGKILL"))).toBe("échec (SIGKILL)");
-    expect([issueJob(j("killed", null, "SIGTERM")), libelleJob(j("killed", null))]).toEqual([
-      "arrete",
-      "arrêté",
-    ]);
+    expect([issueJob(j("exited", 0)), issueJob(j("exited", 1))]).toEqual(["reussi", "echec"]);
+    expect(issueJob(j("exited", 0, "SIGKILL"))).toBe("echec");
+    expect(issueJob(j("killed", null, "SIGTERM"))).toBe("arrete");
     expect([issueJob(j("lost", null)), issueJob(j("failed", null))]).toEqual(["perdu", "echec"]);
   });
 
-  it("issue d'un sous-agent en fond : fini et `done` = terminé, sinon son état ; perdu au redémarrage", () => {
+  it("issue d'un sous-agent en fond : fini et `done` = terminé, sinon un échec", () => {
     const fin = (state: string, status?: string) =>
       ({
         state: "exited",
@@ -38,16 +34,11 @@ describe("format des tâches de fond", () => {
         kind: "agent",
         agent: { child_id: "t1", agent: "explore", state, ...(status ? { status } : {}) },
       }) as const;
-    expect([issueJob(fin("completed", "done")), libelleJob(fin("completed", "done"))]).toEqual([
+    expect([issueJob(fin("completed", "done")), issueJob(fin("completed", "partial"))]).toEqual([
       "reussi",
-      "terminé",
-    ]);
-    expect([issueJob(fin("completed", "partial")), libelleJob(fin("completed", "partial"))]).toEqual([
       "echec",
-      "terminé (partiel)",
     ]);
-    expect(libelleJob(fin("timeout", "timeout"))).toBe("délai dépassé");
-    expect(libelleJob({ ...fin("lost"), state: "lost" })).toBe("interrompu (redémarrage)");
+    expect(issueJob(fin("timeout", "timeout"))).toBe("echec");
   });
 
   it("déclencheurs armés", () => {

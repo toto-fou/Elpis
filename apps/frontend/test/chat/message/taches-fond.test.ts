@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/message/taches-fond.test.ts — tâches de fond dans le fil  : ligne vivante de la tâche (états, horloge du serveur, clic, réveils en infobulle), bulle qui attend son réveil (« En attente de … », « Reprise… ») puis UNE réponse continue avec un seul pied à la fin, même rendu après rechargement, déroulé Classique intacte. */
+/** apps/frontend/test/chat/message/taches-fond.test.ts — tâches de fond dans le fil : ligne de lancement de la tâche (sans état, clic vers le journal ou le détail de l'appel), bulle qui attend son réveil (« En attente de … », « Reprise… ») puis UNE réponse continue avec un seul pied à la fin, même rendu après rechargement, déroulé Classique intacte. */
 import { createApp, h, nextTick, reactive } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -14,10 +14,8 @@ import { chronologieTour } from "../../../src/features/chat/message/chronologie"
 import {
   appelDeLancement,
   attenteDeBulle,
-  etatJobFil,
   horlogeJob,
   jobsAttendus,
-  reveilDuJob,
 } from "../../../src/features/chat/message/taches-fond";
 import type {
   ContexteMessage,
@@ -206,107 +204,43 @@ describe("chronologie : l'appel qui lance une tâche de fond", () => {
   });
 });
 
-describe("état d'une tâche de fond", () => {
-  it("en cours, terminée, échec, arrêtée, perdue ; sans job connu : lancement, échec du lancement, lancée", () => {
-    const e = lancement();
-    expect(etatJobFil(e, serveur({ started_at: 1000 }), 1038).texte).toBe("en cours · 0 min 38 s");
-    expect(etatJobFil(e, serveur({ state: "exited", exit_code: 0, ended_at: 1042 }), 2000)).toEqual({
-      signe: "ok",
-      texte: "terminée · 42 s",
-      duree: "42 s",
-    });
-    expect(etatJobFil(e, serveur({ state: "exited", exit_code: 1, ended_at: 1042 }), 2000).texte).toBe(
-      "échec · code 1",
-    );
-    expect(
-      etatJobFil(e, serveur({ state: "exited", exit_code: null, signal: "SIGSEGV", ended_at: 1001 }), 0)
-        .texte,
-    ).toBe("échec · SIGSEGV");
-    expect(etatJobFil(e, serveur({ state: "killed", ended_at: 1065 }), 2000)).toMatchObject({
-      signe: "arret",
-      texte: "arrêtée",
-      duree: "1 min 05 s",
-    });
-    expect(etatJobFil(e, serveur({ state: "lost" }), 2000).texte).toBe("perdue");
-    expect(etatJobFil(e, serveur({ state: "failed", started_at: null }), 2000).texte).toBe(
-      "échec du lancement",
-    );
-    expect(etatJobFil({ ...e, status: "running", result: null }, null, 0).texte).toBe("lancement");
-    expect(etatJobFil({ ...e, _is_error: true }, null, 0)).toMatchObject({ signe: "echec" });
-    expect(etatJobFil(e, null, 0)).toMatchObject({ signe: "inconnu", texte: "lancée" });
+describe("lancement d'une tâche de fond dans le fil", () => {
+  it("une ligne « Lance la commande » sans état ni horloge : nom, commande, data-etape de l'appel", () => {
+    const hote = monter(reponse([lancement()]), { page: pageJobs([serveur({ started_at: 1000 })]) });
+    const ligne = hote.querySelector("[data-lancement]");
+    expect(texte(ligne)).toBe("Lance la commande serveur npm run dev");
+    expect(ligne?.querySelector("button")?.getAttribute("data-etape")).toBe("call-j");
+    expect(ligne?.querySelector(".ph-spinner-gap, .ph-check, .ph-x-circle")).toBeNull();
+    expect(hote.querySelector("[data-ligne-etapes]")).toBeNull();
     expect(horlogeJob(3725)).toBe("1 h 02 min");
   });
-});
 
-describe("ligne de tâche dans le fil ", () => {
-  it("remplace l'étape « ✓ » : nom, commande, « en cours » à l'heure du serveur, data-etape de l'appel", async () => {
-    vi.useFakeTimers({ now: 1_700_000_000_000 });
-    // L'horloge du serveur avance de trois minutes sur celle du poste.
-    noterHeureServeur(new Date(1_700_000_180_000).toUTCString(), 1_700_000_000_000);
-    const depart = 1_700_000_180 - 38;
-    const hote = monter(reponse([lancement()]), { page: pageJobs([serveur({ started_at: depart })]) });
-    const ligne = hote.querySelector("[data-ligne-job]");
-    expect(ligne?.getAttribute("data-etape")).toBe("call-j");
-    expect(ligne?.getAttribute("data-job")).toBe(ID);
-    expect(texte(ligne)).toContain("serveur · npm run dev");
-    expect(texte(ligne?.querySelector("[data-etat-job]"))).toBe("en cours · 0 min 38 s");
-    expect(ligne?.querySelector(".ph-spinner-gap")).not.toBeNull();
-    expect(hote.querySelector("[data-ligne-etapes]")).toBeNull();
-    expect(hote.querySelector(".ph-check")).toBeNull();
-    vi.advanceTimersByTime(2000);
-    await nextTick();
-    expect(texte(hote.querySelector("[data-etat-job]"))).toBe("en cours · 0 min 40 s");
-  });
-
-  it("échec : signe rouge, texte neutre « échec · code 1 » ; arrêtée : signe neutre", () => {
-    const echec = monter(reponse([lancement()]), {
-      page: pageJobs([serveur({ state: "exited", exit_code: 1, ended_at: 1042 })]),
-    });
-    const etat = echec.querySelector("[data-etat-job]");
-    expect(texte(etat)).toBe("échec · code 1");
-    expect(etat?.className).not.toContain("red");
-    expect(echec.querySelector("[data-ligne-job] .ph-x-circle")?.className).toContain("text-red-500");
-    app?.unmount();
-    const arretee = monter(reponse([lancement()]), {
-      page: pageJobs([serveur({ state: "killed", ended_at: 1065 })]),
-    });
-    expect(texte(arretee.querySelector("[data-etat-job]"))).toBe("arrêtée");
-    expect(arretee.querySelector("[data-ligne-job] .ph-stop-circle")).not.toBeNull();
-  });
-
-  it("clic : journal de la tâche ; éditeur désactivé : volet des tâches de fond ; job inconnu : détail de l'appel", () => {
+  it("clic sur le nom : journal de la tâche ; éditeur désactivé ou job inconnu : détail de l'appel", () => {
     const j = serveur();
     const hote = monter(reponse([lancement()]), { page: pageJobs([j]) });
-    hote.querySelector<HTMLButtonElement>("[data-ligne-job]")?.click();
+    hote.querySelector<HTMLButtonElement>("[data-lancement] button")?.click();
     expect(appels).toContainEqual(["jobsOuvrirJournal", ID]);
-    app?.unmount();
-    appels.length = 0;
-    const sansEditeur = monter(reponse([lancement()]), {
-      page: pageJobs([j]),
-      reglages: { enable_editor: false },
-    });
-    sansEditeur.querySelector<HTMLButtonElement>("[data-ligne-job]")?.click();
-    expect(appels).toEqual([["jobsBasculer", true]]);
-    app?.unmount();
-    appels.length = 0;
-    const inconnu = monter(reponse([lancement()]), { page: pageJobs([]) });
-    expect(texte(inconnu.querySelector("[data-etat-job]"))).toBe("lancée");
-    inconnu.querySelector<HTMLButtonElement>("[data-ligne-job]")?.click();
-    expect(appels).toContainEqual(["setMsgUi", { idx: 1, msg: expect.anything() }, { _activeToolStep: 0 }]);
+    for (const o of [{ page: pageJobs([j]), reglages: { enable_editor: false } }, { page: pageJobs([]) }]) {
+      app?.unmount();
+      appels.length = 0;
+      monter(reponse([lancement()]), o)
+        .querySelector<HTMLButtonElement>("[data-lancement] button")
+        ?.click();
+      expect(appels).toContainEqual(["setMsgUi", { idx: 1, msg: expect.anything() }, { _activeToolStep: 0 }]);
+      expect(appels.map((a) => a[0])).not.toContain("jobsOuvrirJournal");
+    }
   });
 
-  it("label absent : la commande sert de nom ; monté sans page du chat : la ligne reste, état d'après l'appel", () => {
+  it("label absent : la commande sert de nom ; monté sans page du chat : la ligne reste", () => {
     const sansLabel = lancement({ args: { action: "start", command: "pytest -q" } });
-    const hote = monter(reponse([sansLabel]), { page: null });
-    const ligne = hote.querySelector("[data-ligne-job]");
-    expect(texte(ligne?.querySelector("b"))).toBe("pytest -q");
+    const ligne = monter(reponse([sansLabel]), { page: null }).querySelector("[data-lancement]");
+    expect(texte(ligne?.querySelector("button"))).toBe("pytest -q");
     expect(ligne?.querySelector(".font-mono")).toBeNull();
-    expect(texte(ligne?.querySelector("[data-etat-job]"))).toBe("lancée");
   });
 
-  it("déroulé Classique : aucune ligne de tâche, l'ancien rendu des outils", () => {
+  it("déroulé Classique : aucune ligne de lancement, l'ancien rendu des outils", () => {
     const hote = monter(reponse([lancement()]), { classique: true, page: pageJobs([serveur()]) });
-    expect(hote.querySelector("[data-ligne-job]")).toBeNull();
+    expect(hote.querySelector("[data-lancement]")).toBeNull();
     expect(hote.querySelector("[data-fil-tour]")).toBeNull();
     expect(hote.querySelector("[data-pipeline]")).not.toBeNull();
   });
@@ -463,15 +397,14 @@ describe("réveil : une seule réponse continue ", () => {
   const fini = (pending = 0): ResumeJob =>
     serveur({ state: "exited", exit_code: 1, ended_at: 1042, pending_events: pending });
 
-  it("texte d'avant, ligne de la tâche avec son issue, reprise : ni ligne de réveil ni pied intermédiaire", () => {
+  it("texte d'avant, ligne de lancement de la tâche, reprise : ni ligne de réveil ni pied intermédiaire", () => {
     const e = bulle();
     const hote = monterBulle(e, { page: pageJobs([fini()], messages(e)) });
     expect(hote.querySelectorAll(".elpis-msg-assistant").length).toBe(1);
     expect(hote.querySelector("[data-wake-line]")).toBeNull();
     expect(hote.textContent).not.toContain("Automatic wake-up");
     expect(hote.textContent).not.toContain("Réveil");
-    const ligneJob = hote.querySelector("[data-ligne-job]");
-    expect(texte(ligneJob?.querySelector("[data-etat-job]"))).toBe("échec · code 1");
+    expect(texte(hote.querySelector("[data-lancement]"))).toBe("Lance la commande serveur npm run dev");
     const t = hote.textContent ?? "";
     const ordre = [
       "Je lance le serveur.",
@@ -486,7 +419,6 @@ describe("réveil : une seule réponse continue ", () => {
     expect(hote.querySelector("[data-attente-job]")).toBeNull();
     expect(t).toContain("m-reveil");
     expect(t).not.toContain("qwen3-coder");
-    expect(ligneJob?.getAttribute("title")).toContain("Réveil · « serveur » terminé (code 1)");
   });
 
   it("pied final : Copier prend les deux parties dans l'ordre ; Régénérer et Détails visent la dernière réponse", () => {
@@ -548,25 +480,5 @@ describe("réveil : une seule réponse continue ", () => {
     const ligne = seul.querySelector<HTMLElement>(".elpis-msg-wake[data-vs-idx='2']");
     expect(ligne?.hidden).toBe(true);
     expect(texte(ligne)).toBe("");
-  });
-
-  it("trace : réveils d'une tâche pour l'infobulle de sa ligne, plusieurs déclencheurs, aucun", () => {
-    const port = {
-      ...REVEIL.events[0]!,
-      trigger: "port" as const,
-      state: "running" as const,
-      exit_code: null,
-    };
-    const autre = { ...REVEIL.events[0]!, job_id: ID2, label: "tests" };
-    const msgs = [
-      { role: "user", origin: "job_wake", wake: { ...REVEIL, events: [port, autre] } },
-      { role: "assistant", content: "x" },
-      { role: "user", origin: "job_wake", wake: REVEIL },
-    ];
-    expect(reveilDuJob(msgs, ID)).toBe(
-      "Réveil · « serveur » : port en écoute ; « serveur » terminé (code 1)",
-    );
-    expect(reveilDuJob(msgs, ID2)).toBe("Réveil · « tests » terminé (code 1)");
-    expect(reveilDuJob(msgs, "j-ffffffff")).toBe("");
   });
 });

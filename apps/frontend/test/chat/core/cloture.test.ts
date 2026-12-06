@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/core/cloture.test.ts — Stop ou erreur : étapes en cours arrêtées avec leur durée, sous-agents annulés en français et sans rouge, budget de tours retiré, conteneur figé. */
+/** apps/frontend/test/chat/core/cloture.test.ts — Stop ou erreur : étapes en cours arrêtées avec leur durée, sous-agents annulés en français et sans erreur, budget de tours retiré, conteneur figé. */
 import { createApp, h } from "vue";
 import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import GroupeOutils from "../../../src/components/chat/tools/GroupeOutils.vue";
-import SousAgents from "../../../src/components/chat/tools/SousAgents.vue";
 import { cloreTour } from "../../../src/features/chat/core/cloture";
+import { entreesDock } from "../../../src/features/chat/page/dock";
 import type { MessageChat } from "../../../src/features/chat/core/types";
 import type { EtapeOutil, GroupeSegment } from "../../../src/features/chat/tools/types";
 
@@ -125,16 +125,12 @@ describe("affichage après Stop (déroulé Classique)", () => {
     expect(hote.querySelector(".animate-spin")).toBeNull();
   });
 
-  it("sous-agent annulé : « annulé » en français, signe neutre, aucun rouge", () => {
-    const hote = monter(() =>
-      h(SousAgents, {
-        runs: [{ id: "k", agent: "revue", state: "cancelled", tokens: 10 }],
-        logoApp: "x.png",
-      }),
+  it("sous-agent annulé, vu dans le dock : « annulé » en français, état neutre (arrêté), pas d'erreur", () => {
+    const [e] = entreesDock(
+      [{ role: "assistant", taskRuns: [{ id: "k", agent: "revue", state: "cancelled", tokens: 10 }] }],
+      [],
+      false,
     );
-    expect(hote.querySelector("[data-etat-run]")?.textContent).toContain("annulé");
-    expect(hote.textContent).not.toContain("cancelled");
-    expect(hote.querySelector(".is-error")).toBeNull();
-    expect(hote.querySelector(".task-run-ico.is-neutral")).not.toBeNull();
+    expect(e).toMatchObject({ etat: "arrete", ligne: "annulé" });
   });
 });

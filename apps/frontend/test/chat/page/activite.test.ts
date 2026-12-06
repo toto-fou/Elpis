@@ -1,33 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/activite.test.ts — tâches de fond : rien au-dessus du composeur, échec signalé par un toast « Aller au message » (étape du fil ou volet), puce des tâches de fond dans la rangée du composeur. */
+/** apps/frontend/test/chat/page/activite.test.ts — tâches de fond : rien au-dessus du composeur, échec signalé par un toast « Aller au message » (étape du fil, sinon dock d'activité). */
 import { effectScope, nextTick } from "vue";
-import type { InjectionKey } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import BarreComposeur from "../../../src/components/chat/page/BarreComposeur.vue";
 import { allerALEtape, appelDuJob } from "../../../src/features/chat/page/activite";
-import {
-  CLE_COMPOSEUR,
-  CLE_ENTETE,
-  CLE_IMAGE,
-  CLE_MODELES,
-  CLE_PAGE,
-} from "../../../src/features/chat/page/domaines";
 import { utiliserEchecsJobs } from "../../../src/features/chat/page/echecs-jobs";
 import { job } from "../jobs/outils-jobs";
-import { appelsDe, demonter, etat, monter } from "./montage";
-
-vi.mock("../../../src/components/voice/BoutonMicro.vue", async () => {
-  const { defineComponent, h } = await import("vue");
-  return { default: defineComponent({ render: () => h("button", { "data-stub": "micro" }) }) };
-});
+import { appelsDe, demonter, etat } from "./montage";
 
 afterEach(() => {
   demonter();
   vi.useRealTimers();
 });
-
-const cle = (k: InjectionKey<unknown>): InjectionKey<object> => k as InjectionKey<object>;
 
 const MESSAGES = [
   { role: "user", content: "Lance le serveur" },
@@ -89,15 +73,11 @@ function page(extra: Record<string, unknown> = {}) {
     currentChatId: "c1",
     messages: [],
     jobsChat: [],
-    jobsTous: [],
-    jobsPortee: "chat",
     jobsOuvert: false,
     jobsFileReveil: [],
     jobsReveilEnCours: [],
     jobsReveilDesactive: false,
     jobsLimites: { chat: 3, compte: 5 },
-    jobsActifsChat: 0,
-    jobsActifsTotal: 0,
     voiceCanDictate: false,
     composerPlusRef: null,
     planMode: false,
@@ -143,15 +123,13 @@ describe("échec d'une tâche de fond", () => {
     portee.stop();
   });
 
-  it("étape absente du fil : « Aller au message » ouvre le volet des tâches de fond", async () => {
+  it("étape absente du fil : « Aller au message » ouvre le dock d'activité", async () => {
     const j = job({ id: "j-00000003", label: "build" });
     const p = page({ jobsChat: [j] });
     const { portee } = suivre(p);
     p["jobsChat"] = [{ ...j, state: "exited", exit_code: 2 }];
     await nextTick();
     toasts()[0]?.[2].onAction();
-    expect(appelsDe("jobsBasculer")).toEqual([]);
-    await new Promise((fin) => setTimeout(fin, 0));
     expect(appelsDe("jobsBasculer")).toEqual([[true]]);
     portee.stop();
   });
@@ -214,62 +192,5 @@ describe("échec d'une tâche de fond", () => {
     await nextTick();
     c.portee.stop();
     expect(toasts()).toEqual([]);
-  });
-});
-
-describe("rangée du composeur", () => {
-  function monterRangee(p: object) {
-    return monter(BarreComposeur, [
-      [cle(CLE_PAGE), p],
-      [
-        cle(CLE_MODELES),
-        etat({
-          imageMode: false,
-          showModelManager: false,
-          selectedModel: "m",
-          selectedModelLabel: "m",
-          selectedConnector: null,
-          availableModels: ["m"],
-          pickerConnectors: [],
-          modelesVision: [],
-          samplingOverride: {},
-          reasoningEffortValues: [],
-          liveGen: null,
-          ctxUsage: null,
-        }),
-      ],
-      [cle(CLE_ENTETE), etat({ showSamplingPanel: false })],
-      [cle(CLE_IMAGE), etat({ imageMode: false })],
-      [
-        cle(CLE_COMPOSEUR),
-        etat({
-          showComposerPlus: false,
-          showSharedPrompts: false,
-          inboxCount: 0,
-          isStreaming: false,
-          imageMode: false,
-          inputMessage: "",
-          attachedFiles: [],
-          noEngineAllowed: false,
-          sharedPromptsList: [],
-        }),
-      ],
-    ]);
-  }
-
-  it("tâches de fond : puce « N ici » à côté du modèle, volet ouvert vers la gauche ; sans tâche, pas de puce", async () => {
-    const j = job({ id: "j-00000001", label: "serveur" });
-    const p = page({ jobsChat: [j], jobsActifsChat: 1, jobsActifsTotal: 1, jobsOuvert: true });
-    const hote = monterRangee(p);
-    const rangee = hote.querySelector("[data-barre-composeur]") as HTMLElement;
-    const puce = rangee.querySelector("[data-jobs-flyout]") as HTMLElement;
-    expect(puce.querySelector("[data-jobs-count]")?.textContent).toBe("1 ici");
-    expect(puce.nextElementSibling?.matches("[data-menu-modele]")).toBe(true);
-    expect(puce.querySelector("[data-jobs-popover]")?.classList.contains("right-0")).toBe(true);
-    expect(document.querySelector("[data-barre-activite]")).toBeNull();
-    demonter();
-    const vide = monterRangee(page());
-    expect(vide.querySelector("[data-jobs-flyout]")).toBeNull();
-    await nextTick();
   });
 });

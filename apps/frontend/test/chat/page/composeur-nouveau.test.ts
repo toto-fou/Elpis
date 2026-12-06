@@ -258,7 +258,6 @@ describe("rangée courte", () => {
       todoList: [],
       todoPanelOpen: false,
       imageMode: false,
-      jobsActifsTotal: 0,
       jobsChat: [],
       jobsFileReveil: [],
       jobsOuvert: false,

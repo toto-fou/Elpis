@@ -50,10 +50,7 @@ const lignes = computed(() => {
     {
       cle: "concurrence",
       libelle: "Concurrence",
-      valeur:
-        r.concurrence.mode === "moteur"
-          ? `par le moteur${r.concurrence.max ? ` (${r.concurrence.max})` : ""}`
-          : `file d'Elpis${r.concurrence.max ? ` (${r.concurrence.max} créneaux)` : ""}`,
+      valeur: `par le moteur${r.concurrence.max ? ` (${r.concurrence.max})` : ""}`,
       etat: "neutre",
     },
     {

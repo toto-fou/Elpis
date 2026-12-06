@@ -33,7 +33,6 @@ interface MoteurDeclare {
   type: string;
   libelle: string;
   chargement: boolean;
-  file: boolean;
   contexte: boolean;
 }
 
@@ -119,7 +118,6 @@ function lireMoteur(v: unknown): MoteurDeclare | null {
     type: v["type"],
     libelle: typeof v["libelle"] === "string" ? v["libelle"] : v["type"],
     chargement: v["chargement"] === true,
-    file: v["file"] === true,
     contexte: v["contexte"] === true,
   };
 }

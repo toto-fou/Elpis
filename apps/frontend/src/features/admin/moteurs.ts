@@ -23,8 +23,6 @@ export function typeDeclare(brut: unknown): TypeMoteurConsole {
 interface ProfilConsole {
   resume: string;
   port: number;
-  /** Les requêtes passent par la file d'Elpis (créneaux, exclusivité de modèle). */
-  file: boolean;
   concurrence: string;
 }
 
@@ -32,27 +30,24 @@ const PROFILS: Readonly<Record<TypeMoteurConsole, ProfilConsole>> = {
   llamacpp: {
     resume: "Slots, /props, chargement à la demande en mode routeur, tokenisation exacte.",
     port: 8080,
-    file: true,
-    concurrence: "",
+    concurrence:
+      "Gérée par llama.cpp (slots) : les requêtes partent en parallèle, plafond réglé par --parallel.",
   },
   vllm: {
     resume: "Modèle choisi au lancement ; métriques, tokenisation exacte, cache de préfixe, lots continus.",
     port: 8000,
-    file: false,
     concurrence:
       "Gérée par vLLM (lots continus) : les requêtes partent en parallèle, plafond réglé par --max-num-seqs.",
   },
   sglang: {
     resume: "Modèle choisi au lancement ; métriques, tokenisation exacte, cache radix, lots continus.",
     port: 30000,
-    file: false,
     concurrence:
       "Gérée par SGLang (lots continus) : les requêtes partent en parallèle, plafond réglé par --max-running-requests.",
   },
   generic: {
     resume: "API OpenAI standard seulement : ni métriques, ni tokenisation exacte, ni chargement.",
     port: 8000,
-    file: false,
     concurrence: "Les requêtes partent en parallèle ; le serveur décide de leur ordre.",
   },
 };

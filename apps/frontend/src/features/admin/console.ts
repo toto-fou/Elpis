@@ -112,8 +112,6 @@ export function setupAdmin(vue: VueAdmin, refs: RefsAdmin, ctxHote: CtxAdmin, ht
   Object.assign(lien, {
     loadCompressionCfg: inference.loadCompressionCfg,
     saveCompressionCfg: inference.saveCompressionCfg,
-    loadLlmScheduling: inference.loadLlmScheduling,
-    saveLlmSchedulingMode: inference.saveLlmSchedulingMode,
     loadAdminLlmConnectors: inference.loadAdminLlmConnectors,
     saveAdmAllowed: inference.saveAdmAllowed,
     onEngineSelect: inference.onEngineSelect,

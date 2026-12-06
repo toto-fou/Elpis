@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 
+import { fichiersColles } from "../../../features/chat/composer/depot";
 import { CLE_COMPOSEUR, CLE_PAGE, domaine } from "../../../features/chat/page/domaines";
 import ZoneSaisie from "../composer/ZoneSaisie.vue";
 
@@ -18,6 +19,13 @@ const optionActive = computed(() => {
   if (listeOuverte.value === "slash-list") return `slash-opt-${comp.slashIdx}`;
   return listeOuverte.value === "mention-list" ? `mention-opt-${p.mentionIndex}` : null;
 });
+// Ctrl+V d'une capture d'écran : même ajout que le sélecteur de fichiers (plafonds, limite de dix).
+function surCollage(e: ClipboardEvent): void {
+  const fichiers = fichiersColles(e.clipboardData);
+  if (!fichiers.length) return;
+  e.preventDefault();
+  p.handleFileUpload({ target: { files: fichiers } });
+}
 </script>
 
 <template>
@@ -41,5 +49,6 @@ const optionActive = computed(() => {
     @element="p.inputRef = $event"
     @touche="p.handleInputKeydown"
     @saisie="p.handleInputInput"
+    @colle="surCollage"
   />
 </template>

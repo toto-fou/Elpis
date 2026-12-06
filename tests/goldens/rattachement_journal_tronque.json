@@ -67,6 +67,7 @@
   "flux": [
     {
       "_s": 1,
+      "_t": 1700000000000,
       "chat_id": "c1",
       "mode": "classique",
       "run_id": "r1",
@@ -74,11 +75,13 @@
     },
     {
       "_s": 2,
+      "_t": 1700000001000,
       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
       "type": "content_token"
     },
     {
       "_s": 3,
+      "_t": 1700000002000,
       "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
       "type": "content_token"
     },
@@ -88,6 +91,7 @@
     },
     {
       "_s": 5,
+      "_t": 1700000004000,
       "args": {
         "chemin": "a.docx"
       },
@@ -100,6 +104,7 @@
     },
     {
       "_s": 6,
+      "_t": 1700000006000,
       "status": "done",
       "type": "run_end"
     }

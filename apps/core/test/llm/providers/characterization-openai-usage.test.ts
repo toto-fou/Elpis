@@ -104,22 +104,22 @@ table(
 table(CASES, "timings cache_n", "llamacpp", (v) => set(USAGE_AT, ["timings", "cache_n"], v), {
   absent: cacheN(ABSENT),
   null: cacheN(null),
-  "empty text": { result: { usage: LLAMA_USAGE, timings: {} } },
-  text: { result: { usage: LLAMA_USAGE, timings: {} } },
-  "digit text": { result: { usage: LLAMA_USAGE, timings: {} } },
+  "empty text": { result: { usage: LLAMA_USAGE, timings: measured(21) } },
+  text: { result: { usage: LLAMA_USAGE, timings: measured(21) } },
+  "digit text": { result: { usage: LLAMA_USAGE, timings: measured(21) } },
   zero: cacheN(0),
   one: cacheN(1, 1),
   integer: cacheN(5, 5),
-  fraction: { result: { usage: LLAMA_USAGE, timings: {} } },
-  negative: { result: { usage: LLAMA_USAGE, timings: {} } },
-  true: { result: { usage: LLAMA_USAGE, timings: {} } },
-  false: { result: { usage: LLAMA_USAGE, timings: {} } },
-  "empty array": { result: { usage: LLAMA_USAGE, timings: {} } },
-  "empty object": { result: { usage: LLAMA_USAGE, timings: {} } },
+  fraction: { result: { usage: LLAMA_USAGE, timings: measured(21) } },
+  negative: { result: { usage: LLAMA_USAGE, timings: measured(21) } },
+  true: { result: { usage: LLAMA_USAGE, timings: measured(21) } },
+  false: { result: { usage: LLAMA_USAGE, timings: measured(21) } },
+  "empty array": { result: { usage: LLAMA_USAGE, timings: measured(21) } },
+  "empty object": { result: { usage: LLAMA_USAGE, timings: measured(21) } },
   "NaN literal": cacheN(null),
   "Infinity literal": cacheN(null),
-  "number beyond float range": { result: { usage: LLAMA_USAGE, timings: {} } },
-  "integer beyond 2^53": { result: { usage: LLAMA_USAGE, timings: {} } },
+  "number beyond float range": { result: { usage: LLAMA_USAGE, timings: measured(21) } },
+  "integer beyond 2^53": { result: { usage: LLAMA_USAGE, timings: measured(21) } },
 });
 
 table(
@@ -261,7 +261,7 @@ rows(CASES, "timings fields", "llamacpp", [
   [
     "prompt_ms a text",
     set(USAGE_AT, ["timings", "prompt_ms"], "x"),
-    { result: { usage: LLAMA_USAGE, timings: {} } },
+    { result: { usage: LLAMA_USAGE, timings: measured(21) } },
   ],
   [
     "prompt_per_second null",

@@ -57,6 +57,8 @@ const VOLATILS = new Set([
   "timestamp",
   "wait_ms",
 ]);
+/** Events whose content and count follow the clock (decode speed): left out of the golden, tested with a fixed clock. */
+const EVENEMENTS_VOLATILS = new Set(["decode_progress"]);
 const PAYLOAD_CLAIR_MAX = 60_000;
 
 /** The golden's canonical text: keys sorted, two-space indent (the size and the fingerprint of a long payload are taken on it). */
@@ -298,7 +300,8 @@ export async function rejouer(entrees: Dict, etat: EtatHarnais, flux: FluxFn): P
       chatId: "golden-chat",
       model: "golden-model",
       memoryEnabled: false,
-      onEvent: (ev) => void evenements.push(structuredClone(ev)),
+      onEvent: (ev) =>
+        void (EVENEMENTS_VOLATILS.has(String(ev["type"])) || evenements.push(structuredClone(ev))),
       thinkingMode: Boolean(options["reflexion"]),
       ...("compression_du_tour" in options ? { compressionEnabled: false } : {}),
       deps: {

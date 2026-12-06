@@ -308,7 +308,7 @@ const QWEN_EVENTS: unknown[] = [
   ["tool", 0, "", 'xt"}'],
 ];
 
-/** Timings Elpis measures with the fixed clock: generation only, or with the prefill when the report names the cache. */
+/** Timings Elpis measures with the fixed clock: generation only (any engine without timings), or with the prefill when the engine declares it measurable and the report names the cache. */
 export const measured = (predicted: number, prompt?: number, cache?: number): Dict =>
   prompt === undefined
     ? { predicted_n: predicted, predicted_ms: 0, source: "elpis" }
@@ -385,7 +385,7 @@ const BASE_OUTCOMES: Readonly<Record<Base, { result: Dict; events: unknown[] }>>
       thinking: "",
       tool_calls: [call("call_Q2m9TfXa", "read_file", '{"path":"a.txt"}')],
       usage: { ...OPENAI_USAGE, cache_read_input_tokens: 32 },
-      timings: {},
+      timings: measured(21),
       finish_reason: "tool_calls",
       in_think: false,
       pre_emitted: false,

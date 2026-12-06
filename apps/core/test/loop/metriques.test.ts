@@ -131,9 +131,9 @@ describe("metrics of the final answer", () => {
     expect(t({ prompt_ms: 0, prompt_n: 10 })).toBe(0);
   });
 
-  it("write speed falls back to output over duration when the server gives no timings", () => {
+  it("write speed stays 0 without timings: never the output over the duration of the whole run", () => {
     const m = calculateMetrics(input({ usage: { ...usage, completion_tokens: 10 } }), 4.0);
-    expect(m["write_tps"]).toBe(2.5);
+    expect(m["write_tps"]).toBe(0);
     expect(m["model"]).toBe("m");
   });
 });

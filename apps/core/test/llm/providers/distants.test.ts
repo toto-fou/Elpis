@@ -426,6 +426,27 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     expect(s.deconnexions).toBe(avant + 2);
   });
 
+  it("chemin outils : débit de génération mesuré du premier delta à la fin, sur les jetons rapportés ; aucun sans sortie", async () => {
+    s.sse("POST /v1/messages", [
+      'data: {"type": "message_start", "message": {"model": "c", "usage": {"input_tokens": 9, "output_tokens": 1}}}',
+      'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "a"}}',
+      'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "b"}}',
+      'data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}, "usage": {"output_tokens": 12}}',
+    ]);
+    const cible = { baseUrl: s.url, apiKey: "k", model: "" };
+    const outils = [{ type: "function", function: { name: "f" } }];
+    const r = await m.anthropic.anthropicChatWithToolsStream([{ role: "user", content: "x" }], outils, {
+      target: cible,
+    });
+    expect(r["timings"]).toEqual({ predicted_n: 12, predicted_ms: expect.any(Number), source: "elpis" });
+    expect((r["timings"] as Dict)["predicted_ms"]).toBeGreaterThanOrEqual(0);
+    s.sse("POST /v1/messages", ['data: {"type": "message_delta", "delta": {"stop_reason": "end_turn"}}']);
+    const vide = await m.anthropic.anthropicChatWithToolsStream([{ role: "user", content: "x" }], outils, {
+      target: cible,
+    });
+    expect(vide["timings"]).toEqual({});
+  });
+
   it("chemin outils : un refus 400 lié à la réflexion est rejoué une fois sans réflexion ni blocs", async () => {
     let tour = 0;
     s.route("POST /v1/messages", (_q, rep) => {

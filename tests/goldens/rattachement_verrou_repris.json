@@ -63,6 +63,7 @@
   "flux": [
     {
       "_s": 1,
+      "_t": 1700000000000,
       "chat_id": "c1",
       "mode": "classique",
       "run_id": "r1",
@@ -70,11 +71,13 @@
     },
     {
       "_s": 2,
+      "_t": 1700000001000,
       "text": "Génération en cours…",
       "type": "mode"
     },
     {
       "_s": 3,
+      "_t": 1700000001000,
       "n": 2,
       "text": "Bonjour",
       "type": "content_token"
@@ -84,6 +87,7 @@
     },
     {
       "_s": 4,
+      "_t": 1700000008000,
       "status": "done",
       "type": "run_end"
     }

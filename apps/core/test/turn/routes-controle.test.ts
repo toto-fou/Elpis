@@ -75,7 +75,7 @@ beforeEach(() => {
   dossier = mkdtempSync(join(tmpdir(), "elpis-chat-controle-"));
   mkdirSync(join(dossier, "runs"), { mode: 0o700 });
   chmodSync(join(dossier, "runs"), 0o700);
-  reglerJournalPourTests({ dossier: join(dossier, "runs"), balayage: false });
+  reglerJournalPourTests({ dossier: join(dossier, "runs"), balayage: false, maintenant: () => 1700000100 });
   oublierCaps();
 });
 
@@ -337,11 +337,11 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
         .filter(Boolean)
         .map((l) => JSON.parse(l) as unknown),
     ).toEqual([
-      { chat_id: "c1", type: "run_started", run_id: "r1", _s: 1 },
-      { type: "content_token", text: "Bon", _s: 2 },
+      { chat_id: "c1", type: "run_started", run_id: "r1", _s: 1, _t: 1700000100000 },
+      { type: "content_token", text: "Bon", _s: 2, _t: 1700000100000 },
       { type: "replay_done" },
-      { type: "tool_call", id: "t1", _s: 3 },
-      { type: "run_end", status: "done", _s: 4 },
+      { type: "tool_call", id: "t1", _s: 3, _t: 1700000100000 },
+      { type: "run_end", status: "done", _s: 4, _t: 1700000100000 },
     ]);
   });
 });

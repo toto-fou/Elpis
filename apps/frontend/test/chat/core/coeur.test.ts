@@ -1139,12 +1139,16 @@ describe("jauge de contexte", () => {
     scope.stop();
   });
 
-  it("part en génération : ajoutée au dernier prompt mesuré, gardée pour l'appel que kv_cache mesure", async () => {
+  it("part en génération : sortie rapportée par le moteur, ajoutée au dernier prompt mesuré, gardée pour l'appel que kv_cache mesure", async () => {
     const flux = fluxPilote();
     vi.stubGlobal("fetch", async (_u: string, init: { signal: AbortSignal }) => flux.reponse(init.signal));
     const r = refs();
     const { api, scope } = monter(r);
-    const direct = api["liveGen"] as Vue.Ref<{ ctxLabel: string; pct: number } | null>;
+    const direct = api["liveGen"] as Vue.Ref<{
+      ctxLabel: string;
+      pct: number;
+      tokPerSec: number | null;
+    } | null>;
     (api["llmHealth"] as Vue.Ref<unknown>).value = {
       status: "ok",
       server_reachable: true,
@@ -1164,16 +1168,35 @@ describe("jauge de contexte", () => {
       ctxLabel: `${fmtTokens(131072)} / ${fmtTokens(262144)}`,
       pct: 50,
     });
-    expect(await apres({ type: "thinking_token", text: "…", n: 49000 })).toMatchObject({
+    // Les morceaux reçus ne comptent pas : seul le compte du moteur fait la part en génération et le débit.
+    expect(await apres({ type: "thinking_token", text: "…", n: 300 })).toMatchObject({
+      ctxLabel: `${fmtTokens(131072)} / ${fmtTokens(262144)}`,
+      tokPerSec: null,
+    });
+    const debit = (tokens: number, tps: number, iter: number): Ev => ({
+      type: "decode_progress",
+      tokens,
+      ms: 1000,
+      tps,
+      source: "engine",
+      iter,
+    });
+    expect(await apres(debit(20000, 41.4, 0))).toMatchObject({
+      ctxLabel: `${fmtTokens(131072)} + ${fmtTokens(20000)} / ${fmtTokens(262144)}`,
+      tokPerSec: 41,
+    });
+    expect(await apres(debit(49000, 38.6, 0))).toMatchObject({
       ctxLabel: `${fmtTokens(131072)} + ${fmtTokens(49000)} / ${fmtTokens(262144)}`,
       pct: 69,
+      tokPerSec: 39,
     });
     expect(await apres({ type: "kv_cache", used: 131500, total: 262144, pct: 50 })).toMatchObject({
       ctxLabel: `${fmtTokens(131500)} + ${fmtTokens(49000)} / ${fmtTokens(262144)}`,
       pct: 69,
     });
-    expect(await apres({ type: "content_token", text: "x", n: 1000 })).toMatchObject({
+    expect(await apres(debit(1000, 55, 1))).toMatchObject({
       ctxLabel: `${fmtTokens(131500)} + ${fmtTokens(50000)} / ${fmtTokens(262144)}`,
+      tokPerSec: 55,
     });
     expect(await apres({ type: "kv_cache", used: 182000, total: 262144, pct: 69 })).toMatchObject({
       ctxLabel: `${fmtTokens(182000)} + ${fmtTokens(1000)} / ${fmtTokens(262144)}`,

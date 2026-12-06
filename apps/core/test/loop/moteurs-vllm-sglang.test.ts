@@ -321,7 +321,10 @@ describe("débits mesurés par Elpis (vLLM et SGLang ne rendent pas de `timings`
         expect(vus).toEqual([avec, sans, natif]);
         expect(natif).toEqual({ prompt_n: 7, prompt_ms: 70, predicted_n: 3, predicted_ms: 30 });
         if (type === "llamacpp") {
-          expect([avec, sans]).toEqual([{}, {}]);
+          expect([avec, sans]).toEqual([
+            { predicted_n: 100, predicted_ms: 1000, source: "elpis" },
+            { predicted_n: 100, predicted_ms: 1000, source: "elpis" },
+          ]);
           return;
         }
         expect(avec).toMatchObject({ prompt_n: 1000, prompt_ms: 250, cache_n: 4000, source: "elpis" });

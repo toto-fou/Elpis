@@ -254,6 +254,13 @@ describe("parité des payloads avec les goldens", () => {
       stream_options: { include_usage: true },
       temperature: 0.2,
     });
+    const vllm = await m.llamacpp.buildLlamaPayload([{ role: "user", content: "x" }], {
+      ...base,
+      llamaNative: false,
+      localLlamacpp: false,
+      dialecteEtendu: true,
+    });
+    expect(vllm["stream_options"]).toEqual({ include_usage: true, continuous_usage_stats: true });
     const suite = await m.llamacpp.buildLlamaPayload(
       [
         { role: "user", content: "x" },

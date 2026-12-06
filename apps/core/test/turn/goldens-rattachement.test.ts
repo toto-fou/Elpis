@@ -194,7 +194,12 @@ describe("goldens rattachement_* (horloge logique)", () => {
 
   it("verrou repris pendant la grâce : le suivi continue jusqu'à run_end", async () => {
     const [sortie] = await rejouerGolden("rattachement_verrou_repris");
-    expect((sortie["flux"] as Dict[]).at(-1)).toEqual({ _s: 4, type: "run_end", status: "done" });
+    expect((sortie["flux"] as Dict[]).at(-1)).toEqual({
+      _s: 4,
+      _t: 1700000008000,
+      type: "run_end",
+      status: "done",
+    });
   });
 
   it("rejeu d'un bloc à la connexion, puis direct", async () => {

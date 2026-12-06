@@ -287,11 +287,11 @@ describe("rounding of the metrics of a reply", () => {
     };
     const timings = (promptN: number, promptMs: number) => ({
       promptN,
-      predictedN: undefined,
+      predictedN: promptN,
       cacheN: undefined,
       cacheNReported: false,
       promptMs,
-      predictedMs: undefined,
+      predictedMs: promptMs,
       promptPerTokenMs: undefined,
       predictedPerTokenMs: undefined,
     });
@@ -319,13 +319,13 @@ describe("rounding of the metrics of a reply", () => {
       return `${d} ${n}/${ms}ms -> duration=${dump(m["duration"])} read=${dump(m["read_tps"])} write=${dump(m["write_tps"])}`;
     });
     expect(rows).toStrictEqual([
-      "0.125 1/4000ms -> duration=0.13 read=0.3 write=8",
-      "0.375 3/4000ms -> duration=0.38 read=0.8 write=2.7",
-      "0.625 5/4000ms -> duration=0.63 read=1.3 write=1.6",
-      "2.675 1/8000ms -> duration=2.67 read=0.1 write=0.4",
-      "1.005 3/8000ms -> duration=1 read=0.4 write=1",
-      "0.005 7/4000ms -> duration=0.01 read=1.8 write=200",
-      "12.345 1/3ms -> duration=12.35 read=333.3 write=0.1",
+      "0.125 1/4000ms -> duration=0.13 read=0.3 write=0.3",
+      "0.375 3/4000ms -> duration=0.38 read=0.8 write=0.8",
+      "0.625 5/4000ms -> duration=0.63 read=1.3 write=1.3",
+      "2.675 1/8000ms -> duration=2.67 read=0.1 write=0.1",
+      "1.005 3/8000ms -> duration=1 read=0.4 write=0.4",
+      "0.005 7/4000ms -> duration=0.01 read=1.8 write=1.8",
+      "12.345 1/3ms -> duration=12.35 read=333.3 write=333.3",
     ]);
   });
 });

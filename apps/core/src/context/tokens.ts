@@ -7,7 +7,7 @@ import { CHARS_PER_TOKEN, config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
-import { engineUrlHeaders, llamaPost, monotonic } from "../llm/llama-http";
+import { engineUrlHeaders, llamaPost, loadedRouterModel, monotonic } from "../llm/llama-http";
 import { currentEngine } from "../llm/moteurs";
 import type { EngineRef } from "../llm/moteurs";
 import { surChangementDeModele } from "../llm/registre-caches";
@@ -276,6 +276,18 @@ function cleTokenize(
   return JSON.stringify([mk, h, addSpecial]);
 }
 
+/** Routeur llama.cpp sans modèle nommé : le modèle CHARGÉ (jamais de chargement) ; `null` = aucun chargé, pas de requête. */
+async function cibleTokenisation(
+  eng: EngineRef,
+  modelId: string | null,
+): Promise<{ modelId: string | null; query: string } | null> {
+  const sans = { modelId, query: "" };
+  if (modelId || eng.profil.capacites.tokenisation !== "llamacpp") return sans;
+  const cible = await loadedRouterModel(eng);
+  if (cible === undefined) return sans;
+  return cible === null ? null : { modelId: cible.model, query: cible.autoload ? "?" + cible.autoload : "" };
+}
+
 /** Tokens EXACTS d'un texte (tokenizer du modèle du serveur de la cible), LRU 2048 ; `null` si indisponible. */
 export async function countTokensExact(
   text: string,
@@ -290,6 +302,9 @@ export async function countTokensExact(
   const forme = eng.profil.capacites.tokenisation;
   const chemin = eng.profil.chemins.tokenisation;
   if (forme === null || chemin === null) return null;
+  const cible = await cibleTokenisation(eng, modelId);
+  if (cible === null) return null;
+  modelId = cible.modelId;
   const cle = useCache ? cleTokenize(text, modelId, addSpecial, eng) : null;
   if (cle !== null) {
     const v = tokenizeCache.get(cle);
@@ -305,7 +320,7 @@ export async function countTokensExact(
       ? { content: text, add_special: addSpecial }
       : { prompt: text, add_special_tokens: addSpecial };
   if (modelId && forme === "llamacpp") corps["model"] = modelId;
-  const r = await llamaPost(chemin, corps, options.timeout ?? 5.0, {
+  const r = await llamaPost(chemin + cible.query, corps, options.timeout ?? 5.0, {
     engine: eng,
     signal: options.signal,
   });
@@ -332,11 +347,14 @@ export async function sonderTokenisation(engine: EngineRef): Promise<{ statut: n
   const forme = engine.profil.capacites.tokenisation;
   const chemin = engine.profil.chemins.tokenisation;
   if (forme === null || chemin === null) return null;
+  const cible = await cibleTokenisation(engine, null);
+  if (cible === null) return null;
   const corps: Dict =
     forme === "llamacpp"
       ? { content: "Elpis", add_special: false }
       : { prompt: "Elpis", add_special_tokens: false };
-  const r = await llamaPost(chemin, corps, 8.0, { engine });
+  if (cible.modelId) corps["model"] = cible.modelId;
+  const r = await llamaPost(chemin + cible.query, corps, 8.0, { engine });
   const statut = typeof r["_status"] === "number" ? r["_status"] : 0;
   return { statut, ok: statut === 200 && nombreDeJetons(r) !== null };
 }
@@ -391,8 +409,13 @@ export async function countRenderedPromptTokensExact(
     return nombreDeJetons(r);
   }
   if (profil.chemins.gabarit === null) return null;
-  if (modelId) corps["model"] = modelId;
-  const r = await llamaPost(profil.chemins.gabarit, corps, timeout, { engine: eng, signal: options.signal });
+  const cible = await cibleTokenisation(eng, modelId);
+  if (cible === null) return null;
+  if (cible.modelId) corps["model"] = cible.modelId;
+  const r = await llamaPost(profil.chemins.gabarit + cible.query, corps, timeout, {
+    engine: eng,
+    signal: options.signal,
+  });
   if (r["_status"] !== 200) {
     noteEchecTokenize(r, eng, 0);
     return null;

@@ -466,7 +466,8 @@ export async function sonderMoteur(
           capaciteKv: inf.capaciteKv ?? 0,
         });
     }
-    if (tok !== null) {
+    if (tok === null) rapport.tokenisation = null;
+    else {
       adresses.push({ role: "tokenisation", chemin: profil.chemins.tokenisation ?? "", ...tok });
       rapport.tokenisation = tok.ok;
     }

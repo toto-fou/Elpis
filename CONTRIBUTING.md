@@ -70,9 +70,10 @@ the commands above on Node 24.
   `packages/contracts/src/rest/<domain>.ts`, or the installer: `elpis`,
   `install.sh`, `deploy/`). A change that keeps its public API (`index.ts`,
   package `exports`, contract schemas) touches only that component: code,
-  tests. Touching another component needs a
-  changed public entry point or the label `mechanical` or `cross-component`;
-  `tools/scope.mts` checks it. See [AGENTS.md](AGENTS.md).
+  tests. Touching more than two other components
+  (the features of one app count as one; tests, tools, CI, docs and root files
+  count as none) needs a changed public entry point or the label `mechanical`
+  or `cross-component`; `tools/scope.mts` checks it and blocks the merge. See [AGENTS.md](AGENTS.md).
 - No new dependency under a strong copyleft license (GPL/AGPL) in the
   core.
   Every shipped dependency is listed in `THIRD_PARTY_NOTICES.md`.

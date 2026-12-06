@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/models/connectors-failure.test.ts — a failing connector list is shown once to the user. */
+/** apps/frontend/test/chat/models/connectors-failure.test.ts — connector lists: one failure notice, nothing kept from a former session. */
 import * as Vue from "vue";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 import { setupChatModels } from "../../../src/features/chat/models/modeles";
-import { clientSurFetch, json, sessionDeTest } from "../../aides";
+import { COMPTE_B, clientSurFetch, json, sessionDeTest } from "../../aides";
 
 function mount(
   connectors: () => Promise<Response | null>,
   toasts: string[],
   connecte = true,
-  other: (url: string) => Response = () => json({ models: [] }),
+  other: (url: string) => Response | Promise<Response> = () => json({ models: [] }),
+  session = sessionDeTest(connecte),
 ) {
   const refs = {
     availableModels: ref<string[]>([]),
@@ -33,11 +34,11 @@ function mount(
     refs as never,
     {
       showToast: (m: string) => void toasts.push(m),
-      http: clientSurFetch(fetchAuth, sessionDeTest(connecte)),
+      http: clientSurFetch(fetchAuth, session),
       openConfirm: () => Promise.resolve(true),
     } as never,
   );
-  return { modeles, refs };
+  return { modeles, refs, session };
 }
 
 describe("model connectors failure", () => {
@@ -79,5 +80,60 @@ describe("model connectors failure", () => {
     const { modeles } = mount(() => Promise.resolve(null), toasts, false);
     await modeles.loadLlmConnectors();
     expect(toasts).toEqual([]);
+  });
+});
+
+describe("model connectors: session change", () => {
+  const ALICE = { models: ["alice-model"], statuses: { "alice-model": "loaded" }, can_manage: true };
+  const BOB = { models: ["bob-model"], statuses: {}, can_manage: false };
+  const oneConnector = (): Promise<Response> =>
+    Promise.resolve(json({ shared: [{ id: 7, label: "Local", enabled: true }] }));
+  const flush = (): Promise<void> => new Promise((ok) => setTimeout(ok, 0));
+
+  it("another account reads a connector's models again and never sees the former account's", async () => {
+    const urls: string[] = [];
+    let answer: unknown = ALICE;
+    const { modeles, session } = mount(oneConnector, [], true, (url) => {
+      urls.push(url);
+      return json(answer);
+    });
+    await modeles.loadLlmConnectors();
+    await flush();
+    expect(modeles.pickerConnModels.value["7"]).toEqual(["alice-model"]);
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    expect(modeles.pickerConnModels.value["7"]).toBeUndefined();
+    expect(modeles.pickerConnState.value["7"]).toBeUndefined();
+    answer = BOB;
+    await modeles.loadLlmConnectors();
+    await flush();
+    expect(urls).toEqual(["/api/llm/connectors/7/models", "/api/llm/connectors/7/models"]);
+    expect(modeles.pickerConnModels.value["7"]).toEqual(["bob-model"]);
+    expect(modeles.pickerConnState.value["7"]?.canManage).toBe(false);
+  });
+
+  it("a read still in flight when the session changes neither blocks nor overwrites the new account's", async () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((ok) => (release = ok));
+    let calls = 0;
+    const { modeles, session } = mount(oneConnector, [], true, async () => {
+      calls++;
+      if (calls === 1) {
+        await held;
+        return json(ALICE);
+      }
+      return json(BOB);
+    });
+    await modeles.loadLlmConnectors();
+    session.fermer("deconnexion");
+    session.ouvrir(COMPTE_B);
+    await modeles.loadLlmConnectors();
+    await flush();
+    release();
+    await flush();
+    expect(calls).toBe(2);
+    expect(modeles.pickerConnModels.value["7"]).toEqual(["bob-model"]);
+    expect(modeles.pickerConnState.value["7"]?.ok).toBe(true);
+    expect(modeles.pickerConnLoading.value["7"]).toBe(false);
   });
 });

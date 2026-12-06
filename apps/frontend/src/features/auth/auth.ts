@@ -226,7 +226,8 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     if (r.type === "reseau" && !user.value && session.estCourante(generation)) {
       loginError.value = "Serveur injoignable — vérifiez votre connexion réseau.";
     } else if (r.type === "serveur" && !user.value && session.estCourante(generation)) {
-      loginError.value = "Service momentanément indisponible. Réessayez dans un instant.";
+      loginError.value =
+        "Service momentanément indisponible. Réessayez dans un instant, ou demandez à votre administrateur si le problème persiste.";
     }
     if (r.type !== "ok" || !session.estCourante(generation)) return;
     const data = r.valeur;
@@ -328,11 +329,8 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
       } else if (r.type === "requete" && r.statut === 429) {
         loginError.value = "Trop de tentatives. Patientez quelques minutes avant de réessayer.";
       } else if (r.type !== "annulation" && r.type !== "perime" && r.type !== "expiration") {
-        const statut = "statut" in r ? r.statut : 0;
         loginError.value =
-          "Service momentanément indisponible (erreur " +
-          statut +
-          "). Vos identifiants n’ont pas été vérifiés — réessayez dans un instant.";
+          "Service momentanément indisponible. Vos identifiants n’ont pas été vérifiés — réessayez dans un instant, ou demandez à votre administrateur si le problème persiste.";
       }
     } finally {
       isLoading.value = false;

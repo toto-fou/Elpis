@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 import { z } from "zod";
 
 import type { ClientHttp } from "../../../platform/http/client";
+import { messageEchec } from "../../../platform/http/resultat";
 import type { ApiResult } from "../../../platform/http/resultat";
 
 import type { DetailEffet, LigneEffet } from "./types.ts";
@@ -218,9 +219,13 @@ export function creerCartesMemoire(
       { schema: schemaCorps },
     );
     if (r.type === "ok") details[op] = { state: "ok", data: r.valeur as DetailEffet["data"], error: "" };
-    else if (r.type === "reseau")
-      details[op] = { state: "error", data: null, error: "Détail indisponible (réseau)" };
-    else details[op] = { state: "error", data: null, error: detailRefus(r) ?? "Détail indisponible" };
+    else {
+      const error = messageEchec(r, "Détail indisponible : demandez à votre administrateur.", {
+        detail: true,
+        reseau: "Détail indisponible (réseau)",
+      });
+      details[op] = { state: "error", data: null, error: error ?? "" };
+    }
   }
 
   function toggleEffect(line: LigneMemoire | null | undefined): void {

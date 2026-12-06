@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/settings/echecs-clients.test.ts — Settings failures read through the typed client: one message per failure, the server detail only where the screen shows it, nothing more once the session has ended. */
+import { DEFAUTS_REGLAGES_AGENTS } from "@elpis/contracts";
 import * as Vue from "vue";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
+import { creerAgents } from "../../src/features/settings/agents";
 import { creerPersistance } from "../../src/features/settings/persistance";
 import { creerPrompts } from "../../src/features/settings/prompts";
 import type { CtxReglages, RefsReglages, ReglagesApp, VueReglages } from "../../src/features/settings/types";
@@ -113,7 +115,13 @@ describe("prompts", () => {
     b.p.promptToShare.value = { id: 1 } as never;
     b.p.shareTargetUsers.value = [2];
     await b.p.confirmShare();
-    expect(b.toasts).toEqual([{ message: "Échec du partage", type: "error" }]);
+    expect(b.toasts).toEqual([
+      {
+        message:
+          "Partage non confirmé : vérifiez auprès des destinataires ou demandez à votre administrateur.",
+        type: "error",
+      },
+    ]);
   });
 
   it("template save or delete: a server failure is unconfirmed, a refusal gives its detail", async () => {
@@ -138,6 +146,39 @@ describe("prompts", () => {
     await a.p.saveThisPrompt("contenu");
     expect(a.toasts.map((t) => t.message)).toEqual([
       "Sauvegarde du prompt impossible : demandez à votre administrateur.",
+    ]);
+  });
+});
+
+describe("agent templates", () => {
+  const load = async (answer: () => Response | null) => {
+    const { ctx, toasts } = ctxAvec(answer);
+    const settings = ref({} as ReglagesApp);
+    const vue = Vue as unknown as VueReglages;
+    const agents = creerAgents(vue, settings, ctx, creerPersistance(vue, settings, ctx));
+    await agents.loadAgentTemplates(true);
+    return toasts.map((t) => t.message);
+  };
+
+  it("a server failure refers to the administrator; a lost network keeps its text; a session end adds nothing", async () => {
+    expect(await load(() => texte("boom", 500))).toEqual([
+      "Modèles d'agents indisponibles (capacités affichées comme inconnues) : demandez à votre administrateur.",
+    ]);
+    expect(await load(() => null)).toEqual([
+      "Modèles d'agents indisponibles : capacités affichées comme inconnues.",
+    ]);
+    expect(await load(() => json({ detail: "x" }, 401))).toEqual([]);
+  });
+
+  it("an answer without any template refers to the administrator", async () => {
+    const empty = {
+      templates: [],
+      read_only_policy: DEFAUTS_REGLAGES_AGENTS.read_only,
+      thinking_policy: DEFAUTS_REGLAGES_AGENTS.thinking,
+      user_browser_session_allowed: true,
+    };
+    expect(await load(() => json(empty))).toEqual([
+      "Modèles d'agents indisponibles (capacités affichées comme inconnues) : demandez à votre administrateur.",
     ]);
   });
 });

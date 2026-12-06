@@ -75,9 +75,14 @@ describe("Raisonnement conservé", () => {
 });
 
 /** Montage avec un compte, un ancien stockage navigateur et les écritures PUT observées. */
-function monterCompte(ancien: string | null, compte: Record<string, unknown> | null) {
+function monterCompte(
+  ancien: string | null,
+  compte: Record<string, unknown> | null,
+  answer: () => Response | null = () => json({ ok: true }),
+) {
   const stock = new Map<string, string>(ancien === null ? [] : [["sampling_override", ancien]]);
   const puts: unknown[] = [];
+  const toasts: string[] = [];
   const settings = Vue.ref<{ sampling_override?: unknown }>({});
   const s = setupEchantillonnage(
     Vue,
@@ -92,13 +97,14 @@ function monterCompte(ancien: string | null, compte: Record<string, unknown> | n
     {
       http: clientSurFetch(async (_url, init) => {
         puts.push(JSON.parse(String(init?.body)));
-        return json({ ok: true });
+        return answer();
       }),
       stockage: { getItem: (k) => stock.get(k) ?? null, removeItem: (k) => void stock.delete(k) },
+      showToast: (m: string) => void toasts.push(m),
     },
   );
   settings.value = compte === null ? {} : { sampling_override: compte };
-  return { s, stock, puts, settings };
+  return { s, stock, puts, settings, toasts };
 }
 
 describe("Réglages rangés sur le compte", () => {
@@ -131,6 +137,21 @@ describe("Réglages rangés sur le compte", () => {
     s.samplingOverride.value.top_p = 0.5;
     await vi.advanceTimersByTimeAsync(700);
     expect(puts).toEqual([{ sampling_override: { top_p: 0.5 } }]);
+  });
+
+  it("a write the server fails refers to the administrator; a lost network keeps its text", async () => {
+    vi.useFakeTimers();
+    const write = async (answer: () => Response | null): Promise<string[]> => {
+      const { s, toasts } = monterCompte(null, {}, answer);
+      await Vue.nextTick();
+      s.samplingOverride.value.top_p = 0.5;
+      await vi.advanceTimersByTimeAsync(700);
+      return toasts;
+    };
+    expect(await write(() => json({ detail: "Traceback (most recent call last)" }, 500))).toEqual([
+      "Génération : réglages non enregistrés. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    ]);
+    expect(await write(() => null)).toEqual(["Génération : réglages non enregistrés (erreur réseau)."]);
   });
 });
 

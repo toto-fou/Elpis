@@ -311,7 +311,12 @@ export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: Cont
       }
       attachedFiles.value.push({ name: file.path, content, isMention: true });
     } else {
-      const message = messageEchec(res, "Impossible de lire " + file.name);
+      const message = messageEchec(
+        res,
+        "Impossible de lire " +
+          file.name +
+          ". Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      );
       if (message !== null) showToast(message, "error");
     }
   }

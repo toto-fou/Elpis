@@ -13,6 +13,7 @@ import type {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
+import { messageEchec } from "../../platform/http/resultat";
 import { BUILTIN_AGENTS, RESERVED_AGENT_NAMES } from "../../utils/utils-purs";
 import type { Persistance } from "./persistance";
 import { clonerValeur } from "./types";
@@ -267,9 +268,15 @@ export function creerAgents(
       modelesCharges = true;
       return;
     }
-    // Session finie : l'expiration est déjà annoncée.
-    if (r.type !== "expiration" && r.type !== "perime")
-      showToast("Modèles d'agents indisponibles : capacités affichées comme inconnues.", "error");
+    const repli =
+      "Modèles d'agents indisponibles (capacités affichées comme inconnues) : demandez à votre administrateur.";
+    const message =
+      r.type === "ok"
+        ? repli
+        : messageEchec(r, repli, {
+            reseau: "Modèles d'agents indisponibles : capacités affichées comme inconnues.",
+          });
+    if (message !== null) showToast(message, "error");
     if (!agentTemplates.value.length) {
       agentTemplates.value = BUILTIN_AGENTS.map((a) => ({
         name: a.name,

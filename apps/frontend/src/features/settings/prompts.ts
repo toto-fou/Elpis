@@ -544,7 +544,12 @@ export function creerPrompts(
         showToast("Prompt partagé");
         isShareModalOpen.value = false;
       } else {
-        echec(r, "Échec du partage", true);
+        const message = messageEchec(r, "Échec du partage", {
+          detail: true,
+          unconfirmed:
+            "Partage non confirmé : vérifiez auprès des destinataires ou demandez à votre administrateur.",
+        });
+        if (message !== null) showToast(message, "error");
       }
     } finally {
       shareSending.value = false;

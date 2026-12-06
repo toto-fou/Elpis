@@ -352,7 +352,10 @@ export function creerTransferts(b: BaseAdmin) {
           if (portee === "db" || portee === "full") setTimeout(() => window.location.reload(), 1500);
         }
       } else {
-        transferModal.value.error = texte(r.data["detail"]) || "Erreur lors de la restauration";
+        transferModal.value.error =
+          r.status >= 500
+            ? "Restauration non confirmée : rechargez la page ou demandez à votre administrateur."
+            : texte(r.data["detail"]) || "Erreur lors de la restauration";
       }
     };
     entree.click();

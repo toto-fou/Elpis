@@ -289,9 +289,11 @@ export function setupEchantillonnage(
     if (r.type === "ok") oublierAncienStockage();
     else {
       derniereEcrite = "";
-      const message = messageEchec(r, "Génération : réglages non enregistrés.", {
-        reseau: "Génération : réglages non enregistrés (erreur réseau).",
-      });
+      const message = messageEchec(
+        r,
+        "Génération : réglages non enregistrés. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+        { reseau: "Génération : réglages non enregistrés (erreur réseau)." },
+      );
       if (message !== null) ctx.showToast?.(message, "error");
     }
   }

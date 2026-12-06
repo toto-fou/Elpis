@@ -514,10 +514,16 @@ export function creerDonnees(b: BaseAdmin) {
       { method: "POST" },
       { json: corpsImage(), schema: schemaObjet },
     );
-    const res: Noeud | null = r.type === "ok" ? r.valeur : null;
     if (seq !== sequenceImages) return;
-    if (!res || !res["ok"]) {
-      imageModels.value = { state: "err", models: [], error: texte(res?.["error"]) || "Liste indisponible" };
+    if (r.type !== "ok") {
+      const error = texteEchec(r, "Liste indisponible : demandez à votre administrateur.");
+      imageModels.value =
+        error === null ? { state: "idle", models: [], error: "" } : { state: "err", models: [], error };
+      return;
+    }
+    const res: Noeud = r.valeur;
+    if (!res["ok"]) {
+      imageModels.value = { state: "err", models: [], error: texte(res["error"]) || "Liste indisponible" };
       return;
     }
     // Lecture seule : rien n'est recopié dans le formulaire (ce serait une modification non demandée).

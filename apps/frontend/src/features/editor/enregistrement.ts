@@ -502,7 +502,10 @@ export function setupEditorSave(
     const connu = textesHistorique.get(sha);
     if (connu !== undefined) return connu;
     const r = await http.octets("/api/sandbox/history/blob?sha=" + encodeURIComponent(sha));
-    if (r.type !== "ok") return null;
+    if (r.type !== "ok") {
+      signaler(showToast, r, "Version illisible. " + SUITE_ECHEC);
+      return null;
+    }
     const dec = decoderTexte(new Uint8Array(await r.valeur.arrayBuffer()));
     if (textesHistorique.size > 64) textesHistorique.clear();
     textesHistorique.set(sha, dec.text);
@@ -520,10 +523,7 @@ export function setupEditorSave(
       return;
     }
     const texte = await texteVersion(v.sha);
-    if (texte === null) {
-      showToast("Version illisible", "error");
-      return;
-    }
+    if (texte === null) return;
     if (entreeConnue(chemin)?.current?.exists === false && !ouvert(chemin)) {
       showToast("Fichier supprimé : restaurez une version pour le comparer", "info");
       return;
@@ -538,10 +538,7 @@ export function setupEditorSave(
       return;
     }
     const texte = await texteVersion(v.sha);
-    if (texte === null) {
-      showToast("Version illisible", "error");
-      return;
-    }
+    if (texte === null) return;
     if (entreeConnue(chemin)?.current?.exists === false && !ouvert(chemin)) {
       // Fichier supprimé depuis : recréé tel quel, jamais par-dessus un fichier réapparu (`if_absent`).
       const r = await http.requete(urlBac("save"), POST, {

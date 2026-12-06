@@ -8,7 +8,7 @@ import type { ClientHttp } from "../../../platform/http/client";
 import { messageEchec } from "../../../platform/http/resultat";
 import type { ApiResult } from "../../../platform/http/resultat";
 import { journal } from "../../../platform/journal";
-import { capturerSession } from "../../auth/garde-session";
+import { capturerSession, onGenerationChange } from "../../auth/garde-session";
 
 const schemaCorps = z.unknown();
 const PERSISTE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
@@ -250,6 +250,12 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
   const pickerConnFree = ref<Record<string, Record<string, boolean>>>({});
   const pickerConnLoading = ref<Record<string, boolean>>({});
   const pickerConnState = ref<Record<string, EtatConnecteurModele>>({});
+  onGenerationChange(http.session, () => {
+    pickerConnModels.value = {};
+    pickerConnFree.value = {};
+    pickerConnLoading.value = {};
+    pickerConnState.value = {};
+  });
   const builtinAllowed = ref(true);
   const canManageModels = ref(true);
   // Profil du moteur intégré lu sur le catalogue ; inconnu tant que le serveur ne l'a pas dit.
@@ -347,6 +353,7 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
       const age = Date.now() - (st.at || 0);
       if (age < (st.ok ? TTL_OK_MS : TTL_ECHEC_MS)) return;
     }
+    const sessionActive = capturerSession(http.session);
     pickerConnLoading.value = { ...pickerConnLoading.value, [cle]: true };
     let suite: EtatConnecteurModele = {
       ok: false,
@@ -362,6 +369,7 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
         {},
         { schema: schemaCorps },
       );
+      if (!sessionActive()) return;
       if (res.type === "ok") {
         const brut = res.valeur;
         const d = estObjet(brut) ? brut : {};
@@ -395,8 +403,10 @@ export function setupChatModels(vue: VueModeles, refs: RefsModeles, ctx: CtxMode
           messageEchec(res, `Indisponible. ${PERSISTE}`, { reseau: "injoignable" }) ?? "injoignable";
       }
     } finally {
-      pickerConnState.value = { ...pickerConnState.value, [cle]: suite };
-      pickerConnLoading.value = { ...pickerConnLoading.value, [cle]: false };
+      if (sessionActive()) {
+        pickerConnState.value = { ...pickerConnState.value, [cle]: suite };
+        pickerConnLoading.value = { ...pickerConnLoading.value, [cle]: false };
+      }
     }
     if (!builtinAllowed.value && !connecteurChoisi()) premierConnecteurAutorise();
   }

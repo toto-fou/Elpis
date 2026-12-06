@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Report only: components touched by a pull request (tools/scope.mts); the verdict never blocks a merge.
+# Blocking: components touched by a pull request (tools/scope.mts); more than two unexplained ones fail without the `mechanical` or `cross-component` label.
 name: Scope
 
 on:
@@ -26,6 +26,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-      - run: node tools/scope.mts --base HEAD^1 --report-only
+      - run: node tools/scope.mts --base HEAD^1
         env:
           SCOPE_LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}

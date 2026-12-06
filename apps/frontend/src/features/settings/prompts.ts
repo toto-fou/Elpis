@@ -11,20 +11,12 @@ import {
 import type { ModelePrompt, Prompt, PromptPartage, ReponseComptesLite } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import {
-  corpsJson,
-  detailErreur,
-  lireSchema,
-  lireSchemaOuSignaler,
-  objet,
-  texte,
-} from "../../utils/lecture-json";
+import { messageEchec } from "../../platform/http/resultat";
+import type { ApiResult } from "../../platform/http/resultat";
 import { elpisTemplates } from "../chat/composer/templates";
 import type { AnalyseTemplate } from "../chat/composer/templates";
 import type { CtxReglages, RefsReglages, VueReglages } from "./types";
 import { journal } from "../../platform/journal";
-
-const ENTETES_JSON = { "Content-Type": "application/json" };
 
 type ModeTriPrompts = "recent" | "ancien" | "titre";
 
@@ -97,7 +89,7 @@ export function creerPrompts(
   liens: LiensPrompts,
 ) {
   const { computed, nextTick, ref, watch } = vue;
-  const { showToast, openConfirm, openPrompt, fetchAuth } = ctx;
+  const { showToast, openConfirm, openPrompt, http } = ctx;
   const { inputMessage, inputRef } = refs;
 
   const savedPromptsList: Ref<Prompt[]> = ref([]);
@@ -109,18 +101,16 @@ export function creerPrompts(
     promptOpen.value = { ...promptOpen.value, [id]: !promptOpen.value[id] };
   };
 
+  /** Message d'échec d'un appel, sauf fin de session (déjà annoncée) ou réponse périmée. */
+  function echec(r: ApiResult<unknown>, repli: string, detail = false): void {
+    const message = messageEchec(r, repli, { detail });
+    if (message !== null) showToast(message, "error");
+  }
+
   async function loadSavedPrompts(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/prompts", {}, true),
-        schemaReponsePrompts,
-        () => showToast("Liste des prompts indisponible : demandez à votre administrateur.", "error"),
-      );
-      if (d) savedPromptsList.value = d.items;
-    } catch (err) {
-      journal.avertir("[settings] saved prompts failed", err);
-      showToast("Liste des prompts indisponible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/prompts", {}, { schema: schemaReponsePrompts });
+    if (r.type === "ok") savedPromptsList.value = r.valeur.items;
+    else echec(r, "Liste des prompts indisponible : demandez à votre administrateur.");
   }
 
   /** Copie le prompt tel quel (texte source, jamais rendu en Markdown) ; repli `execCommand` hors contexte sécurisé. */
@@ -203,34 +193,18 @@ export function creerPrompts(
   async function saveThisPrompt(content: string): Promise<void> {
     const title = await openPrompt("Sauvegarder", "");
     if (!title) return;
-    try {
-      const res = await fetchAuth("/api/prompts", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ title, content }),
-      });
-      if (res && !res.ok)
-        showToast("Sauvegarde du prompt impossible : demandez à votre administrateur.", "error");
-      signaler("prompts:changed");
-    } catch (err) {
-      journal.avertir("[settings] prompt save failed", err);
-      showToast("Sauvegarde du prompt impossible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/prompts", { method: "POST" }, { json: { title, content } });
+    if (r.type !== "ok") echec(r, "Sauvegarde du prompt impossible : demandez à votre administrateur.");
+    signaler("prompts:changed");
   }
 
   async function deleteSavedPrompt(id: number, title?: string): Promise<void> {
     const confirme = await openConfirm("Supprimer ce prompt ?", title || "", true, "Supprimer");
     if (!confirme) return;
-    try {
-      const res = await fetchAuth(`/api/prompts/${id}`, { method: "DELETE" });
-      if (res && !res.ok)
-        showToast("Suppression du prompt impossible : demandez à votre administrateur.", "error");
-      void loadSavedPrompts();
-      signaler("prompts:changed");
-    } catch (err) {
-      journal.avertir("[settings] prompt delete failed", err);
-      showToast("Suppression du prompt impossible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete(`/api/prompts/${id}`, { method: "DELETE" });
+    if (r.type !== "ok") echec(r, "Suppression du prompt impossible : demandez à votre administrateur.");
+    void loadSavedPrompts();
+    signaler("prompts:changed");
   }
 
   /** Ferme les Paramètres par le chemin officiel avant d'insérer ; refus d'abandonner : rien n'est inséré. */
@@ -262,17 +236,9 @@ export function creerPrompts(
   const templateSyntaxHelp = AIDE_SYNTAXE_TEMPLATE;
 
   async function loadPromptTemplates(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/prompt-templates", {}, true),
-        schemaReponseModelesPrompt,
-        () => showToast("Modèles de prompt indisponibles : demandez à votre administrateur.", "error"),
-      );
-      if (d) templatesList.value = d.items;
-    } catch (err) {
-      journal.avertir("[settings] prompt templates failed", err);
-      showToast("Modèles de prompt indisponibles : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/prompt-templates", {}, { schema: schemaReponseModelesPrompt });
+    if (r.type === "ok") templatesList.value = r.valeur.items;
+    else echec(r, "Modèles de prompt indisponibles : demandez à votre administrateur.");
   }
 
   const templatesAffiches = computed(() => {
@@ -361,21 +327,20 @@ export function creerPrompts(
     templateSaving.value = true;
     templateFormError.value = "";
     try {
-      const res = await fetchAuth(f.id ? `/api/prompt-templates/${f.id}` : "/api/prompt-templates", {
-        method: f.id ? "PUT" : "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ name, title: f.title || "", content: f.content }),
-      });
-      if (res?.ok) {
+      const r = await http.requete(
+        f.id ? `/api/prompt-templates/${f.id}` : "/api/prompt-templates",
+        { method: f.id ? "PUT" : "POST" },
+        { json: { name, title: f.title || "", content: f.content } },
+      );
+      if (r.type === "ok") {
         showToast(f.id ? "Template mis à jour" : "Template créé : /template " + name, "success");
         templateForm.value = null;
         await loadPromptTemplates();
         signaler("templates:changed");
       } else {
-        templateFormError.value = detailErreur(await corpsJson(res)) || "Enregistrement refusé";
+        templateFormError.value =
+          messageEchec(r, "Enregistrement refusé", { detail: true }) ?? templateFormError.value;
       }
-    } catch {
-      templateFormError.value = "Erreur réseau";
     } finally {
       templateSaving.value = false;
     }
@@ -385,16 +350,12 @@ export function creerPrompts(
     if (!t) return;
     const ok = await openConfirm("Supprimer ce template ?", "/template " + t.name, true, "Supprimer");
     if (!ok) return;
-    try {
-      const res = await fetchAuth(`/api/prompt-templates/${t.id}`, { method: "DELETE" });
-      if (res?.ok) {
-        if (templateForm.value?.id === t.id) templateForm.value = null;
-        await loadPromptTemplates();
-        signaler("templates:changed");
-      } else showToast("Suppression refusée", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
-    }
+    const r = await http.requete(`/api/prompt-templates/${t.id}`, { method: "DELETE" });
+    if (r.type === "ok") {
+      if (templateForm.value?.id === t.id) templateForm.value = null;
+      await loadPromptTemplates();
+      signaler("templates:changed");
+    } else echec(r, "Suppression refusée");
   }
 
   /** « Insérer » : même chemin que « /template » dans le chat, après fermeture des Paramètres. */
@@ -413,26 +374,15 @@ export function creerPrompts(
   let minuterieBoite: ReturnType<typeof setInterval> | null = null;
 
   async function loadSharedPrompts(): Promise<void> {
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/prompts/shared", {}, true),
-        schemaReponsePromptsPartages,
-        () => showToast("Prompts partagés indisponibles : demandez à votre administrateur.", "error"),
-      );
-      if (d) sharedPromptsList.value = d.items;
-    } catch (err) {
-      journal.avertir("[settings] shared prompts failed", err);
-      showToast("Prompts partagés indisponibles : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/prompts/shared", {}, { schema: schemaReponsePromptsPartages });
+    if (r.type === "ok") sharedPromptsList.value = r.valeur.items;
+    else echec(r, "Prompts partagés indisponibles : demandez à votre administrateur.");
   }
 
   async function refreshInboxCount(): Promise<void> {
-    try {
-      const d = await lireSchema(await fetchAuth("/api/inbox/count", {}, true), schemaReponseBoiteReception);
-      if (d) inboxCount.value = d.count || 0;
-    } catch (err) {
-      journal.avertir("[settings] inbox count failed", err);
-    }
+    // Sondage de fond : un échec est tracé par le client, sans message à l'écran.
+    const r = await http.requete("/api/inbox/count", {}, { schema: schemaReponseBoiteReception });
+    if (r.type === "ok") inboxCount.value = r.valeur.count || 0;
   }
 
   function startInboxPolling(): void {
@@ -466,17 +416,11 @@ export function creerPrompts(
     if (event) event.stopPropagation();
     const confirme = await openConfirm("Supprimer ce partage ?", title || "", true, "Supprimer");
     if (!confirme) return;
-    try {
-      const res = await fetchAuth(`/api/prompts/shared/${id}`, { method: "DELETE" });
-      if (res?.ok) {
-        void loadSharedPrompts();
-        void refreshInboxCount();
-      } else if (res)
-        showToast("Suppression du partage impossible : demandez à votre administrateur.", "error");
-    } catch (err) {
-      journal.avertir("[settings] shared prompt delete failed", err);
-      showToast("Suppression du partage impossible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete(`/api/prompts/shared/${id}`, { method: "DELETE" });
+    if (r.type === "ok") {
+      void loadSharedPrompts();
+      void refreshInboxCount();
+    } else echec(r, "Suppression du partage impossible : demandez à votre administrateur.");
   }
 
   async function clearAllSharedPrompts(): Promise<void> {
@@ -488,16 +432,11 @@ export function creerPrompts(
       "Vider",
     );
     if (!confirme) return;
-    try {
-      const res = await fetchAuth("/api/prompts/shared/all", { method: "DELETE" });
-      if (res?.ok) {
-        void loadSharedPrompts();
-        void refreshInboxCount();
-      } else if (res) showToast("Boîte de réception non vidée : demandez à votre administrateur.", "error");
-    } catch (err) {
-      journal.avertir("[settings] inbox clear failed", err);
-      showToast("Boîte de réception non vidée : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/prompts/shared/all", { method: "DELETE" });
+    if (r.type === "ok") {
+      void loadSharedPrompts();
+      void refreshInboxCount();
+    } else echec(r, "Boîte de réception non vidée : demandez à votre administrateur.");
   }
 
   const toggleSharedSelect = (id: number): void => {
@@ -509,22 +448,17 @@ export function creerPrompts(
   async function deleteSelectedSharedPrompts(): Promise<void> {
     const confirme = await openConfirm(`Supprimer ${sharedSelected.value.length} prompt(s) ?`, "", true);
     if (!confirme) return;
-    try {
-      const res = await fetchAuth("/api/prompts/shared/delete-batch", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ ids: sharedSelected.value }),
-      });
-      const d = await lireSchema(res, schemaReponseSuppressionPrompts);
-      if (d) {
-        showToast(`${d.deleted} prompt(s) supprimé(s)`);
-        sharedSelected.value = [];
-        sharedSelectMode.value = false;
-        void loadSharedPrompts();
-      }
-    } catch {
-      showToast("Erreur réseau", "error");
-    }
+    const r = await http.requete(
+      "/api/prompts/shared/delete-batch",
+      { method: "POST" },
+      { json: { ids: sharedSelected.value }, schema: schemaReponseSuppressionPrompts },
+    );
+    if (r.type === "ok") {
+      showToast(`${r.valeur.deleted} prompt(s) supprimé(s)`);
+      sharedSelected.value = [];
+      sharedSelectMode.value = false;
+      void loadSharedPrompts();
+    } else echec(r, "Suppression impossible : réessayez ou demandez à votre administrateur.");
   }
 
   // ── Fenêtre de partage ───────────────────────────────────────────────────
@@ -573,20 +507,11 @@ export function creerPrompts(
     selectAllUsers.value = false;
     selectedGroupFilter.value = null;
     isShareModalOpen.value = true;
-    try {
-      const d = await lireSchemaOuSignaler(
-        await fetchAuth("/api/users/lite", {}, true),
-        schemaReponseComptesLite,
-        () => showToast("Liste des destinataires indisponible : demandez à votre administrateur.", "error"),
-      );
-      if (d) {
-        allUsersLite.value = d.users;
-        myGroups.value = d.my_groups;
-      }
-    } catch (err) {
-      journal.avertir("[settings] share recipients failed", err);
-      showToast("Liste des destinataires indisponible : demandez à votre administrateur.", "error");
-    }
+    const r = await http.requete("/api/users/lite", {}, { schema: schemaReponseComptesLite });
+    if (r.type === "ok") {
+      allUsersLite.value = r.valeur.users;
+      myGroups.value = r.valeur.my_groups;
+    } else echec(r, "Liste des destinataires indisponible : demandez à votre administrateur.");
   }
 
   function toggleSelectAllUsers(): void {
@@ -601,20 +526,17 @@ export function creerPrompts(
     if (shareTargetUsers.value.length === 0 || !promptToShare.value || shareSending.value) return;
     shareSending.value = true;
     try {
-      const res = await fetchAuth("/api/prompts/share", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ prompt_id: promptToShare.value.id, user_ids: shareTargetUsers.value }),
-      });
-      if (res?.ok) {
+      const r = await http.requete(
+        "/api/prompts/share",
+        { method: "POST" },
+        { json: { prompt_id: promptToShare.value.id, user_ids: shareTargetUsers.value } },
+      );
+      if (r.type === "ok") {
         showToast("Prompt partagé");
         isShareModalOpen.value = false;
       } else {
-        const err = res ? objet(await corpsJson(res)) : {};
-        showToast(texte(err["detail"]) || "Échec du partage", "error");
+        echec(r, "Échec du partage", true);
       }
-    } catch {
-      showToast("Erreur réseau — partage non effectué", "error");
     } finally {
       shareSending.value = false;
     }

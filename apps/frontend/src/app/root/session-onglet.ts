@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/app/root/session-onglet.ts — reprise après rechargement de l'onglet (instantané de la conversation par compte) et retour vers une autorisation OAuth. */
-import { schemaMetaOutils } from "@elpis/contracts";
+import { schemaEtatGeneration, schemaMetaOutils } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { suiteOAuthValide } from "../../features/auth/sso";
@@ -8,7 +8,7 @@ import { copyImageFields } from "../../features/images/formats";
 import { capturesRestituees } from "../../features/chat/history/historique";
 import { segmentsOutils } from "../../features/chat/tools/segments";
 import type { MessageChat } from "../../features/chat/core/types";
-import type { FetchAuth } from "../../features/editor/etat";
+import type { ClientHttp } from "../../platform/http/client";
 import { journal } from "../../platform/journal";
 
 const CLE_SESSION = "elpis_chat_session";
@@ -35,7 +35,7 @@ interface DependancesSessionOnglet {
   readonly user: Ref<CompteSession | null>;
   readonly messages: Ref<MessageChat[]>;
   readonly currentChatId: Ref<string | null>;
-  readonly fetchAuth: FetchAuth;
+  readonly http: ClientHttp;
   showToast(message: string, type?: string): void;
   chat(): ChatSession | null;
 }
@@ -202,16 +202,20 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
       const id = data.chatId;
       if (id) void chat?.secretsChat?.recharger(id);
       if (id && chat?.loadChat) {
-        void dep
-          .fetchAuth("/api/chat/" + encodeURIComponent(id) + "/generation-status", {}, true)
-          .then((r) => (r?.ok ? (r.json() as Promise<unknown>) : null))
-          .then((d) => {
-            const enCours =
-              !!d && typeof d === "object" && !!(d as { generation_running?: unknown }).generation_running;
-            if (enCours && String(dep.currentChatId.value) === String(id))
+        void dep.http
+          .requete(
+            "/api/chat/" + encodeURIComponent(id) + "/generation-status",
+            {},
+            { schema: schemaEtatGeneration },
+          )
+          .then((r) => {
+            if (
+              r.type === "ok" &&
+              r.valeur.generation_running &&
+              String(dep.currentChatId.value) === String(id)
+            )
               void chat.loadChat?.(id, { force: true });
-          })
-          .catch((err: unknown) => journal.debug("[app] generation status unavailable after reload", err));
+          });
       }
     } catch (err) {
       journal.avertir("[app] tab session snapshot unreadable", err);

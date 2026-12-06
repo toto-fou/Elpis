@@ -3,6 +3,7 @@
 import type { BilanTache, MetaOutils, ResumeReveil } from "@elpis/contracts";
 import type { Ref } from "vue";
 
+import type { ClientHttp } from "../../../platform/http/client";
 import type { FetchAuth } from "../stream/aides.ts";
 import type { EtatFlux } from "../render/flux-blocs.ts";
 import type { PorteurFlux } from "../render/porteur-flux.ts";
@@ -271,6 +272,8 @@ interface ModeleEditeur {
 /** Contexte de la racine (app.js) : utilitaires et proxies paresseux vers les autres modules. */
 export interface CtxChat {
   showToast(message: string, type?: string, options?: OptionsToast): void;
+  /** Client REST typé de l'application (les fonctionnalités du chat y passent une à une). */
+  http: ClientHttp;
   fetchAuth: FetchAuth;
   openConfirm(
     titre: string,

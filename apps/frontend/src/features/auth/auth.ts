@@ -7,9 +7,10 @@ import { z } from "zod";
 
 import type { ClientHttp } from "../../platform/http/client";
 import { PRODUCT_VERSION } from "../../platform/version";
+import { messageEchec } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
 import { adresseLogo } from "../common/logo";
-import type { HttpLegacy, Toast } from "../../platform/http/legacy";
+import type { Toast } from "../../platform/http/legacy";
 import type { Compte, GestionnaireSession } from "./session";
 import { adresseHttps, envNavigateur, setupSso } from "./sso";
 import type { EnvSso } from "./sso";
@@ -32,7 +33,6 @@ interface Jetable {
 /** Sous-ensemble du `ctx` d'app.js lu par ce module ; tout est facultatif (console séparée). */
 export interface CtxAuth {
   readonly showToast: Toast;
-  readonly fetchAuth: HttpLegacy["fetchAuth"];
   readonly appInfo?: Ref<unknown>;
   readonly adminAppUrl?: Ref<unknown>;
   readonly mainAppUrl?: Ref<unknown>;
@@ -94,7 +94,7 @@ function ou(v: unknown, defaut: unknown): unknown {
 
 export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
   const { user, isAdminView, messages, currentChatId, isStreaming } = refs;
-  const { showToast, fetchAuth } = ctx;
+  const { showToast } = ctx;
   const { session, http } = dep;
   const fen = (): FenetreElpis => dep.fenetre ?? (window as unknown as FenetreElpis);
 
@@ -340,27 +340,22 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     }
   }
 
-  async function lireDetail(res: Response | null): Promise<unknown> {
-    if (!res) return undefined;
-    try {
-      const corps: unknown = await res.json();
-      return corps !== null && typeof corps === "object" ? (corps as { detail?: unknown }).detail : undefined;
-    } catch (err) {
-      journal.debug("[auth] error body unreadable", err);
-      return undefined;
-    }
+  /** Message d'un échec des actions de compte : le détail du serveur, sinon `repli` ; rien après une fin de session (déjà annoncée). */
+  function echec(r: ApiResult<unknown>, repli: string): void {
+    const message = messageEchec(r, repli, { detail: true });
+    if (message !== null) showToast(message, "error");
   }
 
   async function submitForcePasswordChange(): Promise<void> {
     if (!newPasswordForce.value) return;
     isLoading.value = true;
     try {
-      const res = await fetchAuth("/api/users/change-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ new_password: newPasswordForce.value }),
-      });
-      if (res && res.ok) {
+      const r = await http.requete(
+        "/api/users/change-password",
+        { method: "POST" },
+        { json: { new_password: newPasswordForce.value } },
+      );
+      if (r.type === "ok") {
         mustChangePassword.value = false;
         newPasswordForce.value = "";
         await checkAuth();
@@ -371,11 +366,14 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
           isAdminView.value = true;
           lancer(ctx.loadUsers);
         }
+      } else if (r.type === "expiration") {
+        // Pas de session connectée à annoncer ici : la carte de connexion reprend, avec son message.
+        mustChangePassword.value = false;
+        newPasswordForce.value = "";
+        showToast("Session expirée — reconnectez-vous.", "warning");
       } else {
-        showToast(String(ou(await lireDetail(res), "Erreur lors du changement")), "error");
+        echec(r, "Le mot de passe n'a pas pu être changé : réessayez ou demandez à votre administrateur.");
       }
-    } catch {
-      showToast("Erreur serveur", "error");
     } finally {
       isLoading.value = false;
     }
@@ -383,41 +381,26 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
 
   async function createUserAdmin(): Promise<void> {
     if (!newUserForm.value.username || !newUserForm.value.password) return;
-    try {
-      const res = await fetchAuth("/api/admin/users/new", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newUserForm.value),
-      });
-      if (res && res.ok) {
-        showToast("Utilisateur créé !");
-        showNewUserModal.value = false;
-        newUserForm.value = { username: "", password: "", role: "user" };
-        lancer(ctx.loadUsers);
-      } else {
-        showToast(String(ou(await lireDetail(res), "Erreur")), "error");
-      }
-    } catch {
-      showToast("Erreur serveur", "error");
+    const r = await http.requete("/api/admin/users/new", { method: "POST" }, { json: newUserForm.value });
+    if (r.type === "ok") {
+      showToast("Utilisateur créé !");
+      showNewUserModal.value = false;
+      newUserForm.value = { username: "", password: "", role: "user" };
+      lancer(ctx.loadUsers);
+    } else {
+      echec(r, "Le compte n'a pas pu être créé : réessayez ou demandez à votre administrateur.");
     }
   }
 
   async function changeUserRole(userId: number | string, role: string): Promise<void> {
-    try {
-      const res = await fetchAuth("/api/admin/users/" + String(userId) + "/role", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ role }),
-      });
-      if (res && res.ok) {
-        showToast("Rôle mis à jour");
-      } else {
-        showToast(String(ou(await lireDetail(res), "Erreur")), "error");
-      }
-      lancer(ctx.loadUsers);
-    } catch {
-      showToast("Erreur réseau", "error");
-    }
+    const r = await http.requete(
+      "/api/admin/users/" + String(userId) + "/role",
+      { method: "POST" },
+      { json: { role } },
+    );
+    if (r.type === "ok") showToast("Rôle mis à jour");
+    else echec(r, "Le rôle n'a pas pu être changé : réessayez ou demandez à votre administrateur.");
+    lancer(ctx.loadUsers);
   }
 
   function essayer(fn: () => unknown): void {

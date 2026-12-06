@@ -3,8 +3,10 @@
 import { schemaReponseAvatar } from "@elpis/contracts";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
+import { z } from "zod";
 
-import { corpsJson, detailErreur, estObjet, lireSchema, objet } from "../../utils/lecture-json";
+import { messageEchec } from "../../platform/http/resultat";
+import { estObjet, objet } from "../../utils/lecture-json";
 import { normaliserServeursMcp } from "./mcp";
 import { clesDifferentes } from "./persistance";
 import type { Persistance } from "./persistance";
@@ -12,7 +14,9 @@ import { ANCIENS_ONGLETS, entreeRail } from "./rail";
 import type { CtxReglages, ReglagesApp, RefsReglages, VueReglages } from "./types";
 import { journal } from "../../platform/journal";
 
-const ENTETES_JSON = { "Content-Type": "application/json" };
+const MESSAGE_REGLAGES = "Réglages non rechargés : demandez à votre administrateur.";
+/** Le document des réglages est lu champ par champ (défauts posés ensuite) : seul un corps qui n'est pas un objet échoue. */
+const schemaDocument = z.record(z.string(), z.unknown());
 const MOT_DE_PASSE_VIDE = { old_password: "", new_password: "", confirm_password: "" };
 
 /** Services des autres familles que la modale pilote à l'ouverture, à la fermeture et au changement d'onglet. */
@@ -49,7 +53,7 @@ export function creerModale(
 ) {
   const { nextTick, ref } = vue;
   const { user, settings } = refs;
-  const { showToast, fetchAuth, openConfirm } = ctx;
+  const { showToast, http, openConfirm } = ctx;
   const settingsDialogEl: Ref<HTMLElement | null> = ref(null);
   const settingsTab = ref("profile");
   // Dernière section ouverte de chaque onglet : la modale y revient (`settings.md`, « Restore the most recently viewed pane »).
@@ -120,13 +124,14 @@ export function creerModale(
     void dep.loadAppSkins();
     const compte = user.value?.username ?? null;
     try {
-      const res = await fetchAuth("/api/settings", {}, true);
-      if (res && !res.ok) {
-        ctx.showToast("Réglages non rechargés : demandez à votre administrateur.", "error");
+      const r = await ctx.http.requete("/api/settings", {}, { schema: schemaDocument });
+      if (r.type !== "ok") {
+        // Une coupure réseau au démarrage est déjà vue ailleurs : pas de message de plus.
+        const message = r.type === "reseau" ? null : messageEchec(r, MESSAGE_REGLAGES);
+        if (message !== null) ctx.showToast(message, "error");
         return null;
       }
-      if (!res) return null;
-      const recu = completerDefauts(objet(await corpsJson(res)) as ReglagesApp);
+      const recu = completerDefauts(r.valeur as ReglagesApp);
       compteDocument = compte;
       const instantane = JSON.stringify(recu);
       const affiche = settings.value as Record<string, unknown>;
@@ -144,7 +149,7 @@ export function creerModale(
       return instantane;
     } catch (err) {
       journal.avertir("[settings] settings load failed", err);
-      ctx.showToast("Réglages non rechargés : demandez à votre administrateur.", "error");
+      ctx.showToast(MESSAGE_REGLAGES, "error");
       return null;
     }
   }
@@ -244,20 +249,23 @@ export function creerModale(
     }
     persistance.passwordSaving.value = true;
     try {
-      const res = await fetchAuth("/api/users/change-password", {
-        method: "POST",
-        headers: ENTETES_JSON,
-        body: JSON.stringify({ old_password: f.old_password, new_password: f.new_password }),
-      });
-      if (res?.ok) {
+      const r = await http.requete(
+        "/api/users/change-password",
+        { method: "POST" },
+        { json: { old_password: f.old_password, new_password: f.new_password } },
+      );
+      if (r.type === "ok") {
         showToast("Mot de passe mis à jour !");
         passwordForm.value = { ...MOT_DE_PASSE_VIDE };
         showPasswordChange.value = false;
       } else {
-        showToast(detailErreur(await corpsJson(res)) || "Erreur", "error");
+        const message = messageEchec(
+          r,
+          "Le mot de passe n'a pas pu être changé : réessayez ou demandez à votre administrateur.",
+          { detail: true },
+        );
+        if (message !== null) showToast(message, "error");
       }
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       persistance.passwordSaving.value = false;
     }
@@ -286,27 +294,30 @@ export function creerModale(
     avatarARecadrer.value = null;
     const formData = new FormData();
     formData.append("file", file, file.name);
-    try {
-      const res = await fetchAuth("/api/settings/avatar", { method: "POST", body: formData });
-      const d = await lireSchema(res, schemaReponseAvatar);
-      if (d && user.value) user.value.avatar = d.avatar;
-      else if (!d) showToast(detailErreur(await corpsJson(res)) || "Photo non enregistrée", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
+    const r = await http.requete(
+      "/api/settings/avatar",
+      { method: "POST", body: formData },
+      { schema: schemaReponseAvatar },
+    );
+    if (r.type === "ok") {
+      if (user.value) user.value.avatar = r.valeur.avatar;
+      return;
     }
+    const message = messageEchec(r, "Photo non enregistrée : réessayez ou demandez à votre administrateur.", {
+      detail: true,
+    });
+    if (message !== null) showToast(message, "error");
   }
   async function removeAvatar(): Promise<void> {
     const ok = await openConfirm("Supprimer la photo de profil ?", "", true);
     if (!ok) return;
-    try {
-      const res = await fetchAuth("/api/settings/avatar", { method: "DELETE" });
-      if (res?.ok && user.value) user.value.avatar = "";
-      else if (res)
-        showToast("Suppression de la photo impossible : demandez à votre administrateur.", "error");
-    } catch (err) {
-      journal.avertir("[settings] avatar delete failed", err);
-      showToast("Suppression de la photo impossible : demandez à votre administrateur.", "error");
+    const r = await http.requete("/api/settings/avatar", { method: "DELETE" });
+    if (r.type === "ok") {
+      if (user.value) user.value.avatar = "";
+      return;
     }
+    const message = messageEchec(r, "Suppression de la photo impossible : demandez à votre administrateur.");
+    if (message !== null) showToast(message, "error");
   }
   return {
     settingsDialogEl,

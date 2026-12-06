@@ -45,6 +45,7 @@
 
 const { t, ta, fin, assert } = require('./lib/harnais.js');
 const { charger, depuisBac } = require('./lib/charger.js');
+const { clientSurFetch, json } = require('./lib/client-http.js');
 
 const C = charger(['chat/_tool_segments.js', 'chat/_memory_card.js']);
 const M = C.fabrique('setupChatMemoryCard', [null, null, null]);
@@ -454,8 +455,8 @@ t('CLÉS : une écriture journalisée est indexée par son op (unique)', () => {
 
 await ta('déplier une ligne charge le détail par op, une seule fois', async () => {
     const appels = [];
-    const fauxCtx = { fetchAuth: async (u, o) => { appels.push([u, (o && o.method) || 'GET']);
-        return { ok: true, json: async () => ({ op: 'ab12cd34', added: ['note'], removed: [], can_undo: true }) }; } };
+    const fauxCtx = { http: clientSurFetch(async (u, o) => { appels.push([u, (o && o.method) || 'GET']);
+        return json({ op: 'ab12cd34', added: ['note'], removed: [], can_undo: true }); }) };
     const MM = C.fabrique('setupChatMemoryCard', [null, null, fauxCtx]);
     const ligne = MM.effectLinesFor({ toolSteps: [pas({ action: 'add', content: 'note' },
         { status: 'done', result: JSON.stringify({ ok: true, op: 'ab12cd34' }) })] })[0];
@@ -470,14 +471,14 @@ await ta('déplier une ligne charge le détail par op, une seule fois', async ()
 
 await ta('annuler : succès → détail marqué annulé ; refus → message', async () => {
     let refuser = false;
-    const fauxCtx = { fetchAuth: async (u, o) => {
+    const fauxCtx = { http: clientSurFetch(async (u, o) => {
         if (o && o.method === 'POST') {
             return refuser
-                ? { ok: false, json: async () => ({ detail: 'la mémoire a changé depuis cette écriture' }) }
-                : { ok: true, json: async () => ({ ok: true, op: { op: 'ab12cd34', undone: true, can_undo: false, added: [], removed: [] } }) };
+                ? json({ detail: 'la mémoire a changé depuis cette écriture' }, 409)
+                : json({ ok: true, op: { op: 'ab12cd34', undone: true, can_undo: false, added: [], removed: [] } });
         }
-        return { ok: true, json: async () => ({ op: 'ab12cd34', added: ['n'], removed: [], can_undo: true }) };
-    } };
+        return json({ op: 'ab12cd34', added: ['n'], removed: [], can_undo: true });
+    }) };
     const MM = C.fabrique('setupChatMemoryCard', [null, null, fauxCtx]);
     const ligne = MM.effectLinesFor({ toolSteps: [pas({ action: 'add', content: 'n' },
         { status: 'done', result: JSON.stringify({ ok: true, op: 'ab12cd34' }) })] })[0];
@@ -490,8 +491,8 @@ await ta('annuler : succès → détail marqué annulé ; refus → message', as
 
 await ta('détail en ÉCHEC : retenté à la réouverture', async () => {
     let n = 0;
-    const fauxCtx = { fetchAuth: async () => { n++;
-        return n === 1 ? null : { ok: true, json: async () => ({ op: 'ab12cd34', added: ['n'], removed: [], can_undo: true }) }; } };
+    const fauxCtx = { http: clientSurFetch(async () => { n++;
+        return n === 1 ? null : json({ op: 'ab12cd34', added: ['n'], removed: [], can_undo: true }); }) };
     const MM = C.fabrique('setupChatMemoryCard', [null, null, fauxCtx]);
     const ligne = MM.effectLinesFor({ toolSteps: [pas({ action: 'add', content: 'n' },
         { status: 'done', result: JSON.stringify({ ok: true, op: 'ab12cd34' }) })] })[0];
@@ -504,9 +505,9 @@ await ta('détail en ÉCHEC : retenté à la réouverture', async () => {
 });
 
 await ta('annulation refusée PASSAGÈREMENT : le bouton reste', async () => {
-    const fauxCtx = { fetchAuth: async (u, o) => (o && o.method === 'POST')
-        ? { ok: false, json: async () => ({ detail: 'écriture mémoire en cours, réessayez' }) }
-        : { ok: true, json: async () => ({ op: 'ab12cd34', added: ['n'], removed: [], can_undo: true }) } };
+    const fauxCtx = { http: clientSurFetch(async (u, o) => (o && o.method === 'POST')
+        ? json({ detail: 'écriture mémoire en cours, réessayez' }, 409)
+        : json({ op: 'ab12cd34', added: ['n'], removed: [], can_undo: true })) };
     const MM = C.fabrique('setupChatMemoryCard', [null, null, fauxCtx]);
     const ligne = MM.effectLinesFor({ toolSteps: [pas({ action: 'add', content: 'n' },
         { status: 'done', result: JSON.stringify({ ok: true, op: 'ab12cd34' }) })] })[0];

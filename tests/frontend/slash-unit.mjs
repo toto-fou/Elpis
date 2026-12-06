@@ -37,7 +37,8 @@
 
 import { t, ta, fin, assert } from './lib/harnais.js';
 import { charger, depuisBac } from './lib/charger.js';
-import { vueMini, refsDeclares, ctxMuet, reponseJson, elementFactice } from './lib/stubs.js';
+import { clientSurFetch, json } from './lib/client-http.js';
+import { vueMini, refsDeclares, ctxMuet, elementFactice } from './lib/stubs.js';
 
 const C = charger('chat/_slash.js');
 
@@ -62,13 +63,16 @@ function monter(options) {
     });
     const ctx = ctxMuet({
         env: o.env || { planMode: false, admin: true },
-        fetchAuth: async (url) => {
+        // Sans ``secrets`` ni ``agents`` : le module les traite comme absents (commandes masquées).
+        secrets: undefined,
+        agents: undefined,
+        http: clientSurFetch(async (url) => {
             // Formes RÉELLES des deux routes : /api/skills rend
             // { skills: [...] }, /api/prompts rend { items: [...] }.
-            if (url.includes('skill')) return reponseJson({ skills: SKILLS });
-            if (url.includes('prompt')) return reponseJson({ items: PROMPTS });
-            return reponseJson({});
-        },
+            if (url.includes('skill')) return json({ skills: SKILLS });
+            if (url.includes('prompt')) return json({ items: PROMPTS });
+            return json({});
+        }),
     });
     const api = C.fabrique('setupChatSlash', [vueMini(), refs, ctx]);
 

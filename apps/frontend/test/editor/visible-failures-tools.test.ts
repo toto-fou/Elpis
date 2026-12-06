@@ -9,7 +9,7 @@ import { creerEtatEditeur } from "../../src/features/editor/etat";
 import type { Onglet } from "../../src/features/editor/fichiers";
 import { setupEditorGit } from "../../src/features/editor/git";
 import { setupEditorTools } from "../../src/features/editor/outils-editeur";
-import { sessionDeTest } from "../aides";
+import { clientSurFetch, sessionDeTest } from "../aides";
 
 const SUITE = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 
@@ -36,7 +36,7 @@ function monterGit(reponse: { current: () => Response | null }) {
     },
     {
       showToast: (m, t) => toasts.push([m, t]),
-      fetchAuth: () => Promise.resolve(reponse.current()),
+      http: clientSurFetch(() => reponse.current()),
       openPrompt: () => Promise.resolve(""),
       openConfirm: () => Promise.resolve(true),
     },
@@ -100,6 +100,7 @@ describe("code copy", () => {
 describe("git status, tree and log", () => {
   function monterSession(reponse: { current: () => Response | null }, vivante: { current: boolean }) {
     const toasts: Array<[string, string | undefined]> = [];
+    const session = sessionDeTest(vivante.current);
     const api = setupEditorGit(
       {
         openTabs: ref<Onglet[]>([]),
@@ -108,9 +109,9 @@ describe("git status, tree and log", () => {
         readOnlyTabs: ref(new Set<string>()),
       },
       {
-        session: sessionDeTest(vivante.current),
+        session,
         showToast: (m, t) => toasts.push([m, t]),
-        fetchAuth: () => Promise.resolve(reponse.current()),
+        http: clientSurFetch(() => reponse.current(), session),
         openPrompt: () => Promise.resolve(""),
         openConfirm: () => Promise.resolve(true),
       },
@@ -150,6 +151,7 @@ describe("git status, tree and log", () => {
 describe("automatic save", () => {
   function monterSauvegarde(reponse: { current: () => Response | null }, vivante: { current: boolean }) {
     const toasts: Array<[string, string | undefined]> = [];
+    const session = sessionDeTest(vivante.current);
     const e = creerEtatEditeur();
     const enr = setupEditorSave(
       e,
@@ -161,9 +163,9 @@ describe("automatic save", () => {
       } as never,
       { isStreamActive: () => false } as never,
       {
-        session: sessionDeTest(vivante.current),
+        session,
         showToast: (m: string, t?: string) => toasts.push([m, t]),
-        fetchAuth: () => Promise.resolve(reponse.current()),
+        http: clientSurFetch(() => reponse.current(), session),
       } as never,
       ref({}),
       () => undefined,
@@ -203,7 +205,7 @@ describe("live preview", () => {
 
   async function lancer(enregistre: boolean) {
     const a = setupEditorPreview(null, {
-      fetchAuth: () => Promise.resolve(null),
+      http: clientSurFetch(() => null),
       ongletActif: () => "index.html",
       apercuScinde: () => true,
       enregistrer: () => Promise.resolve(enregistre),

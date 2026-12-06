@@ -6,6 +6,7 @@ import { ref } from "vue";
 import { setupEditorSandboxFs } from "../../src/features/editor/fichiers";
 import type { Onglet, RappelsFichiers, ResultatRecherche } from "../../src/features/editor/fichiers";
 import type { NoeudArbre } from "../../src/features/editor/schemas-bac";
+import { clientSurFetch } from "../aides";
 
 interface Options {
   onglets?: string[];
@@ -67,15 +68,14 @@ function monter(o: Options = {}) {
       showToast: (m) => toasts.push(m),
       openPrompt: () => Promise.resolve(o.nouveauNom !== undefined ? o.nouveauNom : "neuf"),
       openConfirm: () => Promise.resolve(true),
-      fetchAuth: (url) => {
+      http: clientSurFetch((url) => {
         requetes.push(url);
-        if (o.reponse) return Promise.resolve(o.reponse());
+        if (o.reponse) return o.reponse();
         if (url.includes("snapshots/create") || url.includes("snapshots/restore"))
-          return Promise.resolve(ndjson(o.morceaux ?? []));
-        if (o.echecRename && url.includes("rename"))
-          return Promise.resolve(json({ detail: "nom déjà utilisé" }, 409));
-        return Promise.resolve(json({ files: [], items: [] }));
-      },
+          return ndjson(o.morceaux ?? []);
+        if (o.echecRename && url.includes("rename")) return json({ detail: "nom déjà utilisé" }, 409);
+        return json({ files: [], items: [] });
+      }),
     },
     {
       _migrateModel: (avant, apres) => {

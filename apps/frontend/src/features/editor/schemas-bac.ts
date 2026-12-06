@@ -2,7 +2,6 @@
 /** apps/frontend/src/features/editor/schemas-bac.ts — schémas des routes du bac de l'éditeur (`/api/sandbox/*`, connecteurs git) : ceux du registre `@elpis/contracts`, sous les noms de l'éditeur, plus la lecture JSON validée. */
 import { journal } from "../../platform/journal";
 import {
-  schemaErreurApi,
   schemaEvenementInstantane as schemaEvenementInstantaneContrat,
   schemaRefusEnregistrement as schemaRefusEnregistrementContrat,
   schemaReponseApercuFusionGit,
@@ -53,13 +52,12 @@ export type InstantaneBac = Instantane;
 export const schemaInstantanes = schemaReponseInstantanes;
 export const schemaEvenementInstantane = schemaEvenementInstantaneContrat;
 export type EvenementInstantane = EvenementInstantaneContrat;
-export const schemaErreur = schemaErreurApi;
 
-/** Corps JSON validé, ou `null` si illisible ou hors forme (traité comme une réponse sans corps). */
-export async function lireJson<S extends z.ZodType>(res: Response, schema: S): Promise<z.infer<S> | null> {
+/** Texte déjà lu décodé en JSON validé, ou `null` (illisible ou hors forme) ; pour un succès dont le corps ne doit jamais faire échouer l'action. */
+export function decoderJson<S extends z.ZodType>(texte: string, schema: S): z.infer<S> | null {
   let brut: unknown;
   try {
-    brut = await res.json();
+    brut = JSON.parse(texte);
   } catch (err) {
     journal.warnThrottled(
       "editor:response body is not JSON",
@@ -72,15 +70,10 @@ export async function lireJson<S extends z.ZodType>(res: Response, schema: S): P
   return r.success ? r.data : null;
 }
 
-/** Message d'erreur lisible d'une réponse (`detail` texte ou objet `{message}`), sinon le repli. */
-export async function detailErreur(res: Response | null, repli: string): Promise<string> {
-  if (!res) return "Session expirée / erreur réseau";
-  const d = await lireJson(res, schemaErreur);
-  const det = d?.detail;
-  if (typeof det === "string" && det) return det;
-  if (det && typeof det === "object" && "message" in det && typeof det.message === "string" && det.message)
-    return det.message;
-  return repli;
+/** Corps d'une erreur HTTP (déjà décodé par le client) lu selon un schéma, ou `null`. */
+export function lireBrut<S extends z.ZodType>(brut: unknown, schema: S): z.infer<S> | null {
+  const r = schema.safeParse(brut);
+  return r.success ? r.data : null;
 }
 
 export const schemaGitDepots = schemaReponseDepotsBac;

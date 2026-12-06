@@ -10,7 +10,7 @@ import { ServiceSauvegarde } from "../../src/features/editor/sauvegarde";
 import { setupEditorRescue } from "../../src/features/editor/secours";
 import type { NoeudArbre } from "../../src/features/editor/schemas-bac";
 import { FauxModele } from "./faux-modele";
-import { COMPTE_A, sessionDeTest } from "../aides";
+import { COMPTE_A, clientSurFetch, sessionDeTest } from "../aides";
 
 const CLE = "elpis.editor.rescue.alice";
 
@@ -221,7 +221,7 @@ describe("failures after a logout", () => {
         showToast: (m) => toasts.push(m),
         openPrompt: () => Promise.resolve(null),
         openConfirm: () => Promise.resolve(true),
-        fetchAuth: () => Promise.resolve(null),
+        http: clientSurFetch(() => null, session),
       },
       {},
     );

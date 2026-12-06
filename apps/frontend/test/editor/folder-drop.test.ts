@@ -2,11 +2,10 @@
 /** apps/frontend/test/editor/folder-drop.test.ts — import into the sandbox (import-sandbox.ts): a dropped folder keeps its tree, a dropped file its bare name, the target folder prefixes paths; checked on the paths of the space pre-check sent to the server. */
 import { describe, expect, it, vi } from "vitest";
 
-import type { GestionnaireSession } from "../../src/features/auth/session";
 import type { Importeur } from "../../src/features/editor/importeur";
 import { importeur } from "../../src/features/editor/importeur";
 import { creerImportSandbox } from "../../src/features/editor/import-sandbox";
-import { json } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 type FsNode = { type: "file"; name: string } | { type: "dir"; name: string; children: FsNode[] };
 
@@ -43,8 +42,7 @@ async function announcedPaths(run: (imp: Importeur) => Promise<unknown>): Promis
     return json({ fits: false, reason: "remaining", allowed_bytes: 0, needed_bytes: 1 });
   });
   creerImportSandbox({
-    session: {} as unknown as GestionnaireSession,
-    fetchAuth,
+    http: clientSurFetch(fetchAuth),
     showToast: () => undefined,
     handleSessionExpired: () => undefined,
     editeur: () => null,

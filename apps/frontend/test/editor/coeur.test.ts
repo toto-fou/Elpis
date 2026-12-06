@@ -11,6 +11,7 @@ import { erreurVersion, heureHistorique, sha256Hex } from "../../src/features/ed
 import { avancer, tailleLot } from "../../src/features/editor/flux-assistant";
 import { citerShell, EXECUTANTS, resoudreChemin } from "../../src/features/editor/outils-editeur";
 import { genreRendu } from "../../src/features/editor/vue-scindee";
+import { clientSurFetch } from "../aides";
 
 describe("flux de l'assistant", () => {
   it("lot : arriéré / 3, borné à [2, 4096] et à l'arriéré", () => {
@@ -150,6 +151,7 @@ describe("setupEditor (porté d'app-editor.js)", () => {
       {
         showToast: (m) => toasts.push(m),
         fetchAuth: () => Promise.resolve(null),
+        http: clientSurFetch(() => null, session),
         openConfirm: () => Promise.resolve(true),
         openPrompt: () => Promise.resolve(null),
         showSidebar: ref(true),

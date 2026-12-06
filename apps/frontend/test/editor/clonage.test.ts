@@ -20,6 +20,7 @@ import {
 import type { CompteClone } from "../../src/features/editor/clonage";
 import { fournirDomaineEditeur } from "../../src/features/editor/domaine";
 import { setupEditorGit } from "../../src/features/editor/git";
+import { clientSurFetch } from "../aides";
 
 const compte = (
   id: number,
@@ -247,11 +248,11 @@ describe("clonage avec identifiants saisis", () => {
       { openTabs: ref([]), models: {} },
       {
         showToast: (m) => toasts.push(m),
-        fetchAuth: (url, init) => {
+        http: clientSurFetch((url, init) => {
           if (init?.method === "POST")
             vus.push([url, JSON.parse(String(init.body)) as Record<string, unknown>]);
-          return Promise.resolve(repondre(url, init));
-        },
+          return repondre(url, init);
+        }),
         openPrompt: () => Promise.resolve(""),
         openConfirm: () => Promise.resolve(true),
       },

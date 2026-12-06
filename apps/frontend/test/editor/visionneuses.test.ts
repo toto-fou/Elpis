@@ -13,7 +13,8 @@ import {
   vidageHex,
 } from "../../src/features/editor/lecture";
 import { setupEditorViewers } from "../../src/features/editor/visionneuses";
-import { fetchManuel, json } from "../aides";
+import { ClientHttp } from "../../src/platform/http/client";
+import { fetchManuel, json, sessionDeTest } from "../aides";
 
 const octets = (...b: number[]): Uint8Array<ArrayBuffer> => new Uint8Array(b);
 
@@ -74,7 +75,7 @@ function monde() {
   };
   const v = setupEditorViewers(
     refs,
-    { fetchAuth: (u, i) => f.fetch(u, i), showToast: (m) => toasts.push(m) },
+    { http: new ClientHttp(sessionDeTest(), f.fetch), showToast: (m) => toasts.push(m) },
     {
       url: (e) => "/api/sandbox/" + e,
       fermerOnglet: (p) => fermes.push(p),

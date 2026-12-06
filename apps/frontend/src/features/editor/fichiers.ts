@@ -9,9 +9,11 @@ import { arbre as arbreDeLaPage, partagerArbre } from "./arbre";
 import { importeur } from "./importeur";
 import { capturerSession } from "../auth/garde-session";
 import type { GestionnaireSession } from "../auth/session";
+import type { ClientHttp } from "../../platform/http/client";
+import { messageEchec } from "../../platform/http/resultat";
+import type { ApiResult } from "../../platform/http/resultat";
+import { SUITE_ECHEC, signaler } from "./echec";
 import {
-  detailErreur,
-  lireJson,
   schemaArbre,
   schemaEvenementInstantane,
   schemaGrep,
@@ -22,7 +24,6 @@ import {
 } from "./schemas-bac";
 import type { EvenementInstantane, InstantaneBac, NoeudArbre } from "./schemas-bac";
 
-type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 type Toast = (message: string, type?: string) => void;
 interface Choix {
   id: string;
@@ -33,7 +34,7 @@ interface Choix {
 interface CtxFichiers {
   session?: GestionnaireSession | undefined;
   showToast: Toast;
-  fetchAuth: FetchAuth;
+  http: ClientHttp;
   openConfirm(
     titre: string,
     texte: string,
@@ -136,13 +137,13 @@ const PROGRESSION_VIDE: Progression = {
   phase: "",
 };
 
-const SUITE_ECHEC = "Réessayez, ou demandez à votre administrateur si le problème persiste.";
 const MESSAGE_ACTUALISATION = "Arborescence non actualisée. " + SUITE_ECHEC;
 
-const JSON_POST = { method: "POST", headers: { "Content-Type": "application/json" } } as const;
+const POST = { method: "POST" } as const;
 
-function nomErreur(cause: unknown): string {
-  return cause instanceof Error ? cause.name : String(cause);
+/** Échec d'un chargement de liste qui vaut un message (une fois par série) : panne ou réponse illisible, ni refus 4xx, ni fin de session. */
+function aSignaler(r: ApiResult<unknown>): boolean {
+  return r.type === "serveur" || r.type === "reseau" || r.type === "invalide";
 }
 
 function sansErreur(fn: () => unknown): void {
@@ -175,7 +176,7 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     monacoRef,
     showHiddenFiles,
   } = refs;
-  const { showToast, fetchAuth, openConfirm, openPrompt } = ctx;
+  const { showToast, http, openConfirm, openPrompt } = ctx;
   const sbUrl = rappels._sbUrl ?? ((e: string) => "/api/sandbox/" + e);
   const openFile = rappels.openFile ?? (() => Promise.resolve());
   const closeTab = rappels.closeTab ?? (() => undefined);
@@ -252,14 +253,9 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
 
   let arbreEnEchec = false;
   /** Shows the refresh failure once per streak, until a refresh succeeds again. */
-  function signalerArbreEnEchec(cause: unknown, res: Response | null, vivante: () => boolean): void {
-    journal.warnThrottled(
-      "editor:tree refresh failed",
-      "[editor] file tree refresh failed:",
-      nomErreur(cause),
-    );
-    if (!vivante()) return;
-    if (arbreEnEchec || (res !== null && !res.ok && res.status < 500)) return;
+  function signalerArbreEnEchec(r: ApiResult<unknown>, vivante: () => boolean): void {
+    journal.warnThrottled("editor:tree refresh failed", "[editor] file tree refresh failed:", r.type);
+    if (!vivante() || arbreEnEchec || !aSignaler(r)) return;
     arbreEnEchec = true;
     showToast(MESSAGE_ACTUALISATION, "error");
   }
@@ -269,15 +265,12 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     const vivante = capturerSession(ctx.session);
     try {
       const url = cache() ? sbUrl("tree") + "?include_hidden=1" : sbUrl("tree");
-      const res = await fetchAuth(url, {}, true);
-      const data = res && res.ok ? await lireJson(res, schemaArbre) : null;
-      if (data) {
-        sandboxFiles.value = partagerArbre(sandboxFiles.value, data.items ?? []);
-        treeTruncated.value = data.truncated ? { max: data.max_entries ?? 0 } : null;
+      const r = await http.requete(url, {}, { schema: schemaArbre });
+      if (r.type === "ok") {
+        sandboxFiles.value = partagerArbre(sandboxFiles.value, r.valeur.items ?? []);
+        treeTruncated.value = r.valeur.truncated ? { max: r.valeur.max_entries ?? 0 } : null;
         arbreEnEchec = false;
-      } else signalerArbreEnEchec(res ? `HTTP ${res.status}` : "no response", res, vivante);
-    } catch (err) {
-      signalerArbreEnEchec(err, null, vivante);
+      } else signalerArbreEnEchec(r, vivante);
     } finally {
       isLoadingFiles.value = false;
     }
@@ -297,15 +290,11 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
 
   let minuterieQuota: ReturnType<typeof setTimeout> | null = null;
   async function loadSandboxQuota(): Promise<void> {
-    try {
-      const res = await fetchAuth(sbUrl("quota"), {}, true);
-      if (res && res.ok) {
-        const q = await lireJson(res, schemaQuota);
-        if (q) sandboxQuota.value = q;
-      }
-    } catch (err) {
-      journal.warnThrottled("editor:quota refresh failed", "[editor] quota refresh failed:", err);
-    }
+    const r = await http.requete(sbUrl("quota"), {}, { schema: schemaQuota });
+    // Quota rafraîchi en silence : le client consigne un refus ou une réponse illisible.
+    if (r.type === "ok") sandboxQuota.value = r.valeur;
+    else if (r.type === "reseau")
+      journal.warnThrottled("editor:quota refresh failed", "[editor] quota refresh failed:", r.raison);
   }
 
   /** Rafraîchissement du quota après une opération (600 ms, appels rapprochés fondus). */
@@ -337,28 +326,20 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       showToast("Rien à télécharger", "error");
       return;
     }
-    try {
-      const res = await fetchAuth(sbUrl("download-multi"), {
-        ...JSON_POST,
-        body: JSON.stringify({ paths: files }),
-      });
-      if (!res || !res.ok) {
-        showToast(await detailErreur(res, "Téléchargement impossible"), "error");
-        return;
-      }
-      const blob = await res.blob();
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "sandbox-" + files.length + "-fichiers.zip";
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        URL.revokeObjectURL(a.href);
-        a.remove();
-      }, 1000);
-    } catch {
-      showToast("Erreur réseau", "error");
+    const r = await http.octets(sbUrl("download-multi"), POST, { json: { paths: files } });
+    if (r.type !== "ok") {
+      signaler(showToast, r, "Téléchargement impossible. " + SUITE_ECHEC, { detail: true });
+      return;
     }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(r.valeur);
+    a.download = "sandbox-" + files.length + "-fichiers.zip";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 1000);
   }
 
   async function demanderNom(parent: unknown, quoi: "dossier" | "fichier"): Promise<string | null> {
@@ -377,43 +358,34 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   async function createFolder(parentPath?: unknown): Promise<void> {
     const fullPath = await demanderNom(parentPath, "dossier");
     if (!fullPath) return;
-    try {
-      const res = await fetchAuth(sbUrl("mkdir"), { ...JSON_POST, body: JSON.stringify({ path: fullPath }) });
-      if (res && res.ok) {
-        showToast("Dossier créé");
-        void loadSandboxFiles();
-      } else showToast("Erreur création dossier", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
-    }
+    const r = await http.requete(sbUrl("mkdir"), POST, { json: { path: fullPath } });
+    if (r.type === "ok") {
+      showToast("Dossier créé");
+      void loadSandboxFiles();
+    } else signaler(showToast, r, "Création du dossier impossible. " + SUITE_ECHEC, { detail: true });
   }
 
   async function createFile(parentPath?: unknown): Promise<void> {
     const fullPath = await demanderNom(parentPath, "fichier");
     if (!fullPath) return;
-    try {
-      // `if_absent` : un nom déjà pris n'est jamais vidé.
-      const res = await fetchAuth(sbUrl("save"), {
-        ...JSON_POST,
-        body: JSON.stringify({ path: fullPath, content: "", if_absent: true }),
-      });
-      if (res && res.status === 409) {
-        const choice = ctx.openChoice
-          ? await ctx.openChoice("Ce fichier existe déjà", fullPath, [
-              { id: "open", label: "Ouvrir", tone: "primary" },
-            ])
-          : null;
-        if (choice === "open") await openFile(fullPath, true);
-        return;
-      }
-      if (res && res.ok) {
-        showToast("Fichier créé");
-        await loadSandboxFiles();
-        await openFile(fullPath, true);
-      } else showToast("Erreur création fichier", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
+    // `if_absent` : un nom déjà pris n'est jamais vidé.
+    const r = await http.requete(sbUrl("save"), POST, {
+      json: { path: fullPath, content: "", if_absent: true },
+    });
+    if (r.type === "conflit") {
+      const choice = ctx.openChoice
+        ? await ctx.openChoice("Ce fichier existe déjà", fullPath, [
+            { id: "open", label: "Ouvrir", tone: "primary" },
+          ])
+        : null;
+      if (choice === "open") await openFile(fullPath, true);
+      return;
     }
+    if (r.type === "ok") {
+      showToast("Fichier créé");
+      await loadSandboxFiles();
+      await openFile(fullPath, true);
+    } else signaler(showToast, r, "Création du fichier impossible. " + SUITE_ECHEC, { detail: true });
   }
 
   /** Modèles, contenus de référence, onglets et onglet actif suivent un renommage ou un déplacement. */
@@ -443,11 +415,6 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     if (actif && sous(actif)) activeTabPath.value = versNouveau(actif);
   }
 
-  async function messageDetail(res: Response | null, repli: string): Promise<string> {
-    if (!res) throw new Error("réseau");
-    return detailErreur(res, repli);
-  }
-
   // Déplacements en file (un par élément d'une sélection glissée) ; un doublon rapproché est ignoré.
   let chaineDeplacements: Promise<void> = Promise.resolve();
   let dernierDeplacement = { cle: "", a: 0 };
@@ -466,21 +433,14 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     const fileName = oldPath.split("/").pop() ?? oldPath;
     const newPath = newParentPath ? newParentPath + "/" + fileName : fileName;
     if (oldPath === newPath) return;
+    const r = await http.requete(sbUrl("rename"), POST, { json: { old_path: oldPath, new_path: newPath } });
     try {
-      const res = await fetchAuth(sbUrl("rename"), {
-        ...JSON_POST,
-        body: JSON.stringify({ old_path: oldPath, new_path: newPath }),
-      });
-      if (res && res.ok) {
+      if (r.type === "ok") {
         showToast("Déplacé vers " + (newParentPath || "/"));
         gitAutoRefresh();
         migrerChemins(oldPath, newPath, fileName, false);
-      } else {
-        showToast(await messageDetail(res, "Déplacement impossible (nom déjà utilisé ?)"), "error");
-      }
-      await loadSandboxFiles();
-    } catch {
-      showToast("Erreur réseau", "error");
+      } else signaler(showToast, r, "Déplacement impossible. " + SUITE_ECHEC, { detail: true });
+    } finally {
       await loadSandboxFiles();
     }
   }
@@ -500,39 +460,32 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     const newPath = parent ? parent + "/" + newName : newName;
     // Visualiseurs (image, hex, Office, binaire) : fermeture puis réouverture, leurs états ne migrent pas.
     const special = isSpecialPath(newPath) || isSpecialPath(oldPath);
-    try {
-      const res = await fetchAuth(sbUrl("rename"), {
-        ...JSON_POST,
-        body: JSON.stringify({ old_path: oldPath, new_path: newPath }),
-      });
-      if (res && res.ok) {
-        showToast("Renommé !");
-        gitAutoRefresh();
-        if (special) {
-          if (openTabs.value.some((t) => t.path === oldPath)) {
-            try {
-              await closeTab(oldPath, null, !isPathDirty(oldPath));
-            } catch (err) {
-              journal.debug("[editor] tab already closed:", err);
-            }
-            try {
-              await openFile(newPath, true);
-            } catch (err) {
-              journal.avertir("[editor] reopen after rename failed:", err);
-            }
-          }
-          await loadSandboxFiles();
-          return;
-        }
-        // Migration en place du modèle (curseur, défilement, état modifié) ; la pile d'annulation repart de zéro.
-        migrerChemins(oldPath, newPath, newName, true);
-        await loadSandboxFiles();
-      } else {
-        showToast(await messageDetail(res, "Erreur renommage"), "error");
-      }
-    } catch {
-      showToast("Erreur réseau", "error");
+    const r = await http.requete(sbUrl("rename"), POST, { json: { old_path: oldPath, new_path: newPath } });
+    if (r.type !== "ok") {
+      signaler(showToast, r, "Renommage impossible. " + SUITE_ECHEC, { detail: true });
+      return;
     }
+    showToast("Renommé !");
+    gitAutoRefresh();
+    if (special) {
+      if (openTabs.value.some((t) => t.path === oldPath)) {
+        try {
+          await closeTab(oldPath, null, !isPathDirty(oldPath));
+        } catch (err) {
+          journal.debug("[editor] tab already closed:", err);
+        }
+        try {
+          await openFile(newPath, true);
+        } catch (err) {
+          journal.avertir("[editor] reopen after rename failed:", err);
+        }
+      }
+      await loadSandboxFiles();
+      return;
+    }
+    // Migration en place du modèle (curseur, défilement, état modifié) ; la pile d'annulation repart de zéro.
+    migrerChemins(oldPath, newPath, newName, true);
+    await loadSandboxFiles();
   }
 
   async function deleteFile(path: string): Promise<void> {
@@ -558,30 +511,31 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       }
     }
     let echecs = 0;
+    let sessionFinie = false;
     let suivant = 0;
     const ouvrier = async (): Promise<void> => {
       while (suivant < racines.length) {
         const cible = racines[suivant++] ?? "";
-        try {
-          const res = await fetchAuth(sbUrl("delete?path=") + encodeURIComponent(cible), {
-            method: "DELETE",
-          });
-          if (!res || !res.ok) echecs++;
-        } catch {
-          echecs++;
-        }
+        const r = await http.requete(sbUrl("delete?path=") + encodeURIComponent(cible), { method: "DELETE" });
+        if (r.type === "ok") continue;
+        echecs++;
+        if (r.type === "expiration" || r.type === "perime") sessionFinie = true;
       }
     };
     await Promise.all(Array.from({ length: Math.min(4, racines.length) }, ouvrier));
     arbre().clearSelection();
     await loadSandboxFiles();
     gitAutoRefresh();
-    if (echecs)
-      showToast(
-        echecs === racines.length ? "Erreur suppression" : echecs + " élément(s) non supprimé(s)",
-        "error",
-      );
-    else showToast(cibles.length > 1 ? cibles.length + " éléments supprimés" : "Supprimé");
+    if (echecs) {
+      // Fin de session : déjà annoncée, rien à ajouter.
+      if (!sessionFinie)
+        showToast(
+          echecs === racines.length
+            ? "Suppression impossible. " + SUITE_ECHEC
+            : echecs + " élément(s) non supprimé(s)",
+          "error",
+        );
+    } else showToast(cibles.length > 1 ? cibles.length + " éléments supprimés" : "Supprimé");
   }
 
   function nomCopie(path: string, n: number): string {
@@ -603,21 +557,17 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       dst = nomCopie(path, n);
     }
     const dossier = trouver(path)?.type === "folder";
-    try {
-      const res = await fetchAuth(sbUrl("copy"), { ...JSON_POST, body: JSON.stringify({ src: path, dst }) });
-      if (!res || !res.ok) {
-        showToast(await detailErreur(res, "Copie impossible"), "error");
-        return;
-      }
-      await loadSandboxFiles();
-      gitAutoRefresh();
-      arbre().reveal(dst);
-      arbre().select(dst, "single");
-      if (!dossier) await openFile(dst, true);
-      showToast("Copie créée : " + (dst.split("/").pop() ?? dst));
-    } catch {
-      showToast("Erreur réseau", "error");
+    const r = await http.requete(sbUrl("copy"), POST, { json: { src: path, dst } });
+    if (r.type !== "ok") {
+      signaler(showToast, r, "Copie impossible. " + SUITE_ECHEC, { detail: true });
+      return;
     }
+    await loadSandboxFiles();
+    gitAutoRefresh();
+    arbre().reveal(dst);
+    arbre().select(dst, "single");
+    if (!dossier) await openFile(dst, true);
+    showToast("Copie créée : " + (dst.split("/").pop() ?? dst));
   }
 
   // ==============================================================
@@ -629,10 +579,10 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   const searchGlob = ref("");
   const searchTruncated = ref(false);
   const searchError = ref("");
-  function signalerRechercheEnEchec(cause: unknown, vivante: () => boolean): void {
-    journal.warnThrottled("editor:name search failed", "[editor] name search failed:", nomErreur(cause));
-    if (!vivante()) return;
-    searchError.value = "Recherche impossible. " + SUITE_ECHEC;
+  /** Message de recherche en échec (rien après une fin de session) ; `detail` : le texte du serveur pour un refus. */
+  function erreurRecherche(r: ApiResult<unknown>, detail: boolean): string {
+    const message = "Recherche impossible. " + SUITE_ECHEC;
+    return messageEchec(r, message, { detail, reseau: message }) ?? "";
   }
   const showReplace = ref(false);
   const replaceText = ref("");
@@ -656,24 +606,19 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     replacePreview.value = null;
     try {
       if (mode === "content") {
-        const res = await fetchAuth(
-          sbUrl("grep"),
-          {
-            ...JSON_POST,
-            body: JSON.stringify({
-              query: val,
-              regex: searchRegex.value,
-              case_sensitive: searchCase.value,
-              glob: (searchGlob.value || "").trim(),
-              include_hidden: cache(),
-            }),
+        const r = await http.requete(sbUrl("grep"), POST, {
+          json: {
+            query: val,
+            regex: searchRegex.value,
+            case_sensitive: searchCase.value,
+            glob: (searchGlob.value || "").trim(),
+            include_hidden: cache(),
           },
-          true,
-        );
+          schema: schemaGrep,
+        });
         if (seq !== sequenceRecherche) return;
-        const d = res && res.ok ? await lireJson(res, schemaGrep) : null;
-        if (seq !== sequenceRecherche) return;
-        if (d) {
+        if (r.type === "ok") {
+          const d = r.valeur;
           searchTruncated.value = !!d.truncated;
           sandboxSearchResults.value = (d.matches ?? []).map((m) => ({
             path: m.path,
@@ -686,23 +631,21 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
           }));
         } else {
           sandboxSearchResults.value = [];
-          searchError.value =
-            res && res.ok ? "Recherche impossible" : await detailErreur(res, "Recherche impossible");
+          if (vivante()) searchError.value = erreurRecherche(r, true);
         }
         return;
       }
-      const res = await fetchAuth(
+      const r = await http.requete(
         sbUrl("search?q=") + encodeURIComponent(val.trim()) + "&mode=" + mode,
         {},
-        true,
+        { schema: schemaRechercheNoms },
       );
       if (seq !== sequenceRecherche) return;
-      const d = res && res.ok ? await lireJson(res, schemaRechercheNoms) : null;
-      if (seq !== sequenceRecherche) return;
-      if (d) sandboxSearchResults.value = d.items ?? [];
-      else signalerRechercheEnEchec(res ? `HTTP ${res.status}` : "no response", vivante);
-    } catch (err) {
-      if (seq === sequenceRecherche) signalerRechercheEnEchec(err, vivante);
+      if (r.type === "ok") sandboxSearchResults.value = r.valeur.items ?? [];
+      else {
+        journal.warnThrottled("editor:name search failed", "[editor] name search failed:", r.type);
+        if (vivante()) searchError.value = erreurRecherche(r, false);
+      }
     } finally {
       if (seq === sequenceRecherche) isSearchingSandbox.value = false;
     }
@@ -735,8 +678,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     return groupes;
   });
 
-  function corpsRemplacement(extra: Record<string, unknown>): string {
-    return JSON.stringify({
+  function corpsRemplacement(extra: Record<string, unknown>): Record<string, unknown> {
+    return {
       query: sandboxSearch.value,
       replacement: replaceText.value,
       regex: searchRegex.value,
@@ -744,26 +687,22 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       glob: (searchGlob.value || "").trim(),
       include_hidden: cache(),
       ...extra,
-    });
+    };
   }
 
   async function previewReplace(): Promise<void> {
     if (!sandboxSearch.value || replaceBusy.value) return;
     replaceBusy.value = true;
     try {
-      const res = await fetchAuth(sbUrl("replace"), {
-        ...JSON_POST,
-        body: corpsRemplacement({ dry_run: true }),
+      const r = await http.requete(sbUrl("replace"), POST, {
+        json: corpsRemplacement({ dry_run: true }),
+        schema: schemaRemplacement,
       });
-      if (!res || !res.ok) {
-        showToast(await detailErreur(res, "Aperçu impossible"), "error");
+      if (r.type !== "ok") {
+        signaler(showToast, r, "Aperçu impossible. " + SUITE_ECHEC, { detail: true });
         return;
       }
-      const d = await lireJson(res, schemaRemplacement);
-      if (!d) {
-        showToast("Aperçu impossible", "error");
-        return;
-      }
+      const d = r.valeur;
       // Un onglet ouvert ET modifié est exclu : le réécrire créerait un conflit avec le travail en cours.
       replacePreview.value = {
         total: d.total,
@@ -771,8 +710,6 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
         files: (d.files ?? []).map((f) => ({ ...f, dirty: !!isPathDirty(f.path), on: !isPathDirty(f.path) })),
       };
       if (!replacePreview.value.files.length) showToast("Aucune occurrence", "info");
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       replaceBusy.value = false;
     }
@@ -811,16 +748,21 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     if (!paths.length) return;
     replaceBusy.value = true;
     try {
-      const res = await fetchAuth(sbUrl("replace"), { ...JSON_POST, body: corpsRemplacement({ paths }) });
-      if (!res || !res.ok) {
-        showToast(await detailErreur(res, "Remplacement impossible"), "error");
+      const r = await http.requete(sbUrl("replace"), POST, {
+        json: corpsRemplacement({ paths }),
+        schema: schemaRemplacement,
+      });
+      if (r.type !== "ok") {
+        // Une panne après l'envoi peut avoir réécrit des fichiers : jamais « rien n'a changé ».
+        if (r.type === "reseau" || r.type === "serveur" || r.type === "invalide")
+          showToast(
+            "Remplacement non confirmé : vérifiez les fichiers concernés, ou demandez à votre administrateur.",
+            "error",
+          );
+        else signaler(showToast, r, "Remplacement impossible. " + SUITE_ECHEC, { detail: true });
         return;
       }
-      const d = await lireJson(res, schemaRemplacement);
-      if (!d) {
-        showToast("Réponse illisible", "error");
-        return;
-      }
+      const d = r.valeur;
       const fichiers = d.files;
       await onFilesReplaced(fichiers.map((f) => f.path));
       replacePreview.value = null;
@@ -848,8 +790,6 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
       }
       gitAutoRefresh();
       void rechercher(sandboxSearch.value, "content");
-    } catch {
-      showToast("Erreur réseau", "error");
     } finally {
       replaceBusy.value = false;
     }
@@ -951,30 +891,20 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
 
   async function loadSnapshots(): Promise<void> {
     const vivante = capturerSession(ctx.session);
-    try {
-      const res = await fetchAuth("/api/sandbox/snapshots", {}, true);
-      const data = res && res.ok ? await lireJson(res, schemaInstantanes) : null;
-      if (!data) {
-        signalerInstantanesEnEchec(res ? `HTTP ${res.status}` : "no response", res, vivante);
-        return;
-      }
-      instantanesEnEchec = false;
-      snapshots.value = data.items ?? [];
-      snapshotsMax.value = data.max || 10;
-      restoreIncomplete.value = data.last_restore_incomplete ?? null;
-    } catch (err) {
-      signalerInstantanesEnEchec(err, null, vivante);
+    const r = await http.requete("/api/sandbox/snapshots", {}, { schema: schemaInstantanes });
+    if (r.type !== "ok") {
+      signalerInstantanesEnEchec(r, vivante);
+      return;
     }
+    instantanesEnEchec = false;
+    snapshots.value = r.valeur.items ?? [];
+    snapshotsMax.value = r.valeur.max || 10;
+    restoreIncomplete.value = r.valeur.last_restore_incomplete ?? null;
   }
   let instantanesEnEchec = false;
-  function signalerInstantanesEnEchec(cause: unknown, res: Response | null, vivante: () => boolean): void {
-    journal.warnThrottled(
-      "editor:snapshots list failed",
-      "[editor] snapshots list failed:",
-      nomErreur(cause),
-    );
-    if (!vivante()) return;
-    if (instantanesEnEchec || (res !== null && !res.ok && res.status < 500)) return;
+  function signalerInstantanesEnEchec(r: ApiResult<unknown>, vivante: () => boolean): void {
+    journal.warnThrottled("editor:snapshots list failed", "[editor] snapshots list failed:", r.type);
+    if (!vivante() || instantanesEnEchec || !aSignaler(r)) return;
     instantanesEnEchec = true;
     showToast("Liste des instantanés non actualisée. " + SUITE_ECHEC, "error");
   }
@@ -982,16 +912,10 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   async function dismissRestoreIncomplete(): Promise<void> {
     const avant = restoreIncomplete.value;
     restoreIncomplete.value = null;
-    try {
-      const res = await fetchAuth("/api/sandbox/snapshots/restore-marker", { method: "DELETE" });
-      if (!res || !res.ok) {
-        restoreIncomplete.value = avant;
-        showToast("Impossible d'effacer l'alerte", "error");
-      }
-    } catch {
-      restoreIncomplete.value = avant;
-      showToast("Erreur réseau", "error");
-    }
+    const r = await http.requete("/api/sandbox/snapshots/restore-marker", { method: "DELETE" });
+    if (r.type === "ok") return;
+    restoreIncomplete.value = avant;
+    signaler(showToast, r, "Impossible d'effacer l'alerte. " + SUITE_ECHEC);
   }
 
   function restoreIncompleteWhen(): string {
@@ -1049,24 +973,28 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     return { dernier, erreur };
   }
 
+  /** Création ou restauration : le flux NDJSON de progression est lu sur la `Response` rendue par le client (statut et session déjà contrôlés). */
   async function executerInstantane(
     mode: "create" | "restore",
     url: string,
-    init: RequestInit,
+    corps: Record<string, unknown> | undefined,
     echec: string,
   ): Promise<EvenementInstantane | null> {
     snapshotBusy.value = mode;
     remettreProgression();
     let issue: { dernier: EvenementInstantane | null; erreur: string | null };
     try {
-      const res = await fetchAuth(url, init);
-      if (!res || !res.ok) {
-        showToast(echec, "error");
+      const r = await (corps ? http.reponse(url, POST, { json: corps }) : http.reponse(url, POST));
+      if (r.type !== "ok") {
+        signaler(showToast, r, echec + " " + SUITE_ECHEC, { detail: true });
         return null;
       }
-      issue = await suivreFlux(res);
-    } catch (e) {
-      issue = { dernier: null, erreur: (e instanceof Error && e.message) || "Erreur réseau" };
+      try {
+        issue = await suivreFlux(r.valeur);
+      } catch (e) {
+        journal.avertir("[editor] snapshot progress stream interrupted:", e);
+        issue = { dernier: null, erreur: "Opération interrompue : vérifiez la liste des instantanés." };
+      }
     } finally {
       snapshotBusy.value = "idle";
     }
@@ -1083,8 +1011,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     const fin = await executerInstantane(
       "create",
       "/api/sandbox/snapshots/create",
-      { ...JSON_POST, body: JSON.stringify({ name }) },
-      "Erreur création snapshot",
+      { name },
+      "Création du snapshot impossible.",
     );
     if (!fin) return;
     snapshotName.value = "";
@@ -1096,17 +1024,13 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   async function deleteSnapshot(snapId: string): Promise<void> {
     const confirme = await openConfirm("Supprimer cette snapshot ?", "Cette action est irréversible.", true);
     if (!confirme) return;
-    try {
-      const res = await fetchAuth("/api/sandbox/snapshots/" + encodeURIComponent(snapId), {
-        method: "DELETE",
-      });
-      if (res && res.ok) {
-        showToast("Snapshot supprimée");
-        await loadSnapshots();
-      } else showToast("Erreur suppression", "error");
-    } catch {
-      showToast("Erreur réseau", "error");
-    }
+    const r = await http.requete("/api/sandbox/snapshots/" + encodeURIComponent(snapId), {
+      method: "DELETE",
+    });
+    if (r.type === "ok") {
+      showToast("Snapshot supprimée");
+      await loadSnapshots();
+    } else signaler(showToast, r, "Suppression impossible. " + SUITE_ECHEC);
   }
 
   async function restoreSnapshot(snapId: string, snapName?: string): Promise<void> {
@@ -1142,8 +1066,8 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     const fin = await executerInstantane(
       "restore",
       "/api/sandbox/snapshots/" + encodeURIComponent(snapId) + "/restore",
-      { method: "POST" },
-      "Erreur restore",
+      undefined,
+      "Restauration impossible.",
     );
     if (!fin) return;
     const n = fin.event === "done" ? (fin.conflicts ?? 0) : 0;

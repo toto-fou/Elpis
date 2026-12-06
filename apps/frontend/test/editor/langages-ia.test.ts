@@ -14,6 +14,7 @@ import type { ReglagesEditeur } from "../../src/features/editor/instances";
 import { enregistrerRobotFramework, langageDe } from "../../src/features/editor/langages";
 import type { Monaco } from "../../src/features/editor/monaco";
 import { setupEditorResize } from "../../src/features/editor/redimension";
+import { clientSurFetch } from "../aides";
 
 describe("langages", () => {
   it("nom spécial, puis extension, insensible à la casse ; repli plaintext", () => {
@@ -138,7 +139,12 @@ describe("actions IA", () => {
     const fermer = vi.fn();
     const ia = setupEditorFimAi(
       refs,
-      { showToast: (m) => toasts.push(m), fetchAuth, availableModels: ref([]), activeModelIds: ref([]) },
+      {
+        showToast: (m) => toasts.push(m),
+        http: clientSurFetch(fetchAuth),
+        availableModels: ref([]),
+        activeModelIds: ref([]),
+      },
       { closeEditorCtxMenu: fermer, _getLang: langageDe, proposeEdit: () => false },
     );
     await ia.editorCtxComplete();

@@ -67,7 +67,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
     ...ctxEntree,
     session,
   };
-  const { showToast, fetchAuth, openConfirm } = ctx;
+  const { showToast, http, fetchAuth, openConfirm } = ctx;
   const e = creerEtatEditeur();
   const { monacoRef, showEditor, openTabs, activeTabPath, originalFileContent, isEditorDirty } = e;
   const disposition = lireDisposition();
@@ -127,14 +127,14 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
   const modelOk = (p: string | null | undefined): boolean => !!p && modeles.ok(p);
 
   const apercu = setupEditorPreview(session, {
-    fetchAuth,
+    http,
     ongletActif: () => activeTabPath.value,
     apercuScinde: () => e.splitView.value && e.splitMode.value === "preview",
     enregistrer: (o) => enr.saveEditorContentOk(o),
   });
   const vis = setupEditorViewers(
     { openTabs, activeTabPath, settings, showEditor, features: ctx.features, monacoRef },
-    { fetchAuth, showToast },
+    { http, showToast },
     {
       url: urlBac,
       fermerOnglet: (p, ev, force) => onglets.closeTab(p, ev, force),
@@ -180,7 +180,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
       modeles,
       originalFileContent,
     },
-    { showToast, fetchAuth, openConfirm },
+    { showToast, http, openConfirm },
     {
       url: urlBac,
       finsDeLigne: () => window.monaco?.editor.EndOfLineSequence ?? { LF: 0, CRLF: 1 },

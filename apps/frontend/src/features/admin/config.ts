@@ -169,8 +169,6 @@ function completerConfig(brut: Noeud): ConfigAdmin {
       model: "local-model",
       retries: 1,
       retry_backoff_sec: 0.6,
-      max_concurrency: 3,
-      max_models: 1,
       n_ctx: 4096,
     });
   }

@@ -1,110 +1,15 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/PageModeles.vue — page Inférence : connecteurs partagés. -->
+<!-- apps/frontend/src/components/admin/PageModeles.vue — the Compression page and the default LLM access rights. -->
 <script setup lang="ts">
-import { computed } from "vue";
-
 import { domaineAdmin } from "../../features/admin/domaine";
-import { profilConsole, typeDeclare } from "../../features/admin/moteurs";
 import InterrupteurConsole from "./InterrupteurConsole.vue";
 
 const adm = domaineAdmin();
-
-// Hors llama.cpp, le moteur intégré regroupe lui-même les requêtes : la planification d'Elpis ne s'y applique pas.
-const sansFile = computed(() => {
-  const p = profilConsole(typeDeclare(adm.configForm?.llama?.engine));
-  return p.file ? "" : p.concurrence;
-});
 </script>
 
 <template>
-  <div v-if="['inference', 'compression', 'rights'].includes(adm.adminTab)" class="animate-[fadeIn_0.2s]">
+  <div v-if="['compression', 'rights'].includes(adm.adminTab)" class="animate-[fadeIn_0.2s]">
     <div class="space-y-6 min-w-0">
-      <section v-if="adm.adminTab === 'inference'" id="scheduling" class="adm-card scroll-mt-32">
-        <header class="adm-card__head">
-          <i class="ph ph-lightning adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">Planification</h3>
-            <span class="sr-only">Comment les requêtes se partagent le moteur intégré.</span>
-          </div>
-        </header>
-        <p v-if="sansFile" class="px-5 pt-3 text-xs text-slate-600" data-planification-moteur>
-          {{ sansFile }} La planification ci-dessous ne concerne que les serveurs llama.cpp.
-        </p>
-        <div v-if="adm.llmScheduling" class="adm-rows">
-          <div class="adm-row adm-row--top">
-            <div>
-              <span class="adm-row__label" title="« Auto » choisit selon les capacités détectées du serveur."
-                >Mode</span
-              >
-              <span class="sr-only">« Auto » choisit selon les capacités détectées du serveur.</span>
-            </div>
-            <div class="space-y-2">
-              <label
-                v-for="opt in [
-                  { value: 'auto', label: 'Auto', hint: 'Laisse l’application décider.' },
-                  {
-                    value: 'classic',
-                    label: 'Classique',
-                    hint: 'Un emplacement par requête — compatible avec toutes les versions.',
-                  },
-                  {
-                    value: 'optimized',
-                    label: 'Optimisé',
-                    hint: 'Requêtes en parallèle — nécessite un llama-server récent.',
-                  },
-                ]"
-                :key="'sched_' + opt.value"
-                :class="
-                  adm.llmScheduling.configured_mode === opt.value
-                    ? 'border-blue-400 bg-blue-50/50'
-                    : 'border-slate-200 hover:bg-slate-50'
-                "
-                class="flex items-start gap-3 p-3 border rounded-lg cursor-pointer transition-colors"
-              >
-                <input
-                  v-model="adm.llmScheduling.configured_mode"
-                  type="radio"
-                  :value="opt.value"
-                  data-field="scheduling:configured_mode"
-                  class="w-4 h-4 mt-0.5 text-blue-600 shrink-0"
-                />
-                <span class="min-w-0">
-                  <span class="block text-sm font-medium text-slate-800">{{ opt.label }}</span>
-                  <span class="block text-xs text-slate-500 mt-0.5">{{ opt.hint }}</span>
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div class="adm-row">
-            <div>
-              <span class="adm-row__label" title="Ce que le serveur applique réellement.">Mode effectif</span>
-              <span class="sr-only">Ce que le serveur applique réellement.</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <span
-                class="font-mono text-xs text-blue-700 bg-blue-50 border border-blue-200 px-2 py-1 rounded"
-                >{{ adm.llmScheduling.effective_mode }}</span
-              >
-              <button
-                :disabled="adm.llmSchedulingProbing"
-                class="adm-btn adm-btn--quiet adm-btn--sm"
-                title="Re-tester les capacités du serveur"
-                @click="adm.probeLlmCapabilities()"
-              >
-                <i
-                  class="ph ph-arrows-clockwise"
-                  :class="adm.llmSchedulingProbing ? 'animate-spin' : ''"
-                  aria-hidden="true"
-                ></i>
-                Re-détecter
-              </button>
-            </div>
-          </div>
-        </div>
-        <div v-else class="px-5 py-6"><div class="adm-skeleton w-48"></div></div>
-      </section>
-
       <section v-if="adm.adminTab === 'compression'" id="compression-rules" class="adm-card scroll-mt-32">
         <header class="adm-card__head">
           <i class="ph ph-arrows-in-line-vertical adm-card__icon" aria-hidden="true"></i>

@@ -116,16 +116,12 @@ const run = computed(() => m.runDetails?.data?.run ?? null);
                     'Prefill ' +
                     m.runDuration(run.prefill_ms) +
                     ' · génération ' +
-                    m.runDuration(run.decode_ms) +
-                    (run.wait_ms ? ' · attente d\'un créneau ' + m.runDuration(run.wait_ms) : '')
+                    m.runDuration(run.decode_ms)
                   "
                 >
                   <div class="text-[11px] text-slate-500">Prefill + génération</div>
                   <div class="font-semibold">
-                    {{ m.runDuration(run.prefill_ms) }} + {{ m.runDuration(run.decode_ms)
-                    }}<span v-if="run.wait_ms" class="text-slate-500 font-normal">
-                      · {{ m.runDuration(run.wait_ms) }} d'attente</span
-                    >
+                    {{ m.runDuration(run.prefill_ms) }} + {{ m.runDuration(run.decode_ms) }}
                   </div>
                 </div>
                 <div class="rounded-lg bg-slate-50 p-2.5">

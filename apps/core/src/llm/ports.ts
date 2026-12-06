@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/ports.ts — dépendances du moteur pas encore portées (connecteurs, exécutions, disjoncteur, accès, diffusion, images) : interfaces et pose. */
-import type { EngineRef } from "./moteurs";
+/** apps/core/src/llm/ports.ts — engine dependencies not yet ported (connectors, runs, access, broadcast, images): interfaces and setup. */
 
 /** Ligne `_with_key` d'un connecteur (clé déchiffrée du coffre) : jamais sérialisée vers HTTP ; `key_error` : clé inutilisable. */
 export interface ConnecteurSecret {
@@ -14,10 +13,8 @@ export interface ConnecteurSecret {
   default_model?: string | null;
 }
 
-/** Vue publique `_public` d'un connecteur (sans clé), limites de la migration 0019 comprises. */
+/** Public view `_public` of a connector (no key), with its window (migration 0019). */
 export interface ConnecteurPublic {
-  max_models?: number | null;
-  max_concurrency?: number | null;
   context_window?: number | null;
 }
 
@@ -53,11 +50,6 @@ interface PortExecutions {
   ajouterAppelLlm(timings: unknown): void;
 }
 
-/** Disjoncteur de l'ordonnanceur : panne de transport vue hors du garde (complétion de l'éditeur). */
-export interface PortDisjoncteur {
-  signalerPanneTransport(engine: EngineRef, model: string | null): void;
-}
-
 /** `engine_access.can_use_engine(uid, clé)` : visibilité d'un moteur pour un compte. */
 export interface PortAccesMoteurs {
   peutUtiliserMoteur(uid: number, cle: string): boolean;
@@ -74,7 +66,6 @@ export interface PortImages {
 }
 
 let portExecutions: PortExecutions | null = null;
-let portDisjoncteur: PortDisjoncteur | null = null;
 let portAccesMoteurs: PortAccesMoteurs | null = null;
 let portDiffusion: PortDiffusion | null = null;
 let portImages: PortImages | null = null;
@@ -86,15 +77,6 @@ export function installerExecutions(impl: PortExecutions | null): void {
 export function executions(): PortExecutions {
   if (portExecutions === null) throw new ErreurPortAbsent("suivi des exécutions non installé");
   return portExecutions;
-}
-
-export function installerDisjoncteur(impl: PortDisjoncteur | null): void {
-  portDisjoncteur = impl;
-}
-
-export function disjoncteur(): PortDisjoncteur {
-  if (portDisjoncteur === null) throw new ErreurPortAbsent("disjoncteur de l'ordonnanceur non installé");
-  return portDisjoncteur;
 }
 
 export function installerAccesMoteurs(impl: PortAccesMoteurs | null): void {

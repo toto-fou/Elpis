@@ -85,11 +85,6 @@ export async function getCurrentlyLoadedModel(): Promise<string | null> {
   }
 }
 
-/** Valeur du cache sans rafraîchir (chemins synchrones de l'ordonnanceur). */
-export function getCurrentlyLoadedModelSync(): string | null {
-  return loadedModelCache.id;
-}
-
 /** Posé par les routes de chargement et de déchargement. */
 export function setLoadedModelCache(modelId: string | null): void {
   loadedModelCache.id = modelId;

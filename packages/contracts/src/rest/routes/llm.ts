@@ -23,5 +23,4 @@ export const routes: readonly ContratRoute[] = [
   c("llm", "POST", "/api/llm/models/load", llm.schemaReponseCycleModele, llm.schemaCorpsChargementModele),
   c("llm", "POST", "/api/llm/models/unload", llm.schemaReponseCycleModele, llm.schemaCorpsDechargementModele),
   c("llm", "POST", "/api/llm/infill", llm.schemaReponseInfill, llm.schemaCorpsInfill),
-  c("llm", "GET", "/api/llm/queue-status", llm.schemaReponseFileLlm),
 ];

@@ -161,8 +161,6 @@ export interface ConfigAdmin {
     model: string;
     retries: number;
     retry_backoff_sec: number;
-    max_concurrency: number;
-    max_models: number;
     n_ctx: number;
     ip: string;
     port: number;

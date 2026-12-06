@@ -59,7 +59,6 @@ interface ExecutionRun extends LigneTokens {
   tool_errors?: number;
   prefill_ms?: number;
   decode_ms?: number;
-  wait_ms?: number;
   files_changed?: number;
   engine?: string;
   model?: string;

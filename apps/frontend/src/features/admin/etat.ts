@@ -16,16 +16,8 @@ import type { NavAdmin } from "./registre";
 import type { OptionsTelechargement } from "./transferts";
 import type { ConfigAdmin, CtxAdmin, RefsAdmin, VueAdmin } from "./types";
 
-export type IdBloc = "config" | "compression" | "scheduling" | "allowed" | "exec" | "agents" | "audit";
-export const IDS_BLOCS: readonly IdBloc[] = [
-  "config",
-  "compression",
-  "scheduling",
-  "allowed",
-  "exec",
-  "agents",
-  "audit",
-];
+export type IdBloc = "config" | "compression" | "allowed" | "exec" | "agents" | "audit";
+export const IDS_BLOCS: readonly IdBloc[] = ["config", "compression", "allowed", "exec", "agents", "audit"];
 
 type InstantanesPropres = Record<IdBloc, string | null>;
 
@@ -33,13 +25,6 @@ type InstantanesPropres = Record<IdBloc, string | null>;
 interface FormulaireJournalisation {
   retention_days: number;
   forwarding_expected: boolean;
-}
-
-interface ModeOrdonnancement {
-  configured_mode: string;
-  effective_mode?: string;
-  capabilities?: Record<string, unknown>;
-  [cle: string]: unknown;
 }
 
 export interface ProfilReseauEdite {
@@ -118,8 +103,6 @@ export interface LiensAdmin {
   saveConfigStore(force?: boolean): Promise<boolean>;
   loadCompressionCfg(): Promise<void>;
   saveCompressionCfg(): Promise<boolean>;
-  loadLlmScheduling(): Promise<void>;
-  saveLlmSchedulingMode(): Promise<boolean>;
   loadAdminLlmConnectors(): Promise<void>;
   saveAdmAllowed(): Promise<boolean>;
   loadExecConfig(): Promise<void>;
@@ -174,7 +157,6 @@ interface EtatAdmin {
   configForm: Ref<ConfigAdmin | null>;
   adminPristine: Ref<InstantanesPropres>;
   compressionCfg: Ref<CompressionConfig | null>;
-  llmScheduling: Ref<ModeOrdonnancement | null>;
   admLlmAllowed: Ref<string[]>;
   execConfig: Ref<ConfigExecEditee>;
   /** Réglages des sous-agents (`/api/admin/agents`) ; défauts du contrat tant que le core n'a pas répondu. */
@@ -217,14 +199,12 @@ export function creerEtatAdmin(vue: VueAdmin): EtatAdmin {
     adminPristine: ref<InstantanesPropres>({
       config: null,
       compression: null,
-      scheduling: null,
       allowed: null,
       exec: null,
       agents: null,
       audit: null,
     }),
     compressionCfg: ref<CompressionConfig | null>(null),
-    llmScheduling: ref<ModeOrdonnancement | null>(null),
     admLlmAllowed: ref<string[]>([]),
     execConfig: ref<ConfigExecEditee>({
       image: "elpis/sandbox:1.0.0",

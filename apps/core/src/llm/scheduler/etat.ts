@@ -1,65 +1,38 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/scheduler/etat.ts — widget de file (`queue_status`), durées estimées, mode. */
+/** apps/core/src/llm/scheduler/etat.ts — the chat's model state (`queue_status`), read from the router inventory. */
 
+/** Load time the chat announces for a model, in ms. */
 export const DEFAULT_ESTIMATE_MS = 15_000;
-export const RECENT_LLM_DURATIONS_MAX = 20;
 
-export type ModeOrdonnancement = "classic" | "optimized";
-type Attente = { model: string; loaded: string | null; position: number; active: number; est_ms: number };
-export type QueueStatus = { kind: "ready" } | ({ kind: "waiting" | "loading" } & Attente);
+type QueueStatus =
+  | { kind: "ready" }
+  | {
+      kind: "loading";
+      model: string;
+      loaded: string | null;
+      position: number;
+      active: number;
+      est_ms: number;
+    };
 
-/** Ce que la file sait au moment de la demande : entrées de `_build_queue_status`, inventaire du routeur compris. */
+/** The router inventory (model → status), else the model the engine probe saw loaded. */
 type EntreeEtat = {
   model: string;
-  exclModel: string | null;
-  exclCount: number;
   statuts: ReadonlyMap<string, string> | null;
   chargeConnu: string | null;
-  actifs: number;
-  enAttente: number;
-  plein: boolean;
-  dureeUnitaire: number;
-  dureeChargement: number;
 };
 
-/** `record_llm_duration` : fenêtre glissante des 20 dernières durées strictement positives, par modèle. */
-export function ajouterDuree(fenetres: Map<string, number[]>, model: string, dureeMs: number): void {
-  const fenetre = fenetres.get(model) ?? fenetres.set(model, []).get(model) ?? [];
-  if (Number.isFinite(dureeMs) && dureeMs > 0) fenetre.push(dureeMs);
-  if (fenetre.length > RECENT_LLM_DURATIONS_MAX) fenetre.shift();
-}
-
-/** `estimate_single_run_ms` : moyenne de la fenêtre majorée de 20 %, 15 s sans mesure. */
-export function estimerDuree(fenetre: readonly number[]): number {
-  if (fenetre.length === 0) return DEFAULT_ESTIMATE_MS;
-  return Math.trunc((fenetre.reduce((sum, x) => sum + x, 0) / fenetre.length) * 1.2);
-}
-
-/** `resolve_scheduling_mode` : `llm.scheduling_mode`, « auto » par défaut, suit alors le mode recommandé. */
-export function resoudreMode(valeur: unknown, recommande: ModeOrdonnancement): ModeOrdonnancement {
-  const brut = valeur || "auto";
-  const mode = typeof brut === "object" ? "" : String(brut).toLowerCase();
-  return mode === "classic" || mode === "optimized" ? mode : recommande;
-}
-
-/** `_build_queue_status` après lecture de l'inventaire du routeur (`get_queue_status_for_async`). */
+/** `loading` when the router has no model loaded, or another model than `model`; else `ready`. */
 export function construireEtat(e: EntreeEtat): QueueStatus {
   const charges = e.statuts?.size ? [...e.statuts].filter(([, s]) => s === "loaded").map(([m]) => m) : null;
   const loaded = !charges ? e.chargeConnu : charges.includes(e.model) ? e.model : (charges[0] ?? null);
-  const switchExcl = Boolean(e.exclModel && e.exclModel !== e.model);
-  const switchLlama = charges?.length === 0 || Boolean(loaded && loaded !== e.model);
-  if (!switchExcl && !switchLlama && !e.plein) return { kind: "ready" };
-  const position = switchExcl ? e.exclCount + 1 : switchLlama ? 1 : e.enAttente + 1;
-  const estMs = switchExcl ? e.dureeUnitaire * e.exclCount : switchLlama ? 0 : e.dureeUnitaire * position;
-  const kind = switchExcl || switchLlama ? "loading" : "waiting";
-  const chargement = kind === "loading" ? e.dureeChargement : 0;
-  const active = Math.max(e.actifs, e.exclCount, 1);
+  if (charges?.length !== 0 && !(loaded && loaded !== e.model)) return { kind: "ready" };
   return {
-    kind,
+    kind: "loading",
     model: e.model,
-    loaded: loaded || e.exclModel,
-    position,
-    active,
-    est_ms: Math.trunc(estMs + chargement),
+    loaded: loaded || null,
+    position: 1,
+    active: 1,
+    est_ms: DEFAULT_ESTIMATE_MS,
   };
 }

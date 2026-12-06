@@ -485,29 +485,6 @@ export function fournisseursMoteur(): Fournisseur[] {
         valeur(await percentileMetric(c.base, "llm_latency", 24, 99), "sec (99e)", "red", "ph-warning"),
     }),
     fournisseur({
-      id: "kpi_llm_wait",
-      title: "Attente d'un créneau LLM",
-      type: "value",
-      width: "1/4",
-      icon: "ph-hourglass-medium",
-      color: "amber",
-      category: "performance",
-      eventTypes: ["llm_wait_time_ms"],
-      getData: async (c, s) => {
-        const h = scopeHours(s);
-        const p95 = await percentileMetric(c.base, "llm_wait_time_ms", h, 95);
-        return valeur(
-          await avgMetric(c.base, "llm_wait_time_ms", h),
-          "ms (moy.)",
-          "amber",
-          "ph-hourglass-medium",
-          {
-            detail: `P95 ${Number(fixedText(Number(p95), 0))} ms · attentes non nulles sur ${scopeLabel(h)}`,
-          },
-        );
-      },
-    }),
-    fournisseur({
       id: "kpi_kv_prefix_reuse",
       title: "Requêtes servies par le cache",
       type: "value",

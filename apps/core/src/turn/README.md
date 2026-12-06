@@ -55,23 +55,18 @@ types; `<boucle>` stands for the other loop events
 
 ```ordre-du-flux
 1 mode
-2 queue_status thinking
-3 queue_cleared
-4 mode <boucle>
-5 kv_cache error
-6 final
+2 queue_status
+3 mode <boucle>
+4 kv_cache error
+5 final
 ```
 
 1. **`mode`**: active MCP servers and/or "Documents" (RAG collections active in the chat).
-2. **Waiting for the engine**:
-   - `queue_status` if the engine is not ready;
-   - `thinking` "Waiting…" if the request has to wait for a server slot;
-   - more `queue_status` events during the wait.
-3. **`queue_cleared`**: only if a `queue_status` was sent.
-4. **Loop**: `mode` "Tools ready…", then the loop events (`tool_call`, `tool_result`, tokens,
+2. **Model state**: `queue_status` if the engine has to load the chosen model first (router inventory).
+3. **Loop**: `mode` "Tools ready…", then the loop events (`tool_call`, `tool_result`, tokens,
    compression, `rag_sources` after a `rag_*` tool that numbered passages…).
-5. **End of work**: `kv_cache` if context occupancy could be measured; `error` on failure.
-6. **`final`**: answer, metrics, `persisted` and `rag_sources` (the message's sources, `cited` set from the
+4. **End of work**: `kv_cache` if context occupancy could be measured; `error` on failure.
+5. **`final`**: answer, metrics, `persisted` and `rag_sources` (the message's sources, `cited` set from the
    answer), then end of stream.
 
 What can be interleaved, and the variants:
@@ -79,10 +74,10 @@ What can be interleaved, and the variants:
 - **`ping`**: at any time, when the stream is idle.
 - **`title`**: once, after `mode` and before `final`, as soon as the model's title of a new chat arrives and
   is saved (not sent if the chat was renamed meanwhile or the stream already ended).
-- **Model loading**: the tracking (`evenements.ts`) republishes `queue_status` at each step, then emits its own
-  `queue_cleared`, anywhere as long as loading lasts.
+- **Model loading**: the watch (`evenements.ts`) republishes `queue_status` at each step, then sends `queue_cleared`
+  once the load is over or cannot be followed, anywhere in the stream; the turn sends no `queue_cleared` itself and
+  the client also clears the model state at the `final`.
 - **Failure**: `error`, then a partial `final`.
-- **Stop during the wait**: a partial `final` (scenarios `flux_route_outils_stop_file*`).
 - **Stop during generation**: no more events, except the partial `final` and a subagent's `task_step` `status=final`
   (terminal state of its row). The `tool_history_partial` snapshot returns, for the in-flight `task` call, the
   `task_cancelled` with its `task_id` rather than the sentinel (the tool puts it in the partial batch:

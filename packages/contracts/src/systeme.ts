@@ -44,7 +44,6 @@ export const schemaMoteurDeclare = z.object({
   type: z.string(),
   libelle: z.string(),
   chargement: z.boolean(),
-  file: z.boolean(),
   contexte: z.boolean(),
 });
 export type MoteurDeclare = z.infer<typeof schemaMoteurDeclare>;

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/capacites.ts — capacités du llama-server intégré (`/props`, `/slots`) et mode d'ordonnancement effectif (`auto` re-sondé après un échec). */
-import { estDict, bestEffort, warnThrottled } from "@elpis/common";
-import { config, configuredSchedulingMode } from "@elpis/config";
+/** apps/core/src/llm/capacites.ts — capabilities of the built-in llama-server (`/props`, `/slots`). */
+import { estDict, warnThrottled } from "@elpis/common";
+import { config } from "@elpis/config";
 import type { Dict } from "@elpis/common";
 
 import { journal } from "../journal";
 import { ClientHttp, delais } from "./client-http";
 import { parseLlamaProps, parseModelList } from "./engine-replies-schema";
-import { monotonic } from "./llama-http";
 import { builtinEngine } from "./moteurs";
 
 const log = journal("llama_caps");
@@ -19,12 +18,7 @@ export const LLAMA_CAPABILITIES: Dict = {
   total_slots: null,
   loaded_model: null,
   probe_error: null,
-  recommended_mode: "classic",
 };
-
-const PROBE_RETRY_TTL_S = 60.0;
-export const probeState: { ts: number; inflight: boolean } = { ts: 0.0, inflight: false };
-const resondages = new Set<Promise<void>>();
 
 function texte(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -84,7 +78,6 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
     role: null,
     max_instances: null,
     probe_error: null,
-    recommended_mode: "classic",
   };
   const moteur = builtinEngine();
   if (!moteur.profil.capacites.props) return poserCapacites({ ...caps, engine: moteur.profil.type }, false);
@@ -134,9 +127,6 @@ export async function detectLlamaCapabilities(timeoutS = 3.0): Promise<Dict> {
   } finally {
     await client?.aclose();
   }
-  const serveurPresent =
-    caps["slots_endpoint"] === true || caps["role"] !== null || caps["total_slots"] !== null;
-  if (serveurPresent) caps["recommended_mode"] = "optimized";
   return poserCapacites(caps, true);
 }
 
@@ -146,8 +136,7 @@ function poserCapacites(caps: Dict, journaliser: boolean): Dict {
   if (journaliser)
     log.info(
       `probe done — role=${String(caps["role"])} slots=${String(caps["slots_endpoint"])} ` +
-        `total_slots=${String(caps["total_slots"])} max_instances=${String(caps["max_instances"])} ` +
-        `recommended=${String(caps["recommended_mode"])}`,
+        `total_slots=${String(caps["total_slots"])} max_instances=${String(caps["max_instances"])}`,
     );
   return { ...caps };
 }
@@ -155,36 +144,4 @@ function poserCapacites(caps: Dict, journaliser: boolean): Dict {
 /** Copie des capacités détectées (défauts tant que la détection n'a pas eu lieu). */
 export function getLlamaCapabilities(): Dict {
   return { ...LLAMA_CAPABILITIES };
-}
-
-/** Mode effectif : `classic`, `optimized`, ou celui recommandé par la sonde en `auto` (jamais `auto`). */
-export function resolveSchedulingMode(): "classic" | "optimized" {
-  const mode = configuredSchedulingMode().toLowerCase();
-  if (mode === "classic") return "classic";
-  if (mode === "optimized") return "optimized";
-  maybeReprobeCapabilities();
-  return LLAMA_CAPABILITIES["recommended_mode"] === "optimized" ? "optimized" : "classic";
-}
-
-/** Relance la sonde en tâche de fond si la précédente a échoué et que le délai de re-tentative est écoulé. */
-export function maybeReprobeCapabilities(): void {
-  const caps = LLAMA_CAPABILITIES;
-  if (caps["slots_endpoint"] === true || probeState.inflight) return;
-  if (caps["probed"] !== true && !caps["probe_error"]) return;
-  const maintenant = monotonic();
-  if (maintenant - (probeState.ts || 0.0) < PROBE_RETRY_TTL_S) return;
-  probeState.ts = maintenant;
-  probeState.inflight = true;
-  const tache = bestEffort("[llm] capabilities re-probe failed", async () => {
-    await detectLlamaCapabilities(3.0);
-  }).finally(() => {
-    probeState.inflight = false;
-    resondages.delete(tache);
-  });
-  resondages.add(tache);
-}
-
-/** Re-sondes en vol (tests, arrêt propre). */
-export function resondagesEnVol(): Promise<void>[] {
-  return [...resondages];
 }

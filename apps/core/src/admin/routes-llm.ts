@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-llm.ts — `/api/admin` du moteur LLM : connecteurs partagés et liste blanche, capacités et mode d'ordonnancement, trafic capturé (shared_infra/routes/admin/llm_connectors.py, llm.py, llm_traffic.py). */
-import { bestEffort, HttpError, safeSlice } from "@elpis/common";
+/** apps/core/src/admin/routes-llm.ts — `/api/admin` of the LLM engine: shared connectors and allow-list, the built-in engine's report, captured traffic (shared_infra/routes/admin/llm_connectors.py, llm_traffic.py). */
+import { HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
   schemaCorpsConnecteurPartage,
   schemaCorpsFournisseursAutorises,
   schemaCorpsMajConnecteurPartage,
-  schemaCorpsModeOrdonnancement,
 } from "@elpis/contracts";
-import { config, configuredSchedulingMode } from "@elpis/config";
+import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -16,10 +15,8 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { modifierConfigJson } from "./config-sous-verrou";
 import { sectionDict } from "./securite";
 import { clearLlmCalls, getLlmCall, listLlmCalls } from "./trafic-llm";
-import type { Journal } from "../journal";
 import { auditerRequete } from "../audit-log/auditer";
 import { connectorKey, purgeEngineKey } from "../llm/acces-moteurs";
-import { detectLlamaCapabilities, getLlamaCapabilities, resolveSchedulingMode } from "../llm/capacites";
 import {
   allowedProviderTypes,
   champsDeCreation,
@@ -41,7 +38,6 @@ import { testConnector } from "../llm/providers/decouverte";
 import { invalidate as oublierCapacites } from "../llm/providers/llama-capacites";
 import { invalidateStatuses } from "../llm/providers/llama-modeles";
 import { builtinEngine } from "../llm/moteurs";
-import { oublierServeur } from "../llm/scheduler/process";
 import { dernierRapportIntegre, sonderMoteur } from "../llm/sonde-moteur";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
@@ -50,18 +46,12 @@ import type { CoreModule } from "../core-module";
 
 interface DependancesAdminLlm {
   readonly base: Base;
-  readonly journal: Journal;
 }
 
 const SANS_CACHE = { "cache-control": "no-cache" } as const;
 
-function route(
-  methode: DefinitionRoute["methode"],
-  chemin: string,
-  acces: "admin" | "staff",
-  traiter: Traitement,
-): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces, traiter };
+function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
+  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
 export function auditer(req: FastifyRequest, action: string, details: Dict, reussi = true): void {
@@ -80,9 +70,8 @@ function autorises(): string[] {
   return allowedProviderTypes();
 }
 
-/** `_forget_engine` : ordonnanceur du serveur, capacités sondées et inventaire des modèles oubliés dans CE process. */
-function oublierMoteur(cid: number): void {
-  bestEffort("[admin] engine scheduler forget", () => oublierServeur(connectorKey(cid)));
+/** `_forget_engine`: probed capabilities and model inventory forgotten in THIS process. */
+function oublierMoteur(): void {
   oublierCapacites();
   invalidateStatuses();
 }
@@ -116,8 +105,6 @@ async function creerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest): P
         default_model: champs["default_model"] as string,
         models_json: champs["models_json"] as string,
         context_window: champs["context_window"],
-        max_models: champs["max_models"],
-        max_concurrency: champs["max_concurrency"],
       },
       acteurDe(req),
     );
@@ -152,7 +139,7 @@ async function modifierConnecteur(dep: DependancesAdminLlm, req: FastifyRequest)
   if (!ok) throw new HttpError(404, "Connecteur introuvable ou rien à modifier");
   auditer(req, "llm.connector.update", { connector_id: cid, scope: "shared" });
   oublierFenetres();
-  oublierMoteur(cid);
+  oublierMoteur();
   return { ok: true };
 }
 
@@ -160,7 +147,6 @@ async function supprimerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest
   const { cid } = parseParams(req, { path: { cid: intParam() } }).path;
   if (!(await deleteSharedConnector(dep.base, cid, acteurDe(req))))
     throw new HttpError(404, "Connecteur introuvable");
-  oublierServeur(connectorKey(cid));
   const purgees = await purgeEngineKey(dep.base, connectorKey(cid));
   auditer(req, "llm.connector.delete", {
     connector_id: cid,
@@ -168,7 +154,7 @@ async function supprimerConnecteur(dep: DependancesAdminLlm, req: FastifyRequest
     access_lists_purged: purgees,
   });
   oublierFenetres();
-  oublierMoteur(cid);
+  oublierMoteur();
   return { ok: true };
 }
 
@@ -193,23 +179,6 @@ async function definirAutorises(req: FastifyRequest): Promise<Dict> {
   return { ok: true, allowed: permis };
 }
 
-// ── Capacités et mode d'ordonnancement (llm.py) ─────────────────────────────
-
-function capacites(rep: FastifyReply): Dict {
-  void rep.headers(SANS_CACHE);
-  return {
-    capabilities: getLlamaCapabilities(),
-    configured_mode: configuredSchedulingMode(),
-    effective_mode: resolveSchedulingMode(),
-  };
-}
-
-async function sonderCapacites(rep: FastifyReply): Promise<Dict> {
-  const caps = await detectLlamaCapabilities(3.0);
-  void rep.headers(SANS_CACHE);
-  return { capabilities: caps };
-}
-
 /** Moteur intégré : dernier rapport de ce process, sinon une sonde sans génération. */
 async function rapportIntegre(rep: FastifyReply): Promise<Dict> {
   const rapport = dernierRapportIntegre() ?? (await sonderMoteur(builtinEngine()));
@@ -223,21 +192,6 @@ async function testerIntegre(req: FastifyRequest, rep: FastifyReply): Promise<Di
   auditer(req, "llm.engine.test", { type: rapport.type, joignable: rapport.joignable }, !!rapport.joignable);
   void rep.headers(SANS_CACHE);
   return { rapport };
-}
-
-async function changerMode(dep: DependancesAdminLlm, req: FastifyRequest): Promise<Dict> {
-  const { mode } = parseBody(req, schemaCorpsModeOrdonnancement);
-  config.LLM_SCHEDULING_MODE = mode;
-  try {
-    await modifierConfigJson((cfg) => {
-      sectionDict(cfg, "llm")["scheduling_mode"] = mode;
-    });
-  } catch (e) {
-    dep.journal.warn(
-      `[admin] persist scheduling_mode échoué : ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
-  return { configured_mode: mode, effective_mode: resolveSchedulingMode() };
 }
 
 // ── Trafic LLM (llm_traffic.py) ──────────────────────────────────────────────
@@ -282,27 +236,22 @@ export function creerFamilleAdminLlm(dep: DependancesAdminLlm): Famille {
   return {
     nom: "admin-llm",
     routes: [
-      route("GET", "/api/admin/llm/connectors", "admin", () => listerConnecteurs(dep)),
-      route("POST", "/api/admin/llm/connectors", "admin", (req) => creerConnecteur(dep, req)),
-      route("PUT", "/api/admin/llm/connectors/:cid", "admin", (req) => modifierConnecteur(dep, req)),
-      route("DELETE", "/api/admin/llm/connectors/:cid", "admin", (req) => supprimerConnecteur(dep, req)),
-      route("POST", "/api/admin/llm/connectors/:cid/test", "admin", (req) => testerConnecteur(dep, req)),
-      route("GET", "/api/admin/llm/allowed-providers", "admin", () => ({
+      route("GET", "/api/admin/llm/connectors", () => listerConnecteurs(dep)),
+      route("POST", "/api/admin/llm/connectors", (req) => creerConnecteur(dep, req)),
+      route("PUT", "/api/admin/llm/connectors/:cid", (req) => modifierConnecteur(dep, req)),
+      route("DELETE", "/api/admin/llm/connectors/:cid", (req) => supprimerConnecteur(dep, req)),
+      route("POST", "/api/admin/llm/connectors/:cid/test", (req) => testerConnecteur(dep, req)),
+      route("GET", "/api/admin/llm/allowed-providers", () => ({
         allowed: autorises(),
         cloud_provider_types: cloudProviderTypes(),
         presets: presetsPublics(),
       })),
-      route("PUT", "/api/admin/llm/allowed-providers", "admin", (req) => definirAutorises(req)),
-      route("GET", "/api/admin/llm/engine", "admin", (_req, rep) => rapportIntegre(rep)),
-      route("POST", "/api/admin/llm/engine/test", "admin", (req, rep) => testerIntegre(req, rep)),
-      route("GET", "/api/admin/llm-capabilities", "staff", (_req, rep) => capacites(rep)),
-      route("POST", "/api/admin/llm-capabilities/probe", "admin", (_req, rep) => sonderCapacites(rep)),
-      route("POST", "/api/admin/llm-scheduling-mode", "admin", (req) => changerMode(dep, req)),
-      route("GET", "/api/admin/llm-traffic", "admin", (req, rep) => trafic(dep, req, rep)),
-      route("GET", "/api/admin/llm-traffic/:call_id([0-9]+)", "admin", (req, rep) =>
-        detailTrafic(dep, req, rep),
-      ),
-      route("DELETE", "/api/admin/llm-traffic", "admin", async (req) => {
+      route("PUT", "/api/admin/llm/allowed-providers", (req) => definirAutorises(req)),
+      route("GET", "/api/admin/llm/engine", (_req, rep) => rapportIntegre(rep)),
+      route("POST", "/api/admin/llm/engine/test", (req, rep) => testerIntegre(req, rep)),
+      route("GET", "/api/admin/llm-traffic", (req, rep) => trafic(dep, req, rep)),
+      route("GET", "/api/admin/llm-traffic/:call_id([0-9]+)", (req, rep) => detailTrafic(dep, req, rep)),
+      route("DELETE", "/api/admin/llm-traffic", async (req) => {
         const deleted = await clearLlmCalls(dep.base);
         auditerRequete(req, "admin.llm_traffic.delete", { deleted });
         return { ok: true, deleted };
@@ -313,5 +262,5 @@ export function creerFamilleAdminLlm(dep: DependancesAdminLlm): Famille {
 
 export const module: CoreModule = {
   name: "admin-llm",
-  routes: (ctx) => creerFamilleAdminLlm({ base: ctx.base, journal: ctx.journal.child({ domaine: "admin" }) }),
+  routes: (ctx) => creerFamilleAdminLlm({ base: ctx.base }),
 };

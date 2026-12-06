@@ -10,7 +10,7 @@ import { firstPositive, parseLlamaProps, parseSlotEntry } from "./engine-replies
 import type { LlamaProps } from "./engine-replies-schema";
 import { engineCaps } from "./providers/llama-capacites";
 import { llamaGet, llamaGetText, monotonic } from "./llama-http";
-import { currentEngine, engineLimits } from "./moteurs";
+import { currentEngine } from "./moteurs";
 import type { EngineRef } from "./moteurs";
 import { viderAuChangement, viderInscrit } from "./registre-caches";
 import { contexteAnnonce, parsePrometheusMetrics } from "./sante";
@@ -96,19 +96,11 @@ export async function getModelContextSize(modelId?: string | null): Promise<numb
           log.info(`[context_size] n_ctx/slot=${parSlot} (via /metrics : total=${total} ÷ ${slots} slots)`);
         return parSlot;
       }
-      let diviseur: number;
-      try {
-        const [, concurrence] = await engineLimits(eng);
-        diviseur = Math.max(1, concurrence || 1);
-      } catch {
-        diviseur = 1;
-      }
-      const parSlot = Math.floor(total / diviseur);
       log.warn(
-        `[context_size] n_ctx=${parSlot} via /metrics, total_slots INCONNU — repli conservateur total=${total} ÷ ` +
-          `concurrence=${diviseur} (NON caché). Fixe LLAMA_N_CTX_PER_SLOT pour un budget exact.`,
+        `[context_size] n_ctx=${total} via /metrics, total_slots unknown: the whole server window (not cached); ` +
+          "set LLAMA_N_CTX_PER_SLOT for an exact budget.",
       );
-      return parSlot;
+      return total;
     }
   }
   log.debug("[context_size] n_ctx indisponible — troncature auto désactivée.");
@@ -142,7 +134,7 @@ export function invalidateContextSizeCache(modelId?: string | null): void {
 let cachedTotalSlots = 0;
 export const totalSlotsCache = new Map<string, [number, number]>();
 
-/** Vue « dernier connu » des slots de l'intégré (lue sans I/O par l'épinglage et l'ordonnanceur). */
+/** The built-in engine's last known slot total (0 = unknown), read without I/O by slot pinning and the sub-agent cap. */
 export function getCachedTotalSlots(): number {
   return cachedTotalSlots;
 }

@@ -26,14 +26,12 @@ interface Bloc {
 }
 
 const ETIQUETTES_BLOCS: Readonly<Record<string, string>> = {
-  scheduling: "Mode de planification",
   allowed: "Fournisseurs autorisés",
 };
 
 const estBlocReversible = (c: ModificationPage): boolean =>
   c.store === "config" ||
   c.store === "compression" ||
-  c.store === "scheduling" ||
   c.store === "allowed" ||
   c.store === "agents" ||
   c.store === "audit" ||
@@ -66,12 +64,6 @@ export function creerEnregistrement(b: BaseAdmin) {
       snapshot: () => (e.compressionCfg.value ? JSON.stringify(e.compressionCfg.value) : null),
       save: () => lien.saveCompressionCfg(),
       reload: () => lien.loadCompressionCfg(),
-    },
-    scheduling: {
-      label: "planification",
-      snapshot: () => (e.llmScheduling.value ? String(e.llmScheduling.value.configured_mode || "") : null),
-      save: () => lien.saveLlmSchedulingMode(),
-      reload: () => lien.loadLlmScheduling(),
     },
     allowed: {
       label: "fournisseurs autorisés",
@@ -133,8 +125,7 @@ export function creerEnregistrement(b: BaseAdmin) {
       if (base === null || base === undefined || snap === base) continue;
       let lignes: (FeuilleModifiee | { path: string; before: unknown; after: unknown })[];
       try {
-        if (id === "scheduling") lignes = [{ path: "configured_mode", before: base, after: snap }];
-        else if (id === "allowed")
+        if (id === "allowed")
           lignes = [
             {
               path: "allowed_provider_types",
@@ -204,8 +195,6 @@ export function creerEnregistrement(b: BaseAdmin) {
     if (c.store === "config" && e.configForm.value) poserChemin(e.configForm.value, c.path, c.before);
     else if (c.store === "compression" && e.compressionCfg.value)
       poserChemin(e.compressionCfg.value, c.path, c.before);
-    else if (c.store === "scheduling" && e.llmScheduling.value)
-      e.llmScheduling.value.configured_mode = String(c.before ?? "");
     else if (c.store === "allowed")
       e.admLlmAllowed.value = Array.isArray(c.before) ? [...(c.before as string[])] : [];
     else if (c.store === "exec" && e.execConfig.value) poserChemin(e.execConfig.value, c.path, c.before);

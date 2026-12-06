@@ -22,6 +22,7 @@ import {
   CIBLES,
   construire,
   dossierPaquet,
+  ecartLicencesDepot,
   licenceConforme,
   RACINE,
   sectionLicenceReadme,
@@ -384,6 +385,29 @@ describe.skipIf(!CIBLES.includes(CIBLE))("bundle de production du core", () => {
       readdirSync(dossier).filter((n) => n.includes(".construction-") || n.includes(".ancien-")),
     ).toEqual([]);
   }, 120_000);
+
+  it("construction refusée quand npm-core.txt ou la table des notices ne suivent plus les paquets livrés", () => {
+    const depot = texteLicences(fait.paquets);
+    const notices = "# Notices\n\n" + tableLicences(fait.paquets) + "\n";
+    expect(ecartLicencesDepot(fait.paquets, depot, notices)).toBeNull();
+    const p = fait.paquets.find((x) => x.nom === "fastify");
+    if (!p) throw new Error("fastify absent des paquets livrés");
+    const vieux = `| fastify | ${p.version} |`;
+    expect(ecartLicencesDepot(fait.paquets, depot, notices.replace(vieux, "| fastify | 0.0.0 |"))).toMatch(
+      new RegExp(`npm run licences.*fastify@${p.version.replace(/\./g, "\\.")}`),
+    );
+    expect(
+      ecartLicencesDepot(
+        fait.paquets,
+        depot.replace(`\nfastify ${p.version} — `, "\nfastify 0.0.0 — "),
+        notices,
+      ),
+    ).toContain(`fastify@${p.version}`);
+    expect(ecartLicencesDepot(fait.paquets, depot + "texte ajouté\n", notices)).toMatch(
+      /npm run licences\)$/,
+    );
+    expect(ecartLicencesDepot(fait.paquets, depot, "sans marques")).toContain("npm run licences");
+  });
 
   it("THIRD_PARTY_LICENSES/npm-core.txt et la table de THIRD_PARTY_NOTICES.md sont à jour (npm run licences)", () => {
     expect(readFileSync(path.join(RACINE, "THIRD_PARTY_LICENSES", "npm-core.txt"), "utf-8")).toBe(

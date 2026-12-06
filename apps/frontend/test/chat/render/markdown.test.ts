@@ -377,3 +377,53 @@ describe("caret de flux", () => {
     expect(injecterCaret("")).toBe("");
   });
 });
+
+describe("HTML littéral (messages de l'utilisateur)", () => {
+  function dom(html: string): DocumentFragment {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    return tpl.content;
+  }
+
+  it("le HTML tapé est affiché tel quel, jamais interprété", () => {
+    const hote = dom(m.renderMarkdown('Voici <b>gras</b> et <img src="x.png">', true));
+    expect(hote.querySelector("b, img")).toBeNull();
+    expect(hote.textContent).toContain('Voici <b>gras</b> et <img src="x.png">');
+  });
+
+  it("le Markdown reste rendu autour du HTML littéral", () => {
+    const hote = dom(m.renderMarkdown("**fort** et <i>penché</i>\n\n- point <span>x</span>", true));
+    expect(hote.querySelector("strong")?.textContent).toBe("fort");
+    expect(hote.querySelector("li")?.textContent).toBe("point <span>x</span>");
+    expect(hote.querySelector("i, span")).toBeNull();
+  });
+
+  it("HTML de bloc et HTML imbriqué (liste, citation) restent du texte", () => {
+    const hote = dom(
+      m.renderMarkdown('<div class="x">bloc</div>\n\n> cité <u>ici</u>\n\n<form><input name=a></form>', true),
+    );
+    expect(hote.querySelector("div, u, form, input")).toBeNull();
+    expect(hote.querySelector("blockquote")?.textContent).toContain("cité <u>ici</u>");
+    expect(hote.textContent).toContain('<div class="x">bloc</div>');
+  });
+
+  it.each(CHARGES)("charge rendue en texte et purifiée : %s", (charge) => {
+    const html = m.renderMarkdown("Avant\n\n" + charge + "\n\nAprès", true);
+    sansDanger(html);
+    expect(dom(html).querySelector("img, svg, math, div, a[href^='javascript']")).toBeNull();
+  });
+
+  it("cache séparé : le même texte reste interprété pour une réponse", () => {
+    const texte = "Un <b>mot</b>";
+    expect(dom(m.renderMarkdown(texte, true)).querySelector("b")).toBeNull();
+    expect(dom(m.renderMarkdown(texte)).querySelector("b")?.textContent).toBe("mot");
+    expect(dom(m.renderMarkdown(texte, true)).querySelector("b")).toBeNull();
+  });
+
+  it("recherche : surlignage dans le texte littéral, sans interpréter le HTML", () => {
+    const hote = dom(m.renderMarkdownHighlight("Le <b>mot</b> cherché", "mot", true));
+    expect(hote.querySelector("b")).toBeNull();
+    expect(hote.querySelector("mark")?.textContent).toBe("mot");
+    expect(hote.textContent).toContain("<b>mot</b>");
+  });
+});

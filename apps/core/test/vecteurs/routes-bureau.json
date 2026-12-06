@@ -7559,13 +7559,6 @@
       "nosniff": null,
       "zip": [
         [
-          "desktop-agent/.gitignore",
-          8,
-          2176057344,
-          "7c016dd39c33de781a018ec25094ce2a0100569ccfdae0142fa48812064e4af6",
-          null
-        ],
-        [
           "desktop-agent/README.md",
           8,
           2176057344,

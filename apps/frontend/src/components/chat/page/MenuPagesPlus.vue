@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/MenuPagesPlus.vue — entrée « Plus » du volet latéral (rail réduit ou vue déployée) et son sous-menu à droite du volet : RAG, Bibliothèque (galerie des images), Studio, Agents ; flèches, Échap par la cascade de la racine, clic extérieur, retour du focus. -->
+<!-- apps/frontend/src/components/chat/page/MenuPagesPlus.vue — entrée « Plus » du volet latéral (rail réduit ou vue déployée) et son sous-menu à droite du volet : Bibliothèque (galerie des images), Studio, Agents ; flèches, Échap par la cascade de la racine, clic extérieur, retour du focus. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 
@@ -24,7 +24,6 @@ const idMenu = props.compact ? "elpis-menu-plus-rail" : "elpis-menu-plus";
 
 const pages = computed(() =>
   pagesPlus({
-    rag: b.ragAllowed,
     images: b.imageAvailable,
     agents: !!b.features.agents,
   }),
@@ -34,7 +33,6 @@ const active = computed(() => pagePlusActive(b.currentView, pages.value));
 const ouvert = computed(() => b.menuPagesOuvert && props.compact === !b.showSidebar);
 const titre = computed(() => "Plus — " + pages.value.map((p) => p.libelle).join(", "));
 const ouvrirPage: Record<PagePlus["vue"], () => unknown> = {
-  rag: () => b.openRagPage(),
   bibliotheque: () => b.openImageGallery("all"),
   studio: () => b.openStudio(),
   agents: () => b.openAgentsPage(),

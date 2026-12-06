@@ -4,11 +4,11 @@
 #  elpis — configurer, lancer et diagnostiquer Elpis
 # =============================================================================
 #
-#  ./elpis configure [options]   assistant par pages (LLM, cloud, HTTPS, RAG,
+#  ./elpis configure [options]   assistant par pages (LLM, cloud, HTTPS,
 #                                sandbox, voix, base, compte admin) ; avec des
 #                                options : sans assistant.  --yes = sans
 #                                question ; --help = toutes les options
-#  ./elpis start [--foreground]  démarre Qdrant, RAG, outils, app et admin (core
+#  ./elpis start [--foreground]  démarre outils, app et admin (core
 #                                Node, apps/core/dist/main.mjs) ; attend
 #                                /api/health de main et admin (120 s au plus,
 #                                ELPIS_ATTENTE_SANTE), sinon code non nul
@@ -16,7 +16,7 @@
 #                                (le core finit ses requêtes : 300 s au plus)
 #  ./elpis restart               migrations en attente, puis stop et start
 #  ./elpis status                état des services et des ports
-#  ./elpis logs [SERVICE] [-f]   journaux (qdrant rag toolhost main admin)
+#  ./elpis logs [SERVICE] [-f]   journaux (toolhost main admin)
 #  ./elpis logs browser COMPTE [-f]  navigateur dans la sandbox du compte
 #  ./elpis service install       services systemd (sudo), démarrage au boot
 #  ./elpis service remove
@@ -64,9 +64,9 @@ VENV="$ROOT/venv"
 PY="$VENV/bin/python"
 RUN_DIR="$ROOT/user_db/run"
 LOG_DIR="$ROOT/logs"
-SERVICES=(qdrant rag toolhost main admin)
-# Services retirés : leurs unités systemd sont supprimées par « service install » et « service remove ».
-SERVICES_RETIRES=(appmcp tools browser)
+SERVICES=(toolhost main admin)
+# Services retirés : leurs unités systemd sont supprimées par « service install » et « service remove », leurs processus arrêtés par « stop » ; leurs données restent.
+SERVICES_RETIRES=(appmcp tools browser rag qdrant)
 UNIT_PREFIX="elpis"
 # Journal de sécurité (audit) et journal technique hors du dépôt (sudo ./elpis audit setup) ;
 # ELPIS_PREFIXE_SYSTEME ne sert qu'aux essais (arborescence factice).
@@ -81,14 +81,14 @@ CONFIG_SYS="$SYS_PREFIXE/etc/elpis/config"
 GROUPE_JOURNAL="${ELPIS_GROUPE_JOURNAL:-elpis-journal}"
 # Groupe de la clé de signature quand le groupe primaire du compte des services n'est pas le sien seul ; en mode séparé, clés de main et de la console.
 GROUPE_CLE="${ELPIS_GROUPE_CLE:-elpis-cle}"
-# Mode séparé (un compte par service) : état partagé par main, la console, l'hôte d'outils et l'opérateur ; magasin et jeton du RAG.
+# Mode séparé (un compte par service) : état partagé par main, la console, l'hôte d'outils et l'opérateur.
 GROUPE_DONNEES=elpis-donnees
 # Dossiers d'état déjà jugés d'après leur seul chemin (chemin_etat_sur : 0 accepté, 1 refusé) ; COMPTE_ETAT : compte unique, propriétaire admis.
 declare -A ETAT_VU=()
 COMPTE_ETAT=""
 # Paires de .env (charger_env) et chemins fixés par les unités à un compte par service (chemins_separes), passés au code que root lance (app_console).
 ENV_PAIRES=(); CHEMINS_FIXES=(); ENV_CHARGE=0; ECARTS_CONFIG=0
-GROUPE_RAG=elpis-rag
+# Token file of the RAG service in separated mode, read only by cles_rendues for the keys of installs that had the RAG.
 JETON_RAG_SYS="$SYS_PREFIXE/etc/elpis/rag.token"
 # Clés de la plateforme remises par systemd (un compte par service, systemd 250 ou plus) : magasin à root seul ; CLES_SYSTEMD (oui, non) calculé une fois.
 CLES_SYS="$SYS_PREFIXE/etc/elpis/credentials"; CLES_SYSTEMD=""
@@ -102,8 +102,7 @@ HOTE_DIST="$ROOT/apps/toolhost/dist"
 # shellcheck source=deploy/node/runtime.sh
 . "$ROOT/deploy/node/runtime.sh"
 
-MAIN_PORT=8001; ADMIN_PORT=8002; RAG_PORT=8000; MCP_PORT="${LOCAL_MCP_PORT:-8765}"
-QDRANT_PORT=6333
+MAIN_PORT=8001; ADMIN_PORT=8002; MCP_PORT="${LOCAL_MCP_PORT:-8765}"
 
 # Texte d'un message dans MSG : C0 (sauf tabulation), DEL et C1 remplacés par « ? » : un nom choisi par un service n'ajoute ni ligne ni séquence d'échappement à l'écran ou au journal.
 _propre() { local LC_ALL=C c1=$'\xc2[\x80-\x9f]' c0=$'[\x01-\x08\x0a-\x1f\x7f]'; MSG="${*//$c1/?}"; MSG="${MSG//$c0/?}"; }
@@ -195,14 +194,14 @@ separe_vise() { if [ -n "${MODE_COMPTES:-}" ]; then [ "$MODE_COMPTES" = separes 
 # Root sous un compte par service : il ne lance aucun code de l'application lui-même (app_console).
 racine_separee() { [ "$(id -u)" -eq 0 ] && separe_vise; }
 
-# Environnement de app_console, une ligne NOM=VALEUR : PATH et compte de la console, .env, chemins fixés par les unités (CHEMINS_FIXES), groupes, jeton du RAG, journaux et dossier d'exécution s'ils existent.
+# Environnement de app_console, une ligne NOM=VALEUR : PATH et compte de la console, .env, chemins fixés par les unités (CHEMINS_FIXES), groupes, journaux et dossier d'exécution s'ils existent.
 env_console() {
     local e
     printf '%s\n' "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" "HOME=/nonexistent" \
         "USER=$UNIT_PREFIX-admin" "LOGNAME=$UNIT_PREFIX-admin" "LANG=${LANG:-C.UTF-8}" "TMPDIR=/var/tmp" ${TERM:+"TERM=$TERM"}
     for e in "${ENV_PAIRES[@]}" "${CHEMINS_FIXES[@]}"; do printf '%s\n' "$e"; done
     printf '%s\n' "ELPIS_RACINE=$ROOT" "LOCAL_MCP_URL=http://127.0.0.1:${MCP_PORT}/mcp" "ELPIS_COMPTES=separes" \
-        "ELPIS_GROUPE_DONNEES=$GROUPE_DONNEES" "ELPIS_GROUPE_CLE=$GROUPE_CLE" "RAG_SERVICE_TOKEN_FILE=$JETON_RAG_SYS"
+        "ELPIS_GROUPE_DONNEES=$GROUPE_DONNEES" "ELPIS_GROUPE_CLE=$GROUPE_CLE"
     [ ! -d "$AUDIT_DIR_SYS" ] || printf 'ELPIS_AUDIT_DIR=%s\nELPIS_AUDIT_KEY_REQUIRED=1\n' "$AUDIT_DIR_SYS"
     [ ! -d "$APPLOG_DIR_SYS" ] || printf 'ELPIS_APP_LOG_DIR=%s\n' "$APPLOG_DIR_SYS"
     [ ! -d "/run/$UNIT_PREFIX" ] || printf 'ELPIS_RUNTIME_DIR=/run/%s\n' "$UNIT_PREFIX"
@@ -227,23 +226,19 @@ cles_systemd() {
     [ "$CLES_SYSTEMD" = oui ]
 }
 
-# Clés remises par systemd à un service : main, la console et les commandes que root lance sous son compte (console), toutes ; l'hôte d'outils, la clé du journal seule ; le RAG, son jeton seul ; Qdrant, sa clé d'API seule.
+# Clés remises par systemd à un service : main, la console et les commandes que root lance sous son compte (console), toutes ; l'hôte d'outils, la clé du journal seule.
 cles_du_service() {
     case "$1" in
-        main|admin|console) echo vault.key encryption.key session.secret audit.key rag.token qdrant.key ;;
+        main|admin|console) echo vault.key encryption.key session.secret audit.key ;;
         toolhost) echo audit.key ;;
-        rag) echo rag.token ;;
-        qdrant) echo qdrant.key ;;
     esac
 }
 
-# Variable qui donne au code du SERVICE le chemin d'une clé remise par systemd ; aucune pour Qdrant, que deploy/qdrant/lancer.sh lit dans $CREDENTIALS_DIRECTORY.
+# Variable qui donne au code d'un service le chemin d'une clé remise par systemd.
 variable_de_cle() {
-    [ "${2:-}" != qdrant ] || return 0
     case "$1" in
         vault.key) echo ELPIS_VAULT_KEY_PATH ;; encryption.key) echo APP_ENCRYPTION_KEY_PATH ;;
         session.secret) echo APP_SESSION_SECRET_FILE ;; audit.key) echo ELPIS_AUDIT_KEY_PATH ;;
-        rag.token) echo RAG_SERVICE_TOKEN_FILE ;; qdrant.key) echo QDRANT_API_KEY_FILE ;;
     esac
 }
 
@@ -451,14 +446,6 @@ svc_spec() {
     SPEC_DIR="$ROOT"; SPEC_CMD=(); SPEC_ENV=("PYTHONDONTWRITEBYTECODE=1"); SPEC_LANCEUR=()
     local mcp_url="http://127.0.0.1:${MCP_PORT}/mcp"
     case "$1" in
-        qdrant)
-            SPEC_DIR="$ROOT/rag_app/qdrant"
-            SPEC_CMD=("$ROOT/rag_app/qdrant/qdrant" --config-path "$ROOT/rag_app/qdrant/config.yaml") ;;
-        rag)
-            # Extracteur : seul le core l'appelle, en local (RAG_HOST pour un core sur une autre machine) ; RAG_ISOLATION dans la commande, que ni .env ni EnvironmentFile ne surcharge.
-            SPEC_DIR="$ROOT/rag_app"
-            SPEC_ENV+=("RAG_STORE_DIR=$RAG_STORE" "RAG_CACHE_DIR=$RAG_CACHE" "RAG_SERVICE_TOKEN_FILE=$ROOT/user_db/.rag_service_token")
-            SPEC_CMD=(/usr/bin/env RAG_ISOLATION=bwrap "$VENV/bin/uvicorn" app:app --host "${RAG_HOST:-127.0.0.1}" --port "$RAG_PORT") ;;
         toolhost)
             SPEC_ENV+=(LOCAL_MCP_TRANSPORT=streamable-http "LOCAL_MCP_HOST=${LOCAL_MCP_HOST:-127.0.0.1}"
                        "LOCAL_MCP_PORT=$MCP_PORT" "APP_SANDBOX_DIR=$SANDBOX_DIR" "CHART_CACHE_DIR=$CHART_DIR")
@@ -469,14 +456,14 @@ svc_spec() {
         main)
             SPEC_ENV+=(ENABLE_CLI=1 APP_MODE=main APP_SERVICE=main "ELPIS_RACINE=$ROOT" "LOCAL_MCP_URL=$mcp_url"
                        "APP_SANDBOX_DIR=$SANDBOX_DIR" "MAIN_INTERNAL_URL=http://127.0.0.1:$MAIN_PORT"
-                       "CHART_CACHE_DIR=$CHART_DIR" "RAG_STORE_DIR=$RAG_STORE"
+                       "CHART_CACHE_DIR=$CHART_DIR"
                        "ADMIN_PUBLIC_URL=${ADMIN_PUBLIC_URL:-http://localhost:$ADMIN_PORT/admin}")
             SPEC_LANCEUR=(bash "$ROOT/deploy/node/relance.sh")
             SPEC_CMD=("$NODE" --enable-source-maps --use-system-ca "$CORE_DIST/main.mjs") ;;
         admin)
             SPEC_ENV+=(APP_MODE=admin APP_SERVICE=admin "ELPIS_RACINE=$ROOT" "LOCAL_MCP_URL=$mcp_url"
                        "APP_SANDBOX_DIR=$SANDBOX_DIR" "MAIN_INTERNAL_URL=http://127.0.0.1:$MAIN_PORT"
-                       "CHART_CACHE_DIR=$CHART_DIR" "RAG_STORE_DIR=$RAG_STORE" "MAIN_PUBLIC_URL=${MAIN_PUBLIC_URL:-http://localhost:$MAIN_PORT/}")
+                       "CHART_CACHE_DIR=$CHART_DIR" "MAIN_PUBLIC_URL=${MAIN_PUBLIC_URL:-http://localhost:$MAIN_PORT/}")
             SPEC_LANCEUR=(bash "$ROOT/deploy/node/relance.sh")
             SPEC_CMD=("$NODE" --enable-source-maps --use-system-ca "$CORE_DIST/main.mjs") ;;
         *) die "service inconnu : $1" ;;
@@ -525,7 +512,6 @@ migrer_mcp() { "$PY" "$ROOT/deploy/configure.py" --migrer-mcp || warn "mcp.json 
 
 svc_available() {
     case "$1" in
-        qdrant)  [ -x "$ROOT/rag_app/qdrant/qdrant" ] ;;
         toolhost) [ -f "$HOTE_DIST/main.mjs" ] ;;
         main|admin) [ -f "$CORE_DIST/main.mjs" ] ;;
         *)       return 0 ;;
@@ -534,8 +520,7 @@ svc_available() {
 
 svc_port() {
     case "$1" in
-        qdrant) echo "$QDRANT_PORT" ;; rag) echo "$RAG_PORT" ;; toolhost) echo "$MCP_PORT" ;;
-        main) echo "$MAIN_PORT" ;; admin) echo "$ADMIN_PORT" ;;
+        toolhost) echo "$MCP_PORT" ;; main) echo "$MAIN_PORT" ;; admin) echo "$ADMIN_PORT" ;;
     esac
 }
 
@@ -595,7 +580,6 @@ charger_instance() {
     mkdir -p "$RUN_DIR" "$LOG_DIR" "$ROOT/user_db/logs"
     # Sous root (service install, backup), jamais un dossier choisi par config.json : service install crée ou refuse celui des sandboxes.
     [ "$(id -u)" -eq 0 ] || mkdir -p "$SANDBOX_DIR"
-    dossiers_rag
 }
 
 # Instance sous un compte par service : config.json présent, .env (vérifié sous root), Node, chemins de .env et du dépôt (chemins_separes) ; ni le core ni une création de dossier.
@@ -632,10 +616,8 @@ chemins_separes() {
     local base e
     SANDBOX_DIR="$(chemin_absolu "${APP_SANDBOX_DIR:-user_sandboxes}")"
     DB_FICHIER="$(chemin_absolu "${APP_DB_PATH:-user_db/app.db}")"; base="${DB_FICHIER%/*}"
-    RAG_STORE="$(chemin_absolu "${RAG_STORE_DIR:-$base/rag}")"
-    RAG_CACHE="$(chemin_absolu "${RAG_CACHE_DIR:-${RAG_STORE%/}-cache}")"
     CHART_DIR="$(chemin_absolu "${CHART_CACHE_DIR:-$RUN_DIR/charts}")"
-    CHEMINS_FIXES=("APP_SANDBOX_DIR=$SANDBOX_DIR" "APP_DB_PATH=$DB_FICHIER" "RAG_STORE_DIR=$RAG_STORE" "CHART_CACHE_DIR=$CHART_DIR"
+    CHEMINS_FIXES=("APP_SANDBOX_DIR=$SANDBOX_DIR" "APP_DB_PATH=$DB_FICHIER" "CHART_CACHE_DIR=$CHART_DIR"
         "APP_MEMORY_DIR=$(chemin_absolu "${APP_MEMORY_DIR:-user_db/memoire}")"
         "APP_SKILLS_DIR=$(chemin_absolu "${APP_SKILLS_DIR:-user_db/global_skills}")"
         "APP_USER_SKILLS_DIR=$(chemin_absolu "${APP_USER_SKILLS_DIR:-$(defaut_donnees "$base" user_skills user_skills)}")"
@@ -643,26 +625,13 @@ chemins_separes() {
         "MCP_SERVERS_DIR=$(chemin_absolu "${MCP_SERVERS_DIR:-$(defaut_donnees "$base" mcp_custom_servers ../mcp_custom_servers)}")"
         "APP_FILE_HISTORY_DIR=$(chemin_absolu "${APP_FILE_HISTORY_DIR:-user_db/file_history}")"
         "APP_OFFICE_CACHE_DIR=$(chemin_absolu "${APP_OFFICE_CACHE_DIR:-$SANDBOX_DIR/.office-cache}")")
-    for e in "${CHEMINS_FIXES[@]}" "RAG_CACHE_DIR=$RAG_CACHE"; do _chemin_unite "${e%%=*} (.env)" "${e#*=}"; done
+    for e in "${CHEMINS_FIXES[@]}"; do _chemin_unite "${e%%=*} (.env)" "${e#*=}"; done
 }
 
 # Valeur d'un chemin fixé (CHEMINS_FIXES) : fixe NOM.
 fixe() { local e; for e in "${CHEMINS_FIXES[@]}"; do [ "${e%%=*}" != "$1" ] || { printf '%s\n' "${e#*=}"; return 0; }; done; return 1; }
 
-# Magasin du RAG (lu par le core et l'extracteur, le même pour les deux) et cache de l'extracteur, calculés par le core.
-dossiers_rag() {
-    RAG_STORE="${RAG_STORE_DIR:-}"; RAG_CACHE="${RAG_CACHE_DIR:-}"
-    if [ -f "$CORE_DIST/exploitation.mjs" ]; then
-        [ -n "$RAG_STORE" ] || RAG_STORE="$(core_cmd config RAG_STORE_DIR 2>/dev/null)" || RAG_STORE=""  # core unavailable: default path below
-        [ -n "$RAG_CACHE" ] || RAG_CACHE="$(core_cmd config RAG_CACHE_DIR 2>/dev/null)" || RAG_CACHE=""  # core unavailable: default path below
-    fi
-    [ -n "$RAG_STORE" ] || RAG_STORE="$ROOT/user_db/rag"
-    [ -n "$RAG_CACHE" ] || RAG_CACHE="${RAG_STORE%/}-cache"
-    # Sous root (service install), jamais : un dossier créé par root serait illisible pour le compte des services.
-    if [ "$(id -u)" -ne 0 ]; then mkdir -p -m 700 "$RAG_STORE" "$RAG_CACHE" || warn "Dossiers du RAG non créés ($RAG_STORE) : à créer à la main."; fi
-}
-
-# Services : le venv sert encore au RAG, au moteur Office de l'hôte d'outils et à l'installation.
+# Services : le venv sert encore au moteur Office de l'hôte d'outils et à l'installation.
 load_runtime() {
     need_venv
     charger_instance
@@ -766,9 +735,9 @@ cmd_start() {
             >>"$LOG_DIR/$s.log" 2>&1 </dev/null &
         echo $! > "$RUN_DIR/$s.pid"
         started+=("$s")
-        # Les suivants dépendent de Qdrant et de l'hôte d'outils : on les attend.
+        # Les suivants dépendent de l'hôte d'outils : on l'attend.
         case "$s" in
-            qdrant|toolhost) attendre "$s" 20 port_open "$(svc_port "$s")" || warn "$s ne répond pas encore (voir ./elpis logs $s)." ;;
+            toolhost) attendre "$s" 20 port_open "$(svc_port "$s")" || warn "$s ne répond pas encore (voir ./elpis logs $s)." ;;
         esac
     done
     local rc=0
@@ -855,7 +824,7 @@ refuser_racine_separee() {
     die "Un compte par service : les services se lancent par systemd (sudo systemctl $1 ${UNIT_PREFIX}.target), jamais à la main$qui."
 }
 
-# Le core d'abord, main et admin ensemble : outils et RAG servent encore pendant qu'il finit.
+# Le core d'abord, main et admin ensemble : les outils servent encore pendant qu'il finit.
 cmd_stop() {
     local i s
     arreter main admin
@@ -998,19 +967,15 @@ _chemins_hors_depot() {
     lanceur ecritures
 }
 
-# Dossiers d'état d'un service : lignes ReadWritePaths= (ceux de _chemins_hors_depot, passés en 2e argument, que ce service écrit compris ; pour main et la console, ceux de la racine, config.json étant chez la console, et en mode séparé ni le dossier des sandboxes ni ceux de l'hôte d'outils, en lecture seule même dans user_db ; Qdrant sous un compte unique : son dossier du dépôt, binaire et réglages en lecture seule) ; chaque chemin validé d'abord (_chemin_unite), puis un dossier refusé d'après son chemin (chemin_etat_sur) est écarté.
+# Dossiers d'état d'un service : lignes ReadWritePaths= (ceux de _chemins_hors_depot, passés en 2e argument, que ce service écrit compris ; pour main et la console, ceux de la racine, config.json étant chez la console, et en mode séparé ni le dossier des sandboxes ni ceux de l'hôte d'outils, en lecture seule même dans user_db) ; chaque chemin validé d'abord (_chemin_unite), puis un dossier refusé d'après son chemin (chemin_etat_sur) est écarté.
 _ecritures_du_service() {
     local d s l=() vu=" " ro=()
     case "$1" in
-        main|admin) l=("$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" "$RAG_STORE" "$CHART_DIR"
+        main|admin) l=("$ROOT/user_db" "$LOG_DIR" "$ROOT/user_skins" "$ROOT/user_skills" "$CHART_DIR"
                        "$AUDIT_DIR_SYS" "$APPLOG_DIR_SYS")
                     if [ "$MODE_COMPTES" = separes ]; then ro=("$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)"); else l+=("$SANDBOX_DIR"); fi
                     [ "$1" = main ] || l+=("$CONFIG_SYS") ;;
         toolhost)   l=("$ROOT/user_db" "$LOG_DIR" "$SANDBOX_DIR" "$CHART_DIR" "$AUDIT_DIR_SYS") ;;
-        rag)        [ "$MODE_COMPTES" = separes ] || l=("$RAG_CACHE") ;;
-        qdrant)     [ "$MODE_COMPTES" = separes ] || printf 'ReadWritePaths=%s\nReadOnlyPaths=-%s/qdrant -%s/config.yaml\n' \
-                        "$ROOT/rag_app/qdrant" "$ROOT/rag_app/qdrant" "$ROOT/rag_app/qdrant"
-                    return 0 ;;
     esac
     while IFS=$'\t' read -r s d; do
         case " $s " in *" $1 "*) l+=("$d") ;; esac
@@ -1035,7 +1000,7 @@ _protection_home() {
     local d maison
     maison="$(getent passwd "$1" 2>/dev/null | cut -d: -f6)"  # unknown user: empty home handled by caller
     shift
-    for d in "$ROOT" "$SANDBOX_DIR" "$RAG_STORE" "$RAG_CACHE" "$CHART_DIR" "$maison" "${PLAYWRIGHT_BROWSERS_PATH:-}" \
+    for d in "$ROOT" "$SANDBOX_DIR" "$CHART_DIR" "$maison" "${PLAYWRIGHT_BROWSERS_PATH:-}" \
              "${SSL_CERT_FILE:-}" "${SSL_CERT_DIR:-}" "${NODE_EXTRA_CA_CERTS:-}" "${GIT_SSL_CAINFO:-}" \
              "${ELPIS_SANDBOX_IMAGE_TAR:-}" "$@"; do
         case "$d" in /home|/home/*|/root|/root/*|/run/user|/run/user/*) echo read-only; return 0 ;; esac
@@ -1046,44 +1011,35 @@ _protection_home() {
 # Retire le dossier de rendu en cours (et celui de « service print ») quand le script s'arrête.
 _nettoyer_rendu() { rm -rf "${STAGE_RENDU:-}" "${TMP_PRINT:-}"; }
 
-# Compte d'une unité (User=, groupes et dossiers propres) : un compte par service en mode séparé (Docker à l'hôte d'outils seul, cache systemd au RAG, compte dynamique et dossier d'état à Qdrant), le compte unique sinon.
+# Compte d'une unité (User=, groupes) : un compte par service en mode séparé (Docker à l'hôte d'outils seul), le compte unique sinon.
 _compte_unite() {
     case "$MODE_COMPTES:$1" in
         separes:main|separes:admin) echo "User=$UNIT_PREFIX-$1" ;;
         separes:toolhost) echo "User=$UNIT_PREFIX-toolhost"; if getent group docker >/dev/null; then echo "SupplementaryGroups=docker"; fi ;;
-        separes:rag) printf 'User=%s\nCacheDirectory=%s\n' "$UNIT_PREFIX-rag" "$UNIT_PREFIX-rag" ;;
-        separes:qdrant) printf 'DynamicUser=yes\nStateDirectory=%s\n' "$UNIT_PREFIX-qdrant" ;;
         *) echo "User=$2" ;;
     esac
 }
 
-# umask d'une unité : mode séparé, main et console 0007, hôte d'outils 0027 (le groupe des données lit ce qu'il écrit sans pouvoir l'écrire ; le code pose lui-même les modes de ce qu'il partage avec les bacs), RAG 0077 ; compte unique : 0027, hôte d'outils 0022 ; Qdrant 0077.
+# umask d'une unité : mode séparé, main et console 0007, hôte d'outils 0027 (le groupe des données lit ce qu'il écrit sans pouvoir l'écrire ; le code pose lui-même les modes de ce qu'il partage avec les bacs) ; compte unique : 0027, hôte d'outils 0022.
 _umask_unite() {
     case "$MODE_COMPTES:$1" in
         separes:main|separes:admin) echo 0007 ;;
         separes:toolhost) echo 0027 ;;
         *:toolhost) echo 0022 ;;
-        *:qdrant|separes:rag) echo 0077 ;;
         *) echo 0027 ;;
     esac
 }
 
-# Environnement, dossier et commande propres au mode des comptes (Qdrant lancé avec sa clé d'API remise par systemd : deploy/qdrant/lancer.sh) : ELPIS_COMPTES (main, admin, toolhost) ; en mode séparé, les chemins des données fixés (CHEMINS_FIXES : config.json ne les change plus), ELPIS_GROUPE_DONNEES, ELPIS_GROUPE_CLE (main et console : groupe des secrets des sauvegardes distantes), le jeton du RAG hors de user_db (main, console, RAG ; remis par systemd, il passe par _cles_unite), le cache systemd du RAG, le stockage de Qdrant dans son dossier d'état et, pour l'hôte d'outils, les navigateurs des bacs (NAV).
+# Environnement propre au mode des comptes : ELPIS_COMPTES (main, admin, toolhost) ; en mode séparé, les chemins des données fixés (CHEMINS_FIXES : config.json ne les change plus), ELPIS_GROUPE_DONNEES, ELPIS_GROUPE_CLE (main et console : groupe des secrets des sauvegardes distantes) et, pour l'hôte d'outils, les navigateurs des bacs (NAV).
 _env_comptes() {
-    local e jeton=()
+    local e
     case "$1" in main|admin|toolhost) SPEC_ENV+=("ELPIS_COMPTES=$MODE_COMPTES") ;; esac
     [ "$MODE_COMPTES" = separes ] || return 0
-    jeton=("RAG_SERVICE_TOKEN_FILE=$JETON_RAG_SYS"); ! cles_systemd || ! cle_presente rag.token || jeton=()
     case "$1" in
-        main|admin) SPEC_ENV+=("ELPIS_GROUPE_DONNEES=$GROUPE_DONNEES" "ELPIS_GROUPE_CLE=$GROUPE_CLE" ${jeton[@]+"${jeton[@]}"})
+        main|admin) SPEC_ENV+=("ELPIS_GROUPE_DONNEES=$GROUPE_DONNEES" "ELPIS_GROUPE_CLE=$GROUPE_CLE")
                     for e in "${CHEMINS_FIXES[@]}"; do _env_unite "$e"; done ;;
         toolhost) SPEC_ENV+=("ELPIS_GROUPE_DONNEES=$GROUPE_DONNEES"); [ -z "$2" ] || SPEC_ENV+=("PLAYWRIGHT_BROWSERS_PATH=$2")
                   for e in "${CHEMINS_FIXES[@]}"; do _env_unite "$e"; done ;;
-        rag) _env_unite "RAG_CACHE_DIR=/var/cache/$UNIT_PREFIX-rag"
-             if [ "${#jeton[@]}" -eq 0 ]; then _env_retire RAG_SERVICE_TOKEN_FILE; else _env_unite "${jeton[0]}"; fi ;;
-        qdrant) SPEC_DIR="/var/lib/$UNIT_PREFIX-qdrant"
-                SPEC_ENV+=("QDRANT__STORAGE__STORAGE_PATH=$SPEC_DIR/storage" "QDRANT__STORAGE__SNAPSHOTS_PATH=$SPEC_DIR/storage/snapshots")
-                ! cles_systemd || ! cle_presente qdrant.key || SPEC_CMD=(/bin/sh "$ROOT/deploy/qdrant/lancer.sh" "${SPEC_CMD[@]}") ;;
     esac
 }
 
@@ -1094,7 +1050,7 @@ _cles_unite() {
     for n in $(cles_du_service "$1"); do
         cle_presente "$n" || { [ "$n" != audit.key ] || warn "unité $1 sans la clé $n (absente de $CLES_SYS) : systemd ne la lui remet pas (sudo ./elpis audit setup, puis sudo ./elpis service install)"; continue; }
         printf 'LoadCredentialEncrypted=%s:%s/%s\n' "$n" "$CLES_SYS" "$n"
-        v="$(variable_de_cle "$n" "$1")"
+        v="$(variable_de_cle "$n")"
         [ -z "$v" ] || printf 'Environment="%s=%%d/%s"\n' "$v" "$n"
     done
 }
@@ -1146,7 +1102,7 @@ _render_units() {
     repli="${db%/*}/.vault.key"
     ecr="$(_chemins_hors_depot "${db%/*}")"; ECRITURES="$ecr"
     # Toute valeur venue de .env, du core ou du système validée ici, avant le moindre filtre.
-    mapfile -t valeurs < <(printf '%s\n' "$ROOT" "$VAULT_KEY_SYS" "$repli" "$AUDIT_KEY_SYS" "$SANDBOX_DIR" "$RAG_STORE" "$RAG_CACHE" \
+    mapfile -t valeurs < <(printf '%s\n' "$ROOT" "$VAULT_KEY_SYS" "$repli" "$AUDIT_KEY_SYS" "$SANDBOX_DIR" \
         "$CHART_DIR" "${db%/*}" "$nav" "$CLES_SYS"; printf '%s\n' "$ecr" | cut -s -f2)
     for e in "${valeurs[@]}"; do [ -z "$e" ] || _chemin_unite "Chemin d'unité" "$e"; done
     mapfile -t hors < <(printf '%s\n' "$ecr" | cut -s -f2; printf '%s\n' "${NODE:-}" "$nav"; readlink -f "${PY:-}" 2>/dev/null)  # missing interpreter: no path to check
@@ -1198,7 +1154,7 @@ avertir_chemins_config() {
         [ -n "$cle" ] && [ -n "$v" ] || continue
         v="${v//[[:cntrl:]]/?}"
         case "$cle" in
-            app.sandbox_dir) nom=APP_SANDBOX_DIR ;; app.db_path) nom=APP_DB_PATH ;; rag.store_dir) nom=RAG_STORE_DIR ;;
+            app.sandbox_dir) nom=APP_SANDBOX_DIR ;; app.db_path) nom=APP_DB_PATH ;;
             app.memory_dir) nom=APP_MEMORY_DIR ;; skills.dir) nom=APP_SKILLS_DIR ;; skills.user_dir) nom=APP_USER_SKILLS_DIR ;;
             skins.dir) nom=APP_SKINS_DIR ;; mcp.servers_dir) nom=MCP_SERVERS_DIR ;; office_preview.cache_dir) nom=APP_OFFICE_CACHE_DIR ;;
             backup.remote.dest_path)
@@ -1285,16 +1241,15 @@ avertir_repli() {
     warn "Un compte par service impossible : $1 n'est pas accessible aux autres comptes. Services sous un seul compte (repli). Pour en changer : installation dans /opt/elpis, ou dossiers parents traversables et code lisible par les autres comptes (docs/operations/service-accounts.md), puis sudo ./elpis service install."
 }
 
-# Comptes du mode séparé, sans rien changer de ce qui est déjà en place (un compte existant doit être un compte système sans shell) : groupes, comptes système de main, de la console et de l'hôte d'outils (sans shell, groupe primaire des données) et du RAG (groupe du RAG), clé et magasin du RAG à main et à la console, journaux aux trois, opérateur dans le groupe des données.
+# Comptes du mode séparé, sans rien changer de ce qui est déjà en place (un compte existant doit être un compte système sans shell) : groupes, comptes système de main, de la console et de l'hôte d'outils (sans shell, groupe primaire des données), clé à main et à la console, journaux aux trois, opérateur dans le groupe des données.
 comptes_separes() {
     local s u g maison
-    for g in "$GROUPE_DONNEES" "$GROUPE_CLE" "$GROUPE_JOURNAL" "$GROUPE_RAG"; do
+    for g in "$GROUPE_DONNEES" "$GROUPE_CLE" "$GROUPE_JOURNAL"; do
         getent group "$g" >/dev/null || { groupadd --system "$g" && info "Groupe $g créé."; } || return 1
     done
-    for s in main admin toolhost rag; do
+    for s in main admin toolhost; do
         u="$UNIT_PREFIX-$s"; maison=/nonexistent; g="$GROUPE_DONNEES"
         [ "$s" = toolhost ] && maison="/var/lib/$u"
-        [ "$s" = rag ] && g="$GROUPE_RAG"
         if ! id -u "$u" >/dev/null 2>&1; then
             useradd --system --gid "$g" --home-dir "$maison" --no-create-home --shell /usr/sbin/nologin "$u" || return 1
             info "Compte système $u créé."
@@ -1307,14 +1262,13 @@ comptes_separes() {
     done
     dossier_sur "$SYS_PREFIXE/var/lib/$UNIT_PREFIX-toolhost" 0700 "$UNIT_PREFIX-toolhost" "$GROUPE_DONNEES" || return 1
     membres_exacts "$GROUPE_CLE" "$UNIT_PREFIX-main" "$UNIT_PREFIX-admin" || return 1
-    membres_exacts "$GROUPE_RAG" "$UNIT_PREFIX-main" "$UNIT_PREFIX-admin" || return 1
     for s in main admin toolhost; do membre "$UNIT_PREFIX-$s" "$GROUPE_JOURNAL" || return 1; done
     membre "$1" "$GROUPE_DONNEES"
 }
 
 # deploy/droits.py par le Python du système, isolé : droits posés sans suivre de lien, dossiers ouverts depuis « / » et refusés si un compte des services peut en remplacer un parent.
 poser_droits() {
-    ELPIS_DROITS_SERVICES="$UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost $UNIT_PREFIX-rag" ELPIS_DROITS_GROUPES=docker \
+    ELPIS_DROITS_SERVICES="$UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost" ELPIS_DROITS_GROUPES=docker \
         python3 -I "$ROOT/deploy/droits.py" "$@"
 }
 
@@ -1346,7 +1300,7 @@ dossier_donnees() {
     chemin_etat_sur "$1" || return 1
     case "$1/" in
         "$ROOT/"*|"${ROOT%/*}/mcp_custom_servers/") ;;
-        *) [ -n "${6:-}" ] || opts=(--admis "$UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost $UNIT_PREFIX-rag ${COMPTE_ETAT:-}" --groupe-racine "$GROUPE_DONNEES") ;;
+        *) [ -n "${6:-}" ] || opts=(--admis "$UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost ${COMPTE_ETAT:-}" --groupe-racine "$GROUPE_DONNEES") ;;
     esac
     poser_droits dossier "$1" "$2" "${4:-root}" "${5:-$GROUPE_DONNEES}" "${opts[@]}" ${6:+--sous "$6"}
 }
@@ -1364,14 +1318,14 @@ chevauchement() {
 # Dossiers de comptes du dossier des sandboxes (relatifs à lui) : noms sans point initial (instantanés à part), et bacs mis de côté ; jamais le relais, les verrous ni le cache.
 BACS_COMPTES=('[!.]*' '.supprime-*')
 
-# Droits du mode séparé, à chaque passage, services arrêtés, posés par deploy/droits.py au moment même : dossiers fixes du dépôt et dossiers de .env (jamais de config.json), refusés s'ils se chevauchent (le magasin du RAG peut être dans le dossier de la base) ; dossiers au groupe des données, contenu g+rwX ; seules les entrées de l'opérateur et des anciens comptes uniques sont reprises (jamais celles de root ni d'un service, qu'un service aurait pu y déplacer), dossiers de root compris ; secrets un à un (jeton du RAG laissé dans user_db, source refusée ou réécrite : fermé à son propriétaire, jamais partagé), autorité du relais à l'hôte d'outils, run/chat_runs et run/task_resume privés à main, exclusions sur chaque parcours ; dossier des sandboxes à l'hôte d'outils seul (2750, ce que les anciens comptes et les services y ont laissé compris, sans écriture du groupe ; ce qui n'y est pas un dossier, à sa racine ou au /work et au dossier de l'agent d'un compte, mis à part d'abord ; dans chaque dossier de compte, /work laissé au compte des bacs, dossier de l'agent en 1707 (à l'hôte d'outils et au compte des bacs, fermé au groupe) sans toucher à son contenu ; relais en 0755, instantanés à part), historique des fichiers, cache des aperçus, verrous Office et jetons du navigateur laissés dans run/ privés à l'hôte d'outils, user_db/run au mode des données avant le cache des graphiques (créé par main au premier démarrage, il serait fermé à l'hôte d'outils), cache des graphiques à main et lisible du groupe (2750, 0640 ; tous écartés du parcours du dossier géré qui les contient, refusés s'ils en contiennent un) ; ailleurs, aucun dossier nommé work ni .elpis-agent parcouru ; backups/ privé à l'opérateur ; aucun lien suivi, aucun /work touché.
+# Droits du mode séparé, à chaque passage, services arrêtés, posés par deploy/droits.py au moment même : dossiers fixes du dépôt et dossiers de .env (jamais de config.json), refusés s'ils se chevauchent ; dossiers au groupe des données, contenu g+rwX ; seules les entrées de l'opérateur et des anciens comptes uniques sont reprises (jamais celles de root ni d'un service, qu'un service aurait pu y déplacer), dossiers de root compris ; secrets un à un, autorité du relais à l'hôte d'outils, run/chat_runs et run/task_resume privés à main, exclusions sur chaque parcours ; dossier des sandboxes à l'hôte d'outils seul (2750, ce que les anciens comptes et les services y ont laissé compris, sans écriture du groupe ; ce qui n'y est pas un dossier, à sa racine ou au /work et au dossier de l'agent d'un compte, mis à part d'abord ; dans chaque dossier de compte, /work laissé au compte des bacs, dossier de l'agent en 1707 (à l'hôte d'outils et au compte des bacs, fermé au groupe) sans toucher à son contenu ; relais en 0755, instantanés à part), historique des fichiers, cache des aperçus, verrous Office et jetons du navigateur laissés dans run/ privés à l'hôte d'outils, user_db/run au mode des données avant le cache des graphiques (créé par main au premier démarrage, il serait fermé à l'hôte d'outils), cache des graphiques à main et lisible du groupe (2750, 0640 ; tous écartés du parcours du dossier géré qui les contient, refusés s'ils en contiennent un) ; ailleurs, aucun dossier nommé work ni .elpis-agent parcouru ; backups/ privé à l'opérateur ; aucun lien suivi, aucun /work touché.
 droits_separes() {
-    local base="$1" op="$2" G="$GROUPE_DONNEES" og d n e=0 legs="" admis U="$ROOT/user_db" S="$SANDBOX_DIR" B="" R="$RAG_STORE" sousR="" x h
+    local base="$1" op="$2" G="$GROUPE_DONNEES" og d n e=0 legs="" admis U="$ROOT/user_db" S="$SANDBOX_DIR" B="" x h
     og="$(id -gn "$op")" || return 1
     legs="$(comptes_repris "$op" "${3:-}")"
     admis="$legs $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost"
     local cle=(.vault.key .vault.key.lock .encryption_key .encryption_key.lock .session_secret .session_secret.lock)
-    local partages=(.local_mcp_token) prives=(.rag_service_token) base_console=('.db_password*') envois=(.backup_ssh_key .backup_rsync_password)
+    local partages=(.local_mcp_token) base_console=('.db_password*') envois=(.backup_ssh_key .backup_rsync_password)
     local fixes=("$U" "$LOG_DIR" "$ROOT/backups") commun=() hors=() geres=() hote=() sauf_hote=() bacs=() motifs=() c charts=()
     commun=(--comptes "$legs" --comptes-dossiers root
             --prive "$UNIT_PREFIX-main:$U/run/chat_runs" --prive "$UNIT_PREFIX-main:$U/run/task_resume"
@@ -1379,18 +1333,14 @@ droits_separes() {
     for c in "${BACS_COMPTES[@]}"; do
         motifs+=(--sauf "$c/work" --sauf "$c/.elpis-agent/*" --regle "$UNIT_PREFIX-toolhost:-:-:1707:$c/.elpis-agent")
     done
-    for n in "${cle[@]}" "${partages[@]}" "${prives[@]}" "${base_console[@]}" "${envois[@]}" .backup_known_hosts; do commun+=(--sauf "$n"); done
+    for n in "${cle[@]}" "${partages[@]}" "${base_console[@]}" "${envois[@]}" .backup_known_hosts; do commun+=(--sauf "$n"); done
     bacs=(g+rX,g-w,o-rwx g+rXs,g-w,o-rwx --proprio "$UNIT_PREFIX-toolhost" --comptes "$admis" "${commun[@]}")
     commun+=(--sauf work --sauf .elpis-agent)
     [ -z "$base" ] || [ "$base" = "$U" ] || B="$base"
-    # Chevauchements : sandboxes et base ni l'une dans l'autre ni sur un dossier fixe ; magasin du RAG dans la base ou à part.
+    # Chevauchements : sandboxes et base ni l'une dans l'autre ni sur un dossier fixe.
     if x="$(chevauchement "$S" "${fixes[@]}" "$B")"; then warn "Dossier des sandboxes $S refusé : il chevauche $x."; S=""; e=1; fi
     if [ -n "$B" ] && x="$(chevauchement "$B" "${fixes[@]}" "$S")"; then warn "Dossier de la base $B refusé : il chevauche $x."; B=""; e=1; fi
-    for x in "$U" "$B"; do [ -z "$x" ] || [[ "$R/" != "$x/"?* ]] || sousR="$x"; done
-    if [ -n "$sousR" ]; then
-        case "$R/" in "$sousR/run/"*|"$sousR/browser-relay-ca/"*|"$sousR/rag-cache/"*) warn "Magasin du RAG $R refusé : dans un dossier réservé de $sousR."; R=""; e=1 ;; esac
-    elif x="$(chevauchement "$R" "${fixes[@]}" "$S" "$B")"; then warn "Magasin du RAG $R refusé : il chevauche $x."; R=""; e=1; fi
-    geres=("${fixes[@]}" "$S" "$B" "$R")
+    geres=("${fixes[@]}" "$S" "$B")
     for h in "$(fixe APP_FILE_HISTORY_DIR)" "$(fixe APP_OFFICE_CACHE_DIR)" "$CHART_DIR"; do
         [ -n "$h" ] || continue
         if x="$(chevauchement "$h" "${geres[@]}")" && [[ "$h/" != "$x/"?* ]]; then warn "Dossier $h refusé : il contient $x."; e=1; continue; fi
@@ -1409,11 +1359,10 @@ droits_separes() {
     for d in "$U" "$B"; do
         [ -n "$d" ] || continue
         dossier_donnees "$d" 2771 "$admis" || { e=1; continue; }
-        poser_droits arbre "$d" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" ${R:+--sauf "$R"} ${sauf_hote[@]+"${sauf_hote[@]}"} \
+        poser_droits arbre "$d" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" ${sauf_hote[@]+"${sauf_hote[@]}"} \
             --regle "$UNIT_PREFIX-toolhost:$G:-:go-rwxs:$d/browser-relay-ca" || e=1
         poser_droits fichiers "$d" root "$GROUPE_CLE" 0640 "${cle[@]}" --comptes "root $legs" || e=1
         poser_droits fichiers "$d" root "$G" 0640 "${partages[@]}" --comptes "root $legs" || e=1
-        poser_droits fichiers "$d" - - 0600 "${prives[@]}" || e=1
         poser_droits fichiers "$d" "$UNIT_PREFIX-admin" "$G" 0640 "${base_console[@]}" --comptes "$legs" || e=1
         poser_droits fichiers "$d" "$UNIT_PREFIX-admin" "$GROUPE_CLE" 0640 "${envois[@]}" --comptes "$legs" || e=1
         poser_droits fichiers "$d" "$UNIT_PREFIX-admin" "$GROUPE_CLE" 0660 .backup_known_hosts --comptes "$legs" || e=1
@@ -1444,26 +1393,17 @@ droits_separes() {
     { dossier_donnees "$LOG_DIR" 2770 "$admis" && poser_droits arbre "$LOG_DIR" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
     { poser_droits dossier "$ROOT/backups" 00700 "$op" "$og" --admis "$admis" --creer \
         && poser_droits arbre "$ROOT/backups" "$og" go-rwx go-rwxs --proprio "$op" --comptes "root $legs"; } || e=1
-    if [ -n "$R" ]; then
-        if [ -n "$sousR" ]; then
-            { poser_droits dossier "$R" 2770 "$UNIT_PREFIX-main" "$GROUPE_RAG" --admis "$legs" --creer --sous "$sousR" \
-                && poser_droits arbre "$R" "$GROUPE_RAG" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca --sous "$sousR"; } || e=1
-        else
-            { dossier_donnees "$R" 2770 "$legs" "$UNIT_PREFIX-main" "$GROUPE_RAG" \
-                && poser_droits arbre "$R" "$GROUPE_RAG" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
-        fi
-    fi
     for d in "${hors[@]}"; do
         { dossier_donnees "$d" 2770 "$admis" && poser_droits arbre "$d" "$G" g+rwX,o-rwx g+rwXs,o-rwx "${commun[@]}" --sauf browser-relay-ca; } || e=1
     done
     return "$e"
 }
 
-# Compte unique, à chaque passage, services arrêtés : dossiers d'état acceptés d'après leur chemin (base, sandboxes hors des /work de leurs comptes, journaux, magasin et cache du RAG, cache des graphiques, dossiers hors du dépôt) rendus au compte COMPTE en 0700 par deploy/droits.py, contenu u+rwX à lui (ce qui était à root, à un ancien compte ANCIENS ou à un compte d'Elpis ; dossier de l'agent d'un compte sans son contenu, instantanés à part), secrets de la base à lui seul ; aucun lien suivi.
+# Compte unique, à chaque passage, services arrêtés : dossiers d'état acceptés d'après leur chemin (base, sandboxes hors des /work de leurs comptes, journaux, cache des graphiques, dossiers hors du dépôt) rendus au compte COMPTE en 0700 par deploy/droits.py, contenu u+rwX à lui (ce qui était à root, à un ancien compte ANCIENS ou à un compte d'Elpis ; dossier de l'agent d'un compte sans son contenu, instantanés à part), secrets de la base à lui seul ; aucun lien suivi.
 droits_unique() {
-    local base="$1" u="$2" g d c e=0 comptes="root $2 ${3:-} $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost $UNIT_PREFIX-rag" liste=() sauf
+    local base="$1" u="$2" g d c e=0 comptes="root $2 ${3:-} $UNIT_PREFIX-main $UNIT_PREFIX-admin $UNIT_PREFIX-toolhost" liste=() sauf
     g="$(id -gn "$u")" || return 1
-    mapfile -t liste < <({ printf '%s\n' "$ROOT/user_db" "$base" "$SANDBOX_DIR" "$LOG_DIR" "$RAG_STORE" "$RAG_CACHE" "${CHART_DIR:-}"; printf '%s\n' "${ECRITURES:-}" | cut -s -f2; } | sed '/^$/d' | sort -u)
+    mapfile -t liste < <({ printf '%s\n' "$ROOT/user_db" "$base" "$SANDBOX_DIR" "$LOG_DIR" "${CHART_DIR:-}"; printf '%s\n' "${ECRITURES:-}" | cut -s -f2; } | sed '/^$/d' | sort -u)
     for d in "${liste[@]}"; do
         sauf=(); [ "$d" != "$SANDBOX_DIR" ] || for c in "${BACS_COMPTES[@]}"; do sauf+=(--sauf "$c/work" --sauf "$c/.elpis-agent/*"); done
         [ "$d" != "$SANDBOX_DIR" ] || sauf+=(--sauf '_snapshots/*')
@@ -1551,11 +1491,11 @@ ranger_cfg() {
     else (cd / && _hors_terminal runuser -u "$c" -- "$PY" "$ROOT/deploy/configure.py" --ranger-secrets "$@"); fi
 }
 
-# Secrets de config.json rangés sans prendre de chemin à config.json, en deux temps : deploy/configure.py --ranger-secrets --garder les donne par un tube sous son propriétaire COMPTE, sans les retirer ; root les écrit (deploy/droits.py ranger, cibles vérifiées avant) près de la base de confiance et dans JETON, ou en clés remises par systemd, et les vérifie ; puis --retirer ôte de config.json les seuls secrets écrits, s'ils n'ont pas changé ; enfin le config.json.bak resté dans le dépôt est retiré.
+# Secrets de config.json rangés sans prendre de chemin à config.json, en deux temps : deploy/configure.py --ranger-secrets --garder les donne par un tube sous son propriétaire COMPTE, sans les retirer ; root les écrit (deploy/droits.py ranger, cibles vérifiées avant) près de la base de confiance, ou en clés remises par systemd, et les vérifie ; puis --retirer ôte de config.json les seuls secrets écrits, s'ils n'ont pas changé ; enfin le config.json.bak resté dans le dépôt est retiré.
 ranger_secrets() {
-    local jeton="$1" c="$2" f sortie liste rc magasin=() cibles=() cles=()
+    local c="$1" f sortie liste rc magasin=() cibles=() cles=()
     [ -n "$BASE_DONNEES" ] || return 1
-    cibles=("$BASE_DONNEES/.session_secret" "$BASE_DONNEES/.encryption_key" "$jeton")
+    cibles=("$BASE_DONNEES/.session_secret" "$BASE_DONNEES/.encryption_key")
     if [ "$MODE_COMPTES" = separes ] && cles_systemd; then magasin=(--magasin "$CLES_SYS"); cibles=(); fi
     for f in ${cibles[@]+"${cibles[@]}"}; do
         [ -d "${f%/*}" ] && [ ! -L "${f%/*}" ] && [ ! -L "$f" ] && { [ ! -e "$f" ] || [ -f "$f" ]; } \
@@ -1566,9 +1506,9 @@ ranger_secrets() {
         warn "Secrets de config.json non rangés (deploy/configure.py --ranger-secrets, code $rc) : relancez sudo ./elpis service install une fois corrigé."
         return 1
     fi
-    liste="$(printf '%s' "$sortie" | poser_droits ranger "$BASE_DONNEES" "$jeton" ${magasin[@]+"${magasin[@]}"})"; rc=$?
+    liste="$(printf '%s' "$sortie" | poser_droits ranger "$BASE_DONNEES" ${magasin[@]+"${magasin[@]}"})"; rc=$?
     [ "$rc" -eq 0 ] || warn "Secrets de config.json pas tous écrits (voir ci-dessus) : ceux-là restent dans config.json ; relancez sudo ./elpis service install une fois corrigé."
-    mapfile -t cles < <(printf '%s\n' "$liste" | grep -xE 'app\.(session_secret|encryption_key)|rag\.(service_token|qdrant_api_key)')
+    mapfile -t cles < <(printf '%s\n' "$liste" | grep -xE 'app\.(session_secret|encryption_key)')
     if [ "${#cles[@]}" -gt 0 ]; then
         printf '%s' "$sortie" | ranger_cfg "$c" --retirer "${cles[@]}" \
             || { warn "Secrets rangés mais pas tous retirés de config.json (voir ci-dessus) : relancez sudo ./elpis service install."; rc=1; }
@@ -1577,31 +1517,10 @@ ranger_secrets() {
     return "$rc"
 }
 
-# Jeton du service RAG au fichier du mode (COMPTE : opérateur, ou compte unique) : mode séparé, JETON_RAG_SYS (0440, groupe du RAG ; user_db/.rag_service_token, que ./elpis configure y régénère, l'emporte s'il vient de l'opérateur seul, à un seul lien et sans écriture d'autrui : lu par descripteur, recopié, retiré, par deploy/droits.py reprendre), créé s'il manque ; clés remises par systemd : la clé rag.token, reprise de JETON_RAG_SYS ou de user_db/.rag_service_token seulement s'il n'y en a pas (fichier égal retiré, autre laissé et signalé, fermé par droits_separes), créée sinon ; compte unique, user_db/.rag_service_token, au compte unique (0600) ; secrets de config.json rangés au passage.
-jeton_rag() {
-    local depot="$ROOT/user_db/.rag_service_token" sys="$JETON_RAG_SYS" e=0
-    if [ "$MODE_COMPTES" = separes ] && cles_systemd; then
-        magasin_cles || return 1
-        poser_droits cle "$CLES_SYS" rag.token --source "$sys" --proprio "root,$1" || true  # nothing to give yet on first install; creation follows
-        poser_droits cle "$CLES_SYS" rag.token --source "$depot" --proprio "$1" --creer jeton \
-            || poser_droits cle "$CLES_SYS" rag.token --creer jeton || e=1
-        return "$e"
-    elif [ "$MODE_COMPTES" = separes ]; then
-        poser_droits reprendre "${depot%/*}" "${depot##*/}" "$1" "$sys"; [ "$?" -ne 1 ] || return 1
-        [ ! -L "$sys" ] || rm -f -- "$sys"
-        ranger_secrets "$sys" "$UNIT_PREFIX-admin"
-        poser_droits secret "${sys%/*}" "${sys##*/}" && poser_droits fichiers "${sys%/*}" root "$GROUPE_RAG" 0440 "${sys##*/}"
-    else
-        if [ -f "$sys" ] && [ ! -L "$sys" ] && [ ! -e "$depot" ]; then mv -T -- "$sys" "$depot" || return 1; fi
-        poser_droits fichiers "${depot%/*}" "$1" "$(id -gn "$1")" 0600 "${depot##*/}" --comptes "root $1" || return 1
-        ranger_secrets "$depot" "$1"
-    fi
-}
-
 # Magasin des clés remises par systemd : CLES_SYS, 0700 root:root (deploy/droits.py dossier : ni lien ni autre propriétaire).
 magasin_cles() { poser_droits dossier "$CLES_SYS" 0700 root root --creer; }
 
-# Un compte par service et systemd 250 ou plus, services arrêtés : clés de la plateforme chiffrées par systemd-creds dans le magasin, chacune reprise de sa source en clair du bloc 5 (deploy/droits.py cle : lue sans suivre de lien, à root, à l'opérateur OPÉRATEUR ou à un ancien compte unique d'ANCIENS ; chiffrée, déchiffrée et comparée, puis retirée), sinon gardée, sinon créée : clé du coffre (/etc/elpis/vault.key ; la clé de repli seule devient la clé, mêmes secrets sans rekey, et reste sinon pour vault rekey --from), clé de chiffrement héritée et secret de session (près de la base), clé du journal ; clé d'API de Qdrant créée (rag.qdrant_api_key de config.json la remplace ensuite).
+# Un compte par service et systemd 250 ou plus, services arrêtés : clés de la plateforme chiffrées par systemd-creds dans le magasin, chacune reprise de sa source en clair du bloc 5 (deploy/droits.py cle : lue sans suivre de lien, à root, à l'opérateur OPÉRATEUR ou à un ancien compte unique d'ANCIENS ; chiffrée, déchiffrée et comparée, puis retirée), sinon gardée, sinon créée : clé du coffre (/etc/elpis/vault.key ; la clé de repli seule devient la clé, mêmes secrets sans rekey, et reste sinon pour vault rekey --from), clé de chiffrement héritée et secret de session (près de la base), clé du journal.
 cles_vers_systemd() {
     local proprios="root,$1" n e=0 source="$VAULT_KEY_SYS" session=(--creer session)
     for n in ${2:-}; do case "$n" in root|"$UNIT_PREFIX"-*) ;; *) proprios+=",$n" ;; esac; done
@@ -1613,11 +1532,10 @@ cles_vers_systemd() {
     poser_droits cle "$CLES_SYS" session.secret --source "$BASE_DONNEES/.session_secret" --proprio "$proprios" --min 40 \
         ${session[@]+"${session[@]}"} || e=1
     poser_droits cle "$CLES_SYS" audit.key --source "$AUDIT_KEY_SYS" --proprio "$proprios" --creer journal --copie || e=1
-    poser_droits cle "$CLES_SYS" qdrant.key --creer qdrant || e=1
     return "$e"
 }
 
-# cles_rendues COMPTE GROUPE : clés remises par systemd que le mode en place n'emploie pas (retour à un compte, retrait des services, systemd trop ancien) rendues à leurs fichiers du compte unique, sans suivre de lien : clés du coffre et du journal 0440 root:GROUPE dans /etc/elpis, clé de chiffrement et secret de session 0600 à COMPTE près de la base des unités séparées, jeton du RAG 0600 à COMPTE dans user_db/.rag_service_token, où le compte unique le lit (mode séparé sans clés de systemd : à root dans /etc/elpis, que jeton_rag reprend), un fichier différent déjà là remplacé par le jeton en service, clé d'API de Qdrant retirée (un seul compte : Qdrant sans clé) ; une cible différente garde la clé ; magasin retiré une fois vide ; rien sans magasin.
+# cles_rendues COMPTE GROUPE : clés remises par systemd que le mode en place n'emploie pas (retour à un compte, retrait des services, systemd trop ancien) rendues à leurs fichiers du compte unique, sans suivre de lien : clés du coffre et du journal 0440 root:GROUPE dans /etc/elpis, clé de chiffrement et secret de session 0600 à COMPTE près de la base des unités séparées, jeton du RAG 0600 à COMPTE dans user_db/.rag_service_token, où le compte unique le lit (mode séparé sans clés de systemd : à root dans /etc/elpis), un fichier différent déjà là remplacé par le jeton en service, clé d'API de Qdrant retirée (un seul compte : Qdrant sans clé) ; une cible différente garde la clé ; magasin retiré une fois vide ; rien sans magasin.
 cles_rendues() {
     local proprio="$1" g="$2" gb base jeton="$ROOT/user_db/.rag_service_token" jp="$1" jg e=0
     [ -d "$CLES_SYS" ] || return 0
@@ -1638,24 +1556,6 @@ cles_rendues() {
 
 # Retrait des services : clés remises par systemd rendues à l'opérateur (compte unique d'un ./elpis start ou d'une prochaine installation) et au groupe de sa clé ; sous-shell : un .env refusé n'arrête que cette étape.
 cles_au_retrait() { ( op="$(operateur)"; charger_env_sur && groupe_de_cle "$op" && cles_rendues "$op" "$GRP_CLE" ); }
-
-# Stockage de Qdrant, services arrêtés : rag_app/qdrant/storage déplacé une fois dans le dossier d'état privé du compte dynamique (mode séparé ; /var/lib/private, 0700 à root s'il manque ou remis à root, par descripteur, avant le déplacement : systemd ne rend tout l'arbre au compte, et pose le lien de /var/lib, que si le haut n'est pas déjà à lui), ramené dans le dépôt au compte unique COMPTE sinon.
-qdrant_stockage() {
-    local depot="$ROOT/rag_app/qdrant/storage" pub="$SYS_PREFIXE/var/lib/$UNIT_PREFIX-qdrant" prive="$SYS_PREFIXE/var/lib/private" etat
-    etat="$prive/$UNIT_PREFIX-qdrant"
-    if [ "$MODE_COMPTES" = separes ]; then
-        [ -d "$depot" ] && [ ! -L "$depot" ] || return 0
-        if [ -e "$etat/storage" ] || [ -e "$pub/storage" ]; then warn "Stockage de Qdrant : $depot laissé, celui de $pub est en service (à vérifier, puis à retirer)."; return 0; fi
-        { [ -d "$prive" ] || mkdir -m 0700 -- "$prive"; } && { [ -d "$etat" ] || mkdir -m 0700 -- "$etat"; } || return 1
-        poser_droits dossier "$etat" 0700 root root --admis "$(stat -c '%U %u' -- "$etat")" || return 1
-        mv -T -- "$depot" "$etat/storage" && info "Stockage de Qdrant déplacé dans $pub."
-    else
-        [ -d "$etat" ] || etat="$pub"
-        if [ -d "$etat/storage" ] && [ ! -L "$etat/storage" ] && [ ! -e "$depot" ]; then
-            mv -T -- "$etat/storage" "$depot" && chown -R "$1" "$depot" && info "Stockage de Qdrant ramené dans $depot."
-        fi
-    fi
-}
 
 # config.json chez la console (COMPTE : compte unique ou opérateur ; ADMIS : anciens propriétaires) : déplacé dans CONFIG_SYS avec .bak (0600, à elle seule) et .lock, lien laissé à sa place ; un fichier ordinaire remis à la place du lien (sed -i…) l'emporte ; dossier et fichier à la console en mode séparé, au compte unique sinon ; jamais un déplacement dans un lien.
 config_vers_console() {
@@ -1761,11 +1661,10 @@ cmd_service() {
                 # Clés remises par systemd : rangées avant le rendu (valeurs de config.json d'abord, prises pour une clé absente seulement), les unités ne portant que les clés présentes ; processus lancés à la main arrêtés d'abord.
                 COMPTES_ARRET="$ancien $run_user" cmd_stop || true  # processes started by hand may be absent
                 chemins_separes; BASE_DONNEES="${DB_FICHIER%/*}"
-                { magasin_cles && ranger_secrets "$JETON_RAG_SYS" "$UNIT_PREFIX-admin"; } \
+                { magasin_cles && ranger_secrets "$UNIT_PREFIX-admin"; } \
                     || warn "Secrets de config.json non rangés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 cles_vers_systemd "$run_user" "$ancien" \
                     || warn "Clés de la plateforme incomplètes dans $CLES_SYS (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
-                jeton_rag "$run_user" || warn "Jeton du service RAG non préparé (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
             fi
             _render_units "$unit_dir" "$run_user" /etc/tmpfiles.d
             systemd-tmpfiles --create "/etc/tmpfiles.d/${UNIT_PREFIX}.conf" \
@@ -1783,8 +1682,8 @@ cmd_service() {
             # Cible arrêtée : le contenu de /run/<préfixe> garderait l'ancien propriétaire si le compte change ; droits posés services arrêtés.
             systemctl stop "${UNIT_PREFIX}.target" || warn "Cible ${UNIT_PREFIX}.target non arrêtée (voir ci-dessus)."
             [ ! -d "/run/${UNIT_PREFIX}" ] || find "/run/${UNIT_PREFIX}" -xdev -mindepth 1 -delete || warn "/run/${UNIT_PREFIX} non vidé (voir ci-dessus) : propriétaires possiblement anciens."
-            { [ "$MODE_COMPTES" = separes ] && cles_systemd; } || jeton_rag "$run_user" \
-                || warn "Jeton du service RAG non préparé (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
+            { [ "$MODE_COMPTES" = separes ] && cles_systemd; } || ranger_secrets "$([ "$MODE_COMPTES" = separes ] && echo "$UNIT_PREFIX-admin" || echo "$run_user")" \
+                || warn "Secrets de config.json non rangés (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
             if [ "$MODE_COMPTES" = separes ]; then
                 deplacer_memoire "$SANDBOX_DIR" "$(fixe APP_MEMORY_DIR)" "" "$run_user $ancien"
                 adopter_skills "$SANDBOX_DIR" "$(fixe APP_USER_SKILLS_DIR)"
@@ -1803,7 +1702,6 @@ cmd_service() {
                     || warn "Droits du compte unique incomplets (voir ci-dessus) : relancez sudo ./elpis service install une fois corrigé."
                 deplacer_memoire "$SANDBOX_DIR" "$(core_cmd config MEMORY_DIR 2>/dev/null)" "$run_user"  # empty value: deplacer_memoire skips
             fi
-            [ ! -x "$ROOT/rag_app/qdrant/qdrant" ] || qdrant_stockage "$run_user" || warn "Stockage de Qdrant non déplacé (voir ci-dessus)."
             if compgen -G "$ROOT/logs/audit/audit-*.jsonl" >/dev/null; then
                 audit_deplacer "$ecrivain" || warn "Fichiers de logs/audit non déplacés (voir ci-dessus)."
             fi
@@ -2113,7 +2011,7 @@ except Exception: print(100)' "$ROOT/config.json" 2>/dev/null)"  # unreadable co
 
 # Comptes des services (unités installées) : un par service, un seul choisi, repli ou unités d'avant ce réglage (marche à suivre) ; en mode séparé, groupe des données de cette session et droits des dossiers partagés (de backups/, le mode seul) ; appelée par cmd_doctor (compteur bad).
 doctor_comptes() {
-    local mode c chemin attendu vu sb rs
+    local mode c chemin attendu vu sb
     mode="$(mode_installe)"
     case "$mode" in
         "") return 0 ;;
@@ -2132,11 +2030,10 @@ doctor_comptes() {
         warn "groupe $GROUPE_DONNEES absent de cette session (ouverte avant son ajout) : données des services illisibles d'ici (nouvelle session, ou sg $GROUPE_DONNEES -c './elpis doctor')"; bad=$((bad+1))
     fi
     [ "${#CHEMINS_FIXES[@]}" -gt 0 ] || chemins_separes
-    sb="$SANDBOX_DIR"; rs="$RAG_STORE"
+    sb="$SANDBOX_DIR"
     ECARTS_CONFIG=0; avertir_chemins_config; bad=$((bad + ECARTS_CONFIG))
     for c in "$ROOT/user_db|2771 root $GROUPE_DONNEES" "${sb:-$ROOT/user_sandboxes}|2750 $UNIT_PREFIX-toolhost $GROUPE_DONNEES" "$LOG_DIR|2770 root $GROUPE_DONNEES" \
-             "$ROOT/backups|700" "$SYS_PREFIXE/etc/elpis|751 root root" \
-             "${rs:-$ROOT/user_db/rag}|2770 $UNIT_PREFIX-main $GROUPE_RAG" "$JETON_RAG_SYS|440 root $GROUPE_RAG"; do
+             "$ROOT/backups|700" "$SYS_PREFIXE/etc/elpis|751 root root"; do
         chemin="${c%%|*}"; attendu="${c#*|}"
         [ -e "$chemin" ] || continue
         vu="$(stat -c '%a %U %G' -- "$chemin" 2>/dev/null)"  # path absent: reported by the caller
@@ -2226,7 +2123,7 @@ doctor_cles_systemd() {
     else
         info "clés de la plateforme : $CLES_SYS réservé à root, non vérifié par ce compte (sudo ./elpis doctor)"
     fi
-    for s in main admin toolhost rag qdrant; do
+    for s in main admin toolhost; do
         f="$SYS_PREFIXE/etc/systemd/system/${UNIT_PREFIX}-$s.service"
         [ -f "$f" ] || continue
         portees=" $(sed -n 's/^LoadCredentialEncrypted=\([a-z0-9.-]*\):.*/\1/p' "$f" | tr '\n' ' ')"
@@ -2239,7 +2136,7 @@ doctor_cles_systemd() {
         done
     done
     base="$(dirname -- "${DB_FICHIER:-$ROOT/user_db/app.db}")"
-    for f in "$VAULT_KEY_SYS" "$AUDIT_KEY_SYS" "$base/.encryption_key" "$base/.session_secret" "$JETON_RAG_SYS" "$ROOT/user_db/.rag_service_token"; do
+    for f in "$VAULT_KEY_SYS" "$AUDIT_KEY_SYS" "$base/.encryption_key" "$base/.session_secret"; do
         [ ! -e "$f" ] || { warn "clé en clair restée : $f (sudo ./elpis service install la chiffre, puis la retire)"; bad=$((bad+1)); }
     done
     [ ! -e "$base/.vault.key" ] || { warn "clé de repli du coffre en clair : $base/.vault.key (sudo ./elpis vault rekey --from $base/.vault.key, puis supprimez-la)"; bad=$((bad+1)); }
@@ -2420,7 +2317,7 @@ cmd_doctor() {
         info "paquets apt : dpkg-query absent, prérequis non vérifiés (deploy/prerequis-apt.txt)"
     fi
     check "venv Python" "./install.sh" test -x "$PY"
-    check "dépendances Python" "./install.sh" app_cmd "$PY" -c 'import fastapi, httpx, uvicorn'
+    check "dépendances Python (ruff, lint de l'éditeur)" "./install.sh" app_cmd "$PY" -m ruff --version
     local v_runtime="NODE_RUNTIME_SHA256_$(uname -m)" runtime_attendu
     runtime_attendu="${!v_runtime:-absente}"
     if [ "$NODE" = "$NODE_DIR/bin/node" ]; then
@@ -2450,9 +2347,8 @@ cmd_doctor() {
         check "autorités de confiance (${SSL_CERT_FILE:-SSL_CERT_DIR=$SSL_CERT_DIR})" \
             "fichier PEM, ou un seul dossier aux noms hachés (openssl rehash) : ./elpis configure --ca-file systeme|<fichier PEM>|aucun" ca_ok
     else
-        info "autorités de confiance : magasins par défaut (core : Node et /etc/ssl/certs ; httpx : certifi) ; PKI interne : ./elpis configure --ca-file systeme"
+        info "autorités de confiance : magasins par défaut (core : Node et /etc/ssl/certs) ; PKI interne : ./elpis configure --ca-file systeme"
     fi
-    check "dépendances de l'extracteur du RAG" "venv/bin/pip install -r requirements-rag.txt" app_cmd "$PY" -c 'import pdfplumber, pypdfium2, pypdf, openpyxl, docx, pptx'
     check "moteur Office (worker de l'hôte d'outils)" "venv/bin/pip install -r requirements.txt" doctor_office
     if [ -L "$ROOT/config.json" ] && [ ! -f "$ROOT/config.json" ]; then
         warn "config.json : illisible pour ce compte ($(readlink -- "$ROOT/config.json") : groupe $GROUPE_DONNEES dans une nouvelle session, ou sudo ./elpis doctor)"; bad=$((bad+1))
@@ -2461,14 +2357,6 @@ cmd_doctor() {
     fi
     check "mcp.json" "./elpis configure" test -f "$ROOT/mcp.json"
     check "jeton MCP" "./elpis configure" test -s "$ROOT/user_db/.local_mcp_token"
-    if cle_des_unites rag.token; then
-        if [ "$(id -u)" -eq 0 ]; then check "jeton du service RAG (remis par systemd, $CLES_SYS/rag.token)" "sudo ./elpis service install" cle_presente rag.token
-        else info "jeton du service RAG : remis par systemd ($CLES_SYS réservé à root : sudo ./elpis doctor)"; fi
-    elif [ "$(mode_installe)" = separes ]; then
-        check "jeton du service RAG ($JETON_RAG_SYS)" "sudo ./elpis service install" test -s "$JETON_RAG_SYS"
-    else
-        check "jeton du service RAG" "./elpis configure" test -s "$ROOT/user_db/.rag_service_token"
-    fi
     local th_host="${LOCAL_MCP_HOST:-127.0.0.1}"; [ "$th_host" = 0.0.0.0 ] && th_host=127.0.0.1
     check "hôte d'outils ($th_host:$MCP_PORT)" "./elpis logs toolhost" curl --noproxy '*' -fsS -m 3 -o /dev/null "http://$th_host:$MCP_PORT/health"
     if [ -f "$HOTE_DIST/main.mjs" ]; then
@@ -2487,7 +2375,6 @@ cmd_doctor() {
     for retire in ELPIS_TOOLHOST ELPIS_APPMCP ELPIS_CLI; do
         [ "${!retire:-}" = python ] && info "$retire=python : ignoré depuis la 0.1.0 (retour à la version Python : tag python-final, docs/operations/rollback.md), à retirer de .env"
     done
-    check "Qdrant" "./install.sh" test -x "$ROOT/rag_app/qdrant/qdrant"
     check "service navigateur (monté dans la sandbox de chaque compte)" "./install.sh" test -d "$ROOT/services/browser/node_modules"
     if [ -d "$ROOT/services/browser/node_modules" ]; then
         check "service navigateur construit pour ces sources (services/browser/dist)" "deploy/node/installer.sh navigateur" \
@@ -2510,7 +2397,7 @@ cmd_doctor() {
     fi
     doctor_docker
     doctor_isolation_bac
-    check "bubblewrap (analyses du RAG et aperçus Office isolés)" \
+    check "bubblewrap (aperçus Office isolés)" \
         "apt install bubblewrap ; user namespaces autorisés ; core construit requis" core_cmd bwrap
     check_opt "LibreOffice (aperçus Office, facultatif)" "paquets apt du groupe apercus-office : deploy/prerequis-apt.txt" command -v soffice
     if _https_enabled; then
@@ -2544,12 +2431,12 @@ cmd_doctor() {
         fi
     fi
     if [ -n "$sans_cles" ]; then
-        info "RAG : non vérifié par ce compte$sans_cles"
+        info "aperçus Office : non vérifiés par ce compte$sans_cles"
     elif [ -f "$ROOT/config.json" ] && [ "$core_ok" -eq 1 ]; then
-        # Extracteur, jeton et magasin partagés, Qdrant, embeddings, reclassement et OCR : vus par le core.
-        lignes_doctor "RAG" app_cmd env ELPIS_RACINE="$ROOT" timeout 120 "$NODE" --use-system-ca "$CORE_DIST/exploitation.mjs" rag
+        # Isolation of the Office previews (office_preview.isolation), checked by the core's office command.
+        lignes_doctor "aperçus Office" app_cmd env ELPIS_RACINE="$ROOT" timeout 120 "$NODE" --use-system-ca "$CORE_DIST/exploitation.mjs" office
     else
-        info "RAG : non vérifié (core non construit ou config.json absent)"
+        info "aperçus Office : non vérifiés (core non construit ou config.json absent)"
     fi
     doctor_comptes
     doctor_cles_systemd
@@ -2725,7 +2612,7 @@ vault_core() {
 # Comptes des unités installées (User= de chaque service, sans doublon, séparés par une espace) ; vide sans unité.
 compte_services() {
     local s f u liste=" "
-    for s in main admin toolhost rag qdrant; do
+    for s in main admin toolhost; do
         f="$SYS_PREFIXE/etc/systemd/system/${UNIT_PREFIX}-$s.service"
         [ -f "$f" ] || continue
         u=""
@@ -3064,7 +2951,7 @@ relancer_unites() {
 }
 
 cmd_upgrade() {
-    local backup=1 req="$ROOT/requirements-rag.txt" nav_echec=""
+    local backup=1 req="$ROOT/requirements.txt" nav_echec=""
     case "${1:-}" in --no-backup) backup=0 ;; "") ;; *) die "Usage : ./elpis upgrade [--no-backup]" ;; esac
     [ "$(id -u)" -ne 0 ] || [ "$(mode_installe)" != separes ] \
         || die "Un compte par service : ./elpis upgrade se lance sans sudo, depuis le compte de l'opérateur (la sauvegarde et le redémarrage demandent sudo d'eux-mêmes)."

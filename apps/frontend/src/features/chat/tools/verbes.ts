@@ -49,10 +49,9 @@ function commande(step: EtapeOutil): string {
   return c.length > 60 ? c.slice(0, 60) + "…" : c;
 }
 
-/** Verbe et objet d'une étape (« Exécute » · « npm test ») ; une recherche documentaire garde son libellé. */
+/** Verbe et objet d'une étape (« Exécute » · « npm test »). */
 export function libelleEtape(step: EtapeOutil): LibelleEtape {
   const outil = step.name || "outil";
-  if (outil.startsWith("rag_") && step.ragLabel) return { verbe: "", objet: step.ragLabel, outil };
   // Graphique : « Trace » et son titre.
   if (outil.startsWith("chart_")) {
     const titre = String(step.args?.["title"] ?? "").trim();

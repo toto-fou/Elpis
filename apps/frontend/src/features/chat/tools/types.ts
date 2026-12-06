@@ -34,8 +34,6 @@ export interface EtapeOutil {
   thinkingOpen?: boolean;
   thinkingMs?: number | null;
   resultLength?: number | null;
-  ragLabel?: string | null;
-  ragResultLabel?: string | null;
   args?: Readonly<Record<string, unknown>> | null;
   result?: unknown;
   durationMs?: number | null;

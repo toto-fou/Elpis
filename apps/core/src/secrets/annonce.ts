@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/secrets/annonce.ts — bloc `<secrets>` joint à la question du tour (jamais au prompt système), comme l'annonce RAG : seulement quand ce que le modèle voit des secrets attachés change, refait si la compaction l'a résumé ; noms, genres, origines et identifiants, jamais une valeur. */
+/** apps/core/src/secrets/annonce.ts — bloc `<secrets>` joint à la question du tour (jamais au prompt système) : seulement quand ce que le modèle voit des secrets attachés change, refait si la compaction l'a résumé ; noms, genres, origines et identifiants, jamais une valeur. */
 import { createHash } from "node:crypto";
 
 import type { Secret } from "@elpis/contracts";
 
 import { userSuffixSig } from "../context/elagage";
-import { echapperRag } from "../rag/chat";
+import { inertInTaggedBlock } from "./inert-text";
 import { origines } from "./portee";
 
 const OUVERTURE = "<secrets";
 const SELECTION = /^<secrets selection="([0-9a-f]{12}|none)">/u;
 const FIN_RAG = "</rag_context>";
-/** Le bloc tient, avec le RAG et les tâches, dans les 8 000 caractères d'un suffixe enregistré. */
+/** Le bloc tient, avec les tâches, dans les 8 000 caractères d'un suffixe enregistré. */
 const BLOC_MAX = 3000;
 const ORIGINES_MONTREES = 3;
 const IDENTIFIANT_MAX = 64;
@@ -27,7 +27,9 @@ function ligne(s: Secret): string {
     o.slice(0, ORIGINES_MONTREES).join(" ") +
     (o.length > ORIGINES_MONTREES ? ` (+${o.length - ORIGINES_MONTREES} more)` : "");
   const id =
-    s.username === null ? "(none)" : Array.from(echapperRag(s.username)).slice(0, IDENTIFIANT_MAX).join("");
+    s.username === null
+      ? "(none)"
+      : Array.from(inertInTaggedBlock(s.username)).slice(0, IDENTIFIANT_MAX).join("");
   return `- ${s.name}  ${s.kind}  ${vues}  user=${id}${s.policy.subagents ? "" : "  (not for sub-agents)"}`;
 }
 
@@ -67,15 +69,16 @@ export function blocSecrets(secrets: readonly Secret[]): string {
   return tete + corps + pied;
 }
 
-/** Empreinte annoncée par un suffixe enregistré : bloc en tête, ou juste après le bloc `<rag_context>` ; `null` sinon. */
+/** Stored question suffix without the leading `<rag_context>` block of suffixes stored before the RAG removal (drop once no install keeps one); `null` when nothing else is left. */
+export function withoutRagContext(suffix: string): string | null {
+  if (!suffix.startsWith("<rag_context")) return suffix;
+  const i = suffix.indexOf(FIN_RAG);
+  return (i < 0 ? "" : suffix.slice(i + FIN_RAG.length).replace(/^\n\n/u, "")) || null;
+}
+
+/** Selection announced by a stored suffix: block at its head, a legacy RAG block left out; `null` otherwise. */
 function selectionDuSuffixe(texte: string): string | null {
-  let t = texte;
-  if (t.startsWith("<rag_context")) {
-    const i = t.indexOf(FIN_RAG);
-    if (i < 0) return null;
-    t = t.slice(i + FIN_RAG.length).replace(/^\n\n/u, "");
-  }
-  return SELECTION.exec(t)?.[1] ?? null;
+  return SELECTION.exec(withoutRagContext(texte) ?? "")?.[1] ?? null;
 }
 
 /** Empreinte de la dernière annonce avant la question de rang `rang` (suffixes enregistrés), `null` sans annonce. */

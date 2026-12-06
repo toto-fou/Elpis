@@ -28,7 +28,6 @@ interface ChatSession {
   applyChatTools?(cats: unknown[]): unknown;
   scrollToBottom?(force?: boolean): unknown;
   loadChat?(id: string, opts?: { force?: boolean }): unknown;
-  readonly ragChat?: { recharger(chatId: string): unknown };
   readonly secretsChat?: { recharger(chatId: string): unknown };
 }
 
@@ -103,7 +102,6 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
             tokens_after: m.tokens_after,
             summary: m.summary,
             files_changed: m.files_changed,
-            rag_sources: m.rag_sources,
             origin: m.origin,
             wake: m.wake,
             ...copyImageFields(m),
@@ -202,7 +200,6 @@ export function creerSessionOnglet(dep: DependancesSessionOnglet) {
       }, 200);
       // Rechargement pendant un tour : si le run tourne encore, le chat est relu depuis la base pour s'y rattacher.
       const id = data.chatId;
-      if (id) void chat?.ragChat?.recharger(id);
       if (id) void chat?.secretsChat?.recharger(id);
       if (id && chat?.loadChat) {
         void dep.http

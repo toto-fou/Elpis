@@ -38,8 +38,8 @@ the repository owner) — never as root.
 advance, 1-9 direct choice, Tab / Shift+Tab change page, Esc quit without
 changing anything. An answer disables the inputs it makes useless (with
 the reason shown); a value that has become impossible falls back to the first
-possible value (Caddy unchecked: HTTPS goes back to "Direct HTTP"). LLM and embeddings
-addresses are probed (`GET /v1/models`) and you pick the model from the announced list.
+possible value (Caddy unchecked: HTTPS goes back to "Direct HTTP"). The LLM
+address is probed (`GET /v1/models`) and you pick the model from the announced list.
 Answers are stored in a private temporary folder (`install-answers.json`, 0600,
 secrets included; never under `user_db/`), deleted at the end. `--plain` keeps the questions as
 plain lines; without a terminal (or with `TERM=dumb`), they are plain lines too.
@@ -65,11 +65,10 @@ settings (back to the Database page), switching to SQLite, or aborting.
 
 ```bash
 ELPIS_CFG_ADMIN_PASSWORD='…' ./install.sh --yes --with-caddy --standard -- \
-    --llm-url http://gpu.example.lan:8080 --https local --embed-url http://gpu.example.lan:8081
+    --llm-url http://gpu.example.lan:8080 --https local
 ```
 
-Python dependencies: `requirements.txt` (core), `requirements-rag.txt`
-(RAG extractor),
+Python dependencies: `requirements.txt` (Office engine, configuration and installer, ruff),
 `requirements-dev.txt` (tests). Offline: `./install.sh --offline <dir>`
 with the package produced by `make_release.sh` (see
 [operations.md](../operations/offline-install.md#installing-an-offline-server)).
@@ -89,16 +88,15 @@ the connection to the selected database.
 | 1. LLM | type (llama.cpp, vLLM, SGLang, other OpenAI-compatible); address, whose port follows the type until an address is entered (8080, 8000, 30000); optional API key (the server's `--api-key`, masked input); probe `GET /v1/models` with the key as Bearer (401: "key rejected"), never `/props?model=`, which would load a model; model chosen from the announced list; recommended launch flags for vLLM and SGLang | `config.json › llama`: `engine`, `url` (server base), `api_key`, `model`; only changed values are rewritten |
 | 2. Cloud | provider (Anthropic, OpenAI, Mistral, Groq, OpenRouter, DeepSeek, Moonshot), masked API key, model | **shared** connector in the database, its key in the [secrets vault](environment-variables.md#secrets-vault) as an instance secret (`llm-<provider>-<id>`); when a key is entered, an unavailable vault key stops this step with its cause, and so does running it as root |
 | 3. Access | HTTPS: no / local certificate (`install_caddy.sh`) / public domain with Let's Encrypt (`Caddyfile.acme.template`); without HTTPS, listening (`--listen local\|lan`: this server only or local network, see [Listening](startup.md#listening-securitylisten)); access host name; ports already in use are flagged | `security.https`, `security.listen`, `.env` (`MAIN_PUBLIC_URL`, `ADMIN_PUBLIC_URL`) |
-| 4. RAG | activation, embeddings server (probed) and model, reranker, vision OCR | `config.json › rag` (`embed`, `reranker`, `ocr`), see [RAG](rag.md#rag-rag) |
-| 5. Sandbox | Docker image (presence checked), memory per sandbox | `executors` |
-| 6. Voice | activation, whisper-server and elpis-tts URLs (local if installed, token reused) | `voice` |
-| 7. Database | engine (SQLite, PostgreSQL), host, port, database, user, password (masked), TLS; connection tested; copy of the data from an existing SQLite database to an empty one | `config.json › database`, `user_db/.db_password` (0600) |
-| 8. Admin | name and password (masked, confirmed, 8 characters min.; empty = generated, to change at first sign-in); if accounts exist: password change offered | database `user_db/app.db` |
+| 4. Sandbox | Docker image (presence checked), memory per sandbox | `executors` |
+| 5. Voice | activation, whisper-server and elpis-tts URLs (local if installed, token reused) | `voice` |
+| 6. Database | engine (SQLite, PostgreSQL), host, port, database, user, password (masked), TLS; connection tested; copy of the data from an existing SQLite database to an empty one | `config.json › database`, `user_db/.db_password` (0600) |
+| 7. Admin | name and password (masked, confirmed, 8 characters min.; empty = generated, to change at first sign-in); if accounts exist: password change offered | database `user_db/app.db` |
 
 Generated secrets (0600 files): `.session_secret` next to the database (only when no session
 secret is set: `APP_SESSION_SECRET`, `app.session_secret` outside the example values, or a file of
 40 characters or more; `--force` regenerates it), `user_db/.local_mcp_token` (tool host,
-referenced by `mcp.json`), `user_db/.rag_service_token`. Each answer can be given as an option
+referenced by `mcp.json`). Each answer can be given as an option
 (`./elpis configure --help`) or an `ELPIS_CFG_*` variable (`ELPIS_CFG_ENGINE`,
 `ELPIS_CFG_LLM_URL`, `ELPIS_CFG_LLM_API_KEY`, `ELPIS_CFG_CLOUD_API_KEY`,
 `ELPIS_CFG_ADMIN_PASSWORD`…); `--yes` asks no questions. Secrets

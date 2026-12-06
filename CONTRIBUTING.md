@@ -56,7 +56,7 @@ Then run the tests of the areas you touched: how to run each suite
 [docs/testing.md](docs/testing.md). The public CI (GitHub Actions) runs
 the commands above on Node 24.
 
-- Remaining Python (RAG, Office engine, `deploy/`): `venv/bin/ruff check .`.
+- Remaining Python (Office engine, `deploy/`): `venv/bin/ruff check .`.
 - Formatting: `npm run format` (Prettier).
 - Errors: no silent failure; every `catch` / `except` handles, reports, is
   best effort through `bestEffort`, or shows a generic message (rules in
@@ -88,7 +88,7 @@ the commands above on Node 24.
 
 Elpis has one version for the whole product. The root `package.json` carries
 it, and `npm run bump` copies it everywhere else: lockfile roots,
-`pyproject.toml`, the browser service, the RAG extractor, the desktop agent and
+`pyproject.toml`, the browser service, the desktop agent and
 the interface defaults. Internal workspace packages stay at `0.0.0` and depend
 on each other as `"@elpis/x": "*"`.
 The SBOM (`npm sbom` in `make_release.sh`) therefore lists the internal packages as `0.0.0`.

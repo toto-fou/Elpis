@@ -86,7 +86,6 @@ const metaSchema = z.object({
     unsetWhenNull,
     object.default(() => ({})),
   ),
-  rag: z.preprocess(unsetWhenNull, object.optional()),
   secrets: z.preprocess(unsetWhenNull, list.optional()),
 });
 

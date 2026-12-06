@@ -37,7 +37,6 @@ export type StoredChat = {
   ctx_pruned_keys: unknown[];
   ctx_usage: Dict | null;
   llm_user_suffixes: Dict;
-  rag?: Dict;
   secrets?: unknown[];
 };
 
@@ -138,7 +137,6 @@ export async function getChat(x: Executeur, uid: number, chatId: string): Promis
     ctx_pruned_keys: meta.ctx_pruned_keys,
     ctx_usage: meta.ctx_usage,
     llm_user_suffixes: meta.llm_user_suffixes,
-    ...(meta.rag ? { rag: meta.rag } : {}),
     ...(meta.secrets ? { secrets: meta.secrets } : {}),
   };
 }

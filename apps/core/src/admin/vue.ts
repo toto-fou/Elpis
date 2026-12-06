@@ -23,7 +23,6 @@ import { testConnector } from "../llm/providers/decouverte";
 import { getLlmHealth } from "../llm/sante";
 import { getRemoteConfig } from "../ops/sauvegarde-distante";
 import { allToolNames } from "../tools/categories";
-import { getServiceUrl, isConfigured, ping, RagServiceError } from "../rag/client";
 import { configVoix, drapeauxVoix } from "../voice/config";
 
 export const CACHE_TTL = 15.0;
@@ -39,7 +38,6 @@ export interface Sondes {
   llm: Sonde;
   connecteurs: Sonde;
   compression: Sonde;
-  rag: Sonde;
   vision: Sonde;
   voix: Sonde;
   images: Sonde;
@@ -164,7 +162,7 @@ interface DependancesSondes {
   readonly bac?: Sonde;
 }
 
-/** Sondes réelles : moteur local, connecteurs partagés, compression, RAG, vision, voix, images, outils MCP, bac, base. */
+/** Sondes réelles : moteur local, connecteurs partagés, compression, vision, voix, images, outils MCP, bac, base. */
 export function sondesParDefaut(dep: DependancesSondes): Sondes {
   return {
     async llm() {
@@ -242,22 +240,6 @@ export function sondesParDefaut(dep: DependancesSondes): Sondes {
         ok ? "Joignable" : "Injoignable",
         "compression",
       );
-    },
-    async rag() {
-      if (!isConfigured()) return svc("rag", "RAG", "", "off", "Non configuré", "rag");
-      const url = getServiceUrl();
-      try {
-        await ping(null, null, PROBE_TIMEOUT);
-      } catch (e) {
-        if (!(e instanceof RagServiceError)) throw e;
-        const message = e.message;
-        const detail = message.includes("401") || message.includes("403") ? "Accès refusé" : "Injoignable";
-        return {
-          ...svc("rag", "RAG", court(url), "down", detail, "rag"),
-          hint: Array.from(message).slice(0, 160).join(""),
-        };
-      }
-      return svc("rag", "RAG", court(url), "ok", "Joignable", "rag");
     },
     async vision() {
       reloadDesktopConfigFromDisk(false);
@@ -500,7 +482,6 @@ export async function collecter(
       2 * PROBE_TIMEOUT + 2.0,
     ),
     garde(sondes.compression, inconnu("compression", "Compression", "compression"), journal),
-    garde(sondes.rag, inconnu("rag", "RAG", "rag"), journal),
     garde(sondes.vision, inconnu("vision", "Vision", "vision"), journal),
     garde(sondes.voix, inconnu("voice", "Voix", "voice"), journal),
     garde(sondes.images, inconnu("images", "Images", "images"), journal),

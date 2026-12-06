@@ -132,7 +132,6 @@ const CLES_VIVES = new Set([
 ]);
 const LECTEURS_CONFIG = [
   "configFile",
-  "configRag",
   "configView",
   "corsOrigins",
   "featureEnabled",
@@ -148,7 +147,7 @@ const LECTEURS_CONFIG = [
 ];
 /** Source d'import → lecteurs vivants qu'elle exporte (chemins relatifs : à l'intérieur du paquet). */
 const LECTEURS_VIFS = new Map([
-  ...["@elpis/config", "./instance", "./vivant", "./config-json", "./rag"].map((src) => [
+  ...["@elpis/config", "./instance", "./vivant", "./config-json"].map((src) => [
     src,
     new Set(LECTEURS_CONFIG),
   ]),
@@ -297,9 +296,6 @@ const regleErreurs = builtinRules.get("no-restricted-syntax");
 
 /** The one place that lists the files allowed to import a Python-shaped helper (`legacy/`, a sub-path of @elpis/bureau): the frozen zones, the legacy folders themselves, their tests and the tests that use one as a reference. */
 const ZONES_LEGACY = [
-  // The RAG, removed at the end of this series of pull requests, keeps its imports until then.
-  "apps/core/src/rag/**",
-  "packages/rag/**",
   "packages/*/src/legacy/**",
   "packages/*/test/legacy/**",
   "apps/*/test/legacy/**",

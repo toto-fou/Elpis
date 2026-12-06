@@ -44,7 +44,7 @@ export interface AppelIntegre {
   signal?: AbortSignal | null;
 }
 
-/** Outil intégré construit pour l'appel (RAG, sous-agents…) : définition `tools[]` et gestionnaire. */
+/** Outil intégré construit pour l'appel (sous-agents…) : définition `tools[]` et gestionnaire. */
 export interface OutilIntegre {
   definition: Dict;
   handler: (args: Dict, appel?: AppelIntegre) => unknown;

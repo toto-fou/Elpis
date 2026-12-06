@@ -14,7 +14,6 @@ const reglagesEcrivables = {
   enable_editor: z.boolean(),
   enable_preview: z.boolean(),
   enable_mcp: z.boolean(),
-  enable_rag: z.boolean(),
   enable_charts: z.boolean(),
   editor_ratio: z.number(),
   editor_dark_mode: z.boolean(),

@@ -2,8 +2,7 @@
 /** apps/core/src/cli/diagnostic.ts — contrôles de `./elpis doctor` faits par le core : dossiers de données sur disque local (verrou_fichier fs-local), réglages lus dans la configuration. */
 import path from "node:path";
 
-import { trimEndChars } from "@elpis/common";
-import { config, configRag, DB_BACKENDS_RETIRED } from "@elpis/config";
+import { config, DB_BACKENDS_RETIRED } from "@elpis/config";
 import { systemesDistants } from "@elpis/locks";
 
 import type { Sorties } from "./commun";
@@ -34,22 +33,10 @@ export function fsLocal(chemins: readonly string[], s: Sorties, montages?: strin
   return distants.length ? 1 : 0;
 }
 
-/** Dossiers du RAG que le lanceur donne au core et à l'extracteur : magasin (`RAG_STORE_DIR` > `rag.store_dir` > `<base>/rag`), cache (`RAG_CACHE_DIR` > `<magasin>-cache`). */
-export function dossiersRag(env: NodeJS.ProcessEnv = process.env): { magasin: string; cache: string } {
-  const magasin = configRag().store_dir;
-  const cache = (env["RAG_CACHE_DIR"] ?? "").trim();
-  return { magasin, cache: cache || `${trimEndChars(magasin, "/")}-cache` };
-}
-
-/** `config NOM` : réglage texte de la configuration (SANDBOX_DIR, LLAMA_URL, RAG_STORE_DIR, RAG_CACHE_DIR…) ; `base-retiree` : « oui » si le moteur est retiré. */
+/** `config NOM` : réglage texte de la configuration (SANDBOX_DIR, LLAMA_URL…) ; `base-retiree` : « oui » si le moteur est retiré. */
 export function reglage(nom: string, s: Sorties): number {
   if (nom === "base-retiree") {
     s.sortie(`${DB_BACKENDS_RETIRED.includes(config.DB_BACKEND) ? "oui" : "non"}\n`);
-    return 0;
-  }
-  if (nom === "RAG_STORE_DIR" || nom === "RAG_CACHE_DIR") {
-    const d = dossiersRag();
-    s.sortie(`${nom === "RAG_STORE_DIR" ? d.magasin : d.cache}\n`);
     return 0;
   }
   const v = Object.hasOwn(config, nom) ? (config as unknown as Record<string, unknown>)[nom] : undefined;

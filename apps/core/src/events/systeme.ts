@@ -88,8 +88,8 @@ function logText(v: unknown, fallback: string): string {
   return typeof v === "string" && v !== "" ? v : fallback;
 }
 
-/** Événements remis au seul compte de `data.user_id` : notifications, jobs et réveils des tâches de fond, indexation RAG. */
-const TYPES_DU_COMPTE: ReadonlySet<unknown> = new Set(["notification", "chat_job", "chat_wake", "rag_job"]);
+/** Événements remis au seul compte de `data.user_id` : notifications, jobs et réveils des tâches de fond. */
+const TYPES_DU_COMPTE: ReadonlySet<unknown> = new Set(["notification", "chat_job", "chat_wake"]);
 
 function deux(n: number): string {
   return String(n).padStart(2, "0");

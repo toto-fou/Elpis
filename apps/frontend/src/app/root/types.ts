@@ -7,7 +7,6 @@ import type { setupAdminRuns } from "../../features/admin/executions";
 import type { setupAdminSkins } from "../../features/admin/skins";
 import type { SurfaceEditeur } from "../../features/editor/editeur";
 import type { SurfaceMascotte } from "../../features/mascot/mascotte";
-import type { SurfaceRag } from "../../features/rag/rag";
 import type { SurfaceReglages } from "../../features/settings/reglages";
 import type { SurfaceRoutines } from "../../features/routines/routines";
 import type { SurfaceSkills } from "../../features/skills/skills";
@@ -35,5 +34,4 @@ export interface Modules {
   studioChat: SurfaceDialogueStudio | null;
   studioAuto: SurfaceAutomatisationStudio | null;
   mascotte: SurfaceMascotte | null;
-  rag: SurfaceRag | null;
 }

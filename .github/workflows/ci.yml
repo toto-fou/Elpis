@@ -44,10 +44,8 @@ jobs:
           set -euo pipefail
           python3 -m venv venv
           echo '{}' > config.json
-          mkdir -p rag_app/qdrant && printf '#!/bin/sh\nexit 0\n' > rag_app/qdrant/qdrant && chmod +x rag_app/qdrant/qdrant
           d="$(mktemp -d)"
-          APP_SANDBOX_DIR="$PWD/user_sandboxes" RAG_STORE_DIR="$PWD/user_db/rag" RAG_CACHE_DIR="$PWD/user_db/rag-cache" \
-            ELPIS_NODE="$(command -v node)" ./elpis service print \
+          APP_SANDBOX_DIR="$PWD/user_sandboxes" ELPIS_NODE="$(command -v node)" ./elpis service print \
             | awk -v d="$d" '/^### /{f = ($2 ~ /\.service$/) ? d "/" $2 : ""; next} f {print > f}'
           n=0
           for u in "$d"/*.service; do
@@ -55,7 +53,7 @@ jobs:
             grep -o 'exposure level for .*' "$u.score"
             n=$((n + 1))
           done
-          [ "$n" -eq 5 ] || { echo "expected 5 scored units, got $n"; exit 1; }
+          [ "$n" -eq 3 ] || { echo "expected 3 scored units, got $n"; exit 1; }
 
   # Non bloquant : npm audit remonte des failles hautes déjà connues (katex, via mermaid) ; résultat à lire dans le journal.
   audit:
@@ -71,7 +69,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm audit --omit=dev --audit-level=high
       - run: pipx install pip-audit
-      - run: pip-audit -r requirements-rag.txt
+      - run: pip-audit -r requirements.txt
+      - run: pip-audit -r requirements-dev.txt
 
   # Non bloquant : conformité REUSE (en-têtes SPDX et REUSE.toml).
   reuse:

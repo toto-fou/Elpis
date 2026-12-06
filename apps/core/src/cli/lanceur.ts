@@ -152,7 +152,6 @@ export function ecritures(s: SourcesLanceur): string {
 const CHEMINS_CONFIG: readonly (readonly string[])[] = [
   ["app", "sandbox_dir"],
   ["app", "db_path"],
-  ["rag", "store_dir"],
   ["app", "memory_dir"],
   ["skills", "dir"],
   ["skills", "user_dir"],

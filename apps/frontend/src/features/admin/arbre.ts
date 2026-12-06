@@ -27,7 +27,6 @@ export const ARBRE_DEPLIE: readonly GroupeArbre[] = Object.freeze([
       "inference",
       "compression",
       "prompts",
-      "rag",
       "vision",
       "voice",
       "images",

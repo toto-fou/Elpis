@@ -1,15 +1,6 @@
-# requirements.txt — Python restant d'Elpis : extracteur du RAG, moteur Office, configuration et assistant d'installation
+# requirements.txt — Python restant d'Elpis : moteur Office, configuration et assistant d'installation
 # Python 3.11+. Installé par ./install.sh (pip install -r requirements.txt).
 # Versions figées : celles de l'environnement validé par la suite de tests.
-
-# ---- Service HTTP de l'extracteur du RAG ----
-fastapi==0.165.0
-starlette==1.10.0
-pydantic==2.14.4
-uvicorn[standard]==0.54.0
-websockets==17.4              # installés par uvicorn[standard] : versions figées
-PyYAML==6.0.4
-httpx==0.28.1
 
 # ---- Documents Office (famille office) ----
 -r services/office/requirements.txt

@@ -66,7 +66,6 @@ export function creerModale(
     const d = data;
     d.enable_editor ??= true;
     d.enable_preview ??= false;
-    d.enable_rag ??= true;
     d.enable_mcp ??= true;
     d.enable_charts ??= false;
     d.auto_open_editor_on_write ??= true;

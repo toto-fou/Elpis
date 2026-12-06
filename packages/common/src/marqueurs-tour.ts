@@ -4,7 +4,7 @@
 /** Joint de mots (U+2060) : sans largeur, absent de tout jeton spécial, conservé par les tokenizers. */
 const GLUON = "\u2060";
 
-/** Jetons de rôle entre crochets quelconques (`[INST]`, `[/INST]`, `[SYSTEM_PROMPT]`, `[TOOL_CALLS]`…) : texte de documents et de passages (RAG), où un nom en majuscules entre crochets n'a pas de raison d'être. */
+/** Jetons de rôle entre crochets quelconques (`[INST]`, `[/INST]`, `[SYSTEM_PROMPT]`, `[TOOL_CALLS]`…) : texte d'un tiers (pages web, noms de compte), où un nom en majuscules entre crochets n'a pas de raison d'être. */
 const JETON_CROCHETS = /\[(?=\/?[A-Z][A-Z0-9_]{1,31}\])/gu;
 
 /** Jetons de rôle entre crochets des gabarits : Mistral et Llama 2 (`[INST]`…), MiniMax (`[e~[`, `]~!b[`, `]~b]`), GLM (`[gMASK]`) ; une liste fermée, pour ne pas toucher les `[INFO]`, `[ERROR]` ou `[OK]` d'une sortie de commande. */

@@ -1,20 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-integrations.ts — console : service RAG, voix, prompts système, manifeste MCP. */
+/** packages/contracts/src/rest/admin-integrations.ts — console : voix, prompts système, manifeste MCP. */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
-
-/** An absent or `null` field takes the saved setting (`timeout` 0 too). */
-export const schemaCorpsEssaiRag = z.object({
-  url: z.string().nullable().optional(),
-  token: z.string().nullable().optional(),
-  timeout: z.number().nullable().optional(),
-});
-/** Santé du service RAG telle qu'il la rend (champs libres) ; un échec reste un 200 `{ok: false, error}`. */
-export const schemaReponseEssaiRag = z.union([
-  z.object({ ok: z.literal(true), status: z.unknown() }),
-  z.object({ ok: z.literal(false), error: z.string() }),
-]);
 
 export const schemaCorpsEssaiVoix = z.looseObject({});
 const schemaEssaiMoteurVoix = z.looseObject({ ok: z.boolean(), error: z.string().optional() });

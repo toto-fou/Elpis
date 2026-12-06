@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/types.ts — formes du cœur du chat : message et étape d'outil mutables, événement de flux appliqué à la vue, refs et contexte fournis par la racine (app.js). */
-import type { BilanTache, MetaOutils, ResumeReveil, SourceCiteeRag } from "@elpis/contracts";
+import type { BilanTache, MetaOutils, ResumeReveil } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import type { ClientHttp } from "../../../platform/http/client";
 import type { EtatFlux } from "../render/flux-blocs.ts";
 import type { PorteurFlux } from "../render/porteur-flux.ts";
-import type { AgentsSlash, RagSlash } from "../composer/slash.ts";
+import type { AgentsSlash } from "../composer/slash.ts";
 
 export type Objet = Record<string, unknown>;
 
@@ -34,9 +34,6 @@ export interface EtapeChat {
   thinkingMs?: number;
   /** Longueur du résultat complet quand `result` en est un extrait (rechargement). */
   resultLength?: number;
-  isRag?: boolean;
-  ragLabel?: string;
-  ragResultLabel?: string;
   durationMs?: number;
   /** Horodatage de l'appel (direct) : durée d'une étape arrêtée. */
   startedAt?: number;
@@ -159,8 +156,6 @@ export interface MessageChat {
   files_changed?: unknown[] | null;
   compactions?: unknown[] | null;
   pruned?: number;
-  /** Sources RAG du message (passages numérotés `[n]`), enregistrées avec lui, jamais renvoyées au modèle. */
-  rag_sources?: SourceCiteeRag[] | null;
   kind?: string;
   ts?: number | null;
   round?: number | null;
@@ -318,8 +313,6 @@ export interface CtxChat {
   updateEditor?: (chemin: string, contenu: string, disque?: unknown) => Promise<unknown>;
   editorIsViewerPath?: (chemin: string) => boolean;
   editorRefreshViewer?: (chemin: string) => Promise<unknown>;
-  /** Commande `/rag` (module RAG de la racine, monté après le chat). */
-  readonly ragCommande?: RagSlash | null;
   /** Commande `/agents` (page Agents et réglage des sous-agents de la racine). */
   readonly agentsCommande?: AgentsSlash | null;
   [cle: string]: unknown;

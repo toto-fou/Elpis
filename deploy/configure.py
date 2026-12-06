@@ -75,8 +75,7 @@ LAUNCH_FLAGS = {
                ("métriques", "--enable-metrics", "")],
 }
 APP_MCP_PORT = 8766
-PORTS = {"application": 8001, "administration": 8002, "RAG": 8000,
-         "hôte d'outils MCP": 8765, "Qdrant": 6333}
+PORTS = {"application": 8001, "administration": 8002, "hôte d'outils MCP": 8765}
 
 
 # =============================================================================
@@ -211,7 +210,7 @@ class Prompter:
 # =============================================================================
 def _droits() -> Any:
     """deploy/droits.py (dossiers ouverts depuis « / » sans suivre de lien), comptes des services d'Elpis connus."""
-    os.environ.setdefault("ELPIS_DROITS_SERVICES", "elpis-main elpis-admin elpis-toolhost elpis-rag")
+    os.environ.setdefault("ELPIS_DROITS_SERVICES", "elpis-main elpis-admin elpis-toolhost")
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     try:
         import droits
@@ -576,19 +575,6 @@ def llm_headers(key: str) -> Dict[str, str]:
     return {"Authorization": f"Bearer {key}"} if key else {}
 
 
-def rag_port_clash(base: str) -> Optional[str]:
-    """Adresse locale sur le port du service RAG d'Elpis (8000, aussi celui de vLLM par défaut)."""
-    from urllib.parse import urlsplit
-    try:
-        port = urlsplit(base).port
-    except ValueError:
-        return None
-    if _loopback(base) and port == PORTS["RAG"]:
-        return (f"le port {port} de cette machine est celui du service RAG d'Elpis : "
-                "lancez le serveur LLM sur un autre port (--port) ou sur une autre machine")
-    return None
-
-
 def launch_advice(engine: str, key: bool = False) -> List[str]:
     """Drapeaux de lancement conseillés pour vLLM et SGLang (rien pour les autres)."""
     flags = LAUNCH_FLAGS.get(engine)
@@ -688,7 +674,7 @@ def ask_llm_key(p: Prompter, key: str) -> str:
 
 def step_llm(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> None:
     """Type, adresse, clé et modèle ; seul ce qui change est écrit (config ancienne sans engine, ip/port, URL complète : intacte)."""
-    title("1/8  Serveur LLM principal")
+    title("1/7  Serveur LLM principal")
     llama = section(cfg, "llama")
     cur_engine = canon_engine(llama.get("engine"))
     engine = canon_engine(pick(a.engine, "ELPIS_CFG_ENGINE", llama.get("engine"), "llamacpp"))
@@ -702,9 +688,6 @@ def step_llm(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> None:
     key_given = a.llm_api_key is not None or os.environ.get("ELPIS_CFG_LLM_API_KEY") is not None
     while True:
         base = norm_base(p.ask("URL du serveur (sans /v1)", base, validate=valid_url, allow_empty=False))
-        clash = rag_port_clash(base)
-        if clash:
-            warn(f"{base} : {clash}.")
         if not key_given:
             key = ask_llm_key(p, key)
         models, err = list_models(base, llm_headers(key))
@@ -745,7 +728,7 @@ def step_llm(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> None:
 
 def step_cloud(p: Prompter, a: argparse.Namespace) -> Optional[Dict[str, str]]:
     """Connecteur cloud partagé (facultatif) — créé plus tard, base prête."""
-    title("2/8  Fournisseur cloud (facultatif)")
+    title("2/7  Fournisseur cloud (facultatif)")
     provider = pick(a.cloud_provider, "ELPIS_CFG_CLOUD_PROVIDER", None, "")
     key = pick(a.cloud_api_key, "ELPIS_CFG_CLOUD_API_KEY", None, "")
     if not provider:
@@ -766,7 +749,7 @@ def step_cloud(p: Prompter, a: argparse.Namespace) -> Optional[Dict[str, str]]:
 
 
 def step_access(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any], env: Dict[str, str]) -> Dict[str, Any]:
-    title("3/8  Accès et HTTPS")
+    title("3/7  Accès et HTTPS")
     for name, port in PORTS.items():
         if port_in_use(port):
             print(f"    port {port} ({name}) déjà occupé — normal si Elpis tourne déjà.")
@@ -830,7 +813,6 @@ def step_access(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any], env: Di
 
     enabled = mode != "off"
     https.update({"enabled": enabled, "main_port": 443, "admin_port": 8443})
-    https.pop("rag_port", None)
     section(sec, "session")["https_only"] = enabled
     env_updates: Dict[str, Optional[str]] = {
         "ELPIS_HTTPS_MODE": mode, "ELPIS_PUBLIC_HOST": host or None,
@@ -873,7 +855,7 @@ def step_ca(a: argparse.Namespace, env: Dict[str, str]) -> None:
         choice = "systeme"
     if choice.lower() in ("aucun", "none", "off"):
         update_env_file({"SSL_CERT_FILE": None, "SSL_CERT_DIR": None})
-        ok("Autorités de confiance : magasins par défaut ; une PKI interne n'est reconnue par le core que via /etc/ssl/certs, et pas par httpx.")
+        ok("Autorités de confiance : magasins par défaut ; une PKI interne n'est reconnue par le core que via /etc/ssl/certs.")
         return
     if choice.lower() in ("systeme", "système", "system"):
         path = next((f for f in SYSTEM_CA_FILES if Path(f).is_file()), "")
@@ -891,51 +873,8 @@ def step_ca(a: argparse.Namespace, env: Dict[str, str]) -> None:
     ok(f"Autorités de confiance : {path} (SSL_CERT_FILE de .env, lu par le core et les services).")
 
 
-def step_rag(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> None:
-    title("4/8  RAG (recherche dans les documents)")
-    rsec = section(cfg, "rag")
-    emb, rr, ocr = section(rsec, "embed"), section(rsec, "reranker"), section(rsec, "ocr")
-    deja = str(emb.get("url") or "").strip()
-    enabled = as_bool(pick(a.rag, "ELPIS_CFG_RAG", rsec.get("enabled"), True))
-    enabled = p.yes("Activer le RAG ?", enabled)
-    rsec["enabled"] = enabled
-    rsec.setdefault("service_url", "http://127.0.0.1:8000")
-    if not enabled:
-        emb["url"] = ""
-        info("RAG désactivé (aucun serveur d'embeddings).")
-        return
-    embed = norm_base(pick(a.embed_url, "ELPIS_CFG_EMBED_URL", deja, "http://127.0.0.1:8081"))
-    embed = norm_base(p.ask("URL du serveur d'embeddings (OpenAI-compatible, /v1/embeddings)",
-                            embed, validate=valid_url, allow_empty=False))
-    models, err = list_models(embed)
-    emodel = pick(a.embed_model, "ELPIS_CFG_EMBED_MODEL", emb.get("model"), "bge-m3")
-    if models:
-        ok(f"{embed} répond : {len(models)} modèle(s).")
-        if emodel not in models:
-            emodel = models[0]
-        if len(models) > 1:
-            emodel = p.choose("Modèle d'embeddings", [(m, m) for m in models[:30]], emodel)
-        else:
-            emodel = models[0]
-    else:
-        warn(f"{embed}/v1/models ne répond pas ({err}) : l'indexation échouera tant qu'il est arrêté.")
-        emodel = p.ask("Modèle d'embeddings", emodel, allow_empty=False)
-    emb["url"], emb["model"] = embed, emodel
-
-    rr_url = pick(a.reranker_url, "ELPIS_CFG_RERANKER_URL", rr.get("url") if rr.get("enabled") else "", "")
-    rr_url = p.ask("URL du reranker (facultatif, vide = aucun)", rr_url, validate=valid_url)
-    rr["enabled"] = bool(rr_url)
-    rr["url"] = norm_base(rr_url) if rr_url else ""
-
-    ocr_url = pick(a.ocr_url, "ELPIS_CFG_OCR_URL", ocr.get("url"), "")
-    ocr_url = p.ask("URL du serveur OCR vision (facultatif, vide = aucun)", ocr_url, validate=valid_url)
-    ocr["url"] = norm_base(ocr_url) if ocr_url else ""
-    ok(f"RAG : embeddings {embed} ({emodel})"
-       + (", reranker" if rr["enabled"] else "") + (", OCR" if ocr["url"] else ""))
-
-
 def step_sandbox(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> None:
-    title("5/8  Sandbox (terminal et exécution de code)")
+    title("4/7  Sandbox (terminal et exécution de code)")
     ex = section(cfg, "executors")
     default_image = ""
     try:
@@ -971,7 +910,7 @@ def step_sandbox(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> Non
 
 
 def step_voice(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> None:
-    title("6/8  Voix (dictée et lecture, facultatif)")
+    title("5/7  Voix (dictée et lecture, facultatif)")
     voice = section(cfg, "voice")
     stt = section(voice, "stt")
     tts = section(voice, "tts")
@@ -1042,17 +981,6 @@ def _db_url(t: Dict[str, Any]) -> str:
             f"{quote(t['name'], safe='')}?tls={t['tls']}")
 
 
-def jeton_rag_remis_par_systemd() -> bool:
-    """Clé rag.token remise par systemd aux unités de main ou de la console : le jeton du RAG n'est plus un fichier de user_db."""
-    racine = os.environ.get("ELPIS_PREFIXE_SYSTEME", "") + "/etc/systemd/system"
-    for s in ("main", "admin"):
-        with contextlib.suppress(OSError):
-            lignes = Path(f"{racine}/elpis-{s}.service").read_text(encoding="utf-8").splitlines()
-            if any(l.startswith("LoadCredentialEncrypted=rag.token:") for l in lignes):
-                return True
-    return False
-
-
 def unites_separees() -> bool:
     """Unités systemd à un compte par service installées (ELPIS_COMPTES=separes dans main, admin ou l'hôte d'outils)."""
     racine = os.environ.get("ELPIS_PREFIXE_SYSTEME", "") + "/etc/systemd/system"
@@ -1094,7 +1022,7 @@ def _sqlite_has_data(path: Path) -> bool:
 def step_database(p: Prompter, a: argparse.Namespace, cfg: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Moteur de base : SQLite (défaut) ou serveur PostgreSQL.
     Rend le plan de transfert des données SQLite existantes (ou None)."""
-    title("7/8  Base de données")
+    title("6/7  Base de données")
     db = section(cfg, "database")
     cur = str(db.get("backend") or "sqlite").strip().lower()
     choice = pick(a.db, "ELPIS_CFG_DB", cur, "sqlite").strip().lower()
@@ -1284,11 +1212,8 @@ def step_secrets(cfg: Dict[str, Any], force: bool) -> None:
         write_private(fichier, "ELPIS_" + secrets.token_hex(32))
         ok(f"Secret de session généré ({fichier.name}, près de la base).")
     USER_DB.mkdir(exist_ok=True)
-    for name, label in ((".local_mcp_token", "de l'hôte d'outils MCP"),
-                        (".rag_service_token", "du service RAG")):
+    for name, label in ((".local_mcp_token", "de l'hôte d'outils MCP"),):
         f = USER_DB / name
-        if name == ".rag_service_token" and jeton_rag_remis_par_systemd():
-            continue
         if force or not read_secret(f):
             write_private(f, "ELPIS_" + secrets.token_hex(32) + "\n")
             ok(f"Jeton {label} généré (user_db/{name}).")
@@ -1460,7 +1385,7 @@ def migrate_missing_families(path: Path, ecrire: bool = True) -> List[str]:
 
 
 def step_admin(p: Prompter, a: argparse.Namespace) -> None:
-    title("8/8  Compte administrateur")
+    title("7/7  Compte administrateur")
     existing = admin_request({"action": "list"})["users"]
     user = pick(a.admin_user, "ELPIS_CFG_ADMIN_USER", None, "admin").strip() or "admin"
     pw = pick(a.admin_password, "ELPIS_CFG_ADMIN_PASSWORD", None, "")
@@ -1587,7 +1512,7 @@ def apply_https(https: Dict[str, Any]) -> None:
 
 
 # Champs de config.json rangés à part, (section, nom) : des noms, jamais leurs valeurs.
-CHAMPS_RANGES = (("app", "session_secret"), ("app", "encryption_key"), ("rag", "service_token"), ("rag", "qdrant_api_key"))
+CHAMPS_RANGES = (("app", "session_secret"), ("app", "encryption_key"))
 
 
 def retirer_secrets(cfg: Dict[str, Any], valeurs: Dict[str, str]) -> bool:
@@ -1754,7 +1679,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--check-llm", action="store_true",
                    help="sonde seulement le serveur LLM retenu (GET /v1/models, clé en Bearer), sans rien écrire (./elpis doctor)")
     g.add_argument("--ranger-secrets", action="store_true",
-                   help="retire app.session_secret, app.encryption_key, rag.service_token et rag.qdrant_api_key de config.json et de "
+                   help="retire app.session_secret et app.encryption_key de config.json et de "
                         "config.json.bak, valeurs en JSON sur --sortie (compte propriétaire de config.json) ; en deux "
                         "temps : --sortie - --garder, puis --retirer")
     g.add_argument("--sortie", metavar="FD",
@@ -1785,12 +1710,6 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--acme-email", help="e-mail Let's Encrypt")
     g.add_argument("--ca-file", help="autorités de confiance HTTPS sortant (PKI interne) : systeme (défaut), "
                                      "fichier PEM, ou aucun — SSL_CERT_FILE de .env")
-    g = ap.add_argument_group("RAG")
-    g.add_argument("--rag", help="on | off")
-    g.add_argument("--embed-url", help="serveur d'embeddings")
-    g.add_argument("--embed-model", help="modèle d'embeddings")
-    g.add_argument("--reranker-url", help="reranker (vide = aucun)")
-    g.add_argument("--ocr-url", help="serveur OCR vision (vide = aucun)")
     g = ap.add_argument_group("sandbox et voix")
     g.add_argument("--sandbox-image")
     g.add_argument("--sandbox-memory", help="Mo par sandbox")
@@ -1870,8 +1789,7 @@ def check_llm(a: argparse.Namespace) -> int:
         print(f"{where} : joignable, /v1/models : {err or 'réponse vide'}{sent}")
         return 0
     hint = " — renseignez llama.api_key avec la valeur de --api-key du serveur" if err.startswith("clé") else ""
-    clash = rag_port_clash(base)
-    print(f"{where} : {err}{hint}" + (f" ; {clash}" if clash else ""))
+    print(f"{where} : {err}{hint}")
     return 1
 
 
@@ -1922,7 +1840,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         sys.stdout.reconfigure(line_buffering=True)
     except (AttributeError, OSError, ValueError) as e:  # stdout replaced by a stream without reconfigure()
         log.debug("[configure] stdout line buffering not set: %s", e)
-    for k in ("rag", "voice", "db_transfer"):
+    for k in ("voice", "db_transfer"):
         v = getattr(a, k)
         if v is not None:
             setattr(a, k, "1" if as_bool(v) or v == "on" else "0")
@@ -1961,7 +1879,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     cloud = step_cloud(p, a)
     https = step_access(p, a, cfg, env)
     step_ca(a, env)
-    step_rag(p, a, cfg)
     step_sandbox(p, a, cfg)
     step_voice(p, a, cfg)
     transfer = step_database(p, a, cfg)

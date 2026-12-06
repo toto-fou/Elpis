@@ -4,101 +4,6 @@
       "count": 3
     }
   },
-  "apps/core/src/rag/acces.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/admin.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/client.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/rag/collections.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/rag/decoupage.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/rag/depot.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/rag/entretien.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/essai.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/etat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/rag/extracteur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
-  "apps/core/src/rag/indexeur.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/core/src/rag/outils-chat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/rendu.ts": {
-    "elpis/no-silent-failure": {
-      "count": 6
-    }
-  },
-  "apps/core/src/rag/sources.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "apps/core/src/rag/travaux.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/core/src/rag/vision.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
-    }
-  },
-  "apps/frontend/src/features/rag/collections-chat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 5
-    }
-  },
-  "apps/frontend/src/features/rag/notice-recherche.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/frontend/src/features/rag/visionneuse.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
   "apps/frontend/src/features/studio/api.ts": {
     "elpis/no-silent-failure": {
       "count": 1
@@ -177,11 +82,6 @@
   "packages/common/src/legacy/python.ts": {
     "elpis/no-silent-failure": {
       "count": 1
-    }
-  },
-  "packages/rag/src/reseau.ts": {
-    "elpis/no-silent-failure": {
-      "count": 2
     }
   }
 }

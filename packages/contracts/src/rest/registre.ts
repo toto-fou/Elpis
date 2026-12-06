@@ -6,7 +6,6 @@ import type { ContratRoute } from "./contrat";
 
 import { routes as usage } from "./routes/usage";
 import { routes as apercuBac } from "./routes/apercu-bac";
-import { routes as rag } from "./routes/rag";
 import { routes as git } from "./routes/git";
 import { routes as jetons } from "./routes/jetons";
 import { routes as adminMetriques } from "./routes/admin-metriques";
@@ -49,13 +48,11 @@ import { routes as bureau } from "./routes/bureau";
 import { routes as routines } from "./routes/routines";
 import { routes as images } from "./routes/images";
 import { routes as voix } from "./routes/voix";
-import { routes as ragAdmin } from "./routes/rag-admin";
 
 /** Domain lists in assembly order: `contratDe` keeps a fixed path ahead of a parameterised one, ties go to the first listed. */
 export const CONTRATS_REST: readonly ContratRoute[] = [
   usage,
   apercuBac,
-  rag,
   git,
   jetons,
   adminMetriques,
@@ -98,7 +95,6 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   routines,
   images,
   voix,
-  ragAdmin,
 ].flatMap((routes) => routes);
 
 export function motif(chemin: string): RegExp {

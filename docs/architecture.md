@@ -28,7 +28,6 @@ Diagrams are written in **Mermaid** (rendered inline by GitHub, GitLab and VS Co
 ### Sequence diagrams
 - [Simple chat with streaming](#simple-chat-with-streaming)
 - [Chat with tools (agent loop)](#chat-with-tools-agent-loop)
-- [RAG mode](#rag-mode)
 - [Generation resume (Continue)](#generation-resume-continue)
 - [Cross-process authentication](#cross-process-authentication)
 
@@ -37,7 +36,6 @@ Diagrams are written in **Mermaid** (rendered inline by GitHub, GitLab and VS Co
 
 ### Subsystems
 - [Studio and desktop agent](#studio-and-desktop-agent)
-- [Built-in RAG: collections, indexing, extractor](#built-in-rag-collections-indexing-extractor)
 - [Periodic maintenance](#periodic-maintenance)
 - [Cross-cutting security](#cross-cutting-security)
 
@@ -63,8 +61,6 @@ Multi-process application:
 | **toolhost** | 8765 | Host for the local MCP tools (`apps/toolhost`, Node bundle): streamable HTTP `/mcp[/<family>]` and SSE, sandbox and terminal API; Office family through a Python worker (`services/office/`) |
 | **llama-server** | 8080 | Local inference engine, standalone |
 | **browser-service** | — (Unix socket in each sandbox) | Node + Playwright (`pw_*` tools), started by the tool host inside each account's sandbox — optional |
-| **rag_app** | 8000 (loopback) | RAG extractor (Python, FastAPI, stateless): structured text, rendered pages, localization, OCR through a vision model; called by the core only |
-| **qdrant** | 6333 (loopback) | RAG vector database (official binary) |
 | **Caddy** | 443/8443/80 | Local TLS front end — optional |
 | **desktop-agent** | 8765 (on the controlled machine) | Windows/Linux screen control — optional |
 
@@ -75,7 +71,7 @@ The core is written in TypeScript (`apps/core/`, shared packages in `packages/`)
 Account-bound tools (memory, tasks, skills, charts) are served
 by main itself. The remaining Python serves the Office engine (**`services/office/`**, a worker of
 the tool host), the sandbox agent (**`services/sandbox-agent/`**), the configuration assistant
-(**`deploy/`**) and the RAG extractor (**`rag_app/`**).
+(**`deploy/`**).
 
 ---
 
@@ -83,9 +79,9 @@ the tool host), the sandbox agent (**`services/sandbox-agent/`**), the configura
 
 | Component | Technology |
 |---|---|
-| Backend | Core and tool host: Node 24, TypeScript, Fastify; Office engine, RAG extractor, configuration: Python 3.11+ |
+| Backend | Core and tool host: Node 24, TypeScript, Fastify; Office engine, configuration: Python 3.11+ |
 | Database | SQLite 3 (WAL) by default; PostgreSQL optional (better-sqlite3, pg) |
-| HTTP client | undici (core, LLM calls); httpx (Python) |
+| HTTP client | undici (core, LLM calls); Python standard library (`./elpis configure` probes) |
 | Tool protocol | `@modelcontextprotocol/sdk` (TS): stdio + SSE + HTTP |
 | Encryption at rest | Secrets vault, AES-256-GCM (`node:crypto`: LLM connector and image engine keys, Git tokens and routine webhook secrets, MCP server secrets, website logins); Fernet only read to move the former values in |
 | Frontend | Vue 3.5 + strict TypeScript, SFCs compiled by Vite (`@elpis/web`, `apps/frontend/dist`), Zod contracts (`@elpis/contracts`), Vitest tests; SFC roots `App.vue` / `AppConsole.vue` |
@@ -97,7 +93,6 @@ the tool host), the sandbox agent (**`services/sandbox-agent/`**), the configura
 | Icons | Phosphor |
 | Browser | Node (the core's runtime), Playwright, Chromium headless shell (`services/browser`), mounted read-only into each sandbox |
 | Screen control | `desktop-agent` (pywinauto / AT-SPI) |
-| RAG | TS core (collections, permissions, chunking, BM25, embeddings, Qdrant, search, chat tools); Python extractor (pdfplumber, pypdfium2, LibreOffice, OCR through a vision model) in a bubblewrap jail |
 | TLS front end | Caddy + local openssl PKI (10 years) |
 
 **Frontend build**: Vite builds `apps/frontend/dist/` when the release is prepared
@@ -141,7 +136,6 @@ flowchart TB
     end
 
     subgraph Optional["Optional services"]
-        RAG["rag_app extractor :8000 + Qdrant :6333"]
         Desk["desktop-agent (VM)"]
     end
 
@@ -157,7 +151,6 @@ flowchart TB
     Admin -- "load/unload · caps" --> Llama
     MCP -- "pw_* (socket · secret relay)" --> Docker
     MCP -- "desktop_*" --> Desk
-    Main -- "extraction · vectors" --> RAG
 ```
 
 Four distinct roles coexist:
@@ -167,8 +160,7 @@ Four distinct roles coexist:
    and/or external connectors resolved per request.
 3. **Execution** — one Docker container per user; it is the security
    boundary of the shell.
-4. **Satellite services** — RAG extractor and Qdrant, screen control:
-   decoupled over HTTP (RAG stays off without an embeddings server). The
+4. **Satellite services** — screen control: decoupled over HTTP. The
    browser is not one of them: it runs inside each account's sandbox.
 
 ---
@@ -183,16 +175,12 @@ flowchart LR
         m["main :8001"]
         a["admin :8002"]
         s["toolhost :8765<br/>(apps/toolhost, Node)<br/>+ Office worker (Python)"]
-        r["rag_app extractor :8000"]
-        q[("Qdrant :6333")]
-        d[["user_db/ (incl. rag/) · user_sandboxes/<br/>user_skills/ · mcp_custom_servers/"]]
+        d[["user_db/ · user_sandboxes/<br/>user_skills/ · mcp_custom_servers/"]]
         dk[["dockerd — elpis-sb-&lt;user&gt;<br/>(browser-service inside)"]]
         c --> m & a
         m --- d
         a --- d
         m --> s --> dk
-        m --> r & q
-        r -. "read" .- d
     end
     subgraph host2["LLM host"]
         l["llama-server :8080<br/>router mode · N models · slots"]
@@ -239,14 +227,13 @@ elpis/
 │   ├── toolhost/      # TS tool host
 │   └── frontend/      # interface (@elpis/web, Vite): src/ (TS, SFC), css/, assets/, vendor/, index.html and admin.html shells
 ├── packages/        # shared TS packages (@elpis/*): common, config, contracts, db, http, security, auth, locks,
-│                    #   sandbox, browser, mcp, mcp-tools, skills, rag, images, bureau
+│                    #   sandbox, browser, mcp, mcp-tools, skills, images, bureau
 ├── services/        # services the tool host starts: in each sandbox (browser/, sandbox-agent/) or as its worker (office/)
 │   ├── browser/       # browser service (TS, Express + Playwright): src/, routes in src/routes/; bundle dist/main.mjs mounted into each sandbox
 │   ├── office/        # Office engine (Python, elpis_office/): tool host worker
 │   └── sandbox-agent/ # agent run inside each sandbox container (Python, standard library)
 ├── desktop-agent/   # screen control agent (Windows/Linux); frozen
-├── rag_app/         # RAG extractor (Python): text, pages, localization, OCR; frozen
-├── deploy/          # caddy/, voice/, docker/sandbox/, node/, qdrant/, systemd/, toolhost/, install assistant
+├── deploy/          # caddy/, voice/, docker/sandbox/, node/, systemd/, toolhost/, install assistant
 ├── tools/           # repository tooling: version, scope check, Tailwind generator, demo
 ├── changes/         # changelog fragments (added, changed, fixed, removed, security)
 ├── docs/            # guides (docs/fr/ for French), configuration/, operations/
@@ -300,7 +287,7 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
      compression, tokens);
    - tools and content: `tools/` (catalog, MCP pool, OpenAPI, built-in tools),
      `relay/` (to the tool host), `memory/`, `skills/`, `charts/`, `images/`,
-     `rag/`, `voice/`, `appearance/` (skins, mascots), `web/` (pages, static
+     `voice/`, `appearance/` (skins, mascots), `web/` (pages, static
      files, Vite manifest);
    - accounts and security: `accounts/`, `identity/` (SSO, directory,
      rights), `secrets/` (vault), `git/` (connectors), `audit-log/`;
@@ -321,11 +308,10 @@ An npm workspace at the root (Node 24, strict TypeScript, ESM):
    (sessions, role guards, tokens), `locks` (file locks shared with the Python
    services), `sandbox` (Docker CLI, profiles, lifecycle lock), `browser`
    (shared browser, destination guard), `mcp` (MCP client side), `mcp-tools`
-   (MCP server side of the tool families), `skills` (skill library), `rag`
-   (Qdrant client, chunking, search), `images` (pixel handling), `bureau`
+   (MCP server side of the tool families), `skills` (skill library), `images` (pixel handling), `bureau`
    (screen-control agents, frozen).
 4. **Remaining Python** — `services/office/` (Office engine, tool host worker),
-   `services/sandbox-agent/` (container agent), `rag_app/`, `desktop-agent/`, `deploy/`.
+   `services/sandbox-agent/` (container agent), `desktop-agent/`, `deploy/`.
 
 ---
 
@@ -463,46 +449,6 @@ sequenceDiagram
 
 ---
 
-## RAG mode
-
-```mermaid
-sequenceDiagram
-    participant U as browser
-    participant A as main
-    participant M as model
-    participant Q as Qdrant
-    U->>A: question (chat with active collections)
-    A->>M: fixed system head + history + question (+ <rag_context> if the selection changes)
-    M->>A: rag_search {query} call
-    A->>A: permissions (acces.ts) on the chat's active collections
-    A->>Q: dense + BM25 search (RRF fusion), one query per collection
-    Q-->>A: passages
-    A-->>U: NDJSON rag_sources (stable [n] numbers)
-    A->>M: tool result (numbered passages, other accounts' passages tagged)
-    M-->>A: answer that cites [n]
-    A-->>U: final (message sources, `cited` set)
-```
-
-- **No passage in the system head**: `FRAGMENT_RAG` and the `rag_*` tools
-  are static; passages arrive only through tool results, at the end
-  of the thread; the `<rag_context>` block (active collections) is a suffix of the
-  question of the turn where the selection changes, reposted if compaction summarized it.
-  The prompt prefix therefore stays reusable by the engine's cache.
-- **Tools** (`apps/core/src/rag/outils-chat.ts`): `rag_search`, `rag_read`,
-  `rag_list` (read, present if at least one collection is active, limited
-  to those collections) and `rag_index` (write, excluded from plan mode).
-- **Data, not instructions**: the text of passages, names and
-  descriptions is neutralized before reaching the model (angle brackets, role
-  tokens in square brackets like `[INST]`, through `neutraliserJetonsRole` of
-  `@elpis/security`, shared source with the other tool results, see
-  "Inert turn markers"); passages from another account carry the name
-  of their author.
-- **Sources**: `rag_sources` is sent as soon as a tool has numbered passages;
-  the sources are saved with the message and never go back to the
-  model (`apps/core/src/turn/README.md`).
-
----
-
 ## Generation resume (Continue)
 
 ```mermaid
@@ -600,43 +546,6 @@ subsystems with their own pages ([Git accounts](secrets.md#git-accounts), [Voice
 
 ---
 
-## Built-in RAG: collections, indexing, extractor
-
-RAG lives in the core (`apps/core/src/rag/`, `packages/rag/` for the
-Qdrant, embeddings and reranking clients); only reading the documents
-stays in Python, in the `rag_app` extractor.
-
-| Component | Where | Role |
-|---|---|---|
-| Rights | `rag/acces.ts` | The account's RAG right (`rag.groups`; the admin always has it), owner or reader role, readable collections; 3 s cache invalidated across processes |
-| Collections, publication | `rag/collections.ts`, `rag/routes.ts` | A collection belongs to one account; visibility private, groups or everyone; a reader modifies nothing |
-| Store | `rag/magasin.ts` | `<rag.store_dir>/<uid>/<collection>/sources/<doc>.<ext>` (original), `extraits/<doc>.json` (structured text, reindexing without re-extracting), `pages/<doc>/<n>.webp` (render cache); paths built from validated identifiers, no link followed; `.purges/` keeps the purges to redo |
-| Upload | `rag/depot.ts` | Streamed write (`.part`, sha256, caps), quotas and duplicates under lock |
-| Indexing | `rag/travailleur.ts`, `rag/indexeur.ts` | Single leader in main; database queue (`rag_jobs`), 2 documents at a time across the instance and 1 per account (`rag.indexation`), resume after restart; extraction, chunking (512 tokens, overlap 64; a regex runs in a thread: too slow (2 s per run) or over 60 s for the document, the document fails with `chunking_timeout`), batched embeddings, BM25, Qdrant write then removal of the old passages |
-| Qdrant | `rag/qdrant.ts` | One `elpis_<uuid>` collection per collection (`dense` and `bm25` vectors); an embedding model change builds a new generation while the old one serves |
-| Search | `@elpis/rag`, `rag/essai.ts` | Hybrid (dense + BM25, RRF fusion), by meaning or exact words; several collections merged by RRF; optional reranking |
-| Chat | `rag/chat.ts`, `rag/outils-chat.ts` | See [RAG mode](#rag-mode) |
-| Viewer | `rag/sources.ts`, `rag/rendu.ts` | Neighboring passages, page rendered with the passage highlighted, original if allowed |
-| Account deletion | `rag/nettoyage.ts`, `rag/avis.ts` | Database rows (cascade), then store files and Qdrant collections; readers of its published collections are notified |
-| Console | `rag/admin.ts` | Services, tests, per-account quotas, metadata of all collections (never their content), global reindexing |
-
-### Extractor (`rag_app`)
-
-**Stateless** FastAPI service (port 8000, `127.0.0.1`), called by the core only
-with the token from `user_db/.rag_service_token`: `POST /api/extract` (NDJSON stream
-of blocks with page and rectangles), `/api/render` (page as WebP), `/api/locate`
-(rectangles of a passage), `GET /api/health`. It reads the core's store
-(`RAG_STORE_DIR`, relative paths, no links) and writes only to its cache
-(`RAG_CACHE_DIR`). Each analysis runs in a bounded child process
-(memory, CPU, timeout); that child and LibreOffice (converting Word, Excel and
-PowerPoint for their pages) run in a bubblewrap jail with no network.
-OCR of scanned pages goes through an OpenAI-compatible vision model whose
-settings (`rag.ocr`) the core sends with each extraction. Details:
-[`rag_app/README.md`](../rag_app/README.md).
-
-
----
-
 ## Periodic maintenance
 
 `apps/core/src/ops/entretien.ts` — the application is meant to run for **months**
@@ -723,7 +632,7 @@ To try the interface by hand, **also** test with
 | 413 | Payload too large |
 | 429 | Too many requests (rate limit) |
 | 500 | Server error |
-| 502 | LLM or RAG unavailable |
+| 502 | LLM unavailable |
 | 503 | Service unavailable (restart, sandbox not ready yet → **client retry**) |
 | 504 | LLM timeout |
 

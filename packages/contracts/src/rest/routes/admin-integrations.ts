@@ -8,13 +8,6 @@ export const routes: readonly ContratRoute[] = [
   c(
     "admin-integrations",
     "POST",
-    "/api/admin/rag-service/test",
-    adminIntegrations.schemaReponseEssaiRag,
-    adminIntegrations.schemaCorpsEssaiRag,
-  ),
-  c(
-    "admin-integrations",
-    "POST",
     "/api/admin/voice/test",
     adminIntegrations.schemaReponseEssaiVoix,
     adminIntegrations.schemaCorpsEssaiVoix,

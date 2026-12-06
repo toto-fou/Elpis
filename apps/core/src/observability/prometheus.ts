@@ -119,13 +119,6 @@ async function jaugesBase(x: Executeur, lignes: string[]): Promise<void> {
   );
   jauge("elpis_avg_latency_seconds", "Average LLM latency in seconds (1h)", arrondiOuZero(latence, 3));
   jauge(
-    "elpis_rag_hits_24h",
-    "RAG queries in last 24 hours",
-    entier(
-      await un("SELECT COUNT(*) FROM metric_events WHERE event_type='rag_hit' AND created_at>?", [depuis24h]),
-    ),
-  );
-  jauge(
     "elpis_tool_calls_24h",
     "Tool calls in last 24 hours",
     entier(

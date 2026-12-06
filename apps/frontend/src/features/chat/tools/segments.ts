@@ -22,8 +22,6 @@ interface EtapeReconstruite extends EtapeOutil {
   round: number;
   thinking: string;
   thinkingOpen: boolean;
-  isRag: boolean;
-  ragLabel: string;
 }
 
 interface SegmentsReconstruits {
@@ -43,54 +41,6 @@ interface OptionsSegments {
 export const RESULTAT_RECHARGE_MAX = 2000;
 
 const estObjet = (v: unknown): v is Objet => !!v && typeof v === "object" && !Array.isArray(v);
-
-/** Libellé lisible d'un appel RAG (vide hors `rag_*`). */
-export function ragCallLabel(name: unknown, args: unknown): string {
-  const nom = String(name || "");
-  if (nom.indexOf("rag_") !== 0) return "";
-  const a = estObjet(args) ? args : {};
-  if (nom === "rag_search") {
-    const q = String(a["query"] || "");
-    return "Recherche : " + (q.length > 45 ? q.substring(0, 45) + "..." : q);
-  }
-  if (nom === "rag_read") {
-    if (a["source"] !== undefined && a["source"] !== null)
-      return "Lecture autour de [" + String(a["source"]) + "]";
-    return "Lecture : " + String(a["document"] || "document");
-  }
-  if (nom === "rag_list") return a["collection"] ? "Documents de la collection" : "Collections actives";
-  if (nom === "rag_index") return "Indexation de fichiers du bac à sable";
-  return "Consultation documentaire";
-}
-
-/** Résumé lisible d'un résultat RAG (« 3 sources trouvées »…). */
-export function ragResultLabel(name: unknown, resultStr: unknown): string {
-  const nom = String(name || "");
-  if (nom.indexOf("rag_") !== 0) return "";
-  try {
-    const p: unknown = JSON.parse(typeof resultStr === "string" && resultStr ? resultStr : "{}");
-    const o = estObjet(p) ? p : {};
-    if (o["ok"] === false) return "Échec";
-    const passages = Array.isArray(o["passages"]) ? o["passages"].length : 0;
-    const s = passages > 1 ? "s" : "";
-    if (nom === "rag_search") return passages > 0 ? `${passages} passage${s} trouvé${s}` : "Aucun résultat";
-    if (nom === "rag_read") return passages > 0 ? `${passages} passage${s} lu${s}` : "Rien à lire";
-    if (nom === "rag_list") {
-      const liste = Array.isArray(o["collections"]) ? o["collections"] : o["documents"];
-      const n = Array.isArray(liste) ? liste.length : 0;
-      const quoi = Array.isArray(o["collections"]) ? "collection" : "document";
-      return `${n} ${quoi}${n > 1 ? "s" : ""}`;
-    }
-    if (nom === "rag_index") {
-      const n = Number(o["added"] || 0) + Number(o["replaced"] || 0);
-      return n > 0 ? `${n} fichier${n > 1 ? "s" : ""} en indexation` : "Aucun fichier ajouté";
-    }
-    return "";
-  } catch (err) {
-    journal.debug("[chat] result summary unreadable", err);
-    return "Résultat reçu";
-  }
-}
 
 /** Résultat d'outil en erreur : `{"error": …}` seul ou enveloppe `{"ok": false, …}`. */
 export function resultIsError(result: unknown): boolean {
@@ -207,7 +157,6 @@ export function parseToolHistorySegments(
         st._is_error = resultIsError(resStr);
         st.result = resStr.slice(0, RESULTAT_RECHARGE_MAX);
         if (resStr.length > RESULTAT_RECHARGE_MAX) st.resultLength = resStr.length;
-        if (st.name.indexOf("rag_") === 0) st.ragResultLabel = ragResultLabel(st.name, resStr);
         if (st.name === "execute_shell") {
           const shf = shellFieldsFromResult(resStr);
           if (shf) {
@@ -256,8 +205,6 @@ export function parseToolHistorySegments(
         round: nRound,
         thinking: "",
         thinkingOpen: false,
-        isRag: false,
-        ragLabel: ragCallLabel(name, args),
       };
       const genre = genreEtape(name, args);
       if (genre) step._kind = genre;
@@ -285,8 +232,6 @@ export function parseToolHistorySegments(
 
 export const segmentsOutils = Object.freeze({
   parseToolHistorySegments,
-  ragCallLabel,
-  ragResultLabel,
   resultIsError,
   shellFieldsFromResult,
 });

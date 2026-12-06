@@ -2,7 +2,7 @@
 /** apps/frontend/src/app/root/racine.ts — racine de la page (chat ou console) : état partagé, session et HTTP, montage des modules, liens entre modules, cycle de vie ; rend l'objet que les domaines injectés lisent. */
 import type { UserSettings } from "@elpis/contracts";
 import * as Vue from "vue";
-import { computed, nextTick, onMounted, onUnmounted, proxyRefs, reactive, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, proxyRefs, ref, watch } from "vue";
 import type { Ref } from "vue";
 
 import { setupAdmin } from "../../features/admin/console";
@@ -159,7 +159,6 @@ interface ModulesFacultatifs {
   skills?(c: ContexteModule): NonNullable<Modules["skills"]>;
   routines?(c: ContexteModule): NonNullable<Modules["routines"]>;
   mascotte?(c: ContexteModule): NonNullable<Modules["mascotte"]>;
-  rag?(c: ContexteModule): NonNullable<Modules["rag"]>;
   studio?(c: ContexteModule): NonNullable<Modules["studio"]>;
   studioChat?(c: ContexteModule, menu: Modules["studio"]): NonNullable<Modules["studioChat"]>;
   studioAuto?(
@@ -185,7 +184,6 @@ const MODULES_VIDES = (): Modules => ({
   studioChat: null,
   studioAuto: null,
   mascotte: null,
-  rag: null,
 });
 
 /** Monte un module ; une exception le laisse absent sans empêcher la page de démarrer. */
@@ -433,10 +431,6 @@ function creerCtx(l: LiensCtx) {
     openHelp(section?: string): unknown {
       return m.reglages?.openHelp(section);
     },
-    /** Commande `/rag` du module RAG, lue par le menu « / » du composeur. */
-    get ragCommande() {
-      return m.rag ? m.rag.commande : null;
-    },
     /** Commande `/agents` : ouvre la page, active ou désactive les sous-agents du compte. */
     get agentsCommande(): AgentsSlash | null {
       const r = m.reglages;
@@ -450,25 +444,6 @@ function creerCtx(l: LiensCtx) {
           await r.persistAgentsEnabled();
         },
       };
-    },
-    /** Ce que le RAG lit du chat : collections actives, pièces jointes, fil. */
-    chatPourRag() {
-      const c = m.chat;
-      return c
-        ? {
-            ragChat: c.ragChat,
-            attachedFiles: c.attachedFiles,
-            messages: refs.messages,
-            defilerEnBas: () => c.scrollToBottom(true),
-          }
-        : null;
-    },
-    /** La visionneuse de source prend la place de l'éditeur de la sandbox. */
-    fermerEditeur(): void {
-      if (m.editeur) m.editeur.showEditor.value = false;
-    },
-    enGeneration(): boolean {
-      return refs.isStreaming.value;
     },
     onMemoryChanged(): unknown {
       return m.reglages?.loadUserMemory();
@@ -602,7 +577,7 @@ export function creerRacine(options: OptionsRacine = {}) {
   const systemAlert = ref("");
   const showInfoModal = ref(false);
   const showExportMenu = ref(false);
-  // Sous-menu « Plus » du volet latéral (RAG, Studio) : la cascade d'Échap le referme.
+  // Sous-menu « Plus » du volet latéral (Bibliothèque, Studio, Agents) : la cascade d'Échap le referme.
   const menuPagesOuvert = ref(false);
   const imgZoom = ref<string | null>(null);
   // Un seul journal en direct : le flux système y écrit, la console le lit.
@@ -806,7 +781,6 @@ export function creerRacine(options: OptionsRacine = {}) {
     monter("setupStudioMenu", facultatifs.studio && (() => facultatifs.studio?.(contexte) ?? null)) ?? null;
   m.mascotte =
     monter("setupMascotte", facultatifs.mascotte && (() => facultatifs.mascotte?.(contexte) ?? null)) ?? null;
-  m.rag = monter("setupRag", facultatifs.rag && (() => facultatifs.rag?.(contexte) ?? null)) ?? null;
   m.studioChat =
     monter(
       "setupStudioChat",
@@ -1107,12 +1081,8 @@ export function creerRacine(options: OptionsRacine = {}) {
     ...m.routines,
     ...m.studio,
     ...m.mascotte,
-    ragPage: m.rag ? reactive(m.rag) : null,
     openAgentsPage: ctx.openAgentsPage,
     closeAgentsPage: ctx.closeAgentsPage,
-    openRagPage: m.rag ? m.rag.ouvrir : () => undefined,
-    closeRagPage: m.rag ? m.rag.fermer : () => undefined,
-    ragAllowed: m.rag ? m.rag.autorise : ref(false),
     ...m.studioChat,
     ...m.studioAuto,
     ...m.editeur,

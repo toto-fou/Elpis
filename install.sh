@@ -11,7 +11,7 @@
 #  Idempotent : relancer le script ne refait que ce qui manque.
 #
 #  Sans option, un ASSISTANT par pages pose toutes les questions d'abord
-#  (composants, base de données, LLM, accès, RAG, voix, administrateur),
+#  (composants, base de données, LLM, accès, voix, administrateur),
 #  affiche un résumé, puis installe et configure sans autre question. Une
 #  réponse désactive les saisies qu'elle rend inutiles (sans Caddy, pas de
 #  HTTPS ; base locale, rien à saisir ; sans droits admin, rien qui en
@@ -39,11 +39,10 @@
 #       ligne, sinon construit ici) + headless shell de Chromium et ffmpeg
 #       (Playwright), montés dans la sandbox de chaque compte (seul endroit
 #       où le navigateur tourne)
-#    5. Qdrant (base vectorielle du RAG) : binaire officiel, sha256 vérifié
-#    6. image sandbox Docker : docker build (ou --pull / --offline)
-#    7. facultatif : configuration de Caddy (HTTPS ; son paquet vient de
+#    5. image sandbox Docker : docker build (ou --pull / --offline)
+#    6. facultatif : configuration de Caddy (HTTPS ; son paquet vient de
 #       l'étape 1) ; LibreOffice et bubblewrap vérifiés
-#    8. configuration (réponses de l'assistant), puis service ou démarrage
+#    7. configuration (réponses de l'assistant), puis service ou démarrage
 #
 #  Usage :
 #    ./install.sh                     assistant (terminal interactif)
@@ -57,8 +56,7 @@
 #                                     l'installation pourrait aller au bout
 #
 #  Composants (pré-remplissent l'assistant, ou répondent sans lui) :
-#    --with-office | --no-office      LibreOffice (aperçus Word/Excel/PowerPoint, pages
-#                                     de ces documents dans la visionneuse du RAG)
+#    --with-office | --no-office      LibreOffice (aperçus Word/Excel/PowerPoint)
 #    --with-caddy  | --no-caddy       frontal HTTPS Caddy
 #    --caddy-cert FILE --caddy-key FILE
 #                                     certificat de votre PKI (fullchain) pour le frontal
@@ -118,8 +116,6 @@ cd "$ROOT"
 VENV="$ROOT/venv"
 PYBIN="${PYTHON_BIN:-python3}"
 
-# shellcheck source=deploy/qdrant/qdrant.env
-. "$ROOT/deploy/qdrant/qdrant.env"
 # shellcheck source=deploy/node/node.env
 . "$ROOT/deploy/node/node.env"
 # shellcheck source=deploy/prerequis-apt.sh
@@ -870,7 +866,7 @@ if [ "$TUI" -eq 0 ]; then
                 "external:serveur PostgreSQL existant (questions ensuite)")"
         fi
     fi
-    [ -n "$WITH_OFFICE" ] || WITH_OFFICE="$(ask_yn "LibreOffice (aperçus Word, Excel, PowerPoint dans l'éditeur et dans la visionneuse du RAG, ~400 Mo) ?" "$(have soffice && echo 1 || echo 0)")"
+    [ -n "$WITH_OFFICE" ] || WITH_OFFICE="$(ask_yn "LibreOffice (aperçus Word, Excel, PowerPoint dans l'éditeur, ~400 Mo) ?" "$(have soffice && echo 1 || echo 0)")"
     if [ "$ADMIN_OK" -eq 1 ]; then
         [ -n "$WITH_CADDY" ]  || WITH_CADDY="$(ask_yn "Caddy (HTTPS devant l'application) ?" 0)"
     else
@@ -924,11 +920,10 @@ cat <<EOF
 EOF
 [ -z "$APT_PAQUETS" ] || printf '%s\n' "$APT_PAQUETS"
 cat <<EOF
-    Python            : venv/ + requirements-rag.txt
+    Python            : venv/ + requirements.txt
     core (Node.js)    : Node ${NODE_VERSION:-?} dans node/ + $([ -n "$OFFLINE_DIR" ] && echo "bundle du paquet hors ligne" || echo "npm ci, npm run build")
     hôte d'outils     : $([ -n "$OFFLINE_DIR" ] && echo "bundle du paquet hors ligne" || echo "construit sur place (node-pty compilé)")
     navigateur        : $(yn "$WITH_BROWSER")
-    Qdrant            : $QDRANT_VERSION
     sandbox           : $SANDBOX_MODE${PULL_REF:+ ($PULL_REF)}
     base de données   : $([ "$DB_MODE" = keep ] && echo "inchangée" || echo "$DB_MODE")
     LibreOffice       : $(yn "$WITH_OFFICE")
@@ -976,7 +971,7 @@ plan_dry_run() {
     fi
     if [ -x "$VENV/bin/python" ]; then v="venv/ gardé"; else v="venv/ créé par $PYBIN ($("$PYBIN" --version 2>/dev/null || echo "posé par apt"))"; fi
     [ -n "$OFFLINE_DIR" ] || DRY_RESEAU+=(PyPI)
-    etape "Python : $v, pip install -r requirements-rag.txt ($([ -n "$OFFLINE_DIR" ] && echo "roues de $OFFLINE_DIR/wheels" || echo PyPI))"
+    etape "Python : $v, pip install -r requirements.txt ($([ -n "$OFFLINE_DIR" ] && echo "roues de $OFFLINE_DIR/wheels" || echo PyPI))"
     if [ "$("$ROOT/node/bin/node" -v 2>/dev/null)" = "v$NODE_VERSION" ]; then
         v="déjà dans node/ (empreinte revérifiée)"
     else
@@ -986,7 +981,7 @@ plan_dry_run() {
     etape "Node.js $NODE_VERSION : $v"
     etape "bundles du core, de l'hôte d'outils et de l'interface ($src) : $([ -f "$ROOT/apps/core/dist/main.mjs" ] && echo "gardés s'ils correspondent aux sources, sinon reconstruits" || echo "construits") $([ -z "$OFFLINE_DIR" ] && echo "(npm ci, npm run build, npm de l'archive retiré ensuite)")"
     if [ -n "$OFFLINE_DIR" ]; then dry_paquet_hors_ligne; else DRY_RESEAU+=("registre npm"); fi
-    etape "bubblewrap : sondé ; sans lui, analyses du RAG refusées et aperçus Office indisponibles$([ "$AS_ROOT" -eq 1 ] || echo " (profil AppArmor posé par sudo s'il est bloqué)")"
+    etape "bubblewrap : sondé ; sans lui, aperçus Office indisponibles$([ "$AS_ROOT" -eq 1 ] || echo " (profil AppArmor posé par sudo s'il est bloqué)")"
     case "$DB_MODE" in
         keep) etape "base de données : gardée (config.json inchangé, user_db/ en place)" ;;
         sqlite) etape "base de données : SQLite (user_db/app.db, créée au premier démarrage)" ;;
@@ -997,12 +992,6 @@ plan_dry_run() {
     if [ "$WITH_BROWSER" -eq 1 ]; then
         etape "navigateur : services/browser, npm ci, bundle du service et headless shell de Chromium (Playwright$([ -n "$OFFLINE_DIR" ] && echo ", depuis $OFFLINE_DIR/browser"))"
         [ -n "$OFFLINE_DIR" ] || DRY_RESEAU+=("CDN de Playwright")
-    fi
-    if [ -x "$ROOT/rag_app/qdrant/qdrant" ] && "$ROOT/rag_app/qdrant/qdrant" --version 2>/dev/null | grep -q "$QDRANT_VERSION"; then
-        etape "Qdrant $QDRANT_VERSION : déjà en place"
-    else
-        etape "Qdrant $QDRANT_VERSION : $([ -n "$OFFLINE_DIR" ] && echo "depuis $OFFLINE_DIR/qdrant" || echo "binaire officiel (GitHub)"), somme sha256 vérifiée"
-        [ -n "$OFFLINE_DIR" ] || DRY_RESEAU+=("GitHub (Qdrant)")
     fi
     if [ "$SANDBOX_MODE" != none ]; then
         image="$("$ROOT/deploy/docker/sandbox/build_offline.sh" --print-image 2>/dev/null)"  # no image name: treated as absent
@@ -1080,7 +1069,6 @@ suivi_plan() {
     local plan t
     plan=("Paquets système" "Python" "Node.js" "Core et hôte d'outils" "Interface" "Isolation (bubblewrap)" "Base de données")
     [ "$WITH_BROWSER" -eq 1 ] && plan+=("Navigateur")
-    plan+=("Qdrant")
     case "$SANDBOX_MODE" in build|pull) plan+=("Image de la sandbox") ;; esac
     [ "$WITH_OFFICE" -eq 1 ] && plan+=("LibreOffice")
     [ "$WITH_CADDY" -eq 1 ] && plan+=("Caddy (HTTPS)")
@@ -1147,7 +1135,7 @@ install_python() {
         fi
     fi
     local pip=(as_app "$VENV/bin/python" -m pip)
-    local req="$ROOT/requirements-rag.txt"
+    local req="$ROOT/requirements.txt"
     if [ -n "$OFFLINE_DIR" ]; then
         [ -d "$OFFLINE_DIR/wheels" ] || die "$OFFLINE_DIR/wheels absent du paquet hors-ligne."
         info "Dépendances Python depuis $OFFLINE_DIR/wheels…"
@@ -1285,7 +1273,7 @@ setup_database() {
 }
 
 # =============================================================================
-#  5 à 7. Navigateur, Qdrant, sandbox, options
+#  5 et 6. Navigateur, sandbox, options
 # =============================================================================
 # Navigateur monté dans les sandboxes (ses bibliothèques sont dans l'image) : hors ligne depuis le paquet, en ligne avec le npm de l'archive officielle, le temps de l'installation.
 install_browser() {
@@ -1303,36 +1291,6 @@ install_browser() {
     as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur \
         || { note_warn "Bundle du service navigateur non construit : navigateur indisponible."; return 0; }
     if as_app env ELPIS_NODE_CACHE="$ELPIS_NODE_CACHE" "$ROOT/deploy/node/installer.sh" navigateur-shell; then ok "Service navigateur prêt."; else note_warn "Installation de Chromium incomplète (réseau ?)."; fi
-}
-
-install_qdrant() {
-    local dir="$ROOT/rag_app/qdrant" arch asset sha tgz
-    mkdir -p "$dir"
-    [ -f "$dir/config.yaml" ] || cp "$ROOT/deploy/qdrant/config.yaml" "$dir/config.yaml"
-    if [ -x "$dir/qdrant" ] && "$dir/qdrant" --version 2>/dev/null | grep -q "$QDRANT_VERSION"; then
-        ok "Qdrant $QDRANT_VERSION déjà en place."
-        return 0
-    fi
-    arch="$(uname -m)"
-    local va="QDRANT_ASSET_$arch" vs="QDRANT_SHA256_$arch"
-    asset="${!va:-}"; sha="${!vs:-}"
-    [ -n "$asset" ] || { note_warn "Architecture $arch non gérée : installez Qdrant à la main dans $dir/qdrant."; return 0; }
-    tgz="$(mktemp)"
-    if [ -n "$OFFLINE_DIR" ]; then
-        cp "$OFFLINE_DIR/qdrant/$asset" "$tgz" \
-            || { rm -f "$tgz"; note_warn "$OFFLINE_DIR/qdrant/$asset absent : Qdrant non installé."; return 0; }
-    else
-        info "Téléchargement de Qdrant $QDRANT_VERSION ($asset)…"
-        curl -fsSL --retry 3 -o "$tgz" \
-            "https://github.com/qdrant/qdrant/releases/download/v${QDRANT_VERSION}/${asset}" \
-            || { rm -f "$tgz"; note_warn "Téléchargement de Qdrant échoué."; return 0; }
-    fi
-    if ! echo "$sha  $tgz" | sha256sum -c --quiet -; then
-        rm -f "$tgz"; die "Somme sha256 de Qdrant invalide : archive refusée."
-    fi
-    tar -xzf "$tgz" -C "$dir" qdrant && chmod +x "$dir/qdrant"
-    rm -f "$tgz"
-    ok "Qdrant $QDRANT_VERSION installé ($dir/qdrant)."
 }
 
 install_sandbox_image() {
@@ -1384,8 +1342,8 @@ install_caddy() {
     fi
 }
 
-# Les aperçus Office et les analyses de l'extracteur du RAG tournent dans une
-# prison bubblewrap ; la sonde est celle de l'application (@elpis/sandbox,
+# Les aperçus Office tournent dans une prison bubblewrap ; la sonde est
+# celle de l'application (@elpis/sandbox,
 # par le core construit juste avant), comme ./elpis doctor. Ubuntu ≥ 23.10
 # réserve les user namespaces aux programmes qui ont un profil AppArmor : avec
 # les droits système, on en pose un pour bwrap, seulement s'il est bloqué
@@ -1398,10 +1356,10 @@ bwrap_ok() {
 
 ensure_bwrap() {
     if ! have bwrap; then
-        note_warn "bubblewrap absent : analyses du RAG refusées et aperçus Office indisponibles tant qu'il manque (apt install bubblewrap, puis ./elpis doctor)."
+        note_warn "bubblewrap absent : aperçus Office indisponibles tant qu'il manque (apt install bubblewrap, puis ./elpis doctor)."
         return 0
     fi
-    if bwrap_ok; then ok "bubblewrap utilisable (analyses du RAG, aperçus Office)."; return 0; fi
+    if bwrap_ok; then ok "bubblewrap utilisable (aperçus Office)."; return 0; fi
     if [ "$DO_SYSTEM" -eq 1 ] && [ "$ADMIN_OK" -eq 1 ] && have apparmor_parser \
             && [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ]; then
         printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' '' \
@@ -1411,7 +1369,7 @@ ensure_bwrap() {
             && $SUDO apparmor_parser -r /etc/apparmor.d/elpis-bwrap \
             && bwrap_ok && { ok "bubblewrap autorisé (profil AppArmor elpis-bwrap)."; return 0; }
     fi
-    note_warn "bubblewrap bloqué (user namespaces) : analyses du RAG refusées et aperçus Office indisponibles tant qu'il est bloqué (./elpis doctor)."
+    note_warn "bubblewrap bloqué (user namespaces) : aperçus Office indisponibles tant qu'il est bloqué (./elpis doctor)."
 }
 
 check_office() {
@@ -1430,8 +1388,6 @@ ensure_bwrap
 suivi_etape "Base de données"
 setup_database
 [ "$WITH_BROWSER" -eq 1 ] && { suivi_etape "Navigateur"; install_browser; }
-suivi_etape "Qdrant"
-install_qdrant
 case "$SANDBOX_MODE" in
     build|pull) suivi_etape "Image de la sandbox"; install_sandbox_image ;;
 esac
@@ -1445,7 +1401,7 @@ fi
 chmod +x "$ROOT/elpis" || warn "chmod +x ./elpis refusé : lancer « bash elpis »."
 
 # =============================================================================
-#  8. Configuration et démarrage
+#  7. Configuration et démarrage
 # =============================================================================
 suivi_etape "Configuration"
 if [ "$DO_CONFIGURE" = 1 ]; then
@@ -1473,7 +1429,7 @@ elif [ -f "$ROOT/mcp.json" ]; then
     as_app "$VENV/bin/python" "$ROOT/deploy/configure.py" --migrer-mcp || note_warn "mcp.json non migré : ./elpis configure."
 fi
 # En root : tout ce que les étapes système ont créé revient au compte de
-# l'application (base SQLite, jetons, config, Qdrant, journaux), /work exclu.
+# l'application (base SQLite, jetons, config, journaux), /work exclu.
 [ "$AS_ROOT" -eq 1 ] && chown_depot
 # Compte des services passé à audit setup et service install : ELPIS_USER s'il est donné, sinon celui des unités en place, sinon celui de l'installation.
 COMPTE_SERVICES="${ELPIS_USER:-${COMPTE_UNITES:-$APP_USER}}"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-llm.ts — `/api/admin` of the LLM engine: shared connectors and allow-list, capabilities, captured traffic (shared_infra/routes/admin/llm_connectors.py, llm.py, llm_traffic.py). */
+/** apps/core/src/admin/routes-llm.ts — `/api/admin` of the LLM engine: shared connectors and allow-list, the built-in engine's report, captured traffic (shared_infra/routes/admin/llm_connectors.py, llm_traffic.py). */
 import { HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import {
@@ -17,7 +17,6 @@ import { sectionDict } from "./securite";
 import { clearLlmCalls, getLlmCall, listLlmCalls } from "./trafic-llm";
 import { auditerRequete } from "../audit-log/auditer";
 import { connectorKey, purgeEngineKey } from "../llm/acces-moteurs";
-import { detectLlamaCapabilities, getLlamaCapabilities } from "../llm/capacites";
 import {
   allowedProviderTypes,
   champsDeCreation,
@@ -51,13 +50,8 @@ interface DependancesAdminLlm {
 
 const SANS_CACHE = { "cache-control": "no-cache" } as const;
 
-function route(
-  methode: DefinitionRoute["methode"],
-  chemin: string,
-  acces: "admin" | "staff",
-  traiter: Traitement,
-): DefinitionRoute {
-  return { methode, chemin, processus: ["admin"], acces, traiter };
+function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Traitement): DefinitionRoute {
+  return { methode, chemin, processus: ["admin"], acces: "admin", traiter };
 }
 
 export function auditer(req: FastifyRequest, action: string, details: Dict, reussi = true): void {
@@ -185,19 +179,6 @@ async function definirAutorises(req: FastifyRequest): Promise<Dict> {
   return { ok: true, allowed: permis };
 }
 
-// ── Capabilities (llm.py) ───────────────────────────────────────────────────
-
-function capacites(rep: FastifyReply): Dict {
-  void rep.headers(SANS_CACHE);
-  return { capabilities: getLlamaCapabilities() };
-}
-
-async function sonderCapacites(rep: FastifyReply): Promise<Dict> {
-  const caps = await detectLlamaCapabilities(3.0);
-  void rep.headers(SANS_CACHE);
-  return { capabilities: caps };
-}
-
 /** Moteur intégré : dernier rapport de ce process, sinon une sonde sans génération. */
 async function rapportIntegre(rep: FastifyReply): Promise<Dict> {
   const rapport = dernierRapportIntegre() ?? (await sonderMoteur(builtinEngine()));
@@ -255,26 +236,22 @@ export function creerFamilleAdminLlm(dep: DependancesAdminLlm): Famille {
   return {
     nom: "admin-llm",
     routes: [
-      route("GET", "/api/admin/llm/connectors", "admin", () => listerConnecteurs(dep)),
-      route("POST", "/api/admin/llm/connectors", "admin", (req) => creerConnecteur(dep, req)),
-      route("PUT", "/api/admin/llm/connectors/:cid", "admin", (req) => modifierConnecteur(dep, req)),
-      route("DELETE", "/api/admin/llm/connectors/:cid", "admin", (req) => supprimerConnecteur(dep, req)),
-      route("POST", "/api/admin/llm/connectors/:cid/test", "admin", (req) => testerConnecteur(dep, req)),
-      route("GET", "/api/admin/llm/allowed-providers", "admin", () => ({
+      route("GET", "/api/admin/llm/connectors", () => listerConnecteurs(dep)),
+      route("POST", "/api/admin/llm/connectors", (req) => creerConnecteur(dep, req)),
+      route("PUT", "/api/admin/llm/connectors/:cid", (req) => modifierConnecteur(dep, req)),
+      route("DELETE", "/api/admin/llm/connectors/:cid", (req) => supprimerConnecteur(dep, req)),
+      route("POST", "/api/admin/llm/connectors/:cid/test", (req) => testerConnecteur(dep, req)),
+      route("GET", "/api/admin/llm/allowed-providers", () => ({
         allowed: autorises(),
         cloud_provider_types: cloudProviderTypes(),
         presets: presetsPublics(),
       })),
-      route("PUT", "/api/admin/llm/allowed-providers", "admin", (req) => definirAutorises(req)),
-      route("GET", "/api/admin/llm/engine", "admin", (_req, rep) => rapportIntegre(rep)),
-      route("POST", "/api/admin/llm/engine/test", "admin", (req, rep) => testerIntegre(req, rep)),
-      route("GET", "/api/admin/llm-capabilities", "staff", (_req, rep) => capacites(rep)),
-      route("POST", "/api/admin/llm-capabilities/probe", "admin", (_req, rep) => sonderCapacites(rep)),
-      route("GET", "/api/admin/llm-traffic", "admin", (req, rep) => trafic(dep, req, rep)),
-      route("GET", "/api/admin/llm-traffic/:call_id([0-9]+)", "admin", (req, rep) =>
-        detailTrafic(dep, req, rep),
-      ),
-      route("DELETE", "/api/admin/llm-traffic", "admin", async (req) => {
+      route("PUT", "/api/admin/llm/allowed-providers", (req) => definirAutorises(req)),
+      route("GET", "/api/admin/llm/engine", (_req, rep) => rapportIntegre(rep)),
+      route("POST", "/api/admin/llm/engine/test", (req, rep) => testerIntegre(req, rep)),
+      route("GET", "/api/admin/llm-traffic", (req, rep) => trafic(dep, req, rep)),
+      route("GET", "/api/admin/llm-traffic/:call_id([0-9]+)", (req, rep) => detailTrafic(dep, req, rep)),
+      route("DELETE", "/api/admin/llm-traffic", async (req) => {
         const deleted = await clearLlmCalls(dep.base);
         auditerRequete(req, "admin.llm_traffic.delete", { deleted });
         return { ok: true, deleted };

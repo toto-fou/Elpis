@@ -9,9 +9,9 @@ import type { Dict } from "@elpis/common";
 
 import { base as baseApp } from "../base";
 import { journal } from "../journal";
-import { LLMCircuitOpen, LLMQueueAborted } from "../llm/scheduler";
+import { LLMQueueAborted } from "../llm/scheduler";
 import type { Priorite, Slot } from "../llm/scheduler";
-import { HINT_ADMIN, HORLOGES_SYSTEME, ImageError, imageRequest, QUEUE_MAX_S } from "./base";
+import { HORLOGES_SYSTEME, ImageError, imageRequest, QUEUE_MAX_S } from "./base";
 import type { Horloges, ImageProvider, ImageRequest, ImageResult, InfoProgres, SuiviProgres } from "./base";
 import { cleImages } from "./cle";
 import { effectiveMaxN, features, parseSize, roundStep } from "./config";
@@ -252,8 +252,6 @@ export async function prendreCreneau(
       throw delaiDepasse
         ? new ImageError("Moteur d'images occupé trop longtemps.", { code: "busy" })
         : annule();
-    if (e instanceof LLMCircuitOpen)
-      throw new ImageError("Moteur d'images injoignable. " + HINT_ADMIN, { code: "unavailable", cause: e });
     throw e;
   } finally {
     clearTimeout(minuterie);

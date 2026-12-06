@@ -38,7 +38,6 @@ const COLONNES_LISTE = [
   "llm_calls",
   "prefill_ms",
   "decode_ms",
-  "wait_ms",
   "tool_calls",
   "tool_errors",
   "files_changed",
@@ -70,7 +69,7 @@ export async function parCompte(
 ): Promise<Dict[]> {
   const ordre = "llm_ms DESC, input_tokens DESC, user_id";
   const colonnes =
-    "runs failed subagents input_tokens output_tokens thinking_tokens cache_read_tokens cache_creation_tokens tool_tokens llm_ms prefill_ms decode_ms wait_ms tool_calls tool_errors files_changed sandbox_cpu_peak sandbox_mem_peak_mb last_at"
+    "runs failed subagents input_tokens output_tokens thinking_tokens cache_read_tokens cache_creation_tokens tool_tokens llm_ms prefill_ms decode_ms tool_calls tool_errors files_changed sandbox_cpu_peak sandbox_mem_peak_mb last_at"
       .split(" ")
       .map((c) => `a.${c}`)
       .join(", ");
@@ -89,7 +88,6 @@ export async function parCompte(
       "COALESCE(SUM(r.prefill_ms + r.decode_ms), 0) AS llm_ms, " +
       "COALESCE(SUM(r.prefill_ms), 0) AS prefill_ms, " +
       "COALESCE(SUM(r.decode_ms), 0) AS decode_ms, " +
-      "COALESCE(SUM(r.wait_ms), 0) AS wait_ms, " +
       "COALESCE(SUM(r.tool_calls), 0) AS tool_calls, " +
       "COALESCE(SUM(r.tool_errors), 0) AS tool_errors, " +
       "COALESCE(SUM(r.files_changed), 0) AS files_changed, " +

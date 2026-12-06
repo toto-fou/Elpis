@@ -74,9 +74,9 @@ chunks (editor, language workers) imported only when the editor opens. License t
 
 | Component | Version | License | Files (npm package) | Upstream |
 |---|---|---|---|---|
-| Vue.js (esm-bundler build with the template compiler; `@vue/*` packages) | 3.5.44 | MIT | entry chunk (`vue`) | https://github.com/vuejs/core |
+| Vue.js (esm-bundler build with the template compiler; `@vue/*` packages) | 3.5.45 | MIT | entry chunk (`vue`) | https://github.com/vuejs/core |
 | marked | 15.0.12 | MIT | entry chunk (`marked`) | https://github.com/markedjs/marked |
-| DOMPurify | 3.4.17 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
+| DOMPurify | 3.5.1 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
 | Zod (schemas of `@elpis/contracts`, network validation) | 4.6.7 | MIT | entry chunks (`zod`) | https://github.com/colinhacks/zod — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | highlight.js (browser build and `github-dark` theme) | 11.7.0 | BSD-3-Clause | `highlight.min.js`, `styles/github-dark.min.css` (`@highlightjs/cdn-assets`) | https://github.com/highlightjs/highlight.js |
 | Mermaid | 11.17.2 | MIT | `dist/mermaid.min.js` (`mermaid`) | https://github.com/mermaid-js/mermaid |
@@ -87,8 +87,8 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | chartjs-chart-boxplot (@sgratzl) | 4.4.5 | MIT | `build/index.umd.min.js` (`@sgratzl/chartjs-chart-boxplot`) | https://github.com/sgratzl/chartjs-chart-boxplot |
 | chartjs-chart-financial | 0.2.1 | MIT | `dist/chartjs-chart-financial.js` | https://github.com/chartjs/chartjs-chart-financial |
 | chartjs-chart-matrix | 3.1.0 | MIT | `dist/chartjs-chart-matrix.min.js` | https://github.com/kurkle/chartjs-chart-matrix |
-| chartjs-chart-sankey | 0.19.1 | MIT | `dist/chartjs-chart-sankey.min.js` | https://github.com/kurkle/chartjs-chart-sankey |
-| chartjs-chart-treemap | 4.2.2 | MIT | `dist/chartjs-chart-treemap.min.js` | https://github.com/kurkle/chartjs-chart-treemap |
+| chartjs-chart-sankey | 0.22.0 | MIT | `dist/chartjs-chart-sankey.min.js` | https://github.com/kurkle/chartjs-chart-sankey |
+| chartjs-chart-treemap | 5.0.2 | MIT | `dist/chartjs-chart-treemap.min.js` | https://github.com/kurkle/chartjs-chart-treemap |
 | chartjs-plugin-annotation | 3.0.1 | MIT | `dist/chartjs-plugin-annotation.min.js` | https://github.com/chartjs/chartjs-plugin-annotation |
 | chartjs-plugin-datalabels | 2.2.0 | MIT | `dist/chartjs-plugin-datalabels.min.js` | https://github.com/chartjs/chartjs-plugin-datalabels |
 | xterm.js | 6.0.0 | MIT | `lib/xterm.js`, `css/xterm.css` (`@xterm/xterm`) | https://github.com/xtermjs/xterm.js |
@@ -205,10 +205,10 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | light-my-request | 6.6.0 | BSD-3-Clause |
 | mime | 3.0.0 | MIT |
 | node-addon-api | 8.9.2 | MIT |
-| oauth4webapi | 3.8.8 | MIT |
+| oauth4webapi | 3.8.9 | MIT |
 | on-exit-leak-free | 2.1.2 | MIT |
 | once | 1.4.0 | ISC |
-| openid-client | 6.9.0 | MIT |
+| openid-client | 6.9.1 | MIT |
 | pg | 8.23.1 | MIT |
 | pg-cloudflare | 1.4.1 | MIT |
 | pg-connection-string | 2.14.1 | MIT |
@@ -250,7 +250,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | undici | 8.12.4 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.22.1 | MIT |
+| ws | 8.23.1 | MIT |
 | xtend | 4.0.2 | MIT |
 | zod | 4.6.7 | MIT |
 | zod-to-json-schema | 3.25.2 | ISC |
@@ -353,7 +353,7 @@ the core bundle.
 | undici | 8.12.4 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.22.1 | MIT |
+| ws | 8.23.1 | MIT |
 | xtend | 4.0.2 | MIT |
 | yaml | 2.9.1 | ISC |
 | zod | 4.6.7 | MIT |

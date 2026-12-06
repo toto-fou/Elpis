@@ -45,8 +45,7 @@ const TEXT = new Set([
   ".ini",
   ".cfg",
 ]);
-const NO_PATH_REWRITE =
-  /^(package-lock\.json|CHANGELOG\.md|changes\/|docs\/|\.git\/)/;
+const NO_PATH_REWRITE = /^(package-lock\.json|CHANGELOG\.md|changes\/|docs\/|\.git\/)/;
 const CONFIG_LIKE =
   /^(eslint\.config\.mjs|vitest[^/]*\.mts|[^/]*\.toml|\.prettierignore|\.gitignore|elpis|install\.sh|make_release\.sh|package\.json|tsconfig[^/]*\.json|deploy\/.*|\.github\/.*|.*\/scripts\/[^/]+|.*\.sh)$/;
 const EXTRA_SUFFIXES = [".ts", ".mts", ".vue", ".mjs", ".js", ".json"] as const;

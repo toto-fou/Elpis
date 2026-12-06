@@ -54,6 +54,18 @@ export function faireClient(
   return { http: new ClientHttp(session, fetch), session, appels, sansReponse };
 }
 
+/** `ClientHttp` sur une fonction qui rend la réponse, ou `null` pour une coupure réseau (anciens faux `fetchAuth` des tests). */
+export function clientSurFetch(
+  f: (url: string, init?: RequestInit) => Promise<Response | null> | Response | null,
+  session: GestionnaireSession = sessionDeTest(),
+): ClientHttp {
+  return new ClientHttp(session, async (url, init) => {
+    const r = await f(url, init);
+    if (r === null) throw new TypeError("Failed to fetch");
+    return r;
+  });
+}
+
 /** Laisse passer les rendus en attente, une macrotâche et le rendu qui suit. */
 export async function vider(): Promise<void> {
   for (let i = 0; i < 6; i++) await nextTick();

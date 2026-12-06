@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { BLOCS_AIDE, cleAide, creerAide } from "../../src/features/settings/aide";
 import type { CtxReglages, VueReglages } from "../../src/features/settings/types";
+import { clientSurFetch } from "../aides";
 
 function aide(reponses: (() => Response | Promise<Response>)[], contexteAide?: () => string) {
   let appels = 0;
@@ -14,7 +15,7 @@ function aide(reponses: (() => Response | Promise<Response>)[], contexteAide?: (
   };
   const a = creerAide(
     { ref } as unknown as VueReglages,
-    { fetchAuth, contexteAide } as unknown as CtxReglages,
+    { http: clientSurFetch(fetchAuth), contexteAide } as unknown as CtxReglages,
   );
   return { a, appels: () => appels };
 }

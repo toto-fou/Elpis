@@ -91,13 +91,14 @@ function monter(o: Options = {}) {
     inputMessage: ref(""),
     inputRef: ref(null),
   };
+  const http = new ClientHttp(new GestionnaireSession(), fetchFaux);
   const ctx: CtxReglages = {
     showToast: () => undefined,
-    fetchAuth: (url, options) => fetchFaux(url, options),
+    http,
     openConfirm: () => Promise.resolve(true),
     openPrompt: () => Promise.resolve(null),
   };
-  const R = setupReglages(Vue, refs, ctx, new ClientHttp(new GestionnaireSession(), fetchFaux));
+  const R = setupReglages(Vue, refs, ctx, http);
   return { R, appels, settings, config, liberer: () => liberer() };
 }
 

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { creerNotifications } from "../../src/app/root/notifications";
 import { cleSession, creerSessionOnglet } from "../../src/app/root/session-onglet";
 import { journal } from "../../src/platform/journal";
+import { faireClient, json } from "../aides";
 import { corpsJson, lireSchema } from "../../src/utils/lecture-json";
 
 let warn: ReturnType<typeof vi.spyOn>;
@@ -38,10 +39,10 @@ describe("journal.warnThrottled", () => {
 });
 
 describe("notifications", () => {
-  function monter(fetchAuth: () => Promise<Response | null>, routineOpen?: () => Promise<unknown>) {
+  function monter(reponses: Parameters<typeof faireClient>[0], routineOpen?: () => Promise<unknown>) {
     const toasts: string[] = [];
     const n = creerNotifications({
-      fetchAuth,
+      http: faireClient(reponses).http,
       user: ref({ id: 1 }),
       showToast: (m: string) => void toasts.push(m),
       announce: () => undefined,
@@ -57,10 +58,11 @@ describe("notifications", () => {
   }
 
   it.each([
-    ["no response", async () => null],
-    ["a server error", async () => new Response("{}", { status: 500 })],
-  ])("shows a message when « see more » gets %s", async (_nom, fetchAuth) => {
-    const { n, toasts } = monter(fetchAuth);
+    ["a network loss", { "/api/notifications": new TypeError("down") }],
+    ["a server error", { "/api/notifications": json({}, 500) }],
+    ["an unexpected body", { "/api/notifications": json({ items: "x" }) }],
+  ])("shows a message when « see more » gets %s", async (_nom, reponses) => {
+    const { n, toasts } = monter(reponses);
     await n.loadMoreNotifs();
     expect(toasts).toEqual([
       expect.stringContaining("Les notifications suivantes n'ont pas pu être chargées"),
@@ -70,16 +72,13 @@ describe("notifications", () => {
   });
 
   it("shows a message when a notification link cannot be opened", async () => {
-    const { n, toasts } = monter(
-      async () => new Response("{}"),
-      () => Promise.reject(new Error("boom")),
-    );
+    const { n, toasts } = monter({}, () => Promise.reject(new Error("boom")));
     await n.openNotifItem({ id: 9, read_at: 1, ref_type: "routine", ref_id: 3 } as never);
     expect(toasts).toEqual([expect.stringContaining("Cette notification n'a pas pu être ouverte")]);
   });
 
   it("flags the list in error when the first page gets no response", async () => {
-    const { n } = monter(async () => null);
+    const { n } = monter({ "/api/notifications": new TypeError("down") });
     await n.loadNotifications();
     expect(n.notifError.value).toBe(true);
   });
@@ -92,7 +91,7 @@ describe("tab session restore", () => {
       user: ref({ id: 7 }),
       messages: ref([{ role: "user", content: "Q" }]),
       currentChatId: ref<string | null>(null),
-      fetchAuth: async () => null,
+      http: faireClient({}).http,
       showToast: (m: string) => void toasts.push(m),
       chat: () => null,
     };
@@ -112,7 +111,7 @@ describe("tab session restore, failure after a partial restore", () => {
       user: ref({ id: 7 }),
       messages: ref([]),
       currentChatId: ref<string | null>(null),
-      fetchAuth: async () => null,
+      http: faireClient({}).http,
       showToast: (m: string) => void toasts.push(m),
       chat: () => null,
     };
@@ -159,5 +158,54 @@ describe("shared JSON readers", () => {
     );
     expect(await lireSchema(new Response('{"ok":true}'), schema)).toEqual({ ok: true });
     expect(await lireSchema(null, schema)).toBeNull();
+  });
+});
+
+describe("notifications read through the typed client", () => {
+  const ITEM = {
+    id: 3,
+    kind: "chat_done",
+    title: "T",
+    body: "",
+    ref_type: "",
+    ref_id: null,
+    read_at: null,
+    created_at: 1,
+  };
+  function monter(reponses: Parameters<typeof faireClient>[0]) {
+    const toasts: string[] = [];
+    const n = creerNotifications({
+      http: faireClient(reponses).http,
+      user: ref({ id: 1 }),
+      showToast: (m: string) => void toasts.push(m),
+      announce: () => undefined,
+      goToAdmin: () => undefined,
+      openChatById: () => undefined,
+      routines: () => null,
+    } as unknown as Parameters<typeof creerNotifications>[0]);
+    return { n, toasts };
+  }
+
+  it("the first page fills the list and the counter", async () => {
+    const { n } = monter({ "/api/notifications": json({ items: [ITEM], unread: 1 }) });
+    await n.loadNotifications();
+    expect(n.notifications.value.map((x) => x.id)).toEqual([3]);
+    expect(n.notifUnread.value).toBe(1);
+    expect(n.notifError.value).toBe(false);
+  });
+
+  it("an ended session adds no « see more » message (the guard announces it)", async () => {
+    const { n, toasts } = monter({ "/api/notifications": json({ detail: "x" }, 401) });
+    n.notifications.value = [{ id: 5 } as never];
+    await n.loadMoreNotifs();
+    expect(toasts).toEqual([]);
+  });
+
+  it("marking one read takes the counter from the answer", async () => {
+    const { n } = monter({ "/api/notifications/3/read": json({ ok: true, unread: 4 }) });
+    n.notifications.value = [{ ...ITEM }];
+    await n.markNotifRead(3);
+    expect(n.notifUnread.value).toBe(4);
+    expect(n.notifications.value[0]?.read_at).not.toBeNull();
   });
 });

@@ -16,7 +16,7 @@ import {
 import type { Habillage } from "../../src/features/settings/habillage";
 import type { CtxReglages, ReglagesApp, VueReglages } from "../../src/features/settings/types";
 import { choixMouvementMemorise, mouvementReduit } from "../../src/platform/mouvement";
-import { json } from "../aides";
+import { clientSurFetch, json } from "../aides";
 
 const TERMINAL: Habillage = {
   id: "terminal",
@@ -330,7 +330,7 @@ describe("creerApparence : l'habillage gardé tient jusqu'aux réglages", () => 
     localStorage.setItem(CLE_HABILLAGE, JSON.stringify(memoire));
     const settings = ref({ ...reglagesHabillage(), skin } as unknown as ReglagesApp);
     const ctx = {
-      fetchAuth: async (url: string) =>
+      http: clientSurFetch(async (url: string) =>
         url === "/api/skins"
           ? json({
               skins: [
@@ -340,6 +340,7 @@ describe("creerApparence : l'habillage gardé tient jusqu'aux réglages", () => 
               default: "elpis",
             })
           : null,
+      ),
     } as unknown as CtxReglages;
     const a = creerApparence(Vue as unknown as VueReglages, settings, ctx, {} as never);
     await nextTick();

@@ -114,7 +114,7 @@ export function setupChat(
       settings,
       ctxUsage: e.ctxUsage,
     } as unknown as RefsEchantillonnage,
-    { fetchAuth: ctx.fetchAuth, showToast: ctx.showToast },
+    { http: ctx.http, showToast: ctx.showToast },
   );
   const panneaux: Record<string, { value: boolean }> = {
     mcp: e.showMcpPanel,

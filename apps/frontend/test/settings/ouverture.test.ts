@@ -23,13 +23,14 @@ async function monter(initial: ReglagesApp) {
     inputRef: ref(null),
   };
   const toasts: string[] = [];
+  const http = new ClientHttp(new GestionnaireSession(), fetch);
   const ctx: CtxReglages = {
     showToast: (m, type) => void toasts.push(`${type ?? "success"}: ${m}`),
-    fetchAuth: (url, options) => fetch(url, options),
+    http,
     openConfirm: () => Promise.resolve(true),
     openPrompt: () => Promise.resolve(null),
   };
-  const R = setupReglages(Vue, refs, ctx, new ClientHttp(new GestionnaireSession(), fetch));
+  const R = setupReglages(Vue, refs, ctx, http);
   const urls = (): string[] => appels.map((a) => `${a.init?.method ?? "GET"} ${a.url.split("?")[0]}`);
   /** Répond à la première requête encore en attente dont l'URL commence par `debut`. */
   const repondre = (debut: string, corps: unknown, methode = "GET", statut = 200): void => {

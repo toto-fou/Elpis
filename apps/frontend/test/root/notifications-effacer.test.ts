@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { describe, expect, it } from "vitest";
 
 import { creerNotifications } from "../../src/app/root/notifications";
+import { faireClient, json } from "../aides";
 import type { Notification } from "../../src/app/root/notifications";
 import type { OptionsToast } from "../../src/app/root/chrome";
 
@@ -24,10 +25,12 @@ function monter() {
   const requetes: string[] = [];
   const toasts: { message: string; type?: string; opts?: OptionsToast }[] = [];
   const n = creerNotifications({
-    fetchAuth: (url: string, init?: RequestInit) => {
-      requetes.push(`${init?.method ?? "GET"} ${url}`);
-      return Promise.resolve(new Response("{}", { status: 200 }));
-    },
+    http: faireClient({
+      "/api/notifications/clear": (url, init) => {
+        requetes.push(`${init?.method ?? "GET"} ${url}`);
+        return json({ ok: true, cleared: 3, unread: 0 });
+      },
+    }).http,
     user: ref({ id: 1 }),
     showToast: (message: string, type?: string, opts?: OptionsToast) => toasts.push({ message, type, opts }),
     announce: () => undefined,

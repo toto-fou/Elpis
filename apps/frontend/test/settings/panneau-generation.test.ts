@@ -9,6 +9,7 @@ import PanneauGeneration from "../../src/components/settings/PanneauGeneration.v
 import { CLE_REGLAGES } from "../../src/features/settings/domaine";
 import { setupEchantillonnage, valeurReference } from "../../src/features/settings/echantillonnage";
 import type { DonneesParametres, MetaMoteur } from "../../src/features/settings/echantillonnage";
+import { clientSurFetch, json } from "../aides";
 
 const MODELE = "qwen3-coder-30b-a3b-instruct-q4_k_m";
 const PARAMS = {
@@ -62,7 +63,7 @@ async function monter(
       ctxUsage: Vue.ref(options.usage ?? null),
     },
     {
-      fetchAuth: async () => new Response(JSON.stringify({ ...PARAMS, ...reponse })),
+      http: clientSurFetch(async () => json({ ...PARAMS, ...reponse })),
       stockage: { getItem: () => null, removeItem: () => undefined },
       showToast: (message, _type, opts) => {
         toasts.push({ message, opts });

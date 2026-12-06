@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: MIT
+/** apps/frontend/test/settings/echecs-clients.test.ts — Settings failures read through the typed client: one message per failure, the server detail only where the screen shows it, nothing more once the session has ended. */
+import * as Vue from "vue";
+import { ref } from "vue";
+import { describe, expect, it, vi } from "vitest";
+
+import { creerPersistance } from "../../src/features/settings/persistance";
+import { creerPrompts } from "../../src/features/settings/prompts";
+import type { CtxReglages, RefsReglages, ReglagesApp, VueReglages } from "../../src/features/settings/types";
+import { clientSurFetch, json, texte } from "../aides";
+
+function ctxAvec(reponse: () => Response | null) {
+  const toasts: { message: string; type?: string }[] = [];
+  const ctx = {
+    showToast: (message: string, type?: string) => void toasts.push({ message, type }),
+    openConfirm: async () => true,
+    openPrompt: async () => "Titre",
+    http: clientSurFetch(async () => reponse()),
+  } as unknown as CtxReglages;
+  return { ctx, toasts };
+}
+
+describe("persistance : écriture des clés", () => {
+  const ecrire = async (reponse: () => Response | null) => {
+    const { ctx, toasts } = ctxAvec(reponse);
+    const settings = ref({ assistant_name: "A" } as unknown as ReglagesApp);
+    const rollback = vi.fn();
+    const p = creerPersistance(Vue as unknown as VueReglages, settings, ctx);
+    const ok = await p.persistKeys(["assistant_name"], { rollback });
+    return { ok, toasts, rollback };
+  };
+
+  it.each([
+    ["réseau coupé", () => null, "Erreur réseau : modification non enregistrée."],
+    [
+      "erreur serveur",
+      () => texte("boom", 500),
+      "Paramètres non enregistrés : réessayez, ou demandez à votre administrateur si le problème persiste.",
+    ],
+    [
+      "trop volumineux",
+      () => json({ detail: "x" }, 413),
+      "Données trop volumineuses : raccourcissez le prompt système.",
+    ],
+    ["refus avec détail", () => json({ detail: "Nom trop long" }, 400), "Nom trop long"],
+    [
+      "refus sans détail",
+      () => texte("nope", 400),
+      "Paramètres non enregistrés : vérifiez les valeurs puis réessayez.",
+    ],
+  ])("%s : un seul message, la valeur est rétablie", async (_nom, reponse, message) => {
+    const { ok, toasts, rollback } = await ecrire(reponse);
+    expect(ok).toBe(false);
+    expect(toasts).toEqual([{ message, type: "error" }]);
+    expect(rollback).toHaveBeenCalledOnce();
+  });
+
+  it("session finie (401) : valeur rétablie, aucun message de plus", async () => {
+    const { ok, toasts, rollback } = await ecrire(() => json({ detail: "x" }, 401));
+    expect(ok).toBe(false);
+    expect(toasts).toEqual([]);
+    expect(rollback).toHaveBeenCalledOnce();
+  });
+
+  it("succès : enregistré", async () => {
+    const { ok, toasts } = await ecrire(() => json({ ok: true }));
+    expect(ok).toBe(true);
+    expect(toasts.map((t) => t.message)).toEqual(["Enregistré"]);
+  });
+});
+
+describe("prompts", () => {
+  function monter(reponse: () => Response | null) {
+    const { ctx, toasts } = ctxAvec(reponse);
+    const refs = {
+      inputMessage: ref(""),
+      inputRef: ref(null),
+    } as unknown as RefsReglages;
+    const p = creerPrompts(Vue as unknown as VueReglages, refs, ctx, ref(false), {
+      closeSettings: async () => undefined,
+    } as never);
+    return { p, toasts };
+  }
+
+  it("liste en erreur serveur : message pour l'administrateur ; réseau coupé : message simple", async () => {
+    const a = monter(() => texte("boom", 500));
+    await a.p.loadSavedPrompts();
+    expect(a.toasts.map((t) => t.message)).toEqual([
+      "Liste des prompts indisponible : demandez à votre administrateur.",
+    ]);
+    const b = monter(() => null);
+    await b.p.loadSavedPrompts();
+    expect(b.toasts.map((t) => t.message)).toEqual(["Erreur réseau"]);
+  });
+
+  it("liste : session finie sans message ; corps inattendu signalé", async () => {
+    const a = monter(() => json({ detail: "x" }, 401));
+    await a.p.loadSavedPrompts();
+    expect(a.toasts).toEqual([]);
+    const b = monter(() => json({ items: "x" }));
+    await b.p.loadSavedPrompts();
+    expect(b.toasts).toHaveLength(1);
+  });
+
+  it("partage refusé : le détail du serveur ; échec technique : texte fixe", async () => {
+    const a = monter(() => json({ detail: "Destinataire inconnu" }, 400));
+    a.p.promptToShare.value = { id: 1 } as never;
+    a.p.shareTargetUsers.value = [2];
+    await a.p.confirmShare();
+    expect(a.toasts).toEqual([{ message: "Destinataire inconnu", type: "error" }]);
+    expect(a.p.shareSending.value).toBe(false);
+    const b = monter(() => texte("boom", 500));
+    b.p.promptToShare.value = { id: 1 } as never;
+    b.p.shareTargetUsers.value = [2];
+    await b.p.confirmShare();
+    expect(b.toasts).toEqual([{ message: "Échec du partage", type: "error" }]);
+  });
+
+  it("sauvegarde d'un prompt en échec : un message", async () => {
+    const a = monter(() => texte("boom", 500));
+    await a.p.saveThisPrompt("contenu");
+    expect(a.toasts.map((t) => t.message)).toEqual([
+      "Sauvegarde du prompt impossible : demandez à votre administrateur.",
+    ]);
+  });
+});

@@ -4,6 +4,7 @@ import { ref } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { creerSessionOnglet } from "../../src/app/root/session-onglet";
+import { faireClient } from "../aides";
 import type { MessageChat } from "../../src/features/chat/core/types";
 import { moteurMarkdown } from "../../src/features/chat/render/instance";
 
@@ -25,7 +26,7 @@ function monter(messages: MessageChat[]) {
     user: ref({ id: 7 }),
     messages: ref<MessageChat[]>(messages),
     currentChatId: ref<string | null>("chat-1"),
-    fetchAuth: () => Promise.resolve(null),
+    http: faireClient({}).http,
     showToast: () => undefined,
     chat: () => null,
   };

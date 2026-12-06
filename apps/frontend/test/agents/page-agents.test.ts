@@ -77,9 +77,10 @@ async function monter(
     inputMessage: ref(""),
     inputRef: ref(null),
   };
+  const http = new ClientHttp(new GestionnaireSession(), fetchFaux);
   const ctx: CtxReglages = {
     showToast: (message) => void toasts.push(message),
-    fetchAuth: (url, options) => fetchFaux(url, options),
+    http,
     openConfirm: (titre) => {
       confirmations.push(titre);
       return Promise.resolve(opts.confirme ?? true);
@@ -87,7 +88,7 @@ async function monter(
     openPrompt: () => Promise.resolve(null),
     openAgentsPage: () => void pagesOuvertes.push(1),
   };
-  const R = setupReglages(Vue, refs, ctx, new ClientHttp(new GestionnaireSession(), fetchFaux));
+  const R = setupReglages(Vue, refs, ctx, http);
   await R.loadAgentTemplates(true);
   const currentView = ref("agents");
   const domaine = proxyRefs({

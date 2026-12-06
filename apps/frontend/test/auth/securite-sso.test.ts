@@ -399,7 +399,7 @@ describe("déconnexion côté fournisseur", () => {
         currentChatId: ref<unknown>(null),
         isStreaming: ref(false),
       },
-      { showToast: () => undefined, fetchAuth: () => Promise.resolve(null) },
+      { showToast: () => undefined },
       {
         session,
         http: new ClientHttp(session, (u) =>
@@ -474,7 +474,7 @@ describe("intégration dans setupAuth", () => {
         currentChatId: ref<unknown>(null),
         isStreaming: ref(false),
       },
-      { showToast: () => undefined, fetchAuth: () => Promise.resolve(null) },
+      { showToast: () => undefined },
       { session, http: new ClientHttp(session, fetch), fenetre: { location: { href: "/" } }, envSso: env },
     );
   }

@@ -25,7 +25,7 @@ describe("login() sur 429", () => {
         currentChatId: ref<unknown>(null),
         isStreaming: ref(false),
       },
-      { showToast: () => undefined, fetchAuth: () => Promise.resolve(null) },
+      { showToast: () => undefined },
       { session, http, fenetre: { location: { href: "/" } } },
     );
     auth.loginForm.value = { username: "alice", password: "pw" };

@@ -3,7 +3,16 @@
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
 
-import type { FetchAuth } from "../../features/editor/etat";
+import {
+  schemaReponseNonLues,
+  schemaReponseNotificationModifiee,
+  schemaReponseNotifications,
+  schemaReponseToutEffacer,
+  schemaReponseToutLu,
+} from "@elpis/contracts";
+
+import type { ClientHttp } from "../../platform/http/client";
+import type { ApiResult } from "../../platform/http/resultat";
 import { maintenantServeurS } from "../../platform/horloge";
 import { journal } from "../../platform/journal";
 import type { OptionsToast } from "./chrome";
@@ -33,7 +42,7 @@ interface RoutinesNotif {
 }
 
 interface DependancesNotifications {
-  readonly fetchAuth: FetchAuth;
+  readonly http: ClientHttp;
   readonly user: Ref<{ id?: unknown; user_id?: unknown } | null>;
   showToast(message: string, type?: string, opts?: OptionsToast): unknown;
   announce(message: string): void;
@@ -43,13 +52,6 @@ interface DependancesNotifications {
 }
 
 const PAGE = 50;
-const objet = (v: unknown): Record<string, unknown> =>
-  v && typeof v === "object" ? (v as Record<string, unknown>) : {};
-
-async function corps(r: Response | null): Promise<Record<string, unknown> | null> {
-  if (!r?.ok) return null;
-  return objet(await r.json());
-}
 
 export function notifTimeAgo(ts: number | null | undefined, _tick?: number): string {
   if (!ts) return "";
@@ -146,11 +148,15 @@ export function creerNotifications(dep: DependancesNotifications) {
     notifLoading.value = true;
     notifError.value = false;
     try {
-      const d = await corps(await dep.fetchAuth("/api/notifications?limit=" + String(PAGE), {}, true));
-      if (d) {
-        notifications.value = Array.isArray(d["items"]) ? (d["items"] as Notification[]) : [];
+      const r = await dep.http.requete(
+        "/api/notifications?limit=" + String(PAGE),
+        {},
+        { schema: schemaReponseNotifications },
+      );
+      if (r.type === "ok") {
+        notifications.value = r.valeur.items;
         notifHasMore.value = notifications.value.length >= PAGE;
-        if (typeof d["unread"] === "number") notifUnread.value = d["unread"];
+        notifUnread.value = r.valeur.unread;
       } else {
         journal.avertir("[app] notification list unavailable");
         notifError.value = true;
@@ -177,19 +183,16 @@ export function creerNotifications(dep: DependancesNotifications) {
     if (!dernier) return;
     notifLoading.value = true;
     try {
-      const d = await corps(
-        await dep.fetchAuth(
-          "/api/notifications?limit=" + String(PAGE) + "&before=" + String(dernier.id),
-          {},
-          true,
-        ),
+      const r = await dep.http.requete(
+        "/api/notifications?limit=" + String(PAGE) + "&before=" + String(dernier.id),
+        {},
+        { schema: schemaReponseNotifications },
       );
-      if (d) {
-        const suite = Array.isArray(d["items"]) ? (d["items"] as Notification[]) : [];
-        notifications.value = notifications.value.concat(suite);
-        notifHasMore.value = suite.length >= PAGE;
-      } else {
-        signalerSuiteIndisponible("unavailable");
+      if (r.type === "ok") {
+        notifications.value = notifications.value.concat(r.valeur.items);
+        notifHasMore.value = r.valeur.items.length >= PAGE;
+      } else if (r.type !== "expiration" && r.type !== "perime") {
+        signalerSuiteIndisponible(r.type);
       }
     } catch (err) {
       signalerSuiteIndisponible(err);
@@ -199,20 +202,22 @@ export function creerNotifications(dep: DependancesNotifications) {
   }
 
   async function refreshNotifUnread(): Promise<void> {
-    const d = await corps(await dep.fetchAuth("/api/notifications/unread-count", {}, true));
-    if (d) notifUnread.value = Number(d["count"]) || 0;
+    const r = await dep.http.requete("/api/notifications/unread-count", {}, { schema: schemaReponseNonLues });
+    if (r.type === "ok") notifUnread.value = r.valeur.count;
   }
 
-  function lireNonLus(d: Record<string, unknown> | null): void {
-    if (d && d["unread"] != null) notifUnread.value = Number(d["unread"]);
+  function lireNonLus(r: ApiResult<{ unread: number }>): void {
+    if (r.type === "ok") notifUnread.value = r.valeur.unread;
   }
 
   async function markNotifRead(id: Notification["id"]): Promise<void> {
     const n = notifications.value.find((x) => x.id === id);
     if (n && !n.read_at) n.read_at = maintenantServeurS();
     lireNonLus(
-      await corps(
-        await dep.fetchAuth("/api/notifications/" + String(id) + "/read", { method: "PATCH" }, true),
+      await dep.http.requete(
+        "/api/notifications/" + String(id) + "/read",
+        { method: "PATCH" },
+        { schema: schemaReponseNotificationModifiee },
       ),
     );
   }
@@ -227,7 +232,9 @@ export function creerNotifications(dep: DependancesNotifications) {
     else suivant.delete(n.id);
     notifNewIds.value = suivant;
     const chemin = "/api/notifications/" + String(n.id) + (nonLu ? "/unread" : "/read");
-    lireNonLus(await corps(await dep.fetchAuth(chemin, { method: "PATCH" }, true)));
+    lireNonLus(
+      await dep.http.requete(chemin, { method: "PATCH" }, { schema: schemaReponseNotificationModifiee }),
+    );
   }
 
   async function markAllNotifsRead(): Promise<void> {
@@ -235,13 +242,21 @@ export function creerNotifications(dep: DependancesNotifications) {
     for (const n of notifications.value) if (!n.read_at) n.read_at = now;
     notifUnread.value = 0;
     notifNewIds.value = new Set();
-    await dep.fetchAuth("/api/notifications/read-all", { method: "POST" }, true);
+    await dep.http.requete(
+      "/api/notifications/read-all",
+      { method: "POST" },
+      { schema: schemaReponseToutLu },
+    );
   }
 
   async function deleteNotif(id: Notification["id"]): Promise<void> {
     notifications.value = notifications.value.filter((n) => n.id !== id);
     lireNonLus(
-      await corps(await dep.fetchAuth("/api/notifications/" + String(id), { method: "DELETE" }, true)),
+      await dep.http.requete(
+        "/api/notifications/" + String(id),
+        { method: "DELETE" },
+        { schema: schemaReponseNotificationModifiee },
+      ),
     );
   }
 
@@ -265,7 +280,12 @@ export function creerNotifications(dep: DependancesNotifications) {
         dep.showToast("Notifications restaurées");
       },
       onExpire: () => {
-        if (!annule) void dep.fetchAuth("/api/notifications/clear", { method: "POST" }, true);
+        if (!annule)
+          void dep.http.requete(
+            "/api/notifications/clear",
+            { method: "POST" },
+            { schema: schemaReponseToutEffacer },
+          );
       },
     });
   }
@@ -276,7 +296,11 @@ export function creerNotifications(dep: DependancesNotifications) {
     const now = maintenantServeurS();
     for (const n of notifications.value) if (!n.read_at) n.read_at = now;
     notifUnread.value = 0;
-    await dep.fetchAuth("/api/notifications/read-all", { method: "POST" }, true);
+    await dep.http.requete(
+      "/api/notifications/read-all",
+      { method: "POST" },
+      { schema: schemaReponseToutLu },
+    );
   }
 
   // Horloge des « il y a … » : ne tourne que panneau ouvert (granularité d'une minute).

@@ -4,10 +4,9 @@ import type { ModeReflexionAgent, UserSettings } from "@elpis/contracts";
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 
-import type { HttpLegacy } from "../../platform/http/legacy";
+import type { ClientHttp } from "../../platform/http/client";
 
 export type VueReglages = Pick<typeof Vue, "computed" | "nextTick" | "ref" | "watch">;
-type FetchAuth = HttpLegacy["fetchAuth"];
 
 export interface PaireMcp {
   name: string;
@@ -109,7 +108,8 @@ export interface CtxReglages {
       cle?: string;
     },
   ): void;
-  fetchAuth: FetchAuth;
+  /** Client REST typé de l'application. */
+  http: ClientHttp;
   /** Clé de la section du guide qui correspond à l'écran en cours (fenêtre d'aide). */
   contexteAide?(): string;
   openConfirm(

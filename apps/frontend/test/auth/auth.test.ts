@@ -8,7 +8,6 @@ import type { CtxAuth, FenetreElpis, UtilisateurAffiche } from "../../src/featur
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { ClientHttp } from "../../src/platform/http/client";
 import { brancherAffichageSession } from "../../src/features/auth/garde-session";
-import { creerHttpLegacy } from "../../src/platform/http/legacy";
 import { fetchManuel, json, texte } from "../aides";
 
 const MOI_A = { logged_in: true, id: 1, username: "alice", is_admin: false, role: "user", avatar: null };
@@ -31,23 +30,15 @@ function monter(
   const deconnecterAffichage = (): void => {
     refs.user.value = null;
   };
-  const garde = brancherAffichageSession({
+  brancherAffichageSession({
     session,
     showToast,
     deconnecterAffichage,
     exigerMotDePasse: () => true,
   });
-  const legacy = creerHttpLegacy({
-    session,
-    fetch,
-    showToast,
-    deconnecterAffichage,
-    handleSessionExpired: garde.handleSessionExpired,
-  });
   const resetChat = vi.fn();
   const ctx: CtxAuth = {
     showToast,
-    fetchAuth: legacy.fetchAuth,
     loadChatsList: vi.fn(),
     loadSettingsData: vi.fn(),
     loadSandboxFiles: vi.fn(),
@@ -375,5 +366,99 @@ describe("password_managed", () => {
     const b = monter(reponses({ "/api/me-lite": () => json(MOI_A) }));
     await b.auth.checkAuth();
     expect(b.refs.user.value?.password_managed).toBe(false);
+  });
+});
+
+describe("changement de mot de passe imposé : échecs", () => {
+  const demander = async (rep: () => Response | Promise<Response>) => {
+    const x = monter(
+      reponses({
+        "/api/login-lite": () => json({ ok: true, is_admin: false, must_change_password: true }),
+        "/api/users/change-password": rep as () => Response,
+      }),
+    );
+    x.auth.loginForm.value = { username: "alice", password: "pw" };
+    await x.auth.login();
+    x.toasts.length = 0;
+    x.auth.newPasswordForce.value = "Nouveau-mot-1";
+    await x.auth.submitForcePasswordChange();
+    return x;
+  };
+
+  it("refus 400 : le détail du serveur, la carte reste", async () => {
+    const x = await demander(() => json({ detail: "Mot de passe trop court" }, 400));
+    expect(x.toasts).toEqual(["Mot de passe trop court"]);
+    expect(x.auth.mustChangePassword.value).toBe(true);
+    expect(x.auth.isLoading.value).toBe(false);
+  });
+
+  it("erreur serveur : message pour l'administrateur, sans détail technique", async () => {
+    const x = await demander(() => texte("boom", 500));
+    expect(x.toasts).toHaveLength(1);
+    expect(x.toasts[0]).toContain("demandez à votre administrateur");
+    expect(x.auth.mustChangePassword.value).toBe(true);
+  });
+
+  it("réseau coupé : un seul message simple", async () => {
+    const x = monter(() => Promise.reject(new TypeError("down")));
+    x.session.motDePasseAChanger();
+    x.auth.mustChangePassword.value = true;
+    x.auth.newPasswordForce.value = "Nouveau-mot-1";
+    await x.auth.submitForcePasswordChange();
+    expect(x.toasts).toEqual(["Erreur réseau"]);
+  });
+
+  it("401 : la carte de changement cède la place à la connexion, avec un message", async () => {
+    const x = await demander(() => json({ detail: "Not authenticated" }, 401));
+    expect(x.toasts).toEqual(["Session expirée — reconnectez-vous."]);
+    expect(x.auth.mustChangePassword.value).toBe(false);
+    expect(x.auth.newPasswordForce.value).toBe("");
+    expect(x.session.etat).toMatchObject({ statut: "deconnecte", raison: "expiration" });
+  });
+});
+
+describe("comptes (console)", () => {
+  it("création : succès puis liste rechargée", async () => {
+    const x = monter(reponses({ "/api/admin/users/new": () => json({ ok: true }) }));
+    const loadUsers = vi.fn();
+    Object.assign(x.ctx, { loadUsers });
+    x.auth.newUserForm.value = { username: "bob", password: "pw", role: "user" };
+    x.auth.showNewUserModal.value = true;
+    await x.auth.createUserAdmin();
+    expect(x.toasts).toEqual(["Utilisateur créé !"]);
+    expect(x.auth.showNewUserModal.value).toBe(false);
+    expect(loadUsers).toHaveBeenCalled();
+  });
+
+  it("création refusée : détail du serveur, fenêtre ouverte ; 401 : aucun message de plus", async () => {
+    const a = monter(reponses({ "/api/admin/users/new": () => json({ detail: "Nom déjà pris" }, 409) }));
+    a.auth.newUserForm.value = { username: "bob", password: "pw", role: "user" };
+    a.auth.showNewUserModal.value = true;
+    await a.auth.createUserAdmin();
+    expect(a.toasts).toEqual(["Nom déjà pris"]);
+    expect(a.auth.showNewUserModal.value).toBe(true);
+    const b = monter(reponses({ "/api/admin/users/new": () => json({ detail: "x" }, 401) }));
+    b.session.ouvrir({ id: 1, username: "alice", is_admin: true, role: "admin", avatar: null });
+    b.auth.newUserForm.value = { username: "bob", password: "pw", role: "user" };
+    await b.auth.createUserAdmin();
+    expect(b.toasts).toEqual([
+      "Session expirée — reconnectez-vous. Les modifications non enregistrées seront perdues.",
+    ]);
+  });
+
+  it("changement de rôle : succès, refus, panne serveur ; la liste est relue dans tous les cas", async () => {
+    const cas: [Response, string][] = [
+      [json({ ok: true }), "Rôle mis à jour"],
+      [json({ detail: "Dernier administrateur" }, 400), "Dernier administrateur"],
+      [texte("boom", 500), "Le rôle n'a pas pu être changé : réessayez ou demandez à votre administrateur."],
+    ];
+    for (const [rep, attendu] of cas) {
+      const x = monter(() => Promise.resolve(rep.clone()));
+      const loadUsers = vi.fn();
+      Object.assign(x.ctx, { loadUsers });
+      await x.auth.changeUserRole(3, "admin");
+      expect(x.toasts).toEqual([attendu]);
+      expect(loadUsers).toHaveBeenCalled();
+    }
   });
 });

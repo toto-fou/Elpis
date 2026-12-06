@@ -13,7 +13,7 @@ import {
   EVT_SKINS_PERSO,
   fermerApercuSkin,
 } from "../../../src/features/settings/skins-perso";
-import { json } from "../../aides";
+import { clientSurFetch, json } from "../../aides";
 
 const BLOC = '{"id":"mon-style","label":"Mon style","tokens":{"light":{"--accent":"#123456"}}}';
 const RAPPORT = { ok: true, erreurs: [], avertissements: [], contrastes: [], css: "body.elpis-skin-perso{}" };
@@ -58,10 +58,12 @@ beforeEach(() => {
   appels = [];
   verifier = json(RAPPORT);
   importer = () => json({ ok: true, remplace: false, skin: SKIN, rapport: RAPPORT });
-  configurerSkinsPerso(async (url) => {
-    appels.push(url);
-    return url.endsWith("/verifier") ? verifier.clone() : importer();
-  });
+  configurerSkinsPerso(
+    clientSurFetch(async (url) => {
+      appels.push(url);
+      return url.endsWith("/verifier") ? verifier.clone() : importer();
+    }),
+  );
 });
 afterEach(() => {
   document.body.innerHTML = "";

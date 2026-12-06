@@ -31,6 +31,7 @@ import { ClientHttp } from "../../platform/http/client";
 import { journal } from "../../platform/journal";
 import { brancherAffichageSession } from "../../features/auth/garde-session";
 import { creerHttpLegacy } from "../../platform/http/legacy";
+import type { HttpLegacy } from "../../platform/http/legacy";
 import { choixMouvementMemorise } from "../../platform/mouvement";
 import { creerAnnonceur, creerFenetre, creerMenuContextuel, creerToasts } from "./chrome";
 import type { ElementMenu } from "./chrome";
@@ -202,7 +203,10 @@ interface LiensCtx {
   readonly chrome: ReturnType<typeof creerToasts> &
     ReturnType<typeof creerAnnonceur> &
     ReturnType<typeof creerFenetre>;
-  readonly http: ReturnType<typeof creerHttpLegacy>;
+  /** Client REST typé : les fonctionnalités le lisent dans le contexte (`ctx.http`). */
+  readonly http: ClientHttp;
+  /** Ancien client (`Response | null`), le temps que chaque fonctionnalité passe au client typé. */
+  readonly fetchAuth: HttpLegacy["fetchAuth"];
   readonly handleSessionExpired: () => void;
   readonly etat: {
     systemAlert: Ref<string>;
@@ -220,13 +224,14 @@ interface LiensCtx {
 
 // Contexte transmis aux modules : les modules sont lus à l'appel (ils n'existent pas encore à sa création).
 function creerCtx(l: LiensCtx) {
-  const { m, refs, chrome, http, etat, handleSessionExpired } = l;
+  const { m, refs, chrome, http, fetchAuth, etat, handleSessionExpired } = l;
   const sortirPleinEcran = (): void => {
     if (m.editeur?.editorFullscreen.value) m.editeur.exitEditorFullscreen();
   };
   return {
     showToast: chrome.showToast,
-    fetchAuth: http.fetchAuth,
+    http,
+    fetchAuth,
     announce: chrome.announce,
     openConfirm: chrome.openConfirm,
     openPrompt: chrome.openPrompt,
@@ -715,7 +720,8 @@ export function creerRacine(options: OptionsRacine = {}) {
     m,
     refs,
     chrome: { ...toasts, ...annonceur, ...fenetre },
-    http: httpLegacy,
+    http,
+    fetchAuth,
     handleSessionExpired: gardeSession.handleSessionExpired,
     etat: { systemAlert, liveLogs, appInfo, showExportMenu, adminAppUrl, mainAppUrl },
     notifs: () => notifs as ReturnType<typeof creerNotifications>,
@@ -857,7 +863,7 @@ export function creerRacine(options: OptionsRacine = {}) {
   verrouDefilement.appliquer = defilement.verrouillerDefilementAuto;
 
   notifs = creerNotifications({
-    fetchAuth,
+    http,
     user,
     showToast: toasts.showToast,
     announce: annonceur.announce,
@@ -871,7 +877,7 @@ export function creerRacine(options: OptionsRacine = {}) {
     user,
     messages,
     currentChatId,
-    fetchAuth,
+    http,
     showToast: toasts.showToast,
     chat: () => m.chat,
   });

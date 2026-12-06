@@ -201,11 +201,17 @@ async function generationFinie(page: Page): Promise<void> {
   await debut("Envoyer");
 }
 
+/** Hors prise : « Nouveau chat » applique les outils cochés par défaut (fichiers, shell, Git, graphiques, mémoire). */
+export async function avant(page: Page): Promise<void> {
+  await page
+    .getByRole("button", { name: /Nouveau chat/ })
+    .first()
+    .click();
+  await page.locator("textarea").first().waitFor();
+}
+
 /** Joue la présentation sur une page ouverte sur l'accueil. */
 export async function jouer(page: Page): Promise<void> {
-  // « Nouveau chat » applique les outils cochés par défaut (fichiers, shell, Git, graphiques, mémoire).
-  await cliquer(page, page.getByRole("button", { name: /Nouveau chat/ }).first());
-  await pause(page, 300);
   await cliquer(page, page.locator("textarea").first());
   await taper(page, PROMPT_1);
   await pause(page, 400);
@@ -226,15 +232,9 @@ export async function jouer(page: Page): Promise<void> {
   await glisser(page, b.x + b.width * 0.494, b.y + b.height * 0.45, 1300);
   await pause(page, 1200);
 
-  await cliquer(page, page.locator("button[title^='Sandbox']:visible").first());
-  await deplacer(page, 420, 300);
-  await page.getByText("search-service", { exact: true }).first().waitFor({ timeout: 30_000 });
-  await pause(page, 400);
+  // La liste des conversations se replie pour l'éditeur, que la première modification de l'agent ouvre sur le fichier.
   await cliquer(page, page.locator("button[title='Réduire le panneau']:visible").first());
-  await pause(page, 300);
-  // Explorateur fermé, largeur par défaut : le composeur garde sa place ; la modification de l'agent ouvre le fichier.
-  await cliquer(page, page.locator("button[title='Explorateur de fichiers']:visible").first());
-  await pause(page, 600);
+  await pause(page, 500);
   await cliquer(page, page.locator("textarea").first());
   await taper(page, PROMPT_2);
   await pause(page, 300);

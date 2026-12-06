@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-llm.ts — console: shared LLM connectors, allowed providers, engine capabilities, debuggable traffic. */
+/** packages/contracts/src/rest/admin-llm.ts — console: shared LLM connectors, allowed providers, built-in engine report, debuggable traffic. */
 import { z } from "zod";
 
-import { dictionnaire, entier, horodatage } from "./commun";
+import { entier, horodatage } from "./commun";
 import { schemaConnecteurLlm, schemaPresetFournisseur, schemaRapportMoteur } from "./llm";
 
 export const schemaReponseConnecteursPartages = z.object({
@@ -39,9 +39,6 @@ export const schemaReponseFournisseursEcrits = z.object({
 
 /** Moteur intégré : dernier rapport de sonde (démarrage ou « Tester »), `null` avant la première. */
 export const schemaReponseRapportMoteur = z.object({ rapport: schemaRapportMoteur.nullable() });
-
-export const schemaReponseCapacitesLlm = z.object({ capabilities: dictionnaire });
-export const schemaReponseSondeCapacites = z.object({ capabilities: dictionnaire });
 
 export const schemaResumeEchangeLlm = z.object({
   id: entier,

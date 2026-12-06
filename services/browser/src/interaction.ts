@@ -26,13 +26,13 @@ interface ChampResolu {
 }
 
 /** Champ de formulaire réel d'un libellé, et la méthode qui l'a trouvé. */
-export interface ChampFormulaireResolu {
+interface ChampFormulaireResolu {
   locator: Locator;
   method: string;
 }
 
 /** Ancêtre sémantique d'un élément pour la mémoire AX (le plus proche d'abord). */
-export interface AncetreAx {
+interface AncetreAx {
   tag: string;
   role: string;
   name: string;
@@ -42,7 +42,7 @@ export interface AncetreAx {
 type OptionsClicPw = NonNullable<Parameters<Locator["click"]>[0]>;
 
 /** Options de smartClick. */
-export interface OptionsSmartClick {
+interface OptionsSmartClick {
   timeout?: number;
   button?: OptionsClicPw["button"];
   modifiers?: OptionsClicPw["modifiers"];
@@ -62,7 +62,7 @@ export interface ElementClique {
 }
 
 /** Clic réussi de smartClick ; `locator` et `cadre` absents d'un clic par coordonnées. */
-export interface ClicReussi {
+interface ClicReussi {
   success: true;
   strategy: string;
   resolved: string;

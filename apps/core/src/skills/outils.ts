@@ -37,7 +37,7 @@ export interface AppelSkill {
   readonly info: (message: string) => Promise<void>;
 }
 
-export interface ArgsSkillSave {
+interface ArgsSkillSave {
   name: string;
   description: string;
   body: string;

@@ -6,7 +6,7 @@ import { markRaw } from "vue";
 
 import { lireChoixMouvement, mouvementReduitPour } from "../../platform/mouvement";
 
-export interface Jetable {
+interface Jetable {
   dispose(): void;
 }
 
@@ -38,7 +38,7 @@ export type ReglagesEditeur = Partial<EditorContractFields> & {
   [cle: string]: unknown;
 };
 
-export interface PreferencesEditeur {
+interface PreferencesEditeur {
   fontSize: number;
   fontFamily: string;
   tabSize: number;
@@ -88,7 +88,7 @@ export interface EditeurMonaco extends Jetable {
   layout(): void;
 }
 
-export interface EditeurDiffMonaco extends Jetable {
+interface EditeurDiffMonaco extends Jetable {
   updateOptions(o: object): void;
   layout(): void;
 }
@@ -132,7 +132,7 @@ export interface RappelsEditeurs<Mo = unknown> {
   formaterPython(modele: Mo): unknown;
 }
 
-export interface ElementsEditeurs {
+interface ElementsEditeurs {
   principal: HTMLElement;
   diff: HTMLElement | null;
   droit: HTMLElement | null;

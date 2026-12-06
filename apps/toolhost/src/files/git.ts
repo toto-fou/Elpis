@@ -96,7 +96,7 @@ export function porteesDuCompte(
 }
 
 /** Protections du profil réseau appliquées par le relais Git : réseau local, machine, métadonnées du cloud ; `permis` : `hôte[:port]` qui échappent aux deux premières (serveurs choisis par l'administrateur). */
-export interface ProtectionsGit {
+interface ProtectionsGit {
   readonly local: boolean;
   readonly machine: boolean;
   readonly metadonnees: boolean;

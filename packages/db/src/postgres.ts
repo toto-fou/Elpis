@@ -49,7 +49,7 @@ const TYPES: pg.CustomTypesConfig = {
 };
 
 /** off/disable/no/false → sans TLS ; verify → certificat vérifié (magasin système compris) ; autre → chiffré sans vérification. */
-export function optionsTls(tls: string | undefined): false | { rejectUnauthorized: boolean; ca?: string[] } {
+function optionsTls(tls: string | undefined): false | { rejectUnauthorized: boolean; ca?: string[] } {
   const t = (tls ?? "off").toLowerCase();
   if (["off", "disable", "no", "false", ""].includes(t)) return false;
   if (t !== "verify") return { rejectUnauthorized: false };

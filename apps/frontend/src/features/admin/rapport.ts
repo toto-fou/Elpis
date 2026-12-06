@@ -15,8 +15,6 @@ import { messageErreur, valeurOuNull } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
 import { journal } from "../../platform/journal";
 
-export type { RapportQuotidien };
-
 const CLE_GRAPHIQUES = "elpis_rapport_graphiques";
 
 /** Choix mémorisé des graphiques (affichés par défaut) ; stockage en échec : affichés. */
@@ -78,7 +76,7 @@ function regrouperJeux(jeux: { label: string; data: number[] }[]): { label: stri
   return [...jeux.slice(0, MAX_JEUX - 1), { label: "Autres", data: somme }];
 }
 
-export interface TableauRapport {
+interface TableauRapport {
   id: string;
   titre: string;
   colonnes: { key: string; label: string; align?: string }[];
@@ -125,7 +123,7 @@ function raisonEchec(r: ApiResult<unknown>): string {
   return "statut" in r && r.statut && !base.includes(String(r.statut)) ? `${base} (HTTP ${r.statut})` : base;
 }
 
-export interface CtxRapportAdmin {
+interface CtxRapportAdmin {
   showToast?(message: string, type?: string): void;
 }
 

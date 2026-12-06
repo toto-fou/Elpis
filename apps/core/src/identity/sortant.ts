@@ -21,9 +21,9 @@ import { gardeGit } from "../git/garde";
 const RESOLUTIONS_SIMULTANEES = 2;
 const DELAI_RESOLUTION_MS = 5_000;
 
-export const DELAI_CONNEXION_MS = 5_000;
-export const DELAI_TOTAL_MS = 10_000;
-export const TAILLE_MAX = 1024 * 1024;
+const DELAI_CONNEXION_MS = 5_000;
+const DELAI_TOTAL_MS = 10_000;
+const TAILLE_MAX = 1024 * 1024;
 
 export type CodeSortant =
   | "ca_illisible"
@@ -72,7 +72,7 @@ export interface OptionsSortant {
   readonly signal?: AbortSignal;
 }
 
-export interface OptionsResolution {
+interface OptionsResolution {
   readonly chercher?: (hote: string) => Promise<string[]>;
   readonly delaiMs?: number;
   readonly simultanes?: number;
@@ -385,7 +385,7 @@ export function clientHttps(o: OptionsSortant = {}): ClientHttps {
   return { fetch: f, fermer: () => agent.close() };
 }
 
-export interface CertificatPresente {
+interface CertificatPresente {
   readonly sujet: string;
   readonly emetteur: string;
   /** Secondes depuis l'époque. */

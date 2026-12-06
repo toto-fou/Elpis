@@ -9,7 +9,7 @@ import type { OutilIntegre } from "../catalogue";
 import { checkBuiltinArguments } from "./published-arguments";
 import { askUserArgumentsSchema } from "./question-arguments-schema";
 
-export const TOOL_NAME = "ask_user";
+const TOOL_NAME = "ask_user";
 export const ASK_MAX_QUESTIONS = 8;
 export const ASK_MAX_OPTIONS = 12;
 export const ASK_MAX_Q_CHARS = 300;
@@ -51,7 +51,7 @@ export function definitionOutilQuestion(): Dict {
 checkBuiltinArguments(definitionOutilQuestion(), askUserArgumentsSchema);
 
 /** Questionnaire normalisé et borné ; ce qui dépasse est écarté et signalé dans `warning`. */
-export function askUser(questions: readonly unknown[]): Dict {
+function askUser(questions: readonly unknown[]): Dict {
   const items: Dict[] = [];
   const coupes: string[] = [];
   if (questions.length > ASK_MAX_QUESTIONS)

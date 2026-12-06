@@ -73,7 +73,7 @@ export function resumeDetails(e: EvenementJournal): string {
   return rafale + champs;
 }
 
-export interface CelluleBandeau {
+interface CelluleBandeau {
   cle: string;
   libelle: string;
   etat: "ok" | "warn" | "down" | "off" | "unknown" | "info";
@@ -167,7 +167,7 @@ export function resumeEcrivains(e: EtatJournal): string {
   return `${pluriel(actifs, "écrivain")} actif${actifs > 1 ? "s" : ""}${arretes ? `, ${arretes} arrêté${arretes > 1 ? "s" : ""}` : ""}`;
 }
 
-export interface AnomalieVerification {
+interface AnomalieVerification {
   type: string;
   texte: string;
 }

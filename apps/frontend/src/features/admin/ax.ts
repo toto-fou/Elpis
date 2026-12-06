@@ -5,7 +5,7 @@ import type { Ref } from "vue";
 import { corpsJson, listeObjets, nombre, objet, texte } from "../../utils/lecture-json";
 import type { BaseAdmin } from "./etat";
 
-export interface SiteAx {
+interface SiteAx {
   site: string;
   [cle: string]: unknown;
 }

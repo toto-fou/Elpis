@@ -76,7 +76,7 @@ export interface Fournisseur {
 const SUFFIXES_INTERNES = [".local", ".internal", ".lan", ".home", ".corp", ".intranet"];
 
 /** `basic_auth_header` : `Basic base64("user:jeton")` en UTF-8 (une demi-paire lève). */
-export function basicAuthHeader(user: string, token: string): string {
+function basicAuthHeader(user: string, token: string): string {
   return "Basic " + encodeUtf8Strict(`${user}:${token}`).toString("base64");
 }
 

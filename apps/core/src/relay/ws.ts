@@ -18,7 +18,7 @@ export interface PreparationWs {
   readonly revalider?: (() => Promise<boolean>) | undefined;
 }
 
-export interface OptionsWs {
+interface OptionsWs {
   readonly journal: Journal;
   readonly delaiConnexionMs: number;
   readonly battementMs: number;

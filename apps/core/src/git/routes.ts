@@ -47,7 +47,7 @@ import type { CoreModule } from "../core-module";
 const MAX = 200;
 const CHAMPS_MODIFIABLES = ["provider_type", "host", "api_base", "label", "username"] as const;
 
-export interface DependancesGit {
+interface DependancesGit {
   readonly base: Base;
   /** Client JSON des API git (défaut : `httpJson`). */
   readonly http?: (url: string, options: OptionsHttp) => Promise<Dict>;

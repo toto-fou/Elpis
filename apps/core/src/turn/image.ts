@@ -151,9 +151,9 @@ async function resolveEnhanceTarget(base: Base, uid: number, data: TurnBody): Pr
 }
 
 /** Surveillance de la session du tour : appelle `surPerte` si elle est perdue ; rend l'arrêt de la surveillance. */
-export type SurveillanceSession = (surPerte: () => Promise<void>) => () => void;
+type SurveillanceSession = (surPerte: () => Promise<void>) => () => void;
 
-export interface DependancesTourImage {
+interface DependancesTourImage {
   readonly base: Base;
   readonly arret?: AbortSignal | undefined;
 }

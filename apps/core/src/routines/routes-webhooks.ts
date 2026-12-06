@@ -25,7 +25,7 @@ import type { Famille } from "../routes";
 import { intParam, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesWebhooks {
+interface DependancesWebhooks {
   readonly base: Base;
   readonly planificateur: Planificateur;
 }

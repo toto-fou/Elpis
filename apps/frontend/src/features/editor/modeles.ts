@@ -3,7 +3,7 @@
 import { journal } from "../../platform/journal";
 import { markRaw } from "vue";
 
-export interface ModeleRegistre {
+interface ModeleRegistre {
   isDisposed(): boolean;
   dispose(): void;
   getValue(): string;
@@ -33,7 +33,7 @@ export interface MonacoModeles<M extends ModeleRegistre> {
   };
 }
 
-export interface DepsRegistre<M extends ModeleRegistre> {
+interface DepsRegistre<M extends ModeleRegistre> {
   monaco(): MonacoModeles<M>;
   langue(chemin: string): string;
   ecrire(modele: M, texte: string): void;

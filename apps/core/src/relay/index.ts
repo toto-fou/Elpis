@@ -25,8 +25,8 @@ import type { PreparationWs } from "./ws";
 import { cheminDecode, decouperCible } from "@elpis/http";
 
 export const AUCUN_HOTE = "aucun hôte d'outils déclaré : mcp.json › sandboxHosts";
-export const SANS_JETON = "hôte d'outils sans jeton de service";
-export const APERCU_EXPIRE = "Aperçu expiré : rechargez-le";
+const SANS_JETON = "hôte d'outils sans jeton de service";
+const APERCU_EXPIRE = "Aperçu expiré : rechargez-le";
 const METHODES_SANS_WS: HTTPMethods[] = ["HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
 export const SESSION_RECHECK_MS = 60_000;
 

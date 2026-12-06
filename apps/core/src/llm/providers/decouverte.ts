@@ -25,8 +25,8 @@ export const ANTHROPIC_CATALOG: readonly string[] = [
   "claude-fable-5",
 ];
 
-export const FREE_MODEL_SUFFIX = "-free";
-export const FREE_MODEL_PROVIDERS: readonly string[] = ["opencode"];
+const FREE_MODEL_SUFFIX = "-free";
+const FREE_MODEL_PROVIDERS: readonly string[] = ["opencode"];
 
 /** Sous-ensemble GRATUIT des modèles d'un fournisseur (convention `-free` d'OpenCode Zen). */
 export function freeModels(providerType: string | null | undefined, modelIds: readonly string[]): string[] {
@@ -46,7 +46,7 @@ function texte(row: Dict, cle: string, defaut = ""): string {
 }
 
 /** Ligne de connecteur → cible (non par défaut). */
-export function rowToTarget(row: Dict): LlmTarget {
+function rowToTarget(row: Dict): LlmTarget {
   const id = parseId(Object.hasOwn(row, "id") ? row["id"] : null);
   return new LlmTarget({
     wire: texte(row, "wire", "openai"),
@@ -60,7 +60,7 @@ export function rowToTarget(row: Dict): LlmTarget {
 }
 
 /** `[url des modèles, en-têtes]` selon le dialecte du connecteur. */
-export function modelsUrlAndHeaders(row: Dict): [string, Record<string, string>] {
+function modelsUrlAndHeaders(row: Dict): [string, Record<string, string>] {
   const t = rowToTarget(row);
   if (t.wire === "anthropic") return [apiRoot(t) + "/v1/models", buildHeaders(t)];
   return [modelsUrl(t), enTetesOpenai(t)];

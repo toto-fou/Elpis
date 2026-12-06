@@ -24,7 +24,7 @@ import type { BigIntStats } from "node:fs";
 import { lstat, mkdir, rename, unlink } from "node:fs/promises";
 import { setTimeout as dormirAsync } from "node:timers/promises";
 
-export const LECTURE_MAX = 4096;
+const LECTURE_MAX = 4096;
 
 export type Op =
   | { f: "open"; chemin: string; drapeaux: number; mode?: number | undefined }

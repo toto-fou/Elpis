@@ -139,7 +139,7 @@ function definitionLien(nom: string, adresse: string, titre?: string | null): st
   return `[${nom}]: <${cible}>${legende}\n`;
 }
 
-export interface LectureGuide {
+interface LectureGuide {
   /** Lit le guide pendant `budget` millisecondes au plus ; vrai quand tout est lu. */
   avancer(budget: number): boolean;
   /** Sections lues, à demander une fois la lecture finie. */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/fs/code/jetons-py.ts — découpage du source Python à la `tokenize` de Python 3.13 (NAME, chaînes et f-strings, INDENT/DEDENT, NEWLINE) avec les erreurs du tokenizer C. */
 
-export type TypeJeton =
+type TypeJeton =
   | "NAME"
   | "NUMBER"
   | "STRING"
@@ -51,7 +51,7 @@ const NOMBRE =
   /(?:0[xX](?:_?[0-9a-fA-F])+|0[bB](?:_?[01])+|0[oO](?:_?[0-7])+|(?:(?:[0-9](?:_?[0-9])*)?\.[0-9](?:_?[0-9])*|[0-9](?:_?[0-9])*\.?)(?:[eE][+-]?[0-9](?:_?[0-9])*)?[jJ]?)/y;
 
 /** Découpe `texte` ; lève `ErreurSource` là où le tokenizer de Python échoue. */
-export class Decoupeur {
+class Decoupeur {
   private readonly s: string;
   private i = 0;
   private ligne = 1;

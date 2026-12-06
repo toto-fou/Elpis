@@ -42,7 +42,7 @@ import { refusDeCle } from "../secrets/erreurs";
 import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesRoutines {
+interface DependancesRoutines {
   readonly base: Base;
   readonly planificateur: Planificateur;
   /** `secrets.token_hex(32)` ; injectable pour les tests. */

@@ -15,7 +15,7 @@ import type { MetricsRegistry } from "./registre";
 const log = journal("maintenance");
 
 /** Sections ordonnées du rapport → widgets (tous présents dans le registre). */
-export const REPORT_SECTIONS: readonly { id: string; label: string; widgets: readonly string[] }[] = [
+const REPORT_SECTIONS: readonly { id: string; label: string; widgets: readonly string[] }[] = [
   { id: "adoption", label: "Adoption", widgets: ["kpi_dau", "kpi_chats", "kpi_new_chats", "kpi_logins"] },
   {
     id: "volume",
@@ -62,7 +62,7 @@ export const REPORT_SECTIONS: readonly { id: string; label: string; widgets: rea
   },
 ];
 
-export const REPORT_WIDGET_IDS: readonly string[] = [...new Set(REPORT_SECTIONS.flatMap((s) => s.widgets))];
+const REPORT_WIDGET_IDS: readonly string[] = [...new Set(REPORT_SECTIONS.flatMap((s) => s.widgets))];
 
 function deux(n: number): string {
   return String(n).padStart(2, "0");
@@ -83,7 +83,7 @@ export async function storeDailyReport(x: Executeur, date: string, payload: Dict
   );
 }
 
-export async function reportExists(x: Executeur, date: string): Promise<boolean> {
+async function reportExists(x: Executeur, date: string): Promise<boolean> {
   return (await x.get("SELECT 1 FROM daily_usage_reports WHERE date=? LIMIT 1", [date])) !== undefined;
 }
 

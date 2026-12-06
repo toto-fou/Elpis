@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/utils/line-diff.ts — hunks de lignes (add/mod/del, 1-indexés dans « après ») : préfixe/suffixe puis LCS bornée. */
 
-export interface Hunk {
+interface Hunk {
   type: "add" | "mod" | "del";
   start: number;
   end: number;
 }
 
-export const MAX_CELLS = 4000000;
+const MAX_CELLS = 4000000;
 
 export function hunks(avant?: readonly string[] | null, apres?: readonly string[] | null): Hunk[] {
   const a = avant ?? [];

@@ -56,7 +56,7 @@ export function adressePair(requete: { readonly ip: string }): string {
 }
 
 /** Requête lue par `ipDuClient` : adresse résolue par Fastify (`trustProxy`), socket, en-têtes. */
-export interface RequeteIp {
+interface RequeteIp {
   readonly ip: string;
   readonly socket?: { readonly remoteAddress?: string | undefined } | null;
   readonly headers: Entetes;

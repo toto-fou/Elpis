@@ -12,7 +12,6 @@ import {
 } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-export { estDict };
 export type { Dict };
 
 export type Env = Readonly<Record<string, string | undefined>>;

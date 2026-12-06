@@ -67,7 +67,7 @@ export function classeVerdictTache(v: VerdictTache): "is-ok" | "is-warn" | "is-e
 }
 
 /** Réserve d'un run terminé : statut non abouti (partiel, bloqué, inconnu) ou verdict `verify` qui n'est pas une réussite. */
-export type ReserveRun = "partial" | "blocked" | "unknown" | "verdict_fail" | "verdict_inconclusive";
+type ReserveRun = "partial" | "blocked" | "unknown" | "verdict_fail" | "verdict_inconclusive";
 
 /** Réserve d'un run terminé sans réussite déclarée (statut, verdict d'un `verify` terminé) ; `null` sinon. */
 export function statutReserve(run: { state?: string; harness?: BilanTache | null }): ReserveRun | null {

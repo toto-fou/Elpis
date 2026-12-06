@@ -61,7 +61,7 @@ import { oidcConfigurations } from "./oidc/configuration";
 import { accountsDeps } from "../accounts/routes";
 import { piloteBac } from "../admin/pilote-bac";
 
-export interface DependancesIdentite {
+interface DependancesIdentite {
   readonly auth: DependancesAuth & DependancesJetons;
   readonly mandataires: readonly Reseau[];
   readonly journal: Journal;
@@ -86,7 +86,7 @@ const INDISPONIBLE =
 const SANS_CACHE = { "cache-control": "no-store" } as const;
 const ENTETES_REFUS = { "cache-control": "no-store", "referrer-policy": "no-referrer" } as const;
 
-export function creerFamilleIdentite(dep: DependancesIdentite): Famille {
+function creerFamilleIdentite(dep: DependancesIdentite): Famille {
   const base = dep.auth.base;
   const debit = new DebitConnexion();
   const maintenant = (): number => (dep.auth.maintenant ? dep.auth.maintenant() : Date.now() / 1000);

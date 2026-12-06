@@ -23,7 +23,7 @@ import type { Famille } from "../routes";
 import { utilisateur } from "../accounts/routes";
 import { HttpError, warnThrottled } from "@elpis/common";
 
-export interface DependancesAdminCycle {
+interface DependancesAdminCycle {
   readonly base: Executeur;
   readonly cycle: CycleDeVie;
   readonly journal: Journal;

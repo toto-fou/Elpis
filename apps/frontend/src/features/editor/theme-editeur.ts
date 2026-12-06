@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/editor/theme-editeur.ts — thème Monaco et terminal de l'éditeur lié au skin, tirés des jetons calculés de son editeur.css (encre ou papier). */
 import type { ITheme } from "@xterm/xterm";
 
-export type Rgba = readonly [number, number, number, number];
+type Rgba = readonly [number, number, number, number];
 
 const HEX = /^#([0-9a-f]{3,8})$/i;
 const RGB = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:[\s,/]+([\d.]+%?))?\s*\)$/i;
@@ -55,17 +55,17 @@ export function contraste(a: Rgba, b: Rgba): number {
 }
 
 /** Règle de coloration de Monaco (`foreground` sans #). */
-export interface RegleSyntaxe {
+interface RegleSyntaxe {
   token: string;
   foreground: string;
   fontStyle?: string;
 }
 
 /** Palette ANSI posée par le skin : couleurs absentes = palette par défaut du terminal. */
-export type PaletteAnsi = Partial<Record<"red" | "green" | "yellow" | "blue" | "magenta" | "cyan", Rgba>>;
+type PaletteAnsi = Partial<Record<"red" | "green" | "yellow" | "blue" | "magenta" | "cyan", Rgba>>;
 
 /** Jetons lus pour le thème : surface de code, encre, discret, accent, succès, danger, syntaxe, accolades, ANSI. */
-export interface JetonsCode {
+interface JetonsCode {
   fond: Rgba;
   texte: Rgba;
   discret: Rgba;

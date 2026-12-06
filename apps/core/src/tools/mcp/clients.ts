@@ -163,7 +163,7 @@ function messageDe(e: unknown): string {
 }
 
 /** Les groupes d'erreurs dépliés (`AggregateError`), comme `flatten_exc` sur les ExceptionGroup. */
-export function flattenExc(e: unknown): unknown[] {
+function flattenExc(e: unknown): unknown[] {
   const out: unknown[] = [e];
   const sous = champ(e, "errors");
   if (Array.isArray(sous)) for (const s of sous) out.push(...flattenExc(s));
@@ -221,7 +221,7 @@ export function urlSansSecret(url: string): string {
   }
 }
 
-export const ADRESSE_MASQUEE = "(adresse masquée)";
+const ADRESSE_MASQUEE = "(adresse masquée)";
 
 function motifLitteral(texte: string): string {
   return texte.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -707,7 +707,7 @@ const borneFamille = (signal: AbortSignal): AbortSignal =>
   delaiFamille === null ? signal : AbortSignal.any([signal, AbortSignal.timeout(delaiFamille)]);
 
 /** Panne d'une famille rendue à l'appel : jamais classée panne de transport, l'entrée (les autres familles) reste ouverte. */
-export class ErreurFamille extends Error {
+class ErreurFamille extends Error {
   override name = "ErreurFamille";
 }
 
@@ -1185,9 +1185,9 @@ export function brancherInvalidationOutils(): void {
 }
 
 /** Attentes (s) avant chaque nouvel essai des entrées intégrées encore injoignables au pré-chauffage. */
-export const RELANCES_PRECHAUFFAGE_S: readonly number[] = [2, 5, 15, 30, 60];
+const RELANCES_PRECHAUFFAGE_S: readonly number[] = [2, 5, 15, 30, 60];
 
-export interface BilanPrechauffage {
+interface BilanPrechauffage {
   connectees: number;
   outils: number;
   injoignables: string[];
@@ -1336,7 +1336,7 @@ export function pickToolPayload(
   return contenu.map((item) => (isTextBlock(item) ? item.text : contentBlockText(item))).join("\n\n");
 }
 
-export interface OptionsExecution {
+interface OptionsExecution {
   meta?: Dict | null;
   onProgress?: OptionsAppelClient["onProgress"];
   onLog?: SurJournal | null;

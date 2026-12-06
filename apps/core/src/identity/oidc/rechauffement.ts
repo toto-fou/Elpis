@@ -8,7 +8,7 @@ import { fournisseursActifs } from "../fournisseurs";
 import { lireReglagesAuth } from "../reglages";
 import type { FabriqueConfigurations } from "./configuration";
 
-export const PERIODE_RECHAUFFEMENT_S = 55 * 60;
+const PERIODE_RECHAUFFEMENT_S = 55 * 60;
 
 export interface DependancesRechauffement {
   readonly base: Base;

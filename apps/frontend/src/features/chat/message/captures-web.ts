@@ -3,12 +3,12 @@
 import type { Ref } from "vue";
 import { journal } from "../../../platform/journal";
 
-export interface CaptureMutable {
+interface CaptureMutable {
   blobUrl?: string | null;
   [cle: string]: unknown;
 }
 
-export interface MessageCaptures {
+interface MessageCaptures {
   webScreenshots?: CaptureMutable[] | null;
   webScreenshotIdx?: number | null;
   webScreenshotExpanded?: boolean;

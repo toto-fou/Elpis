@@ -21,7 +21,7 @@ import type { Acteur } from "../secrets/stockage";
 import { acteurDe } from "../secrets/routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminImages {
+interface DependancesAdminImages {
   readonly base: Base;
 }
 

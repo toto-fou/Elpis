@@ -120,7 +120,7 @@ function longueurUtf8(c: number): number {
 }
 
 /** Position du premier octet invalide en UTF-8, `null` si tout est valide. */
-export function positionErreurUtf8(b: Uint8Array): number | null {
+function positionErreurUtf8(b: Uint8Array): number | null {
   for (let i = 0; i < b.length;) {
     const e = erreurUtf8(b, i);
     if (e) return i;

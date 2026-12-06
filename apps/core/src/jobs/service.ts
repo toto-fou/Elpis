@@ -69,12 +69,12 @@ import type { ChargeEvenement, EvenementARendre } from "./rendu";
 
 const log = journal("jobs");
 
-export const CALME_S = 2;
-export const PLAFOND_LOT_S = 10;
-export const SAISIE_TTL_S = 20;
-export const RELANCE_S = 30;
-export const BALAYAGE_S = 300;
-export const VEILLE_S = 60;
+const CALME_S = 2;
+const PLAFOND_LOT_S = 10;
+const SAISIE_TTL_S = 20;
+const RELANCE_S = 30;
+const BALAYAGE_S = 300;
+const VEILLE_S = 60;
 const LANCEMENT_PERDU_S = 600;
 const EVENEMENTS_PAR_JOB = 64;
 const DEBIT_PAR_MINUTE = 600;
@@ -87,7 +87,7 @@ export interface Horloge {
   programmer(ms: number, f: () => void): () => void;
 }
 
-export const HORLOGE_REELLE: Horloge = {
+const HORLOGE_REELLE: Horloge = {
   maintenant: () => Date.now() / 1000,
   programmer: (ms, f) => {
     const t = setTimeout(f, ms);
@@ -167,7 +167,7 @@ function ajouterBorne(e: Set<string>, k: string): void {
 }
 
 /** Outils du tour de réveil : sélection courante de la conversation (`meta.tools`), sinon l'instantané du tour lanceur. */
-export function outilsDuReveil(
+function outilsDuReveil(
   tools: unknown,
   source: Dict,
 ): { active_mcp_servers: Dict[]; excluded_tools: string[] } {
@@ -1344,7 +1344,7 @@ export class ServiceJobs {
 }
 
 /** `data` du tour de réveil : messages en base (sans l'état de compression), message de réveil en rôle `user`, outils courants de la conversation, modèle de l'instantané du tour lanceur. */
-export function donneesReveil(chatId: string, chat: Dict, texte: string, wake: Dict, source: Dict): Dict {
+function donneesReveil(chatId: string, chat: Dict, texte: string, wake: Dict, source: Dict): Dict {
   const stockes = Array.isArray(chat["messages"]) ? (chat["messages"] as unknown[]) : [];
   const data: Dict = {
     chat_id: chatId,

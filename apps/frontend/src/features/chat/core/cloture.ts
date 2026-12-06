@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/chat/core/cloture.ts — clôture d'un tour arrêté ou en échec : étapes en cours arrêtées (durée figée), sous-agents annulés (sauf ceux en fond), budget de tours retiré. */
 import type { EntreeDeroule, EtapeChat, ExecutionTache, MessageChat, OutilSousAgent } from "./types.ts";
 
-export const ETAPE_ARRETEE = "stopped";
+const ETAPE_ARRETEE = "stopped";
 
 function arreterEtape(s: EtapeChat, maintenant: number): EtapeChat {
   if (s._kind === "compression") return { ...s, status: "skipped", progress: 0, reasonLabel: "Interrompue" };

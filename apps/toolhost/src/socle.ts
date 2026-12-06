@@ -33,7 +33,7 @@ export function reponseJson(rep: FastifyReply, valeur: unknown): FastifyReply {
     .send(Buffer.from(stringifyExactInts(valeur), "utf-8"));
 }
 
-export interface ContexteSocle {
+interface ContexteSocle {
   readonly tc: ToolhostConfig;
   readonly natif?: ServiceNatif | null;
   readonly stdio: (famille: string) => CommandeStdio;

@@ -7,12 +7,7 @@ import { bestEffort, integerFromText } from "@elpis/common";
 
 import { isFsAbsent } from "./expected-errors";
 
-export const TZPATH = [
-  "/usr/share/zoneinfo",
-  "/usr/lib/zoneinfo",
-  "/usr/share/lib/zoneinfo",
-  "/etc/zoneinfo",
-];
+const TZPATH = ["/usr/share/zoneinfo", "/usr/lib/zoneinfo", "/usr/share/lib/zoneinfo", "/etc/zoneinfo"];
 
 interface TypeLocal {
   readonly decalage: number;
@@ -32,7 +27,7 @@ type Regle =
       readonly fin: (annee: number) => number;
     };
 
-export interface Instant {
+interface Instant {
   readonly decalage: number;
   readonly abbr: string;
   readonly fold: 0 | 1;
@@ -50,7 +45,7 @@ function joursAvantAnnee(a: number): number {
 }
 
 /** Année civile (UTC) d'un horodatage « local » exprimé en secondes depuis 1970. */
-export function anneeDe(ts: number): number {
+function anneeDe(ts: number): number {
   return new Date(Math.floor(ts) * 1000).getUTCFullYear();
 }
 
@@ -117,7 +112,7 @@ const MOTIF_POSIX =
   /^([^<0-9:.+-]+|<[a-zA-Z0-9+-]+>)(?:([+-]?\d{1,3}(?::\d{2}(?::\d{2})?)?)(?:([^0-9:.+-]+|<[a-zA-Z0-9+-]+>)([+-]?\d{1,3}(?::\d{2}(?::\d{2})?)?)?)?)?$/u;
 
 /** `_parse_tz_str` : décalages, abréviations et règles de passage à l'heure d'été (variante glibc pour la libc). */
-export function analyserRegle(texte: string, glibc = false): Regle {
+function analyserRegle(texte: string, glibc = false): Regle {
   const virgule = texte.indexOf(",");
   const partie = virgule < 0 ? texte : texte.slice(0, virgule);
   const regles = virgule < 0 ? null : texte.slice(virgule + 1);
@@ -319,7 +314,7 @@ function enHeuresLocales(trans: number[], indices: number[], infos: TypeLocal[])
 }
 
 /** `_validate_tzfile_path` puis recherche dans TZPATH : `null` si la clé est invalide ou introuvable. */
-export function fichierZone(cle: string, chemins: readonly string[] = TZPATH): string | null {
+function fichierZone(cle: string, chemins: readonly string[] = TZPATH): string | null {
   if (!cle || path.isAbsolute(cle)) return null;
   const normalisee = path.posix.normalize(cle);
   if (normalisee.length !== cle.length || normalisee.startsWith("..")) return null;
@@ -372,7 +367,7 @@ function zoneDuFichier(nom: string): Zone | null {
 }
 
 /** Fuseau du process comme la glibc : `TZ` (fichier, `:fichier` ou règle POSIX, vide = « Universal »), sinon /etc/localtime, UTC à défaut. */
-export function zoneDuProcess(env: NodeJS.ProcessEnv = process.env): Zone | Regle {
+function zoneDuProcess(env: NodeJS.ProcessEnv = process.env): Zone | Regle {
   const tz = env["TZ"];
   const utc: Regle = { fixe: { decalage: 0, dst: false, abbr: "UTC" } };
   if (tz === undefined) {

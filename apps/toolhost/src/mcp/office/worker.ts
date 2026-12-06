@@ -22,7 +22,7 @@ const DELAI_PRET_MS = 30_000;
 const DELAI_ARRET_MS = 3_000;
 
 /** Ce que l'hôte dit au worker d'un appel : session (garde anti-boucle) et conversions disponibles. */
-export interface ContexteOffice {
+interface ContexteOffice {
   readonly session: string | null;
   readonly convertir: boolean;
   readonly svg_png: boolean;
@@ -71,9 +71,9 @@ export class ErreurWorker extends Error {
 }
 
 /** Le worker parle sur son stdin (appels) et son descripteur 3 (`stdio[3]`, réponses) ; stdout et stderr ne portent que du journal. */
-export type LanceurWorker = () => ChildProcess;
+type LanceurWorker = () => ChildProcess;
 
-export function lancerWorkerPython(): ChildProcess {
+function lancerWorkerPython(): ChildProcess {
   const office = path.join(racineDepot(), "services/office");
   const parallele = process.env["ELPIS_OFFICE_PARALLELE"];
   return spawn(pythonInterpreter(), ["-X", "utf8", "-m", "elpis_office"], {
@@ -97,7 +97,7 @@ interface EnCours {
   readonly ko: (e: unknown) => void;
 }
 
-export interface OptionsCanal {
+interface OptionsCanal {
   readonly journal: Journal;
   readonly lanceur?: LanceurWorker;
   readonly delaiPretMs?: number;

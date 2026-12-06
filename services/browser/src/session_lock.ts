@@ -28,7 +28,7 @@ export interface Verrou {
 export type Liberer = () => void;
 
 /** Attente bornée, file bornée et filet de sécurité d'une acquisition. */
-export interface OptionsVerrou {
+interface OptionsVerrou {
   waitMs?: number;
   maxWaiters?: number;
   safetyMs?: number;

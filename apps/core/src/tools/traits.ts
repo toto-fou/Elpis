@@ -4,7 +4,7 @@ import { LLAMA_TOOL_SERIAL_PREFIXES } from "../llm/constantes";
 import { extractAnnotations, toolInfo, toolPolicy } from "./categories";
 import type { ToolDescriptor } from "./tool-descriptor-schema";
 
-export interface ToolTraits {
+interface ToolTraits {
   readonly serial: boolean;
   readonly replaySafe: boolean;
   readonly readOnly: boolean;

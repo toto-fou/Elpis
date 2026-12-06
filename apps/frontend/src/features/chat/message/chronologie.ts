@@ -12,7 +12,7 @@ export interface EtapeNumerotee {
   numero: number;
 }
 
-export interface AgentDuTour {
+interface AgentDuTour {
   etape: EtapeOutil;
   flat: number;
   /** Index du run dans `taskRuns`, ou -1 s'il n'est pas encore connu. */

@@ -65,7 +65,7 @@ export function enregistrerFamillesEnProcessus(vague: readonly FamilleAEnregistr
 }
 
 /** Client de confiance du core : identité par `_meta` (comme le jeton de service), familles de l'entrée du manifeste en liste blanche stricte (vide = aucune). */
-export function jetonInterne(familles: readonly string[]): JetonAcces {
+function jetonInterne(familles: readonly string[]): JetonAcces {
   return {
     token: "",
     client_id: "elpis-app",

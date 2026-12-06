@@ -26,7 +26,7 @@ export function currentUsageCtx(): UsageContext {
   return stockage.getStore() ?? INCONNU;
 }
 
-export interface OptionsPorteeUsage {
+interface OptionsPorteeUsage {
   readonly userId?: number | null;
   readonly originId?: string;
   readonly parentId?: string;
@@ -38,7 +38,7 @@ function nomSource(source: string | null | undefined): string {
 }
 
 /** Contexte d'un `usage_scope` imbriqué : compte hérité, origine et parent gardés tant qu'aucune origine n'est donnée. */
-export function contexteImbrique(source: string, o: OptionsPorteeUsage = {}): UsageContext {
+function contexteImbrique(source: string, o: OptionsPorteeUsage = {}): UsageContext {
   const prev = currentUsageCtx();
   return {
     source: nomSource(source),
@@ -71,7 +71,7 @@ export function setUsageContext(
   });
 }
 
-export interface UsageNormalise {
+interface UsageNormalise {
   input_tokens: number;
   output_tokens: number;
   cache_read_tokens: number;
@@ -107,7 +107,7 @@ export interface UsageExecution {
 }
 
 /** `current_run()` vu du registre d'usage : identifiant et cumul des jetons ; posé par le lot des exécutions. */
-export interface ExecutionPourUsage {
+interface ExecutionPourUsage {
   readonly id: string;
   ajouterUsage(u: UsageExecution): void;
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/onglets.ts — sous-onglets par tâche des pages Images et Voix : onglets, rattachement d'un réglage à son onglet, point « modifié ». */
 
-export interface OngletConsole {
+interface OngletConsole {
   readonly id: string;
   readonly label: string;
   /** Chemins (relatifs au préfixe de la page) rangés dans cet onglet ; les autres vont au premier. */

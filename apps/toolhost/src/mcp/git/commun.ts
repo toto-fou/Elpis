@@ -30,12 +30,12 @@ import { parseGitPolicyFile } from "./git-policy-schema";
 
 /** `TIMEOUT` : commandes git LOCALES (le réseau a le sien, 120 s), lu une fois comme le Python. */
 export const TIMEOUT = Math.max(5, Math.trunc(Number(config.GIT_TOOL_TIMEOUT_S) || 60));
-export const MAX_OUT = 20_000;
+const MAX_OUT = 20_000;
 export const MAX_FILE_READ = 1_500_000;
 export const MAX_FILE_WRITE = 400_000;
 export const MAX_FILES = 2000;
 const BAD_CHARS = ";|&><`$\n\r";
-export const READONLY_SUBS: ReadonlySet<string> = new Set([
+const READONLY_SUBS: ReadonlySet<string> = new Set([
   "status",
   "diff",
   "log",
@@ -55,7 +55,7 @@ export const READONLY_SUBS: ReadonlySet<string> = new Set([
   "shortlog",
 ]);
 export const USER_GIT_SUBDIR = "git_repos";
-export const DEFAULT_PROTECTED_BRANCHES: readonly string[] = [
+const DEFAULT_PROTECTED_BRANCHES: readonly string[] = [
   "main",
   "master",
   "develop",
@@ -67,7 +67,7 @@ export const DEFAULT_PROTECTED_BRANCHES: readonly string[] = [
   "release/*",
   "hotfix/*",
 ];
-export const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
+const DEFAULT_AGENT_BRANCH_PREFIXES: readonly string[] = [
   "agent/",
   "ai/",
   "claude/",
@@ -90,7 +90,7 @@ const CODES_GIT: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** Tête d'un message (avant `:`, ` —`, ` (`, un guillemet ou une fin de phrase) : là où commencent ses données. */
-export const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
+const FIN_DE_TETE = /:|\s[—–]|\s\(|['"`«]|\.(?:\s|$)/u;
 
 /** Code stable sans donnée (écart voulu au Python, qui prenait le slug du message entier) : table, sinon tête du message en `[a-z0-9_]`, 40 au plus. */
 export function codeGit(texte: string): string {
@@ -188,7 +188,7 @@ function partiesPosix(p: string): { absolu: boolean; parties: string[] } {
 }
 
 /** Conversation et sous-agent d'un appel d'outil, signés avec le compte dans chaque rappel git au core (politique et journal du coffre). */
-export interface AppelGit {
+interface AppelGit {
   readonly chat_id: string;
   readonly subagent: SousAgentHote | null;
 }
@@ -327,7 +327,7 @@ export function fichierDuDepot(rp: string, rel: string): string {
 }
 
 /** `posixpath.normpath` d'un chemin relatif. */
-export function normpathPosix(p: string): string {
+function normpathPosix(p: string): string {
   const pile: string[] = [];
   for (const c of p.split("/")) {
     if (c === "" || c === ".") continue;
@@ -337,7 +337,7 @@ export function normpathPosix(p: string): string {
   return pile.join("/") || ".";
 }
 
-export interface OptionsGit {
+interface OptionsGit {
   readonly timeout?: number;
   readonly maxOut?: number;
   readonly libres?: ReadonlySet<number>;

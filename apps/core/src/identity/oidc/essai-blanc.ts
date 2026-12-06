@@ -109,7 +109,7 @@ const CAUSES: Readonly<Record<string, RaisonEssai>> = {
 };
 
 /** Raison d'un essai qui n'a pas abouti, d'une liste fermée ; jamais un texte du fournisseur. */
-export function raisonDEchec(refus: RefusOidc): RaisonEssai {
+function raisonDEchec(refus: RefusOidc): RaisonEssai {
   const cause = refus.cause_;
   if (Object.hasOwn(CAUSES, cause)) return CAUSES[cause] ?? refus.code;
   if (cause.startsWith("token_endpoint:")) return "code_rejected";

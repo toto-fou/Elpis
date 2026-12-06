@@ -4,7 +4,7 @@ import { dimensionsImage, IMAGE_FORMATS, ImageError, sniffMime } from "@elpis/im
 import type { Dimensions } from "@elpis/images";
 import type { Dict } from "@elpis/common";
 
-export { IMAGE_FORMATS, ImageError, sniffMime };
+export { ImageError, sniffMime };
 export type { OptionsErreurImage } from "@elpis/images";
 
 export const HINT_ADMIN = "Vérifiez Administration › Modèles et services › Images.";

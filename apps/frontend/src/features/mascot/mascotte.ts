@@ -7,7 +7,7 @@ import { journal } from "../../platform/journal";
 import { lireChoixMouvement, mouvementReduitPour } from "../../platform/mouvement";
 import type { SceneAccueil, montrerAccueil } from "./accueil";
 
-export interface EntreeCatalogue {
+interface EntreeCatalogue {
   id: string;
   label: string;
 }
@@ -22,14 +22,14 @@ export interface ReglagesMascotte {
   [cle: string]: unknown;
 }
 
-export interface RefsMascotte {
+interface RefsMascotte {
   settings: Ref<ReglagesMascotte>;
   messages: Ref<unknown[]>;
   isStreaming: Ref<boolean>;
   currentView: Ref<string>;
 }
 
-export interface CtxMascotte {
+interface CtxMascotte {
   welcomeConfig?: Ref<{ scene?: StyleScene } | null> | null;
   skinCourant?: Ref<{ mascot?: string; label?: string } | null> | null;
 }

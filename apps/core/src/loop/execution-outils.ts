@@ -28,7 +28,7 @@ import { watchToolCall } from "./surveillance";
 
 const log = journal("boucle.execution-outils");
 
-export const TELEMETRY_WAIT_S = 0.25;
+const TELEMETRY_WAIT_S = 0.25;
 
 export interface Progression {
   progress: number;
@@ -53,7 +53,7 @@ export interface RappelsOutil {
   signal?: AbortSignal | undefined;
 }
 
-export type ExecuteSingle = (toolName: string, finalArgs: Dict, o: RappelsOutil) => Promise<unknown>;
+type ExecuteSingle = (toolName: string, finalArgs: Dict, o: RappelsOutil) => Promise<unknown>;
 
 /** UTF-8 bytes of a text (a lone surrogate counts as the three bytes of U+FFFD). */
 const octetsUtf8 = (s: string): number => Buffer.byteLength(s, "utf8");
@@ -213,7 +213,7 @@ function resultText(r: unknown): string {
   return texte;
 }
 
-export interface OptionsLot {
+interface OptionsLot {
   executeSingle: ExecuteSingle;
   recordMetric: (...args: unknown[]) => unknown;
   isToolFailure: (r: unknown) => boolean;

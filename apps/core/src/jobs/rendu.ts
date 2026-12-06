@@ -6,12 +6,12 @@ import { neutraliserMarqueursTour } from "@elpis/security";
 
 import { neutraliserBalisesHarnais, neutraliserResultat } from "../context/elagage";
 
-export const ETATS_JOB = ["starting", "running", "exited", "killed", "lost", "failed"] as const;
+const ETATS_JOB = ["starting", "running", "exited", "killed", "lost", "failed"] as const;
 export type EtatJob = (typeof ETATS_JOB)[number];
 export const ETATS_ACTIFS: readonly EtatJob[] = ["starting", "running"];
 export const ETATS_TERMINAUX: readonly EtatJob[] = ["exited", "killed", "lost", "failed"];
 
-export const DECLENCHEURS = [
+const DECLENCHEURS = [
   "exit",
   "match",
   "regex",
@@ -23,7 +23,7 @@ export const DECLENCHEURS = [
   "killed",
   "max_runtime",
 ] as const;
-export type Declencheur = (typeof DECLENCHEURS)[number];
+type Declencheur = (typeof DECLENCHEURS)[number];
 /** Déclencheurs qui réveillent (`killed` jamais : l'agent ou l'utilisateur l'a demandé). */
 export const REVEILLANTS: ReadonlySet<string> = new Set(DECLENCHEURS.filter((d) => d !== "killed"));
 
@@ -60,7 +60,7 @@ export interface ChargeEvenement {
   task?: TacheFond;
 }
 
-export interface TacheFond {
+interface TacheFond {
   task_id: string;
   agent: string;
   envelope: string;
@@ -185,7 +185,7 @@ function attribut(v: string): string {
 }
 
 /** Balise `job_event` (ouvrante ou fermante), balises du harnais et marqueurs de tour des gabarits neutralisés dans un texte non sûr (JB-14). */
-export function echapper(s: string): string {
+function echapper(s: string): string {
   return neutraliserMarqueursTour(neutraliserBalisesHarnais(s.replace(/<(\/?)(job_event)/giu, "<\\$1$2")));
 }
 
@@ -310,7 +310,7 @@ function dureeFr(s: number): string {
 }
 
 /** Phrase française d'un événement (ligne de réveil, notification). */
-export function phraseFr(e: EvenementARendre): string {
+function phraseFr(e: EvenementARendre): string {
   const c = e.charge;
   const nom = e.label || e.jobId;
   const valeur = c.spec.includes(":") ? c.spec.slice(c.spec.indexOf(":") + 1) : "";

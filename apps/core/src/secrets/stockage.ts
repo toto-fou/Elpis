@@ -72,7 +72,7 @@ export function maintenant(): number {
 }
 
 /** Clause SQL du propriétaire. */
-export function clauseProprietaire(p: Proprietaire): { sql: string; params: Valeur[] } {
+function clauseProprietaire(p: Proprietaire): { sql: string; params: Valeur[] } {
   return p === null ? { sql: "user_id IS NULL", params: [] } : { sql: "user_id = ?", params: [p] };
 }
 
@@ -201,7 +201,7 @@ function introuvable(): ErreurSecret {
 }
 
 /** Secret d'instance d'un fournisseur d'identité : invisible des routes ordinaires du coffre. */
-export function estSecretAuth(l: Pick<LigneSecret, "user_id" | "name">): boolean {
+function estSecretAuth(l: Pick<LigneSecret, "user_id" | "name">): boolean {
   return l.user_id === null && nomReserveAuth(l.name);
 }
 
@@ -495,7 +495,7 @@ export async function modifierSecret(
 }
 
 /** Secret tenu par un connecteur (clé LLM, jeton Git, serveur MCP, clé du moteur d'images) : où le gérer, en anglais ; `null` pour un secret libre. */
-export function gereParConnecteur(l: Pick<LigneSecret, "kind" | "user_id" | "name">): string | null {
+function gereParConnecteur(l: Pick<LigneSecret, "kind" | "user_id" | "name">): string | null {
   if (l.kind === "llm")
     return "This secret is the key of an LLM connector: change or delete it with the connector (Settings › AI models; Administration › Models and services for a shared connector).";
   if (l.kind === "git")
@@ -508,7 +508,7 @@ export function gereParConnecteur(l: Pick<LigneSecret, "kind" | "user_id" | "nam
 }
 
 /** Options of the vault routes: a secret held by a connector is not deleted there, and an MCP server's secret takes no new value there (rotation or update); the connector keeps its own paths. */
-export interface OptionsRoute {
+interface OptionsRoute {
   readonly refuserGeres?: boolean;
 }
 

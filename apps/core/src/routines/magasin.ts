@@ -166,7 +166,7 @@ export async function createRoutine(base: Base, ownerUserId: number, c: ChampsRo
 }
 
 /** Routine of the list: its latest run and the number of runs in progress come with it. */
-export interface ListedRoutine extends Routine {
+interface ListedRoutine extends Routine {
   last_run: LastRun | null;
   running_count: number;
 }
@@ -477,7 +477,7 @@ export async function countRunningForRoutine(
   return readCount(r);
 }
 
-export interface Admission {
+interface Admission {
   trigger: string;
   cap: number;
   workerBootId: string;
@@ -539,7 +539,7 @@ export async function insertSkippedRun(
 }
 
 /** `runs_keep` de la routine du run : seuls les runs terminés les plus récents restent ; un run `running` n'est ni compté ni supprimé. */
-export async function enforceRunsKeep(x: Executeur, runId: number): Promise<number> {
+async function enforceRunsKeep(x: Executeur, runId: number): Promise<number> {
   const row = await x.get(
     "SELECT r.routine_id AS rid, t.runs_keep AS keep FROM editor_routine_runs r " +
       "JOIN editor_routines t ON t.id=r.routine_id WHERE r.id=?",

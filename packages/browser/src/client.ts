@@ -109,7 +109,7 @@ const CODES_SERVICE: readonly (readonly [RegExp, string])[] = [
 ];
 
 /** Code d'une erreur du service qui n'en porte pas : code propre gardé, motif connu, `browser_error`, `service_error` sans message. */
-export function codeDuService(msg: string | null): string {
+function codeDuService(msg: string | null): string {
   if (msg === null) return "service_error";
   if (/^[a-z][a-z0-9_]{0,39}$/u.test(msg)) return msg;
   for (const [motif, code] of CODES_SERVICE) if (motif.test(msg)) return code;

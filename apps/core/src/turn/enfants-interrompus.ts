@@ -14,7 +14,7 @@ const LECTURE_MAX = 32 * 1024 * 1024;
 /** Sous-agents cités au plus dans l'annonce. */
 const ANNONCES_MAX = 5;
 
-export interface EnfantInterrompu {
+interface EnfantInterrompu {
   id: string;
   agent: string;
   label: string;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/platform/vendor.ts — bibliothèques UMD chargées à la demande (Mermaid, highlight.js, Chart.js, ECharts) depuis les fichiers hachés du build. */
-export type GroupeVendor = "mermaid" | "highlight" | "chart" | "echarts";
+type GroupeVendor = "mermaid" | "highlight" | "chart" | "echarts";
 
 interface GlobalsVendor {
   mermaid?: unknown;

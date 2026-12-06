@@ -64,7 +64,7 @@ async function purgerImages(base: Base, uid: number, ids: readonly string[]): Pr
 }
 
 /** Crochets posés par la composition : conversations épargnées par le plafond, suite d'une suppression (tâches de fond). */
-export interface CrochetsConversations {
+interface CrochetsConversations {
   epargnees?(x: Executeur, uid: number): Promise<ReadonlySet<string>>;
   apresSuppression?(uid: number, chatIds: readonly string[]): Promise<void>;
 }
@@ -321,7 +321,7 @@ export async function clearChatCtxUsage(base: Base, uid: number, chatId: string)
   });
 }
 
-export interface FinTour {
+interface FinTour {
   prunedKeys?: readonly unknown[] | null;
   tools?: readonly unknown[] | null;
   planModeOff?: boolean;

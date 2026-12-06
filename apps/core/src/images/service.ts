@@ -172,7 +172,7 @@ export async function buildRequest(
 }
 
 /** Créneau d'un service OpenAI dans la file commune ; gardé après un Stop jusqu'à la fin estimée du calcul distant. */
-export class Creneau {
+class Creneau {
   private rendu = false;
   private readonly slot: Slot;
 
@@ -261,7 +261,7 @@ export async function prendreCreneau(
   }
 }
 
-export type OptionsGeneration = { etaS?: number | null; priorite?: Priorite; horloges?: Horloges };
+type OptionsGeneration = { etaS?: number | null; priorite?: Priorite; horloges?: Horloges };
 
 /** Génère `req.n` images ; un service OpenAI passe par la file commune (sd-server tient sa propre file et en publie la position). */
 export async function runGeneration(
@@ -383,7 +383,7 @@ export function modelName(cfg: Readonly<Pick<ConfigImage, "model">>, caps: Reado
   return typeof annonce === "string" && annonce !== "" ? annonce : cfg.model;
 }
 
-export type OptionsStockage = {
+type OptionsStockage = {
   userId: number;
   chatId: string | null;
   prompt: string;

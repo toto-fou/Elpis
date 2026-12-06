@@ -167,7 +167,7 @@ export function messageErreurReseau(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export interface DependancesRedemarrage {
+interface DependancesRedemarrage {
   readonly cycle: CycleDeVie;
   readonly journal: Journal;
   /** `metric_broadcast.publish_event` : bannière vue par les clients de tous les process. */

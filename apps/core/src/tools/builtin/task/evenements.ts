@@ -60,7 +60,7 @@ function eventText(v: unknown): string {
 const CONSO_VIDE: UsageRun = { entree: 0, sortie: 0, cache: 0, reflexion: 0 };
 
 /** Consommation d'un enfant pour la ligne, rapportée par le moteur : entrée (cache compris), sortie (réflexion comprise), part en cache, réflexion. */
-export interface ChampsConso {
+interface ChampsConso {
   input_tokens: number;
   output_tokens: number;
   cache_tokens: number;

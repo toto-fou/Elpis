@@ -27,7 +27,7 @@ import { existe } from "../skills/chemins";
 import { parseBody } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export const TAILLE_MAX_CONFIG = 200_000;
+const TAILLE_MAX_CONFIG = 200_000;
 /** JSON files are read as strict UTF-8 with a leading BOM kept, so a file starting with one does not parse. */
 const STRICT_UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /** PUT /api/config body cap: the config is at most 200,000 characters of compact JSON; margin for UTF-8 and escapes. */
@@ -86,7 +86,7 @@ const PEREMPTION_MS = 1000;
 let cacheInstance: { cle: string; valeur: Dict; a: number } | null = null;
 
 /** `config_view()`: re-read when the `stat` key changes or after a second; a shared view, never modified. */
-export async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
+async function vueConfigInstance(chemin: string = config.CONFIG_JSON_PATH): Promise<Dict> {
   let st: BigIntStats;
   try {
     st = await stat(chemin, { bigint: true });
@@ -115,7 +115,7 @@ export async function lireJsonFichier(chemin: string): Promise<unknown> {
 }
 
 /** `_write_json_atomic`: indented JSON written to `<file>.tmp`, then renamed over the file. */
-export function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
+function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
   const text = JSON.stringify(valeur, null, 2);
   mkdirSync(dirname(chemin), { recursive: true });
   const tmp = `${chemin}.tmp`;
@@ -123,7 +123,7 @@ export function ecrireJsonAtomique(chemin: string, valeur: unknown): void {
   renameSync(tmp, chemin);
 }
 
-export interface DependancesConfig {
+interface DependancesConfig {
   readonly auth: DependancesAuth;
   /** Racine du projet (`PROJECT_ROOT`) : fichiers des comptes sous `user_db/configs/<uid>.json`. */
   readonly racine: string;

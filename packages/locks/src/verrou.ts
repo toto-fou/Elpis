@@ -46,7 +46,7 @@ const VIDE = Buffer.alloc(0);
 const DECODEUR = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** Durées que les tests raccourcissent (`ILLISIBLE_S`, `ATTENTE_SIGNALEE_S`, `REPRISE_PEREMPTION_S` de Python). */
-export interface Reglages {
+interface Reglages {
   illisibleMs: number;
   attenteSignaleeMs: number;
   reprisePeremptionMs: number;
@@ -271,7 +271,7 @@ export function ligneVerrou(
 }
 
 /** État du fichier, `null` s'il est absent ; une erreur d'E/S autre que « interdit » ou « lien » remonte. */
-export function* lireVerrouP(chemin: string): Proc<EtatFichier | null> {
+function* lireVerrouP(chemin: string): Proc<EtatFichier | null> {
   let fd: number;
   try {
     fd = yield* ouvrir(chemin, DRAPEAUX_LECTURE);
@@ -348,7 +348,7 @@ export function* existeLienP(chemin: string): Proc<boolean> {
 }
 
 /** Création exclusive portant `ligne` (0600, 0660 sous le groupe des données : les autres services le relisent) ; faux si le chemin existe, ou n'est plus notre fichier une fois écrit. */
-export function* creerVerrouP(chemin: string, ligne: Uint8Array, annexe = false): Proc<boolean> {
+function* creerVerrouP(chemin: string, ligne: Uint8Array, annexe = false): Proc<boolean> {
   let fd: number;
   const mode = modePartage(0o600);
   try {
@@ -411,7 +411,7 @@ function* effacerSiP(chemin: string, ident: [bigint, bigint], annexe: boolean): 
 }
 
 /** Règles de péremption de la spec v1.1 (PID, redémarrage, âge du mtime, contenu illisible). */
-export function raisonPerime(e: EtatFichier, peremptionMs: number, fixe = false): string | null {
+function raisonPerime(e: EtatFichier, peremptionMs: number, fixe = false): string | null {
   const ageMs = Date.now() - Number(e.mtimeNs) / 1e6;
   if (e.interdit) return ageMs > peremptionMs ? "illisible pour ce compte et trop ancien" : null;
   const c = e.contenu;

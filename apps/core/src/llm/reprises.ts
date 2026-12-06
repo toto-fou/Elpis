@@ -24,10 +24,10 @@ import { currentEngine } from "./moteurs";
 
 const log = journal("llm_retry");
 
-export const SLEEP_SLICE_S = 0.2;
-export const SUCCESS_MEMORY_S = 3600.0;
+const SLEEP_SLICE_S = 0.2;
+const SUCCESS_MEMORY_S = 3600.0;
 
-export const lastSuccessByEngine = new Map<string, number>();
+const lastSuccessByEngine = new Map<string, number>();
 
 function currentEngineKey(): string {
   try {
@@ -76,7 +76,7 @@ export function llmErrorIsLoading(e: unknown): boolean {
   return e instanceof HTTPStatusError && e.response.statusCode === 503;
 }
 
-export const CTX_OVERFLOW_MARKERS = [
+const CTX_OVERFLOW_MARKERS = [
   "exceeds the available context size",
   "exceed the available context",
   "context size exceeded",
@@ -87,7 +87,7 @@ export const CTX_OVERFLOW_MARKERS = [
   "n_ctx",
 ];
 
-export const ACCESS_MARKERS = [
+const ACCESS_MARKERS = [
   "can only be used",
   "not allowed",
   "not permitted",
@@ -109,7 +109,7 @@ export const KIND_CONTEXT_OVERFLOW = "context_overflow";
 export const KIND_INVALID_REQUEST = "invalid_request";
 export const KIND_FORBIDDEN = "forbidden";
 export const KIND_RATE_LIMITED = "rate_limited";
-export const KIND_LOADING = "loading";
+const KIND_LOADING = "loading";
 export const KIND_UNREACHABLE = "unreachable";
 export const KIND_TIMEOUT = "timeout";
 export const KIND_UNKNOWN = "unknown";
@@ -289,7 +289,7 @@ export function backoffDelay(attempt: number, options: { base?: number; cap?: nu
   return Math.random() * Math.max(0.0, Math.min(c, b * 2 ** Math.max(0, Math.trunc(attempt))));
 }
 
-export const RETRY_AFTER_CAP_S = 60.0;
+const RETRY_AFTER_CAP_S = 60.0;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const MON = `(?<mon>${MONTHS.join("|")})`;
@@ -347,7 +347,7 @@ export function retryAfterSeconds(
   return quand === null ? null : capped(quand - now);
 }
 
-export type EstAnnule = (() => boolean) | null | undefined;
+type EstAnnule = (() => boolean) | null | undefined;
 
 /** Sommeil découpé qui lève `CancelledError` dès que le drapeau d'annulation passe (jamais de tentative après un stop). */
 export async function cancelAwareSleep(

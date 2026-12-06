@@ -69,13 +69,13 @@ import type { FluxCoupe } from "./usage-requete";
 
 const log = journal("boucle.tour-llm");
 
-export const FLATTEN_RESUME_NUDGE =
+const FLATTEN_RESUME_NUDGE =
   "[SYSTEM] The structured tool history above was flattened to plain text for compatibility. Pick the mission up where it stands and continue.";
 const QUOTA_MARKERS = ["insufficient_quota", "exceeded your current quota"];
 
-export const CTX_OVERFLOW_RETRY_MAX = 2;
-export const LLM_HICCUP_RETRY_MAX = 3;
-export const EMPTY_CHOICES_RETRY_MAX = 3;
+const CTX_OVERFLOW_RETRY_MAX = 2;
+const LLM_HICCUP_RETRY_MAX = 3;
+const EMPTY_CHOICES_RETRY_MAX = 3;
 
 /** La relance « hoquet » peut-elle aboutir pour cette famille de panne (non pour les pannes déterministes) ? */
 export function llmErrorHiccupOk(kind: string, err: unknown, o: { flattenPending: boolean }): boolean {
@@ -207,10 +207,10 @@ export class LLMTurnState {
   }
 }
 
-export type TurnOutcome = "ok" | "retry" | "retry_counted" | "stop_empty" | "fatal" | "echeance";
+type TurnOutcome = "ok" | "retry" | "retry_counted" | "stop_empty" | "fatal" | "echeance";
 
 /** Issue d'un tour LLM ; `messages` est TOUJOURS la liste de travail courante (compaction, aplatissement). */
-export interface LLMTurn {
+interface LLMTurn {
   outcome: TurnOutcome;
   messages: Dict[];
   live: LiveText;
@@ -228,7 +228,7 @@ export interface LLMTurn {
 }
 
 /** Compaction automatique : décision de l'appelant, sinon interrupteur maître relu du disque. */
-export function autoCompactionOn(ctx: RunContext): boolean {
+function autoCompactionOn(ctx: RunContext): boolean {
   if (ctx.c.compressionEnabled !== null) return Boolean(ctx.c.compressionEnabled);
   try {
     reloadCompressionConfigFromDisk();

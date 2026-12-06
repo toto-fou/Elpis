@@ -260,7 +260,7 @@ export function writeEventExtra(toolName: string, finalArgs: Dict, resultStr: un
 }
 
 /** Outil d'une catégorie cachée (aide côté modèle) : ses événements sont marqués `internal`. */
-export function toolIsInternal(toolName: string): boolean {
+function toolIsInternal(toolName: string): boolean {
   if (!toolName) return false;
   return bestEffort("[loop] tool category", () => isHidden(categorize(toolName))) ?? false;
 }
@@ -304,8 +304,8 @@ export function recordToolCallMetricSafe(
 // ── Anti-boucle desktop ──────────────────────────────────────────────────────
 
 const CYCLE_ARG_KEYS = ["op", "id", "element_id", "query", "label", "text", "keys", "x", "y", "button"];
-export const CYCLE_HARDSTOP_MAX = 2;
-export const TRUNC_STREAK_MAX = 3;
+const CYCLE_HARDSTOP_MAX = 2;
+const TRUNC_STREAK_MAX = 3;
 const CTX_FULL_RATIO = 0.95;
 const DESKTOP_OBSERVE_TOOLS = [
   "desktop_observe",
@@ -882,7 +882,7 @@ export async function openNativeRound(
 }
 
 /** Réponse sans `tool_calls` natifs lue comme du texte : prose (purgée si ce n'était qu'un appel inconnu) et appels vers des outils connus. */
-export interface TextReply {
+interface TextReply {
   rawText: string;
   iterClean: string;
   calls: AppelTexte[] | null;
@@ -932,7 +932,7 @@ export async function classifyTextReply(
   return { rawText, iterClean, calls: legacy, appelOuvert, unknownText, unknownNames };
 }
 
-export const MALFORMED_RETRY_MAX = 2;
+const MALFORMED_RETRY_MAX = 2;
 const LOST_TOOL_CALL_NUDGE =
   "[SYSTEM] Your last message contained tool-call markup but NO tool call reached the tool channel — nothing was " +
   "executed. Re-emit the call now using the NATIVE tool-call mechanism of this API (do NOT write XML tags like " +
@@ -1109,7 +1109,7 @@ export function jalonDansDernierResultat(messages: Dict[], ligne: string): boole
   return false;
 }
 
-export interface BatchOutcome {
+interface BatchOutcome {
   hadSuccess: boolean;
   cycleHardStopped: boolean;
 }

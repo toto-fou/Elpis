@@ -39,9 +39,9 @@ import type { Edit, EditFileArguments, WriteFileArguments } from "./fs-arguments
 import { MAX_FILE_BIN, porteLigneCoupee } from "./lecture";
 import { b64Strict, crlfDominant, ErreurB64, faireDiff, nombreLignes, statsDiff } from "./texte";
 
-export const MAX_WRITE_CHARS = 2_000_000;
+const MAX_WRITE_CHARS = 2_000_000;
 export const MAX_EDIT_BYTES = 5_000_000;
-export const MAX_MULTI_EDITS = 50;
+const MAX_MULTI_EDITS = 50;
 const BOM_UTF8 = Buffer.from([0xef, 0xbb, 0xbf]);
 
 const CHAMPS_ECRITS = ["content", "new_str", "replacement", "b64"] as const;
@@ -98,13 +98,10 @@ function formater(argv: readonly string[], entree: Buffer, cwd?: string): Promis
 }
 
 /** Bilan du formatage demandé : outil visé, issue et explication. */
-export type BilanFormat = { tool: string; status: "applied" | "failed" | "unavailable"; message: string };
+type BilanFormat = { tool: string; status: "applied" | "failed" | "unavailable"; message: string };
 
 /** `_try_format` : black, prettier, shfmt ou yamlfmt de l'hôte selon l'extension ; contenu inchangé et bilan `null` si l'extension n'a pas de formateur. */
-export async function essayerFormat(
-  nom: string,
-  contenu: string,
-): Promise<[string, string, BilanFormat | null]> {
+async function essayerFormat(nom: string, contenu: string): Promise<[string, string, BilanFormat | null]> {
   const ext = suffixe(nom).toLowerCase();
   const entree = (): Buffer => encodeText(contenu, "utf-8");
   const choix: readonly [string, readonly string[], string | undefined][] = [

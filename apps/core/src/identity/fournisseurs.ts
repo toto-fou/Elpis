@@ -69,7 +69,7 @@ export function hmacAvecCle(c: CleCoffre, contexte: string, valeur: string): str
 }
 
 /** HMAC-SHA256 d'une valeur, clé dérivée de la clé du coffre pour ce contexte ; `null` sans clé de coffre. */
-export function hmacCoffre(contexte: string, valeur: string): string | null {
+function hmacCoffre(contexte: string, valeur: string): string | null {
   const c = cleCoffre();
   return c === null ? null : hmacAvecCle(c, contexte, valeur);
 }

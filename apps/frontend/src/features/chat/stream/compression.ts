@@ -11,7 +11,7 @@ const DUREES_DEFAUT: Readonly<Record<string, number>> = {
   self: 10000,
 };
 
-export interface StatutCompression {
+interface StatutCompression {
   started_at?: number;
   est_ms?: number;
   [cle: string]: unknown;
@@ -24,7 +24,7 @@ interface EtapeProgression {
   [cle: string]: unknown;
 }
 
-export interface CtxCompression {
+interface CtxCompression {
   _getStreamMsgs(): readonly { toolSteps?: readonly EtapeProgression[] | null }[];
   _patch(idx: number, patch: Record<string, unknown>): void;
 }
@@ -41,7 +41,7 @@ function lireHistorique(): Record<string, number[]> {
 }
 
 /** Avancée affichée : 0 → 70 % jusqu'à l'estimation, puis asymptote lente vers 88 %. */
-export function progressionCompression(ecouleMs: number, estMs: number): number {
+function progressionCompression(ecouleMs: number, estMs: number): number {
   const ratio = ecouleMs / estMs;
   const p = ratio <= 1 ? 70 * (1 - Math.pow(1 - ratio, 2)) : 70 + 18 * (1 - Math.exp(-(ratio - 1) * 0.6));
   return Math.min(88, Math.round(p * 10) / 10);

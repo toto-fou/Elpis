@@ -33,7 +33,7 @@ const sharedServerRowSchema = z.object({
   enabled: z.preprocess((v) => v ?? undefined, wholeNumber.default(0)).transform((n) => n !== 0),
 });
 
-export type SharedServerFields = z.output<typeof sharedServerRowSchema>;
+type SharedServerFields = z.output<typeof sharedServerRowSchema>;
 
 /** The typed columns the readers use, and the stored row they came from (legacy readers and the public view copy other columns as stored). */
 export interface SharedServerRow extends SharedServerFields {

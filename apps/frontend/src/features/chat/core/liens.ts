@@ -8,7 +8,7 @@ import type { PartiesFlux } from "./rendu-flux.ts";
 import type { CtxChat, DonneesFlux, MessageChat, Objet, RefsRacineChat } from "./types.ts";
 
 /** Crochets de la voix (module de la session FONCTIONS), appelés par le flux. */
-export interface CrochetsVoix {
+interface CrochetsVoix {
   onAssistantStart(continuation: boolean): void;
   onAssistantStream(texte: string): void;
   onAssistantToolStream(texte: string): void;

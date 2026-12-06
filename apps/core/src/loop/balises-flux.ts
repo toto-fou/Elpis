@@ -3,11 +3,11 @@
 
 import type { DecoupeurPensee } from "../llm/providers/llamacpp";
 
-export type GenreSegment = "content" | "thinking";
-export type Segment = [GenreSegment, string];
+type GenreSegment = "content" | "thinking";
+type Segment = [GenreSegment, string];
 
-export const OPEN_TAGS: readonly string[] = ["<think>", "<|thinking|>"];
-export const CLOSE_TAGS: readonly string[] = ["</think>", "<|/thinking|>"];
+const OPEN_TAGS: readonly string[] = ["<think>", "<|thinking|>"];
+const CLOSE_TAGS: readonly string[] = ["</think>", "<|/thinking|>"];
 export const MAX_TAG_LEN = Math.max(...[...OPEN_TAGS, ...CLOSE_TAGS].map((b) => b.length));
 
 /** Ce que `re.IGNORECASE` de Python accepte pour chaque lettre des balises (İ et ı pour i, K de Kelvin pour k). */

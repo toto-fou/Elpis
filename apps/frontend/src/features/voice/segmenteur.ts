@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/voice/segmenteur.ts — découpage en phrases prononçables d'un flux de texte en cours de génération, code retiré, abréviations et listes numérotées respectées. */
 
-export interface ReglagesSegmenteur {
+interface ReglagesSegmenteur {
   premier?: number;
   suivant?: number;
 }

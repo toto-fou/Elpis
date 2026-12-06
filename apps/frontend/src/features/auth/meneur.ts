@@ -8,7 +8,7 @@ export interface CanalOnglets {
   close(): void;
 }
 
-export interface OptionsMeneur {
+interface OptionsMeneur {
   readonly canal: CanalOnglets;
   /** Identifiant de l'onglet ; à époque égale, le plus petit l'emporte. */
   readonly id: string;

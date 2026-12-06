@@ -25,13 +25,13 @@ import { corpsLu, installerCorpsBorne, parseParams, readJsonBody, textParam } fr
 import type { CoreModule } from "../core-module";
 
 /** Appels simultanés par compte, comptés dans ce process (le service d'outils garde sa propre file bornée). */
-export const MAX_CONCURRENT_PER_USER = 4;
+const MAX_CONCURRENT_PER_USER = 4;
 const DEFI = { "WWW-Authenticate": "Bearer" };
 const CORPS_MAX = 8 * 1024 * 1024;
 const NO_STORE = { "Cache-Control": "no-store" };
 const FAMILY_PATH = { family: textParam() };
 
-export interface DependancesOpenapi {
+interface DependancesOpenapi {
   readonly jetons: DependancesJetons;
   readonly journal: Journal;
   readonly pool?: PoolOutils;

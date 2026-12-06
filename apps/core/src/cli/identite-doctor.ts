@@ -16,7 +16,7 @@ import { identifiantAffichable } from "./sortie-propre";
 
 const JOURS_ALERTE = 30;
 
-export interface OptionsDoctorAuth {
+interface OptionsDoctorAuth {
   /** Secondes. */
   readonly maintenant?: () => number;
   /** Faux : ce compte ne lit pas la clé du coffre ; les fournisseurs allumés ne sont pas vérifiés (information, ni « NON » ni ligne de journal). */

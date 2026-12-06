@@ -71,7 +71,7 @@ import { cheminLisible, diffConfig } from "../audit-log/diff-config";
 import type { Acces, DefinitionRoute, Famille, Traitement } from "../routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminConfig {
+interface DependancesAdminConfig {
   readonly journal: Journal;
   /** `close_endpoint_client` du compresseur (client HTTP recréé avec la nouvelle adresse). */
   readonly fermerClientCompression?: () => Promise<void>;
@@ -127,7 +127,7 @@ function messageDe(e: unknown, chemin: string): string {
 }
 
 /** Text of the file page: as written when nothing in it is masked, else the masked view written as the console writes, or, for a file that is not a JSON object, the text masked from its key names. */
-export function shownFileText(contenu: string): string {
+function shownFileText(contenu: string): string {
   let cfg: unknown;
   try {
     cfg = JSON.parse(contenu);

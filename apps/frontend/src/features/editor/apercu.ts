@@ -8,7 +8,7 @@ import type { GestionnaireSession } from "../auth/session";
 
 type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
-export interface CibleServeur {
+interface CibleServeur {
   port: number | null;
   path: string;
   host: string;
@@ -48,7 +48,7 @@ export function analyserUrlServeur(brut: unknown): CibleServeur {
 const HOTES_LOCAUX = ["", "localhost", "127.0.0.1", "0.0.0.0", "::1", "[::1]"];
 const DELAI_LIVE_MS = 700;
 
-export interface DepsApercu {
+interface DepsApercu {
   fetchAuth: FetchAuth;
   ongletActif(): string | null;
   apercuScinde(): boolean;

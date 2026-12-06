@@ -19,7 +19,7 @@ import { brancherInvalidationOutils, brancherOutilsMcp } from "./mcp/clients";
 /** UTF-8 that refuses invalid bytes and keeps a BOM as U+FEFF; a file that is not UTF-8 is read as Latin-1. */
 const UTF8_STRICT = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-export const MAX_EXTRACTION = 2 * 1024 * 1024;
+const MAX_EXTRACTION = 2 * 1024 * 1024;
 
 /** The text-extraction form: one file part. */
 const extractForm = z.object({ file: receivedFile });

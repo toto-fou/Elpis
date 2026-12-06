@@ -22,7 +22,7 @@ import { ClientRappel } from "./rappel";
 
 const SIGNAUX: readonly NodeJS.Signals[] = ["SIGTERM", "SIGINT", "SIGHUP"];
 
-export interface OptionsStdio {
+interface OptionsStdio {
   readonly journal: Journal;
   readonly fabriques?: Readonly<Record<string, FabriqueNative>>;
   /** Canal JSON-RPC (tests) ; défaut : stdin et stdout du process. */

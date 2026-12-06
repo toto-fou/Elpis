@@ -11,7 +11,7 @@ import type { ParamsCible } from "./result_util.ts";
 import { noteFailure, tolerated } from "./best-effort.ts";
 
 /** Fichier d'un upload prêt pour setInputFiles. */
-export interface FichierUpload {
+interface FichierUpload {
   name: string;
   mimeType: string;
   buffer: Buffer;
@@ -25,7 +25,7 @@ interface FichierEnvoye {
 }
 
 /** Option voulue d'un <select> : un texte, ou une liste pour un <select multiple>. */
-export type OptionVoulue = string | string[];
+type OptionVoulue = string | string[];
 
 /** Option voulue par valeur, par libellé, ou devinée (value/text). */
 interface OptionsVoulues {
@@ -36,7 +36,7 @@ interface OptionsVoulues {
 }
 
 /** Choix d'option de selectOptionSmart. */
-export interface ChoixOption extends OptionsVoulues {
+interface ChoixOption extends OptionsVoulues {
   timeout?: number;
 }
 
@@ -64,14 +64,14 @@ type SelectPeutEtre = HTMLElement & Partial<Pick<HTMLSelectElement, "options" | 
 export type AttenteApresAction = number | string;
 
 /** Geste tenté sur un nœud d'arbre, et s'il a donné l'état voulu. */
-export interface EssaiDepliage {
+interface EssaiDepliage {
   via: string;
   ok: boolean;
   error?: string;
 }
 
 /** Nœud d'arbre avant et après expandTreeItem ; `method` : le geste qui a marché, null si aucun. */
-export interface Depliage {
+interface Depliage {
   expanded_before: boolean | null;
   expanded: boolean | null;
   method: string | null;
@@ -80,7 +80,7 @@ export interface Depliage {
 }
 
 /** Champs du corps d'une action lus par performDrag. */
-export interface CorpsGlisser {
+interface CorpsGlisser {
   to?: ParamsCible | null;
   target_selector?: string;
   dx?: number | null;

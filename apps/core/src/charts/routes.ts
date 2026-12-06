@@ -14,7 +14,7 @@ import type { CoreModule } from "../core-module";
 
 const log = journal("charts");
 
-export interface DependancesGraphiques {
+interface DependancesGraphiques {
   readonly base: Base;
 }
 

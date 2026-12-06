@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/core/etat.ts — état du cœur du chat : refs lues par les gabarits (conversation, tour, outils, modèles, panneaux) et état interne du flux (tampons, minuteries, jetons de génération). */
 import { computed, ref, shallowRef, watch } from "vue";
-import type { Ref } from "vue";
 
 import type { EtatAssistant } from "./assistants.ts";
 import type { MetaMoteur, SanteLlm } from "../models/modeles.ts";
-import type { MessageChat, Objet, ResumeConversation } from "./types.ts";
+import type { Objet, ResumeConversation } from "./types.ts";
 import type { TacheSession } from "../tools/types.ts";
 
-export interface FileAttente {
+interface FileAttente {
   kind: string;
   model: string;
   loaded: unknown;
@@ -21,7 +20,7 @@ export interface FileAttente {
   started_at: number;
 }
 
-export interface StatutCompressionFlux {
+interface StatutCompressionFlux {
   path: string;
   external: boolean;
   model: string;
@@ -34,7 +33,7 @@ export interface StatutCompressionFlux {
   msg_idx: number;
 }
 
-export interface NoticeCompactage {
+interface NoticeCompactage {
   state: string;
   chatId: string;
   pct?: number;
@@ -48,7 +47,7 @@ export interface Occupation {
   persisted?: boolean;
 }
 
-export interface LigneDirect {
+interface LigneDirect {
   model: string;
   sec: number;
   secLabel: string;
@@ -66,7 +65,7 @@ export interface QuestionAsk {
   _free: string;
 }
 
-export interface PanneauAsk {
+interface PanneauAsk {
   items: QuestionAsk[];
   idx: number;
   /** Faux après « Répondre librement » : le composeur est normal et la puce propose de reprendre. */
@@ -90,7 +89,7 @@ export interface ServeurManifeste {
   [cle: string]: unknown;
 }
 
-export interface ModaleTache {
+interface ModaleTache {
   idx: number;
   ri: number;
   cid: string | null;
@@ -188,7 +187,7 @@ export function creerEtatChat() {
 
 export type EtatChat = ReturnType<typeof creerEtatChat>;
 
-export interface CompteurDirect {
+interface CompteurDirect {
   base: number;
   gen: number;
   /** Jetons générés hors de la dernière occupation réelle (`base`) : réflexion et réponse encore dans le cache du moteur. */
@@ -259,5 +258,3 @@ export function creerEtatFlux(): EtatFlux {
     shellPend: new Map(),
   };
 }
-
-export type MessagesRef = Ref<MessageChat[]>;

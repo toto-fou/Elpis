@@ -9,7 +9,7 @@ import type { Tri } from "./pagination";
 import { ecrirePeriode, lirePeriode, periodeValide } from "./periode";
 import { chargementEchoue, chargementReussi } from "./suivi-chargement";
 
-export interface SyntheseOutils {
+interface SyntheseOutils {
   totals: {
     n: number;
     total_ms?: number;
@@ -28,7 +28,7 @@ export interface SyntheseOutils {
   }[];
   [cle: string]: unknown;
 }
-export interface ErreurOutil {
+interface ErreurOutil {
   ts: number;
   run_id: string | null;
   node_id: string | null;
@@ -39,7 +39,7 @@ export interface ErreurOutil {
   error_short: string | null;
   [cle: string]: unknown;
 }
-export interface FiltreOutils {
+interface FiltreOutils {
   statut: string;
   outil: string;
   serveur: string;

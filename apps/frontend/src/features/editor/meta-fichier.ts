@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/editor/meta-fichier.ts — icône, couleur et langage d'un fichier d'après son extension (arbre et onglets ; porté de `getFileMeta` d'utils.js). */
 import type { MetaFichier } from "./onglets";
 
-export interface MetaFichierLangue extends MetaFichier {
+interface MetaFichierLangue extends MetaFichier {
   lang: string;
 }
 

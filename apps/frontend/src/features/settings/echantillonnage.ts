@@ -27,7 +27,7 @@ export interface SurchargeEchantillonnage {
 }
 
 export type CleSurcharge = keyof SurchargeEchantillonnage;
-export type SurchargeCompacte = Partial<{ [K in CleSurcharge]: NonNullable<SurchargeEchantillonnage[K]> }>;
+type SurchargeCompacte = Partial<{ [K in CleSurcharge]: NonNullable<SurchargeEchantillonnage[K]> }>;
 
 export interface MetaMoteur {
   key: string;
@@ -51,7 +51,7 @@ export interface RefsEchantillonnage {
 export type ModeLongueur = "auto" | "limit";
 
 /** Place dans la fenêtre du modèle, en jetons ; `compaction` vaut 0 quand elle est coupée. */
-export interface PlaceFenetre {
+interface PlaceFenetre {
   total: number;
   utilise: number;
   reserve: number;
@@ -144,7 +144,7 @@ export function valeurReference(d: DonneesParametres | null, cle: CleNombre): nu
 }
 
 /** Réponse de `effective-params` relue champ par champ (contrat `schemaParametresEffectifs`) ; `null` si ce n'est pas un objet. */
-export function lireParametres(brut: unknown): DonneesParametres | null {
+function lireParametres(brut: unknown): DonneesParametres | null {
   if (!estObjet(brut)) return null;
   const bool = (v: unknown): boolean | null | undefined =>
     typeof v === "boolean" ? v : v === null ? null : undefined;
@@ -219,7 +219,7 @@ function repliDegrade(id: string): DonneesParametres {
   };
 }
 
-export type VueEchantillonnage = Pick<typeof Vue, "computed" | "ref" | "watch">;
+type VueEchantillonnage = Pick<typeof Vue, "computed" | "ref" | "watch">;
 
 export function setupEchantillonnage(
   vue: VueEchantillonnage,

@@ -6,7 +6,7 @@ import { etatInitial, peutRejouer, reduire, refus } from "./etat-flux";
 import type { EtatRendu, Refus } from "./etat-flux";
 import type { EvenementFlux } from "@elpis/contracts";
 
-export interface OptionsSuivi {
+interface OptionsSuivi {
   readonly chatId: string | null;
   readonly generation: number;
   readonly generationCourante: () => number;
@@ -15,7 +15,7 @@ export interface OptionsSuivi {
   readonly rejeu?: boolean;
 }
 
-export interface Recu {
+interface Recu {
   /** Événement décodé à transmettre à la vue : présent seulement si l'entrée est valide et non refusée. */
   readonly ev: EvenementFlux | null;
   readonly appliquer: boolean;

@@ -68,7 +68,7 @@ export function engineUrlHeaders(
 }
 
 /** Routes qu'un routeur ne sert que pour UN modèle nommé. */
-export const PER_MODEL_PATHS: readonly string[] = ["/metrics", "/slots"];
+const PER_MODEL_PATHS: readonly string[] = ["/metrics", "/slots"];
 
 /** Serveur lancé sans métriques (statut du profil : 501 llama.cpp, 404 vLLM et SGLang) : plus de demande pendant ce délai. */
 export const METRICS_OFF_S = 300.0;

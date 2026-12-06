@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/utils/helpers-json.ts — décodage progressif des arguments JSON d'un tool_call en cours de flux. */
 
-export type ScalaireJson =
+type ScalaireJson =
   | { type: "string"; value: string; endIdx: number }
   | { type: "number"; value: number; endIdx: number }
   | { type: "bool"; value: boolean; endIdx: number }

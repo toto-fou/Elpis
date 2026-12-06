@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { bestEffort, isErrno, warnThrottled, trimEndChars } from "@elpis/common";
 
-export type AgentSyslog = "rsyslog" | "syslog-ng";
+type AgentSyslog = "rsyslog" | "syslog-ng";
 
 export interface EtatCentralisation {
   agent: AgentSyslog | null;
@@ -20,7 +20,7 @@ export interface EtatCentralisation {
   envoi?: EnvoiCentralisation | null;
 }
 
-export interface EnvoiCentralisation {
+interface EnvoiCentralisation {
   /** `hôte:port` du collecteur. */
   collecteur: string | null;
   /** Par exemple « TCP + TLS (x509/name) », « RELP + TLS », « UDP ». */
@@ -29,7 +29,7 @@ export interface EnvoiCentralisation {
   file: { type: string; fichier: string | null; max_disque: string | null } | null;
 }
 
-export interface OptionsCentralisation {
+interface OptionsCentralisation {
   /** Préfixe des chemins de /etc (tests). */
   racine?: string;
   /** Dossier du journal de sécurité : la règle doit lire ses fichiers (sinon toute règle `elpis-audit` compte). */

@@ -13,7 +13,7 @@ import { absorbe, teteDeBulle } from "./regroupement.ts";
 import type { MessageGroupable } from "./regroupement.ts";
 
 export const SEUIL_VIRTUEL = 30;
-export const MARGE_VIRTUELLE = 10;
+const MARGE_VIRTUELLE = 10;
 const HAUTEUR_DEFAUT = 180;
 const ECART = 32;
 // Queue du flux : au plus autant de messages montés au bas du fil.
@@ -28,7 +28,7 @@ interface Echeance {
   timeRemaining(): number;
 }
 
-export interface VueDefilement {
+interface VueDefilement {
   ref: typeof RefFn;
   computed: typeof ComputedFn;
   watch: typeof WatchFn;
@@ -51,11 +51,11 @@ export interface RefsDefilement {
   isUserScrolling: Ref<boolean>;
 }
 
-export interface ContexteDefilement {
+interface ContexteDefilement {
   _lockAutoScroll?: () => void;
 }
 
-export interface OptionsSaut {
+interface OptionsSaut {
   offset?: number | null;
   highlight?: boolean;
 }

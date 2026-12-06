@@ -15,12 +15,12 @@ import { SondeProcessus } from "./sondes";
 
 const log = journal("metrics");
 
-export const SAMPLE_INTERVAL_SECONDS = 300;
-export const PROC_SAMPLE_EVENT = "proc_sample";
+const SAMPLE_INTERVAL_SECONDS = 300;
+const PROC_SAMPLE_EVENT = "proc_sample";
 const MIO = 1024 * 1024;
 
 /** Compteurs applicatifs du process, posés par les lots qui les tiennent ; absent = jauge omise de l'échantillon. */
-export interface CompteursProcessus {
+interface CompteursProcessus {
   /** Tâches de chat actives (`_active_chat_tasks`, B1-20b). */
   tachesChat?: () => number;
   /** Terminaux PTY ouverts. */
@@ -52,7 +52,7 @@ function compteur(nom: keyof CompteursProcessus): number {
 }
 
 /** `_c_sqlite_wal_mb` : taille du fichier -wal en Mo (0 s'il n'existe pas). */
-export function walMo(chemin: string = config.DB_PATH): number {
+function walMo(chemin: string = config.DB_PATH): number {
   const wal = `${chemin}-wal`;
   if (!existsSync(wal)) return 0.0;
   return Number(fixedText(statSync(wal).size / MIO, 2));

@@ -44,7 +44,7 @@ import { compteSigne } from "../relay/http-routes";
 import type { DependancesInterne } from "../relay/http-routes";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesSecrets {
+interface DependancesSecrets {
   readonly base: Base;
   readonly auth: DependancesInterne["auth"];
 }

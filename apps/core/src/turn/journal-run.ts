@@ -38,13 +38,13 @@ import { countOf, textOf, wholeNumber } from "./fields";
 const log = journal("uvicorn.error");
 
 /** Journal terminé : supprimé après ce délai (le tour est en base depuis). */
-export const RETENTION_S = 600.0;
+const RETENTION_S = 600.0;
 /** Journal jamais terminé (processus tué) : supprimé après ce délai. */
-export const ORPHAN_S = 24 * 3600.0;
-export const FLUSH_INTERVAL_S = 0.1;
-export const FLUSH_MAX_EVENTS = 64;
-export const SWEEP_EVERY_S = 300.0;
-export const READ_CHUNK_BYTES = 1 << 20;
+const ORPHAN_S = 24 * 3600.0;
+const FLUSH_INTERVAL_S = 0.1;
+const FLUSH_MAX_EVENTS = 64;
+const SWEEP_EVERY_S = 300.0;
+const READ_CHUNK_BYTES = 1 << 20;
 const COALESCABLE: ReadonlySet<string> = new Set(["content_token", "thinking_token"]);
 const DROPPABLE: ReadonlySet<string> = new Set([
   "content_token",
@@ -58,7 +58,7 @@ const DROPPABLE: ReadonlySet<string> = new Set([
 ]);
 
 /** Horloge, attente et dossier : remplaçables par les tests (horloge logique, journal écrit à la demande). */
-export interface ReglagesJournal {
+interface ReglagesJournal {
   dossier: string | null;
   flushIntervalS: number;
   maxBytes: (() => number) | null;

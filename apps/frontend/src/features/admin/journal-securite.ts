@@ -17,7 +17,7 @@ import { chargementEchoue, chargementReussi } from "./suivi-chargement";
 
 /** Lignes affichées par page (au plus dans le DOM) et requêtes de suite par chargement. */
 const LIGNES_PAR_PAGE = 50;
-export const PAGES_MAX = 8;
+const PAGES_MAX = 8;
 const EXPORT_MAX_JOURS = 366;
 const PERIODE_MAX_JOURS = 1100;
 const JOUR = /^\d{4}-\d{2}-\d{2}$/u;
@@ -42,7 +42,7 @@ export const CATEGORIES_JOURNAL: readonly { prefixe: string; libelle: string }[]
 
 export const SERVICES_JOURNAL: readonly string[] = ["main", "admin", "toolhost", "cli"];
 
-export interface FiltresJournalUi {
+interface FiltresJournalUi {
   cat: string;
   action: string;
   compte: string;
@@ -63,7 +63,7 @@ export const filtresVides = (): FiltresJournalUi => ({
   texte: "",
 });
 
-export interface PeriodeJournal {
+interface PeriodeJournal {
   plage: "periode" | "dates";
   heures: number;
   du: string;
@@ -71,7 +71,7 @@ export interface PeriodeJournal {
 }
 
 /** Verification en cours, terminée (résultat du serveur) ou refusée (message). */
-export type EtatVerification =
+type EtatVerification =
   | { statut: "en_cours" }
   | { statut: "resultat"; resultat: VerificationJournal; du: string; au: string }
   | { statut: "erreur"; message: string };
@@ -97,7 +97,7 @@ export function joursDeLaPeriode(
 /** Action transmise au serveur : l'action saisie l'emporte sur la catégorie. */
 export const actionEffective = (f: FiltresJournalUi): string => f.action.trim() || f.cat;
 
-export interface ParametresRecherche {
+interface ParametresRecherche {
   du: string;
   au: string;
   filtres: FiltresJournalUi;

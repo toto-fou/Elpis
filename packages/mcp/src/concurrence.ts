@@ -12,7 +12,7 @@ export class DelaiDepasse extends Error {
   }
 }
 
-export interface OptionsAttente {
+interface OptionsAttente {
   signal?: AbortSignal | undefined;
   delaiMs?: number | null | undefined;
 }

@@ -18,8 +18,8 @@ import { redactedCause, warnUnlessAbsent } from "./redacted-cause";
 import { NO_FILE, parseToolhostFile } from "./toolhost-config-schema";
 import type { ToolhostFile } from "./toolhost-config-schema";
 
-export const NOM_FICHIER = "toolhost.json";
-export const CHEMIN_SCHEMA = path.join("docs", "schemas", "toolhost.schema.json");
+const NOM_FICHIER = "toolhost.json";
+const CHEMIN_SCHEMA = path.join("docs", "schemas", "toolhost.schema.json");
 const TRANSPORTS_RESEAU = ["http", "sse"] as const;
 
 export interface ToolhostConfig {

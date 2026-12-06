@@ -31,14 +31,14 @@ interface NoeudArbre {
   files?: readonly NoeudArbre[];
 }
 
-export interface RefsComposeur {
+interface RefsComposeur {
   inputRef: Ref<HTMLTextAreaElement | null>;
   inputMessage: Ref<string>;
   attachedFiles: Ref<PieceJointe[]>;
   isStreaming?: Ref<boolean>;
 }
 
-export interface ContexteComposeur {
+interface ContexteComposeur {
   fetchAuth(url: string, options?: Record<string, unknown>, soft?: boolean): Promise<Response | null>;
   showToast(message: string, type?: string): void;
   readonly readUser?: (() => unknown) | undefined;
@@ -113,7 +113,7 @@ export function mentionDirOf(chemin: string | null | undefined): string {
 }
 
 /** Même contrat que l'ancien `setupChatCompose` : refs et actions lues par le cœur du chat et les composants du composeur. */
-export type VueComposeur = VueSlash & VueTemplates;
+type VueComposeur = VueSlash & VueTemplates;
 
 export function creerComposeur(vue: VueComposeur, refs: RefsComposeur, ctx: ContexteComposeur) {
   const { inputRef, inputMessage, attachedFiles, isStreaming } = refs;

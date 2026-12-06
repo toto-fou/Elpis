@@ -18,8 +18,8 @@ import { conventions, encodageBom, estTexte, formaterLignes, tronquer, tronquerS
 import type { ReadFileArguments } from "./fs-arguments-schema";
 import { jsonView, yamlView } from "./structured-view";
 
-export const MAX_READ_CHARS = 2_000_000;
-export const MAX_FILE_TEXT = 10_000_000;
+const MAX_READ_CHARS = 2_000_000;
+const MAX_FILE_TEXT = 10_000_000;
 export const MAX_FILE_BIN = 10_000_000;
 export const MAX_GREP = 2000;
 export const MAX_BATCH_PATHS = 20;
@@ -64,7 +64,7 @@ function noterCoupes(r: Dict): Dict {
   return r;
 }
 /** Au-delà, un fichier texte n'est jamais chargé en entier : lu en flux. */
-export const STREAM_READ_OVER = 16 * 1024 * 1024;
+const STREAM_READ_OVER = 16 * 1024 * 1024;
 const BLOC_FLUX = 4 << 20;
 const LF = 10;
 const CR = 13;
@@ -85,7 +85,7 @@ function endLength(b: Buffer): number {
 }
 
 /** `{n:,}`. */
-export function milliers(n: number): string {
+function milliers(n: number): string {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/gu, ",");
 }
 

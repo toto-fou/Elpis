@@ -158,7 +158,7 @@ function pax(donnees: Buffer): { path?: string | null; size?: number } {
 const arrondi = (n: number): number => Math.ceil(n / BLOC) * BLOC;
 
 /** Membre d'archive : nom (`null` s'il n'est pas de l'UTF-8), genre, taille. */
-export interface Membre {
+interface Membre {
   readonly nom: string | null;
   readonly genre: "fichier" | "dossier" | "autre";
   readonly taille: number;

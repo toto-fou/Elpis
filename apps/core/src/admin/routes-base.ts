@@ -22,7 +22,7 @@ import type { FastifyRequest } from "fastify";
 
 type Dict = Record<string, unknown>;
 
-export const ENV_KEYS = [
+const ENV_KEYS = [
   "APP_DB_BACKEND",
   "APP_DB_HOST",
   "APP_DB_PORT",
@@ -82,7 +82,7 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export interface DependancesAdminBase {
+interface DependancesAdminBase {
   readonly base: Base;
   readonly journal: Journal;
   /** `_reloader` : rechargement de main puis de ce process. */

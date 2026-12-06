@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/chat/message/interruption.ts — ligne « Interrompue : cause » d'une réponse en échec : cause typée d'après le genre d'erreur, action adaptée, détail technique copiable. */
 
-export type ActionInterruption = "reprendre" | "nouveau" | null;
+type ActionInterruption = "reprendre" | "nouveau" | null;
 
-export interface Interruption {
+interface Interruption {
   cause: string;
   action: ActionInterruption;
   /** Texte copié par « Copier le détail » (message puis détail technique). */
   detail: string;
 }
 
-export interface MessageEnErreur {
+interface MessageEnErreur {
   errorMessage?: string | null;
   errorDetail?: string | null;
   errorKind?: string | null;

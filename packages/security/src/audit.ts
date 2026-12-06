@@ -38,7 +38,7 @@ const PIPE_BUF = 4096;
 const DOSSIER_PROD = "/var/lib/elpis/audit";
 const BLANCS_ASCII = new Set([0x20, 0x09, 0x0a, 0x0d, 0x0b, 0x0c]);
 /** Version du format des lignes (champ `v`) : incrémentée à tout changement de syntaxe ou de sens. */
-export const VERSION_AUDIT = 1;
+const VERSION_AUDIT = 1;
 const BATTEMENT_MS = 3_600_000;
 /** Longueur maximale (points de code) d'`action`, `username` et `ip`. */
 const CHAMP_MAX = 256;

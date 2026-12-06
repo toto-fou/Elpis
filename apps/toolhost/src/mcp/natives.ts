@@ -37,7 +37,7 @@ export type FabriqueNative = (o: {
   journal: Journal;
 }) => FamilleNative;
 
-export interface OptionsNatives {
+interface OptionsNatives {
   readonly tc: ToolhostConfig;
   readonly fabriques: Readonly<Record<string, FabriqueNative>>;
   readonly rappel: ClientRappel;

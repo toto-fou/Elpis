@@ -46,9 +46,9 @@ const log = journal("voice");
 /** Section `stt` ou `tts` lue par `configVoix`. */
 export type SectionVoix = SttConfig | TtsConfig;
 
-export const STT_DELAI_FIXE_SEC = 10;
-export const STT_DELAI_PAR_SEC = 3;
-export const STT_DELAI_PLAFOND_SEC = 180;
+const STT_DELAI_FIXE_SEC = 10;
+const STT_DELAI_PAR_SEC = 3;
+const STT_DELAI_PLAFOND_SEC = 180;
 const DELAI_LISTE_SEC = 5.0;
 const ROUTES_CONNUES = [
   "/v1/audio/transcriptions",
@@ -104,7 +104,7 @@ function charsetHttpx(type: string | null): string | null {
 }
 
 /** `.text` de httpx : charset déclaré (codecs de Python), sinon UTF-8, octets invalides remplacés. */
-export function texteHttpx(r: ReponseHttp): string {
+function texteHttpx(r: ReponseHttp): string {
   return decoderRemplacement(r.content, charsetHttpx(r.headers.get("content-type")) ?? "utf-8");
 }
 
@@ -500,13 +500,13 @@ export function silenceWav(): Uint8Array {
 }
 
 /** Bouton « Tester » (reconnaissance) : une seconde de silence ; une transcription vide est un succès. */
-export async function sondeStt(cfg: SttConfig): Promise<Dict> {
+async function sondeStt(cfg: SttConfig): Promise<Dict> {
   const r = await transcribe(silenceWav(), cfg, 1000.0);
   return { text: r.text, format: cfg.format };
 }
 
 /** Bouton « Tester » (synthèse) : trois mots, octets rendus et voix installées. */
-export async function sondeTts(cfg: TtsConfig): Promise<Dict> {
+async function sondeTts(cfg: TtsConfig): Promise<Dict> {
   const [audio, mime] = await synthesize("Essai du moteur vocal.", cfg);
   return { bytes: audio.length, mime, voices: await voixDisponibles(cfg) };
 }

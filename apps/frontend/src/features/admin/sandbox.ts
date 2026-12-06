@@ -25,7 +25,7 @@ import { trimEndChars } from "@elpis/common/text-slicing";
 const ENTETES_JSON = { "Content-Type": "application/json" };
 
 type ConteneurBac = (typeof schemaReponseConteneurs._output)["containers"][number];
-export interface SanteDocker {
+interface SanteDocker {
   daemon_ok: boolean;
   error?: string;
   hint?: string;
@@ -37,7 +37,7 @@ export interface SanteDocker {
   archive_path?: string | null;
   [cle: string]: unknown;
 }
-export interface ConteneurPerime {
+interface ConteneurPerime {
   container?: string;
   username?: string;
   user_id?: number | string;
@@ -69,7 +69,7 @@ export const PROTECTIONS_RESEAU: readonly { key: CleProtection; label: string; t
     },
   ]);
 
-export interface ChampReseau {
+interface ChampReseau {
   key: CleListe;
   label: string;
   ph: string;
@@ -79,7 +79,7 @@ export interface ChampReseau {
   quick?: { label: string; values: number[] }[];
 }
 
-export const CHAMPS_RESEAU: readonly ChampReseau[] = Object.freeze([
+const CHAMPS_RESEAU: readonly ChampReseau[] = Object.freeze([
   {
     key: "ips",
     label: "Adresses et réseaux",

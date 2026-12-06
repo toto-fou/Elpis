@@ -15,7 +15,7 @@ export interface IssueTour {
   readonly suffixe: boolean;
 }
 
-export interface PortJobsTour {
+interface PortJobsTour {
   /** Événements non livrés pris pour le prochain message de l'utilisateur (JB-08) ; `null` sans événement. */
   prendrePourMessage(uid: number, chatId: string, runId: string): Promise<string | null>;
   /** Fin du run `runId` : ses livraisons non persistées redeviennent non livrées. */

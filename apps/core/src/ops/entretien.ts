@@ -13,7 +13,7 @@ import { markLostRuns, purgeRuns } from "../executions/registre";
 import type { Journal } from "../journal";
 import { sweep as balayerJournauxRuns } from "../turn/journal-run";
 
-export const TICK_SECONDS = 1800;
+const TICK_SECONDS = 1800;
 
 /** Purges et balayages portés par d'autres lots (métriques, usage, routines, mémoire, bureau, toolhost, images, digest). */
 export type NomPurge =
@@ -67,7 +67,7 @@ export function inscrireDigest(f: (() => unknown) | null): void {
   digest = f;
 }
 
-export interface OptionsEntretien {
+interface OptionsEntretien {
   readonly journal?: Journal;
   /** Faux sous les tests : balayages des dossiers partagés sautés (`"pytest" in sys.modules`). */
   readonly balayagesFs?: boolean;
@@ -148,7 +148,7 @@ function jourLocal(d: Date): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export interface DependancesBoucleEntretien {
+interface DependancesBoucleEntretien {
   readonly base: Base;
   readonly journal: Journal;
   readonly arret: AbortSignal;

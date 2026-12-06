@@ -34,15 +34,15 @@ import type { CibleTransport } from "./openai-compat";
 
 const log = journal("anthropic");
 
-export const ANTHROPIC_VERSION = "2023-06-01";
-export const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-6";
+const ANTHROPIC_VERSION = "2023-06-01";
+const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-6";
 const DEFAULT_MAX_TOKENS_CHAT = 8192;
 const DEFAULT_MAX_TOKENS_THINKING = 16000;
 const MAX_TOKENS_CEILING = 64000;
 const DEFAULT_THINKING_BUDGET = 10000;
 
 /** Type d'un événement `error` du flux → code HTTP que l'API aurait rendu. */
-export const STREAM_ERROR_STATUS: Readonly<Record<string, number>> = {
+const STREAM_ERROR_STATUS: Readonly<Record<string, number>> = {
   invalid_request_error: 400,
   authentication_error: 401,
   billing_error: 402,
@@ -56,7 +56,7 @@ export const STREAM_ERROR_STATUS: Readonly<Record<string, number>> = {
 };
 
 /** Cible d'Anthropic : base, clé, modèle. */
-export type CibleAnthropic = Pick<CibleTransport, "baseUrl" | "apiKey" | "model">;
+type CibleAnthropic = Pick<CibleTransport, "baseUrl" | "apiKey" | "model">;
 
 /** Racine de l'API (sans `/v1` ni `/v1/messages`). */
 export function apiRoot(target: CibleAnthropic): string {
@@ -89,7 +89,7 @@ export function parseDataUrl(url: unknown): [string, string] | null {
 }
 
 /** `content` OpenAI (texte ou liste multimodale) → blocs Anthropic ; jamais de bloc texte vide ou blanc. */
-export function contentToAnthropicBlocks(content: unknown): Dict[] {
+function contentToAnthropicBlocks(content: unknown): Dict[] {
   if (content === null || content === undefined) return [];
   if (typeof content === "string") return content.trim() ? [{ type: "text", text: content }] : [];
   const blocs: Dict[] = [];
@@ -228,7 +228,7 @@ export function toAnthropicMessages(
 }
 
 /** Rôles consécutifs identiques fusionnés (alternance stricte), `tool_result` en tête d'un user. */
-export function mergeSameRoles(msgs: Dict[]): Dict[] {
+function mergeSameRoles(msgs: Dict[]): Dict[] {
   const sortie: Dict[] = [];
   for (const m of msgs) {
     const dernier = sortie[sortie.length - 1];
@@ -297,7 +297,7 @@ export function claudeVersion(model: string | null | undefined): [number, number
 }
 
 /** Niveaux d'`output_config.effort` de Claude, du plus bas au plus haut. */
-export const EFFORTS_CLAUDE: readonly string[] = ["low", "medium", "high", "xhigh", "max"];
+const EFFORTS_CLAUDE: readonly string[] = ["low", "medium", "high", "xhigh", "max"];
 
 /** Niveaux d'effort acceptés par le modèle (pure) : tous dès 4.7 et sur Fable/Mythos, sans `xhigh` en 4.6, trois sur Opus 4.5, aucun sinon (refus 400). */
 export function effortsClaude(model: string | null | undefined): string[] {
@@ -390,8 +390,8 @@ export async function* iterSse(resp: Pick<ReponseFlux, "aiterLines">): AsyncGene
   }
 }
 
-export type TokenCallback = ((token: string) => Promise<void> | void) | null | undefined;
-export type ToolDeltaCallback =
+type TokenCallback = ((token: string) => Promise<void> | void) | null | undefined;
+type ToolDeltaCallback =
   ((index: number, name: string, args: string) => Promise<void> | void) | null | undefined;
 
 interface StreamCallbacks {
@@ -412,19 +412,19 @@ async function notifyDisplay(fn: () => Promise<void> | void): Promise<void> {
 }
 
 /** A tool call in the OpenAI shape the tools path returns. */
-export interface ToolCall {
+interface ToolCall {
   readonly id: string;
   readonly type: "function";
   readonly function: { readonly name: string; readonly arguments: string };
 }
 
 /** A thinking block kept for the replay, as the API must receive it back. */
-export type ThinkingBlock =
+type ThinkingBlock =
   | { readonly type: "thinking"; readonly thinking: string; readonly signature: string }
   | RedactedThinkingBlock;
 
 /** What one streamed message produced; keys keep the names the tools path and the recorded vectors use. */
-export type AnthropicReply = {
+type AnthropicReply = {
   readonly content: string;
   readonly thinking: string;
   readonly tool_calls: readonly ToolCall[];
@@ -702,7 +702,7 @@ export function finishFromStopReason(stopReason: string | null, options: { hasTo
   return stopReason ? "stop" : "";
 }
 
-export interface OptionsChat {
+interface OptionsChat {
   target: CibleAnthropic;
   model?: string | null;
   onThinkingToken?: TokenCallback;
@@ -715,12 +715,12 @@ export interface OptionsChat {
 }
 
 /** Refus 400 qui cite la réflexion (bloc lié à un autre historique, bloc attendu absent), levé avant tout jeton. */
-export function refusReflexion(e: unknown): boolean {
+function refusReflexion(e: unknown): boolean {
   return e instanceof ProviderError && e.response.statusCode === 400 && /thinking/iu.test(e.response.text);
 }
 
 /** Copie du corps sans réflexion : paramètre `thinking` et blocs `thinking` / `redacted_thinking` de l'historique retirés. */
-export function sansReflexion(corps: Dict): Dict {
+function sansReflexion(corps: Dict): Dict {
   const copie: Dict = { ...corps };
   delete copie["thinking"];
   const pense = (b: unknown): boolean =>

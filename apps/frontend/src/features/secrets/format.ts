@@ -47,7 +47,7 @@ export function visibleDansPortee(s: Pick<Secret, "kind" | "state">, portee: Por
   return s.kind === "git" && s.state === "unverified";
 }
 
-export function estCreable(kind: string): kind is GenreCreable {
+function estCreable(kind: string): kind is GenreCreable {
   return (GENRES_CREABLES as readonly string[]).includes(kind);
 }
 
@@ -159,7 +159,7 @@ export function erreurOrigine(brut: string): string {
 }
 
 /** Lignes non vides d'une saisie d'origines, sans doublon. */
-export function lignesOrigines(texte: string): string[] {
+function lignesOrigines(texte: string): string[] {
   return [...new Set(texte.split(/\r?\n/u).map((l) => l.trim()))].filter(Boolean);
 }
 
@@ -215,7 +215,7 @@ export function formulaireDe(s: Secret): FormulaireSecret {
 
 export const parOrigines = (kind: string): boolean => kind === "web-login" || kind === "http-auth";
 
-export interface VerdictFormulaire {
+interface VerdictFormulaire {
   readonly erreurs: Readonly<Partial<Record<"name" | "origins" | "username" | "value", string>>>;
   /** Raison pour laquelle la valeur doit être ressaisie (modification), sinon `null`. */
   readonly valeurExigee: string | null;

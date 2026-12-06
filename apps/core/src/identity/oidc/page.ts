@@ -51,7 +51,7 @@ export function enteteLiaison(secret: string): string {
 }
 
 /** Adresse de la console : l'hôte de `auth.public_url` et le port HTTPS de la console réglé, jamais l'hôte de la requête. */
-export function adresseConsole(publicUrl: string): string {
+function adresseConsole(publicUrl: string): string {
   const u = new URL(publicUrl);
   const port = httpsPorts().admin;
   return `https://${u.hostname}${port === 443 ? "" : `:${port}`}/admin`;

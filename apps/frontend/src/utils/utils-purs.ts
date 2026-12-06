@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/utils/utils-purs.ts — fonctions pures d'utils.js : échappement, chemins, durées, tokens, recherche floue, agents intégrés. */
 
-export interface AnalyseChemin {
+interface AnalyseChemin {
   path: string;
   line: number;
   col: number;
 }
 
-export interface OptionsDuree {
+interface OptionsDuree {
   live?: boolean;
   precise?: boolean;
 }
@@ -23,7 +23,7 @@ export interface DetailTokens {
   cache_pct: number;
 }
 
-export interface AgentIntegre {
+interface AgentIntegre {
   name: string;
   icon: string;
   hint: string;

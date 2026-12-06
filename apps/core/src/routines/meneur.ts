@@ -44,7 +44,7 @@ export async function detenteurFlock(chemin: string, table = "/proc/locks"): Pro
   return null;
 }
 
-export interface OptionsMeneur {
+interface OptionsMeneur {
   /** Chemin du verrou, relu à chaque prise (défaut : `cheminVerrouMeneur`). */
   readonly chemin?: () => string;
   /** Arrêt du process : le leadership est rendu et refusé dès qu'il est levé (`_is_draining`). */

@@ -59,7 +59,7 @@ function sansBalises(html: string): string {
 }
 
 /** Langue (en minuscules) lue dans l'attribut `class` d'un `code` : première classe `language-…`. */
-export function langueDeClasses(classes: string): string {
+function langueDeClasses(classes: string): string {
   for (const c of decoder(classes).split(/\s+/))
     if (c.startsWith("language-")) return c.slice(9).toLowerCase();
   return "";

@@ -28,17 +28,17 @@ import { errFs, HASH_PERIME } from "./edition";
 import { redactedCause } from "../../redacted-cause";
 
 export const PROFONDEUR = 4096;
-export const GREP_LOT = 5000;
-export const CONTENU_MAX = 64 * 1024 * 1024;
+const GREP_LOT = 5000;
+const CONTENU_MAX = 64 * 1024 * 1024;
 export const HASH_MAX = 2 ** 30;
 export const FC_MAX = 50;
 
 /** Contenu relu avant un remplacement : octets, absent (`null`) ou trop gros (`TOO_BIG`). */
 export type Contenu = Buffer | null | typeof TOO_BIG;
 /** `(entrée stat, contenu, sha256)` de `_actuel`. */
-export type Etat = [Awaited<ReturnType<Espace["stat"]>>, Contenu, string];
+type Etat = [Awaited<ReturnType<Espace["stat"]>>, Contenu, string];
 /** An entry of the agent that the tools show: from `stat`, or from a listing. */
-export type ShownEntry = FoundEntry | ListEntry;
+type ShownEntry = FoundEntry | ListEntry;
 
 /** `_rel` : chemin du modèle relatif à /work, sans lire le disque (guillemets tolérés, contrôle, NUL et vide refusés). */
 export function relDe(racine: string, chemin: unknown, allowRoot = true): string {
@@ -141,7 +141,7 @@ export function refusShaMalForme(attendu: string): Dict | null {
 }
 
 /** Refus d'une cible dans un dossier `.git` (toute profondeur, toute casse) ; seul `.git/info/exclude` passe quand `exclude` est vrai. */
-export function refusDansGit(rel: string, exclude = false): Dict | null {
+function refusDansGit(rel: string, exclude = false): Dict | null {
   const parts = rel.split("/").map((x) => x.toLowerCase());
   const k = parts.indexOf(".git");
   if (k < 0) return null;
@@ -460,7 +460,7 @@ export async function ecrireGarde(
 }
 
 /** What a search over several batches reports besides its hits. */
-export interface GrepTotals {
+interface GrepTotals {
   hits_truncated: boolean;
   skipped_large: number;
   skipped_binary: number;

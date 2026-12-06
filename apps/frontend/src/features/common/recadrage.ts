@@ -11,7 +11,7 @@ export interface Point {
   readonly y: number;
 }
 
-export type QuartDeTour = 0 | 90 | 180 | 270;
+type QuartDeTour = 0 | 90 | 180 | 270;
 
 /** Image (dimensions décodées) dans un cadre de `cadre` px d'écran : son centre est à (x, y) du centre du cadre, à `echelle` px d'écran par px d'image. */
 export interface EtatRecadrage {
@@ -23,19 +23,19 @@ export interface EtatRecadrage {
   readonly y: number;
 }
 
-export interface Transformation {
+interface Transformation {
   readonly tx: number;
   readonly ty: number;
   readonly angle: number;
   readonly echelle: number;
 }
 
-export type ActionClavier =
+type ActionClavier =
   | { readonly type: "deplacer"; readonly dx: number; readonly dy: number }
   | { readonly type: "zoom"; readonly facteur: number }
   | { readonly type: "annuler" };
 
-export type TypeSortie = "image/png" | "image/webp";
+type TypeSortie = "image/png" | "image/webp";
 
 /** Côté maximal de l'image gardée en mémoire : une photo plus grande est d'abord réduite. */
 export const COTE_DECODAGE_MAX = 4096;
@@ -44,8 +44,8 @@ export const COTE_SORTIE = 512;
 /** Zoom maximal, en multiple de l'échelle « Remplir ». */
 export const ZOOM_MAX = 8;
 export const PAS_ZOOM = 1.1;
-export const PAS_DEPLACEMENT = 10;
-export const PAS_DEPLACEMENT_LARGE = 50;
+const PAS_DEPLACEMENT = 10;
+const PAS_DEPLACEMENT_LARGE = 50;
 
 const limiter = (v: number, jeu: number): number => Math.min(jeu, Math.max(-jeu, v)) + 0;
 
@@ -59,7 +59,7 @@ export function borneDecodage(d: Dimensions, max: number = COTE_DECODAGE_MAX): D
   };
 }
 
-export function dimensionsTournees(e: Pick<EtatRecadrage, "image" | "rotation">): Dimensions {
+function dimensionsTournees(e: Pick<EtatRecadrage, "image" | "rotation">): Dimensions {
   return e.rotation % 180 === 0 ? e.image : { largeur: e.image.hauteur, hauteur: e.image.largeur };
 }
 
@@ -70,7 +70,7 @@ export function echelleRemplir(e: Pick<EtatRecadrage, "image" | "rotation" | "ca
 }
 
 /** Échelle où l'image entière tient dans le cadre. */
-export function echelleAjuster(e: Pick<EtatRecadrage, "image" | "rotation" | "cadre">): number {
+function echelleAjuster(e: Pick<EtatRecadrage, "image" | "rotation" | "cadre">): number {
   const d = dimensionsTournees(e);
   return Math.min(e.cadre / d.largeur, e.cadre / d.hauteur);
 }

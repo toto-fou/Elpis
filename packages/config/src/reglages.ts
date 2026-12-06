@@ -259,7 +259,7 @@ export function builtinLocalMcpUrlDepuis(d: BuiltinLocalMcp): string {
 }
 
 /** Complète une URL nue (`http://hôte:port`) en `/v1/chat/completions`. */
-export function normaliserUrlCompression(url: string): string {
+function normaliserUrlCompression(url: string): string {
   if (!url) return url;
   const bas = url.toLowerCase();
   if (bas.includes("/v1/chat/completions") || bas.includes("/chat/completions")) return url;

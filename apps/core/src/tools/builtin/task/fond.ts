@@ -136,7 +136,7 @@ export function relaisEnFond(r: RunEnfant): SurEvenement {
 }
 
 /** Refus d'une inscription en fond, rendu au modèle par `task`. */
-export interface RefusFond {
+interface RefusFond {
   code: string;
   message: string;
   fix: string;

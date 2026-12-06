@@ -54,23 +54,23 @@ import { parseUtf8Json } from "../utf8-json";
 const log = journalDe("office");
 
 export const KEY_RE = /^[0-9a-f]{40}$/u;
-export const MANIFEST = "manifest.json";
-export const PDF_NAME = "doc.pdf";
-export const CHUNK_ROWS = 200;
+const MANIFEST = "manifest.json";
+const PDF_NAME = "doc.pdf";
+const CHUNK_ROWS = 200;
 const MAX_MB_DEFAUTS: Readonly<Record<string, number>> = { docx: 100, pptx: 150, xlsx: 100, pdf: 200 };
-export const GRID_MAX_ROWS = 200_000;
-export const GRID_MAX_COLS = 512;
-export const GRID_CELL_CHARS = 1000;
-export const GRID_MAX_BYTES = 64 * 1024 * 1024;
-export const GRID_MAX_SHEETS = 64;
+const GRID_MAX_ROWS = 200_000;
+const GRID_MAX_COLS = 512;
+const GRID_CELL_CHARS = 1000;
+const GRID_MAX_BYTES = 64 * 1024 * 1024;
+const GRID_MAX_SHEETS = 64;
 const WIDTH_SAMPLE_ROWS = 200;
-export const XLSX_SRC = "src.xlsx";
-export const XLSX_PREFETCH_CHUNKS = 5;
-export const ZIP_MAX_MEMBERS = 5000;
-export const ZIP_MAX_TOTAL = 1024 * 1024 * 1024;
-export const ZIP_MAX_RATIO = 200;
-export const ZIP_RATIO_FROM = 10 * 1024 * 1024;
-export const XML_PART_MAX = 2 * 1024 * 1024;
+const XLSX_SRC = "src.xlsx";
+const XLSX_PREFETCH_CHUNKS = 5;
+const ZIP_MAX_MEMBERS = 5000;
+const ZIP_MAX_TOTAL = 1024 * 1024 * 1024;
+const ZIP_MAX_RATIO = 200;
+const ZIP_RATIO_FROM = 10 * 1024 * 1024;
+const XML_PART_MAX = 2 * 1024 * 1024;
 const MAIN_TYPES: Readonly<Record<string, readonly string[]>> = {
   docx: ["wordprocessingml.document.main+xml", "wordprocessingml.template.main+xml"],
   pptx: [
@@ -128,7 +128,7 @@ function creerDossier(d: string): void {
 }
 
 /** `user_cache_dir` : `<racine>/u/<dossier du compte>`. */
-export function userCacheDir(userDir: string): string {
+function userCacheDir(userDir: string): string {
   if (!userDir || userDir.includes("/") || userDir === "." || userDir === "..")
     throw new ErreurOffice("failed", 500, "Utilisateur invalide");
   const users = path.join(cacheRoot(), "u");
@@ -139,13 +139,13 @@ export function userCacheDir(userDir: string): string {
 }
 
 /** `key_dir` : dossier d'une clé (clé forgée : 400). */
-export function keyDir(userDir: string, cle: string): string {
+function keyDir(userDir: string, cle: string): string {
   if (!KEY_RE.test(cle || "")) throw new ErreurOffice("invalid", 400, "Clé d'aperçu invalide");
   return path.join(userCacheDir(userDir), cle);
 }
 
 /** État de la source vu par l'agent (`_Etat`). */
-export interface EtatSource {
+interface EtatSource {
   readonly size: number;
   /** Decimal text, as the agent sends it. */
   readonly mtimeNs: string;
@@ -268,7 +268,7 @@ export function cacheKey(uid: number, rel: string, st: EtatSource, version: stri
 }
 
 /** `snapshot_to` : copie bloc à bloc sur la version vue à l'ouverture (fichier changé : 409). */
-export async function snapshotTo(src: Source, dest: string): Promise<void> {
+async function snapshotTo(src: Source, dest: string): Promise<void> {
   const taille = src.st.size;
   let pos = 0;
   const out = await open(dest, "w");
@@ -391,11 +391,11 @@ export async function checkPdf(chemin: string): Promise<void> {
   if (!tete.toString("latin1").includes("%PDF-")) throw illisible();
 }
 
-export function maxRowsLimit(): number {
+function maxRowsLimit(): number {
   return Math.max(CHUNK_ROWS, Math.min(1_048_576, officePreview().xlsx_max_rows));
 }
 
-export interface FeuilleGrille {
+interface FeuilleGrille {
   name: string;
   hidden: boolean;
   rows: number;
@@ -440,7 +440,7 @@ export async function xlsxSkeleton(
   return [{ chunk: CHUNK_ROWS, sheets: feuilles, truncated: tronque }, sources];
 }
 
-export interface StatsFeuille {
+interface StatsFeuille {
   rows: number;
   cols: number;
   chunks: number;
@@ -608,7 +608,7 @@ function estFichier(p: string): boolean {
 }
 
 /** `ensure_sheet_built` : bâtit la feuille si elle ne l'est pas (une passe, sous verrou), rend le manifeste à jour. */
-export async function ensureSheetBuilt(
+async function ensureSheetBuilt(
   userDir: string,
   cle: string,
   feuille: number,
@@ -755,7 +755,7 @@ export async function sheetChunk(
 }
 
 /** `sheet_chunk_file` : morceau de grille, bâti à la demande s'il manque (tête seule pour le haut d'une feuille vierge). */
-export async function sheetChunkFile(
+async function sheetChunkFile(
   userDir: string,
   cle: string,
   feuille: number,
@@ -1266,7 +1266,7 @@ function enfants(d: string): string[] {
 }
 
 /** `prune_user` : tmp de plus d'une heure, puis dossiers de clé périmés ou au-delà du plafond (jamais une clé en conversion). */
-export async function pruneUser(
+async function pruneUser(
   dossier: string,
   capOctets: number,
   ttlS: number,

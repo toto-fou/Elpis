@@ -23,13 +23,13 @@ import { exigerJetonCanonique } from "./apercu-fichiers";
 import type { Famille } from "./app";
 import type { Journal } from "./journal";
 
-export interface ContexteMandataire {
+interface ContexteMandataire {
   readonly journal: Journal;
   readonly ipConteneur: IpConteneurApercu;
 }
 
-export const CHEMIN_PREVIEW = "/api/sandbox/preview/:port/*";
-export const CHEMIN_PVS = "/api/sandbox/pvs/:token/:port/*";
+const CHEMIN_PREVIEW = "/api/sandbox/preview/:port/*";
+const CHEMIN_PVS = "/api/sandbox/pvs/:token/:port/*";
 // `{x}` = `[^/]+`, `{path:path}` = `.*` sans DOTALL, `$` admis avant un saut de ligne final (`re` de Python).
 const MOTIF_PREVIEW = /^\/api\/sandbox\/preview\/([^/]+)\/([^\n]*)\n?$/u;
 const MOTIF_PVS = /^\/api\/sandbox\/pvs\/([^/]+)\/([^/]+)\/([^\n]*)\n?$/u;

@@ -25,7 +25,7 @@
 // l'autre n'est un succès. Le 502 dit ce que montre vraiment l'onglet.
 
 /** Corps de la réponse d'une navigation ; `http_status` et `auth_hint` sont ajoutés par l'appelant. */
-export interface CorpsNavigation {
+interface CorpsNavigation {
   status: "success" | "nav_error";
   url?: string | null;
   nav_warning?: string;
@@ -37,13 +37,13 @@ export interface CorpsNavigation {
 }
 
 /** Issue d'une navigation : statut HTTP de la réponse du service et son corps. */
-export interface IssueNavigation {
+interface IssueNavigation {
   httpStatus: 200 | 502;
   body: CorpsNavigation;
 }
 
 /** Détails TLS d'une réponse (`Response.securityDetails()` de Playwright). */
-export interface DetailsTls {
+interface DetailsTls {
   issuer?: string | null;
   subjectName?: string | null;
   validFrom?: number | null;

@@ -25,7 +25,7 @@ import {
 } from "./task/fiche-agent";
 import { AGENTS, validateCustomAgents } from "./task/roster";
 
-export const TOOL_NAME = "agent_save";
+const TOOL_NAME = "agent_save";
 
 const NOTE = "Agent saved DISABLED: tell the user to review it and switch it on from the Agents page.";
 const NOTE_REMPLACE =
@@ -174,7 +174,7 @@ const nomEntree = (e: unknown): string =>
     : "";
 
 /** `agent_save` : fiche contrôlée, ajoutée (ou remplacée sur `replace`) dans `custom_agents` du compte, désactivée. */
-export async function agentSave(
+async function agentSave(
   base: Base,
   uid: number,
   decoded: Dict,
@@ -227,7 +227,7 @@ export async function agentSave(
   }
 }
 
-export interface OptionsOutilAgent {
+interface OptionsOutilAgent {
   readonly base: Base;
   readonly userId: number;
   /** Serveurs MCP du compte ouverts aux agents (ceux de la page Agents). */

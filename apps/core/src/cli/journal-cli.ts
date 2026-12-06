@@ -18,7 +18,7 @@ import { dossierAudit } from "./audit";
 /** Détails de la ligne à écrire ; `action` la fixe quand la commande ne la connaît qu'après analyse de ses arguments. */
 export type RetenirAudit = (details: Record<string, unknown>, action?: string) => void;
 
-export interface ReglagesAuditCli {
+interface ReglagesAuditCli {
   env?: NodeJS.ProcessEnv;
   racine?: string;
   /** Compte du système qui a lancé la commande (défaut : `SUDO_USER`, sinon le compte courant). */

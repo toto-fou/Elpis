@@ -5,7 +5,7 @@ import { adresseIpOuNul } from "@elpis/common";
 import { auditEvent, avantArretAudit, texteBorne } from "./audit";
 import type { EvenementAudit } from "./audit";
 
-export interface OptionsAgregat {
+interface OptionsAgregat {
   /** Durée d'une fenêtre, depuis la première occurrence d'une rafale (60 s). */
   fenetreMs?: number;
   /** Clés suivies à la fois, toutes origines confondues (1024). */
@@ -24,7 +24,7 @@ export interface OptionsAgregat {
   maintenant?: () => number;
 }
 
-export interface AgregatAudit {
+interface AgregatAudit {
   signaler(cle: string, e: EvenementAudit): void;
   /** Résumés des rafales en cours écrits, clés oubliées. */
   vider(): void;
@@ -277,7 +277,7 @@ let commun: AgregatAudit | null = null;
 let lectures: AgregatAudit | null = null;
 
 /** Clé d'agrégation : action, `cle` de l'appelant, puis cause (`reason`) et fournisseur (`provider_id`) de l'événement, pour ne jamais fondre deux refus de causes différentes. */
-export function cleRafale(cle: string, e: EvenementAudit): string {
+function cleRafale(cle: string, e: EvenementAudit): string {
   const d = detailsObjet(e.details);
   const champ = (v: unknown): string | null => (typeof v === "string" ? texteBorne(v, 128) : null);
   return `${e.action}|${cle}|${JSON.stringify([champ(d["reason"]), champ(d["provider_id"])])}`;

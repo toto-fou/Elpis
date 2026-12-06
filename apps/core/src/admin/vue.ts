@@ -26,10 +26,10 @@ import { allToolNames } from "../tools/categories";
 import { configVoix, drapeauxVoix } from "../voice/config";
 
 export const CACHE_TTL = 15.0;
-export const PROBE_TIMEOUT = 3.0;
-export const TCP_TIMEOUT = 1.5;
-export const BACKUP_STALE_DAYS = 7;
-export const MAX_CONNECTORS = 8;
+const PROBE_TIMEOUT = 3.0;
+const TCP_TIMEOUT = 1.5;
+const BACKUP_STALE_DAYS = 7;
+const MAX_CONNECTORS = 8;
 
 type Ligne = Dict;
 type Sonde = () => Promise<Ligne | Ligne[]>;
@@ -155,7 +155,7 @@ export async function garde(
   }
 }
 
-export interface DependancesSondes {
+interface DependancesSondes {
   readonly base: Base;
   readonly journal: Journal;
   /** Sonde du bac à sable (Docker, image, conteneurs actifs) : le core TS ne pilote pas Docker. */
@@ -353,7 +353,7 @@ function sauvegardeDistante(): { enabled: boolean; lastSend: Dict } {
   return { enabled: cfg["enabled"] === true, lastSend: estDict(last) ? last : {} };
 }
 
-export interface DependancesFaits {
+interface DependancesFaits {
   readonly base: Base;
   readonly journal: Journal;
   readonly maintenant: () => number;

@@ -16,7 +16,7 @@ import { utilisateur } from "../accounts/routes";
 import { intParam, numberParam, parseParams, reponseFichier, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesImages {
+interface DependancesImages {
   readonly base: Base;
 }
 
@@ -59,7 +59,7 @@ export function downloadName(prompt: string, seed: number | null, mime: string, 
 }
 
 /** Ce que le compte peut se voir proposer (groupes, réglages, compteur relus en base). */
-export async function statusFor(base: Base, uid: number): Promise<Dict> {
+async function statusFor(base: Base, uid: number): Promise<Dict> {
   const cfg = getImageConfig();
   if (!(await readyFor(base, uid, cfg))) return { ready: false, available: false };
   const settings = await readSettings(base, uid);

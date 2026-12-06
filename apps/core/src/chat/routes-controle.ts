@@ -45,7 +45,7 @@ const log = journal("uvicorn.error");
 /** Clé d'un run de routine (`runChatKey`) : son arrêt passe par le planificateur, qui tient ses propres drapeaux. */
 const RUN_DE_ROUTINE = /^routine:(-?\d+):run:(-?\d+)$/u;
 
-export interface DependancesChatControle {
+interface DependancesChatControle {
   readonly base: Base;
   readonly auth: DependancesAuth;
   readonly arret?: AbortSignal | undefined;

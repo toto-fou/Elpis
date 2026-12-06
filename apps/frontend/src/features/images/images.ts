@@ -60,7 +60,7 @@ export interface CtxImages {
   openChat?: (id: string) => unknown;
 }
 
-export interface OptionsImage {
+interface OptionsImage {
   ratio: string;
   side: number;
   n: number;
@@ -75,7 +75,7 @@ export interface OptionsImage {
   strength: number;
 }
 
-export interface VisionneuseImage {
+interface VisionneuseImage {
   items: ImageAffichee[];
   idx: number;
   prompt: string;

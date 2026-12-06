@@ -12,7 +12,7 @@ const DETECTE_VERS_TYPE: ReadonlyMap<string, string> = new Map([
 const URL_HTTP = /^https?:\/\/(?:[^@]+@)?([^/]+)\/([^\n]+?)(?:\.git)?\/?$/u;
 const URL_SSH = /^(?:[^@/]+@)?([^:/]+):([^\n]+?)(?:\.git)?$/u;
 
-export interface DepotDetecte {
+interface DepotDetecte {
   provider: string;
   host: string;
   owner: string;

@@ -21,17 +21,17 @@ import { typeAffiche } from "./fs/acces";
 import { redactedCause } from "../redacted-cause";
 import { bestEffortQuiet } from "../best-effort";
 
-export const SKIP_DIRS: ReadonlySet<string> = new Set([
+const SKIP_DIRS: ReadonlySet<string> = new Set([
   ".git", ".hg", ".svn", "node_modules", ".venv", "venv", "env", "__pycache__",
   ".mypy_cache", ".pytest_cache", ".ruff_cache", ".tox", ".cache", ".npm",
   ".yarn", ".gradle", ".m2", "target", "dist", "build", ".next", ".nuxt",
   ".tool-output", ".bg", ".trash", ".Trash",
 ]); // prettier-ignore
-export const MAX_ENTRIES = 20_000;
-export const SCAN_BUDGET_S = 1.5;
-export const MAX_RETURNED = 32 * 1024 * 1024;
-export const MAX_RECORDED = 200;
-export const MAX_REPORTED = 50;
+const MAX_ENTRIES = 20_000;
+const SCAN_BUDGET_S = 1.5;
+const MAX_RETURNED = 32 * 1024 * 1024;
+const MAX_RECORDED = 200;
+const MAX_REPORTED = 50;
 /** Fenêtre jamais close oubliée au bout d'une heure (comme un relevé de l'agent). */
 export const FENETRE_MAX_MS = 3_600_000;
 /** `files_changed` d'une fenêtre qu'un autre relevé du même compte a chevauchée (harnais N-10). */
@@ -105,7 +105,7 @@ export function compterDiff(a: readonly string[], b: readonly string[]): [number
 }
 
 /** Entrée `files_changed` d'un lien ou d'un fichier spécial (harnais B-10) : type, cible, et ce qui a changé (`old_type`, `old_target`). */
-export function entreeAutre(chemin: string, change: string, ent: Dict): Dict {
+function entreeAutre(chemin: string, change: string, ent: Dict): Dict {
   const etat = (cle: string): Dict | null => {
     const v = ent[cle];
     return estDict(v) && typeof v["kind"] === "string" ? v : null;

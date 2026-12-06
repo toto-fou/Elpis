@@ -3,7 +3,7 @@
 import { enObjet } from "./sortie";
 import type { EtapeOutil } from "./types";
 
-export interface ActionResultat {
+interface ActionResultat {
   libelle: string;
   icone: string;
   /** Événement fenêtre traité par la racine. */

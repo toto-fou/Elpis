@@ -11,9 +11,9 @@ import { AnalyseurSse, encoderCommentaireSse, encoderEvenementSse, ouvrirSortieS
 import type { EvenementSse, OptionsSortie } from "./sse";
 import type { Message, SystemEvents } from "./systeme";
 
-export const CAPACITE_CANAL = 1000;
-export const PING_CANAL_MS = 15_000;
-export const EVENEMENT_PERTE = "perte";
+const CAPACITE_CANAL = 1000;
+const PING_CANAL_MS = 15_000;
+const EVENEMENT_PERTE = "perte";
 const SEUIL_ALERTE_MS = 60_000;
 const RAPPEL_ALERTE_MS = 600_000;
 
@@ -102,12 +102,12 @@ export class CanalInterne {
   }
 }
 
-export function tramePerte(canal: CanalInterne, curseur: number): string {
+function tramePerte(canal: CanalInterne, curseur: number): string {
   return encoderEvenementSse("{}", canal.id(curseur), EVENEMENT_PERTE);
 }
 
 /** Identifiant seul (aucun événement) : l'abonné connaît sa position avant même le premier message. */
-export function trameRepere(canal: CanalInterne, curseur: number): string {
+function trameRepere(canal: CanalInterne, curseur: number): string {
   return `id: ${canal.id(curseur)}\r\n\r\n`;
 }
 

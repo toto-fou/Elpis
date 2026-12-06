@@ -66,7 +66,7 @@ export type Persister = (
   expectedUpdatedAt: number | null,
 ) => Promise<boolean | null>;
 
-export interface BaseOptimiste {
+interface BaseOptimiste {
   /** `updated_at` of the chat as last read or written by this turn; `null` for a chat not yet stored. */
   readonly baselineUpdatedAt: number | null;
   readonly baselineMessages: unknown;
@@ -135,7 +135,7 @@ export type ContextUsageSnapshot = {
   readonly ts: number;
 };
 
-export interface AccumulateursTour {
+interface AccumulateursTour {
   readonly execId: string;
   readonly taskUsage: Dict;
   readonly filesChanged: ReadonlyMap<string, Dict>;
@@ -232,7 +232,7 @@ export function messageAssistant(
 }
 
 /** Partiel d'un tour interrompu, prêt à enregistrer. */
-export interface MessagePartiel {
+interface MessagePartiel {
   readonly message: Dict;
   readonly avant: Dict[];
   readonly apres: Dict[];

@@ -93,7 +93,7 @@ const CONTROLE = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u2028\u2029]/u;
 const CONTROLES = /[\u0000-\u0008\u000a-\u001f\u007f-\u009f\u2028\u2029]/gu;
 
 /** Une ligne reste une ligne : retours et caractères de contrôle d'un message rendus visibles (`\n`, `\u001b`…), sans coût pour un texte propre. */
-export function uneLigne(t: string): string {
+function uneLigne(t: string): string {
   if (!CONTROLE.test(t)) return t;
   return t.replace(CONTROLES, (c) =>
     c === "\n" ? "\\n" : c === "\r" ? "\\r" : `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`,

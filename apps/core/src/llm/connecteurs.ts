@@ -26,7 +26,7 @@ export const PROVIDER_TYPES = [
   "generic",
 ] as const;
 
-export interface Preset {
+interface Preset {
   readonly wire: string;
   readonly base_url: string;
   readonly label: string;
@@ -159,7 +159,7 @@ export async function getMeta(base: Executeur, connectorId: number): Promise<Dic
   return r ? vuePublique(r) : null;
 }
 
-export interface ChampsConnecteur {
+interface ChampsConnecteur {
   scope: string;
   provider_type: string;
   wire: string;

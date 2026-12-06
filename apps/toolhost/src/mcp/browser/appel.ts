@@ -35,7 +35,7 @@ export interface ServicesBrowser {
 }
 
 /** Rôle de l'appelant vis-à-vis du navigateur : le chat (session du compte), un sous-agent à session isolée (la sienne seule), un sous-agent sur la session du compte. */
-export type PorteeNavigateur = "compte" | "isolee" | "compte-delegue";
+type PorteeNavigateur = "compte" | "isolee" | "compte-delegue";
 
 export interface Appel {
   readonly username: string;

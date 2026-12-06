@@ -80,7 +80,7 @@ export function coalesceTrailingAssistants(msgs: unknown[]): unknown[] {
   return [...msgs.slice(0, i), fusion];
 }
 
-export interface OptionsPayload {
+interface OptionsPayload {
   targetModel: string;
   userId: string | number;
   samplingParams: Dict;
@@ -283,7 +283,7 @@ export interface FluxSse {
   aclose(): Promise<void>;
 }
 
-export interface OptionsConsommation {
+interface OptionsConsommation {
   tagSplitter: DecoupeurPensee;
   reqId: string;
   userId: unknown;

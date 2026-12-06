@@ -7,12 +7,12 @@ import { journal } from "../../../platform/journal";
 
 export type FetchAuth = (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
 
-export interface MessageDiff {
+interface MessageDiff {
   _diffFiles?: Record<string, string | null> | null;
   [cle: string]: unknown;
 }
 
-export interface CtxAidesFlux {
+interface CtxAidesFlux {
   fetchAuth: FetchAuth;
   _getStreamMsgs(): readonly MessageDiff[];
   _patch(idx: number, patch: Record<string, unknown>): void;

@@ -82,8 +82,7 @@ import type { FluxCoupe } from "./usage-requete";
 const log = journal("boucle.flux-llm");
 
 export type SurTexte = ((t: string) => void | Promise<void>) | null | undefined;
-export type SurDelta =
-  ((index: unknown, nom: string, args: string) => void | Promise<void>) | null | undefined;
+type SurDelta = ((index: unknown, nom: string, args: string) => void | Promise<void>) | null | undefined;
 
 export interface OptionsFlux {
   modelOverride?: string | null;

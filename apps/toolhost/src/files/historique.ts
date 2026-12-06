@@ -239,7 +239,7 @@ export async function sessions(uid: number): Promise<string[]> {
 }
 
 /** `_dir_size` : `os.walk` sans suivre les liens de dossiers, tailles des fichiers (liens suivis), erreurs ignorées. */
-export async function tailleDossier(p: string): Promise<number> {
+async function tailleDossier(p: string): Promise<number> {
   let total = 0;
   let entrees: Dirent[];
   try {

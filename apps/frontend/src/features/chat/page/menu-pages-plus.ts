@@ -10,7 +10,7 @@ export interface PagePlus {
 }
 
 /** Droits qui font apparaître une page du sous-menu. */
-export interface DroitsPlus {
+interface DroitsPlus {
   /** Génération d'images disponible : la Bibliothèque ouvre la galerie des images du compte. */
   readonly images: boolean;
   /** Sous-agents permis sur l'instance (`features.agents`). */

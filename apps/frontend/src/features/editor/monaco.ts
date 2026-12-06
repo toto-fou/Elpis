@@ -16,7 +16,7 @@ declare global {
 }
 
 /** Worker propre à un langage, éditeur générique sinon (même répartition que le chargeur AMD). */
-export function creerWorker(langage: string): Worker {
+function creerWorker(langage: string): Worker {
   if (langage === "json") return new JsonWorker();
   if (langage === "css" || langage === "scss" || langage === "less") return new CssWorker();
   if (langage === "html" || langage === "handlebars" || langage === "razor") return new HtmlWorker();

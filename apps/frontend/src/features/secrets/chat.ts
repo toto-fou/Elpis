@@ -10,7 +10,7 @@ import { estAttachable, resumeSecret } from "./format";
 import { journal } from "../../platform/journal";
 
 /** Ligne d'un menu de la commande (même forme que les valeurs du menu « / »). */
-export interface ValeurMenuSecret {
+interface ValeurMenuSecret {
   value: string;
   label: string;
   indice?: string;
@@ -18,21 +18,21 @@ export interface ValeurMenuSecret {
 }
 
 /** Même forme que le résultat d'une commande « / » du composeur. */
-export interface ResultatCommandeSecret {
+interface ResultatCommandeSecret {
   ok: boolean;
   msg?: string;
   info?: boolean;
   silent?: boolean;
 }
 
-export interface DepsSecretsChat {
+interface DepsSecretsChat {
   readonly api: ApiSecrets;
   readonly currentChatId: Ref<string | null>;
   readonly toast: (message: string, type?: string) => void;
   readonly maintenant?: () => number;
 }
 
-export const SOUS_COMMANDES_SECRET: readonly ValeurMenuSecret[] = [
+const SOUS_COMMANDES_SECRET: readonly ValeurMenuSecret[] = [
   { value: "attach", indice: "name…", label: "Attacher à la conversation", icone: "ph-link" },
   { value: "detach", indice: "name|--all", label: "Détacher", icone: "ph-link-break" },
 ];

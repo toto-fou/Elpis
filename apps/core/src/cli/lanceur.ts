@@ -24,7 +24,7 @@ export const QUESTIONS = [
 ] as const;
 export type Question = (typeof QUESTIONS)[number];
 
-export interface SourcesLanceur {
+interface SourcesLanceur {
   readonly env: NodeJS.ProcessEnv;
   /** `os.path.exists` (config.json, fichiers d'unité systemd). */
   readonly existe?: (chemin: string) => boolean;
@@ -94,7 +94,7 @@ function baseLocale(s: SourcesLanceur): string | null {
 }
 
 /** `_db_postgres_local` : PostgreSQL réglé sur cette machine. */
-export function postgresLocal(s: SourcesLanceur): boolean {
+function postgresLocal(s: SourcesLanceur): boolean {
   const moteur = baseLocale(s);
   return moteur === "postgres" || moteur === "postgresql";
 }
@@ -112,7 +112,7 @@ export function sauvegardeSsh(s: SourcesLanceur): boolean {
 }
 
 /** `_db_local_unit` : unité systemd du serveur de base de cette machine, `""` sinon. */
-export function uniteBase(s: SourcesLanceur): string {
+function uniteBase(s: SourcesLanceur): string {
   const moteur = baseLocale(s);
   const existe = s.existe ?? entryExists;
   for (const unite of moteur ? (UNITES[moteur] ?? []) : [])

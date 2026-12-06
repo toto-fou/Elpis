@@ -5,7 +5,7 @@ import type { Dict } from "@elpis/common";
 
 import { textOf } from "./fields";
 
-export const PREFIXE_CAPTURE = "/api/playwright/screenshot/";
+const PREFIXE_CAPTURE = "/api/playwright/screenshot/";
 const ETAPES_MAX = 500;
 const REFLEXION_MAX = 60_000;
 const MUTANTS_MEMOIRE = ["add", "replace", "remove", "rewrite"];

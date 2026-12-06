@@ -23,7 +23,7 @@ export interface InfosVisionneuse {
   captures?: boolean;
 }
 
-export interface ApiPartageeImages {
+interface ApiPartageeImages {
   readonly state: Record<string, string>;
   readonly canEdit: ComputedRef<boolean>;
   openViewer(items: readonly ImageAffichee[], idx: number, info?: InfosVisionneuse): void;

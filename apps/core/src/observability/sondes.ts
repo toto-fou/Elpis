@@ -16,8 +16,8 @@ export interface Racines {
 export const RACINES_SYSTEME: Racines = { proc: "/proc", sys: "/sys" };
 
 /** `SC_CLK_TCK` : 100 sur Linux (USER_HZ fixé par l'ABI). */
-export const CLOCK_TICKS = 100;
-export const DISK_SECTOR_SIZE = 512;
+const CLOCK_TICKS = 100;
+const DISK_SECTOR_SIZE = 512;
 
 const CHAMPS_CPU = [
   "user",
@@ -53,7 +53,7 @@ function entierProc(texte: string | undefined): number {
   return n;
 }
 
-export interface TempsCpu {
+interface TempsCpu {
   readonly champs: readonly string[];
   readonly valeurs: readonly number[];
 }
@@ -78,7 +78,7 @@ function totalCpu(t: TempsCpu): number {
 }
 
 /** `cpu_percent` entre deux relevés : écarts négatifs ramenés à 0, `iowait` compté comme inactif, arrondi à 0,1. */
-export function pourcentageCpu(t1: TempsCpu, t2: TempsCpu): number {
+function pourcentageCpu(t1: TempsCpu, t2: TempsCpu): number {
   const delta: TempsCpu = {
     champs: t2.champs,
     valeurs: t2.valeurs.map((v, i) => Math.max(0, v - (t1.valeurs[i] ?? 0))),
@@ -157,7 +157,7 @@ export function taillePage(r: Racines = RACINES_SYSTEME): number {
 }
 
 /** `usage_percent(used, total, round_)`. */
-export function usagePercent(used: number, total: number, chiffres: number | null = null): number {
+function usagePercent(used: number, total: number, chiffres: number | null = null): number {
   if (total === 0) return 0.0;
   const ret = (used / total) * 100;
   return chiffres === null ? ret : Number(fixedText(ret, chiffres));
@@ -245,7 +245,7 @@ export function virtualMemory(r: Racines = RACINES_SYSTEME): MemoireVirtuelle {
 }
 
 /** `is_storage_device` : disque entier (ou virtuel) présent dans /sys/block, pas une partition. */
-export function estPeripheriqueStockage(nom: string, r: Racines = RACINES_SYSTEME): boolean {
+function estPeripheriqueStockage(nom: string, r: Racines = RACINES_SYSTEME): boolean {
   return existsSync(path.join(r.sys, "block", nom.replaceAll("/", "!")));
 }
 

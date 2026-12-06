@@ -16,7 +16,7 @@ import type { EtapeEssai } from "./etapes";
 import { classerErreur, clientHttps, connexionTls, jugeSortant, sansNomAlternatif } from "./sortant";
 import type { OptionsSortant } from "./sortant";
 
-export const DELAI_GLOBAL_MS = 20_000;
+const DELAI_GLOBAL_MS = 20_000;
 const JOURS_ALERTE = 30;
 const ADRESSES_MAX = 5;
 
@@ -50,7 +50,7 @@ export interface OptionsEssai {
   readonly oidc?: Pick<ContexteEtapesOidc, "secretEnregistre">;
 }
 
-export interface TestLance {
+interface TestLance {
   /** Résultat rendu au plus tard à l'échéance globale. */
   readonly resultat: Promise<ResultatEssai>;
   /** Fin réelle du travail (résolutions et connexions comprises), jamais rejetée. */

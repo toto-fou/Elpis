@@ -13,7 +13,7 @@ const ENTETES_JSON = { "Content-Type": "application/json" };
 
 type Noeud = Record<string, unknown>;
 
-export interface FormulaireBase {
+interface FormulaireBase {
   backend: string;
   host: string;
   port: number | string;
@@ -22,7 +22,7 @@ export interface FormulaireBase {
   tls: string;
   password: string;
 }
-export interface DetailTestBase {
+interface DetailTestBase {
   version?: string;
   tables?: number | string;
   partial?: boolean;
@@ -31,22 +31,22 @@ export interface DetailTestBase {
   unaccent?: boolean;
   [cle: string]: unknown;
 }
-export interface DetailSimulation {
+interface DetailSimulation {
   tables: Record<string, { source?: number; [cle: string]: unknown }>;
   ignored?: Record<string, unknown>;
   [cle: string]: unknown;
 }
 /** Issue d'un test lancé depuis la page : repos, en cours, réussie avec détail ou en erreur avec message. */
-export type EtatEssai<T> =
+type EtatEssai<T> =
   { state: "idle" | "busy"; detail: null } | { state: "ok"; detail: T } | { state: "err"; detail: string };
-export interface EtatTacheBase {
+interface EtatTacheBase {
   state: string;
   step?: string;
   progress?: number[];
   error?: string;
   [cle: string]: unknown;
 }
-export interface EtatVoixEssai {
+interface EtatVoixEssai {
   state: string;
   parts: { id: string; ok: boolean; title: string; detail: string }[];
   voices: unknown[];
@@ -54,14 +54,14 @@ export interface EtatVoixEssai {
   error: string | null;
   warnings?: string[];
 }
-export interface ModelesVoix {
+interface ModelesVoix {
   state: string;
   models: { id: string; [cle: string]: unknown }[];
   current: unknown;
   detail: string;
   error: string;
 }
-export interface ResultatImage {
+interface ResultatImage {
   ok?: boolean;
   error?: string;
   model?: string;
@@ -70,18 +70,18 @@ export interface ResultatImage {
   warnings?: string[];
   [cle: string]: unknown;
 }
-export interface EtatImageEssai {
+interface EtatImageEssai {
   state: string;
   res: ResultatImage | null;
   error: string | null;
   adjusted: boolean;
 }
-export interface ModelesImages {
+interface ModelesImages {
   state: string;
   models: { id: string; label: string; [cle: string]: unknown }[];
   error: string;
 }
-export interface CleImages {
+interface CleImages {
   has: boolean;
   stale: boolean;
   draft: string;

@@ -42,7 +42,7 @@ export class ErreurOffice extends Error {
   }
 }
 
-export const INFILTERS: Readonly<Record<string, string>> = {
+const INFILTERS: Readonly<Record<string, string>> = {
   docx: "MS Word 2007 XML",
   pptx: "Impress MS PowerPoint 2007 XML",
   xlsx: "Calc MS Excel 2007 XML",
@@ -301,7 +301,7 @@ export async function acquireFirst(noms: readonly string[], echeance: number): P
   }
 }
 
-export interface OptionsArgv {
+interface OptionsArgv {
   readonly isolation: string;
   readonly soffice: string;
   readonly profil: string;

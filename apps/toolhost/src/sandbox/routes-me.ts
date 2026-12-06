@@ -55,7 +55,7 @@ export function uidDe(requete: FastifyRequest): number {
 }
 
 /** `_reglages_du_profil` : imposition et profil de l'enveloppe (l'hôte n'a pas la base des comptes), choix retenu compris. */
-export function reglagesDuProfil(uid: number): {
+function reglagesDuProfil(uid: number): {
   forced_network_profile_id: string;
   network_profile_id: string;
 } {

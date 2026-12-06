@@ -43,7 +43,7 @@ export class WriteTimeout extends TimeoutException {
 export class PoolTimeout extends TimeoutException {
   override name = "PoolTimeout";
 }
-export class NetworkError extends TransportError {
+class NetworkError extends TransportError {
   override name = "NetworkError";
 }
 export class ConnectError extends NetworkError {
@@ -60,7 +60,7 @@ export class RemoteProtocolError extends ProtocolError {
 }
 
 /** Requête sur un client fermé : le `RuntimeError` de httpx. */
-export class ClientFerme extends Error {
+class ClientFerme extends Error {
   override name = "RuntimeError";
   constructor(options?: ErrorOptions) {
     super("Cannot send a request, as the client has been closed.", options);
@@ -78,13 +78,13 @@ export class ResponseNotRead extends Error {
 /** Ce que le constructeur `Headers` accepte. */
 export type EntetesInit = ConstructorParameters<typeof Headers>[0];
 
-export interface RequeteHttp {
+interface RequeteHttp {
   readonly method: string;
   readonly url: string;
 }
 
 /** Ce que la taxonomie lit d'une réponse : code, en-têtes, texte (qui peut lever s'il n'a pas été lu). */
-export interface ReponseLisible {
+interface ReponseLisible {
   readonly statusCode: number;
   readonly headers: Headers;
   readonly request: RequeteHttp;
@@ -421,7 +421,7 @@ export function corpsJsonSortant(valeur: unknown): Buffer {
   return Buffer.from(texte, "utf-8");
 }
 
-export class ErreurEncodage extends Error {
+class ErreurEncodage extends Error {
   override name = "UnicodeEncodeError";
 }
 
@@ -711,9 +711,9 @@ const LIMITES_LLM: Limites = {
 };
 const DELAIS_LLM = delais(LLAMA_TIMEOUT_SEC, { connect: 15.0 });
 
-export const PREFILL_TPS_FLOOR = 100.0;
-export const STREAM_READ_MAX_S = 3600.0;
-export const MAX_DEDICATED_CLIENTS = 16;
+const PREFILL_TPS_FLOOR = 100.0;
+const STREAM_READ_MAX_S = 3600.0;
+const MAX_DEDICATED_CLIENTS = 16;
 
 /** Délais d'UN appel en flux : lecture élargie au pire pré-remplissage plausible de la fenêtre (plafond 1 h). */
 export function streamTimeoutForCtx(ctxSize: number | null | undefined): Delais {

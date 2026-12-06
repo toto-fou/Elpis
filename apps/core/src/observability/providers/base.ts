@@ -97,7 +97,7 @@ export function fournisseur(d: DefinitionFournisseur): Fournisseur {
   };
 }
 
-export const SCOPE_HOURS_CHOICES = [24, 168, 720] as const;
+const SCOPE_HOURS_CHOICES = [24, 168, 720] as const;
 
 /** `_scope_hours` : 24, 168 ou 720 ; toute autre fenêtre retombe sur 24 h. */
 export function scopeHours(override: number | null = null): number {

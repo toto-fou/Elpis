@@ -8,7 +8,7 @@ const controlFrameSchema = z.discriminatedUnion("op", [
   schemaCorpsTailleTerminal.extend({ op: z.literal("resize") }),
   z.object({ op: z.literal("ping") }),
 ]);
-export type ControlFrame = z.output<typeof controlFrameSchema>;
+type ControlFrame = z.output<typeof controlFrameSchema>;
 
 /** A decoded JSON object as a control frame, its verb in `op`; `null`, traced, for a frame the server does not know. */
 export function parseControlFrame(decoded: Record<string, unknown>): ControlFrame | null {

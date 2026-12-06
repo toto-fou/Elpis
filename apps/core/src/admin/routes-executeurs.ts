@@ -42,7 +42,7 @@ import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { syncUserMirror } from "../skills/bibliotheque";
 import type { CoreModule } from "../core-module";
 
-export interface DependancesAdminExecuteurs {
+interface DependancesAdminExecuteurs {
   readonly base: Base;
   readonly journal: Journal;
   /** `_sync_user_mirror` après une migration ; par défaut le miroir des skills du compte. */

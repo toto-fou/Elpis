@@ -7,11 +7,10 @@ import type { ProfilEffectif } from "./ports";
 type Refus = ReturnType<typeof protectionsDe>[number];
 
 /** Règle du relais Git : tous les dépôts, serveurs choisis (aucun : Git refusé), dépôts des comptes Git vérifiés du compte. */
-export type RegleRelaisGit =
-  { acces: "all" } | { acces: "servers"; serveurs: string[] } | { acces: "accounts" };
+type RegleRelaisGit = { acces: "all" } | { acces: "servers"; serveurs: string[] } | { acces: "accounts" };
 
 /** Ce que joignent le shell et le navigateur du bac (rien, la liste blanche, tout sauf les protections cochées), règle du relais Git, réseau filtré (jamais root) ; adresses et résolveurs de la liste comptés, jamais nommés. */
-export type CapaciteReseau = { git: RegleRelaisGit; filtre: boolean } & (
+type CapaciteReseau = { git: RegleRelaisGit; filtre: boolean } & (
   | { niveau: "none" }
   | { niveau: "limited"; domaines: string[]; adresses: number; ports: number[]; dns: number }
   | { niveau: "full"; refus: Refus[] }

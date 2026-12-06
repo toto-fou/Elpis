@@ -11,7 +11,7 @@ import { tokenBreakdown } from "./usage-registre";
 
 const log = journal("usage");
 
-export const ALLOWED_DAYS = [1, 7, 30, 90] as const;
+const ALLOWED_DAYS = [1, 7, 30, 90] as const;
 
 /** `days` lu en texte puis ramené à la fenêtre autorisée la plus proche (égalité : la plus courte), 30 si illisible. */
 export function fenetreJours(brut: string): number {

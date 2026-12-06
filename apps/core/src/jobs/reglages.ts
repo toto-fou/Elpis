@@ -29,7 +29,7 @@ export const DEFAUTS_JOBS: ReglagesJobs = {
 };
 
 /** Bornes du formulaire de la console (L4), reprises par le serveur. */
-export const BORNES_JOBS: Readonly<Record<keyof ReglagesJobs, readonly [number, number]>> = {
+const BORNES_JOBS: Readonly<Record<keyof ReglagesJobs, readonly [number, number]>> = {
   max_per_chat: [1, 50],
   max_per_user: [1, 200],
   max_depth: [1, 50],

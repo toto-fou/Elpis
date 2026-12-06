@@ -23,7 +23,7 @@ const FICHIER_CONSTRUIT = /^assets\/[\w.-]+\.(?:js|css)$/;
 const HABILLAGE = /<!--\s*@habillage\s*-->/g;
 
 /** Mode de la CSP des pages (`security.csp` de config.json) : appliquée, signalée seulement, ou absente. */
-export type ModeCsp = "enforce" | "report-only" | "off";
+type ModeCsp = "enforce" | "report-only" | "off";
 
 /** Politique des pages : tout vient de l'origine, aucun script évalué, un seul script en ligne (l'habillage, par son empreinte) ; styles en ligne, images data:/blob: et audio blob: prouvés par le relevé L10. */
 export const POLITIQUE_CSP = [

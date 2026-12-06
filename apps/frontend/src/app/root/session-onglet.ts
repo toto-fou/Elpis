@@ -11,7 +11,7 @@ import type { MessageChat } from "../../features/chat/core/types";
 import type { FetchAuth } from "../../features/editor/etat";
 import { journal } from "../../platform/journal";
 
-export const CLE_SESSION = "elpis_chat_session";
+const CLE_SESSION = "elpis_chat_session";
 const DUREE_MAX_MS = 3600000;
 
 interface CompteSession {
@@ -21,7 +21,7 @@ interface CompteSession {
 }
 
 /** Ce que la reprise lit et réécrit dans le chat. */
-export interface ChatSession {
+interface ChatSession {
   readonly currentChatTitle?: Ref<string>;
   readonly todoList?: Ref<unknown[]>;
   activeToolCats?(): unknown;
@@ -31,7 +31,7 @@ export interface ChatSession {
   readonly secretsChat?: { recharger(chatId: string): unknown };
 }
 
-export interface DependancesSessionOnglet {
+interface DependancesSessionOnglet {
   readonly user: Ref<CompteSession | null>;
   readonly messages: Ref<MessageChat[]>;
   readonly currentChatId: Ref<string | null>;

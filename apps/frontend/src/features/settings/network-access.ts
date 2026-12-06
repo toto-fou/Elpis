@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/settings/network-access.ts — what a network profile lets the sandbox reach, read from the profile alone, for Settings › Sandbox. */
 import type { ProfilReseau } from "./sandbox";
 
-export interface NetworkAccess {
+interface NetworkAccess {
   /** `none`: nothing goes out; `list`: the listed sites and addresses; `all`: the whole Internet. */
   kind: "none" | "list" | "all";
   sites: string[];

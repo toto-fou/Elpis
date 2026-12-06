@@ -27,7 +27,7 @@ export const SMALL_BYTES = 2 * 1024 * 1024;
 export const LARGE_BYTES = 160 * 1024 * 1024;
 const CONNEXION_S = 10.0;
 
-export type ContexteTls = { readonly autorites: readonly string[]; readonly contexte: SecureContext };
+type ContexteTls = { readonly autorites: readonly string[]; readonly contexte: SecureContext };
 
 const contextes = new Map<string, ContexteTls>();
 
@@ -125,8 +125,8 @@ export class Reply {
   }
 }
 
-export type FichierMultipart = { nom: string; nomFichier: string; type: string; data: Uint8Array };
-export type Multipart = {
+type FichierMultipart = { nom: string; nomFichier: string; type: string; data: Uint8Array };
+type Multipart = {
   champs: readonly (readonly [string, string])[];
   fichiers: readonly FichierMultipart[];
 };
@@ -147,7 +147,7 @@ function parametreForm(nom: string, valeur: string): string {
 }
 
 /** Corps `multipart/form-data` de httpx : champs puis fichiers, frontière de 32 caractères hexadécimaux. */
-export function multipartHttpx(
+function multipartHttpx(
   m: Multipart,
   frontiere = randomBytes(16).toString("hex"),
 ): { corps: Buffer; type: string } {
@@ -168,7 +168,7 @@ export function multipartHttpx(
   return { corps: Buffer.concat(morceaux), type: `multipart/form-data; boundary=${frontiere}` };
 }
 
-export type OptionsFetch = {
+type OptionsFetch = {
   limit?: number;
   headers?: Readonly<Record<string, string>>;
   json?: unknown;

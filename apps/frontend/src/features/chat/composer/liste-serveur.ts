@@ -3,7 +3,7 @@
 import { getCurrentScope, onScopeDispose, ref } from "vue";
 import type { Ref } from "vue";
 import { journal } from "../../../platform/journal";
-import { capturerSession } from "../../auth/garde-session";
+import { capturerSession, onGenerationChange } from "../../auth/garde-session";
 import type { GestionnaireSession } from "../../auth/session";
 
 const CACHE_MS = 30000;
@@ -19,7 +19,7 @@ export function listeServeur<T>(
   evenement: string,
   lire: () => Promise<T[] | null>,
   surEchec?: () => void,
-  /** A failure is not announced when the session ended meanwhile (null on 401 or logout). */
+  /** Session the list belongs to: a change drops it; an answer landing after the session ended is neither stored nor announced. */
   session?: GestionnaireSession,
 ): ListeServeur<T> {
   const items = ref<T[] | null>(null) as Ref<T[] | null>;
@@ -31,6 +31,13 @@ export function listeServeur<T>(
   };
   globalThis.addEventListener?.(evenement, perimer);
   if (getCurrentScope()) onScopeDispose(() => globalThis.removeEventListener?.(evenement, perimer));
+  // A list read for a former session is neither shown nor reused.
+  onGenerationChange(session, () => {
+    items.value = null;
+    lueA = 0;
+    enVol = null;
+    signale = false;
+  });
 
   async function relire(): Promise<T[]> {
     let liste: T[] | null = null;
@@ -40,10 +47,11 @@ export function listeServeur<T>(
     } catch (err) {
       journal.avertir(`[chat] server list "${evenement}" failed`, err);
     }
+    if (!sessionActive()) return items.value ?? [];
     if (liste) {
       lueA = Date.now();
       signale = false;
-    } else if (!signale && sessionActive()) {
+    } else if (!signale) {
       signale = true;
       surEchec?.();
     }
@@ -53,10 +61,12 @@ export function listeServeur<T>(
 
   function charger(force?: boolean): Promise<T[]> {
     if (!force && lueA && Date.now() - lueA < CACHE_MS) return Promise.resolve(items.value ?? []);
-    enVol ??= relire().finally(() => {
-      enVol = null;
+    if (enVol) return enVol;
+    const vol = relire().finally(() => {
+      if (enVol === vol) enVol = null;
     });
-    return enVol;
+    enVol = vol;
+    return vol;
   }
 
   return { items, charger };

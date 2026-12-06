@@ -498,8 +498,12 @@ export function creerTransferts(b: BaseAdmin) {
         { method: "POST" },
         { schema: schemaObjet },
       );
-      const d =
-        r.type === "ok" ? r.valeur : { ok: false, error: texteEchec(r, "demandez à votre administrateur.") };
+      if (r.type !== "ok") {
+        const failure = texteEchec(r, "demandez à votre administrateur.");
+        if (failure !== null) showToast("Échec : " + failure, "error");
+        return;
+      }
+      const d = r.valeur;
       showToast(d["ok"] ? "Connexion OK" : "Échec : " + texte(d["error"]), d["ok"] ? "success" : "error");
     } finally {
       remoteBackupBusy.value = false;
@@ -515,12 +519,17 @@ export function creerTransferts(b: BaseAdmin) {
         { method: "POST" },
         { json: { scope: remoteBackup.value.scope }, schema: schemaObjet },
       );
-      const d =
-        r.type === "ok" ? r.valeur : { ok: false, error: texteEchec(r, "demandez à votre administrateur.") };
-      showToast(
-        d["ok"] ? "Sauvegarde envoyée : " + texte(d["filename"]) : "Échec : " + texte(d["error"]),
-        d["ok"] ? "success" : "error",
-      );
+      if (r.type !== "ok") {
+        const failure = texteEchec(r, "demandez à votre administrateur.");
+        if (failure === null) return;
+        showToast("Échec : " + failure, "error");
+      } else {
+        const d = r.valeur;
+        showToast(
+          d["ok"] ? "Sauvegarde envoyée : " + texte(d["filename"]) : "Échec : " + texte(d["error"]),
+          d["ok"] ? "success" : "error",
+        );
+      }
       await loadRemoteBackup();
     } finally {
       remoteBackupBusy.value = false;

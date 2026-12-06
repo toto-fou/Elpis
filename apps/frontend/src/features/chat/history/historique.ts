@@ -584,11 +584,17 @@ export function creerHistoriqueChat(
     }
   }
 
-  /** Désarchive après « Annuler » : la conversation reprend sa place, ou la liste est relue si le serveur refuse. */
-  async function desarchiver(ids: readonly string[], remettre: () => void): Promise<void> {
+  /** Unarchives after « Annuler »: the row comes back, or the list is reloaded on a refusal; nothing under another session than the archiving one. */
+  async function desarchiver(
+    ids: readonly string[],
+    remettre: () => void,
+    sessionAlive: () => boolean,
+  ): Promise<void> {
+    if (!sessionAlive()) return;
     const reponses = await Promise.all(
       ids.map((i) => http.requete("/api/saved/chats/" + i + "/unarchive", { method: "POST" })),
     );
+    if (!sessionAlive()) return;
     if (reponses.every((r) => r.type === "ok")) {
       remettre();
       showToast(ids.length > 1 ? "Conversations restaurées" : "Conversation restaurée");
@@ -602,6 +608,7 @@ export function creerHistoriqueChat(
   // Réversible et optimiste : la ligne part tout de suite, « Annuler » le défait, un refus du serveur la remet.
   async function archiveChat(id: string): Promise<void> {
     if (!id) return;
+    const sessionAlive = capturerSession(http.session);
     const idStr = String(id);
     const idx = chats.value.findIndex((c) => String(c.id) === idStr);
     const retire = idx >= 0 ? (chats.value[idx] as ResumeChat) : null;
@@ -616,10 +623,11 @@ export function creerHistoriqueChat(
     showToast(retire?.title ? `« ${retire.title} » archivée` : "Conversation archivée", "success", {
       duration: 6000,
       actionLabel: "Annuler",
-      onAction: () => void envoi.then((r) => (r.type === "ok" ? desarchiver([idStr], remettre) : undefined)),
+      onAction: () =>
+        void envoi.then((r) => (r.type === "ok" ? desarchiver([idStr], remettre, sessionAlive) : undefined)),
     });
     const resultat = await envoi;
-    if (resultat.type === "ok") return;
+    if (resultat.type === "ok" || !sessionAlive()) return;
     remettre();
     // Rouverte seulement si l'on est encore sur le chat vierge ouvert par l'archivage.
     const vierge =
@@ -708,6 +716,7 @@ export function creerHistoriqueChat(
     chats.value.splice(idx, 1);
     if (String(currentChatId.value) === idStr) void startNewChat();
     let annule = false;
+    const sessionAlive = capturerSession(http.session);
     // Restauration par identité : la liste a pu changer pendant les 5 s du toast.
     const restaurer = (): void => {
       if (chats.value.some((c) => String(c.id) === idStr)) return;
@@ -720,13 +729,18 @@ export function creerHistoriqueChat(
       onAction: () => {
         annule = true;
         suppressionsEnAttente.delete(idStr);
+        if (!sessionAlive()) return;
         restaurer();
         showToast("Suppression annulée");
       },
       onExpire: async () => {
         if (annule) return;
+        if (!sessionAlive()) {
+          suppressionsEnAttente.delete(idStr);
+          return;
+        }
         const r = await http.requete("/api/saved/chats/" + id, { method: "DELETE" });
-        if (r.type !== "ok") {
+        if (r.type !== "ok" && sessionAlive()) {
           restaurer();
           signaler(showToast, r, "Échec de la suppression");
         }
@@ -783,6 +797,7 @@ export function creerHistoriqueChat(
   async function bulkArchiveChats(): Promise<void> {
     const ids = chatSelected.value.slice();
     if (!ids.length) return;
+    const sessionAlive = capturerSession(http.session);
     const avant = chats.value.slice();
     await groupe(
       ids,
@@ -791,13 +806,17 @@ export function creerHistoriqueChat(
       (n) => `${n} conversation(s) archivée(s)`,
       "Échec de l'archivage",
       () =>
-        void desarchiver(ids, () => {
-          const presents = new Set(chats.value.map((c) => String(c.id)));
-          chats.value = [
-            ...chats.value,
-            ...avant.filter((c) => ids.includes(String(c.id)) && !presents.has(String(c.id))),
-          ];
-        }),
+        void desarchiver(
+          ids,
+          () => {
+            const presents = new Set(chats.value.map((c) => String(c.id)));
+            chats.value = [
+              ...chats.value,
+              ...avant.filter((c) => ids.includes(String(c.id)) && !presents.has(String(c.id))),
+            ];
+          },
+          sessionAlive,
+        ),
     );
   }
 

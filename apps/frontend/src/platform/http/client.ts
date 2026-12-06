@@ -80,8 +80,7 @@ export class ClientHttp {
     try {
       rep = await this.#fetch(url, { credentials: "same-origin", ...this.#corps(init, opts) });
     } catch (e) {
-      if (estAbandon(e)) return { type: "annulation" };
-      return { type: "reseau", raison: e instanceof Error ? e.message : String(e) };
+      return this.#exception(e, generation);
     }
     noterHeureServeur(rep.headers?.get("date"));
     if (!this.session.estCourante(generation)) return { type: "perime" };
@@ -94,11 +93,17 @@ export class ClientHttp {
     try {
       valeur = await lire(rep);
     } catch (e) {
-      if (estAbandon(e)) return { type: "annulation" };
-      return { type: "reseau", raison: e instanceof Error ? e.message : String(e) };
+      return this.#exception(e, generation);
     }
     if (verifierApres && !this.session.estCourante(generation)) return { type: "perime" };
     return { type: "ok", statut: rep.status, valeur, entetes: rep.headers };
+  }
+
+  /** A fetch or body read that threw: stale once the session has changed, else an abort or a network loss. */
+  #exception(e: unknown, generation: number): ApiResult<never> {
+    if (!this.session.estCourante(generation)) return { type: "perime" };
+    if (estAbandon(e)) return { type: "annulation" };
+    return { type: "reseau", raison: e instanceof Error ? e.message : String(e) };
   }
 
   #corps(init: RequestInit, opts: OptionsAppel): RequestInit {

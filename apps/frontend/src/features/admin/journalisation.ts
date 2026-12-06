@@ -146,7 +146,7 @@ export function creerJournalisation(b: BaseAdmin) {
       { json: corps, schema: schemaReglagesJournal },
     );
     if (r.type === "ok") return { r: r.valeur };
-    return { erreur: texteEchec(r, "Enregistrement refusé : demandez à votre administrateur.") };
+    return { erreur: texteEchec(r, "Enregistrement refusé : demandez à votre administrateur.") ?? "" };
   }
 
   /** Enregistre la durée et la centralisation attendue (barre) ; l'erreur du serveur reste affichée en ligne. */
@@ -270,7 +270,8 @@ export function creerJournalisation(b: BaseAdmin) {
       );
       if (r.type === "ok") auditTest.value = { nonce: r.valeur.nonce, ts: r.valeur.ts };
       else
-        auditTestErreur.value = texteEchec(r, "Événement de test refusé : demandez à votre administrateur.");
+        auditTestErreur.value =
+          texteEchec(r, "Événement de test refusé : demandez à votre administrateur.") ?? "";
       if (r.type === "ok" || (r.type === "requete" && r.statut === 429)) {
         auditTestAttente.value = true;
         if (minuteur) clearTimeout(minuteur);

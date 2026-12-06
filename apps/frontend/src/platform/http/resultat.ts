@@ -106,7 +106,7 @@ interface OptionsMessage {
   readonly reseau?: string;
 }
 
-/** Message d'un écran pour une issue en échec, ou `null` quand il n'y a rien à ajouter (fin de session déjà annoncée par la garde, réponse périmée, requête abandonnée). */
+/** Screen text of a failed outcome, or `null` when there is nothing to add (session end or forced password change already shown by the guard, stale answer, aborted request). */
 export function messageEchec(r: ApiResult<unknown>, repli: string, opts: OptionsMessage = {}): string | null {
   switch (r.type) {
     case "ok":
@@ -119,6 +119,7 @@ export function messageEchec(r: ApiResult<unknown>, repli: string, opts: Options
     case "refus":
     case "conflit":
     case "requete":
+      if (r.type === "refus" && r.motDePasseAChanger) return null;
       return (opts.detail ? r.erreur.detail : null) ?? repli;
     case "serveur":
     case "invalide":

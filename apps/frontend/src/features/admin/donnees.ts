@@ -5,6 +5,7 @@ import type { ReponseBase } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { listeObjets, objet, texte } from "../../utils/lecture-json";
+import { capturerSession } from "../auth/garde-session";
 import { declarerBrouillon } from "./brouillons";
 import { schemaObjet, signalerLecture, texteEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
@@ -138,13 +139,16 @@ export function creerDonnees(b: BaseAdmin) {
       password: f.password || "",
     };
   }
-  async function posterBase(chemin: string, corps?: Noeud): Promise<Noeud> {
+  /** POST to a database route: its answer, a failure with its text, or `null` when the session guard has said it all. */
+  async function posterBase(chemin: string, corps?: Noeud): Promise<Noeud | null> {
     const r = await http.requete(
       "/api/admin/database" + chemin,
       { method: "POST" },
       { json: corps ?? {}, schema: schemaObjet },
     );
-    return r.type === "ok" ? r.valeur : { ok: false, error: texteEchec(r) };
+    if (r.type === "ok") return r.valeur;
+    const error = texteEchec(r);
+    return error === null ? null : { ok: false, error };
   }
   async function loadDatabase(): Promise<void> {
     const r = await http.requete("/api/admin/database", {}, { schema: schemaReponseBase });
@@ -169,12 +173,14 @@ export function creerDonnees(b: BaseAdmin) {
       : { state: "err", detail: texte(d["error"]) || "Erreur inconnue" };
   async function testDatabase(): Promise<void> {
     dbTest.value = { state: "busy", detail: null };
-    dbTest.value = issueEssai<DetailTestBase>(await posterBase("/test", corpsBase()));
+    const d = await posterBase("/test", corpsBase());
+    dbTest.value = d ? issueEssai<DetailTestBase>(d) : { state: "idle", detail: null };
   }
   async function saveDatabase(): Promise<void> {
     dbBusy.value = true;
     try {
       const d = await posterBase("/save", corpsBase());
+      if (!d) return;
       if (d["ok"]) {
         showToast("Réglages de base enregistrés", "success");
         dbForm.value.password = "";
@@ -186,15 +192,18 @@ export function creerDonnees(b: BaseAdmin) {
   }
   async function simulateDatabase(): Promise<void> {
     dbSim.value = { state: "busy", detail: null };
-    dbSim.value = issueEssai<DetailSimulation>(await posterBase("/simulate", corpsBase()));
+    const d = await posterBase("/simulate", corpsBase());
+    dbSim.value = d ? issueEssai<DetailSimulation>(d) : { state: "idle", detail: null };
   }
-  function sonderTache(): void {
+  /** Polls the job every 1.5 s while it runs, for as long as the session that started the poll lasts. */
+  function sonderTache(sessionAlive = capturerSession(http.session)): void {
     if (minuterieJob) clearTimeout(minuterieJob);
     minuterieJob = setTimeout(() => {
       void (async () => {
+        if (!sessionAlive()) return;
         const r = await http.requete("/api/admin/database/job", {}, { schema: schemaObjet });
         if (r.type === "ok") dbJob.value = r.valeur as EtatTacheBase;
-        if (dbJob.value["state"] === "running") sonderTache();
+        if (sessionAlive() && dbJob.value["state"] === "running") sonderTache(sessionAlive);
       })();
     }, 1500);
   }
@@ -207,6 +216,7 @@ export function creerDonnees(b: BaseAdmin) {
     );
     if (!ok) return;
     const d = await posterBase("/migrate", corpsBase());
+    if (!d) return;
     if (!d["ok"]) {
       showToast(texte(d["error"]) || "Échec", "error");
       return;
@@ -223,6 +233,7 @@ export function creerDonnees(b: BaseAdmin) {
     );
     if (!ok) return;
     const d = await posterBase("/sqlite", {});
+    if (!d) return;
     if (!d["ok"]) {
       showToast(texte(d["error"]) || "Échec", "error");
       return;
@@ -273,7 +284,14 @@ export function creerDonnees(b: BaseAdmin) {
       },
     );
     if (r.type !== "ok") {
-      voiceTest.value = { state: "err", parts: [], voices: [], allOk: false, error: texteEchec(r) };
+      const error = texteEchec(r);
+      voiceTest.value = {
+        state: error === null ? "idle" : "err",
+        parts: [],
+        voices: [],
+        allOk: false,
+        error,
+      };
       return;
     }
     const data = r.valeur;
@@ -453,7 +471,8 @@ export function creerDonnees(b: BaseAdmin) {
       { json: corpsImage(), schema: schemaObjet },
     );
     if (r.type !== "ok") {
-      imageTest.value = { state: "err", res: null, error: texteEchec(r), adjusted: false };
+      const error = texteEchec(r);
+      imageTest.value = { state: error === null ? "idle" : "err", res: null, error, adjusted: false };
       return;
     }
     const res = r.valeur;
@@ -529,11 +548,8 @@ export function creerDonnees(b: BaseAdmin) {
       { json: { api_key: cle, url: String(formImage().url || "").trim() }, schema: schemaObjet },
     );
     if (r.type !== "ok") {
-      imageKey.value = {
-        ...imageKey.value,
-        state: "err",
-        error: texteEchec(r, "Enregistrement impossible : demandez à votre administrateur."),
-      };
+      const error = texteEchec(r, "Enregistrement impossible : demandez à votre administrateur.");
+      imageKey.value = { ...imageKey.value, state: error === null ? "idle" : "err", error: error ?? "" };
       return;
     }
     const d = r.valeur;

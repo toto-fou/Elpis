@@ -28,7 +28,7 @@ export const STREAM_EVENTS = {
   compression_state: "état de compaction, persisté par la route",
   prune_state: "état de l'élagage du contexte",
   llm_user_suffix: "suffixe ajouté au message de l'utilisateur",
-  queue_status: "attente d'un créneau du moteur",
+  queue_status: "chargement du modèle par le moteur",
   queue_cleared: "créneau obtenu",
   title: "titre de la conversation, posé dès son arrivée",
   image_progress: "avancée d'une génération d'images (file, calcul)",

@@ -71,7 +71,7 @@ fi
 install -m 0755 "$TROUVE" "$DEST/bin/whisper-server"
 # Les backends GPU sont des bibliothèques chargées dynamiquement à côté du binaire.
 find "$SRC/build" \( -name 'libggml*.so' -o -name 'libwhisper*.so' \) | while read -r so; do
-    install -m 0644 "$so" "$DEST/bin/" 2>/dev/null || true
+    install -m 0644 "$so" "$DEST/bin/" || echo "[warn] $so non copiée : le binaire retombera en CPU." >&2
 done
 
 id -u elpis >/dev/null 2>&1 || useradd --system --home "$DEST" --shell /usr/sbin/nologin elpis

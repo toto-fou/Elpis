@@ -67,8 +67,8 @@ if [ -n "$CERT$KEY" ]; then
     [ -n "$CERT" ] && [ -n "$KEY" ] || refuser "--cert et --key vont ensemble."
     [ "${#EXTRAS[@]}" -eq 0 ] || refuser "les SANs en argument ne s'appliquent pas à un certificat fourni."
     STAGE="$(mktemp -d)"
-    cat -- "$CERT" > "$STAGE/fullchain.pem" 2>/dev/null || refuser "fichier illisible : $CERT"
-    cat -- "$KEY" > "$STAGE/server.key" 2>/dev/null || refuser "fichier illisible : $KEY"
+    cat -- "$CERT" > "$STAGE/fullchain.pem" || refuser "fichier illisible : $CERT"
+    cat -- "$KEY" > "$STAGE/server.key" || refuser "fichier illisible : $KEY"
     openssl x509 -in "$STAGE/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1 \
         || refuser "$CERT n'est pas un certificat PEM lisible, ou il est expiré."
 fi
@@ -91,8 +91,8 @@ elif compgen -G "$DEBS_DIR/*.deb" >/dev/null; then
             echo "    $_pkg déjà présent — .deb ignoré."
         fi
     done
-    dpkg -i "${_to_install[@]}" || true
-    dpkg --configure -a || true
+    dpkg -i "${_to_install[@]}" || true  # dpkg errors shown above; the caddy check below decides
+    dpkg --configure -a || true  # same: caddy check below decides
     if ! command -v caddy >/dev/null 2>&1; then
         echo "Échec de l'installation offline (voir erreurs dpkg ci-dessus)." >&2
         echo "Re-générez le bundle sur un poste connecté : fetch_caddy_debs.sh" >&2
@@ -111,12 +111,12 @@ fi
 
 # ── 2. SANs : IPs détectées + hostname + arguments ───────────────────
 declare -a SANS=("IP:127.0.0.1" "DNS:localhost")
-for ip in $(hostname -I 2>/dev/null || true); do
+for ip in $(hostname -I 2>/dev/null || true); do  # no hostname -I: only 127.0.0.1 and localhost in the SANs
     if [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         SANS+=("IP:$ip")
     fi
 done
-_hn="$(hostname 2>/dev/null || true)"
+_hn="$(hostname 2>/dev/null || true)"  # no hostname: no DNS SAN
 [ -n "$_hn" ] && SANS+=("DNS:$_hn")
 for extra in "${EXTRAS[@]}"; do
     if [[ "$extra" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -149,6 +149,7 @@ pki_locale() {
 
     _needs_leaf=1
     if [ -f "$PKI_DIR/server.crt" ]; then
+        # unreadable cert: empty SANs, so the leaf is reissued
         _current="$(openssl x509 -in "$PKI_DIR/server.crt" -noout -ext subjectAltName 2>/dev/null \
             | tail -n +2 | tr -d ' \n' \
             | sed 's/IPAddress:/IP:/g')"
@@ -173,7 +174,7 @@ pki_locale() {
         rm -f "$PKI_DIR/server.csr" "$PKI_DIR/ext.cnf"
     fi
 
-    chown root:caddy "$PKI_DIR/server.key" 2>/dev/null || true
+    chown root:caddy "$PKI_DIR/server.key" || echo "[warn] chown root:caddy refusé sur server.key : Caddy risque de ne pas lire la clé." >&2
     chmod 640 "$PKI_DIR/server.key"
     chmod 600 "$PKI_DIR/ca.key"
     chmod 644 "$PKI_DIR/ca.crt" "$PKI_DIR/server.crt" "$PKI_DIR/fullchain.pem"
@@ -186,7 +187,7 @@ pki_client() {
     for n in fullchain.pem server.key; do
         rm -f -- "$PKI_DIR/$n.new"
         (umask 077; cp -- "$STAGE/$n" "$PKI_DIR/$n.new")
-        chown root:caddy "$PKI_DIR/$n.new" 2>/dev/null || true
+        chown root:caddy "$PKI_DIR/$n.new" || echo "[warn] chown root:caddy refusé sur $n : Caddy risque de ne pas le lire." >&2
         chmod 640 "$PKI_DIR/$n.new"
     done
     for n in fullchain.pem server.key; do mv -f -- "$PKI_DIR/$n.new" "$PKI_DIR/$n"; done

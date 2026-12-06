@@ -84,7 +84,7 @@ fi
 echo "--- Unités systemd ---"
 sed "s#/opt/elpis#$DEST#g" deploy/toolhost/elpis-toolhost.service > /etc/systemd/system/elpis-toolhost.service
 # Unité d'une version précédente : elpis-tools n'existe plus.
-systemctl disable --now elpis-tools.service 2>/dev/null || true
+systemctl disable --now elpis-tools.service 2>/dev/null || true  # unit absent on a fresh install
 rm -f /etc/systemd/system/elpis-tools.service
 systemctl daemon-reload
 systemctl enable elpis-toolhost.service

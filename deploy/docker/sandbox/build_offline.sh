@@ -142,7 +142,7 @@ if [[ ! -f build_assets/firefox/firefox-esr.tar.bz2 ]]; then
     curl -fL --retry 3 -o build_assets/firefox/firefox-esr.tar.bz2 \
         "https://download.mozilla.org/?product=firefox-esr-latest&os=linux64&lang=en-US"
 fi
-FFOX_FORMAT=$(file -b build_assets/firefox/firefox-esr.tar.bz2 2>/dev/null | head -c 30)
+FFOX_FORMAT=$(file -b build_assets/firefox/firefox-esr.tar.bz2 2>/dev/null | head -c 30)  # display only: empty without the file tool
 echo "    ✓ $(du -h build_assets/firefox/firefox-esr.tar.bz2 | cut -f1) ($FFOX_FORMAT)"
 
 # ─── 2. Geckodriver ──────────────────────────────────────────────────

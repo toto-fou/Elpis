@@ -32,7 +32,7 @@ else
     mv "$CIBLE.part" "$CIBLE"
 fi
 
-id -u elpis >/dev/null 2>&1 && chown -R elpis:elpis "$DEST/models" || true
+if id -u elpis >/dev/null 2>&1; then chown -R elpis:elpis "$DEST/models" || echo "[warn] chown des modèles en échec : droits à vérifier." >&2; fi
 
 echo
 echo "Modèle : $CIBLE"

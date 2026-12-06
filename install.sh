@@ -219,6 +219,7 @@ def conf():
 # Base encore réglée sur un moteur retiré (config.json, APP_DB_BACKEND) : refus avant toute modification.
 DB_RETIRE="$( { printf '%s\n' "${APP_DB_BACKEND:-}"
     if config_presente && command -v python3 >/dev/null; then
+        # unreadable config: no retired backend detected here
         conf_json 'print((conf().get("database") or {}).get("backend") or "")' 2>/dev/null
     fi; } | tr -d ' ' | tr '[:upper:]' '[:lower:]' | grep -xE 'mysql|mariadb' | head -n1)"
 if [ -n "$DB_RETIRE" ]; then
@@ -261,7 +262,7 @@ journal_install() {
     local d f moi masque refus=""; moi="$(id -u)"
     if [ "$moi" -eq 0 ]; then set -- /var/log/elpis-install.log; masque=8#002
     elif unites_separees; then set -- "$ROOT/.install.log"; masque=8#022
-    else mkdir -p "$ROOT/logs" 2>/dev/null; set -- "$ROOT/logs/install.log" "$ROOT/.install.log"; masque=8#022; fi
+    else mkdir -p "$ROOT/logs" 2>/dev/null; set -- "$ROOT/logs/install.log" "$ROOT/.install.log"; masque=8#022; fi  # refused folder is reported by the loop below
     for f in "$@"; do
         d="${f%/*}"; refus+="${refus:+, }$f"
         [ -d "$d" ] && [ ! -L "$d" ] && [ "$(stat -c %u -- "$d")" = "$moi" ] || continue
@@ -312,7 +313,7 @@ suivi_attendre() {
     for ((i = 0; i < 100; i++)); do [ -e "$SUIVI_ACQUIT/ack-$SUIVI_N" ] && return 0; sleep 0.05; done
     SUIVI=0
     { printf '\033[0m\033[?25h\033[?1049l'; stty "${SUIVI_STTY:-sane}"
-      printf '\n  Écran de suivi arrêté : la sortie complète de l\x27installation est dans %s.\n' "${JOURNAL_INSTALL:-son journal}"; } 2>/dev/null </dev/tty >/dev/tty
+      printf '\n  Écran de suivi arrêté : la sortie complète de l\x27installation est dans %s.\n' "${JOURNAL_INSTALL:-son journal}"; } 2>/dev/null </dev/tty >/dev/tty  # no terminal left: nothing to restore
     return 1
 }
 # Dossier d'acquittement hérité de la relance : dossier de ce compte, 0700, pas un lien ; sinon pas d'écran.
@@ -321,7 +322,7 @@ suivi_dossier_sur() { [ -d "$1" ] && [ ! -L "$1" ] && [ "$(stat -c '%u %a' -- "$
 if [ -n "${ELPIS_INSTALL_RELANCE+x}" ]; then
     JOURNAL_INSTALL="${ELPIS_JOURNAL_HERITE:-}"; MODE_INSTALL=standard; DEPLACE=1; [ -n "$AFTER" ] || AFTER=service
     if [ -n "${ELPIS_SUIVI_ACQUIT:-}" ] && suivi_dossier_sur "$ELPIS_SUIVI_ACQUIT"; then
-        SUIVI_ACQUIT="$ELPIS_SUIVI_ACQUIT"; SUIVI_CLE="$(cat -- "$SUIVI_ACQUIT/cle" 2>/dev/null)"
+        SUIVI_ACQUIT="$ELPIS_SUIVI_ACQUIT"; SUIVI_CLE="$(cat -- "$SUIVI_ACQUIT/cle" 2>/dev/null)"  # no key file: empty, the progress screen stays off
     fi
     [ "${ELPIS_JOURNAL_ROUVRIR:-0}" != 1 ] || [ -z "$JOURNAL_INSTALL" ] || ecrire_journal "$JOURNAL_INSTALL"
     info "Installation standard : dépôt déplacé de ${ELPIS_DEPLACE_DE:-?} vers $ROOT ; l'installation continue de là (ensuite : cd $ROOT)."
@@ -379,7 +380,7 @@ ANSWERS=""; SUDO_KEEPALIVE=""; ELPIS_NODE_CACHE=""
 # Ctrl-C ignoré ici (un second appui laisserait les réponses, secrets compris) ; les secrets d'abord, l'écran de suivi ensuite.
 cleanup() {
     trap '' INT
-    [ -n "$SUDO_KEEPALIVE" ] && kill "$SUDO_KEEPALIVE" 2>/dev/null
+    [ -n "$SUDO_KEEPALIVE" ] && kill "$SUDO_KEEPALIVE" 2>/dev/null  # keep-alive already gone is fine
     [ -n "$ANSWERS" ] && rm -rf -- "${ANSWERS%/*}"
     [ -n "$ELPIS_NODE_CACHE" ] && rm -rf "$ELPIS_NODE_CACHE"
     suivi_fin
@@ -427,7 +428,7 @@ compte_des_unites() {
     unites_separees && return 0
     for s in main admin toolhost; do
         [ -f "/etc/systemd/system/elpis-$s.service" ] || continue
-        u="$(systemctl show -p User --value "elpis-$s.service" 2>/dev/null)"
+        u="$(systemctl show -p User --value "elpis-$s.service" 2>/dev/null)"  # unit not loaded: read from the unit file on the next line
         [ -n "$u" ] || u="$(sed -n 's/^User=//p' "/etc/systemd/system/elpis-$s.service" | tail -n 1)"
         echo "$u"; return 0
     done
@@ -458,7 +459,7 @@ elif have sudo; then
         if sudo -n true 2>/dev/null || sudo -v; then
             ADMIN_OK=1; SUDO="sudo"
             # Hors des sorties du script : son « sleep » ne retient pas le journal ni un tube après la fin.
-            ( while kill -0 "$$" 2>/dev/null; do sudo -n -v 2>/dev/null; sleep 60; done ) >/dev/null 2>&1 &
+            ( while kill -0 "$$" 2>/dev/null; do sudo -n -v 2>/dev/null; sleep 60; done ) >/dev/null 2>&1 &  # keep-alive: a failed refresh surfaces at the next sudo call
             SUDO_KEEPALIVE=$!
         fi
     fi
@@ -663,12 +664,12 @@ refus_cible() {
     case "$r/" in "$ROOT"/*) echo "$c est dans le dépôt"; return 0 ;; esac
     case "$ROOT/" in "$r"/*) echo "$c contient le dépôt"; return 0 ;; esac
     if [ -e "$c" ] || [ -L "$c" ]; then
-        { [ -d "$c" ] && [ ! -L "$c" ] && [ -z "$(ls -A -- "$c" 2>/dev/null)" ]; } || { echo "$c existe déjà et n'est pas un dossier vide"; return 0; }
+        { [ -d "$c" ] && [ ! -L "$c" ] && [ -z "$(ls -A -- "$c" 2>/dev/null)" ]; } || { echo "$c existe déjà et n'est pas un dossier vide"; return 0; }  # unreadable folder reads as empty; the later write fails with its own error
     fi
     d="$(dirname -- "$r")"
     while [ ! -e "$d" ]; do d="$(dirname -- "$d")"; done
     while :; do
-        m=$(( 8#$(stat -c %a -- "$d" 2>/dev/null || echo 0) ))
+        m=$(( 8#$(stat -c %a -- "$d" 2>/dev/null || echo 0) ))  # unreadable folder: mode 0, refused below
         [ $(( m & 1 )) -ne 0 ] || { echo "$d n'est pas traversable par les comptes des services"; return 0; }
         [ $(( m & 8#1002 )) -ne 2 ] || { echo "$d est modifiable par tous les comptes"; return 0; }
         [ "$d" = / ] && return 1
@@ -685,7 +686,7 @@ vers_dossier_standard() {
     [ ! -d "$cible" ] || $s rmdir -- "$cible" || die "Installation standard : $cible non retiré (voir ci-dessus) ; rien n'est installé."
     [ ! -d "$ROOT/venv" ] || $s rm -rf -- "$ROOT/venv" || die "Installation standard : $ROOT/venv non retiré (voir ci-dessus) ; rien n'est installé."
     [ -d "$parent" ] || $s sh -c 'umask 022 && mkdir -p -- "$1"' sh "$parent" || die "Installation standard : $parent non créé (voir ci-dessus) ; rien n'est installé."
-    case "$JOURNAL_INSTALL" in "$ROOT"/*) inode="$(stat -c %d:%i -- "$JOURNAL_INSTALL" 2>/dev/null)" ;; esac
+    case "$JOURNAL_INSTALL" in "$ROOT"/*) inode="$(stat -c %d:%i -- "$JOURNAL_INSTALL" 2>/dev/null)" ;; esac  # no journal yet: empty inode, nothing to reopen
     $s mv -T -- "$ROOT" "$cible" || die "Installation standard : dépôt non déplacé vers $cible (voir ci-dessus) ; rien n'est installé."
     cd -- "$cible" || die "Installation standard : $cible inaccessible."
     for a in ${ARGS_INSTALL[@]+"${ARGS_INSTALL[@]}"}; do
@@ -707,7 +708,7 @@ vers_dossier_standard() {
     done
     case "$appel" in "$ROOT"|"$ROOT"/*) appel="$cible${appel#"$ROOT"}" ;; esac
     case "$JOURNAL_INSTALL" in "$ROOT"/*) journal="$cible${JOURNAL_INSTALL#"$ROOT"}" ;; *) journal="$JOURNAL_INSTALL" ;; esac
-    [ -z "$inode" ] || [ "$(stat -c %d:%i -- "$journal" 2>/dev/null)" = "$inode" ] || rouvrir=1
+    [ -z "$inode" ] || [ "$(stat -c %d:%i -- "$journal" 2>/dev/null)" = "$inode" ] || rouvrir=1  # journal missing: reopened
     acquit="$SUIVI_ACQUIT"; SUIVI_ACQUIT=""
     cleanup; trap - EXIT INT
     ELPIS_INSTALL_RELANCE=1 ELPIS_JOURNAL_HERITE="$journal" ELPIS_JOURNAL_ROUVRIR="$rouvrir" ELPIS_APPEL_HERITE="$appel" ELPIS_DEPLACE_DE="$ROOT" \
@@ -827,7 +828,7 @@ sandbox_defaut() {
     config_presente || { echo build; return; }
     have docker || { echo none; return; }
     docker info >/dev/null 2>&1 || { echo build; return; }
-    image="$("$ROOT/deploy/docker/sandbox/build_offline.sh" --print-image 2>/dev/null)"
+    image="$("$ROOT/deploy/docker/sandbox/build_offline.sh" --print-image 2>/dev/null)"  # no image name: treated as absent
     if [ -n "$(docker images -q "${image%:*}" 2>/dev/null)" ] || [ -n "$(docker ps -aq --filter 'name=^elpis-sb-' 2>/dev/null)" ]; then
         echo build
     else
@@ -851,7 +852,7 @@ if [ "$TUI" -eq 0 ]; then
     fi
     if [ "$SANDBOX_MODE" = pull ] && [ -z "$PULL_REF" ]; then
         if [ "$INTERACTIVE" -eq 1 ]; then
-            read -r -p "  Image à tirer (REGISTRE/IMAGE:TAG) : " PULL_REF </dev/tty || true
+            read -r -p "  Image à tirer (REGISTRE/IMAGE:TAG) : " PULL_REF </dev/tty || true  # end of input: empty reference, refused later
         fi
         [ -n "$PULL_REF" ] || die "--sandbox pull : précisez l'image (--pull REGISTRE/IMAGE:TAG ou ELPIS_SANDBOX_PULL_REF)."
     fi
@@ -1004,7 +1005,7 @@ plan_dry_run() {
         [ -n "$OFFLINE_DIR" ] || DRY_RESEAU+=("GitHub (Qdrant)")
     fi
     if [ "$SANDBOX_MODE" != none ]; then
-        image="$("$ROOT/deploy/docker/sandbox/build_offline.sh" --print-image 2>/dev/null)"
+        image="$("$ROOT/deploy/docker/sandbox/build_offline.sh" --print-image 2>/dev/null)"  # no image name: treated as absent
         if [ -n "$image" ] && docker image inspect "$image" >/dev/null 2>&1; then
             etape "image sandbox $image : déjà présente"
         else
@@ -1069,8 +1070,8 @@ fi
 suivi_debut() {
     [ "$TUI" -eq 1 ] && [ -n "$SUIVI_ACQUIT" ] && [ -n "$SUIVI_CLE" ] || return 0
     [ -z "$SUDO" ] || sudo -n true 2>/dev/null || return 0
-    ( umask 077 && printf '%s' "$JOURNAL_INSTALL" > "$SUIVI_ACQUIT/journal" ) 2>/dev/null
-    SUIVI_STTY="$(stty -g </dev/tty 2>/dev/null)"
+    ( umask 077 && printf '%s' "$JOURNAL_INSTALL" > "$SUIVI_ACQUIT/journal" ) 2>/dev/null  # unwritable: the progress screen just lacks the journal path
+    SUIVI_STTY="$(stty -g </dev/tty 2>/dev/null)"  # no terminal: sane defaults at restore
     SUIVI=1
     suivi_plan
 }
@@ -1134,7 +1135,7 @@ install_python() {
         info "Création du venv…"
         if ! as_app "$PYBIN" -m venv "$VENV"; then
             local pyv pyp
-            pyv="$("$PYBIN" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"
+            pyv="$("$PYBIN" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)"  # broken python: shown as ? below
             pyp="$(command -v "$PYBIN")"
             if [ "$AS_ROOT" -eq 1 ] && ! have runuser; then
                 die "Échec de création du venv : runuser introuvable (paquet util-linux)."
@@ -1153,7 +1154,7 @@ install_python() {
         "${pip[@]}" install --no-index --find-links "$OFFLINE_DIR/wheels" -r "$req" \
             || die "Échec pip (hors-ligne)."
     else
-        "${pip[@]}" install --upgrade pip >/dev/null 2>&1 || true
+        "${pip[@]}" install --upgrade pip >/dev/null 2>&1 || true  # old pip is enough for the requirements
         info "Dépendances Python ($(basename "$req"))…"
         "${pip[@]}" install -r "$req" || die "Échec pip."
     fi
@@ -1268,7 +1269,7 @@ setup_database() {
     while :; do
         DB_ERR=""
         case "$DB_MODE" in
-            postgres-local) provision_postgres || true ;;
+            postgres-local) provision_postgres || true ;;  # failure is kept in DB_ERR and reported after the case
             sqlite)         DB_CONFIGURE_ARGS=(--db sqlite) ;;
             external)       [ "$TUI" -eq 1 ] || DB_CONFIGURE_ARGS=(--db external) ;;
         esac
@@ -1318,7 +1319,7 @@ install_qdrant() {
     [ -n "$asset" ] || { note_warn "Architecture $arch non gérée : installez Qdrant à la main dans $dir/qdrant."; return 0; }
     tgz="$(mktemp)"
     if [ -n "$OFFLINE_DIR" ]; then
-        cp "$OFFLINE_DIR/qdrant/$asset" "$tgz" 2>/dev/null \
+        cp "$OFFLINE_DIR/qdrant/$asset" "$tgz" \
             || { rm -f "$tgz"; note_warn "$OFFLINE_DIR/qdrant/$asset absent : Qdrant non installé."; return 0; }
     else
         info "Téléchargement de Qdrant $QDRANT_VERSION ($asset)…"
@@ -1441,7 +1442,7 @@ if ! unites_separees; then
     mkdir -p "$ROOT/user_db/logs" "$ROOT/user_sandboxes" "$ROOT/logs"
     chmod 700 "$ROOT/user_sandboxes"   # la racine isole les sandboxes des autres comptes de l'hôte
 fi
-chmod +x "$ROOT/elpis" 2>/dev/null || true
+chmod +x "$ROOT/elpis" || warn "chmod +x ./elpis refusé : lancer « bash elpis »."
 
 # =============================================================================
 #  8. Configuration et démarrage
@@ -1529,9 +1530,10 @@ if [ "${#WARNINGS[@]}" -gt 0 ]; then
 else
     ok "Installation terminée."
 fi
-host="$(hostname -I 2>/dev/null | awk '{print $1}')"; host="${host:-localhost}"
+host="$(hostname -I 2>/dev/null | awk '{print $1}')"; host="${host:-localhost}"  # no address: localhost
 # Adresse d'accès selon config.json : HTTPS (Caddy) ; sinon security.listen
 # (même règle que apps/core/src/ecoute.ts : écoute locale → 127.0.0.1).
+# unreadable config: loopback is the safe answer
 access_mode="$(conf_json 'sec = conf().get("security") or {}
 listen = sec.get("listen")
 print("https" if (sec.get("https") or {}).get("enabled") else "0.0.0.0"
@@ -1553,11 +1555,11 @@ cat <<EOF
 
 EOF
 # vLLM ou SGLang : drapeaux de lancement conseillés, les mêmes que ./elpis doctor.
-conseils="$(bash "$ROOT/elpis" configure --conseils-moteur 2>/dev/null)"
+conseils="$(bash "$ROOT/elpis" configure --conseils-moteur 2>/dev/null)"  # no advice: nothing printed
 [ -n "$conseils" ] && printf '%s\n\n' "$conseils" | sed 's/^/  /'
 # Écran de suivi rendu (étapes et bilan laissés au terminal) avant ce qui s'écrit sur /dev/tty.
 suivi_fin
 # Mot de passe administrateur généré : à l'écran seulement, jamais au journal.
 if [ "$TUI" -eq 1 ] && [ -n "$ANSWERS" ] && [ -f "$ANSWERS" ]; then
-    python3 "$ROOT/deploy/wizard.py" final-note "$ANSWERS" > /dev/tty 2>/dev/null || true
+    python3 "$ROOT/deploy/wizard.py" final-note "$ANSWERS" > /dev/tty 2>/dev/null || true  # closing note is cosmetic; no terminal is fine
 fi

@@ -89,7 +89,8 @@ export function fmtBytes(n: unknown): string {
   const v = Number(n) || 0;
   if (v < 1024) return v + " o";
   if (v < 1024 * 1024) return (v / 1024).toFixed(1) + " Ko";
-  return (v / 1024 / 1024).toFixed(1) + " Mo";
+  if (v < 1024 ** 3) return (v / 1024 / 1024).toFixed(1) + " Mo";
+  return (v / 1024 ** 3).toFixed(2) + " Go";
 }
 
 export function creerPrompts(b: BaseAdmin) {

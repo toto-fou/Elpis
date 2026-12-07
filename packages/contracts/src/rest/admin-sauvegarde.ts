@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-sauvegarde.ts — console : restauration, sauvegarde distante (configuration, clé, mot de passe, test, envoi) ; le téléchargement de l'archive n'est pas du JSON. */
+/** packages/contracts/src/rest/admin-sauvegarde.ts — console : sauvegarde suivie (tâche, annulation), restauration, sauvegarde distante (configuration, clé, mot de passe, test, envoi) ; le téléchargement de l'archive n'est pas du JSON. */
 import { z } from "zod";
 
 import { clearableNumber } from "./admin-config";
@@ -61,6 +61,26 @@ export const schemaReponseMotDePasseSauvegarde = z.object({
 export const schemaReponseEssaiSauvegarde = z.looseObject({ ok: z.boolean(), error: z.string().optional() });
 /** An absent, `null` or empty scope sends the configured scope. */
 export const schemaCorpsEnvoiSauvegarde = z.object({ scope: schemaPorteeSauvegarde.nullable().optional() });
+
+/** The console's backup in progress or just built: part being saved, members written, source bytes read; `filename` and `size` once the archive is ready to download. */
+export const schemaTacheSauvegarde = z.object({
+  id: z.string(),
+  scope: z.string(),
+  state: z.enum(["running", "done", "error", "cancelled"]),
+  step: z.string(),
+  files: entier,
+  bytes: entier,
+  started_at: horodatage,
+  finished_at: horodatage.nullable(),
+  filename: z.string().nullable(),
+  size: entier.nullable(),
+  incomplete: z.boolean(),
+  error: z.string().nullable(),
+});
+export const schemaCorpsTacheSauvegarde = z.object({ scope: schemaPorteeSauvegarde });
+export const schemaReponseTacheSauvegarde = z.object({ job: schemaTacheSauvegarde.nullable() });
+export const schemaReponseDebutSauvegarde = z.object({ ok: z.literal(true), job: schemaTacheSauvegarde });
+export const schemaReponseAnnulationSauvegarde = z.object({ ok: z.literal(true) });
 
 export const schemaReponseRestauration = z.object({
   ok: z.literal(true),

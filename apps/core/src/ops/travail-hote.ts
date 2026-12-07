@@ -285,6 +285,7 @@ export function portTravailHote(x: Executeur, journal?: Journal): PortTravail {
         flux = await ouvrirFlux(hote, userId, nom);
         ({ fin, unreadable } = await copierFlux(flux, arcroot, zip, incomplets));
       } catch (e) {
+        if (e instanceof Error && e.name === "AbortError") throw e;
         if (e instanceof ErreurTravail) {
           skipped.push(`${arcroot} — ${raison(e)} : /work non sauvegardé`);
         } else {

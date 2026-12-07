@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/admin/routes-sauvegarde.ts — console › Système › Données : sauvegarde téléchargée, restauration, envoi distant et sa configuration (routes/admin/lifecycle.py). */
-import { rmSync } from "node:fs";
+/** apps/core/src/admin/routes-sauvegarde.ts — console › Système › Données : sauvegarde construite en tâche suivie puis téléchargée, restauration, envoi distant et sa configuration (routes/admin/lifecycle.py). */
+import { randomUUID } from "node:crypto";
+import { rmSync, statSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
 import { isDeepStrictEqual } from "node:util";
@@ -13,9 +14,10 @@ import {
   schemaCorpsEnvoiSauvegarde,
   schemaCorpsMotDePasseSauvegarde,
   schemaCorpsSauvegardeDistante,
+  schemaCorpsTacheSauvegarde,
 } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
-import { lireFormulaire, parseBody, parseInput, parseParams, textParam } from "@elpis/http";
+import { lireFormulaire, parseBody, parseInput } from "@elpis/http";
 import type { ValeurFormulaire } from "@elpis/http";
 import { send } from "@fastify/send";
 import type { FastifyReply, FastifyRequest } from "fastify";
@@ -26,7 +28,9 @@ import { auditerRequete } from "../audit-log/auditer";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { dossiersInstance, restoreFromZip } from "../ops/restauration";
 import type { DossiersRestauration } from "../ops/restauration";
+import { errorText } from "../ops/erreurs-os";
 import { BackupTimestampError, backupIncomplete, estPortee, makeBackupZip } from "../ops/sauvegarde";
+import type { Portee } from "../ops/sauvegarde";
 import {
   BackupSecretError,
   getRemoteConfig,
@@ -39,10 +43,52 @@ import {
   storeSshKey,
   validateRemoteConfig,
 } from "../ops/sauvegarde-distante";
-import { HORS_BORNES } from "./aides";
 import { exigerLectureConsole } from "./garde-console";
 
 const MO = 1024 * 1024;
+/** A built archive waits this long for its download, then is removed. */
+const GARDE_ARCHIVE_MS = 60 * 60 * 1000;
+
+/** The console's backup: one at a time, built in the background, its archive kept until downloaded, cancelled, replaced or expired. */
+interface Tache {
+  readonly id: string;
+  readonly scope: Portee;
+  state: "running" | "done" | "error" | "cancelled";
+  step: string;
+  files: number;
+  bytes: number;
+  readonly started_at: number;
+  finished_at: number | null;
+  archive: { chemin: string; nom: string; taille: number } | null;
+  error: string | null;
+  readonly arret: AbortController;
+  expiration: ReturnType<typeof setTimeout> | null;
+}
+
+function vueTache(t: Tache | null): Dict | null {
+  if (t === null) return null;
+  return {
+    id: t.id,
+    scope: t.scope,
+    state: t.state,
+    step: t.step,
+    files: t.files,
+    bytes: t.bytes,
+    started_at: t.started_at,
+    finished_at: t.finished_at,
+    filename: t.archive?.nom ?? null,
+    size: t.archive?.taille ?? null,
+    incomplete: t.archive !== null && backupIncomplete(t.archive.nom),
+    error: t.error,
+  };
+}
+
+function oublierArchive(t: Tache): void {
+  if (t.expiration) clearTimeout(t.expiration);
+  t.expiration = null;
+  if (t.archive) rmSync(t.archive.chemin, { force: true });
+  t.archive = null;
+}
 
 interface DependancesSauvegarde {
   readonly base: Base;
@@ -71,21 +117,97 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   const env = (): NodeJS.ProcessEnv => dep.env ?? process.env;
   const journal = dep.journal;
 
-  /** `FileResponse(..., background=os.remove)` : archive servie puis supprimée à la fermeture de la réponse. */
+  let tache: Tache | null = null;
+
+  /** Builds the archive of `t` in the background; the job records its progress, then its archive or its failure. */
+  const construire = async (t: Tache): Promise<void> => {
+    try {
+      const { chemin, nom } = await makeBackupZip(dep.base, t.scope, {
+        ...(journal ? { journal } : {}),
+        signal: t.arret.signal,
+        progression: (p) => {
+          t.step = p.step;
+          t.files = p.files;
+          t.bytes = p.bytes;
+        },
+      });
+      t.archive = { chemin, nom, taille: statSync(chemin).size };
+      if (t.arret.signal.aborted || tache !== t) {
+        oublierArchive(t);
+        t.state = "cancelled";
+      } else {
+        t.state = "done";
+        t.expiration = setTimeout(() => oublierArchive(t), GARDE_ARCHIVE_MS);
+        t.expiration.unref();
+      }
+    } catch (e) {
+      if (t.arret.signal.aborted) t.state = "cancelled";
+      else {
+        t.state = "error";
+        if (e instanceof BackupTimestampError) {
+          journal?.warn(`[backup] date hors bornes dans la sauvegarde de la console : ${e.message}`);
+          t.error = "Sauvegarde impossible : un fichier porte une date hors bornes.";
+        } else {
+          journal?.error({ err: e }, "[backup] sauvegarde de la console en échec");
+          t.error = `Sauvegarde impossible : ${errorText(e)}`;
+        }
+      }
+    } finally {
+      t.finished_at = Date.now() / 1000;
+    }
+  };
+
+  /** Starts the console's backup; a second one while one runs is refused. */
+  const demarrer = (req: FastifyRequest): Dict => {
+    const { scope } = parseBody(req, schemaCorpsTacheSauvegarde);
+    if (!estPortee(scope)) throw new HttpError(400, "scope invalide");
+    if (tache?.state === "running")
+      throw new HttpError(409, "Une sauvegarde est déjà en cours : attendez sa fin ou annulez-la.");
+    if (tache) oublierArchive(tache);
+    const t: Tache = {
+      id: randomUUID(),
+      scope,
+      state: "running",
+      step: "",
+      files: 0,
+      bytes: 0,
+      started_at: Date.now() / 1000,
+      finished_at: null,
+      archive: null,
+      error: null,
+      arret: new AbortController(),
+      expiration: null,
+    };
+    tache = t;
+    auditerRequete(req, "admin.backup.start", { scope });
+    void construire(t);
+    return { ok: true, job: vueTache(t) };
+  };
+
+  const lireTache = (_req: FastifyRequest, rep: FastifyReply): Dict => {
+    void rep.headers({ "cache-control": "no-cache" });
+    return { job: vueTache(tache) };
+  };
+
+  /** Stops the running build, or drops the archive waiting for its download. */
+  const annuler = (req: FastifyRequest): Dict => {
+    const t = tache;
+    if (t?.state === "running") t.arret.abort();
+    else if (t) {
+      oublierArchive(t);
+      tache = null;
+    }
+    auditerRequete(req, "admin.backup.cancel", { scope: t?.scope ?? null });
+    return { ok: true };
+  };
+
+  /** The built archive, served whole then removed. */
   const telecharger = async (req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> => {
     exigerLectureConsole(req);
-    const { query } = parseParams(req, { query: { scope: textParam().default("full") } });
-    if (!estPortee(query.scope)) throw new HttpError(400, "scope invalide");
-    let archive: { chemin: string; nom: string };
-    try {
-      archive = await makeBackupZip(dep.base, query.scope, journal ? { journal } : {});
-    } catch (e) {
-      if (!(e instanceof BackupTimestampError)) throw e;
-      journal?.warn(`[400] paramètre hors bornes sur /api/admin/backup : ${e.message}`);
-      throw new HttpError(400, HORS_BORNES);
-    }
-    const { chemin, nom } = archive;
-    rep.raw.once("close", () => rmSync(chemin, { force: true }));
+    const t = tache;
+    if (t?.state !== "done" || t.archive === null)
+      throw new HttpError(404, "Aucune archive prête : relancez la sauvegarde.");
+    const { chemin, nom } = t.archive;
     const r = await send(req.raw, encodeURIComponent(basename(chemin)), {
       root: dirname(chemin),
       index: false,
@@ -95,10 +217,16 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     });
     if (r.type === "error" && r.statusCode >= 500) throw r.metadata.error;
     if (r.type !== "file" && r.statusCode !== 412 && r.statusCode !== 416) throw new HttpError(404);
+    if (r.statusCode === 200)
+      rep.raw.once("finish", () => {
+        if (tache !== t) return;
+        oublierArchive(t);
+        tache = null;
+      });
     const entetes: Record<string, string> = { ...(r.headers as Record<string, string>) };
     if (r.statusCode !== 304 && r.statusCode !== 416) entetes["content-type"] = "application/zip";
     entetes["content-disposition"] = `attachment; filename="${nom}"`;
-    auditerRequete(req, "admin.backup.download", { scope: query.scope });
+    auditerRequete(req, "admin.backup.download", { scope: t.scope });
     if (backupIncomplete(nom)) entetes["x-backup-incomplete"] = "1";
     return rep.code(r.statusCode).headers(entetes).send(r.stream);
   };
@@ -202,7 +330,10 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
   return {
     nom: "admin-sauvegarde",
     routes: [
-      route("GET", "/api/admin/backup", telecharger),
+      route("POST", "/api/admin/backup/job", demarrer),
+      route("GET", "/api/admin/backup/job", lireTache),
+      route("POST", "/api/admin/backup/job/cancel", annuler),
+      route("GET", "/api/admin/backup/job/archive", telecharger),
       route("POST", "/api/admin/restore", restaurer),
       route("GET", "/api/admin/backup/remote", lireConfig),
       route("POST", "/api/admin/backup/remote", enregistrerConfig),

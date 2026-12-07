@@ -104,6 +104,13 @@ function enTeteLocal(e: Ecrit, zip64: boolean): Buffer {
   return Buffer.concat([t, e.nom, extra]);
 }
 
+interface OptionsEcrivain {
+  /** Checked before each chunk of a member: an abort stops the archive. */
+  readonly signal?: AbortSignal;
+  /** Called after each chunk taken in (`octetsLus`, `noms`). */
+  readonly progres?: () => void;
+}
+
 /** `zipfile.ZipFile(chemin, "w", ZIP_DEFLATED)` sur un fichier : membres écrits à la suite, appends regroupés, répertoire central à la fermeture. */
 export class EcrivainZip {
   private readonly fichier: FileHandle;
@@ -115,16 +122,22 @@ export class EcrivainZip {
   private attente = 0;
   private readonly ecrits: Ecrit[] = [];
   readonly noms: string[] = [];
+  /** Source bytes taken in so far, the member being written included. */
+  octetsLus = 0;
+  private readonly signal: AbortSignal | undefined;
+  private readonly progres: (() => void) | undefined;
 
-  private constructor(fichier: FileHandle) {
+  private constructor(fichier: FileHandle, options: OptionsEcrivain) {
     this.fichier = fichier;
+    this.signal = options.signal;
+    this.progres = options.progres;
   }
 
   /** Fichier existant (créé 0600 par l'appelant), tronqué. */
-  static async ouvrir(chemin: string): Promise<EcrivainZip> {
+  static async ouvrir(chemin: string, options: OptionsEcrivain = {}): Promise<EcrivainZip> {
     const f = await open(chemin, "r+");
     await f.truncate(0);
-    return new EcrivainZip(f);
+    return new EcrivainZip(f, options);
   }
 
   /** A failed write is not an unreadable source file: it becomes a non-system error the backup does not skip. */
@@ -204,8 +217,12 @@ export class EcrivainZip {
       yield* source;
     })();
     const suivant = async (): Promise<Buffer | null> => {
+      this.signal?.throwIfAborted();
       const r = await it.next();
-      return r.done ? null : Buffer.from(r.value.buffer, r.value.byteOffset, r.value.byteLength);
+      if (r.done) return null;
+      this.octetsLus += r.value.byteLength;
+      this.progres?.();
+      return Buffer.from(r.value.buffer, r.value.byteOffset, r.value.byteLength);
     };
     const tete: Buffer[] = [];
     let lu = 0;

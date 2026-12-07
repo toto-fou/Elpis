@@ -131,7 +131,7 @@ describe("panneau Génération", () => {
       "Longueur max_tokens",
       "Réflexion",
       "Effort reasoning_effort",
-      "Budget thinking_budget_tokens",
+      "Limite de réflexion thinking_budget_tokens",
       "Raisonnement conservé",
       "Tours d'outils max_tool_iterations",
       "Top P top_p",

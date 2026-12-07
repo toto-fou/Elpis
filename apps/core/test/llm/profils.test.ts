@@ -98,10 +98,16 @@ describe("table des profils", () => {
     for (const p of Object.values(PROFILS)) expect(Object.hasOwn(p.capacites, "file")).toBe(false);
   });
 
-  it("dialecte (lot M1) : étendu pour vllm et sglang au type exact, natif pour llama.cpp, réflexion des deux champs", () => {
+  it("dialecte (lot M1) : étendu pour vllm et sglang au type exact, natif pour llama.cpp, réflexion des deux champs, limite de réflexion de chaque moteur", () => {
+    const limites: Record<string, [string, string]> = {
+      vllm: ["thinking_token_budget", "thinking_token_budget"],
+      sglang: ["custom_params.thinking_budget", "custom_params"],
+    };
     for (const type of ["vllm", "sglang"]) {
       expect(aDialecteEtendu(type), type).toBe(true);
-      expect(profilDuType(type).dialecte.champsEtendus).toBe(CHAMPS_DIALECTE_ETENDU);
+      const [champ, garde] = limites[type]!;
+      expect(profilDuType(type).dialecte.champBudget).toBe(champ);
+      expect(profilDuType(type).dialecte.champsEtendus).toEqual(new Set([...CHAMPS_DIALECTE_ETENDU, garde]));
       expect(profilDuType(type).dialecte.efforts).toEqual([
         "none",
         "minimal",
@@ -113,7 +119,13 @@ describe("table des profils", () => {
     }
     for (const type of ["llamacpp", "generic", "openai", "VLLM", "", null, undefined])
       expect(aDialecteEtendu(type), String(type)).toBe(false);
-    expect(PROFILS.llamacpp.dialecte).toMatchObject({ natif: true, etendu: false, efforts: null });
+    expect(PROFILS.llamacpp.dialecte).toMatchObject({
+      natif: true,
+      etendu: false,
+      efforts: null,
+      champBudget: "thinking_budget_tokens",
+    });
+    expect(PROFILS.generic.dialecte.champBudget).toBeNull();
     expect(PROFILS.generic.dialecte.champsEtendus.size).toBe(0);
     expect([...CHAMPS_DIALECTE_ETENDU]).toEqual([
       "chat_template_kwargs",

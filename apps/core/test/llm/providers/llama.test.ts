@@ -238,6 +238,7 @@ describe("parité des payloads avec les goldens", () => {
       llamaNative: true,
       localLlamacpp: true,
       reasoningBudget: 64,
+      champBudget: "thinking_budget_tokens",
     });
     expect(borne["thinking_budget_tokens"]).toBe(64);
     const distant = await m.llamacpp.buildLlamaPayload([{ role: "user", content: "x" }], {

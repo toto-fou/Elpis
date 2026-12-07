@@ -226,6 +226,27 @@ describe("réflexion en flux : champ du moteur (avec --reasoning-parser)", () =>
     });
 });
 
+describe("limite de réflexion du panneau : champ de chaque moteur, gardé à l'envoi", () => {
+  const attendus: Record<Dialecte, Dict> = {
+    vllm: { thinking_token_budget: 1000 },
+    sglang: { custom_params: { thinking_budget: 1000 } },
+  };
+  for (const dialecte of DIALECTES)
+    for (const connecteur of [false, true])
+      it(`${dialecte} ${connecteur ? "connecteur" : "par défaut"} : limite envoyée, rien sans réflexion`, async () => {
+        const surcharge = { thinking_budget_tokens: 1000 };
+        const avec = await appeler(dialecte, { contenu: "c" }, { connecteur, samplingOverride: surcharge });
+        expect(avec.payload).toMatchObject(attendus[dialecte]);
+        expect(avec.payload["thinking_budget_tokens"]).toBeUndefined();
+        const sans = await appeler(
+          dialecte,
+          { contenu: "c" },
+          { connecteur, thinkingMode: false, samplingOverride: surcharge },
+        );
+        for (const cle of Object.keys(attendus[dialecte])) expect(sans.payload[cle]).toBeUndefined();
+      });
+});
+
 describe("réflexion en flux sans parseur (balises dans le contenu)", () => {
   for (const dialecte of DIALECTES) {
     it(`${dialecte} : <think> ouvert par le modèle (Qwen3) → découpé en flux`, async () => {

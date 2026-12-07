@@ -32,7 +32,7 @@ import type {
 const etat = vi.hoisted(() => ({
   client: null as unknown,
   pauses: [] as unknown[],
-  caps: { resumableStream: false },
+  caps: { resumableStream: false, payloadBudgetAvecOutils: false },
   lookup: new Map<unknown, Record<string, unknown>>(),
   reprise: null as unknown,
   arrets: [] as unknown[][],
@@ -102,7 +102,7 @@ function installer(c: FauxClient): FauxClient {
 let restaurer: () => void = () => undefined;
 beforeEach(() => {
   etat.pauses = [];
-  etat.caps = { resumableStream: false };
+  etat.caps = { resumableStream: false, payloadBudgetAvecOutils: false };
   etat.lookup = new Map();
   etat.reprise = null;
   etat.arrets = [];
@@ -449,7 +449,7 @@ describe("partiels et reprise d'un flux coupé", () => {
   });
 
   it("partiel de transport : la session nommée est arrêtée ; erreur du fournisseur : rien à arrêter", async () => {
-    etat.caps = { resumableStream: true };
+    etat.caps = { resumableStream: true, payloadBudgetAvecOutils: false };
     installer(
       new FauxClient([
         new FauxFlux([data({ choices: [{ delta: { content: "Bonjour" } }] })], {
@@ -476,7 +476,7 @@ describe("partiels et reprise d'un flux coupé", () => {
   });
 
   it("reprise réussie depuis le tampon du moteur : rien d'affiché en double, résultat complet", async () => {
-    etat.caps = { resumableStream: true };
+    etat.caps = { resumableStream: true, payloadBudgetAvecOutils: false };
     const c = installer(
       new FauxClient([
         new FauxFlux([data({ choices: [{ delta: { content: "Bonjour" } }] })], {
@@ -506,7 +506,7 @@ describe("partiels et reprise d'un flux coupé", () => {
   });
 
   it("reprise coupée à son tour : le partiel couvre ce que l'écran a reçu", async () => {
-    etat.caps = { resumableStream: true };
+    etat.caps = { resumableStream: true, payloadBudgetAvecOutils: false };
     const conv = (await import("../../src/llm/providers/llama-flux")).conversationId("alice", "c1");
     etat.lookup = new Map([[conv, { total_bytes: 7, is_done: false }]]);
     etat.reprise = new FauxFlux(
@@ -685,7 +685,7 @@ describe("borne du raisonnement et racine du serveur", () => {
     expect(reasoningCapChars({}, { thinkingMode: true, samplingOverride: {} })).toBe(0);
   });
 
-  it("E24 : jamais de thinking_budget_tokens dans un payload avec outils ; la fermeture part au seuil de l'interface", async () => {
+  it("build llama.cpp non prouvé : pas de thinking_budget_tokens avec outils ; la fermeture part au seuil de l'interface", async () => {
     const c = installer(
       new FauxClient([
         [
@@ -701,6 +701,45 @@ describe("borne du raisonnement et racine du serveur", () => {
     });
     expect((c.payloads[0] as Dict)["thinking_budget_tokens"]).toBeUndefined();
     await vi.waitFor(() => expect(etat.finsRaisonnement).toHaveLength(1));
+  });
+
+  it("build qui l'accepte avec outils : limite de réflexion envoyée au moteur, la garde ne ferme rien", async () => {
+    etat.caps = { resumableStream: false, payloadBudgetAvecOutils: true };
+    const c = installer(
+      new FauxClient([
+        [
+          data({ id: "cmpl-3", choices: [{ delta: { reasoning_content: "r".repeat(1700) } }] }),
+          data({ id: "cmpl-3", choices: [{ delta: { content: "ok" } }] }),
+          fin("stop"),
+        ],
+      ]),
+    );
+    await llamaChatWithToolsStream(Q, [outil("a")], {
+      thinkingMode: true,
+      samplingOverride: { thinking_budget_tokens: 512 },
+    });
+    expect((c.payloads[0] as Dict)["thinking_budget_tokens"]).toBe(512);
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(etat.finsRaisonnement).toHaveLength(0);
+    expect(
+      reasoningCapChars(
+        { thinking_budget_tokens: 512 },
+        { thinkingMode: true, samplingOverride: { thinking_budget_tokens: 512 } },
+      ),
+    ).toBe(0);
+  });
+
+  it("sans outils : limite de réflexion envoyée au moteur, bornée ; rien sans réflexion", async () => {
+    const c = installer(new FauxClient([[data({ choices: [{ delta: { content: "ok" } }] }), fin("stop")]]));
+    await llamaChatWithToolsStream(Q, [], {
+      thinkingMode: true,
+      samplingOverride: { thinking_budget_tokens: 100 },
+    });
+    await llamaChatWithToolsStream(Q, [], {
+      thinkingMode: false,
+      samplingOverride: { thinking_budget_tokens: 2000 },
+    });
+    expect(c.payloads.map((p) => (p as Dict)["thinking_budget_tokens"])).toEqual([512, undefined]);
   });
 
   it("fermeture demandée une fois au moteur quand le raisonnement dépasse le seuil", async () => {
@@ -750,7 +789,7 @@ describe("borne du raisonnement et racine du serveur", () => {
 
 describe("annulation", () => {
   it("signal coupé en plein flux : levée, session arrêtée", async () => {
-    etat.caps = { resumableStream: true };
+    etat.caps = { resumableStream: true, payloadBudgetAvecOutils: false };
     const ctrl = new AbortController();
     installer(
       new FauxClient([

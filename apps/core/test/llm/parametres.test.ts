@@ -137,11 +137,11 @@ describe("enregistrements", () => {
 });
 
 describe("réglages ignorés par le moteur", () => {
-  it("llama.cpp : aucun ; vLLM et SGLang : budget de réflexion ; standard : échantillonnage étendu aussi", () => {
+  it("llama.cpp, vLLM et SGLang : aucun ; standard : échantillonnage étendu et limite de réflexion", () => {
     const ignores = (t: string): unknown => m.parametres.reglagesIgnores(t)["ignored_keys"];
     expect(ignores("llamacpp")).toEqual([]);
-    expect(ignores("vllm")).toEqual(["thinking_budget_tokens"]);
-    expect(ignores("sglang")).toEqual(["thinking_budget_tokens"]);
+    expect(ignores("vllm")).toEqual([]);
+    expect(ignores("sglang")).toEqual([]);
     expect(ignores("generic")).toEqual(["top_k", "min_p", "repeat_penalty", "thinking_budget_tokens"]);
     expect(m.parametres.reglagesIgnores("vllm")["engine_label"]).toBe("vLLM");
   });

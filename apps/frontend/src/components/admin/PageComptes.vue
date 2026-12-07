@@ -5,8 +5,44 @@ import type { CompteConsole } from "@elpis/contracts";
 import { computed } from "vue";
 
 import { domaineAdmin } from "../../features/admin/domaine";
+import type { GroupeAffiche } from "../../features/admin/etat";
+import EditeurGroupe from "./EditeurGroupe.vue";
 
 const adm = domaineAdmin();
+
+const OPTIONS_SERVEURS = [
+  ["inherit", "Groupes", "Suit ses groupes ; sans règle de groupe, tous"],
+  ["all", "Tous", "Tous les serveurs, y compris ceux ajoutés plus tard"],
+  ["list", "Liste", "Seulement les serveurs cochés"],
+] as const;
+const OPTIONS_MODELES = [
+  ["inherit", "Groupes", "Suit ses groupes ; sans règle de groupe, autorisé"],
+  ["allow", "Oui", "Peut charger et décharger les modèles"],
+  ["deny", "Non", "Ne peut ni charger ni décharger"],
+] as const;
+const ORDRE_TITRE =
+  "Règle du compte d'abord ; sinon les groupes s'additionnent ; sans règle, tout est ouvert. Modèles : un seul groupe à Oui suffit.";
+
+/** Groupes du fournisseur SSO qui remplissent chaque groupe Elpis (correspondances des sources actives ou non). */
+const ssoParGroupe = computed(() => {
+  const m = new Map<number, string[]>();
+  for (const p of adm.authEtat?.providers ?? [])
+    if (p.group_map.enabled)
+      for (const x of p.group_map.map) m.set(x.group_id, [...(m.get(x.group_id) ?? []), x.external]);
+  return m;
+});
+const colonneSso = computed(() => ssoParGroupe.value.size > 0);
+
+const serveursDuGroupe = (g: GroupeAffiche): string =>
+  g.llm_engine_keys === null
+    ? "Sans règle"
+    : g.llm_engine_keys.includes("*")
+      ? "Tous"
+      : g.llm_engine_keys
+          .map((k) => adm.admLlmAccessOptions.find((o) => o.key === k)?.label ?? k)
+          .join(", ") || "Aucun";
+const modelesDuGroupe = (g: GroupeAffiche): string =>
+  g.llm_can_manage_models === null ? "Sans règle" : g.llm_can_manage_models ? "Oui" : "Non";
 
 /** Colonne « Connexion » : seulement si un fournisseur est configuré ou si un compte porte une identité externe. */
 const colonneConnexion = computed(
@@ -244,24 +280,26 @@ function ajouterAuGroupe(ev: Event): void {
                     <span v-else class="adm-users__muted">—</span>
                   </td>
                   <td class="px-3 py-2.5" data-llm-servers :title="adm.admLlmAccessServersTitle(u)">
-                    <span class="adm-pill"
-                      >{{ adm.admLlmAccessServersLabel(u)
-                      }}<i
-                        v-if="u.llm_engine_source === 'groups'"
-                        class="ph ph-users-three"
-                        aria-label="hérité des groupes"
-                      ></i
-                    ></span>
+                    <div class="adm-acces">
+                      <span class="adm-acces__val">{{ adm.admLlmAccessServersLabel(u) }}</span>
+                      <span
+                        class="adm-acces__via"
+                        :class="{ 'is-propre': u.llm_engine_source === 'user' }"
+                        data-origine
+                        >{{ adm.admLlmAccessServersVia(u) }}</span
+                      >
+                    </div>
                   </td>
                   <td class="px-3 py-2.5" data-llm-manage :title="adm.admLlmAccessManageTitle(u)">
-                    <span class="adm-pill"
-                      >{{ adm.admLlmAccessManageLabel(u)
-                      }}<i
-                        v-if="u.llm_manage_source === 'groups'"
-                        class="ph ph-users-three"
-                        aria-label="hérité des groupes"
-                      ></i
-                    ></span>
+                    <div class="adm-acces">
+                      <span class="adm-acces__val">{{ adm.admLlmAccessManageLabel(u) }}</span>
+                      <span
+                        class="adm-acces__via"
+                        :class="{ 'is-propre': u.llm_manage_source === 'user' }"
+                        data-origine
+                        >{{ adm.admLlmAccessManageVia(u) }}</span
+                      >
+                    </div>
                   </td>
                   <td class="px-3 py-2.5 whitespace-nowrap">
                     <div
@@ -362,13 +400,14 @@ function ajouterAuGroupe(ev: Event): void {
                       @keydown.esc.stop="adm.closeUserEdit"
                     >
                       <div class="adm-user-edit__grid">
-                        <fieldset class="adm-user-edit__col">
-                          <legend class="adm-user-edit__legend">Compte</legend>
-                          <div v-if="u.role_managed" class="adm-field" data-role-gere>
-                            <span class="adm-field__label">Rôle</span>
-                            <div class="adm-field__row text-sm">
+                        <section class="adm-form" aria-label="Compte">
+                          <h4 class="adm-form__tete">Compte</h4>
+                          <label class="adm-form__label" :for="'ue-role-' + u.id">Rôle</label>
+                          <div v-if="u.role_managed" class="adm-form__ctrl" data-role-gere>
+                            <div class="adm-form__ligne">
                               <select
                                 v-if="adm.rolesRetrogradables(u).length > 1"
+                                :id="'ue-role-' + u.id"
                                 v-model="adm.userEdit.role"
                                 :disabled="u.id === adm.user.id"
                                 class="set-select"
@@ -390,24 +429,39 @@ function ajouterAuGroupe(ev: Event): void {
                               >
                             </div>
                           </div>
-                          <label v-else class="adm-field">
-                            <span class="adm-field__label">Rôle</span>
+                          <div v-else class="adm-form__ctrl">
                             <select
+                              :id="'ue-role-' + u.id"
                               v-model="adm.userEdit.role"
                               :disabled="u.id === adm.user.id"
-                              class="set-select w-full"
+                              class="set-select"
                               data-user-edit-first
                             >
                               <option value="user">Utilisateur</option>
                               <option value="moderator">Modérateur</option>
                               <option value="admin">Administrateur</option>
                             </select>
-                          </label>
-                          <div class="adm-field">
-                            <span class="adm-field__label">Groupes</span>
-                            <div class="adm-checks">
+                          </div>
+                          <span class="adm-form__label">Groupes</span>
+                          <div class="adm-form__ctrl">
+                            <input
+                              v-model="adm.userEditFiltreGroupes"
+                              type="search"
+                              class="set-input"
+                              placeholder="Filtrer les groupes…"
+                              aria-label="Filtrer les groupes"
+                            />
+                            <div
+                              class="adm-checks adm-checks--defile"
+                              role="group"
+                              aria-label="Groupes"
+                              data-user-groupes
+                            >
                               <div v-if="!adm.groupsList.length" class="adm-checks__empty">Aucun groupe</div>
-                              <label v-for="g in adm.groupsList" :key="g.id" class="adm-checks__item">
+                              <div v-else-if="!adm.userEditGroupes.length" class="adm-checks__empty">
+                                Aucun groupe
+                              </div>
+                              <label v-for="g in adm.userEditGroupes" :key="g.id" class="adm-checks__item">
                                 <input
                                   v-model="adm.userEdit.groups"
                                   type="checkbox"
@@ -415,43 +469,51 @@ function ajouterAuGroupe(ev: Event): void {
                                   class="w-4 h-4 rounded border-slate-300 text-blue-600"
                                 />
                                 <span class="truncate">{{ g.name }}</span>
+                                <span class="adm-checks__meta" :title="adm.regleGroupe(g)">{{
+                                  adm.regleGroupe(g)
+                                }}</span>
                               </label>
                             </div>
                           </div>
-                          <div v-if="u.id !== adm.user.id" class="adm-field" data-desactivation>
-                            <span class="adm-field__label">Désactivation</span>
-                            <button
-                              v-if="!u.suspended_at"
-                              type="button"
-                              class="adm-btn adm-btn--danger self-start"
-                              data-desactiver
-                              @click="adm.changerDesactivation(u, true)"
-                            >
-                              <i class="ph ph-prohibit" aria-hidden="true"></i> Désactiver
-                            </button>
-                            <button
-                              v-else
-                              type="button"
-                              class="adm-btn self-start"
-                              data-reactiver
-                              @click="adm.changerDesactivation(u, false)"
-                            >
-                              <i class="ph ph-power" aria-hidden="true"></i> Réactiver
-                            </button>
-                          </div>
-                        </fieldset>
+                          <template v-if="u.id !== adm.user.id">
+                            <span class="adm-form__label">État</span>
+                            <div class="adm-form__ctrl" data-desactivation>
+                              <div class="adm-form__ligne">
+                                <span>{{ u.suspended_at ? "Désactivé" : "Actif" }}</span>
+                                <button
+                                  v-if="!u.suspended_at"
+                                  type="button"
+                                  class="adm-btn adm-btn--danger"
+                                  data-desactiver
+                                  @click="adm.changerDesactivation(u, true)"
+                                >
+                                  <i class="ph ph-prohibit" aria-hidden="true"></i> Désactiver
+                                </button>
+                                <button
+                                  v-else
+                                  type="button"
+                                  class="adm-btn adm-tool"
+                                  data-reactiver
+                                  @click="adm.changerDesactivation(u, false)"
+                                >
+                                  <i class="ph ph-power" aria-hidden="true"></i> Réactiver
+                                </button>
+                              </div>
+                            </div>
+                          </template>
+                        </section>
 
-                        <fieldset class="adm-user-edit__col" data-llm-access>
-                          <legend class="adm-user-edit__legend">Inférence</legend>
-                          <div class="adm-field" data-llm-access-servers>
-                            <span class="adm-field__label">Serveurs</span>
-                            <div class="adm-seg adm-seg--sm self-start" role="group" aria-label="Serveurs">
+                        <section class="adm-form" aria-label="Inférence" data-llm-access>
+                          <h4 class="adm-form__tete">Inférence</h4>
+                          <span class="adm-form__label">Serveurs</span>
+                          <div class="adm-form__ctrl" data-llm-access-servers>
+                            <div
+                              class="adm-seg adm-seg--sm adm-seg--plein"
+                              role="group"
+                              aria-label="Serveurs"
+                            >
                               <button
-                                v-for="o in [
-                                  ['inherit', 'Hérité', 'Serveurs de ses groupes, sinon tous'],
-                                  ['all', 'Tous', 'Tous les serveurs, y compris ceux ajoutés plus tard'],
-                                  ['list', 'Liste', 'Seulement les serveurs cochés'],
-                                ]"
+                                v-for="o in OPTIONS_SERVEURS"
                                 :key="o[0]"
                                 type="button"
                                 :title="o[2]"
@@ -498,21 +560,15 @@ function ajouterAuGroupe(ev: Event): void {
                               >Aucun serveur coché : aucun accès</span
                             >
                           </div>
-                          <div class="adm-field" data-llm-access-manage>
-                            <span class="adm-field__label" title="Charger / décharger les modèles"
-                              >Modèles</span
-                            >
+                          <span class="adm-form__label" title="Charger / décharger les modèles">Modèles</span>
+                          <div class="adm-form__ctrl" data-llm-access-manage>
                             <div
-                              class="adm-seg adm-seg--sm self-start"
+                              class="adm-seg adm-seg--sm adm-seg--plein"
                               role="group"
                               aria-label="Gérer les modèles"
                             >
                               <button
-                                v-for="o in [
-                                  ['inherit', 'Hérité', 'Règle de ses groupes, sinon autorisé'],
-                                  ['allow', 'Autorisé', 'Peut charger et décharger les modèles'],
-                                  ['deny', 'Interdit', 'Ne peut ni charger ni décharger'],
-                                ]"
+                                v-for="o in OPTIONS_MODELES"
                                 :key="o[0]"
                                 type="button"
                                 :title="o[2]"
@@ -524,30 +580,74 @@ function ajouterAuGroupe(ev: Event): void {
                               </button>
                             </div>
                           </div>
-                        </fieldset>
+                          <template v-if="adm.userEditResultat">
+                            <span class="adm-form__label">Résultat</span>
+                            <div class="adm-form__ctrl">
+                              <ul class="adm-resultat" data-resultat-acces>
+                                <li
+                                  v-for="r in adm.userEditResultat.serveurs"
+                                  :key="r.cle"
+                                  :class="{ 'is-non': !r.ok }"
+                                >
+                                  <i class="ph" :class="r.ok ? 'ph-check' : 'ph-x'" aria-hidden="true"></i>
+                                  <span class="truncate"
+                                    >{{ r.libelle
+                                    }}<span class="sr-only">{{ r.ok ? " : ouvert" : " : fermé" }}</span></span
+                                  >
+                                  <span
+                                    class="adm-resultat__via"
+                                    :class="{ 'is-propre': r.via === 'Compte' }"
+                                    >{{ r.ok ? r.via : "—" }}</span
+                                  >
+                                </li>
+                                <li :class="{ 'is-non': !adm.userEditResultat.modeles.ok }">
+                                  <i
+                                    class="ph"
+                                    :class="adm.userEditResultat.modeles.ok ? 'ph-check' : 'ph-x'"
+                                    aria-hidden="true"
+                                  ></i>
+                                  <span title="Charger / décharger les modèles"
+                                    >Modèles<span class="sr-only">{{
+                                      adm.userEditResultat.modeles.ok ? " : autorisé" : " : interdit"
+                                    }}</span></span
+                                  >
+                                  <span
+                                    class="adm-resultat__via"
+                                    :class="{ 'is-propre': adm.userEditResultat.modeles.via === 'Compte' }"
+                                    >{{ adm.userEditResultat.modeles.via }}</span
+                                  >
+                                </li>
+                              </ul>
+                              <span class="adm-ordre" :title="ORDRE_TITRE"
+                                >Ordre : <b>Compte</b> › <b>Groupes</b> › <b>Tout</b></span
+                              >
+                            </div>
+                          </template>
+                        </section>
 
-                        <fieldset class="adm-user-edit__col">
-                          <legend class="adm-user-edit__legend">Sandbox et machines</legend>
-                          <label class="adm-field">
-                            <span class="adm-field__label">Quota</span>
-                            <span class="adm-field__row">
+                        <section class="adm-form" aria-label="Sandbox et machines">
+                          <h4 class="adm-form__tete">Sandbox et machines</h4>
+                          <label class="adm-form__label" :for="'ue-quota-' + u.id">Quota</label>
+                          <div class="adm-form__ctrl">
+                            <div class="adm-form__ligne">
                               <input
+                                :id="'ue-quota-' + u.id"
                                 v-model.number="adm.userEdit.quota"
                                 type="number"
                                 min="0"
                                 step="512"
                                 class="set-input adm-num--sm"
-                                aria-label="Quota en Mo, 0 pour illimité"
                                 title="0 = illimité"
                               />
                               <span class="adm-unit">Mo · {{ u.sandbox_used_mb || 0 }} utilisés</span>
-                            </span>
-                          </label>
-                          <label class="adm-field">
-                            <span class="adm-field__label">Réseau</span>
+                            </div>
+                          </div>
+                          <label class="adm-form__label" :for="'ue-reseau-' + u.id">Réseau</label>
+                          <div class="adm-form__ctrl">
                             <select
+                              :id="'ue-reseau-' + u.id"
                               v-model="adm.userEdit.network"
-                              class="set-select w-full"
+                              class="set-select"
                               aria-label="Profil réseau imposé"
                             >
                               <option value="">Au choix du compte</option>
@@ -555,10 +655,10 @@ function ajouterAuGroupe(ev: Event): void {
                                 {{ p.name }} (imposé)
                               </option>
                             </select>
-                          </label>
-                          <div class="adm-field" data-desktop-access>
-                            <span class="adm-field__label">Machines</span>
-                            <div class="adm-checks">
+                          </div>
+                          <span class="adm-form__label">Machines</span>
+                          <div class="adm-form__ctrl" data-desktop-access>
+                            <div class="adm-checks" role="group" aria-label="Machines">
                               <div v-if="!adm.usersDesktopTargets.length" class="adm-checks__empty">
                                 Aucune machine déclarée
                               </div>
@@ -594,10 +694,12 @@ function ajouterAuGroupe(ev: Event): void {
                               </label>
                             </div>
                           </div>
-                          <div class="adm-field" data-user-access>
-                            <span class="adm-field__label">Accès par jeton</span>
-                            <div class="adm-users__muted flex items-center gap-2">
-                              <span v-if="!adm.userEdit.access">Chargement…</span>
+                          <span class="adm-form__label" title="Jetons personnels et applications autorisées"
+                            >Jetons</span
+                          >
+                          <div class="adm-form__ctrl" data-user-access>
+                            <div class="adm-form__ligne">
+                              <span v-if="!adm.userEdit.access" class="adm-users__muted">Chargement…</span>
                               <template v-else>
                                 <span
                                   >{{ adm.userEdit.access.tokens.length }} jeton{{
@@ -605,8 +707,7 @@ function ajouterAuGroupe(ev: Event): void {
                                   }}
                                   · {{ adm.userEdit.access.grants.length }} application{{
                                     adm.userEdit.access.grants.length > 1 ? "s" : ""
-                                  }}
-                                  autorisée{{ adm.userEdit.access.grants.length > 1 ? "s" : "" }}</span
+                                  }}</span
                                 >
                                 <button
                                   v-if="
@@ -614,6 +715,7 @@ function ajouterAuGroupe(ev: Event): void {
                                   "
                                   type="button"
                                   class="adm-btn adm-btn--quiet"
+                                  title="Révoquer tous les jetons et applications autorisées"
                                   @click="adm.revokeUserAccess(u)"
                                 >
                                   Tout révoquer
@@ -621,7 +723,7 @@ function ajouterAuGroupe(ev: Event): void {
                               </template>
                             </div>
                           </div>
-                        </fieldset>
+                        </section>
                       </div>
                       <div class="adm-user-edit__foot">
                         <span class="adm-users__muted">{{
@@ -694,54 +796,108 @@ function ajouterAuGroupe(ev: Event): void {
             </h3>
           </div>
           <div class="adm-card__actions">
-            <button class="adm-btn adm-tool" @click="adm.openCreateGroup()">
+            <button
+              type="button"
+              class="adm-btn adm-tool"
+              :aria-expanded="adm.groupEditOpen(null) ? 'true' : 'false'"
+              aria-controls="group-edit-nouveau"
+              data-nouveau-groupe
+              @click="adm.toggleGroupEdit(null)"
+            >
               <i class="ph ph-plus" aria-hidden="true"></i> Nouveau groupe
             </button>
           </div>
         </header>
 
-        <div class="p-5">
-          <p v-if="!adm.groupsList.length" class="adm-empty py-2">
-            Aucun groupe. Créez-en un pour organiser les comptes et ouvrir le partage entre eux.
-          </p>
-          <div v-else class="grid gap-3" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr))">
-            <div
-              v-for="g in adm.groupsList"
-              :key="g.id"
-              class="border border-slate-200 rounded-lg p-3.5 flex flex-col gap-2.5"
-            >
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="font-medium text-slate-800 truncate">{{ g.name }}</div>
-                  <div v-if="g.description" class="text-xs text-slate-500 mt-0.5">{{ g.description }}</div>
-                </div>
-                <div class="flex gap-0.5 shrink-0">
-                  <button
-                    :title="'Renommer ' + g.name"
-                    :aria-label="'Renommer ' + g.name"
-                    type="button"
-                    class="adm-btn adm-btn--icon"
-                    @click="adm.openEditGroup(g)"
-                  >
-                    <i class="ph ph-pencil text-sm" aria-hidden="true"></i>
-                  </button>
-                  <button
-                    :title="'Supprimer ' + g.name"
-                    class="adm-btn adm-btn--icon adm-btn--icon-danger"
-                    @click="adm.confirmDeleteGroup(g)"
-                  >
-                    <i class="ph ph-trash text-sm" aria-hidden="true"></i>
-                  </button>
-                </div>
-              </div>
-              <div class="flex items-center justify-between text-xs border-t border-slate-100 pt-2">
-                <span class="text-slate-500"
-                  >{{ g.member_count }} membre{{ g.member_count > 1 ? "s" : "" }}</span
+        <div v-if="adm.groupEditOpen(null)" id="group-edit-nouveau">
+          <EditeurGroupe :groupe="null" :sso="[]" />
+        </div>
+
+        <p v-if="!adm.groupsList.length && !adm.groupEditOpen(null)" class="adm-empty px-5 py-4">
+          Aucun groupe. Créez-en un pour régler l'accès de plusieurs comptes d'un coup.
+        </p>
+        <div v-else-if="adm.groupsList.length" class="overflow-x-auto">
+          <table class="adm-users w-full text-sm text-left">
+            <thead class="text-slate-500 text-xs">
+              <tr>
+                <th scope="col" class="px-5 py-2.5">Groupe</th>
+                <th scope="col" class="px-3 py-2.5">Membres</th>
+                <th scope="col" class="px-3 py-2.5" title="Serveurs d'inférence ouverts aux membres">
+                  Serveurs
+                </th>
+                <th scope="col" class="px-3 py-2.5" title="Charger / décharger les modèles">Modèles</th>
+                <th
+                  v-if="colonneSso"
+                  scope="col"
+                  class="px-3 py-2.5"
+                  title="Groupes du fournisseur SSO qui le remplissent"
                 >
-                <button class="adm-link" @click="adm.openGroupMembers(g)">Gérer les membres</button>
-              </div>
-            </div>
-          </div>
+                  SSO
+                </th>
+                <th scope="col" class="px-5 py-2.5"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="g in adm.groupsList" :key="g.id">
+                <tr
+                  :class="adm.groupEditOpen(g) ? 'adm-users__open' : 'hover:bg-slate-50'"
+                  class="transition-colors"
+                  data-groupe
+                >
+                  <td class="px-5 py-2.5">
+                    <div class="font-medium text-slate-800">{{ g.name }}</div>
+                    <div v-if="g.description" class="adm-users__muted">{{ g.description }}</div>
+                  </td>
+                  <td class="px-3 py-2.5 tabular-nums">{{ g.member_count }}</td>
+                  <td
+                    class="px-3 py-2.5"
+                    :class="{ 'adm-users__muted': g.llm_engine_keys === null }"
+                    data-groupe-serveurs
+                  >
+                    {{ serveursDuGroupe(g) }}
+                  </td>
+                  <td
+                    class="px-3 py-2.5"
+                    :class="{ 'adm-users__muted': g.llm_can_manage_models === null }"
+                    data-groupe-modeles
+                  >
+                    {{ modelesDuGroupe(g) }}
+                  </td>
+                  <td v-if="colonneSso" class="px-3 py-2.5">
+                    <div v-if="ssoParGroupe.get(g.id)" class="flex flex-wrap gap-1">
+                      <span v-for="x in ssoParGroupe.get(g.id)" :key="x" class="adm-pill font-mono">{{
+                        x
+                      }}</span>
+                    </div>
+                    <span v-else class="adm-users__muted">—</span>
+                  </td>
+                  <td class="px-5 py-2.5">
+                    <div class="flex items-center justify-end">
+                      <button
+                        type="button"
+                        class="adm-btn adm-btn--quiet"
+                        :aria-expanded="adm.groupEditOpen(g) ? 'true' : 'false'"
+                        :aria-controls="'group-edit-' + g.id"
+                        @click="adm.toggleGroupEdit(g)"
+                      >
+                        {{ adm.groupEditOpen(g) ? "Fermer" : "Modifier" }}
+                        <i
+                          class="ph text-xs"
+                          :class="adm.groupEditOpen(g) ? 'ph-caret-up' : 'ph-caret-down'"
+                          aria-hidden="true"
+                        ></i>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+                <tr v-if="adm.groupEditOpen(g)" :id="'group-edit-' + g.id">
+                  <td :colspan="colonneSso ? 6 : 5" class="p-0">
+                    <EditeurGroupe :groupe="g" :sso="ssoParGroupe.get(g.id) ?? []" />
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
         </div>
       </section>
     </div>

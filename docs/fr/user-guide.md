@@ -2290,11 +2290,15 @@ Transmettez le mot de passe temporaire à la personne : elle devra le changer à
 
 Sur la ligne d'un compte :
 
-- **Modifier** déplie ses réglages. **Compte** : **Rôle** et **Groupes**. **Inférence** : les **Serveurs** autorisés (**Hérité**, **Tous** ou **Liste**) et le droit de gérer les **Modèles**. **Sandbox et machines** : le **Quota** en Mo (0 = illimité), le profil **Réseau**, les **Machines** pilotables dans le Studio et les accès par jeton. Validez par **Enregistrer**.
+- **Modifier** déplie ses réglages. **Compte** : **Rôle**, **Groupes** (avec un filtre) et **État**. **Inférence** : les **Serveurs** autorisés (**Groupes**, **Tous** ou **Liste**), le droit de gérer les **Modèles** (**Groupes**, **Oui** ou **Non**) et le **Résultat** : chaque serveur, ouvert ou non, et ce qui l'ouvre. **Sandbox et machines** : le **Quota** en Mo (0 = illimité), le profil **Réseau**, les **Machines** pilotables dans le Studio et les **Jetons**. Validez par **Enregistrer**.
 - La clé réinitialise le mot de passe. Le compte devra le changer à sa prochaine connexion.
 - La corbeille supprime le compte, après confirmation. La console demande ensuite s'il faut garder sa sandbox.
 
+Sous les valeurs **Serveurs** et **Modèles**, une ligne dit d'où elles viennent : **via** les groupes qui les ouvrent, **Compte** (la règle propre du compte), **Défaut** (aucune règle : tout est ouvert) ou **Admin**.
+
 Au-dessus de la liste, **Admins** et **Sans groupe** filtrent les comptes, et le champ **Nom ou groupe** cherche. Cochez plusieurs comptes pour les ajouter à un groupe ou les supprimer ensemble.
+
+Dans la page **Groupes**, **Modifier** sur la ligne d'un groupe, ou **Nouveau groupe**, déplie ses réglages : **Nom** et **Description**, les **Serveurs** et **Modèles** de ses membres (**Sans règle**, **Tous**/**Oui** ou **Liste**/**Non**) et ses **Membres**, cochés dans la liste des comptes. La règle propre d'un compte passe d'abord ; sinon ses groupes s'additionnent ; sans règle, tout est ouvert. Validez par **Enregistrer** (ou **Créer**).
 
 ### Modifier un réglage et l'enregistrer
 
@@ -2353,7 +2357,7 @@ La **Vue d'ensemble** signale ce qui manque à une installation neuve. Dans l'or
 - Le champ **Rechercher une page**, en haut de la barre latérale, filtre la navigation. Il trouve aussi une page par le nom d'un de ses réglages.
 - Dans **À traiter**, certaines lignes agissent directement : **Télécharger une sauvegarde**, **Redémarrer**.
 - **Tout tester**, sur la **Vue d'ensemble**, relance la vérification de tous les services d'un coup.
-- Réglez les droits par **Groupes** plutôt que compte par compte : dans un compte, **Hérité** suit les groupes.
+- Réglez les droits par **Groupes** plutôt que compte par compte : dans un compte, **Groupes** suit les groupes.
 - La lune, en bas de la barre latérale, passe la console en sombre ou en clair sans toucher aux comptes.
 - Après un incident de sécurité, **Révoquer toutes les sessions** oblige chacun à se reconnecter ; la clé d'un compte lui impose en plus un nouveau mot de passe.
 

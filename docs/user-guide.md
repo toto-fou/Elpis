@@ -2290,11 +2290,15 @@ Pass the temporary password on to the person: they will have to change it at the
 
 On an account's row:
 
-- **Modifier** (Edit) expands its settings. **Compte** (Account): **Rôle** and **Groupes** (Groups). **Inférence** (Inference): the allowed **Serveurs** (Servers) (**Hérité** (Inherited), **Tous** (All) or **Liste** (List)) and the right to manage **Modèles** (Models). **Sandbox et machines** (Sandbox and machines): the **Quota** in MB (0 = unlimited), the **Réseau** (Network) profile, the **Machines** that can be driven in the Studio and token access. Confirm with **Enregistrer**.
+- **Modifier** (Edit) expands its settings. **Compte** (Account): **Rôle**, **Groupes** (Groups, with a filter) and **État** (State). **Inférence** (Inference): the allowed **Serveurs** (Servers) (**Groupes** (Groups), **Tous** (All) or **Liste** (List)), the right to manage **Modèles** (Models) (**Groupes**, **Oui** (Yes) or **Non** (No)) and the **Résultat** (Result): each server, open or not, and what opens it. **Sandbox et machines** (Sandbox and machines): the **Quota** in MB (0 = unlimited), the **Réseau** (Network) profile, the **Machines** that can be driven in the Studio and the **Jetons** (Tokens). Confirm with **Enregistrer**.
 - The key resets the password. The account will have to change it at its next login.
 - The trash can deletes the account, after confirmation. The console then asks whether to keep its sandbox.
 
+Under the **Serveurs** and **Modèles** values, a line says where they come from: **via** the groups that open them, **Compte** (the account's own rule), **Défaut** (Default: no rule, everything is open) or **Admin**.
+
 Above the list, **Admins** and **Sans groupe** (No group) filter the accounts, and the **Nom ou groupe** (Name or group) field searches. Tick several accounts to add them to a group or delete them together.
+
+On the **Groupes** (Groups) page, **Modifier** (Edit) on a group's row, or **Nouveau groupe** (New group), expands its settings: **Nom** (Name) and **Description**, the **Serveurs** and **Modèles** of its members (**Sans règle** (No rule), **Tous**/**Oui** or **Liste**/**Non**), and its **Membres** (Members), ticked in the list of accounts. An account's own rule comes first; otherwise its groups add up; with no rule, everything is open. Confirm with **Enregistrer** (or **Créer**).
 
 ### Changing a setting and saving it
 
@@ -2353,7 +2357,7 @@ The **Vue d'ensemble** flags what a new installation is missing. In order:
 - The **Rechercher une page** (Search for a page) field, at the top of the sidebar, filters the navigation. It also finds a page by the name of one of its settings.
 - In **À traiter**, some rows act directly: **Télécharger une sauvegarde**, **Redémarrer**.
 - **Tout tester**, on the **Vue d'ensemble**, reruns the check of all the services at once.
-- Set rights through **Groupes** rather than account by account: in an account, **Hérité** follows the groups.
+- Set rights through **Groupes** rather than account by account: in an account, **Groupes** follows the groups.
 - The moon, at the bottom of the sidebar, switches the console to dark or light without touching the accounts.
 - After a security incident, **Révoquer toutes les sessions** forces everyone to log in again; an account's key also forces a new password.
 

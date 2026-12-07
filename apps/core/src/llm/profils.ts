@@ -41,7 +41,7 @@ export interface CapacitesMoteur {
   readonly fluxReprenable: boolean;
   /** Un 503 ou un redémarrage s'attend en sondant la santé. */
   readonly attenteSante: boolean;
-  /** Le gabarit reçoit le `reasoning_content` des messages assistant (SGLang) : « Raisonnement conservé » peut lui rendre la réflexion des tours d'outils. */
+  /** Le gabarit reçoit le `reasoning_content` des messages assistant (llama.cpp, SGLang) : « Raisonnement conservé » peut lui rendre la réflexion des tours d'outils. */
   readonly reflexionRenvoyee: boolean;
   /** Tout modèle annoncé par `/v1/models` est en mémoire (un seul modèle servi, pas de chargement à la demande). */
   readonly modelesServisCharges: boolean;
@@ -221,7 +221,7 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       slots: true,
       fluxReprenable: true,
       attenteSante: true,
-      reflexionRenvoyee: false,
+      reflexionRenvoyee: true,
       modelesServisCharges: false,
       jetonsEnCache: "toujours",
       timingsMesures: false,

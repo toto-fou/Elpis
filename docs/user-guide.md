@@ -382,7 +382,7 @@ What to know:
 
 ### Choosing how the work is presented
 
-The **Déroulé** (Unfolding) setting, in Paramètres › **Chat** › **Affichage** (Display), changes the way a turn with tools is displayed: **Classique** (Classic, the default), **En bloc** (As a block), **Chronologie** (Timeline) or **Journal** (Log). See [Appearance](#appearance).
+The **Déroulé** (Unfolding) setting, in Paramètres › **Chat** › **Affichage** (Display), changes the way a turn with tools is displayed: **Chronologie** (Timeline, the default), **En bloc** (As a block), **Journal** (Log) or **Classique** (Classic). See [Appearance](#appearance).
 
 ### The assistant's task list
 
@@ -1711,7 +1711,7 @@ The **Animations** row, under **Mode**, sets the motion of panels and menus.
 
 These settings are in Settings › **Chat** › **Affichage** (Display).
 
-- **Déroulé** (Flow): the way the assistant's work is shown. **Classique** (Classic) (the default) folds the work into one line and leaves the answer in plain view. **En bloc** (In a block) groups it above the answer, open during the turn. **Chronologie** (Timeline) shows reasoning, text and steps in order. **Journal** (Log) writes one line per action, terminal style.
+- **Déroulé** (Flow): the way the assistant's work is shown. **Chronologie** (Timeline) (the default) shows reasoning, text and steps in order. **En bloc** (In a block) groups the work above the answer, open during the turn. **Journal** (Log) writes one line per action, terminal style. **Classique** (Classic) folds the work into one line and leaves the answer in plain view.
 - **Contexte** (Context): the shape of the context gauge. **Jetons (utilisés / fenêtre)** (Tokens (used / window)), **Bloc qui se remplit** (Filling block), **Pourcentage** (Percentage) or **Anneau** (Ring). See [The conversation context](#the-conversation-context).
 - **Réflexions** (Reasoning): **Repliées** (Collapsed) (the default), **Dépliées** (Expanded) or **Masquées** (Hidden).
 - **Métriques** (Metrics): the figures under each answer. **Complètes** (Full), **Essentielles (modèle, durée)** (Essentials (model, duration)) or **Masquées**.

@@ -14,7 +14,6 @@ import {
   statSync,
 } from "node:fs";
 import type { BigIntStats } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { bestEffort, realpathLenient, statIfPresent } from "@elpis/common";
@@ -238,8 +237,13 @@ export function nettoyerTemporaires(): void {
   temporaires.clear();
 }
 
+/** Where a backup is built, archive and database snapshot: `$TMPDIR` when set, else `/var/tmp`, on disk; `/tmp` may be memory (tmpfs), charged to the service. */
+export function dossierConstruction(): string {
+  return process.env["TMPDIR"] || "/var/tmp";
+}
+
 interface OptionsSauvegarde {
-  /** Dossier de construction (défaut : le dossier temporaire du système) ; l'archive y est supprimée en cas d'échec. */
+  /** Dossier de construction (défaut : `dossierConstruction()`) ; l'archive y est supprimée en cas d'échec. */
   readonly dossier?: string;
   readonly journal?: Journal;
   /** Horloge en secondes (tests). */
@@ -254,7 +258,7 @@ export async function makeBackupZip(
   scope: Portee,
   options: OptionsSauvegarde = {},
 ): Promise<{ chemin: string; nom: string }> {
-  const chemin = creerTemporaire(options.dossier ?? tmpdir(), ".zip");
+  const chemin = creerTemporaire(options.dossier ?? dossierConstruction(), ".zip");
   temporaires.add(chemin);
   try {
     return await construire(base, scope, chemin, options);
@@ -474,7 +478,7 @@ async function construire(
       const dbFile = config.DB_PATH;
       const nomBase = path.basename(dbFile);
       if (config.DB_BACKEND !== "sqlite") {
-        const snapdir = mkdtempSync(path.join(tmpdir(), "tmp"));
+        const snapdir = mkdtempSync(path.join(dossierConstruction(), "tmp"));
         temporaires.add(snapdir);
         const snap = path.join(snapdir, nomBase);
         try {
@@ -496,7 +500,7 @@ async function construire(
           temporaires.delete(snapdir);
         }
       } else if (statIfPresent(dbFile) !== undefined) {
-        const snap = creerTemporaire(tmpdir(), ".db");
+        const snap = creerTemporaire(dossierConstruction(), ".db");
         for (const s of ["", ...DB_ANNEXES]) temporaires.add(snap + s);
         try {
           await instantaneSqlite(dbFile, snap);

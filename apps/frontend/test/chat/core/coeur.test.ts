@@ -793,6 +793,36 @@ describe("tour complet", () => {
     scope.stop();
   });
 
+  it("final sans réponse après une réflexion : la réflexion reste dépliée, jamais recopiée dans la bulle", async () => {
+    const r = refs([
+      { role: "user", content: "Q" },
+      { role: "assistant", content: "", isStreaming: true },
+    ]);
+    r.isStreaming.value = true;
+    const { api, scope } = monter(r);
+    await api.handleStreamEvent({
+      type: "thinking_token",
+      text: "I need to fix the syntax and resend them.",
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    await api.handleStreamEvent({
+      type: "final",
+      assistant: "",
+      chat_id: "c1",
+      run_ids: [],
+      metrics: null,
+      thinking: "I need to fix the syntax and resend them.",
+      truncated_in_think: false,
+      persisted: true,
+    });
+    expect(r.messages.value[1]).toMatchObject({
+      content: "",
+      thinking: "I need to fix the syntax and resend them.",
+      thinkingOpen: true,
+    });
+    scope.stop();
+  });
+
   it("direct : chaque appel garde sa réflexion à sa place, avant son texte, même quand il commence par un outil hors liste", async () => {
     const r = refs([
       { role: "user", content: "Q" },

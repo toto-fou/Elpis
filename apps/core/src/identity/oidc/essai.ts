@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/identity/oidc/essai.ts — étapes OIDC du bouton « Tester » après la découverte : points d'accès, algorithmes annoncés, clés de signature, authentification du client, secret, avertissements. */
+/** apps/core/src/identity/oidc/essai.ts — étapes OIDC du bouton « Vérifier » après la découverte : points d'accès, algorithmes annoncés, clés de signature, authentification du client, secret, avertissements. */
 import type { ServerMetadata } from "openid-client";
 
 import { etape, PHRASES_SORTANT } from "../etapes";
@@ -112,7 +112,7 @@ function jugerCles(f: Fournisseur, m: ServerMetadata, jeu: unknown, cible: strin
     "jwks",
     "Clés de signature",
     alg === "RS256" ? "ok" : "warn",
-    `Aucune clé ne déclare son algorithme : ${sansAlg} clé(s) ${famille} utilisable(s) en ${alg} si le fournisseur signe ainsi pour ce client. ${resume}${alg === "RS256" ? "" : " Vérifiez-le avec « Se connecter pour essayer »."}`,
+    `Aucune clé ne déclare son algorithme : ${sansAlg} clé(s) ${famille} utilisable(s) en ${alg} si le fournisseur signe ainsi pour ce client. ${resume}${alg === "RS256" ? "" : " Vérifiez-le avec « Tester »."}`,
     cible,
   );
 }
@@ -213,7 +213,7 @@ function etapeAuthentification(f: Fournisseur, m: ServerMetadata, cible: string)
       );
 }
 
-/** Secret : enregistré, ou saisi mais pas encore enregistré (vérifié ensuite par « Se connecter pour essayer »), sinon absent. */
+/** Secret : enregistré, ou saisi mais pas encore enregistré (vérifié ensuite par « Tester »), sinon absent. */
 function etapeSecret(enregistre: boolean, saisi: boolean): EtapeEssai {
   if (enregistre)
     return etape(
@@ -221,7 +221,7 @@ function etapeSecret(enregistre: boolean, saisi: boolean): EtapeEssai {
       "Secret",
       "ok",
       saisi
-        ? "Secret client enregistré ; celui saisi le remplacera à l'enregistrement et sera vérifié par « Se connecter pour essayer »."
+        ? "Secret client enregistré ; celui saisi le remplacera à l'enregistrement et sera vérifié par « Tester »."
         : "Secret client enregistré.",
     );
   return saisi
@@ -229,7 +229,7 @@ function etapeSecret(enregistre: boolean, saisi: boolean): EtapeEssai {
         "secret",
         "Secret",
         "warn",
-        "Secret client saisi, pas encore enregistré : enregistrez le fournisseur, puis « Se connecter pour essayer » le vérifiera.",
+        "Secret client saisi, pas encore enregistré : enregistrez la source (étape Client), puis « Tester » le vérifiera.",
       )
     : etape("secret", "Secret", "fail", "Aucun secret client n'est enregistré pour ce fournisseur.");
 }
@@ -276,7 +276,7 @@ export async function etapesOidc(
         "acr",
         "Niveaux exigés",
         "warn",
-        "Tous les niveaux exigés sont envoyés ensemble au fournisseur, qui en retient un selon ses propres règles (le plus bas, ou le premier de la liste) pour tout le monde : vérifiez avec « Se connecter pour essayer ».",
+        "Tous les niveaux exigés sont envoyés ensemble au fournisseur, qui en retient un selon ses propres règles (le plus bas, ou le premier de la liste) pour tout le monde : vérifiez avec « Tester ».",
       ),
     );
   if (m.pushed_authorization_request_endpoint !== undefined)

@@ -37,14 +37,14 @@ Reference of every setting: [configuration.md](configuration/sso.md#openid-conne
    on, to suspend, delete or demote the last such administrator, and accounts created by a provider have no
    local password. Do not link your own administrator account to a provider.
 4. **The certificate authority.** The provider (https) is verified against the
-   certificate authorities of the Elpis server. If yours is internal, paste it in the **Autorité de
-   certification** (Certificate authority) field of the provider (section **3. Client**): PEM, 64 KiB at most; when present it is the
+   certificate authorities of the Elpis server. If yours is internal, paste it in the **CA** (certificate
+   authority) field of the source (**Options avancées**, step **Accès**): PEM, 64 KiB at most; when present it is the
    only trust anchor of that provider. The name in the address must be one of the **subject alternative
    names** of the certificate: the common name is not read, a wildcard only counts as a whole first label
    (`*.example.lan`), and an address given as an IP needs an IP entry. The server must offer TLS 1.2 or 1.3
    with a forward-secret key exchange and an authenticated cipher (see [Compatibility](#compatibility)).
-5. **The clocks.** Elpis and the provider must agree on the time. **Contrôler les réglages** measures the difference and fails
-   beyond the tolerance (**Écart d'horloge, s**, clock skew, 60 s by default, 0 to 300).
+5. **The clocks.** Elpis and the provider must agree on the time. The issuer check measures the difference and fails
+   beyond the tolerance (**Écart horloge (s)**, clock skew, 60 s by default, 0 to 300).
 6. **The network.** The Elpis host must reach the provider over https.
    Private addresses of your network are fine; loopback, link-local, unspecified and multicast addresses are
    refused. No proxy is used and redirects are not followed.
@@ -52,86 +52,77 @@ Reference of every setting: [configuration.md](configuration/sso.md#openid-conne
    all the services of a host name, whatever their port.
 
 The console page is Administration › **Utilisateurs & accès** (Users & access) › **SSO OpenID Connect**; the
-search of the console also finds it by `oidc`, `openid`, `sso` or `entreprise`. A status card says
-**SSO OpenID Connect actif** (OpenID Connect SSO on) with the active providers, or **Connexion locale seule**
-(Local sign-in only) with who can still sign in: only the local password sign-in when no provider is
-switched on (accounts created by a provider have no local password); only the local sign-in, with a ⚠, when
-providers are switched on but none is operative; only the
-administrators, with a ⚠, when **4. Mots de passe locaux** is set to **Administrateurs seulement** and no
-provider is active. Then four numbered cards follow the order of the setup:
+search of the console also finds it by `oidc`, `openid`, `sso` or `entreprise`. It has four cards:
 
-1. **Prérequis** (Prerequisites): the three prerequisites above, each marked ✓ or ✗ with what to do, the
-   **Adresse publique** (Public address) field with its own **Enregistrer** (Save), and **Ouvrir Accès HTTPS**
-   (Open HTTPS access).
-2. **Fournisseurs** (Providers): the list, with **Ajouter** (Add). A provider is **Actif** (Active),
-   **Éteint** (Off) or **Inopérant** (Inoperative: switched on but not active), and an inoperative one says in
-   its line which condition is missing and how to restore it: switch the provider off to fix its settings,
-   its secret or its sign-in trial (the public address needs every provider switched off); HTTPS and the local
-   administrator are restored without switching it off.
-3. **Comptes existants** (Existing accounts): the prepared links, see [Accounts](#accounts).
-4. **Mots de passe locaux** (Local passwords): **Tous les comptes** (All accounts) or **Administrateurs
-   seulement** (Administrators only), with its own **Enregistrer**.
+1. **SSO actif** or **SSO inactif** (SSO on or off), with the active sources, or a ⚠ when sources are switched
+   on but none is operative, or when **Connexion locale** is on **Admins seuls** and no source is active. Below,
+   the three prerequisites as chips marked ✓ or ✗: **URL de base** (base URL: the public address; its field
+   opens by itself while it is missing, otherwise on a click on the chip, with its own **Enregistrer**),
+   **HTTPS** (opens Accès HTTPS) and **Admin local** (the number of administrators with a local password;
+   opens Comptes).
+2. **Sources d'authentification** (Authentication sources): the list, with **Ajouter** (Add). A source is
+   **Actif** (Active), **Éteint** (Off) or **Inopérant** (Inoperative: switched on but not active), and an
+   inoperative one names the missing condition in its line: **URL de base manquante**, **HTTPS inactif**,
+   **Aucun admin local**, **Valeur requise manquante**, **Secret manquant** or **Test à refaire**.
+3. **Comptes à lier** (Accounts to link): the prepared links, see [Accounts](#accounts).
+4. **Connexion locale** (Local sign-in): **Mot de passe local** (Local password) on **Tous** (All) or **Admins
+   seuls** (Administrators only), applied on click.
 
-Nothing appears or disappears on this page or in the provider drawer as you fill, save or switch on: what is
-not available yet is greyed out, with the reason written next to it. Only results, errors and validation
-warnings come and go; the button of **8. Activation** reads **Activer** or **Désactiver** in the same place,
-and each address to declare is replaced, in the same place, by what is missing until it can be written.
+Labels are short. The detail of a field is in its tooltip, and its OpenID Connect name is shown next to it
+(`issuer`, `client_id`, `client_secret`, `required_acr`…), to find the same field at the provider.
 
 ## Setting up a provider
 
-1. In **1. Prérequis**, enter the **Adresse publique** and save it with the card's **Enregistrer**. Leave
-   **4. Mots de passe locaux** on **Tous les comptes** for now.
-2. In **2. Fournisseurs**, click **Ajouter**. A provider is always created switched off. The drawer has eight
-   numbered sections, in the order of the procedure; they are the same for a new, a saved and an active
-   provider.
-3. **1. Fournisseur** (Provider): the **Libellé** (Label), the **Identifiant dans Elpis** (Identifier in Elpis,
-   used in the addresses; derived from the label until you type it yourself: lowercase letters, digits and
-   dashes, 31 characters at most, fixed once the provider is added) and the **Adresse de l'émetteur (issuer)**.
-4. **2. À déclarer chez le fournisseur** (To declare at the provider): the **Adresse de retour
-   (redirect_uri)** and the **Déconnexion par canal arrière (backchannel_logout_uri)**, with **Copier**
-   (Copy). Until the public address and the identifier are filled, each line says what is missing.
-5. **3. Client**: the **Identifiant client (client_id)** and the **Secret client (client_secret)**, and the
-   **Autorité de certification** if the certificate of the provider is not recognized. The secret goes to the
-   secrets vault when you click **Ajouter** or **Enregistrer**, is never shown again (the field then says
-   **Enregistré**, with **Supprimer** to remove it) and is bound to the provider address and its certificate
-   authority: changing either asks for it again.
-6. **4. Accès** (Access): the **Groupes requis** (Required groups): at least one is needed to switch on, and
-   only the members of one of them can sign in. Type a group and press `Enter` or **Ajouter**. Then the second
-   factor, one field under the other, each with its help line: **Niveaux exigés (acr)**, **Niveaux qui
-   prouvent un second facteur (acr)** and **Méthodes exigées (amr)**, with a fixed line under them that says
-   who must prove a second factor: all accounts, the administrators only, or nobody (or that administrators
-   will always be refused). See [Requiring a second factor](#requiring-a-second-factor).
-7. **5. Rôles et groupes** (Roles and groups, folded, off by default) and **6. Avancé** (Advanced, folded):
-   see below.
-8. **7. Vérification** (Verification): **a. Contrôler les réglages** (Check the settings; see [What the check
-   covers](#what-the-check-covers)), then save with **Ajouter**: the drawer stays open on the new provider,
-   scrolled to this section, with the result of the check. With the provider still switched off, **b. Se
-   connecter pour essayer** (Sign in to try) with a real account (see [The sign-in
-   trial](#the-sign-in-trial)). The second is greyed out until the provider is saved.
-9. **8. Activation**: the six conditions (public address, HTTPS, local administrator, required group, secret
-   saved, successful sign-in trial) and **Modifications enregistrées** (Changes saved: nothing typed in the
-   drawer is waiting to be saved, the secret included) are listed with ✓ or ✗, then **Activer** (Switch on),
-   which says what is missing while it is disabled. After **Activer** or **Désactiver**, the drawer shows the
-   settings as saved on the server; the confirmation of **Désactiver** says when changes typed and not saved
-   will be lost.
-10. Test it as a person would, in a private window.
-11. When everything works, you may set **4. Mots de passe locaux** to **Administrateurs seulement**: other
-    accounts then cannot use a local password. The console greys this choice out, with its reason, while no
-    provider is active; the server refuses it unless an active administrator with a local password remains.
+**Ajouter**, or **Modifier** on a source, opens a drawer in four steps: **Fournisseur**, **Client**, **Accès**
+and **Activation**. A step is ticked once its part is saved on the server. Moving to another step (**Suivant**,
+**Précédent** or a click on the step) first saves what changed; a new source is created when you leave the
+**Client** step, always switched off. A saved source opens on its first step not done.
 
-While a provider is switched on, only its **Libellé** and its **Fraîcheur (jours)** (freshness, under
-**6. Avancé**) can change, as the drawer says at the top; the rest is greyed out. To change anything else,
-switch it off (**Désactiver**, in **8. Activation**, which closes the sessions of the accounts attached to it),
-change, try again, switch on. If someone else switches the provider on while its drawer is open, the drawer
-reloads the saved settings and keeps the label and the freshness you typed; if anything else could not be
-sent, **Enregistrer** says so and the drawer stays open. Once accounts are attached, the settings that
-identify a person cannot change any more: the **Identifiant client**, the **Adresse de l'émetteur** and the
-**Revendication sujet**, each with the reason written under it. A provider with attached accounts cannot be
-deleted: detach them first.
+1. In the first card, enter the **URL de base** and save it. Leave **Connexion locale** on **Tous** for now.
+2. **Fournisseur** (Provider): the kind of provider (**Keycloak**, **Entra ID** or **Autre**, Other: it only
+   changes the hints of the next step and the examples), the **Nom** (Name, shown on the sign-in button), the
+   **Identifiant** (`id`, used in the addresses; derived from the name until you type it yourself: lowercase
+   letters, digits and dashes, 31 characters at most, fixed once the source is added) and the **Émetteur**
+   (`issuer`). The issuer is checked as soon as you leave its field, and again with **Vérifier** (Check): the
+   line under it reads **✓ Trouvé** (Found), or lists the steps that fail. See [What the check
+   covers](#what-the-check-covers).
+3. **Client**: a box lists what to set at the provider, under the provider's own names (**Chez Keycloak**,
+   **Chez Entra ID**, or the standard OpenID Connect names), with the two addresses to declare and **Copier**
+   (Copy): the return address (redirect URI) and the back-channel logout address. Until the base URL and the
+   identifier are filled, each address line says what is missing. Then the **ID client** (`client_id`) and the
+   **Secret client** (`client_secret`). The secret goes to the secrets vault when the step is saved, is never
+   shown again (the field then says **Enregistré**, with **Supprimer** to remove it) and is bound to the
+   provider address and its certificate authority: changing either asks for it again.
+4. **Accès** (Access): the **Claim groupes** (`groups`) and the **Valeurs requises** (Required values): at
+   least one is needed to switch on, and only the members of one of them can sign in. Type a value and press
+   `Enter` or **Ajouter**. Then three folded parts: **2FA**, whose title line says who must prove a second
+   factor (all accounts, the administrators only, nobody, or that administrators will always be refused),
+   with **acr exigés**, **acr 2FA** and **amr exigés** (see [Requiring a second
+   factor](#requiring-a-second-factor)); **Rôles et groupes** (Roles and groups, off by default); **Options
+   avancées** (Advanced options), see below.
+5. **Activation**: **Tester** (Test) signs in with a real account (see [The sign-in
+   trial](#the-sign-in-trial)); it is available once the source is saved and while it is switched off. Then
+   the **Activée** (Switched on) box, greyed out while a condition is missing, with that condition written
+   next to it: base URL, HTTPS, local administrator, required value, secret saved, successful test, changes
+   saved. Unticking it asks for a confirmation, since it closes the sessions of the accounts attached to the
+   source. After switching on or off, the drawer shows the settings as saved on the server.
+6. Test it as a person would, in a private window.
+7. When everything works, you may set **Connexion locale** to **Admins seuls**: other accounts then cannot use
+   a local password. The console greys this choice out while no source is active; the server refuses it
+   unless an active administrator with a local password remains.
+
+While a source is switched on, only its **Nom** and its **Revérification (j)** (re-verification, in days,
+under **Options avancées**) can change, as the band at the top of the drawer says; the rest is greyed out. To
+change anything else, untick **Activée** (which closes the sessions of the accounts attached to the source),
+change, test again, switch on. If someone else switches the source on while its drawer is open, the drawer
+reloads the saved settings and keeps the name and the re-verification you typed; if anything else could not
+be sent, the drawer says so and stays open. Once accounts are attached, the settings that identify a person
+cannot change any more: the **ID client**, the **Émetteur** and the **Claim sujet**, each with the reason in
+its tooltip. A source with attached accounts cannot be deleted: detach them first.
 
 ### What the check covers
 
-**Contrôler les réglages** checks the settings shown, saved or not, and only reads; its result goes away as
+The issuer check checks the settings shown, saved or not, and only reads; its result goes away as
 soon as one of the checked settings changes. The secret typed is never sent to the check: it only learns that
 a secret is typed and not saved yet. Steps are listed with their level.
 **Réglages** (valid settings), **Prérequis** (public address, secure session cookie,
@@ -146,38 +137,36 @@ days left).
   or when no key can verify it, RSA keys of 2048 bits at least; when no key states its algorithm, it says so
   and warns unless the algorithm is `RS256`, the protocol default, since only a real sign-in shows which
   algorithm the provider uses for this client), **Authentification** (client authentication method
-  announced), **Secret** (saved; a secret typed but not saved yet is a warning, not a failure: **Se
-  connecter pour essayer** checks it once the provider is saved), and warnings:
+  announced), **Secret** (saved; a secret typed but not saved yet is a warning, not a failure: **Tester**
+  checks it once the source is saved), and warnings:
   **PKCE** (the provider does not announce PKCE S256: check that it requires it), **Sujet** (subject not read
   from `sub`), **Niveaux exigés** (`required_acr` holds several values: see [how the levels are
   requested](#requiring-a-second-factor)) and **Requête poussée** (the provider announces pushed authorization
   requests, which Elpis then uses).
 
-A provider can be switched on after a successful sign-in trial on its saved settings: the condition **Connexion
-d'essai réussie** (Successful sign-in trial) of **8. Activation**. After any later change, check and try
-again. The condition rests on the last **successful** trial of the current settings, even when a later trial
+A source can be switched on after a successful sign-in trial on its saved settings: the condition **Test
+requis** (Test required) of the **Activée** box. After any later change, check and test again. The condition rests on the last **successful** trial of the current settings, even when a later trial
 refused an account: this is intended, the trial proves the settings, not an account (a refusal of a person
 says something about that person, not about the provider).
 
 ### The sign-in trial
 
-**Se connecter pour essayer** (available once the provider is saved and while it is switched off, on the
-saved settings; otherwise greyed out with the reason) opens the
+**Tester** (Test; available once the source is saved and while it is switched off, on the saved settings;
+otherwise greyed out with the reason) opens the
 provider in a new tab and walks through a real sign-in; the provider is asked to sign the person in again
 (`prompt=login`), so a session already open there is not reused. No account and no session is created, and nothing is
 written but the result. The console then shows the decision, the same as a real sign-in would take on the same
-accounts (the same checks, in the same order, on the database read without writing): **Cette personne se
-connecterait au compte…** (This person would sign in as…), **Un compte … serait créé** (An account … would be
-created), **…devrait d'abord saisir l'ancien mot de passe du compte…** (a prepared link: the old password
-would be asked first; at that first sign-in the rights can only go down), **…serait rattachée au compte…
-sans ancien mot de passe** (a prepared link with the offline-verified option), or **Connexion refusée**
-(Sign-in refused) with the account concerned when there is one and the reason: no proof of a second factor
+accounts (the same checks, in the same order, on the database read without writing): **Connexion : …**
+(sign-in as…), **Création : …** (an account would be created), **Lien après ancien mot de passe : …** (a
+prepared link: the old password would be asked first; at that first sign-in the rights can only go down),
+**Lien sans ancien mot de passe : …** (a prepared link with the offline-verified option), or **Refus** (refused),
+with the account concerned when there is one, and the reason: no proof of a second factor
 for an administrator group, account suspended by an administrator, a local account already has the name
 (prepare its link), an account linked to a provider already has the name (see **One identity per account**
-below), prepared link no longer valid, groups. When the sign-in does not get that far, **L'essai
-a échoué** (The trial failed) names the cause and what to do where: client secret or client authentication
-method refused (sections 3 and 6), token signed with another algorithm (section 6), extra audiences of the
-client at the provider, issuer or client that do not match (sections 1 and 3), clock, subject, no identity
+below), prepared link no longer valid, groups. When the sign-in does not get that far, **Échec** (failure)
+names the cause and what to do where: client secret or client authentication method refused (**Client**,
+**Options avancées**), token signed with another algorithm (**Options avancées**), extra audiences of the
+client at the provider, issuer or client that do not match (**Fournisseur**, **Client**), clock, subject, no identity
 token, settings changed during the trial; anything else points to Supervision › Journaux (line `essai SSO
 <id>`). The provider's own words are never shown. The claims received are listed (issuer, stable
 identifier, identifier, name, email, `acr`, `amr`, groups). The line **Second facteur** says whether the
@@ -215,7 +204,7 @@ Whatever the product, the requirements that matter to the directory are settled 
   to prove a second factor (see [Requiring a second factor](#requiring-a-second-factor)).
 - **A departure** is seen at the person's next sign-in (the groups are read again), through back-channel
   logout when the provider sends it (see [Sign-out](#sign-out)), and through the freshness of the access
-  (**Fraîcheur (jours)**, 14 days by default): tokens, OAuth grants and routines of a person not seen for that
+  (**Revérification (j)**, 14 days by default): tokens, OAuth grants and routines of a person not seen for that
   long stop. Removing a person's **last** group is not the same as removing a required group: see [Life
   cycle](#life-cycle). To cut access at once, suspend the account in **Comptes**.
 
@@ -224,10 +213,10 @@ Whatever the product, the requirements that matter to the directory are settled 
 Create a client for Elpis at the provider:
 
 - **Confidential client** (it has a secret) using the **authorization code** flow, with **PKCE S256**.
-- **Return address** (redirect URI) and **back-channel logout address**: copy them from the drawer, section
-  **2. À déclarer chez le fournisseur** (To declare at the provider), with **Copier** (Copy). They are
+- **Return address** (redirect URI) and **back-channel logout address**: copy them from the drawer, step
+  **Client**, with **Copier** (Copy). They are
   `<public address>/api/auth/oidc/<id>/callback` and `<public address>/api/auth/oidc/<id>/backchannel-logout`;
-  they are written once the public address and the **Identifiant dans Elpis** (Identifier in Elpis) are filled, and the line says
+  they are written once the base URL and the **Identifiant** (`id`) are filled, and the line says
   what is missing until then. For sign-out, also allow `<public address>/` as post-logout address.
 - **Groups in the identity token**: a claim holding a list of strings (default name `groups`). Some providers
   send a person's single group as one string: a string that is exactly a **required group** lets the person
@@ -236,31 +225,31 @@ Create a client for Elpis at the provider:
   single string does not say whether it is the whole list. Any other string, such as several groups glued
   together (`a;b`), is unreadable. If the identity token lacks the groups or the login name and the provider
   announces a user-information endpoint on the same origin as the issuer, Elpis reads it there as well; an
-  endpoint on another origin is never called, and **Contrôler les réglages** says so.
+  endpoint on another origin is never called, and the issuer check says so.
 - **The identity token is for Elpis alone**: a token that lists another audience next to the client
   identifier is refused.
 - A **signature algorithm** for the identity token that matches **Signature du jeton
   (id_token_signed_response_alg)** (default `RS256`; an asymmetric one). Symmetric and unsigned algorithms are
   never accepted.
 
-Then in the drawer: **Adresse de l'émetteur (issuer)** (exactly as the provider announces it, such as
-`https://sso.example.lan/realms/entreprise`), **Identifiant client (client_id)**, **Secret client
-(client_secret)**, **Groupes requis** (the group names as they appear in the claim), and under **6. Avancé**
-(Advanced). Every standard field carries its OpenID Connect name in brackets, to find the same field in the
-console of the provider:
+Then in the drawer: **Émetteur** (`issuer`, exactly as the provider announces it, such as
+`https://sso.example.lan/realms/entreprise`), **ID client** (`client_id`), **Secret client**
+(`client_secret`), **Valeurs requises** (the group names as they appear in the claim), the **Claim groupes**,
+and under **Options avancées** (Advanced options), each with its OpenID Connect name next to it or in its
+tooltip:
 
 | Field (setting)                                                                                | Default                | Meaning                                                                                                        |
 | ---------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Authentification client (token_endpoint_auth_method)** (`client_auth`)                       | `basic`                | **En-tête (client_secret_basic)** or **Corps de requête (client_secret_post)**; the check verifies the provider supports it |
-| **Signature du jeton (id_token_signed_response_alg)** (`id_token_alg`)                         | `RS256`                | Must be announced by the provider and have a published key                                                     |
-| **Portées (scope)** (`scopes`)                                                                 | `openid profile email` | Space separated, `openid` mandatory; add the one that releases groups if the provider needs it                 |
-| **Revendication sujet (sub)** (`subject_claim`)                                                | `sub`                  | The stable key of the person. Never a name that can be reassigned                                              |
-| **Revendication nom (preferred_username)** (`username_claim`)                                  | `preferred_username`   | The login name; the Elpis name is derived from it                                                              |
-| **Revendication e-mail (email)** / **affichée (name)** (`email_claim`, `name_claim`)           | `email`, `name`        | Shown by the sign-in trial (the email only when `email_verified` is true); not kept on the account             |
-| **Revendication groupes (groups)** (`groups_claim`)                                            | `groups`               | A dotted path (`realm_access.roles`) works                                                                     |
-| **Âge max., s (max_age)** (`max_age_sec`)                                                      | `0`                    | Asks the provider for a recent authentication, 0 to 604800; 0 asks nothing                                     |
-| **Écart d'horloge, s** (`clock_skew_sec`)                                                      | `60`                   | Clock difference tolerated, 0 to 300                                                                           |
-| **Session, s** (`session_max_age_sec`)                                                         | `0`                    | Session length for this provider, 0 to 2592000; 0 follows the global session length                            |
+| **Auth. client** (`token_endpoint_auth_method`, setting `client_auth`)                         | `basic`                | `client_secret_basic` or `client_secret_post`; the check verifies the provider supports it                     |
+| **Signature jeton** (`id_token_signed_response_alg`, setting `id_token_alg`)                   | `RS256`                | Must be announced by the provider and have a published key                                                     |
+| **Scopes** (`scope`, setting `scopes`)                                                         | `openid profile email` | Space separated, `openid` mandatory; add the one that releases groups if the provider needs it                 |
+| **Claim sujet** (`sub`, setting `subject_claim`)                                               | `sub`                  | The stable key of the person. Never a name that can be reassigned                                              |
+| **Claim identifiant** (`preferred_username`, setting `username_claim`)                         | `preferred_username`   | The login name; the Elpis name is derived from it                                                              |
+| **Claim e-mail** / **Claim nom** (`email`, `name`; settings `email_claim`, `name_claim`)       | `email`, `name`        | Shown by the sign-in trial (the email only when `email_verified` is true); not kept on the account             |
+| **Claim groupes** (`groups`, setting `groups_claim`; step **Accès**)                           | `groups`               | A dotted path (`realm_access.roles`) works                                                                     |
+| **max_age (s)** (setting `max_age_sec`)                                                        | `0`                    | Asks the provider for a recent authentication, 0 to 604800; 0 asks nothing                                     |
+| **Écart horloge (s)** (setting `clock_skew_sec`)                                               | `60`                   | Clock difference tolerated, 0 to 300                                                                           |
+| **Durée session (s)** (setting `session_max_age_sec`)                                          | `0`                    | Session length for this provider, 0 to 2592000; 0 follows the global session length                            |
 
 Starting a sign-in is limited per client address (in IPv6, per /64 prefix), and the number of sign-ins in
 progress is capped per address and per provider; at the per-address cap the oldest sign-in in progress of the
@@ -278,16 +267,16 @@ never changes. The trial warns when the subject equals the login name.
 
 ### Requiring a second factor
 
-Set the second factor at the provider, then make Elpis require it, in section **4. Accès** of the drawer,
+Set the second factor at the provider, then make Elpis require it, in the **2FA** part of the step **Accès**,
 with three space-separated lists (empty means no requirement):
 
-- **Niveaux exigés (acr)** (`required_acr`): a sign-in is accepted only when the identity token carries one
+- **acr exigés** (`required_acr`): a sign-in is accepted only when the identity token carries one
   of these `acr` values, compared exactly.
-- **Niveaux qui prouvent un second facteur (acr)** (`mfa_acr`, empty by default): the `acr` values your
+- **acr 2FA** (`mfa_acr`, empty by default): the `acr` values your
   provider issues only after a second factor. **Only these levels prove a second factor.** Elpis never
   infers it from the name or the number of a level: each provider names its levels its own way (at
   LemonLDAP::NG, `loa-2` is a password alone).
-- **Méthodes exigées (amr)** (`required_amr`): a sign-in is accepted only when the token carries one of these
+- **amr exigés** (`required_amr`): a sign-in is accepted only when the token carries one of these
   `amr` methods, compared without regard to case.
 
 Any one value of each list is enough to sign in. A level declared in `mfa_acr` must be one the token can
@@ -298,26 +287,26 @@ parameter, and providers do not read it the same way: Keycloak aims at the lowes
 LemonLDAP::NG takes the first value it knows as the minimum for everybody (with `loa-5 loa-2`, every person
 has to raise their session; with `loa-2 loa-5`, nothing changes). A single list therefore cannot say "a
 password for users, a second factor for administrators"; leave the choice to the provider (by group or by
-role) and let Elpis check the proof. **Contrôler les réglages** warns when `required_acr` holds several
-values: check them with **Se connecter pour essayer**.
+role) and let Elpis check the proof. The issuer check warns when `required_acr` holds several values: check
+them with **Tester**.
 
-The fixed line under the fields says what Elpis guarantees, by the rule the server applies at sign-in:
+The title line of **2FA** says what Elpis guarantees, by the rule the server applies at sign-in:
 
-- **Second facteur exigé pour tous les comptes : …** (Second factor required for all accounts), when every
+- **2FA pour tous : …** (second factor for all accounts), when every
   token that can sign in proves a second factor: every value of `required_acr` is declared in `mfa_acr`, or
   every listed `amr` is `mfa` or `mca`.
-- **⚠ Second facteur exigé des administrateurs seulement : les autres comptes peuvent entrer avec …** (Second
-  factor required from administrators only: the other accounts can sign in with …; **sans second facteur**,
-  without a second factor, when nothing is required to sign in), when the settings invite the provider to a
-  second factor (see below) and **5. Rôles et groupes** gives the administrator role through groups, but a
+- **⚠ 2FA pour les admins seuls ; autres comptes : …** (second factor from administrators only: what lets the
+  other accounts in; **sans 2FA**, without a second factor, when nothing is required to sign in), when the
+  settings invite the provider to a second factor (see below) and **Rôles et groupes** gives the administrator
+  role through groups, but a
   value that proves nothing is enough for the others: with `required_amr` set to `pwd otp`, a token carrying
   only `pwd` signs in an ordinary account; with `required_acr` `loa-2 loa-5` and `mfa_acr` `loa-5`, a token at
   `loa-2` does.
-- **⚠ Administrateurs toujours refusés : …** (Administrators always refused), when administrator groups are
+- **⚠ Admins toujours refusés : …** (administrators always refused), when administrator groups are
   set and `required_acr` is filled, but none of its values is declared in `mfa_acr` and `required_amr` holds
   no strong method: the token of a sign-in always carries an undeclared level, so an administrator is refused
   unless the provider happens to send strong `amr` methods. `./elpis doctor` says so as well.
-- **⚠ Aucun second facteur garanti par Elpis** (No second factor guaranteed by Elpis) otherwise: Elpis then
+- **⚠ Aucune 2FA garantie** (no second factor guaranteed) otherwise: Elpis then
   checks no proof for anybody, administrators linked to the provider included.
 
 Becoming an administrator through a group is judged on what the received token proves. The settings only
@@ -405,8 +394,8 @@ Examples, as played against real servers:
   applications, which is expected.
 - Claims must be in the **identity token**: add the `allatclaims` scope to **Portées**, and issue the groups
   and the login name through issuance transform rules (for example the Active Directory `sAMAccountName` as
-  an outgoing claim named `username`, the groups as `group`). Then set **Revendication nom** and
-  **Revendication groupes** to those names. Check them in the trial.
+  an outgoing claim named `username`, the groups as `group`). Then set **Claim identifiant** and
+  **Claim groupes** to those names. Check them in the trial.
 - AD FS sends a person's single group as one string: the person is let in when it is a required group. If
   roles or groups follow the provider, Elpis needs a list every time: issue the groups so that at least two
   values are always present, or leave roles managed in Elpis.
@@ -417,7 +406,7 @@ Examples, as played against real servers:
   Issuer: `https://login.microsoftonline.com/<tenant id>/v2.0`, with the identifier of **your tenant**; the
   shared issuers (`common`, `organizations`) are refused.
 - **Put the groups in the identity token** (token configuration, groups claim): they come as a list of group
-  identifiers, which is what **Groupes requis** then takes. The user-information endpoint of Entra ID is on
+  identifiers, which is what **Valeurs requises** then takes. The user-information endpoint of Entra ID is on
   another host and is not called, so the login name and the groups must be in the identity token.
 - A person in too many groups for the token gets no groups claim and is refused (`groups_unknown`): limit the
   claim to the groups assigned to the application.
@@ -444,19 +433,17 @@ files are kept), closes its sessions and ties it to one identity of the provider
 API tokens and the access granted to applications by the account, which the person must create again. An administrator or moderator account needs an explicit confirmation, the
 last local administrator cannot be linked, and a suspended account must be reactivated first.
 
-On the page, card **3. Comptes existants** (Existing accounts), available as soon as a provider is saved:
-  choose the **Fournisseur** (preselected when there is only one), the **Compte local**, enter the
-  **Identifiant attendu chez le fournisseur** (Expected identifier at the provider: the value of the login claim: letters, digits,
-  `.`, `_`, `@` and `-`, 255 characters at most, compared exactly except for the case), click **Préparer le
-  rattachement** (Prepare the link). It is valid for 30 days. A login that is an email address matches only
+On the page, card **Comptes à lier** (Accounts to link), available as soon as a source is saved: choose
+  the source (a selector appears when there are several), the account (**Compte…**), enter the
+  **Identifiant SSO** (SSO login: the value of the login claim: letters, digits, `.`, `_`, `@` and `-`, 255
+  characters at most, compared exactly except for the case), click **Lier** (Link). It is valid for 30 days. A login that is an email address matches only
   when the provider says the email is verified. On their first sign-in the person enters their old Elpis
   password **once** ("Relier mon compte", Link my account); the link is made and the password removed. After
-  five wrong passwords the prepared link is deleted and you must prepare it again. A ticked **Identité vérifiée
-  hors ligne : ne pas demander l'ancien mot de passe** (Identity verified offline: do not ask for the old
-  password) skips that step; it exists for ordinary users only, and such a link is valid 72 hours.
-  Administrators and moderators always prove their old password and the console asks for a confirmation (the
-  box stays on the card, greyed out for an ordinary account).
-  Changing the **Revendication nom** of the provider deletes its prepared links. A prepared link always
+  five wrong passwords the prepared link is deleted and you must prepare it again. A ticked **Sans ancien
+  MDP** (no old password: identity verified offline) skips that step; it exists for ordinary users only, and
+  such a link is valid 72 hours. Administrators and moderators always prove their old password, and **Lier**
+  asks for a confirmation first.
+  Changing the **Claim identifiant** of the source deletes its prepared links. A prepared link always
   revokes the personal API tokens and the application access of the account.
 
 **Detaching.** **Comptes** (Accounts), the **Détacher** (Detach) icon of the row: the account becomes local
@@ -466,7 +453,7 @@ revoked. You cannot detach your own account.
 **One identity per account.** An account is tied to one identity of one provider. The same person declared
 at two providers is two identities: when both give the same login name, the second is refused (`conflict`);
 otherwise it gets an account of its own. An account already linked cannot be linked to a second provider. To move an account from one
-provider to another, detach it, then prepare its link to the other provider (card **3. Comptes existants**).
+provider to another, detach it, then prepare its link to the other provider (card **Comptes à lier**).
 When the sign-in trial says that an account linked to a provider already has the name, rename the login at one
 of the providers (that identity then gets an account of its own), or delete the extra Elpis account in **Comptes**.
 
@@ -484,7 +471,7 @@ set per provider, let the provider decide instead:
 | `group_map.enabled`      | `false` | The membership of some Elpis groups follows the groups of the provider                                    |
 | `group_map.map`          | `[]`    | Up to 50 pairs `{external, group_id}`: the external group, and the identifier of the Elpis group it feeds |
 
-The groups are written exactly as for **Groupes requis**: the exact value found in the groups claim of the
+The groups are written exactly as for **Valeurs requises**: the exact value found in the groups claim of the
 identity token. The match is exact, never partial. A group of the
 roles or of the mapping does not have to be a required group; who may sign in is still decided by the required
 groups alone. Several external groups may feed the same Elpis group.
@@ -525,16 +512,15 @@ confirmation is asked again when the way the groups are read changes: the groups
 groups of a provider that does not require one are ignored, and `./elpis doctor` warns about
 it. At sign-in the received token must prove the second factor, or the sign-in is refused. A mapping to an Elpis group that does not exist is refused when you save.
 
-**In the drawer.** The section **5. Rôles et groupes** (Roles and groups) is folded by default. Its first box,
-**Donner les rôles d'après les groupes du fournisseur** (Give roles from the provider groups), turns on the
-role decision; **Groupes administrateurs** (Administrator groups) and **Groupes modérateurs** (Moderator
-groups) take the groups, one at a time, with **Ajouter**. The second box, **Affecter aux groupes Elpis
-d'après les groupes du fournisseur** (Assign Elpis groups from the provider groups), turns on the mapping:
-pick the external group (**Groupe du fournisseur**) and the **Groupe Elpis…** (Elpis group) it feeds, then
-**Ajouter**. With administrator groups, a fixed notice reminds you that an administrator of Elpis can run
-commands on the server. For single sign-on without a second factor, the section asks you to require a
-second factor first (section **4. Accès**): with the role decision on, the save stays unavailable and the
-foot of the drawer says why; with it off, the save goes through and the groups do nothing yet.
+**In the drawer.** The part **Rôles et groupes** (Roles and groups) of the step **Accès** is folded by
+default. Its first box, **Rôles par groupes** (Roles from groups), turns on the role decision; **Groupes
+admin** and **Groupes modérateur** take the groups, one at a time, with **Ajouter**. The second box,
+**Groupes Elpis par groupes** (Elpis groups from groups), turns on the mapping: pick the external group
+(**Groupe du fournisseur**) and the **Groupe Elpis…** (Elpis group) it feeds, then **Ajouter**. With
+administrator groups, a fixed notice reminds you that an administrator of Elpis can run commands on the
+server. For single sign-on without a second factor, the part asks you to require a second factor first
+(**2FA**): with the role decision on, **Suivant** stays unavailable and the foot of the drawer says why; with
+it off, the save goes through and the groups do nothing yet.
 
 **Changing these settings** follows the general rule: switch the provider off, change them, try again, switch
 on. They are part of what the sign-in trial covers.
@@ -654,7 +640,7 @@ Commands on the host, described in [operations.md](operations/sso-emergency.md#s
   and tests (see [audit-events.md](audit-events.md#openid-connect-single-sign-on-admin)). Passwords, secrets, tokens and
   anything the provider says in its own words are never logged; a typed login is only kept as a hash.
 - **TLS is always verified.** There is no switch to disable certificate verification. Without a trusted
-  authority **Contrôler les réglages** fails and tells you to paste yours. The server name is checked against the subject
+  authority the issuer check fails and tells you to paste yours (**CA**, under **Options avancées**). The server name is checked against the subject
   alternative names only, and only forward-secret, authenticated cipher suites are accepted.
 - **Trust.** The provider is trusted to say who a person is and which groups they belong to.
   The host name of Elpis is its trust boundary: dedicated to it, in HTTPS. See [SECURITY.md](../SECURITY.md).
@@ -671,7 +657,7 @@ Commands on the host, described in [operations.md](operations/sso-emergency.md#s
 What follows comes from two kinds of proof. **Played on a real server**: the whole journey (test, sign-in,
 refusals, sign-out) ran against that product in a container. **Played on its profile**: the automated tests
 replay what the product documents (discovery, token shapes, group formats) against a local provider. A product that is not listed has not been looked at; one that follows the standards below should
-work, and **Contrôler les réglages** then **Se connecter pour essayer** will say so.
+work, and the issuer check then **Tester** will say so.
 
 ### What Elpis expects from any server
 

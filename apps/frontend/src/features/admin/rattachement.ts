@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/rattachement.ts — console › SSO OpenID Connect : rattachements préparés (carte « Comptes existants », fournisseur choisi) et détachement d'un compte. */
+/** apps/frontend/src/features/admin/rattachement.ts — console › SSO OpenID Connect : rattachements préparés (carte « Comptes à lier », fournisseur choisi) et détachement d'un compte. */
 import { schemaReponseRattachementsPrepares } from "@elpis/contracts";
 import type { CompteConsole, RattachementPrepare } from "@elpis/contracts";
 import type { Ref } from "vue";
@@ -14,15 +14,9 @@ interface FormPrelink {
   user_id: number;
   expected: string;
   waiver: boolean;
-  confirm_admin: boolean;
 }
 
-const formPrelinkVide = (): FormPrelink => ({
-  user_id: 0,
-  expected: "",
-  waiver: false,
-  confirm_admin: false,
-});
+const formPrelinkVide = (): FormPrelink => ({ user_id: 0, expected: "", waiver: false });
 
 export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof creerIdentite>) {
   const { vue, ctx, e, lien, http } = b;
@@ -60,9 +54,8 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
   });
   /** Raison pour laquelle la carte est grisée (texte vide : disponible). */
   const prelinkRaison = computed(() => {
-    if (fournisseurs.value.length === 0)
-      return "Enregistrez d'abord un fournisseur (carte « 2. Fournisseurs »).";
-    return idPrelinks.value === null ? "Choisissez d'abord le fournisseur." : "";
+    if (fournisseurs.value.length === 0) return "Aucune source";
+    return idPrelinks.value === null ? "Source à choisir" : "";
   });
 
   async function prelinksCharger(): Promise<void> {
@@ -97,25 +90,30 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
   watch(
     () => prelinkForm.value.user_id,
     () => {
-      prelinkForm.value.confirm_admin = false;
       if (prelinkAdmin.value) prelinkForm.value.waiver = false;
     },
   );
 
   const prelinkPret = computed(() => {
     const f = prelinkForm.value;
-    return (
-      idPrelinks.value !== null &&
-      f.user_id > 0 &&
-      f.expected.trim() !== "" &&
-      (!prelinkAdmin.value || f.confirm_admin)
-    );
+    return idPrelinks.value !== null && f.user_id > 0 && f.expected.trim() !== "";
   });
 
   async function prelinkAjouter(): Promise<void> {
     const id = idPrelinks.value;
     const f = prelinkForm.value;
     if (id === null || prelinksBusy.value || !prelinkPret.value) return;
+    const admin = prelinkAdmin.value;
+    if (
+      admin &&
+      !(await ctx.openConfirm(
+        "Lier un compte privilégié",
+        `« ${prelinkCompte.value?.username ?? ""} » est administrateur ou modérateur : il devra saisir son ancien mot de passe à sa première connexion SSO.`,
+        false,
+        "Lier",
+      ))
+    )
+      return;
     prelinksBusy.value = true;
     prelinksErreur.value = "";
     try {
@@ -126,8 +124,8 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
           json: {
             user_id: f.user_id,
             expected: f.expected.trim(),
-            waiver: prelinkAdmin.value ? false : f.waiver,
-            confirm_admin: prelinkAdmin.value && f.confirm_admin,
+            waiver: admin ? false : f.waiver,
+            confirm_admin: admin,
           },
         },
       );
@@ -136,7 +134,7 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
         return;
       }
       prelinkForm.value = formPrelinkVide();
-      showToast("Rattachement préparé", "success");
+      showToast("Lien préparé", "success");
       await prelinksCharger();
     } finally {
       prelinksBusy.value = false;
@@ -147,8 +145,8 @@ export function creerRattachement(b: BaseAdmin, identite: ReturnType<typeof cree
     const id = idPrelinks.value;
     if (id === null || prelinksBusy.value) return;
     const ok = await ctx.openConfirm(
-      "Supprimer ce rattachement préparé",
-      `Le rattachement préparé de « ${p.username ?? "compte supprimé"} » sera supprimé.`,
+      "Supprimer ce lien préparé",
+      `Le lien préparé de « ${p.username ?? "compte supprimé"} » sera supprimé.`,
       true,
       "Supprimer",
     );

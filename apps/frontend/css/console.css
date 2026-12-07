@@ -114,8 +114,97 @@
     text-underline-offset: 4px;
     cursor: help;
 }
-/* SSO OpenID Connect : prérequis non satisfait. */
-.ent-ko .adm-row__label { color: var(--danger-text); }
+/* SSO OpenID Connect : prérequis en puces, étapes du tiroir, conseils pour le fournisseur. */
+.ent-ok { color: var(--ok-text); }
+.ent-puces { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; margin: 0; padding: 0; }
+.ent-puce {
+    display: inline-flex; align-items: center; gap: 0.375rem;
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--border); border-radius: 9999px;
+    background: var(--surface); color: var(--text-800);
+    font-size: 0.8125rem; font-weight: 500;
+    transition: background-color var(--duree-courte) var(--courbe-fondu);
+}
+.ent-puce:hover { background: var(--surface-2); }
+.ent-puce:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.ent-puce .font-mono { font-weight: 400; color: var(--text-500); }
+.ent-puce.is-ok > .ph { color: var(--ok-text); }
+.ent-puce.is-ko { border-color: var(--danger-border); background: var(--danger-surface); color: var(--danger-text); }
+.ent-puce.is-ko .font-mono { color: var(--danger-text); }
+.ent-etapes {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.25rem;
+    list-style: none; margin: 0; padding: 0.625rem 1rem;
+    border-bottom: 1px solid var(--border-soft);
+}
+.ent-etape {
+    width: 100%;
+    display: flex; flex-direction: column; align-items: center; gap: 0.25rem;
+    padding: 0.375rem 0.25rem;
+    border-radius: var(--radius-md);
+    font-size: 0.75rem; font-weight: 500; color: var(--text-600);
+}
+.ent-etape:hover:not(:disabled) { background: var(--surface-2); color: var(--text-900); }
+.ent-etape:focus-visible { outline: 2px solid var(--accent-ring); outline-offset: -2px; }
+.ent-etape[aria-current="step"] { color: var(--accent-text-strong); }
+.ent-etape__num {
+    width: 1.5rem; height: 1.5rem;
+    display: grid; place-items: center;
+    border: 1.5px solid var(--border); border-radius: 9999px;
+    background: var(--surface); color: var(--text-500);
+    font-size: 0.75rem; font-weight: 600;
+}
+.ent-etape[aria-current="step"] .ent-etape__num { border-color: var(--accent); color: var(--accent-text-strong); }
+.ent-etape .ent-etape__num.is-fait { background: var(--ok); border-color: var(--ok); color: var(--ok-fg); }
+.ent-etape[aria-current="step"] .ent-etape__num.is-fait { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--accent); }
+.ent-bandeau {
+    display: flex; align-items: center; gap: 0.375rem;
+    padding: 0.5rem 1.25rem;
+    background: var(--surface-2); border-bottom: 1px solid var(--border-soft);
+    font-size: 0.75rem; color: var(--text-700);
+}
+.ent-corps { animation: ent-entree var(--duree) var(--courbe-fondu); }
+@keyframes ent-entree { from { opacity: 0; transform: translateY(4px); } }
+@keyframes ent-fondu { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .ent-corps { animation-name: ent-fondu; animation-duration: var(--duree-courte); }
+}
+.ent-modeles { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.ent-modele {
+    padding: 0.25rem 0.75rem;
+    border: 1px solid var(--border); border-radius: 9999px;
+    background: var(--surface); color: var(--text-700);
+    font-size: 0.8125rem;
+}
+.ent-modele { cursor: pointer; }
+.ent-modele:hover { background: var(--surface-2); }
+.ent-modele:has(:focus-visible) { outline: 2px solid var(--accent-ring); outline-offset: 1px; }
+.ent-modele:has(:checked) {
+    border-color: var(--accent); background: var(--accent-surface);
+    color: var(--accent-text-strong); font-weight: 600;
+}
+.ent-tag {
+    margin-left: 0.375rem; padding: 0 0.25rem;
+    border: 1px solid var(--border-soft); border-radius: var(--radius-sm);
+    background: var(--surface-2); color: var(--text-500);
+    font-size: 0.6875rem; font-weight: 400;
+}
+.ent-conseils {
+    border: 1px solid var(--border-soft); border-radius: var(--radius-lg);
+    background: var(--surface-2);
+    padding: 0.625rem 0.75rem;
+}
+.ent-conseils__tete { display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--text-900); }
+.ent-conseils__chemin { margin-left: auto; font-size: 0.75rem; font-weight: 400; color: var(--text-500); }
+.ent-conseils dl {
+    display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr);
+    gap: 0.375rem 0.75rem; align-items: center;
+    margin: 0.5rem 0 0; font-size: 0.75rem;
+}
+.ent-conseils dt { color: var(--text-500); }
+.ent-conseils dd { margin: 0; min-width: 0; display: flex; align-items: center; gap: 0.25rem; font-weight: 600; color: var(--text-900); }
+.ent-conseils dd code { font-weight: 400; }
+.ent-conseils .is-adresse { grid-column: 1 / -1; }
+.ent-conseils dd.is-adresse { margin-top: -0.25rem; }
 .adm-row__hint {
     margin-top: 0.125rem;
     font-size: 0.75rem;

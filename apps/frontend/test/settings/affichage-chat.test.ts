@@ -48,10 +48,10 @@ function monter(reglages: Record<string, unknown>, fournir = true): () => Prefer
 }
 
 describe("lirePreferencesChat", () => {
-  it("par défaut : déroulé classique, contexte en jetons, réflexions repliées, métriques complètes, confortable", () => {
+  it("par défaut : déroulé chronologie, contexte en jetons, réflexions repliées, métriques complètes, confortable", () => {
     for (const s of [undefined, null, "x", 3, {}])
       expect(lirePreferencesChat(s)).toEqual({
-        deroule: "classic",
+        deroule: "timeline",
         contexte: "tokens",
         reflexions: "collapsed",
         metriques: "full",
@@ -101,7 +101,7 @@ describe("fournirPreferencesChat", () => {
   it("suit les réglages et pose la classe compacte sur le body", async () => {
     const reglages = reactive<Record<string, unknown>>({});
     const lu = monter(reglages);
-    expect(lu().deroule).toBe("classic");
+    expect(lu().deroule).toBe("timeline");
     expect(document.body.classList.contains(CLASSE_FIL_COMPACT)).toBe(false);
     reglages["chat_workflow"] = "work_block";
     reglages["thread_density"] = "compact";

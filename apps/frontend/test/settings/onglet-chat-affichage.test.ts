@@ -43,11 +43,17 @@ describe("Paramètres › Chat › Affichage", () => {
     const noms = CLES.map((c) => groupe.querySelector(`label[for="${liste(c).id}"]`)?.textContent?.trim());
     expect(noms).toEqual(["Déroulé", "Contexte", "Réflexions", "Métriques", "Densité"]);
     expect(CLES.map((c) => liste(c).value)).toEqual([
-      "classic",
+      "timeline",
       "tokens",
       "collapsed",
       "full",
       "comfortable",
+    ]);
+    expect([...liste("chat_workflow").options].map((o) => o.textContent)).toEqual([
+      "Chronologie",
+      "En bloc",
+      "Journal",
+      "Classique",
     ]);
     expect([...liste("context_display").options].map((o) => o.textContent)).toEqual([
       "Jetons (utilisés / fenêtre)",

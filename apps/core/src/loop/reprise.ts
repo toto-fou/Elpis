@@ -21,6 +21,12 @@ function resumePrefixJoin(clean: string, exact: string): string {
   return (clean || "") + queue;
 }
 
+/** `max_tokens` posé par l'utilisateur (panneau Génération, réglages du compte) : sa coupure est voulue, rien n'est relancé. */
+function limiteUtilisateur(ctx: RunContext): boolean {
+  const mt = ctx.c.samplingOverride?.["max_tokens"];
+  return typeof mt === "number" && mt > 0;
+}
+
 /** Demande de reprise consommée par UN appel LLM (rien = appel normal). */
 export interface ResumeRequest {
   readonly think: string | null;
@@ -80,6 +86,12 @@ export class ResumeState {
     const parts = p.live.parts;
     const coupe = p.finish === "length";
     const sansAppel = !p.toolCalls.length && !(p.legacyCalls && p.legacyCalls.length);
+    if (coupe && sansAppel && limiteUtilisateur(ctx)) {
+      log.info(
+        `[run_chat_multi_mcp] coupure à la limite max_tokens de l'utilisateur : pas de reprise automatique (iter ${p.iteration})`,
+      );
+      return false;
+    }
     if (
       coupe &&
       sansAppel &&

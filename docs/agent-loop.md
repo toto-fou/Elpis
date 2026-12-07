@@ -198,6 +198,8 @@ lost in the reasoning is relaunched, a bounded number of times
   before the call, `restore` returns it if the call is relaunched (otherwise the part
   already written would be lost), `resetChain` resets the series as soon as a
   batch of calls is read, `plan` decides at the end of a turn without a tool call.
+  A cut at a `max_tokens` the user set (Generation panel, account settings) is
+  wanted: `plan` resumes nothing and the turn ends with Continue offered.
 - **`finishOk`, `finishOnLimit`, `finishOnError`.** The three exits
   of a run. Each returns the text, events and metrics, deposits the
   tool history delta in the metrics and records the turn's usage,

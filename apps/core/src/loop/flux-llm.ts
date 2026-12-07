@@ -153,7 +153,7 @@ export function budgetReflexionInterface(
   return budget;
 }
 
-/** Seuil de fermeture du raisonnement en caractères (0 = jamais) : budget souple, budget de l'interface en réflexion, ou 80 % du plafond de génération. */
+/** Seuil de fermeture du raisonnement en caractères (0 = jamais) : budget souple, budget de l'interface en réflexion quand le moteur ne le reçoit pas, ou 80 % du plafond de génération. */
 export function reasoningCapChars(
   payload: Dict,
   o: { thinkingMode?: boolean; samplingOverride?: Dict | null } = {},
@@ -161,7 +161,7 @@ export function reasoningCapChars(
   const caps: number[] = [];
   const souple = Math.trunc(Number(config.LLAMA_REASONING_SOFT_BUDGET_TOKENS) || 0);
   if (souple > 0) caps.push(souple);
-  if (o.thinkingMode) {
+  if (o.thinkingMode && payload["thinking_budget_tokens"] === undefined) {
     const ui = budgetReflexionInterface(payload, o.samplingOverride);
     if (ui !== null) caps.push(ui);
   }
@@ -519,6 +519,13 @@ export async function llamaChatWithToolsStream(
     }
   }
 
+  const champBudget = target.profil.dialecte.champBudget;
+  const budgetNatif =
+    champBudget !== null &&
+    (!llamaNative ||
+      !toolsPayload?.length ||
+      (await engineCaps("", { engine: currentEngine() })).payloadBudgetAvecOutils);
+
   let resumeNative = false;
   if (o.resumeThink !== null && o.resumeThink !== undefined && llamacppSrv)
     resumeNative = Boolean(resumeNativeOk && continueFinalSupport(targetModel) !== false);
@@ -557,7 +564,9 @@ export async function llamaChatWithToolsStream(
       chatId,
       reasoningEffort: sanitizeReasoningEffort(o.samplingOverride),
       preserveReasoning: sanitizePreserveReasoning(o.samplingOverride),
-      reasoningBudget: o.reasoningBudget ?? null,
+      reasoningBudget:
+        o.reasoningBudget ?? (tm && budgetNatif ? budgetReflexionInterface({}, o.samplingOverride) : null),
+      champBudget,
       slotAvoidOwn: o.slotAvoidOwn ?? false,
       slotKey: o.slotKey ?? null,
       slotAvoid: o.slotAvoid ?? null,

@@ -535,14 +535,10 @@ function effortsDuDialecte(providerType: string | null | undefined): string[] | 
 
 const SPECIFIQUES_LLAMACPP = ["top_k", "min_p", "repeat_penalty", "thinking_budget_tokens"];
 
-/** Réglages du panneau que ce moteur n'applique pas : le dialecte étendu (vLLM, SGLang) prend l'échantillonnage étendu mais pas le budget de réflexion, le standard OpenAI aucun des deux. */
+/** Réglages du panneau que ce moteur n'applique pas : llama.cpp, vLLM et SGLang les prennent tous, le standard OpenAI ni l'échantillonnage étendu ni la limite de réflexion. */
 export function reglagesIgnores(providerType: string | null | undefined): Dict {
   const p = profilDuType(providerType || "");
-  const cles = p.dialecte.natif
-    ? []
-    : p.dialecte.etendu
-      ? ["thinking_budget_tokens"]
-      : [...SPECIFIQUES_LLAMACPP];
+  const cles = p.dialecte.natif || p.dialecte.etendu ? [] : [...SPECIFIQUES_LLAMACPP];
   return { ignored_keys: cles, engine_label: p.libelle };
 }
 

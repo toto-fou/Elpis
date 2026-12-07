@@ -14,6 +14,8 @@ const MIN_BUILD_SSE_PING = 10545;
 const MIN_BUILD_REASONING_CTL = 10545;
 const MIN_BUILD_MODELS_SSE = 10545;
 const MIN_BUILD_AUTOLOAD_PARAM = 10545;
+/** `thinking_budget_tokens` avec `tools[]` : refusé (400) en b10545, accepté et tenu en b12994. */
+const MIN_BUILD_BUDGET_OUTILS = 12994;
 
 const CAPS_TTL_S = 300.0;
 const CAPS_FAIL_TTL_S = 10.0;
@@ -59,6 +61,10 @@ export class EngineCaps {
 
   get payloadReasoningControl(): boolean {
     return this.notOlder(MIN_BUILD_REASONING_CTL);
+  }
+
+  get payloadBudgetAvecOutils(): boolean {
+    return this.proven(MIN_BUILD_BUDGET_OUTILS);
   }
 
   get modelsApi(): boolean {

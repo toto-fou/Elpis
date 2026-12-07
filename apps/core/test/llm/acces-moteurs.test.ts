@@ -38,11 +38,11 @@ import {
   portAccesMoteurs,
   purgeEngineKey,
   reglagesAcces,
-  resolveAccess,
   setPolicy,
   ValeurInvalide,
 } from "../../src/llm/acces-moteurs";
 import type { Politique } from "../../src/llm/acces-moteurs";
+import { resolveAccess } from "@elpis/contracts";
 import { createConnector, listSharedConnectors, listUserConnectors } from "../../src/llm/connecteurs";
 
 type Dict = Record<string, unknown>;

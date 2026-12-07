@@ -25,6 +25,7 @@ import {
   AgentError,
   agentHttp,
   base64Strict,
+  MAX_FILE,
   recordMove,
   sandboxAppendChunk,
   sandboxClear,
@@ -33,8 +34,9 @@ import {
   sandboxMkdir,
   sandboxRename,
   sha256Bytes,
+  TOO_BIG,
 } from ".";
-import type { AgentClient, ContenuHistorique, StatEntry, WriteResult } from ".";
+import type { AgentClient, ContenuHistorique, EcritureHistorique, StatEntry, WriteResult } from ".";
 import {
   intParam,
   lireFormulaire,
@@ -56,6 +58,7 @@ import {
   etatAgent,
   histAvant,
   histEcrire,
+  histEcrireLot,
   sousVerrouFichier,
   statsLots,
 } from "./aides";
@@ -68,6 +71,8 @@ import { capaciteImport, quotaMb, sousVerrouQuota } from "./quota";
 const MIO = 1024 * 1024;
 export const UPLOAD_CHUNK_HARD_CAP = 32 * MIO;
 export const SAVE_MAX_BYTES = 50 * MIO;
+/** Upload contents held for the file history before they are noted. */
+const HISTORIQUE_LOT_OCTETS = 16 * MIO;
 const SAVE_MTIME_EPS = 0.0005;
 const SHA_RE = /^[0-9a-f]{64}\n?$/u;
 const UPLOAD_ID_RE = /^[A-Za-z0-9_-]{1,40}$/u;
@@ -238,6 +243,13 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
   const skipped: Dict[] = [];
   const mtimes = new Map<string, number>();
   const hashes = new Map<string, string>();
+  // History of the whole request noted at once (each write rewrote the index): flushed past HISTORIQUE_LOT_OCTETS held.
+  const historique: EcritureHistorique[] = [];
+  let historiqueOctets = 0;
+  const noterHistorique = async (): Promise<void> => {
+    await histEcrireLot(uid, historique.splice(0), "upload");
+    historiqueOctets = 0;
+  };
   const n = Math.min(fichiers.length, chemins.length);
   for (let i = 0; i < n; i++) {
     const fichier = fichiers[i] as FichierRecu;
@@ -284,9 +296,13 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
       saved += 1;
       delta += octets.length - existant;
       if (qMb > 0) enCours += octets.length - existant;
-      await histEcrire(uid, rel, avant, octets, "upload");
+      const garde = octets.length <= MAX_FILE;
+      historique.push({ rel, avant, apres: garde ? octets : TOO_BIG });
+      if (garde) historiqueOctets += octets.length;
     });
+    if (historiqueOctets > HISTORIQUE_LOT_OCTETS) await noterHistorique();
   }
+  await noterHistorique();
   if (delta) bumpSandboxUsage(uid, delta);
   return {
     ok: true,

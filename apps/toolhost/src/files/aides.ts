@@ -11,10 +11,11 @@ import {
   MAX_FILE,
   prendreVerrouEcriture,
   recordWrite,
+  recordWrites,
   TOO_BIG,
   verrouillageActif,
 } from ".";
-import type { AgentClient, ContenuHistorique, ReadStat, StatEntry } from ".";
+import type { AgentClient, ContenuHistorique, EcritureHistorique, ReadStat, StatEntry } from ".";
 import type { ArchiveAgent, OptionsArchive } from "@elpis/sandbox";
 import type { FastifyReply } from "fastify";
 
@@ -113,6 +114,15 @@ export async function histEcrire(
   source: string,
 ): Promise<void> {
   await recordWrite(uid, rel, avant, apres, source);
+}
+
+/** Several writes noted at once (one lock, one index rewrite), as `histEcrire`. */
+export async function histEcrireLot(
+  uid: number,
+  ecritures: readonly EcritureHistorique[],
+  source: string,
+): Promise<void> {
+  await recordWrites(uid, ecritures, source);
 }
 
 /** Chemin hôte `root / rel` (clé du verrou d'écriture). */

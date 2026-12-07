@@ -93,8 +93,9 @@ python -m sglang.launch_server --model-path Qwen/Qwen3-8B --host 0.0.0.0 --port 
   `thinking_token_budget` (vLLM, with `--reasoning-parser`) and
   `custom_params.thinking_budget` (SGLang; exact only when the server runs with
   `--enable-strict-thinking`).
-- **Reasoning kept** (SGLang, off by default): the switch in the
-  generation settings is offered when the server has a `--reasoning-parser`.
+- **Reasoning kept** (llama.cpp and SGLang, off by default): the switch in the
+  generation settings is offered when the model's template declares it
+  (llama.cpp, `/props`) or when the server has a `--reasoning-parser` (SGLang).
   When on, the thinking of each tool call of the turn is sent back to the engine
   (`reasoning_content` of the assistant message); the model's template decides
   what it keeps (Qwen3, GLM-4.5/4.6, MiniMax-M2: the thinking that follows the

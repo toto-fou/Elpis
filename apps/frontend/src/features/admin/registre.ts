@@ -153,7 +153,12 @@ const ENTREES: readonly EntreeAdmin[] = [
         wide: true,
         loaders: [["loadUsers"], ["loadGroups"], ["loadEnterpriseAuth"]],
       },
-      { id: "groups", label: "Groupes", wide: true, loaders: [["loadGroups"], ["loadUsers"]] },
+      {
+        id: "groups",
+        label: "Groupes",
+        wide: true,
+        loaders: [["loadGroups"], ["loadUsers"], ["loadEnterpriseAuth"]],
+      },
       {
         id: "rights",
         label: "Droits par défaut",

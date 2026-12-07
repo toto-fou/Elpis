@@ -11,12 +11,12 @@ import {
   sousVerrouConfigJson,
   writeConfigJson,
 } from "@elpis/config";
-import { schemaCorpsAccesLlm } from "@elpis/contracts";
+import { resolveAccess, schemaCorpsAccesLlm } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
 import type { FastifyRequest } from "fastify";
 
 import { journal } from "../journal";
-import { getPolicy, normalizeEngineKeys, resolveAccess, ValeurInvalide } from "../llm/acces-moteurs";
+import { getPolicy, normalizeEngineKeys, ValeurInvalide } from "../llm/acces-moteurs";
 import type { Politique } from "../llm/acces-moteurs";
 import { parseBody } from "@elpis/http";
 

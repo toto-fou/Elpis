@@ -1917,7 +1917,7 @@ Le panneau contient :
 
 - **Contexte** : une jauge de la place utilisée dans la fenêtre du modèle. **Régler** ouvre le seuil de compaction, dans Paramètres › **Avancé** › **Compaction** (voir [Le contexte de la conversation](#le-contexte-de-la-conversation)).
 - **Sortie** : **Température** (plus haut, les réponses sont plus variées) et **Longueur**. **Auto** laisse l'application choisir selon la place disponible ; **Limiter** fixe un maximum en jetons.
-- **Réflexion**, si le modèle sait réfléchir : l'interrupteur **Réflexion**, l'**Effort**, le **Budget** en jetons et **Raisonnement conservé**.
+- **Réflexion**, si le modèle sait réfléchir : l'interrupteur **Réflexion**, l'**Effort**, la **Limite de réflexion** (jetons de réflexion au plus à chaque appel au modèle) et **Raisonnement conservé**.
 - **Outils** : **Tours d'outils**, le nombre d'appels au modèle dans une même réponse quand il utilise des outils.
 - **Avancé** : **Top P**, **Top K**, **Min P** et **Pénalité de répétition**.
 

@@ -33,11 +33,11 @@ const LONGUEURS: readonly { mode: ModeLongueur; libelle: string }[] = [
 ];
 const BUDGET: Champ = {
   cle: "thinking_budget_tokens",
-  libelle: "Budget",
+  libelle: "Limite de réflexion",
   min: 0,
   max: 131072,
   pas: 512,
-  aide: "Jetons de réflexion (512 au moins), en chat simple ; 0 coupe la réflexion",
+  aide: "Jetons de réflexion au plus à chaque appel au modèle (512 au moins) ; 0 coupe la réflexion",
 };
 const OUTILS: readonly Champ[] = [
   {

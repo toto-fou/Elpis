@@ -382,7 +382,7 @@ Un outil est une action que l'assistant peut demander à l'application : lire un
 
 ### Choisir la présentation du travail
 
-Le réglage **Déroulé**, dans Paramètres › **Chat** › **Affichage**, change la façon dont un tour à outils s'affiche : **Classique** (par défaut), **En bloc**, **Chronologie** ou **Journal**. Voir [Apparence](#apparence).
+Le réglage **Déroulé**, dans Paramètres › **Chat** › **Affichage**, change la façon dont un tour à outils s'affiche : **Chronologie** (par défaut), **En bloc**, **Journal** ou **Classique**. Voir [Apparence](#apparence).
 
 ### La liste de tâches de l'assistant
 
@@ -1711,7 +1711,7 @@ La ligne **Animations**, sous **Mode**, règle le mouvement des volets et des me
 
 Ces réglages sont dans Paramètres › **Chat** › **Affichage**.
 
-- **Déroulé** : la façon de montrer le travail de l'assistant. **Classique** (par défaut) replie le travail sur une ligne et laisse la réponse en clair. **En bloc** le regroupe au-dessus de la réponse, ouvert pendant le tour. **Chronologie** montre réflexion, texte et étapes dans l'ordre. **Journal** écrit une ligne par geste, façon terminal.
+- **Déroulé** : la façon de montrer le travail de l'assistant. **Chronologie** (par défaut) montre réflexion, texte et étapes dans l'ordre. **En bloc** regroupe le travail au-dessus de la réponse, ouvert pendant le tour. **Journal** écrit une ligne par geste, façon terminal. **Classique** replie le travail sur une ligne et laisse la réponse en clair.
 - **Contexte** : la forme de la jauge de contexte. **Jetons (utilisés / fenêtre)**, **Bloc qui se remplit**, **Pourcentage** ou **Anneau**. Voir [Le contexte de la conversation](#le-contexte-de-la-conversation).
 - **Réflexions** : **Repliées** (par défaut), **Dépliées** ou **Masquées**.
 - **Métriques** : les chiffres sous chaque réponse. **Complètes**, **Essentielles (modèle, durée)** ou **Masquées**.

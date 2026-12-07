@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/SectionDroitsFournisseur.vue — tiroir d'un fournisseur d'identité : rôles et groupes Elpis d'après les groupes du fournisseur (repliée, éteinte par défaut). -->
+<!-- apps/frontend/src/components/admin/SectionDroitsFournisseur.vue — tiroir d'un fournisseur d'identité, étape Accès : rôles et groupes Elpis d'après les groupes du fournisseur (repliée, éteinte par défaut). -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -10,13 +10,13 @@ const LISTES = [
   {
     liste: "admin_groups",
     champ: "ent-admin-groupe",
-    label: "Groupes administrateurs",
+    label: "Groupes admin",
     attr: { "data-admin-ajouter": "" },
   },
   {
     liste: "moderator_groups",
     champ: "ent-mod-groupe",
-    label: "Groupes modérateurs",
+    label: "Groupes modérateur",
     attr: { "data-mod-ajouter": "" },
   },
 ] as const;
@@ -32,10 +32,13 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
 
 <template>
   <div v-if="f" class="space-y-2" data-droits-fournisseur data-section-tiroir="droits">
-    <details class="adm-details adm-details--rows" data-droits-section>
-      <summary>5. Rôles et groupes</summary>
+    <details class="adm-details" data-droits-section>
+      <summary>Rôles et groupes</summary>
       <div class="space-y-3 mt-2">
-        <label class="adm-checks__item">
+        <label
+          class="adm-checks__item"
+          title="Rôle recalculé à chaque connexion ; dans Comptes, seulement rétrogradable"
+        >
           <input
             id="ent-roles-actif"
             v-model="f.roles_enabled"
@@ -43,12 +46,8 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
             :disabled="!!general"
             :title="general"
           />
-          Donner les rôles d'après les groupes du fournisseur
+          Rôles par groupes
         </label>
-        <p class="adm-card__hint">
-          Le rôle d'une personne est recalculé à chacune de ses connexions. Dans la page Comptes, il ne peut
-          alors plus qu'être rétrogradé.
-        </p>
 
         <ListeGroupesFournisseur
           v-for="r in LISTES"
@@ -56,11 +55,11 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
           :liste="r.liste"
           :champ="r.champ"
           :label="r.label"
-          indice="Valeur exacte du groupe, telle que le fournisseur la transmet."
+          indice="Valeur exacte transmise par le fournisseur"
           :attr-ajouter="r.attr"
         />
 
-        <label class="adm-checks__item">
+        <label class="adm-checks__item" title="Seuls les groupes Elpis cités ici sont gérés">
           <input
             id="ent-groupes-actif"
             v-model="f.map_enabled"
@@ -68,12 +67,8 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
             :disabled="!!general"
             :title="general"
           />
-          Affecter aux groupes Elpis d'après les groupes du fournisseur
+          Groupes Elpis par groupes
         </label>
-        <p class="adm-card__hint">
-          Seuls les groupes Elpis cités ici sont gérés ; les autres appartenances d'un compte ne sont jamais
-          touchées.
-        </p>
         <ul v-if="f.map.length" class="adm-rows" aria-label="Correspondances de groupes">
           <li
             v-for="(c, i) in f.map"
@@ -105,7 +100,7 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
             aria-label="Groupe du fournisseur"
             placeholder="Groupe du fournisseur"
             :disabled="!!general"
-            :title="general || 'Valeur exacte du groupe, telle que le fournisseur la transmet.'"
+            :title="general || 'Valeur exacte transmise par le fournisseur'"
             @keydown.enter.prevent="adm.authAjouterCorrespondance()"
           />
           <select
@@ -114,6 +109,7 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
             class="set-select"
             aria-label="Groupe Elpis"
             :disabled="!!general"
+            :title="general"
           >
             <option :value="0">Groupe Elpis…</option>
             <option v-for="g in groupesElpis" :key="g.id" :value="g.id">{{ g.name }}</option>
@@ -133,8 +129,7 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
 
     <template v-if="f.admin_groups.length">
       <p class="adm-field__warn" role="alert" data-avertissement-admin>
-        Un administrateur d'Elpis peut faire exécuter des commandes sur le serveur. Ne donnez ce rôle qu'à un
-        groupe que vous maîtrisez.
+        ⚠ Admin Elpis : commandes sur le serveur
       </p>
       <p
         v-if="adm.authAdminSansSecondFacteur"
@@ -142,11 +137,7 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
         role="alert"
         data-exiger-second-facteur
       >
-        {{
-          f.roles_enabled
-            ? "Exigez d'abord un second facteur (section 4)."
-            : "Pour donner les rôles, exigez d'abord un second facteur (section 4)."
-        }}
+        {{ f.roles_enabled ? "2FA requise (Accès › 2FA)" : "2FA requise pour les rôles (Accès › 2FA)" }}
       </p>
     </template>
   </div>

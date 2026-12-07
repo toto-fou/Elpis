@@ -26,7 +26,6 @@ import type {
 import type { Ref } from "vue";
 
 import { maintenantServeurS } from "../../platform/horloge";
-import { mouvementReduit } from "../../platform/mouvement";
 import { adresseHttps } from "../auth/sso";
 import { gardeFocus as creerGardeFocus, piegerTab } from "../../utils/focus";
 import { copierTexte } from "../../utils/dom";
@@ -64,70 +63,59 @@ const PAS_ATTENTE_ESSAI_MS = 2000;
 
 /** Phrase de chaque raison que le serveur peut rendre à l'essai (liste fermée des contrats) : la cause, puis ce qu'il faut faire et où. */
 export const RAISONS_ESSAI_PHRASES: Readonly<Record<RaisonEssai, string>> = {
-  denied:
-    "refus du fournisseur ; la personne a annulé, ou ce compte n'a pas accès à ce client chez le fournisseur",
-  expired: "le parcours a pris trop de temps ; relancez l'essai",
-  not_in_group: "la personne n'est dans aucun groupe requis",
-  groups_unknown: "groupes absents ou illisibles (aucune liste de groupes lisible reçue pour cette personne)",
-  conflict: "un compte existe déjà pour cet identifiant",
-  suspended: "le compte est suspendu",
-  mfa_required: "le second facteur exigé n'est pas prouvé",
-  unavailable: "le fournisseur ne répond pas ; relancez « Contrôler les réglages »",
-  failed: "le parcours n'a pas abouti ; la cause est notée dans Supervision › Journaux (ligne « essai SSO »)",
+  denied: "refusé par le fournisseur (annulation, ou compte sans accès au client)",
+  expired: "délai dépassé ; relancer le test",
+  not_in_group: "aucune valeur requise",
+  groups_unknown: "groupes absents ou illisibles",
+  conflict: "compte déjà existant pour cet identifiant",
+  suspended: "compte suspendu",
+  mfa_required: "2FA non prouvée",
+  unavailable: "fournisseur injoignable ; revérifier l'émetteur (Fournisseur)",
+  failed: "échec ; cause dans Supervision › Journaux (« essai SSO »)",
   issuer_mismatch:
-    "l'identité de ce compte a été rattachée sous un autre émetteur ; détachez le compte (page Comptes), puis préparez de nouveau son rattachement",
+    "identité liée sous un autre émetteur ; détacher le compte (Comptes), puis refaire son lien (Comptes à lier)",
   name_invalid:
-    "l'identifiant reçu ne donne pas de nom de compte valable (vide, réservé, trop long ou e-mail non vérifié) ; vérifiez « Revendication nom (preferred_username) », section 6",
-  account_conflict:
-    "un compte local porte déjà ce nom ; préparez son rattachement (carte « 3. Comptes existants »)",
-  no_local_admin: "aucun administrateur à mot de passe local ; rétablissez-en un dans la page Comptes",
+    "identifiant reçu invalide (vide, réservé, trop long ou e-mail non vérifié) ; voir Claim identifiant (Options avancées)",
+  account_conflict: "compte local du même nom ; le lier (Comptes à lier)",
+  no_local_admin: "aucun admin local ; en rétablir un (Comptes)",
   prelink_invalid:
-    "le rattachement préparé ne vaut plus (échu, compte privilégié sans preuve ou dernier administrateur local) ; préparez-le de nouveau (carte « 3. Comptes existants »)",
-  settings_changed: "les réglages ont changé pendant l'essai ; relancez « Se connecter pour essayer »",
-  secret_missing:
-    "aucun secret client enregistré ; saisissez-le en section 3, enregistrez, puis relancez l'essai",
+    "lien préparé invalide (échu, compte privilégié sans preuve ou dernier admin local) ; le refaire (Comptes à lier)",
+  settings_changed: "réglages modifiés pendant le test ; relancer le test",
+  secret_missing: "secret manquant (Client)",
   client_auth_rejected:
-    "le fournisseur refuse l'authentification du client ; vérifiez le secret client (section 3) et la méthode d'authentification du client (token_endpoint_auth_method, section 6) tels que réglés chez le fournisseur",
+    "authentification du client refusée ; vérifier le secret (Client) et Auth. client (Options avancées)",
   code_rejected:
-    "le fournisseur refuse d'échanger le code d'autorisation ; vérifiez l'adresse de retour déclarée chez lui (section 2) et que ce client y autorise le flux par code",
-  alg_unexpected:
-    "le jeton est signé avec un autre algorithme que celui réglé ; choisissez en section 6 (id_token_signed_response_alg) celui du client chez le fournisseur",
+    "code refusé ; vérifier l'adresse de retour déclarée (Client) et le flux code chez le fournisseur",
+  alg_unexpected: "jeton signé avec un autre algorithme ; voir Signature jeton (Options avancées)",
   signing_key:
-    "aucune clé publiée par le fournisseur ne vérifie le jeton ; relancez « Contrôler les réglages » (clés de signature) et vérifiez l'algorithme réglé (section 6)",
-  aud_untrusted:
-    "le jeton d'identité vise aussi d'autres clients (aud) ; retirez chez le fournisseur les audiences ajoutées à ce client",
+    "aucune clé publiée ne vérifie le jeton ; revérifier l'émetteur, puis Signature jeton (Options avancées)",
+  aud_untrusted: "jeton destiné aussi à d'autres clients (aud) ; retirer ces audiences chez le fournisseur",
   token_mismatch:
-    "le jeton ou la réponse ne viennent pas de l'émetteur ou du client réglés ; vérifiez l'adresse de l'émetteur (issuer, section 1) et l'identifiant client (client_id, section 3)",
-  clock:
-    "le jeton d'identité est hors de sa période de validité ; vérifiez l'heure de ce serveur et celle du fournisseur, puis l'écart d'horloge et l'âge maximal (max_age) en section 6",
-  subject_invalid:
-    "le sujet du jeton est absent ou trop long ; vérifiez « Revendication sujet (sub) », section 6",
+    "jeton d'un autre émetteur ou client ; vérifier Émetteur (Fournisseur) et ID client (Client)",
+  clock: "jeton hors validité ; vérifier les horloges, puis Écart horloge et max_age (Options avancées)",
+  subject_invalid: "sujet absent ou trop long ; voir Claim sujet (Options avancées)",
   id_token_missing:
-    "le fournisseur n'a pas rendu de jeton d'identité ; vérifiez la portée openid (scope, section 6) et que ce client est un client OpenID Connect chez le fournisseur",
+    "aucun jeton d'identité ; vérifier la portée openid (Options avancées) et le type de client",
 };
 
 /** Conflit de nom avec un compte déjà rattaché : il ne peut pas être préparé, car un compte ne porte qu'une identité. */
 const PHRASE_CONFLIT_RATTACHE =
-  "un compte rattaché à un fournisseur porte déjà ce nom, et une personne n'a qu'une identité ; renommez son identifiant chez l'un des fournisseurs, ou supprimez dans Comptes le compte Elpis en trop (voir le guide)";
+  "nom pris par un compte déjà lié (une identité par personne) ; renommer l'identifiant chez un fournisseur, ou supprimer le compte en trop (Comptes)";
 
 /** Décision de l'essai en une phrase ; la raison vient d'une liste fermée, jamais du fournisseur. */
 export function phraseDecision(d: ResultatEssaiBlanc["decision"]): string {
   const nom = d.username ?? "";
-  if (d.outcome === "login") return `Cette personne se connecterait au compte ${nom}.`;
-  if (d.outcome === "link")
-    return `Cette personne serait rattachée au compte ${nom} sans ancien mot de passe (dispense), puis connectée.`;
-  if (d.outcome === "proof")
-    return `Cette personne devrait d'abord saisir l'ancien mot de passe du compte ${nom} pour s'y rattacher ; à cette première connexion, ses droits ne peuvent que baisser.`;
-  if (d.outcome === "create") return `Un compte ${nom} serait créé.`;
+  if (d.outcome === "login") return `Connexion : ${nom}`;
+  if (d.outcome === "link") return `Lien sans ancien mot de passe : ${nom}`;
+  if (d.outcome === "proof") return `Lien après ancien mot de passe : ${nom} (droits en baisse seulement)`;
+  if (d.outcome === "create") return `Création : ${nom}`;
   const phrases: Readonly<Record<string, string | undefined>> = RAISONS_ESSAI_PHRASES;
   const raison =
     d.reason === "account_conflict" && d.conflict_linked === true
       ? PHRASE_CONFLIT_RATTACHE
       : ((d.reason !== null ? phrases[d.reason] : undefined) ?? "cause non précisée");
-  if (d.outcome === "error") return `L'essai a échoué : ${raison}.`;
-  return d.username === null
-    ? `Connexion refusée : ${raison}.`
-    : `Connexion refusée pour le compte ${nom} : ${raison}.`;
+  if (d.outcome === "error") return `Échec : ${raison}`;
+  return d.username === null ? `Refus : ${raison}` : `Refus pour ${nom} : ${raison}`;
 }
 
 /** Libellé d'état d'un fournisseur ; `alerte` quand il est activé mais pas actif (inopérant). */
@@ -141,7 +129,6 @@ export function etatFournisseur(p: { enabled: boolean; active: boolean }): {
 
 interface ConditionActivation {
   id: "public_url" | "https" | "local_admin" | "required_group" | "secret" | "trial" | "saved";
-  libelle: string;
   ok: boolean;
   /** Ce qu'il faut faire avant d'activer. */
   raison: string;
@@ -154,55 +141,36 @@ function conditionsActivation(etat: ReglagesAuthConsole, p: FournisseurAuth | nu
   return [
     {
       id: "public_url",
-      libelle: "Adresse publique en https",
       ok: etat.public_url !== "",
-      raison: "Renseignez d'abord l'adresse publique en https.",
-      inoperant: "Adresse publique manquante : désactivez les fournisseurs pour la renseigner.",
+      raison: "URL de base manquante",
+      inoperant: "URL de base manquante",
     },
     {
       id: "https",
-      libelle: "Accès HTTPS en service",
       ok: etat.prerequisites.cookie_secure,
-      raison: "Activez d'abord l'accès HTTPS.",
-      inoperant: "Accès HTTPS hors service : rétablissez-le depuis la carte « 1. Prérequis ».",
+      raison: "HTTPS inactif",
+      inoperant: "HTTPS inactif (Accès HTTPS)",
     },
     {
       id: "local_admin",
-      libelle: "Administrateur à mot de passe local",
       ok: etat.prerequisites.local_admins >= 1,
-      raison: "Un administrateur avec mot de passe local est requis.",
-      inoperant: "Aucun administrateur à mot de passe local : rétablissez-en un dans la page Comptes.",
+      raison: "Aucun admin local",
+      inoperant: "Aucun admin local (Comptes)",
     },
     {
       id: "required_group",
-      libelle: "Au moins un groupe requis",
       ok: (p?.required_groups.length ?? 0) > 0,
-      raison: "Indiquez d'abord au moins un groupe requis.",
-      inoperant: "Aucun groupe requis : désactivez-le pour en indiquer un.",
+      raison: "Valeur requise manquante",
+      inoperant: "Valeur requise manquante",
     },
-    {
-      id: "secret",
-      libelle: "Secret client enregistré",
-      ok: p?.has_secret ?? false,
-      raison: "Enregistrez d'abord le secret.",
-      inoperant: "Secret client manquant : désactivez-le pour l'enregistrer.",
-    },
-    {
-      id: "trial",
-      libelle: "Connexion d'essai réussie",
-      ok: p?.tested ?? false,
-      raison: "Réussissez d'abord « Se connecter pour essayer ».",
-      inoperant: "Connexion d'essai à refaire : désactivez-le pour refaire « Se connecter pour essayer ».",
-    },
+    { id: "secret", ok: p?.has_secret ?? false, raison: "Secret manquant", inoperant: "Secret manquant" },
+    { id: "trial", ok: p?.tested ?? false, raison: "Test requis", inoperant: "Test à refaire" },
   ];
 }
 
-/** Raison écrite dans la ligne d'un fournisseur activé mais inopérant : la cause et ce qui la corrige. */
+/** Raison écrite dans la ligne d'un fournisseur activé mais inopérant. */
 export function raisonInoperant(etat: ReglagesAuthConsole, p: FournisseurAuth): string {
-  return (
-    conditionsActivation(etat, p).find((c) => !c.ok)?.inoperant ??
-    "Condition d'activation manquante : désactivez-le, puis vérifiez sa section « 8. Activation »."
-  );
+  return conditionsActivation(etat, p).find((c) => !c.ok)?.inoperant ?? "Condition manquante";
 }
 
 const IDENTIFIANT_MAX = 31;
@@ -219,23 +187,18 @@ function identifiantDe(libelle: string): string {
     .replace(/-+$/u, "");
 }
 
-const PREUVES = { acr: "prouvé par le niveau acr", amr: "prouvé par les méthodes amr" } as const;
+const PREUVES = { acr: "prouvée (acr)", amr: "prouvée (amr)" } as const;
 
 /** Ce qui manque quand le jeton ne prouve pas de second facteur : avec des niveaux déclarés, le niveau `acr` ET les méthodes `amr` (qui prouvent toujours), sinon les méthodes seules. */
 function preuveManquante(c: NonNullable<ResultatEssaiBlanc["claims"]>, e: ExigencesSecondFacteur): string {
   const parAcr = e.mfa_acr.length > 0;
   const parAmr = amrFortExige(e);
   const amrInsuffisantes =
-    c.amr.length > 0
-      ? "les méthodes amr reçues ne suffisent pas (mfa, mca, ou deux familles comme pwd et otp)"
-      : "aucune méthode amr reçue";
-  const acrNonDeclare =
-    c.acr !== null && c.acr !== ""
-      ? "le niveau acr reçu n'est pas déclaré comme second facteur"
-      : "aucun niveau acr reçu";
-  if (parAcr) return `non prouvé : ${acrNonDeclare} ; ${amrInsuffisantes}`;
-  if (parAmr) return `non prouvé : ${amrInsuffisantes}`;
-  return "non prouvé : aucun second facteur n'est demandé à ce fournisseur (section 4)";
+    c.amr.length > 0 ? "amr insuffisants (mfa, mca, ou deux familles comme pwd et otp)" : "aucun amr reçu";
+  const acrNonDeclare = c.acr !== null && c.acr !== "" ? "acr reçu non déclaré 2FA" : "aucun acr reçu";
+  if (parAcr) return `non prouvée : ${acrNonDeclare} ; ${amrInsuffisantes}`;
+  if (parAmr) return `non prouvée : ${amrInsuffisantes}`;
+  return "non prouvée : 2FA non exigée (Accès)";
 }
 
 /** Revendications reçues en liste compacte (libellé, valeur) ; `e` : exigences de second facteur des réglages essayés. */
@@ -245,14 +208,14 @@ export function lignesRevendications(
 ): [string, string][] {
   return [
     ["Émetteur", c.iss],
-    ["Identifiant stable", c.subject],
+    ["Sujet", c.subject],
     ["Identifiant", c.identifier],
     ["Nom", c.name],
     ["E-mail", c.email === "" ? "" : `${c.email} (${c.email_verified ? "vérifié" : "non vérifié"})`],
     ["acr", c.acr ?? ""],
     ["amr", c.amr.join(", ")],
-    ["Second facteur", c.second_factor === null ? preuveManquante(c, e) : PREUVES[c.second_factor]],
-    ["Groupes", c.groups === null ? "groupes absents ou illisibles" : c.groups.join(", ")],
+    ["2FA", c.second_factor === null ? preuveManquante(c, e) : PREUVES[c.second_factor]],
+    ["Groupes", c.groups === null ? "absents ou illisibles" : c.groups.join(", ")],
   ];
 }
 
@@ -262,21 +225,15 @@ const NOMS_ROLES = { user: "utilisateur", moderator: "modérateur", admin: "admi
 export function lignesDroits(d: ResultatEssaiBlanc["rights"]): string[] {
   if (!d || (!d.roles_enabled && !d.groups_enabled)) return [];
   const l: string[] = [];
-  if (!d.readable) l.push("Groupes absents ou illisibles : aucun rôle ni groupe ne serait modifié.");
+  if (!d.readable) l.push("Groupes illisibles : rôle et groupes inchangés");
   else {
-    if (d.roles_enabled && d.role !== null) l.push(`Rôle obtenu : ${NOMS_ROLES[d.role]}.`);
+    if (d.roles_enabled && d.role !== null) l.push(`Rôle : ${NOMS_ROLES[d.role]}`);
     if (d.groups_enabled)
-      l.push(`Groupes Elpis : ${d.groups.length ? d.groups.map((g) => g.name).join(", ") : "aucun"}.`);
+      l.push(`Groupes Elpis : ${d.groups.length ? d.groups.map((g) => g.name).join(", ") : "aucun"}`);
   }
-  if (d.admin_ignored)
-    l.push("Les groupes administrateurs sont ignorés tant qu'un second facteur n'est pas exigé.");
+  if (d.admin_ignored) l.push("Groupes admin ignorés : 2FA non exigée");
   const n = d.missing_group_ids.length;
-  if (n > 0)
-    l.push(
-      n === 1
-        ? "1 groupe Elpis de la correspondance n'existe plus."
-        : `${n} groupes Elpis de la correspondance n'existent plus.`,
-    );
+  if (n > 0) l.push(n === 1 ? "1 groupe Elpis disparu" : `${n} groupes Elpis disparus`);
   return l;
 }
 
@@ -361,16 +318,15 @@ const exigencesSaisies = (f: SaisieSecondFacteur): ExigencesSecondFacteur => ({
 /** Ligne d'état du second facteur, toujours affichée, selon la règle du serveur : prouvé à chaque connexion, prouvé seulement par qui reçoit un groupe administrateur (`groupesAdmin`), ou jamais. */
 export function phraseSecondFacteur(f: SaisieSecondFacteur, groupesAdmin: boolean): string {
   const e = exigencesSaisies(f);
-  if (secondFacteurPourTous(e))
-    return `Second facteur exigé pour tous les comptes : ${exigences(e.required_acr, e.required_amr)}.`;
-  if (!groupesAdmin || !secondFacteurDemande(e)) return "⚠ Aucun second facteur garanti par Elpis.";
+  if (secondFacteurPourTous(e)) return `2FA pour tous : ${exigences(e.required_acr, e.required_amr)}`;
+  if (!groupesAdmin || !secondFacteurDemande(e)) return "⚠ Aucune 2FA garantie";
   if (adminsToujoursRefuses(e))
-    return "⚠ Administrateurs toujours refusés : aucun des niveaux exigés (acr) n'est déclaré comme second facteur, et aucune méthode forte (amr) n'est exigée.";
+    return "⚠ Admins toujours refusés : aucun acr exigé n'est 2FA, aucun amr fort";
   const faibles = exigences(
     e.required_acr.filter((a) => !e.mfa_acr.includes(a)),
     e.required_amr.filter((m) => !AMR_MULTI_FACTEUR.has(amrNormal(m))),
   );
-  return `⚠ Second facteur exigé des administrateurs seulement : les autres comptes peuvent entrer ${faibles ? `avec ${faibles}` : "sans second facteur"}.`;
+  return `⚠ 2FA pour les admins seuls ; autres comptes : ${faibles || "sans 2FA"}`;
 }
 
 function formVide(): FormFournisseur {
@@ -481,21 +437,19 @@ function relire(p: FournisseurAuth, f: FormFournisseur, avant: FournisseurAuth):
 function entierSaisi(v: string | number, nom: string): number | undefined | string {
   const t = String(v).trim();
   if (t === "") return undefined;
-  return /^\d{1,9}$/u.test(t) ? Number(t) : `Champ « ${nom} » : nombre entier attendu.`;
+  return /^\d{1,9}$/u.test(t) ? Number(t) : `${nom} : nombre entier attendu`;
 }
 
 const REQUIS: readonly (readonly [keyof FormFournisseur, string])[] = [
-  ["id", "Identifiant dans Elpis"],
-  ["label", "Libellé"],
-  ["issuer", "Adresse de l'émetteur"],
-  ["client_id", "Identifiant client (client_id)"],
+  ["id", "Identifiant"],
+  ["label", "Nom"],
+  ["issuer", "Émetteur"],
+  ["client_id", "ID client"],
 ];
 
 /** Corps de création ou de modification d'un fournisseur ; une chaîne seule est un message d'erreur de saisie. */
 function corpsFournisseur(f: FormFournisseur): Record<string, unknown> | string {
-  if (f.nouveau)
-    for (const [cle, nom] of REQUIS)
-      if (String(f[cle]).trim() === "") return `Champ « ${nom} » : à renseigner.`;
+  if (f.nouveau) for (const [cle, nom] of REQUIS) if (String(f[cle]).trim() === "") return `${nom} manquant`;
   const corps: Record<string, unknown> = {
     label: f.label.trim(),
     ca_pem: f.ca_pem,
@@ -516,7 +470,7 @@ function corpsFournisseur(f: FormFournisseur): Record<string, unknown> | string 
   const texte = (cle: string, v: string): void => {
     if (v.trim() !== "") corps[cle] = v.trim();
   };
-  const nombres: [string, string, string][] = [["freshness_days", f.freshness_days, "Fraîcheur"]];
+  const nombres: [string, string, string][] = [["freshness_days", f.freshness_days, "Revérification"]];
   texte("issuer", f.issuer);
   texte("client_id", f.client_id);
   texte("client_auth", f.client_auth);
@@ -529,9 +483,9 @@ function corpsFournisseur(f: FormFournisseur): Record<string, unknown> | string 
   corps["mfa_acr"] = mots(f.mfa_acr);
   corps["logout"] = { rp_initiated: f.rp_initiated, backchannel: f.backchannel };
   nombres.push(
-    ["max_age_sec", f.max_age_sec, "Âge maximal"],
-    ["clock_skew_sec", f.clock_skew_sec, "Écart d'horloge"],
-    ["session_max_age_sec", f.session_max_age_sec, "Durée de session"],
+    ["max_age_sec", f.max_age_sec, "max_age"],
+    ["clock_skew_sec", f.clock_skew_sec, "Écart horloge"],
+    ["session_max_age_sec", f.session_max_age_sec, "Durée session"],
   );
   for (const [cle, v, nom] of nombres) {
     const n = entierSaisi(v, nom);
@@ -552,7 +506,7 @@ function corpsControle(f: FormFournisseur): Record<string, unknown> | string {
 function corpsActif(f: FormFournisseur, p: FournisseurAuth): Record<string, unknown> | string | null {
   const corps: Record<string, unknown> = {};
   if (f.label.trim() !== p.label) corps["label"] = f.label.trim();
-  const n = entierSaisi(f.freshness_days, "Fraîcheur");
+  const n = entierSaisi(f.freshness_days, "Revérification");
   if (typeof n === "string") return n;
   if (n !== undefined && n !== p.freshness_days) corps["freshness_days"] = n;
   return Object.keys(corps).length ? corps : null;
@@ -634,23 +588,20 @@ export function creerIdentite(b: BaseAdmin) {
   const authActifs = computed(() => (authEtat.value?.providers ?? []).filter((p) => p.active));
   /** Raison pour laquelle l'adresse publique ne se modifie pas (texte vide : modifiable). */
   const authUrlFigee = computed(() =>
-    authEtat.value?.providers.some((p) => p.enabled)
-      ? "Désactivez d'abord les fournisseurs pour changer l'adresse publique."
-      : "",
+    authEtat.value?.providers.some((p) => p.enabled) ? "Verrouillé : source active" : "",
   );
   /** Raison pour laquelle « Administrateurs seulement » ne se choisit pas : aucun fournisseur actif (revenir à « Tous les comptes » reste possible). */
   const authModeAdminsRaison = computed(() => {
     const etat = authEtat.value;
     if (!etat || etat.local.mode === "admins" || authActifs.value.length > 0) return "";
-    return "Indisponible tant qu'aucun fournisseur n'est actif : les autres comptes ne pourraient plus se connecter.";
+    return "Aucune source active";
   });
-  /** Ligne d'aide de la carte « Mots de passe locaux » : la raison du grisé, ou l'effet du mode enregistré. */
-  const authModeAide = computed(() => {
-    if (authModeAdminsRaison.value) return authModeAdminsRaison.value;
-    if (authEtat.value?.local.mode === "admins" && authActifs.value.length === 0)
-      return "⚠ Aucun fournisseur actif : seuls les administrateurs peuvent se connecter. Revenez à « Tous les comptes ».";
-    return "Avec « Administrateurs seulement », les autres comptes se connectent par un fournisseur actif.";
-  });
+  /** Avertissement de la carte « Connexion locale » : admins seuls sans source active (texte vide : rien à dire). */
+  const authModeAide = computed(() =>
+    authEtat.value?.local.mode === "admins" && authActifs.value.length === 0
+      ? "⚠ Admins seuls connectés : aucune source active"
+      : "",
+  );
 
   /** Recopie l'état lu ; un champ des réglages modifié à l'écran n'est écrasé que pour la carte enregistrée (`forcer`). */
   function appliquer(r: ReglagesAuthConsole, forcer: "url" | "mode" | null = null): void {
@@ -747,16 +698,12 @@ export function creerIdentite(b: BaseAdmin) {
     authTrialAttente.value = false;
   }
 
-  /** Après le rendu, met le focus sur un contrôle du tiroir (sur le tiroir lui-même s'il est grisé), en faisant défiler jusqu'à sa section si `defiler`. */
-  function focaliserDansTiroir(selecteur: string, defiler = false): void {
+  /** Après le rendu, met le focus sur un contrôle du tiroir (sur le tiroir lui-même s'il est grisé). */
+  function focaliserDansTiroir(selecteur: string): void {
     void ctx.nextTick().then(() => {
       const tiroir = authDrawer.value;
-      const cible = tiroir?.querySelector<HTMLButtonElement>(selecteur) ?? null;
-      if (defiler)
-        cible
-          ?.closest("section")
-          ?.scrollIntoView({ block: "start", behavior: mouvementReduit() ? "auto" : "smooth" });
-      (cible && !cible.disabled ? cible : tiroir)?.focus({ preventScroll: defiler });
+      const cible = tiroir?.querySelector<HTMLInputElement>(selecteur) ?? null;
+      (cible && !cible.disabled ? cible : tiroir)?.focus();
     });
   }
 
@@ -860,24 +807,16 @@ export function creerIdentite(b: BaseAdmin) {
   function authFige(champ: string): string {
     const p = authFournisseur.value;
     if (!p) return "";
-    if (p.identities > 0 && FIGES_PAR_COMPTES.includes(champ))
-      return "Ce réglage ne se modifie plus : des comptes sont rattachés à ce fournisseur.";
-    return p.enabled && !MODIFIABLES_ACTIF.includes(champ)
-      ? "Désactivez d'abord ce fournisseur pour modifier ce réglage."
-      : "";
+    if (p.identities > 0 && FIGES_PAR_COMPTES.includes(champ)) return "Figé : comptes liés";
+    return p.enabled && !MODIFIABLES_ACTIF.includes(champ) ? "Verrouillé : actif" : "";
   }
 
-  /** Phrase d'état en tête du tiroir : ce qui se modifie selon que le fournisseur est nouveau, éteint ou activé. */
+  /** Bandeau du tiroir : ce qui ne se modifie plus (texte vide : tout se modifie). */
   const authEtatTiroir = computed(() => {
-    const f = authTiroir.value;
     const p = authFournisseur.value;
-    if (!f) return "";
-    if (f.nouveau || !p) return "Nouveau fournisseur : il reste éteint jusqu'à son activation (section 8).";
-    if (p.enabled)
-      return "Fournisseur activé : seuls le libellé (section 1) et la fraîcheur (section 6) se modifient. Pour le reste, désactivez-le (section 8) ; les sessions des comptes rattachés seront fermées.";
-    return p.identities > 0
-      ? "Fournisseur éteint : ses réglages se modifient, sauf l'adresse de l'émetteur, l'identifiant client et la revendication sujet, figés par les comptes rattachés."
-      : "Fournisseur éteint : ses réglages se modifient.";
+    if (!authTiroir.value || !p) return "";
+    if (p.enabled) return "Verrouillé : actif (nom et revérification modifiables)";
+    return p.identities > 0 ? "Émetteur, ID client et claim sujet figés : comptes liés" : "";
   });
 
   /** Vrai quand le tiroir diffère des réglages enregistrés (secret saisi compris) : ce qui partirait à l'enregistrement. */
@@ -895,13 +834,7 @@ export function creerIdentite(b: BaseAdmin) {
     authEtat.value
       ? [
           ...conditionsActivation(authEtat.value, authFournisseur.value),
-          {
-            id: "saved",
-            libelle: "Modifications enregistrées",
-            ok: !authModifie.value,
-            raison: "Enregistrez d'abord vos modifications.",
-            inoperant: "",
-          },
+          { id: "saved", ok: !authModifie.value, raison: "Modifications non enregistrées", inoperant: "" },
         ]
       : [],
   );
@@ -909,18 +842,17 @@ export function creerIdentite(b: BaseAdmin) {
   /** Raison pour laquelle le fournisseur ne peut pas être activé (texte vide : activable). */
   const authRaisonActiver = computed(() => {
     if (!authEtat.value || !authTiroir.value) return "";
-    if (!authFournisseur.value) return "Enregistrez d'abord ce fournisseur.";
+    if (!authFournisseur.value) return "Source non enregistrée";
     return authConditions.value.find((c) => !c.ok)?.raison ?? "";
   });
 
-  /** Raison pour laquelle « Se connecter pour essayer » est indisponible (texte vide : disponible). */
+  /** Raison pour laquelle « Tester » est indisponible (texte vide : disponible). */
   const authRaisonTrial = computed(() => {
     const f = authTiroir.value;
     if (!f) return "";
-    if (f.nouveau || !authFournisseur.value)
-      return "Enregistrez d'abord ce fournisseur : l'essai part des réglages enregistrés.";
-    if (authFournisseur.value.enabled) return "Désactivez d'abord ce fournisseur pour l'essayer.";
-    return authEtat.value?.public_url === "" ? "Renseignez d'abord l'adresse publique en https." : "";
+    if (f.nouveau || !authFournisseur.value) return "Source non enregistrée";
+    if (authFournisseur.value.enabled) return "Désactiver d'abord";
+    return authEtat.value?.public_url === "" ? "URL de base manquante" : "";
   });
 
   /** Adresses à déclarer chez un fournisseur OIDC ; vides tant que l'adresse publique ou l'identifiant manque. */
@@ -937,12 +869,9 @@ export function creerIdentite(b: BaseAdmin) {
   /** Ce qui manque pour écrire les adresses à déclarer (texte vide : rien). */
   const authAdressesManque = computed(() => {
     const id = authTiroir.value?.id.trim() ?? "";
-    if ((authEtat.value?.public_url ?? "") === "")
-      return "Adresse publique manquante : renseignez-la dans la carte « 1. Prérequis ».";
-    if (id === "") return "Identifiant dans Elpis manquant : renseignez-le en section 1.";
-    return REGEX_ID_FOURNISSEUR.test(id)
-      ? ""
-      : "Identifiant dans Elpis invalide : minuscules, chiffres et tirets, 31 caractères au plus.";
+    if ((authEtat.value?.public_url ?? "") === "") return "URL de base manquante";
+    if (id === "") return "Identifiant manquant";
+    return REGEX_ID_FOURNISSEUR.test(id) ? "" : "Identifiant invalide : a-z, 0-9 et tirets, 31 au plus";
   });
 
   async function envoyerSecret(id: string, secret: string): Promise<boolean> {
@@ -955,7 +884,7 @@ export function creerIdentite(b: BaseAdmin) {
     return true;
   }
 
-  /** Crée ou modifie le fournisseur du tiroir, puis range le secret saisi s'il reste désactivé ; après un ajout, le tiroir reste ouvert sur lui pour la vérification et l'activation, et en cas d'échec. */
+  /** Crée ou modifie le fournisseur du tiroir, puis range le secret saisi s'il reste désactivé ; le tiroir reste ouvert, relu des réglages enregistrés. */
   async function authEnregistrer(): Promise<boolean> {
     const f = authTiroir.value;
     const etat = authEtat.value;
@@ -1002,8 +931,7 @@ export function creerIdentite(b: BaseAdmin) {
         if (ecarte) {
           const p = authFournisseur.value;
           if (p && authTiroir.value === f) authTiroir.value = relire(p, f, actif);
-          authTiroirErreur.value =
-            "Seuls le libellé et la fraîcheur s'enregistrent tant que ce fournisseur est activé : vos autres modifications n'ont pas été envoyées. Désactivez-le pour les faire.";
+          authTiroirErreur.value = "Actif : seuls le nom et la revérification sont enregistrés";
           return false;
         }
       } else {
@@ -1025,8 +953,7 @@ export function creerIdentite(b: BaseAdmin) {
         f.id = f.id.trim();
         if (f.secret !== "") {
           if (authFournisseur.value?.enabled) {
-            authTiroirErreur.value =
-              "Réglages enregistrés, sauf le secret : ce fournisseur vient d'être activé. Désactivez-le pour changer le secret.";
+            authTiroirErreur.value = "Secret non enregistré : source activée entre-temps";
             return false;
           }
           if (!(await envoyerSecret(f.id, f.secret))) return false;
@@ -1034,18 +961,13 @@ export function creerIdentite(b: BaseAdmin) {
           secretParti = true;
         }
       }
-      showToast("Fournisseur enregistré", "success");
-      const cree = ajout ? authFournisseur.value : null;
-      if (!cree) {
-        authFermer();
-        return true;
-      }
-      if (authTiroir.value === f) {
-        authTiroir.value = formDe(cree);
+      if (ajout) showToast("Source ajoutée", "success");
+      const p = authFournisseur.value;
+      if (p && authTiroir.value === f) {
+        authTiroir.value = formDe(p);
         if (secretParti) effacerEssai();
         else if (cleEssai === cleAvant) cleEssai = cleControle(authTiroir.value);
       }
-      focaliserDansTiroir("#ent-trial", true);
       return true;
     } finally {
       authBusy.value = false;
@@ -1121,7 +1043,7 @@ export function creerIdentite(b: BaseAdmin) {
       }
       if (Date.now() >= fin) {
         authTrialAttente.value = false;
-        authTrialErreur.value = "L'essai n'a pas abouti à temps. Relancez-le.";
+        authTrialErreur.value = "Test expiré ; relancer";
         return;
       }
       minuteurTrial = setTimeout(() => void tour(), PAS_ATTENTE_ESSAI_MS);
@@ -1149,7 +1071,7 @@ export function creerIdentite(b: BaseAdmin) {
       if (rep.type !== "ok") {
         const h = rep.type === "conflit" ? schemaHoteNonCanonique.safeParse(rep.erreur.brut) : null;
         authTrialErreur.value = h?.success
-          ? `Ouvrez la console depuis ${h.data.canonical} pour lancer l'essai.`
+          ? `Console à ouvrir depuis ${h.data.canonical}`
           : (erreurServeur(rep) ?? "");
         return;
       }
@@ -1199,7 +1121,7 @@ export function creerIdentite(b: BaseAdmin) {
       return true;
     } finally {
       authBusy.value = false;
-      focaliserDansTiroir("[data-bascule] button");
+      focaliserDansTiroir("[data-bascule] input");
     }
   }
 
@@ -1267,7 +1189,7 @@ export function creerIdentite(b: BaseAdmin) {
     authAdresses,
     authAdressesManque,
     authEtatTiroir,
-    authConditions,
+    authModifie,
     authRaisonActiver,
     authRaisonTrial,
     authEssai,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/identity/essai.ts — bouton « Tester » d'un fournisseur : réglages, prérequis, résolution, adresse, TLS, découverte et horloge OIDC, rendus en étapes à liste blanche. */
+/** apps/core/src/identity/essai.ts — bouton « Vérifier » d'une source : réglages, prérequis, résolution, adresse, TLS, découverte et horloge OIDC, rendus en étapes à liste blanche. */
 import { networkInterfaces } from "node:os";
 
 import { adresseIpOuNul, bestEffort, estDict, HttpError } from "@elpis/common";

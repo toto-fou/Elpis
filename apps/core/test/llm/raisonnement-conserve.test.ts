@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/llm/raisonnement-conserve.test.ts — « Raisonnement conservé » avec SGLang : offert si un parseur de réflexion la sépare, éteint par défaut, réflexion rendue au moteur sans balisage et jamais à l'historique. */
+/** apps/core/test/llm/raisonnement-conserve.test.ts — « Raisonnement conservé » avec SGLang et llama.cpp : offert si un parseur ou le gabarit le permet, éteint par défaut, réflexion rendue au moteur sans balisage et jamais à l'historique. */
 import "./environnement-fournisseurs";
 
 import { describe, expect, it } from "vitest";
@@ -45,10 +45,29 @@ describe("effective-params : interrupteur offert par le serveur", () => {
       }
     }
   });
+
+  it("llama.cpp : offert si le gabarit le déclare sur /props, éteint par défaut", async () => {
+    const t = await monter("sglang", null);
+    try {
+      const { avecReflexionRenvoyee } = await import("../../src/llm/routes");
+      const llama = new t.m.moteurs.EngineRef({
+        key: "conn:6",
+        baseRoot: "http://llama",
+        providerType: "llamacpp",
+      });
+      for (const declare of [true, false, null])
+        expect(await avecReflexionRenvoyee(llama, { supports_preserve_reasoning: declare })).toEqual({
+          supports_preserve_reasoning: declare === true,
+          preserve_reasoning_default: false,
+        });
+    } finally {
+      await t.fermer();
+    }
+  });
 });
 
 describe("tour d'outils natif : réflexion rendue au moteur", () => {
-  it("désactivé par défaut ; activé, la réflexion sans balisage d'appel accompagne le message de travail, jamais tool_history ; llama.cpp inchangé", async () => {
+  it("désactivé par défaut ; activé, la réflexion sans balisage d'appel accompagne le message de travail, jamais tool_history ; llama.cpp de même", async () => {
     const t = await monter("sglang", "qwen3");
     try {
       const D = await import("../../src/loop/dispatch-outils");
@@ -105,8 +124,9 @@ describe("tour d'outils natif : réflexion rendue au moteur", () => {
       expect(wm[0]?.["reasoning_content"]).toBe("je lis le fichier");
       expect(rec.runToolHistory[0]).not.toHaveProperty("reasoning_content");
       const llama = new EngineRef({ key: "conn:6", baseRoot: "http://llama", providerType: "llamacpp" });
-      expect((await ouvrir(llama, { preserve_reasoning: true })).wm[0]).not.toHaveProperty(
-        "reasoning_content",
+      expect((await ouvrir(llama, null)).wm[0]).not.toHaveProperty("reasoning_content");
+      expect((await ouvrir(llama, { preserve_reasoning: true })).wm[0]?.["reasoning_content"]).toBe(
+        "je lis le fichier",
       );
     } finally {
       await t.fermer();

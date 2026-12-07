@@ -13,7 +13,10 @@ runtime from `deploy/node/node.env` into `node/`, core rebuilt (`npm ci`,
 the old bundle stays in place if the build fails), sandbox image expected by
 the code (loaded from `deploy/docker/sandbox/elpis-sandbox-<version>.tar.gz`
 if the archive is there, otherwise built — network required; on failure, the
-upgrade stops with the steps to follow), restart, then checks: the application
+upgrade stops with the steps to follow; an account outside the `docker` group,
+such as the operator of one account per service, checks, loads or builds it
+through sudo, never joins the group, and gets the build files back),
+restart, then checks: the application
 and the console answer, and no database migration is pending — they are
 applied at startup, **forward only**. The command stops at the first failing
 step, prints the start and end commits (`Code : a1b2c3d → e4f5a6b`, note the

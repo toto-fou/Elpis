@@ -86,6 +86,13 @@ python -m sglang.launch_server --model-path Qwen/Qwen3-8B --host 0.0.0.0 --port 
 - **Thinking**: without `--reasoning-parser`, the thinking of a model that
   thinks arrives in the response. Names: `qwen3`, `deepseek_r1`,
   `openai_gptoss` (vLLM); `qwen3`, `deepseek-r1`, `gpt-oss` (SGLang).
+- **Reasoning limit**: the limit of the generation settings goes in each
+  request, in the engine's own field (the OpenAI API has none):
+  `thinking_budget_tokens` (llama.cpp; with tools, from build b12994 — an older
+  build closes the reasoning by its control request instead),
+  `thinking_token_budget` (vLLM, with `--reasoning-parser`) and
+  `custom_params.thinking_budget` (SGLang; exact only when the server runs with
+  `--enable-strict-thinking`).
 - **Reasoning kept** (SGLang, off by default): the switch in the
   generation settings is offered when the server has a `--reasoning-parser`.
   When on, the thinking of each tool call of the turn is sent back to the engine

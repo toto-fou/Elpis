@@ -94,8 +94,10 @@ interface OptionsPayload {
   chatId: string | null;
   reasoningEffort?: string | null;
   preserveReasoning?: boolean | null;
-  /** Budget de réflexion de la requête (`thinking_budget_tokens`, llama.cpp) : coupe un modèle qui réfléchit malgré `enable_thinking: false`. */
+  /** Limite de réflexion de la requête, posée au champ du moteur (`champBudget`). */
   reasoningBudget?: number | null;
+  /** Champ de la limite de réflexion du moteur (`ProfilMoteur.dialecte.champBudget`) ; absent : aucun. */
+  champBudget?: string | null;
   slotAvoidOwn?: boolean;
   /** Clé hachée pour choisir le slot (llama.cpp) ; absente, le chatId. */
   slotKey?: string | null;
@@ -104,6 +106,18 @@ interface OptionsPayload {
   /** Slot que l'appelant veut retrouver (son dernier), relu au moment du choix. */
   slotPrefere?: (() => number | null) | null;
   surSlot?: ((slot: number) => void) | null;
+}
+
+/** `valeur` posée au chemin pointé `champ` du corps (`parent.clé` : objet parent créé ou complété). */
+function poserChamp(corps: Dict, champ: string, valeur: unknown): void {
+  const point = champ.indexOf(".");
+  if (point < 0) {
+    corps[champ] = valeur;
+    return;
+  }
+  const parent = champ.slice(0, point);
+  const existant = corps[parent];
+  corps[parent] = { ...(estDict(existant) ? existant : {}), [champ.slice(point + 1)]: valeur };
 }
 
 /** Corps COMMUN aux moteurs : squelette, cache KV, plafond adapté au n_ctx, kwargs de gabarit (llama.cpp, vLLM, SGLang), sortie comptée à chaque morceau (timings de llama.cpp, usage continu de vLLM et SGLang), épinglage de slot. */
@@ -128,9 +142,9 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
     if (ping && ping > 0 && caps.payloadSsePing) payload["sse_ping_interval"] = Math.trunc(ping);
     if (o.thinkingMode && config.LLAMA_REASONING_CONTROL && caps.payloadReasoningControl)
       payload["reasoning_control"] = true;
-    if (typeof o.reasoningBudget === "number" && o.reasoningBudget >= 0)
-      payload["thinking_budget_tokens"] = Math.trunc(o.reasoningBudget);
   }
+  if (o.champBudget && typeof o.reasoningBudget === "number" && o.reasoningBudget >= 0)
+    poserChamp(payload, o.champBudget, Math.trunc(o.reasoningBudget));
   if (o.localLlamacpp) {
     let ctx: number;
     try {

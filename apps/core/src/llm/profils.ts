@@ -123,6 +123,8 @@ interface DialecteMoteur {
   readonly efforts: readonly string[] | null;
   /** Champs lus pour la réflexion d'une réponse. */
   readonly champsReflexion: readonly string[];
+  /** Champ de la limite de réflexion d'une requête (chemin pointé) ; `null` : le moteur n'en a pas. */
+  readonly champBudget: string | null;
 }
 
 const DIALECTE_STANDARD: DialecteMoteur = {
@@ -131,6 +133,7 @@ const DIALECTE_STANDARD: DialecteMoteur = {
   champsEtendus: AUCUN_CHAMP,
   efforts: null,
   champsReflexion: CHAMPS_REFLEXION,
+  champBudget: null,
 };
 
 const DIALECTE_ETENDU: DialecteMoteur = {
@@ -139,7 +142,18 @@ const DIALECTE_ETENDU: DialecteMoteur = {
   champsEtendus: CHAMPS_DIALECTE_ETENDU,
   efforts: EFFORTS_DIALECTE_ETENDU,
   champsReflexion: CHAMPS_REFLEXION,
+  champBudget: null,
 };
+
+/** Dialecte étendu qui limite la réflexion par `champ` (premier niveau du corps, ou `parent.clé`). */
+function etenduAvecBudget(champ: string): DialecteMoteur {
+  const racine = champ.split(".")[0] ?? champ;
+  return {
+    ...DIALECTE_ETENDU,
+    champsEtendus: new Set([...CHAMPS_DIALECTE_ETENDU, racine]),
+    champBudget: champ,
+  };
+}
 
 export interface ProfilMoteur {
   readonly type: TypeMoteur;
@@ -229,7 +243,7 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       cle: "--api-key",
       concurrence: "--parallel",
     },
-    dialecte: { ...DIALECTE_STANDARD, natif: true },
+    dialecte: { ...DIALECTE_STANDARD, natif: true, champBudget: "thinking_budget_tokens" },
   },
   vllm: {
     type: "vllm",
@@ -284,7 +298,7 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       cle: "--api-key",
       concurrence: "--max-num-seqs",
     },
-    dialecte: DIALECTE_ETENDU,
+    dialecte: etenduAvecBudget("thinking_token_budget"),
   },
   sglang: {
     type: "sglang",
@@ -343,7 +357,7 @@ export const PROFILS: Readonly<Record<TypeMoteur, ProfilMoteur>> = figer({
       cle: "--api-key",
       concurrence: "--max-running-requests",
     },
-    dialecte: DIALECTE_ETENDU,
+    dialecte: etenduAvecBudget("custom_params.thinking_budget"),
   },
   generic: {
     type: "generic",

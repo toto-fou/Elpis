@@ -103,8 +103,22 @@ describe("tool host reply that is not an object", () => {
   });
 });
 
-describe("backup download of a file dated before 1980", () => {
-  it("answers 500, plain text", async () => {
+/** The console's backup of `scope` run to its end: the job as last read. */
+async function sauvegarde(
+  scope: string,
+): Promise<{ state: string; error: string | null; filename: string | null }> {
+  expect((await request("POST", "/api/admin/backup/job", { scope })).status).toBe(200);
+  for (;;) {
+    const { job } = JSON.parse((await request("GET", "/api/admin/backup/job")).body) as {
+      job: { state: string; error: string | null; filename: string | null };
+    };
+    if (job.state !== "running") return job;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
+describe("backup of a file dated before 1980", () => {
+  it("the job fails with the reason, and no archive is served", async () => {
     const dir = mkdtempSync(join(tmpdir(), "elpis-backup-old-"));
     mkdirSync(join(dir, "user_db"));
     const file = join(dir, "user_db", "old.txt");
@@ -112,10 +126,12 @@ describe("backup download of a file dated before 1980", () => {
     utimesSync(file, 100, 100);
     const undo = surchargerConfig({ PROJECT_ROOT: dir });
     try {
-      expect(await request("GET", "/api/admin/backup?scope=db")).toEqual({
-        status: 500,
-        body: "Internal Server Error",
+      expect(await sauvegarde("db")).toMatchObject({
+        state: "error",
+        error: "Sauvegarde impossible : ZIP does not support timestamps before 1980",
+        filename: null,
       });
+      expect((await request("GET", "/api/admin/backup/job/archive")).status).toBe(404);
     } finally {
       undo();
       rmSync(dir, { recursive: true, force: true });
@@ -123,8 +139,8 @@ describe("backup download of a file dated before 1980", () => {
   });
 });
 
-describe("backup download of a file with an impossible date", () => {
-  it("400 with the out-of-bounds sentence, and no archive is served", async () => {
+describe("backup of a file with an impossible date", () => {
+  it("the job fails with the out-of-bounds sentence, and no archive is served", async () => {
     const root = mkdtempSync(join(tmpdir(), "elpis-backup-date-"));
     mkdirSync(join(root, "user_db"));
     const file = join(root, "user_db", "far.txt");
@@ -132,10 +148,11 @@ describe("backup download of a file with an impossible date", () => {
     utimesSync(file, 1e13, 1e13);
     const undo = surchargerConfig({ PROJECT_ROOT: root });
     try {
-      expect(await request("GET", "/api/admin/backup?scope=db")).toEqual({
-        status: 400,
-        body: '{"detail":"Paramètre hors bornes."}',
+      expect(await sauvegarde("db")).toMatchObject({
+        state: "error",
+        error: "Sauvegarde impossible : un fichier porte une date hors bornes.",
       });
+      expect((await request("GET", "/api/admin/backup/job/archive")).status).toBe(404);
     } finally {
       undo();
       rmSync(root, { recursive: true, force: true });

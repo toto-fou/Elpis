@@ -26,13 +26,13 @@ import { invalidateConfigCache, surchargerConfig } from "@elpis/config";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
 import { configureAudit, oublierConfigurationAudit } from "@elpis/security";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, LightMyRequestResponse } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { installerMetriquesBoucle } from "../../src/loop/ports";
 import { creerFamilleSauvegarde } from "../../src/admin/routes-sauvegarde";
 import { restoreFromZip } from "../../src/ops/restauration";
-import { makeBackupZip } from "../../src/ops/sauvegarde";
+import { dossierConstruction, makeBackupZip } from "../../src/ops/sauvegarde";
 import type { Portee } from "../../src/ops/sauvegarde";
 import {
   buildRsyncSendArgv,
@@ -92,9 +92,12 @@ const avant = {
   journal: process.env["FAUX_JOURNAL"],
 };
 
-/** Archive temporaire `<tmpdir>/tmpXXXX.zip` (le dossier suit TMPDIR). */
+/** Archive temporaire `<dossier de construction>/tmpXXXX.zip` ($TMPDIR, sinon /var/tmp). */
 function zipTemporaire(): RegExp {
-  return new RegExp(`${tmpdir().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}/tmp[a-z0-9_]+\\.zip`, "gu");
+  return new RegExp(
+    `${dossierConstruction().replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}/tmp[a-z0-9_]+\\.zip`,
+    "gu",
+  );
 }
 
 function norm(s: string): string {
@@ -129,6 +132,29 @@ function semer(arbre: unknown[][]): void {
       chmodSync(p, e[2] as number);
     } else execFileSync("mkfifo", [p]);
   }
+}
+
+/** The console's backup of `scope`: the job's refusal, else its archive once built. */
+async function telechargerSauvegarde(
+  app: FastifyInstance,
+  scope: string,
+  headers: Record<string, string>,
+): Promise<LightMyRequestResponse> {
+  const debut = await app.inject({
+    method: "POST",
+    url: "/api/admin/backup/job",
+    headers,
+    payload: { scope },
+  });
+  if (debut.statusCode !== 200) return debut;
+  for (;;) {
+    const t = (await app.inject({ method: "GET", url: "/api/admin/backup/job", headers })).json<{
+      job: { state: string };
+    }>();
+    if (t.job.state !== "running") break;
+    await new Promise((ok) => setTimeout(ok, 20));
+  }
+  return app.inject({ method: "GET", url: "/api/admin/backup/job/archive", headers });
 }
 
 async function membres(chemin: string): Promise<[Dict[], Dict, Dict | null]> {
@@ -430,12 +456,17 @@ describe("sauvegarde, restauration et envoi distant (vecteurs)", () => {
         }
         const configAvant = readFileSync(join(racine, "config.json"), "utf8");
         const debut = Date.now() / 1000;
-        let r = await app.inject({
-          method: methode as "GET",
-          url: chemin,
-          headers,
-          ...(payload === undefined ? {} : { payload }),
-        });
+        // The Python download is now a followed job: started, awaited, then its archive downloaded.
+        const portee = /^\/api\/admin\/backup\?scope=(.*)$/u.exec(chemin)?.[1];
+        let r =
+          methode === "GET" && portee !== undefined
+            ? await telechargerSauvegarde(app, portee, headers)
+            : await app.inject({
+                method: methode as "GET",
+                url: chemin,
+                headers,
+                ...(payload === undefined ? {} : { payload }),
+              });
         const attendu = V.routes[i] ?? {};
         const { premiere, ...suite } = attendu;
         if (premiere !== undefined) {

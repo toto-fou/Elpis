@@ -817,11 +817,12 @@ describe("backup routes", () => {
       }),
     );
 
-  it("download scope, remote config bodies, key and password bodies, send body, restore form", async () => {
+  it("backup job scope, remote config bodies, key and password bodies, send body, restore form", async () => {
     expect(
       await run(
         {
-          scopeOther: ["GET", "/api/admin/backup?scope=x"],
+          scopeOther: ["POST", "/api/admin/backup/job", '{"scope": "x"}'],
+          scopeNumber: ["POST", "/api/admin/backup/job", '{"scope": 5}'],
           ...Object.fromEntries(
             Object.entries(bodyForms("POST", "/api/admin/backup/remote")).map(([k, c]) => [`remote-${k}`, c]),
           ),
@@ -875,6 +876,7 @@ describe("backup routes", () => {
       ),
     ).toEqual({
       scopeOther: [400, "scope invalide"],
+      scopeNumber: [422, ["body.scope:invalid_type"]],
       "remote-absent": [422, ["body:invalid_type"]],
       "remote-invalid": [400, "Corps JSON invalide."],
       "remote-null": [422, ["body:invalid_type"]],

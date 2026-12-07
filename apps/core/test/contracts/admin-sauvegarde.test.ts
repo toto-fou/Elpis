@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/admin-sauvegarde.test.ts — contrats de la console pour la sauvegarde distante et la restauration rejoués contre le core TS réel en process admin (aucune clé ni restauration réussie : elles écriraient dans l'instance). */
+/** apps/core/test/contracts/admin-sauvegarde.test.ts — contrats de la console pour la tâche de sauvegarde, la sauvegarde distante et la restauration rejoués contre le core TS réel en process admin (aucune clé ni restauration réussie : elles écriraient dans l'instance). */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CONTRATS_REST, schemaReponseRestauration } from "@elpis/contracts";
@@ -51,7 +51,7 @@ describe("contrats REST : sauvegarde de la console (core réel)", () => {
     await core.appeler("POST", "/api/admin/backup/remote/test", { cookie: cookieLou });
   });
 
-  it("restauration : archive invalide ou vide refusée, étendue inconnue refusée ; l'archive téléchargée refuse une étendue inconnue", async () => {
+  it("restauration : archive invalide ou vide refusée, étendue inconnue refusée", async () => {
     await core.televerser("/api/admin/restore", { cookie, fichier: Buffer.from("pas un zip"), nom: "a.zip" });
     await core.televerser("/api/admin/restore", { cookie, fichier: Buffer.alloc(0), nom: "a.zip" });
     await core.televerser("/api/admin/restore", {
@@ -59,12 +59,6 @@ describe("contrats REST : sauvegarde de la console (core réel)", () => {
       fichier: Buffer.from("x"),
       nom: "a.zip",
     });
-    const refus = await core.app.inject({
-      method: "GET",
-      url: "/api/admin/backup?scope=zzz",
-      headers: { cookie, "x-elpis-console": "1" },
-    });
-    expect(refus.statusCode).toBe(400);
     const ok = {
       ok: true,
       scope: "full",
@@ -74,6 +68,15 @@ describe("contrats REST : sauvegarde de la console (core réel)", () => {
       sessions_closed: true,
     };
     expect(schemaReponseRestauration.parse(ok)).toEqual(ok);
+  });
+
+  it("tâche de sauvegarde : aucune au départ, étendue inconnue refusée, annulation sans tâche", async () => {
+    expect(await core.appeler("GET", "/api/admin/backup/job", { cookie })).toEqual({ job: null });
+    await core.appeler("POST", "/api/admin/backup/job", { cookie, corps: { scope: "zzz" } });
+    expect(await core.appeler("POST", "/api/admin/backup/job/cancel", { cookie, corps: {} })).toEqual({
+      ok: true,
+    });
+    await core.appeler("GET", "/api/admin/backup/job", { cookie: cookieLou });
   });
 
   it("toutes les routes du domaine admin-sauvegarde ont été interrogées", () => {

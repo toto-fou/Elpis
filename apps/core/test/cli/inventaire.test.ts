@@ -40,7 +40,6 @@ const MODULES: Readonly<Record<string, string>> = {
   "POST /api/admin/database/migrate": "admin",
   "POST /api/admin/database/sqlite": "admin",
   "GET /api/admin/database/job": "admin",
-  "GET /api/admin/backup": "admin",
   "POST /api/admin/restore": "admin",
   "GET /api/admin/backup/remote": "admin",
   "POST /api/admin/backup/remote": "admin",
@@ -57,6 +56,10 @@ const AJOUTEES: Readonly<Record<string, readonly [string[], string]>> = {
   "POST /api/internal/notifications": [["main"], "service"],
   "GET /api/internal/desktop/anchor": [["main"], "service"],
   "POST /api/internal/desktop/anchor": [["main"], "service"],
+  "POST /api/admin/backup/job": [["admin"], "admin"],
+  "GET /api/admin/backup/job": [["admin"], "admin"],
+  "POST /api/admin/backup/job/cancel": [["admin"], "admin"],
+  "GET /api/admin/backup/job/archive": [["admin"], "admin"],
 };
 
 interface RouteInventaire {

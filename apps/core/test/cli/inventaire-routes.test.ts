@@ -98,7 +98,14 @@ const CAPABILITY_ROUTES: readonly string[] = [
   "GET /api/admin/llm-capabilities",
   "POST /api/admin/llm-capabilities/probe",
 ];
-const RETIRED_AFTER_RECORDING: readonly string[] = [...RAG_ROUTES, ...LLM_QUEUE_ROUTES, ...CAPABILITY_ROUTES];
+/** The console's blocking backup download, replaced by a followed job (`/api/admin/backup/job`): its recorded state stays "ts". */
+const BACKUP_DOWNLOAD_ROUTES: readonly string[] = ["GET /api/admin/backup"];
+const RETIRED_AFTER_RECORDING: readonly string[] = [
+  ...RAG_ROUTES,
+  ...LLM_QUEUE_ROUTES,
+  ...CAPABILITY_ROUTES,
+  ...BACKUP_DOWNLOAD_ROUTES,
+];
 
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
 const RETIREES: Readonly<Record<string, string>> = {
@@ -112,6 +119,12 @@ const RETIREES: Readonly<Record<string, string>> = {
   ...Object.fromEntries(RAG_ROUTES.map((k) => [k, "the RAG is removed"])),
   ...Object.fromEntries(LLM_QUEUE_ROUTES.map((k) => [k, "Elpis's LLM queue is removed"])),
   ...Object.fromEntries(CAPABILITY_ROUTES.map((k) => [k, "the engine capability routes are removed"])),
+  ...Object.fromEntries(
+    BACKUP_DOWNLOAD_ROUTES.map((k) => [
+      k,
+      "the console's backup runs as a followed job, its archive downloaded once built",
+    ]),
+  ),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
 

@@ -77,10 +77,10 @@ describe("lectures tracées de la console : garde d'en-tête", () => {
       expect(actions()).toEqual([...avant, action]);
     });
 
-  it("sauvegarde : refusée sans l'en-tête (rien n'est compressé), validation atteinte avec", async () => {
-    const url = "/api/admin/backup?scope=zzz";
+  it("archive de la sauvegarde : refusée sans l'en-tête, atteinte avec (aucune archive prête : 404)", async () => {
+    const url = "/api/admin/backup/job/archive";
     expect((await lire(url, {})).statusCode).toBe(403);
     expect((await lire(url, { ...ENTETE, "sec-fetch-site": "cross-site" })).statusCode).toBe(403);
-    expect((await lire(url, ENTETE)).statusCode).toBe(400);
+    expect((await lire(url, ENTETE)).statusCode).toBe(404);
   });
 });

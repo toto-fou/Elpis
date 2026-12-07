@@ -123,7 +123,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur OIDC", () => {
     const r = await tester({ required_acr: ["loa-2", "loa-5"] });
     expect(r.par["acr"]).toBe("warn");
     expect(r.ok).toBe(true);
-    expect(r.steps.find((e) => e.id === "acr")?.detail).toContain("Se connecter pour essayer");
+    expect(r.steps.find((e) => e.id === "acr")?.detail).toContain("« Tester »");
     for (const acr of [["loa-5"], []])
       expect((await tester({ required_acr: acr })).par["acr"]).toBeUndefined();
   });
@@ -214,7 +214,7 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur OIDC", () => {
       const douteux = await tester({ id_token_alg: "RS384" });
       expect(douteux.par["jwks"]).toBe("warn");
       expect(douteux.ok).toBe(true);
-      expect(detail(douteux)).toContain("Vérifiez-le avec « Se connecter pour essayer ».");
+      expect(detail(douteux)).toContain("Vérifiez-le avec « Tester ».");
       idp.jeuDeCles = {
         keys: [
           { ...rsa, alg: "RS384" },
@@ -233,12 +233,12 @@ describe.skipIf(!OPENSSL_DISPONIBLE)("test d'un fournisseur OIDC", () => {
     }
   });
 
-  it("secret saisi mais pas encore enregistré : avertissement qui renvoie à « Se connecter pour essayer », pas un échec ; enregistré et saisi : le saisi le remplacera", async () => {
+  it("secret saisi mais pas encore enregistré : avertissement qui renvoie à « Tester », pas un échec ; enregistré et saisi : le saisi le remplacera", async () => {
     const r = await tester({ secret_entered: true }, null);
     expect(r.par["secret"]).toBe("warn");
     expect(r.ok).toBe(true);
     expect(r.steps.find((e) => e.id === "secret")?.detail).toBe(
-      "Secret client saisi, pas encore enregistré : enregistrez le fournisseur, puis « Se connecter pour essayer » le vérifiera.",
+      "Secret client saisi, pas encore enregistré : enregistrez la source (étape Client), puis « Tester » le vérifiera.",
     );
     expect((await tester({ secret_entered: false }, null)).par["secret"]).toBe("fail");
     expect((await tester({ secret_entered: "oui" }, null)).par["secret"]).toBe("fail");

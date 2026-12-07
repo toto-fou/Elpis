@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/securite-oidc-essai-parite.test.ts — « Se connecter pour essayer » rend la même décision qu'une vraie connexion, raison notée comprise (administrateur sans preuve d'un second facteur refusé sans rôle annoncé, rattachement préparé avec ou sans preuve, préparé qui ne vaut plus ou du dernier administrateur local, émetteur changé, nom invalide ou pris, aucun administrateur local, suspension, groupes), sans créer ni compte ni session ni rien écrire ; la décision partagée ne fait aucune écriture (SQLite, PostgreSQL si ELPIS_TEST_PG). */
+/** apps/core/test/securite-oidc-essai-parite.test.ts — « Tester » rend la même décision qu'une vraie connexion, raison notée comprise (administrateur sans preuve d'un second facteur refusé sans rôle annoncé, rattachement préparé avec ou sans preuve, préparé qui ne vaut plus ou du dernier administrateur local, émetteur changé, nom invalide ou pris, aucun administrateur local, suspension, groupes), sans créer ni compte ni session ni rien écrire ; la décision partagée ne fait aucune écriture (SQLite, PostgreSQL si ELPIS_TEST_PG). */
 import { readFileSync } from "node:fs";
 
 import { createUser, MARQUEUR_SANS_MOT_DE_PASSE } from "@elpis/auth";

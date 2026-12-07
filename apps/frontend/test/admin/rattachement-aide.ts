@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/admin/rattachement-aide.ts — montage de la page SSO OpenID Connect avec un faux serveur, pour les tests des rattachements préparés et des identités des comptes. */
+/** apps/frontend/test/admin/rattachement-aide.ts — montage de la page SSO OpenID Connect avec un faux serveur, pour les tests de la page, de son tiroir et des identités des comptes. */
 import * as Vue from "vue";
 import { createApp, defineComponent, h, reactive, ref } from "vue";
 import type { App } from "vue";
@@ -202,6 +202,11 @@ export async function saisir(sel: string, valeur: string): Promise<void> {
   if (!c) throw new Error("champ absent : " + sel);
   c.value = valeur;
   c.dispatchEvent(new Event(c.tagName === "SELECT" ? "change" : "input", { bubbles: true }));
+  await vider();
+}
+/** Va à l'étape `n` du tiroir SSO ; les modifications partent avant, comme au clic dans l'interface. */
+export async function etape(n: number): Promise<void> {
+  await clic(`[data-etape="${n}"]`);
   await vider();
 }
 export async function cocher(c: HTMLInputElement | null): Promise<void> {

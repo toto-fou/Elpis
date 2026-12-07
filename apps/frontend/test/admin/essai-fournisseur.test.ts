@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/admin/essai-fournisseur.test.ts — console › SSO OpenID Connect : étapes d'un test (niveaux, regroupement par cible, liste vide) et bouton « Contrôler les réglages » du tiroir (réglages non enregistrés sans secret, effacement à la saisie, test incomplet, 429). */
+/** apps/frontend/test/admin/essai-fournisseur.test.ts — console › SSO OpenID Connect : étapes d'un test (niveaux, regroupement par cible, liste vide) et vérification de l'émetteur à l'étape 1 du tiroir (automatique ou « Vérifier », réglages non enregistrés sans secret, effacement à la saisie, échec, 429). */
 import { createApp, defineComponent, h } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import EtapesEssai from "../../src/components/admin/EtapesEssai.vue";
 import { reinitialiserSuiviChargement } from "../../src/features/admin/suivi-chargement";
 import { json, vider } from "../aides";
-import { OIDC as OIDC_BASE, clic, demonter, el, etat as etatAide, monter, saisir } from "./rattachement-aide";
+import {
+  OIDC as OIDC_BASE,
+  clic,
+  demonter,
+  el,
+  etape,
+  etat as etatAide,
+  monter,
+  saisir,
+} from "./rattachement-aide";
 
 const OIDC = { ...OIDC_BASE, issuer: "https://idp.example.lan", scopes: ["openid"] };
 const etat = (over: Record<string, unknown> = {}) => etatAide([], over);
@@ -41,11 +50,30 @@ function monterEtapes(steps: unknown[]): HTMLElement {
   return hote;
 }
 
+/** Ouvre la source enregistrée sur l'étape 1 (Fournisseur), où se vérifie l'émetteur. */
 async function ouvrirTiroir(m: ReturnType<typeof monter>): Promise<void> {
   await m.A.loadEnterpriseAuth();
   m.A.authModifier("sso");
   await vider();
+  await etape(1);
 }
+
+/** Nouvelle source remplie à l'étape 1, secret éventuel saisi à l'étape 2, retour à l'étape 1 ; rien n'est créé avant la sortie de l'étape Client. */
+async function nouvelleSource(m: ReturnType<typeof monter>, secret = ""): Promise<void> {
+  await m.A.loadEnterpriseAuth();
+  await vider();
+  await clic("#ent-ajouter");
+  await saisir("#ent-label", "SSO siège");
+  await saisir("#ent-id", "sso");
+  await saisir("#ent-issuer", "https://idp.example.lan");
+  await etape(2);
+  if (secret) await saisir("#ent-secret", secret);
+  await etape(1);
+}
+
+const etapesAffichees = (): Element[] => [...document.querySelectorAll("[data-etapes-essai] [data-etape]")];
+const enregistrements = (m: ReturnType<typeof monter>): string[] =>
+  m.appels.filter((a) => a.startsWith("PUT ") || a === "POST /api/admin/auth/providers");
 
 describe("EtapesEssai", () => {
   it("rend les trois niveaux avec leur pictogramme et leur phrase", () => {
@@ -88,16 +116,15 @@ describe("EtapesEssai", () => {
   });
 });
 
-describe("SSO OpenID Connect : bouton « Contrôler les réglages »", () => {
+describe("SSO OpenID Connect : vérification de l'émetteur (étape 1)", () => {
   it("envoie les réglages du formulaire non enregistrés, jamais le secret saisi", async () => {
     const m = monter(etat({ providers: [OIDC] }));
     m.reponses[TEST] = [json({ ok: true, steps: [ETAPES[0]] })];
-    await ouvrirTiroir(m);
+    await nouvelleSource(m, "jamais-envoye");
     await saisir("#ent-label", "SSO modifié");
-    await saisir("#ent-secret", "jamais-envoye");
     await clic("#ent-tester");
     expect(m.appels.filter((a) => a === TEST)).toHaveLength(1);
-    expect(m.appels.some((a) => a.startsWith("PUT "))).toBe(false);
+    expect(enregistrements(m)).toEqual([]);
     const corps = m.corps[TEST]?.[0] as Record<string, unknown>;
     expect(corps["label"]).toBe("SSO modifié");
     expect(corps["type"]).toBe("oidc");
@@ -107,47 +134,76 @@ describe("SSO OpenID Connect : bouton « Contrôler les réglages »", () => {
     expect(JSON.stringify(corps)).not.toContain("jamais-envoye");
   });
 
-  it("test réussi : synthèse, activation toujours grisée sans essai de connexion", async () => {
+  it("l'émetteur se vérifie seul à la validation du champ (change), ni à chaque frappe ni vide ; « Vérifier » relance à la main", async () => {
+    const m = monter(etat({ providers: [OIDC] }));
+    m.reponses[TEST] = [json({ ok: true, steps: [ETAPES[0]] })];
+    await ouvrirTiroir(m);
+    const champ = el<HTMLInputElement>("#ent-issuer")!;
+    await saisir("#ent-issuer", "https://idp2.example.lan");
+    expect(m.appels.filter((a) => a === TEST)).toHaveLength(0);
+    champ.dispatchEvent(new Event("change", { bubbles: true }));
+    await vider();
+    expect(m.appels.filter((a) => a === TEST)).toHaveLength(1);
+    expect((m.corps[TEST]?.[0] as Record<string, unknown>)["issuer"]).toBe("https://idp2.example.lan");
+    expect(el("#ent-essai-synthese")?.textContent?.trim()).toBe("✓ Trouvé");
+    expect(enregistrements(m)).toEqual([]);
+    await clic("#ent-tester");
+    expect(m.appels.filter((a) => a === TEST)).toHaveLength(2);
+    await saisir("#ent-issuer", "  ");
+    champ.dispatchEvent(new Event("change", { bubbles: true }));
+    await vider();
+    expect(m.appels.filter((a) => a === TEST)).toHaveLength(2);
+    expect(el<HTMLButtonElement>("#ent-tester")?.disabled).toBe(true);
+    expect(el<HTMLButtonElement>("#ent-tester")?.textContent?.trim()).toBe("Vérifier");
+  });
+
+  it("vérification réussie : « ✓ Trouvé » sans étapes détaillées, la case « Activée » reste grisée sans test de connexion", async () => {
     const m = monter(etat({ providers: [OIDC] }));
     m.reponses[TEST] = [json({ ok: true, steps: [ETAPES[0]] })];
     await ouvrirTiroir(m);
     await clic("#ent-tester");
-    expect(el("#ent-essai-synthese")?.textContent).toBe(
-      "Les contrôles passent. Faites ensuite « Se connecter pour essayer » pour pouvoir activer ce fournisseur.",
-    );
-    expect(document.querySelectorAll("[data-etape]")).toHaveLength(1);
-    expect(el<HTMLButtonElement>("#ent-activer")?.disabled).toBe(true);
+    expect(el("#ent-essai-synthese")?.textContent?.trim()).toBe("✓ Trouvé");
+    expect(etapesAffichees()).toHaveLength(0);
+    await etape(4);
+    expect(el<HTMLInputElement>("#ent-activer")?.disabled).toBe(true);
+    expect(el("[data-raison-activer]")?.textContent?.trim()).toBe("Test requis");
   });
 
   const PRET = { ...OIDC, tested: true };
-  const SYNTHESES: [string, unknown, string, string][] = [
-    ["activable", PRET, "", "Les contrôles passent. Ce fournisseur peut être activé (section 8)."],
-    [
-      "secret manquant",
-      { ...PRET, has_secret: false },
-      "",
-      "Les contrôles passent. Enregistrez d'abord le secret.",
-    ],
-    ["modifié", PRET, "Autre libellé", "Les contrôles passent. Enregistrez d'abord vos modifications."],
-    ["déjà activé", { ...PRET, enabled: true, active: true }, "", "Les contrôles passent."],
+  const CAS_ACTIVATION: [string, Record<string, unknown>, string, string][] = [
+    ["activable", PRET, "", ""],
+    ["secret manquant", { ...PRET, has_secret: false }, "", "Secret manquant"],
+    ["modifié, enregistré en changeant d'étape", PRET, "Autre libellé", ""],
+    ["déjà activé", { ...PRET, enabled: true, active: true }, "", ""],
   ];
-  for (const [nom, p, libelle, attendu] of SYNTHESES)
-    it(`la synthèse ne dit « peut être activé » que si la section 8 le permet : ${nom}`, async () => {
+  for (const [nom, p, libelle, raison] of CAS_ACTIVATION)
+    it(`la vérification ne dit rien de l'activation ; la case « Activée » de l'étape 4 donne ce qui manque : ${nom}`, async () => {
       const m = monter(etat({ providers: [p] }));
       m.reponses[TEST] = [json({ ok: true, steps: [ETAPES[0]] })];
+      const PUT = "PUT /api/admin/auth/providers/sso";
+      if (libelle) m.reponses[PUT] = [json(etat({ providers: [{ ...p, label: libelle }] }))];
       await ouvrirTiroir(m);
       if (libelle) await saisir("#ent-label", libelle);
       await clic("#ent-tester");
-      expect(el("#ent-essai-synthese")?.textContent).toBe(attendu);
+      expect(el("#ent-essai-synthese")?.textContent?.trim()).toBe("✓ Trouvé");
+      expect(m.appels.filter((a) => a === PUT)).toHaveLength(0);
+      if (libelle) expect((m.corps[TEST]?.[0] as Record<string, unknown>)["label"]).toBe(libelle);
+      await etape(4);
+      expect(m.appels.filter((a) => a === PUT)).toHaveLength(libelle ? 1 : 0);
+      if (libelle) expect((m.corps[PUT]?.[0] as Record<string, unknown>)["label"]).toBe(libelle);
+      const caseActivee = el<HTMLInputElement>("[data-bascule] input")!;
+      expect(caseActivee.checked).toBe(!!p["enabled"]);
+      expect(caseActivee.disabled).toBe(raison !== "");
+      expect(el("[data-raison-activer]")?.textContent?.trim() ?? "").toBe(raison);
     });
 
-  it("un test raté reste affiché avec « Un contrôle a échoué. »", async () => {
+  it("une vérification ratée affiche « ✗ Échec » et ses étapes détaillées", async () => {
     const m = monter(etat({ providers: [OIDC] }));
     m.reponses[TEST] = [json({ ok: false, steps: ETAPES })];
     await ouvrirTiroir(m);
     await clic("#ent-tester");
-    expect(el("#ent-essai-synthese")?.textContent).toBe("Un contrôle a échoué.");
-    expect(document.querySelectorAll("[data-etape]")).toHaveLength(3);
+    expect(el("#ent-essai-synthese")?.textContent?.trim()).toBe("✗ Échec");
+    expect(etapesAffichees()).toHaveLength(3);
   });
 
   it("un simple avertissement n'est pas annoncé comme un échec", async () => {
@@ -158,8 +214,8 @@ describe("SSO OpenID Connect : bouton « Contrôler les réglages »", () => {
     m.reponses[TEST] = [json({ ok: true, steps: avert })];
     await ouvrirTiroir(m);
     await clic("#ent-tester");
-    expect(el("#ent-essai-synthese")?.textContent).not.toBe("Un contrôle a échoué.");
-    expect(document.querySelectorAll("[data-etape]")).toHaveLength(1);
+    expect(el("#ent-essai-synthese")?.textContent?.trim()).toBe("⚠ Trouvé, avec avertissement");
+    expect(etapesAffichees()).toHaveLength(1);
   });
 
   it("rien saisi : aucun secret dans la requête, ni l'indication d'un secret saisi", async () => {
@@ -175,16 +231,21 @@ describe("SSO OpenID Connect : bouton « Contrôler les réglages »", () => {
   it("secret saisi et pas encore enregistré : seule l'indication `secret_entered` part, et la saisir efface le contrôle précédent", async () => {
     const m = monter(etat({ providers: [OIDC] }));
     m.reponses[TEST] = [json({ ok: true, steps: [ETAPES[0]] }), json({ ok: true, steps: [ETAPES[0]] })];
-    await ouvrirTiroir(m);
+    await nouvelleSource(m);
     await clic("#ent-tester");
-    expect(document.querySelectorAll("[data-etape]")).toHaveLength(1);
+    expect(el("#ent-essai-synthese")).not.toBeNull();
+    expect(m.corps[TEST]?.[0]).not.toHaveProperty("secret_entered");
+    await etape(2);
     await saisir("#ent-secret", "secret-saisi-1");
     expect(m.A.authEssai.value).toBeNull();
+    await etape(1);
+    expect(el("#ent-essai-synthese")).toBeNull();
     await clic("#ent-tester");
     const corps = m.corps[TEST]?.[1] as Record<string, unknown>;
     expect(corps["secret_entered"]).toBe(true);
     expect(corps).not.toHaveProperty("secret");
     expect(JSON.stringify(corps)).not.toContain("secret-saisi-1");
+    expect(enregistrements(m)).toEqual([]);
   });
 
   it("le secret saisi ne part pas dans la requête de test, n'est ni affiché ni gardé, et disparaît avec le tiroir", async () => {
@@ -198,8 +259,7 @@ describe("SSO OpenID Connect : bouton « Contrôler les réglages »", () => {
     try {
       const m = monter(etat({ providers: [OIDC] }));
       m.reponses[TEST] = [json({ ok: true, steps: [ETAPES[0]] })];
-      await ouvrirTiroir(m);
-      await saisir("#ent-secret", SECRET);
+      await nouvelleSource(m, SECRET);
       await clic("#ent-tester");
       const corps = m.corps[TEST]?.[0] as Record<string, unknown>;
       expect(corps).not.toHaveProperty("secret");
@@ -208,13 +268,15 @@ describe("SSO OpenID Connect : bouton « Contrôler les réglages »", () => {
       expect(JSON.stringify(m.A.authEssai.value)).not.toContain(SECRET);
       expect(JSON.stringify(m.A.authEtat.value)).not.toContain(SECRET);
       expect(document.body.textContent).not.toContain(SECRET);
+      await etape(2);
       expect(el<HTMLInputElement>("#ent-secret")?.type).toBe("password");
+      expect(document.body.textContent).not.toContain(SECRET);
       m.A.authFermer();
       await vider();
       expect(m.A.authTiroir.value).toBeNull();
       expect(JSON.stringify(m.A.authEssai.value)).not.toContain(SECRET);
-      m.A.authModifier("sso");
-      await vider();
+      await clic("#ent-ajouter");
+      await etape(2);
       expect(el<HTMLInputElement>("#ent-secret")?.value).toBe("");
       expect(JSON.stringify(m.A.authTiroir.value)).not.toContain(SECRET);
       expect(document.body.innerHTML).not.toContain(SECRET);
@@ -232,10 +294,11 @@ describe("SSO OpenID Connect : bouton « Contrôler les réglages »", () => {
     m.reponses[TEST] = [json({ ok: true, steps: [ETAPES[0]] })];
     await ouvrirTiroir(m);
     await clic("#ent-tester");
+    expect(m.appels.filter((a) => a === TEST)).toHaveLength(1);
     expect(m.appels.filter((a) => a === "GET /api/admin/auth")).toHaveLength(1);
   });
 
-  it("pendant le test : bouton grisé avec indicateur d'attente, un seul envoi", async () => {
+  it("pendant la vérification : bouton grisé, indicateur d'attente, un seul envoi", async () => {
     const m = monter(etat({ providers: [OIDC] }));
     let fin: (r: Response) => void = () => undefined;
     m.reponses[TEST] = [() => new Promise<Response>((r) => (fin = r))];
@@ -243,25 +306,30 @@ describe("SSO OpenID Connect : bouton « Contrôler les réglages »", () => {
     await clic("#ent-tester");
     const b = el<HTMLButtonElement>("#ent-tester");
     expect(b?.disabled).toBe(true);
-    expect(b?.textContent).toContain("Contrôle en cours");
-    expect(b?.querySelector(".animate-spin")).not.toBeNull();
+    const attente = el("[data-verification]");
+    expect(attente?.textContent).toContain("Vérification…");
+    expect(attente?.querySelector(".animate-spin")).not.toBeNull();
     await clic("#ent-tester");
+    el("#ent-issuer")?.dispatchEvent(new Event("change", { bubbles: true }));
+    await vider();
     expect(m.appels.filter((a) => a === TEST)).toHaveLength(1);
     fin(json({ ok: true, steps: [ETAPES[0]] }));
     await vider();
     expect(el<HTMLButtonElement>("#ent-tester")?.disabled).toBe(false);
     expect(el("#ent-essai-synthese")).not.toBeNull();
+    expect(el("[data-verification] .animate-spin")).toBeNull();
   });
 
   it("le résultat s'efface dès qu'un champ change", async () => {
     const m = monter(etat({ providers: [OIDC] }));
-    m.reponses[TEST] = [json({ ok: true, steps: [ETAPES[0]] })];
+    m.reponses[TEST] = [json({ ok: false, steps: ETAPES })];
     await ouvrirTiroir(m);
     await clic("#ent-tester");
     expect(el("#ent-essai-synthese")).not.toBeNull();
+    expect(etapesAffichees()).toHaveLength(3);
     await saisir("#ent-label", "Autre libellé");
     expect(el("#ent-essai-synthese")).toBeNull();
-    expect(document.querySelectorAll("[data-etape]")).toHaveLength(0);
+    expect(etapesAffichees()).toHaveLength(0);
   });
 
   it("une réponse arrivée après une modification du formulaire est ignorée", async () => {

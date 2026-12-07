@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/admin/droits-fournisseur.test.ts — console › fournisseur : section « Rôles et groupes » (repliée, éteinte, corps envoyés, confirmation par saisie, second facteur), essai de connexion avec droits, page Comptes (rôle géré, 409). */
+/** apps/frontend/test/admin/droits-fournisseur.test.ts — console › source SSO, étape Accès : section « Rôles et groupes » (repliée, éteinte, corps envoyés en changeant d'étape, confirmation par saisie, 2FA), essai de connexion avec droits, page Comptes (rôle géré, 409). */
 import { afterEach, describe, expect, it } from "vitest";
 
 import { lignesDroits } from "../../src/features/admin/identite";
@@ -12,6 +12,7 @@ import {
   compteConsole,
   demonter,
   el,
+  etape,
   etat,
   monter,
   saisir,
@@ -30,13 +31,16 @@ const GROUPES = [
   { id: 7, name: "développeurs" },
   { id: 8, name: "support" },
 ];
+const RAISON_BLOQUE = "Groupes admin sans 2FA exigée : enregistrement indisponible";
 
-async function ouvrir(prov: unknown, id: string, opts: { accepter?: boolean } = {}) {
+/** Ouvre la source `id` à l'étape `n` (3, Accès, par défaut) ; aucune modification ne part en y allant. */
+async function ouvrir(prov: unknown, id: string, opts: { accepter?: boolean } = {}, n = 3) {
   const m = monter(etat([prov]), opts);
   m.A.groupsList.value = GROUPES as never;
   await m.A.loadEnterpriseAuth();
   m.A.authModifier(id);
   await vider();
+  await etape(n);
   return m;
 }
 const section = (): HTMLDetailsElement | null => el<HTMLDetailsElement>("[data-droits-section]");
@@ -44,13 +48,16 @@ const ajouterAdmin = async (g: string): Promise<void> => {
   await saisir("#ent-admin-groupe", g);
   await clic("[data-admin-ajouter]");
 };
-const enregistrer = (): HTMLButtonElement | null => el<HTMLButtonElement>("#ent-enregistrer-fournisseur");
+const suivant = (): HTMLButtonElement | null => el<HTMLButtonElement>("#ent-suivant");
+const enregistrer = (): Promise<void> => clic("#ent-suivant");
+const surEtape = (n: number): boolean => el(`[data-etape-corps="${n}"]`) !== null;
 const envoye = (m: { corps: Record<string, unknown[]> }, cle: string) =>
   m.corps[cle]?.[0] as Record<string, unknown>;
 
 describe("section Rôles et groupes : état d'origine", () => {
   it("est repliée, éteinte, sans avertissement", async () => {
     await ouvrir(SSO_2FA, "sso");
+    expect(el('[data-etape-corps="3"] [data-droits-section]')).not.toBeNull();
     expect(section()?.open).toBe(false);
     expect(el<HTMLInputElement>("#ent-roles-actif")?.checked).toBe(false);
     expect(el<HTMLInputElement>("#ent-groupes-actif")?.checked).toBe(false);
@@ -59,19 +66,21 @@ describe("section Rôles et groupes : état d'origine", () => {
   });
 
   it("sans ces options, le corps envoyé ne porte ni roles ni group_map ni confirm_admin_mapping", async () => {
-    const m = await ouvrir(SSO_2FA, "sso");
+    const m = await ouvrir(SSO_2FA, "sso", {}, 1);
     m.reponses[PUT_SSO] = [json(etat([SSO_2FA]))];
     await saisir("#ent-label", "SSO bis");
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
     const c = envoye(m, PUT_SSO);
+    expect(c["label"]).toBe("SSO bis");
     expect(Object.keys(c)).not.toContain("roles");
     expect(Object.keys(c)).not.toContain("group_map");
     expect(Object.keys(c)).not.toContain("confirm_admin_mapping");
     expect(m.mots).toEqual([]);
+    expect(surEtape(2)).toBe(true);
   });
 
   it("le test d'un fournisseur sans option n'envoie rien de plus", async () => {
-    const m = await ouvrir(SSO_2FA, "sso");
+    const m = await ouvrir(SSO_2FA, "sso", {}, 1);
     m.reponses["POST /api/admin/auth/providers/test"] = [json({ ok: true, steps: [] })];
     await clic("#ent-tester");
     const c = envoye(m, "POST /api/admin/auth/providers/test");
@@ -84,8 +93,8 @@ describe("section Rôles et groupes : groupes administrateurs", () => {
   it("un groupe administrateur saisi montre l'avertissement fixe", async () => {
     await ouvrir(SSO_2FA, "sso");
     await ajouterAdmin("cn=admins");
-    expect(el("[data-avertissement-admin]")?.textContent).toContain(
-      "Un administrateur d'Elpis peut faire exécuter des commandes sur le serveur. Ne donnez ce rôle qu'à un groupe que vous maîtrisez.",
+    expect(el("[data-avertissement-admin]")?.textContent?.trim()).toBe(
+      "⚠ Admin Elpis : commandes sur le serveur",
     );
     expect(el("[data-exiger-second-facteur]")).toBeNull();
   });
@@ -95,20 +104,26 @@ describe("section Rôles et groupes : groupes administrateurs", () => {
     await cocher(el<HTMLInputElement>("#ent-roles-actif"));
     await ajouterAdmin("cn=admins");
     m.reponses[PUT_SSO] = [json(etat([SSO_2FA]))];
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
     expect(m.mots).toEqual(["administrateur"]);
     const c = envoye(m, PUT_SSO);
     expect(c["roles"]).toEqual({ enabled: true, admin_groups: ["cn=admins"], moderator_groups: [] });
     expect(c["confirm_admin_mapping"]).toBe(true);
+    expect(surEtape(4)).toBe(true);
   });
 
-  it("refuser la saisie n'envoie rien", async () => {
+  it("refuser la saisie n'envoie rien et laisse sur l'étape Accès", async () => {
     const m = await ouvrir(SSO_2FA, "sso", { accepter: false });
     await cocher(el<HTMLInputElement>("#ent-roles-actif"));
     await ajouterAdmin("cn=admins");
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
     expect(m.mots).toEqual(["administrateur"]);
     expect(m.corps[PUT_SSO]).toBeUndefined();
+    expect(surEtape(3)).toBe(true);
+    await etape(1);
+    expect(m.mots).toEqual(["administrateur", "administrateur"]);
+    expect(m.corps[PUT_SSO]).toBeUndefined();
+    expect(surEtape(3)).toBe(true);
   });
 
   it("une liste inchangée ne rouvre pas la confirmation (libellé seul modifié)", async () => {
@@ -116,10 +131,10 @@ describe("section Rôles et groupes : groupes administrateurs", () => {
       ...SSO_2FA,
       roles: { enabled: true, admin_groups: ["cn=admins"], moderator_groups: [] },
     };
-    const m = await ouvrir(enreg, "sso");
+    const m = await ouvrir(enreg, "sso", {}, 1);
     m.reponses[PUT_SSO] = [json(etat([enreg]))];
     await saisir("#ent-label", "SSO bis");
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
     expect(m.mots).toEqual([]);
     const c = envoye(m, PUT_SSO);
     expect(c["roles"]).toEqual(enreg.roles);
@@ -134,7 +149,7 @@ describe("section Rôles et groupes : groupes administrateurs", () => {
     const m = await ouvrir(enreg, "sso");
     m.reponses[PUT_SSO] = [json(etat([enreg]))];
     await ajouterAdmin("cn=autres");
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
     expect(m.mots).toEqual(["administrateur"]);
     expect(envoye(m, PUT_SSO)["confirm_admin_mapping"]).toBe(true);
   });
@@ -146,7 +161,7 @@ describe("section Rôles et groupes : groupes administrateurs", () => {
     await clic("[data-mod-ajouter]");
     expect(el("[data-avertissement-admin]")).toBeNull();
     m.reponses[PUT_SSO] = [json(etat([SSO_2FA]))];
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
     expect(m.mots).toEqual([]);
     expect(envoye(m, PUT_SSO)["roles"]).toEqual({
       enabled: true,
@@ -161,7 +176,7 @@ describe("section Rôles et groupes : groupes administrateurs", () => {
     m.reponses[PUT_SSO] = [json(etat([enreg]))];
     await clic('[aria-label="Retirer cn=m"]');
     await cocher(el<HTMLInputElement>("#ent-roles-actif"));
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
     expect(envoye(m, PUT_SSO)["roles"]).toEqual({ enabled: false, admin_groups: [], moderator_groups: [] });
   });
 });
@@ -187,7 +202,10 @@ describe("section Rôles et groupes : confirmation à la création et au changem
       admin_groups: ["cn=admins"],
     });
     m.reponses["POST /api/admin/auth/providers"] = [json(etat([SSO_2FA]))];
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
+    expect(m.mots).toEqual([]);
+    expect(m.corps["POST /api/admin/auth/providers"]).toBeUndefined();
+    await enregistrer();
     expect(m.mots).toEqual(["administrateur"]);
     expect(envoye(m, "POST /api/admin/auth/providers")["confirm_admin_mapping"]).toBe(true);
   });
@@ -201,7 +219,7 @@ describe("section Rôles et groupes : confirmation à la création et au changem
       if (!f) throw new Error("tiroir absent");
       f[champ] = champ === "groups_claim" ? "roles" : "mfa pwd";
       await vider();
-      await clic("#ent-enregistrer-fournisseur");
+      await enregistrer();
       expect(m.mots).toEqual(["administrateur"]);
       expect(envoye(m, PUT_SSO)["confirm_admin_mapping"]).toBe(true);
     });
@@ -211,24 +229,33 @@ describe("section Rôles et groupes : confirmation à la création et au changem
     m.reponses[PUT_SSO] = [
       json({ detail: "Champ « group_map.map.group_id » : ce groupe n'existe pas." }, 400),
     ];
-    await clic("#ent-enregistrer-fournisseur");
-    expect(el("[role=alert].adm-field__warn:not([data-avertissement-admin])")?.textContent).toContain(
-      "ce groupe n'existe pas.",
-    );
+    await cocher(el<HTMLInputElement>("#ent-groupes-actif"));
+    await saisir("#ent-map-externe", "cn=dev");
+    await saisir("#ent-map-groupe", "7");
+    await clic("[data-map-ajouter]");
+    await enregistrer();
+    expect(m.corps[PUT_SSO]).toHaveLength(1);
+    expect(el("[data-tiroir-erreur]")?.textContent).toContain("ce groupe n'existe pas.");
+    expect(surEtape(3)).toBe(true);
   });
 });
 
 describe("section Rôles et groupes : SSO sans second facteur", () => {
+  /** Suivant grisé, et la barre d'étapes ne contourne pas le blocage : rien ne part, on reste sur Accès. */
+  async function bloque(m: { corps: Record<string, unknown[]> }): Promise<void> {
+    expect(suivant()?.disabled).toBe(true);
+    await enregistrer();
+    await etape(4);
+    expect(m.corps[PUT_SSO]).toBeUndefined();
+    expect(surEtape(3)).toBe(true);
+  }
+
   it("la phrase s'affiche et l'enregistrement est indisponible quand les rôles sont allumés", async () => {
     const m = await ouvrir(OIDC, "sso");
     await cocher(el<HTMLInputElement>("#ent-roles-actif"));
     await ajouterAdmin("cn=admins");
-    expect(el("[data-exiger-second-facteur]")?.textContent).toContain(
-      "Exigez d'abord un second facteur (section 4).",
-    );
-    expect(enregistrer()?.disabled).toBe(true);
-    await clic("#ent-enregistrer-fournisseur");
-    expect(m.corps[PUT_SSO]).toBeUndefined();
+    expect(el("[data-exiger-second-facteur]")?.textContent?.trim()).toBe("2FA requise (Accès › 2FA)");
+    await bloque(m);
     expect(m.mots).toEqual([]);
   });
 
@@ -238,12 +265,8 @@ describe("section Rôles et groupes : SSO sans second facteur", () => {
     await ajouterAdmin("cn=admins");
     await saisir("#ent-acr", "1");
     await saisir("#ent-amr", "pwd");
-    expect(el("[data-exiger-second-facteur]")?.textContent).toContain(
-      "Exigez d'abord un second facteur (section 4).",
-    );
-    expect(enregistrer()?.disabled).toBe(true);
-    await clic("#ent-enregistrer-fournisseur");
-    expect(m.corps[PUT_SSO]).toBeUndefined();
+    expect(el("[data-exiger-second-facteur]")?.textContent?.trim()).toBe("2FA requise (Accès › 2FA)");
+    await bloque(m);
   });
 
   it("rôles éteints : la section dit d'exiger un second facteur pour les donner, l'enregistrement reste disponible", async () => {
@@ -251,23 +274,21 @@ describe("section Rôles et groupes : SSO sans second facteur", () => {
     m.reponses[PUT_SSO] = [json(etat([OIDC]))];
     await ajouterAdmin("cn=admins");
     expect(el("[data-exiger-second-facteur]")?.textContent?.trim()).toBe(
-      "Pour donner les rôles, exigez d'abord un second facteur (section 4).",
+      "2FA requise pour les rôles (Accès › 2FA)",
     );
     expect(el("[data-raison-enregistrer]")).toBeNull();
-    expect(enregistrer()?.disabled).toBe(false);
-    await clic("#ent-enregistrer-fournisseur");
+    expect(suivant()?.disabled).toBe(false);
+    await enregistrer();
     expect(m.corps[PUT_SSO]).toHaveLength(1);
   });
 
-  it("rôles allumés : le pied du tiroir dit pourquoi Enregistrer est grisé, sans répéter la section 5", async () => {
+  it("rôles allumés : le pied du tiroir dit pourquoi Suivant est grisé, sans répéter la section", async () => {
     await ouvrir(OIDC, "sso");
     await cocher(el<HTMLInputElement>("#ent-roles-actif"));
     await ajouterAdmin("cn=admins");
     const pied = el("[data-raison-enregistrer]")?.textContent?.trim();
-    expect(pied).toBe(
-      "Enregistrement indisponible : groupes administrateurs sans second facteur exigé (section 5).",
-    );
-    expect(enregistrer()?.title).toBe(pied);
+    expect(pied).toBe(RAISON_BLOQUE);
+    expect(suivant()?.title).toBe(pied);
     expect(el("[data-exiger-second-facteur]")?.textContent?.trim()).not.toBe(pied);
   });
 
@@ -277,16 +298,11 @@ describe("section Rôles et groupes : SSO sans second facteur", () => {
     await ajouterAdmin("cn=admins");
     for (const acr of ["loa-2 loa-5", "2", "urn:gold mfa"]) {
       await saisir("#ent-acr", acr);
-      expect(el("[data-exiger-second-facteur]")?.textContent, acr).toContain(
-        "Exigez d'abord un second facteur (section 4).",
-      );
-      expect(enregistrer()?.disabled, acr).toBe(true);
-      expect(el("[data-aide-second-facteur]")?.textContent?.trim(), acr).toBe(
-        "⚠ Aucun second facteur garanti par Elpis.",
-      );
+      expect(el("[data-exiger-second-facteur]")?.textContent?.trim(), acr).toBe("2FA requise (Accès › 2FA)");
+      expect(suivant()?.disabled, acr).toBe(true);
+      expect(el("[data-aide-second-facteur]")?.textContent?.trim(), acr).toBe("· ⚠ Aucune 2FA garantie");
     }
-    await clic("#ent-enregistrer-fournisseur");
-    expect(m.corps[PUT_SSO]).toBeUndefined();
+    await bloque(m);
   });
 
   it("déclarer un niveau qui prouve un second facteur rend l'enregistrement disponible et part dans le corps", async () => {
@@ -297,11 +313,13 @@ describe("section Rôles et groupes : SSO sans second facteur", () => {
     await saisir("#ent-acr", "loa-2 loa-5");
     await saisir("#ent-mfa-acr", "loa-5");
     expect(el("[data-exiger-second-facteur]")).toBeNull();
-    expect(enregistrer()?.disabled).toBe(false);
+    expect(el("[data-raison-enregistrer]")).toBeNull();
+    expect(suivant()?.disabled).toBe(false);
     expect(el("[data-aide-second-facteur]")?.textContent?.trim()).toBe(
-      "⚠ Second facteur exigé des administrateurs seulement : les autres comptes peuvent entrer avec acr loa-2.",
+      "· ⚠ 2FA pour les admins seuls ; autres comptes : acr loa-2",
     );
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
+    expect(m.mots).toEqual(["administrateur"]);
     expect(envoye(m, PUT_SSO)).toMatchObject({ required_acr: ["loa-2", "loa-5"], mfa_acr: ["loa-5"] });
   });
 
@@ -312,11 +330,12 @@ describe("section Rôles et groupes : SSO sans second facteur", () => {
     m.reponses[PUT_SSO] = [
       json({ detail: "Confirmez que les membres de ces groupes deviennent administrateurs." }, 409),
     ];
-    await clic("#ent-enregistrer-fournisseur");
-    expect(el("[role=alert].adm-field__warn:not([data-avertissement-admin])")?.textContent).toContain(
+    await enregistrer();
+    expect(el("[data-tiroir-erreur]")?.textContent).toContain(
       "Confirmez que les membres de ces groupes deviennent administrateurs.",
     );
-    expect(el("#ent-id")).not.toBeNull();
+    expect(m.A.authTiroir.value).not.toBeNull();
+    expect(surEtape(3)).toBe(true);
   });
 });
 
@@ -336,7 +355,7 @@ describe("section Rôles et groupes : groupes Elpis", () => {
     expect(el("[data-correspondance]")?.textContent).toContain("cn=dev,dc=example");
     expect(el("[data-correspondance]")?.textContent).toContain("développeurs");
     m.reponses[PUT_SSO] = [json(etat([SSO_2FA]))];
-    await clic("#ent-enregistrer-fournisseur");
+    await enregistrer();
     expect(envoye(m, PUT_SSO)["group_map"]).toEqual({
       enabled: true,
       map: [{ external: "cn=dev,dc=example", group_id: 7 }],
@@ -372,29 +391,25 @@ describe("lignesDroits", () => {
     expect(lignesDroits({ ...DROITS, roles_enabled: false, groups_enabled: false })).toEqual([]);
   });
   it("rôle et groupes obtenus", () => {
-    expect(lignesDroits(DROITS)).toEqual(["Rôle obtenu : modérateur.", "Groupes Elpis : développeurs."]);
-    expect(lignesDroits({ ...DROITS, groups: [] })[1]).toBe("Groupes Elpis : aucun.");
+    expect(lignesDroits(DROITS)).toEqual(["Rôle : modérateur", "Groupes Elpis : développeurs"]);
+    expect(lignesDroits({ ...DROITS, groups: [] })[1]).toBe("Groupes Elpis : aucun");
   });
   it("groupes absents : aucune autre ligne de droits", () => {
     expect(lignesDroits({ ...DROITS, readable: false })).toEqual([
-      "Groupes absents ou illisibles : aucun rôle ni groupe ne serait modifié.",
+      "Groupes illisibles : rôle et groupes inchangés",
     ]);
   });
   it("administrateurs ignorés et groupes Elpis disparus", () => {
     const l = lignesDroits({ ...DROITS, admin_ignored: true, missing_group_ids: [4, 5] });
-    expect(l).toContain(
-      "Les groupes administrateurs sont ignorés tant qu'un second facteur n'est pas exigé.",
-    );
-    expect(l).toContain("2 groupes Elpis de la correspondance n'existent plus.");
-    expect(lignesDroits({ ...DROITS, missing_group_ids: [4] })).toContain(
-      "1 groupe Elpis de la correspondance n'existe plus.",
-    );
+    expect(l).toContain("Groupes admin ignorés : 2FA non exigée");
+    expect(l).toContain("2 groupes Elpis disparus");
+    expect(lignesDroits({ ...DROITS, missing_group_ids: [4] })).toContain("1 groupe Elpis disparu");
   });
 });
 
 describe("essai de connexion SSO : droits affichés", () => {
   it("montre le rôle et les groupes Elpis du résultat", async () => {
-    const m = await ouvrir(SSO_2FA, "sso");
+    const m = await ouvrir(SSO_2FA, "sso", {}, 4);
     m.A.authTrial.value = {
       at: 1,
       ok: true,
@@ -405,11 +420,11 @@ describe("essai de connexion SSO : droits affichés", () => {
     };
     await vider();
     const t = el("[data-droits-essai]")?.textContent ?? "";
-    expect(t).toContain("Rôle obtenu : modérateur.");
-    expect(t).toContain("Groupes Elpis : développeurs.");
+    expect(t).toContain("Rôle : modérateur");
+    expect(t).toContain("Groupes Elpis : développeurs");
   });
   it("sans droits dans le résultat, aucune ligne", async () => {
-    const m = await ouvrir(SSO_2FA, "sso");
+    const m = await ouvrir(SSO_2FA, "sso", {}, 4);
     m.A.authTrial.value = {
       at: 1,
       ok: true,

@@ -39,6 +39,7 @@ import { invalidate as oublierCapacites } from "../llm/providers/llama-capacites
 import { invalidateStatuses } from "../llm/providers/llama-modeles";
 import { builtinEngine } from "../llm/moteurs";
 import { dernierRapportIntegre, sonderMoteur } from "../llm/sonde-moteur";
+import { relireMoteurIntegre } from "../llm/relecture-moteur";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { exigerLectureConsole } from "./garde-console";
 import { acteurDe } from "../secrets/routes";
@@ -179,8 +180,9 @@ async function definirAutorises(req: FastifyRequest): Promise<Dict> {
   return { ok: true, allowed: permis };
 }
 
-/** Moteur intégré : dernier rapport de ce process, sinon une sonde sans génération. */
+/** Moteur intégré tel qu'enregistré : dernier rapport de ce process, sinon une sonde sans génération. */
 async function rapportIntegre(rep: FastifyReply): Promise<Dict> {
+  relireMoteurIntegre();
   const rapport = dernierRapportIntegre() ?? (await sonderMoteur(builtinEngine()));
   void rep.headers(SANS_CACHE);
   return { rapport };
@@ -188,6 +190,7 @@ async function rapportIntegre(rep: FastifyReply): Promise<Dict> {
 
 /** Bouton « Tester » : sonde complète du moteur intégré, complétion d'un jeton comprise (jetons en cache de vLLM). */
 async function testerIntegre(req: FastifyRequest, rep: FastifyReply): Promise<Dict> {
+  relireMoteurIntegre();
   const rapport = await sonderMoteur(builtinEngine(), { generation: true });
   auditer(req, "llm.engine.test", { type: rapport.type, joignable: rapport.joignable }, !!rapport.joignable);
   void rep.headers(SANS_CACHE);

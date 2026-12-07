@@ -113,6 +113,7 @@ export function setupAdmin(vue: VueAdmin, refs: RefsAdmin, ctxHote: CtxAdmin, ht
     loadCompressionCfg: inference.loadCompressionCfg,
     saveCompressionCfg: inference.saveCompressionCfg,
     loadAdminLlmConnectors: inference.loadAdminLlmConnectors,
+    loadRapportMoteur: inference.loadRapportMoteur,
     saveAdmAllowed: inference.saveAdmAllowed,
     onEngineSelect: inference.onEngineSelect,
   });

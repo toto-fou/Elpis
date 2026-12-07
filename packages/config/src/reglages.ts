@@ -562,6 +562,25 @@ export function compressionHotSettings(env: Env, file: ConfigFile) {
   };
 }
 
+/** The built-in engine's LLAMA_IP, LLAMA_PORT, LLAMA_URL (`llama.url`, else host and port), key, model and type, env first, which `reloadEngineConfigFromDisk` recomputes. */
+export function engineHotSettings(env: Env, file: ConfigFile) {
+  const { llama } = file;
+  const LLAMA_IP = envText(env, "LLAMA_IP") ?? llama.ip;
+  const LLAMA_PORT = envText(env, "LLAMA_PORT") ?? String(llama.port);
+  const LLAMA_PROVIDER_TYPE = typeMoteurLlama(envText(env, "LLAMA_ENGINE") ?? llama.engine);
+  return {
+    LLAMA_IP,
+    LLAMA_PORT,
+    LLAMA_URL:
+      urlChatLlama(envText(env, "LLAMA_URL") ?? llama.url) ||
+      `http://${LLAMA_IP}:${LLAMA_PORT}/v1/chat/completions`,
+    LLAMA_API_KEY: trimWhiteSpace(envText(env, "LLAMA_API_KEY") ?? llama.api_key),
+    LLAMA_MODEL: envText(env, "LLAMA_MODEL") ?? llama.model,
+    LLAMA_PROVIDER_TYPE,
+    LLAMA_ENGINE: LLAMA_PROVIDER_TYPE,
+  };
+}
+
 /** MEMORY_ENABLED, MEMORY_MD_CHAR_LIMIT and USER_MD_CHAR_LIMIT, which `reloadMemoryConfigFromDisk` recomputes. */
 export function memoryHotSettings(env: Env, file: ConfigFile) {
   const { memory } = file;
@@ -588,15 +607,8 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
   const CONFIG_JSON_PATH = cheminConfig ?? resolveConfigJsonPath(env, racine);
   const BUILD_ID = buildIdDepuis(env["APP_BUILD_ID"]);
 
-  const LLAMA_IP = envText(env, "LLAMA_IP") ?? llama.ip;
-  const LLAMA_PORT = envText(env, "LLAMA_PORT") ?? String(llama.port);
-  const LLAMA_URL =
-    urlChatLlama(envText(env, "LLAMA_URL") ?? llama.url) ||
-    `http://${LLAMA_IP}:${LLAMA_PORT}/v1/chat/completions`;
-  const LLAMA_API_KEY = trimWhiteSpace(envText(env, "LLAMA_API_KEY") ?? llama.api_key);
-  const LLAMA_MODEL = envText(env, "LLAMA_MODEL") ?? llama.model;
-  const LLAMA_PROVIDER_TYPE = typeMoteurLlama(envText(env, "LLAMA_ENGINE") ?? llama.engine);
-  const LLAMA_ENGINE = LLAMA_PROVIDER_TYPE;
+  const { LLAMA_IP, LLAMA_PORT, LLAMA_URL, LLAMA_API_KEY, LLAMA_MODEL, LLAMA_PROVIDER_TYPE, LLAMA_ENGINE } =
+    engineHotSettings(env, file);
   const LLAMA_TIMEOUT_SEC = envInt(env, "LLAMA_TIMEOUT_SEC") ?? llama.timeout_sec;
   const LLAMA_RETRIES = envInt(env, "LLAMA_RETRIES") ?? llama.retries;
   const LLAMA_RETRY_BACKOFF_SEC = envFloat(env, "LLAMA_RETRY_BACKOFF_SEC") ?? llama.retry_backoff_sec;

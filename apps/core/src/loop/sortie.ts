@@ -7,6 +7,7 @@ import type { Dict } from "@elpis/common";
 import { contentText, reasoningContent } from "../context/history-message";
 import { indexPrunedToolOutputs } from "../context/compresseur";
 import { fitContext, selectPruneKeys } from "../context/elagage";
+import { currentTarget } from "../llm/cible";
 import { measureThinkingTokens } from "../llm/jetons-raisonnement";
 import { currentEngine } from "../llm/moteurs";
 import { readReportedTimings, readReportedUsage } from "../llm/usage";
@@ -136,6 +137,11 @@ function mesurerRaisonnement(ctx: RunContext, rec: RunRecord, texte: string): Pr
   );
 }
 
+/** Une réponse peut finir dans le canal de réflexion (parseur du moteur), jamais dans les blocs de réflexion de Claude. */
+function reponsePiegeable(): boolean {
+  return currentTarget().wire !== "anthropic";
+}
+
 /** Réponse finale (aucun appel d'outil) : balisage cité dans la prose gardé tel quel, réponse sans prose remplacée, réponse piégée promue, queue émise, métriques et usage. */
 export async function finishOk(
   ctx: RunContext,
@@ -187,7 +193,7 @@ export async function finishOk(
   finalClean = sansBalisage ? avantNettoyage.trim() : sansBalisage;
   let allThinkingText = rec.allThinking.join("\n\n");
   let truncatedInThink = false;
-  if (!(finalClean || "").trim() && (o.iterThinking || "").trim()) {
+  if (!(finalClean || "").trim() && (o.iterThinking || "").trim() && (coupe || reponsePiegeable())) {
     let [, promu] = reconcileThinkingContent(o.iterThinking, finalClean, {
       hadToolCalls: false,
       finish: o.finish,

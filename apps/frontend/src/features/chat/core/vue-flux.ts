@@ -461,18 +461,13 @@ export function creerVueFlux(c: CoeurChat) {
     if (f.streamToolPhase && !diffuse.trim() && (cur._pendingPreContent || "").trim())
       diffuse = cur._pendingPreContent || "";
     const assistant = chaine(d["assistant"]);
-    let contenu = assistant && assistant.length >= diffuse.length ? assistant : diffuse || assistant || "";
+    const contenu = assistant && assistant.length >= diffuse.length ? assistant : diffuse || assistant || "";
     const avecOutils = !!(cur.toolSteps && cur.toolSteps.length > 0);
     const metriquesFlux = estObjet(d["metrics"]) ? d["metrics"] : null;
-    let reflexion = avecOutils
+    const reflexion = avecOutils
       ? cur.thinking || ""
       : cur.thinking || chaine(d["thinking"]) || chaine(metriquesFlux?.["thinking"]) || "";
-    // Réponse piégée dans la réflexion : promue, sauf coupure en plein raisonnement (alors finalisée telle quelle).
     const coupeEnReflexion = !!d["truncated_in_think"];
-    if (!avecOutils && !coupeEnReflexion && !contenu.trim() && reflexion.trim()) {
-      contenu = reflexion;
-      reflexion = "";
-    }
     const deplier = !contenu && !!reflexion;
     const base = metriquesFlux || cur.metrics || {};
     const instant = instantaneContexte(metriquesFlux || {});

@@ -171,13 +171,15 @@ export function creerTemporaire(dossier: string, suffixe: string, prefixe = "tmp
   }
 }
 
-async function* morceaux(fd: number): AsyncGenerator<Buffer> {
-  for (;;) {
-    const b = Buffer.allocUnsafe(1 << 20);
+/** File read to its end in chunks of at most 1 MiB, each sized to what `taille` (the stat size) leaves to read: a small file costs no 1 MiB buffer. */
+async function* morceaux(fd: number, taille: number): AsyncGenerator<Buffer> {
+  for (let reste = taille; ;) {
+    const b = Buffer.allocUnsafe(Math.min(1 << 20, Math.max(reste, 0) + 1));
     const n = await new Promise<number>((ok, ko) =>
       read(fd, b, 0, b.length, null, (e, lu) => (e ? ko(e) : ok(lu))),
     );
     if (n === 0) return;
+    reste -= n;
     yield b.subarray(0, n);
   }
 }
@@ -351,7 +353,7 @@ async function construire(
           attributsExternes: Number(st.mode & 0xffffn) * 0x10000,
           tailleAnnoncee: Number(st.size),
         },
-        morceaux(fd),
+        morceaux(fd, Number(st.size)),
       );
     } catch (e) {
       if (!estErreurOs(e)) throw e;
@@ -387,15 +389,20 @@ async function construire(
         continue;
       }
       let dossiers: string[] = [];
-      const fichiers: string[] = [];
+      const fichiers: { nom: string; lien: boolean }[] = [];
       for (const e of entrees) {
         const dossier = e.lien ? versDossier(`${top}/${e.name}`) : e.dossier;
-        (dossier ? dossiers : fichiers).push(e.name);
+        if (dossier) dossiers.push(e.name);
+        else fichiers.push({ nom: e.name, lien: e.lien });
       }
       if (sauter.length && top === p) dossiers = dossiers.filter((d) => !sauter.includes(d));
+      let reelTop: string | null = null;
       for (const f of fichiers) {
-        const abs = `${top}/${f}`;
-        if (exclus && exclus.has(realpathLenient(abs))) continue;
+        const abs = `${top}/${f.nom}`;
+        // Real path of a plain file: its folder's, resolved once, plus its name; a link is resolved on its own.
+        const reel = (): string =>
+          f.lien ? realpathLenient(abs) : `${(reelTop ??= realpathLenient(top))}/${f.nom}`;
+        if (exclus && exclus.has(reel())) continue;
         await ecrireFichier(abs, `${arcroot}/${relatif(p, abs)}`, sansLien);
       }
       for (const d of dossiers.toReversed()) if (!estLien(`${top}/${d}`)) pile.push(`${top}/${d}`);
@@ -412,7 +419,7 @@ async function construire(
         attributsExternes: Number(st.mode & 0xffffn) * 0x10000,
         forceZip64: Number(st.size) >= ZIP64_LIMIT,
       },
-      morceaux(fd),
+      morceaux(fd, Number(st.size)),
     );
   };
 

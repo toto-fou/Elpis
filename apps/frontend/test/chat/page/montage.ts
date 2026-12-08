@@ -90,7 +90,6 @@ export function barre(extra: Record<string, unknown> = {}) {
     notifError: false,
     notifHasMore: false,
     notifNowTick: 0,
-    notifDropdownRef: null,
     showMcpPanel: false,
     showEditor: false,
     menuPagesOuvert: false,

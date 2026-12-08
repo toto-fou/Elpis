@@ -193,7 +193,7 @@ try {
 
     // ── Centre de notifications (« récap ») : une notif d'une routine SUPPRIMÉE
     //    ne doit plus ouvrir en silence le journal d'une AUTRE routine. ──
-    const bell = page.locator('button[aria-pressed]').filter({ has: page.locator('i.ph-bell, i.ph-bell-ringing') }).first();
+    const bell = page.locator('button[aria-pressed]:visible').filter({ has: page.locator('i.ph-bell, i.ph-bell-ringing') }).first();
     await bell.click();
     await page.waitForTimeout(500);
     ok('notifications : le récap liste les routines', await page.locator('.elpis-notif-pop').innerText().then(t => /Veille quotidienne/.test(t) && /Ancienne/.test(t)));

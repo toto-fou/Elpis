@@ -1564,7 +1564,7 @@ Ouvrir la liste marque tout comme lu : la pastille disparaît.
 ### Ce que vous recevez
 
 - La fin d'une [routine](#les-routines), réussie ou en échec, selon le réglage **Notifications** de cette routine.
-- Pour les administrateurs et les modérateurs, le rapport d'usage quotidien.
+- Pour les administrateurs et les modérateurs, le rapport d'usage quotidien, une fois que l'administrateur a activé **Envoi automatique** dans **Supervision** › **Rapport**. Il est désactivé par défaut.
 
 La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivait s'annonce autrement : un message « réponse prête » avec le bouton **Ouvrir**. Elle n'est pas gardée dans la cloche.
 

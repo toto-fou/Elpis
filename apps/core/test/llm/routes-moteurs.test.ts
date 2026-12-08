@@ -311,4 +311,46 @@ describe("moteurs vLLM (intégré) et SGLang (connecteur) de bout en bout", () =
     const cfg = await appel(main, BOB, "GET", "/api/config");
     expect(cfg.body).not.toContain("nouvelle-cle");
   });
+
+  it("console : après un changement de port, Capacités et « Tester » sondent le nouveau moteur, l'ancienne sonde oubliée", async () => {
+    const autre = await demarrerFauxMoteur({ type: "vllm", cleApi: CLE_VLLM, contexte: 4096 });
+    const port = (m: FauxMoteur): number => Number(new URL(m.url).port);
+    try {
+      const llama = {
+        engine: "vllm",
+        ip: "127.0.0.1",
+        port: port(vllm),
+        api_key: CLE_VLLM,
+        model: vllm.options.modele,
+      };
+      writeFileSync(configJson, JSON.stringify({ llama }));
+      const admin = await monter("admin");
+      const avant = await appel(admin, ADMIN, "GET", "/api/admin/llm/engine");
+      expect((avant.json() as { rapport: Dict }).rapport).toMatchObject({
+        base_url: vllm.url,
+        contexte: 8192,
+      });
+
+      const patch = await appel(admin, ADMIN, "PATCH", "/api/admin/config", {
+        changes: [{ path: "llama.port", from: port(vllm), to: port(autre) }],
+      });
+      expect(patch.json()).toMatchObject({ ok: true });
+      const lu = await appel(admin, ADMIN, "GET", "/api/admin/llm/engine");
+      expect((lu.json() as { rapport: Dict }).rapport).toMatchObject({
+        base_url: autre.url,
+        joignable: true,
+        contexte: 4096,
+      });
+      const test = await appel(admin, ADMIN, "POST", "/api/admin/llm/engine/test");
+      expect((test.json() as { rapport: Dict }).rapport).toMatchObject({
+        base_url: autre.url,
+        joignable: true,
+        contexte: 4096,
+      });
+      expect(autre.etat.requetes.length).toBeGreaterThan(0);
+      expect(test.body).not.toContain(CLE_VLLM);
+    } finally {
+      await autre.arreter();
+    }
+  });
 });

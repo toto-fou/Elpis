@@ -31,6 +31,7 @@ import {
   reinitialiserCaches,
   reloadCompressionConfigFromDisk,
   reloadDesktopConfigFromDisk,
+  reloadEngineConfigFromDisk,
   reloadMemoryConfigFromDisk,
   surchargerConfig,
   writeConfigJson,
@@ -221,6 +222,45 @@ describe("rechargements à chaud", () => {
     expect(reloadDesktopConfigFromDisk(true)).toBe(false);
     expect(reloadCompressionConfigFromDisk(true)).toBe(false);
     expect(reloadMemoryConfigFromDisk(true)).toBe(false);
+    expect(reloadEngineConfigFromDisk(true)).toBe(false);
+  });
+
+  it("built-in engine: a new host and port are taken, llama.url before them, the environment before the file", () => {
+    const cles = [
+      "LLAMA_IP",
+      "LLAMA_PORT",
+      "LLAMA_URL",
+      "LLAMA_API_KEY",
+      "LLAMA_MODEL",
+      "LLAMA_PROVIDER_TYPE",
+      "LLAMA_ENGINE",
+    ] as const;
+    const remettre = surchargerConfig(Object.fromEntries(cles.map((k) => [k, config[k]])));
+    const avant = process.env["LLAMA_API_KEY"];
+    process.env["LLAMA_API_KEY"] = "cle-env";
+    try {
+      ecrireAilleurs({
+        llama: { ip: "192.0.2.60", port: 8000, engine: "vllm", api_key: "cle-fichier", model: "m" },
+      });
+      expect(reloadEngineConfigFromDisk()).toBe(true);
+      expect([
+        config.LLAMA_URL,
+        config.LLAMA_PROVIDER_TYPE,
+        config.LLAMA_API_KEY,
+        config.LLAMA_MODEL,
+      ]).toEqual(["http://192.0.2.60:8000/v1/chat/completions", "vllm", "cle-env", "m"]);
+      expect(reloadEngineConfigFromDisk()).toBe(false);
+      ecrireAilleurs({ llama: { url: "http://192.0.2.61:9000/v1", ip: "192.0.2.60" } });
+      expect(reloadEngineConfigFromDisk(true)).toBe(true);
+      expect([config.LLAMA_URL, config.LLAMA_PROVIDER_TYPE]).toEqual([
+        "http://192.0.2.61:9000/v1/chat/completions",
+        "llamacpp",
+      ]);
+    } finally {
+      if (avant === undefined) delete process.env["LLAMA_API_KEY"];
+      else process.env["LLAMA_API_KEY"] = avant;
+      remettre();
+    }
   });
 
   it("compression : seulement le sous-ensemble de Python", () => {

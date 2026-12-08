@@ -7,7 +7,12 @@ import { ESLint } from "eslint";
 import { describe, expect, it } from "vitest";
 
 import { parseConfigFile } from "../src/config-file-schema";
-import { compressionHotSettings, desktopHotSettings, memoryHotSettings } from "../src/reglages";
+import {
+  compressionHotSettings,
+  desktopHotSettings,
+  engineHotSettings,
+  memoryHotSettings,
+} from "../src/reglages";
 
 const RACINE = path.resolve(import.meta.dirname, "../../..");
 const eslint = new ESLint({ cwd: RACINE });
@@ -49,10 +54,10 @@ describe(
 
     it("every key a hot reload assigns, read at load: refused", async () => {
       const file = parseConfigFile({}).file;
-      const keys = [desktopHotSettings, compressionHotSettings, memoryHotSettings].flatMap((group) =>
-        Object.keys(group({}, file)),
+      const keys = [desktopHotSettings, compressionHotSettings, memoryHotSettings, engineHotSettings].flatMap(
+        (group) => Object.keys(group({}, file)),
       );
-      expect(keys.length).toBe(34);
+      expect(keys.length).toBe(41);
       expect(await figes(`export const _all = [${keys.map((k) => `config.${k}`).join(", ")}];`)).toEqual(
         keys.map((k) => `config.${k}`),
       );

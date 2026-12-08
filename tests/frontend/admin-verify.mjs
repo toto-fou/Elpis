@@ -266,18 +266,21 @@ try {
     await page.waitForTimeout(600);
     ok('rapport : Réessayer recharge le rapport (erreur disparue, sections affichées)',
        !(await page.locator('.rap-erreur').count()) && await bodyHas(/Adoption/) && await bodyHas(/Conversations actives/));
-    const grille = page.locator('.rap-grille');
-    ok('rapport : graphiques affichés par défaut (titres des séries)',
-       await grille.isVisible().catch(() => false) && /Tokens par source/.test(await grille.innerText()) && /Utilisateurs actifs par jour/.test(await grille.innerText())
-       && (await grille.locator('svg.rap-graphe').count()) >= 2);
-    await page.locator('[role="group"][aria-label="Graphiques du rapport"] button:has-text("Retirés")').click();
+    const graphes = page.locator('section[aria-labelledby="rap-graphes-h"]');
+    ok('rapport : indicateurs en cartes de la page Métriques', (await page.locator('.adm-kpis .adm-kpi').count()) >= 6);
+    ok('rapport : graphiques affichés par défaut (cartes Chart.js de la page Métriques)',
+       await graphes.isVisible().catch(() => false) && /Tokens par source/.test(await graphes.innerText()) && /Utilisateurs actifs par jour/.test(await graphes.innerText())
+       && (await graphes.locator('canvas[role="img"]').count()) >= 2);
+    const interrupteur = page.locator('label:has(input[aria-label="Graphiques du rapport"])');
+    await interrupteur.click();
     await page.waitForTimeout(250);
-    ok('rapport : graphiques retirés (choix mémorisé, lien « Les afficher »)',
-       !(await page.locator('.rap-grille').count()) && await bodyHas(/Graphiques retirés/)
+    ok('rapport : interrupteur « Graphiques » coupé (choix mémorisé, lien « Les afficher »)',
+       !(await graphes.count()) && await bodyHas(/Graphiques retirés/) && /Retirés/.test(await interrupteur.innerText())
        && (await page.evaluate(() => localStorage.getItem('elpis_rapport_graphiques'))) === '0');
     await page.locator('button:has-text("Les afficher")').click();
     await page.waitForTimeout(250);
-    ok('rapport : graphiques de nouveau affichés', await page.locator('.rap-grille').isVisible().catch(() => false)
+    ok('rapport : graphiques de nouveau affichés', await graphes.isVisible().catch(() => false)
+       && await page.locator('input[aria-label="Graphiques du rapport"]').isChecked()
        && (await page.evaluate(() => localStorage.getItem('elpis_rapport_graphiques'))) === '1');
     await page.locator('#rap-imprimer').click();
     await page.waitForTimeout(400);
@@ -287,10 +290,10 @@ try {
        && /Rapport d'usage du/.test(await apercu.innerText())
        && await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.rap-couche')));
     ok('rapport : la feuille porte les graphiques', await apercu.locator('.rap-feuille__graphes').isVisible().catch(() => false));
-    await apercu.locator('[role="group"][aria-label="Graphiques"] button:has-text("Sans")').click();
+    await apercu.locator('.rap-barre label:has(input[type="checkbox"])').click();
     await page.waitForTimeout(200);
-    ok('rapport : aperçu « Sans » graphiques', !(await apercu.locator('.rap-feuille__graphes').count()));
-    await apercu.locator('[role="group"][aria-label="Graphiques"] button:has-text("Avec graphiques")').click();
+    ok('rapport : aperçu, interrupteur « Graphiques » coupé', !(await apercu.locator('.rap-feuille__graphes').count()));
+    await apercu.locator('.rap-barre label:has(input[type="checkbox"])').click();
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     ok('rapport : Échap ferme l’aperçu et rend le focus à Imprimer',

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/admin/rapport.test.ts — console › Rapport : chargement du jour, historique, envoi automatique, valeurs d'indicateurs. */
+/** apps/frontend/test/admin/rapport.test.ts — console › Rapport : chargement du jour, historique, envoi automatique, indicateurs et graphiques comme la page Métriques, interrupteurs des graphiques, feuille A4. */
 import { createApp, defineComponent, h, nextTick, reactive } from "vue";
 import type { App } from "vue";
 import { resolve } from "node:path";
@@ -9,7 +9,12 @@ import PageRapport from "../../src/components/admin/PageRapport.vue";
 import { CLE_ADMIN } from "../../src/features/admin/domaine";
 import type { DomaineAdmin } from "../../src/features/admin/domaine";
 
-import { elementsGraphiques, setupAdminRapport } from "../../src/features/admin/rapport";
+import {
+  cartesGraphiques,
+  elementsGraphiques,
+  indicateur,
+  setupAdminRapport,
+} from "../../src/features/admin/rapport";
 import { GestionnaireSession } from "../../src/features/auth/session";
 import { ClientHttp } from "../../src/platform/http/client";
 import { fetchManuel, json } from "../aides";
@@ -293,14 +298,15 @@ describe("PageRapport", () => {
     await attendre(() => !!hote.textContent?.includes("Indicateurs"));
     R.openReportPreview();
     await attendre(() => !!document.body.querySelector(".rap-feuille"));
-    const boutons = [...document.body.querySelectorAll<HTMLButtonElement>(".rap-barre button")];
-    for (const b of boutons) Object.defineProperty(b, "offsetParent", { get: () => document.body });
-    const dernier = boutons[boutons.length - 1]!;
+    const cibles = [...document.body.querySelectorAll<HTMLElement>(".rap-barre :is(button, input)")];
+    for (const b of cibles) Object.defineProperty(b, "offsetParent", { get: () => document.body });
+    expect(cibles[0]).toBeInstanceOf(HTMLInputElement);
+    const dernier = cibles[cibles.length - 1]!;
     dernier.focus();
     const e = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
     dernier.dispatchEvent(e);
     expect(e.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(boutons[0]);
+    expect(document.activeElement).toBe(cibles[0]);
   });
 
   it("aperçu : fermé quand on quitte l'onglet Rapport", async () => {
@@ -470,5 +476,187 @@ describe("feuille imprimée : CSS", () => {
       parseInt(h.slice(1, 3), 16) + parseInt(h.slice(3, 5), 16) + parseInt(h.slice(5, 7), 16);
     const tries = gris.map((g) => clair(g as string)).sort((a, b) => a - b);
     for (let i = 1; i < tries.length; i++) expect(tries[i]! - tries[i - 1]!).toBeGreaterThanOrEqual(30);
+  });
+});
+
+/** Faux Chart.js : garde chaque instance avec son type, ses données et ses options ; compte les destructions. */
+class FauxChart {
+  static instances: FauxChart[] = [];
+  static detruits = 0;
+  canvas: HTMLCanvasElement;
+  type: string;
+  data: unknown;
+  options: Record<string, unknown>;
+  constructor(
+    canvas: HTMLCanvasElement,
+    cfg: { type: string; data: unknown; options: Record<string, unknown> },
+  ) {
+    this.canvas = canvas;
+    this.type = cfg.type;
+    this.data = cfg.data;
+    this.options = cfg.options;
+    FauxChart.instances.push(this);
+  }
+  destroy(): void {
+    FauxChart.detruits++;
+  }
+}
+const fenetre = window as unknown as { Chart?: unknown };
+const serie = { labels: ["10:00", "11:00"], datasets: [{ label: "Sortie", data: [4, 6] }] };
+const AVEC_GRAPHES = {
+  ...RAPPORT,
+  widgets: {
+    a: { value: 12, unit: "ms", icon: "ph-timer", detail: "P95 30 ms", state: "danger" },
+    usage_timeline: serie,
+    tools_usage: { labels: ["shell"], datasets: [{ data: [3] }] },
+    latency_percentiles: { error: "Base indisponible" },
+    active_users_day: { labels: [], datasets: [] },
+  },
+  titles: { a: "Latence", usage_timeline: "Tokens par heure", tools_usage: "Outils" },
+  sections: [
+    { id: "kpi", label: "Indicateurs", widgets: ["a"] },
+    {
+      id: "charts",
+      label: "Graphiques",
+      widgets: ["usage_timeline", "tools_usage", "latency_percentiles", "active_users_day", "absent"],
+    },
+  ],
+};
+
+describe("indicateurs et graphiques comme la page Métriques", () => {
+  afterEach(() => {
+    app?.unmount();
+    app = null;
+    document.body.innerHTML = "";
+    delete fenetre.Chart;
+    FauxChart.instances = [];
+    FauxChart.detruits = 0;
+    localStorage.clear();
+  });
+  const route = (u: string): Response =>
+    u.endsWith("/auto")
+      ? json({ enabled: false })
+      : u.includes("/list")
+        ? json({ reports: [] })
+        : json(AVEC_GRAPHES);
+
+  it("indicateur : valeur, unité, icône, détail ; « — » sans valeur ; état seulement s'il est anormal", () => {
+    expect(indicateur({ value: 12, unit: "ms", icon: "ph-timer", detail: "P95", state: "warn" })).toEqual({
+      valeur: "12",
+      unite: "ms",
+      icone: "ph-timer",
+      detail: "P95",
+      etat: "warn",
+    });
+    expect(indicateur({ error: "x", value: 3 }).valeur).toBe("—");
+    expect(indicateur({ value: null, state: "ok" })).toEqual({
+      valeur: "—",
+      unite: "",
+      icone: "ph-chart-bar",
+      detail: "",
+      etat: "",
+    });
+    expect(indicateur(undefined).valeur).toBe("—");
+  });
+
+  it("feuille : libellés d'axe datés raccourcis comme sur la page Métriques, sans granularité tels quels", () => {
+    const feuille = (labels: string[], granularity?: string) =>
+      elementsGraphiques({
+        ...AVEC_GRAPHES,
+        widgets: {
+          s: {
+            labels,
+            datasets: [{ data: labels.map(() => 1) }],
+            ...(granularity ? { meta: { granularity } } : {}),
+          },
+        },
+        sections: [{ id: "charts", label: "Graphiques", widgets: ["s"] }],
+      } as never).series[0]!.labels;
+    expect(feuille(["2026-06-21 10:00", "2026-06-21 11:00", "2026-06-22 00:00"], "hour")).toEqual([
+      "06-21 10:00",
+      "11:00",
+      "06-22 00:00",
+    ]);
+    expect(feuille(["2026-06-20", "2026-06-21"], "day")).toEqual(["06-20", "06-21"]);
+    expect(feuille(["shell", "web"])).toEqual(["shell", "web"]);
+  });
+
+  it("cartesGraphiques : type et largeur de la page Métriques, ordre de la section, widget absent sauté", () => {
+    const c = cartesGraphiques(AVEC_GRAPHES as never);
+    expect(c.map((x) => [x.widget.id, x.widget.type, x.widget.width, x.widget.title])).toEqual([
+      ["usage_timeline", "bar_stacked", "full", "Tokens par heure"],
+      ["tools_usage", "doughnut", "1/2", "Outils"],
+      ["latency_percentiles", "bar", "1/2", "latency_percentiles"],
+      ["active_users_day", "line", "1/2", "active_users_day"],
+    ]);
+    const inconnus = cartesGraphiques({
+      ...AVEC_GRAPHES,
+      widgets: { t: { columns: [{ key: "k", label: "K" }], rows: [{ k: 1 }] }, s: serie },
+      sections: [{ id: "charts", label: "Graphiques", widgets: ["t", "s"] }],
+    } as never);
+    expect(inconnus.map((x) => [x.widget.type, x.widget.width])).toEqual([
+      ["table", "1/2"],
+      ["bar", "1/2"],
+    ]);
+    expect(cartesGraphiques(null)).toEqual([]);
+  });
+
+  it("page : cartes d'indicateurs (icône, unité, détail, alerte lue) puis graphes Chart.js aux options de Métriques", async () => {
+    fenetre.Chart = FauxChart;
+    const { R, hote } = await monterPage("admin", route);
+    await R.loadDailyReport();
+    await attendre(() => FauxChart.instances.length === 2);
+    const carte = hote.querySelector(".adm-kpis .adm-kpi")!;
+    expect(carte.classList.contains("adm-kpi--danger")).toBe(true);
+    expect(carte.querySelector(".adm-kpi__icon i")?.classList.contains("ph-timer")).toBe(true);
+    expect(carte.querySelector(".adm-kpi__value")?.textContent).toBe("12");
+    expect(carte.querySelector(".adm-kpi__unit")?.textContent).toBe("ms");
+    expect(carte.querySelector(".adm-kpi__detail")?.textContent).toBe("P95 30 ms");
+    expect(carte.querySelector(".sr-only")?.textContent).toContain("alerte");
+    expect(hote.querySelector(".adm-kpis__label")?.textContent).toBe("Indicateurs");
+
+    expect(FauxChart.instances.map((c) => c.type)).toEqual(["bar", "doughnut"]);
+    const empile = FauxChart.instances[0]!.options["scales"] as { y: { stacked: boolean } };
+    expect(empile.y.stacked).toBe(true);
+    expect(FauxChart.instances[0]!.data).toEqual(serie);
+    const cellules = [...hote.querySelectorAll("section[aria-labelledby='rap-graphes-h'] .flex-wrap > div")];
+    expect(cellules.map((c) => c.className.includes("md:w-1/2"))).toEqual([false, true, true, true]);
+    expect(cellules[0]!.querySelector("canvas")?.getAttribute("aria-label")).toBe(
+      "Tokens par heure. 10:00 4, 11:00 6",
+    );
+    expect(cellules[2]!.textContent).toContain("Base indisponible");
+    expect(cellules[3]!.textContent).toContain("Aucune donnée");
+
+    app?.unmount();
+    app = null;
+    expect(FauxChart.detruits).toBe(2);
+  });
+
+  it("interrupteur « Graphiques » : coché par défaut, décoché retire les graphes, mémorisé ; même interrupteur dans l'aperçu", async () => {
+    fenetre.Chart = FauxChart;
+    const { R, hote } = await monterPage("admin", route);
+    await R.loadDailyReport();
+    await attendre(() => FauxChart.instances.length === 2);
+    const inter = hote.querySelector<HTMLInputElement>("input[aria-label='Graphiques du rapport']")!;
+    expect(inter.checked).toBe(true);
+    expect(inter.closest("label")?.textContent).toContain("Affichés");
+    inter.checked = false;
+    inter.dispatchEvent(new Event("change"));
+    await attendre(() => !hote.querySelector("section[aria-labelledby='rap-graphes-h']"));
+    expect(R.reportCharts.value).toBe(false);
+    expect(localStorage.getItem("elpis_rapport_graphiques")).toBe("0");
+    expect(inter.closest("label")?.textContent).toContain("Retirés");
+    expect(hote.textContent).toContain("Graphiques retirés de la page et de la feuille");
+    expect(FauxChart.detruits).toBe(2);
+    expect(hote.querySelector(".adm-seg")).toBeNull();
+
+    R.openReportPreview();
+    await attendre(() => !!document.body.querySelector(".rap-feuille"));
+    const apercu = document.body.querySelector<HTMLInputElement>(".rap-barre input[type='checkbox']")!;
+    expect(apercu.checked).toBe(false);
+    apercu.checked = true;
+    apercu.dispatchEvent(new Event("change"));
+    await attendre(() => R.reportCharts.value);
+    expect(document.body.querySelector(".rap-barre .adm-seg")).toBeNull();
   });
 });

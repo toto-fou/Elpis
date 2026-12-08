@@ -47,13 +47,14 @@ describe("setupAdminRapport", () => {
     const { R, vus } = monter((u) => {
       if (u.endsWith("/list?limit=30"))
         return json({ reports: [{ date: "2026-06-20", created_at: 1781900000 }] });
-      if (u.endsWith("/auto")) return json({ enabled: false });
+      if (u.endsWith("/auto")) return json({ enabled: true });
       return json(RAPPORT);
     });
+    expect(R.dailyDigestAuto.value).toBe(false);
     await R.loadDailyReport("2026-06-21");
     expect(vus[0]![0]).toBe("/api/admin/report/daily?date=2026-06-21");
     expect(R.reportHistory.value).toHaveLength(1);
-    expect(R.dailyDigestAuto.value).toBe(false);
+    expect(R.dailyDigestAuto.value).toBe(true);
     expect([
       R.reportVal("a"),
       R.reportVal("b"),

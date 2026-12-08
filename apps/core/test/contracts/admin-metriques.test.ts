@@ -165,15 +165,15 @@ describe("contrats REST : rapport quotidien et observabilité (core réel)", () 
 
   it("envoi automatique du rapport : lecture, écriture, réservé aux administrateurs", async () => {
     expect(await core.appeler("GET", "/api/admin/report/daily/auto", { cookie: cookieModerateur })).toEqual({
-      enabled: true,
-    });
-    expect(
-      await core.appeler("POST", "/api/admin/report/daily/auto", { cookie, corps: { enabled: false } }),
-    ).toEqual({
-      ok: true,
       enabled: false,
     });
-    expect(await core.appeler("GET", "/api/admin/report/daily/auto", { cookie })).toEqual({ enabled: false });
+    expect(
+      await core.appeler("POST", "/api/admin/report/daily/auto", { cookie, corps: { enabled: true } }),
+    ).toEqual({
+      ok: true,
+      enabled: true,
+    });
+    expect(await core.appeler("GET", "/api/admin/report/daily/auto", { cookie })).toEqual({ enabled: true });
     await core.appeler("POST", "/api/admin/report/daily/auto", {
       cookie: cookieModerateur,
       corps: { enabled: true },

@@ -1293,13 +1293,13 @@ describe("keys read by the observability and operations folders of the core", ()
     ]) {
       const { file, fallbacks } = read(raw);
       expect(file.metrics.scrape_token).toBe("");
-      expect(file.maintenance.daily_digest_enabled).toBe(true);
+      expect(file.maintenance.daily_digest_enabled).toBe(false);
       expect(file.app.upload_dir).toBe("user_db/uploads");
       expect(fallbacks).toEqual([]);
     }
   });
 
-  it("read the digest flag as a boolean, 0/1 or a word, and fall back to enabled with a trace otherwise", () => {
+  it("read the digest flag as a boolean, 0/1 or a word, and fall back to off with a trace otherwise", () => {
     const digest = (value: unknown) => read({ maintenance: { daily_digest_enabled: value } });
     for (const [value, expected] of [
       [false, false],
@@ -1311,7 +1311,7 @@ describe("keys read by the observability and operations folders of the core", ()
     ] as const)
       expect(digest(value).file.maintenance.daily_digest_enabled).toBe(expected);
     const bad = digest([1]);
-    expect(bad.file.maintenance.daily_digest_enabled).toBe(true);
+    expect(bad.file.maintenance.daily_digest_enabled).toBe(false);
     expect(bad.fallbacks).toEqual([
       { path: "maintenance.daily_digest_enabled", reason: "expected a boolean", restrictive: false },
     ]);

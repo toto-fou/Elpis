@@ -145,7 +145,7 @@ describe("purges inscrites et balayages", () => {
 });
 
 describe("digest et boucle", () => {
-  it("digest : réglage relu sur disque (vrai par défaut), échec journalisé sans exception", async () => {
+  it("digest : réglage relu sur disque (faux par défaut), échec journalisé sans exception", async () => {
     const config = join(dossier, "config.json");
     writeFileSync(config, "{}");
     const restaurer = surchargerConfig({ CONFIG_JSON_PATH: config });
@@ -153,11 +153,16 @@ describe("digest et boucle", () => {
       let n = 0;
       inscrireDigest(() => n++);
       await maybeRunDailyDigest();
+      expect(n).toBe(0);
+      writeFileSync(config, JSON.stringify({ maintenance: { daily_digest_enabled: true } }));
+      await maybeRunDailyDigest();
+      expect(n).toBe(1);
       writeFileSync(config, JSON.stringify({ maintenance: { daily_digest_enabled: false } }));
       await maybeRunDailyDigest();
       writeFileSync(config, JSON.stringify({ maintenance: "x" }));
       await maybeRunDailyDigest();
-      expect(n).toBe(2);
+      expect(n).toBe(1);
+      writeFileSync(config, JSON.stringify({ maintenance: { daily_digest_enabled: true } }));
       inscrireDigest(() => {
         throw new Error("rapport");
       });

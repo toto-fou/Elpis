@@ -10,7 +10,6 @@ interface EtatClicExterieur {
   fermerMenu(): void;
   readonly showExportMenu: Ref<boolean>;
   readonly showNotifPanel: Ref<boolean>;
-  readonly notifDropdownRef: Ref<HTMLElement | null>;
 }
 
 /** Ferme ce qui est ouvert quand le clic tombe hors de son ancre (élément de référence ou attribut `data-…`). */
@@ -37,6 +36,6 @@ export function creerClicExterieur(s: EtatClicExterieur): (e: MouseEvent) => voi
       if (chat.todoPanelOpen.value && hors("[data-todo-flyout]")) chat.todoPanelOpen.value = false;
     }
     if (s.showExportMenu.value && hors("[data-export-menu]")) s.showExportMenu.value = false;
-    if (s.showNotifPanel.value && horsDe(s.notifDropdownRef.value)) s.showNotifPanel.value = false;
+    if (s.showNotifPanel.value && hors("[data-notif-pop]")) s.showNotifPanel.value = false;
   };
 }

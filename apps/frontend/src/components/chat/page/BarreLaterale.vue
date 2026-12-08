@@ -166,23 +166,7 @@ const courante = (id: string): boolean =>
       <div class="mt-auto flex flex-col items-center gap-1">
         <div class="w-6 h-px bg-white/10 my-0.5"></div>
         <MenuCompte :compact="true" />
-        <button
-          :title="b.notifUnread ? b.notifUnread + ' notification(s) non lue(s)' : 'Notifications'"
-          class="relative w-9 h-9 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white flex items-center justify-center transition-colors"
-          @click="
-            b.showSidebar = true;
-            b.openNotifPanel();
-          "
-        >
-          <i class="ph text-lg" :class="b.notifUnread ? 'ph-bell-ringing' : 'ph-bell'"></i>
-          <span
-            v-if="b.notifUnread"
-            role="status"
-            :aria-label="b.notifUnread + ' notification(s) non lue(s)'"
-            class="absolute top-0.5 right-0.5 min-w-[15px] h-[15px] px-1 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center leading-none shadow-sm ring-1 ring-[#0f172a]"
-            >{{ b.notifUnread > 99 ? "99+" : b.notifUnread }}</span
-          >
-        </button>
+        <NotificationsPied :compact="true" :actif="!deplie" />
         <button
           title="Paramètres"
           data-precharge="reglages"
@@ -475,7 +459,7 @@ const courante = (id: string): boolean =>
         >
           <MenuCompte />
           <div class="flex items-center gap-0.5 shrink-0">
-            <NotificationsPied />
+            <NotificationsPied :actif="deplie" />
 
             <button
               title="Paramètres"

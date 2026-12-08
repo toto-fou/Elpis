@@ -132,6 +132,145 @@ function dureeJeton(nom: string, repli: number): number {
   return Number.isFinite(n) ? (v.endsWith("ms") ? n : n * 1000) : repli;
 }
 
+/** Ce que les graphes lisent des données d'un widget : celles du tableau de bord comme celles stockées par le rapport. */
+type DonneesGraphe = Pick<DonneesWidget, "error" | "labels" | "datasets"> & {
+  meta?: { timezone?: string; granularity?: string; horizontal?: unknown };
+};
+
+/** Résumé texte d'un graphe pour les lecteurs d'écran (un canvas est muet). */
+export function resumeGraphique(titre: string, d: DonneesGraphe | undefined): string {
+  if (!d || d.error || !(d.labels && d.labels.length)) return titre + " : aucune donnée";
+  const fmt = (v: unknown): string => {
+    const n = Number(v);
+    return Number.isFinite(n) ? (Math.round(n * 100) / 100).toLocaleString("fr-FR") : String(v);
+  };
+  const series = (d.datasets ?? []).slice(0, 4);
+  let parts: string[];
+  if (d.labels.length <= 8) {
+    parts = series.map(
+      (ds) =>
+        (ds.label && series.length > 1 ? ds.label + " : " : "") +
+        d.labels!.map((l, i) => String(l) + " " + fmt((ds.data ?? [])[i])).join(", "),
+    );
+  } else {
+    parts = series
+      .map((ds) => {
+        const vals = (ds.data ?? []).map(Number).filter(Number.isFinite);
+        if (!vals.length) return "";
+        return (
+          (ds.label ? ds.label + " : " : "") +
+          "dernier " +
+          fmt(vals[vals.length - 1]) +
+          ", maximum " +
+          fmt(Math.max(...vals))
+        );
+      })
+      .filter(Boolean);
+    parts.unshift(d.labels.length + " points");
+  }
+  return titre + ". " + parts.join(" ; ");
+}
+
+/** Libellés courts d'un axe daté : `MM-JJ` par jour ; par heure, `MM-JJ HH:MM` au premier point et à chaque nouveau jour, sinon `HH:MM` ; sans granularité, tels quels. */
+export function libellesCourts(labels: readonly string[], granularite: string | undefined): string[] {
+  if (!granularite) return [...labels];
+  return labels.map((l, i) => {
+    if (granularite === "day") return l.slice(5);
+    const jour = l.slice(0, 10);
+    const heure = l.slice(11, 16);
+    const veille = i > 0 ? (labels[i - 1] ?? "").slice(0, 10) : null;
+    return i === 0 || jour !== veille ? jour.slice(5) + " " + heure : heure;
+  });
+}
+
+/** Options Chart.js d'un graphe du tableau de bord (type, échelles, légende, fuseau) : page Métriques et rapport quotidien. */
+function optionsGraphique(widget: Pick<WidgetMetrique, "id" | "type">, donnees: DonneesGraphe): ChartOptions {
+  const meta = donnees.meta ?? {};
+  const options: Record<string, unknown> = {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: mouvementReduit() ? false : { duration: dureeJeton("--duree-longue", 260) },
+    plugins: { legend: { display: widget.type !== "bar", position: "bottom" } },
+  };
+  const plugins = options["plugins"] as Record<string, unknown>;
+  if (meta.granularity) {
+    const labels = (donnees.labels ?? []).map(String);
+    const court = libellesCourts(labels, meta.granularity);
+    options["scales"] = {
+      x: {
+        ticks: { autoSkip: true, maxRotation: 0, callback: (_v: unknown, i: number) => court[i] ?? "" },
+      },
+      y: { beginAtZero: true },
+    };
+    plugins["tooltip"] = {
+      callbacks: {
+        title: (items: { dataIndex: number }[]) =>
+          items && items[0] ? (labels[items[0].dataIndex] ?? "") : "",
+      },
+    };
+    if (meta.timezone) {
+      plugins["subtitle"] = {
+        display: true,
+        text: "Fuseau : " + meta.timezone,
+        position: "bottom",
+        font: { size: 10 },
+      };
+    }
+  }
+  if (widget.id === "system_load") {
+    options["scales"] = { y: { min: 0, max: 100 } };
+    options["animation"] = { duration: 0 };
+  }
+  if (widget.id === "disk_io") {
+    options["scales"] = { y: { min: 0, beginAtZero: true } };
+    options["animation"] = { duration: 0 };
+  }
+  if (widget.id === "models_usage") {
+    options["scales"] = {
+      y: { type: "linear", position: "left", beginAtZero: true, title: { display: true, text: "Appels" } },
+      y1: {
+        type: "linear",
+        position: "right",
+        beginAtZero: true,
+        title: { display: true, text: "Tokens" },
+        grid: { drawOnChartArea: false },
+      },
+    };
+    plugins["legend"] = { display: true, position: "bottom" };
+  }
+  if (widget.type === "bar_stacked") {
+    const xPrec = objet(objet(options["scales"])["x"]);
+    options["scales"] = {
+      x: { ticks: { autoSkip: false, maxRotation: 0, font: { size: 10 } }, ...xPrec, stacked: true },
+      y: { stacked: true, beginAtZero: true },
+    };
+    plugins["legend"] = { display: true, position: "bottom" };
+    if (meta.horizontal) {
+      options["indexAxis"] = "y";
+      options["scales"] = {
+        x: { stacked: true, beginAtZero: true },
+        y: { stacked: true, ticks: { autoSkip: false, font: { size: 10 } } },
+      };
+    }
+  }
+  return options as ChartOptions;
+}
+
+/** Graphe Chart.js d'un widget sur `canvas`, aux options de la page Métriques ; `null` tant que Chart.js n'est pas chargé (`ensureVendor("chart")`). */
+export function nouveauGraphe(
+  canvas: HTMLCanvasElement,
+  widget: Pick<WidgetMetrique, "id" | "type">,
+  donnees: DonneesGraphe,
+): ChartJs | null {
+  const Constructeur = window.Chart;
+  if (!Constructeur) return null;
+  return new Constructeur(canvas, {
+    type: (widget.type === "bar_stacked" ? "bar" : widget.type) as "bar",
+    data: donnees as unknown as { datasets: [] },
+    options: optionsGraphique(widget, donnees) as ChartOptions<"bar">,
+  });
+}
+
 export function creerMetriques(b: BaseAdmin) {
   const { vue, ctx, lien, http } = b;
   const { computed, ref } = vue;
@@ -300,40 +439,8 @@ export function creerMetriques(b: BaseAdmin) {
     return s === "danger" || s === "warn" ? s : "";
   }
 
-  /** Résumé texte d'un graphe pour les lecteurs d'écran (un canvas est muet). */
-  function chartSummary(widget: WidgetMetrique): string {
-    const d = dashboardData.value.data[widget.id];
-    if (!d || d.error || !(d.labels && d.labels.length)) return widget.title + " : aucune donnée";
-    const fmt = (v: unknown): string => {
-      const n = Number(v);
-      return Number.isFinite(n) ? (Math.round(n * 100) / 100).toLocaleString("fr-FR") : String(v);
-    };
-    const series = (d.datasets ?? []).slice(0, 4);
-    let parts: string[];
-    if (d.labels.length <= 8) {
-      parts = series.map(
-        (ds) =>
-          (ds.label && series.length > 1 ? ds.label + " : " : "") +
-          d.labels!.map((l, i) => String(l) + " " + fmt((ds.data ?? [])[i])).join(", "),
-      );
-    } else {
-      parts = series
-        .map((ds) => {
-          const vals = (ds.data ?? []).map(Number).filter(Number.isFinite);
-          if (!vals.length) return "";
-          return (
-            (ds.label ? ds.label + " : " : "") +
-            "dernier " +
-            fmt(vals[vals.length - 1]) +
-            ", maximum " +
-            fmt(Math.max(...vals))
-          );
-        })
-        .filter(Boolean);
-      parts.unshift(d.labels.length + " points");
-    }
-    return widget.title + ". " + parts.join(" ; ");
-  }
+  const chartSummary = (widget: WidgetMetrique): string =>
+    resumeGraphique(widget.title, dashboardData.value.data[widget.id]);
 
   const allWidgetsList = (): {
     id: string;
@@ -525,84 +632,6 @@ export function creerMetriques(b: BaseAdmin) {
     }
   }
 
-  function optionsGraphique(widget: WidgetMetrique, donnees: DonneesWidget): ChartOptions {
-    const meta = donnees.meta ?? {};
-    const options: Record<string, unknown> = {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: mouvementReduit() ? false : { duration: dureeJeton("--duree-longue", 260) },
-      plugins: { legend: { display: widget.type !== "bar", position: "bottom" } },
-    };
-    const plugins = options["plugins"] as Record<string, unknown>;
-    if (meta.granularity) {
-      const labels = (donnees.labels ?? []).map(String);
-      const court = labels.map((l, i) => {
-        if (meta.granularity === "day") return l.slice(5);
-        const jour = l.slice(0, 10);
-        const heure = l.slice(11, 16);
-        const veille = i > 0 ? (labels[i - 1] ?? "").slice(0, 10) : null;
-        return i === 0 || jour !== veille ? jour.slice(5) + " " + heure : heure;
-      });
-      options["scales"] = {
-        x: {
-          ticks: { autoSkip: true, maxRotation: 0, callback: (_v: unknown, i: number) => court[i] ?? "" },
-        },
-        y: { beginAtZero: true },
-      };
-      plugins["tooltip"] = {
-        callbacks: {
-          title: (items: { dataIndex: number }[]) =>
-            items && items[0] ? (labels[items[0].dataIndex] ?? "") : "",
-        },
-      };
-      if (meta.timezone) {
-        plugins["subtitle"] = {
-          display: true,
-          text: "Fuseau : " + meta.timezone,
-          position: "bottom",
-          font: { size: 10 },
-        };
-      }
-    }
-    if (widget.id === "system_load") {
-      options["scales"] = { y: { min: 0, max: 100 } };
-      options["animation"] = { duration: 0 };
-    }
-    if (widget.id === "disk_io") {
-      options["scales"] = { y: { min: 0, beginAtZero: true } };
-      options["animation"] = { duration: 0 };
-    }
-    if (widget.id === "models_usage") {
-      options["scales"] = {
-        y: { type: "linear", position: "left", beginAtZero: true, title: { display: true, text: "Appels" } },
-        y1: {
-          type: "linear",
-          position: "right",
-          beginAtZero: true,
-          title: { display: true, text: "Tokens" },
-          grid: { drawOnChartArea: false },
-        },
-      };
-      plugins["legend"] = { display: true, position: "bottom" };
-    }
-    if (widget.type === "bar_stacked") {
-      const xPrec = objet(objet(options["scales"])["x"]);
-      options["scales"] = {
-        x: { ticks: { autoSkip: false, maxRotation: 0, font: { size: 10 } }, ...xPrec, stacked: true },
-        y: { stacked: true, beginAtZero: true },
-      };
-      plugins["legend"] = { display: true, position: "bottom" };
-      if (meta.horizontal) {
-        options["indexAxis"] = "y";
-        options["scales"] = {
-          x: { stacked: true, beginAtZero: true },
-          y: { stacked: true, ticks: { autoSkip: false, font: { size: 10 } } },
-        };
-      }
-    }
-    return options as ChartOptions;
-  }
-
   /** Traite le graphique suivant de la file, puis repasse à l'image suivante tant qu'il en reste. */
   function traiterSuivant(): void {
     image = 0;
@@ -637,7 +666,6 @@ export function creerMetriques(b: BaseAdmin) {
       if (!donnees || donnees.error) continue;
       const canvas = document.getElementById(`chart_${widget.id}`);
       if (!(canvas instanceof HTMLCanvasElement)) continue;
-      const type = widget.type === "bar_stacked" ? "bar" : widget.type;
       const existante = instances[widget.id];
       if (existante && existante.canvas === canvas) {
         if ((existante.data as unknown) === donnees) continue;
@@ -653,11 +681,8 @@ export function creerMetriques(b: BaseAdmin) {
         detruire(widget.id);
         planifier(widget.id, () => {
           if (!canvas.isConnected || instances[widget.id]) return;
-          const graphe: ChartJs = new Constructeur(canvas, {
-            type: type as "bar",
-            data: donnees as unknown as { datasets: [] },
-            options: optionsGraphique(widget, donnees) as ChartOptions<"bar">,
-          });
+          const graphe = nouveauGraphe(canvas, widget, donnees);
+          if (!graphe) return;
           signatures.set(graphe, JSON.stringify(donnees));
           instances[widget.id] = graphe;
         });

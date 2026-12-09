@@ -186,8 +186,9 @@ watch(
                 :aria-label="`Sites de ${s.name}`"
               >
                 <li v-for="o in sitesMontres(s)" :key="o" class="elpis-secrets__site">
-                  <span class="elpis-secrets__schema">{{ partiesSite(o)[0] }}</span
-                  ><template v-for="(m, n) in morceaux(partiesSite(o)[1])" :key="n"
+                  <span class="elpis-secrets__schema">{{ partiesSite(o)[0] }}</span><template
+                    v-for="(m, n) in morceaux(partiesSite(o)[1])"
+                    :key="n"
                     ><wbr v-if="n" />{{ m }}</template
                   >
                 </li>

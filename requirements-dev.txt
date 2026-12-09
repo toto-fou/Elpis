@@ -7,6 +7,6 @@ pytest-xdist==3.8.0           # exécution parallèle (-n auto)
 mypy==2.4.1                   # typage (périmètre : [tool.mypy] de pyproject.toml)
 
 # ---- HTTP: test client of the desktop agent's tests, client of the sandbox agent's tests ----
-fastapi==0.165.0
+fastapi==0.165.1
 starlette==1.10.0
 httpx==0.28.1

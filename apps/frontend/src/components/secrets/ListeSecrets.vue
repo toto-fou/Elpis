@@ -189,8 +189,7 @@ watch(
             ·
             <span :title="infoUsage(s)" data-dernier>{{
               s.last_used_at ? `utilisé ${quand(s)}` : "jamais utilisé"
-            }}</span
-            ><template v-if="s.use_count">
+            }}</span><template v-if="s.use_count">
               · <span data-usages>{{ usages(s) }}</span></template
             >
           </div>
@@ -202,8 +201,9 @@ watch(
             title="Utilisé pour"
           >
             <li v-for="o in sitesMontres(s)" :key="o" class="elpis-secrets__site">
-              <span class="elpis-secrets__schema">{{ partiesSite(o)[0] }}</span
-              ><template v-for="(m, n) in morceaux(partiesSite(o)[1])" :key="n"
+              <span class="elpis-secrets__schema">{{ partiesSite(o)[0] }}</span><template
+                v-for="(m, n) in morceaux(partiesSite(o)[1])"
+                :key="n"
                 ><wbr v-if="n" />{{ m }}</template
               >
             </li>

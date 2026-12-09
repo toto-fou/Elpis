@@ -25,6 +25,11 @@
     "build:browser": "tsx services/browser/scripts/construire.ts",
     "bump": "node tools/version.mts"
   },
+  "overrides": {
+    "monaco-editor": {
+      "dompurify": "3.5.1"
+    }
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/better-sqlite3": "9.6.0",

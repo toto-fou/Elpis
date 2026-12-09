@@ -93,7 +93,7 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | chartjs-plugin-datalabels | 2.2.0 | MIT | `dist/chartjs-plugin-datalabels.min.js` | https://github.com/chartjs/chartjs-plugin-datalabels |
 | xterm.js | 6.0.0 | MIT | `lib/xterm.js`, `css/xterm.css` (`@xterm/xterm`) | https://github.com/xtermjs/xterm.js |
 | xterm addon-fit | 0.11.0 | MIT | `lib/addon-fit.js` (`@xterm/addon-fit`) | https://github.com/xtermjs/xterm.js |
-| Monaco Editor (ESM build, its workers and CSS; loaded on demand when the editor opens) | 0.58.0 | MIT | `esm/vs/` (`monaco-editor`): chunks `monaco-*.js`, `editor.api-*.js`, `*.worker-*.js`, `editorWebWorkerMain-*.js`, `monaco-*.css` | https://github.com/microsoft/monaco-editor |
+| Monaco Editor (ESM build, its workers and CSS; loaded on demand when the editor opens) | 0.58.0 | MIT | `esm/vs/` (`monaco-editor`): chunks `monaco-*.js`, `editor.api-*.js`, `*.worker-*.js`, `editorWebWorkerMain-*.js`, `monaco-*.css`; its bundled DOMPurify copy is replaced at build time by the `dompurify` package above (own instance) | https://github.com/microsoft/monaco-editor |
 | TypeScript (language service bundled in Monaco) | 5.9.3 | Apache-2.0 | `esm/vs/languages/features/typescript/` (`monaco-editor`), chunk `ts.worker-*.js` | https://github.com/microsoft/TypeScript — text in `THIRD_PARTY_LICENSES/monaco-editor-ThirdPartyNotices.txt` |
 | Codicons (font in Monaco) | bundled with Monaco 0.58.0 | CC-BY-4.0 (font), MIT (code) | `codicon-*.ttf` (`monaco-editor`) | https://github.com/microsoft/vscode-codicons |
 
@@ -109,7 +109,6 @@ installed by the lock file; same licenses and copyright holders).
 | `echarts.min.js` | tslib (TypeScript helpers) | 2.3.0 | **0BSD** (BSD family, public-domain equivalent; admitted by `THIRD_PARTY_LICENSES/policy.json`) |
 | `echarts-ssr.cjs` (server-side chart rendering of the docx/pptx tools, built by `apps/frontend/build-ssr.mts` from the npm packages) | Apache ECharts, ZRender, tslib | 6.1.0, 6.1.0, 2.3.0 | Apache-2.0, BSD-3-Clause, **0BSD** — texts in `THIRD_PARTY_LICENSES/echarts.txt`, `THIRD_PARTY_LICENSES/zrender.txt`, `THIRD_PARTY_LICENSES/npm-web.txt` |
 | `editor.api-*.js` (Monaco) | marked | 14.0.0 | MIT — text in `THIRD_PARTY_LICENSES/marked.txt` |
-| `editor.api-*.js` (Monaco) | DOMPurify | 3.4.17 (known `npm audit` advisories on `SAFE_FOR_TEMPLATES`, an option Monaco does not use; tracked in #406) | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) — text in `THIRD_PARTY_LICENSES/dompurify.txt` |
 | `editor.api-*.js`, `editor.worker-*.js` (Monaco) | @vscode/diff | 0.0.2-145 | MIT — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | `chart.umd.js` | @kurkle/color | ^0.3.0 | MIT |
 | `index.umd.min.js` (boxplot) | @sgratzl/boxplots | ^2.0.0 | MIT |

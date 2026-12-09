@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/transferts.ts — modale de transfert de la console (sauvegarde, restauration, exports) avec progression réelle, et sauvegarde distante (SFTP, dossier monté, rsync). */
+/** apps/frontend/src/features/admin/transferts.ts — modale de transfert de la console (sauvegarde suivie sur le serveur, restauration, exports) avec progression réelle, et sauvegarde distante (SFTP, dossier monté, rsync). */
 import {
+  schemaReponseAnnulationSauvegarde,
   schemaReponseCleSauvegarde,
+  schemaReponseDebutSauvegarde,
   schemaReponseMotDePasseSauvegarde,
   schemaReponseSauvegardeDistante,
+  schemaReponseTacheSauvegarde,
 } from "@elpis/contracts";
+import type { z } from "zod";
 import type { Ref } from "vue";
 
 import { nombre, objet, texte } from "../../utils/lecture-json";
@@ -12,6 +16,7 @@ import { declarerBrouillon } from "./brouillons";
 import { schemaObjet, signalerEchec, signalerLecture, texteEchec } from "./echec";
 import type { BaseAdmin } from "./etat";
 import { formateurDate } from "./horodatage";
+import { fmtBytes } from "./prompts";
 import { journal } from "../../platform/journal";
 import { messageEchec, messageErreur } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
@@ -100,6 +105,15 @@ function messageTelechargement(
 interface ReponseEnvoi {
   status: number;
   data: Record<string, unknown>;
+}
+
+type TacheSauvegarde = NonNullable<z.infer<typeof schemaReponseTacheSauvegarde>["job"]>;
+
+/** Wait line of a backup being built: part, members written, bytes read. */
+export function libelleProgresSauvegarde(t: TacheSauvegarde): string {
+  if (t.cancelling) return "Annulation en cours…";
+  const n = t.files.toLocaleString("fr-FR");
+  return `Compression : ${t.step || "préparation"} · ${n} fichier${t.files > 1 ? "s" : ""} · ${fmtBytes(t.bytes)} lus`;
 }
 
 /** Durée d'attente lisible : « 8 s », « 1 min 05 s ». */
@@ -288,13 +302,64 @@ export function creerTransferts(b: BaseAdmin) {
       `metrics-${jours}j.csv`,
     );
 
-  const downloadBackup = (portee = "full"): Promise<void> =>
-    downloadWithModal(
-      `/api/admin/backup?scope=${portee}`,
-      `Sauvegarde ${LIBELLES_PORTEE[portee] || portee}`,
-      `backup-${portee}.zip`,
-      "Compression en cours…",
+  /** Backup built by the server and followed every second (part, files, bytes read), then downloaded; « Annuler » stops it there; one already running is followed, and said so if it was cancelled elsewhere. */
+  async function downloadBackup(portee = "full"): Promise<void> {
+    const titre = `Sauvegarde ${LIBELLES_PORTEE[portee] || portee}`;
+    const fichier = `backup-${portee}.zip`;
+    ouvrirTransfert("download", titre, fichier);
+    attendre("Préparation…");
+    let arretee = false;
+    annulation = () => {
+      arretee = true;
+      void http.requete(
+        "/api/admin/backup/job/cancel",
+        { method: "POST" },
+        { json: {}, schema: schemaReponseAnnulationSauvegarde },
+      );
+    };
+    const debut = await http.requete(
+      "/api/admin/backup/job",
+      { method: "POST" },
+      { json: { scope: portee }, schema: schemaReponseDebutSauvegarde },
     );
+    if (debut.type !== "ok" && !("statut" in debut && debut.statut === 409)) {
+      annulation = null;
+      const message = texteEchec(debut);
+      if (message === null) transferModal.value.active = false;
+      else echec(new Error(message));
+      return;
+    }
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (arretee || !transferModal.value.active) return;
+      const r = await http.requete("/api/admin/backup/job", {}, { schema: schemaReponseTacheSauvegarde });
+      if (arretee) return;
+      if (r.type !== "ok") {
+        annulation = null;
+        const message = texteEchec(r);
+        if (message === null) transferModal.value.active = false;
+        else echec(new Error(message));
+        return;
+      }
+      const tache = r.valeur.job;
+      if (tache?.state === "running" && !tache.cancelling) {
+        transferModal.value.waitLabel = libelleProgresSauvegarde(tache);
+        continue;
+      }
+      annulation = null;
+      if (tache?.state === "done") break;
+      const annulee = tache?.state === "cancelled" || tache?.cancelling;
+      echec(
+        new Error(
+          annulee
+            ? "Sauvegarde annulée : relancez-la dans un instant."
+            : tache?.error || "Sauvegarde interrompue : relancez-la.",
+        ),
+      );
+      return;
+    }
+    await downloadWithModal("/api/admin/backup/job/archive", titre, fichier);
+  }
 
   // ── Restauration ─────────────────────────────────────────────────────────
   const restoreScope = ref("full");

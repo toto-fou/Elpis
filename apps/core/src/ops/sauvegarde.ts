@@ -14,7 +14,6 @@ import {
   statSync,
 } from "node:fs";
 import type { BigIntStats } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { bestEffort, realpathLenient, statIfPresent } from "@elpis/common";
@@ -171,13 +170,15 @@ export function creerTemporaire(dossier: string, suffixe: string, prefixe = "tmp
   }
 }
 
-async function* morceaux(fd: number): AsyncGenerator<Buffer> {
-  for (;;) {
-    const b = Buffer.allocUnsafe(1 << 20);
+/** File read to its end in chunks of at most 1 MiB, each sized to what `taille` (the stat size) leaves to read: a small file costs no 1 MiB buffer, one that grows past it is read by 64 KiB. */
+async function* morceaux(fd: number, taille: number): AsyncGenerator<Buffer> {
+  for (let reste = taille; ;) {
+    const b = Buffer.allocUnsafe(reste > 0 ? Math.min(1 << 20, reste + 1) : 1 << 16);
     const n = await new Promise<number>((ok, ko) =>
       read(fd, b, 0, b.length, null, (e, lu) => (e ? ko(e) : ok(lu))),
     );
     if (n === 0) return;
+    reste -= n;
     yield b.subarray(0, n);
   }
 }
@@ -236,9 +237,25 @@ export function nettoyerTemporaires(): void {
   temporaires.clear();
 }
 
+/** Where a backup is built, archive and database snapshot: `$TMPDIR` when set, else `/var/tmp`, on disk; `/tmp` may be memory (tmpfs), charged to the service. */
+export function dossierConstruction(): string {
+  return process.env["TMPDIR"] || "/var/tmp";
+}
+
+/** How far a backup has got: the part being saved, members written, source bytes read. */
+export interface ProgresSauvegarde {
+  readonly step: string;
+  readonly files: number;
+  readonly bytes: number;
+}
+
 interface OptionsSauvegarde {
-  /** Dossier de construction (défaut : le dossier temporaire du système) ; l'archive y est supprimée en cas d'échec. */
+  /** Dossier de construction (défaut : `dossierConstruction()`) ; l'archive y est supprimée en cas d'échec. */
   readonly dossier?: string;
+  /** Stops the build between two chunks; the archive is removed and the abort reason thrown. */
+  readonly signal?: AbortSignal;
+  /** Called at each part and each chunk read. */
+  readonly progression?: (p: ProgresSauvegarde) => void;
   readonly journal?: Journal;
   /** Horloge en secondes (tests). */
   readonly maintenant?: () => number;
@@ -252,7 +269,7 @@ export async function makeBackupZip(
   scope: Portee,
   options: OptionsSauvegarde = {},
 ): Promise<{ chemin: string; nom: string }> {
-  const chemin = creerTemporaire(options.dossier ?? tmpdir(), ".zip");
+  const chemin = creerTemporaire(options.dossier ?? dossierConstruction(), ".zip");
   temporaires.add(chemin);
   try {
     return await construire(base, scope, chemin, options);
@@ -276,7 +293,20 @@ async function construire(
   const skipped: string[] = [];
   const travauxManques: string[] = [];
   let dbOk = false;
-  const zip = await EcrivainZip.ouvrir(chemin);
+  let etape = "";
+  const signal = options.signal;
+  const progres = (): void =>
+    options.progression?.({ step: etape, files: zip.noms.length, bytes: zip.octetsLus });
+  const zip: EcrivainZip = await EcrivainZip.ouvrir(chemin, {
+    ...(signal ? { signal } : {}),
+    progres,
+  });
+  /** Next part of the archive: checks the abort, then reports it. */
+  const partie = (nom: string): void => {
+    signal?.throwIfAborted();
+    etape = nom;
+    progres();
+  };
 
   const critiques: string[] = [];
   let critiqueManquee = false;
@@ -351,7 +381,7 @@ async function construire(
           attributsExternes: Number(st.mode & 0xffffn) * 0x10000,
           tailleAnnoncee: Number(st.size),
         },
-        morceaux(fd),
+        morceaux(fd, Number(st.size)),
       );
     } catch (e) {
       if (!estErreurOs(e)) throw e;
@@ -387,15 +417,20 @@ async function construire(
         continue;
       }
       let dossiers: string[] = [];
-      const fichiers: string[] = [];
+      const fichiers: { nom: string; lien: boolean }[] = [];
       for (const e of entrees) {
         const dossier = e.lien ? versDossier(`${top}/${e.name}`) : e.dossier;
-        (dossier ? dossiers : fichiers).push(e.name);
+        if (dossier) dossiers.push(e.name);
+        else fichiers.push({ nom: e.name, lien: e.lien });
       }
       if (sauter.length && top === p) dossiers = dossiers.filter((d) => !sauter.includes(d));
+      let reelTop: string | null = null;
       for (const f of fichiers) {
-        const abs = `${top}/${f}`;
-        if (exclus && exclus.has(realpathLenient(abs))) continue;
+        const abs = `${top}/${f.nom}`;
+        // Real path of a plain file: its folder's, resolved once, plus its name; a link is resolved on its own.
+        const reel = (): string =>
+          f.lien ? realpathLenient(abs) : `${(reelTop ??= realpathLenient(top))}/${f.nom}`;
+        if (exclus && exclus.has(reel())) continue;
         await ecrireFichier(abs, `${arcroot}/${relatif(p, abs)}`, sansLien);
       }
       for (const d of dossiers.toReversed()) if (!estLien(`${top}/${d}`)) pile.push(`${top}/${d}`);
@@ -412,7 +447,7 @@ async function construire(
         attributsExternes: Number(st.mode & 0xffffn) * 0x10000,
         forceZip64: Number(st.size) >= ZIP64_LIMIT,
       },
-      morceaux(fd),
+      morceaux(fd, Number(st.size)),
     );
   };
 
@@ -453,10 +488,12 @@ async function construire(
     const comptes = travaux.length ? await comptesDesSandboxes(base, journal) : new Map<string, number>();
     if (travaux.length && comptes.size === 0) travauxManques.push(...travaux);
     for (const nom of travaux) {
+      partie(`/work de ${nom}`);
       const uid = comptes.get(nom);
       if (uid === undefined) {
         skipped.push(`${path.posix.join(p, nom, WORK_SUBDIR)} — compte inconnu : /work non sauvegardé`);
       } else if (!(await travail.sauvegarder(uid, `${arcroot}/${nom}/${WORK_SUBDIR}`, zip, skipped))) {
+        signal?.throwIfAborted();
         travauxManques.push(nom);
       }
     }
@@ -464,10 +501,11 @@ async function construire(
 
   try {
     if (scope === "full" || scope === "db") {
+      partie("base de données");
       const dbFile = config.DB_PATH;
       const nomBase = path.basename(dbFile);
       if (config.DB_BACKEND !== "sqlite") {
-        const snapdir = mkdtempSync(path.join(tmpdir(), "tmp"));
+        const snapdir = mkdtempSync(path.join(dossierConstruction(), "tmp"));
         temporaires.add(snapdir);
         const snap = path.join(snapdir, nomBase);
         try {
@@ -489,7 +527,7 @@ async function construire(
           temporaires.delete(snapdir);
         }
       } else if (statIfPresent(dbFile) !== undefined) {
-        const snap = creerTemporaire(tmpdir(), ".db");
+        const snap = creerTemporaire(dossierConstruction(), ".db");
         for (const s of ["", ...DB_ANNEXES]) temporaires.add(snap + s);
         try {
           await instantaneSqlite(dbFile, snap);
@@ -522,6 +560,7 @@ async function construire(
         }
         // user_db/ est écrit par les services : un lien vers un fichier n'y est jamais suivi (il ferait entrer dans l'archive un fichier hors de user_db).
         critiques.push(userDb);
+        partie("user_db");
         await ajouterChemin(userDb, "user_db", exclus, RUNTIME_DIRS, true);
       }
       const images = racineImages();
@@ -535,27 +574,39 @@ async function construire(
           },
           estErreurOs,
         ) ?? false;
-      if (statIfPresent(images)?.isDirectory() && !dansUserDb)
+      if (statIfPresent(images)?.isDirectory() && !dansUserDb) {
+        partie("images générées");
         await ajouterChemin(images, "generated_images");
+      }
     }
-    if (scope === "full" || scope === "sandboxes") await ajouterSandboxes(config.SANDBOX_DIR, "sandboxes");
-    if (scope === "full" || scope === "mcp")
+    if (scope === "full" || scope === "sandboxes") {
+      partie("bacs");
+      await ajouterSandboxes(config.SANDBOX_DIR, "sandboxes");
+    }
+    if (scope === "full" || scope === "mcp") {
+      partie("serveurs MCP");
       await ajouterChemin(config.MCP_SERVERS_DIR, "mcp_custom_servers");
+    }
     if (scope === "full") {
+      partie("apparences");
       await ajouterChemin(config.SKINS_DIR, "user_skins");
+      partie("compétences");
       await ajouterChemin(config.USER_SKILLS_DIR, "user_skills");
       // Journal de sécurité archivé avec la sauvegarde complète, jamais restauré par-dessus le journal en place.
       if (options.inclureAudit ?? configFile().backup.include_audit) {
         const dossierAudit = etatEcritureAudit().dossier;
+        partie("journal de sécurité");
         try {
           critiques.push(dossierAudit);
           if (statIfPresent(dossierAudit) !== undefined) readdirSync(dossierAudit);
           await ajouterChemin(dossierAudit, "audit");
         } catch (e) {
+          signal?.throwIfAborted();
           signaler(`${dossierAudit} (journal de sécurité)`, e);
         }
       }
     }
+    partie("fin de l'archive");
     if (skipped.length) {
       journal?.warn(
         `[backup] ${skipped.length} entrée(s) ignorée(s) (voir backup-warnings.txt dans l'archive)`,
@@ -567,7 +618,7 @@ async function construire(
       );
     }
   } catch (e) {
-    await bestEffort("[backup] close archive after failure", () => zip.fermer());
+    await zip.abandonner();
     throw e;
   }
   await zip.fermer();

@@ -2,11 +2,13 @@
 /** apps/frontend/src/features/admin/comptes.ts — console › Utilisateurs & accès : table des comptes (tri, filtre, pages), éditeur de compte en ligne, groupes, accès aux serveurs d'inférence, réinitialisation de mot de passe. */
 import { suivreChargement } from "./suivi-chargement";
 import {
+  CLE_TOUS_MOTEURS,
+  resolveAccess,
   schemaReponseAccesCompte,
   schemaReponseComptesConsole,
   schemaReponseGroupesConsole,
 } from "@elpis/contracts";
-import type { CompteConsole, schemaMoteurChoisissable } from "@elpis/contracts";
+import type { CompteConsole, PolitiqueAcces, schemaMoteurChoisissable } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import { listeObjets, objet } from "../../utils/lecture-json";
@@ -52,12 +54,20 @@ interface EditionCompte extends FormulaireAcces {
   access?: AccesCompte;
 }
 
-interface ModaleGroupe extends FormulaireAcces {
-  show: boolean;
-  isEdit: boolean;
+/** Éditeur de groupe déplié sous sa ligne ; `id` à `null` = nouveau groupe. */
+interface EditionGroupe extends FormulaireAcces {
   id: number | null;
   name: string;
   description: string;
+  membres: number[];
+  saving: boolean;
+  _orig: string;
+}
+
+/** Ce que la saisie donnerait : chaque serveur, ouvert ou non, et ce qui l'ouvre (groupes, Compte, Défaut, Admin). */
+export interface ResultatAcces {
+  serveurs: { cle: string; libelle: string; ok: boolean; via: string }[];
+  modeles: { ok: boolean; via: string };
 }
 
 interface TriUtilisateurs {
@@ -68,9 +78,18 @@ interface TriUtilisateurs {
 const SOURCES_ACCES: Readonly<Record<string, string>> = {
   admin: "Administrateur : accès complet",
   user: "Réglé sur le compte",
-  groups: "Hérité des groupes",
-  default: "Aucune restriction",
+  groups: "Selon ses groupes",
+  default: "Aucune règle : tout est ouvert",
 };
+/** Origine courte d'un accès, sous la valeur ; `groups` : les groupes qui l'ouvrent. */
+const ORIGINES: Readonly<Record<string, string>> = {
+  admin: "Admin",
+  user: "Compte",
+  default: "Défaut",
+  unreadable: "Illisible",
+};
+const origine = (source: string, groupes: readonly string[]): string =>
+  source === "groups" ? (groupes.length ? "via " + groupes.join(", ") : "Groupes") : (ORIGINES[source] ?? "");
 
 function formulaireAcces(
   cles: readonly string[] | null | undefined,
@@ -303,6 +322,66 @@ export function creerComptes(b: BaseAdmin) {
   const admLlmAccessManageTitle = (u: CompteConsole | null | undefined): string =>
     u ? "Charger / décharger les modèles — " + (SOURCES_ACCES[u.llm_manage_source] || "") : "";
 
+  const groupesDe = (ids: readonly number[]): GroupeAffiche[] =>
+    ids.map((id) => groupsList.value.find((g) => g.id === id)).filter((g): g is GroupeAffiche => !!g);
+  const politiqueDe = (g: GroupeAffiche): PolitiqueAcces => ({
+    engine_keys: g.llm_engine_keys,
+    can_manage_models: g.llm_can_manage_models,
+  });
+  const ouvre = (g: GroupeAffiche, cle: string): boolean =>
+    !!g.llm_engine_keys && (g.llm_engine_keys.includes(CLE_TOUS_MOTEURS) || g.llm_engine_keys.includes(cle));
+
+  /** Règle d'un groupe en quelques mots : « 2 serveurs · modèles non », « Sans règle ». */
+  function regleGroupe(g: GroupeAffiche): string {
+    const k = g.llm_engine_keys;
+    const n = k ? k.filter((x) => x !== CLE_TOUS_MOTEURS).length : 0;
+    const srv = !k
+      ? ""
+      : k.includes(CLE_TOUS_MOTEURS)
+        ? "Tous les serveurs"
+        : n
+          ? `${n} serveur${n > 1 ? "s" : ""}`
+          : "Aucun serveur";
+    const mod = g.llm_can_manage_models === null ? "" : `modèles ${g.llm_can_manage_models ? "oui" : "non"}`;
+    return [srv, mod].filter(Boolean).join(" · ") || "Sans règle";
+  }
+
+  /** Résultat de la règle commune `resolveAccess` pour une saisie (règle propre, groupes, rôle). */
+  function resultatAcces(
+    propre: PolitiqueAcces,
+    idsGroupes: readonly number[],
+    admin: boolean,
+  ): ResultatAcces {
+    const gs = groupesDe(idsGroupes);
+    const r = resolveAccess(propre, gs.map(politiqueDe), { isAdmin: admin });
+    const serveurs = admLlmAccessOptions.value.map((o) => {
+      const ok = r.engine_keys === null || r.engine_keys.has(o.key);
+      const via = gs.filter((g) => ouvre(g, o.key)).map((g) => g.name);
+      return { cle: o.key, libelle: o.label, ok, via: ok ? origine(r.engine_source, via) : "" };
+    });
+    const viaModeles = gs.filter((g) => g.llm_can_manage_models === r.can_manage_models).map((g) => g.name);
+    return { serveurs, modeles: { ok: r.can_manage_models, via: origine(r.manage_source, viaModeles) } };
+  }
+
+  /** Origine des serveurs d'un compte enregistré : les groupes à règle de serveurs, ou Compte, Défaut, Admin. */
+  function admLlmAccessServersVia(u: CompteConsole): string {
+    const gs = groupesDe(u.group_ids).filter((g) => g.llm_engine_keys !== null);
+    return origine(
+      u.llm_engine_source,
+      gs.map((g) => g.name),
+    );
+  }
+  /** Origine du droit de gérer les modèles : les groupes qui donnent la valeur retenue, ou Compte, Défaut, Admin. */
+  function admLlmAccessManageVia(u: CompteConsole): string {
+    const gs = groupesDe(u.group_ids).filter(
+      (g) => g.llm_can_manage_models === u.llm_effective_can_manage_models,
+    );
+    return origine(
+      u.llm_manage_source,
+      gs.map((g) => g.name),
+    );
+  }
+
   async function enregistrerAcces(url: string, m: FormulaireAcces): Promise<boolean> {
     const { body, changed } = chargeAcces(m);
     if (!changed) return true;
@@ -505,20 +584,8 @@ export function creerComptes(b: BaseAdmin) {
   }
 
   // ── Groupes ──────────────────────────────────────────────────────────────
-  const allUsersWithGroups: Ref<CompteConsole[]> = ref([]);
-  const modaleGroupeVide = (): ModaleGroupe => ({
-    show: true,
-    isEdit: false,
-    id: null,
-    name: "",
-    description: "",
-    ...formulaireAcces(null, null),
-  });
-  const groupModal: Ref<ModaleGroupe> = ref({ ...modaleGroupeVide(), show: false });
-  const groupMembersModal: Ref<{ show: boolean; group: GroupeAffiche | null }> = ref({
-    show: false,
-    group: null,
-  });
+  const groupEdit: Ref<EditionGroupe | null> = ref(null);
+  const groupEditFiltre = ref("");
 
   async function loadGroups(): Promise<void> {
     await suivreChargement(
@@ -532,52 +599,109 @@ export function creerComptes(b: BaseAdmin) {
       () => loadGroups(),
     );
   }
-  async function loadAllUsersWithGroups(): Promise<void> {
-    const r = await http.requete("/api/admin/users-with-groups", {}, { schema: schemaReponseComptesConsole });
-    if (r.type === "ok") allUsersWithGroups.value = r.valeur.users;
-    else signalerLecture(ctx, r, "Liste des membres indisponible : demandez à votre administrateur.");
-  }
-  function openCreateGroup(): void {
-    groupModal.value = modaleGroupeVide();
-    void loadAdmLlmAccessOptions(true);
-  }
-  function openEditGroup(g: GroupeAffiche): void {
-    groupModal.value = {
-      show: true,
-      isEdit: true,
-      id: g.id,
-      name: g.name,
-      description: g.description || "",
-      ...formulaireAcces(g.llm_engine_keys, g.llm_can_manage_models),
+  const instantaneGroupe = (ed: EditionGroupe): string =>
+    JSON.stringify({
+      name: ed.name.trim(),
+      description: ed.description.trim(),
+      llm: chargeAcces(ed).body,
+      membres: [...ed.membres].sort((a, b) => a - b),
+    });
+  const groupEditOpen = (g: GroupeAffiche | null): boolean =>
+    !!groupEdit.value && groupEdit.value.id === (g ? g.id : null);
+  const closeGroupEdit = (): void => {
+    groupEdit.value = null;
+  };
+  /** Déplie l'éditeur d'un groupe, ou d'un nouveau groupe (`null`) ; un second clic le replie. */
+  function toggleGroupEdit(g: GroupeAffiche | null): void {
+    if (groupEditOpen(g)) {
+      closeGroupEdit();
+      return;
+    }
+    const ed: EditionGroupe = {
+      id: g ? g.id : null,
+      name: g ? g.name : "",
+      description: g ? g.description || "" : "",
+      ...formulaireAcces(g ? g.llm_engine_keys : null, g ? g.llm_can_manage_models : null),
+      membres: g ? usersList.value.filter((u) => u.group_ids.includes(g.id)).map((u) => u.id) : [],
+      saving: false,
+      _orig: "",
     };
+    ed._orig = instantaneGroupe(ed);
+    groupEdit.value = ed;
+    groupEditFiltre.value = "";
     void loadAdmLlmAccessOptions(true);
+    void ctx.nextTick().then(() => {
+      document.querySelector<HTMLInputElement>(`#group-edit-${g ? g.id : "nouveau"} input`)?.focus();
+    });
   }
-  async function saveGroup(): Promise<void> {
-    const m = groupModal.value;
-    if (!m.name.trim()) return;
-    const url = m.isEdit ? `/api/admin/groups/${m.id}` : "/api/admin/groups";
-    const r = await http.requete(
-      url,
-      { method: m.isEdit ? "PUT" : "POST" },
-      { json: { name: m.name.trim(), description: m.description.trim() }, schema: schemaObjet },
-    );
-    if (r.type !== "ok") {
-      signalerEchec(ctx, r, "Groupe non enregistré : demandez à votre administrateur.", {
-        detail: true,
-        ...AMBIGU,
+  const groupEditDirty = computed(
+    () => !!groupEdit.value && instantaneGroupe(groupEdit.value) !== groupEdit.value._orig,
+  );
+  /** Comptes de l'éditeur de groupe, filtrés par nom. */
+  const groupEditComptes = computed(() => {
+    const q = groupEditFiltre.value.trim().toLowerCase();
+    return q ? usersList.value.filter((u) => u.username.toLowerCase().includes(q)) : usersList.value;
+  });
+  /** Membres cochés qui ont leur propre règle : elle passe avant celle du groupe. */
+  const groupEditReglesPropres = computed(() => {
+    const ed = groupEdit.value;
+    if (!ed) return [];
+    return usersList.value
+      .filter(
+        (u) => ed.membres.includes(u.id) && (u.llm_engine_keys !== null || u.llm_can_manage_models !== null),
+      )
+      .map((u) => {
+        const quoi = [
+          u.llm_engine_keys !== null ? "serveurs" : "",
+          u.llm_can_manage_models !== null ? "modèles" : "",
+        ];
+        return `${u.username} (${quoi.filter(Boolean).join(", ")})`;
       });
-      return;
+  });
+  /** Un seul Enregistrer : nom et description, accès, puis un PUT par compte dont l'appartenance change. */
+  async function saveGroupEdit(): Promise<void> {
+    const ed = groupEdit.value;
+    if (!ed || ed.saving || !ed.name.trim() || !groupEditDirty.value) return;
+    const o = objet(JSON.parse(ed._orig));
+    ed.saving = true;
+    let gid = ed.id;
+    if (gid === null || ed.name.trim() !== o["name"] || ed.description.trim() !== o["description"]) {
+      const r = await http.requete(
+        gid === null ? "/api/admin/groups" : `/api/admin/groups/${gid}`,
+        { method: gid === null ? "POST" : "PUT" },
+        { json: { name: ed.name.trim(), description: ed.description.trim() }, schema: schemaObjet },
+      );
+      if (r.type !== "ok") {
+        signalerEchec(ctx, r, "Groupe non enregistré", { detail: true, ...AMBIGU });
+        ed.saving = false;
+        return;
+      }
+      if (gid === null) gid = typeof r.valeur["id"] === "number" ? r.valeur["id"] : null;
     }
-    const gid = m.isEdit ? m.id : typeof r.valeur["id"] === "number" ? r.valeur["id"] : null;
-    if (gid && !(await enregistrerAcces(`/api/admin/groups/${gid}/llm-access`, m))) {
+    if (gid === null) {
+      ed.saving = false;
+      showToast("Groupe non confirmé : vérifiez la liste des groupes.", "warning");
       await loadGroups();
-      if (!m.isEdit) groupModal.value = { ...m, isEdit: true, id: gid };
       return;
     }
-    groupModal.value.show = false;
+    const nouveau = ed.id === null;
+    ed.id = gid;
+    let ok = await enregistrerAcces(`/api/admin/groups/${gid}/llm-access`, ed);
+    const avant = new Set(Array.isArray(o["membres"]) ? (o["membres"] as number[]) : []);
+    for (const u of usersList.value) {
+      if (!ok) break;
+      const dedans = ed.membres.includes(u.id);
+      if (dedans === avant.has(u.id)) continue;
+      const ids = dedans ? [...u.group_ids, gid] : u.group_ids.filter((x) => x !== gid);
+      ok = !!(await appelEdition(`/api/admin/users/${u.id}/groups`, "PUT", { group_ids: ids }, u.username));
+    }
+    ed.saving = false;
     await loadGroups();
     await loadUsers();
-    showToast(m.isEdit ? "Groupe modifié" : "Groupe créé");
+    if (ok) {
+      closeGroupEdit();
+      showToast(nouveau ? "Groupe créé" : "Groupe modifié");
+    }
   }
   async function confirmDeleteGroup(g: GroupeAffiche): Promise<void> {
     const ok = await openConfirm(
@@ -588,40 +712,13 @@ export function creerComptes(b: BaseAdmin) {
     if (!ok) return;
     const r = await http.requete(`/api/admin/groups/${g.id}`, { method: "DELETE" });
     if (r.type === "ok") {
+      if (groupEditOpen(g)) closeGroupEdit();
       await loadGroups();
       await loadUsers();
       showToast("Groupe supprimé");
     } else
       signalerEchec(ctx, r, "Suppression impossible : demandez à votre administrateur.", {
         ambigu: "Suppression non confirmée : vérifiez la liste des groupes.",
-      });
-  }
-  async function openGroupMembers(g: GroupeAffiche): Promise<void> {
-    groupMembersModal.value = { show: true, group: g };
-    await loadAllUsersWithGroups();
-  }
-  function isInCurrentGroup(u: CompteConsole): boolean {
-    const gid = groupMembersModal.value.group?.id;
-    return gid ? u.group_ids.includes(gid) : false;
-  }
-  async function toggleMembership(u: CompteConsole): Promise<void> {
-    const gid = groupMembersModal.value.group?.id;
-    if (!gid) return;
-    const dedans = isInCurrentGroup(u);
-    const nouveaux = dedans ? u.group_ids.filter((x) => x !== gid) : [...u.group_ids, gid];
-    const r = await http.requete(
-      `/api/admin/users/${u.id}/groups`,
-      { method: "PUT" },
-      { json: { group_ids: nouveaux } },
-    );
-    if (r.type === "ok") {
-      await loadAllUsersWithGroups();
-      await loadGroups();
-      await loadUsers();
-    } else
-      signalerEchec(ctx, r, "Appartenance non modifiée : demandez à votre administrateur.", {
-        detail: true,
-        ambigu: "Appartenance non confirmée : vérifiez le groupe.",
       });
   }
 
@@ -758,6 +855,7 @@ export function creerComptes(b: BaseAdmin) {
     };
     ed._orig = instantaneEdition(ed);
     userEdit.value = ed;
+    userEditFiltreGroupes.value = "";
     void loadAdmLlmAccessOptions(true);
     void loadUserAccess(u.id);
     void ctx.nextTick().then(() => {
@@ -772,6 +870,16 @@ export function creerComptes(b: BaseAdmin) {
   const userEditDirty = computed(
     () => !!userEdit.value && instantaneEdition(userEdit.value) !== userEdit.value._orig,
   );
+  const userEditFiltreGroupes = ref("");
+  /** Groupes de l'éditeur de compte, filtrés par nom. */
+  const userEditGroupes = computed(() => {
+    const q = userEditFiltreGroupes.value.trim().toLowerCase();
+    return q ? groupsList.value.filter((g) => g.name.toLowerCase().includes(q)) : groupsList.value;
+  });
+  const userEditResultat = computed((): ResultatAcces | null => {
+    const ed = userEdit.value;
+    return ed ? resultatAcces(chargeAcces(ed).body, ed.groups, ed.role === "admin") : null;
+  });
 
   async function appelEdition(
     url: string,
@@ -893,25 +1001,31 @@ export function creerComptes(b: BaseAdmin) {
     openResetModal,
     confirmReset,
     groupsList,
-    allUsersWithGroups,
-    groupModal,
-    groupMembersModal,
     loadGroups,
-    saveGroup,
-    openCreateGroup,
-    openEditGroup,
+    regleGroupe,
+    groupEdit,
+    groupEditFiltre,
+    groupEditOpen,
+    toggleGroupEdit,
+    closeGroupEdit,
+    groupEditDirty,
+    groupEditComptes,
+    groupEditReglesPropres,
+    saveGroupEdit,
     confirmDeleteGroup,
-    openGroupMembers,
-    isInCurrentGroup,
-    toggleMembership,
     admLlmAccessOptions,
     loadAdmLlmAccessOptions,
     admLlmAccessServersLabel,
     admLlmAccessServersTitle,
     admLlmAccessManageLabel,
     admLlmAccessManageTitle,
+    admLlmAccessServersVia,
+    admLlmAccessManageVia,
     userEdit,
     userEditDirty,
+    userEditFiltreGroupes,
+    userEditGroupes,
+    userEditResultat,
     userEditOpen,
     toggleUserEdit,
     closeUserEdit,

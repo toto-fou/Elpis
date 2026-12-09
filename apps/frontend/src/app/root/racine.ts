@@ -888,7 +888,6 @@ export function creerRacine(options: OptionsRacine = {}) {
     fermerMenu: menu.closeContextMenu,
     showExportMenu,
     showNotifPanel: n.showNotifPanel,
-    notifDropdownRef: n.notifDropdownRef,
   });
   const clavier = creerClavier({
     modules: m,
@@ -1115,9 +1114,7 @@ export function creerRacine(options: OptionsRacine = {}) {
     notifications: n.notifications,
     notifUnread: n.notifUnread,
     showNotifPanel: n.showNotifPanel,
-    notifDropdownRef: n.notifDropdownRef,
     toggleNotifPanel: n.toggleNotifPanel,
-    openNotifPanel: n.openNotifPanel,
     loadNotifications: n.loadNotifications,
     markNotifRead: n.markNotifRead,
     markAllNotifsRead: n.markAllNotifsRead,

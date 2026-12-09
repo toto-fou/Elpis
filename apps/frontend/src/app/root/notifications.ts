@@ -110,7 +110,6 @@ export function creerNotifications(dep: DependancesNotifications) {
   const notifications = ref<Notification[]>([]);
   const notifUnread = ref(0);
   const showNotifPanel = ref(false);
-  const notifDropdownRef: Ref<HTMLElement | null> = ref(null);
   // Préférence par appareil (la permission du navigateur est liée à l'appareil, pas au compte).
   const notifyOSSupported = typeof window !== "undefined" && "Notification" in window;
   // Les notifications du système exigent un contexte sécurisé (HTTPS ou localhost).
@@ -573,9 +572,7 @@ export function creerNotifications(dep: DependancesNotifications) {
     notifications,
     notifUnread,
     showNotifPanel,
-    notifDropdownRef,
     toggleNotifPanel,
-    openNotifPanel,
     closeNotifPanel,
     loadNotifications,
     loadMoreNotifs,

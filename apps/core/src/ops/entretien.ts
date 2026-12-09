@@ -130,7 +130,7 @@ export async function runMaintenanceOnce(
   return out;
 }
 
-/** `_maybe_run_daily_digest` : `maintenance.daily_digest_enabled` relu sur disque (vrai par défaut), jamais d'exception. */
+/** `_maybe_run_daily_digest` : `maintenance.daily_digest_enabled` relu sur disque (faux par défaut), jamais d'exception. */
 export async function maybeRunDailyDigest(journal?: Journal): Promise<void> {
   const actif = configFile().maintenance.daily_digest_enabled;
   if (!actif || digest === null) return;

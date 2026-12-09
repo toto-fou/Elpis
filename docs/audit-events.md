@@ -151,7 +151,7 @@ of its choosing. The routes are:
 | `GET /api/admin/export-metrics`             | `admin.metrics.export`                |
 | `GET /api/admin/runs/:run_id/export`        | `admin.runs.export`                   |
 | `GET /api/admin/llm-traffic/:call_id`       | `admin.llm_traffic.read`              |
-| `GET /api/admin/backup`                     | `admin.backup.download`               |
+| `GET /api/admin/backup/job/archive`         | `admin.backup.download`               |
 
 The console sets the header on its own `fetch` calls (the run export is a download button, not a link).
 Administration routes are authenticated by the browser session only, so no script is affected.
@@ -357,6 +357,8 @@ after masking). Paths longer than 200 characters are cut.
 
 | Action                                           | Outcome | When                                          | `details`                                                              |
 | ------------------------------------------------ | ------- | --------------------------------------------- | ---------------------------------------------------------------------- |
+| `admin.backup.start`                             | success | Console backup started.                       | `scope`                                                                |
+| `admin.backup.cancel`                            | success | Console backup cancelled, or its archive dropped. | `scope` (`null` when no backup was there)                          |
 | `admin.backup.download`                          | success | Backup archive starts to be sent.             | `scope`                                                                |
 | `admin.restore`                                  | success | Archive restored.                             | `size` (bytes)                                                         |
 | `admin.restore.failed`                           | failure | Restore failed (invalid archive, I/O error).  | `size`, `error` (200 characters at most)                               |

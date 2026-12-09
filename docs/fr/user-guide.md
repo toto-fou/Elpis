@@ -382,7 +382,7 @@ Un outil est une action que l'assistant peut demander à l'application : lire un
 
 ### Choisir la présentation du travail
 
-Le réglage **Déroulé**, dans Paramètres › **Chat** › **Affichage**, change la façon dont un tour à outils s'affiche : **Classique** (par défaut), **En bloc**, **Chronologie** ou **Journal**. Voir [Apparence](#apparence).
+Le réglage **Déroulé**, dans Paramètres › **Chat** › **Affichage**, change la façon dont un tour à outils s'affiche : **Chronologie** (par défaut), **En bloc**, **Journal** ou **Classique**. Voir [Apparence](#apparence).
 
 ### La liste de tâches de l'assistant
 
@@ -1564,7 +1564,7 @@ Ouvrir la liste marque tout comme lu : la pastille disparaît.
 ### Ce que vous recevez
 
 - La fin d'une [routine](#les-routines), réussie ou en échec, selon le réglage **Notifications** de cette routine.
-- Pour les administrateurs et les modérateurs, le rapport d'usage quotidien.
+- Pour les administrateurs et les modérateurs, le rapport d'usage quotidien, une fois que l'administrateur a activé **Envoi automatique** dans **Supervision** › **Rapport**. Il est désactivé par défaut.
 
 La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivait s'annonce autrement : un message « réponse prête » avec le bouton **Ouvrir**. Elle n'est pas gardée dans la cloche.
 
@@ -1711,7 +1711,7 @@ La ligne **Animations**, sous **Mode**, règle le mouvement des volets et des me
 
 Ces réglages sont dans Paramètres › **Chat** › **Affichage**.
 
-- **Déroulé** : la façon de montrer le travail de l'assistant. **Classique** (par défaut) replie le travail sur une ligne et laisse la réponse en clair. **En bloc** le regroupe au-dessus de la réponse, ouvert pendant le tour. **Chronologie** montre réflexion, texte et étapes dans l'ordre. **Journal** écrit une ligne par geste, façon terminal.
+- **Déroulé** : la façon de montrer le travail de l'assistant. **Chronologie** (par défaut) montre réflexion, texte et étapes dans l'ordre. **En bloc** regroupe le travail au-dessus de la réponse, ouvert pendant le tour. **Journal** écrit une ligne par geste, façon terminal. **Classique** replie le travail sur une ligne et laisse la réponse en clair.
 - **Contexte** : la forme de la jauge de contexte. **Jetons (utilisés / fenêtre)**, **Bloc qui se remplit**, **Pourcentage** ou **Anneau**. Voir [Le contexte de la conversation](#le-contexte-de-la-conversation).
 - **Réflexions** : **Repliées** (par défaut), **Dépliées** ou **Masquées**.
 - **Métriques** : les chiffres sous chaque réponse. **Complètes**, **Essentielles (modèle, durée)** ou **Masquées**.
@@ -2290,11 +2290,15 @@ Transmettez le mot de passe temporaire à la personne : elle devra le changer à
 
 Sur la ligne d'un compte :
 
-- **Modifier** déplie ses réglages. **Compte** : **Rôle** et **Groupes**. **Inférence** : les **Serveurs** autorisés (**Hérité**, **Tous** ou **Liste**) et le droit de gérer les **Modèles**. **Sandbox et machines** : le **Quota** en Mo (0 = illimité), le profil **Réseau**, les **Machines** pilotables dans le Studio et les accès par jeton. Validez par **Enregistrer**.
+- **Modifier** déplie ses réglages. **Compte** : **Rôle**, **Groupes** (avec un filtre) et **État**. **Inférence** : les **Serveurs** autorisés (**Groupes**, **Tous** ou **Liste**), le droit de gérer les **Modèles** (**Groupes**, **Oui** ou **Non**) et le **Résultat** : chaque serveur, ouvert ou non, et ce qui l'ouvre. **Sandbox et machines** : le **Quota** en Mo (0 = illimité), le profil **Réseau**, les **Machines** pilotables dans le Studio et les **Jetons**. Validez par **Enregistrer**.
 - La clé réinitialise le mot de passe. Le compte devra le changer à sa prochaine connexion.
 - La corbeille supprime le compte, après confirmation. La console demande ensuite s'il faut garder sa sandbox.
 
+Sous les valeurs **Serveurs** et **Modèles**, une ligne dit d'où elles viennent : **via** les groupes qui les ouvrent, **Compte** (la règle propre du compte), **Défaut** (aucune règle : tout est ouvert) ou **Admin**.
+
 Au-dessus de la liste, **Admins** et **Sans groupe** filtrent les comptes, et le champ **Nom ou groupe** cherche. Cochez plusieurs comptes pour les ajouter à un groupe ou les supprimer ensemble.
+
+Dans la page **Groupes**, **Modifier** sur la ligne d'un groupe, ou **Nouveau groupe**, déplie ses réglages : **Nom** et **Description**, les **Serveurs** et **Modèles** de ses membres (**Sans règle**, **Tous**/**Oui** ou **Liste**/**Non**) et ses **Membres**, cochés dans la liste des comptes. La règle propre d'un compte passe d'abord ; sinon ses groupes s'additionnent ; sans règle, tout est ouvert. Validez par **Enregistrer** (ou **Créer**).
 
 ### Modifier un réglage et l'enregistrer
 
@@ -2337,7 +2341,7 @@ La **Vue d'ensemble** signale ce qui manque à une installation neuve. Dans l'or
 
 ### Opérations courantes
 
-- **Sauvegarde et restauration** (**Données**) : archive de la base (avec la mémoire des comptes), des sandboxes et des serveurs MCP ; l'historique des fichiers de l'éditeur (**Historique**) n'est pas sauvegardé ; **Sauvegarde distante** vers un autre serveur (SFTP ou rsync) ; restauration **Complète**, ou limitée à la **Base de données**, aux **Sandboxes** ou aux **Serveurs MCP**.
+- **Sauvegarde et restauration** (**Données**) : archive de la base (avec la mémoire des comptes), des sandboxes et des serveurs MCP ; l'historique des fichiers de l'éditeur (**Historique**) n'est pas sauvegardé ; pendant que le serveur construit l'archive, la fenêtre montre la partie en cours, les fichiers et le volume lu, et **Annuler** l'arrête ; **Sauvegarde distante** vers un autre serveur (SFTP ou rsync) ; restauration **Complète**, ou limitée à la **Base de données**, aux **Sandboxes** ou aux **Serveurs MCP**.
 - **Changer de base de données** (**Données**) : **Simuler** vérifie la base cible et compte ce qui serait copié. **Migrer et basculer** suspend les écritures, copie et vérifie les données, puis redémarre l'application sur la nouvelle base. **Revenir à SQLite** fait le chemin inverse. Si le serveur de base devient injoignable : `./elpis db use sqlite` sur la machine, puis redémarrage.
 - **Habillages** (**Système**, page **Apparence**) : l'interrupteur **Actif** propose un habillage aux comptes, **Définir** choisit celui par défaut. **Importer** ajoute un paquet, qui arrive désactivé. **Créer** part d'un habillage existant, avec un aperçu en direct. **Habillages personnels** autorise ou non les habillages créés par les comptes, avec un **Plafond par compte**.
 - **Sessions** (**Mots de passe & sessions**) : durée de connexion, déconnexion sur inactivité, **Révoquer toutes les sessions** pour déconnecter tout le monde sauf vous.
@@ -2353,7 +2357,7 @@ La **Vue d'ensemble** signale ce qui manque à une installation neuve. Dans l'or
 - Le champ **Rechercher une page**, en haut de la barre latérale, filtre la navigation. Il trouve aussi une page par le nom d'un de ses réglages.
 - Dans **À traiter**, certaines lignes agissent directement : **Télécharger une sauvegarde**, **Redémarrer**.
 - **Tout tester**, sur la **Vue d'ensemble**, relance la vérification de tous les services d'un coup.
-- Réglez les droits par **Groupes** plutôt que compte par compte : dans un compte, **Hérité** suit les groupes.
+- Réglez les droits par **Groupes** plutôt que compte par compte : dans un compte, **Groupes** suit les groupes.
 - La lune, en bas de la barre latérale, passe la console en sombre ou en clair sans toucher aux comptes.
 - Après un incident de sécurité, **Révoquer toutes les sessions** oblige chacun à se reconnecter ; la clé d'un compte lui impose en plus un nouveau mot de passe.
 

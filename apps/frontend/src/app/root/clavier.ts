@@ -64,9 +64,7 @@ export function creerClavier(s: EtatClavier) {
       vrai(e?.showGitPushAuth) ||
       vrai(e?.showGitMergeModal) ||
       vrai(a?.resetTarget) ||
-      vrai(m.auth?.showNewUserModal) ||
-      !!a?.groupModal.value.show ||
-      !!a?.groupMembersModal.value.show
+      vrai(m.auth?.showNewUserModal)
     );
   });
 
@@ -161,14 +159,6 @@ export function creerClavier(s: EtatClavier) {
       return true;
     if (a?.engineDrawer.value) {
       a.closeEngineDrawer();
-      return true;
-    }
-    if (a?.groupModal.value.show) {
-      a.groupModal.value.show = false;
-      return true;
-    }
-    if (a?.groupMembersModal.value.show) {
-      a.groupMembersModal.value.show = false;
       return true;
     }
     if (a?.resetTarget.value) {

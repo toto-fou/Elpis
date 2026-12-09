@@ -382,7 +382,7 @@ What to know:
 
 ### Choosing how the work is presented
 
-The **Déroulé** (Unfolding) setting, in Paramètres › **Chat** › **Affichage** (Display), changes the way a turn with tools is displayed: **Classique** (Classic, the default), **En bloc** (As a block), **Chronologie** (Timeline) or **Journal** (Log). See [Appearance](#appearance).
+The **Déroulé** (Unfolding) setting, in Paramètres › **Chat** › **Affichage** (Display), changes the way a turn with tools is displayed: **Chronologie** (Timeline, the default), **En bloc** (As a block), **Journal** (Log) or **Classique** (Classic). See [Appearance](#appearance).
 
 ### The assistant's task list
 
@@ -1564,7 +1564,7 @@ Opening the list marks everything as read: the badge disappears.
 ### What you receive
 
 - The end of a [routine](#routines), successful or failed, depending on that routine's **Notifications** setting.
-- For administrators and moderators, the daily usage report.
+- For administrators and moderators, the daily usage report, once an administrator turns on **Envoi automatique** (Automatic sending) in **Supervision** › **Rapport** (Report). It is off by default.
 
 The answer of a conversation that you left while it was being written is announced differently: a "réponse prête" (answer ready) message with an **Ouvrir** (Open) button. It is not kept in the bell.
 
@@ -1711,7 +1711,7 @@ The **Animations** row, under **Mode**, sets the motion of panels and menus.
 
 These settings are in Settings › **Chat** › **Affichage** (Display).
 
-- **Déroulé** (Flow): the way the assistant's work is shown. **Classique** (Classic) (the default) folds the work into one line and leaves the answer in plain view. **En bloc** (In a block) groups it above the answer, open during the turn. **Chronologie** (Timeline) shows reasoning, text and steps in order. **Journal** (Log) writes one line per action, terminal style.
+- **Déroulé** (Flow): the way the assistant's work is shown. **Chronologie** (Timeline) (the default) shows reasoning, text and steps in order. **En bloc** (In a block) groups the work above the answer, open during the turn. **Journal** (Log) writes one line per action, terminal style. **Classique** (Classic) folds the work into one line and leaves the answer in plain view.
 - **Contexte** (Context): the shape of the context gauge. **Jetons (utilisés / fenêtre)** (Tokens (used / window)), **Bloc qui se remplit** (Filling block), **Pourcentage** (Percentage) or **Anneau** (Ring). See [The conversation context](#the-conversation-context).
 - **Réflexions** (Reasoning): **Repliées** (Collapsed) (the default), **Dépliées** (Expanded) or **Masquées** (Hidden).
 - **Métriques** (Metrics): the figures under each answer. **Complètes** (Full), **Essentielles (modèle, durée)** (Essentials (model, duration)) or **Masquées**.
@@ -2290,11 +2290,15 @@ Pass the temporary password on to the person: they will have to change it at the
 
 On an account's row:
 
-- **Modifier** (Edit) expands its settings. **Compte** (Account): **Rôle** and **Groupes** (Groups). **Inférence** (Inference): the allowed **Serveurs** (Servers) (**Hérité** (Inherited), **Tous** (All) or **Liste** (List)) and the right to manage **Modèles** (Models). **Sandbox et machines** (Sandbox and machines): the **Quota** in MB (0 = unlimited), the **Réseau** (Network) profile, the **Machines** that can be driven in the Studio and token access. Confirm with **Enregistrer**.
+- **Modifier** (Edit) expands its settings. **Compte** (Account): **Rôle**, **Groupes** (Groups, with a filter) and **État** (State). **Inférence** (Inference): the allowed **Serveurs** (Servers) (**Groupes** (Groups), **Tous** (All) or **Liste** (List)), the right to manage **Modèles** (Models) (**Groupes**, **Oui** (Yes) or **Non** (No)) and the **Résultat** (Result): each server, open or not, and what opens it. **Sandbox et machines** (Sandbox and machines): the **Quota** in MB (0 = unlimited), the **Réseau** (Network) profile, the **Machines** that can be driven in the Studio and the **Jetons** (Tokens). Confirm with **Enregistrer**.
 - The key resets the password. The account will have to change it at its next login.
 - The trash can deletes the account, after confirmation. The console then asks whether to keep its sandbox.
 
+Under the **Serveurs** and **Modèles** values, a line says where they come from: **via** the groups that open them, **Compte** (the account's own rule), **Défaut** (Default: no rule, everything is open) or **Admin**.
+
 Above the list, **Admins** and **Sans groupe** (No group) filter the accounts, and the **Nom ou groupe** (Name or group) field searches. Tick several accounts to add them to a group or delete them together.
+
+On the **Groupes** (Groups) page, **Modifier** (Edit) on a group's row, or **Nouveau groupe** (New group), expands its settings: **Nom** (Name) and **Description**, the **Serveurs** and **Modèles** of its members (**Sans règle** (No rule), **Tous**/**Oui** or **Liste**/**Non**), and its **Membres** (Members), ticked in the list of accounts. An account's own rule comes first; otherwise its groups add up; with no rule, everything is open. Confirm with **Enregistrer** (or **Créer**).
 
 ### Changing a setting and saving it
 
@@ -2337,7 +2341,7 @@ The **Vue d'ensemble** flags what a new installation is missing. In order:
 
 ### Everyday operations
 
-- **Backup and restore** (**Données**): archive of the database (with the accounts' memory), the sandboxes and the MCP servers; the editor's file history (**Historique**) is not backed up; **Sauvegarde distante** (Remote backup) to another server (SFTP or rsync); restore **Complète** (Full), or limited to the **Base de données** (Database), the **Sandboxes** or the **Serveurs MCP** (MCP servers).
+- **Backup and restore** (**Données**): archive of the database (with the accounts' memory), the sandboxes and the MCP servers; the editor's file history (**Historique**) is not backed up; while the server builds the archive, the window shows the part being saved, the files and the size read, and **Annuler** stops it; **Sauvegarde distante** (Remote backup) to another server (SFTP or rsync); restore **Complète** (Full), or limited to the **Base de données** (Database), the **Sandboxes** or the **Serveurs MCP** (MCP servers).
 - **Changing database** (**Données**): **Simuler** (Simulate) checks the target database and counts what would be copied. **Migrer et basculer** (Migrate and switch) suspends writes, copies and verifies the data, then restarts the application on the new database. **Revenir à SQLite** (Return to SQLite) does the reverse. If the database server becomes unreachable: `./elpis db use sqlite` on the machine, then restart.
 - **Skins** (**Système**, page **Apparence**): the **Actif** (Active) switch offers a skin to accounts, **Définir** (Set) chooses the default one. **Importer** (Import) adds a package, which arrives disabled. **Créer** (Create) starts from an existing skin, with a live preview. **Habillages personnels** (Personal skins) allows or not the skins created by accounts, with a **Plafond par compte** (Cap per account).
 - **Sessions** (**Mots de passe & sessions**): login duration, logout on inactivity, **Révoquer toutes les sessions** (Revoke all sessions) to log everyone out except you.
@@ -2353,7 +2357,7 @@ The **Vue d'ensemble** flags what a new installation is missing. In order:
 - The **Rechercher une page** (Search for a page) field, at the top of the sidebar, filters the navigation. It also finds a page by the name of one of its settings.
 - In **À traiter**, some rows act directly: **Télécharger une sauvegarde**, **Redémarrer**.
 - **Tout tester**, on the **Vue d'ensemble**, reruns the check of all the services at once.
-- Set rights through **Groupes** rather than account by account: in an account, **Hérité** follows the groups.
+- Set rights through **Groupes** rather than account by account: in an account, **Groupes** follows the groups.
 - The moon, at the bottom of the sidebar, switches the console to dark or light without touching the accounts.
 - After a security incident, **Révoquer toutes les sessions** forces everyone to log in again; an account's key also forces a new password.
 

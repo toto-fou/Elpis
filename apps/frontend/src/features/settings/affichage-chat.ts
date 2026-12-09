@@ -4,7 +4,7 @@ import { computed, inject, provide, reactive, watch } from "vue";
 import type { InjectionKey } from "vue";
 import { journal } from "../../platform/journal";
 
-export const DEROULES = ["classic", "work_block", "timeline", "terminal"] as const;
+export const DEROULES = ["timeline", "work_block", "terminal", "classic"] as const;
 export const CONTEXTES = ["tokens", "fill", "percent", "ring"] as const;
 export const REFLEXIONS = ["collapsed", "expanded", "hidden"] as const;
 export const METRIQUES = ["full", "essential", "hidden"] as const;
@@ -34,9 +34,9 @@ interface ReglagesAffichageChat {
   hide_thinking?: unknown;
 }
 
-// Par défaut, le premier affichage d'Elpis (déroulé et jetons du contexte, choix du 25/10) ; le reste se choisit dans Paramètres › Chat.
+// Par défaut : déroulé Chronologie (Classique déclassé le 07/12) et jetons du contexte ; le reste se choisit dans Paramètres › Chat.
 export const PREFERENCES_PAR_DEFAUT: PreferencesChat = Object.freeze({
-  deroule: "classic",
+  deroule: "timeline",
   contexte: "tokens",
   reflexions: "collapsed",
   metriques: "full",
@@ -117,16 +117,16 @@ export const REGLAGES_AFFICHAGE: readonly ReglageAffichage[] = [
     icone: "ph-list-dashes",
     lire: (p) => p.deroule,
     choix: [
-      { valeur: "classic", libelle: "Classique" },
-      { valeur: "work_block", libelle: "En bloc" },
       { valeur: "timeline", libelle: "Chronologie" },
+      { valeur: "work_block", libelle: "En bloc" },
       { valeur: "terminal", libelle: "Journal" },
+      { valeur: "classic", libelle: "Classique" },
     ],
     aides: {
-      classic: "Le premier affichage d'Elpis : le travail replié sur une ligne, la réponse en clair.",
-      work_block: "Le travail en bloc au-dessus de la réponse, ouvert pendant le tour.",
       timeline: "Réflexion, texte et étapes de chaque appel, dans l'ordre.",
+      work_block: "Le travail en bloc au-dessus de la réponse, ouvert pendant le tour.",
       terminal: "Une ligne par geste, façon terminal, résultats en retrait.",
+      classic: "Le premier affichage d'Elpis : le travail replié sur une ligne, la réponse en clair.",
     },
   },
   {

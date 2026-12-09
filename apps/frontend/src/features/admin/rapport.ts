@@ -8,10 +8,11 @@ import {
   schemaReponseRapportAuto,
   schemaReponseRapportAutoEcrit,
 } from "@elpis/contracts";
-import type { RapportQuotidien } from "@elpis/contracts";
+import type { DonneesWidget, RapportQuotidien } from "@elpis/contracts";
 
 import type { ClientHttp } from "../../platform/http/client";
 import { messageErreur, valeurOuNull } from "../../platform/http/resultat";
+import { libellesCourts } from "./metriques";
 import type { ApiResult } from "../../platform/http/resultat";
 import { journal } from "../../platform/journal";
 
@@ -53,18 +54,47 @@ export interface SerieRapport {
   datasets: { label: string; data: number[] }[];
 }
 
-/** Forme de tracé des 9 graphiques du rapport (`REPORT_SECTIONS`) ; le doughnut des outils devient des barres. */
-const FORMES: Readonly<Record<string, { type: "line" | "bar"; empile: boolean }>> = {
-  usage_timeline: { type: "bar", empile: true },
-  usage_input_timeline: { type: "bar", empile: true },
-  usage_thinking_timeline: { type: "bar", empile: true },
-  usage_by_model: { type: "bar", empile: true },
-  usage_top_users: { type: "bar", empile: true },
-  routine_runs_timeline: { type: "bar", empile: true },
-  latency_percentiles: { type: "bar", empile: false },
-  tools_usage: { type: "bar", empile: false },
-  active_users_day: { type: "line", empile: false },
+/** Les 9 graphiques du rapport (`REPORT_SECTIONS`) avec le type de la page Métriques et leur largeur ; sur la feuille imprimée, tout sauf la courbe devient des barres. */
+const FORMES: Readonly<Record<string, { type: string; width: "full" | "1/2" }>> = {
+  usage_timeline: { type: "bar_stacked", width: "full" },
+  usage_input_timeline: { type: "bar_stacked", width: "1/2" },
+  usage_thinking_timeline: { type: "bar_stacked", width: "1/2" },
+  usage_by_model: { type: "bar_stacked", width: "1/2" },
+  tools_usage: { type: "doughnut", width: "1/2" },
+  usage_top_users: { type: "bar_stacked", width: "1/2" },
+  latency_percentiles: { type: "bar", width: "1/2" },
+  active_users_day: { type: "line", width: "1/2" },
+  routine_runs_timeline: { type: "bar_stacked", width: "1/2" },
 };
+
+export interface CarteRapport {
+  widget: { id: string; title: string; type: string; width: "full" | "1/2" };
+  donnees: DonneesWidget;
+}
+
+/** Les graphiques de la section « Graphiques » en cartes de la page Métriques, données telles que stockées ; un widget inconnu est un tableau s'il a des colonnes, sinon des barres. */
+export function cartesGraphiques(r: RapportQuotidien | null): CarteRapport[] {
+  const section = r?.sections?.find((s) => s.id === "charts");
+  return (section?.widgets ?? []).flatMap((id) => {
+    const donnees = r?.widgets?.[id];
+    if (!donnees) return [];
+    const forme = FORMES[id] ?? { type: donnees.columns?.length ? "table" : "bar", width: "1/2" };
+    return [{ widget: { id, title: r?.titles?.[id] || id, ...forme }, donnees }];
+  });
+}
+
+/** Un indicateur du rapport comme une carte de la page Métriques : « — » sans valeur, état seulement s'il est anormal. */
+export function indicateur(d: DonneesWidget | undefined): {
+  valeur: string;
+  unite: string;
+  icone: string;
+  detail: string;
+  etat: "" | "warn" | "danger";
+} {
+  const valeur = !d || d.error || d.value === null || d.value === undefined ? "—" : String(d.value);
+  const etat = d?.state === "warn" || d?.state === "danger" ? d.state : "";
+  return { valeur, unite: d?.unit ?? "", icone: d?.icon || "ph-chart-bar", detail: d?.detail ?? "", etat };
+}
 
 const MAX_JEUX = 8;
 
@@ -102,8 +132,17 @@ export function elementsGraphiques(r: RapportQuotidien | null): {
           data: (d.data ?? []).map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0)),
         })),
       );
-      const forme = FORMES[id] ?? { type: "bar", empile: datasets.length > 1 };
-      series.push({ id, titre, ...forme, labels: w.labels.map(String), datasets });
+      const f = FORMES[id];
+      const forme = f
+        ? { type: f.type === "line" ? ("line" as const) : ("bar" as const), empile: f.type === "bar_stacked" }
+        : { type: "bar" as const, empile: datasets.length > 1 };
+      series.push({
+        id,
+        titre,
+        ...forme,
+        labels: libellesCourts(w.labels.map(String), w.meta?.granularity),
+        datasets,
+      });
     } else if (w.columns?.length && w.rows?.length) {
       const colonnes = w.columns.map((c) => ({
         key: c.key,
@@ -134,7 +173,7 @@ export function setupAdminRapport(ctx: CtxRapportAdmin | null | undefined, http:
   const dailyReportLoading = ref(false);
   const dailyReportGenerating = ref(false);
   const reportHistory: Ref<Array<{ date: string; created_at: number }>> = ref([]);
-  const dailyDigestAuto = ref(true);
+  const dailyDigestAuto = ref(false);
   const dailyReportError: Ref<string | null> = ref(null);
   const reportDay = ref("");
   const reportCharts = ref(lireGraphiques());

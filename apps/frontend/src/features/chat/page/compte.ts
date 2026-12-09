@@ -7,7 +7,7 @@ export function libelleRole(u: { is_admin?: unknown; role?: string }): string {
   return "Utilisateur";
 }
 
-/** Ouvert vers le haut, aligné sur le bouton (volet déployé) ou à sa droite (rail réduit). */
+/** Menu du pied du volet (compte, notifications) : ouvert vers le haut, aligné sur le bouton (volet déployé) ou à sa droite (rail réduit). */
 export function positionCompte(
   bouton: DOMRect,
   compact: boolean,

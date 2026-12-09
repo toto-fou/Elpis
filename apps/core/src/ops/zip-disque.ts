@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/zip-disque.ts — .zip archives on disk: streamed writing (deflate, zip64, rewritten local header) and member-by-member reading. */
+/** apps/core/src/ops/zip-disque.ts — .zip archives on disk: writing (small members in one call, large ones streamed with their local header rewritten, stored when they do not compress, zip64) and member-by-member reading. */
 import { open } from "node:fs/promises";
 import type { FileHandle } from "node:fs/promises";
-import { crc32, createDeflateRaw, inflateRawSync } from "node:zlib";
+import { crc32, createDeflateRaw, deflateRawSync, inflateRawSync } from "node:zlib";
 
 import {
   bestEffort,
@@ -24,6 +24,24 @@ const SIG_FIN = 0x06054b50;
 const SIG_FIN64 = 0x06064b50;
 const SIG_LOCALISATEUR64 = 0x07064b50;
 const QUEUE_MAX = 65535 + 22 + 20 + 56;
+const STOCKE = 0;
+const DEFLATE = 8;
+/** Members up to this size are read whole and compressed in one call: no zlib stream per small file. */
+const MEMBRE_PETIT = 1 << 20;
+/** Head of a larger member deflated once to tell whether it compresses at all. */
+const ECHANTILLON = 64 * 1024;
+/** A sample that deflate does not shrink below this ratio is stored as is (images, archives, models). */
+const RATIO_STOCKE = 0.95;
+/** Deflate output chunk: fewer, larger writes than zlib's 16 KiB default. */
+const MORCEAU_SORTIE = 256 * 1024;
+/** Appends are gathered up to this size before one write: small members cost no write each. */
+const TAMPON_ECRITURE = 1 << 20;
+
+/** Deflate at level 1 of the head of `b` does not shrink it enough: the member is stored as is. */
+function incompressible(b: Buffer): boolean {
+  const echantillon = b.subarray(0, ECHANTILLON);
+  return deflateRawSync(echantillon, { level: 1 }).length >= echantillon.length * RATIO_STOCKE;
+}
 
 /** `ZipInfo` à écrire : nom (coupé au premier NUL), date bornée par l'appelant, attributs (`st_mode << 16`), commentaire. */
 interface InfoZip {
@@ -38,6 +56,8 @@ interface InfoZip {
 interface Ecrit {
   /** `ZipInfo.extract_version` relevé par `FileHeader(zip64)` : 45 dès que l'en-tête local est en zip64. */
   version: number;
+  /** 0 stored, 8 deflated. */
+  methode: number;
   nom: Buffer;
   drapeaux: number;
   dosHeure: number;
@@ -73,7 +93,7 @@ function enTeteLocal(e: Ecrit, zip64: boolean): Buffer {
   t.writeUInt8(zip64 ? ZIP64_VERSION : DEFAULT_VERSION, 4);
   t.writeUInt8(0, 5);
   t.writeUInt16LE(e.drapeaux, 6);
-  t.writeUInt16LE(8, 8);
+  t.writeUInt16LE(e.methode, 8);
   t.writeUInt16LE(e.dosHeure, 10);
   t.writeUInt16LE(e.dosDate, 12);
   t.writeUInt32LE(e.crc, 14);
@@ -84,34 +104,92 @@ function enTeteLocal(e: Ecrit, zip64: boolean): Buffer {
   return Buffer.concat([t, e.nom, extra]);
 }
 
-/** `zipfile.ZipFile(chemin, "w", ZIP_DEFLATED)` sur un fichier : chaque membre compressé en flux, son en-tête réécrit à la fin. */
+interface OptionsEcrivain {
+  /** Checked before each chunk of a member: an abort stops the archive. */
+  readonly signal?: AbortSignal;
+  /** Called after each chunk taken in (`octetsLus`, `noms`). */
+  readonly progres?: () => void;
+}
+
+/** `zipfile.ZipFile(chemin, "w", ZIP_DEFLATED)` sur un fichier : membres écrits à la suite, appends regroupés, répertoire central à la fermeture. */
 export class EcrivainZip {
   private readonly fichier: FileHandle;
+  /** First failed write: the archive has a hole, so every later write and the close fail with it. */
+  private casse: Error | null = null;
   private position = 0;
+  /** Appended bytes not yet written; they start at `position - attente`. */
+  private enAttente: Buffer[] = [];
+  private attente = 0;
   private readonly ecrits: Ecrit[] = [];
   readonly noms: string[] = [];
+  /** Source bytes taken in so far, the member being written included. */
+  octetsLus = 0;
+  private readonly signal: AbortSignal | undefined;
+  private readonly progres: (() => void) | undefined;
 
-  private constructor(fichier: FileHandle) {
+  private constructor(fichier: FileHandle, options: OptionsEcrivain) {
     this.fichier = fichier;
+    this.signal = options.signal;
+    this.progres = options.progres;
   }
 
   /** Fichier existant (créé 0600 par l'appelant), tronqué. */
-  static async ouvrir(chemin: string): Promise<EcrivainZip> {
+  static async ouvrir(chemin: string, options: OptionsEcrivain = {}): Promise<EcrivainZip> {
     const f = await open(chemin, "r+");
     await f.truncate(0);
-    return new EcrivainZip(f);
+    return new EcrivainZip(f, options);
   }
 
-  private async ecrire(octets: Buffer, position = this.position): Promise<void> {
-    let fait = 0;
-    while (fait < octets.length) {
-      const { bytesWritten } = await this.fichier.write(octets, fait, octets.length - fait, position + fait);
-      fait += bytesWritten;
+  /** A failed write is not an unreadable source file: it becomes a non-system error the backup does not skip. */
+  private async ecrireA(octets: Buffer, position: number): Promise<void> {
+    if (this.casse) throw this.casse;
+    try {
+      let fait = 0;
+      while (fait < octets.length) {
+        const { bytesWritten } = await this.fichier.write(
+          octets,
+          fait,
+          octets.length - fait,
+          position + fait,
+        );
+        fait += bytesWritten;
+      }
+    } catch (e) {
+      this.casse = new Error(`archive write failed: ${e instanceof Error ? e.message : String(e)}`, {
+        cause: e,
+      });
+      throw this.casse;
     }
-    if (position === this.position) this.position += octets.length;
   }
 
-  /** `with zf.open(info, "w")` puis copie : une source en échec laisse son membre partiel (fermé comme par `__exit__`) puis l'erreur remonte. */
+  /** Pending appends written in one call. */
+  private async vider(): Promise<void> {
+    if (this.attente === 0) return;
+    const octets =
+      this.enAttente.length === 1
+        ? (this.enAttente[0] as Buffer)
+        : Buffer.concat(this.enAttente, this.attente);
+    const position = this.position - this.attente;
+    this.enAttente = [];
+    this.attente = 0;
+    await this.ecrireA(octets, position);
+  }
+
+  /** Append at the end (gathered while small), or rewrite at `position` after the pending appends are out. */
+  private async ecrire(octets: Buffer, position = this.position): Promise<void> {
+    if (this.casse) throw this.casse;
+    if (position !== this.position) {
+      await this.vider();
+      await this.ecrireA(octets, position);
+      return;
+    }
+    this.enAttente.push(octets);
+    this.attente += octets.length;
+    this.position += octets.length;
+    if (this.attente >= TAMPON_ECRITURE) await this.vider();
+  }
+
+  /** One member: a small one compressed in one call and written once, a larger one streamed (deflated, or stored when its head does not compress) with its header rewritten; a failing source leaves its partial member closed, then the error is thrown. */
   async ajouterFlux(
     info: InfoZip,
     source: AsyncIterable<Uint8Array> | Iterable<Uint8Array>,
@@ -122,7 +200,9 @@ export class EcrivainZip {
     const zip64 = (info.forceZip64 ?? false) || (info.tailleAnnoncee ?? 0) * 1.05 > ZIP64_LIMIT;
     const e: Ecrit = {
       version: zip64 ? ZIP64_VERSION : DEFAULT_VERSION,
-      nom: Buffer.from(nomTexte, "utf8"),
+      methode: DEFLATE,
+      // Own memory, never a slice of Buffer's shared pool: kept until the central directory, a slice would keep its whole pool slab.
+      nom: Buffer.alloc(Buffer.byteLength(nomTexte, "utf8"), nomTexte, "utf8"),
       drapeaux: ascii ? 0 : 0x800,
       dosHeure,
       dosDate,
@@ -133,39 +213,97 @@ export class EcrivainZip {
       attributsExternes: (info.attributsExternes ?? 0) || 0o600 << 16,
       commentaire: Buffer.alloc(0),
     };
-    await this.ecrire(enTeteLocal(e, zip64));
-    const debutDonnees = this.position;
-    const deflate = createDeflateRaw();
-    const sortie: Buffer[] = [];
-    deflate.on("data", (b: Buffer) => sortie.push(b));
-    const vider = async (): Promise<void> => {
-      while (sortie.length) await this.ecrire(sortie.shift() as Buffer);
+    const it = (async function* () {
+      yield* source;
+    })();
+    const suivant = async (): Promise<Buffer | null> => {
+      this.signal?.throwIfAborted();
+      const r = await it.next();
+      if (r.done) return null;
+      this.octetsLus += r.value.byteLength;
+      this.progres?.();
+      return Buffer.from(r.value.buffer, r.value.byteOffset, r.value.byteLength);
     };
+    const tete: Buffer[] = [];
+    let lu = 0;
+    let fini = false;
     let echec: unknown = null;
     try {
-      for await (const morceau of source) {
-        const b = Buffer.from(morceau.buffer, morceau.byteOffset, morceau.byteLength);
-        e.crc = crc32(b, e.crc) >>> 0;
-        e.taille += b.length;
-        if (!deflate.write(b)) await new Promise((r) => deflate.once("drain", r));
-        await vider();
+      while (lu <= MEMBRE_PETIT) {
+        const b = await suivant();
+        if (b === null) {
+          fini = true;
+          break;
+        }
+        tete.push(b);
+        lu += b.length;
       }
     } catch (x) {
       echec = x;
+      fini = true;
     }
-    await new Promise<void>((ok, ko) => {
-      deflate.once("end", ok);
-      deflate.once("error", ko);
-      deflate.end();
-    });
-    await vider();
-    e.tailleCompressee = this.position - debutDonnees;
-    if (!zip64) {
-      if (e.taille > ZIP64_LIMIT) throw new Error("File size too large, try using force_zip64");
-      if (e.tailleCompressee > ZIP64_LIMIT)
-        throw new Error("Compressed size too large, try using force_zip64");
+    const debut = tete.length === 1 ? (tete[0] as Buffer) : Buffer.concat(tete, lu);
+    if (fini) {
+      e.crc = crc32(debut) >>> 0;
+      e.taille = lu;
+      const comprime = lu > ECHANTILLON && incompressible(debut) ? debut : deflateRawSync(debut);
+      const donnees = comprime.length < debut.length ? comprime : debut;
+      e.methode = donnees === debut ? STOCKE : DEFLATE;
+      e.tailleCompressee = donnees.length;
+      await this.ecrire(enTeteLocal(e, zip64));
+      await this.ecrire(donnees);
+    } else {
+      if (incompressible(debut)) e.methode = STOCKE;
+      await this.ecrire(enTeteLocal(e, zip64));
+      const debutDonnees = this.position;
+      const compter = (b: Buffer): void => {
+        e.crc = crc32(b, e.crc) >>> 0;
+        e.taille += b.length;
+      };
+      if (e.methode === STOCKE) {
+        compter(debut);
+        await this.ecrire(debut);
+        try {
+          for (let b = await suivant(); b !== null; b = await suivant()) {
+            compter(b);
+            await this.ecrire(b);
+          }
+        } catch (x) {
+          echec = x;
+        }
+      } else {
+        const deflate = createDeflateRaw({ chunkSize: MORCEAU_SORTIE });
+        const sortie: Buffer[] = [];
+        deflate.on("data", (b: Buffer) => sortie.push(b));
+        const vider = async (): Promise<void> => {
+          if (sortie.length) await this.ecrire(Buffer.concat(sortie.splice(0)));
+        };
+        const pousser = async (b: Buffer): Promise<void> => {
+          compter(b);
+          if (!deflate.write(b)) await new Promise((r) => deflate.once("drain", r));
+          await vider();
+        };
+        try {
+          await pousser(debut);
+          for (let b = await suivant(); b !== null; b = await suivant()) await pousser(b);
+        } catch (x) {
+          echec = x;
+        }
+        await new Promise<void>((ok, ko) => {
+          deflate.once("end", ok);
+          deflate.once("error", ko);
+          deflate.end();
+        });
+        await vider();
+      }
+      e.tailleCompressee = this.position - debutDonnees;
+      if (!zip64) {
+        if (e.taille > ZIP64_LIMIT) throw new Error("File size too large, try using force_zip64");
+        if (e.tailleCompressee > ZIP64_LIMIT)
+          throw new Error("Compressed size too large, try using force_zip64");
+      }
+      await this.ecrire(enTeteLocal(e, zip64), e.decalage);
     }
-    await this.ecrire(enTeteLocal(e, zip64), e.decalage);
     this.ecrits.push(e);
     this.noms.push(nomTexte);
     if (echec !== null)
@@ -185,9 +323,10 @@ export class EcrivainZip {
     if (e) e.commentaire = Buffer.from(commentaire, "utf8");
   }
 
-  /** `_write_end_record` : répertoire central (extra zip64 au besoin), fin d'archive zip64 puis classique. */
+  /** `_write_end_record` : répertoire central (extra zip64 au besoin), fin d'archive zip64 puis classique ; une écriture déjà manquée fait échouer la fermeture. */
   async fermer(): Promise<void> {
     try {
+      if (this.casse) throw this.casse;
       const debut = this.position;
       for (const e of this.ecrits) {
         const extra: bigint[] = [];
@@ -214,7 +353,7 @@ export class EcrivainZip {
         c.writeUInt8(version, 6);
         c.writeUInt8(0, 7);
         c.writeUInt16LE(e.drapeaux, 8);
-        c.writeUInt16LE(8, 10);
+        c.writeUInt16LE(e.methode, 10);
         c.writeUInt16LE(e.dosHeure, 12);
         c.writeUInt16LE(e.dosDate, 14);
         c.writeUInt32LE(e.crc, 16);
@@ -256,6 +395,7 @@ export class EcrivainZip {
       f.writeUInt32LE(taille, 12);
       f.writeUInt32LE(decalage, 16);
       await this.ecrire(f);
+      await this.vider();
     } finally {
       await this.fichier.close();
     }

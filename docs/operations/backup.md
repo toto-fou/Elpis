@@ -2,10 +2,15 @@
 
 | Method | Use |
 |---|---|
-| `./elpis backup [full\|db\|sandboxes\|mcp] [--dest DOSSIER]` | archive in `backups/` (file 0600, folder 0700 if created; with one account per service, `sudo ./elpis backup`, without `--dest`: the core runs under the console's account, builds the archive in `/var/tmp` and writes it to its output, which root stores in `backups/` and hands to the operator; `./elpis upgrade` takes its backup through `sudo`); each account's `/work` is read through the tool host, which must be running (`./elpis start`; it starts a sleeping sandbox for the duration of the read); without it, each sandbox line says its `/work` was not saved; exit code 1 if the database is missing from the archive, 3 if the archive is made without the `/work` of at least one account (tool host stopped or sandbox unreadable; `./elpis upgrade` then continues) |
-| Admin console › System › Data › Backup | download of the same archive |
+| `./elpis backup [full\|db\|sandboxes\|mcp] [--dest DOSSIER]` | archive in `backups/` (file 0600, folder 0700 if created; with one account per service, `sudo ./elpis backup`, without `--dest`: the core runs under the console's account, builds the archive in `/var/tmp` and writes it to its output, which root stores in `backups/` and hands to the operator; `./elpis upgrade` takes its backup through `sudo`); each account's `/work` is read through the tool host, which must be running (`./elpis start`; it starts a sleeping sandbox for the duration of the read); without it, each sandbox line says its `/work` was not saved; exit code 1 if the database is missing from the archive, 3 if the archive is made without the `/work` of at least one account (tool host stopped or sandbox unreadable; `./elpis upgrade` then continues); progress on stderr (part, files, size read): one line rewritten every second in a terminal, one line every 30 s otherwise |
+| Admin console › System › Data › Backup | the same archive, built by the server while the console shows its progress (part, files, size read), then downloaded; **Annuler** stops the build; one backup at a time; an archive not downloaded is removed after an hour |
 | Admin console › System › Maintenance › Remote backup | scheduled upload: SFTP (key), rsync over SSH, or a mounted folder |
 | Admin console › System › Data › Restore | full archive or by scope |
+
+Archives and database snapshots are built on disk, in `$TMPDIR` when it is set, otherwise in `/var/tmp`,
+never in `/tmp`, which can live in memory (tmpfs, the default on Debian 13) and would count against the
+service's memory limit. Leave as much free space there as the largest archive. Data that does not compress
+(images, archives, models) is stored as is, and each small file costs one compression call.
 
 With one account per service (see [Service accounts](service-accounts.md#service-accounts)), a restore from the
 console recreates the restored files under the console's account: run

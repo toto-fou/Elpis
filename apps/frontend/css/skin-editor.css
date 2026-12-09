@@ -572,8 +572,6 @@ th[aria-sort] .sup-tri .ph { opacity: 1; color: var(--accent-text); }
 .rap-erreur { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 2.25rem 1rem; text-align: center; color: var(--text-600); font-size: 0.875rem; }
 .rap-erreur > i { font-size: 1.75rem; color: var(--danger-text); }
 .rap-erreur > b { color: var(--danger-text); }
-.rap-grille { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); }
-.rap-graphe-titre { font-size: 12px; margin-bottom: 6px; }
 .sup-hint-large { max-width: none; }
 .rap-graphe { width: 100%; height: auto; display: block; }
 .rap-graphe__grille line { stroke: var(--border-soft); stroke-width: 1; }

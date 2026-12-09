@@ -5,7 +5,7 @@ import { X509Certificate } from "node:crypto";
 import { readdir, readFile, stat, statfs } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { bestEffort, isErrno, warnThrottled, trimEndChars } from "@elpis/common";
+import { bestEffort, isErrno, tailleLisible, warnThrottled, trimEndChars } from "@elpis/common";
 import { racineDepot } from "@elpis/config";
 import type { EtatJournal as EtatJournalContrat } from "@elpis/contracts";
 import { etatEcritureAudit, FICHIER_AUDIT } from "@elpis/security";
@@ -157,20 +157,6 @@ const jours = (n: number): string => `${n} jour${n > 1 ? "s" : ""}`;
 /** « dans 3 jours », « aujourd'hui » à 0. */
 const dansJours = (n: number): string => (n === 0 ? "aujourd'hui" : `dans ${jours(n)}`);
 const fichiers = (n: number): string => `${n} fichier${n > 1 ? "s" : ""}`;
-
-/** Taille en unités binaires (Kio, Mio, Gio, Tio), une décimale sous 10. */
-function tailleLisible(octets: number): string {
-  const unites = ["o", "Kio", "Mio", "Gio", "Tio"];
-  let v = octets;
-  let i = 0;
-  while (v >= 1024 && i < unites.length - 1) {
-    v /= 1024;
-    i += 1;
-  }
-  const texte =
-    v < 10 && i > 0 ? v.toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : String(Math.round(v));
-  return `${texte} ${unites[i]}`;
-}
 
 /** Date JJ/MM/AAAA d'un instant ISO, en heure locale du serveur (comme la page, qui affiche la date locale du navigateur). */
 const dateLisible = (iso: string): string => new Date(iso).toLocaleDateString("fr-FR");

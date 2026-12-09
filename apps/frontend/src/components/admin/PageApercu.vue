@@ -35,8 +35,9 @@ const adm = domaineAdmin();
             ></i>
             <div class="min-w-0 flex-1">
               <div class="adm-ov__alert-title">
-                <span class="sr-only">{{ a.level === "danger" ? "Alerte : " : "Attention : " }}</span
-                >{{ a.title }}
+                <span class="sr-only">{{ a.level === "danger" ? "Alerte : " : "Attention : " }}</span>{{
+                  a.title
+                }}
               </div>
               <div v-if="adm.overviewAlertDetail(a)" class="adm-ov__alert-detail">
                 {{ adm.overviewAlertDetail(a) }}

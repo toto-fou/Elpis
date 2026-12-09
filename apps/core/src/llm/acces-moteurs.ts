@@ -4,6 +4,8 @@ import { closeSync, mkdirSync, openSync, renameSync, statSync, utimesSync } from
 import { join } from "node:path";
 
 import { HttpError, parseStoredJson } from "@elpis/common";
+import { CLE_TOUS_MOTEURS as ALL_KEY, resolveAccess } from "@elpis/contracts";
+import type { AccesResolu as Acces } from "@elpis/contracts";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base, Executeur } from "@elpis/db";
@@ -17,7 +19,6 @@ import { BUILTIN_KEY, connectorKey } from "./moteurs";
 import type { PortAccesMoteurs } from "./ports";
 
 export { BUILTIN_KEY, connectorKey };
-const ALL_KEY = "*";
 type Principal = "user" | "group";
 
 const CONN_RE = /^conn:([0-9]+)$/;
@@ -30,14 +31,6 @@ const log = journal("engine_access");
 export interface Politique {
   engine_keys: string[] | null;
   can_manage_models: boolean | null;
-}
-
-interface Acces {
-  /** `null` = tous les serveurs. */
-  engine_keys: ReadonlySet<string> | null;
-  engine_source: string;
-  can_manage_models: boolean;
-  manage_source: string;
 }
 
 /** A refused value: a readable message meant for a 400. */
@@ -341,61 +334,6 @@ export async function purgeEngineKey(base: Base, key: unknown): Promise<number> 
 }
 
 // ── Résolution ───────────────────────────────────────────────────────────────
-
-/** Résolution pure : admin = tout ; liste propre, sinon union des groupes, sinon tout ; `"*"` = tout. */
-export function resolveAccess(
-  userPolicy: Partial<Politique> | null | undefined,
-  groupPolicies: readonly (Partial<Politique> | null | undefined)[] | null | undefined,
-  options: { isAdmin: boolean },
-): Acces {
-  const groupes = (groupPolicies ?? []).filter(
-    (g): g is Partial<Politique> => g !== null && g !== undefined && Object.keys(g).length > 0,
-  );
-  if (options.isAdmin)
-    return { engine_keys: null, engine_source: "admin", can_manage_models: true, manage_source: "admin" };
-  const up = userPolicy ?? {};
-  let keys: Set<string> | null;
-  let source: string;
-  if (up.engine_keys !== null && up.engine_keys !== undefined) {
-    keys = new Set(up.engine_keys);
-    source = "user";
-  } else {
-    const listes = groupes
-      .map((g) => g.engine_keys)
-      .filter((l): l is string[] => l !== null && l !== undefined);
-    if (listes.length > 0) {
-      keys = new Set(listes.flat());
-      source = "groups";
-    } else {
-      keys = null;
-      source = "default";
-    }
-  }
-  if (keys !== null && keys.has(ALL_KEY)) keys = null;
-  let gestion: boolean;
-  let sourceGestion: string;
-  if (up.can_manage_models !== null && up.can_manage_models !== undefined) {
-    gestion = up.can_manage_models;
-    sourceGestion = "user";
-  } else {
-    const vals = groupes
-      .filter((g) => g.can_manage_models !== null && g.can_manage_models !== undefined)
-      .map((g) => g.can_manage_models === true);
-    if (vals.length > 0) {
-      gestion = vals.some((v) => v);
-      sourceGestion = "groups";
-    } else {
-      gestion = true;
-      sourceGestion = "default";
-    }
-  }
-  return {
-    engine_keys: keys,
-    engine_source: source,
-    can_manage_models: gestion,
-    manage_source: sourceGestion,
-  };
-}
 
 /** Rôle, politique propre et politiques des groupes, en cache 3 s (et jusqu'au prochain changement d'empreinte) ; `null` sur erreur de lecture. */
 async function chargerContexte(base: Executeur, uid: number): Promise<Contexte | null> {

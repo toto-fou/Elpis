@@ -1,16 +1,19 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/admin/PageRapport.vue — page Supervision › Rapport quotidien : états chargement, erreur et vide, graphiques, aperçu et feuille A4. -->
+<!-- apps/frontend/src/components/admin/PageRapport.vue — page Supervision › Rapport quotidien : états chargement, erreur et vide, indicateurs et graphiques comme la page Métriques, aperçu et feuille A4. -->
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
 
 import { domaineAdmin } from "../../features/admin/domaine";
 import { heureCourte, isoUtc, jourFr } from "../../features/admin/horodatage";
-import { ecouterEchap, elementsGraphiques } from "../../features/admin/rapport";
+import { cartesGraphiques, ecouterEchap, elementsGraphiques, indicateur } from "../../features/admin/rapport";
 import { gardeFocus, piegerTab } from "../../utils/focus";
+import CarteGraphe from "./CarteGraphe.vue";
 import GraphiqueRapport from "./GraphiqueRapport.vue";
 
 const adm = domaineAdmin();
 const graphiques = computed(() => elementsGraphiques(adm.dailyReport));
+const cartes = computed(() => cartesGraphiques(adm.dailyReport));
+const kpi = (wid: string) => indicateur(adm.dailyReport?.widgets?.[wid]);
 const aDesGraphiques = computed(() => graphiques.value.series.length + graphiques.value.tableaux.length > 0);
 const jour = computed(() => jourFr(adm.dailyReport?.date ?? adm.reportDay));
 const jourDemande = computed(() => (adm.reportDay ? "du " + jourFr(adm.reportDay) : "du jour"));
@@ -52,15 +55,6 @@ onBeforeUnmount(() => {
   arreterEchap();
   adm.closeReportPreview();
 });
-
-const CHOIX_PAGE: [boolean, string][] = [
-  [true, "Affichés"],
-  [false, "Retirés"],
-];
-const CHOIX_APERCU: [boolean, string][] = [
-  [true, "Avec graphiques"],
-  [false, "Sans"],
-];
 </script>
 
 <template>
@@ -141,7 +135,7 @@ const CHOIX_APERCU: [boolean, string][] = [
                   :checked="adm.dailyDigestAuto"
                   @change="adm.setDailyDigestAuto(($event.target as HTMLInputElement).checked)"
                 />
-                <span class="set-switch-track"></span>
+                <span class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></span>
               </span>
               <span class="adm-row__label">{{ adm.dailyDigestAuto ? "Activé" : "Désactivé" }}</span>
             </label>
@@ -155,18 +149,20 @@ const CHOIX_APERCU: [boolean, string][] = [
               >Graphiques</span
             >
           </div>
-          <div class="adm-seg adm-seg--sm" role="group" aria-label="Graphiques du rapport">
-            <button
-              v-for="[actif, texte] in CHOIX_PAGE"
-              :key="texte"
-              type="button"
-              class="adm-seg__btn"
-              :class="{ 'is-active': adm.reportCharts === actif }"
-              :aria-pressed="adm.reportCharts === actif"
-              @click="adm.setReportCharts(actif)"
-            >
-              {{ texte }}
-            </button>
+          <div>
+            <label class="flex items-center gap-2 text-sm cursor-pointer w-fit">
+              <span class="relative inline-flex items-center shrink-0">
+                <input
+                  type="checkbox"
+                  class="sr-only peer"
+                  aria-label="Graphiques du rapport"
+                  :checked="adm.reportCharts"
+                  @change="adm.setReportCharts(($event.target as HTMLInputElement).checked)"
+                />
+                <span class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></span>
+              </span>
+              <span class="adm-row__label">{{ adm.reportCharts ? "Affichés" : "Retirés" }}</span>
+            </label>
           </div>
         </div>
       </div>
@@ -203,66 +199,48 @@ const CHOIX_APERCU: [boolean, string][] = [
       :class="{ 'rap-attenue': adm.dailyReportLoading }"
       :aria-busy="adm.dailyReportLoading"
     >
-      <section v-for="sec in adm.reportValueSections" :key="sec.id" class="adm-card">
-        <header class="adm-card__head">
-          <div>
-            <h3 class="adm-card__title">{{ sec.label }}</h3>
-          </div>
-        </header>
-        <div class="p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div v-for="wid in sec.widgets" :key="wid" class="adm-stat">
-            <div class="adm-stat__label">{{ adm.reportTitle(wid) }}</div>
-            <div class="adm-stat__value tabular-nums">{{ adm.reportVal(wid) }}</div>
+      <section class="adm-kpis" aria-label="Indicateurs du rapport">
+        <div v-for="sec in adm.reportValueSections" :key="sec.id" class="adm-kpis__group">
+          <h3 class="adm-kpis__label">{{ sec.label }}</h3>
+          <div class="adm-kpis__grid">
+            <div
+              v-for="wid in sec.widgets"
+              :key="wid"
+              class="adm-kpi"
+              :class="kpi(wid).etat ? 'adm-kpi--' + kpi(wid).etat : ''"
+            >
+              <div class="adm-kpi__icon">
+                <i class="ph" :class="kpi(wid).icone" aria-hidden="true"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="adm-kpi__title" :title="adm.reportTitle(wid)">
+                  {{ adm.reportTitle(wid)
+                  }}<span v-if="kpi(wid).etat" class="sr-only">
+                    ({{ kpi(wid).etat === "danger" ? "alerte" : "à surveiller" }})</span
+                  >
+                </div>
+                <div class="adm-kpi__value tabular-nums">{{ kpi(wid).valeur }}</div>
+                <div class="adm-kpi__unit">{{ kpi(wid).unite }}</div>
+                <div v-if="kpi(wid).detail" class="adm-kpi__detail">{{ kpi(wid).detail }}</div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section v-if="adm.reportCharts" class="adm-card">
-        <header class="adm-card__head">
-          <i class="ph ph-chart-line adm-card__icon" aria-hidden="true"></i>
-          <div>
-            <h3 class="adm-card__title">Graphiques</h3>
-          </div>
-          <div class="adm-card__actions">
-            <button
-              type="button"
-              class="adm-btn adm-btn--quiet adm-btn--sm"
-              @click="adm.setReportCharts(false)"
-            >
-              Retirer
-            </button>
-          </div>
-        </header>
-        <p v-if="!aDesGraphiques" class="adm-empty p-4">
+      <section v-if="adm.reportCharts" aria-labelledby="rap-graphes-h">
+        <h2 id="rap-graphes-h" class="sr-only">Graphiques</h2>
+        <p v-if="!cartes.length" class="adm-empty">
           Ce rapport ne contient pas de données de série : aucun graphique à tracer.
         </p>
-        <div v-else class="p-4 rap-grille">
-          <div v-for="s in graphiques.series" :key="s.id">
-            <div class="adm-stat__label rap-graphe-titre">{{ s.titre }}</div>
-            <GraphiqueRapport :serie="s" />
-          </div>
-          <div v-for="t in graphiques.tableaux" :key="t.id" class="overflow-x-auto">
-            <div class="adm-stat__label rap-graphe-titre">{{ t.titre }}</div>
-            <table class="adm-table">
-              <thead>
-                <tr>
-                  <th v-for="c in t.colonnes" :key="c.key" :class="c.align === 'right' ? 'text-right' : ''">
-                    {{ c.label }}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(l, i) in t.lignes" :key="i">
-                  <td
-                    v-for="c in t.colonnes"
-                    :key="c.key"
-                    :class="c.align === 'right' ? 'text-right tabular-nums' : ''"
-                  >
-                    {{ l[c.key] }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+        <div v-else class="flex flex-wrap -mx-2">
+          <div
+            v-for="c in cartes"
+            :key="c.widget.id"
+            :class="c.widget.width === 'full' ? 'w-full' : 'w-full md:w-1/2'"
+            class="px-2 mb-4"
+          >
+            <CarteGraphe :widget="c.widget" :donnees="c.donnees" />
           </div>
         </div>
       </section>
@@ -288,19 +266,18 @@ const CHOIX_APERCU: [boolean, string][] = [
           <i class="ph ph-printer" aria-hidden="true"></i><b>Aperçu avant impression</b>
           <span class="adm-muted">A4 portrait · lisible en noir et blanc</span>
           <span class="flex-1"></span>
-          <div class="adm-seg adm-seg--sm" role="group" aria-label="Graphiques">
-            <button
-              v-for="[actif, texte] in CHOIX_APERCU"
-              :key="texte"
-              type="button"
-              class="adm-seg__btn"
-              :class="{ 'is-active': adm.reportCharts === actif }"
-              :aria-pressed="adm.reportCharts === actif"
-              @click="adm.setReportCharts(actif)"
-            >
-              {{ texte }}
-            </button>
-          </div>
+          <label class="flex items-center gap-2 text-sm cursor-pointer w-fit">
+            <span class="relative inline-flex items-center shrink-0">
+              <input
+                type="checkbox"
+                class="sr-only peer"
+                :checked="adm.reportCharts"
+                @change="adm.setReportCharts(($event.target as HTMLInputElement).checked)"
+              />
+              <span class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></span>
+            </span>
+            Graphiques
+          </label>
           <button type="button" class="adm-btn adm-btn--quiet" @click="adm.closeReportPreview()">
             Fermer
           </button>

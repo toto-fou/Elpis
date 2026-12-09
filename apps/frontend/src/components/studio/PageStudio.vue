@@ -1238,8 +1238,9 @@ function poserSaisieModale(el: unknown): void {
                           class="rounded border-slate-300"
                           @change="sd.autoRunToggleTargets(t.name)"
                         />
-                        <span class="truncate">{{ t.name }}</span
-                        ><span class="text-xs text-slate-400">{{ t.os || "" }}</span>
+                        <span class="truncate">{{ t.name }}</span><span class="text-xs text-slate-400">{{
+                          t.os || ""
+                        }}</span>
                       </label>
                       <button
                         :disabled="!!sd.autoRun?.running"

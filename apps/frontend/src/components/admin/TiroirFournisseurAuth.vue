@@ -357,7 +357,7 @@ async function basculer(ev: Event): Promise<void> {
               <ListeGroupesFournisseur
                 liste="required_groups"
                 champ="ent-groupe"
-                label="Valeurs requises"
+                label="Groupes requis"
                 :exemple="m.valeur"
                 indice="Une valeur suffit pour se connecter"
               />
@@ -417,7 +417,7 @@ async function basculer(ev: Event): Promise<void> {
                 <div class="space-y-3 mt-3">
                   <div class="grid grid-cols-2 gap-3">
                     <label class="adm-field">
-                      <span class="adm-field__label">Auth. client</span>
+                      <span class="adm-field__label">Authentification client</span>
                       <select
                         v-model="f.client_auth"
                         class="set-select w-full"
@@ -430,7 +430,7 @@ async function basculer(ev: Event): Promise<void> {
                       </select>
                     </label>
                     <label class="adm-field">
-                      <span class="adm-field__label">Signature jeton</span>
+                      <span class="adm-field__label">Signature du jeton</span>
                       <select
                         v-model="f.id_token_alg"
                         class="set-select w-full"
@@ -509,7 +509,7 @@ async function basculer(ev: Event): Promise<void> {
                       />
                     </label>
                     <label class="adm-field">
-                      <span class="adm-field__label">Écart horloge (s)</span>
+                      <span class="adm-field__label">Écart d'horloge (s)</span>
                       <input
                         v-model="f.clock_skew_sec"
                         type="number"
@@ -522,7 +522,7 @@ async function basculer(ev: Event): Promise<void> {
                       />
                     </label>
                     <label class="adm-field">
-                      <span class="adm-field__label">Durée session (s)</span>
+                      <span class="adm-field__label">Durée de session (s)</span>
                       <input
                         v-model="f.session_max_age_sec"
                         type="number"
@@ -536,14 +536,14 @@ async function basculer(ev: Event): Promise<void> {
                   </div>
                   <label class="adm-checks__item" title="end_session_endpoint">
                     <input v-model="f.rp_initiated" type="checkbox" :disabled="!!general" :title="general" />
-                    Logout fournisseur
+                    Déconnexion fournisseur
                   </label>
                   <label class="adm-checks__item" title="backchannel_logout_uri">
                     <input v-model="f.backchannel" type="checkbox" :disabled="!!general" :title="general" />
-                    Logout back-channel
+                    Déconnexion back-channel
                   </label>
                   <label class="adm-field">
-                    <span class="adm-field__label">Revérification (j)</span>
+                    <span class="adm-field__label">Revérification (jours)</span>
                     <input
                       id="ent-fraicheur"
                       v-model="f.freshness_days"
@@ -557,7 +557,9 @@ async function basculer(ev: Event): Promise<void> {
                     />
                   </label>
                   <div class="adm-field">
-                    <label class="adm-field__label" for="ent-ca">CA<code class="ent-tag">PEM</code></label>
+                    <label class="adm-field__label" for="ent-ca"
+                      >Certificat CA<code class="ent-tag">PEM</code></label
+                    >
                     <textarea
                       id="ent-ca"
                       v-model="f.ca_pem"

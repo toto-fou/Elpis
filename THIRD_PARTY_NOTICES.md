@@ -78,7 +78,7 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | marked | 15.0.12 | MIT | entry chunk (`marked`) | https://github.com/markedjs/marked |
 | DOMPurify | 3.5.1 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
 | Zod (schemas of `@elpis/contracts`, network validation) | 4.6.7 | MIT | entry chunks (`zod`) | https://github.com/colinhacks/zod — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
-| highlight.js (browser build and `github-dark` theme) | 11.7.0 | BSD-3-Clause | `highlight.min.js`, `styles/github-dark.min.css` (`@highlightjs/cdn-assets`) | https://github.com/highlightjs/highlight.js |
+| highlight.js (browser build and `github-dark` theme) | 11.12.0 | BSD-3-Clause | `highlight.min.js`, `styles/github-dark.min.css` (`@highlightjs/cdn-assets`) | https://github.com/highlightjs/highlight.js |
 | Mermaid | 11.17.2 | MIT | `dist/mermaid.min.js` (`mermaid`) | https://github.com/mermaid-js/mermaid |
 | Apache ECharts (chat charts) | 6.1.0 | Apache-2.0 (NOTICE and embedded d3.js BSD-3-Clause parts in `THIRD_PARTY_LICENSES/echarts.txt`) | `dist/echarts.min.js`, `i18n/langFR.js` (`echarts`) | https://github.com/apache/echarts |
 | ZRender (bundled in `echarts.min.js`) | 6.1.0 | BSD-3-Clause | `dist/echarts.min.js` (`echarts`) | https://github.com/ecomfe/zrender |
@@ -93,9 +93,9 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | chartjs-plugin-datalabels | 2.2.0 | MIT | `dist/chartjs-plugin-datalabels.min.js` | https://github.com/chartjs/chartjs-plugin-datalabels |
 | xterm.js | 6.0.0 | MIT | `lib/xterm.js`, `css/xterm.css` (`@xterm/xterm`) | https://github.com/xtermjs/xterm.js |
 | xterm addon-fit | 0.11.0 | MIT | `lib/addon-fit.js` (`@xterm/addon-fit`) | https://github.com/xtermjs/xterm.js |
-| Monaco Editor (ESM build, its workers and CSS; loaded on demand when the editor opens) | 0.45.0 | MIT | `esm/vs/` (`monaco-editor`): chunks `monaco-*.js`, `editor.api-*.js`, `*.worker-*.js`, `monaco-*.css` | https://github.com/microsoft/monaco-editor |
-| TypeScript (language service bundled in Monaco) | 5.0.2 | Apache-2.0 | `esm/vs/language/typescript/` (`monaco-editor`), chunk `ts.worker-*.js` | https://github.com/microsoft/TypeScript — text in `THIRD_PARTY_LICENSES/monaco-editor-ThirdPartyNotices.txt` |
-| Codicons (font in Monaco) | bundled with Monaco 0.45.0 | CC-BY-4.0 (font), MIT (code) | `codicon-*.ttf` (`monaco-editor`) | https://github.com/microsoft/vscode-codicons |
+| Monaco Editor (ESM build, its workers and CSS; loaded on demand when the editor opens) | 0.58.0 | MIT | `esm/vs/` (`monaco-editor`): chunks `monaco-*.js`, `editor.api-*.js`, `*.worker-*.js`, `editorWebWorkerMain-*.js`, `monaco-*.css` | https://github.com/microsoft/monaco-editor |
+| TypeScript (language service bundled in Monaco) | 5.9.3 | Apache-2.0 | `esm/vs/languages/features/typescript/` (`monaco-editor`), chunk `ts.worker-*.js` | https://github.com/microsoft/TypeScript — text in `THIRD_PARTY_LICENSES/monaco-editor-ThirdPartyNotices.txt` |
+| Codicons (font in Monaco) | bundled with Monaco 0.58.0 | CC-BY-4.0 (font), MIT (code) | `codicon-*.ttf` (`monaco-editor`) | https://github.com/microsoft/vscode-codicons |
 
 The upstream distribution files above, copied unmodified, embed their own
 dependencies at the versions their upstream build resolved: the versions below
@@ -108,6 +108,9 @@ installed by the lock file; same licenses and copyright holders).
 |---|---|---|---|
 | `echarts.min.js` | tslib (TypeScript helpers) | 2.3.0 | **0BSD** (BSD family, public-domain equivalent; admitted by `THIRD_PARTY_LICENSES/policy.json`) |
 | `echarts-ssr.cjs` (server-side chart rendering of the docx/pptx tools, built by `apps/frontend/build-ssr.mts` from the npm packages) | Apache ECharts, ZRender, tslib | 6.1.0, 6.1.0, 2.3.0 | Apache-2.0, BSD-3-Clause, **0BSD** — texts in `THIRD_PARTY_LICENSES/echarts.txt`, `THIRD_PARTY_LICENSES/zrender.txt`, `THIRD_PARTY_LICENSES/npm-web.txt` |
+| `editor.api-*.js` (Monaco) | marked | 14.0.0 | MIT — text in `THIRD_PARTY_LICENSES/marked.txt` |
+| `editor.api-*.js` (Monaco) | DOMPurify | 3.4.17 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) — text in `THIRD_PARTY_LICENSES/dompurify.txt` |
+| `editor.api-*.js`, `editor.worker-*.js` (Monaco) | @vscode/diff | 0.0.2-145 | MIT — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | `chart.umd.js` | @kurkle/color | ^0.3.0 | MIT |
 | `index.umd.min.js` (boxplot) | @sgratzl/boxplots | ^2.0.0 | MIT |
 | `chartjs-adapter-date-fns.bundle.min.js` | date-fns | bundled by the adapter 3.0.0 | MIT — text in `THIRD_PARTY_LICENSES/date-fns.txt` |
@@ -247,7 +250,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | thread-stream | 4.2.0 | MIT |
 | toad-cache | 3.7.4 | MIT |
 | toidentifier | 1.0.1 | MIT |
-| undici | 8.14.0 | MIT |
+| undici | 8.14.1 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
 | ws | 8.23.1 | MIT |
@@ -350,7 +353,7 @@ the core bundle.
 | string_decoder | 1.3.0 | MIT |
 | thread-stream | 4.2.0 | MIT |
 | toad-cache | 3.7.4 | MIT |
-| undici | 8.14.0 | MIT |
+| undici | 8.14.1 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
 | ws | 8.23.1 | MIT |

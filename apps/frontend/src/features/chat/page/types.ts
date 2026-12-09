@@ -465,7 +465,6 @@ export type DomaineBarre = Pick<
   readonly chatEnOuverture: string | null;
   /** Lance la lecture d'une conversation à l'appui sur sa ligne, avant le clic qui l'ouvre. */
   prechargerChat(id: string): void;
-  notifDropdownRef: unknown;
   readonly notifications: readonly NotificationApp[];
   readonly groupedNotifications: readonly GroupeNotifications[];
   readonly notifUnread: number;
@@ -485,7 +484,6 @@ export type DomaineBarre = Pick<
   clearNotifs(): unknown;
   loadNotifications(): unknown;
   loadMoreNotifs(): unknown;
-  openNotifPanel(): unknown;
   toggleNotifPanel(): unknown;
   openContextMenu(e: Event, type: string, item: ChatResume): unknown;
   toggleEditor(): unknown;

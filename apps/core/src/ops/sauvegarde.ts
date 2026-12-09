@@ -242,9 +242,20 @@ export function dossierConstruction(): string {
   return process.env["TMPDIR"] || "/var/tmp";
 }
 
+/** How far a backup has got: the part being saved, members written, source bytes read. */
+export interface ProgresSauvegarde {
+  readonly step: string;
+  readonly files: number;
+  readonly bytes: number;
+}
+
 interface OptionsSauvegarde {
   /** Dossier de construction (défaut : `dossierConstruction()`) ; l'archive y est supprimée en cas d'échec. */
   readonly dossier?: string;
+  /** Stops the build between two chunks; the archive is removed and the abort reason thrown. */
+  readonly signal?: AbortSignal;
+  /** Called at each part and each chunk read. */
+  readonly progression?: (p: ProgresSauvegarde) => void;
   readonly journal?: Journal;
   /** Horloge en secondes (tests). */
   readonly maintenant?: () => number;
@@ -282,7 +293,20 @@ async function construire(
   const skipped: string[] = [];
   const travauxManques: string[] = [];
   let dbOk = false;
-  const zip = await EcrivainZip.ouvrir(chemin);
+  let etape = "";
+  const signal = options.signal;
+  const progres = (): void =>
+    options.progression?.({ step: etape, files: zip.noms.length, bytes: zip.octetsLus });
+  const zip: EcrivainZip = await EcrivainZip.ouvrir(chemin, {
+    ...(signal ? { signal } : {}),
+    progres,
+  });
+  /** Next part of the archive: checks the abort, then reports it. */
+  const partie = (nom: string): void => {
+    signal?.throwIfAborted();
+    etape = nom;
+    progres();
+  };
 
   const critiques: string[] = [];
   let critiqueManquee = false;
@@ -464,10 +488,12 @@ async function construire(
     const comptes = travaux.length ? await comptesDesSandboxes(base, journal) : new Map<string, number>();
     if (travaux.length && comptes.size === 0) travauxManques.push(...travaux);
     for (const nom of travaux) {
+      partie(`/work de ${nom}`);
       const uid = comptes.get(nom);
       if (uid === undefined) {
         skipped.push(`${path.posix.join(p, nom, WORK_SUBDIR)} — compte inconnu : /work non sauvegardé`);
       } else if (!(await travail.sauvegarder(uid, `${arcroot}/${nom}/${WORK_SUBDIR}`, zip, skipped))) {
+        signal?.throwIfAborted();
         travauxManques.push(nom);
       }
     }
@@ -475,6 +501,7 @@ async function construire(
 
   try {
     if (scope === "full" || scope === "db") {
+      partie("base de données");
       const dbFile = config.DB_PATH;
       const nomBase = path.basename(dbFile);
       if (config.DB_BACKEND !== "sqlite") {
@@ -533,6 +560,7 @@ async function construire(
         }
         // user_db/ est écrit par les services : un lien vers un fichier n'y est jamais suivi (il ferait entrer dans l'archive un fichier hors de user_db).
         critiques.push(userDb);
+        partie("user_db");
         await ajouterChemin(userDb, "user_db", exclus, RUNTIME_DIRS, true);
       }
       const images = racineImages();
@@ -546,27 +574,39 @@ async function construire(
           },
           estErreurOs,
         ) ?? false;
-      if (statIfPresent(images)?.isDirectory() && !dansUserDb)
+      if (statIfPresent(images)?.isDirectory() && !dansUserDb) {
+        partie("images générées");
         await ajouterChemin(images, "generated_images");
+      }
     }
-    if (scope === "full" || scope === "sandboxes") await ajouterSandboxes(config.SANDBOX_DIR, "sandboxes");
-    if (scope === "full" || scope === "mcp")
+    if (scope === "full" || scope === "sandboxes") {
+      partie("bacs");
+      await ajouterSandboxes(config.SANDBOX_DIR, "sandboxes");
+    }
+    if (scope === "full" || scope === "mcp") {
+      partie("serveurs MCP");
       await ajouterChemin(config.MCP_SERVERS_DIR, "mcp_custom_servers");
+    }
     if (scope === "full") {
+      partie("apparences");
       await ajouterChemin(config.SKINS_DIR, "user_skins");
+      partie("compétences");
       await ajouterChemin(config.USER_SKILLS_DIR, "user_skills");
       // Journal de sécurité archivé avec la sauvegarde complète, jamais restauré par-dessus le journal en place.
       if (options.inclureAudit ?? configFile().backup.include_audit) {
         const dossierAudit = etatEcritureAudit().dossier;
+        partie("journal de sécurité");
         try {
           critiques.push(dossierAudit);
           if (statIfPresent(dossierAudit) !== undefined) readdirSync(dossierAudit);
           await ajouterChemin(dossierAudit, "audit");
         } catch (e) {
+          signal?.throwIfAborted();
           signaler(`${dossierAudit} (journal de sécurité)`, e);
         }
       }
     }
+    partie("fin de l'archive");
     if (skipped.length) {
       journal?.warn(
         `[backup] ${skipped.length} entrée(s) ignorée(s) (voir backup-warnings.txt dans l'archive)`,
@@ -578,7 +618,7 @@ async function construire(
       );
     }
   } catch (e) {
-    await bestEffort("[backup] close archive after failure", () => zip.fermer());
+    await zip.abandonner();
     throw e;
   }
   await zip.fermer();

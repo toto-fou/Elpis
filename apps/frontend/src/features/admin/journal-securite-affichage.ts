@@ -26,6 +26,8 @@ export const LIBELLES_ACTIONS: Readonly<Record<string, string>> = Object.freeze(
   "admin.restart": "Redémarrage demandé",
   "admin.security.https": "HTTPS basculé",
   "admin.security.sessions.revoke_user": "Sessions d'un compte révoquées",
+  "admin.backup.start": "Sauvegarde lancée",
+  "admin.backup.cancel": "Sauvegarde annulée",
   "admin.backup.download": "Sauvegarde téléchargée",
   "admin.llm_traffic.read": "Trafic LLM consulté",
   "admin.metrics.export": "Métriques exportées",

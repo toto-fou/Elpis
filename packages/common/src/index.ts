@@ -39,7 +39,7 @@ export {
 export { estCleEntiere } from "./ordre";
 export { brancherJournal, journalDe, journalStderr } from "./journal";
 export type { FabriqueJournal, Journal } from "./journal";
-export { formatGabarit } from "./format";
+export { formatGabarit, tailleLisible } from "./format";
 export { caseFold, isFolderNameAlnum } from "./unicode";
 export { decoderUtf8, ErreurDecodage, estErreurValeur, messageErreurOs, messageRmtree } from "./fichiers";
 export { matchesWildcard, realpathLenient, statIfPresent, UnresolvablePathError } from "./paths";

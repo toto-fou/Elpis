@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import path from "node:path";
 
-import { statIfPresent } from "@elpis/common";
+import { statIfPresent, tailleLisible } from "@elpis/common";
 import { config } from "@elpis/config";
 import type { Base } from "@elpis/db";
 
@@ -28,7 +28,7 @@ import {
   makeBackupZip,
   SCOPES,
 } from "../ops/sauvegarde";
-import type { PortTravail, Portee } from "../ops/sauvegarde";
+import type { PortTravail, Portee, ProgresSauvegarde } from "../ops/sauvegarde";
 import { portTravailHote } from "../ops/travail-hote";
 import { LecteurZip } from "../ops/zip-disque";
 import { helpExit, parseCommandLine, usageExit } from "./arguments";
@@ -78,8 +78,37 @@ function recopier(chemin: string, fd: number): void {
   }
 }
 
+/** Progress on stderr: on a terminal one line rewritten every second, otherwise (logs of `./elpis upgrade`) one line every 30 s. */
+function afficheurProgres(
+  s: Sorties,
+  terminal: boolean,
+  maintenant: () => number = Date.now,
+): { suivre: (p: ProgresSauvegarde) => void; finir: () => void } {
+  const debut = maintenant();
+  const pas = terminal ? 1000 : 30_000;
+  let dernier = debut;
+  let ecrit = false;
+  return {
+    suivre: (p) => {
+      const t = maintenant();
+      if (t - dernier < pas) return;
+      dernier = t;
+      const fichiers = p.files.toLocaleString("fr-FR");
+      const ligne = `Sauvegarde : ${p.step} — ${fichiers} fichier(s), ${tailleLisible(p.bytes)} lus (${Math.round((t - debut) / 1000)} s)`;
+      s.erreur(terminal ? `\r\x1b[K${ligne}` : `${ligne}\n`);
+      ecrit = true;
+    },
+    finir: () => {
+      if (terminal && ecrit) s.erreur("\n");
+    },
+  };
+}
+
 interface DependancesSauvegarde {
   readonly sorties?: Sorties;
+  /** Progress lines rewritten in place (default: stderr is a terminal); `maintenant` for tests. */
+  readonly terminal?: boolean;
+  readonly maintenant?: () => number;
   /** Base de l'instance ; défaut : celle de la configuration, ouverte au premier usage. */
   readonly base?: Base;
   /** /work des comptes ; défaut : l'hôte d'outils du bac de chaque compte. */
@@ -121,8 +150,13 @@ export async function sauvegarder(argv: readonly string[], dep: DependancesSauve
   });
   remplacerBase(base);
   brancherTravail(dep.travail ?? portTravailHote(base, journal));
+  const progres = afficheurProgres(s, dep.terminal ?? process.stderr.isTTY === true, dep.maintenant);
   try {
-    const { chemin, nom } = await makeBackupZip(base, scope, { dossier: dest, journal });
+    const { chemin, nom } = await makeBackupZip(base, scope, {
+      dossier: dest,
+      journal,
+      progression: progres.suivre,
+    }).finally(progres.finir);
     const cible = path.posix.join(dest, nom);
     renameSync(chemin, cible);
     const zf = await LecteurZip.ouvrir(cible);

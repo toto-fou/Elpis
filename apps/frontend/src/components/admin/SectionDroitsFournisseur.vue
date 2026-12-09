@@ -46,7 +46,7 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
             :disabled="!!general"
             :title="general"
           />
-          Rôles par groupes
+          Rôles synchronisés
         </label>
 
         <ListeGroupesFournisseur
@@ -67,7 +67,7 @@ const absent = (id: number): boolean => !groupesElpis.value.some((g) => g.id ===
             :disabled="!!general"
             :title="general"
           />
-          Groupes Elpis par groupes
+          Groupes synchronisés
         </label>
         <ul v-if="f.map.length" class="adm-rows" aria-label="Correspondances de groupes">
           <li

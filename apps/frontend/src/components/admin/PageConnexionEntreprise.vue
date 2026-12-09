@@ -284,9 +284,9 @@ async function choisirMode(mode: (typeof MODES)[number]["id"]): Promise<void> {
                 <i class="ph ph-arrow-right text-slate-500" aria-hidden="true"></i
                 ><span class="sr-only">, identifiant SSO :</span>
                 <span class="font-mono min-w-0 truncate" data-prelink-attendu>{{ p.expected }}</span>
-                <span v-if="p.waiver" class="adm-pill">Sans ancien MDP</span>
+                <span v-if="p.waiver" class="adm-pill">Sans ancien mot de passe</span>
                 <span class="ml-auto text-slate-500 whitespace-nowrap"
-                  >échéance {{ heureCourte(p.expires_at) }}</span
+                  >expire à {{ heureCourte(p.expires_at) }}</span
                 >
                 <button
                   type="button"
@@ -348,7 +348,7 @@ async function choisirMode(mode: (typeof MODES)[number]["id"]): Promise<void> {
                   "
                   :disabled="!!adm.prelinkRaison || adm.prelinkAdmin"
                 />
-                Sans ancien MDP
+                Sans ancien mot de passe
                 <span v-if="adm.prelinkAdmin" id="ent-prelien-dispense-admin" class="sr-only"
                   >Jamais pour un administrateur ou un modérateur</span
                 >

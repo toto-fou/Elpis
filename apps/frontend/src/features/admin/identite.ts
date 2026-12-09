@@ -65,7 +65,7 @@ const PAS_ATTENTE_ESSAI_MS = 2000;
 export const RAISONS_ESSAI_PHRASES: Readonly<Record<RaisonEssai, string>> = {
   denied: "refusé par le fournisseur (annulation, ou compte sans accès au client)",
   expired: "délai dépassé ; relancer le test",
-  not_in_group: "aucune valeur requise",
+  not_in_group: "aucun groupe requis",
   groups_unknown: "groupes absents ou illisibles",
   conflict: "compte déjà existant pour cet identifiant",
   suspended: "compte suspendu",
@@ -83,16 +83,16 @@ export const RAISONS_ESSAI_PHRASES: Readonly<Record<RaisonEssai, string>> = {
   settings_changed: "réglages modifiés pendant le test ; relancer le test",
   secret_missing: "secret manquant (Client)",
   client_auth_rejected:
-    "authentification du client refusée ; vérifier le secret (Client) et Auth. client (Options avancées)",
+    "authentification du client refusée ; vérifier le secret (Client) et Authentification client (Options avancées)",
   code_rejected:
     "code refusé ; vérifier l'adresse de retour déclarée (Client) et le flux code chez le fournisseur",
-  alg_unexpected: "jeton signé avec un autre algorithme ; voir Signature jeton (Options avancées)",
+  alg_unexpected: "jeton signé avec un autre algorithme ; voir Signature du jeton (Options avancées)",
   signing_key:
-    "aucune clé publiée ne vérifie le jeton ; revérifier l'émetteur, puis Signature jeton (Options avancées)",
+    "aucune clé publiée ne vérifie le jeton ; revérifier l'émetteur, puis Signature du jeton (Options avancées)",
   aud_untrusted: "jeton destiné aussi à d'autres clients (aud) ; retirer ces audiences chez le fournisseur",
   token_mismatch:
     "jeton d'un autre émetteur ou client ; vérifier Émetteur (Fournisseur) et ID client (Client)",
-  clock: "jeton hors validité ; vérifier les horloges, puis Écart horloge et max_age (Options avancées)",
+  clock: "jeton hors validité ; vérifier les horloges, puis Écart d'horloge et max_age (Options avancées)",
   subject_invalid: "sujet absent ou trop long ; voir Claim sujet (Options avancées)",
   id_token_missing:
     "aucun jeton d'identité ; vérifier la portée openid (Options avancées) et le type de client",
@@ -484,8 +484,8 @@ function corpsFournisseur(f: FormFournisseur): Record<string, unknown> | string 
   corps["logout"] = { rp_initiated: f.rp_initiated, backchannel: f.backchannel };
   nombres.push(
     ["max_age_sec", f.max_age_sec, "max_age"],
-    ["clock_skew_sec", f.clock_skew_sec, "Écart horloge"],
-    ["session_max_age_sec", f.session_max_age_sec, "Durée session"],
+    ["clock_skew_sec", f.clock_skew_sec, "Écart d'horloge"],
+    ["session_max_age_sec", f.session_max_age_sec, "Durée de session"],
   );
   for (const [cle, v, nom] of nombres) {
     const n = entierSaisi(v, nom);

@@ -379,14 +379,23 @@ function dossierSession(uid: number, sid: string): string {
   return path.join(dossierCompte(uid), sid);
 }
 
-/** `_store_blob` : contenu zlib (niveau 6) sous son sha256, écrit une fois (temporaire puis remplacement). */
+/** Head of a content deflated once to tell whether it compresses at all. */
+const ECHANTILLON = 64 * 1024;
+
+/** zlib level 6, or level 0 (stored blocks, still zlib) when the head does not shrink: an image or an archive is not compressed for nothing. */
+function niveauBlob(donnees: Uint8Array): number {
+  const tete = donnees.subarray(0, ECHANTILLON);
+  return deflateSync(tete, { level: 1 }).length >= tete.length * 0.95 ? 0 : 6;
+}
+
+/** `_store_blob` : contenu zlib sous son sha256, écrit une fois (temporaire puis remplacement). */
 function stockerBlob(sdir: string, donnees: Uint8Array): string {
   const sha = createHash("sha256").update(donnees).digest("hex");
   const p = path.join(sdir, "blobs", sha);
   if (!existsSync(p)) {
     mkdirSync(path.dirname(p), { recursive: true });
     const tmp = path.join(path.dirname(p), `${sha}.${process.pid}.tmp`);
-    writeFileSync(tmp, deflateSync(donnees, { level: 6 }));
+    writeFileSync(tmp, deflateSync(donnees, { level: niveauBlob(donnees) }));
     renameSync(tmp, p);
   }
   return sha;
@@ -421,8 +430,8 @@ export async function getBlob(uid: number, sha: unknown): Promise<Buffer | null>
   return null;
 }
 
-function majCliche(c: Dict, source: string): void {
-  c["ts"] = maintenant();
+function majCliche(c: Dict, source: string, ts = maintenant()): void {
+  c["ts"] = ts;
   c["source"] = source;
 }
 
@@ -435,24 +444,34 @@ function poserEntree(index: Dict, cle: string, entree: unknown): void {
 const lastSnapshot = (e: HistoryEntry): { sha: string | null; exists: boolean } =>
   e.versions.at(-1) ?? e.original;
 
-/** `record_write` under the account lock (current session held): the entry is read through its schema, but it is the raw entry that is completed and rewritten with the rest of the index. */
-function noterEcriture(
-  uid: number,
+/** A write the index cannot take: its entry is there but unreadable, and is left as it is. */
+class EntreeIllisible extends Error {}
+
+/** One write of a path, as `record_write` takes it. */
+export interface EcritureHistorique {
+  readonly rel: string;
+  readonly avant: ContenuHistorique;
+  readonly apres: ContenuHistorique;
+  /** When the file was written (seconds), if it is noted later; else when it is noted. */
+  readonly ts?: number;
+}
+
+/** One write noted in an index already read: the entry is read through its schema, but it is the raw entry that is completed. */
+function noterDans(
+  index: IndexRead,
+  sdir: string,
   cle: string,
   avant: ContenuHistorique,
   apres: ContenuHistorique,
   src: string,
-  sid: string,
+  ts = maintenant(),
 ): void {
-  const sdir = dossierSession(uid, sid);
-  const idxP = path.join(sdir, "index.json");
-  const index = indexForWriting(idxP);
   const read = index.entries.get(cle);
   let rawEntry: Dict;
   let versions: unknown[];
   let lastSha: string | null | undefined;
   if (read === undefined) {
-    if (Object.hasOwn(index.raw, cle)) throw new Error("history entry unreadable, left as it is");
+    if (Object.hasOwn(index.raw, cle)) throw new EntreeIllisible("history entry unreadable, left as it is");
     versions = [];
     rawEntry = { original: cliche(sdir, avant), versions, created: maintenant() };
     lastSha = undefined;
@@ -463,7 +482,7 @@ function noterEcriture(
     const bsnap = cliche(sdir, avant);
     const shaAvant = bsnap["sha"];
     if ((shaAvant !== null && shaAvant !== prec.sha) || (avant === null && prec.exists)) {
-      majCliche(bsnap, "other");
+      majCliche(bsnap, "other", ts);
       versions.push(bsnap);
       lastSha = typeof shaAvant === "string" ? shaAvant : null;
     } else lastSha = read.parsed.versions.at(-1)?.sha;
@@ -471,16 +490,70 @@ function noterEcriture(
   const ver = cliche(sdir, apres);
   const memeQueDernier = lastSha !== undefined && lastSha === ver["sha"] && ver["sha"] !== null;
   if (!memeQueDernier) {
-    majCliche(ver, src);
+    majCliche(ver, src, ts);
     versions.push(ver);
     if (versions.length > MAX_VERSIONS)
       rawEntry["versions"] = [versions[0], ...versions.slice(-(MAX_VERSIONS - 1))];
   }
   poserEntree(index.raw, cle, rawEntry);
-  ecrireJson(idxP, index.raw);
 }
 
-/** `record_write` : `avant` sert d'original à la première écriture de la session, `apres` est le contenu écrit (`null` = suppression) ; ne lève jamais. */
+/** `record_write` of several paths under the account lock (current session held): the index is read once and written once if a path was noted, and again before a path written twice; an unreadable entry is skipped alone, any other failure keeps what was noted before it. */
+function noterEcritures(
+  uid: number,
+  lot: readonly (readonly [string, EcritureHistorique])[],
+  src: string,
+  sid: string,
+): void {
+  const sdir = dossierSession(uid, sid);
+  const idxP = path.join(sdir, "index.json");
+  let index = indexForWriting(idxP);
+  const notes = new Set<string>();
+  for (const [cle, { rel, avant, apres, ts }] of lot) {
+    if (notes.has(cle)) {
+      ecrireJson(idxP, index.raw);
+      index = indexForWriting(idxP);
+      notes.clear();
+    }
+    try {
+      noterDans(index, sdir, cle, avant, apres, src, ts);
+      notes.add(cle);
+    } catch (e) {
+      if (!(e instanceof EntreeIllisible)) {
+        if (notes.size) ecrireJson(idxP, index.raw);
+        throw e;
+      }
+      journalDe("file_history").error({ err: e }, `[file_history] record_write uid=${uid} path=${rel}`);
+    }
+  }
+  if (notes.size) ecrireJson(idxP, index.raw);
+}
+
+/** `record_write` of several writes at once (an upload): `avant` sert d'original à la première écriture de la session, `apres` est le contenu écrit (`null` = suppression) ; ne lève jamais. */
+export async function recordWrites(
+  uid: number | null,
+  ecritures: readonly EcritureHistorique[],
+  source = "other",
+): Promise<void> {
+  const lot = ecritures.map((e) => [normRel(e.rel), e] as const).filter(([cle]) => cle);
+  try {
+    if (lot.length === 0 || uid === null) return;
+    const src = SOURCES.includes(source) ? source : "other";
+    await sousVerrou(uid, async () => {
+      const sid = await courantSansVerrou(uid);
+      noterEcritures(uid, lot, src, sid);
+    });
+  } catch (e) {
+    const chemins =
+      lot
+        .slice(0, 5)
+        .map(([, x]) => x.rel)
+        .join(", ") + (lot.length > 5 ? ` +${lot.length - 5}` : "");
+    journalDe("file_history").error({ err: e }, `[file_history] record_write uid=${uid} path=${chemins}`);
+  }
+}
+
+/** `record_write` : one write, as `recordWrites`. */
 export async function recordWrite(
   uid: number | null,
   rel: string,
@@ -488,17 +561,7 @@ export async function recordWrite(
   apres: ContenuHistorique,
   source = "other",
 ): Promise<void> {
-  try {
-    const cle = normRel(rel);
-    if (!cle || uid === null) return;
-    const src = SOURCES.includes(source) ? source : "other";
-    await sousVerrou(uid, async () => {
-      const sid = await courantSansVerrou(uid);
-      noterEcriture(uid, cle, avant, apres, src, sid);
-    });
-  } catch (e) {
-    journalDe("file_history").error({ err: e }, `[file_history] record_write uid=${uid} path=${rel}`);
-  }
+  await recordWrites(uid, [{ rel, avant, apres }], source);
 }
 
 /** `record_move`: a file (or a folder and its content) that is renamed keeps its history under its new name; an unreadable entry stays where it is. */

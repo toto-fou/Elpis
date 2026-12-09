@@ -67,6 +67,7 @@ export {
   racineHistorique,
   recordMove,
   recordWrite,
+  recordWrites,
   sessionInfo,
   shaOf,
   SOURCES,
@@ -75,7 +76,7 @@ export {
   UNKNOWN,
   USER_CAP,
 } from "./historique";
-export type { ContenuHistorique } from "./historique";
+export type { ContenuHistorique, EcritureHistorique } from "./historique";
 export {
   arreterRelais,
   autoritesGit,

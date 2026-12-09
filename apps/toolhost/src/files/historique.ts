@@ -430,8 +430,8 @@ export async function getBlob(uid: number, sha: unknown): Promise<Buffer | null>
   return null;
 }
 
-function majCliche(c: Dict, source: string): void {
-  c["ts"] = maintenant();
+function majCliche(c: Dict, source: string, ts = maintenant()): void {
+  c["ts"] = ts;
   c["source"] = source;
 }
 
@@ -452,6 +452,8 @@ export interface EcritureHistorique {
   readonly rel: string;
   readonly avant: ContenuHistorique;
   readonly apres: ContenuHistorique;
+  /** When the file was written (seconds), if it is noted later; else when it is noted. */
+  readonly ts?: number;
 }
 
 /** One write noted in an index already read: the entry is read through its schema, but it is the raw entry that is completed. */
@@ -462,6 +464,7 @@ function noterDans(
   avant: ContenuHistorique,
   apres: ContenuHistorique,
   src: string,
+  ts = maintenant(),
 ): void {
   const read = index.entries.get(cle);
   let rawEntry: Dict;
@@ -479,7 +482,7 @@ function noterDans(
     const bsnap = cliche(sdir, avant);
     const shaAvant = bsnap["sha"];
     if ((shaAvant !== null && shaAvant !== prec.sha) || (avant === null && prec.exists)) {
-      majCliche(bsnap, "other");
+      majCliche(bsnap, "other", ts);
       versions.push(bsnap);
       lastSha = typeof shaAvant === "string" ? shaAvant : null;
     } else lastSha = read.parsed.versions.at(-1)?.sha;
@@ -487,7 +490,7 @@ function noterDans(
   const ver = cliche(sdir, apres);
   const memeQueDernier = lastSha !== undefined && lastSha === ver["sha"] && ver["sha"] !== null;
   if (!memeQueDernier) {
-    majCliche(ver, src);
+    majCliche(ver, src, ts);
     versions.push(ver);
     if (versions.length > MAX_VERSIONS)
       rawEntry["versions"] = [versions[0], ...versions.slice(-(MAX_VERSIONS - 1))];
@@ -495,7 +498,7 @@ function noterDans(
   poserEntree(index.raw, cle, rawEntry);
 }
 
-/** `record_write` of several paths under the account lock (current session held): the index is read once and written once if a path was noted, and again before a path written twice; an unreadable entry is skipped alone. */
+/** `record_write` of several paths under the account lock (current session held): the index is read once and written once if a path was noted, and again before a path written twice; an unreadable entry is skipped alone, any other failure keeps what was noted before it. */
 function noterEcritures(
   uid: number,
   lot: readonly (readonly [string, EcritureHistorique])[],
@@ -506,17 +509,20 @@ function noterEcritures(
   const idxP = path.join(sdir, "index.json");
   let index = indexForWriting(idxP);
   const notes = new Set<string>();
-  for (const [cle, { rel, avant, apres }] of lot) {
+  for (const [cle, { rel, avant, apres, ts }] of lot) {
     if (notes.has(cle)) {
       ecrireJson(idxP, index.raw);
       index = indexForWriting(idxP);
       notes.clear();
     }
     try {
-      noterDans(index, sdir, cle, avant, apres, src);
+      noterDans(index, sdir, cle, avant, apres, src, ts);
       notes.add(cle);
     } catch (e) {
-      if (!(e instanceof EntreeIllisible)) throw e;
+      if (!(e instanceof EntreeIllisible)) {
+        if (notes.size) ecrireJson(idxP, index.raw);
+        throw e;
+      }
       journalDe("file_history").error({ err: e }, `[file_history] record_write uid=${uid} path=${rel}`);
     }
   }
@@ -538,7 +544,11 @@ export async function recordWrites(
       noterEcritures(uid, lot, src, sid);
     });
   } catch (e) {
-    const chemins = lot.map(([, x]) => x.rel).join(", ");
+    const chemins =
+      lot
+        .slice(0, 5)
+        .map(([, x]) => x.rel)
+        .join(", ") + (lot.length > 5 ? ` +${lot.length - 5}` : "");
     journalDe("file_history").error({ err: e }, `[file_history] record_write uid=${uid} path=${chemins}`);
   }
 }

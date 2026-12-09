@@ -243,7 +243,7 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
   const skipped: Dict[] = [];
   const mtimes = new Map<string, number>();
   const hashes = new Map<string, string>();
-  // History of the whole request noted at once (each write rewrote the index): flushed past HISTORIQUE_LOT_OCTETS held.
+  // History of the whole request noted at once (each write rewrote the index), flushed past HISTORIQUE_LOT_OCTETS held; another request's write to the same path in between is noted first.
   const historique: EcritureHistorique[] = [];
   let historiqueOctets = 0;
   const noterHistorique = async (): Promise<void> => {
@@ -251,58 +251,61 @@ async function envoyer(ctx: ContexteFichiers, q: FastifyRequest): Promise<Dict> 
     historiqueOctets = 0;
   };
   const n = Math.min(fichiers.length, chemins.length);
-  for (let i = 0; i < n; i++) {
-    const fichier = fichiers[i] as FichierRecu;
-    const relPath = chemins[i] as string;
-    const rel = rels.get(relPath);
-    if (!rel) {
-      skipped.push({ path: relPath, reason: "path_escape" });
-      continue;
-    }
-    const e: StatEntry = etats.get(rel) ?? { path: rel, kind: "missing" };
-    if (e.kind === "dir") {
-      skipped.push({ path: relPath, reason: "is_directory" });
-      continue;
-    }
-    let octets: Buffer;
-    try {
-      octets = await lireEnvoiBorne(fichier, config.MAX_UPLOAD_BYTES);
-    } catch (ex) {
-      if (!(ex instanceof HttpError)) throw ex;
-      skipped.push({ path: relPath, reason: "too_large" });
-      continue;
-    }
-    await sousVerrouQuota(uid, async () => {
-      const existant = e.kind === "file" ? Number(e.size) : 0;
-      if (qMb > 0 && enCours + octets.length - existant > qMb * MIO) {
-        skipped.push({ path: relPath, reason: "quota_exceeded" });
-        return;
+  try {
+    for (let i = 0; i < n; i++) {
+      const fichier = fichiers[i] as FichierRecu;
+      const relPath = chemins[i] as string;
+      const rel = rels.get(relPath);
+      if (!rel) {
+        skipped.push({ path: relPath, reason: "path_escape" });
+        continue;
       }
-      let avant: ContenuHistorique;
-      let r: WriteResult;
+      const e: StatEntry = etats.get(rel) ?? { path: rel, kind: "missing" };
+      if (e.kind === "dir") {
+        skipped.push({ path: relPath, reason: "is_directory" });
+        continue;
+      }
+      let octets: Buffer;
       try {
-        [avant, r] = await sousVerrouFichier(cheminHote(racine, rel), async () => {
-          const a = await histAvant(agent, rel, e);
-          return [a, await agent.write(rel, octets, { parents: true })] as const;
-        });
+        octets = await lireEnvoiBorne(fichier, config.MAX_UPLOAD_BYTES);
       } catch (ex) {
-        if (!estErreurAgent(ex) && !(ex instanceof HttpError)) throw ex;
-        const refus = estErreurAgent(ex) ? agentHttp(ex, "Upload") : ex;
-        skipped.push({ path: relPath, reason: `exec_failed: ${texteDetail(detailRefus(refus))}` });
-        return;
+        if (!(ex instanceof HttpError)) throw ex;
+        skipped.push({ path: relPath, reason: "too_large" });
+        continue;
       }
-      mtimes.set(relPath, mtimeS(r.mtime_ns));
-      hashes.set(relPath, sha256Bytes(octets));
-      saved += 1;
-      delta += octets.length - existant;
-      if (qMb > 0) enCours += octets.length - existant;
-      const garde = octets.length <= MAX_FILE;
-      historique.push({ rel, avant, apres: garde ? octets : TOO_BIG });
-      if (garde) historiqueOctets += octets.length;
-    });
-    if (historiqueOctets > HISTORIQUE_LOT_OCTETS) await noterHistorique();
+      await sousVerrouQuota(uid, async () => {
+        const existant = e.kind === "file" ? Number(e.size) : 0;
+        if (qMb > 0 && enCours + octets.length - existant > qMb * MIO) {
+          skipped.push({ path: relPath, reason: "quota_exceeded" });
+          return;
+        }
+        let avant: ContenuHistorique;
+        let r: WriteResult;
+        try {
+          [avant, r] = await sousVerrouFichier(cheminHote(racine, rel), async () => {
+            const a = await histAvant(agent, rel, e);
+            return [a, await agent.write(rel, octets, { parents: true })] as const;
+          });
+        } catch (ex) {
+          if (!estErreurAgent(ex) && !(ex instanceof HttpError)) throw ex;
+          const refus = estErreurAgent(ex) ? agentHttp(ex, "Upload") : ex;
+          skipped.push({ path: relPath, reason: `exec_failed: ${texteDetail(detailRefus(refus))}` });
+          return;
+        }
+        mtimes.set(relPath, mtimeS(r.mtime_ns));
+        hashes.set(relPath, sha256Bytes(octets));
+        saved += 1;
+        delta += octets.length - existant;
+        if (qMb > 0) enCours += octets.length - existant;
+        const garde = octets.length <= MAX_FILE;
+        historique.push({ rel, avant, apres: garde ? octets : TOO_BIG, ts: Date.now() / 1000 });
+        historiqueOctets += (avant instanceof Uint8Array ? avant.length : 0) + (garde ? octets.length : 0);
+      });
+      if (historiqueOctets > HISTORIQUE_LOT_OCTETS) await noterHistorique();
+    }
+  } finally {
+    await noterHistorique();
   }
-  await noterHistorique();
   if (delta) bumpSandboxUsage(uid, delta);
   return {
     ok: true,

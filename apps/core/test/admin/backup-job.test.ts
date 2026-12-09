@@ -51,6 +51,7 @@ afterEach(async () => {
 
 type Tache = {
   state: string;
+  cancelling: boolean;
   step: string;
   files: number;
   bytes: number;
@@ -112,6 +113,24 @@ describe("console backup job", () => {
     });
     expect((await finie())?.state).toBe("cancelled");
     expect(readdirSync(construction)).toEqual([]);
+  });
+
+  it("right after a cancel the build says it is stopping, and a new one is refused with that reason until it has", async () => {
+    await core.appeler("POST", "/api/admin/backup/job", { cookie, corps: { scope: "mcp" } });
+    await core.appeler("POST", "/api/admin/backup/job/cancel", { cookie, corps: {} });
+    const juste = await lire();
+    const relance = await core.app.inject({
+      method: "POST",
+      url: "/api/admin/backup/job",
+      headers: { cookie },
+      payload: { scope: "mcp" },
+    });
+    expect([
+      juste?.state === "cancelled" || juste?.cancelling === true,
+      relance.statusCode === 200 ||
+        relance.json<{ detail: string }>().detail ===
+          "La sauvegarde annulée s'arrête : relancez dans un instant.",
+    ]).toEqual([true, true]);
   });
 
   it("one backup at a time; no archive to serve without a finished one", async () => {

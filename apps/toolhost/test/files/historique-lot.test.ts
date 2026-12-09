@@ -2,6 +2,7 @@
 /** apps/toolhost/test/files/historique-lot.test.ts — an upload's history noted at once: one index rewrite for the batch, a path written twice keeps both versions, an unreadable entry is left alone, data that does not compress is stored as is. */
 import { randomBytes } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import type * as NodeFs from "node:fs";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,14 +10,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentSession, dossierCompte, getBlob, recordWrites, shaOf } from "../../src/files/historique";
 import { dossierTemporaire } from "./aides";
 
-const ecritures = vi.hoisted(() => ({ index: 0 }));
+const ecritures = vi.hoisted(() => ({ index: 0, blobs: 0, panneAuBlob: 0 }));
 
 vi.mock("node:fs", async (orig) => {
-  const reel = await orig<typeof import("node:fs")>();
+  const reel = await orig<typeof NodeFs>();
   return {
     ...reel,
     writeFileSync: (...a: Parameters<typeof reel.writeFileSync>) => {
       if (typeof a[0] === "string" && path.basename(a[0]).startsWith("index.json.")) ecritures.index++;
+      if (
+        typeof a[0] === "string" &&
+        path.basename(path.dirname(a[0])) === "blobs" &&
+        ++ecritures.blobs === ecritures.panneAuBlob
+      )
+        throw Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" });
       return reel.writeFileSync(...a);
     },
   };
@@ -29,6 +36,8 @@ beforeEach(() => {
   [racine, nettoyer] = dossierTemporaire("elpis-historique-lot-");
   vi.stubEnv("APP_FILE_HISTORY_DIR", racine);
   ecritures.index = 0;
+  ecritures.blobs = 0;
+  ecritures.panneAuBlob = 0;
 });
 
 afterEach(() => {
@@ -88,6 +97,21 @@ describe("history of an upload", () => {
     );
     const idx = await index(6);
     expect([idx["casse.txt"], Object.keys(idx).sort()]).toEqual([5, ["casse.txt", "x.txt", "y.txt"]]);
+  });
+
+  it("a failure on one path keeps the paths noted before it; each version bears the time of its write", async () => {
+    ecritures.panneAuBlob = 2;
+    await recordWrites(
+      7,
+      [
+        { rel: "a.txt", avant: null, apres: texte("a "), ts: 1000 },
+        { rel: "b.txt", avant: null, apres: texte("b "), ts: 1001 },
+        { rel: "c.txt", avant: null, apres: texte("c "), ts: 1002 },
+      ],
+      "upload",
+    );
+    const idx = (await index(7)) as unknown as Record<string, { versions: { ts: number }[] }>;
+    expect([Object.keys(idx), idx["a.txt"]?.versions.map((v) => v.ts)]).toEqual([["a.txt"], [1000]]);
   });
 
   it("data that does not compress is stored as is (zlib level 0), text deflated; both read back", async () => {

@@ -3,7 +3,7 @@
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { creerTransferts } from "../../src/features/admin/transferts";
+import { creerTransferts, libelleProgresSauvegarde } from "../../src/features/admin/transferts";
 import type { BaseAdmin } from "../../src/features/admin/etat";
 import { setupRunDetails } from "../../src/features/chat/details-run";
 import { clientSurFetch, json } from "../aides";
@@ -86,6 +86,7 @@ describe("sauvegarde de la console : tâche suivie puis téléchargée", () => {
     id: "t",
     scope: "db",
     state: "running",
+    cancelling: false,
     step: "user_db",
     files: 1234,
     bytes: 5 * 1024 * 1024,
@@ -178,6 +179,28 @@ describe("sauvegarde de la console : tâche suivie puis téléchargée", () => {
     expect(panne.t.transferModal.value.error).toBe(
       "Échec : Sauvegarde impossible : ENOSPC: no space left on device",
     );
+  });
+
+  it("une sauvegarde annulée qui s'arrête (409, ou annulée ailleurs) est signalée, pas fermée en silence", async () => {
+    expect(libelleProgresSauvegarde({ ...tache({ cancelling: true }), state: "running" })).toBe(
+      "Annulation en cours…",
+    );
+    const relance = monter(
+      json({ detail: "La sauvegarde annulée s'arrête : relancez dans un instant." }, 409),
+      [tache({ cancelling: true })],
+    );
+    const fin = relance.t.downloadBackup("db");
+    await vi.advanceTimersByTimeAsync(1000);
+    await fin;
+    vi.useRealTimers();
+    const ailleurs = monter(json({ ok: true, job: tache() }), [tache(), tache({ state: "cancelled" })]);
+    const fin2 = ailleurs.t.downloadBackup("db");
+    await vi.advanceTimersByTimeAsync(2000);
+    await fin2;
+    expect([relance.t.transferModal.value.error, ailleurs.t.transferModal.value.error]).toEqual([
+      "Échec : Sauvegarde annulée : relancez-la dans un instant.",
+      "Échec : Sauvegarde annulée : relancez-la dans un instant.",
+    ]);
   });
 });
 

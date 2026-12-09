@@ -11,7 +11,6 @@ import {
   rmSync,
   writeSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { statIfPresent } from "@elpis/common";
@@ -21,7 +20,14 @@ import type { Base } from "@elpis/db";
 import { remplacerBase } from "../base";
 import { installerMetriquesBoucle } from "../loop/ports";
 import { logMetric } from "../observability/metriques-evenements";
-import { backupIncomplete, brancherTravail, estPortee, makeBackupZip, SCOPES } from "../ops/sauvegarde";
+import {
+  backupIncomplete,
+  brancherTravail,
+  dossierConstruction,
+  estPortee,
+  makeBackupZip,
+  SCOPES,
+} from "../ops/sauvegarde";
 import type { PortTravail, Portee } from "../ops/sauvegarde";
 import { portTravailHote } from "../ops/travail-hote";
 import { LecteurZip } from "../ops/zip-disque";
@@ -96,7 +102,7 @@ export async function sauvegarder(argv: readonly string[], dep: DependancesSauve
   const versSortie = fdSortie !== null;
   const destBrut = lu.dest;
   const dest = versSortie
-    ? mkdtempSync(path.posix.join(tmpdir(), "elpis-sauvegarde-"))
+    ? mkdtempSync(path.posix.join(dossierConstruction(), "elpis-sauvegarde-"))
     : typeof destBrut === "string" && destBrut
       ? destBrut
       : path.posix.join(config.PROJECT_ROOT, "backups");

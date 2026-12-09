@@ -7,6 +7,11 @@
 | Admin console › System › Maintenance › Remote backup | scheduled upload: SFTP (key), rsync over SSH, or a mounted folder |
 | Admin console › System › Data › Restore | full archive or by scope |
 
+Archives and database snapshots are built on disk, in `$TMPDIR` when it is set, otherwise in `/var/tmp`,
+never in `/tmp`, which can live in memory (tmpfs, the default on Debian 13) and would count against the
+service's memory limit. Leave as much free space there as the largest archive. Data that does not compress
+(images, archives, models) is stored as is, and each small file costs one compression call.
+
 With one account per service (see [Service accounts](service-accounts.md#service-accounts)), a restore from the
 console recreates the restored files under the console's account: run
 `sudo ./elpis service install` afterwards, which gives each file back its owner and rights. Of the

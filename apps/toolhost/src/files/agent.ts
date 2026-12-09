@@ -390,34 +390,63 @@ export async function* lignesNdjson(
   }
 }
 
-/** `_trames` : trames `[genre, corps]` d'une archive : `D` (octets, `maxi` en tout) ou `J` (objet JSON), chacune bornée. */
+/** Les `n` premiers octets reçus, retirés des blocs : une vue s'ils tiennent dans un bloc, sinon une seule copie, hors du pool partagé de Node (qu'elle retiendrait). */
+function prendreOctets(blocs: Buffer[], n: number): Buffer {
+  if (n === 0) return Buffer.alloc(0);
+  const premier = blocs[0];
+  if (premier !== undefined && premier.length >= n) {
+    if (premier.length === n) blocs.shift();
+    else blocs[0] = premier.subarray(n);
+    return premier.subarray(0, n);
+  }
+  const sortie = Buffer.allocUnsafeSlow(n);
+  let ecrit = 0;
+  while (ecrit < n) {
+    const b = blocs.shift();
+    if (b === undefined) throw new AgentError("bad_response", "trame tronquée");
+    const k = Math.min(b.length, n - ecrit);
+    b.copy(sortie, ecrit, 0, k);
+    ecrit += k;
+    if (k < b.length) blocs.unshift(b.subarray(k));
+  }
+  return sortie;
+}
+
+/** `_trames` : trames `[genre, corps]` d'une archive : `D` (octets, `maxi` en tout) ou `J` (objet JSON), chacune bornée ; les blocs reçus sont gardés en liste, jamais recollés à chaque arrivée. */
 export async function* tramesArchive(
   blocs: AsyncIterable<Uint8Array>,
   maxi: number,
 ): AsyncGenerator<[string, Buffer]> {
-  let tampon = Buffer.alloc(0);
+  const recus: Buffer[] = [];
+  let dispo = 0;
   let donnees = 0;
+  let genre = "";
+  let n = -1; // longueur du corps attendu ; -1 : en-tête à lire
   for await (const b of blocs) {
-    tampon = tampon.length ? Buffer.concat([tampon, b]) : Buffer.from(b);
-    let debut = 0;
-    while (tampon.length - debut >= 5) {
-      const genre = tampon.subarray(debut, debut + 1).toString("latin1");
-      const n = tampon.readUInt32BE(debut + 1);
-      if (n > (genre === "D" ? TRAME_D : genre === "J" ? TRAME_J : -1))
-        throw new AgentError("bad_response", "trame invalide");
-      if (tampon.length - debut < 5 + n) break;
-      const corps = Buffer.from(tampon.subarray(debut + 5, debut + 5 + n));
-      debut += 5 + n;
+    recus.push(Buffer.from(b.buffer, b.byteOffset, b.byteLength));
+    dispo += b.byteLength;
+    for (;;) {
+      if (n < 0) {
+        if (dispo < 5) break;
+        const t = prendreOctets(recus, 5);
+        dispo -= 5;
+        genre = t.toString("latin1", 0, 1);
+        n = t.readUInt32BE(1);
+        if (n > (genre === "D" ? TRAME_D : genre === "J" ? TRAME_J : -1))
+          throw new AgentError("bad_response", "trame invalide");
+      }
+      if (dispo < n) break;
+      const corps = prendreOctets(recus, n);
+      dispo -= n;
       if (genre === "D") {
         donnees += n;
         if (donnees > maxi) throw new AgentError("too_large", `archive de plus de ${maxi} octets`);
       }
+      n = -1;
       yield [genre, corps];
     }
-    if (debut) tampon = tampon.subarray(debut);
-    if (tampon.length > TRAME_D + 5) throw new AgentError("bad_response", "trame trop longue");
   }
-  if (tampon.length) throw new AgentError("bad_response", "trame tronquée");
+  if (n >= 0 || dispo) throw new AgentError("bad_response", "trame tronquée");
 }
 
 /** `AgentArchive` : `debut` (plan), puis octets de l'archive ou objets (`progress`, `entry` en `raw`) ; `fin` (bilan) une fois tout lu. */

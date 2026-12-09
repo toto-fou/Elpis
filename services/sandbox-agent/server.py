@@ -156,6 +156,10 @@ _GREP_COMPILE_S = 10.0               # grep en regex : compilation dans le cherc
 _PROGRES_S = 0.5                     # archive : progression au moins toutes les 0,5 s
 _OMIS_DETAILLES = 100                # archive : entrées omises détaillées dans le bilan
 _OMIS_OCTETS = 64 << 10              # archive : leur poids en JSON (trame de fin bornée)
+_PETITE_TRAME = 64 << 10             # archive : trame écrite d'un bloc (au-delà, corps envoyé sans recopie)
+_ECHANTILLON = 64 << 10              # zip : tête d'un membre plus gros, essayée au niveau 1
+_RATIO_STOCKE = 0.95                 # zip : tête gagnant moins de 5 % → membre stocké (règle des sauvegardes)
+_NIVEAU_ZIP = 1                      # zip : téléchargement interactif, ×2,6 sur du code pour +18 % de taille
 _ENTETE_TAR_MAX = 1 << 20            # extraction : en-tête pax ou nom long GNU
 _PROVISOIRE_VIEUX_S = 3600           # extraction : provisoire d'un agent mort, retiré
 _INCONNU, _TROP_GROS = object(), object()
@@ -475,6 +479,10 @@ class _Sortie:
         # n'a plus sa place — après la dernière trame, il casserait la connexion.
         if self.terminee:
             return len(b)
+        if len(b) >= _BLOC:                               # bloc entier : sa propre trame, sans recopie
+            self._vider()
+            self._trame(b"D", b)
+            return len(b)
         self._tampon += b
         if len(self._tampon) >= _BLOC:
             self._vider()
@@ -507,14 +515,21 @@ class _Sortie:
 
     def _vider(self) -> None:
         if self._tampon:
-            self._trame(b"D", bytes(self._tampon))
+            with memoryview(self._tampon) as corps:
+                self._trame(b"D", corps)
             self._tampon.clear()
 
-    def _trame(self, genre: bytes, corps: bytes) -> None:
+    def _trame(self, genre: bytes, corps: Any) -> None:
         if self.terminee:                                # cf. ``write``
             return
-        t = genre + len(corps).to_bytes(4, "big") + corps
-        self._w.write(b"%x\r\n%s\r\n" % (len(t), t))
+        n = len(corps)
+        tete = b"%x\r\n%s%s" % (n + 5, genre, n.to_bytes(4, "big"))
+        if n <= _PETITE_TRAME:                           # une écriture : un appel système par petite trame
+            self._w.write(tete + corps + b"\r\n")
+            return
+        self._w.write(tete)
+        self._w.write(corps)
+        self._w.write(b"\r\n")
 
 
 def _copier(fd: int, dest: Any, taille: int) -> Tuple[int, Optional[str]]:
@@ -594,6 +609,19 @@ def _date_zip(t: float, decalages: Optional[list] = None) -> Tuple[int, int, int
     return a, mo, j, h, mi, s
 
 
+# Niveau de deflate d'un membre : attribut public depuis Python 3.13, privé avant (l'image est en 3.11).
+_ATTR_NIVEAU = "compress_level" if hasattr(zipfile.ZipInfo("x"), "compress_level") else "_compresslevel"
+
+
+def _incompressible(fd: int) -> bool:
+    """Tête deflatée au niveau 1 qui gagne moins de 5 % (images, vidéos, archives), comme ``zip-disque.ts`` ; lue sans avancer."""
+    try:
+        e = os.pread(fd, _ECHANTILLON, 0)
+    except OSError:                                      # l'erreur viendra à la copie, membre par membre
+        return False
+    return len(e) == _ECHANTILLON and len(zlib.compress(e, 1)) >= _ECHANTILLON * _RATIO_STOCKE
+
+
 class _Zip:
     def __init__(self, sortie: _Sortie, decalages: Optional[list] = None) -> None:
         self._zf = zipfile.ZipFile(sortie, "w", zipfile.ZIP_DEFLATED)
@@ -605,9 +633,14 @@ class _Zip:
         self._zf.writestr(zi, b"")
 
     def fichier(self, nom: str, st: os.stat_result, fd: int) -> Tuple[int, Optional[str]]:
+        """Membre stocké si sa tête ne se compresse pas, deflaté au niveau 1 sinon."""
         zi = zipfile.ZipInfo(nom, _date_zip(st.st_mtime, self._decalages))
-        zi.compress_type = zipfile.ZIP_DEFLATED
         zi.external_attr = (st.st_mode & 0xFFFF) << 16
+        if st.st_size > _ECHANTILLON and _incompressible(fd):
+            zi.compress_type = zipfile.ZIP_STORED
+        else:
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            setattr(zi, _ATTR_NIVEAU, _NIVEAU_ZIP)
         with self._zf.open(zi, "w", force_zip64=st.st_size >= zipfile.ZIP64_LIMIT) as w:
             return _copier(fd, w, st.st_size)
 

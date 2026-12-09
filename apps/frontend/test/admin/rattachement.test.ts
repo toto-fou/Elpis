@@ -138,7 +138,7 @@ describe("rattachements préparés", () => {
     expect(el("[data-prelinks] [aria-label='Liens préparés']")).not.toBeNull();
     expect(el("[data-prelink]")?.textContent).toContain("alice");
     expect(el("[data-prelink]")?.textContent).toContain("alice@sso");
-    expect(el("[data-prelink]")?.textContent).toContain("Sans ancien MDP");
+    expect(el("[data-prelink]")?.textContent).toContain("Sans ancien mot de passe");
     expect(el("[data-prelink] .font-medium")?.textContent).toBe("alice");
     expect(el("[data-prelink-attendu]")?.textContent).toBe("alice@sso");
     expect(el("[data-prelink-supprimer]")?.getAttribute("aria-label")).toBe("Supprimer le lien de alice");
@@ -200,7 +200,7 @@ describe("rattachements préparés", () => {
   it("l'échéance affichée est celle du serveur", async () => {
     const echeance = 1_700_000_000 + 72 * 3600;
     await ouvrirSso([{ ...ITEM, waiver: true, expires_at: echeance }]);
-    expect(el("[data-prelink]")?.textContent).toContain("échéance " + heureCourte(echeance));
+    expect(el("[data-prelink]")?.textContent).toContain("expire à " + heureCourte(echeance));
   });
 
   it("une erreur 400 ou 409 affiche le détail du serveur", async () => {

@@ -1268,7 +1268,7 @@ describe("SSO OpenID Connect : accessibilité et termes", () => {
     await ouvrir(m);
     await modifier(m);
     await etape(3);
-    expect(el('label[for="ent-ca"]')?.firstChild?.textContent?.trim()).toBe("CA");
+    expect(el('label[for="ent-ca"]')?.firstChild?.textContent?.trim()).toBe("Certificat CA");
     expect(texte('label[for="ent-ca"] code')).toBe("PEM");
     expect(el("#ent-ca")?.title).toBe(
       "Autorité de votre organisation, si le certificat du fournisseur n'est pas reconnu",

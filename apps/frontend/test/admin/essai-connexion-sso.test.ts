@@ -305,7 +305,7 @@ describe("tiroir SSO : essai de connexion", () => {
   it("phrases de décision : création, refus en clair, jamais le texte du fournisseur", async () => {
     expect(phraseDecision({ outcome: "create", username: "bob", reason: null })).toBe("Création : bob");
     expect(phraseDecision({ outcome: "refuse", username: null, reason: "not_in_group" })).toBe(
-      "Refus : aucune valeur requise",
+      "Refus : aucun groupe requis",
     );
     expect(phraseDecision({ outcome: "refuse", username: null, reason: "<i>x</i>" as never })).toBe(
       "Refus : cause non précisée",
@@ -336,10 +336,10 @@ describe("tiroir SSO : essai de connexion", () => {
     const phrase = (reason: ResultatEssaiBlanc["decision"]["reason"]) =>
       phraseDecision({ outcome: "error", username: null, reason });
     expect(phrase("client_auth_rejected")).toBe(
-      "Échec : authentification du client refusée ; vérifier le secret (Client) et Auth. client (Options avancées)",
+      "Échec : authentification du client refusée ; vérifier le secret (Client) et Authentification client (Options avancées)",
     );
     expect(phrase("aud_untrusted")).toContain("retirer ces audiences chez le fournisseur");
-    expect(phrase("alg_unexpected")).toContain("Signature jeton (Options avancées)");
+    expect(phrase("alg_unexpected")).toContain("Signature du jeton (Options avancées)");
     expect(phrase("secret_missing")).toContain("(Client)");
     expect(phrase("code_rejected")).toContain("adresse de retour déclarée (Client)");
     expect(phrase("token_mismatch")).toContain("Émetteur (Fournisseur)");

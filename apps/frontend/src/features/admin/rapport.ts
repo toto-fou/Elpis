@@ -134,7 +134,7 @@ export function setupAdminRapport(ctx: CtxRapportAdmin | null | undefined, http:
   const dailyReportLoading = ref(false);
   const dailyReportGenerating = ref(false);
   const reportHistory: Ref<Array<{ date: string; created_at: number }>> = ref([]);
-  const dailyDigestAuto = ref(true);
+  const dailyDigestAuto = ref(false);
   const dailyReportError: Ref<string | null> = ref(null);
   const reportDay = ref("");
   const reportCharts = ref(lireGraphiques());

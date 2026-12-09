@@ -1564,7 +1564,7 @@ Opening the list marks everything as read: the badge disappears.
 ### What you receive
 
 - The end of a [routine](#routines), successful or failed, depending on that routine's **Notifications** setting.
-- For administrators and moderators, the daily usage report.
+- For administrators and moderators, the daily usage report, once an administrator turns on **Envoi automatique** (Automatic sending) in **Supervision** › **Rapport** (Report). It is off by default.
 
 The answer of a conversation that you left while it was being written is announced differently: a "réponse prête" (answer ready) message with an **Ouvrir** (Open) button. It is not kept in the bell.
 

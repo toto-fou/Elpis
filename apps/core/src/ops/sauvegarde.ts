@@ -171,10 +171,10 @@ export function creerTemporaire(dossier: string, suffixe: string, prefixe = "tmp
   }
 }
 
-/** File read to its end in chunks of at most 1 MiB, each sized to what `taille` (the stat size) leaves to read: a small file costs no 1 MiB buffer. */
+/** File read to its end in chunks of at most 1 MiB, each sized to what `taille` (the stat size) leaves to read: a small file costs no 1 MiB buffer, one that grows past it is read by 64 KiB. */
 async function* morceaux(fd: number, taille: number): AsyncGenerator<Buffer> {
   for (let reste = taille; ;) {
-    const b = Buffer.allocUnsafe(Math.min(1 << 20, Math.max(reste, 0) + 1));
+    const b = Buffer.allocUnsafe(reste > 0 ? Math.min(1 << 20, reste + 1) : 1 << 16);
     const n = await new Promise<number>((ok, ko) =>
       read(fd, b, 0, b.length, null, (e, lu) => (e ? ko(e) : ok(lu))),
     );

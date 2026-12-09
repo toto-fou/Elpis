@@ -37,6 +37,12 @@ const MORCEAU_SORTIE = 256 * 1024;
 /** Appends are gathered up to this size before one write: small members cost no write each. */
 const TAMPON_ECRITURE = 1 << 20;
 
+/** Deflate at level 1 of the head of `b` does not shrink it enough: the member is stored as is. */
+function incompressible(b: Buffer): boolean {
+  const echantillon = b.subarray(0, ECHANTILLON);
+  return deflateRawSync(echantillon, { level: 1 }).length >= echantillon.length * RATIO_STOCKE;
+}
+
 /** `ZipInfo` à écrire : nom (coupé au premier NUL), date bornée par l'appelant, attributs (`st_mode << 16`), commentaire. */
 interface InfoZip {
   nom: string;
@@ -101,6 +107,8 @@ function enTeteLocal(e: Ecrit, zip64: boolean): Buffer {
 /** `zipfile.ZipFile(chemin, "w", ZIP_DEFLATED)` sur un fichier : membres écrits à la suite, appends regroupés, répertoire central à la fermeture. */
 export class EcrivainZip {
   private readonly fichier: FileHandle;
+  /** First failed write: the archive has a hole, so every later write and the close fail with it. */
+  private casse: Error | null = null;
   private position = 0;
   /** Appended bytes not yet written; they start at `position - attente`. */
   private enAttente: Buffer[] = [];
@@ -119,11 +127,25 @@ export class EcrivainZip {
     return new EcrivainZip(f);
   }
 
+  /** A failed write is not an unreadable source file: it becomes a non-system error the backup does not skip. */
   private async ecrireA(octets: Buffer, position: number): Promise<void> {
-    let fait = 0;
-    while (fait < octets.length) {
-      const { bytesWritten } = await this.fichier.write(octets, fait, octets.length - fait, position + fait);
-      fait += bytesWritten;
+    if (this.casse) throw this.casse;
+    try {
+      let fait = 0;
+      while (fait < octets.length) {
+        const { bytesWritten } = await this.fichier.write(
+          octets,
+          fait,
+          octets.length - fait,
+          position + fait,
+        );
+        fait += bytesWritten;
+      }
+    } catch (e) {
+      this.casse = new Error(`archive write failed: ${e instanceof Error ? e.message : String(e)}`, {
+        cause: e,
+      });
+      throw this.casse;
     }
   }
 
@@ -142,6 +164,7 @@ export class EcrivainZip {
 
   /** Append at the end (gathered while small), or rewrite at `position` after the pending appends are out. */
   private async ecrire(octets: Buffer, position = this.position): Promise<void> {
+    if (this.casse) throw this.casse;
     if (position !== this.position) {
       await this.vider();
       await this.ecrireA(octets, position);
@@ -202,19 +225,18 @@ export class EcrivainZip {
       echec = x;
       fini = true;
     }
-    const debut = Buffer.concat(tete, lu);
+    const debut = tete.length === 1 ? (tete[0] as Buffer) : Buffer.concat(tete, lu);
     if (fini) {
       e.crc = crc32(debut) >>> 0;
       e.taille = lu;
-      const comprime = deflateRawSync(debut);
+      const comprime = lu > ECHANTILLON && incompressible(debut) ? debut : deflateRawSync(debut);
       const donnees = comprime.length < debut.length ? comprime : debut;
       e.methode = donnees === debut ? STOCKE : DEFLATE;
       e.tailleCompressee = donnees.length;
-      await this.ecrire(Buffer.concat([enTeteLocal(e, zip64), donnees]));
+      await this.ecrire(enTeteLocal(e, zip64));
+      await this.ecrire(donnees);
     } else {
-      const echantillon = debut.subarray(0, ECHANTILLON);
-      if (deflateRawSync(echantillon, { level: 1 }).length >= echantillon.length * RATIO_STOCKE)
-        e.methode = STOCKE;
+      if (incompressible(debut)) e.methode = STOCKE;
       await this.ecrire(enTeteLocal(e, zip64));
       const debutDonnees = this.position;
       const compter = (b: Buffer): void => {
@@ -284,9 +306,10 @@ export class EcrivainZip {
     if (e) e.commentaire = Buffer.from(commentaire, "utf8");
   }
 
-  /** `_write_end_record` : répertoire central (extra zip64 au besoin), fin d'archive zip64 puis classique. */
+  /** `_write_end_record` : répertoire central (extra zip64 au besoin), fin d'archive zip64 puis classique ; une écriture déjà manquée fait échouer la fermeture. */
   async fermer(): Promise<void> {
     try {
+      if (this.casse) throw this.casse;
       const debut = this.position;
       for (const e of this.ecrits) {
         const extra: bigint[] = [];

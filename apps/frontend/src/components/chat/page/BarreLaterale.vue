@@ -146,7 +146,7 @@ const courante = (id: string): boolean =>
           b.toggleEditor();
         "
       >
-        <i class="ph ph-code-block text-lg"></i>
+        <i class="ph ph-cube text-lg"></i>
         <span v-if="b.showEditor" class="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-blue-400"></span>
       </button>
       <button
@@ -281,7 +281,7 @@ const courante = (id: string): boolean =>
               "
             >
               <i
-                class="ph ph-code-block text-base shrink-0 transition-colors"
+                class="ph ph-cube text-base shrink-0 transition-colors"
                 :class="b.showEditor ? 'text-blue-300' : 'text-slate-400 group-hover:text-slate-200'"
               ></i>
               <span class="flex-1 truncate">Sandbox</span>

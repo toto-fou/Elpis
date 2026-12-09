@@ -50,7 +50,7 @@ const section = computed(() => sectionCourante(rg, "features"));
         </label>
 
         <label class="set-row cursor-pointer hover:bg-white/60 transition-colors last:rounded-b-xl">
-          <i class="ph ph-code-block text-slate-400 text-lg w-5"></i>
+          <i class="ph ph-cube text-slate-400 text-lg w-5"></i>
           <div class="flex-1 min-w-0">
             <div class="text-sm text-slate-800">Sandbox</div>
             <div class="text-xs text-slate-500">Panneau de code intégré, avec arborescence de fichiers.</div>

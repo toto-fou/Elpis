@@ -111,6 +111,7 @@ type TacheSauvegarde = NonNullable<z.infer<typeof schemaReponseTacheSauvegarde>[
 
 /** Wait line of a backup being built: part, members written, bytes read. */
 export function libelleProgresSauvegarde(t: TacheSauvegarde): string {
+  if (t.cancelling) return "Annulation en cours…";
   const n = t.files.toLocaleString("fr-FR");
   return `Compression : ${t.step || "préparation"} · ${n} fichier${t.files > 1 ? "s" : ""} · ${fmtBytes(t.bytes)} lus`;
 }
@@ -301,7 +302,7 @@ export function creerTransferts(b: BaseAdmin) {
       `metrics-${jours}j.csv`,
     );
 
-  /** Backup built by the server and followed every second (part, files, bytes read), then downloaded; « Annuler » stops it there; one already running is followed. */
+  /** Backup built by the server and followed every second (part, files, bytes read), then downloaded; « Annuler » stops it there; one already running is followed, and said so if it was cancelled elsewhere. */
   async function downloadBackup(portee = "full"): Promise<void> {
     const titre = `Sauvegarde ${LIBELLES_PORTEE[portee] || portee}`;
     const fichier = `backup-${portee}.zip`;
@@ -341,14 +342,20 @@ export function creerTransferts(b: BaseAdmin) {
         return;
       }
       const tache = r.valeur.job;
-      if (tache?.state === "running") {
+      if (tache?.state === "running" && !tache.cancelling) {
         transferModal.value.waitLabel = libelleProgresSauvegarde(tache);
         continue;
       }
       annulation = null;
       if (tache?.state === "done") break;
-      if (tache?.state === "cancelled") transferModal.value.active = false;
-      else echec(new Error(tache?.error || "Sauvegarde interrompue : relancez-la."));
+      const annulee = tache?.state === "cancelled" || tache?.cancelling;
+      echec(
+        new Error(
+          annulee
+            ? "Sauvegarde annulée : relancez-la dans un instant."
+            : tache?.error || "Sauvegarde interrompue : relancez-la.",
+        ),
+      );
       return;
     }
     await downloadWithModal("/api/admin/backup/job/archive", titre, fichier);

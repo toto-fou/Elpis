@@ -71,6 +71,7 @@ function vueTache(t: Tache | null): Dict | null {
     id: t.id,
     scope: t.scope,
     state: t.state,
+    cancelling: t.state === "running" && t.arret.signal.aborted,
     step: t.step,
     files: t.files,
     bytes: t.bytes,
@@ -162,7 +163,12 @@ export function creerFamilleSauvegarde(dep: DependancesSauvegarde): Famille {
     const { scope } = parseBody(req, schemaCorpsTacheSauvegarde);
     if (!estPortee(scope)) throw new HttpError(400, "scope invalide");
     if (tache?.state === "running")
-      throw new HttpError(409, "Une sauvegarde est déjà en cours : attendez sa fin ou annulez-la.");
+      throw new HttpError(
+        409,
+        tache.arret.signal.aborted
+          ? "La sauvegarde annulée s'arrête : relancez dans un instant."
+          : "Une sauvegarde est déjà en cours : attendez sa fin ou annulez-la.",
+      );
     if (tache) oublierArchive(tache);
     const t: Tache = {
       id: randomUUID(),

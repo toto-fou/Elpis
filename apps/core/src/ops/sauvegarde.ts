@@ -618,7 +618,7 @@ async function construire(
       );
     }
   } catch (e) {
-    await bestEffort("[backup] close archive after failure", () => zip.fermer());
+    await zip.abandonner();
     throw e;
   }
   await zip.fermer();

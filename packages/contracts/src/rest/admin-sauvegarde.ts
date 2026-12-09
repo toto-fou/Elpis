@@ -62,11 +62,12 @@ export const schemaReponseEssaiSauvegarde = z.looseObject({ ok: z.boolean(), err
 /** An absent, `null` or empty scope sends the configured scope. */
 export const schemaCorpsEnvoiSauvegarde = z.object({ scope: schemaPorteeSauvegarde.nullable().optional() });
 
-/** The console's backup in progress or just built: part being saved, members written, source bytes read; `filename` and `size` once the archive is ready to download. */
+/** The console's backup in progress or just built: part being saved, members written, source bytes read, a cancel not yet effective; `filename` and `size` once the archive is ready to download. */
 export const schemaTacheSauvegarde = z.object({
   id: z.string(),
   scope: z.string(),
   state: z.enum(["running", "done", "error", "cancelled"]),
+  cancelling: z.boolean(),
   step: z.string(),
   files: entier,
   bytes: entier,

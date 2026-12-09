@@ -1012,8 +1012,9 @@ const adm = domaineAdmin();
         <div v-if="!adm.toolhosts" class="text-xs text-slate-400 px-4 py-3">Chargement…</div>
         <div v-else class="px-4 pb-3 space-y-3">
           <div class="text-xs text-slate-500">
-            Placement : <span class="font-mono">{{ adm.toolhosts.placement.strategy || "single" }}</span
-            ><span v-if="adm.toolhosts.placement.host">
+            Placement : <span class="font-mono">{{ adm.toolhosts.placement.strategy || "single" }}</span><span
+              v-if="adm.toolhosts.placement.host"
+            >
               · défaut <span class="font-mono">{{ adm.toolhosts.placement.host }}</span></span
             >
           </div>

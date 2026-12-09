@@ -171,8 +171,7 @@ const TITRES: Record<string, string> = {
       </ul>
       <ul v-if="anomalies.length || nonListees > 0" class="sup-secu-verif__liste">
         <li v-for="(a, i) in anomalies" :key="'a' + i">
-          <span class="sup-secu-verif__type">{{ a.type }}</span
-          ><span>{{ a.texte }}</span>
+          <span class="sup-secu-verif__type">{{ a.type }}</span><span>{{ a.texte }}</span>
         </li>
         <li v-if="nonListees > 0">
           <span class="sup-secu-verif__type">Et d'autres</span>

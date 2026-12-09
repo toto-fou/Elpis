@@ -335,8 +335,10 @@ const iconeEtat = (e: string): string =>
               <dt>Collecteur</dt>
               <dd>
                 <template v-if="adm.auditEtat.forwarding.collector">
-                  <span class="sup-mono">{{ adm.auditEtat.forwarding.collector }}</span
-                  ><span v-if="adm.auditEtat.forwarding.transport" class="adm-muted">
+                  <span class="sup-mono">{{ adm.auditEtat.forwarding.collector }}</span><span
+                    v-if="adm.auditEtat.forwarding.transport"
+                    class="adm-muted"
+                  >
                     · {{ adm.auditEtat.forwarding.transport }}</span
                   >
                 </template>
@@ -358,8 +360,7 @@ const iconeEtat = (e: string): string =>
               <template v-for="c in adm.auditEtat.forwarding.certificates" :key="c.path">
                 <dt>{{ c.role === "ca" ? "Autorité (CA)" : "Certificat client" }}</dt>
                 <dd>
-                  <span class="sup-mono">{{ c.path }}</span
-                  ><br />
+                  <span class="sup-mono">{{ c.path }}</span><br />
                   <span class="adm-status" :data-state="etatCertificat(c.days_left)">
                     <i class="ph" :class="iconeEtat(etatCertificat(c.days_left))" aria-hidden="true"></i>
                     <template v-if="c.readable && c.days_left !== null">
@@ -422,8 +423,8 @@ const iconeEtat = (e: string): string =>
                 <i class="ph ph-check-circle" aria-hidden="true"></i>
                 <span
                   ><span class="sup-mono">audit.test</span> écrit à
-                  <span :title="isoUtc(adm.auditTest.ts)">{{ heureLocale(adm.auditTest.ts) }}</span
-                  >. Cherchez ce code dans le collecteur :</span
+                  <span :title="isoUtc(adm.auditTest.ts)">{{ heureLocale(adm.auditTest.ts) }}</span>. Cherchez
+                  ce code dans le collecteur :</span
                 >
                 <code>{{ adm.auditTest.nonce }}</code>
                 <button

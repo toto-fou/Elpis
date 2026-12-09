@@ -164,8 +164,7 @@ function niveauVoisin(pas: number): void {
             data-niveau
             @click="rg.gitConnForm.portee = n"
           >
-            <span class="font-mono">{{ n }}</span
-            ><template v-if="i === 0"> · tout le serveur</template>
+            <span class="font-mono">{{ n }}</span><template v-if="i === 0"> · tout le serveur</template>
           </button>
         </div>
       </div>

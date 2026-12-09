@@ -449,12 +449,10 @@ function nomVue(v: (typeof VUES)[number]): string {
                 class="pl-6 pr-2 pb-1 font-mono text-[10px] leading-relaxed"
               >
                 <div class="truncate text-rose-300/80">
-                  <span class="text-slate-600 mr-1">{{ smp.line }}</span
-                  >− {{ smp.before }}
+                  <span class="text-slate-600 mr-1">{{ smp.line }}</span>− {{ smp.before }}
                 </div>
                 <div class="truncate text-emerald-300/80">
-                  <span class="text-slate-600 mr-1">{{ smp.line }}</span
-                  >+ {{ smp.after }}
+                  <span class="text-slate-600 mr-1">{{ smp.line }}</span>+ {{ smp.after }}
                 </div>
               </div>
             </div>

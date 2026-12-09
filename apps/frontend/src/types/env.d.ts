@@ -20,6 +20,7 @@ declare module "virtual:admin-fields" {
 
 declare module "dompurify" {
   interface DOMPurify {
+    (racine: Window): DOMPurify;
     readonly version: string;
     readonly isSupported: boolean;
     sanitize(source: string | Node, config?: Readonly<Record<string, unknown>>): string;

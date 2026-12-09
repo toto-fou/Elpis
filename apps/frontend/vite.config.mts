@@ -4,13 +4,30 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import vue from "@vitejs/plugin-vue";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 
 import { adminFieldsPlugin } from "./champs-admin.mts";
 import { precompression } from "./precompression.mts";
 import { vendorElpis } from "./vendor.config.mts";
 
 const ICI = fileURLToPath(new URL(".", import.meta.url));
+const COPIE_DOMPURIFY_MONACO =
+  /[\\/]monaco-editor[\\/]esm[\\/]vs[\\/]base[\\/]browser[\\/]dompurify[\\/]dompurify\.js$/;
+
+/** Monaco reçoit dompurify-monaco.ts au lieu de sa copie de DOMPurify (3.4.17, avis npm audit) ; retrait quand Monaco embarque 3.4.19 ou plus. */
+function dompurifyMonaco(): Plugin {
+  const instance = fileURLToPath(new URL("src/features/editor/dompurify-monaco.ts", import.meta.url));
+  return {
+    name: "elpis-dompurify-monaco",
+    enforce: "pre",
+    async resolveId(source, importer, options) {
+      if (!source.endsWith("dompurify/dompurify.js")) return null;
+      const cible = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return cible && COPIE_DOMPURIFY_MONACO.test(cible.id) ? instance : null;
+    },
+  };
+}
+
 const VERSION = (
   JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string }
 ).version;
@@ -19,7 +36,7 @@ export default defineConfig({
   root: ICI,
   base: "./",
   publicDir: false,
-  plugins: [vue(), vendorElpis(), adminFieldsPlugin(), precompression()],
+  plugins: [vue(), dompurifyMonaco(), vendorElpis(), adminFieldsPlugin(), precompression()],
   resolve: {
     // Build runtime : tous les gabarits sont des SFC compilés au build (apps/frontend/test/build/sans-compilateur.test.ts).
     alias: [{ find: /^vue$/, replacement: "vue/dist/vue.runtime.esm-bundler.js" }],

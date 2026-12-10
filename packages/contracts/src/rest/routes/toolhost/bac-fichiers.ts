@@ -69,6 +69,13 @@ export const routes: readonly ContratToolhost[] = [
     fichiers.schemaReponseFormatage,
     fichiers.schemaCorpsDiagnostics,
   ),
+  t(
+    "bac-fichiers",
+    "POST",
+    "/api/sandbox/download/job",
+    fichiers.downloadJobStartSchema,
+    fichiers.downloadJobBodySchema,
+  ),
   t("bac-fichiers", "POST", "/api/sandbox/import", fichiers.schemaReponseImportBac),
   t("bac-fichiers", "POST", "/api/sandbox/skills-mirror", fichiers.schemaReponseMiroirSkills),
 ];

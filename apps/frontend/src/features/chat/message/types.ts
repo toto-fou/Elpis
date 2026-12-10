@@ -259,7 +259,7 @@ export interface ContexteMessage {
   diffFilesFor(msg: MessageAffiche, idx: number): readonly FichierModifie[];
   onDiffRowClick(idx: number, file: FichierModifie): unknown;
   downloadOneFile(path: string): void;
-  downloadAllFilesAsZip(paths: readonly string[], nom: string): unknown;
+  downloadAllFilesAsZip(paths: readonly string[]): unknown;
   metricsTooltip(m: MetriquesMessage): string;
   fmtElapsed(sec: number): string;
   thinkingTokensOf(m: MetriquesMessage): number;

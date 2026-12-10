@@ -130,7 +130,7 @@ const aTelecharger = computed(() => fichiers.value.filter((f) => f.change !== "d
         <button
           type="button"
           class="text-[11px] text-slate-500 hover:text-slate-700 inline-flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-slate-100 transition-colors"
-          @click="fil.downloadAllFilesAsZip(aTelecharger, 'files.zip')"
+          @click="fil.downloadAllFilesAsZip(aTelecharger)"
         >
           <i class="ph ph-file-zip text-[12px]"></i>
           Tout télécharger

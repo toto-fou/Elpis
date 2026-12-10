@@ -12,7 +12,16 @@ import { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
 import { fichierAgent, reponseAgent, typeAvecCharset } from "../reponse-agent";
-import { DOWNLOAD_SHA_MAX, entetesTelechargement, etatAgent, ouvrirArchive, relayer } from "./aides";
+import {
+  ARCHIVE_MAX_FILES,
+  ARCHIVE_TOO_MANY,
+  ARCHIVE_WALK_S,
+  DOWNLOAD_SHA_MAX,
+  entetesTelechargement,
+  etatAgent,
+  ouvrirArchive,
+  relayer,
+} from "./aides";
 import { avecFilCalcul, DelaiCalcul } from "./calcul-execution";
 import {
   arbre,
@@ -34,8 +43,6 @@ const CHECK_SHA_MAX = 2 * MIO;
 const CHECK_MAX_FILES = 500;
 const SAVE_MTIME_EPS = 0.0005;
 const SHA_RE = /^[0-9a-f]{64}\n?$/u;
-const ZIP_DIR_MAX_BYTES = 1024 * MIO;
-const ZIP_DIR_MAX_FILES = 20_000;
 const DOCX_MAX_BYTES = 10 * MIO;
 /** Body of a multi-file download: the paths to put in the archive. */
 const downloadManyBodySchema = z.object({ paths: z.array(z.string()) });
@@ -375,13 +382,14 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       let e = await statUn(agent, rel, "Téléchargement");
       if (e.kind === "dir") {
         const nom = nomDe(rel) || nomDe(racine);
-        const flux = await ouvrirArchive(
-          agent,
-          [rel],
-          "Archive",
-          `Dossier trop volumineux pour une archive (> ${ZIP_DIR_MAX_BYTES / MIO} Mo ou ${ZIP_DIR_MAX_FILES} fichiers) — téléchargez-le par parties.`,
-          { base: rel, prefix: nom, format: "zip", maxBytes: ZIP_DIR_MAX_BYTES, maxFiles: ZIP_DIR_MAX_FILES },
-        );
+        const flux = await ouvrirArchive(agent, [rel], "Archive", ARCHIVE_TOO_MANY, {
+          base: rel,
+          prefix: nom,
+          format: "zip",
+          maxBytes: Number.MAX_SAFE_INTEGER,
+          maxFiles: ARCHIVE_MAX_FILES,
+          deadlineS: ARCHIVE_WALK_S,
+        });
         return relayer(r, flux, `${nom}.zip`, "application/zip", ctx.journal);
       }
       if (e.kind !== "file") {

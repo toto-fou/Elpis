@@ -7,6 +7,7 @@ import type { Ref } from "vue";
 import { lireNdjson } from "../../platform/streams/ndjson";
 import { arbre as arbreDeLaPage, partagerArbre } from "./arbre";
 import { importeur } from "./importeur";
+import { downloadLink, startDownload } from "./download";
 import { capturerSession } from "../auth/garde-session";
 import type { GestionnaireSession } from "../auth/session";
 import type { ClientHttp } from "../../platform/http/client";
@@ -199,18 +200,6 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     }
   }
 
-  function filesUnder(path: string): string[] {
-    const out: string[] = [];
-    parcourir((n) => {
-      if (n.path === path || n.path.startsWith(path + "/")) {
-        if (n.type === "file") out.push(n.path);
-        return true;
-      }
-      return n.type === "folder" && path.startsWith(n.path + "/");
-    });
-    return out;
-  }
-
   function trouver(path: string): NoeudArbre | null {
     let trouve: NoeudArbre | null = null;
     parcourir((n) => {
@@ -310,36 +299,17 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   //  Opérations sur les fichiers
   // ==============================================================
 
+  /** A file leaves by a direct link; a folder or a selection is zipped by the server, the browser shows the progress. */
   async function downloadFile(path: string): Promise<void> {
     const cibles = arbre().targetsFor(path);
-    if (cibles.length <= 1) {
-      window.open(sbUrl("download?path=") + encodeURIComponent(path), "_blank");
+    if (cibles.length === 1 && trouver(path)?.type !== "folder") {
+      downloadLink(sbUrl("download?path=") + encodeURIComponent(path), path.split("/").pop() || "fichier");
       return;
     }
-    const files: string[] = [];
-    cibles.forEach((p) =>
-      filesUnder(p).forEach((f) => {
-        if (!files.includes(f)) files.push(f);
-      }),
-    );
-    if (!files.length) {
-      showToast("Rien à télécharger", "error");
-      return;
-    }
-    const r = await http.octets(sbUrl("download-multi"), POST, { json: { paths: files } });
-    if (r.type !== "ok") {
-      signaler(showToast, r, "Téléchargement impossible. " + SUITE_ECHEC, { detail: true });
-      return;
-    }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(r.valeur);
-    a.download = "sandbox-" + files.length + "-fichiers.zip";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(() => {
-      URL.revokeObjectURL(a.href);
-      a.remove();
-    }, 1000);
+    if (!cibles.length) return;
+    showToast("Préparation du téléchargement…", "info");
+    const r = await startDownload(http, cibles);
+    signaler(showToast, r, "Téléchargement impossible. " + SUITE_ECHEC, { detail: true });
   }
 
   async function demanderNom(parent: unknown, quoi: "dossier" | "fichier"): Promise<string | null> {

@@ -21,22 +21,6 @@ export const routes: readonly ContratRoute[] = [
     adminMetriques.schemaReponsePurgeMetriques,
     adminMetriques.schemaCorpsPurgeMetriques,
   ),
-  c("admin-metriques", "GET", "/api/admin/report/daily", adminMetriques.schemaRapportQuotidien),
-  c("admin-metriques", "GET", "/api/admin/report/daily/list", adminMetriques.schemaReponseHistoriqueRapports),
-  c(
-    "admin-metriques",
-    "POST",
-    "/api/admin/report/daily/generate",
-    adminMetriques.schemaReponseGenerationRapport,
-  ),
-  c("admin-metriques", "GET", "/api/admin/report/daily/auto", adminMetriques.schemaReponseRapportAuto),
-  c(
-    "admin-metriques",
-    "POST",
-    "/api/admin/report/daily/auto",
-    adminMetriques.schemaReponseRapportAutoEcrit,
-    adminMetriques.schemaCorpsRapportAuto,
-  ),
   c(
     "admin-metriques",
     "GET",

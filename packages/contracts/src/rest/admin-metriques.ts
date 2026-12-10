@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/admin-metriques.ts — console › Supervision : tableau de bord dynamique, jeton de collecte Prometheus, purge des métriques, rapport quotidien, observabilité des outils (`/api/admin/stats-dynamic`, `metrics/*`, `report/daily*`, `observability/*`). */
+/** packages/contracts/src/rest/admin-metriques.ts — console › Supervision : tableau de bord dynamique, jeton de collecte Prometheus, purge des métriques, observabilité des outils (`/api/admin/stats-dynamic`, `metrics/*`, `observability/*`). */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
@@ -63,24 +63,6 @@ export const schemaReponsePurgeMetriques = z.object({
   counted: z.record(z.string(), entier),
   deleted: z.record(z.string(), entier),
 });
-
-// ── Rapport quotidien ───────────────────────────────────────────────────────
-export const schemaRapportQuotidien = z.looseObject({
-  date: z.string(),
-  generated_at: horodatage,
-  scope_hours: entier,
-  sections: z.array(z.object({ id: z.string(), label: z.string(), widgets: z.array(z.string()) })),
-  titles: z.record(z.string(), z.string()),
-  widgets: z.record(z.string(), schemaDonneesWidget),
-});
-export type RapportQuotidien = z.infer<typeof schemaRapportQuotidien>;
-export const schemaReponseHistoriqueRapports = z.object({
-  reports: z.array(z.object({ date: z.string(), created_at: horodatage })),
-});
-export const schemaReponseGenerationRapport = z.object({ ok: z.literal(true), date: z.string() });
-export const schemaReponseRapportAuto = z.object({ enabled: z.boolean() });
-export const schemaCorpsRapportAuto = z.object({ enabled: z.boolean().optional() });
-export const schemaReponseRapportAutoEcrit = z.object({ ok: z.literal(true), enabled: z.boolean() });
 
 // ── Observabilité des outils ────────────────────────────────────────────────
 export const schemaErreurOutil = z.object({

@@ -47,7 +47,6 @@ interface DependancesNotifications {
   readonly user: Ref<{ id?: unknown; user_id?: unknown } | null>;
   showToast(message: string, type?: string, opts?: OptionsToast): unknown;
   announce(message: string): void;
-  goToAdmin(onglet: string): void;
   openChatById(id: unknown): void;
   routines(): RoutinesNotif | null;
 }
@@ -71,8 +70,6 @@ export function notifIcon(kind: string): string {
     case "compression_failed":
     case "model_load_error":
       return "ph-warning-circle";
-    case "daily_report":
-      return "ph-chart-line";
     case "chat_done":
       return "ph-chat-circle-dots";
     case "sandbox_quota":
@@ -86,7 +83,6 @@ export function notifIcon(kind: string): string {
 
 export function notifColor(kind: string): string {
   if (/error|failed/.test(kind || "")) return "text-red-500";
-  if (kind === "daily_report") return "text-indigo-500";
   if (kind === "sandbox_quota") return "text-amber-500";
   if (kind === "system_restart") return "text-slate-400";
   if (kind === "chat_done") return "text-blue-500";
@@ -354,9 +350,6 @@ export function creerNotifications(dep: DependancesNotifications) {
       if (rt === "routine" && dep.routines()) {
         showNotifPanel.value = false;
         await ouvrirRoutine(rid);
-      } else if (rt === "daily_report") {
-        showNotifPanel.value = false;
-        dep.goToAdmin("report");
       } else if (rt === "chat" && rid != null) {
         dep.openChatById(rid);
       }

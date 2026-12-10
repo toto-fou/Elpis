@@ -11,11 +11,9 @@ import type { Journal } from "../journal";
 import { cheminExecution } from "../llm/acces-moteurs";
 import { detectLlamaCapabilities } from "../llm/capacites";
 import { sonderAuDemarrage } from "../llm/sonde-moteur";
-import type { ContexteMetriques } from "../observability/providers/base";
 import { purgeToolCallMetrics } from "../observability/outils-metriques";
-import { generateAndStoreDailyDigest, purgeDailyReports } from "../observability/rapports";
 import { purgeUsageEvents } from "../observability/usage-registre";
-import { demarrerEntretien, inscrireDigest, inscrirePurge, purgeSessionMessages } from "./entretien";
+import { demarrerEntretien, inscrirePurge, purgeSessionMessages } from "./entretien";
 import { activeGenerations, lireGenerationsMain, redemarrerMainPuisSoi } from "./redemarrage";
 import { demarrerSauvegardes } from "./sauvegarde-distante";
 import type { Famille } from "../routes";
@@ -29,15 +27,12 @@ import { creerFamilleAdminRuns } from "../admin/routes-runs";
 import { creerFamilleSauvegarde } from "../admin/routes-sauvegarde";
 import { creerFamilleAdminSkins } from "../admin/routes-skins";
 import type { CoreModule } from "../core-module";
-import { metricsEngine } from "../observability/routes";
 
 interface DependancesExploitation {
   readonly base: Base;
   readonly cycle: CycleDeVie;
   readonly journal: Journal;
   readonly evenements: Evenements;
-  /** Contexte du moteur de métriques (B1-32) pour le digest quotidien ; absent, le digest est sauté. */
-  readonly contexteMetriques?: ContexteMetriques;
 }
 
 /** `try_acquire_cron_lock` : le leader unique du process (planificateur des routines) ; sans lui, ce process. */
@@ -45,13 +40,11 @@ function estMeneur(): Promise<boolean> {
   return meneur()?.essayer() ?? Promise.resolve(true);
 }
 
-/** Purges, balayages et digest de l'entretien quotidien (le dossier des bacs est balayé par l'hôte d'outils) ; `metric_events` reste à `nettoyerAuDemarrage` (B1-32). */
-function inscrirePurges(base: Base, journal: Journal, contexte: ContexteMetriques | undefined): void {
+/** Purges et balayages de l'entretien quotidien (le dossier des bacs est balayé par l'hôte d'outils) ; `metric_events` reste à `nettoyerAuDemarrage` (B1-32). */
+function inscrirePurges(base: Base, journal: Journal): void {
   inscrirePurge("usage_events", (jours) => purgeUsageEvents(base, jours));
   inscrirePurge("tool_call_metrics", (jours) => purgeToolCallMetrics(base, jours));
-  inscrirePurge("daily_reports", (jours) => purgeDailyReports(base, jours));
   inscrirePurge("session_messages", (jours) => purgeSessionMessages(base, jours, journal));
-  inscrireDigest(contexte ? () => generateAndStoreDailyDigest(base, contexte) : null);
   inscrirePurge("routine_runs", (jours) => purgeRoutineRuns(base, jours));
   inscrirePurge("webhook_deliveries", () => purgeWebhookDeliveries(base));
   inscrirePurge("action_cache", () => pruneActionCache(base));
@@ -73,7 +66,7 @@ export function creerFamillesExploitation(dep: DependancesExploitation): Famille
     modes: ["main"],
     arrierePlan: true,
   });
-  inscrirePurges(dep.base, dep.journal.child({ domaine: "maintenance" }), dep.contexteMetriques);
+  inscrirePurges(dep.base, dep.journal.child({ domaine: "maintenance" }));
   demarrerEntretien(dep.cycle, dep.base, dep.journal.child({ domaine: "maintenance" }), estMeneur);
   demarrerSauvegardes(dep.cycle, dep.base, dep.journal.child({ domaine: "backup" }), estMeneur);
   return [
@@ -117,6 +110,5 @@ export const module: CoreModule = {
       cycle: ctx.cycle,
       journal: ctx.journal,
       evenements: ctx.events,
-      contexteMetriques: metricsEngine(ctx).contexte,
     }),
 };

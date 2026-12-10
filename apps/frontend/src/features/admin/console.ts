@@ -28,7 +28,6 @@ import { setupAdminMcp } from "./outils-mcp";
 import { creerPalette } from "./palette";
 import { setupAdminPrometheus } from "./prometheus";
 import { creerPrompts } from "./prompts";
-import { setupAdminRapport } from "./rapport";
 import { NAV_ADMIN } from "./registre";
 import { creerSandboxAdmin } from "./sandbox";
 import { creerSecurite } from "./securite";
@@ -149,7 +148,6 @@ export function setupAdmin(vue: VueAdmin, refs: RefsAdmin, ctxHote: CtxAdmin, ht
   const journalSecurite = creerJournalSecurite(b);
   const ax = creerAx(b);
 
-  const rapport = setupAdminRapport(ctx, http);
   const prometheus = setupAdminPrometheus(ctx, http);
   const outilsMcp = setupAdminMcp(ctx, http);
   const hotes = setupAdminHotesOutils(ctx, http);
@@ -198,7 +196,6 @@ export function setupAdmin(vue: VueAdmin, refs: RefsAdmin, ctxHote: CtxAdmin, ht
     ...observabilite,
     ...journalSecurite,
     ...ax,
-    ...rapport,
     ...prometheus,
     ...outilsMcp,
     ...hotes,

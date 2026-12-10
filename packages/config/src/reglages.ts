@@ -68,7 +68,6 @@ export const HOT_RELOAD_PREFIXES: readonly string[] = Object.freeze([
 
 export const HOT_RELOAD_PATHS: ReadonlySet<string> = new Set([
   "app.max_recent_chats",
-  "maintenance.daily_digest_enabled",
   "browser.url_allowlist",
   "mcp.allowed_origins",
 ]);
@@ -776,10 +775,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     0,
     envInt(env, "APP_ROUTINE_RUNS_RETENTION_DAYS") ?? maintenance.routine_runs_retention_days,
   );
-  const DAILY_REPORT_RETENTION_DAYS = Math.max(
-    0,
-    envInt(env, "APP_DAILY_REPORT_RETENTION_DAYS") ?? maintenance.daily_report_retention_days,
-  );
   const MAINTENANCE_HOUR = clamp(0, 23, envInt(env, "APP_MAINTENANCE_HOUR") ?? maintenance.hour);
 
   const prompts = app.system_prompts;
@@ -982,7 +977,6 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     METRICS_BUSINESS_DAYS,
     TOOL_METRICS_RETENTION_DAYS,
     ROUTINE_RUNS_RETENTION_DAYS,
-    DAILY_REPORT_RETENTION_DAYS,
     MAINTENANCE_HOUR,
     SYSTEM_PROMPT_DEFAULT_PATH,
     SYSTEM_PROMPT_AX_MEMORY_HEADER_PATH,

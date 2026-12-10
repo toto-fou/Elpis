@@ -566,60 +566,7 @@ th[aria-sort] .sup-tri .ph { opacity: 1; color: var(--accent-text); }
 .sup-quand time { cursor: help; text-decoration: underline dotted var(--text-300); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .sup-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; }
 .sup-liste .adm-skeleton { margin: 0.25rem 0; }
-
-/* ── Rapport (Supervision) : états, graphiques SVG, aperçu et feuille A4 ── */
-.rap-squelettes { max-width: 32rem; margin: auto; }
-.rap-erreur { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 2.25rem 1rem; text-align: center; color: var(--text-600); font-size: 0.875rem; }
-.rap-erreur > i { font-size: 1.75rem; color: var(--danger-text); }
-.rap-erreur > b { color: var(--danger-text); }
 .sup-hint-large { max-width: none; }
-.rap-graphe { width: 100%; height: auto; display: block; }
-.rap-graphe__grille line { stroke: var(--border-soft); stroke-width: 1; }
-.rap-graphe__axe text { fill: var(--text-500); font-size: 9px; }
-.rap-graphe__ligne { fill: none; stroke: currentColor; stroke-width: 1.6; }
-.rap-graphe__ligne--1 { stroke-dasharray: 4 3; }
-.rap-graphe__ligne--2 { stroke-dasharray: 1 3; }
-.rap-graphe__barre { fill: currentColor; stroke: var(--surface); stroke-width: 0.5; }
-.rap-graphe__point { fill: currentColor; }
-.rap-legende { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; margin: 0.25rem 0 0; padding: 0; list-style: none; font-size: 11px; color: var(--text-600); }
-.rap-legende i { display: inline-block; box-sizing: border-box; width: 0.6rem; height: 0.6rem; margin-right: 0.3rem; border: 0.3rem solid currentColor; border-radius: 2px; } /* bordure : un fond ne s'imprime pas par défaut */
-.rap-c0 { color: #2563eb; } .rap-c1 { color: #d97706; } .rap-c2 { color: #16a34a; } .rap-c3 { color: #9333ea; }
-.rap-c4 { color: #dc2626; } .rap-c5 { color: #0891b2; } .rap-c6 { color: #db2777; } .rap-c7 { color: #64748b; }
-.rap-attenue { opacity: 0.55; transition: opacity 0.15s; }
-.rap-couche { position: fixed; inset: 0; z-index: 6000; display: flex; flex-direction: column; background: rgba(15, 23, 42, 0.55); }
-.rap-barre { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; padding: 0.625rem 1rem; background: var(--surface); border-bottom: 1px solid var(--border); color: var(--text-800); font-size: 0.875rem; }
-.rap-barre b { font-weight: 600; }
-.rap-defil { flex: 1; overflow: auto; padding: 1.5rem 1rem 3rem; }
-.rap-feuille { -webkit-print-color-adjust: exact; print-color-adjust: exact; width: 210mm; max-width: 100%; min-height: 297mm; margin: 0 auto; padding: 16mm 15mm; box-sizing: border-box; background: #fff; color: #1e293b; font: 10pt/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
-.rap-feuille h1 { margin: 0; font-size: 16pt; font-weight: 650; color: #0f172a; }
-.rap-feuille__marque { font-size: 8.5pt; color: #64748b; }
-.rap-feuille__entete { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; padding-bottom: 4mm; border-bottom: 1.5pt solid #0f172a; margin-bottom: 6mm; }
-.rap-feuille__meta { font-size: 8.5pt; color: #475569; text-align: right; }
-.rap-feuille h2 { margin: 5mm 0 2mm; font-size: 10.5pt; font-weight: 650; color: #0f172a; break-after: avoid; }
-.rap-feuille table { width: 100%; border-collapse: collapse; break-inside: avoid; }
-.rap-feuille td { padding: 1.4mm 2mm; border-bottom: 0.5pt solid #cbd5e1; }
-.rap-feuille td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-.rap-feuille__graphes { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
-.rap-feuille__graphe { border: 0.5pt solid #cbd5e1; border-radius: 2mm; padding: 2.5mm; break-inside: avoid; }
-.rap-feuille__graphe p { margin: 0 0 1.5mm; font-size: 8.5pt; font-weight: 600; color: #334155; }
-.rap-feuille .rap-c0 { color: #0f172a; } .rap-feuille .rap-c1 { color: #64748b; } .rap-feuille .rap-c2 { color: #b0bccb; } .rap-feuille .rap-c3 { color: #2b3a52; }
-.rap-feuille .rap-c4 { color: #94a3b8; } .rap-feuille .rap-c5 { color: #475569; } .rap-feuille .rap-c6 { color: #cbd5e1; } .rap-feuille .rap-c7 { color: #7f8da3; }
-.rap-feuille .rap-graphe__barre { stroke: #fff; }
-.rap-feuille .rap-legende, .rap-feuille .rap-legende li { color: #334155; }
-.rap-feuille__note { font-size: 9pt; color: #64748b; margin: 0; }
-.rap-feuille .rap-graphe__grille line { stroke: #e2e8f0; }
-.rap-feuille .rap-graphe__axe text { fill: #64748b; }
-.rap-feuille__pied { margin-top: 8mm; padding-top: 2mm; border-top: 0.5pt solid #cbd5e1; font-size: 8pt; color: #64748b; }
-.rap-feuille { page: rapport; }
-@page rapport { size: A4; margin: 15mm; }
-@media print {
-    html:has(> body > .rap-couche), body:has(> .rap-couche) { height: auto; overflow: visible; background: #fff; }
-    body:has(> .rap-couche) > *:not(.rap-couche) { display: none !important; }
-    .rap-couche { position: static; background: none; display: block; }
-    .rap-barre { display: none !important; }
-    .rap-defil { overflow: visible; padding: 0; }
-    .rap-feuille { box-shadow: none; margin: 0; padding: 0; min-height: auto; width: auto; max-width: none; }
-}
 
 /* Système › Journalisation : grille d'état, code de test, gel actif, écrivains. */
 .jnl-champ-err { margin-top: 0.25rem; font-size: 0.75rem; color: var(--danger-text); }

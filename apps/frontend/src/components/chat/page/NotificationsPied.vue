@@ -111,7 +111,7 @@ function basculer(): void {
           <div v-else-if="!b.notifications.length" class="py-8 px-5 text-center">
             <i class="ph ph-bell-slash text-2xl text-slate-300"></i>
             <p class="mt-2 text-xs text-slate-400 leading-relaxed">
-              Vos routines, scénarios du Studio et rapports d'usage apparaîtront ici.
+              Vos routines et scénarios du Studio apparaîtront ici.
             </p>
           </div>
           <!-- Liste groupée par date -->

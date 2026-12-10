@@ -15,7 +15,7 @@ const adm = domaineAdmin();
           <div>
             <h3
               class="adm-card__title"
-              title="Chaque jour, le serveur purge les données anciennes, compacte la base et envoie le rapport d'usage."
+              title="Chaque jour, le serveur purge les données anciennes et compacte la base."
             >
               Passe quotidienne
             </h3>
@@ -27,12 +27,11 @@ const adm = domaineAdmin();
               <label
                 class="adm-row__label"
                 for="upk-hour"
-                title="Heure locale de la passe quotidienne : purges, compactage de la base, rapport. Au redémarrage."
+                title="Heure locale de la passe quotidienne : purges, compactage de la base. Au redémarrage."
                 >Heure</label
               >
               <span class="sr-only"
-                >Heure locale de la passe quotidienne : purges, compactage de la base, rapport. Au
-                redémarrage.</span
+                >Heure locale de la passe quotidienne : purges, compactage de la base. Au redémarrage.</span
               >
             </div>
             <div class="flex items-center gap-2">
@@ -165,28 +164,6 @@ const adm = domaineAdmin();
               <span class="adm-row__hint">j</span>
             </div>
           </div>
-          <div class="adm-row">
-            <div>
-              <label
-                class="adm-row__label"
-                for="upk-daily_report_retention_days"
-                title="Rapports quotidiens archivés. 0 = sans limite. Au redémarrage."
-                >Rapports</label
-              >
-              <span class="sr-only">Rapports quotidiens archivés. 0 = sans limite. Au redémarrage.</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <input
-                id="upk-daily_report_retention_days"
-                v-model.number="adm.configForm.maintenance.daily_report_retention_days"
-                type="number"
-                min="0"
-                data-field="config:maintenance.daily_report_retention_days"
-                class="set-input w-24 tabular-nums"
-              />
-              <span class="adm-row__hint">j</span>
-            </div>
-          </div>
         </div>
       </section>
 
@@ -222,12 +199,12 @@ const adm = domaineAdmin();
             <div>
               <span
                 class="adm-row__label"
-                title="Consommation, compteurs et appels d'outils. Le volume exact est annoncé avant confirmation ; runs de routines et rapports conservés."
+                title="Consommation, compteurs et appels d'outils. Le volume exact est annoncé avant confirmation ; runs de routines conservés."
                 >Métriques</span
               >
               <span class="sr-only"
                 >Consommation, compteurs et appels d'outils. Le volume exact est annoncé avant confirmation ;
-                runs de routines et rapports conservés.</span
+                runs de routines conservés.</span
               >
             </div>
             <div>

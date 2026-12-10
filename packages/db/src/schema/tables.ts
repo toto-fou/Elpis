@@ -21,7 +21,7 @@ import { generatedImages, shellJobs, shellJobEvents } from "./jobs";
 import { runs, sandboxPlacements, terminalSessions, toolTokens } from "./runs";
 import { vaultSecrets } from "./secrets";
 import { notifications, schemaMigrations, elpisLocks } from "./system";
-import { dailyUsageReports, llmCalls, metricEvents, toolCallMetrics, usageEvents } from "./usage";
+import { llmCalls, metricEvents, toolCallMetrics, usageEvents } from "./usage";
 
 export const TABLES: readonly Table[] = [
   axCredentials,
@@ -30,7 +30,6 @@ export const TABLES: readonly Table[] = [
   axTransitions,
   users,
   chats,
-  dailyUsageReports,
   editorActionCache,
   editorRoutines,
   editorRoutineRuns,

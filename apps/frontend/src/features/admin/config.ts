@@ -100,7 +100,6 @@ function completerConfig(brut: Noeud): ConfigAdmin {
     session_messages_retention_days: 180,
     tool_metrics_retention_days: 90,
     routine_runs_retention_days: 180,
-    daily_report_retention_days: 400,
   };
   for (const [k, v] of Object.entries(defautsEntretien))
     if (maintenance[k] === undefined || maintenance[k] === null) maintenance[k] = v;

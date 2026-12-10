@@ -2,16 +2,6 @@
 /** packages/db/src/schema/usage.ts — table definitions of the usage domain. */
 import type { Table } from "./model";
 
-export const dailyUsageReports: Table = {
-  name: "daily_usage_reports",
-  cols: [
-    { name: "date", type: "text", primary: true },
-    { name: "payload_json", type: "text", null: false },
-    { name: "created_at", type: "real", null: false },
-  ],
-  indexes: [{ name: "idx_daily_reports_created", cols: ["created_at DESC"] }],
-};
-
 export const llmCalls: Table = {
   name: "llm_calls",
   cols: [

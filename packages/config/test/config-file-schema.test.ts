@@ -1293,28 +1293,19 @@ describe("keys read by the observability and operations folders of the core", ()
     ]) {
       const { file, fallbacks } = read(raw);
       expect(file.metrics.scrape_token).toBe("");
-      expect(file.maintenance.daily_digest_enabled).toBe(false);
       expect(file.app.upload_dir).toBe("user_db/uploads");
       expect(fallbacks).toEqual([]);
     }
   });
 
-  it("read the digest flag as a boolean, 0/1 or a word, and fall back to off with a trace otherwise", () => {
-    const digest = (value: unknown) => read({ maintenance: { daily_digest_enabled: value } });
-    for (const [value, expected] of [
-      [false, false],
-      [0, false],
-      ["off", false],
-      [" No ", false],
-      [1, true],
-      ["yes", true],
-    ] as const)
-      expect(digest(value).file.maintenance.daily_digest_enabled).toBe(expected);
-    const bad = digest([1]);
-    expect(bad.file.maintenance.daily_digest_enabled).toBe(false);
-    expect(bad.fallbacks).toEqual([
-      { path: "maintenance.daily_digest_enabled", reason: "expected a boolean", restrictive: false },
-    ]);
+  it("read a file that still holds the retired daily report keys: they are ignored, with no fallback", () => {
+    const { file, fallbacks } = read({
+      maintenance: { hour: 3, daily_digest_enabled: true, daily_report_retention_days: 200 },
+    });
+    expect(file.maintenance.hour).toBe(3);
+    expect(file.maintenance).not.toHaveProperty("daily_digest_enabled");
+    expect(file.maintenance).not.toHaveProperty("daily_report_retention_days");
+    expect(fallbacks).toEqual([]);
   });
 
   it("keep the scrape token as written and fall back to no token (scraping off) when it is not text", () => {

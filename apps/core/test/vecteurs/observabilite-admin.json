@@ -454,123 +454,6 @@
         "/api/admin/observability/tool-summary",
         {},
         null
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/report/daily?date=2027-01-14",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/report/daily",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "POST",
-        "/api/admin/report/daily/generate",
-        {},
-        null
-      ],
-      [
-        "admin",
-        "POST",
-        "/api/admin/report/daily/generate",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/report/daily?date=2027-01-15",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/report/daily/list?limit=0",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/report/daily/list",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/report/daily/auto",
-        {},
-        null
-      ],
-      [
-        "modo",
-        "POST",
-        "/api/admin/report/daily/auto",
-        {
-          "content-type": "application/json"
-        },
-        "{\"enabled\": true}"
-      ],
-      [
-        "admin",
-        "POST",
-        "/api/admin/report/daily/auto",
-        {
-          "content-type": "application/json"
-        },
-        "{bad"
-      ],
-      [
-        "admin",
-        "POST",
-        "/api/admin/report/daily/auto",
-        {
-          "content-type": "application/json"
-        },
-        "{\"enabled\": 1}",
-        "{\"enabled\": true}"
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/report/daily/auto",
-        {},
-        null
-      ],
-      [
-        "admin",
-        "POST",
-        "/api/admin/report/daily/auto",
-        {
-          "content-type": "application/json"
-        },
-        "[]",
-        "{}"
-      ],
-      [
-        "modo",
-        "GET",
-        "/api/admin/report/daily/auto",
-        {},
-        null
-      ],
-      [
-        "admin",
-        "POST",
-        "/api/admin/report/daily/auto",
-        {
-          "content-type": "application/json"
-        },
-        "[1]"
       ]
     ],
     "systeme": {
@@ -928,100 +811,7 @@
         "type": "application/json; charset=utf-8",
         "cache": "no-cache",
         "fichier": null
-      },
-      {
-        "statut": 404,
-        "corps": "{\"detail\":\"Aucun rapport pour cette date\"}",
-        "type": "application/json; charset=utf-8",
-        "cache": null,
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"date\":\"2027-01-15\",\"generated_at\":1800000000,\"scope_hours\":24,\"sections\":[{\"id\":\"adoption\",\"label\":\"Adoption\",\"widgets\":[\"kpi_dau\",\"kpi_chats\",\"kpi_new_chats\",\"kpi_logins\"]},{\"id\":\"volume\",\"label\":\"Volume\",\"widgets\":[\"kpi_messages\",\"usage_tokens\",\"usage_turns\",\"usage_cache\",\"usage_thinking\",\"kpi_tool_calls\"]},{\"id\":\"performance\",\"label\":\"Performance\",\"widgets\":[\"kpi_avg_tps\",\"kpi_latency\",\"kpi_latency_p95\",\"usage_failure_rate\"]},{\"id\":\"models\",\"label\":\"Modèles\",\"widgets\":[\"kpi_top_model\",\"kpi_model_loads\"]},{\"id\":\"exploitation\",\"label\":\"Exploitation\",\"widgets\":[\"routine_runs\",\"scheduler_health\",\"usage_offhours\"]},{\"id\":\"health\",\"label\":\"Santé plateforme\",\"widgets\":[\"kpi_uptime\",\"kpi_db_size\",\"kpi_ram\",\"kpi_llm_status\"]},{\"id\":\"charts\",\"label\":\"Graphiques\",\"widgets\":[\"usage_timeline\",\"usage_input_timeline\",\"usage_thinking_timeline\",\"usage_by_model\",\"tools_usage\",\"usage_top_users\",\"latency_percentiles\",\"active_users_day\",\"routine_runs_timeline\"]}],\"titles\":{\"kpi_dau\":\"Utilisateurs actifs\",\"kpi_chats\":\"Conversations actives\",\"kpi_new_chats\":\"Nouveaux chats\",\"kpi_logins\":\"Connexions\",\"kpi_messages\":\"Messages\",\"kpi_tool_calls\":\"Appels outils\",\"kpi_model_loads\":\"Chargements modèle\",\"kpi_avg_tps\":\"Vitesse moy.\",\"kpi_latency\":\"Latence moy. LLM\",\"kpi_latency_p95\":\"Latence P95\",\"kpi_top_model\":\"Modèle dominant\",\"kpi_llm_status\":\"LLM Server\",\"kpi_ram\":\"RAM\",\"kpi_db_size\":\"Base de données\",\"kpi_uptime\":\"Uptime application\",\"latency_percentiles\":\"Latence LLM — percentiles\",\"active_users_day\":\"Utilisateurs actifs/jour (7j)\",\"tools_usage\":\"Top Outils MCP (7j)\",\"usage_tokens\":\"Tokens consommés\",\"usage_offhours\":\"Hors plage\",\"usage_turns\":\"Tours LLM\",\"usage_failure_rate\":\"Tours en échec\",\"usage_cache\":\"Cache de prompt\",\"usage_thinking\":\"Réflexion\",\"routine_runs\":\"Runs de routines\",\"scheduler_health\":\"Planification\",\"usage_timeline\":\"Consommation par source\",\"usage_thinking_timeline\":\"Sortie — réflexion vs réponse\",\"usage_input_timeline\":\"Entrée — cache lu, écrit, hors cache\",\"usage_by_model\":\"Tokens par modèle\",\"usage_top_users\":\"Tokens par utilisateur\",\"routine_runs_timeline\":\"Runs de routines\"},\"widgets\":{\"kpi_dau\":{\"value\":1,\"unit\":\"actifs / 24 h\",\"color\":\"emerald\",\"icon\":\"ph-user-circle\"},\"kpi_chats\":{\"value\":2,\"unit\":\"actives\",\"color\":\"purple\",\"icon\":\"ph-chat-dots\"},\"kpi_new_chats\":{\"value\":1,\"unit\":\"chats/24h\",\"color\":\"violet\",\"icon\":\"ph-plus-circle\"},\"kpi_logins\":{\"value\":0,\"unit\":\"logins/24h\",\"color\":\"blue\",\"icon\":\"ph-sign-in\"},\"kpi_messages\":{\"value\":2,\"unit\":\"messages / 24 h\",\"color\":\"sky\",\"icon\":\"ph-chat-text\"},\"kpi_tool_calls\":{\"value\":1,\"unit\":\"appels/24h\",\"color\":\"amber\",\"icon\":\"ph-wrench\"},\"kpi_model_loads\":{\"value\":0,\"unit\":\"loads/24h\",\"color\":\"blue\",\"icon\":\"ph-upload\"},\"kpi_avg_tps\":{\"value\":50.9,\"unit\":\"tokens/s\",\"color\":\"orange\",\"icon\":\"ph-speedometer\",\"detail\":\"moyenne sur 24 h\"},\"kpi_latency\":{\"value\":1.6,\"unit\":\"sec/réponse\",\"color\":\"rose\",\"icon\":\"ph-timer\"},\"kpi_latency_p95\":{\"value\":2,\"unit\":\"sec (95e)\",\"color\":\"rose\",\"icon\":\"ph-arrow-up-right\",\"detail\":\"sur 24 h\"},\"kpi_top_model\":{\"value\":\"qwen3\",\"unit\":\"modèle dominant\",\"color\":\"indigo\",\"icon\":\"ph-robot\"},\"kpi_llm_status\":{\"value\":\"qwen3.gguf\",\"unit\":\"ok\",\"color\":\"emerald\",\"icon\":\"ph-hard-drives\"},\"kpi_ram\":{\"value\":\"11.7\",\"unit\":\"/ 15.5 Go\",\"color\":\"purple\",\"icon\":\"ph-memory\",\"state\":null},\"kpi_db_size\":{\"value\":\"50\",\"unit\":\"Mo\",\"color\":\"cyan\",\"icon\":\"ph-database\"},\"kpi_uptime\":{\"value\":\"1h 6m\",\"unit\":\"depuis le démarrage\",\"color\":\"teal\",\"icon\":\"ph-clock-clockwise\"},\"latency_percentiles\":{\"labels\":[\"P50\",\"P75\",\"P95\",\"P99\"],\"datasets\":[{\"label\":\"Secondes\",\"data\":[2,2,2,2],\"backgroundColor\":[\"#10b981\",\"#3b82f6\",\"#f59e0b\",\"#ef4444\"],\"borderRadius\":6}]},\"active_users_day\":{\"labels\":[\"15/01\"],\"datasets\":[{\"label\":\"Actifs\",\"data\":[1],\"borderColor\":\"#10b981\",\"backgroundColor\":\"rgba(16,185,129,0.1)\",\"tension\":0.4,\"fill\":true,\"borderWidth\":2,\"pointRadius\":4}]},\"tools_usage\":{\"labels\":[\"shell\"],\"datasets\":[{\"data\":[1],\"backgroundColor\":[\"#ef4444\",\"#f97316\",\"#f59e0b\",\"#84cc16\",\"#06b6d4\",\"#8b5cf6\"]}]},\"usage_tokens\":{\"value\":\"1,8 k\",\"unit\":\"tokens/24h\",\"color\":\"emerald\",\"icon\":\"ph-lightning\",\"detail\":\"1,5 k entrée · 250 sortie\"},\"usage_offhours\":{\"value\":\"0.0 %\",\"unit\":\"des tokens\",\"color\":\"violet\",\"icon\":\"ph-moon\",\"detail\":\"0 hors 8h–19h (5 j/sem.)\"},\"usage_turns\":{\"value\":2,\"unit\":\"tours\",\"color\":\"sky\",\"icon\":\"ph-arrows-clockwise\",\"detail\":\"875 tokens/tour · 0 itérations\"},\"usage_failure_rate\":{\"value\":\"50.0 %\",\"unit\":\"1/2 tours\",\"color\":\"rose\",\"icon\":\"ph-warning-circle\",\"state\":\"danger\"},\"usage_cache\":{\"value\":\"—\",\"unit\":\"non utilisé\",\"color\":\"slate\",\"icon\":\"ph-database\"},\"usage_thinking\":{\"value\":\"—\",\"unit\":\"aucun raisonnement mesuré\",\"color\":\"slate\",\"icon\":\"ph-brain\",\"detail\":\"250 de sortie, tout en réponse\"},\"routine_runs\":{\"value\":2,\"unit\":\"runs\",\"icon\":\"ph-clock-countdown\",\"color\":\"rose\",\"state\":\"danger\",\"detail\":\"1 en erreur · 0 non exécuté(s)\"},\"scheduler_health\":{\"value\":\"Active\",\"unit\":\"entretien : il y a 1 h\",\"color\":\"amber\",\"icon\":\"ph-heartbeat\",\"state\":\"warn\",\"detail\":\"2 minute(s) enjambée(s) sur 24 h\"},\"usage_timeline\":{\"labels\":[\"2027-01-14T09:00\",\"2027-01-14T10:00\",\"2027-01-14T11:00\",\"2027-01-14T12:00\",\"2027-01-14T13:00\",\"2027-01-14T14:00\",\"2027-01-14T15:00\",\"2027-01-14T16:00\",\"2027-01-14T17:00\",\"2027-01-14T18:00\",\"2027-01-14T19:00\",\"2027-01-14T20:00\",\"2027-01-14T21:00\",\"2027-01-14T22:00\",\"2027-01-14T23:00\",\"2027-01-15T00:00\",\"2027-01-15T01:00\",\"2027-01-15T02:00\",\"2027-01-15T03:00\",\"2027-01-15T04:00\",\"2027-01-15T05:00\",\"2027-01-15T06:00\",\"2027-01-15T07:00\",\"2027-01-15T08:00\",\"2027-01-15T09:00\"],\"datasets\":[{\"label\":\"Chat\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1750,0],\"backgroundColor\":\"rgba(59,130,246,0.75)\",\"borderRadius\":4,\"stack\":\"all\"}],\"meta\":{\"granularity\":\"hour\",\"timezone\":\"CET\",\"start\":1799913600,\"end\":1800000000,\"stacked\":true}},\"usage_thinking_timeline\":{\"labels\":[\"2027-01-14T09:00\",\"2027-01-14T10:00\",\"2027-01-14T11:00\",\"2027-01-14T12:00\",\"2027-01-14T13:00\",\"2027-01-14T14:00\",\"2027-01-14T15:00\",\"2027-01-14T16:00\",\"2027-01-14T17:00\",\"2027-01-14T18:00\",\"2027-01-14T19:00\",\"2027-01-14T20:00\",\"2027-01-14T21:00\",\"2027-01-14T22:00\",\"2027-01-14T23:00\",\"2027-01-15T00:00\",\"2027-01-15T01:00\",\"2027-01-15T02:00\",\"2027-01-15T03:00\",\"2027-01-15T04:00\",\"2027-01-15T05:00\",\"2027-01-15T06:00\",\"2027-01-15T07:00\",\"2027-01-15T08:00\",\"2027-01-15T09:00\"],\"datasets\":[{\"label\":\"Réflexion\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"backgroundColor\":\"rgba(59,130,246,0.75)\",\"borderRadius\":4,\"stack\":\"all\"},{\"label\":\"Réponse\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,250,0],\"backgroundColor\":\"rgba(16,185,129,0.75)\",\"borderRadius\":4,\"stack\":\"all\"}],\"meta\":{\"granularity\":\"hour\",\"timezone\":\"CET\",\"start\":1799913600,\"end\":1800000000,\"stacked\":true}},\"usage_input_timeline\":{\"labels\":[\"2027-01-14T09:00\",\"2027-01-14T10:00\",\"2027-01-14T11:00\",\"2027-01-14T12:00\",\"2027-01-14T13:00\",\"2027-01-14T14:00\",\"2027-01-14T15:00\",\"2027-01-14T16:00\",\"2027-01-14T17:00\",\"2027-01-14T18:00\",\"2027-01-14T19:00\",\"2027-01-14T20:00\",\"2027-01-14T21:00\",\"2027-01-14T22:00\",\"2027-01-14T23:00\",\"2027-01-15T00:00\",\"2027-01-15T01:00\",\"2027-01-15T02:00\",\"2027-01-15T03:00\",\"2027-01-15T04:00\",\"2027-01-15T05:00\",\"2027-01-15T06:00\",\"2027-01-15T07:00\",\"2027-01-15T08:00\",\"2027-01-15T09:00\"],\"datasets\":[{\"label\":\"Lu du cache\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"backgroundColor\":\"rgba(59,130,246,0.75)\",\"borderRadius\":4,\"stack\":\"all\"},{\"label\":\"Écrit en cache\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"backgroundColor\":\"rgba(6,182,212,0.75)\",\"borderRadius\":4,\"stack\":\"all\"},{\"label\":\"Hors cache\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1500,0],\"backgroundColor\":\"rgba(16,185,129,0.75)\",\"borderRadius\":4,\"stack\":\"all\"}],\"meta\":{\"granularity\":\"hour\",\"timezone\":\"CET\",\"start\":1799913600,\"end\":1800000000,\"stacked\":true}},\"usage_by_model\":{\"labels\":[\"qwen3\"],\"datasets\":[{\"label\":\"Lu du cache\",\"data\":[0],\"backgroundColor\":\"rgba(59,130,246,0.8)\",\"borderRadius\":2},{\"label\":\"Écrit en cache\",\"data\":[0],\"backgroundColor\":\"rgba(6,182,212,0.8)\",\"borderRadius\":2},{\"label\":\"Hors cache\",\"data\":[1500],\"backgroundColor\":\"rgba(16,185,129,0.8)\",\"borderRadius\":2},{\"label\":\"Réflexion\",\"data\":[0],\"backgroundColor\":\"rgba(245,158,11,0.8)\",\"borderRadius\":2},{\"label\":\"Réponse\",\"data\":[250],\"backgroundColor\":\"rgba(139,92,246,0.8)\",\"borderRadius\":2}],\"meta\":{\"horizontal\":true}},\"usage_top_users\":{\"labels\":[\"alice\"],\"datasets\":[{\"label\":\"Lu du cache\",\"data\":[0],\"backgroundColor\":\"rgba(59,130,246,0.8)\",\"borderRadius\":2},{\"label\":\"Écrit en cache\",\"data\":[0],\"backgroundColor\":\"rgba(6,182,212,0.8)\",\"borderRadius\":2},{\"label\":\"Hors cache\",\"data\":[1500],\"backgroundColor\":\"rgba(16,185,129,0.8)\",\"borderRadius\":2},{\"label\":\"Réflexion\",\"data\":[0],\"backgroundColor\":\"rgba(245,158,11,0.8)\",\"borderRadius\":2},{\"label\":\"Réponse\",\"data\":[250],\"backgroundColor\":\"rgba(139,92,246,0.8)\",\"borderRadius\":2}],\"meta\":{\"horizontal\":true}},\"routine_runs_timeline\":{\"labels\":[\"2027-01-14T09:00\",\"2027-01-14T10:00\",\"2027-01-14T11:00\",\"2027-01-14T12:00\",\"2027-01-14T13:00\",\"2027-01-14T14:00\",\"2027-01-14T15:00\",\"2027-01-14T16:00\",\"2027-01-14T17:00\",\"2027-01-14T18:00\",\"2027-01-14T19:00\",\"2027-01-14T20:00\",\"2027-01-14T21:00\",\"2027-01-14T22:00\",\"2027-01-14T23:00\",\"2027-01-15T00:00\",\"2027-01-15T01:00\",\"2027-01-15T02:00\",\"2027-01-15T03:00\",\"2027-01-15T04:00\",\"2027-01-15T05:00\",\"2027-01-15T06:00\",\"2027-01-15T07:00\",\"2027-01-15T08:00\",\"2027-01-15T09:00\"],\"datasets\":[{\"label\":\"Erreur\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0],\"backgroundColor\":\"rgba(59,130,246,0.75)\",\"borderRadius\":4,\"stack\":\"all\"},{\"label\":\"Réussi\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0],\"backgroundColor\":\"rgba(16,185,129,0.75)\",\"borderRadius\":4,\"stack\":\"all\"}],\"meta\":{\"granularity\":\"hour\",\"timezone\":\"CET\",\"start\":1799913600,\"end\":1800000000,\"stacked\":true}}}}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
-      {
-        "statut": 403,
-        "corps": "{\"detail\":\"Admin required\"}",
-        "type": "application/json; charset=utf-8",
-        "cache": null,
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"ok\":true,\"date\":\"2027-01-15\"}",
-        "type": "application/json; charset=utf-8",
-        "cache": null,
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"date\":\"2027-01-15\",\"generated_at\":1800000000,\"scope_hours\":24,\"sections\":[{\"id\":\"adoption\",\"label\":\"Adoption\",\"widgets\":[\"kpi_dau\",\"kpi_chats\",\"kpi_new_chats\",\"kpi_logins\"]},{\"id\":\"volume\",\"label\":\"Volume\",\"widgets\":[\"kpi_messages\",\"usage_tokens\",\"usage_turns\",\"usage_cache\",\"usage_thinking\",\"kpi_tool_calls\"]},{\"id\":\"performance\",\"label\":\"Performance\",\"widgets\":[\"kpi_avg_tps\",\"kpi_latency\",\"kpi_latency_p95\",\"usage_failure_rate\"]},{\"id\":\"models\",\"label\":\"Modèles\",\"widgets\":[\"kpi_top_model\",\"kpi_model_loads\"]},{\"id\":\"exploitation\",\"label\":\"Exploitation\",\"widgets\":[\"routine_runs\",\"scheduler_health\",\"usage_offhours\"]},{\"id\":\"health\",\"label\":\"Santé plateforme\",\"widgets\":[\"kpi_uptime\",\"kpi_db_size\",\"kpi_ram\",\"kpi_llm_status\"]},{\"id\":\"charts\",\"label\":\"Graphiques\",\"widgets\":[\"usage_timeline\",\"usage_input_timeline\",\"usage_thinking_timeline\",\"usage_by_model\",\"tools_usage\",\"usage_top_users\",\"latency_percentiles\",\"active_users_day\",\"routine_runs_timeline\"]}],\"titles\":{\"kpi_dau\":\"Utilisateurs actifs\",\"kpi_chats\":\"Conversations actives\",\"kpi_new_chats\":\"Nouveaux chats\",\"kpi_logins\":\"Connexions\",\"kpi_messages\":\"Messages\",\"kpi_tool_calls\":\"Appels outils\",\"kpi_model_loads\":\"Chargements modèle\",\"kpi_avg_tps\":\"Vitesse moy.\",\"kpi_latency\":\"Latence moy. LLM\",\"kpi_latency_p95\":\"Latence P95\",\"kpi_top_model\":\"Modèle dominant\",\"kpi_llm_status\":\"LLM Server\",\"kpi_ram\":\"RAM\",\"kpi_db_size\":\"Base de données\",\"kpi_uptime\":\"Uptime application\",\"latency_percentiles\":\"Latence LLM — percentiles\",\"active_users_day\":\"Utilisateurs actifs/jour (7j)\",\"tools_usage\":\"Top Outils MCP (7j)\",\"usage_tokens\":\"Tokens consommés\",\"usage_offhours\":\"Hors plage\",\"usage_turns\":\"Tours LLM\",\"usage_failure_rate\":\"Tours en échec\",\"usage_cache\":\"Cache de prompt\",\"usage_thinking\":\"Réflexion\",\"routine_runs\":\"Runs de routines\",\"scheduler_health\":\"Planification\",\"usage_timeline\":\"Consommation par source\",\"usage_thinking_timeline\":\"Sortie — réflexion vs réponse\",\"usage_input_timeline\":\"Entrée — cache lu, écrit, hors cache\",\"usage_by_model\":\"Tokens par modèle\",\"usage_top_users\":\"Tokens par utilisateur\",\"routine_runs_timeline\":\"Runs de routines\"},\"widgets\":{\"kpi_dau\":{\"value\":1,\"unit\":\"actifs / 24 h\",\"color\":\"emerald\",\"icon\":\"ph-user-circle\"},\"kpi_chats\":{\"value\":2,\"unit\":\"actives\",\"color\":\"purple\",\"icon\":\"ph-chat-dots\"},\"kpi_new_chats\":{\"value\":1,\"unit\":\"chats/24h\",\"color\":\"violet\",\"icon\":\"ph-plus-circle\"},\"kpi_logins\":{\"value\":0,\"unit\":\"logins/24h\",\"color\":\"blue\",\"icon\":\"ph-sign-in\"},\"kpi_messages\":{\"value\":2,\"unit\":\"messages / 24 h\",\"color\":\"sky\",\"icon\":\"ph-chat-text\"},\"kpi_tool_calls\":{\"value\":1,\"unit\":\"appels/24h\",\"color\":\"amber\",\"icon\":\"ph-wrench\"},\"kpi_model_loads\":{\"value\":0,\"unit\":\"loads/24h\",\"color\":\"blue\",\"icon\":\"ph-upload\"},\"kpi_avg_tps\":{\"value\":50.9,\"unit\":\"tokens/s\",\"color\":\"orange\",\"icon\":\"ph-speedometer\",\"detail\":\"moyenne sur 24 h\"},\"kpi_latency\":{\"value\":1.6,\"unit\":\"sec/réponse\",\"color\":\"rose\",\"icon\":\"ph-timer\"},\"kpi_latency_p95\":{\"value\":2,\"unit\":\"sec (95e)\",\"color\":\"rose\",\"icon\":\"ph-arrow-up-right\",\"detail\":\"sur 24 h\"},\"kpi_top_model\":{\"value\":\"qwen3\",\"unit\":\"modèle dominant\",\"color\":\"indigo\",\"icon\":\"ph-robot\"},\"kpi_llm_status\":{\"value\":\"qwen3.gguf\",\"unit\":\"ok\",\"color\":\"emerald\",\"icon\":\"ph-hard-drives\"},\"kpi_ram\":{\"value\":\"11.7\",\"unit\":\"/ 15.5 Go\",\"color\":\"purple\",\"icon\":\"ph-memory\",\"state\":null},\"kpi_db_size\":{\"value\":\"50\",\"unit\":\"Mo\",\"color\":\"cyan\",\"icon\":\"ph-database\"},\"kpi_uptime\":{\"value\":\"1h 6m\",\"unit\":\"depuis le démarrage\",\"color\":\"teal\",\"icon\":\"ph-clock-clockwise\"},\"latency_percentiles\":{\"labels\":[\"P50\",\"P75\",\"P95\",\"P99\"],\"datasets\":[{\"label\":\"Secondes\",\"data\":[2,2,2,2],\"backgroundColor\":[\"#10b981\",\"#3b82f6\",\"#f59e0b\",\"#ef4444\"],\"borderRadius\":6}]},\"active_users_day\":{\"labels\":[\"15/01\"],\"datasets\":[{\"label\":\"Actifs\",\"data\":[1],\"borderColor\":\"#10b981\",\"backgroundColor\":\"rgba(16,185,129,0.1)\",\"tension\":0.4,\"fill\":true,\"borderWidth\":2,\"pointRadius\":4}]},\"tools_usage\":{\"labels\":[\"shell\"],\"datasets\":[{\"data\":[1],\"backgroundColor\":[\"#ef4444\",\"#f97316\",\"#f59e0b\",\"#84cc16\",\"#06b6d4\",\"#8b5cf6\"]}]},\"usage_tokens\":{\"value\":\"1,8 k\",\"unit\":\"tokens/24h\",\"color\":\"emerald\",\"icon\":\"ph-lightning\",\"detail\":\"1,5 k entrée · 250 sortie\"},\"usage_offhours\":{\"value\":\"0.0 %\",\"unit\":\"des tokens\",\"color\":\"violet\",\"icon\":\"ph-moon\",\"detail\":\"0 hors 8h–19h (5 j/sem.)\"},\"usage_turns\":{\"value\":2,\"unit\":\"tours\",\"color\":\"sky\",\"icon\":\"ph-arrows-clockwise\",\"detail\":\"875 tokens/tour · 0 itérations\"},\"usage_failure_rate\":{\"value\":\"50.0 %\",\"unit\":\"1/2 tours\",\"color\":\"rose\",\"icon\":\"ph-warning-circle\",\"state\":\"danger\"},\"usage_cache\":{\"value\":\"—\",\"unit\":\"non utilisé\",\"color\":\"slate\",\"icon\":\"ph-database\"},\"usage_thinking\":{\"value\":\"—\",\"unit\":\"aucun raisonnement mesuré\",\"color\":\"slate\",\"icon\":\"ph-brain\",\"detail\":\"250 de sortie, tout en réponse\"},\"routine_runs\":{\"value\":2,\"unit\":\"runs\",\"icon\":\"ph-clock-countdown\",\"color\":\"rose\",\"state\":\"danger\",\"detail\":\"1 en erreur · 0 non exécuté(s)\"},\"scheduler_health\":{\"value\":\"Active\",\"unit\":\"entretien : il y a 1 h\",\"color\":\"amber\",\"icon\":\"ph-heartbeat\",\"state\":\"warn\",\"detail\":\"2 minute(s) enjambée(s) sur 24 h\"},\"usage_timeline\":{\"labels\":[\"2027-01-14T09:00\",\"2027-01-14T10:00\",\"2027-01-14T11:00\",\"2027-01-14T12:00\",\"2027-01-14T13:00\",\"2027-01-14T14:00\",\"2027-01-14T15:00\",\"2027-01-14T16:00\",\"2027-01-14T17:00\",\"2027-01-14T18:00\",\"2027-01-14T19:00\",\"2027-01-14T20:00\",\"2027-01-14T21:00\",\"2027-01-14T22:00\",\"2027-01-14T23:00\",\"2027-01-15T00:00\",\"2027-01-15T01:00\",\"2027-01-15T02:00\",\"2027-01-15T03:00\",\"2027-01-15T04:00\",\"2027-01-15T05:00\",\"2027-01-15T06:00\",\"2027-01-15T07:00\",\"2027-01-15T08:00\",\"2027-01-15T09:00\"],\"datasets\":[{\"label\":\"Chat\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1750,0],\"backgroundColor\":\"rgba(59,130,246,0.75)\",\"borderRadius\":4,\"stack\":\"all\"}],\"meta\":{\"granularity\":\"hour\",\"timezone\":\"CET\",\"start\":1799913600,\"end\":1800000000,\"stacked\":true}},\"usage_thinking_timeline\":{\"labels\":[\"2027-01-14T09:00\",\"2027-01-14T10:00\",\"2027-01-14T11:00\",\"2027-01-14T12:00\",\"2027-01-14T13:00\",\"2027-01-14T14:00\",\"2027-01-14T15:00\",\"2027-01-14T16:00\",\"2027-01-14T17:00\",\"2027-01-14T18:00\",\"2027-01-14T19:00\",\"2027-01-14T20:00\",\"2027-01-14T21:00\",\"2027-01-14T22:00\",\"2027-01-14T23:00\",\"2027-01-15T00:00\",\"2027-01-15T01:00\",\"2027-01-15T02:00\",\"2027-01-15T03:00\",\"2027-01-15T04:00\",\"2027-01-15T05:00\",\"2027-01-15T06:00\",\"2027-01-15T07:00\",\"2027-01-15T08:00\",\"2027-01-15T09:00\"],\"datasets\":[{\"label\":\"Réflexion\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"backgroundColor\":\"rgba(59,130,246,0.75)\",\"borderRadius\":4,\"stack\":\"all\"},{\"label\":\"Réponse\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,250,0],\"backgroundColor\":\"rgba(16,185,129,0.75)\",\"borderRadius\":4,\"stack\":\"all\"}],\"meta\":{\"granularity\":\"hour\",\"timezone\":\"CET\",\"start\":1799913600,\"end\":1800000000,\"stacked\":true}},\"usage_input_timeline\":{\"labels\":[\"2027-01-14T09:00\",\"2027-01-14T10:00\",\"2027-01-14T11:00\",\"2027-01-14T12:00\",\"2027-01-14T13:00\",\"2027-01-14T14:00\",\"2027-01-14T15:00\",\"2027-01-14T16:00\",\"2027-01-14T17:00\",\"2027-01-14T18:00\",\"2027-01-14T19:00\",\"2027-01-14T20:00\",\"2027-01-14T21:00\",\"2027-01-14T22:00\",\"2027-01-14T23:00\",\"2027-01-15T00:00\",\"2027-01-15T01:00\",\"2027-01-15T02:00\",\"2027-01-15T03:00\",\"2027-01-15T04:00\",\"2027-01-15T05:00\",\"2027-01-15T06:00\",\"2027-01-15T07:00\",\"2027-01-15T08:00\",\"2027-01-15T09:00\"],\"datasets\":[{\"label\":\"Lu du cache\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"backgroundColor\":\"rgba(59,130,246,0.75)\",\"borderRadius\":4,\"stack\":\"all\"},{\"label\":\"Écrit en cache\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],\"backgroundColor\":\"rgba(6,182,212,0.75)\",\"borderRadius\":4,\"stack\":\"all\"},{\"label\":\"Hors cache\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1500,0],\"backgroundColor\":\"rgba(16,185,129,0.75)\",\"borderRadius\":4,\"stack\":\"all\"}],\"meta\":{\"granularity\":\"hour\",\"timezone\":\"CET\",\"start\":1799913600,\"end\":1800000000,\"stacked\":true}},\"usage_by_model\":{\"labels\":[\"qwen3\"],\"datasets\":[{\"label\":\"Lu du cache\",\"data\":[0],\"backgroundColor\":\"rgba(59,130,246,0.8)\",\"borderRadius\":2},{\"label\":\"Écrit en cache\",\"data\":[0],\"backgroundColor\":\"rgba(6,182,212,0.8)\",\"borderRadius\":2},{\"label\":\"Hors cache\",\"data\":[1500],\"backgroundColor\":\"rgba(16,185,129,0.8)\",\"borderRadius\":2},{\"label\":\"Réflexion\",\"data\":[0],\"backgroundColor\":\"rgba(245,158,11,0.8)\",\"borderRadius\":2},{\"label\":\"Réponse\",\"data\":[250],\"backgroundColor\":\"rgba(139,92,246,0.8)\",\"borderRadius\":2}],\"meta\":{\"horizontal\":true}},\"usage_top_users\":{\"labels\":[\"alice\"],\"datasets\":[{\"label\":\"Lu du cache\",\"data\":[0],\"backgroundColor\":\"rgba(59,130,246,0.8)\",\"borderRadius\":2},{\"label\":\"Écrit en cache\",\"data\":[0],\"backgroundColor\":\"rgba(6,182,212,0.8)\",\"borderRadius\":2},{\"label\":\"Hors cache\",\"data\":[1500],\"backgroundColor\":\"rgba(16,185,129,0.8)\",\"borderRadius\":2},{\"label\":\"Réflexion\",\"data\":[0],\"backgroundColor\":\"rgba(245,158,11,0.8)\",\"borderRadius\":2},{\"label\":\"Réponse\",\"data\":[250],\"backgroundColor\":\"rgba(139,92,246,0.8)\",\"borderRadius\":2}],\"meta\":{\"horizontal\":true}},\"routine_runs_timeline\":{\"labels\":[\"2027-01-14T09:00\",\"2027-01-14T10:00\",\"2027-01-14T11:00\",\"2027-01-14T12:00\",\"2027-01-14T13:00\",\"2027-01-14T14:00\",\"2027-01-14T15:00\",\"2027-01-14T16:00\",\"2027-01-14T17:00\",\"2027-01-14T18:00\",\"2027-01-14T19:00\",\"2027-01-14T20:00\",\"2027-01-14T21:00\",\"2027-01-14T22:00\",\"2027-01-14T23:00\",\"2027-01-15T00:00\",\"2027-01-15T01:00\",\"2027-01-15T02:00\",\"2027-01-15T03:00\",\"2027-01-15T04:00\",\"2027-01-15T05:00\",\"2027-01-15T06:00\",\"2027-01-15T07:00\",\"2027-01-15T08:00\",\"2027-01-15T09:00\"],\"datasets\":[{\"label\":\"Erreur\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0],\"backgroundColor\":\"rgba(59,130,246,0.75)\",\"borderRadius\":4,\"stack\":\"all\"},{\"label\":\"Réussi\",\"data\":[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0],\"backgroundColor\":\"rgba(16,185,129,0.75)\",\"borderRadius\":4,\"stack\":\"all\"}],\"meta\":{\"granularity\":\"hour\",\"timezone\":\"CET\",\"start\":1799913600,\"end\":1800000000,\"stacked\":true}}}}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"reports\":[{\"date\":\"2027-01-15\",\"created_at\":1800000000}]}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"reports\":[{\"date\":\"2027-01-15\",\"created_at\":1800000000}]}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"enabled\":false}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
-      {
-        "statut": 403,
-        "corps": "{\"detail\":\"Admin required\"}",
-        "type": "application/json; charset=utf-8",
-        "cache": null,
-        "fichier": null
-      },
-      null,
-      {
-        "statut": 200,
-        "corps": "{\"ok\":true,\"enabled\":true}",
-        "type": "application/json; charset=utf-8",
-        "cache": null,
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"enabled\":true}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"ok\":true,\"enabled\":false}",
-        "type": "application/json; charset=utf-8",
-        "cache": null,
-        "fichier": null
-      },
-      {
-        "statut": 200,
-        "corps": "{\"enabled\":false}",
-        "type": "application/json; charset=utf-8",
-        "cache": "no-cache",
-        "fichier": null
-      },
-      null
+      }
     ],
     "audit": [
       [
@@ -1125,21 +915,13 @@
     "config": {
       "metrics": {
         "scrape_token": ""
-      },
-      "maintenance": {
-        "daily_digest_enabled": false
       }
     },
     "restants": {
       "metric_events": 15,
       "usage_events": 5,
-      "tool_call_metrics": 0,
-      "daily_usage_reports": 1
+      "tool_call_metrics": 0
     },
-    "notifications": [
-      [1, "daily_report", "Rapport d'usage IA — 2027-01-15", 20270115],
-      [2, "daily_report", "Rapport d'usage IA — 2027-01-15", 20270115]
-    ],
     "refus": {
       "5": [
         422,
@@ -1167,14 +949,7 @@
       "49": [
         422,
         "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"dry_run\"],\"msg\":\"type invalide (booléen attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"from\"],\"msg\":\"type invalide (nombre attendu)\",\"input\":null},{\"type\":\"invalid_type\",\"loc\":[\"body\",\"sources\",1],\"msg\":\"type invalide (texte attendu)\",\"input\":null}]}"
-      ],
-      "60": [400, "{\"detail\":\"Corps JSON invalide.\"}"],
-      "61": [
-        422,
-        "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\",\"enabled\"],\"msg\":\"type invalide (booléen attendu)\",\"input\":null}]}"
-      ],
-      "63": [422, "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"],
-      "65": [422, "{\"detail\":[{\"type\":\"invalid_type\",\"loc\":[\"body\"],\"msg\":\"type invalide (objet attendu)\",\"input\":null}]}"]
+      ]
     }
   }
 }

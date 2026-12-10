@@ -62,7 +62,6 @@ const { entrees: E, sorties: S } = JSON.parse(
     audit: unknown[];
     config: unknown;
     restants: Record<string, number>;
-    notifications: unknown[][];
   };
 };
 
@@ -295,7 +294,7 @@ describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
     expect([r.statusCode, r.json()]).toEqual([403, { detail: "Admin required" }]);
   });
 
-  it("après coup : journal d'audit, config.json, lignes restantes, notifications du digest", async () => {
+  it("après coup : journal d'audit, config.json, lignes restantes", async () => {
     const toutes = readdirSync(path.join(dossier, "audit"))
       .filter((f) => f.endsWith(".jsonl"))
       .sort()
@@ -327,14 +326,9 @@ describe.each(MOTEURS)("console Métriques rejouée (%s)", (moteur) => {
       const [n] = await t.base.valeurs(`SELECT COUNT(*) FROM ${table}`);
       restants[table] = Number(n?.[0]);
     }
-    const notifs = await t.base.valeurs(
-      "SELECT owner_user_id, kind, title, ref_id FROM notifications ORDER BY id",
-    );
-    const notifications = notifs.map(([a, b, c, d]) => [a, b, c, Number(d)]);
     expect(audit).toEqual(S.audit);
     expect(JSON.stringify(config)).toBe(JSON.stringify(S.config));
     expect(restants).toEqual(S.restants);
-    expect(notifications).toEqual(S.notifications);
   });
 
   it("journal de sécurité récent : sans l'en-tête de la console ou venu d'un autre site, 403 et aucune trace écrite", async () => {

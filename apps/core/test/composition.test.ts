@@ -346,16 +346,17 @@ describe("composition du core", () => {
       "shared_infra/routes/admin/observability.py",
       "shared_infra/observability/routes_usage.py",
     ];
-    const attendues = inventaire.routes.filter((r) => modules.includes(r.module));
-    expect(attendues).toHaveLength(15);
+    // The daily report's five routes stay recorded in the inventory, retired since.
+    const attendues = inventaire.routes.filter(
+      (r) => modules.includes(r.module) && !r.chemin.startsWith("/api/admin/report/daily"),
+    );
+    expect(attendues).toHaveLength(10);
     const ACCES: Readonly<Record<string, string>> = {
       "GET /api/usage/me": "session",
       "GET /api/admin/metrics/prometheus": "public",
       "GET /api/admin/metrics/scrape-token": "admin",
       "POST /api/admin/metrics/scrape-token": "admin",
       "POST /api/admin/metrics/purge": "admin",
-      "POST /api/admin/report/daily/generate": "admin",
-      "POST /api/admin/report/daily/auto": "admin",
       // Écart voulu : journal de sécurité réservé aux admins (ANSSI R27).
       "GET /api/admin/observability/audit-recent": "admin",
     };

@@ -77,7 +77,7 @@ try {
     ok('nav : entrée à page unique annoncée (aria-current sur l’entrée)',
        (await page.locator('aside .adm-nav__entry[aria-current="page"]:visible').innerText()).includes('Vue d’ensemble'));
     // La navigation garde tous les groupes dépliés (plus de repli) : les sous-pages sont là dès la page d'arrivée.
-    ok('nav : groupes dépliés dès la page d’arrivée (sous-pages visibles)', await subVisible('Compression') && await subVisible('Rapport'));
+    ok('nav : groupes dépliés dès la page d’arrivée (sous-pages visibles)', await subVisible('Compression') && await subVisible('Activité'));
 
     // ─────────────────────────────────────────────────────────────────
     //  VUE D'ENSEMBLE (lot 6) — À traiter, services, 24 h, installation
@@ -130,8 +130,8 @@ try {
     await page.waitForTimeout(150);
 
     await goPage('Supervision', 'Métriques');
-    ok('nav : Supervision liste Métriques, Rapport, Activité, Journaux',
-       await subVisible('Métriques') && await subVisible('Rapport') && await subVisible('Activité') && await subVisible('Journaux'));
+    ok('nav : Supervision liste Métriques, Activité, Journaux, sans Rapport',
+       await subVisible('Métriques') && await subVisible('Activité') && await subVisible('Journaux') && !(await subVisible('Rapport')));
     ok('nav : plus de sous-pages Exécutions, Appels d’outils ni Audit (onglets de la page)',
        !(await subVisible('Exécutions')) && !(await subVisible('Appels d’outils')) && !(await subVisible('Audit')));
     ok('nav : sous-pages des autres entrées dépliées aussi', await subVisible('Compression'));
@@ -242,63 +242,9 @@ try {
     ok('journaux : titre', (await headTitle()) === 'Journaux');
     ok('journaux : amorcés depuis le serveur', await bodyHas(/échec réseau/));
 
-    await goPage('Supervision', 'Rapport');
-    ok('Rapport du jour rendu', await bodyHas(/Rapport du jour/));
-    // Le libellé du toggle est passé en rangée de réglage (« Envoi
-    // automatique » + état), comme partout ailleurs dans la console.
-    ok('toggle digest automatique présent', await bodyHas(/Envoi automatique/));
-
     // ─────────────────────────────────────────────────────────────────
-    //  SUPERVISION RÉORGANISÉE (lot J) — Rapport, Journaux, Activité
+    //  SUPERVISION RÉORGANISÉE (lot J) — Journaux, Activité
     // ─────────────────────────────────────────────────────────────────
-    // ── Rapport : état d'erreur puis « Réessayer », graphiques, aperçu A4 ──
-    await goPage('Supervision', 'Métriques');
-    await page.evaluate(() => fetch('/__report_fail?on=1'));
-    await goPage('Supervision', 'Rapport');
-    await page.waitForTimeout(400);
-    ok('rapport : état d’erreur (Rapport indisponible, motif du serveur, Réessayer)',
-       await page.locator('.rap-erreur').isVisible().catch(() => false)
-       && /Rapport indisponible/.test(await page.locator('.rap-erreur').innerText().catch(() => ''))
-       && /base indisponible/.test(await page.locator('.rap-erreur').innerText().catch(() => ''))
-       && await page.locator('.rap-erreur button:has-text("Réessayer")').isVisible().catch(() => false));
-    await page.evaluate(() => fetch('/__report_fail?on=0'));
-    await page.locator('.rap-erreur button:has-text("Réessayer")').click();
-    await page.waitForTimeout(600);
-    ok('rapport : Réessayer recharge le rapport (erreur disparue, sections affichées)',
-       !(await page.locator('.rap-erreur').count()) && await bodyHas(/Adoption/) && await bodyHas(/Conversations actives/));
-    const graphes = page.locator('section[aria-labelledby="rap-graphes-h"]');
-    ok('rapport : indicateurs en cartes de la page Métriques', (await page.locator('.adm-kpis .adm-kpi').count()) >= 6);
-    ok('rapport : graphiques affichés par défaut (cartes Chart.js de la page Métriques)',
-       await graphes.isVisible().catch(() => false) && /Tokens par source/.test(await graphes.innerText()) && /Utilisateurs actifs par jour/.test(await graphes.innerText())
-       && (await graphes.locator('canvas[role="img"]').count()) >= 2);
-    const interrupteur = page.locator('label:has(input[aria-label="Graphiques du rapport"])');
-    await interrupteur.click();
-    await page.waitForTimeout(250);
-    ok('rapport : interrupteur « Graphiques » coupé (choix mémorisé, lien « Les afficher »)',
-       !(await graphes.count()) && await bodyHas(/Graphiques retirés/) && /Retirés/.test(await interrupteur.innerText())
-       && (await page.evaluate(() => localStorage.getItem('elpis_rapport_graphiques'))) === '0');
-    await page.locator('button:has-text("Les afficher")').click();
-    await page.waitForTimeout(250);
-    ok('rapport : graphiques de nouveau affichés', await graphes.isVisible().catch(() => false)
-       && await page.locator('input[aria-label="Graphiques du rapport"]').isChecked()
-       && (await page.evaluate(() => localStorage.getItem('elpis_rapport_graphiques'))) === '1');
-    await page.locator('#rap-imprimer').click();
-    await page.waitForTimeout(400);
-    const apercu = page.locator('.rap-couche[aria-label="Aperçu avant impression"]');
-    ok('rapport : aperçu A4 ouvert (feuille, titre daté, focus dans la boîte)',
-       await apercu.isVisible().catch(() => false) && await apercu.locator('article.rap-feuille').isVisible().catch(() => false)
-       && /Rapport d'usage du/.test(await apercu.innerText())
-       && await page.evaluate(() => !!document.activeElement && !!document.activeElement.closest('.rap-couche')));
-    ok('rapport : la feuille porte les graphiques', await apercu.locator('.rap-feuille__graphes').isVisible().catch(() => false));
-    await apercu.locator('.rap-barre label:has(input[type="checkbox"])').click();
-    await page.waitForTimeout(200);
-    ok('rapport : aperçu, interrupteur « Graphiques » coupé', !(await apercu.locator('.rap-feuille__graphes').count()));
-    await apercu.locator('.rap-barre label:has(input[type="checkbox"])').click();
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    ok('rapport : Échap ferme l’aperçu et rend le focus à Imprimer',
-       !(await apercu.count()) && await page.evaluate(() => document.activeElement && document.activeElement.id === 'rap-imprimer'));
-
     // ── Système › Journalisation (admins) : conservation, gel, centralisation, test ──
     await page.evaluate(() => fetch('/__journal_scenario?alertes=0'));
     await page.evaluate(() => fetch('/__audit_reset'));
@@ -1131,7 +1077,6 @@ try {
     ok('entretien : rétentions réglables (défauts du serveur)',
        (await page.locator('#upk-metrics_retention_days').inputValue()) === '90'
        && (await page.locator('#upk-hour').inputValue()) === '6');
-    ok('entretien : plus de « Générer maintenant » en double du Rapport', !(await txtVisible('Générer maintenant')));
     ok('entretien : purge et redémarrage dans la Zone sensible, en fin de page',
        await page.evaluate(() => { const z = document.querySelector('.adm-zone');
            const all = [...document.querySelectorAll('.adm-page section.adm-card')];
@@ -1498,8 +1443,8 @@ try {
        && !(await page.locator('.adm-ov__alert button[aria-label^="Ouvrir : Horloge"]').count()));
     ok('modérateur : pas d’entrée Système ni de page Journalisation',
        !(await entryVisible('Système')) && !(await subVisible('Journalisation')));
-    ok('modérateur : Supervision garde Métriques, Rapport, Activité, Journaux',
-       await subVisible('Métriques') && await subVisible('Rapport') && await subVisible('Activité') && await subVisible('Journaux'));
+    ok('modérateur : Supervision garde Métriques, Activité, Journaux',
+       await subVisible('Métriques') && await subVisible('Activité') && await subVisible('Journaux'));
     await goPage('Supervision', 'Journaux');
     await page.waitForTimeout(500);
     ok('modérateur : Journaux sans onglet Sécurité (ni barre d’onglets), journal technique affiché',

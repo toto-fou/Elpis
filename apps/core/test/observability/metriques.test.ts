@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/metriques.test.ts — tableau de bord (tous les widgets), rapport quotidien, échantillonneur, traces et purges rejoués sur une base figée (vecteurs). */
+/** apps/core/test/observability/metriques.test.ts — tableau de bord (tous les widgets), échantillonneur, traces et purges rejoués sur une base figée (vecteurs). */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -17,15 +17,6 @@ import { dbSizeBytes, dirSizeBytes } from "../../src/observability/providers/bas
 import type { ContexteMetriques } from "../../src/observability/providers/base";
 import { purgeOldMetrics, viderCacheNomsMetriques } from "../../src/observability/metriques-evenements";
 import type { PointSysteme } from "../../src/observability/moniteur";
-import {
-  buildDailyReport,
-  dateToRefId,
-  generateAndStoreDailyDigest,
-  getDailyReport,
-  listDailyReports,
-  purgeDailyReports,
-  summaryText,
-} from "../../src/observability/rapports";
 import { creerRegistre } from "../../src/observability/registre";
 import type { FrequenceCpu, MemoireVirtuelle, UsageDisque } from "../../src/observability/sondes";
 import { avaler, reset, snapshot } from "../../src/observability/traces";
@@ -63,16 +54,6 @@ const { entrees: E, sorties: S } = JSON.parse(TEXTE) as {
     tableaux: Record<string, Dict>;
     widgets: Dict[];
     evenements_widgets: Record<string, string[]>;
-    rapport: Dict;
-    resume: string;
-    resume_vide: string;
-    references: (number | null)[];
-    digest: (string | null)[];
-    liste: unknown;
-    relu: Dict;
-    absent: null;
-    notifications: unknown[][];
-    purges_rapports: number[];
     battement: number[];
     echantillon: Record<string, number>;
     echantillon_ligne: unknown[];
@@ -282,48 +263,6 @@ describe.each(MOTEURS)("tableau de bord et rapports rejoués (%s)", (moteur) => 
       const obtenu = await registre.getWidgetsData(ctx, ids, portee);
       comparerWidgets(obtenu, S.widgets[i] as Dict, null, ids.join(","), moteur);
     }
-  });
-
-  it("rapport quotidien : instantané, résumé, référence de date", async () => {
-    horloge(E.t0);
-    const rapport = await buildDailyReport(ctx, 24, "2027-01-15", registre);
-    const videObtenu = summaryText({
-      widgets: {
-        kpi_dau: { value: null },
-        kpi_messages: { error: "x" },
-        usage_tokens: { value: 1.5, unit: "" },
-      },
-    });
-    comparerWidgets(rapport, S.rapport, "widgets", "rapport", moteur);
-    expect(summaryText(rapport)).toBe(S.resume);
-    expect(videObtenu).toBe(S.resume_vide);
-    expect(["2027-01-15", "x", "2027-1-5"].map(dateToRefId)).toEqual(S.references);
-  });
-
-  it("digest idempotent notifié aux admins, relu, listé puis purgé", async () => {
-    const dates: (string | null)[] = [];
-    horloge(E.t0);
-    dates.push(await generateAndStoreDailyDigest(t.base, ctx, "2027-01-15"));
-    horloge(E.t0 + 60);
-    dates.push(await generateAndStoreDailyDigest(t.base, ctx, "2027-01-15"));
-    dates.push(await generateAndStoreDailyDigest(t.base, ctx, "2027-01-15", true));
-    horloge(E.t0 + 120);
-    dates.push(await generateAndStoreDailyDigest(t.base, ctx));
-    expect(dates).toEqual(S.digest);
-    const relu = (await getDailyReport(t.base, "2027-01-15")) as Dict;
-    const liste = await listDailyReports(t.base);
-    const notifs = await t.base.valeurs(
-      "SELECT owner_user_id, kind, title, body, ref_type, ref_id FROM notifications ORDER BY id",
-    );
-    const notifications = notifs.map((n) => n.map((v, i) => (i === 5 && v !== null ? Number(v) : v)));
-    expect(JSON.stringify(liste)).toBe(JSON.stringify(S.liste));
-    comparerWidgets(relu, S.relu, "widgets", "relu", moteur);
-    expect(await getDailyReport(t.base, "1999-01-01")).toBeNull();
-    expect(notifications).toEqual(S.notifications);
-    horloge(E.t0 + 401 * 86400);
-    const purges = [];
-    for (const r of [0, 400, 400]) purges.push(await purgeDailyReports(t.base, r));
-    expect(purges).toEqual(S.purges_rapports);
   });
 
   it("échantillonneur : battement du planificateur, une ligne proc_sample", async () => {

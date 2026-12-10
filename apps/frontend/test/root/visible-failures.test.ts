@@ -39,7 +39,6 @@ describe("notifications", () => {
       user: ref({ id: 1 }),
       showToast: (m: string) => void toasts.push(m),
       announce: () => undefined,
-      goToAdmin: () => undefined,
       openChatById: () => undefined,
       routines: () =>
         routineOpen
@@ -139,7 +138,6 @@ describe("notifications read through the typed client", () => {
       user: ref({ id: 1 }),
       showToast: (m: string) => void toasts.push(m),
       announce: () => undefined,
-      goToAdmin: () => undefined,
       openChatById: () => undefined,
       routines: () => null,
     } as unknown as Parameters<typeof creerNotifications>[0]);

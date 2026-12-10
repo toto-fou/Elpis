@@ -7,7 +7,7 @@ import type { BaseAdmin } from "../../src/features/admin/etat";
 import { creerMetriques } from "../../src/features/admin/metriques";
 import { clientSurFetch, json } from "../aides";
 
-type Donnees = { labels: string[]; datasets: { data: number[] }[] };
+type Donnees = { labels: string[]; datasets: { data: number[] }[]; meta?: { granularity: string } };
 
 /** Faux Chart.js : garde chaque instance, ses données reçues et ses mises à jour. */
 class FauxChart {
@@ -125,6 +125,34 @@ describe("Métriques", () => {
     await uneImage();
     await uneImage();
     expect(mises()).toEqual([1, 2]);
+    M.liberer();
+  });
+
+  it("axe daté : libellés courts (jour : MM-JJ ; heure : MM-JJ HH:MM puis HH:MM)", async () => {
+    w.Chart = FauxChart;
+    const jours = {
+      labels: ["2027-01-14", "2027-01-15"],
+      datasets: [{ data: [1, 2] }],
+      meta: { granularity: "day" },
+    };
+    const heures = {
+      labels: ["2027-01-14 23:00", "2027-01-14 23:30", "2027-01-15 00:00"],
+      datasets: [{ data: [1, 2, 3] }],
+      meta: { granularity: "hour" },
+    };
+    const { M } = monter(() => ({ a: jours, b: heures }));
+    await M.loadAdminStats();
+    await vi.waitFor(() => expect(FauxChart.instances).toHaveLength(2), { interval: 5 });
+    const etiquettes = (i: number): string[] => {
+      const x = (
+        FauxChart.instances[i]?.options as {
+          scales: { x: { ticks: { callback: (v: unknown, n: number) => string } } };
+        }
+      ).scales.x;
+      return [0, 1, 2].map((n) => x.ticks.callback(null, n));
+    };
+    expect(etiquettes(0).slice(0, 2)).toEqual(["01-14", "01-15"]);
+    expect(etiquettes(1)).toEqual(["01-14 23:00", "23:30", "01-15 00:00"]);
     M.liberer();
   });
 

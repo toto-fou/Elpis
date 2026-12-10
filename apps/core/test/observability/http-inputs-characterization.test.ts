@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/http-inputs-characterization.test.ts — request forms of the console metrics routes (query parameters, scrape token, purge and daily report bodies), each pinned to its status and reply. */
+/** apps/core/test/observability/http-inputs-characterization.test.ts — request forms of the console metrics routes (query parameters, scrape token and purge bodies), each pinned to its status and reply. */
 import { readFileSync } from "node:fs";
 
 import { config } from "@elpis/config";
@@ -90,9 +90,6 @@ describe("console metrics request forms", () => {
         "/api/admin/stats-dynamic?layout=1&scope_hours=9007199254740993",
         "/api/admin/export-metrics?days=abc",
         "/api/admin/export-metrics?days=7&target=bogus",
-        "/api/admin/report/daily/list?limit=abc",
-        "/api/admin/report/daily/list?limit=%2B5",
-        "/api/admin/report/daily?date=1999-01-01",
         "/api/admin/observability/tool-failures?hours=abc",
         "/api/admin/observability/tool-failures?status=bogus",
         "/api/admin/observability/tool-failures?status=",
@@ -111,9 +108,6 @@ describe("console metrics request forms", () => {
       "/api/admin/stats-dynamic?layout=1&scope_hours=9007199254740993": 422,
       "/api/admin/export-metrics?days=abc": 422,
       "/api/admin/export-metrics?days=7&target=bogus": 400,
-      "/api/admin/report/daily/list?limit=abc": 422,
-      "/api/admin/report/daily/list?limit=%2B5": 422,
-      "/api/admin/report/daily?date=1999-01-01": 404,
       "/api/admin/observability/tool-failures?hours=abc": 422,
       "/api/admin/observability/tool-failures?status=bogus": 400,
       "/api/admin/observability/tool-failures?status=": 200,
@@ -194,35 +188,5 @@ describe("console metrics request forms", () => {
       fromTrue: NUMBER("from"),
       eventTypeNumber: TEXT("event_types", 0),
     });
-  });
-
-  it("automatic daily report: body bytes and the enabled field", async () => {
-    const got: Record<string, unknown> = {};
-    for (const [name, payload] of Object.entries({
-      ...BODY_FORMS,
-      emptyObject: "{}",
-      enabledTrue: '{"enabled":true}',
-      enabledOne: '{"enabled":1}',
-      enabledText: '{"enabled":"false"}',
-      enabledNull: '{"enabled":null}',
-    })) {
-      const [status, reply] = await send("POST", "/api/admin/report/daily/auto", payload);
-      got[name] = status === 200 ? [200, (reply as { enabled: boolean }).enabled] : [status, reply];
-    }
-    expect(got).toEqual({
-      absent: REQUIRED_BODY,
-      empty: REQUIRED_BODY,
-      null: NOT_OBJECT,
-      emptyList: NOT_OBJECT,
-      list: NOT_OBJECT,
-      truncated: UNREADABLE,
-      notUtf8: UNREADABLE,
-      emptyObject: [200, false],
-      enabledTrue: [200, true],
-      enabledOne: BOOLEAN("enabled"),
-      enabledText: BOOLEAN("enabled"),
-      enabledNull: BOOLEAN("enabled"),
-    });
-    expect(storedConfig()["maintenance"]?.["daily_digest_enabled"]).toBe(true);
   });
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/notifications-reel-verify.mjs — notifications contre le core TS réel : rapport d'usage généré par la console, reçu en direct par la page (toast « Voir », badge), panneau groupé par date, lu / non lu, tout lu, effacer avec « Annuler », état relu du core, réglage « Notifications système » */
+/** tests/frontend/reel/notifications-reel-verify.mjs — notifications contre le core TS réel : fin d'une routine lancée à la main, reçue en direct par la page (toast « Voir », badge), panneau groupé par date, lu / non lu, tout lu, effacer avec « Annuler », état relu du core, réglage « Notifications système » */
 // Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/notifications-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications, Client } from '../lib/core-reel.mjs';
 
@@ -8,10 +8,10 @@ const v = verifications('notifications-reel');
 const core = await demarrerCoreReel();
 const nav = await lancerNavigateur();
 try {
-    const console_ = new Client(core.urlAdmin);
-    await console_.req('POST', '/api/login-lite', core.comptes.admin);
     const api = new Client(core.urlMain);
     await api.req('POST', '/api/login-lite', core.comptes.admin);
+    const routine = (await api.req('POST', '/api/routines', { name: 'Veille réelle', task_prompt: 'Résume.' })).id;
+    const lancer = () => api.req('POST', `/api/routines/${routine}/run-now`, {});
     const ctx = await contexteConnecte(nav, core.urlMain, core.comptes.admin);
     const page = await ctx.newPage();
     const erreurs = [];
@@ -23,10 +23,10 @@ try {
     await pause(1500);
     v.ok('compte neuf : aucune notification non lue', await nonLues() === 0 && !/notification\(s\) non lue/.test(await page.locator('#app').innerHTML()));
 
-    // ── Rapport généré par la console : la page main le reçoit en direct ──
-    await console_.req('POST', '/api/admin/report/daily/generate', {});
-    await page.waitForFunction(() => /Rapport d'usage IA/.test(document.getElementById('app').innerText), null, { timeout: 15000 }).catch(() => {});
-    v.ok('en direct : toast « Rapport d\'usage IA » avec « Voir »', /Rapport d'usage IA/.test(await texte()) && await page.locator('button:has-text("Voir"):visible').first().isVisible().catch(() => false));
+    // ── Fin d'une routine : la page main la reçoit en direct ──
+    await lancer();
+    await page.waitForFunction(() => /Routine « Veille réelle » terminée/.test(document.getElementById('app').innerText), null, { timeout: 15000 }).catch(() => {});
+    v.ok('en direct : toast « Routine « Veille réelle » terminée » avec « Voir »', /Routine « Veille réelle » terminée/.test(await texte()) && await page.locator('button:has-text("Voir"):visible').first().isVisible().catch(() => false));
     await page.waitForFunction(() => /notification\(s\) non lue/.test(document.getElementById('app').innerHTML), null, { timeout: 10000 }).catch(() => {});
     v.ok('badge des non-lues, compteur du core à 1', /1 notification\(s\) non lue/.test(await page.locator('#app').innerHTML()) && await nonLues() === 1);
 
@@ -34,7 +34,7 @@ try {
     await page.locator('button[title*="otification"]:visible').first().click();
     await pause(600);
     const t = await texte();
-    v.ok('panneau : titre, groupe « Aujourd\'hui », la notification du rapport', /Notifications/.test(t) && /aujourd'hui/i.test(t) && /Rapport d'usage IA/.test(t), t.slice(0, 200));
+    v.ok('panneau : titre, groupe « Aujourd\'hui », la notification de la routine', /Notifications/.test(t) && /aujourd'hui/i.test(t) && /Routine « Veille réelle » terminée/.test(t), t.slice(0, 200));
     await pause(800);
     v.ok('ouverture du panneau : non-lues soldées dans le core, gardées « nouvelles » à l\'écran', await nonLues() === 0 && await page.locator('.sr-only:text("Non lue :")').count() === 1);
     await page.locator('button[title="Marquer comme non lu"]').first().click({ force: true });
@@ -45,7 +45,7 @@ try {
     v.ok('« Marquer comme lu » : compteur du core à 0, badge retiré', await nonLues() === 0 && !/notification\(s\) non lue/.test(await page.locator('#app').innerHTML()));
     await page.keyboard.press('Escape');
     await page.mouse.click(900, 400);
-    await console_.req('POST', '/api/admin/report/daily/generate', {});
+    await lancer();
     await page.waitForFunction(() => /1 notification\(s\) non lue/.test(document.getElementById('app').innerHTML), null, { timeout: 15000 }).catch(() => {});
     v.ok('seconde notification reçue en direct : 1 non lue, 2 dans le core', await nonLues() === 1 && ((await api.req('GET', '/api/notifications')).items || []).length === 2);
     await page.locator('button[title*="otification"]:visible').first().click();
@@ -60,7 +60,7 @@ try {
     await pause(800);
     await page.locator('button[title*="otification"]:visible').first().click();
     await pause(600);
-    v.ok('après rechargement : notifications relues du core, toutes lues', /Rapport d'usage IA/.test(await texte()) && !/notification\(s\) non lue/.test(await page.locator('#app').innerHTML()));
+    v.ok('après rechargement : notifications relues du core, toutes lues', /Routine « Veille réelle » terminée/.test(await texte()) && !/notification\(s\) non lue/.test(await page.locator('#app').innerHTML()));
     // « Effacer » : liste vidée aussitôt, toast « Annuler » ; le core n'est vidé qu'à la fin du toast.
     await page.locator('[data-notif-effacer]').first().click({ force: true });
     await pause(400);

@@ -33,28 +33,6 @@ function json(res, obj, status = 200) {
     res.end(JSON.stringify(obj));
 }
 
-const REPORT = {
-    date: '2026-06-21', generated_at: 1781000000, scope_hours: 24,
-    sections: [
-        { id: 'adoption', label: 'Adoption', widgets: ['kpi_dau', 'kpi_chats', 'kpi_new_chats', 'kpi_logins'] },
-        { id: 'volume', label: 'Volume', widgets: ['kpi_messages', 'kpi_tokens_24h'] },
-        { id: 'charts', label: 'Graphiques', widgets: ['tokens_history'] },
-    ],
-    titles: { kpi_dau: 'Actifs (24h)', kpi_chats: 'Conversations actives',
-              kpi_new_chats: 'Nouveaux chats', kpi_logins: 'Connexions',
-              kpi_messages: 'Messages (24h)', kpi_tokens_24h: 'Tokens (24h)' },
-    widgets: { kpi_dau: { value: 5, unit: '' }, kpi_chats: { value: 23, unit: '' },
-               kpi_new_chats: { value: 8, unit: '' }, kpi_logins: { value: 12, unit: '' },
-               kpi_messages: { value: 127, unit: '' }, kpi_tokens_24h: { value: '1.2M', unit: '' },
-               tokens_history: {},
-               usage_timeline: { labels: ['00h', '06h', '12h', '18h'], datasets: [
-                   { label: 'Chat', data: [1200, 3400, 8800, 5100] }, { label: 'Routine', data: [0, 900, 400, 2200] }] },
-               active_users_day: { labels: ['lun', 'mar', 'mer', 'jeu'], datasets: [{ label: 'Actifs', data: [4, 5, 7, 5] }] } },
-};
-REPORT.sections[2].widgets.push('usage_timeline', 'active_users_day');
-REPORT.titles.usage_timeline = 'Tokens par source';
-REPORT.titles.active_users_day = 'Utilisateurs actifs par jour';
-
 // Groupes + journal des PUT d'accès aux serveurs (lot B4, 2026-09-16).
 const GROUPS = [
     { id: 5, name: 'Équipe data', description: '', created_at: 1755000200, member_count: 0,
@@ -117,9 +95,8 @@ function overviewPayload() {
     };
 }
 
-// Rôle simulé (admin ou moderator), rapport en échec, journal de sécurité et requêtes reçues.
+// Rôle simulé (admin ou moderator), journal de sécurité et requêtes reçues.
 const SESSION = { role: 'admin' };
-const RAPPORT = { echec: false };
 const JOURNAL = { alertes: false, gel: false, motif: '', retention_days: 365, forwarding_expected: true, testHits: 0 };
 const AUDIT_REQS = [];      // /api/admin/audit* reçues : méthode, url, en-tête de console
 const CONSOLE_REQS = [];    // téléchargements de la console : url et en-tête X-Elpis-Console
@@ -159,10 +136,6 @@ http.createServer((req, res) => {
         });
         if (url === '/__overview_stats') return json(res, { hits: OVERVIEW.hits, refresh: OVERVIEW.refresh });
         if (url === '/__overview_clear_restart') { OVERVIEW.pending = []; return json(res, { ok: true }); }
-        if (url === '/api/admin/report/daily') return RAPPORT.echec ? json(res, { detail: 'base indisponible' }, 500) : json(res, REPORT);
-        if (url === '/api/admin/report/daily/list') return json(res, { reports: [{ date: '2026-06-20', created_at: 0 }] });
-        if (url === '/api/admin/report/daily/auto') return json(res, { enabled: false });
-        if (url === '/api/admin/report/daily/generate') return json(res, { ok: true, date: '2026-06-21' });
         // Contrat du tableau de bord : ``default`` (set curé) et ``purge``
         // (périmètre de réinitialisation) font partie du layout ; les séries
         // temporelles portent un ``meta`` (granularité + fuseau) et des
@@ -674,7 +647,6 @@ http.createServer((req, res) => {
             JOURNAL.alertes = q.get('alertes') === '1'; JOURNAL.gel = false; JOURNAL.motif = ''; JOURNAL.retention_days = 365;
             return json(res, JOURNAL);
         }
-        if (url === '/__report_fail') { RAPPORT.echec = new URL(req.url, 'http://x').searchParams.get('on') === '1'; return json(res, RAPPORT); }
         // Contrat réel : `events` = lignes du journal commun ; `logs` = tampon du process (non affiché).
         if (url === '/api/admin/logs/recent') return json(res, { logs: [], events: [
             { ts: 1781000000, level: 'ERROR', service: 'main', category: 'llm', message: 'routine 7 : échec réseau' },

@@ -87,6 +87,15 @@ const REMOTE_CODE: readonly string[] = [
 /** Routes of the RAG, retired after the inventory was recorded: their recorded state stays "ts". */
 const RAG_ROUTES: readonly string[] = ["POST /api/admin/rag-service/test", "GET /api/rag/collections"];
 
+/** Routes of the daily report, retired after the inventory was recorded: their recorded state stays "ts". */
+const DAILY_REPORT_ROUTES: readonly string[] = [
+  "GET /api/admin/report/daily",
+  "GET /api/admin/report/daily/auto",
+  "POST /api/admin/report/daily/auto",
+  "POST /api/admin/report/daily/generate",
+  "GET /api/admin/report/daily/list",
+];
+
 /** Routes of Elpis's LLM queue (scheduling mode, queue state), retired after the inventory was recorded: their recorded state stays "ts". */
 const LLM_QUEUE_ROUTES: readonly string[] = [
   "POST /api/admin/llm-scheduling-mode",
@@ -102,6 +111,7 @@ const CAPABILITY_ROUTES: readonly string[] = [
 const BACKUP_DOWNLOAD_ROUTES: readonly string[] = ["GET /api/admin/backup"];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...RAG_ROUTES,
+  ...DAILY_REPORT_ROUTES,
   ...LLM_QUEUE_ROUTES,
   ...CAPABILITY_ROUTES,
   ...BACKUP_DOWNLOAD_ROUTES,
@@ -117,6 +127,7 @@ const RETIREES: Readonly<Record<string, string>> = {
   "POST /api/admin/security/sessions/clear-user-revocation/{user_id}":
     "sans effet ni appelant : lever une coupure ne ressuscite jamais d'anciennes sessions",
   ...Object.fromEntries(RAG_ROUTES.map((k) => [k, "the RAG is removed"])),
+  ...Object.fromEntries(DAILY_REPORT_ROUTES.map((k) => [k, "the daily report is removed"])),
   ...Object.fromEntries(LLM_QUEUE_ROUTES.map((k) => [k, "Elpis's LLM queue is removed"])),
   ...Object.fromEntries(CAPABILITY_ROUTES.map((k) => [k, "the engine capability routes are removed"])),
   ...Object.fromEntries(

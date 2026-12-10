@@ -313,7 +313,7 @@ describe("bus d'événements composé (main et admin)", () => {
       flux.push(fAlice, fBob, fAdmin, fAliceAdmin);
       await attendreQue(() => main.evenements.systemEvents.nombreClients === 3, 5_000, "flux de main");
       installerPublicationNotifications((m) => void admin.evenements.diffuserPartout(m));
-      const nid = await pousserNotification(t.base, alice, "daily_report", "Rapport quotidien", {
+      const nid = await pousserNotification(t.base, alice, "routine_ok", "Routine terminée", {
         body: "Résumé",
       });
       expect(nid).not.toBeNull();
@@ -326,8 +326,8 @@ describe("bus d'événements composé (main et admin)", () => {
           data: {
             user_id: alice,
             id: nid,
-            kind: "daily_report",
-            title: "Rapport quotidien",
+            kind: "routine_ok",
+            title: "Routine terminée",
             body: "Résumé",
             ref_type: "",
             ref_id: null,

@@ -46,9 +46,6 @@ CREATE INDEX "idx_chats_user_archived" ON "chats" ("user_id", "archived", "updat
 index idx_chats_user_updated ON chats
 CREATE INDEX "idx_chats_user_updated" ON "chats" ("user_id", "updated_at" DESC)
 
-index idx_daily_reports_created ON daily_usage_reports
-CREATE INDEX "idx_daily_reports_created" ON "daily_usage_reports" ("created_at" DESC)
-
 index idx_editor_routines_enabled ON editor_routines
 CREATE INDEX "idx_editor_routines_enabled" ON "editor_routines" ("enabled") WHERE enabled=1
 
@@ -334,13 +331,6 @@ CREATE TABLE "chats" (
   "archived_at" REAL,
   "meta_json" TEXT NOT NULL DEFAULT '{}',
   FOREIGN KEY ("user_id") REFERENCES "users"("id")
-)
-
-table daily_usage_reports ON daily_usage_reports
-CREATE TABLE "daily_usage_reports" (
-  "date" TEXT PRIMARY KEY,
-  "payload_json" TEXT NOT NULL,
-  "created_at" REAL NOT NULL
 )
 
 table editor_action_cache ON editor_action_cache

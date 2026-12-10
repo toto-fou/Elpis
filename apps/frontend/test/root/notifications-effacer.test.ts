@@ -35,7 +35,6 @@ function monter() {
     user: ref({ id: 1 }),
     showToast: (message: string, type?: string, opts?: OptionsToast) => toasts.push({ message, type, opts }),
     announce: () => undefined,
-    goToAdmin: () => undefined,
     openChatById: () => undefined,
     routines: () => null,
   } as unknown as Parameters<typeof creerNotifications>[0]);

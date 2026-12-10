@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/observability/json-spelling.test.ts — bytes the metrics code stores (event tags, daily reports), its CSV and Prometheus spelling of numbers, and stored reports read back. */
+/** apps/core/test/observability/json-spelling.test.ts — bytes the metrics code stores (event tags), and its CSV and Prometheus spelling of numbers. */
 import { initialiserBase } from "@elpis/db";
 import { ouvrirBaseDeTest } from "@elpis/db/test";
 import type { BaseDeTest } from "@elpis/db/test";
@@ -7,7 +7,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { logMetric } from "../../src/observability/metriques-evenements";
 import { textePrometheus } from "../../src/observability/prometheus";
-import { getDailyReport, storeDailyReport } from "../../src/observability/rapports";
 import { exporterCsv } from "../../src/observability/routes";
 import { tokenBreakdown } from "../../src/observability/usage-registre";
 
@@ -90,26 +89,6 @@ describe("metric event tags column", () => {
     const csv = await exporterCsv(t.base, "metric_events", 1);
     const line = csv.split("\r\n").find((l) => l.startsWith("csv_spelling,"));
     expect(line).toMatch(/^csv_spelling,5,"\{""user"": ""\\u00e9""\}",,\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/u);
-  });
-});
-
-describe("daily reports column", () => {
-  it("stored as compact JSON with non-ASCII as is; an older row read back with NaN as null", async () => {
-    await storeDailyReport(t.base, "2026-11-01", { title: "é", n: 2, generated_at: 1.5, w: [0.5] });
-    const [row] = await t.base.valeurs(
-      "SELECT payload_json FROM daily_usage_reports WHERE date='2026-11-01'",
-    );
-    expect(row?.[0]).toBe('{"title":"é","n":2,"generated_at":1.5,"w":[0.5]}');
-    await t.base.run(
-      "INSERT INTO daily_usage_reports(date, payload_json, created_at) VALUES ('2026-11-02', ?, 1)",
-      ['{"a": 3.0, "b": NaN, "c": 12345678901234567890}'],
-    );
-    const old = (await getDailyReport(t.base, "2026-11-02")) as Record<string, unknown>;
-    expect(old).toEqual({ a: 3, b: null, c: 12345678901234567000 });
-    await t.base.run(
-      "INSERT INTO daily_usage_reports(date, payload_json, created_at) VALUES ('2026-11-03', '{ broken', 1)",
-    );
-    expect(await getDailyReport(t.base, "2026-11-03")).toBeNull();
   });
 });
 

@@ -23,7 +23,6 @@ const PURGES: NomPurge[] = [
   "stale_locks",
   "usage_events",
   "tool_call_metrics",
-  "daily_reports",
   "session_messages",
   "routine_runs",
   "webhook_deliveries",
@@ -127,7 +126,6 @@ describe("démarrage des process", () => {
         [
           "usage_events",
           "tool_call_metrics",
-          "daily_reports",
           "session_messages",
           "routine_runs",
           "webhook_deliveries",
@@ -135,7 +133,7 @@ describe("démarrage des process", () => {
           "generated_images",
           "stale_locks",
         ].map((k) => out[k]),
-      ).toEqual([0, 0, 0, 1, 1, 1, 0, 0, 0]);
+      ).toEqual([0, 0, 1, 1, 1, 0, 0, 0]);
       expect(["office_cache" in out, "orphan_parts" in out]).toEqual([false, false]);
       expect(await t.base.valeurs("SELECT status FROM editor_routine_runs")).toEqual([["running"]]);
     } finally {

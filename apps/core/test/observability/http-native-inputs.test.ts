@@ -1,11 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/observability/http-native-inputs.test.ts — the console metrics routes on the native HTTP layer: the keys the handlers read are in the contract schemas, each purge filter is read, failures are the 422 list the interface decodes. */
-import {
-  schemaCorpsJetonScrape,
-  schemaCorpsPurgeMetriques,
-  schemaCorpsRapportAuto,
-  schemaErreur422,
-} from "@elpis/contracts";
+import { schemaCorpsJetonScrape, schemaCorpsPurgeMetriques, schemaErreur422 } from "@elpis/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { creerCompte, demarrerCore } from "../contracts/aides";
@@ -57,7 +52,6 @@ describe("console metrics routes on the native HTTP layer", () => {
     expect(Object.keys(schemaCorpsPurgeMetriques.shape)).toEqual(
       expect.arrayContaining(["targets", "dry_run", "from", "to", "event_types", "sources"]),
     );
-    expect(Object.keys(schemaCorpsRapportAuto.shape)).toEqual(["enabled"]);
   });
 
   it("purge: each filter the interface sends is read; a dry run deletes nothing", async () => {
@@ -74,14 +68,10 @@ describe("console metrics routes on the native HTTP layer", () => {
     });
   });
 
-  it("scrape token and automatic report: the field the interface sends is read", async () => {
+  it("scrape token: the field the interface sends is read", async () => {
     expect(await send("POST", "/api/admin/metrics/scrape-token", '{"action":"revoke","extra":1}')).toEqual({
       status: 200,
       body: { configured: false, token: null },
-    });
-    expect(await send("POST", "/api/admin/report/daily/auto", '{"enabled":true,"extra":1}')).toEqual({
-      status: 200,
-      body: { ok: true, enabled: true },
     });
   });
 
@@ -117,7 +107,7 @@ describe("console metrics routes on the native HTTP layer", () => {
     expect(await send("GET", "/api/admin/observability/tool-summary?fresh=5.0")).toEqual(
       query("fresh", "type invalide (entier attendu)"),
     );
-    expect(await send("GET", "/api/admin/report/daily/list?limit=9007199254740993")).toEqual(
+    expect(await send("GET", "/api/admin/observability/tool-failures?limit=9007199254740993")).toEqual(
       query("limit", "hors bornes", "too_big"),
     );
     expect((await send("GET", "/api/admin/stats-dynamic?layout=1&scope_hours=168")).status).toBe(200);

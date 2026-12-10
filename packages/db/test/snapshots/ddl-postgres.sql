@@ -143,17 +143,6 @@ ADD "archived" BIGINT NOT NULL DEFAULT 0
 ADD "archived_at" DOUBLE PRECISION
 ADD "meta_json" TEXT NOT NULL DEFAULT '{}'
 
--- daily_usage_reports
-CREATE TABLE IF NOT EXISTS "daily_usage_reports" (
-  "date" TEXT PRIMARY KEY,
-  "payload_json" TEXT NOT NULL,
-  "created_at" DOUBLE PRECISION NOT NULL
-)
-CREATE INDEX IF NOT EXISTS "idx_daily_reports_created" ON "daily_usage_reports" ("created_at" DESC)
-ADD "date" TEXT
-ADD "payload_json" TEXT NOT NULL
-ADD "created_at" DOUBLE PRECISION NOT NULL
-
 -- editor_action_cache
 CREATE TABLE IF NOT EXISTS "editor_action_cache" (
   "scope" TEXT NOT NULL,

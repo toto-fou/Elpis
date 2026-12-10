@@ -15,7 +15,6 @@ function monter(existantes: { id: number }[]) {
     user: ref({ id: 1 }),
     showToast: (m: string) => void toasts.push(m),
     announce: () => undefined,
-    goToAdmin: () => undefined,
     openChatById: () => undefined,
     routines: () => ({ openRoutinesPage, viewRoutine, routines: ref(existantes) }),
   } as unknown as Parameters<typeof creerNotifications>[0]);

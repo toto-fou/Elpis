@@ -141,9 +141,6 @@ http.createServer(async (req, res) => {
         // ── Console admin (smoke : onglets par défaut) ──────────────────
         // Forme attendue par renderDynamicDashboard : { layout: [], data: {} }.
         if (url === '/api/admin/stats-dynamic') return json(res, { layout: [], data: {} });
-        if (url === '/api/admin/report/daily') return json(res, { report: null });
-        if (url === '/api/admin/report/daily/list') return json(res, { reports: [] });
-        if (url === '/api/admin/report/daily/auto') return json(res, { enabled: false });
         if (url === '/api/admin/users-with-groups') return json(res, { users: [] });
         if (url === '/api/admin/groups') return json(res, { groups: [] });
 

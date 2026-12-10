@@ -9,9 +9,9 @@ import { chargeursDe, NAV_ADMIN } from "../../src/features/admin/registre";
 const noms = (p: string, o: string): string[] => chargeursDe(NAV_ADMIN.pages[p], o).map((c) => c[0]);
 
 describe("registre : pages et onglets", () => {
-  it("Supervision = Métriques, Rapport, Activité, Journaux ; Journalisation entre Données et Entretien", () => {
+  it("Supervision = Métriques, Activité, Journaux ; Journalisation entre Données et Entretien", () => {
     const sup = NAV_ADMIN.entries.find((e) => e.id === "supervision");
-    expect(sup?.pages.map((p) => p.id)).toEqual(["dashboard", "report", "activity", "logs"]);
+    expect(sup?.pages.map((p) => p.id)).toEqual(["dashboard", "activity", "logs"]);
     const sys = NAV_ADMIN.entries.find((e) => e.id === "system");
     const ids = sys?.pages.map((p) => p.id) ?? [];
     expect(ids.indexOf("audit-logging")).toBe(ids.indexOf("data") + 1);

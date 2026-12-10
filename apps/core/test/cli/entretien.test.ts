@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/cli/entretien.test.ts — passe d'entretien quotidienne (vecteurs), purges inscrites, journaux de runs balayés, boucle et digest. */
+/** apps/core/test/cli/entretien.test.ts — passe d'entretien quotidienne (vecteurs), purges inscrites, journaux de runs balayés et boucle. */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,16 +12,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { installerMetriquesBoucle } from "../../src/loop/ports";
 import { reglerExecutionsPourTests } from "../../src/executions/registre";
-import {
-  boucleEntretien,
-  inscrireDigest,
-  inscrirePurge,
-  maybeRunDailyDigest,
-  runMaintenanceOnce,
-} from "../../src/ops/entretien";
+import { boucleEntretien, inscrirePurge, runMaintenanceOnce } from "../../src/ops/entretien";
 import type { NomPurge } from "../../src/ops/entretien";
 import { reglerJournalPourTests } from "../../src/turn/journal-run";
-import { journalMuet, lignesJournal } from "../aides";
+import { journalMuet } from "../aides";
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/entretien.json", import.meta.url), "utf-8")) as {
   graines: [string, number, string][];
@@ -38,7 +32,6 @@ const NON_PORTEES: NomPurge[] = [
   "tool_call_metrics",
   "routine_runs",
   "webhook_deliveries",
-  "daily_reports",
   "session_messages",
   "action_cache",
 ];
@@ -58,7 +51,6 @@ beforeEach(async () => {
 
 afterEach(async () => {
   for (const n of [...NON_PORTEES, "stale_locks", "generated_images"] as NomPurge[]) inscrirePurge(n, null);
-  inscrireDigest(null);
   installerMetriquesBoucle(null);
   reglerExecutionsPourTests({ horloge: null });
   reglerJournalPourTests(null);
@@ -98,7 +90,6 @@ describe("purges inscrites et balayages", () => {
       ["usage_events", 180],
       ["routine_runs", 180],
       ["webhook_deliveries", 0],
-      ["daily_reports", 400],
       ["session_messages", 180],
       ["action_cache", 0],
     ]);
@@ -144,36 +135,7 @@ describe("purges inscrites et balayages", () => {
   });
 });
 
-describe("digest et boucle", () => {
-  it("digest : réglage relu sur disque (faux par défaut), échec journalisé sans exception", async () => {
-    const config = join(dossier, "config.json");
-    writeFileSync(config, "{}");
-    const restaurer = surchargerConfig({ CONFIG_JSON_PATH: config });
-    try {
-      let n = 0;
-      inscrireDigest(() => n++);
-      await maybeRunDailyDigest();
-      expect(n).toBe(0);
-      writeFileSync(config, JSON.stringify({ maintenance: { daily_digest_enabled: true } }));
-      await maybeRunDailyDigest();
-      expect(n).toBe(1);
-      writeFileSync(config, JSON.stringify({ maintenance: { daily_digest_enabled: false } }));
-      await maybeRunDailyDigest();
-      writeFileSync(config, JSON.stringify({ maintenance: "x" }));
-      await maybeRunDailyDigest();
-      expect(n).toBe(1);
-      writeFileSync(config, JSON.stringify({ maintenance: { daily_digest_enabled: true } }));
-      inscrireDigest(() => {
-        throw new Error("rapport");
-      });
-      lignesJournal.length = 0;
-      await maybeRunDailyDigest(journalMuet);
-      expect(lignesJournal.some((l) => l.includes("digest quotidien non généré : rapport"))).toBe(true);
-    } finally {
-      restaurer();
-    }
-  });
-
+describe("boucle", () => {
   it("boucle : une passe par jour après MAINTENANCE_HOUR, rien si un autre process entretient, arrêt immédiat", async () => {
     const controle = new AbortController();
     let date = new Date(2026, 9, 9, 5, 0, 0);

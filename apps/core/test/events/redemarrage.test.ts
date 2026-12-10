@@ -19,20 +19,13 @@ const PREFIXES_CHAUDS = [
 const CHEMINS_CHAUDS = [
   "llm.scheduling_mode",
   "app.max_recent_chats",
-  "maintenance.daily_digest_enabled",
   "browser.url_allowlist",
   "mcp.allowed_origins",
 ];
 
 function source(boot: Record<string, unknown>, courant: () => Record<string, unknown>): SourceRedemarrage {
   return {
-    lectures: [
-      "llama.ip",
-      "llama.port",
-      "maintenance.hour",
-      "maintenance.daily_digest_enabled",
-      "vision.endpoint_url",
-    ],
+    lectures: ["llama.ip", "llama.port", "maintenance.hour", "app.max_recent_chats", "vision.endpoint_url"],
     prefixesChauds: PREFIXES_CHAUDS,
     cheminsChauds: CHEMINS_CHAUDS,
     brutDemarrage: () => boot,
@@ -60,9 +53,9 @@ describe("restart_pending (test_restart_pending)", () => {
   it("empreinte sans valeur, seul un chemin « au démarrage » modifié est annoncé", () => {
     const boot = {
       llama: { ip: "10.0.0.5", port: "8080" },
-      maintenance: { hour: 6, daily_digest_enabled: true },
+      maintenance: { hour: 6 },
       vision: { endpoint_url: "" },
-      app: { session_secret: "SECRET-A-NE-PAS-ECRIRE" },
+      app: { session_secret: "SECRET-A-NE-PAS-ECRIRE", max_recent_chats: 30 },
     };
     let courant: Record<string, unknown> = structuredClone(boot);
     const empreinte = new EmpreinteDemarrage(
@@ -77,7 +70,7 @@ describe("restart_pending (test_restart_pending)", () => {
     courant = {
       ...structuredClone(boot),
       llama: { ip: "10.0.0.9", port: "8080" },
-      maintenance: { hour: 6, daily_digest_enabled: false },
+      app: { session_secret: "SECRET-A-NE-PAS-ECRIRE", max_recent_chats: 40 },
       vision: { endpoint_url: "http://x:1" },
     };
     expect(empreinte.statut().pending).toEqual(["llama.ip"]);

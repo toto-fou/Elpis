@@ -46,10 +46,12 @@ try {
     await pause(1000);
     v.ok('un seul flux système pour les 8 onglets', flux === 1, String(flux));
 
-    const console_ = new Client(core.urlAdmin);
-    await console_.req('POST', '/api/login-lite', core.comptes.admin);
+    const cliAdmin = new Client(core.urlMain);
+    await cliAdmin.req('POST', '/api/login-lite', core.comptes.admin);
+    const routine = (await cliAdmin.req('POST', '/api/routines', { name: 'Veille réelle', task_prompt: 'Résume.' })).id;
+    const lancer = () => cliAdmin.req('POST', `/api/routines/${routine}/run-now`, {});
     const recue = (p, n) => p.waitForFunction((m) => new RegExp(`${m} notification\\(s\\) non lue`).test(document.getElementById('app').innerHTML), n, { timeout: 15000, polling: 100 }).then(() => true, () => false);
-    await console_.req('POST', '/api/admin/report/daily/generate', {});
+    await lancer();
     const r1 = await Promise.all(pages.map((p) => recue(p, 1)));
     v.ok('notification reçue dans chacun des 8 onglets', r1.every(Boolean), r1.join(','));
 
@@ -61,7 +63,7 @@ try {
     while (flux < 2 && Date.now() - t0 < 10000) await pause(50);
     v.ok('fermeture du meneur : un seul nouveau flux, ouvert par un autre onglet', flux === 2 && restants.filter((p) => meneurs.has(p)).length === 1, `${flux} flux en ${Date.now() - t0} ms`);
     await pause(1000);
-    await console_.req('POST', '/api/admin/report/daily/generate', {});
+    await lancer();
     const r2 = await Promise.all(restants.map((p) => recue(p, 2)));
     v.ok('après la reprise, nouvelle notification dans les 7 onglets', r2.every(Boolean), r2.join(','));
     await pause(500);

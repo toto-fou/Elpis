@@ -519,8 +519,8 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     const donnees = {
       user_id: ALICE,
       id: 27,
-      kind: "daily_report",
-      title: "Rapport quotidien",
+      kind: "routine_ok",
+      title: "Routine terminée",
       body: "Résumé",
       ref_type: "",
       ref_id: null,
@@ -556,8 +556,8 @@ describe("routes internes de main : accès interne (boucle locale et jeton inter
     }
     expect((await poster({ type: "notification", data: donnees })).json()).toEqual({ ok: true });
     const attendu =
-      'data: {"type":"notification","data":{"user_id":1,"id":27,"kind":"daily_report",' +
-      '"title":"Rapport quotidien","body":"Résumé","ref_type":"","ref_id":null,"unread":3}}\r\n\r\n';
+      'data: {"type":"notification","data":{"user_id":1,"id":27,"kind":"routine_ok",' +
+      '"title":"Routine terminée","body":"Résumé","ref_type":"","ref_id":null,"unread":3}}\r\n\r\n';
     await alice.attendreTexte(attendu);
     await alice2.attendreTexte(attendu);
     expect(

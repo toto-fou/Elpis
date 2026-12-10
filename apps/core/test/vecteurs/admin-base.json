@@ -1960,10 +1960,6 @@
      "source": 5,
      "dropped_columns": []
     },
-    "daily_usage_reports": {
-     "source": 0,
-     "dropped_columns": []
-    },
     "editor_action_cache": {
      "source": 0,
      "dropped_columns": []
@@ -2181,15 +2177,6 @@
      "rejected": 1,
      "dropped_columns": [],
      "target": 3
-    },
-    "daily_usage_reports": {
-     "source": 0,
-     "copied": 0,
-     "orphans": 0,
-     "rejected": 0,
-     "dropped_columns": [],
-     "target": 0,
-     "sample_ok": true
     },
     "editor_action_cache": {
      "source": 0,
@@ -2975,7 +2962,6 @@
     "ax_selectors",
     "ax_transitions",
     "chats",
-    "daily_usage_reports",
     "editor_action_cache",
     "editor_routine_runs",
     "editor_routines",
@@ -3057,7 +3043,7 @@
   },
   "non_vide": {
    "erreur": "TransferError",
-   "message": "cible non vide (50 tables) : le transfert exige une base vierge"
+   "message": "cible non vide (49 tables) : le transfert exige une base vierge"
   },
   "identiques": {
    "erreur": "TransferError",
@@ -3066,7 +3052,7 @@
   "partielle_check": {
    "ok": true,
    "target": "sqlite:<d>/cible.db",
-   "tables": 51,
+   "tables": 50,
    "empty": true,
    "partial": true
   },
@@ -3128,15 +3114,6 @@
      "rejected": 1,
      "dropped_columns": [],
      "target": 3
-    },
-    "daily_usage_reports": {
-     "source": 0,
-     "copied": 0,
-     "orphans": 0,
-     "rejected": 0,
-     "dropped_columns": [],
-     "target": 0,
-     "sample_ok": true
     },
     "editor_action_cache": {
      "source": 0,
@@ -3875,7 +3852,6 @@
     "ax_selectors",
     "ax_transitions",
     "chats",
-    "daily_usage_reports",
     "editor_action_cache",
     "editor_routine_runs",
     "editor_routines",

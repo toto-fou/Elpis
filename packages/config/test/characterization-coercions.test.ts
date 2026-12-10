@@ -469,7 +469,7 @@ const BOOT_READ_PATHS_TODAY: readonly string[] = [
   "llm.task.max_iters.implement", "llm.task.max_iters.pr", "llm.task.max_iters.verify",
   "llm.task.max_iters.web", "llm.task.resume_max", "llm.task.resume_ttl_s", "llm.task.subagent_depth",
   "llm.thinking.history_max_chars",
-  "maintenance.daily_report_retention_days", "maintenance.hour", "maintenance.metrics_retention_days",
+  "maintenance.hour", "maintenance.metrics_retention_days",
   "maintenance.routine_runs_retention_days", "maintenance.session_messages_retention_days",
   "maintenance.tool_metrics_retention_days", "maintenance.usage_events_retention_days",
   "mcp.local_client_tokens", "mcp.local_host", "mcp.local_port", "mcp.local_servers", "mcp.local_token",

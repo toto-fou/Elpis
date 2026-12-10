@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/admin-metriques.test.ts — contrats de la supervision (tableau de bord, jeton de collecte, purge, rapport quotidien, observabilité) rejoués contre le core TS réel en process admin ; l'export CSV et la collecte Prometheus, qui ne sont pas du JSON, sont vérifiés à part. */
+/** apps/core/test/contracts/admin-metriques.test.ts — contrats de la supervision (tableau de bord, jeton de collecte, purge, observabilité) rejoués contre le core TS réel en process admin ; l'export CSV et la collecte Prometheus, qui ne sont pas du JSON, sont vérifiés à part. */
 import { writeFileSync } from "node:fs";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -8,7 +8,6 @@ import { config, invalidateConfigCache } from "@elpis/config";
 
 import {
   CONTRATS_REST,
-  schemaRapportQuotidien,
   schemaReponseJetonScrape,
   schemaReponsePurgeMetriques,
   schemaReponseStatsDynamique,
@@ -141,45 +140,7 @@ describe("contrats REST : tableau de bord et collecte (core réel)", () => {
   });
 });
 
-describe("contrats REST : rapport quotidien et observabilité (core réel)", () => {
-  it("rapport du jour construit à la demande, génération, historique, date inconnue 404", async () => {
-    const jour = schemaRapportQuotidien.parse(
-      await core.appeler("GET", "/api/admin/report/daily", { cookie: cookieModerateur }),
-    );
-    expect(jour.sections.length).toBeGreaterThan(0);
-    const genere = (await core.appeler("POST", "/api/admin/report/daily/generate", { cookie })) as {
-      date: string;
-    };
-    expect(genere.date).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
-    const stocke = schemaRapportQuotidien.parse(
-      await core.appeler("GET", `/api/admin/report/daily?date=${genere.date}`, { cookie }),
-    );
-    expect(stocke.date).toBe(genere.date);
-    expect(await core.appeler("GET", "/api/admin/report/daily/list?limit=5", { cookie })).toMatchObject({
-      reports: [{ date: genere.date }],
-    });
-    await core.appeler("GET", "/api/admin/report/daily?date=1999-01-01", { cookie });
-    await core.appeler("POST", "/api/admin/report/daily/generate", { cookie: cookieModerateur });
-    await core.appeler("GET", "/api/admin/report/daily/list", { cookie: cookieLou });
-  });
-
-  it("envoi automatique du rapport : lecture, écriture, réservé aux administrateurs", async () => {
-    expect(await core.appeler("GET", "/api/admin/report/daily/auto", { cookie: cookieModerateur })).toEqual({
-      enabled: false,
-    });
-    expect(
-      await core.appeler("POST", "/api/admin/report/daily/auto", { cookie, corps: { enabled: true } }),
-    ).toEqual({
-      ok: true,
-      enabled: true,
-    });
-    expect(await core.appeler("GET", "/api/admin/report/daily/auto", { cookie })).toEqual({ enabled: true });
-    await core.appeler("POST", "/api/admin/report/daily/auto", {
-      cookie: cookieModerateur,
-      corps: { enabled: true },
-    });
-  });
-
+describe("contrats REST : observabilité (core réel)", () => {
   it("observabilité des outils : synthèse, erreurs, audit récent filtré", async () => {
     expect(
       await core.appeler("GET", "/api/admin/observability/tool-summary?hours=48&limit=5", { cookie }),

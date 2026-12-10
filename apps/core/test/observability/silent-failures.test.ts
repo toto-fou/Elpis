@@ -13,7 +13,6 @@ import { textePrometheus } from "../../src/observability/prometheus";
 import { isFsAbsent } from "../../src/observability/expected-errors";
 import { dbSizeBytes } from "../../src/observability/providers/base";
 import { fmtTokens } from "../../src/observability/providers/usage";
-import { dateToRefId, getDailyReport } from "../../src/observability/rapports";
 
 const logs: { level: string; text: string }[] = [];
 let dossier = "";
@@ -43,14 +42,6 @@ describe("observability tolerated failures", () => {
     writeFileSync(fichier, "x");
     expect(dbSizeBytes(path.join(fichier, "sub.db"))).toBe(0);
     expect(warns().join("\n")).toContain("[observability] db file size");
-  });
-
-  it("a malformed stored value yields the fallback without a warning", async () => {
-    expect(dateToRefId("not-a-date")).toBeNull();
-    expect(dateToRefId("2026-11-25")).toBe(20261125);
-    const x = { get: async () => ({ payload_json: "{broken" }) } as unknown as Executeur;
-    expect(await getDailyReport(x, "2026-11-25")).toBeNull();
-    expect(warns()).toEqual([]);
   });
 
   it("a token figure that is not a number reads 0 and is traced once, without the value", () => {

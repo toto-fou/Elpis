@@ -336,6 +336,13 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
     expect((await ok("POST", "/api/sandbox/office/prepare", { path: "a.zip" })).statut).toBe(415);
   });
 
+  it("download in place: the job once the walk is done", async () => {
+    mkdirSync(path.join(W, "dl"), { recursive: true });
+    writeFileSync(path.join(W, "dl", "a.txt"), "a");
+    const job = await ok("POST", "/api/sandbox/download/job", { paths: ["dl"] });
+    expect(job.corps).toMatchObject({ name: "dl.zip", files: 1, bytes: 1 });
+  });
+
   it("toutes les routes du domaine ont été interrogées", () => {
     for (const domaine of ["bac-fichiers", "bac-office"]) {
       const attendues = routesDuDomaine(domaine);

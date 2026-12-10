@@ -135,6 +135,14 @@ const HOTE_SEUL: Readonly<Record<string, string>> = {
   "POST /internal/file-history/session": "enveloppe",
 };
 
+/** Tool host routes of the TS alone under a prefix main relays (`/api/sandbox/*`): expected access and gap. */
+const ADDED_RELAYED: Readonly<Record<string, { acces: string; ecart: string }>> = Object.fromEntries(
+  ["POST /api/sandbox/download/job", "GET /api/sandbox/download/job/{id}"].map((k) => [
+    k,
+    { acces: "enveloppe", ecart: "folders downloaded in place" },
+  ]),
+);
+
 /** Routes de l'hôte d'outils propres au TS (absentes du Python) : accès attendu et écart ; jamais sous un préfixe relayé par main. */
 const AJOUTEES_HOTE: Readonly<Record<string, { acces: string; ecart: string }>> = {
   "POST /api/internal/sandbox/set-aside": { acces: "enveloppe", ecart: "bac gardé à la suppression" },
@@ -290,12 +298,12 @@ describe("inventaire des routes du Python sur l'app composée", () => {
         .flatMap((r) => r.methodes.map((m) => canonique(`${m} ${r.chemin}`))),
     );
     for (const k of montesHote) {
-      const ajout = AJOUTEES_HOTE[k];
+      const ajout = AJOUTEES_HOTE[k] ?? ADDED_RELAYED[k];
       if (ajout !== undefined) {
         const [m = "", chemin = ""] = k.split(" ");
         const montee = routeurs.get("toolhost")!.find(m as HTTPMethod, chemin)?.store as
           { acces?: string } | undefined;
-        if (montee?.acces !== ajout.acces || isRelayedPath(chemin))
+        if (montee?.acces !== ajout.acces || isRelayedPath(chemin) !== k in ADDED_RELAYED)
           ecarts.push(
             `toolhost ${k} : ajout ${ajout.ecart} en ${String(montee?.acces)}, relayé : ${isRelayedPath(chemin)}`,
           );

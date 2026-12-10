@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/editor/fichiers.test.ts — fichiers du bac : renommage et déplacement (quatre états migrés, préfixe strict), refus serveur, flux de progression des instantanés. */
-import { describe, expect, it } from "vitest";
+/** apps/frontend/test/editor/fichiers.test.ts — sandbox files: rename and move (four migrated states, strict prefix), server refusals, snapshot progress stream, downloads in place. */
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 
 import { setupEditorSandboxFs } from "../../src/features/editor/fichiers";
@@ -357,5 +357,49 @@ describe("instantanés : flux de progression", () => {
     v.api.snapshotBusy.value = "create";
     await v.api.createSnapshot();
     expect(v.requetes).toEqual([]);
+  });
+});
+
+describe("downloads in place", () => {
+  const tree: NoeudArbre[] = [
+    {
+      name: "src",
+      path: "src",
+      type: "folder",
+      children: [{ name: "a é.ts", path: "src/a é.ts", type: "file" }],
+    },
+  ];
+
+  function links(): { href: string; download: string }[] {
+    const seen: { href: string; download: string }[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      seen.push({ href: this.getAttribute("href") ?? "", download: this.download });
+    });
+    return seen;
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("a file leaves by a direct link; a folder is zipped by the server, then saved by the browser", async () => {
+    const seen = links();
+    const v = monter({ reponse: () => json({ id: "j1", name: "src.zip", files: 1, bytes: 3 }) });
+    v.refs.sandboxFiles.value = tree;
+    await v.api.downloadFile("src/a é.ts");
+    expect(seen).toEqual([{ href: "/api/sandbox/download?path=src%2Fa%20%C3%A9.ts", download: "a é.ts" }]);
+    expect(v.requetes).toEqual([]);
+    await v.api.downloadFile("src");
+    expect(v.requetes).toEqual(["/api/sandbox/download/job"]);
+    expect(seen[1]).toEqual({ href: "/api/sandbox/download/job/j1", download: "src.zip" });
+    expect(v.toasts).toEqual(["Préparation du téléchargement…"]);
+  });
+
+  it("a refusal shows the server's reason and starts nothing", async () => {
+    const seen = links();
+    const raison = "Plus de 500 000 fichiers : téléchargez le dossier par parties.";
+    const v = monter({ reponse: () => json({ detail: raison }, 413) });
+    v.refs.sandboxFiles.value = tree;
+    await v.api.downloadFile("src");
+    expect(seen).toEqual([]);
+    expect(v.toasts).toEqual(["Préparation du téléchargement…", raison]);
   });
 });

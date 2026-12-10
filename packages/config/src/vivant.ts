@@ -36,6 +36,7 @@ import {
   builtinLocalMcpUrlDepuis,
   compressionHotSettings,
   desktopHotSettings,
+  engineHotSettings,
   memoryHotSettings,
 } from "./reglages";
 import type { BuiltinLocalMcp, CibleDesktop } from "./reglages";
@@ -59,7 +60,7 @@ const VIDE: Readonly<Dict> = Object.freeze({});
 let cacheCle: string | null = null;
 let cacheValeur: Readonly<Dict> = VIDE;
 let cacheA = 0;
-const derniersRechargements = { desktop: 0, compression: 0, memoire: 0 };
+const derniersRechargements = { desktop: 0, compression: 0, memoire: 0, moteur: 0 };
 let typedViewOf: unknown = null;
 let typedView: ConfigFile | null = null;
 
@@ -115,6 +116,7 @@ export function reinitialiserCaches(): void {
   derniersRechargements.desktop = 0;
   derniersRechargements.compression = 0;
   derniersRechargements.memoire = 0;
+  derniersRechargements.moteur = 0;
 }
 
 /** Copie modifiable de config.json, pour un lire-modifier-écrire. */
@@ -316,6 +318,15 @@ export function reloadCompressionConfigFromDisk(force = false): boolean {
 export function marquerCompressionAJour(): void {
   const mtime = bestEffort("[config] config mtime", mtimeConfig, isExpectedReadError);
   if (mtime !== null && mtime !== undefined) derniersRechargements.compression = mtime;
+}
+
+/** Recomputes the built-in engine's address, key, model and type (`engineHotSettings`), env first; true when reread. */
+export function reloadEngineConfigFromDisk(force = false): boolean {
+  const mtime = mtimeConfig();
+  if (mtime === null || (!force && mtime <= derniersRechargements.moteur)) return false;
+  Object.assign(config, engineHotSettings(process.env, configFile()));
+  derniersRechargements.moteur = mtime;
+  return true;
 }
 
 /** Recomputes MEMORY_ENABLED, MEMORY_MD_CHAR_LIMIT and USER_MD_CHAR_LIMIT, env first; true when reread. */

@@ -26,7 +26,7 @@ const surOnglet = (page: "images" | "voice", onglet: string): boolean =>
 // Type déclaré dans le formulaire (alias compris) et son profil : ce que la console montre et masque.
 const typeMoteur = computed(() => typeDeclare(adm.configForm?.llama?.engine));
 const profil = computed(() => profilConsole(typeMoteur.value));
-// Le rapport décrit le moteur en service : un autre type dans le formulaire attend le redémarrage.
+// Le rapport décrit le moteur enregistré : un autre type dans le formulaire attend l'enregistrement.
 const typeEnAttente = computed(() => !!adm.rapportMoteur && adm.rapportMoteur.type !== typeMoteur.value);
 </script>
 
@@ -262,18 +262,18 @@ const typeEnAttente = computed(() => !!adm.rapportMoteur && adm.rapportMoteur.ty
               <div>
                 <span
                   class="adm-row__label"
-                  title="Sonde du moteur en service : adresses, version, modèle, contexte, métriques, options manquantes."
+                  title="Sonde du moteur enregistré : adresses, version, modèle, contexte, métriques, options manquantes."
                   >Capacités</span
                 >
                 <span class="sr-only"
-                  >Sonde du moteur en service : adresses, version, modèle, contexte, métriques, options
+                  >Sonde du moteur enregistré : adresses, version, modèle, contexte, métriques, options
                   manquantes.</span
                 >
               </div>
               <div class="min-w-0 space-y-1">
                 <p v-if="typeEnAttente" class="text-[11px] text-amber-700" data-type-en-attente>
-                  Le moteur en service est {{ adm.rapportMoteur?.libelle }} : le type choisi s'applique au
-                  redémarrage.
+                  Le moteur enregistré est {{ adm.rapportMoteur?.libelle }} : le type choisi s'applique une
+                  fois enregistré, et aux conversations au redémarrage.
                 </p>
                 <CapacitesMoteur
                   :rapport="adm.rapportMoteur"

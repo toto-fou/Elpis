@@ -428,6 +428,7 @@ export function creerConfig(b: BaseAdmin) {
       aRelire();
       void ctx.loadPublicConfig();
       void lien.loadRestartStatus();
+      if (changements.some((c) => String(c["path"]).startsWith("llama."))) void lien.loadRapportMoteur();
       return true;
     }
     const conflit = r.type === "conflit" ? schemaConflitConfig.safeParse(r.erreur.brut) : null;

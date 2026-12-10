@@ -112,8 +112,8 @@ function choisir(r: ReglageAffichage, valeur: string): void {
           <div class="flex-1 min-w-0">
             <div class="text-sm text-slate-800">Notifications système</div>
             <div class="text-xs text-slate-500">
-              Affiche une notification du système d'exploitation (routines, scénarios, rapports…) quand cette
-              fenêtre n'est pas au premier plan.
+              Affiche une notification du système d'exploitation (routines, scénarios…) quand cette fenêtre
+              n'est pas au premier plan.
               <span v-if="!rg.notifyOSSupported" class="text-amber-600">Non supporté par ce navigateur.</span>
               <span v-else-if="!rg.notifyOSSecure" class="text-amber-600"
                 >Indisponible : nécessite HTTPS ou http://localhost (page non sécurisée).</span

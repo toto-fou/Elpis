@@ -83,7 +83,6 @@ const LIBELLES_PURGE: Readonly<Record<string, string>> = Object.freeze({
   usage_events: "registre de consommation",
   metric_events: "compteurs",
   tool_call_metrics: "appels d'outils",
-  daily_usage_reports: "rapports quotidiens",
   editor_routine_runs: "journal des runs de routines",
 });
 
@@ -132,13 +131,13 @@ function dureeJeton(nom: string, repli: number): number {
   return Number.isFinite(n) ? (v.endsWith("ms") ? n : n * 1000) : repli;
 }
 
-/** Ce que les graphes lisent des données d'un widget : celles du tableau de bord comme celles stockées par le rapport. */
+/** Ce que les graphes lisent des données d'un widget du tableau de bord. */
 type DonneesGraphe = Pick<DonneesWidget, "error" | "labels" | "datasets"> & {
   meta?: { timezone?: string; granularity?: string; horizontal?: unknown };
 };
 
 /** Résumé texte d'un graphe pour les lecteurs d'écran (un canvas est muet). */
-export function resumeGraphique(titre: string, d: DonneesGraphe | undefined): string {
+function resumeGraphique(titre: string, d: DonneesGraphe | undefined): string {
   if (!d || d.error || !(d.labels && d.labels.length)) return titre + " : aucune donnée";
   const fmt = (v: unknown): string => {
     const n = Number(v);
@@ -172,7 +171,7 @@ export function resumeGraphique(titre: string, d: DonneesGraphe | undefined): st
 }
 
 /** Libellés courts d'un axe daté : `MM-JJ` par jour ; par heure, `MM-JJ HH:MM` au premier point et à chaque nouveau jour, sinon `HH:MM` ; sans granularité, tels quels. */
-export function libellesCourts(labels: readonly string[], granularite: string | undefined): string[] {
+function libellesCourts(labels: readonly string[], granularite: string | undefined): string[] {
   if (!granularite) return [...labels];
   return labels.map((l, i) => {
     if (granularite === "day") return l.slice(5);
@@ -183,7 +182,7 @@ export function libellesCourts(labels: readonly string[], granularite: string | 
   });
 }
 
-/** Options Chart.js d'un graphe du tableau de bord (type, échelles, légende, fuseau) : page Métriques et rapport quotidien. */
+/** Options Chart.js d'un graphe du tableau de bord (type, échelles, légende, fuseau) : page Métriques. */
 function optionsGraphique(widget: Pick<WidgetMetrique, "id" | "type">, donnees: DonneesGraphe): ChartOptions {
   const meta = donnees.meta ?? {};
   const options: Record<string, unknown> = {
@@ -257,7 +256,7 @@ function optionsGraphique(widget: Pick<WidgetMetrique, "id" | "type">, donnees: 
 }
 
 /** Graphe Chart.js d'un widget sur `canvas`, aux options de la page Métriques ; `null` tant que Chart.js n'est pas chargé (`ensureVendor("chart")`). */
-export function nouveauGraphe(
+function nouveauGraphe(
   canvas: HTMLCanvasElement,
   widget: Pick<WidgetMetrique, "id" | "type">,
   donnees: DonneesGraphe,
@@ -523,7 +522,7 @@ export function creerMetriques(b: BaseAdmin) {
     await purger(
       { targets: ["usage_events", "metric_events", "tool_call_metrics"] },
       "Remettre toutes les métriques à zéro",
-      "Le journal des runs de routines et les rapports quotidiens sont conservés.",
+      "Le journal des runs de routines est conservé.",
       "PURGER",
     );
   }

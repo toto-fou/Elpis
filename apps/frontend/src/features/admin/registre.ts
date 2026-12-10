@@ -86,7 +86,6 @@ const ENTREES: readonly EntreeAdmin[] = [
     role: "staff",
     pages: [
       { id: "dashboard", label: "Métriques", wide: true, loaders: [["loadAdminStats"]], paths: ["metrics."] },
-      { id: "report", label: "Rapport", wide: true, loaders: [["loadDailyReport"]] },
       {
         id: "activity",
         label: "Activité",
@@ -241,7 +240,7 @@ const ENTREES: readonly EntreeAdmin[] = [
         id: "upkeep",
         label: "Entretien",
         stores: ["config"],
-        loaders: [CONFIG, ["loadDailyReport"]],
+        loaders: [CONFIG],
         paths: ["maintenance."],
       },
     ],

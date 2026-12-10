@@ -554,13 +554,12 @@ startup. A daily pass runs in main:
 
 1. Purges `metric_events` (90 d), `usage_events` (180 d — lighter, it is
    the usage history), `tool_call_metrics` (90 d),
-   `editor_routine_runs` (180 d), `daily_usage_reports` (400 d) — retentions
+   `editor_routine_runs` (180 d) — retentions
    configurable, `0` disables. The pass drops a `maintenance_pass`
    marker, which tells the operator that maintenance is still running.
 2. Purges expired webhook dedups.
 3. `wal_checkpoint(TRUNCATE)` **last** — merges the DELETEs into the `.db`
    and resets the `-wal` to zero (otherwise it grows indefinitely).
-4. Daily usage digest (admin notification + persisted snapshot).
 
 The loop survives any exception. Started unconditionally with main —
 independent of the state of the Routines feature.

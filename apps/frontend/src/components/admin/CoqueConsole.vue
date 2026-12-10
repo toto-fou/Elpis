@@ -10,7 +10,6 @@ import BarreLateraleConsole from "./BarreLateraleConsole.vue";
 import EnteteConsole from "./EnteteConsole.vue";
 import PageApercu from "./PageApercu.vue";
 import PageMetriques from "./PageMetriques.vue";
-import PageRapport from "./PageRapport.vue";
 import OngletAppelsOutils from "./OngletAppelsOutils.vue";
 import OngletExecutions from "./OngletExecutions.vue";
 import OngletJournalTechnique from "./OngletJournalTechnique.vue";
@@ -116,7 +115,6 @@ const heure = formateurDate({ timeStyle: "short" });
         <PageApercu />
 
         <PageMetriques />
-        <PageRapport />
         <PageOnglets v-slot="{ onglet }" page="activity" label="Activité">
           <OngletExecutions v-if="onglet === 'runs'" />
           <OngletAppelsOutils v-else-if="onglet === 'tool-calls'" />

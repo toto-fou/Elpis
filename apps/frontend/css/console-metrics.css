@@ -610,7 +610,7 @@ body:has(.adm-drawer-backdrop) .elpis-toasts { right: calc(min(28rem, 100vw) + 1
     background: var(--surface-2);
 }
 
-/* Statistique compacte (rapport quotidien, en-têtes de la page Outils). */
+/* Statistique compacte (en-têtes de la page Outils). */
 .adm-stat {
     padding: 0.5rem 0.75rem;
     background: var(--surface-2);

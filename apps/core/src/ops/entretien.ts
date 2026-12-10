@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/ops/entretien.ts — passe d'entretien quotidienne de main (purges, balayages, checkpoint WAL, digest), boucle de fond résiliente (shared_infra/ops/maintenance.py). */
+/** apps/core/src/ops/entretien.ts — passe d'entretien quotidienne de main (purges, balayages, checkpoint WAL), boucle de fond résiliente (shared_infra/ops/maintenance.py). */
 import { setTimeout as attendre } from "node:timers/promises";
 
 import { estErreurAnnulation } from "@elpis/common";
-import { config, configFile } from "@elpis/config";
+import { config } from "@elpis/config";
 import { walCheckpoint } from "@elpis/db";
 import type { Base } from "@elpis/db";
 
@@ -15,14 +15,13 @@ import { sweep as balayerJournauxRuns } from "../turn/journal-run";
 
 const TICK_SECONDS = 1800;
 
-/** Purges et balayages portés par d'autres lots (métriques, usage, routines, mémoire, bureau, toolhost, images, digest). */
+/** Purges et balayages portés par d'autres lots (métriques, usage, routines, mémoire, bureau, toolhost, images). */
 export type NomPurge =
   | "metric_events"
   | "usage_events"
   | "tool_call_metrics"
   | "routine_runs"
   | "webhook_deliveries"
-  | "daily_reports"
   | "session_messages"
   | "action_cache"
   | "stale_locks"
@@ -33,7 +32,6 @@ export type NomPurge =
 export type Purge = (retentionJours: number) => number | Promise<number>;
 
 const purges = new Map<NomPurge, Purge>();
-let digest: (() => unknown) | null = null;
 
 /** `purge_session_messages` (memory/store.py) : messages de session au-delà de la rétention (`<= 0` : rien), miroir plein texte nettoyé par la base ; ne lève jamais. */
 export async function purgeSessionMessages(
@@ -62,11 +60,6 @@ export function inscrirePurge(nom: NomPurge, f: Purge | null): void {
   else purges.set(nom, f);
 }
 
-/** `generate_and_store_daily_digest` (B1-32) ; absent, le digest est sauté comme un module introuvable. */
-export function inscrireDigest(f: (() => unknown) | null): void {
-  digest = f;
-}
-
 interface OptionsEntretien {
   readonly journal?: Journal;
   /** Faux sous les tests : balayages des dossiers partagés sautés (`"pytest" in sys.modules`). */
@@ -85,7 +78,6 @@ export async function runMaintenanceOnce(
     runs: 0,
     tool_call_metrics: 0,
     routine_runs: 0,
-    daily_reports: 0,
     webhook_deliveries: 0,
     session_messages: 0,
   };
@@ -107,7 +99,6 @@ export async function runMaintenanceOnce(
   await tenter("tool_call_metrics", "tool_call_metrics", config.TOOL_METRICS_RETENTION_DAYS);
   await tenter("routine_runs", "routine_runs", config.ROUTINE_RUNS_RETENTION_DAYS);
   await tenter("webhook_deliveries", "webhook_deliveries", 0);
-  await tenter("daily_reports", "daily_reports", config.DAILY_REPORT_RETENTION_DAYS);
   await tenter("session_messages", "session_messages", config.SESSION_MESSAGES_RETENTION_DAYS);
   await tenter("action_cache", "action_cache", 0);
   await tenter("audit_files", "audit_files", 0);
@@ -128,19 +119,6 @@ export async function runMaintenanceOnce(
   logMetric("maintenance_pass", 1, { ...out });
   journal?.info(`[maintenance] passe quotidienne : ${JSON.stringify(out)}`);
   return out;
-}
-
-/** `_maybe_run_daily_digest` : `maintenance.daily_digest_enabled` relu sur disque (faux par défaut), jamais d'exception. */
-export async function maybeRunDailyDigest(journal?: Journal): Promise<void> {
-  const actif = configFile().maintenance.daily_digest_enabled;
-  if (!actif || digest === null) return;
-  try {
-    await digest();
-  } catch (e) {
-    journal?.warn(
-      `[maintenance] digest quotidien non généré : ${e instanceof Error ? e.message : String(e)}`,
-    );
-  }
 }
 
 function jourLocal(d: Date): string {
@@ -175,7 +153,6 @@ export async function boucleEntretien(dep: DependancesBoucleEntretien): Promise<
       if (dernierJour === jour || maintenant.getHours() < config.MAINTENANCE_HOUR) continue;
       dernierJour = jour;
       await runMaintenanceOnce(dep.base, { journal: dep.journal });
-      await maybeRunDailyDigest(dep.journal);
     } catch (e) {
       dep.journal.warn(`[maintenance] erreur de boucle : ${e instanceof Error ? e.message : String(e)}`);
     }

@@ -66,10 +66,13 @@ import {
   readStatSchema,
   refusalSchema,
   statReplySchema,
+  treeDoneSchema,
+  treeFolderSchema,
   watchDoneSchema,
   writeResultSchema,
 } from "./agent-frames-schema";
 import type {
+  TreeFolder,
   AppendResult,
   ArchiveDone,
   ArchiveEntry,
@@ -915,6 +918,37 @@ export class AgentClient implements AgentBac {
       await flux.fermer();
     }
     throw new AgentError("bad_response", "liste interrompue");
+  }
+
+  /** Folders of the editor's tree, one level each: `known` ones (path → mtime_ns) only when changed, `paths` ones when not known, then their subfolders breadth first while `budget` entries remain. */
+  async tree(
+    paths: readonly string[],
+    o: { known?: Readonly<Record<string, string>>; hidden?: boolean; budget?: number; maxDir?: number } = {},
+  ): Promise<TreeFolder[]> {
+    const flux = await this.ouvrir("POST", "/v1/tree", {
+      json: {
+        paths: paths.map(chemin),
+        known: o.known ?? {},
+        hidden: o.hidden ?? false,
+        budget: o.budget ?? 0,
+        max_dir: o.maxDir ?? 20_000,
+        deadline_s: 10,
+      },
+    });
+    const folders: TreeFolder[] = [];
+    try {
+      for await (const obj of lignesNdjson(flux.corps(), 64 << 20, 16 << 20)) {
+        const f = readLine(obj, treeDoneSchema, treeFolderSchema, "ligne d'arbre invalide");
+        if ("error" in f) throw new AgentError(f.error, f.message);
+        if ("done" in f) return folders;
+        const p = "dir" in f ? f.dir : f.gone;
+        if (p !== "" && !relSous(p, "")) throw new AgentError("bad_response", "dossier hors de /work");
+        folders.push(f);
+      }
+    } finally {
+      await flux.fermer();
+    }
+    throw new AgentError("bad_response", "arbre interrompu");
   }
 
   /** (lignes trouvées, bilan) dans les fichiers `paths` ; `filesOnly` : un `{"file"}` par fichier trouvé. */

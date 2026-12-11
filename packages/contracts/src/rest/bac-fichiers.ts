@@ -29,6 +29,30 @@ export const schemaReponseArbreBac = z.object({
   max_entries: entier,
 });
 
+/** Folders of the editor's tree to read: `paths` one level each, `known` ones (path → mtime_ns) only when changed, then subfolders breadth first while `budget` entries remain. */
+export const treeFoldersBodySchema = z.object({
+  paths: z.array(z.string()).max(5000),
+  known: z
+    .record(z.string(), z.string())
+    .refine((k) => Object.keys(k).length <= 15_000)
+    .optional(),
+  hidden: z.boolean().optional(),
+  budget: entier.min(0).optional(),
+});
+/** Folders read, their direct items (a subfolder without `children` is not read yet), and the paths that are no longer folders. */
+export const treeFoldersSchema = z.object({
+  root: z.string(),
+  folders: z.array(
+    z.object({
+      path: z.string(),
+      mtime_ns: z.string(),
+      truncated: z.boolean(),
+      items: z.array(schemaNoeudArbre),
+    }),
+  ),
+  gone: z.array(z.string()),
+});
+
 /** `quota_mb` 0 : sans plafond (`quota_bytes` 0, `remaining_bytes` nul). */
 export const schemaReponseQuotaFichiers = z.object({
   used_mb: z.number(),

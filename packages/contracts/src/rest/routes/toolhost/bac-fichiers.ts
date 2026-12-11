@@ -7,6 +7,7 @@ import type { ContratToolhost } from "../../contrat";
 
 export const routes: readonly ContratToolhost[] = [
   t("bac-fichiers", "GET", "/api/sandbox/tree", fichiers.schemaReponseArbreBac),
+  t("bac-fichiers", "POST", "/api/sandbox/tree", fichiers.treeFoldersSchema, fichiers.treeFoldersBodySchema),
   t("bac-fichiers", "GET", "/api/sandbox/quota", fichiers.schemaReponseQuotaFichiers),
   t("bac-fichiers", "GET", "/api/sandbox/search", fichiers.schemaReponseRechercheBac),
   t("bac-fichiers", "GET", "/api/sandbox/read-docx", fichiers.schemaReponseDocx),

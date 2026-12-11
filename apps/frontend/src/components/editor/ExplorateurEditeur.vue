@@ -1,17 +1,21 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/editor/ExplorateurEditeur.vue — explorateur de l'éditeur : en-tête et actions, import (fichiers, dossier, progression), choix de la vue, fichiers (recherche, remplacement, arbre), historique et Git. -->
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
 import BarreExplorateur from "./BarreExplorateur.vue";
 import ElementArbre from "./ElementArbre.vue";
 import HistoriqueSession from "./HistoriqueSession.vue";
 import MenuFichiers from "./MenuFichiers.vue";
 import PanneauGit from "./PanneauGit.vue";
+import { TREE_PAGE } from "../../features/editor/arbre";
 import { domaineEditeur } from "../../features/editor/domaine";
 import TransitionMenu from "../common/TransitionMenu.vue";
 
 const ed = domaineEditeur();
+const rootShown = ref(TREE_PAGE);
+// Computed once per change of the tree, not on each render (one per frame while the explorer is resized).
+const rootRows = computed(() => ed.sandboxFiles.slice(0, rootShown.value));
 const duSkin = computed(() => ed.interfaceEditeur === "skin");
 const modifications = computed(() =>
   ed.gitStatus && ed.gitStatus.is_repo
@@ -547,7 +551,7 @@ function nomVue(v: (typeof VUES)[number]): string {
 
         <ul v-else role="tree" aria-label="Arborescence des fichiers" class="space-y-0.5 px-1 mt-1">
           <ElementArbre
-            v-for="item in ed.sandboxFiles"
+            v-for="item in rootRows"
             :key="item.path"
             :item="item"
             @open-file="ed.openFile"
@@ -559,6 +563,15 @@ function nomVue(v: (typeof VUES)[number]): string {
             "
             @move-item="(e) => ed.moveItem(e.oldPath, e.newParent)"
           ></ElementArbre>
+          <li v-if="ed.sandboxFiles.length > rootShown">
+            <button
+              type="button"
+              class="px-1 text-[11px] text-slate-500 hover:text-slate-300"
+              @click="rootShown += TREE_PAGE"
+            >
+              Afficher la suite ({{ ed.sandboxFiles.length - rootShown }})
+            </button>
+          </li>
         </ul>
 
         <div
@@ -572,7 +585,7 @@ function nomVue(v: (typeof VUES)[number]): string {
         >
           <i class="ph ph-warning text-amber-400 text-[11px] mt-px shrink-0"></i>
           <span class="text-[10px] text-amber-200/90 leading-snug"
-            >Arborescence tronquée ({{ ed.treeTruncated.max }} entrées max) — utilisez la recherche ou le
+            >Dossier tronqué ({{ ed.treeTruncated.max }} éléments max) — utilisez la recherche ou le
             terminal.</span
           >
         </div>

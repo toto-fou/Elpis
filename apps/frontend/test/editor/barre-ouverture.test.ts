@@ -7,6 +7,8 @@ import type * as M from "monaco-editor";
 
 import AideRaccourcis from "../../src/components/editor/AideRaccourcis.vue";
 import OuvertureRapide from "../../src/components/editor/OuvertureRapide.vue";
+import { creerClavier } from "../../src/app/root/clavier";
+import type { EtatClavier } from "../../src/app/root/clavier";
 import { setupEditorShortcutsHelp } from "../../src/features/editor/aide-raccourcis";
 import { problemesDe } from "../../src/features/editor/barre-etat";
 import { clesAbsentesEditeur, fournirDomaineEditeur } from "../../src/features/editor/domaine";
@@ -109,6 +111,30 @@ describe("quick open on a tree not read whole", () => {
   });
 });
 
+describe("quick open closed by Échap from anywhere", () => {
+  it("the app's Échap cascade closes the palette even when its field lost the focus", () => {
+    const visible = ref(true);
+    const s = {
+      modules: {
+        editeur: { quickOpenVisible: visible, closeQuickOpen: () => (visible.value = false) },
+      } as unknown as EtatClavier["modules"],
+      modalState: ref({ isOpen: false }),
+      contextMenu: ref({ isOpen: false }),
+      showInfoModal: ref(false),
+      imgZoom: ref(null),
+      showNotifPanel: ref(false),
+      menuPagesOuvert: ref(false),
+      currentView: ref("editor"),
+      inputMessage: ref(""),
+      inputRef: ref(null),
+      handleModalCancel: () => undefined,
+      closeContextMenu: () => undefined,
+    } as unknown as EtatClavier;
+    creerClavier(s).onGlobalKeydown(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(visible.value).toBe(false);
+  });
+});
+
 describe("aide des raccourcis", () => {
   it("Ctrl+/ bascule l'aide hors du code, laissé à Monaco dans le code", () => {
     const aide = setupEditorShortcutsHelp(ref<ReglagesEditeur>({ enable_editor: true }));
@@ -186,14 +212,27 @@ describe("domaine de l'éditeur", () => {
     liberations.push(qo.libererOuvertureRapide);
     const racine = proxyRefs({ ...qo });
     const hote = monter(racine, OuvertureRapide);
-    expect(hote.querySelector("#elpis-quickopen-input")).toBeNull();
+    expect(document.querySelector("#elpis-quickopen-input")).toBeNull();
     qo.openQuickOpen();
     await nextTick();
-    const lignes = hote.querySelectorAll<HTMLElement>(".cursor-pointer");
+    expect(hote.querySelector("#elpis-quickopen-input")).toBeNull();
+    const lignes = document.querySelectorAll<HTMLElement>(".cursor-pointer");
     expect(lignes).toHaveLength(3);
     expect(lignes[0]?.textContent).toContain("récent");
     lignes[1]?.click();
     expect(ouverts).toEqual(["src/app.py"]);
+    qo.openQuickOpen();
+    await nextTick();
+    document
+      .querySelector("#elpis-quickopen-input")
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await nextTick();
+    expect(document.querySelector("#elpis-quickopen-input")).toBeNull();
+    qo.openQuickOpen();
+    await nextTick();
+    document.querySelector<HTMLElement>("[data-quickopen-backdrop]")?.click();
+    await nextTick();
+    expect(document.querySelector("#elpis-quickopen-input")).toBeNull();
   });
 
   it("aide montée : groupes et touches rendus, fermeture par le bouton", async () => {

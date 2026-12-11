@@ -78,7 +78,8 @@ export function truncateHeadTail(content: string, limit: number, reason = "tool 
 export const PRUNE_CLEARED_MARKER = "[Old tool output cleared — use session_search to retrieve it]";
 const MARQUEUR_TETE = "[Old tool output cleared";
 const MARQUEUR_QUEUE = "use session_search to retrieve it]";
-const PRUNE_PROTECTED_TOOL_PREFIXES = ["skill"];
+/** A loaded procedure stays readable until compaction; script outputs and file reads are pruned like any tool output. */
+const PRUNE_PROTECTED_TOOLS: ReadonlySet<string> = new Set(["skill_get"]);
 const ARG_PRINCIPAL = [
   "path",
   "file_path",
@@ -468,7 +469,7 @@ export async function selectPruneKeys(
     if (i === protectedDesktop) continue;
     const id = resultId(m);
     const name = (id === null ? undefined : toolNameById.get(id)) ?? "";
-    if (PRUNE_PROTECTED_TOOL_PREFIXES.some((p) => name.startsWith(p))) continue;
+    if (PRUNE_PROTECTED_TOOLS.has(name)) continue;
     candidates.push(i);
     lots.push(lotIdx[i]!);
   }

@@ -64,20 +64,20 @@ domain (the skill's folder is itself at the first level) → set
 `domain: ansible` explicitly in its frontmatter to keep the index
 grouping.
 
-## How it works (routing = deterministic injection)
+## How it works (index, then bodies on demand)
 
-All bodies are **never** injected into the context. On each request:
+Skills are native: every conversation, routine and subagent gets them. Bodies are never
+all injected. On each request:
 
 1. `discoverSkills()` (`packages/skills/src/decouverte.ts`) recursively scans the sources and
-   merges them. Injection passes `include_learned=False`: `learned/` is an admin
-   airlock, never injected.
-2. `buildSkillsIndexBlock()` (`apps/core/src/prompts/systeme.ts`) injects a **light
-   index** of level-0 skills (user+global), **grouped by domain**
-   (`name — description`), bounded by `SKILLS_INDEX_MAX`, with markers:
-   `· sub-skills` (package) and `· files/scripts` (bundle).
-3. The model loads a body on demand via the **`skill_get(name)`** tool
-   (qualified id `parent/child` for a sub-skill). **Pinned** skills
-   (`/skill` in the chat, by name) are injected in full.
+   merges them. `learned/` is an admin airlock, never shown to the model.
+2. `buildSkillsBlock()` (`apps/core/src/prompts/systeme.ts`) writes an **index** of the
+   level-0 skills (user + global), **grouped by domain** (`name — description`), with the
+   markers `· sub-skills` (package) and `· files` (bundle). Beyond `skills.index_budget`
+   characters, descriptions are shortened evenly, then dropped; every name stays.
+3. The model loads a body on demand with **`skill_get(name)`** (qualified id `parent/child`
+   for a sub-skill). **Attached** skills (pinned in the chat, attached to a routine) come
+   in full, a package with its sub-skills, within `skills.char_budget`.
 
 A skill's bundled files (global or personal) are **not mounted** in the
 sandbox: the agent reads them via **`skill_read_file(name, path)`** and runs the
@@ -166,7 +166,5 @@ Variables (env / `config.json` › `skills.*`):
 | Key | Default | Role |
 |---|---|---|
 | `APP_SKILLS_DIR` / `skills.dir` | `user_db/global_skills` | Instance library (global skills of the administrators, `learned/`). |
-| `APP_SKILLS_TOP_N` / `skills.top_n` | `3` | Number of bodies injected (pins). |
-| `APP_SKILLS_MIN_SCORE` / `skills.min_score` | `1.0` | Minimum lexical score. |
-| `APP_SKILLS_CHAR_BUDGET` / `skills.char_budget` | `12000` | Character budget for bodies. |
-| `APP_SKILLS_INDEX_MAX` / `skills.index_max` | `100` | Max entries in the index (0 = unlimited). |
+| `APP_SKILLS_CHAR_BUDGET` / `skills.char_budget` | `12000` | Characters of the attached bodies. |
+| `APP_SKILLS_INDEX_BUDGET` / `skills.index_budget` | `8000` | Characters of the index (0 = no limit). |

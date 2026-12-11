@@ -58,19 +58,15 @@ async function compterJetons(texte: string): Promise<[number, boolean]> {
 }
 
 async function apercuPrompt(req: FastifyRequest): Promise<Dict> {
-  const { categories, user_prompt, query } = parseParams(req, {
-    query: {
-      categories: textParam().default(""),
-      user_prompt: textParam().default(""),
-      query: textParam().default(""),
-    },
+  const { categories, user_prompt } = parseParams(req, {
+    query: { categories: textParam().default(""), user_prompt: textParam().default("") },
   }).query;
   const actives = categories
     .split(",")
     .map((c) => c.trim())
     .filter((c) => c);
   const serveurs = actives.length > 0 ? [{ type: "stdio", name: "Local", filter_categories: actives }] : [];
-  const entreesSysteme = { customSys: user_prompt, activeMcpServers: serveurs, lastUserText: query };
+  const entreesSysteme = { customSys: user_prompt, activeMcpServers: serveurs };
   const messages = await assembleSystemMessages(entreesSysteme);
   const texte = await preview(entreesSysteme);
   const [jetons, exact] = await compterJetons(texte);

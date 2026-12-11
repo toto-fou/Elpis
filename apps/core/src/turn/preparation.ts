@@ -48,7 +48,6 @@ import {
   lastUserText,
   msgText,
   normalizeClientMessages,
-  recentUserText,
 } from "./historique";
 import { preparerAnnonceEnfants } from "./enfants-interrompus";
 import { memoireDuTour } from "./memoire-figee";
@@ -422,7 +421,8 @@ export async function prepareTurn(
     uiExcl = [];
     agentsOn = false;
   }
-  let denyTools: Set<string> | null = mcpOn ? null : new Set(["todowrite"]);
+  // Without MCP, the native families stay (memory, skills) but nothing runs in the sandbox.
+  let denyTools: Set<string> | null = mcpOn ? null : new Set(["todowrite", "skill_run_script"]);
   if (uiExcl.length) denyTools = new Set([...(denyTools ?? []), ...uiExcl]);
 
   const chatId = chatIdDemande || tokenHex(12);
@@ -451,6 +451,8 @@ export async function prepareTurn(
     : (existingChat?.plan_mode ?? false);
   if (planMode)
     denyTools = new Set([...(denyTools ?? []), "task", "generate_image", "routine_save", "agent_save"]);
+  // An ephemeral turn leaves nothing behind: no skill written.
+  if (ephemeral) denyTools = new Set([...(denyTools ?? []), "skill_save", "skill_add_file"]);
   let imageToolOn = false;
   if (mcpOn && !planMode && toolEnabledIn(settings)) {
     try {
@@ -460,11 +462,8 @@ export async function prepareTurn(
     }
   }
   const routineToolOn = mcpOn && !planMode && !ephemeral && settings.routine_tool_enabled;
-  const aServeurLocal = activeMcpServers.some((s) => s.command === "DEFAULT_LOCAL_PYTHON");
-  if (
-    !aServeurLocal &&
-    (memoryOn || (mcpOn && agentsOn && !activeMcpServers.length) || (mcpOn && activeMcpServers.length))
-  )
+  // The built-in server is always there: its hidden families (skills, tasks, memory) pass any filter.
+  if (!activeMcpServers.some((s) => s.command === BUILTIN_SENTINEL))
     activeMcpServers = [...activeMcpServers, builtinClientCfg([])];
   const baseSys = (config.SYSTEM_PROMPT_DEFAULT || "").trim();
   const userSys = settings.system_prompt.trim();
@@ -486,7 +485,6 @@ export async function prepareTurn(
   const resumable = data.resumable && !ephemeral;
   const runId = tokenHex(8);
   const execId = `chat-${runId}`;
-  const skillQuery = recentUserText(messages, 3);
   const epingles = data.pinned_skills.filter((s): s is string => typeof s === "string" && s !== "");
 
   let memoireLue: string | null = null;
@@ -523,12 +521,6 @@ export async function prepareTurn(
       });
   const n = new Date();
   const today = `${EN_MONTHS[n.getMonth()]} ${n.getDate()}, ${n.getFullYear()}`;
-  // Sans filtre, seul le serveur intégré sert toutes les familles : un serveur externe sans filtre n'apporte pas l'index des skills.
-  const skillsOn = activeMcpServers.some((s) => {
-    const fc = s.filter_categories;
-    if (fc === null || fc === undefined) return s.command === BUILTIN_SENTINEL;
-    return Array.isArray(fc) && fc.includes("skill");
-  });
   let modelLabel = (target.model || selectedModel || "").trim();
   if (!modelLabel && target.isDefault) {
     const m = (config.LLAMA_MODEL || "").trim();
@@ -537,12 +529,10 @@ export async function prepareTurn(
   let msgsForLlm: Dict[] = (
     await assembleSystemMessages({
       customSys,
-      lastUserText: skillQuery,
       userId: uid,
       pinnedSkills: epingles,
       memoryBlock: memoire.bloc,
       today,
-      skillsEnabled: skillsOn,
       planMode,
       modelLabel,
     })

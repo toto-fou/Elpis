@@ -24,7 +24,7 @@ const section = computed(() => sectionCourante(rg, "features"));
 
             <div v-if="!rg.settings.enable_mcp" class="text-xs text-amber-600 mt-1 flex items-start gap-1">
               <i class="ph ph-warning-circle mt-px shrink-0" aria-hidden="true"></i>
-              <span>L'assistant ne peut plus qu'écrire ; seule la mémoire reste.</span>
+              <span>L'assistant ne peut plus qu'écrire ; seuls la mémoire et les skills restent.</span>
             </div>
           </div>
           <div class="relative inline-flex items-center shrink-0">

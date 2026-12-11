@@ -23,8 +23,8 @@ interface DescripteurAssistant {
   intro: string;
   champs: ChampAssistant[];
   bouton: string;
-  /** Catégories d'outils cochées dans le chat neuf. */
-  categories: string[];
+  /** Catégories d'outils cochées dans le chat neuf (les skills sont toujours là). */
+  categories?: string[];
   /** Toasts d'un prérequis absent : clé = catégorie d'outils manquante, `reglage:<clé>` d'un réglage du compte coupé ou `fonction:<clé>` d'une fonction coupée par l'administrateur. */
   manquantes?: Record<string, string>;
   skill: { name: string; description: string };
@@ -68,11 +68,7 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
       },
     ],
     bouton: "Commencer l'entretien",
-    categories: ["skill", "fs"],
-    manquantes: {
-      skill:
-        "Outils « Skills » indisponibles : l’assistant rédigera le skill sans pouvoir l’enregistrer lui-même",
-    },
+    categories: ["fs"],
     skill: { name: "create-a-skill", description: "Entretien guidé de création de skill" },
     amorce: "Je veux créer un nouveau skill. Voici le cadrage initial :",
     consigne:
@@ -100,9 +96,7 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
       },
     ],
     bouton: "Commencer l'entretien",
-    categories: ["skill"],
     manquantes: {
-      skill: "Outils « Skills » indisponibles : l’assistant ne pourra pas proposer les skills à attacher",
       [`${PREFIXE_REGLAGE}routine_tool_enabled`]:
         "Création de routines coupée (Paramètres › Fonctionnalités) : l’assistant rédigera la routine sans pouvoir l’enregistrer",
     },
@@ -134,11 +128,6 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
       },
     ],
     bouton: "Commencer l'entretien",
-    categories: ["skill"],
-    manquantes: {
-      skill:
-        "Outils « Skills » indisponibles : l’assistant ne pourra pas lire les références du skill d’habillage",
-    },
     skill: { name: "appearance", description: "Entretien guidé de création d'habillage personnel" },
     amorce: "Je veux créer un habillage personnel. Voici le cadrage initial :",
     consigne:
@@ -167,10 +156,7 @@ export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
       },
     ],
     bouton: "Commencer l'entretien",
-    categories: ["skill"],
     manquantes: {
-      skill:
-        "Outils « Skills » indisponibles : l’assistant ne pourra pas consulter vos skills pour rédiger l’agent",
       [`${PREFIXE_FONCTION}agents`]:
         "Sous-agents coupés par l’administrateur : l’assistant rédigera l’agent sans pouvoir l’enregistrer",
     },

@@ -233,11 +233,15 @@
           "label": "Skills",
           "icon": "ph-graduation-cap",
           "color": "violet",
-          "hidden": false
+          "hidden": true
         },
         "policy": {
           "serial": true,
-          "replay_safe": false
+          "replay_safe": false,
+          "deny_for": [
+            "routine",
+            "subagent"
+          ]
         },
         "fastmcp": {
           "tags": [
@@ -450,11 +454,15 @@
           "label": "Skills",
           "icon": "ph-graduation-cap",
           "color": "violet",
-          "hidden": false
+          "hidden": true
         },
         "policy": {
           "serial": true,
-          "replay_safe": false
+          "replay_safe": false,
+          "deny_for": [
+            "routine",
+            "subagent"
+          ]
         },
         "fastmcp": {
           "tags": [
@@ -679,7 +687,7 @@
           "label": "Skills",
           "icon": "ph-graduation-cap",
           "color": "violet",
-          "hidden": false
+          "hidden": true
         },
         "fastmcp": {
           "tags": [
@@ -841,7 +849,7 @@
           "label": "Skills",
           "icon": "ph-graduation-cap",
           "color": "violet",
-          "hidden": false
+          "hidden": true
         },
         "fastmcp": {
           "tags": [

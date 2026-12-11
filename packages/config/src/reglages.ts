@@ -871,9 +871,8 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     "user_skins",
     racine,
   );
-  const SKILLS_MIN_SCORE = Math.max(0, envFloat(env, "APP_SKILLS_MIN_SCORE") ?? skills.min_score);
   const SKILLS_CHAR_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_CHAR_BUDGET") ?? skills.char_budget);
-  const SKILLS_INDEX_MAX = Math.max(0, envInt(env, "APP_SKILLS_INDEX_MAX") ?? skills.index_max);
+  const SKILLS_INDEX_BUDGET = Math.max(0, envInt(env, "APP_SKILLS_INDEX_BUDGET") ?? skills.index_budget);
 
   // Debug capture keeps request bodies: an env value that is not a boolean word turns it off (warned).
   const LLM_DEBUG_ENABLED =
@@ -1007,9 +1006,8 @@ export function calculerReglages(env: Env, brut: unknown, racine: string, chemin
     SKILLS_DIR,
     USER_SKILLS_DIR,
     SKINS_DIR,
-    SKILLS_MIN_SCORE,
     SKILLS_CHAR_BUDGET,
-    SKILLS_INDEX_MAX,
+    SKILLS_INDEX_BUDGET,
     LLM_DEBUG_ENABLED,
     LLM_DEBUG_MAX_ENTRIES,
     LLM_DEBUG_MAX_BODY_CHARS,

@@ -25,6 +25,8 @@ import type { Dict } from "@elpis/common";
 import { config, envFloat, envInt } from "@elpis/config";
 import type { Base } from "@elpis/db";
 import {
+  BUILTIN_SENTINEL,
+  builtinClientCfg,
   clientBuiltinRef,
   drapeauSecret,
   entryKey,
@@ -54,7 +56,7 @@ import { getLlmHealth } from "../llm/sante";
 import { pousserNotification } from "../notifications/envoi";
 import { pruneRefNotifications } from "../notifications/stockage";
 import { toolsDeniedFor } from "../tools/categories";
-import { buildAttachedSkillsBlock } from "../prompts/systeme";
+import { buildSkillsBlock } from "../prompts/systeme";
 import {
   admitAndInsertRun,
   claimMinuteFire,
@@ -745,6 +747,8 @@ export class Planificateur {
         enConfiance,
         compte,
       );
+      // Native families (skills, memory) come with the built-in server, whatever the routine's categories.
+      if (!mcpConfigs.some((c) => c.command === BUILTIN_SENTINEL)) mcpConfigs.push(builtinClientCfg([]));
       verifier();
       const connId = routine.connector_id;
       let autorise = true;
@@ -798,22 +802,12 @@ export class Planificateur {
           contenu = contenu ? `${contenu}\n\n${bloc}` : bloc;
         }
         messages.push({ role: "user", content: neutraliserMarqueursTour(contenu) });
-        const skills = routine.skills;
-        if (skills.length > 0) {
-          let bloc: string | null;
-          try {
-            bloc = await buildAttachedSkillsBlock(compte, skills);
-          } catch (e) {
-            if (estErreurAnnulation(e)) throw e;
-            log.warn(`[ROUTINES] run ${runId} : bloc skills non construit : ${reprErreur(e)}`);
-            bloc = null;
-          }
-          if (bloc) {
-            const premier = messages[0];
-            if (premier !== undefined && premier.role === "system")
-              premier.content = `${premier.content}\n\n${bloc}`;
-            else messages.unshift({ role: "system", content: bloc });
-          }
+        const bloc = await buildSkillsBlock(compte, routine.skills);
+        if (bloc) {
+          const premier = messages[0];
+          if (premier !== undefined && premier.role === "system")
+            premier.content = `${premier.content}\n\n${bloc}`;
+          else messages.unshift({ role: "system", content: bloc });
         }
         verifier();
         const cleRun = runChatKey(routine.id, runId);

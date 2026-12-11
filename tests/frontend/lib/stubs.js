@@ -285,7 +285,7 @@ function vueMini() {
             return { get value() { return arg(); }, __v_isRef: true };
         }
         // Forme { get, set } — utilisée par les bascules tri-état
-        // (thinkingEnabled, preserveReasoningEnabled).
+        // (thinkingEnabled).
         return {
             get value() { return arg.get(); },
             set value(v) { if (arg.set) arg.set(v); },

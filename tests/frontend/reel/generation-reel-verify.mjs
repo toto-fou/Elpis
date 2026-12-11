@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/generation-reel-verify.mjs — réglages de génération contre le core TS réel et un routeur à deux modèles : capacités lues du gabarit (/props), « Réflexion › » du menu du modèle (valeurs du modèle, choix envoyé jusqu'au moteur), panneau « Génération » (« Raisonnement conservé » tri-état, surcharge d'itérations, compteur et Rétablir le modèle), purge au changement de modèle */
+/** tests/frontend/reel/generation-reel-verify.mjs — réglages de génération contre le core TS réel et un routeur à deux modèles : capacités lues du gabarit (/props), « Réflexion › » du menu du modèle (valeurs du modèle, choix envoyé jusqu'au moteur), panneau « Génération » (pas d'interrupteur de réflexion conservée, surcharge d'itérations, compteur et Rétablir le modèle), purge au changement de modèle */
 // Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/generation-reel-verify.mjs
 import { demarrerCoreReel, lancerNavigateur, contexteConnecte, attendreMontage, verifications } from '../lib/core-reel.mjs';
 
 const EN_STREAM = 'button[title="Arrêter la génération"]';
-const GABARIT = '{% if enable_thinking %}<think>{% endif %}{% if reasoning_effort in ["low", "medium", "xhigh"] %}{% endif %}{% if preserve_thinking %}{% endif %}';
+const GABARIT = '{% if enable_thinking %}<think>{% endif %}{% if reasoning_effort in ["low", "medium", "xhigh"] %}{% endif %}';
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const v = verifications('generation-reel');
 const core = await demarrerCoreReel({ tokParS: 300, llm: { gabarit: GABARIT, autres: [{ id: 'simple-modele', gabarit: '', statut: 'loaded' }] }, configSup: { app: { enable_model_selector: true } } });
@@ -57,39 +57,28 @@ try {
     v.ok('tour : sampling_override.reasoning_effort = low, modèle choisi', (t1.corps.sampling_override || {}).reasoning_effort === 'low' && t1.corps.model === 'faux-modele', JSON.stringify(t1.corps.sampling_override));
     v.ok('le core transmet l\'effort au moteur', JSON.stringify(t1.moteur).includes('"reasoning_effort":"low"'), JSON.stringify(t1.moteur.chat_template_kwargs || {}));
 
-    // ── Panneau « Génération » : raisonnement conservé (tri-état), itérations ──
+    // ── Panneau « Génération » : itérations ; la réflexion repart toujours au modèle, sans interrupteur ──
     // « Paramètres de génération… » du menu du modèle.
     await page.locator('[data-model-manager] > button').first().click();
     v.ok('menu : « Paramètres de génération… » compte l\'effort choisi', /^Paramètres de génération…\s*1 modifié$/.test((await page.locator('[data-reglages-generation]').textContent().catch(() => '')).trim()));
     await page.locator('[data-reglages-generation]').click();
     const panneau = page.locator('div.elpis-slide-panel').filter({ has: page.getByRole('heading', { name: 'Génération', exact: true }) });
     await panneau.waitFor({ timeout: 10000 }).catch(() => {});
-    const bascule = panneau.getByText('Raisonnement conservé', { exact: true });
-    await bascule.waitFor({ timeout: 10000 }).catch(() => {});
     await page.waitForFunction(() => !(document.querySelector('[data-panneau-generation]')?.textContent || 'Chargement…').includes('Chargement…'), null, { timeout: 10000 }).catch(() => {});
     const textePanneau = (await panneau.textContent().catch(() => '')) || '';
-    const interrupteur = panneau.getByRole('switch', { name: 'Raisonnement conservé' });
-    v.ok('« Raisonnement conservé » affiché, actif par défaut, sans bandeau « non chargé »', await bascule.count() === 1 && /Activé · la réflexion déjà produite est rendue au modèle/.test(textePanneau)
-        && await interrupteur.isChecked().catch(() => false) && !/Modèle non chargé/.test(textePanneau), `${await bascule.count()} ${textePanneau.slice(0, 300)}`);
+    v.ok('pas de « Raisonnement conservé », sans bandeau « non chargé »', !/Raisonnement conservé/.test(textePanneau)
+        && !/Modèle non chargé/.test(textePanneau), textePanneau.slice(0, 300));
     v.ok('panneau : sections Contexte, Sortie, Réflexion, Outils et Avancé, portée « Vos réglages »', /Vos réglages · Faux Modele/.test(textePanneau)
         && (await panneau.locator('section h4').allTextContents()).join('|') === 'Contexte|Sortie|Réflexion|Outils' && /Avancé/.test(textePanneau), `${(await panneau.locator('section h4').allTextContents()).join('|')} ${textePanneau.slice(0, 120)}`);
     const t2 = await envoyer('tour par défaut');
-    v.ok('défaut : preserve_reasoning jamais envoyé (prompt historique intact)', (t2.corps.sampling_override || {}).preserve_reasoning === undefined);
-    await bascule.click();
-    await pause(200);
-    const t3 = await envoyer('tour preserve off');
-    v.ok('coupé : preserve_reasoning=false envoyé, relayé au gabarit du moteur', (t3.corps.sampling_override || {}).preserve_reasoning === false && (t3.moteur.chat_template_kwargs || {}).preserve_reasoning === false, JSON.stringify(t3.moteur.chat_template_kwargs || {}));
-    await bascule.click();
-    await pause(200);
-    const t4 = await envoyer('tour preserve on');
-    v.ok('rallumé : preserve_reasoning=true explicite', (t4.corps.sampling_override || {}).preserve_reasoning === true);
+    v.ok('gabarit laissé à son défaut : aucun preserve_reasoning envoyé au moteur', (t2.moteur.chat_template_kwargs || {}).preserve_reasoning === undefined, JSON.stringify(t2.moteur.chat_template_kwargs || {}));
     const iterations = panneau.getByRole('spinbutton', { name: /Tours d'outils max/ });
     v.ok('Tours d\'outils max : valeur de l\'agent en indication', (await iterations.getAttribute('placeholder').catch(() => '')) === '200');
     await iterations.fill('7').catch(() => {});
     await iterations.blur().catch(() => {});
     await pause(300);
     const compteur = (await panneau.locator('[data-compteur-modifies]').textContent().catch(() => '')).trim();
-    v.ok('pied : « 3 modifiés » (effort, raisonnement conservé, itérations), retour à la valeur offert', compteur === '3 modifiés'
+    v.ok('pied : « 2 modifiés » (effort, itérations), retour à la valeur offert', compteur === '2 modifiés'
         && await panneau.getByRole('button', { name: 'Revenir à 200' }).count() === 1, compteur);
     const t5 = await envoyer('tour itérations');
     v.ok('surcharge max_tool_iterations envoyée avec le tour', Number((t5.corps.sampling_override || {}).max_tool_iterations) === 7, JSON.stringify(t5.corps.sampling_override));
@@ -112,8 +101,7 @@ try {
     v.ok('modèle simple : pas de « Réflexion » dans le menu du modèle', await page.locator('[data-model-manager]').count() === 1 && await page.locator('[data-effort-menu]').count() === 0);
     await page.keyboard.press('Escape');
     const t6 = await envoyer('tour modèle simple');
-    v.ok('modèle simple : effort et raisonnement conservé purgés du tour', t6.corps.model === 'simple-modele' && (t6.corps.sampling_override || {}).reasoning_effort === undefined
-        && (t6.corps.sampling_override || {}).preserve_reasoning === undefined, JSON.stringify(t6.corps.sampling_override));
+    v.ok('modèle simple : effort purgé du tour', t6.corps.model === 'simple-modele' && (t6.corps.sampling_override || {}).reasoning_effort === undefined, JSON.stringify(t6.corps.sampling_override));
     v.ok('modèle simple : le moteur reçoit le bon modèle, sans effort', t6.moteur.model === 'simple-modele' && !JSON.stringify(t6.moteur).includes('reasoning_effort'), t6.moteur.model);
     v.ok('aucune erreur JS', erreurs.length === 0, erreurs.join(' | '));
 } finally {

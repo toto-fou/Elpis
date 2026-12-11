@@ -295,7 +295,9 @@ describe("génération en cours à l'échéance", () => {
     expect(envoyes.some((m) => "tool_calls" in m)).toBe(false);
     expect(metrics).toMatchObject({ tool_limit_stop_reason: "wallclock", max_steps_wrapup: true });
     expect(String(metrics["thinking"])).toContain("Je pèse.");
-    expect(metrics["tool_history"]).toEqual([{ role: "assistant", content: "Lecture faite." }]);
+    expect(metrics["tool_history"]).toEqual([
+      { role: "assistant", content: "Lecture faite.", reasoning_content: "Je pèse." },
+    ]);
     expect(evenements.filter((e) => e["type"] === "tool_call")).toEqual([]);
     expect(evenements).toContainEqual(expect.objectContaining({ type: "tool_call_delta", reset: true }));
     expect(evenements).toContainEqual(

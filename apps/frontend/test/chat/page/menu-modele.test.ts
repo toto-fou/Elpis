@@ -218,9 +218,10 @@ describe("capacités et groupes", () => {
 
   it("réglages modifiés : surcharges posées, sans le budget de réflexion par défaut", () => {
     expect(clesModifiees({ thinking_budget_tokens: 8192, reasoning_effort: null })).toEqual([]);
-    expect(
-      clesModifiees({ temperature: 0.2, thinking_budget_tokens: 0, preserve_reasoning: false, top_p: null }),
-    ).toEqual(["temperature", "thinking_budget_tokens", "preserve_reasoning"]);
+    expect(clesModifiees({ temperature: 0.2, thinking_budget_tokens: 0, top_p: null })).toEqual([
+      "temperature",
+      "thinking_budget_tokens",
+    ]);
   });
 });
 

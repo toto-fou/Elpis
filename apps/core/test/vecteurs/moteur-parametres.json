@@ -19907,7 +19907,6 @@
       "props": null,
       "gabarit": "",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -19925,7 +19924,6 @@
       "props": {},
       "gabarit": "",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -19945,7 +19943,6 @@
       },
       "gabarit": "{% if enable_thinking %}<think>{% endif %}",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": true,
         "": true,
@@ -19968,7 +19965,6 @@
       },
       "gabarit": "... reasoning_content ...",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": true,
         "": true,
@@ -19989,7 +19985,6 @@
       },
       "gabarit": "",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20009,7 +20004,6 @@
       },
       "gabarit": "reasoning_effort in ['low', \"medium\", 'high', 'xhigh'] and 'none'",
       "effort": ["none", "low", "medium", "high", "xhigh"],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20029,7 +20023,6 @@
       },
       "gabarit": "{{ reasoning_effort }}",
       "effort": ["low", "medium", "high"],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20049,7 +20042,6 @@
       },
       "gabarit": "reasoning_effort lowest highest",
       "effort": ["low", "medium", "high"],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20069,7 +20061,6 @@
       },
       "gabarit": "Reasoning_Effort \"MINIMAL\"",
       "effort": ["minimal"],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20092,7 +20083,6 @@
       },
       "gabarit": "preserve_thinking",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20115,7 +20105,6 @@
       },
       "gabarit": "nothing",
       "effort": [],
-      "conserve": true,
       "pense": {
         "None": false,
         "": false,
@@ -20138,7 +20127,6 @@
       },
       "gabarit": "clear_thinking etc",
       "effort": [],
-      "conserve": true,
       "pense": {
         "None": false,
         "": false,
@@ -20162,7 +20150,6 @@
       },
       "gabarit": "x",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20182,7 +20169,6 @@
       },
       "gabarit": "",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20202,7 +20188,6 @@
       },
       "gabarit": "",
       "effort": [],
-      "conserve": false,
       "pense": {
         "None": false,
         "": false,
@@ -20220,95 +20205,51 @@
   "kwargs": [
     {
       "entree": null,
-      "effort": null,
-      "conserve": null
+      "effort": null
     },
     {
       "entree": {},
-      "effort": null,
-      "conserve": null
+      "effort": null
     },
     {
       "entree": "x",
-      "effort": null,
-      "conserve": null
+      "effort": null
     },
     {
       "entree": {
         "reasoning_effort": "High "
       },
-      "effort": "high",
-      "conserve": null
+      "effort": "high"
     },
     {
       "entree": {
         "reasoning_effort": " xhigh"
       },
-      "effort": "xhigh",
-      "conserve": null
+      "effort": "xhigh"
     },
     {
       "entree": {
         "reasoning_effort": "max"
       },
-      "effort": "max",
-      "conserve": null
+      "effort": "max"
     },
     {
       "entree": {
         "reasoning_effort": "ultra"
       },
-      "effort": null,
-      "conserve": null
+      "effort": null
     },
     {
       "entree": {
         "reasoning_effort": 3
       },
-      "effort": null,
-      "conserve": null
+      "effort": null
     },
     {
       "entree": {
         "reasoning_effort": " LOW　"
       },
-      "effort": "low",
-      "conserve": null
-    },
-    {
-      "entree": {
-        "preserve_reasoning": true
-      },
-      "effort": null,
-      "conserve": true
-    },
-    {
-      "entree": {
-        "preserve_reasoning": false
-      },
-      "effort": null,
-      "conserve": false
-    },
-    {
-      "entree": {
-        "preserve_reasoning": 1
-      },
-      "effort": null,
-      "conserve": null
-    },
-    {
-      "entree": {
-        "preserve_reasoning": "true"
-      },
-      "effort": null,
-      "conserve": null
-    },
-    {
-      "entree": {
-        "preserve_reasoning": null
-      },
-      "effort": null,
-      "conserve": null
+      "effort": "low"
     }
   ],
   "degradees": [
@@ -20322,7 +20263,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20347,7 +20287,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20372,7 +20311,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20397,7 +20335,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20428,7 +20365,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20459,7 +20395,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20484,7 +20419,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20509,7 +20443,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20534,7 +20467,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20559,7 +20491,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20584,7 +20515,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20615,7 +20545,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20646,7 +20575,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},
@@ -20671,7 +20599,6 @@
         "supports_thinking": null,
         "supports_reasoning_effort": null,
         "reasoning_effort_values": [],
-        "supports_preserve_reasoning": null,
         "supports_continue_final_message": null,
         "sources": {
           "props": {},

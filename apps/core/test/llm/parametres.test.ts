@@ -34,10 +34,9 @@ interface VecteursParametres {
     props: unknown;
     gabarit: string;
     effort: string[];
-    conserve: boolean;
     pense: Record<string, boolean>;
   }[];
-  kwargs: { entree: unknown; effort: string | null; conserve: boolean | null }[];
+  kwargs: { entree: unknown; effort: string | null }[];
   degradees: { modele: string | null; tache: string; vue: Dict }[];
 }
 
@@ -105,13 +104,12 @@ describe("enregistrements", () => {
       expect(m.parametres.normalizeLastNSentinels({ ...c.entree })).toEqual(c.sortie);
   });
 
-  it("détections : gabarit, reasoning_effort, preserve_reasoning, raisonnement par gabarit ou par nom", () => {
+  it("détections : gabarit, reasoning_effort, raisonnement par gabarit ou par nom", () => {
     // A chat template that is not text reads as the empty text.
     for (const c of V.detections) {
       const ctx = JSON.stringify(c.props);
       expect(m.parametres.propsChatTemplate(c.props), ctx).toBe(c.gabarit);
       expect(m.parametres.detectReasoningEffortFromProps(c.props), ctx).toEqual(c.effort);
-      expect(m.parametres.detectPreserveReasoningFromProps(c.props), ctx).toBe(c.conserve);
       for (const [nom, pense] of Object.entries(c.pense))
         expect(
           m.parametres.detectThinkingFromProps(c.props, nom === "None" ? null : nom),
@@ -120,11 +118,9 @@ describe("enregistrements", () => {
     }
   });
 
-  it("kwargs de gabarit assainis (reasoning_effort, preserve_reasoning) et vue dégradée du panneau", () => {
-    for (const c of V.kwargs) {
+  it("kwargs de gabarit assainis (reasoning_effort) et vue dégradée du panneau", () => {
+    for (const c of V.kwargs)
       expect(m.parametres.sanitizeReasoningEffort(c.entree), JSON.stringify(c.entree)).toBe(c.effort);
-      expect(m.parametres.sanitizePreserveReasoning(c.entree), JSON.stringify(c.entree)).toBe(c.conserve);
-    }
     for (const c of V.degradees) {
       const { ignored_keys, engine_label, ...vue } = m.parametres.describeEffectiveParamsDegraded(
         c.modele,
@@ -201,11 +197,10 @@ describe("caches sur le faux llama-server", () => {
     expect(s.sur("/props").at(-1)?.chemin).toBe("/props?model=autre&autoload=false");
   });
 
-  it("capacités du gabarit : raisonnement, efforts, preserve_reasoning ; en cache par (serveur, modèle)", async () => {
+  it("capacités du gabarit : raisonnement, efforts ; en cache par (serveur, modèle)", async () => {
     s.json("GET /props", { chat_template: gabarit });
     expect(await m.parametres.getThinkingSupport("q")).toBe(true);
     expect(await m.parametres.getReasoningEffortValues("q")).toEqual(["low", "high"]);
-    expect(await m.parametres.getPreserveReasoningSupport("q")).toBe(true);
     expect(s.sur("/props")).toHaveLength(1);
     s.json("GET /props", { chat_template: "rien" });
     expect(await m.parametres.getThinkingSupport("q")).toBe(true);
@@ -217,7 +212,7 @@ describe("caches sur le faux llama-server", () => {
     expect(m.parametres.thinkingCache.size).toBe(0);
   });
 
-  it("charge utile : effort retenu seulement s'il est accepté, preserve_reasoning seulement si le gabarit l'honore", async () => {
+  it("charge utile : effort retenu seulement s'il est accepté", async () => {
     s.json("GET /props", { chat_template: gabarit });
     const o = {
       targetModel: "q",
@@ -231,13 +226,8 @@ describe("caches sur le faux llama-server", () => {
     const p1 = await m.llamacpp.buildLlamaPayload([{ role: "user", content: "x" }], {
       ...o,
       reasoningEffort: "high",
-      preserveReasoning: false,
     });
-    expect(p1["chat_template_kwargs"]).toEqual({
-      enable_thinking: true,
-      reasoning_effort: "high",
-      preserve_reasoning: false,
-    });
+    expect(p1["chat_template_kwargs"]).toEqual({ enable_thinking: true, reasoning_effort: "high" });
     const p2 = await m.llamacpp.buildLlamaPayload([{ role: "user", content: "x" }], {
       ...o,
       reasoningEffort: "xhigh",
@@ -328,7 +318,6 @@ describe("caches sur le faux llama-server", () => {
       props_unavailable: false,
       supports_thinking: false,
       supports_reasoning_effort: false,
-      supports_preserve_reasoning: false,
       supports_continue_final_message: null,
       effective: { ...V.constantes.TASK_PROFILES["tools"], top_k: 5, seed: 3 },
     });

@@ -18,9 +18,8 @@
 //   1. COMPACTAGE (``:118``) — une clé à null/undefined/'' n'est PAS
 //      envoyée, pour que le backend retombe sur /props. Mais ``0`` EST
 //      envoyé : ``thinking_budget_tokens: 0`` veut dire « réflexion
-//      désactivée », pas « pas d'avis ». Et ``false`` aussi, pour
-//      ``preserve_reasoning``. Un test ``if (!v)`` à la place de la
-//      comparaison stricte avalerait les deux.
+//      désactivée », pas « pas d'avis ». Un test ``if (!v)`` à la place
+//      de la comparaison stricte l'avalerait.
 //
 //   2. RESTAURATION WHITELISTÉE (``:84``) — trois branches distinctes,
 //      parce que trois types cohabitent : une chaîne bornée par une
@@ -109,12 +108,6 @@ t('zéro est envoyé pour tous les paramètres numériques, pas seulement le thi
     assert.deepStrictEqual(propre(api), { temperature: 0, top_k: 0, min_p: 0 });
 });
 
-t('FALSE EST ENVOYÉ — preserve_reasoning: false est une purge explicite', () => {
-    const { api } = monter();
-    poser(api, { preserve_reasoning: false, thinking_budget_tokens: null });
-    assert.deepStrictEqual(propre(api), { preserve_reasoning: false });
-});
-
 t('une valeur négative n\'est pas filtrée ici (le clamp est ailleurs)', () => {
     const { api } = monter();
     poser(api, { temperature: -1, thinking_budget_tokens: null });
@@ -153,21 +146,6 @@ t('reasoning_effort : une valeur hors liste est REJETÉE (pas de chaîne arbitra
     for (const v of ['ultra', '', 'HIGH', 'medium ', 42, true, null]) {
         const { api } = monter({ stockage: { [CLE_LS]: JSON.stringify({ reasoning_effort: v }) } });
         assert.equal(api.samplingOverride.value.reasoning_effort, null,
-            'valeur acceptée à tort : ' + JSON.stringify(v));
-    }
-});
-
-t('preserve_reasoning : false est restauré (il est SIGNIFIANT)', () => {
-    const { api } = monter({ stockage: { [CLE_LS]: '{"preserve_reasoning": false}' } });
-    assert.equal(api.samplingOverride.value.preserve_reasoning, false);
-});
-
-t('preserve_reasoning : true est restauré, un non-booléen est rejeté', () => {
-    const vrai = monter({ stockage: { [CLE_LS]: '{"preserve_reasoning": true}' } });
-    assert.equal(vrai.api.samplingOverride.value.preserve_reasoning, true);
-    for (const v of [1, 0, 'true', 'false']) {
-        const { api } = monter({ stockage: { [CLE_LS]: JSON.stringify({ preserve_reasoning: v }) } });
-        assert.equal(api.samplingOverride.value.preserve_reasoning, null,
             'valeur acceptée à tort : ' + JSON.stringify(v));
     }
 });
@@ -297,31 +275,6 @@ t('éditer le budget « Avancé » met à jour la mémoire du toggle', () => {
     api.thinkingEnabled.value = false;
     api.thinkingEnabled.value = true;
     assert.equal(api.samplingOverride.value.thinking_budget_tokens, 16384);
-});
-
-// ── preserve_reasoning, tri-état ─────────────────────────────
-
-t('preserveReasoningEnabled : null se lit ON (défaut du template)', () => {
-    const { api } = monter();
-    assert.equal(api.samplingOverride.value.preserve_reasoning, null);
-    assert.equal(api.preserveReasoningEnabled.value, true);
-});
-
-t('preserveReasoningEnabled : seul false se lit OFF', () => {
-    const { api } = monter();
-    poser(api, { preserve_reasoning: false });
-    assert.equal(api.preserveReasoningEnabled.value, false);
-    poser(api, { preserve_reasoning: true });
-    assert.equal(api.preserveReasoningEnabled.value, true);
-});
-
-t('écrire le toggle pose un booléen EXPLICITE, jamais null', () => {
-    // L'UI ne doit pas mentir sur ce qui part dans le payload.
-    const { api } = monter();
-    api.preserveReasoningEnabled.value = false;
-    assert.strictEqual(api.samplingOverride.value.preserve_reasoning, false);
-    api.preserveReasoningEnabled.value = true;
-    assert.strictEqual(api.samplingOverride.value.preserve_reasoning, true);
 });
 
 // ── pickReasoningEffort ──────────────────────────────────────

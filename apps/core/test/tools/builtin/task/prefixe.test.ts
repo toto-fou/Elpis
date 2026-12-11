@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/tools/builtin/task/prefixe.test.ts — sous-agents et cache de préfixe : réglages de réflexion, jalon dans le dernier résultat, historique de reprise canonique, héritage d'un enfant `inherit`, « Raisonnement conservé » jamais imposé. */
+/** apps/core/test/tools/builtin/task/prefixe.test.ts — sous-agents et cache de préfixe : réglages de réflexion, jalon dans le dernier résultat, historique de reprise canonique, héritage d'un enfant `inherit`. */
 import "../../../moteur-environnement";
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -32,7 +32,7 @@ import { installerManifesteMcp } from "../../../../src/tools/ports";
 /** The agents settings read from a config.json holding `agents`, through its schema. */
 const agentsSection = (agents: unknown) => reglagesAgentsDepuis(parseConfigFile({ agents }).file.agents);
 
-// SGLang avec parseur de réflexion : le seul cas où l'ancien code imposait « Raisonnement conservé ».
+// SGLang avec parseur de réflexion : l'enfant qui réfléchit garde les réglages de réflexion du chat.
 vi.mock("../../../../src/llm/sonde-moteur", async (importOriginal) => {
   const reel = await importOriginal<object>();
   return { ...reel, infosServeur: async () => ({ parseurReflexion: "qwen3" }) };
@@ -362,7 +362,7 @@ describe("héritage d'un enfant `inherit` : valeurs choisies du parent, données
   });
 });
 
-describe("réflexion d'un sous-agent : « Raisonnement conservé » jamais imposé", () => {
+describe("réflexion d'un sous-agent : réglages de réflexion du chat gardés", () => {
   it("SGLang avec parseur de réflexion : l'enfant qui réfléchit garde l'échantillonnage du chat", async () => {
     const remettre = surchargerConfig({ LLAMA_PROVIDER_TYPE: "sglang" });
     process.env["ELPIS_TASK_RESUME_DIR"] = mkdtempSync(path.join(tmpdir(), "elpis-reprise-"));
@@ -370,7 +370,7 @@ describe("réflexion d'un sous-agent : « Raisonnement conservé » jamais impos
     try {
       for (const [parent, attendu] of [
         [{ temperature: 0.3 }, undefined],
-        [{ preserve_reasoning: true }, true],
+        [{ reasoning_effort: "high" }, "high"],
       ] as const) {
         const recus: OptionsRun[] = [];
         const outils = buildTaskBuiltinTool({
@@ -394,7 +394,7 @@ describe("réflexion d'un sous-agent : « Raisonnement conservé » jamais impos
         });
         await outils["task"]!.handler({ subagent_type: "verify", prompt: "x" });
         expect(recus[0]!.thinkingMode).toBe(true);
-        expect(recus[0]!.samplingOverride?.["preserve_reasoning"]).toBe(attendu);
+        expect(recus[0]!.samplingOverride?.["reasoning_effort"]).toBe(attendu);
       }
     } finally {
       remettre();

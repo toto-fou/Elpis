@@ -10,10 +10,7 @@ import { moteurFrais } from "../moteur-frais";
 import type { Moteur } from "../moteur-frais";
 import type { engineCaps as engineCapsReel } from "../../../src/llm/providers/llama-capacites";
 import type { getModelContextSize as getModelContextSizeReel } from "../../../src/llm/modeles";
-import type {
-  getPreserveReasoningSupport as getPreserveReasoningSupportReel,
-  getReasoningEffortValues as getReasoningEffortValuesReel,
-} from "../../../src/llm/parametres";
+import type { getReasoningEffortValues as getReasoningEffortValuesReel } from "../../../src/llm/parametres";
 import type { resolveSlotIdAsync as resolveSlotIdAsyncReel } from "../../../src/llm/constantes";
 
 vi.mock("../../../src/llm/providers/llama-capacites", async (importOriginal) => {
@@ -25,15 +22,8 @@ vi.mock("../../../src/llm/modeles", async (importOriginal) => {
   return { ...o, getModelContextSize: vi.fn(o.getModelContextSize) };
 });
 vi.mock("../../../src/llm/parametres", async (importOriginal) => {
-  const o = await importOriginal<{
-    getPreserveReasoningSupport: typeof getPreserveReasoningSupportReel;
-    getReasoningEffortValues: typeof getReasoningEffortValuesReel;
-  }>();
-  return {
-    ...o,
-    getReasoningEffortValues: vi.fn(o.getReasoningEffortValues),
-    getPreserveReasoningSupport: vi.fn(o.getPreserveReasoningSupport),
-  };
+  const o = await importOriginal<{ getReasoningEffortValues: typeof getReasoningEffortValuesReel }>();
+  return { ...o, getReasoningEffortValues: vi.fn(o.getReasoningEffortValues) };
 });
 vi.mock("../../../src/llm/constantes", async (importOriginal) => {
   const o = await importOriginal<{ resolveSlotIdAsync: typeof resolveSlotIdAsyncReel }>();
@@ -88,7 +78,6 @@ describe("corps de requête llama.cpp (enregistrements : octets envoyés)", () =
       vi.mocked(m.caps.engineCaps).mockResolvedValue(caps);
       vi.mocked(m.modeles.getModelContextSize).mockResolvedValue(c.ctx);
       vi.mocked(m.parametres.getReasoningEffortValues).mockResolvedValue([...c.efforts]);
-      vi.mocked(m.parametres.getPreserveReasoningSupport).mockResolvedValue(c.conserve);
       vi.mocked(m.constantes.resolveSlotIdAsync).mockImplementation((_chat, o) =>
         Promise.resolve(o?.avoidOwn ? c.slot_evite : c.slot),
       );
@@ -102,7 +91,6 @@ describe("corps de requête llama.cpp (enregistrements : octets envoyés)", () =
         thinkingMode: c.pense,
         chatId: c.chat,
         reasoningEffort: c.effort,
-        preserveReasoning: c.conserve_demande,
         slotAvoidOwn: c.evite,
       });
       expect(m.client.corpsJson(p).toString("utf-8"), c.nom).toBe(c.corps);

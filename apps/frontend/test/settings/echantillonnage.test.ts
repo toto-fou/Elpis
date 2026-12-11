@@ -1,77 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/settings/echantillonnage.test.ts — interrupteur « Raisonnement conservé » : offert là où le serveur le déclare, éteint par défaut quand il le dit. */
+/** apps/frontend/test/settings/echantillonnage.test.ts — réglages de génération rangés sur le compte, mode de longueur et effort de Claude. */
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { lireSurcharge, setupEchantillonnage } from "../../src/features/settings/echantillonnage";
 import type { MetaMoteur } from "../../src/features/settings/echantillonnage";
 import { clientSurFetch, json } from "../aides";
-
-const BASE = {
-  task: "chat",
-  supports_thinking: true,
-  supports_reasoning_effort: false,
-  reasoning_effort_values: [],
-  supports_continue_final_message: null,
-  sources: { props: {}, task_profile: {}, user_override: {} },
-  effective: {},
-  param_sources: {},
-  agent_defaults: {},
-};
-
-function monter(reponse: Record<string, unknown>, connecteur = "") {
-  const stock = new Map<string, string>();
-  const s = setupEchantillonnage(
-    Vue,
-    {
-      selectedModel: Vue.ref("m"),
-      activeModelIds: Vue.ref(["m"]),
-      selectedConnector: Vue.ref(connecteur),
-      selectedEngineMeta: Vue.ref<MetaMoteur | null>(
-        connecteur ? { key: connecteur, providerType: "sglang" } : null,
-      ),
-      settings: Vue.ref({}),
-      ctxUsage: Vue.ref(null),
-    },
-    {
-      http: clientSurFetch(async () => json({ model_id: "m", ...BASE, ...reponse })),
-      stockage: {
-        getItem: (k) => stock.get(k) ?? null,
-        removeItem: (k) => void stock.delete(k),
-      },
-    },
-  );
-  return s;
-}
-
-describe("Raisonnement conservé", () => {
-  it("SGLang : offert même via un connecteur, éteint par défaut, activé seulement par un choix explicite", async () => {
-    const s = monter(
-      { degraded: true, supports_preserve_reasoning: true, preserve_reasoning_default: false },
-      "conn:5",
-    );
-    await s.loadEffectiveParams("m");
-    expect(s.preserveReasoningSupported.value).toBe(true);
-    expect(s.preserveReasoningEnabled.value).toBe(false);
-    expect(s.samplingOverride.value.preserve_reasoning).toBeNull();
-    s.preserveReasoningEnabled.value = true;
-    expect(s.samplingOverride.value.preserve_reasoning).toBe(true);
-  });
-
-  it("llama.cpp : défaut du gabarit affiché actif comme avant ; serveur qui ne le déclare pas : masqué", async () => {
-    const llama = monter({ supports_preserve_reasoning: true });
-    await llama.loadEffectiveParams("m");
-    expect([llama.preserveReasoningSupported.value, llama.preserveReasoningEnabled.value]).toEqual([
-      true,
-      true,
-    ]);
-    for (const supports of [null, false]) {
-      const s = monter({ supports_preserve_reasoning: supports });
-      await s.loadEffectiveParams("m");
-      expect(s.preserveReasoningSupported.value, String(supports)).toBe(false);
-    }
-  });
-});
 
 /** Montage avec un compte, un ancien stockage navigateur et les écritures PUT observées. */
 function monterCompte(

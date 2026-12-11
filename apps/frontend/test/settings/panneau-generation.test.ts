@@ -18,7 +18,6 @@ const PARAMS = {
   supports_thinking: true,
   supports_reasoning_effort: true,
   reasoning_effort_values: ["low", "high"],
-  supports_preserve_reasoning: true,
   supports_continue_final_message: null,
   sources: {
     props: { temperature: 0.7, top_p: 0.8, top_k: 20, min_p: 0, repeat_penalty: 1.05 },
@@ -132,7 +131,6 @@ describe("panneau Génération", () => {
       "Réflexion",
       "Effort reasoning_effort",
       "Limite de réflexion thinking_budget_tokens",
-      "Raisonnement conservé",
       "Tours d'outils max_tool_iterations",
       "Top P top_p",
       "Top K top_k",
@@ -171,7 +169,7 @@ describe("panneau Génération", () => {
     expect(texte(hote.querySelector("[data-compteur-modifies]"))).toBe("1 modifié");
   });
 
-  it("réflexion : interrupteur, effort en groupe radio, budget, raisonnement conservé avec son aide", async () => {
+  it("réflexion : interrupteur, effort en groupe radio, budget", async () => {
     const { hote, rg } = await monter();
     const penser = ligne(hote, "Réflexion").querySelector('input[role="switch"]') as HTMLInputElement;
     expect(penser.checked).toBe(true);
@@ -200,19 +198,6 @@ describe("panneau Génération", () => {
     await nextTick();
     expect(rg.samplingOverride.reasoning_effort).toBe("high");
     expect(document.activeElement?.textContent?.trim()).toBe("high");
-
-    const conserve = ligne(hote, "Raisonnement conservé");
-    const bascule = conserve.querySelector('input[role="switch"]') as HTMLInputElement;
-    expect(bascule.checked).toBe(true);
-    const aide = document.getElementById(bascule.getAttribute("aria-describedby") ?? "");
-    expect(texte(aide)).toContain("avec SGLang, la question suivante recalcule les appels d'outils du tour");
-    expect(conserve.title).toContain(
-      "avec SGLang, la question suivante recalcule les appels d'outils du tour",
-    );
-    (conserve.querySelector("label") as HTMLElement).click();
-    await nextTick();
-    expect(rg.samplingOverride.preserve_reasoning).toBe(false);
-    expect(conserve.querySelector("[data-revenir]")?.getAttribute("aria-label")).toBe("Revenir à Activé");
   });
 
   it("modèle sans réflexion : pas de section Réflexion", async () => {
@@ -220,7 +205,6 @@ describe("panneau Génération", () => {
       supports_thinking: false,
       supports_reasoning_effort: false,
       reasoning_effort_values: [],
-      supports_preserve_reasoning: false,
     });
     expect([...hote.querySelectorAll("section h4")].map(texte)).toEqual(["Sortie", "Outils"]);
   });
@@ -229,7 +213,6 @@ describe("panneau Génération", () => {
     const { hote } = await monter(
       {
         degraded: true,
-        supports_preserve_reasoning: false,
         ignored_keys: ["top_k", "min_p", "repeat_penalty", "thinking_budget_tokens"],
         engine_label: "OpenAI-compatible",
       },

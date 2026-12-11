@@ -731,12 +731,6 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
   it("paramètres effectifs : tâche validée avant le serveur, dégradé demandé ou forcé (modèle non local, connecteur cloud), complet sinon", async () => {
     const effectifs = (modele: string, suite = "") =>
       appel(BOB, "GET", `/api/llm/models/${modele}/effective-params${suite}`);
-    // llama.cpp : « Raisonnement conservé » offert si le gabarit le déclare, éteint par défaut.
-    const conserve = (d: Dict): Dict => ({
-      ...d,
-      supports_preserve_reasoning: d["supports_preserve_reasoning"] === true,
-      preserve_reasoning_default: false,
-    });
     expect((await effectifs("golden-model", "?task=bogus&engine=conn:999")).json()).toEqual({
       detail: "task invalide : bogus",
     });
@@ -748,18 +742,18 @@ describe.each(MOTEURS)("famille /api/llm (%s)", (moteur) => {
     expect([degrade.headers["cache-control"], degrade.json()]).toEqual([
       "no-cache",
       {
-        ...conserve(describeEffectiveParamsDegraded("golden-model", "tools", "llamacpp")),
+        ...describeEffectiveParamsDegraded("golden-model", "tools", "llamacpp"),
         context_window: FENETRE,
       },
     ]);
     const complet = await effectifs("golden-model", "?task=thinking");
     expect(complet.json()).toEqual({
-      ...conserve(await describeEffectiveParams("golden-model", "thinking")),
+      ...(await describeEffectiveParams("golden-model", "thinking")),
       context_window: FENETRE,
     });
     modelCache["models"] = ["golden-model"];
     expect((await effectifs("cloud-x")).json()).toEqual({
-      ...conserve(describeEffectiveParamsDegraded("cloud-x", "chat", "llamacpp")),
+      ...describeEffectiveParamsDegraded("cloud-x", "chat", "llamacpp"),
       context_window: FENETRE,
     });
     const o = await createConnector(t.base, {

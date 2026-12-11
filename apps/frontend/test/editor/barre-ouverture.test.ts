@@ -72,6 +72,43 @@ describe("ouverture rapide", () => {
   });
 });
 
+describe("quick open on a tree not read whole", () => {
+  it("adds the server's files named like the last part of the text; a whole tree asks nothing", async () => {
+    vi.useFakeTimers();
+    try {
+      const asked: string[] = [];
+      const complete = ref(false);
+      const qo = setupEditorQuickOpen(
+        {
+          settings: ref<ReglagesEditeur>({ enable_editor: true }),
+          sandboxFiles: ref(ARBRE),
+          recentFiles: ref<string[]>([]),
+          treeComplete: complete,
+        },
+        {
+          ouvrirFichier: () => undefined,
+          searchNames: (q) => {
+            asked.push(q);
+            return Promise.resolve(["deep/far/config.py"]);
+          },
+        },
+      );
+      liberations.push(qo.libererOuvertureRapide);
+      qo.quickOpenQuery.value = "far/conf";
+      await vi.advanceTimersByTimeAsync(250);
+      expect(asked).toEqual(["conf"]);
+      expect(qo.quickOpenResults.value).toContain("deep/far/config.py");
+      complete.value = true;
+      qo.quickOpenQuery.value = "app";
+      await vi.advanceTimersByTimeAsync(250);
+      expect(asked).toEqual(["conf"]);
+      expect(qo.quickOpenResults.value).toEqual(["src/app.py"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe("aide des raccourcis", () => {
   it("Ctrl+/ bascule l'aide hors du code, laissé à Monaco dans le code", () => {
     const aide = setupEditorShortcutsHelp(ref<ReglagesEditeur>({ enable_editor: true }));

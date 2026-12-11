@@ -70,9 +70,10 @@ describe("file tree refresh", () => {
     rep.current = () =>
       json({
         root: "work",
-        items: [{ name: "a", path: "a", type: "file", size: 1 }],
-        truncated: false,
-        max_entries: 0,
+        folders: [
+          { path: "", mtime_ns: "1", truncated: false, items: [{ name: "a", path: "a", type: "file" }] },
+        ],
+        gone: [],
       });
     await v.api.loadSandboxFiles();
     expect(v.refs.sandboxFiles.value.map((n) => n.path)).toEqual(["a"]);

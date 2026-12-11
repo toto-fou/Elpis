@@ -12,6 +12,7 @@ import {
   creerArbre,
   MIME_GLISSER,
   partagerArbre,
+  TREE_PAGE,
 } from "../../src/features/editor/arbre";
 import { metaFichier } from "../../src/features/editor/meta-fichier";
 
@@ -147,6 +148,34 @@ const ligne = (hote: HTMLElement, p: string): HTMLElement => {
 };
 
 describe("ElementArbre", () => {
+  it("a big folder shows its rows by pages; a row read after « Localiser » scrolls into view", async () => {
+    const big: NoeudArbre = {
+      name: "big",
+      path: "big",
+      type: "folder",
+      children: Array.from({ length: TREE_PAGE + 5 }, (_, i) => fichier(`big/f${i}`)),
+    };
+    const hote = document.createElement("div");
+    document.body.appendChild(hote);
+    const rows = shallowRef<NoeudArbre[]>([big]);
+    app = createApp({ render: () => rows.value.map((item) => h(ElementArbre, { key: item.path, item })) });
+    app.mount(hote);
+    arbre().setOpen("big", true);
+    await nextTick();
+    expect(hote.querySelectorAll('[data-path^="big/"]')).toHaveLength(TREE_PAGE);
+    hote.querySelector<HTMLButtonElement>("li > button")?.click();
+    await nextTick();
+    expect(hote.querySelectorAll('[data-path^="big/"]')).toHaveLength(TREE_PAGE + 5);
+    const vu = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => undefined);
+    arbre().reveal("late.txt");
+    rows.value = [...rows.value, fichier("late.txt")];
+    await nextTick();
+    await nextTick();
+    expect(vu).toHaveBeenCalledTimes(1);
+    expect(arbre().state.revealPath).toBe("");
+    vu.mockRestore();
+  });
+
   it("clic : dossier déplié, fichier ouvert (événement remonté depuis un enfant)", async () => {
     const evts: string[] = [];
     const hote = monter(evts);

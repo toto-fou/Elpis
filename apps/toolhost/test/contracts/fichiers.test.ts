@@ -336,6 +336,14 @@ describe.skipIf(!PYTHON)("contrats REST : fichiers du bac (hôte d'outils réel,
     expect((await ok("POST", "/api/sandbox/office/prepare", { path: "a.zip" })).statut).toBe(415);
   });
 
+  it("tree read by folder: one level, then only what changed", async () => {
+    mkdirSync(path.join(W, "arbre", "sous"), { recursive: true });
+    const t = await ok("POST", "/api/sandbox/tree", { paths: ["arbre"] });
+    expect(t.corps).toMatchObject({
+      folders: [{ path: "arbre", items: [{ path: "arbre/sous", type: "folder" }] }],
+    });
+  });
+
   it("download in place: the job once the walk is done", async () => {
     mkdirSync(path.join(W, "dl"), { recursive: true });
     writeFileSync(path.join(W, "dl", "a.txt"), "a");

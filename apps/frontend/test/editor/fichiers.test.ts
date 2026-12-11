@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 
+import { arbre } from "../../src/features/editor/arbre";
 import { setupEditorSandboxFs } from "../../src/features/editor/fichiers";
 import type { Onglet, RappelsFichiers, ResultatRecherche } from "../../src/features/editor/fichiers";
 import type { NoeudArbre } from "../../src/features/editor/schemas-bac";
@@ -60,6 +61,7 @@ function monter(o: Options = {}) {
     showHiddenFiles: ref(false),
   };
   const requetes: string[] = [];
+  const corps: unknown[] = [];
   const toasts: string[] = [];
   const migrations: [string, string][] = [];
   const api = setupEditorSandboxFs(
@@ -68,8 +70,9 @@ function monter(o: Options = {}) {
       showToast: (m) => toasts.push(m),
       openPrompt: () => Promise.resolve(o.nouveauNom !== undefined ? o.nouveauNom : "neuf"),
       openConfirm: () => Promise.resolve(true),
-      http: clientSurFetch((url) => {
+      http: clientSurFetch((url, init) => {
         requetes.push(url);
+        if (init?.body) corps.push(init.body);
         if (o.reponse) return o.reponse();
         if (url.includes("snapshots/create") || url.includes("snapshots/restore"))
           return ndjson(o.morceaux ?? []);
@@ -94,6 +97,7 @@ function monter(o: Options = {}) {
     models,
     origines,
     requetes,
+    corps,
     toasts,
     migrations,
     onglets: () => refs.openTabs.value.map((t) => t.path),
@@ -231,11 +235,12 @@ describe("arbre et recherche", () => {
         return n === 1
           ? json({
               root: "work",
-              items: [{ name: "a", path: "a", type: "file", size: 1 }],
-              truncated: true,
-              max_entries: 5,
+              folders: [
+                { path: "", mtime_ns: "1", truncated: true, items: [{ name: "a", path: "a", type: "file" }] },
+              ],
+              gone: [],
             })
-          : json({ items: "pas un tableau" });
+          : json({ folders: "pas un tableau" });
       },
     });
     const p1 = v.api.loadSandboxFiles();
@@ -243,8 +248,68 @@ describe("arbre et recherche", () => {
     expect(p2).toBe(p1);
     await p1;
     expect(v.refs.sandboxFiles.value.map((x) => x.path)).toEqual(["a"]);
-    expect(v.api.treeTruncated.value).toEqual({ max: 5 });
+    expect(v.api.treeTruncated.value).toEqual({ max: 20_000 });
     expect(n).toBe(2);
+  });
+});
+
+describe("tree read by folder", () => {
+  const folder = (path: string, items: [string, string][], mtime = "1") => ({
+    path,
+    mtime_ns: mtime,
+    truncated: false,
+    items: items.map(([name, type]) => ({ name, path: path ? `${path}/${name}` : name, type })),
+  });
+
+  it("the root first, an opened folder on demand, then only what changed; a gone folder is closed", async () => {
+    const replies = [
+      {
+        folders: [
+          folder("", [
+            ["src", "folder"],
+            ["old", "folder"],
+            ["a.txt", "file"],
+          ]),
+        ],
+        gone: [],
+      },
+      { folders: [folder("src", [["main.ts", "file"]])], gone: ["old"] },
+      {
+        folders: [
+          folder(
+            "",
+            [
+              ["src", "folder"],
+              ["a.txt", "file"],
+            ],
+            "2",
+          ),
+        ],
+        gone: [],
+      },
+    ];
+    let n = 0;
+    const a = arbre();
+    a.setUser("tree-by-folder");
+    a.collapseAll();
+    const v = monter({ reponse: () => json({ root: "work", ...replies[n++] }) });
+    const body = (i: number) => JSON.parse(String(v.corps[i]));
+    await v.api.loadSandboxFiles();
+    expect(body(0)).toMatchObject({ paths: [""], known: {}, budget: 10_000 });
+    expect(v.api.treeComplete.value).toBe(false);
+    expect(v.refs.sandboxFiles.value.find((x) => x.path === "src")?.children).toBeUndefined();
+    a.setOpen("src", true);
+    a.setOpen("old", true);
+    await vi.waitFor(() => expect(v.corps).toHaveLength(2));
+    await vi.waitFor(() => expect(a.isOpen("old")).toBe(false));
+    expect(body(1)).toMatchObject({ paths: ["src", "old"], known: { "": "1" } });
+    expect(v.refs.sandboxFiles.value.find((x) => x.path === "src")?.children?.map((x) => x.path)).toEqual([
+      "src/main.ts",
+    ]);
+    await v.api.loadSandboxFiles();
+    expect(body(2)).toMatchObject({ paths: [], known: { "": "1", src: "1" } });
+    expect(v.refs.sandboxFiles.value.map((x) => x.path)).toEqual(["src", "a.txt"]);
+    expect(v.api.treeComplete.value).toBe(true);
   });
 });
 

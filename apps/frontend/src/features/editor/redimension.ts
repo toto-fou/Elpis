@@ -45,9 +45,16 @@ export function suivreGlissement(deplacer: (e: Event) => void, finir: () => void
   };
 }
 
+/** Cursor of a drag on a layer over the page: a cursor set on <body> is inherited and restyles the whole page, twice per drag. */
+let calque: HTMLElement | null = null;
 function curseurPage(curseur: string): void {
-  document.body.style.cursor = curseur;
-  document.body.style.userSelect = curseur ? "none" : "";
+  calque?.remove();
+  calque = null;
+  if (!curseur) return;
+  calque = document.createElement("div");
+  calque.dataset["calqueGlissement"] = "";
+  calque.style.cssText = `position:fixed;inset:0;z-index:2147483647;cursor:${curseur};user-select:none`;
+  document.body.appendChild(calque);
 }
 
 /** Une position par image : la souris envoie plus de mouvements que l'écran n'affiche d'images ; `vider` applique la dernière tout de suite. */

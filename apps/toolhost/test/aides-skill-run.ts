@@ -1,10 +1,36 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/aides-skill-run.ts — aides des tests skill_run : contexte d'appel qui note les notifications, membres d'une archive tar comme `tarfile` les relit. */
+/** apps/toolhost/test/aides-skill-run.ts — helpers of the skill_run tests: call context noting its notifications, members of a tar archive as `tarfile` reads them back, sandbox printing a given output. */
 import { createHash } from "node:crypto";
 
 import { trimEndChars } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { ContexteAppel } from "@elpis/mcp-tools";
+
+import { AgentClient } from "../src/files";
+import type { BacShell } from "../src/mcp/shell/pont";
+import type { BacTest } from "./files/aides";
+
+/** Sandbox whose command prints `stdout` and exits 0; its agent is the real Python one on `P/work`, where spill files land. */
+export function printingSandbox(test: BacTest, stdout: Buffer): BacShell {
+  return {
+    containerName: "elpis-sb-test",
+    sandboxPath: test.sandboxPath,
+    networkProfileId: null,
+    agent: new AgentClient(test),
+    exec: async (_cmd, o = {}) => {
+      o.onChunk?.("stdout", stdout);
+      return {
+        returncode: 0,
+        stdout,
+        stderr: Buffer.alloc(0),
+        duration_s: 0.01,
+        timed_out: false,
+        executor_tag: "docker.user.test",
+        container_id: null,
+      };
+    },
+  };
+}
 
 /** Contexte d'appel de test : `ctx.info` noté dans l'ordre, comme la doublure Python. */
 export function ctxTest(meta: Dict | null, appels: unknown[] = []): ContexteAppel {

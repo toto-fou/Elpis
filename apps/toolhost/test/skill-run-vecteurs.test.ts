@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/skill-run-vecteurs.test.ts — famille skill_run : enregistrement de la sortie : résolution, refus, archive envoyée au conteneur, jetons, environnement, délai, notes et résultat. */
+/** apps/toolhost/test/skill-run-vecteurs.test.ts — skill_run family against its recording: resolution, refusals, archive sent to the container, tokens, environment, timeout, output budget, notes and result. */
 import {
   chmodSync,
   lstatSync,
@@ -38,6 +38,10 @@ const meme = (obtenu: unknown, attendu: unknown): void => {
   expect(obtenu).toEqual(attendu);
   expect(JSON.stringify(obtenu)).toBe(JSON.stringify(attendu));
 };
+
+/** The stamp of a spill file name (seconds, random) written `<T>`. */
+const normaliser = (v: unknown): unknown =>
+  JSON.parse(JSON.stringify(v).replace(/skill-\d+-[0-9a-f]{6}\.log/gu, "skill-<T>.log"));
 
 /** Arbre du scénario sous `base` : modes explicites, dossiers en 0755 sauf mention (comme le générateur). */
 function planter(base: string, arbre: Entree[]): void {
@@ -117,6 +121,8 @@ describe("enregistrement skill_run : outil skill_run_script", () => {
               env_extra: o.envExtra,
               timeout_s: o.timeoutS,
               max_output: o.maxOutput,
+              auto_spill_rel: o.autoSpillRel,
+              spill_over_chars: o.spillOverChars,
               archive: o.stdin === null || sc["sans_archive"] ? null : membresTar(o.stdin),
               archive_octets: o.stdin === null ? null : o.stdin.length > 0,
               user_id: o.userId,
@@ -127,6 +133,7 @@ describe("enregistrement skill_run : outil skill_run_script", () => {
             if (sc["pont_erreur"] !== undefined) throw new Error(String(sc["pont_erreur"]));
             return { ...(sc["pont"] as Dict) };
           },
+          plancherDebord: () => 7920,
         };
         const args = {
           args: null,
@@ -142,9 +149,9 @@ describe("enregistrement skill_run : outil skill_run_script", () => {
         } catch (e) {
           erreur = (e as Error).message;
         }
-        meme(sortie, sc["sortie"]);
+        meme(normaliser(sortie), sc["sortie"]);
         expect(erreur).toBe(sc["erreur"]);
-        meme(appels, sc["appels"]);
+        meme(normaliser(appels), sc["appels"]);
         expect(notifications).toEqual(sc["notifications"]);
         expect(releve).toEqual(sc["releve"]);
         if (sc["nom"] === "miroir_seul")

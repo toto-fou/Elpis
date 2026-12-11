@@ -773,6 +773,7 @@ describe.skipIf(!PYTHON)("purge de .tool-output et .bg (harnais SH-12)", () => {
       [".tool-output/shell-2-bbbbbb.log", 1000, 3 * 3600],
       [".tool-output/shell-3-cccccc.log", 1000, 2 * 3600],
       [".tool-output/shell-4-dddddd.log", 1000, 60],
+      [".tool-output/skill-7-abcdef.log", 1000, 10 * jour],
       [".tool-output/notes.log", 1000, 30 * jour],
       [".bg/bg-5-eeeeee.log", 1000, 10 * jour],
       [".bg/bg-6-ffffff.log", 1000, 10 * jour],

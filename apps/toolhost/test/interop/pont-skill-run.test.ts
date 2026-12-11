@@ -210,7 +210,7 @@ describe.skipIf(!ACTIF)(
           name: "perso",
           script: "run.sh",
           returncode: 0,
-          stdout: "10001\nnote d'alice",
+          stdout: "10001\nnote d'alice\n",
           note: null,
         });
         expect(r["files_changed"]).toMatchObject([
@@ -235,7 +235,7 @@ describe.skipIf(!ACTIF)(
             arguments: { name: "commun", script: "run.py" },
           })) as Dict,
         );
-        expect(r).toMatchObject({ ok: true, name: "commun", returncode: 0, stdout: "commun /work" });
+        expect(r).toMatchObject({ ok: true, name: "commun", returncode: 0, stdout: "commun /work\n" });
         const lu = resultat(
           (await bob.callTool({
             name: "skill_run_script",

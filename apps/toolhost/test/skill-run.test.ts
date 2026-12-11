@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/test/skill-run.test.ts — famille skill_run : archive du dossier telle que l'extrait GNU tar, taille de mise en place, magasin ou miroir du compte, isolation entre comptes, échecs de mise en place et d'exécution. */
+/** apps/toolhost/test/skill-run.test.ts — skill_run family: folder archive as GNU tar extracts it, staging size, account store or mirror, isolation between accounts, staging and run failures, output budget of execute_shell. */
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   linkSync,
   lstatSync,
   mkdirSync,
@@ -25,10 +26,13 @@ import { surchargerConfig } from "@elpis/config";
 import { invalidateSkillsScanCache } from "@elpis/skills";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { oublierPurges } from "../src/mcp/shell/outil";
+import { PontExec } from "../src/mcp/shell/pont";
 import { archiverDossier, ErreurArchive, tailleDossier } from "../src/mcp/skill-run/archive";
 import { dossierPersoDuCompte, familleSkillRun, RUNNER, skillRunScript } from "../src/mcp/skill-run/outil";
 import type { AppuisSkillRun, ArgsSkillRun } from "../src/mcp/skill-run/outil";
-import { ctxTest, membresTar } from "./aides-skill-run";
+import { ctxTest, membresTar, printingSandbox } from "./aides-skill-run";
+import { BacTest, PYTHON } from "./files/aides";
 
 const MD = (n: string): string => `---\nname: ${n}\ndescription: d\n---\n\nCorps.\n`;
 
@@ -93,6 +97,7 @@ function appuis(
       if (resultat instanceof Error) throw resultat;
       return { ...resultat };
     },
+    plancherDebord: () => 7920,
   };
 }
 
@@ -248,7 +253,7 @@ describe("skills du compte : magasin, miroir, isolation", () => {
       ok: false,
       error: "skill_no_files",
       message: "this skill bundles no executable scripts.",
-      fix: "skill_get(name) renvoie le corps (SKILL.md) du skill.",
+      fix: "Follow the skill's procedure instead: skill_get(name) returns its body (SKILL.md).",
       next_action: null,
       retryable: null,
     });
@@ -327,6 +332,85 @@ describe("skills du compte : magasin, miroir, isolation", () => {
     expect(journal).toEqual([]);
   });
 });
+
+describe.skipIf(!PYTHON)(
+  "output of a script: the budget of execute_shell, spill file written by the sandbox agent",
+  () => {
+    let sandbox: BacTest;
+
+    beforeEach(() => {
+      sandbox = new BacTest(base, "alice");
+      oublierPurges();
+      ecrire(path.join(base, "user_skills", "alice", "p", "SKILL.md"), MD("p"));
+      ecrire(path.join(base, "user_skills", "alice", "p", "run.py"), "x");
+    });
+
+    afterEach(async () => {
+      oublierPurges();
+      await sandbox.arreter();
+    });
+
+    /** `p/run.py` through the real bridge, on a sandbox printing `stdout`; purges noted. */
+    const run = (stdout: Buffer, purges: string[] = []): Promise<Dict> => {
+      const pont = new PontExec({
+        bac: async () => printingSandbox(sandbox, stdout),
+        journal: { info: () => undefined, warn: () => undefined },
+        audit: () => undefined,
+      });
+      return skillRunScript(appel("p", "run.py"), ctxTest({ username: "alice" }), {
+        ...appuis([]),
+        racine: async () => sandbox.sandboxPath,
+        executer: (o) => pont.runShell(o),
+        purger: async (uid, username) => void purges.push(`${uid}:${username}`),
+      });
+    };
+
+    it("over the spill threshold: the whole output in a log of the sandbox, its head and tail inline, the hint to read the rest", async () => {
+      const lines = Array.from({ length: 3000 }, (_, i) => `${i + 1}\n`).join("");
+      const purges: string[] = [];
+      const r = await run(Buffer.from(lines), purges);
+      const saved = String(r["saved_to"]);
+      expect(saved).toMatch(/^\/work\/\.tool-output\/skill-\d+-[0-9a-f]{6}\.log$/u);
+      expect(readFileSync(path.join(sandbox.sandboxPath, saved.slice("/work/".length)), "utf8")).toBe(lines);
+      expect(r).toMatchObject({
+        ok: true,
+        returncode: 0,
+        stderr: "",
+        truncated: true,
+        saved_bytes: lines.length,
+      });
+      const shown = String(r["stdout"]);
+      expect(shown.startsWith("1\n2\n3\n")).toBe(true);
+      expect(shown.endsWith("2999\n3000\n")).toBe(true);
+      expect(shown).toMatch(/\n… \d+ chars omitted …\n/u);
+      expect(shown.length).toBeLessThan(4100);
+      expect(String(r["hint"])).toContain(`read_file(path="${saved}", grep="...")`);
+      expect(purges).toEqual(["7:alice"]);
+    });
+
+    it("under the threshold: the output inline and whole, no file", async () => {
+      const lines = "ok\n".repeat(2000);
+      const r = await run(Buffer.from(lines));
+      expect(r).toMatchObject({ ok: true, stdout: lines, truncated: false });
+      expect(Object.keys(r).filter((k) => /saved|hint/u.test(k))).toEqual([]);
+      expect(existsSync(path.join(sandbox.sandboxPath, ".tool-output"))).toBe(false);
+    });
+
+    it("binary output: summarized, saved whole, the hint reads a byte range", async () => {
+      const bytes = Buffer.from(Array.from({ length: 3000 }, (_, i) => i % 256));
+      const r = await run(bytes);
+      expect(r).toMatchObject({
+        stdout: "[binary output: 3000 bytes, not shown]",
+        stdout_binary: true,
+        stdout_bytes: 3000,
+        truncated: true,
+      });
+      const saved = String(r["saved_to"]);
+      expect(readFileSync(path.join(sandbox.sandboxPath, saved.slice("/work/".length)))).toEqual(bytes);
+      expect(String(r["hint"])).toContain(`read_file(path="${saved}", offset=0, length=4096)`);
+    });
+  },
+);
 
 describe("famille", () => {
   it("un seul outil, défini par le golden ; runner (staging hors de /work, script lancé depuis /work)", () => {

@@ -199,7 +199,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -218,7 +218,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -432,7 +434,7 @@
     "name": "pkg",
     "script": "scripts/run.sh",
     "returncode": 0,
-    "stdout": "guillemets",
+    "stdout": "\"guillemets\"",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -464,7 +466,9 @@
       "LONG": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxé"
      },
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -661,7 +665,7 @@
     "script": "scripts/run.py",
     "returncode": 1,
     "stdout": "",
-    "stderr": "boom",
+    "stderr": "boom\n",
     "truncated": false,
     "note": null
    },
@@ -679,7 +683,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -880,7 +886,7 @@
     "stdout": "x",
     "stderr": "",
     "truncated": false,
-    "note": "Script interrompu (timeout 2s)."
+    "note": "Timed out: the script was killed after 2s (timeout_sec, 300 at most)."
    },
    "erreur": null,
    "appels": [
@@ -896,7 +902,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 2,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -1092,7 +1100,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 95,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": "Skill staging into the container failed (retry)."
@@ -1111,7 +1119,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -1307,7 +1317,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 96,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": "Skill staging into the container failed (retry)."
@@ -1326,7 +1336,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -1522,7 +1534,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 94,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": "/work unavailable in the container (sandbox to recreate?)."
@@ -1541,7 +1553,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -1752,7 +1766,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -1967,7 +1983,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -2164,7 +2182,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -2183,7 +2201,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -2380,7 +2400,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -2399,7 +2419,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 1,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -2596,7 +2618,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -2615,7 +2637,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 300,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -2812,7 +2836,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -2831,7 +2855,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 45,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -3028,7 +3054,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -3047,7 +3073,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -3244,7 +3272,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -3263,7 +3291,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -3468,7 +3498,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null,
@@ -3496,7 +3526,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -3699,7 +3731,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null,
@@ -3724,7 +3756,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -3912,7 +3946,7 @@
    "sortie": {
     "ok": false,
     "error": "skill_run_failed",
-    "message": "execution failed: Container elpis-sb-alice n'a pas pu démarrer",
+    "message": "execution failed: container elpis-sb-alice could not start",
     "fix": null,
     "next_action": null,
     "retryable": true
@@ -3931,7 +3965,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -4122,7 +4158,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -4141,7 +4177,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -4337,7 +4375,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -4356,7 +4394,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -4552,7 +4592,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -4571,7 +4611,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -4767,7 +4809,7 @@
     "name": "pkg",
     "script": "\"scripts/run.py\"",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -4786,7 +4828,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -4982,7 +5026,7 @@
     "name": "pkg",
     "script": "scripts/../scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -5001,7 +5045,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -5197,7 +5243,7 @@
     "name": "pkg",
     "script": "scripts/UP.PY",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -5216,7 +5262,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -5412,7 +5460,7 @@
     "name": "pkg",
     "script": "scripts/lien.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -5431,7 +5479,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -5627,7 +5677,7 @@
     "name": "pkg",
     "script": "scripts/données é.js",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -5646,7 +5696,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -5842,7 +5894,7 @@
     "name": "pkg",
     "script": "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm.pl",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -5861,7 +5913,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -6049,7 +6103,7 @@
     "ok": false,
     "error": "skill_run_rejected",
     "message": "path outside the skill folder",
-    "fix": "script relatif au dossier du skill, ex. 'scripts/run.py'.",
+    "fix": "Give the script path relative to the skill folder, e.g. 'scripts/run.py'.",
     "next_action": null,
     "retryable": null
    },
@@ -6072,7 +6126,7 @@
     "ok": false,
     "error": "skill_run_rejected",
     "message": "path outside the skill folder",
-    "fix": "script relatif au dossier du skill, ex. 'scripts/run.py'.",
+    "fix": "Give the script path relative to the skill folder, e.g. 'scripts/run.py'.",
     "next_action": null,
     "retryable": null
    },
@@ -6095,7 +6149,7 @@
     "ok": false,
     "error": "skill_run_rejected",
     "message": "path outside the skill folder",
-    "fix": "script relatif au dossier du skill, ex. 'scripts/run.py'.",
+    "fix": "Give the script path relative to the skill folder, e.g. 'scripts/run.py'.",
     "next_action": null,
     "retryable": null
    },
@@ -6118,7 +6172,7 @@
     "ok": false,
     "error": "skill_run_rejected",
     "message": "path required",
-    "fix": "script relatif au dossier du skill, ex. 'scripts/run.py'.",
+    "fix": "Give the script path relative to the skill folder, e.g. 'scripts/run.py'.",
     "next_action": null,
     "retryable": null
    },
@@ -6141,7 +6195,7 @@
     "ok": false,
     "error": "skill_run_rejected",
     "message": "path required",
-    "fix": "script relatif au dossier du skill, ex. 'scripts/run.py'.",
+    "fix": "Give the script path relative to the skill folder, e.g. 'scripts/run.py'.",
     "next_action": null,
     "retryable": null
    },
@@ -6307,10 +6361,10 @@
    },
    "sortie": {
     "ok": true,
-    "name": "child",
+    "name": "pkg/child",
     "script": "scripts/c.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -6329,7 +6383,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -6366,7 +6422,7 @@
    "notifications": [
     [
      "info",
-     "skill_run_script: child/scripts/c.py rc=0"
+     "skill_run_script: pkg/child/scripts/c.py rc=0"
     ]
    ],
    "releve": [
@@ -6403,10 +6459,10 @@
    },
    "sortie": {
     "ok": true,
-    "name": "child",
+    "name": "pkg/child",
     "script": "scripts/c.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -6425,7 +6481,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -6462,7 +6520,7 @@
    "notifications": [
     [
      "info",
-     "skill_run_script: child/scripts/c.py rc=0"
+     "skill_run_script: pkg/child/scripts/c.py rc=0"
     ]
    ],
    "releve": [
@@ -6502,7 +6560,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -6521,7 +6579,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -6717,7 +6777,7 @@
     "name": "glob-skill",
     "script": "scripts/g.bash",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -6736,7 +6796,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -6813,7 +6875,7 @@
     "name": "outil-x",
     "script": "run.mjs",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -6832,7 +6894,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -6942,7 +7006,7 @@
     "ok": false,
     "error": "skill_no_files",
     "message": "this skill bundles no executable scripts.",
-    "fix": "skill_get(name) renvoie le corps (SKILL.md) du skill.",
+    "fix": "Follow the skill's procedure instead: skill_get(name) returns its body (SKILL.md).",
     "next_action": null,
     "retryable": null
    },
@@ -7056,7 +7120,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -7092,7 +7156,9 @@
       "K15": "v"
      },
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -7474,7 +7540,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -7495,7 +7561,9 @@
       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA": "x"
      },
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -7747,7 +7815,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -7768,7 +7836,9 @@
       "A": "2"
      },
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -7977,7 +8047,7 @@
    "sortie": {
     "ok": false,
     "error": "skill_run_too_large",
-    "message": "dossier du skill trop volumineux (8388660 octets) pour le staging.",
+    "message": "skill folder too large to stage (8388660 bytes).",
     "fix": "Shrink the bundled files (limit ~8388608 bytes).",
     "next_action": null,
     "retryable": null
@@ -8032,7 +8102,7 @@
     "name": "juste",
     "script": "run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -8051,7 +8121,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": null,
      "archive_octets": true,
      "user_id": 7,
@@ -8118,7 +8190,7 @@
     "name": "mir",
     "script": "run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -8137,7 +8209,9 @@
      "sandbox_root": "<racine>/sb/alice/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -8269,7 +8343,7 @@
     "name": "pkg",
     "script": "scripts/run.py",
     "returncode": 0,
-    "stdout": "ok",
+    "stdout": "  ok\n",
     "stderr": "",
     "truncated": false,
     "note": null
@@ -8288,7 +8362,9 @@
      "sandbox_root": "<racine>/sb/JeanDupont/work",
      "env_extra": {},
      "timeout_s": 60,
-     "max_output": 65536,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
      "archive": [
       {
        "nom": ".",
@@ -8365,6 +8441,329 @@
    "appels": [],
    "notifications": [],
    "releve": []
+  },
+  {
+   "nom": "debord",
+   "args": {
+    "name": "pkg",
+    "script": "scripts/run.py"
+   },
+   "pont": {
+    "returncode": 0,
+    "stdout": "1\n2\n3\n\n… 9000 chars omitted …\n2999\n3000\n",
+    "stderr": "",
+    "truncated": true,
+    "ok": true,
+    "saved_bytes": 13893,
+    "auto_saved": true,
+    "apercu": true
+   },
+   "sans_archive": true,
+   "arbre": "base",
+   "meta": {
+    "username": "alice"
+   },
+   "sortie": {
+    "ok": true,
+    "name": "pkg",
+    "script": "scripts/run.py",
+    "returncode": 0,
+    "stdout": "1\n2\n3\n\n… 9000 chars omitted …\n2999\n3000\n",
+    "stderr": "",
+    "truncated": true,
+    "note": null,
+    "saved_to": "/work/.tool-output/skill-<T>.log",
+    "saved_bytes": 13893,
+    "hint": "Output shortened to its head and tail — the FULL output was saved to /work/.tool-output/skill-<T>.log. Read the part you need with read_file(path=\"/work/.tool-output/skill-<T>.log\", grep=\"...\") or tail in execute_shell, if this session has either; do not run the script again just to see more."
+   },
+   "erreur": null,
+   "appels": [
+    {
+     "tokens": [
+      "bash",
+      "-c",
+      "i=\"$1\"; r=\"$2\"; shift 2; d=$(mktemp -d /tmp/.skill-run.XXXXXX) || exit 96; trap 'cd /; rm -rf \"$d\"' EXIT; tar -xf - -C \"$d\" || exit 95; cd /work || exit 94; SKILL_DIR=\"$d\" \"$i\" \"$d/$r\" \"$@\" </dev/null; rc=$?; cd /; rm -rf \"$d\"; trap - EXIT; exit $rc",
+      "skill_run",
+      "python3",
+      "scripts/run.py"
+     ],
+     "sandbox_root": "<racine>/sb/alice/work",
+     "env_extra": {},
+     "timeout_s": 60,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
+     "archive": null,
+     "archive_octets": true,
+     "user_id": 7,
+     "username": "alice",
+     "audit_kind": "tools.skill_run",
+     "stream_live": false
+    }
+   ],
+   "notifications": [
+    [
+     "info",
+     "skill_run_script: pkg/scripts/run.py rc=0"
+    ]
+   ],
+   "releve": [
+    [
+     "releve",
+     7,
+     "alice",
+     "shell"
+    ],
+    [
+     "debut"
+    ],
+    [
+     "fin"
+    ]
+   ]
+  },
+  {
+   "nom": "debord_delai",
+   "args": {
+    "name": "pkg",
+    "script": "scripts/run.py",
+    "timeout_sec": 2
+   },
+   "pont": {
+    "ok": false,
+    "error": "timeout",
+    "hint": "Exceeded 2.0s.",
+    "returncode": 124,
+    "stdout": "y\n",
+    "stderr": "",
+    "saved_bytes": 9000,
+    "auto_saved": true
+   },
+   "sans_archive": true,
+   "arbre": "base",
+   "meta": {
+    "username": "alice"
+   },
+   "sortie": {
+    "ok": false,
+    "name": "pkg",
+    "script": "scripts/run.py",
+    "returncode": 124,
+    "stdout": "y\n",
+    "stderr": "",
+    "truncated": false,
+    "note": "Timed out: the script was killed after 2s (timeout_sec, 300 at most).",
+    "saved_to": "/work/.tool-output/skill-<T>.log",
+    "saved_bytes": 9000,
+    "hint": "Exceeded 2.0s. Full output also saved to /work/.tool-output/skill-<T>.log (the stdout below is COMPLETE — no need to read the file)."
+   },
+   "erreur": null,
+   "appels": [
+    {
+     "tokens": [
+      "bash",
+      "-c",
+      "i=\"$1\"; r=\"$2\"; shift 2; d=$(mktemp -d /tmp/.skill-run.XXXXXX) || exit 96; trap 'cd /; rm -rf \"$d\"' EXIT; tar -xf - -C \"$d\" || exit 95; cd /work || exit 94; SKILL_DIR=\"$d\" \"$i\" \"$d/$r\" \"$@\" </dev/null; rc=$?; cd /; rm -rf \"$d\"; trap - EXIT; exit $rc",
+      "skill_run",
+      "python3",
+      "scripts/run.py"
+     ],
+     "sandbox_root": "<racine>/sb/alice/work",
+     "env_extra": {},
+     "timeout_s": 2,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
+     "archive": null,
+     "archive_octets": true,
+     "user_id": 7,
+     "username": "alice",
+     "audit_kind": "tools.skill_run",
+     "stream_live": false
+    }
+   ],
+   "notifications": [
+    [
+     "info",
+     "skill_run_script: pkg/scripts/run.py rc=124"
+    ]
+   ],
+   "releve": [
+    [
+     "releve",
+     7,
+     "alice",
+     "shell"
+    ],
+    [
+     "debut"
+    ],
+    [
+     "fin"
+    ]
+   ]
+  },
+  {
+   "nom": "binaire",
+   "args": {
+    "name": "pkg",
+    "script": "scripts/run.py"
+   },
+   "pont": {
+    "returncode": 0,
+    "stdout": "[binary output: 3000 bytes, not shown]",
+    "stderr": "",
+    "truncated": true,
+    "ok": true,
+    "stdout_binary": true,
+    "stdout_bytes": 3000,
+    "stdout_preview_hex": "00ff",
+    "hint": "stdout is binary (3000 bytes): not shown, stdout_preview_hex is a hexdump of its first 2 bytes. It was saved to /work/.tool-output/skill-1765000000-abcdef.log: read a byte range with read_file(path=\"/work/.tool-output/skill-1765000000-abcdef.log\", offset=0, length=4096) (base64).",
+    "saved_bytes": 3000,
+    "auto_saved": true
+   },
+   "sans_archive": true,
+   "arbre": "base",
+   "meta": {
+    "username": "alice"
+   },
+   "sortie": {
+    "ok": true,
+    "name": "pkg",
+    "script": "scripts/run.py",
+    "returncode": 0,
+    "stdout": "[binary output: 3000 bytes, not shown]",
+    "stderr": "",
+    "truncated": true,
+    "note": null,
+    "stdout_binary": true,
+    "stdout_bytes": 3000,
+    "stdout_preview_hex": "00ff",
+    "saved_to": "/work/.tool-output/skill-<T>.log",
+    "saved_bytes": 3000,
+    "hint": "stdout is binary (3000 bytes): not shown, stdout_preview_hex is a hexdump of its first 2 bytes. It was saved to /work/.tool-output/skill-<T>.log: read a byte range with read_file(path=\"/work/.tool-output/skill-<T>.log\", offset=0, length=4096) (base64)."
+   },
+   "erreur": null,
+   "appels": [
+    {
+     "tokens": [
+      "bash",
+      "-c",
+      "i=\"$1\"; r=\"$2\"; shift 2; d=$(mktemp -d /tmp/.skill-run.XXXXXX) || exit 96; trap 'cd /; rm -rf \"$d\"' EXIT; tar -xf - -C \"$d\" || exit 95; cd /work || exit 94; SKILL_DIR=\"$d\" \"$i\" \"$d/$r\" \"$@\" </dev/null; rc=$?; cd /; rm -rf \"$d\"; trap - EXIT; exit $rc",
+      "skill_run",
+      "python3",
+      "scripts/run.py"
+     ],
+     "sandbox_root": "<racine>/sb/alice/work",
+     "env_extra": {},
+     "timeout_s": 60,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
+     "archive": null,
+     "archive_octets": true,
+     "user_id": 7,
+     "username": "alice",
+     "audit_kind": "tools.skill_run",
+     "stream_live": false
+    }
+   ],
+   "notifications": [
+    [
+     "info",
+     "skill_run_script: pkg/scripts/run.py rc=0"
+    ]
+   ],
+   "releve": [
+    [
+     "releve",
+     7,
+     "alice",
+     "shell"
+    ],
+    [
+     "debut"
+    ],
+    [
+     "fin"
+    ]
+   ]
+  },
+  {
+   "nom": "sauvegarde_echec",
+   "args": {
+    "name": "pkg",
+    "script": "scripts/run.py"
+   },
+   "pont": {
+    "returncode": 0,
+    "stdout": "fin\n",
+    "stderr": "",
+    "truncated": true,
+    "ok": true,
+    "save_error": "output larger than 268435456 bytes: not saved"
+   },
+   "sans_archive": true,
+   "arbre": "base",
+   "meta": {
+    "username": "alice"
+   },
+   "sortie": {
+    "ok": true,
+    "name": "pkg",
+    "script": "scripts/run.py",
+    "returncode": 0,
+    "stdout": "fin\n",
+    "stderr": "",
+    "truncated": true,
+    "note": null,
+    "save_error": "output larger than 268435456 bytes: not saved"
+   },
+   "erreur": null,
+   "appels": [
+    {
+     "tokens": [
+      "bash",
+      "-c",
+      "i=\"$1\"; r=\"$2\"; shift 2; d=$(mktemp -d /tmp/.skill-run.XXXXXX) || exit 96; trap 'cd /; rm -rf \"$d\"' EXIT; tar -xf - -C \"$d\" || exit 95; cd /work || exit 94; SKILL_DIR=\"$d\" \"$i\" \"$d/$r\" \"$@\" </dev/null; rc=$?; cd /; rm -rf \"$d\"; trap - EXIT; exit $rc",
+      "skill_run",
+      "python3",
+      "scripts/run.py"
+     ],
+     "sandbox_root": "<racine>/sb/alice/work",
+     "env_extra": {},
+     "timeout_s": 60,
+     "max_output": 20000,
+     "auto_spill_rel": ".tool-output/skill-<T>.log",
+     "spill_over_chars": 7920,
+     "archive": null,
+     "archive_octets": true,
+     "user_id": 7,
+     "username": "alice",
+     "audit_kind": "tools.skill_run",
+     "stream_live": false
+    }
+   ],
+   "notifications": [
+    [
+     "info",
+     "skill_run_script: pkg/scripts/run.py rc=0"
+    ]
+   ],
+   "releve": [
+    [
+     "releve",
+     7,
+     "alice",
+     "shell"
+    ],
+    [
+     "debut"
+    ],
+    [
+     "fin"
+    ]
+   ]
   }
  ]
 }

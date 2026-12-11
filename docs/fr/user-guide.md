@@ -1564,7 +1564,6 @@ Ouvrir la liste marque tout comme lu : la pastille disparaît.
 ### Ce que vous recevez
 
 - La fin d'une [routine](#les-routines), réussie ou en échec, selon le réglage **Notifications** de cette routine.
-- Pour les administrateurs et les modérateurs, le rapport d'usage quotidien, une fois que l'administrateur a activé **Envoi automatique** dans **Supervision** › **Rapport**. Il est désactivé par défaut.
 
 La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivait s'annonce autrement : un message « réponse prête » avec le bouton **Ouvrir**. Elle n'est pas gardée dans la cloche.
 
@@ -1579,7 +1578,7 @@ La réponse d'une conversation que vous avez quittée pendant qu'elle s'écrivai
 
 - Le bouton **Voir** du message d'arrivée mène droit à la source, sans passer par la cloche.
 - Une routine fréquente peut noyer la liste. Dans son onglet **Général**, bloc **Historique**, réglez **Notifications** sur **Échecs seulement** ou **Aucune**, et bornez **Notifications gardées**.
-- Pour être prévenu hors de l'application, activez **Notifications système** dans Paramètres › **Chat** › **Conversation**. Votre système affiche alors une notification (fin d'une routine, rapport) quand la fenêtre n'est pas au premier plan. Le réglage vaut pour ce navigateur seulement, qui vous demande son accord la première fois. Si l'interrupteur est grisé, votre navigateur ou la connexion ne le permet pas : demandez à votre administrateur.
+- Pour être prévenu hors de l'application, activez **Notifications système** dans Paramètres › **Chat** › **Conversation**. Votre système affiche alors une notification (fin d'une routine) quand la fenêtre n'est pas au premier plan. Le réglage vaut pour ce navigateur seulement, qui vous demande son accord la première fois. Si l'interrupteur est grisé, votre navigateur ou la connexion ne le permet pas : demandez à votre administrateur.
 - Quand l'onglet de l'application est en arrière-plan, son titre affiche le nombre de notifications non lues entre parenthèses.
 
 # Réglages
@@ -2322,7 +2321,7 @@ Ce qu'il faut savoir :
 ### Les pages de la console
 
 - **Vue d'ensemble** : **À traiter**, l'état des **Services** avec **Tout tester**, les chiffres des **Dernières 24 h** et l'**Installation**.
-- **Supervision** : **Métriques** (widgets au choix, export CSV, collecte Prometheus), **Rapport** (digest quotidien archivé, aperçu avant impression), **Activité** (onglets **Exécutions** et **Appels d'outils**, avec recherche, tri et filtres des erreurs), **Journaux** (onglet **Technique**, et onglet **Sécurité** pour les administrateurs).
+- **Supervision** : **Métriques** (widgets au choix, export CSV, collecte Prometheus), **Activité** (onglets **Exécutions** et **Appels d'outils**, avec recherche, tri et filtres des erreurs), **Journaux** (onglet **Technique**, et onglet **Sécurité** pour les administrateurs).
 - **Modèles & services** : **Inférence** (moteurs, connecteurs partagés), **Compression**, **Vision & machines** (annotation, machines cibles du Studio), **Voix**, **Images**, **Outils MCP**, **Prompts** (prompts système par catégorie ; un prompt que vous modifiez est marqué « modifié », et **Texte livré** revient au texte livré avec l'application), **Secrets** (ceux de l'instance).
 - **Utilisateurs & accès** : **Comptes**, **Groupes**, **Droits par défaut** (fonctionnalités, fournisseurs ouverts aux comptes), **Mots de passe & sessions**, **SSO OpenID Connect** (fournisseurs d'authentification unique, comptes à rattacher).
 - **Sandbox** : **Limites & politique** (mémoire, processeur, processus, durée d'une commande, arrêt d'inactivité), **Réseau** (profils), **Hôtes d'outils**, **Conteneurs**, **Sous-agents**.

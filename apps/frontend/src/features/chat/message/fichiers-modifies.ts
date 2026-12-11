@@ -5,6 +5,7 @@ import type { Ref } from "vue";
 
 import { canonPath } from "../../../utils/utils-purs.ts";
 import { decoderTexte } from "../../editor/lecture.ts";
+import { downloadLink, startDownload } from "../../editor/download.ts";
 import type { FichierModifie, LigneDiff } from "./types.ts";
 import type { ClientHttp } from "../../../platform/http/client";
 import { messageEchec } from "../../../platform/http/resultat";
@@ -321,21 +322,11 @@ interface CarteFichiers {
   isDiffEditorEnabled(): boolean;
   onDiffRowClick(msgIdx: number, file: (FichierModifie & Partial<Rangee>) | null | undefined): Promise<void>;
   downloadOneFile(path: string): void;
-  downloadAllFilesAsZip(paths: readonly string[], nom?: string): Promise<void>;
+  downloadAllFilesAsZip(paths: readonly string[]): Promise<void>;
 }
 
 function decoder(octets: Uint8Array): string {
   return decoderTexte(octets).text;
-}
-
-function telechargerLien(href: string, nom: string): void {
-  const a = document.createElement("a");
-  a.href = href;
-  a.rel = "noopener";
-  a.download = nom;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
 }
 
 /** Même contrat que l'ancien `setupChatDiffCard(vue, refs, ctx)` de chat/_diff_card.js. */
@@ -568,23 +559,18 @@ export function creerCarteFichiers(
     if (!path) return;
     const url = "/api/sandbox/download?path=" + encodeURIComponent(path);
     try {
-      telechargerLien(url, path.split("/").pop() || "file");
+      downloadLink(url, path.split("/").pop() || "file");
     } catch {
       window.open(url, "_self");
     }
   }
 
-  async function downloadAllFilesAsZip(paths: readonly string[], nom?: string): Promise<void> {
+  /** The files as one zip built by the server and saved by the browser in place. */
+  async function downloadAllFilesAsZip(paths: readonly string[]): Promise<void> {
     if (!Array.isArray(paths) || paths.length === 0) return;
-    const res = await http.octets("/api/sandbox/download-multi", { method: "POST" }, { json: { paths } });
-    if (res.type !== "ok") {
-      const message = messageEchec(res, "Erreur lors de la création du zip. " + PERSISTE);
-      if (message !== null) showToast?.(message, "error");
-      return;
-    }
-    const url = URL.createObjectURL(res.valeur);
-    telechargerLien(url, nom || "files.zip");
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    const res = await startDownload(http, paths);
+    const message = messageEchec(res, "Erreur lors de la création du zip. " + PERSISTE, { detail: true });
+    if (message !== null) showToast?.(message, "error");
   }
 
   return {

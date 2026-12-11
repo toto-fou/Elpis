@@ -165,6 +165,11 @@ export function entetesTelechargement(
   };
 }
 
+/** A folder zip downloaded from the sandbox: no byte cap (the quota bounds the sandbox), at most 500,000 files walked in 120 s. */
+export const ARCHIVE_MAX_FILES = 500_000;
+export const ARCHIVE_WALK_S = 120;
+export const ARCHIVE_TOO_MANY = "Plus de 500 000 fichiers : téléchargez le dossier par parties.";
+
 /** `_ouvrir_archive` : archive de l'agent ouverte avant toute réponse ; bornes dépassées : 413 `trop`. */
 export async function ouvrirArchive(
   agent: AgentClient,

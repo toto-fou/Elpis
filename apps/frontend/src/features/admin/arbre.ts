@@ -17,7 +17,7 @@ export const ARBRE_DEPLIE: readonly GroupeArbre[] = Object.freeze([
     id: "supervision",
     label: "Supervision",
     icon: "ph-chart-line-up",
-    pages: ["dashboard", "report", "activity", "logs"],
+    pages: ["dashboard", "activity", "logs"],
   },
   {
     id: "models",

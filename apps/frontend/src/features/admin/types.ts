@@ -107,7 +107,6 @@ export interface ConfigAdmin {
     session_messages_retention_days: number;
     tool_metrics_retention_days: number;
     routine_runs_retention_days: number;
-    daily_report_retention_days: number;
     [cle: string]: unknown;
   };
   security: {

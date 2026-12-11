@@ -37,14 +37,14 @@ Reference of every setting: [configuration.md](configuration/sso.md#openid-conne
    on, to suspend, delete or demote the last such administrator, and accounts created by a provider have no
    local password. Do not link your own administrator account to a provider.
 4. **The certificate authority.** The provider (https) is verified against the
-   certificate authorities of the Elpis server. If yours is internal, paste it in the **CA** (certificate
+   certificate authorities of the Elpis server. If yours is internal, paste it in the **Certificat CA** (certificate
    authority) field of the source (**Options avancées**, step **Accès**): PEM, 64 KiB at most; when present it is the
    only trust anchor of that provider. The name in the address must be one of the **subject alternative
    names** of the certificate: the common name is not read, a wildcard only counts as a whole first label
    (`*.example.lan`), and an address given as an IP needs an IP entry. The server must offer TLS 1.2 or 1.3
    with a forward-secret key exchange and an authenticated cipher (see [Compatibility](#compatibility)).
 5. **The clocks.** Elpis and the provider must agree on the time. The issuer check measures the difference and fails
-   beyond the tolerance (**Écart horloge (s)**, clock skew, 60 s by default, 0 to 300).
+   beyond the tolerance (**Écart d'horloge (s)**, clock skew, 60 s by default, 0 to 300).
 6. **The network.** The Elpis host must reach the provider over https.
    Private addresses of your network are fine; loopback, link-local, unspecified and multicast addresses are
    refused. No proxy is used and redirects are not followed.
@@ -93,7 +93,7 @@ and **Activation**. A step is ticked once its part is saved on the server. Movin
    **Secret client** (`client_secret`). The secret goes to the secrets vault when the step is saved, is never
    shown again (the field then says **Enregistré**, with **Supprimer** to remove it) and is bound to the
    provider address and its certificate authority: changing either asks for it again.
-4. **Accès** (Access): the **Claim groupes** (`groups`) and the **Valeurs requises** (Required values): at
+4. **Accès** (Access): the **Claim groupes** (`groups`) and the **Groupes requis** (Required groups): at
    least one is needed to switch on, and only the members of one of them can sign in. Type a value and press
    `Enter` or **Ajouter**. Then three folded parts: **2FA**, whose title line says who must prove a second
    factor (all accounts, the administrators only, nobody, or that administrators will always be refused),
@@ -111,7 +111,7 @@ and **Activation**. A step is ticked once its part is saved on the server. Movin
    a local password. The console greys this choice out while no source is active; the server refuses it
    unless an active administrator with a local password remains.
 
-While a source is switched on, only its **Nom** and its **Revérification (j)** (re-verification, in days,
+While a source is switched on, only its **Nom** and its **Revérification (jours)** (re-verification, in days,
 under **Options avancées**) can change, as the band at the top of the drawer says; the rest is greyed out. To
 change anything else, untick **Activée** (which closes the sessions of the accounts attached to the source),
 change, test again, switch on. If someone else switches the source on while its drawer is open, the drawer
@@ -204,7 +204,7 @@ Whatever the product, the requirements that matter to the directory are settled 
   to prove a second factor (see [Requiring a second factor](#requiring-a-second-factor)).
 - **A departure** is seen at the person's next sign-in (the groups are read again), through back-channel
   logout when the provider sends it (see [Sign-out](#sign-out)), and through the freshness of the access
-  (**Revérification (j)**, 14 days by default): tokens, OAuth grants and routines of a person not seen for that
+  (**Revérification (jours)**, 14 days by default): tokens, OAuth grants and routines of a person not seen for that
   long stop. Removing a person's **last** group is not the same as removing a required group: see [Life
   cycle](#life-cycle). To cut access at once, suspend the account in **Comptes**.
 
@@ -234,22 +234,22 @@ Create a client for Elpis at the provider:
 
 Then in the drawer: **Émetteur** (`issuer`, exactly as the provider announces it, such as
 `https://sso.example.lan/realms/entreprise`), **ID client** (`client_id`), **Secret client**
-(`client_secret`), **Valeurs requises** (the group names as they appear in the claim), the **Claim groupes**,
+(`client_secret`), **Groupes requis** (the group names as they appear in the claim), the **Claim groupes**,
 and under **Options avancées** (Advanced options), each with its OpenID Connect name next to it or in its
 tooltip:
 
 | Field (setting)                                                                                | Default                | Meaning                                                                                                        |
 | ---------------------------------------------------------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Auth. client** (`token_endpoint_auth_method`, setting `client_auth`)                         | `basic`                | `client_secret_basic` or `client_secret_post`; the check verifies the provider supports it                     |
-| **Signature jeton** (`id_token_signed_response_alg`, setting `id_token_alg`)                   | `RS256`                | Must be announced by the provider and have a published key                                                     |
+| **Authentification client** (`token_endpoint_auth_method`, setting `client_auth`)              | `basic`                | `client_secret_basic` or `client_secret_post`; the check verifies the provider supports it                     |
+| **Signature du jeton** (`id_token_signed_response_alg`, setting `id_token_alg`)                | `RS256`                | Must be announced by the provider and have a published key                                                     |
 | **Scopes** (`scope`, setting `scopes`)                                                         | `openid profile email` | Space separated, `openid` mandatory; add the one that releases groups if the provider needs it                 |
 | **Claim sujet** (`sub`, setting `subject_claim`)                                               | `sub`                  | The stable key of the person. Never a name that can be reassigned                                              |
 | **Claim identifiant** (`preferred_username`, setting `username_claim`)                         | `preferred_username`   | The login name; the Elpis name is derived from it                                                              |
 | **Claim e-mail** / **Claim nom** (`email`, `name`; settings `email_claim`, `name_claim`)       | `email`, `name`        | Shown by the sign-in trial (the email only when `email_verified` is true); not kept on the account             |
 | **Claim groupes** (`groups`, setting `groups_claim`; step **Accès**)                           | `groups`               | A dotted path (`realm_access.roles`) works                                                                     |
 | **max_age (s)** (setting `max_age_sec`)                                                        | `0`                    | Asks the provider for a recent authentication, 0 to 604800; 0 asks nothing                                     |
-| **Écart horloge (s)** (setting `clock_skew_sec`)                                               | `60`                   | Clock difference tolerated, 0 to 300                                                                           |
-| **Durée session (s)** (setting `session_max_age_sec`)                                          | `0`                    | Session length for this provider, 0 to 2592000; 0 follows the global session length                            |
+| **Écart d'horloge (s)** (setting `clock_skew_sec`)                                             | `60`                   | Clock difference tolerated, 0 to 300                                                                           |
+| **Durée de session (s)** (setting `session_max_age_sec`)                                       | `0`                    | Session length for this provider, 0 to 2592000; 0 follows the global session length                            |
 
 Starting a sign-in is limited per client address (in IPv6, per /64 prefix), and the number of sign-ins in
 progress is capped per address and per provider; at the per-address cap the oldest sign-in in progress of the
@@ -406,7 +406,7 @@ Examples, as played against real servers:
   Issuer: `https://login.microsoftonline.com/<tenant id>/v2.0`, with the identifier of **your tenant**; the
   shared issuers (`common`, `organizations`) are refused.
 - **Put the groups in the identity token** (token configuration, groups claim): they come as a list of group
-  identifiers, which is what **Valeurs requises** then takes. The user-information endpoint of Entra ID is on
+  identifiers, which is what **Groupes requis** then takes. The user-information endpoint of Entra ID is on
   another host and is not called, so the login name and the groups must be in the identity token.
 - A person in too many groups for the token gets no groups claim and is refused (`groups_unknown`): limit the
   claim to the groups assigned to the application.
@@ -440,8 +440,8 @@ On the page, card **Comptes à lier** (Accounts to link), available as soon as a
   when the provider says the email is verified. On their first sign-in the person enters their old Elpis
   password **once** ("Relier mon compte", Link my account); the link is made and the password removed. After
   five wrong passwords the prepared link is deleted and you must prepare it again. A ticked **Sans ancien
-  MDP** (no old password: identity verified offline) skips that step; it exists for ordinary users only, and
-  such a link is valid 72 hours. Administrators and moderators always prove their old password, and **Lier**
+  mot de passe** (no old password: identity verified offline) skips that step; it exists for ordinary users
+  only, and such a link is valid 72 hours. Administrators and moderators always prove their old password, and **Lier**
   asks for a confirmation first.
   Changing the **Claim identifiant** of the source deletes its prepared links. A prepared link always
   revokes the personal API tokens and the application access of the account.
@@ -471,7 +471,7 @@ set per provider, let the provider decide instead:
 | `group_map.enabled`      | `false` | The membership of some Elpis groups follows the groups of the provider                                    |
 | `group_map.map`          | `[]`    | Up to 50 pairs `{external, group_id}`: the external group, and the identifier of the Elpis group it feeds |
 
-The groups are written exactly as for **Valeurs requises**: the exact value found in the groups claim of the
+The groups are written exactly as for **Groupes requis**: the exact value found in the groups claim of the
 identity token. The match is exact, never partial. A group of the
 roles or of the mapping does not have to be a required group; who may sign in is still decided by the required
 groups alone. Several external groups may feed the same Elpis group.
@@ -513,9 +513,9 @@ groups of a provider that does not require one are ignored, and `./elpis doctor`
 it. At sign-in the received token must prove the second factor, or the sign-in is refused. A mapping to an Elpis group that does not exist is refused when you save.
 
 **In the drawer.** The part **Rôles et groupes** (Roles and groups) of the step **Accès** is folded by
-default. Its first box, **Rôles par groupes** (Roles from groups), turns on the role decision; **Groupes
+default. Its first box, **Rôles synchronisés** (Synchronized roles), turns on the role decision; **Groupes
 admin** and **Groupes modérateur** take the groups, one at a time, with **Ajouter**. The second box,
-**Groupes Elpis par groupes** (Elpis groups from groups), turns on the mapping: pick the external group
+**Groupes synchronisés** (Synchronized groups), turns on the mapping: pick the external group
 (**Groupe du fournisseur**) and the **Groupe Elpis…** (Elpis group) it feeds, then **Ajouter**. With
 administrator groups, a fixed notice reminds you that an administrator of Elpis can run commands on the
 server. For single sign-on without a second factor, the part asks you to require a second factor first
@@ -640,7 +640,7 @@ Commands on the host, described in [operations.md](operations/sso-emergency.md#s
   and tests (see [audit-events.md](audit-events.md#openid-connect-single-sign-on-admin)). Passwords, secrets, tokens and
   anything the provider says in its own words are never logged; a typed login is only kept as a hash.
 - **TLS is always verified.** There is no switch to disable certificate verification. Without a trusted
-  authority the issuer check fails and tells you to paste yours (**CA**, under **Options avancées**). The server name is checked against the subject
+  authority the issuer check fails and tells you to paste yours (**Certificat CA**, under **Options avancées**). The server name is checked against the subject
   alternative names only, and only forward-secret, authenticated cipher suites are accepted.
 - **Trust.** The provider is trusted to say who a person is and which groups they belong to.
   The host name of Elpis is its trust boundary: dedicated to it, in HTTPS. See [SECURITY.md](../SECURITY.md).

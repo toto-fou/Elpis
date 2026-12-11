@@ -1564,7 +1564,6 @@ Opening the list marks everything as read: the badge disappears.
 ### What you receive
 
 - The end of a [routine](#routines), successful or failed, depending on that routine's **Notifications** setting.
-- For administrators and moderators, the daily usage report, once an administrator turns on **Envoi automatique** (Automatic sending) in **Supervision** › **Rapport** (Report). It is off by default.
 
 The answer of a conversation that you left while it was being written is announced differently: a "réponse prête" (answer ready) message with an **Ouvrir** (Open) button. It is not kept in the bell.
 
@@ -1579,7 +1578,7 @@ The answer of a conversation that you left while it was being written is announc
 
 - The **Voir** (View) button of the arrival message leads straight to the source, without going through the bell.
 - A frequent routine can flood the list. In its **Général** (General) tab, **Historique** (History) block, set **Notifications** to **Échecs seulement** (Failures only) or **Aucune** (None), and limit **Notifications gardées** (Notifications kept).
-- To be warned outside the application, turn on **Notifications système** (System notifications) in Paramètres (Settings) › **Chat** › **Conversation**. Your system then shows a notification (end of a routine, report) when the window is not in the foreground. The setting applies to this browser only, which asks for your permission the first time. If the switch is greyed out, your browser or the connection does not allow it: ask your administrator.
+- To be warned outside the application, turn on **Notifications système** (System notifications) in Paramètres (Settings) › **Chat** › **Conversation**. Your system then shows a notification (end of a routine) when the window is not in the foreground. The setting applies to this browser only, which asks for your permission the first time. If the switch is greyed out, your browser or the connection does not allow it: ask your administrator.
 - When the application's tab is in the background, its title shows the number of unread notifications in parentheses.
 
 # Configuration
@@ -2322,7 +2321,7 @@ What you need to know:
 ### The console pages
 
 - **Vue d'ensemble**: **À traiter**, the state of the **Services** with **Tout tester** (Test all), the figures for the **Dernières 24 h** (Last 24 h) and the **Installation**.
-- **Supervision**: **Métriques** (Metrics) (widgets of your choice, CSV export, Prometheus collection), **Rapport** (Report) (archived daily digest, preview before printing), **Activité** (Activity) (**Exécutions** (Runs) and **Appels d'outils** (Tool calls) tabs, with search, sorting and error filters), **Journaux** (Logs) (**Technique** (Technical) tab, and **Sécurité** (Security) tab for administrators).
+- **Supervision**: **Métriques** (Metrics) (widgets of your choice, CSV export, Prometheus collection), **Activité** (Activity) (**Exécutions** (Runs) and **Appels d'outils** (Tool calls) tabs, with search, sorting and error filters), **Journaux** (Logs) (**Technique** (Technical) tab, and **Sécurité** (Security) tab for administrators).
 - **Modèles & services** (Models & services): **Inférence** (engines, shared connectors), **Compression**, **Vision & machines** (annotation, the Studio's target machines), **Voix**, **Images**, **Outils MCP** (MCP tools), **Prompts** (system prompts by category; a prompt you edit is marked "modifié" and **Texte livré** goes back to the text shipped with the application), **Secrets** (those of the instance).
 - **Utilisateurs & accès**: **Comptes**, **Groupes**, **Droits par défaut** (Default rights) (features, providers open to accounts), **Mots de passe & sessions**, **SSO OpenID Connect** (OpenID Connect single sign-on: providers, accounts to link).
 - **Sandbox**: **Limites & politique** (Limits & policy) (memory, processor, processes, duration of a command, inactivity shutdown), **Réseau** (profiles), **Hôtes d'outils** (Tool hosts), **Conteneurs** (Containers), **Sous-agents** (Subagents).

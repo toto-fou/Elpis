@@ -4,6 +4,7 @@ import type { DefinitionRoute } from "../app";
 import { routesArchives } from "./archives";
 import { routesTravail } from "./travail";
 import type { ContexteFichiers } from "./commun";
+import { routesDownloadJobs } from "./download-jobs";
 import { routesEcriture } from "./ecriture";
 import { routesLecture } from "./lecture";
 import { routesOutils } from "./outils";
@@ -12,6 +13,7 @@ import { routesRecherche } from "./recherche";
 export function routesFichiers(ctx: ContexteFichiers): DefinitionRoute[] {
   return [
     ...routesLecture(ctx),
+    ...routesDownloadJobs(ctx),
     ...routesEcriture(ctx),
     ...routesRecherche(ctx),
     ...routesOutils(),

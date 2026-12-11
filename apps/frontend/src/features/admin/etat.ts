@@ -104,6 +104,7 @@ export interface LiensAdmin {
   loadCompressionCfg(): Promise<void>;
   saveCompressionCfg(): Promise<boolean>;
   loadAdminLlmConnectors(): Promise<void>;
+  loadRapportMoteur(): Promise<void>;
   saveAdmAllowed(): Promise<boolean>;
   loadExecConfig(): Promise<void>;
   saveExecConfig(): Promise<boolean>;

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/observability/routes.ts — console Métriques de l'admin : tableau de bord, Prometheus et son jeton, export CSV, purge, rapport quotidien, observabilité des outils et de l'audit (routes/admin/metrics.py, routes/admin/observability.py). */
+/** apps/core/src/observability/routes.ts — console Métriques de l'admin : tableau de bord, Prometheus et son jeton, export CSV, purge, observabilité des outils et de l'audit (routes/admin/metrics.py, routes/admin/observability.py). */
 import { randomBytes } from "node:crypto";
 
 import { exigerRole } from "@elpis/auth";
 import type { DependancesAuth } from "@elpis/auth";
-import { schemaCorpsJetonScrape, schemaCorpsPurgeMetriques, schemaCorpsRapportAuto } from "@elpis/contracts";
+import { schemaCorpsJetonScrape, schemaCorpsPurgeMetriques } from "@elpis/contracts";
 import type { z } from "zod";
 import { bestEffort, HttpError, sansFormule, safeSlice, trimWhiteSpace } from "@elpis/common";
 import type { Dict } from "@elpis/common";
@@ -28,13 +28,6 @@ import { storedCount } from "./figures-schema";
 import type { Echantillons } from "./echantillonneur";
 import type { ContexteMetriques } from "./providers/base";
 import { scrapeAutorise, textePrometheus } from "./prometheus";
-import {
-  aujourdhui,
-  buildDailyReport,
-  generateAndStoreDailyDigest,
-  getDailyReport,
-  listDailyReports,
-} from "./rapports";
 import { registry as registreParDefaut } from "./registre";
 import type { MetricsRegistry } from "./registre";
 import { CacheLecture } from "./cache-lecture";
@@ -85,15 +78,10 @@ const PURGEABLES: Readonly<Record<string, readonly [string, string]>> = {
   usage_events: ["usage_events", "ts"],
   metric_events: ["metric_events", "created_at"],
   tool_call_metrics: ["tool_call_metrics", "ts"],
-  daily_usage_reports: ["daily_usage_reports", "created_at"],
   editor_routine_runs: ["editor_routine_runs", "started_at"],
 };
 
 type PurgeBody = z.output<typeof schemaCorpsPurgeMetriques>;
-
-function estDict(v: unknown): v is Dict {
-  return v !== null && typeof v === "object" && !Array.isArray(v);
-}
 
 /** `_scrape_token` : jeton de scrape configuré, vide sinon. */
 function jetonScrape(): string {
@@ -405,77 +393,6 @@ export function creerFamilleMetriques(dep: DependancesMetriques): Famille {
           }
           void rep.headers(SANS_CACHE);
           return { dry_run: simulation, counted: comptes, deleted: supprimees };
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/report/daily",
-        processus: PROCESSUS,
-        acces: "staff",
-        traiter: async (req, rep) => {
-          const { query } = parseParams(req, { query: { date: textParam().optional() } });
-          void rep.headers(SANS_CACHE);
-          if (query.date) {
-            const rapport = await getDailyReport(base, query.date);
-            if (rapport === null) throw new HttpError(404, "Aucun rapport pour cette date");
-            return rapport;
-          }
-          const jour = aujourdhui();
-          const stocke = await getDailyReport(base, jour);
-          const rapport =
-            stocke != null && Object.keys(stocke).length > 0
-              ? stocke
-              : await buildDailyReport(dep.contexte, 24, jour, registre);
-          return rapport;
-        },
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/report/daily/list",
-        processus: PROCESSUS,
-        acces: "staff",
-        traiter: async (req, rep) => {
-          const { query } = parseParams(req, { query: { limit: intParam().default(60) } });
-          void rep.headers(SANS_CACHE);
-          return { reports: await listDailyReports(base, Math.max(1, Math.min(366, query.limit))) };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/admin/report/daily/generate",
-        processus: PROCESSUS,
-        acces: "admin",
-        traiter: async () => ({
-          ok: true,
-          date: await generateAndStoreDailyDigest(base, dep.contexte, null, true),
-        }),
-      },
-      {
-        methode: "GET",
-        chemin: "/api/admin/report/daily/auto",
-        processus: PROCESSUS,
-        acces: "staff",
-        traiter: async (_req, rep) => {
-          const actif = configFile().maintenance.daily_digest_enabled;
-          void rep.headers(SANS_CACHE);
-          return { enabled: actif };
-        },
-      },
-      {
-        methode: "POST",
-        chemin: "/api/admin/report/daily/auto",
-        processus: PROCESSUS,
-        acces: "admin",
-        traiter: async (req) => {
-          const actif = parseBody(req, schemaCorpsRapportAuto).enabled ?? false;
-          await sousVerrouConfigJson(() => {
-            const complet = lireConfigPourEcrire();
-            const m = estDict(complet["maintenance"]) ? (complet["maintenance"] as Dict) : {};
-            m["daily_digest_enabled"] = actif;
-            complet["maintenance"] = m;
-            writeConfigJson(complet);
-          });
-          return { ok: true, enabled: actif };
         },
       },
       {

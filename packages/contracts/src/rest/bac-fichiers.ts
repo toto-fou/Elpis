@@ -274,3 +274,13 @@ export const schemaReponseHistoriqueFichier = z.object({
     mtime: horodatage.nullable(),
   }),
 });
+
+/** Folders and files to download as one zip, kept whole: the agent walks the folders. */
+export const downloadJobBodySchema = z.object({ paths: z.array(z.string()).min(1).max(10_000) });
+/** A download ready to be fetched by the browser (`GET /api/sandbox/download/job/:id`): its archive name and what the walk found. */
+export const downloadJobStartSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  files: entier,
+  bytes: entier,
+});

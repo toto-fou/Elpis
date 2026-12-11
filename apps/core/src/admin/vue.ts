@@ -20,6 +20,7 @@ import { getImageConfig, imageReady } from "../images/config";
 import type { Journal } from "../journal";
 import { getSharedSecret, listSharedConnectors } from "../llm/connecteurs";
 import { testConnector } from "../llm/providers/decouverte";
+import { relireMoteurIntegre } from "../llm/relecture-moteur";
 import { getLlmHealth } from "../llm/sante";
 import { getRemoteConfig } from "../ops/sauvegarde-distante";
 import { allToolNames } from "../tools/categories";
@@ -166,6 +167,7 @@ interface DependancesSondes {
 export function sondesParDefaut(dep: DependancesSondes): Sondes {
   return {
     async llm() {
+      relireMoteurIntegre();
       const cible = court(config.LLAMA_URL || "");
       const h = await getLlmHealth();
       if (h["server_reachable"] !== true)

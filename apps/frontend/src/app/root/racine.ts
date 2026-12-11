@@ -866,7 +866,6 @@ export function creerRacine(options: OptionsRacine = {}) {
     user,
     showToast: toasts.showToast,
     announce: annonceur.announce,
-    goToAdmin,
     openChatById: ouvrirChat,
     routines: () => m.routines,
   });

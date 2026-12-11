@@ -389,13 +389,13 @@ describe("Anthropic: tool definitions, request body and cache points", () => {
       ["override text", body([{ role: "user", content: "u" }], "x")],
     ];
     expect(table(rows)).toMatchInlineSnapshot(`
-      "system only → {"model":"claude-opus-4-7","messages":[],"max_tokens":8192,"stream":true,"system":[{"type":"text","text":"s","cache_control":{"type":"ephemeral"}}]}
-      one user → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":8192,"stream":true}
+      "system only → {"model":"claude-opus-4-7","messages":[],"max_tokens":64000,"stream":true,"system":[{"type":"text","text":"s","cache_control":{"type":"ephemeral"}}]}
+      one user → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":64000,"stream":true}
       max_tokens 100 → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":100,"stream":true}
       max_completion_tokens 2.9 → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":2,"stream":true}
-      effort high → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":8192,"stream":true,"output_config":{"effort":"high"}}
-      effort 5 → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":8192,"stream":true}
-      override text → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":8192,"stream":true}"
+      effort high → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":64000,"stream":true,"output_config":{"effort":"high"}}
+      effort 5 → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":64000,"stream":true}
+      override text → {"model":"claude-opus-4-7","messages":[{"role":"user","content":[{"type":"text","text":"u","cache_control":{"type":"ephemeral"}}]}],"max_tokens":64000,"stream":true}"
     `);
   });
 });

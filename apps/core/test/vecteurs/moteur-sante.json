@@ -895,15 +895,15 @@
     },
     {
       "nom": "claude-opus-4-6",
-      "fenetre": 200000
+      "fenetre": 0
     },
     {
       "nom": "Claude-Sonnet-4-5",
-      "fenetre": 200000
+      "fenetre": 0
     },
     {
       "nom": "anthropic/claude-3-haiku",
-      "fenetre": 200000
+      "fenetre": 0
     },
     {
       "nom": "gpt-4o-mini",
@@ -1055,17 +1055,6 @@
     }
   ],
   "fenetres_connues": [
-    ["claude-opus-5", 200000],
-    ["claude-sonnet-5", 200000],
-    ["claude-fable-5", 200000],
-    ["claude-haiku-4-5", 200000],
-    ["claude-opus-4", 200000],
-    ["claude-sonnet-4", 200000],
-    ["claude-haiku-4", 200000],
-    ["claude-3-7", 200000],
-    ["claude-3-5", 200000],
-    ["claude-3", 200000],
-    ["claude-", 200000],
     ["gpt-5", 200000],
     ["gpt-4.1", 1000000],
     ["gpt-4o", 128000],

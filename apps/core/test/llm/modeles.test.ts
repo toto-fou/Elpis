@@ -258,7 +258,7 @@ describe("fenêtre de la cible (locale, connecteur llama.cpp, distante)", () => 
     expect(await m.fenetre.resolveContextWindow("inconnu", cible({ connectorId: 4 }))).toBe(0);
     expect(await m.fenetre.resolveContextWindow("autre", cible({ connectorId: 4 }))).toBe(65536);
     expect(await m.fenetre.resolveContextWindow(null, cible({ connectorId: 5, model: "claude-x" }))).toBe(
-      200000,
+      65536,
     );
     m.fenetre.invalidateCache();
     expect(await m.fenetre.resolveContextWindow("inconnu", cible({ connectorId: 4 }))).toBe(65536);
@@ -267,6 +267,29 @@ describe("fenêtre de la cible (locale, connecteur llama.cpp, distante)", () => 
     process.env["LLM_REMOTE_N_CTX"] = "beaucoup";
     expect(m.fenetre.envDefault()).toBe(0);
     expect(s.requetes).toHaveLength(0);
+  });
+
+  it("Claude : fenêtre lue sur l'API Models (`max_input_tokens`), la déclarée d'abord, 0 sans réponse ni repli au nom", async () => {
+    connecteurs({ 31: { context_window: 300000 } });
+    s.json("GET /v1/models/claude-test-fenetre", {
+      id: "claude-test-fenetre",
+      max_input_tokens: 1000000,
+      max_tokens: 128000,
+    });
+    const cible = (connectorId: number, model: string) =>
+      new m.cible.LlmTarget({
+        isDefault: false,
+        wire: "anthropic",
+        providerType: "anthropic",
+        baseUrl: s.url,
+        apiKey: "cle",
+        connectorId,
+        model,
+      });
+    expect(await m.fenetre.resolveContextWindow(null, cible(32, "claude-test-fenetre"))).toBe(1000000);
+    expect(s.sur("/v1/models/claude-test-fenetre")[0]?.entetes["x-api-key"]).toBe("cle");
+    expect(await m.fenetre.resolveContextWindow(null, cible(31, "claude-test-fenetre"))).toBe(300000);
+    expect(await m.fenetre.resolveContextWindow(null, cible(33, "claude-opus-test-muet"))).toBe(0);
   });
 
   it("moteur qui annonce sa fenêtre, muet : 0 sans repli sur la famille ; connecteur générique : famille connue", async () => {

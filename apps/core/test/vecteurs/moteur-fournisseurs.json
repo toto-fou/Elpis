@@ -2376,7 +2376,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -2440,7 +2440,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -2504,7 +2504,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -2568,7 +2568,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "thinking": {
             "type": "adaptive",
@@ -2636,7 +2636,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -2700,7 +2700,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "thinking": {
             "type": "enabled",
@@ -3170,7 +3170,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true
         }
       },
@@ -3236,7 +3236,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true
         }
       },
@@ -3302,7 +3302,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true
         }
       },
@@ -3368,7 +3368,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "thinking": {
             "type": "adaptive",
@@ -3438,7 +3438,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true
         }
       },
@@ -3504,7 +3504,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "thinking": {
             "type": "enabled",
@@ -4380,7 +4380,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -4446,7 +4446,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -4512,7 +4512,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -4578,7 +4578,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "thinking": {
             "type": "adaptive",
@@ -4648,7 +4648,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -4714,7 +4714,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "thinking": {
             "type": "enabled",
@@ -4821,1564 +4821,6 @@
               ]
             }
           ],
-          "max_tokens": 8192,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": null,
-        "pense": false,
-        "modele": "claude-3-5-sonnet",
-        "corps": {
-          "model": "claude-3-5-sonnet",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 8192,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": null,
-        "pense": false,
-        "modele": "claude-opus-4-1",
-        "corps": {
-          "model": "claude-opus-4-1",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 8192,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": null,
-        "pense": true,
-        "modele": null,
-        "corps": {
-          "model": "claude-sonnet-4-6",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 16000,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ],
-          "thinking": {
-            "type": "adaptive",
-            "display": "summarized"
-          }
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": null,
-        "pense": true,
-        "modele": "claude-3-5-sonnet",
-        "corps": {
-          "model": "claude-3-5-sonnet",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 16000,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": null,
-        "pense": true,
-        "modele": "claude-opus-4-1",
-        "corps": {
-          "model": "claude-opus-4-1",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 16000,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": false,
-        "modele": null,
-        "corps": {
-          "model": "claude-sonnet-4-6",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": false,
-        "modele": "claude-3-5-sonnet",
-        "corps": {
-          "model": "claude-3-5-sonnet",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": false,
-        "modele": "claude-opus-4-1",
-        "corps": {
-          "model": "claude-opus-4-1",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": true,
-        "modele": null,
-        "corps": {
-          "model": "claude-sonnet-4-6",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ],
-          "thinking": {
-            "type": "adaptive",
-            "display": "summarized"
-          }
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": true,
-        "modele": "claude-3-5-sonnet",
-        "corps": {
-          "model": "claude-3-5-sonnet",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": true,
-        "modele": "claude-opus-4-1",
-        "corps": {
-          "model": "claude-opus-4-1",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true,
-          "tools": [
-            {
-              "name": "a",
-              "description": "",
-              "input_schema": {
-                "type": "object"
-              }
-            },
-            {
-              "name": "b",
-              "description": "brut",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            },
-            {
-              "name": "c",
-              "description": "",
-              "input_schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          ]
-        }
-      },
-      {
-        "cible": {
-          "base_url": "",
-          "model": ""
-        },
-        "outils": [
-          {
-            "type": "function",
-            "function": {
-              "name": "a",
-              "parameters": {
-                "type": "object"
-              }
-            }
-          },
-          {
-            "name": "b",
-            "description": "brut"
-          },
-          {
-            "function": {
-              "name": ""
-            }
-          },
-          {
-            "function": null,
-            "name": "c"
-          }
-        ],
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
-        "pense": false,
-        "modele": null,
-        "corps": {
-          "model": "claude-sonnet-4-6",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "tool_use",
-                  "id": "t1",
-                  "name": "fs_read",
-                  "input": {
-                    "path": "a"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "x",
-                  "input": {}
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "y",
-                  "input": {
-                    "_raw": "{pas du json"
-                  }
-                },
-                {
-                  "type": "tool_use",
-                  "id": "",
-                  "name": "z",
-                  "input": {
-                    "deja": "objet"
-                  }
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t1",
-                  "content": "contenu"
-                },
-                {
-                  "type": "tool_result",
-                  "tool_use_id": "t2",
-                  "content": "{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
           "max_tokens": 64000,
           "stream": true,
           "tools": [
@@ -6437,9 +4879,7 @@
             "name": "c"
           }
         ],
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
+        "surcharge": null,
         "pense": false,
         "modele": "claude-3-5-sonnet",
         "corps": {
@@ -6567,9 +5007,7 @@
             "name": "c"
           }
         ],
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
+        "surcharge": null,
         "pense": false,
         "modele": "claude-opus-4-1",
         "corps": {
@@ -6697,9 +5135,7 @@
             "name": "c"
           }
         ],
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
+        "surcharge": null,
         "pense": true,
         "modele": null,
         "corps": {
@@ -6831,6 +5267,1570 @@
             "name": "c"
           }
         ],
+        "surcharge": null,
+        "pense": true,
+        "modele": "claude-3-5-sonnet",
+        "corps": {
+          "model": "claude-3-5-sonnet",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 64000,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": null,
+        "pense": true,
+        "modele": "claude-opus-4-1",
+        "corps": {
+          "model": "claude-opus-4-1",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 64000,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": false,
+        "modele": null,
+        "corps": {
+          "model": "claude-sonnet-4-6",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": false,
+        "modele": "claude-3-5-sonnet",
+        "corps": {
+          "model": "claude-3-5-sonnet",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": false,
+        "modele": "claude-opus-4-1",
+        "corps": {
+          "model": "claude-opus-4-1",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": true,
+        "modele": null,
+        "corps": {
+          "model": "claude-sonnet-4-6",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ],
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          }
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": true,
+        "modele": "claude-3-5-sonnet",
+        "corps": {
+          "model": "claude-3-5-sonnet",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": true,
+        "modele": "claude-opus-4-1",
+        "corps": {
+          "model": "claude-opus-4-1",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": false,
+        "modele": null,
+        "corps": {
+          "model": "claude-sonnet-4-6",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": false,
+        "modele": "claude-3-5-sonnet",
+        "corps": {
+          "model": "claude-3-5-sonnet",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": false,
+        "modele": "claude-opus-4-1",
+        "corps": {
+          "model": "claude-opus-4-1",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": true,
+        "modele": null,
+        "corps": {
+          "model": "claude-sonnet-4-6",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "fs_read",
+                  "input": {
+                    "path": "a"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "x",
+                  "input": {}
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "y",
+                  "input": {
+                    "_raw": "{pas du json"
+                  }
+                },
+                {
+                  "type": "tool_use",
+                  "id": "",
+                  "name": "z",
+                  "input": {
+                    "deja": "objet"
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "contenu"
+                },
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t2",
+                  "content": "{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true,
+          "tools": [
+            {
+              "name": "a",
+              "description": "",
+              "input_schema": {
+                "type": "object"
+              }
+            },
+            {
+              "name": "b",
+              "description": "brut",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            {
+              "name": "c",
+              "description": "",
+              "input_schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ],
+          "thinking": {
+            "type": "adaptive",
+            "display": "summarized"
+          }
+        }
+      },
+      {
+        "cible": {
+          "base_url": "",
+          "model": ""
+        },
+        "outils": [
+          {
+            "type": "function",
+            "function": {
+              "name": "a",
+              "parameters": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "name": "b",
+            "description": "brut"
+          },
+          {
+            "function": {
+              "name": ""
+            }
+          },
+          {
+            "function": null,
+            "name": "c"
+          }
+        ],
         "surcharge": {
           "max_completion_tokens": 100000
         },
@@ -6903,7 +6903,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "tools": [
             {
@@ -7033,7 +7033,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "tools": [
             {
@@ -8737,7 +8737,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -8867,7 +8867,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -8997,7 +8997,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -9127,7 +9127,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -9261,7 +9261,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -9391,7 +9391,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -9480,796 +9480,6 @@
               ]
             }
           ],
-          "max_tokens": 8192,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": null,
-        "pense": false,
-        "modele": "claude-3-5-sonnet",
-        "corps": {
-          "model": "claude-3-5-sonnet",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 8192,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": null,
-        "pense": false,
-        "modele": "claude-opus-4-1",
-        "corps": {
-          "model": "claude-opus-4-1",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 8192,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": null,
-        "pense": true,
-        "modele": null,
-        "corps": {
-          "model": "claude-haiku-4-5",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 16000,
-          "stream": true,
-          "thinking": {
-            "type": "enabled",
-            "budget_tokens": 10000
-          }
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": null,
-        "pense": true,
-        "modele": "claude-3-5-sonnet",
-        "corps": {
-          "model": "claude-3-5-sonnet",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 16000,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": null,
-        "pense": true,
-        "modele": "claude-opus-4-1",
-        "corps": {
-          "model": "claude-opus-4-1",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 16000,
-          "stream": true,
-          "thinking": {
-            "type": "enabled",
-            "budget_tokens": 10000
-          }
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": false,
-        "modele": null,
-        "corps": {
-          "model": "claude-haiku-4-5",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": false,
-        "modele": "claude-3-5-sonnet",
-        "corps": {
-          "model": "claude-3-5-sonnet",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": false,
-        "modele": "claude-opus-4-1",
-        "corps": {
-          "model": "claude-opus-4-1",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": true,
-        "modele": null,
-        "corps": {
-          "model": "claude-haiku-4-5",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": true,
-        "modele": "claude-3-5-sonnet",
-        "corps": {
-          "model": "claude-3-5-sonnet",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": {
-          "max_tokens": 100
-        },
-        "pense": true,
-        "modele": "claude-opus-4-1",
-        "corps": {
-          "model": "claude-opus-4-1",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
-          "max_tokens": 100,
-          "stream": true
-        }
-      },
-      {
-        "cible": {
-          "base_url": "https://x/v1/messages",
-          "model": "claude-haiku-4-5"
-        },
-        "outils": null,
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
-        "pense": false,
-        "modele": null,
-        "corps": {
-          "model": "claude-haiku-4-5",
-          "messages": [
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "Lis"
-                }
-              ]
-            },
-            {
-              "role": "assistant",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil x] {}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
-                },
-                {
-                  "type": "text",
-                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
-                }
-              ]
-            },
-            {
-              "role": "user",
-              "content": [
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\ncontenu"
-                },
-                {
-                  "type": "text",
-                  "text": "[résultat d'outil ]\n{\"ok\":true}"
-                },
-                {
-                  "type": "text",
-                  "text": "Et ensuite ?"
-                }
-              ]
-            }
-          ],
           "max_tokens": 64000,
           "stream": true
         }
@@ -10280,9 +9490,7 @@
           "model": "claude-haiku-4-5"
         },
         "outils": null,
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
+        "surcharge": null,
         "pense": false,
         "modele": "claude-3-5-sonnet",
         "corps": {
@@ -10346,9 +9554,7 @@
           "model": "claude-haiku-4-5"
         },
         "outils": null,
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
+        "surcharge": null,
         "pense": false,
         "modele": "claude-opus-4-1",
         "corps": {
@@ -10412,9 +9618,7 @@
           "model": "claude-haiku-4-5"
         },
         "outils": null,
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
+        "surcharge": null,
         "pense": true,
         "modele": null,
         "corps": {
@@ -10482,9 +9686,7 @@
           "model": "claude-haiku-4-5"
         },
         "outils": null,
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
+        "surcharge": null,
         "pense": true,
         "modele": "claude-3-5-sonnet",
         "corps": {
@@ -10548,9 +9750,7 @@
           "model": "claude-haiku-4-5"
         },
         "outils": null,
-        "surcharge": {
-          "max_completion_tokens": 100000
-        },
+        "surcharge": null,
         "pense": true,
         "modele": "claude-opus-4-1",
         "corps": {
@@ -10619,6 +9819,806 @@
         },
         "outils": null,
         "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": false,
+        "modele": null,
+        "corps": {
+          "model": "claude-haiku-4-5",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": false,
+        "modele": "claude-3-5-sonnet",
+        "corps": {
+          "model": "claude-3-5-sonnet",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": false,
+        "modele": "claude-opus-4-1",
+        "corps": {
+          "model": "claude-opus-4-1",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": true,
+        "modele": null,
+        "corps": {
+          "model": "claude-haiku-4-5",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": true,
+        "modele": "claude-3-5-sonnet",
+        "corps": {
+          "model": "claude-3-5-sonnet",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_tokens": 100
+        },
+        "pense": true,
+        "modele": "claude-opus-4-1",
+        "corps": {
+          "model": "claude-opus-4-1",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": false,
+        "modele": null,
+        "corps": {
+          "model": "claude-haiku-4-5",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": false,
+        "modele": "claude-3-5-sonnet",
+        "corps": {
+          "model": "claude-3-5-sonnet",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": false,
+        "modele": "claude-opus-4-1",
+        "corps": {
+          "model": "claude-opus-4-1",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": true,
+        "modele": null,
+        "corps": {
+          "model": "claude-haiku-4-5",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true,
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 10000
+          }
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": true,
+        "modele": "claude-3-5-sonnet",
+        "corps": {
+          "model": "claude-3-5-sonnet",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
+          "max_completion_tokens": 100000
+        },
+        "pense": true,
+        "modele": "claude-opus-4-1",
+        "corps": {
+          "model": "claude-opus-4-1",
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Lis"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[appel d'outil fs_read] {\"path\":\"a\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil x] {}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil y] {\"_raw\":\"{pas du json\"}"
+                },
+                {
+                  "type": "text",
+                  "text": "[appel d'outil z] {\"deja\":\"objet\"}"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\ncontenu"
+                },
+                {
+                  "type": "text",
+                  "text": "[résultat d'outil ]\n{\"ok\":true}"
+                },
+                {
+                  "type": "text",
+                  "text": "Et ensuite ?"
+                }
+              ]
+            }
+          ],
+          "max_tokens": 100000,
+          "stream": true,
+          "thinking": {
+            "type": "enabled",
+            "budget_tokens": 10000
+          }
+        }
+      },
+      {
+        "cible": {
+          "base_url": "https://x/v1/messages",
+          "model": "claude-haiku-4-5"
+        },
+        "outils": null,
+        "surcharge": {
           "max_tokens": true
         },
         "pense": false,
@@ -11472,7 +11472,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -11538,7 +11538,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -11604,7 +11604,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -11670,7 +11670,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "thinking": {
             "type": "enabled",
@@ -11740,7 +11740,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true
         }
       },
@@ -11806,7 +11806,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "thinking": {
             "type": "enabled",
@@ -11913,7 +11913,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -12041,7 +12041,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -12169,7 +12169,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -12297,7 +12297,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -12425,7 +12425,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -12553,7 +12553,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -13463,7 +13463,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "tools": [
             {
@@ -13593,7 +13593,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "tools": [
             {
@@ -13723,7 +13723,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "tools": [
             {
@@ -13853,7 +13853,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "tools": [
             {
@@ -13983,7 +13983,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "tools": [
             {
@@ -14113,7 +14113,7 @@
               ]
             }
           ],
-          "max_tokens": 64000,
+          "max_tokens": 100000,
           "stream": true,
           "tools": [
             {
@@ -15809,7 +15809,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -15939,7 +15939,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -16069,7 +16069,7 @@
               ]
             }
           ],
-          "max_tokens": 8192,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -16199,7 +16199,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -16329,7 +16329,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {
@@ -16459,7 +16459,7 @@
               ]
             }
           ],
-          "max_tokens": 16000,
+          "max_tokens": 64000,
           "stream": true,
           "tools": [
             {

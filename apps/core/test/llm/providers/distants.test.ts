@@ -251,6 +251,31 @@ describe("Anthropic : traduction et corps (enregistrements)", () => {
     expect(effort("claude-opus-5-5", null)).toBeUndefined();
   });
 
+  it("max_tokens : 64 000 par défaut, la surcharge sinon, jamais au-dessus du plafond annoncé par l'API Models", async () => {
+    const t = cibleDe({ is_default: false, wire: "anthropic", provider_type: "anthropic" });
+    const plafond = (surcharge: unknown, outputCap?: number): unknown =>
+      m.anthropic.buildBody(t, [{ role: "user", content: "q" }], { samplingOverride: surcharge, outputCap })[
+        "max_tokens"
+      ];
+    expect(plafond(null)).toBe(64000);
+    expect(plafond(null, 32000)).toBe(32000);
+    expect(plafond({ max_tokens: 100000 })).toBe(100000);
+    expect(plafond({ max_tokens: 200000 }, 128000)).toBe(128000);
+    const cible = { baseUrl: s.url, apiKey: "k", model: "" };
+    s.json("GET /v1/models/claude-test-plafond", {
+      id: "claude-test-plafond",
+      max_input_tokens: 1000000,
+      max_tokens: 128000,
+    });
+    expect(await m.anthropic.claudeLimits(cible, "claude-test-plafond")).toEqual({
+      inputTokens: 1000000,
+      outputTokens: 128000,
+    });
+    await m.anthropic.claudeLimits(cible, "claude-test-plafond");
+    expect(s.sur("/v1/models/claude-test-plafond")).toHaveLength(1);
+    expect(await m.anthropic.claudeLimits(cible, "claude-test-absent")).toBeNull();
+  });
+
   it("points de cache sur demande : fin du système, dernier bloc marquable de la conversation", () => {
     const t = cibleDe({ is_default: false, wire: "anthropic", provider_type: "anthropic" });
     const ephemere = { type: "ephemeral" };

@@ -5,7 +5,7 @@
     {
       "name": "skill_run_script",
       "title": "Skill Run Script",
-      "description": "Execute a bundled SCRIPT of a skill inside your sandbox container.\n\nWHEN: skill_get / skill_read_file show the skill ships a runnable script\n(scripts/\u2026) the procedure tells you to run. The skill's files are staged into\nan ephemeral dir OUTSIDE /work (exported as $SKILL_DIR, removed afterwards)\nand the script runs as the sandbox user (UID 10001) FROM /work: relative\npaths in `args` resolve against /work, and files the script writes\n(results/, .venv/, profile.out\u2026) land in /work where you can read them.\nSupported interpreters: .py\u2192python3, .sh/.bash\u2192bash, .js\u2192node, .pl\u2192perl.",
+      "description": "Run a script bundled with a skill in your sandbox (a path from the skill's `files`, see skill_get).\n\nIt runs from /work: pass your files in `args` as you see them there ('data.csv', '/work/src/'); what it writes with relative paths lands in /work. The skill's own files are in $SKILL_DIR (outside /work, removed afterwards). `env` sets the variables the skill documents. Interpreters: .py python3, .sh/.bash bash, .js node, .pl perl.\n\nA long output is saved whole under /work/.tool-output/ (`saved_to`) and shown as its head and tail: read the rest with read_file(path=saved_to, grep=\"...\") or a shell when you have them, instead of running the script again.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -89,17 +89,17 @@
                   },
                   "stdout": {
                     "default": "",
-                    "description": "Captured standard output (possibly truncated).",
+                    "description": "Standard output; a long one is shortened to its head and tail (whole in saved_to).",
                     "type": "string"
                   },
                   "stderr": {
                     "default": "",
-                    "description": "Captured standard error (possibly truncated).",
+                    "description": "Standard error; a long one is shortened like stdout.",
                     "type": "string"
                   },
                   "truncated": {
                     "default": false,
-                    "description": "True if stdout/stderr was capped to the output limit.",
+                    "description": "True if stdout or stderr is not shown whole.",
                     "type": "boolean"
                   },
                   "note": {
@@ -112,7 +112,43 @@
                       }
                     ],
                     "default": null,
-                    "description": "Human-readable hint."
+                    "description": "What the exit code means (timeout, staging failure), else null."
+                  },
+                  "saved_to": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Sandbox file holding the whole output, when it is long or binary."
+                  },
+                  "saved_bytes": {
+                    "anyOf": [
+                      {
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Bytes written to saved_to."
+                  },
+                  "hint": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "How to read saved_to."
                   }
                 },
                 "required": [

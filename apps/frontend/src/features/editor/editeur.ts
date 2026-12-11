@@ -32,6 +32,7 @@ import { setupEditorLayout } from "./mise-en-page";
 import { RegistreModeles } from "./modeles";
 import { setupEditorTabs } from "./onglets-ouverts";
 import { creerFichiersRecents, setupEditorQuickOpen } from "./ouverture-rapide";
+import { schemaRechercheNoms } from "./schemas-bac";
 import { setupEditorTools } from "./outils-editeur";
 import { setupEditorShortcuts } from "./raccourcis";
 import { setupEditorResize } from "./redimension";
@@ -253,8 +254,29 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
   const aide = setupEditorShortcutsHelp(settings);
   const recents = creerFichiersRecents(user);
   const ouvertureRapide = setupEditorQuickOpen(
-    { settings, sandboxFiles: e.sandboxFiles, recentFiles: recents.recentFiles },
-    { ouvrirFichier: (p, force) => onglets.openFile(p, force) },
+    {
+      settings,
+      sandboxFiles: e.sandboxFiles,
+      recentFiles: recents.recentFiles,
+      treeComplete: e.treeComplete,
+    },
+    {
+      ouvrirFichier: (p, force) => onglets.openFile(p, force),
+      searchNames: async (q) => {
+        const r = await http.requete(
+          urlBac("search?mode=name&q=" + encodeURIComponent(q)),
+          {},
+          { schema: schemaRechercheNoms },
+        );
+        if (r.type === "ok") return r.valeur.items.map((i) => i.path);
+        journal.warnThrottled(
+          "editor:quick open search failed",
+          "[editor] quick open search failed:",
+          r.type,
+        );
+        return [];
+      },
+    },
   );
   const terminal = setupEditorTerminal(
     session,
@@ -299,6 +321,7 @@ export function setupEditor(session: GestionnaireSession, refs: RefsPartagees, c
   const fs = setupEditorSandboxFs(
     {
       sandboxFiles: e.sandboxFiles,
+      treeComplete: e.treeComplete,
       sandboxQuota: e.sandboxQuota,
       isLoadingFiles: e.isLoadingFiles,
       sandboxSearch: e.sandboxSearch,

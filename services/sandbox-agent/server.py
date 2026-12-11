@@ -33,6 +33,9 @@ corps de requête par Content-Length seulement :
                    "exclude": [motifs], "deadline_s", "name_contains", "kinds": [genres],
                    "name_glob"}  → NDJSON {"path", "kind", "size", "mtime_ns", "mode"
                    [, "special"]}, dernière ligne {"done": true, …}
+  POST /v1/tree   {"paths", "known": {chemin: mtime_ns}, "hidden", "budget", "max_dir",
+                   "deadline_s"} → NDJSON {"dir", "mtime_ns", "entries": [[nom, genre]],
+                   "truncated"} ou {"gone": chemin}, dernière ligne {"done": true}
   POST /v1/grep   {"paths": [...], "needle", "ignore_case", "max_file_bytes",
                    "max_hits", "files_only", "width", "deadline_s", "regex",
                    "context", "max_line"} → {"file", "line", "col", "text"
@@ -101,6 +104,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import collections
 import contextlib
 import errno
 import fcntl
@@ -978,6 +982,70 @@ class Agent:
                 erreurs += 1
         yield {"done": True, "truncated": tronque, "errors": erreurs,
                "undecodable": illisibles, "count": n}
+
+    def dossiers(self, chemins: Iterable[str], connus: Dict[str, str], caches: bool, budget: int,
+                 max_dossier: int, delai_s: float) -> Iterator[Dict[str, Any]]:
+        """Folders of the editor's tree, one level each: a ``connus`` folder (path to mtime_ns) is
+        read again only if it changed, a ``chemins`` folder if not known, then their subfolders
+        breadth first while ``budget`` entries remain; a path that is no longer a folder: gone."""
+        echeance = time.monotonic() + delai_s
+        vus: set = set()
+        file: collections.deque = collections.deque()
+
+        def lire(rel: str, mtime: Optional[str]) -> Optional[Dict[str, Any]]:
+            try:
+                p = self.reel(rel)
+                st = os.stat(p)
+            except (OSError, Refus):
+                return {"gone": rel}
+            if not stat.S_ISDIR(st.st_mode):
+                return {"gone": rel}
+            if mtime == str(st.st_mtime_ns):
+                return None
+            entrees: list = []
+            sous: list = []
+            tronque = False
+            try:
+                with _dossier_sans_lien(p, (st.st_dev, st.st_ino)) as it:
+                    for e in it:
+                        if not caches and e.name.startswith("."):
+                            continue
+                        try:
+                            e.name.encode("utf-8")
+                            genre = ("link" if e.is_symlink() else "dir" if e.is_dir(follow_symlinks=False)
+                                     else "file" if e.is_file(follow_symlinks=False) else "other")
+                        except (UnicodeEncodeError, OSError):
+                            continue
+                        if genre == "link":
+                            continue
+                        if len(entrees) >= max_dossier:
+                            tronque = True
+                            break
+                        entrees.append([e.name, genre])
+                        if genre == "dir":
+                            sous.append(f"{rel}/{e.name}" if rel else e.name)
+            except OSError:
+                return {"gone": rel}
+            file.extend(sorted(sous))
+            return {"dir": rel, "mtime_ns": str(st.st_mtime_ns), "entries": entrees, "truncated": tronque}
+
+        for rel, mtime in [*connus.items(), *((c, None) for c in chemins)]:
+            if rel in vus:
+                continue
+            vus.add(rel)
+            ligne = lire(rel, mtime)
+            if ligne is not None:
+                yield ligne
+        while file and budget > 0 and time.monotonic() < echeance:
+            rel = file.popleft()
+            if rel in vus:
+                continue
+            vus.add(rel)
+            ligne = lire(rel, None)
+            if ligne is not None and "dir" in ligne:
+                budget -= len(ligne["entries"])
+                yield ligne
+        yield {"done": True}
 
     def grep(self, chemins: Iterable[Any], aiguille: str, casse: bool, max_octets: int,
              max_trouves: int, largeur: int = 260, fichiers_seuls: bool = False,
@@ -3499,6 +3567,17 @@ class _Gestionnaire(BaseHTTPRequestHandler):
                 str(d.get("name_glob") or ""))
             premiere = next(lignes)                      # un refus part AVANT l'en-tête 200
             self._ndjson(premiere, lignes)
+        elif cle == ("POST", "/v1/tree"):
+            d = self._corps_json()
+            chemins, connus = d.get("paths") or [], d.get("known") or {}
+            if not isinstance(chemins, list) or not isinstance(connus, dict) or len(chemins) + len(connus) > 20000:
+                raise Refus(400, "bad_request", "paths : liste, known : objet, 20 000 chemins au plus")
+            lignes = agent.dossiers(
+                [normaliser(c) for c in chemins], {normaliser(k): str(v) for k, v in connus.items()},
+                _vrai(d.get("hidden", True)), max(0, int(d.get("budget") or 0)),
+                max(1, min(int(d.get("max_dir") or 20000), 200000)),
+                max(0.1, min(float(d.get("deadline_s") or 10), 60.0)))
+            self._ndjson(next(lignes), lignes)
         elif cle == ("POST", "/v1/grep"):
             d = self._corps_json()
             chemins = d.get("paths") or []

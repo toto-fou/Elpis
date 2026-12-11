@@ -5,7 +5,7 @@ import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
 
 import { lireNdjson } from "../../platform/streams/ndjson";
-import { arbre as arbreDeLaPage, partagerArbre } from "./arbre";
+import { ancetres, arbre as arbreDeLaPage, partagerArbre } from "./arbre";
 import { importeur } from "./importeur";
 import { downloadLink, startDownload } from "./download";
 import { capturerSession } from "../auth/garde-session";
@@ -15,7 +15,7 @@ import { messageEchec } from "../../platform/http/resultat";
 import type { ApiResult } from "../../platform/http/resultat";
 import { SUITE_ECHEC, signaler } from "./echec";
 import {
-  schemaArbre,
+  schemaDossiers,
   schemaEvenementInstantane,
   schemaGrep,
   schemaInstantanes,
@@ -61,6 +61,7 @@ export interface Onglet {
 
 interface RefsFichiers {
   sandboxFiles: Ref<NoeudArbre[]>;
+  treeComplete?: Ref<boolean>;
   sandboxQuota: Ref<unknown>;
   isLoadingFiles: Ref<boolean>;
   sandboxSearch: Ref<string>;
@@ -141,6 +142,10 @@ const PROGRESSION_VIDE: Progression = {
 const MESSAGE_ACTUALISATION = "Arborescence non actualisée. " + SUITE_ECHEC;
 
 const POST = { method: "POST" } as const;
+/** Entries read ahead of the folders opened, breadth first: a smaller sandbox is read whole. */
+const TREE_BUDGET = 10_000;
+/** Direct entries of one folder the server sends at most. */
+const FOLDER_MAX = 20_000;
 
 /** Échec d'un chargement de liste qui vaut un message (une fois par série) : panne ou réponse illisible, ni refus 4xx, ni fin de session. */
 function aSignaler(r: ApiResult<unknown>): boolean {
@@ -218,6 +223,68 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   // ==============================================================
 
   const treeTruncated: Ref<{ max: number } | null> = ref(null);
+  const treeComplete = refs.treeComplete ?? ref(true);
+  /** Folders read so far: mtime, direct items (a subfolder without `children` is not read), cut at the server's cap. */
+  const folders = new Map<string, { mtime: string; items: NoeudArbre[]; truncated: boolean }>();
+
+  /** The tree rebuilt from the folders read; folders no longer reachable from the root are forgotten. */
+  function rebuild(): void {
+    const reached = new Set<string>();
+    let complete = true;
+    let cut = false;
+    const build = (path: string): NoeudArbre[] => {
+      const f = folders.get(path);
+      reached.add(path);
+      if (f?.truncated) cut = true;
+      return (f?.items ?? []).map((n) => {
+        if (n.type !== "folder") return n;
+        if (!folders.has(n.path)) {
+          complete = false;
+          return n;
+        }
+        return { ...n, children: build(n.path) };
+      });
+    };
+    const items = build("");
+    for (const p of folders.keys()) if (!reached.has(p)) folders.delete(p);
+    sandboxFiles.value = partagerArbre(sandboxFiles.value, items);
+    treeComplete.value = complete;
+    treeTruncated.value = cut ? { max: FOLDER_MAX } : null;
+  }
+
+  /** Open folders on screen (every ancestor open too) not read yet. */
+  function openNotRead(): string[] {
+    const open = arbre().state.open;
+    return [...open].filter((p) => !folders.has(p) && ancetres(p).every((a) => open.has(a)));
+  }
+
+  /** Reads the missing open folders, the known ones only if they changed, and more breadth first within the budget. */
+  async function readTree(): Promise<ApiResult<unknown>> {
+    const paths = folders.has("") ? openNotRead() : ["", ...openNotRead()];
+    const known = Object.fromEntries([...folders].map(([p, f]) => [p, f.mtime]));
+    let loaded = 0;
+    for (const f of folders.values()) loaded += f.items.length;
+    const r = await http.requete(sbUrl("tree"), POST, {
+      json: { paths, known, hidden: cache(), budget: Math.max(0, TREE_BUDGET - loaded) },
+      schema: schemaDossiers,
+    });
+    if (r.type !== "ok") return r;
+    for (const g of r.valeur.gone) {
+      for (const p of folders.keys()) if (p === g || p.startsWith(g + "/")) folders.delete(p);
+      arbre().setOpen(g, false);
+    }
+    for (const f of r.valeur.folders)
+      folders.set(f.path, { mtime: f.mtime_ns, items: f.items, truncated: f.truncated });
+    rebuild();
+    return r;
+  }
+  watch(
+    () => arbre().state.open,
+    () => {
+      if (folders.has("") && openNotRead().length) void loadSandboxFiles();
+    },
+    { deep: true },
+  );
 
   // Appels concurrents fusionnés : un chargement en vol et au plus un rechargement final.
   let arbreEnVol: Promise<void> | null = null;
@@ -253,13 +320,9 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     isLoadingFiles.value = true;
     const vivante = capturerSession(ctx.session);
     try {
-      const url = cache() ? sbUrl("tree") + "?include_hidden=1" : sbUrl("tree");
-      const r = await http.requete(url, {}, { schema: schemaArbre });
-      if (r.type === "ok") {
-        sandboxFiles.value = partagerArbre(sandboxFiles.value, r.valeur.items ?? []);
-        treeTruncated.value = r.valeur.truncated ? { max: r.valeur.max_entries ?? 0 } : null;
-        arbreEnEchec = false;
-      } else signalerArbreEnEchec(r, vivante);
+      const r = await readTree();
+      if (r.type === "ok") arbreEnEchec = false;
+      else signalerArbreEnEchec(r, vivante);
     } finally {
       isLoadingFiles.value = false;
     }
@@ -274,6 +337,7 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
     } catch (err) {
       journal.debug("[editor] hidden files preference not stored:", err);
     }
+    folders.clear();
     void loadSandboxFiles();
   }
 
@@ -1059,6 +1123,7 @@ export function setupEditorSandboxFs(refs: RefsFichiers, ctx: CtxFichiers, rappe
   return {
     loadSandboxFiles,
     treeTruncated,
+    treeComplete,
     toggleHiddenFiles,
     loadSandboxQuota,
     scheduleQuotaRefresh,

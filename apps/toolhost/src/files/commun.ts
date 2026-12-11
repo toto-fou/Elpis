@@ -118,6 +118,16 @@ export interface Noeud {
 }
 
 /** `_arbre` : arbre de l'explorateur depuis la liste de l'agent (liens ni listés ni suivis), dossiers d'abord puis noms sans casse. */
+/** Order of the editor's tree: folders first, then names without case, then exact names. */
+export function treeOrder(a: Noeud, b: Noeud): number {
+  const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()];
+  return (
+    Number(a.type !== "folder") - Number(b.type !== "folder") ||
+    (x < y ? -1 : x > y ? 1 : 0) ||
+    (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+  );
+}
+
 export function arbre(entrees: readonly ListEntry[]): Noeud[] {
   const noeuds = new Map<string, Noeud>();
   for (const e of entrees) {
@@ -141,14 +151,7 @@ export function arbre(entrees: readonly ListEntry[]): Noeud[] {
     else noeuds.get(parent)?.children?.push(item);
   }
   const trier = (items: Noeud[]): void => {
-    items.sort((a, b) => {
-      const [x, y] = [a.name.toLowerCase(), b.name.toLowerCase()];
-      return (
-        Number(a.type !== "folder") - Number(b.type !== "folder") ||
-        (x < y ? -1 : x > y ? 1 : 0) ||
-        (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
-      );
-    });
+    items.sort(treeOrder);
     for (const i of items) if (i.children) trier(i.children);
   };
   trier(racine);

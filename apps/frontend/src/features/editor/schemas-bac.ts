@@ -6,6 +6,7 @@ import {
   schemaRefusEnregistrement as schemaRefusEnregistrementContrat,
   schemaReponseApercuFusionGit,
   schemaReponseArbreBac,
+  treeFoldersSchema,
   schemaReponseArbreGit,
   schemaReponseBranchesGit,
   schemaReponseClonerGit,
@@ -44,6 +45,7 @@ import { z } from "zod";
 
 export type NoeudArbre = NoeudArbreContrat;
 export const schemaArbre = schemaReponseArbreBac;
+export const schemaDossiers = treeFoldersSchema;
 export const schemaQuota = schemaReponseQuotaFichiers;
 export const schemaGrep = schemaReponseRechercheContenu;
 export const schemaRechercheNoms = schemaReponseRechercheBac;

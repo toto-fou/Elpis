@@ -140,6 +140,7 @@ export function creerEtatEditeur() {
     diskConflicts: ref<Record<string, ConflitDisque>>({}),
     assistantStash: ref<Record<string, CopieAssistant>>({}),
     sandboxFiles: shallowRef<NoeudArbre[]>([]),
+    treeComplete: ref(true),
     sandboxQuota: ref<Quota>({ used_mb: 0, quota_mb: 5120, pct: 0 }),
     isLoadingFiles: ref(false),
     showHiddenFiles,

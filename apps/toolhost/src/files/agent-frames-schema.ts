@@ -85,6 +85,21 @@ export const listDoneSchema = z.object({
   count,
 });
 
+// ── tree ───────────────────────────────────────────────────────────────
+
+/** One folder of the editor's tree: its entries one level down (`[name, kind]`), or a path that is no longer a folder. */
+export const treeFolderSchema = z.union([
+  z.object({
+    dir: path,
+    mtime_ns: decimal,
+    entries: z.array(z.tuple([z.string().regex(/^[^/]+$/u), z.enum(["file", "dir", "other"])])),
+    truncated: z.boolean(),
+  }),
+  z.object({ gone: path }),
+]);
+export type TreeFolder = z.infer<typeof treeFolderSchema>;
+export const treeDoneSchema = z.object({ done: z.literal(true) });
+
 // ── grep ───────────────────────────────────────────────────────────────
 
 export const grepDoneSchema = z.object({

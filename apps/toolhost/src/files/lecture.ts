@@ -8,7 +8,7 @@ import type { AgentClient, GrepFound, GrepSummary, ReadStat } from ".";
 import { schemaCorpsVerifierEtats } from "@elpis/contracts";
 import { boolParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
-import { z } from "zod";
+import type { z } from "zod";
 
 import type { DefinitionRoute } from "../app";
 import { fichierAgent, reponseAgent, typeAvecCharset } from "../reponse-agent";
@@ -44,8 +44,6 @@ const CHECK_MAX_FILES = 500;
 const SAVE_MTIME_EPS = 0.0005;
 const SHA_RE = /^[0-9a-f]{64}\n?$/u;
 const DOCX_MAX_BYTES = 10 * MIO;
-/** Body of a multi-file download: the paths to put in the archive. */
-const downloadManyBodySchema = z.object({ paths: z.array(z.string()) });
 const SKIP_EXTS = new Set([
   ".png",
   ".jpg",
@@ -416,38 +414,6 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
       return reponseAgent(q, r, agent, rel, e, mt, (servie) =>
         entetesTelechargement(nom, servie, "X-Mtime, X-Size"),
       );
-    }),
-    routeLecture("POST", "/api/sandbox/download-multi", async (q, r) => {
-      const uid = uidDe(q);
-      const racine = await ctx.bac.racine(uid);
-      const chemins = parseBody(q, downloadManyBodySchema).paths;
-      if (!chemins.length) throw new HttpError(400, "Missing 'paths' (non-empty list expected)");
-      if (chemins.length > 500) throw new HttpError(413, "Too many paths (max 500)");
-      const rels: string[] = [];
-      for (const brut of chemins)
-        if (brut)
-          try {
-            rels.push(relEditeur(racine, brut));
-          } catch (e) {
-            if (!(e instanceof HttpError)) throw e;
-          }
-      if (rels.length) {
-        const agent = await agentDe(ctx, uid, "Archive");
-        const flux = await ouvrirArchive(agent, rels, "Archive", "", {
-          format: "zip",
-          walk: false,
-          strict: false,
-          maxBytes: 200 * MIO,
-          maxFiles: 500,
-        });
-        const n = flux.debut["files"];
-        if (typeof n === "number" && n !== 0)
-          return relayer(r, flux, "files.zip", "application/zip", ctx.journal, {
-            "x-files-zipped": String(n),
-          });
-        await flux.fermer();
-      }
-      throw new HttpError(404, "No file could be added to the archive");
     }),
     routeLecture("GET", "/api/sandbox/read-docx", async (q, r) => {
       const { path } = parseParams(q, { query: { path: textParam() } }).query;

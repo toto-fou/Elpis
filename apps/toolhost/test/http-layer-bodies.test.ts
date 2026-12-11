@@ -267,17 +267,15 @@ describe("routes on fakes: what reaches the handler, what a wrong type gives", (
       ),
       await host.send("POST", "/api/internal/browser/session-url", JSON.stringify({ session_id: "s" })),
       await host.send("POST", "/api/internal/browser/session-url", JSON.stringify({ session_id: "" })),
-      await host.send("POST", "/api/sandbox/download-multi", JSON.stringify({ paths: ["a"] })),
-      await host.send("POST", "/api/sandbox/download-multi", JSON.stringify({ paths: [] })),
     ];
-    expect(outcomes.map(([status]) => status)).toEqual([200, 400, 200, 400, 200, 400, 503, 400]);
+    expect(outcomes.map(([status]) => status)).toEqual([200, 400, 200, 400, 200, 400]);
   });
 
   it.each([
     ["POST", "/api/sandbox/save", { path: 5, content: "x" }, "path", "texte"],
     ["POST", "/api/sandbox/upload-precheck", { total_bytes: "5" }, "total_bytes", "nombre"],
     ["POST", "/api/sandbox/grep", { query: "x", regex: "yes" }, "regex", "booléen"],
-    ["POST", "/api/sandbox/download-multi", { paths: "a" }, "paths", "liste"],
+    ["POST", "/api/sandbox/download/job", { paths: "a" }, "paths", "liste"],
     ["POST", "/api/terminal/resize", { rows: "30" }, "rows", "nombre"],
     ["POST", "/api/sandbox/me", { mode: 5 }, "mode", "texte"],
     ["POST", "/api/internal/jobs/watch", { since_seq: true }, "since_seq", "nombre"],

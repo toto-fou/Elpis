@@ -542,7 +542,7 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
     expect(existsSync(path.join(W, "h.txt"))).toBe(false);
   });
 
-  it("téléchargement : fichier entier (X-Sha256), dossier en zip, plusieurs fichiers ; serve et plage par l'agent, types de mimetypes", async () => {
+  it("téléchargement : fichier entier (X-Sha256), dossier en zip ; serve et plage par l'agent, types de mimetypes", async () => {
     writeFileSync(path.join(W, "nom é.txt"), "contenu");
     mkdirSync(path.join(W, "dz"));
     writeFileSync(path.join(W, "dz", "x"), "x");
@@ -564,12 +564,6 @@ describe.skipIf(!PYTHON)("routes de fichiers de l'hôte TS (agent Python réel)"
       'attachment; filename="dz.zip"',
     ]);
     expect(zip.rawPayload.subarray(0, 2).toString()).toBe("PK");
-    const multi = await appel("POST", "/api/sandbox/download-multi", {
-      paths: ["nom é.txt", "../x", "absent"],
-    });
-    expect([multi.statusCode, multi.headers["x-files-zipped"]]).toEqual([200, "1"]);
-    expect((await appel("POST", "/api/sandbox/download-multi", { paths: [] })).statusCode).toBe(400);
-    expect((await appel("POST", "/api/sandbox/download-multi", { paths: ["absent"] })).statusCode).toBe(404);
     expect((await appel("GET", "/api/sandbox/download?path=absent")).json()).toEqual({ detail: "Not found" });
     writeFileSync(path.join(W, "dz", "i.png"), "0123456789");
     const servi = await appel("GET", "/api/sandbox/serve/dz/i.png");

@@ -13,6 +13,7 @@ import { creerFamilleCaptures } from "../src/captures";
 import { AgentError } from "../src/files";
 import { RAPPEL_ABSENT } from "../src/files/commun";
 import type { ContexteFichiers } from "../src/files/commun";
+import { routesDownloadJobs } from "../src/files/download-jobs";
 import { routesEcriture } from "../src/files/ecriture";
 import { routesLecture } from "../src/files/lecture";
 import { routesOutils } from "../src/files/outils";
@@ -127,6 +128,7 @@ export async function layerHost(): Promise<LayerHost> {
         nom: "fichiers",
         routes: [
           ...routesLecture(ctx),
+          ...routesDownloadJobs(ctx),
           ...routesEcriture(ctx),
           ...routesRecherche(ctx),
           ...routesOutils(),

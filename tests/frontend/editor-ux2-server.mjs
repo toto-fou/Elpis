@@ -252,11 +252,6 @@ http.createServer(async (req, res) => {
             });
             return json(res, { diagnostics: diags });
         }
-        if (url === '/api/sandbox/download-multi' && m === 'POST') {
-            await readBody(req);
-            res.setHeader('content-type', 'application/zip');
-            return res.end(Buffer.from('PK\x05\x06' + '\0'.repeat(18), 'binary'));
-        }
         if (url === '/api/sandbox/quota') return json(res, bac.quota());
         if (url === '/api/sandbox/me') return json(res, m === 'POST' ? bac.choix() : bac.moi());
         if (url === '/api/sandbox/snapshots') return json(res, { items: [], max: 10, last_restore_incomplete: null });

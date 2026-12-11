@@ -161,7 +161,6 @@ describe("file routes of the editor", () => {
     const routes = [
       ["POST", "/api/sandbox/save"],
       ["POST", "/api/sandbox/check-mtimes"],
-      ["POST", "/api/sandbox/download-multi"],
       ["POST", "/api/sandbox/upload-precheck"],
       ["POST", "/api/sandbox/grep"],
       ["POST", "/api/sandbox/lint"],
@@ -201,7 +200,6 @@ describe("file routes of the editor", () => {
     expect(got).toEqual({
       "/api/sandbox/save": native("200 null"),
       "/api/sandbox/check-mtimes": native(missing("files")),
-      "/api/sandbox/download-multi": native(missing("paths")),
       "/api/sandbox/upload-precheck": native("200 null"),
       "/api/sandbox/grep": native(missing("query")),
       "/api/sandbox/lint": native("200 null"),

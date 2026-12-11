@@ -140,9 +140,9 @@ const FILE_ROUTES: Readonly<Record<string, BodyRoute>> = {
       "files empty, total 5": '{"files":[],"total_bytes":5}',
     },
   },
-  downloadMulti: {
+  downloadJob: {
     method: "POST",
-    url: "/api/sandbox/download-multi",
+    url: "/api/sandbox/download/job",
     base: { paths: ["a"] },
     fields: { paths: ["absent", "null", '"a"', "[5]", "[]", '[""]'] },
   },
@@ -605,7 +605,7 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "item not an object": [422, [{"type": "invalid_type", "loc": ["body", "files", 0], "msg": "type invalide (objet attendu)", "input": null}]],
     "files empty, total 5": OK,
   },
-  downloadMulti: {
+  downloadJob: {
     base: AGENT_DOWN,
     empty: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "champ requis", "input": null}]],
     null: [422, [{"type": "invalid_type", "loc": ["body"], "msg": "type invalide (objet attendu)", "input": null}]],
@@ -621,8 +621,8 @@ const EXPECTED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     "paths=null": [422, [{"type": "invalid_type", "loc": ["body", "paths"], "msg": "type invalide (liste attendu)", "input": null}]],
     "paths=\"a\"": [422, [{"type": "invalid_type", "loc": ["body", "paths"], "msg": "type invalide (liste attendu)", "input": null}]],
     "paths=[5]": [422, [{"type": "invalid_type", "loc": ["body", "paths", 0], "msg": "type invalide (texte attendu)", "input": null}]],
-    "paths=[]": [400, "Missing 'paths' (non-empty list expected)"],
-    "paths=[\"\"]": [404, "No file could be added to the archive"],
+    "paths=[]": [422, [{"type": "too_small", "loc": ["body", "paths"], "msg": "hors bornes", "input": null}]],
+    "paths=[\"\"]": AGENT_DOWN,
   },
   checkMtimes: {
     base: AGENT_DOWN,

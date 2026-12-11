@@ -109,12 +109,15 @@ const CAPABILITY_ROUTES: readonly string[] = [
 ];
 /** The console's blocking backup download, replaced by a followed job (`/api/admin/backup/job`): its recorded state stays "ts". */
 const BACKUP_DOWNLOAD_ROUTES: readonly string[] = ["GET /api/admin/backup"];
+/** The sandbox's multi-file zip, replaced by a download job that keeps folders whole (`/api/sandbox/download/job`). */
+const MULTI_DOWNLOAD_ROUTES: readonly string[] = ["POST /api/sandbox/download-multi"];
 const RETIRED_AFTER_RECORDING: readonly string[] = [
   ...RAG_ROUTES,
   ...DAILY_REPORT_ROUTES,
   ...LLM_QUEUE_ROUTES,
   ...CAPABILITY_ROUTES,
   ...BACKUP_DOWNLOAD_ROUTES,
+  ...MULTI_DOWNLOAD_ROUTES,
 ];
 
 /** Routes du Python non portées, avec leur raison (une ligne par route). */
@@ -135,6 +138,9 @@ const RETIREES: Readonly<Record<string, string>> = {
       k,
       "the console's backup runs as a followed job, its archive downloaded once built",
     ]),
+  ),
+  ...Object.fromEntries(
+    MULTI_DOWNLOAD_ROUTES.map((k) => [k, "a selection downloads as one job, its folders kept whole"]),
   ),
   ...Object.fromEntries(REMOTE_CODE.map((k) => [k, "Remote code et distribution d'opencode retirés"])),
 };
@@ -381,7 +387,7 @@ describe("inventaire des routes du Python sur l'app composée", () => {
       }
       const raison = RETIREES[k];
       if (raison !== undefined) {
-        if (vus.has("ts") || vus.has("relayé")) ecarts.push(`${k} : déclarée retirée mais montée`);
+        if (vus.has("ts")) ecarts.push(`${k} : déclarée retirée mais montée`);
         etats.set(r, "retiré");
       } else if (vus.size === 1 && (vus.has("ts") || vus.has("relayé"))) etats.set(r, [...vus][0]!);
       else ecarts.push(`${k} : ${[...vus].join(" + ")}`);

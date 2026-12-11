@@ -30,7 +30,7 @@ export function pousserMiroir(uid: number, dossier: string): Promise<boolean> {
     try {
       return await pushSkillsMirror(uid, file.dossier);
     } catch (e) {
-      journal("skills").debug(`miroir non poussé : ${e instanceof Error ? e.message : String(e)}`);
+      journal("skills").warn(`mirror not pushed: ${e instanceof Error ? e.message : String(e)}`);
       return false;
     }
   });
@@ -58,14 +58,14 @@ export async function uidDuMagasin(username: string, login: string | null): Prom
   return 0;
 }
 
-/** Après `skill_save` / `skill_add_file` : envoi lancé sans être attendu, pour le compte de l'appel qui possède ce magasin ; jamais d'erreur. */
+/** Après `skill_save` / `skill_delete` : envoi lancé sans être attendu, pour le compte de l'appel qui possède ce magasin ; jamais d'erreur. */
 export function pousserMiroirDuCompte(username: string, dossier: string, login: string | null = null): void {
   void (async () => {
     try {
       const uid = await uidDuMagasin(username, login);
       if (uid) await pousserMiroir(uid, dossier);
     } catch (e) {
-      journal("skills").debug(`miroir non poussé : ${e instanceof Error ? e.message : String(e)}`);
+      journal("skills").warn(`mirror not pushed: ${e instanceof Error ? e.message : String(e)}`);
     }
   })();
 }

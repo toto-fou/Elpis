@@ -22,6 +22,23 @@ domain); the model loads a body with `skill_get`. **Attached** skills (pinned in
 attached to a routine) come with their full body, then the sub-skills of an attached
 package; those that do not fit `skills.char_budget` are named for `skill_get`.
 
+**Agent tools** (`skills/outils.ts`). `skill_get` and `skill_read_file` read any visible skill;
+`skill_save` creates (`mode: create`), updates (`update`: omitted fields kept; a shared skill is
+first copied to the personal store) or restores (`restore`) a personal skill, and writes or removes
+its bundled `files` in the same call; `skill_delete` deletes a personal skill. Every check runs
+before the first write (the files as one batch: a file under a file, the same path twice, at most
+500 files and 25 MiB per skill): a refused call changes nothing, and an update that changes
+nothing writes nothing. `create` never lands on a place taken (a folder, a legacy file, a skill
+used as domain). Before an update or a delete, the replaced version is kept, one per skill, as
+`<user_dir>/.previous/<account>/<path>.zip` (written whole; outside the store: never copied to the
+sandbox nor pushed to the tool host; purged with the account), which `restore` swaps back, never
+over a place taken; a deletion from the interface removes the kept versions of what it deleted. A
+shared skill is updated through a personal copy, made all at once, without the links that leave
+its folder. Every tool resolves a name the same way (`resoudreSkill`: id, name, `domain/name`,
+then slug, never an empty one). A description holds 1 to 1024 characters without `<` or `>`, as
+in the Agent Skills format, and reads back as written (not quoted, not `null`, a number…): longer
+is refused, never cut.
+
 | Setting | Default | Role |
 |---|---|---|
 | `skills.index_budget` | 8000 | Characters of the index: beyond, descriptions are shortened evenly, then dropped, then the last names give way to a count (0 = no limit) |

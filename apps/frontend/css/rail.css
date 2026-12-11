@@ -275,7 +275,12 @@ body.elpis-dark-surface .elpis-changed-line-highlight {
    longtemps : `volet.ts` remplace sur lui `--volet-duree`, et la largeur du
    fil et de la barre de saisie, qui change de règle avec lui, glisse au même
    rythme. En mouvement réduit : largeur posée d'un coup, fondu sur place. Les rails à gauche glissent depuis la gauche, les volets à
-   droite depuis la droite. */
+   droite depuis la droite. Les enfants directs portent `.volet-contenu` (posé par `volet.ts`) et ses deux variables ne s'héritent
+   pas plus bas : une règle `> *` ou une variable héritée referait le style de tout le contenu à chaque classe de la transition
+   (mesuré : 3 × 170 ms par fermeture de l'éditeur, arbre de 2 000 lignes déplié). */
+@property --volet-duree { syntax: "*"; inherits: false; }
+@property --volet-largeur { syntax: "*"; inherits: false; }
+.volet-contenu { --volet-duree: inherit; --volet-largeur: inherit; }
 .volet-enter-active { --volet-duree: var(--duree-longue); transition: opacity var(--volet-duree) var(--courbe-volet); }
 .volet-leave-active { --volet-duree: var(--duree); transition: opacity var(--volet-duree) var(--courbe-volet); }
 .volet-enter-from,
@@ -286,17 +291,17 @@ body.elpis-dark-surface .elpis-changed-line-highlight {
 .volet-leave-active { opacity: 0; }
 aside.elpis-slide-panel { --volet-decalage: -1.5rem; }
 @media (prefers-reduced-motion: no-preference) {
-    .volet-enter-active > * { transition: transform var(--volet-duree) var(--courbe-volet); }
-    .volet-leave-active > * { transition: transform var(--volet-duree) var(--courbe-volet); }
-    .volet-enter-from > *,
-    .volet-leave-to > * {
+    .volet-enter-active > .volet-contenu { transition: transform var(--volet-duree) var(--courbe-volet); }
+    .volet-leave-active > .volet-contenu { transition: transform var(--volet-duree) var(--courbe-volet); }
+    .volet-enter-from > .volet-contenu,
+    .volet-leave-to > .volet-contenu {
         transform: translateX(var(--volet-decalage, 1.5rem));
     }
-    .volet-leave-active > * { transform: translateX(var(--volet-decalage, 1.5rem)); }
+    .volet-leave-active > .volet-contenu { transform: translateX(var(--volet-decalage, 1.5rem)); }
     /* Largeur : les rails (<aside>) par leur style, les panneaux de droite par `glisserLargeur` (volet.ts), contenu tenu à sa largeur finale. */
     aside.elpis-slide-panel { transition: width var(--duree-longue) var(--courbe-volet); }
     .elpis-slide-panel:is(.volet-enter-active, .volet-leave-active) { overflow: hidden; }
-    .elpis-slide-panel:is(.volet-enter-active, .volet-leave-active) > * { min-width: var(--volet-largeur); }
+    .elpis-slide-panel:is(.volet-enter-active, .volet-leave-active) > .volet-contenu { min-width: var(--volet-largeur); }
     /* Fermé alors qu'il couvrait la page (éditeur en plein écran) : il se rétracte au-dessus du chat, qui a déjà sa place derrière lui. */
     .elpis-slide-panel[data-volet-couvrant] { position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; }
 }

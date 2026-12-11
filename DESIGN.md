@@ -183,6 +183,10 @@ De facto scale, to follow so a new layer finds its place:
   wide screen: 390 ms to open, 300 ms to close): at equal duration it would move
   three to four times faster than the others. `volet.ts` writes that duration
   to `--volet-duree` on the panel, so its content's transition lasts as long.
+  The transition rules target the direct children it marks `.volet-contenu`,
+  never `> *`, and its two variables are not inherited further down: either
+  would restyle the whole content at each class of the transition (an editor
+  with a folder of 2,000 rows open took 3 × 170 ms to close).
   A block whose maximum width changes with a panel (the thread column and the
   composer when the editor opens) registers with `accompagnerVolets`: its
   maximum width glides from its width before to the rule after, on the panel's

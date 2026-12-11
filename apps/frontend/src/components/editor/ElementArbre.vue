@@ -159,7 +159,7 @@ function onDrop(event: DragEvent): void {
     <div
       ref="rowRef"
       :data-path="item.path"
-      class="flex items-center gap-2 py-1 px-2 rounded-md cursor-pointer transition-colors group outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-blue-500"
+      class="elpis-ligne-arbre flex items-center gap-2 py-1 px-2 rounded-md cursor-pointer transition-colors group outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-blue-500"
       :class="
         dragOver
           ? 'bg-blue-500/20 outline outline-1 outline-dashed outline-blue-400'

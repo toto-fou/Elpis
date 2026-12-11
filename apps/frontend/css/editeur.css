@@ -1113,3 +1113,9 @@ body .ed2.ed2--etroit .elpis-ed-modes button .ph {
     transition: none !important;
   }
 }
+
+/* Tree rows off screen are skipped (style and layout): a folder of thousands of rows stays fluid when a panel opens or is resized. */
+.elpis-ligne-arbre {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 28px;
+}

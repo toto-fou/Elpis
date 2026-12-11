@@ -8,7 +8,7 @@ import { mouvementReduit } from "../../platform/mouvement";
 import { SELECTEUR_FOCUSABLES } from "../../utils/focus";
 
 export interface CrochetsVolet {
-  onBeforeEnter(): void;
+  onBeforeEnter(el: Element): void;
   onEnter(el: Element): void;
   onBeforeLeave(el: Element): void;
   onLeave(el: Element, fin: () => void): void;
@@ -76,6 +76,11 @@ function finirGlissement(el: Element): void {
   if (!(el instanceof HTMLElement)) return;
   el.style.removeProperty("--volet-duree");
   delete el.dataset["voletCouvrant"];
+}
+
+/** Enfants directs marqués pour les règles de la transition, posé avant ses classes : une règle `> *` referait le style de tout le contenu. */
+function marquerContenu(el: Element): void {
+  for (const c of el.children) c.classList.add("volet-contenu");
 }
 
 // Panneau racine de la transition dont la largeur glisse : pas un rail, pas en mouvement réduit.
@@ -180,8 +185,9 @@ export function useVolet(
     { flush: "sync" },
   );
   const crochets: CrochetsVolet = {
-    onBeforeEnter() {
+    onBeforeEnter(el) {
       montre = true;
+      marquerContenu(el);
     },
     onEnter(el) {
       glisserLargeur(el, true);
@@ -189,6 +195,7 @@ export function useVolet(
         focaliser(el.querySelector(SELECTEUR_FOCUSABLES));
     },
     onBeforeLeave(el) {
+      marquerContenu(el);
       // Avant les classes de sortie : le fondu part avec elles, sa durée doit déjà être celle de la largeur.
       if (glisse(el)) dureeGlissement(el, Math.max(el.getBoundingClientRect().width, auGeste), false);
       rendre = !!quitte && el.contains(quitte);

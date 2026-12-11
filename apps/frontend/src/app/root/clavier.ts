@@ -219,6 +219,10 @@ export function creerClavier(s: EtatClavier) {
       a.showAxModal.value = false;
       return true;
     }
+    if (ed?.quickOpenVisible.value) {
+      ed.closeQuickOpen();
+      return true;
+    }
     if (ed?.shortcutsModalVisible.value) {
       ed.closeShortcutsModal();
       return true;

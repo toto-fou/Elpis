@@ -270,13 +270,13 @@ describe("transitions nommées : jetons et mise en page", () => {
     ]);
     expect(declarations(corps(".volet-leave-active", null), /^--volet-duree$/)).toEqual(["var(--duree)"]);
     expect(declarations(corps(".volet-enter-from", null), /^opacity$/)).toEqual(["0"]);
-    expect(declarations(corps(".volet-enter-active > *", glisse), /^transition$/)).toEqual([
+    expect(declarations(corps(".volet-enter-active > .volet-contenu", glisse), /^transition$/)).toEqual([
       "transform var(--volet-duree) var(--courbe-volet)",
     ]);
-    expect(declarations(corps(".volet-leave-active > *", glisse), /^transition$/)).toEqual([
+    expect(declarations(corps(".volet-leave-active > .volet-contenu", glisse), /^transition$/)).toEqual([
       "transform var(--volet-duree) var(--courbe-volet)",
     ]);
-    expect(declarations(corps(".volet-enter-from > *", glisse), /^transform$/)).toEqual([
+    expect(declarations(corps(".volet-enter-from > .volet-contenu", glisse), /^transform$/)).toEqual([
       "translateX(var(--volet-decalage, 1.5rem))",
     ]);
   });
@@ -293,7 +293,7 @@ describe("transitions nommées : jetons et mise en page", () => {
         .flatMap((r) => declarations(r.corps, /^opacity$/));
       expect(opacites, selecteur).toEqual(["0"]);
     }
-    const glissements = de(".volet-leave-active > *").filter(
+    const glissements = de(".volet-leave-active > .volet-contenu").filter(
       (r) => declarations(r.corps, /^transform$/).length,
     );
     expect(glissements).toHaveLength(1);

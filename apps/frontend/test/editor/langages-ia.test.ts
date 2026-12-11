@@ -61,11 +61,12 @@ describe("redimensionnement", () => {
     };
     const r = setupEditorResize(refs, { ajustement: () => ({ fit }) });
     r.terminalResizeStart(new MouseEvent("mousedown", { clientY: 500 }));
-    expect(document.body.style.cursor).toBe("ns-resize");
+    const calque = (): HTMLElement | null => document.querySelector("[data-calque-glissement]");
+    expect(calque()?.style.cursor).toBe("ns-resize");
     document.dispatchEvent(new MouseEvent("mousemove", { clientY: 100 }));
     document.dispatchEvent(new MouseEvent("mouseup"));
     expect(refs.terminalHeight.value).toBe(600);
-    expect(document.body.style.cursor).toBe("");
+    expect(calque()).toBeNull();
     document.dispatchEvent(new MouseEvent("mousemove", { clientY: 0 }));
     expect(refs.terminalHeight.value).toBe(600);
     r.explorerResizeStart(new MouseEvent("mousedown", { clientX: 100 }));

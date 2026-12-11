@@ -64,7 +64,7 @@ describe("useVolet : largeur", () => {
     const contenu = document.createElement("div");
     etat.ouvert = true;
     expect(deplie.value).toBe(true);
-    c.onBeforeEnter();
+    c.onBeforeEnter(document.createElement("div"));
     etat.ouvert = false;
     c.onBeforeLeave(contenu);
     await nextTick();
@@ -77,12 +77,12 @@ describe("useVolet : largeur", () => {
     const { deplie, c } = await monter();
     const contenu = document.createElement("div");
     etat.ouvert = true;
-    c.onBeforeEnter();
+    c.onBeforeEnter(document.createElement("div"));
     etat.ouvert = false;
     c.onBeforeLeave(contenu);
     etat.ouvert = true;
     c.onAfterLeave();
-    c.onBeforeEnter();
+    c.onBeforeEnter(document.createElement("div"));
     expect(deplie.value).toBe(true);
     etat.ouvert = false;
     expect(deplie.value).toBe(true);
@@ -102,7 +102,7 @@ describe("useVolet : largeur qui glisse", () => {
     const { deplie, large, c } = await monter();
     etat.ouvert = true;
     expect([deplie.value, large.value]).toEqual([true, true]);
-    c.onBeforeEnter();
+    c.onBeforeEnter(document.createElement("div"));
     etat.ouvert = false;
     expect([deplie.value, large.value]).toEqual([true, false]);
     c.onAfterLeave();
@@ -113,7 +113,7 @@ describe("useVolet : largeur qui glisse", () => {
     vi.stubGlobal("matchMedia", (q: string) => ({ matches: q.includes("reduce") }));
     const { deplie, large, c } = await monter();
     etat.ouvert = true;
-    c.onBeforeEnter();
+    c.onBeforeEnter(document.createElement("div"));
     etat.ouvert = false;
     expect([deplie.value, large.value]).toEqual([true, true]);
     c.onAfterLeave();
@@ -156,8 +156,11 @@ describe("useVolet : largeur qui glisse", () => {
   it("panneau racine de la transition : sa largeur glisse de 0 à sa valeur, sa largeur finale et sa durée posées pour son contenu, puis il reprend sa mise en page", async () => {
     const { c } = await monter();
     const { el, jouees } = panneau();
+    el.append(document.createElement("header"), document.createElement("main"));
     etat.ouvert = true;
-    c.onBeforeEnter();
+    c.onBeforeEnter(el);
+    // Direct children marked for the transition rules: a `> *` rule would restyle the whole content.
+    expect([...el.children].map((x) => x.className)).toEqual(["volet-contenu", "volet-contenu"]);
     c.onEnter(el);
     expect(jouees).toHaveLength(1);
     expect(jouees[0]?.images.map((i) => i["width"])).toEqual(["0px", "280px"]);
@@ -173,7 +176,7 @@ describe("useVolet : largeur qui glisse", () => {
     const { el, jouees } = panneau(830);
     const fin = vi.fn();
     etat.ouvert = true;
-    c.onBeforeEnter();
+    c.onBeforeEnter(document.createElement("div"));
     etat.ouvert = false;
     c.onBeforeLeave(el);
     expect(el.style.getPropertyValue("--volet-duree")).toBe("300ms");
@@ -198,7 +201,7 @@ describe("useVolet : largeur qui glisse", () => {
     document.body.appendChild(el);
     const { c } = await monter(undefined, el);
     etat.ouvert = true;
-    c.onBeforeEnter();
+    c.onBeforeEnter(el);
     c.onEnter(el);
     jouees[0]?.finir();
     // Plein écran au moment du geste ; le rendu qui suit le ramène à sa largeur de panneau.
@@ -284,7 +287,7 @@ describe("useVolet : largeur qui glisse", () => {
     // Ouverture : la règle devient une longueur, départ en pixels.
     etat.ouvert = true;
     bloc.style.maxWidth = "48rem";
-    c.onBeforeEnter();
+    c.onBeforeEnter(el);
     c.onEnter(el);
     await nextTick();
     expect(glisses).toEqual([
@@ -362,7 +365,7 @@ describe("useVolet : focus", () => {
     const { c } = await monter();
     declencheur.focus();
     etat.ouvert = true;
-    c.onBeforeEnter();
+    c.onBeforeEnter(contenu);
     c.onEnter(contenu);
     expect(document.activeElement).toBe(declencheur);
     fermer.focus();
@@ -379,7 +382,7 @@ describe("useVolet : focus", () => {
     const { c } = await monter();
     declencheur.focus();
     etat.ouvert = true;
-    c.onBeforeEnter();
+    c.onBeforeEnter(document.createElement("div"));
     etat.ouvert = false;
     c.onBeforeLeave(contenu);
     c.onAfterLeave();
@@ -397,7 +400,7 @@ describe("useVolet : focus", () => {
     ouvrir.focus();
     etat.ouvert = true;
     rail.style.display = "none";
-    c.onBeforeEnter();
+    c.onBeforeEnter(contenu);
     c.onEnter(contenu);
     expect(document.activeElement).toBe(reduire);
     etat.ouvert = false;

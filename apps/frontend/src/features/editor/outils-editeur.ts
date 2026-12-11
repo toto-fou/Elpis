@@ -216,7 +216,7 @@ export function setupEditorTools(
       showToast("Dossiers ignorés : seuls les fichiers sont joints", "info");
   }
 
-  /** Lien de chemin du chat (`src/a.py:12`) ouvert à la ligne ; un chemin absent de l'arbre tronqué est tenté tel quel. */
+  /** Opens a chat path (`src/a.py:12`) at its line; a path missing from a tree not read whole is tried as is. */
   async function openPathFromChat(chemin: string, ligne?: number, col?: number): Promise<void> {
     if (!settings.value?.enable_editor) {
       showToast("L'éditeur est désactivé dans les réglages", "info");
@@ -230,7 +230,7 @@ export function setupEditorTools(
       }
     }
     const cible = _resolveSandboxPath(chemin);
-    if (!cible && !s.fs.treeTruncated.value) {
+    if (!cible && sandboxFiles.value.length && e.treeComplete.value) {
       showToast("Fichier introuvable dans la sandbox : " + l.canon(chemin), "error");
       return;
     }

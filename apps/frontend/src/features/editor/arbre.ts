@@ -42,6 +42,9 @@ interface ArbrePartage {
   parentOf(p: string): string;
 }
 
+/** Rows of one folder shown at a time; « Afficher la suite » adds as many. */
+export const TREE_PAGE = 2000;
+
 /** Type MIME propre au glisser-déposer interne : un dépôt de fichiers depuis l'OS ne le porte jamais. */
 export const MIME_GLISSER = "application/x-elpis-paths";
 

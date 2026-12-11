@@ -5,7 +5,7 @@ import { contentTypeOf, fixedText, HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { agentHttp, fileEntry, getBlob, sessionInfo, sha256Bytes } from ".";
 import type { AgentClient, GrepFound, GrepSummary, ReadStat } from ".";
-import { schemaCorpsVerifierEtats } from "@elpis/contracts";
+import { schemaCorpsVerifierEtats, treeFoldersBodySchema } from "@elpis/contracts";
 import { boolParam, parseBody, parseParams, textParam } from "@elpis/http";
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
@@ -33,9 +33,10 @@ import {
   sansCache,
   statUn,
   TREE_MAX_ENTRIES,
+  treeOrder,
   uidDe,
 } from "./commun";
-import type { ContexteFichiers } from "./commun";
+import type { ContexteFichiers, Noeud } from "./commun";
 import { quotaMb } from "./quota";
 
 const MIO = 1024 * 1024;
@@ -289,6 +290,39 @@ export function routesLecture(ctx: ContexteFichiers): DefinitionRoute[] {
         truncated: liste.truncated,
         max_entries: TREE_MAX_ENTRIES,
       });
+    }),
+    routeLecture("POST", "/api/sandbox/tree", async (q, r) => {
+      const body = parseBody(q, treeFoldersBodySchema);
+      const uid = uidDe(q);
+      const racine = await ctx.bac.racine(uid);
+      const rel = (p: string): string => relEditeur(racine, p);
+      const known = Object.fromEntries(Object.entries(body.known ?? {}).map(([p, m]) => [rel(p), m]));
+      const agent = await agentDe(ctx, uid, "Arborescence");
+      const read = await parAgent("Arborescence", () =>
+        agent.tree(body.paths.map(rel), {
+          known,
+          hidden: body.hidden ?? false,
+          budget: Math.min(body.budget ?? 0, TREE_MAX_ENTRIES),
+        }),
+      );
+      const folders = [];
+      const gone = [];
+      for (const f of read)
+        if ("gone" in f) gone.push(f.gone);
+        else {
+          const items = f.entries.map(([name, kind]): Noeud => ({
+            name,
+            path: f.dir ? `${f.dir}/${name}` : name,
+            type: kind === "dir" ? "folder" : "file",
+          }));
+          folders.push({
+            path: f.dir,
+            mtime_ns: f.mtime_ns,
+            truncated: f.truncated,
+            items: items.sort(treeOrder),
+          });
+        }
+      return reponseJson(r.header("cache-control", "no-cache"), { root: nomDe(racine), folders, gone });
     }),
     routeLecture("GET", "/api/sandbox/quota", async (q, r) => {
       const uid = uidDe(q);

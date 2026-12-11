@@ -4,7 +4,7 @@
 import { journal } from "../../platform/journal";
 import { computed, nextTick, ref, watch } from "vue";
 
-import { arbre, depotSurDossier, MIME_GLISSER } from "../../features/editor/arbre";
+import { arbre, depotSurDossier, MIME_GLISSER, TREE_PAGE } from "../../features/editor/arbre";
 import { metaFichier } from "../../features/editor/meta-fichier";
 import type { NoeudArbre } from "../../features/editor/schemas-bac";
 
@@ -47,7 +47,8 @@ const TITRES_GIT: Readonly<Record<string, string>> = {
 watch(
   () => tree.revealSeq,
   () => {
-    if (tree.revealPath !== props.item.path) return;
+    if (!tree.revealPath || tree.revealPath !== props.item.path) return;
+    tree.revealPath = "";
     void nextTick(() => {
       try {
         rowRef.value?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -56,7 +57,11 @@ watch(
       }
     });
   },
+  { immediate: true },
 );
+/** A folder's rows shown by pages: a folder of many thousand entries stays usable. */
+const shown = ref(TREE_PAGE);
+const children = computed(() => (props.item.children ?? []).slice(0, shown.value));
 
 function ordreVisible(): string[] {
   const t = rowRef.value?.closest('[role="tree"]');
@@ -223,7 +228,7 @@ function onDrop(event: DragEvent): void {
       class="pl-3 border-l border-[rgba(255,255,255,0.05)] ml-2 mt-0.5 space-y-0.5 mb-1"
     >
       <ElementArbre
-        v-for="child in item.children"
+        v-for="child in children"
         :key="child.path"
         :item="child"
         @open-file="(p) => emit('open-file', p)"
@@ -233,6 +238,15 @@ function onDrop(event: DragEvent): void {
         @context-menu="(c) => emit('context-menu', c)"
         @move-item="(c) => emit('move-item', c)"
       />
+      <li v-if="(item.children?.length ?? 0) > shown">
+        <button
+          type="button"
+          class="px-1 text-[11px] text-slate-500 hover:text-slate-300"
+          @click="shown += TREE_PAGE"
+        >
+          Afficher la suite ({{ (item.children?.length ?? 0) - shown }})
+        </button>
+      </li>
     </ul>
   </li>
 </template>

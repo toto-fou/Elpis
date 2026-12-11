@@ -12,10 +12,13 @@ interface RefsOuvertureRapide {
   settings: Ref<ReglagesEditeur>;
   sandboxFiles: Ref<NoeudArbre[]>;
   recentFiles: Ref<string[]>;
+  treeComplete?: Ref<boolean>;
 }
 
 interface RappelsOuvertureRapide {
   ouvrirFichier(chemin: string, force: boolean): unknown;
+  /** Files whose name holds the text, found by the server when the tree is not read whole. */
+  searchNames?(text: string): Promise<string[]>;
 }
 
 /** Chemins des fichiers de l'arbre, dans l'ordre d'affichage. */
@@ -86,8 +89,13 @@ export function setupEditorQuickOpen(refs: RefsOuvertureRapide, r: RappelsOuvert
   const quickOpenVisible = ref(false);
   const quickOpenQuery = ref("");
   const quickOpenSelectedIdx = ref(0);
+  const serverFiles = ref<string[]>([]);
   const quickOpenResults = computed(() =>
-    resultatsOuvertureRapide(quickOpenQuery.value, fichiersDe(sandboxFiles.value), recentFiles.value),
+    resultatsOuvertureRapide(
+      quickOpenQuery.value,
+      [...new Set([...fichiersDe(sandboxFiles.value), ...serverFiles.value])],
+      recentFiles.value,
+    ),
   );
   const quickOpenRecent = computed(() => new Set(quickOpenQuery.value ? [] : recentFiles.value.slice(0, 15)));
 
@@ -122,8 +130,23 @@ export function setupEditorQuickOpen(refs: RefsOuvertureRapide, r: RappelsOuvert
       if (p) quickOpenSelect(p);
     }
   }
-  watch(quickOpenQuery, () => {
+  let searchSeq = 0;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  watch(quickOpenQuery, (q) => {
     quickOpenSelectedIdx.value = 0;
+    clearTimeout(searchTimer);
+    const seq = ++searchSeq;
+    const name = q.trim().split("/").filter(Boolean).pop() ?? "";
+    const search = r.searchNames;
+    if (!name || refs.treeComplete?.value !== false || !search) {
+      serverFiles.value = [];
+      return;
+    }
+    searchTimer = setTimeout(() => {
+      void search(name).then((found) => {
+        if (seq === searchSeq) serverFiles.value = found;
+      });
+    }, 200);
   });
 
   // Ctrl+P en capture : vu avant Monaco, qui arrête la propagation de ses propres raccourcis.

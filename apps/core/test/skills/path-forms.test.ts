@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -17,7 +18,7 @@ import { surchargerConfig } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  addUserSkillFile,
+  preparerFichiers,
   ensureUserSkillsStore,
   findGlobalEntry,
   installSkillZip,
@@ -28,6 +29,12 @@ import {
 } from "../../src/skills/bibliotheque";
 import { magasinPerso, racineSandboxDuCompte, skillReadFile } from "../../src/skills/outils";
 import { poserEnv } from "./arbre";
+
+/** Checks then writes bundled file changes, as skill_save does. */
+const appliquerFichiers = async (
+  dossier: string,
+  fichiers: Parameters<typeof preparerFichiers>[1],
+): Promise<void> => (await preparerFichiers(dossier, fichiers))?.();
 
 /** Temporary root, written `{T}` in the rows. */
 let T = "";
@@ -103,49 +110,61 @@ describe("installSkillZip: library root form → installed folders and where the
   });
 });
 
-describe("addUserSkillFile: relative path from the model → file written, or the refusal", () => {
-  const store = (): string => path.join(T, "store");
+describe("appliquerFichiers: path from the model → file written under the skill folder, or the refusal", () => {
+  const demo = (): string => path.join(T, "store", "demo");
   beforeAll(async () => {
-    await saveUserSkill(store(), "demo", "d", "body");
-    symlinkSync(path.join(T, "outside"), path.join(T, "store", "demo", "out"));
+    await saveUserSkill(path.join(T, "store"), "demo", "d", "body");
+    symlinkSync(path.join(T, "outside"), path.join(demo(), "out"));
+  });
+  const invalide = (rel: string): unknown => ({
+    error: "SkillSaveError",
+    message: `chemin invalide : ${rel}`,
   });
 
   const rows: [string, unknown][] = [
-    ["scripts/run.sh", "{T}/store/demo/scripts/run.sh"],
-    ["/scripts/abs.sh", "{T}/store/demo/scripts/abs.sh"],
-    ["scripts//two.sh", "{T}/store/demo/scripts/two.sh"],
-    ["a\\b.sh", "{T}/store/demo/a/b.sh"],
-    ["new/deep/x.sh", "{T}/store/demo/new/deep/x.sh"],
-    [
-      "../x.sh",
-      {
-        error: "SkillSaveError",
-        message:
-          "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cachés",
-      },
-    ],
-    [
-      "a/./b.sh",
-      {
-        error: "SkillSaveError",
-        message:
-          "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cachés",
-      },
-    ],
+    ["scripts/run.sh", "scripts/run.sh"],
+    ["scripts//two.sh", "scripts/two.sh"],
+    ["  spaced.sh  ", "spaced.sh"],
+    ["a\\b.sh", "a/b.sh"],
+    ["new/deep/x.sh", "new/deep/x.sh"],
+    ["/scripts/abs.sh", invalide("/scripts/abs.sh")],
+    ["../x.sh", invalide("../x.sh")],
+    ["a/./b.sh", invalide("a/./b.sh")],
+    ["scripts/.env", invalide("scripts/.env")],
+    ["a\0b.sh", invalide("a\0b.sh")],
+    ["", invalide("")],
+    ["SKILL.md", { error: "SkillSaveError", message: "SKILL.md n'est pas un fichier groupé" }],
     ["out/x.sh", { error: "SkillSaveError", message: "chemin hors du dossier du skill" }],
-    ["a\0b.sh", { error: "UnresolvablePathError", message: "path contains a NUL character" }],
   ];
   it.each(rows)("%j → %j", async (rel, expected) => {
-    expect(await outcome(() => addUserSkillFile(store(), "demo", rel, "echo"))).toEqual(expected);
+    const r = await outcome(() => appliquerFichiers(demo(), [{ path: rel, content: "echo" }]));
+    if (typeof expected !== "string") return expect(r).toEqual(expected);
+    expect(r).toBeUndefined();
+    expect(readFileSync(path.join(demo(), expected), "utf8")).toBe("echo");
   });
 
-  it("a store given with a trailing slash or a dot part writes at the same place", async () => {
-    expect(await outcome(() => addUserSkillFile(`${store()}/`, "demo", "t1.sh", "echo"))).toBe(
-      "{T}/store/demo/t1.sh",
+  it("checks every path before writing: one refusal writes nothing", async () => {
+    const r = await outcome(() =>
+      appliquerFichiers(demo(), [
+        { path: "first.txt", content: "x" },
+        { path: "../second.txt", content: "y" },
+      ]),
     );
-    expect(await outcome(() => addUserSkillFile(`${T}/./store`, "demo", "t2.sh", "echo"))).toBe(
-      "{T}/store/demo/t2.sh",
-    );
+    expect(r).toEqual(invalide("../second.txt"));
+    expect(existsSync(path.join(demo(), "first.txt"))).toBe(false);
+  });
+
+  it("content null removes the file and the folders it leaves empty, never the skill folder", async () => {
+    await appliquerFichiers(demo(), [{ path: "gone/deep/f.sh", content: "x" }]);
+    await appliquerFichiers(demo(), [{ path: "gone/deep/f.sh", content: null }]);
+    expect(existsSync(path.join(demo(), "gone"))).toBe(false);
+    await appliquerFichiers(demo(), [{ path: "solo.sh", content: "x" }]);
+    await appliquerFichiers(demo(), [{ path: "solo.sh", content: null }]);
+    expect(existsSync(path.join(demo(), "SKILL.md"))).toBe(true);
+    expect(await outcome(() => appliquerFichiers(demo(), [{ path: "solo.sh", content: null }]))).toEqual({
+      error: "SkillSaveError",
+      message: "fichier absent : solo.sh",
+    });
   });
 });
 

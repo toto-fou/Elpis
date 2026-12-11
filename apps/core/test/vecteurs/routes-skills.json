@@ -4536,10 +4536,6 @@
           "---\nname: backup\ndescription: Sauvegarder les bases\ntags: [db, 'backup']\nlicense: MIT\nmetadata:\n  version: 1e999\n  auteur: \u00e9quipe\n  n: 2.0\n  moins: -1e999\n---\nLancer scripts/run.sh\n"
         ],
         [
-          "backup/lien",
-          "---\nname: deploy\ndescription: D\u00e9ployer l'application\ntags: ci, deploy , \n---\n\n1. Builder\n2. Livrer\n"
-        ],
-        [
           "backup/scripts/run.sh",
           "#!/bin/sh\necho sauvegarde\n"
         ]

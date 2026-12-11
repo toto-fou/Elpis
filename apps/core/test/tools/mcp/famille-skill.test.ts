@@ -146,7 +146,7 @@ describe("write policy", () => {
     try {
       for (const role of ["routine", "subagent"])
         expect([...toolsDeniedFor(role)].filter((n) => n.startsWith("skill_")).sort(), role).toEqual([
-          "skill_add_file",
+          "skill_delete",
           "skill_save",
         ]);
     } finally {

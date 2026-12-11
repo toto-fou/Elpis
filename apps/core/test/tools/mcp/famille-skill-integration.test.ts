@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/test/tools/mcp/famille-skill-integration.test.ts — famille skill servie en processus : client `inprocess` du pool, pont /api/mcp-bridge/skill (liste vide sans la famille), façade OpenAPI (famille du compte non exposée), écritures sous verrou. */
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -161,8 +161,9 @@ describe("famille skill servie en processus", () => {
       )) as Dict;
       expect(sauve["isError"]).toBe(false);
       const structure = (sauve["structuredContent"] as Dict)["result"] as Dict;
-      expect(structure).toMatchObject({ ok: true, name: "deployer", source: "user", tags: ["a"] });
-      expect(String(structure["path"])).toBe(join(dossier, "user_skills", "alice", "deployer", "SKILL.md"));
+      expect(structure).toMatchObject({ ok: true, name: "deployer", mode: "create", tags: ["a"] });
+      expect(structure).not.toHaveProperty("path");
+      expect(existsSync(join(dossier, "user_skills", "alice", "deployer", "SKILL.md"))).toBe(true);
       const lu = (await client.appelerOutil("skill_get", { name: "deployer" }, { meta, signal })) as Dict;
       expect(((lu["structuredContent"] as Dict)["result"] as Dict)["body"]).toBe("corps");
       const bob = (await client.appelerOutil(

@@ -10,7 +10,7 @@ import { avecIdentite, creerIdentite, forgetAll, remember } from "@elpis/securit
 
 import { saveUserSkill, syncUserMirror, userSandboxRoot, userSkillsDir } from "../../src/skills/bibliotheque";
 import { pousserMiroir, uidDuMagasin } from "../../src/skills/miroir-distant";
-import { skillAddFile, skillSave } from "../../src/skills/outils";
+import { skillDelete, skillSave } from "../../src/skills/outils";
 import { installerComptesSkills } from "../../src/skills/ports";
 import { empreinteArbre, poserEnv } from "./arbre";
 
@@ -48,6 +48,17 @@ afterEach(() => {
 afterAll(async () => {
   await Promise.all(dossiers.map((d) => rm(d, { recursive: true, force: true })));
 });
+
+/** A new skill "proc" as skill_save receives it once its arguments are read. */
+const SAUVER = {
+  name: "proc",
+  description: "d",
+  body: "B",
+  tags: null,
+  domain: null,
+  files: null,
+  mode: "create",
+} as const satisfies Parameters<typeof skillSave>[0];
 
 describe("magasin perso et miroir", () => {
   it("magasin USER_SKILLS_DIR/<nom sûr> ; « user_<uid> » si le compte est inconnu ; null sans uid", async () => {
@@ -147,19 +158,21 @@ describe("miroir de l'hôte distant : un envoi à la fois par compte", () => {
     expect(pousse).toHaveBeenLastCalledWith(43, "/m/b");
   });
 
-  it("skill_save et skill_add_file poussent le magasin du compte résolu, sans attendre l'envoi", async () => {
+  it("skill_save et skill_delete poussent le magasin du compte résolu, sans attendre l'envoi", async () => {
     vi.stubEnv("APP_SANDBOX_DIR", path.join(racine, "sb"));
     vi.stubEnv("APP_USER_SKILLS_DIR", path.join(racine, "user_skills"));
     remember(creerIdentite({ user_id: 9, username: "alice" }));
     const enCours = differe();
     pousse.mockImplementationOnce(() => enCours.promesse);
     const appel = { username: "alice", info: async () => undefined };
-    const r = await skillSave({ name: "proc", description: "d", body: "B", tags: null, domain: null }, appel);
+    const r = await skillSave(
+      { ...SAUVER, files: [{ path: "scripts/run.sh", content: "echo ok\n" }] },
+      appel,
+    );
     expect(r["ok"]).toBe(true);
     const magasin = path.join(racine, "user_skills", "alice");
     await vi.waitFor(() => expect(pousse).toHaveBeenCalledWith(9, magasin));
-    const ajout = await skillAddFile({ name: "proc", path: "scripts/run.sh", content: "echo ok\n" }, appel);
-    expect(ajout["ok"]).toBe(true);
+    expect((await skillDelete({ name: "proc" }, appel))["ok"]).toBe(true);
     expect(pousse).toHaveBeenCalledTimes(1);
     enCours.resoudre(true);
     await vi.waitFor(() => expect(pousse).toHaveBeenCalledTimes(2));
@@ -180,10 +193,7 @@ describe("miroir de l'hôte distant : un envoi à la fois par compte", () => {
     vi.stubEnv("APP_SANDBOX_DIR", path.join(racine, "sb"));
     vi.stubEnv("APP_USER_SKILLS_DIR", path.join(racine, "user_skills"));
     const r = await avecIdentite(appelant, () =>
-      skillSave(
-        { name: "proc", description: "d", body: "B", tags: null, domain: null },
-        { username: "JeanDupont", login: "Jean.Dupont", info: async () => undefined },
-      ),
+      skillSave(SAUVER, { username: "JeanDupont", login: "Jean.Dupont", info: async () => undefined }),
     );
     expect(r["ok"]).toBe(true);
     await vi.waitFor(() =>
@@ -195,10 +205,7 @@ describe("miroir de l'hôte distant : un envoi à la fois par compte", () => {
   it("compte inconnu (uid 0) : rien n'est poussé", async () => {
     vi.stubEnv("APP_SANDBOX_DIR", path.join(racine, "sb"));
     vi.stubEnv("APP_USER_SKILLS_DIR", path.join(racine, "user_skills"));
-    const r = await skillSave(
-      { name: "proc", description: "d", body: "B", tags: null, domain: null },
-      { username: "inconnu", info: async () => undefined },
-    );
+    const r = await skillSave(SAUVER, { username: "inconnu", info: async () => undefined });
     expect(r["ok"]).toBe(true);
     await new Promise((fin) => setTimeout(fin, 50));
     expect(pousse).not.toHaveBeenCalled();

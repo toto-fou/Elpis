@@ -2644,900 +2644,6 @@
       "user": null
     }
   ],
-  "matching": [
-    {
-      "requete": "d\u00e9ployer jenkins",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "deploy-jenkins",
-        "release",
-        "d\u00e9ploiement-rapide"
-      ]
-    },
-    {
-      "requete": "d\u00e9ployer jenkins",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "deploy-jenkins",
-        "release",
-        "d\u00e9ploiement-rapide",
-        "build",
-        "release/hotfix",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "cache"
-      ]
-    },
-    {
-      "requete": "d\u00e9ployer jenkins",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "d\u00e9ployer jenkins",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "d\u00e9ployer jenkins",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": [
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "deploy",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "deploy-jenkins",
-        "d\u00e9ploiement-rapide"
-      ]
-    },
-    {
-      "requete": "deploy",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "deploy-jenkins",
-        "d\u00e9ploiement-rapide",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf"
-      ]
-    },
-    {
-      "requete": "deploy",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "deploy",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "deploy",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "jenkins release hotfix",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "release",
-        "release/hotfix",
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "jenkins release hotfix",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "release",
-        "release/hotfix",
-        "deploy-jenkins",
-        "build",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "cache",
-        "pkg/child"
-      ]
-    },
-    {
-      "requete": "jenkins release hotfix",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "release"
-      ]
-    },
-    {
-      "requete": "jenkins release hotfix",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "jenkins release hotfix",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": [
-        "release",
-        "release/hotfix"
-      ]
-    },
-    {
-      "requete": "comment faire un backup qdrant",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "qdrant",
-        "a-faire"
-      ]
-    },
-    {
-      "requete": "comment faire un backup qdrant",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "qdrant",
-        "a-faire",
-        "Mauvais_Nom",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf",
-        "pkg/child/grand/deep"
-      ]
-    },
-    {
-      "requete": "comment faire un backup qdrant",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "qdrant"
-      ]
-    },
-    {
-      "requete": "comment faire un backup qdrant",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "comment faire un backup qdrant",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": [
-        "qdrant"
-      ]
-    },
-    {
-      "requete": "",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": []
-    },
-    {
-      "requete": "",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": []
-    },
-    {
-      "requete": "",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "the a le la",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "the a le la",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": []
-    },
-    {
-      "requete": "the a le la",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": []
-    },
-    {
-      "requete": "the a le la",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "the a le la",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "relea",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "release"
-      ]
-    },
-    {
-      "requete": "relea",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "release",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf",
-        "pkg/child/grand/deep"
-      ]
-    },
-    {
-      "requete": "relea",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": []
-    },
-    {
-      "requete": "relea",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "relea",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "pkg child",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "pkg/child",
-        "pkg",
-        "pkg/child/grand/deep"
-      ]
-    },
-    {
-      "requete": "pkg child",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "pkg/child",
-        "pkg",
-        "pkg/child/grand/deep",
-        "pkg/child/grand",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache"
-      ]
-    },
-    {
-      "requete": "pkg child",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "pkg/child"
-      ]
-    },
-    {
-      "requete": "pkg child",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "pkg child",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": [
-        "pkg/child"
-      ]
-    },
-    {
-      "requete": "xyz",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "xyz",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf",
-        "pkg/child/grand/deep",
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "xyz",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": []
-    },
-    {
-      "requete": "xyz",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "xyz",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "D\u00e9ploiement rapide",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "d\u00e9ploiement-rapide",
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "D\u00e9ploiement rapide",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "d\u00e9ploiement-rapide",
-        "deploy-jenkins",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf"
-      ]
-    },
-    {
-      "requete": "D\u00e9ploiement rapide",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "d\u00e9ploiement-rapide"
-      ]
-    },
-    {
-      "requete": "D\u00e9ploiement rapide",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "D\u00e9ploiement rapide",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": [
-        "d\u00e9ploiement-rapide"
-      ]
-    },
-    {
-      "requete": "ops",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "doublon",
-        "d\u00e9ploiement-rapide",
-        "nom-surcharge"
-      ]
-    },
-    {
-      "requete": "ops",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "doublon",
-        "d\u00e9ploiement-rapide",
-        "nom-surcharge",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child"
-      ]
-    },
-    {
-      "requete": "ops",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": []
-    },
-    {
-      "requete": "ops",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "ops",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "hotfix patch",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "release/hotfix"
-      ]
-    },
-    {
-      "requete": "hotfix patch",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "release/hotfix",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf",
-        "pkg/child/grand/deep"
-      ]
-    },
-    {
-      "requete": "hotfix patch",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "release/hotfix"
-      ]
-    },
-    {
-      "requete": "hotfix patch",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "hotfix patch",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "build",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "build",
-        "release"
-      ]
-    },
-    {
-      "requete": "build",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "build",
-        "release",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "cache",
-        "pkg/child",
-        "crlf",
-        "pkg/child/grand/deep"
-      ]
-    },
-    {
-      "requete": "build",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "build"
-      ]
-    },
-    {
-      "requete": "build",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "build",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "BUILD JENKINS",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "build",
-        "deploy-jenkins",
-        "release"
-      ]
-    },
-    {
-      "requete": "BUILD JENKINS",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "build",
-        "deploy-jenkins",
-        "release",
-        "release/hotfix",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "cache",
-        "pkg/child"
-      ]
-    },
-    {
-      "requete": "BUILD JENKINS",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "build"
-      ]
-    },
-    {
-      "requete": "BUILD JENKINS",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "BUILD JENKINS",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": [
-        "build"
-      ]
-    },
-    {
-      "requete": "jenkins",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "deploy-jenkins",
-        "release",
-        "build"
-      ]
-    },
-    {
-      "requete": "jenkins",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "deploy-jenkins",
-        "release",
-        "build",
-        "release/hotfix",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "cache",
-        "pkg/child"
-      ]
-    },
-    {
-      "requete": "jenkins",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "jenkins",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "jenkins",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "sauvegarder qdrant",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "qdrant"
-      ]
-    },
-    {
-      "requete": "sauvegarder qdrant",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "qdrant",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf",
-        "pkg/child/grand/deep"
-      ]
-    },
-    {
-      "requete": "sauvegarder qdrant",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "qdrant"
-      ]
-    },
-    {
-      "requete": "sauvegarder qdrant",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "sauvegarder qdrant",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "publier une release",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "release"
-      ]
-    },
-    {
-      "requete": "publier une release",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "release",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf",
-        "pkg/child/grand/deep"
-      ]
-    },
-    {
-      "requete": "publier une release",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "release"
-      ]
-    },
-    {
-      "requete": "publier une release",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "publier une release",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "proc\u00e9dure perso",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "perso",
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "proc\u00e9dure perso",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "perso",
-        "deploy-jenkins",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf"
-      ]
-    },
-    {
-      "requete": "proc\u00e9dure perso",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "perso"
-      ]
-    },
-    {
-      "requete": "proc\u00e9dure perso",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "proc\u00e9dure perso",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "ma version",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "deploy-jenkins",
-        "doublon"
-      ]
-    },
-    {
-      "requete": "ma version",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "deploy-jenkins",
-        "doublon",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf"
-      ]
-    },
-    {
-      "requete": "ma version",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": []
-    },
-    {
-      "requete": "ma version",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "ma version",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    },
-    {
-      "requete": "d\u00e9ploiement",
-      "top_n": 3,
-      "min_score": 1,
-      "ids": [
-        "d\u00e9ploiement-rapide",
-        "deploy-jenkins"
-      ]
-    },
-    {
-      "requete": "d\u00e9ploiement",
-      "top_n": 10,
-      "min_score": 0,
-      "ids": [
-        "d\u00e9ploiement-rapide",
-        "deploy-jenkins",
-        "Mauvais_Nom",
-        "a-faire",
-        "bom",
-        "brouillon",
-        "build",
-        "cache",
-        "pkg/child",
-        "crlf"
-      ]
-    },
-    {
-      "requete": "d\u00e9ploiement",
-      "top_n": 1,
-      "min_score": 2,
-      "ids": [
-        "d\u00e9ploiement-rapide"
-      ]
-    },
-    {
-      "requete": "d\u00e9ploiement",
-      "top_n": 0,
-      "min_score": 1,
-      "ids": []
-    },
-    {
-      "requete": "d\u00e9ploiement",
-      "top_n": 2,
-      "min_score": 4.5,
-      "ids": []
-    }
-  ],
   "slugs": [
     {
       "texte": "D\u00e9ployer via Jenkins",
@@ -3634,100 +2740,6 @@
     {
       "texte": "x\u0301y",
       "slug": "xy"
-    }
-  ],
-  "jetons": [
-    {
-      "texte": "D\u00e9ployer l'application via Jenkins (CI/CD) !",
-      "jetons": [
-        "deployer",
-        "application",
-        "via",
-        "jenkins",
-        "ci",
-        "cd"
-      ]
-    },
-    {
-      "texte": "THE quick brown fox",
-      "jetons": [
-        "quick",
-        "brown",
-        "fox"
-      ]
-    },
-    {
-      "texte": "a b cd ef",
-      "jetons": [
-        "cd",
-        "ef"
-      ]
-    },
-    {
-      "texte": "\u00e9t\u00e9 2026 \u2014 v1.2.3",
-      "jetons": [
-        "ete",
-        "2026",
-        "v1"
-      ]
-    },
-    {
-      "texte": "\ufb01 \ufb02 \u00df",
-      "jetons": [
-        "fi",
-        "fl"
-      ]
-    },
-    {
-      "texte": "\u0130stanbul",
-      "jetons": [
-        "istanbul"
-      ]
-    },
-    {
-      "texte": "\u03a9mega",
-      "jetons": [
-        "mega"
-      ]
-    },
-    {
-      "texte": "x_y-z",
-      "jetons": []
-    },
-    {
-      "texte": "",
-      "jetons": []
-    },
-    {
-      "texte": "  ",
-      "jetons": []
-    },
-    {
-      "texte": "123 4567",
-      "jetons": [
-        "123",
-        "4567"
-      ]
-    },
-    {
-      "texte": "\u0153uvre",
-      "jetons": [
-        "uvre"
-      ]
-    },
-    {
-      "texte": "na\u00efve caf\u00e9",
-      "jetons": [
-        "naive",
-        "cafe"
-      ]
-    },
-    {
-      "texte": "\uff26\uff55\uff4c\uff4c \uff57\uff49\uff44\uff54\uff48",
-      "jetons": [
-        "full",
-        "width"
-      ]
     }
   ],
   "une_ligne": [
@@ -4059,12 +3071,8 @@
         "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
         null
       ],
-      "valeur": [
-        "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-        "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
-        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-        []
-      ]
+      "erreur": "SkillSaveError",
+      "message": "body trop long (25000 > 20000 caract\u00e8res)"
     },
     {
       "entree": [
@@ -4104,7 +3112,7 @@
       ],
       "valeur": [
         "ok",
-        "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd ",
+        "ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd y",
         "c",
         [
           "ttttttttttttttttttttttttttttttttttttttt "
@@ -4357,71 +3365,92 @@
           "pkg/inexistant"
         ],
         [
-          "add_file",
-          "user_skills/alice",
-          "renomme",
-          "scripts/run.sh",
-          "#!/bin/sh\necho hi\n"
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "scripts/run.sh",
+              "#!/bin/sh\necho hi\n"
+            ]
+          ]
         ],
         [
-          "add_file",
-          "user_skills/alice",
-          "renomme",
-          "../evil",
-          "x"
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "../evil",
+              "x"
+            ]
+          ]
         ],
         [
-          "add_file",
-          "user_skills/alice",
-          "renomme",
-          "SKILL.md",
-          "x"
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "scripts/.env",
+              "x"
+            ]
+          ]
         ],
         [
-          "add_file",
-          "user_skills/alice",
-          "renomme",
-          "a.txt",
-          ""
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "SKILL.md",
+              "x"
+            ]
+          ]
         ],
         [
-          "add_file",
-          "user_skills/alice",
-          "inconnu",
-          "a.txt",
-          "x"
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "ok.txt",
+              "x"
+            ],
+            [
+              "/etc/passwd",
+              "y"
+            ]
+          ]
         ],
         [
-          "add_file",
-          "user_skills/alice",
-          "renomme",
-          "  /docs//note.txt  ",
-          "note \u00e9\n"
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "absent.txt",
+              null
+            ]
+          ]
         ],
         [
-          "find_dir",
-          "user_skills/alice",
-          "renomme"
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "  docs//note.txt  ",
+              "note \u00e9\n"
+            ],
+            [
+              "a.txt",
+              ""
+            ]
+          ]
         ],
         [
-          "find_dir",
-          "user_skills/alice",
-          "pkg"
-        ],
-        [
-          "find_dir",
-          "user_skills/alice",
-          "x/renomme"
-        ],
-        [
-          "find_dir",
-          "user_skills/alice",
-          "!!!"
-        ],
-        [
-          "find_dir",
-          "user_skills/alice",
-          ""
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "a.txt",
+              null
+            ]
+          ]
         ],
         [
           "save_user",
@@ -4481,6 +3510,16 @@
           null,
           null,
           null
+        ],
+        [
+          "files",
+          "user_skills/alice/renomme",
+          [
+            [
+              "scripts/run.sh",
+              null
+            ]
+          ]
         ]
       ],
       "etapes": [
@@ -7934,13 +6973,15 @@
         },
         {
           "op": [
-            "add_file",
-            "user_skills/alice",
-            "renomme",
-            "scripts/run.sh",
-            "#!/bin/sh\necho hi\n"
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "scripts/run.sh",
+                "#!/bin/sh\necho hi\n"
+              ]
+            ]
           ],
-          "valeur": "<R>/user_skills/alice/renomme/scripts/run.sh",
           "arbre": [
             [
               "externe",
@@ -8282,14 +7323,17 @@
         },
         {
           "op": [
-            "add_file",
-            "user_skills/alice",
-            "renomme",
-            "../evil",
-            "x"
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "../evil",
+                "x"
+              ]
+            ]
           ],
           "erreur": "SkillSaveError",
-          "message": "chemin invalide : relatif au dossier du skill (ex. scripts/run.sh), sans '..' ni segments cach\u00e9s",
+          "message": "chemin invalide : ../evil",
           "arbre": [
             [
               "externe",
@@ -8631,14 +7675,17 @@
         },
         {
           "op": [
-            "add_file",
-            "user_skills/alice",
-            "renomme",
-            "SKILL.md",
-            "x"
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "scripts/.env",
+                "x"
+              ]
+            ]
           ],
           "erreur": "SkillSaveError",
-          "message": "SKILL.md se met \u00e0 jour via skill_save, pas via skill_add_file",
+          "message": "chemin invalide : scripts/.env",
           "arbre": [
             [
               "externe",
@@ -8980,14 +8027,17 @@
         },
         {
           "op": [
-            "add_file",
-            "user_skills/alice",
-            "renomme",
-            "a.txt",
-            ""
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "SKILL.md",
+                "x"
+              ]
+            ]
           ],
           "erreur": "SkillSaveError",
-          "message": "content requis (fichier vide refus\u00e9)",
+          "message": "SKILL.md n'est pas un fichier group\u00e9",
           "arbre": [
             [
               "externe",
@@ -9329,14 +8379,21 @@
         },
         {
           "op": [
-            "add_file",
-            "user_skills/alice",
-            "inconnu",
-            "a.txt",
-            "x"
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "ok.txt",
+                "x"
+              ],
+              [
+                "/etc/passwd",
+                "y"
+              ]
+            ]
           ],
           "erreur": "SkillSaveError",
-          "message": "skill perso \u00ab inconnu \u00bb introuvable au format dossier \u2014 cr\u00e9e-le d'abord avec skill_save",
+          "message": "chemin invalide : /etc/passwd",
           "arbre": [
             [
               "externe",
@@ -9678,13 +8735,17 @@
         },
         {
           "op": [
-            "add_file",
-            "user_skills/alice",
-            "renomme",
-            "  /docs//note.txt  ",
-            "note \u00e9\n"
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "absent.txt",
+                null
+              ]
+            ]
           ],
-          "valeur": "<R>/user_skills/alice/renomme/docs/note.txt",
+          "erreur": "SkillSaveError",
+          "message": "fichier absent : absent.txt",
           "arbre": [
             [
               "externe",
@@ -10013,6 +9074,364 @@
             [
               "user_skills/alice/renomme/SKILL.md",
               "56dba33f78ebcb58"
+            ],
+            [
+              "user_skills/alice/renomme/scripts",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/renomme/scripts/run.sh",
+              "299001868fb8c02f"
+            ]
+          ]
+        },
+        {
+          "op": [
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "  docs//note.txt  ",
+                "note \u00e9\n"
+              ],
+              [
+                "a.txt",
+                ""
+              ]
+            ]
+          ],
+          "arbre": [
+            [
+              "externe",
+              "<dir>"
+            ],
+            [
+              "externe/SKILL.md",
+              "03bf476f4ee0c749"
+            ],
+            [
+              "global",
+              "<dir>"
+            ],
+            [
+              "global/.cache",
+              "<dir>"
+            ],
+            [
+              "global/.cache/cache.md",
+              "9cb1d51745e02e17"
+            ],
+            [
+              "global/.git",
+              "<dir>"
+            ],
+            [
+              "global/.git/SKILL.md",
+              "6c541e34e21cb265"
+            ],
+            [
+              "global/Mauvais_Nom",
+              "<dir>"
+            ],
+            [
+              "global/Mauvais_Nom/SKILL.md",
+              "f035e3e3747d85c1"
+            ],
+            [
+              "global/README.md",
+              "cd9c3102f6d8b794"
+            ],
+            [
+              "global/UPPER.MD",
+              "6e6de27906c816be"
+            ],
+            [
+              "global/_TEMPLATE.md",
+              "214e65e5796816a6"
+            ],
+            [
+              "global/_brouillon.md",
+              "ac112bad5789cb42"
+            ],
+            [
+              "global/_prive",
+              "<dir>"
+            ],
+            [
+              "global/_prive/SKILL.md",
+              "185f13dc7cf2efc4"
+            ],
+            [
+              "global/alias.md",
+              "af25f8a838399c33"
+            ],
+            [
+              "global/binaire.md",
+              "92550763e9288ea2"
+            ],
+            [
+              "global/bom.md",
+              "bbd84d061cae2874"
+            ],
+            [
+              "global/crlf.md",
+              "30f1ef6c1e0aa1ec"
+            ],
+            [
+              "global/deploy-jenkins.md",
+              "e6665f16cad4919c"
+            ],
+            [
+              "global/dossier.md",
+              "<dir>"
+            ],
+            [
+              "global/dossier.md/x.txt",
+              "061b2637b0d6a7b6"
+            ],
+            [
+              "global/jenkins",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/build.md",
+              "49c52fef138c3bef"
+            ],
+            [
+              "global/jenkins/release",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/.hidden",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/.hidden/secret.txt",
+              "59ed62507a869240"
+            ],
+            [
+              "global/jenkins/release/SKILL.md",
+              "a7a1469658935e58"
+            ],
+            [
+              "global/jenkins/release/hotfix",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/hotfix/SKILL.md",
+              "fa7240126de1aaf4"
+            ],
+            [
+              "global/jenkins/release/hotfix/patch.sh",
+              "60efea202c458f58"
+            ],
+            [
+              "global/jenkins/release/references",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/references/guide.md",
+              "bc553ffe57e54449"
+            ],
+            [
+              "global/jenkins/release/scripts",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/scripts/run.sh",
+              "e9857bf0e8f5922f"
+            ],
+            [
+              "global/learned",
+              "<dir>"
+            ],
+            [
+              "global/learned/brouillon.md",
+              "45086ef96b7a0f6f"
+            ],
+            [
+              "global/learned/outils",
+              "<dir>"
+            ],
+            [
+              "global/learned/outils/SKILL.md",
+              "fa5b2e81a6eae797"
+            ],
+            [
+              "global/learned/pkg2",
+              "<dir>"
+            ],
+            [
+              "global/learned/pkg2/SKILL.md",
+              "8233ad3a6f5a25a4"
+            ],
+            [
+              "global/learned/pkg2/sous",
+              "<dir>"
+            ],
+            [
+              "global/learned/pkg2/sous/SKILL.md",
+              "417664a784a66a26"
+            ],
+            [
+              "global/lien-ext",
+              "lien:../externe"
+            ],
+            [
+              "global/lien.md",
+              "lien:deploy-jenkins.md"
+            ],
+            [
+              "global/ops",
+              "<dir>"
+            ],
+            [
+              "global/ops/doublon",
+              "<dir>"
+            ],
+            [
+              "global/ops/doublon/SKILL.md",
+              "51d62e1956a734b3"
+            ],
+            [
+              "global/ops/doublon.md",
+              "5e933454e9e04af9"
+            ],
+            [
+              "global/ops/d\u00e9ploiement-rapide.md",
+              "e9633db5ae176ad8"
+            ],
+            [
+              "global/pkg",
+              "<dir>"
+            ],
+            [
+              "global/pkg/SKILL.md",
+              "302634812eef49cb"
+            ],
+            [
+              "global/pkg/child",
+              "<dir>"
+            ],
+            [
+              "global/pkg/child/SKILL.md",
+              "a5d6b2ba9a6b4bb6"
+            ],
+            [
+              "global/pkg/child/grand",
+              "<dir>"
+            ],
+            [
+              "global/pkg/child/grand/SKILL.md",
+              "92c0662953fe4981"
+            ],
+            [
+              "global/pkg/child/grand/deep",
+              "<dir>"
+            ],
+            [
+              "global/pkg/child/grand/deep/SKILL.md",
+              "06885f91575933df"
+            ],
+            [
+              "global/pkg/tool.py",
+              "fb5742c601403fcf"
+            ],
+            [
+              "global/qdrant",
+              "<dir>"
+            ],
+            [
+              "global/qdrant/SKILL.md",
+              "390b0c36f56aa3b6"
+            ],
+            [
+              "global/sans-front.md",
+              "94f4e8b86637e38b"
+            ],
+            [
+              "global/vide.md",
+              "7ba3a165924b58d5"
+            ],
+            [
+              "import",
+              "<dir>"
+            ],
+            [
+              "import/.keep",
+              "e3b0c44298fc1c14"
+            ],
+            [
+              "sandbox",
+              "<dir>"
+            ],
+            [
+              "sandbox/alice",
+              "<dir>"
+            ],
+            [
+              "sandbox/alice/skills",
+              "<dir>"
+            ],
+            [
+              "sandbox/alice/skills/perime.md",
+              "8533df19ff93f666"
+            ],
+            [
+              "sandbox/bob",
+              "<dir>"
+            ],
+            [
+              "sandbox/bob/skills",
+              "<dir>"
+            ],
+            [
+              "sandbox/bob/skills/vieux.md",
+              "09b3120bfaf094eb"
+            ],
+            [
+              "user_skills",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/deploy-jenkins",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/deploy-jenkins/SKILL.md",
+              "84a957ef7dfeacac"
+            ],
+            [
+              "user_skills/alice/notes",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/notes/a-faire.md",
+              "f778e74ac4bebf7c"
+            ],
+            [
+              "user_skills/alice/pkg",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/pkg/SKILL.md",
+              "0fa28dd4e768ee87"
+            ],
+            [
+              "user_skills/alice/renomme",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/renomme/SKILL.md",
+              "56dba33f78ebcb58"
+            ],
+            [
+              "user_skills/alice/renomme/a.txt",
+              "e3b0c44298fc1c14"
             ],
             [
               "user_skills/alice/renomme/docs",
@@ -10034,1427 +9453,15 @@
         },
         {
           "op": [
-            "find_dir",
-            "user_skills/alice",
-            "renomme"
-          ],
-          "valeur": "<R>/user_skills/alice/renomme",
-          "arbre": [
-            [
-              "externe",
-              "<dir>"
-            ],
-            [
-              "externe/SKILL.md",
-              "03bf476f4ee0c749"
-            ],
-            [
-              "global",
-              "<dir>"
-            ],
-            [
-              "global/.cache",
-              "<dir>"
-            ],
-            [
-              "global/.cache/cache.md",
-              "9cb1d51745e02e17"
-            ],
-            [
-              "global/.git",
-              "<dir>"
-            ],
-            [
-              "global/.git/SKILL.md",
-              "6c541e34e21cb265"
-            ],
-            [
-              "global/Mauvais_Nom",
-              "<dir>"
-            ],
-            [
-              "global/Mauvais_Nom/SKILL.md",
-              "f035e3e3747d85c1"
-            ],
-            [
-              "global/README.md",
-              "cd9c3102f6d8b794"
-            ],
-            [
-              "global/UPPER.MD",
-              "6e6de27906c816be"
-            ],
-            [
-              "global/_TEMPLATE.md",
-              "214e65e5796816a6"
-            ],
-            [
-              "global/_brouillon.md",
-              "ac112bad5789cb42"
-            ],
-            [
-              "global/_prive",
-              "<dir>"
-            ],
-            [
-              "global/_prive/SKILL.md",
-              "185f13dc7cf2efc4"
-            ],
-            [
-              "global/alias.md",
-              "af25f8a838399c33"
-            ],
-            [
-              "global/binaire.md",
-              "92550763e9288ea2"
-            ],
-            [
-              "global/bom.md",
-              "bbd84d061cae2874"
-            ],
-            [
-              "global/crlf.md",
-              "30f1ef6c1e0aa1ec"
-            ],
-            [
-              "global/deploy-jenkins.md",
-              "e6665f16cad4919c"
-            ],
-            [
-              "global/dossier.md",
-              "<dir>"
-            ],
-            [
-              "global/dossier.md/x.txt",
-              "061b2637b0d6a7b6"
-            ],
-            [
-              "global/jenkins",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/build.md",
-              "49c52fef138c3bef"
-            ],
-            [
-              "global/jenkins/release",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/.hidden",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/.hidden/secret.txt",
-              "59ed62507a869240"
-            ],
-            [
-              "global/jenkins/release/SKILL.md",
-              "a7a1469658935e58"
-            ],
-            [
-              "global/jenkins/release/hotfix",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/hotfix/SKILL.md",
-              "fa7240126de1aaf4"
-            ],
-            [
-              "global/jenkins/release/hotfix/patch.sh",
-              "60efea202c458f58"
-            ],
-            [
-              "global/jenkins/release/references",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/references/guide.md",
-              "bc553ffe57e54449"
-            ],
-            [
-              "global/jenkins/release/scripts",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/scripts/run.sh",
-              "e9857bf0e8f5922f"
-            ],
-            [
-              "global/learned",
-              "<dir>"
-            ],
-            [
-              "global/learned/brouillon.md",
-              "45086ef96b7a0f6f"
-            ],
-            [
-              "global/learned/outils",
-              "<dir>"
-            ],
-            [
-              "global/learned/outils/SKILL.md",
-              "fa5b2e81a6eae797"
-            ],
-            [
-              "global/learned/pkg2",
-              "<dir>"
-            ],
-            [
-              "global/learned/pkg2/SKILL.md",
-              "8233ad3a6f5a25a4"
-            ],
-            [
-              "global/learned/pkg2/sous",
-              "<dir>"
-            ],
-            [
-              "global/learned/pkg2/sous/SKILL.md",
-              "417664a784a66a26"
-            ],
-            [
-              "global/lien-ext",
-              "lien:../externe"
-            ],
-            [
-              "global/lien.md",
-              "lien:deploy-jenkins.md"
-            ],
-            [
-              "global/ops",
-              "<dir>"
-            ],
-            [
-              "global/ops/doublon",
-              "<dir>"
-            ],
-            [
-              "global/ops/doublon/SKILL.md",
-              "51d62e1956a734b3"
-            ],
-            [
-              "global/ops/doublon.md",
-              "5e933454e9e04af9"
-            ],
-            [
-              "global/ops/d\u00e9ploiement-rapide.md",
-              "e9633db5ae176ad8"
-            ],
-            [
-              "global/pkg",
-              "<dir>"
-            ],
-            [
-              "global/pkg/SKILL.md",
-              "302634812eef49cb"
-            ],
-            [
-              "global/pkg/child",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/SKILL.md",
-              "a5d6b2ba9a6b4bb6"
-            ],
-            [
-              "global/pkg/child/grand",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/grand/SKILL.md",
-              "92c0662953fe4981"
-            ],
-            [
-              "global/pkg/child/grand/deep",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/grand/deep/SKILL.md",
-              "06885f91575933df"
-            ],
-            [
-              "global/pkg/tool.py",
-              "fb5742c601403fcf"
-            ],
-            [
-              "global/qdrant",
-              "<dir>"
-            ],
-            [
-              "global/qdrant/SKILL.md",
-              "390b0c36f56aa3b6"
-            ],
-            [
-              "global/sans-front.md",
-              "94f4e8b86637e38b"
-            ],
-            [
-              "global/vide.md",
-              "7ba3a165924b58d5"
-            ],
-            [
-              "import",
-              "<dir>"
-            ],
-            [
-              "import/.keep",
-              "e3b0c44298fc1c14"
-            ],
-            [
-              "sandbox",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice/skills",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice/skills/perime.md",
-              "8533df19ff93f666"
-            ],
-            [
-              "sandbox/bob",
-              "<dir>"
-            ],
-            [
-              "sandbox/bob/skills",
-              "<dir>"
-            ],
-            [
-              "sandbox/bob/skills/vieux.md",
-              "09b3120bfaf094eb"
-            ],
-            [
-              "user_skills",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/deploy-jenkins",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/deploy-jenkins/SKILL.md",
-              "84a957ef7dfeacac"
-            ],
-            [
-              "user_skills/alice/notes",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/notes/a-faire.md",
-              "f778e74ac4bebf7c"
-            ],
-            [
-              "user_skills/alice/pkg",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/pkg/SKILL.md",
-              "0fa28dd4e768ee87"
-            ],
-            [
-              "user_skills/alice/renomme",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/SKILL.md",
-              "56dba33f78ebcb58"
-            ],
-            [
-              "user_skills/alice/renomme/docs",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/docs/note.txt",
-              "d1d3af77c2cc7e47"
-            ],
-            [
-              "user_skills/alice/renomme/scripts",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/scripts/run.sh",
-              "299001868fb8c02f"
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "a.txt",
+                null
+              ]
             ]
-          ]
-        },
-        {
-          "op": [
-            "find_dir",
-            "user_skills/alice",
-            "pkg"
           ],
-          "valeur": "<R>/user_skills/alice/pkg",
-          "arbre": [
-            [
-              "externe",
-              "<dir>"
-            ],
-            [
-              "externe/SKILL.md",
-              "03bf476f4ee0c749"
-            ],
-            [
-              "global",
-              "<dir>"
-            ],
-            [
-              "global/.cache",
-              "<dir>"
-            ],
-            [
-              "global/.cache/cache.md",
-              "9cb1d51745e02e17"
-            ],
-            [
-              "global/.git",
-              "<dir>"
-            ],
-            [
-              "global/.git/SKILL.md",
-              "6c541e34e21cb265"
-            ],
-            [
-              "global/Mauvais_Nom",
-              "<dir>"
-            ],
-            [
-              "global/Mauvais_Nom/SKILL.md",
-              "f035e3e3747d85c1"
-            ],
-            [
-              "global/README.md",
-              "cd9c3102f6d8b794"
-            ],
-            [
-              "global/UPPER.MD",
-              "6e6de27906c816be"
-            ],
-            [
-              "global/_TEMPLATE.md",
-              "214e65e5796816a6"
-            ],
-            [
-              "global/_brouillon.md",
-              "ac112bad5789cb42"
-            ],
-            [
-              "global/_prive",
-              "<dir>"
-            ],
-            [
-              "global/_prive/SKILL.md",
-              "185f13dc7cf2efc4"
-            ],
-            [
-              "global/alias.md",
-              "af25f8a838399c33"
-            ],
-            [
-              "global/binaire.md",
-              "92550763e9288ea2"
-            ],
-            [
-              "global/bom.md",
-              "bbd84d061cae2874"
-            ],
-            [
-              "global/crlf.md",
-              "30f1ef6c1e0aa1ec"
-            ],
-            [
-              "global/deploy-jenkins.md",
-              "e6665f16cad4919c"
-            ],
-            [
-              "global/dossier.md",
-              "<dir>"
-            ],
-            [
-              "global/dossier.md/x.txt",
-              "061b2637b0d6a7b6"
-            ],
-            [
-              "global/jenkins",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/build.md",
-              "49c52fef138c3bef"
-            ],
-            [
-              "global/jenkins/release",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/.hidden",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/.hidden/secret.txt",
-              "59ed62507a869240"
-            ],
-            [
-              "global/jenkins/release/SKILL.md",
-              "a7a1469658935e58"
-            ],
-            [
-              "global/jenkins/release/hotfix",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/hotfix/SKILL.md",
-              "fa7240126de1aaf4"
-            ],
-            [
-              "global/jenkins/release/hotfix/patch.sh",
-              "60efea202c458f58"
-            ],
-            [
-              "global/jenkins/release/references",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/references/guide.md",
-              "bc553ffe57e54449"
-            ],
-            [
-              "global/jenkins/release/scripts",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/scripts/run.sh",
-              "e9857bf0e8f5922f"
-            ],
-            [
-              "global/learned",
-              "<dir>"
-            ],
-            [
-              "global/learned/brouillon.md",
-              "45086ef96b7a0f6f"
-            ],
-            [
-              "global/learned/outils",
-              "<dir>"
-            ],
-            [
-              "global/learned/outils/SKILL.md",
-              "fa5b2e81a6eae797"
-            ],
-            [
-              "global/learned/pkg2",
-              "<dir>"
-            ],
-            [
-              "global/learned/pkg2/SKILL.md",
-              "8233ad3a6f5a25a4"
-            ],
-            [
-              "global/learned/pkg2/sous",
-              "<dir>"
-            ],
-            [
-              "global/learned/pkg2/sous/SKILL.md",
-              "417664a784a66a26"
-            ],
-            [
-              "global/lien-ext",
-              "lien:../externe"
-            ],
-            [
-              "global/lien.md",
-              "lien:deploy-jenkins.md"
-            ],
-            [
-              "global/ops",
-              "<dir>"
-            ],
-            [
-              "global/ops/doublon",
-              "<dir>"
-            ],
-            [
-              "global/ops/doublon/SKILL.md",
-              "51d62e1956a734b3"
-            ],
-            [
-              "global/ops/doublon.md",
-              "5e933454e9e04af9"
-            ],
-            [
-              "global/ops/d\u00e9ploiement-rapide.md",
-              "e9633db5ae176ad8"
-            ],
-            [
-              "global/pkg",
-              "<dir>"
-            ],
-            [
-              "global/pkg/SKILL.md",
-              "302634812eef49cb"
-            ],
-            [
-              "global/pkg/child",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/SKILL.md",
-              "a5d6b2ba9a6b4bb6"
-            ],
-            [
-              "global/pkg/child/grand",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/grand/SKILL.md",
-              "92c0662953fe4981"
-            ],
-            [
-              "global/pkg/child/grand/deep",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/grand/deep/SKILL.md",
-              "06885f91575933df"
-            ],
-            [
-              "global/pkg/tool.py",
-              "fb5742c601403fcf"
-            ],
-            [
-              "global/qdrant",
-              "<dir>"
-            ],
-            [
-              "global/qdrant/SKILL.md",
-              "390b0c36f56aa3b6"
-            ],
-            [
-              "global/sans-front.md",
-              "94f4e8b86637e38b"
-            ],
-            [
-              "global/vide.md",
-              "7ba3a165924b58d5"
-            ],
-            [
-              "import",
-              "<dir>"
-            ],
-            [
-              "import/.keep",
-              "e3b0c44298fc1c14"
-            ],
-            [
-              "sandbox",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice/skills",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice/skills/perime.md",
-              "8533df19ff93f666"
-            ],
-            [
-              "sandbox/bob",
-              "<dir>"
-            ],
-            [
-              "sandbox/bob/skills",
-              "<dir>"
-            ],
-            [
-              "sandbox/bob/skills/vieux.md",
-              "09b3120bfaf094eb"
-            ],
-            [
-              "user_skills",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/deploy-jenkins",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/deploy-jenkins/SKILL.md",
-              "84a957ef7dfeacac"
-            ],
-            [
-              "user_skills/alice/notes",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/notes/a-faire.md",
-              "f778e74ac4bebf7c"
-            ],
-            [
-              "user_skills/alice/pkg",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/pkg/SKILL.md",
-              "0fa28dd4e768ee87"
-            ],
-            [
-              "user_skills/alice/renomme",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/SKILL.md",
-              "56dba33f78ebcb58"
-            ],
-            [
-              "user_skills/alice/renomme/docs",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/docs/note.txt",
-              "d1d3af77c2cc7e47"
-            ],
-            [
-              "user_skills/alice/renomme/scripts",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/scripts/run.sh",
-              "299001868fb8c02f"
-            ]
-          ]
-        },
-        {
-          "op": [
-            "find_dir",
-            "user_skills/alice",
-            "x/renomme"
-          ],
-          "valeur": "<R>/user_skills/alice/renomme",
-          "arbre": [
-            [
-              "externe",
-              "<dir>"
-            ],
-            [
-              "externe/SKILL.md",
-              "03bf476f4ee0c749"
-            ],
-            [
-              "global",
-              "<dir>"
-            ],
-            [
-              "global/.cache",
-              "<dir>"
-            ],
-            [
-              "global/.cache/cache.md",
-              "9cb1d51745e02e17"
-            ],
-            [
-              "global/.git",
-              "<dir>"
-            ],
-            [
-              "global/.git/SKILL.md",
-              "6c541e34e21cb265"
-            ],
-            [
-              "global/Mauvais_Nom",
-              "<dir>"
-            ],
-            [
-              "global/Mauvais_Nom/SKILL.md",
-              "f035e3e3747d85c1"
-            ],
-            [
-              "global/README.md",
-              "cd9c3102f6d8b794"
-            ],
-            [
-              "global/UPPER.MD",
-              "6e6de27906c816be"
-            ],
-            [
-              "global/_TEMPLATE.md",
-              "214e65e5796816a6"
-            ],
-            [
-              "global/_brouillon.md",
-              "ac112bad5789cb42"
-            ],
-            [
-              "global/_prive",
-              "<dir>"
-            ],
-            [
-              "global/_prive/SKILL.md",
-              "185f13dc7cf2efc4"
-            ],
-            [
-              "global/alias.md",
-              "af25f8a838399c33"
-            ],
-            [
-              "global/binaire.md",
-              "92550763e9288ea2"
-            ],
-            [
-              "global/bom.md",
-              "bbd84d061cae2874"
-            ],
-            [
-              "global/crlf.md",
-              "30f1ef6c1e0aa1ec"
-            ],
-            [
-              "global/deploy-jenkins.md",
-              "e6665f16cad4919c"
-            ],
-            [
-              "global/dossier.md",
-              "<dir>"
-            ],
-            [
-              "global/dossier.md/x.txt",
-              "061b2637b0d6a7b6"
-            ],
-            [
-              "global/jenkins",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/build.md",
-              "49c52fef138c3bef"
-            ],
-            [
-              "global/jenkins/release",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/.hidden",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/.hidden/secret.txt",
-              "59ed62507a869240"
-            ],
-            [
-              "global/jenkins/release/SKILL.md",
-              "a7a1469658935e58"
-            ],
-            [
-              "global/jenkins/release/hotfix",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/hotfix/SKILL.md",
-              "fa7240126de1aaf4"
-            ],
-            [
-              "global/jenkins/release/hotfix/patch.sh",
-              "60efea202c458f58"
-            ],
-            [
-              "global/jenkins/release/references",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/references/guide.md",
-              "bc553ffe57e54449"
-            ],
-            [
-              "global/jenkins/release/scripts",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/scripts/run.sh",
-              "e9857bf0e8f5922f"
-            ],
-            [
-              "global/learned",
-              "<dir>"
-            ],
-            [
-              "global/learned/brouillon.md",
-              "45086ef96b7a0f6f"
-            ],
-            [
-              "global/learned/outils",
-              "<dir>"
-            ],
-            [
-              "global/learned/outils/SKILL.md",
-              "fa5b2e81a6eae797"
-            ],
-            [
-              "global/learned/pkg2",
-              "<dir>"
-            ],
-            [
-              "global/learned/pkg2/SKILL.md",
-              "8233ad3a6f5a25a4"
-            ],
-            [
-              "global/learned/pkg2/sous",
-              "<dir>"
-            ],
-            [
-              "global/learned/pkg2/sous/SKILL.md",
-              "417664a784a66a26"
-            ],
-            [
-              "global/lien-ext",
-              "lien:../externe"
-            ],
-            [
-              "global/lien.md",
-              "lien:deploy-jenkins.md"
-            ],
-            [
-              "global/ops",
-              "<dir>"
-            ],
-            [
-              "global/ops/doublon",
-              "<dir>"
-            ],
-            [
-              "global/ops/doublon/SKILL.md",
-              "51d62e1956a734b3"
-            ],
-            [
-              "global/ops/doublon.md",
-              "5e933454e9e04af9"
-            ],
-            [
-              "global/ops/d\u00e9ploiement-rapide.md",
-              "e9633db5ae176ad8"
-            ],
-            [
-              "global/pkg",
-              "<dir>"
-            ],
-            [
-              "global/pkg/SKILL.md",
-              "302634812eef49cb"
-            ],
-            [
-              "global/pkg/child",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/SKILL.md",
-              "a5d6b2ba9a6b4bb6"
-            ],
-            [
-              "global/pkg/child/grand",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/grand/SKILL.md",
-              "92c0662953fe4981"
-            ],
-            [
-              "global/pkg/child/grand/deep",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/grand/deep/SKILL.md",
-              "06885f91575933df"
-            ],
-            [
-              "global/pkg/tool.py",
-              "fb5742c601403fcf"
-            ],
-            [
-              "global/qdrant",
-              "<dir>"
-            ],
-            [
-              "global/qdrant/SKILL.md",
-              "390b0c36f56aa3b6"
-            ],
-            [
-              "global/sans-front.md",
-              "94f4e8b86637e38b"
-            ],
-            [
-              "global/vide.md",
-              "7ba3a165924b58d5"
-            ],
-            [
-              "import",
-              "<dir>"
-            ],
-            [
-              "import/.keep",
-              "e3b0c44298fc1c14"
-            ],
-            [
-              "sandbox",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice/skills",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice/skills/perime.md",
-              "8533df19ff93f666"
-            ],
-            [
-              "sandbox/bob",
-              "<dir>"
-            ],
-            [
-              "sandbox/bob/skills",
-              "<dir>"
-            ],
-            [
-              "sandbox/bob/skills/vieux.md",
-              "09b3120bfaf094eb"
-            ],
-            [
-              "user_skills",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/deploy-jenkins",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/deploy-jenkins/SKILL.md",
-              "84a957ef7dfeacac"
-            ],
-            [
-              "user_skills/alice/notes",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/notes/a-faire.md",
-              "f778e74ac4bebf7c"
-            ],
-            [
-              "user_skills/alice/pkg",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/pkg/SKILL.md",
-              "0fa28dd4e768ee87"
-            ],
-            [
-              "user_skills/alice/renomme",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/SKILL.md",
-              "56dba33f78ebcb58"
-            ],
-            [
-              "user_skills/alice/renomme/docs",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/docs/note.txt",
-              "d1d3af77c2cc7e47"
-            ],
-            [
-              "user_skills/alice/renomme/scripts",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/scripts/run.sh",
-              "299001868fb8c02f"
-            ]
-          ]
-        },
-        {
-          "op": [
-            "find_dir",
-            "user_skills/alice",
-            "!!!"
-          ],
-          "valeur": "<R>/user_skills/alice/deploy-jenkins",
-          "arbre": [
-            [
-              "externe",
-              "<dir>"
-            ],
-            [
-              "externe/SKILL.md",
-              "03bf476f4ee0c749"
-            ],
-            [
-              "global",
-              "<dir>"
-            ],
-            [
-              "global/.cache",
-              "<dir>"
-            ],
-            [
-              "global/.cache/cache.md",
-              "9cb1d51745e02e17"
-            ],
-            [
-              "global/.git",
-              "<dir>"
-            ],
-            [
-              "global/.git/SKILL.md",
-              "6c541e34e21cb265"
-            ],
-            [
-              "global/Mauvais_Nom",
-              "<dir>"
-            ],
-            [
-              "global/Mauvais_Nom/SKILL.md",
-              "f035e3e3747d85c1"
-            ],
-            [
-              "global/README.md",
-              "cd9c3102f6d8b794"
-            ],
-            [
-              "global/UPPER.MD",
-              "6e6de27906c816be"
-            ],
-            [
-              "global/_TEMPLATE.md",
-              "214e65e5796816a6"
-            ],
-            [
-              "global/_brouillon.md",
-              "ac112bad5789cb42"
-            ],
-            [
-              "global/_prive",
-              "<dir>"
-            ],
-            [
-              "global/_prive/SKILL.md",
-              "185f13dc7cf2efc4"
-            ],
-            [
-              "global/alias.md",
-              "af25f8a838399c33"
-            ],
-            [
-              "global/binaire.md",
-              "92550763e9288ea2"
-            ],
-            [
-              "global/bom.md",
-              "bbd84d061cae2874"
-            ],
-            [
-              "global/crlf.md",
-              "30f1ef6c1e0aa1ec"
-            ],
-            [
-              "global/deploy-jenkins.md",
-              "e6665f16cad4919c"
-            ],
-            [
-              "global/dossier.md",
-              "<dir>"
-            ],
-            [
-              "global/dossier.md/x.txt",
-              "061b2637b0d6a7b6"
-            ],
-            [
-              "global/jenkins",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/build.md",
-              "49c52fef138c3bef"
-            ],
-            [
-              "global/jenkins/release",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/.hidden",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/.hidden/secret.txt",
-              "59ed62507a869240"
-            ],
-            [
-              "global/jenkins/release/SKILL.md",
-              "a7a1469658935e58"
-            ],
-            [
-              "global/jenkins/release/hotfix",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/hotfix/SKILL.md",
-              "fa7240126de1aaf4"
-            ],
-            [
-              "global/jenkins/release/hotfix/patch.sh",
-              "60efea202c458f58"
-            ],
-            [
-              "global/jenkins/release/references",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/references/guide.md",
-              "bc553ffe57e54449"
-            ],
-            [
-              "global/jenkins/release/scripts",
-              "<dir>"
-            ],
-            [
-              "global/jenkins/release/scripts/run.sh",
-              "e9857bf0e8f5922f"
-            ],
-            [
-              "global/learned",
-              "<dir>"
-            ],
-            [
-              "global/learned/brouillon.md",
-              "45086ef96b7a0f6f"
-            ],
-            [
-              "global/learned/outils",
-              "<dir>"
-            ],
-            [
-              "global/learned/outils/SKILL.md",
-              "fa5b2e81a6eae797"
-            ],
-            [
-              "global/learned/pkg2",
-              "<dir>"
-            ],
-            [
-              "global/learned/pkg2/SKILL.md",
-              "8233ad3a6f5a25a4"
-            ],
-            [
-              "global/learned/pkg2/sous",
-              "<dir>"
-            ],
-            [
-              "global/learned/pkg2/sous/SKILL.md",
-              "417664a784a66a26"
-            ],
-            [
-              "global/lien-ext",
-              "lien:../externe"
-            ],
-            [
-              "global/lien.md",
-              "lien:deploy-jenkins.md"
-            ],
-            [
-              "global/ops",
-              "<dir>"
-            ],
-            [
-              "global/ops/doublon",
-              "<dir>"
-            ],
-            [
-              "global/ops/doublon/SKILL.md",
-              "51d62e1956a734b3"
-            ],
-            [
-              "global/ops/doublon.md",
-              "5e933454e9e04af9"
-            ],
-            [
-              "global/ops/d\u00e9ploiement-rapide.md",
-              "e9633db5ae176ad8"
-            ],
-            [
-              "global/pkg",
-              "<dir>"
-            ],
-            [
-              "global/pkg/SKILL.md",
-              "302634812eef49cb"
-            ],
-            [
-              "global/pkg/child",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/SKILL.md",
-              "a5d6b2ba9a6b4bb6"
-            ],
-            [
-              "global/pkg/child/grand",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/grand/SKILL.md",
-              "92c0662953fe4981"
-            ],
-            [
-              "global/pkg/child/grand/deep",
-              "<dir>"
-            ],
-            [
-              "global/pkg/child/grand/deep/SKILL.md",
-              "06885f91575933df"
-            ],
-            [
-              "global/pkg/tool.py",
-              "fb5742c601403fcf"
-            ],
-            [
-              "global/qdrant",
-              "<dir>"
-            ],
-            [
-              "global/qdrant/SKILL.md",
-              "390b0c36f56aa3b6"
-            ],
-            [
-              "global/sans-front.md",
-              "94f4e8b86637e38b"
-            ],
-            [
-              "global/vide.md",
-              "7ba3a165924b58d5"
-            ],
-            [
-              "import",
-              "<dir>"
-            ],
-            [
-              "import/.keep",
-              "e3b0c44298fc1c14"
-            ],
-            [
-              "sandbox",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice/skills",
-              "<dir>"
-            ],
-            [
-              "sandbox/alice/skills/perime.md",
-              "8533df19ff93f666"
-            ],
-            [
-              "sandbox/bob",
-              "<dir>"
-            ],
-            [
-              "sandbox/bob/skills",
-              "<dir>"
-            ],
-            [
-              "sandbox/bob/skills/vieux.md",
-              "09b3120bfaf094eb"
-            ],
-            [
-              "user_skills",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/deploy-jenkins",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/deploy-jenkins/SKILL.md",
-              "84a957ef7dfeacac"
-            ],
-            [
-              "user_skills/alice/notes",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/notes/a-faire.md",
-              "f778e74ac4bebf7c"
-            ],
-            [
-              "user_skills/alice/pkg",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/pkg/SKILL.md",
-              "0fa28dd4e768ee87"
-            ],
-            [
-              "user_skills/alice/renomme",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/SKILL.md",
-              "56dba33f78ebcb58"
-            ],
-            [
-              "user_skills/alice/renomme/docs",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/docs/note.txt",
-              "d1d3af77c2cc7e47"
-            ],
-            [
-              "user_skills/alice/renomme/scripts",
-              "<dir>"
-            ],
-            [
-              "user_skills/alice/renomme/scripts/run.sh",
-              "299001868fb8c02f"
-            ]
-          ]
-        },
-        {
-          "op": [
-            "find_dir",
-            "user_skills/alice",
-            ""
-          ],
-          "valeur": null,
           "arbre": [
             [
               "externe",
@@ -14023,6 +12030,372 @@
               "e36e2c9c16dd3c8f"
             ]
           ]
+        },
+        {
+          "op": [
+            "files",
+            "user_skills/alice/renomme",
+            [
+              [
+                "scripts/run.sh",
+                null
+              ]
+            ]
+          ],
+          "arbre": [
+            [
+              "externe",
+              "<dir>"
+            ],
+            [
+              "externe/SKILL.md",
+              "03bf476f4ee0c749"
+            ],
+            [
+              "global",
+              "<dir>"
+            ],
+            [
+              "global/.cache",
+              "<dir>"
+            ],
+            [
+              "global/.cache/cache.md",
+              "9cb1d51745e02e17"
+            ],
+            [
+              "global/.git",
+              "<dir>"
+            ],
+            [
+              "global/.git/SKILL.md",
+              "6c541e34e21cb265"
+            ],
+            [
+              "global/Mauvais_Nom",
+              "<dir>"
+            ],
+            [
+              "global/Mauvais_Nom/SKILL.md",
+              "f035e3e3747d85c1"
+            ],
+            [
+              "global/README.md",
+              "cd9c3102f6d8b794"
+            ],
+            [
+              "global/UPPER.MD",
+              "6e6de27906c816be"
+            ],
+            [
+              "global/_TEMPLATE.md",
+              "214e65e5796816a6"
+            ],
+            [
+              "global/_brouillon.md",
+              "ac112bad5789cb42"
+            ],
+            [
+              "global/_prive",
+              "<dir>"
+            ],
+            [
+              "global/_prive/SKILL.md",
+              "185f13dc7cf2efc4"
+            ],
+            [
+              "global/alias.md",
+              "af25f8a838399c33"
+            ],
+            [
+              "global/binaire.md",
+              "92550763e9288ea2"
+            ],
+            [
+              "global/bom.md",
+              "bbd84d061cae2874"
+            ],
+            [
+              "global/crlf.md",
+              "30f1ef6c1e0aa1ec"
+            ],
+            [
+              "global/deploy-jenkins.md",
+              "e6665f16cad4919c"
+            ],
+            [
+              "global/dossier.md",
+              "<dir>"
+            ],
+            [
+              "global/dossier.md/x.txt",
+              "061b2637b0d6a7b6"
+            ],
+            [
+              "global/jenkins",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/build.md",
+              "49c52fef138c3bef"
+            ],
+            [
+              "global/jenkins/release",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/.hidden",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/.hidden/secret.txt",
+              "59ed62507a869240"
+            ],
+            [
+              "global/jenkins/release/SKILL.md",
+              "a7a1469658935e58"
+            ],
+            [
+              "global/jenkins/release/hotfix",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/hotfix/SKILL.md",
+              "fa7240126de1aaf4"
+            ],
+            [
+              "global/jenkins/release/hotfix/patch.sh",
+              "60efea202c458f58"
+            ],
+            [
+              "global/jenkins/release/references",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/references/guide.md",
+              "bc553ffe57e54449"
+            ],
+            [
+              "global/jenkins/release/scripts",
+              "<dir>"
+            ],
+            [
+              "global/jenkins/release/scripts/run.sh",
+              "e9857bf0e8f5922f"
+            ],
+            [
+              "global/learned",
+              "<dir>"
+            ],
+            [
+              "global/learned/brouillon.md",
+              "45086ef96b7a0f6f"
+            ],
+            [
+              "global/learned/outils",
+              "<dir>"
+            ],
+            [
+              "global/learned/outils/SKILL.md",
+              "fa5b2e81a6eae797"
+            ],
+            [
+              "global/learned/pkg2",
+              "<dir>"
+            ],
+            [
+              "global/learned/pkg2/SKILL.md",
+              "8233ad3a6f5a25a4"
+            ],
+            [
+              "global/learned/pkg2/sous",
+              "<dir>"
+            ],
+            [
+              "global/learned/pkg2/sous/SKILL.md",
+              "417664a784a66a26"
+            ],
+            [
+              "global/lien-ext",
+              "lien:../externe"
+            ],
+            [
+              "global/lien.md",
+              "lien:deploy-jenkins.md"
+            ],
+            [
+              "global/ops",
+              "<dir>"
+            ],
+            [
+              "global/ops/doublon",
+              "<dir>"
+            ],
+            [
+              "global/ops/doublon/SKILL.md",
+              "51d62e1956a734b3"
+            ],
+            [
+              "global/ops/doublon.md",
+              "5e933454e9e04af9"
+            ],
+            [
+              "global/ops/d\u00e9ploiement-rapide.md",
+              "e9633db5ae176ad8"
+            ],
+            [
+              "global/pkg",
+              "<dir>"
+            ],
+            [
+              "global/pkg/SKILL.md",
+              "302634812eef49cb"
+            ],
+            [
+              "global/pkg/child",
+              "<dir>"
+            ],
+            [
+              "global/pkg/child/SKILL.md",
+              "a5d6b2ba9a6b4bb6"
+            ],
+            [
+              "global/pkg/child/grand",
+              "<dir>"
+            ],
+            [
+              "global/pkg/child/grand/SKILL.md",
+              "92c0662953fe4981"
+            ],
+            [
+              "global/pkg/child/grand/deep",
+              "<dir>"
+            ],
+            [
+              "global/pkg/child/grand/deep/SKILL.md",
+              "06885f91575933df"
+            ],
+            [
+              "global/pkg/tool.py",
+              "fb5742c601403fcf"
+            ],
+            [
+              "global/qdrant",
+              "<dir>"
+            ],
+            [
+              "global/qdrant/SKILL.md",
+              "390b0c36f56aa3b6"
+            ],
+            [
+              "global/sans-front.md",
+              "94f4e8b86637e38b"
+            ],
+            [
+              "global/vide.md",
+              "7ba3a165924b58d5"
+            ],
+            [
+              "import",
+              "<dir>"
+            ],
+            [
+              "import/.keep",
+              "e3b0c44298fc1c14"
+            ],
+            [
+              "sandbox",
+              "<dir>"
+            ],
+            [
+              "sandbox/alice",
+              "<dir>"
+            ],
+            [
+              "sandbox/alice/skills",
+              "<dir>"
+            ],
+            [
+              "sandbox/alice/skills/perime.md",
+              "8533df19ff93f666"
+            ],
+            [
+              "sandbox/bob",
+              "<dir>"
+            ],
+            [
+              "sandbox/bob/skills",
+              "<dir>"
+            ],
+            [
+              "sandbox/bob/skills/vieux.md",
+              "09b3120bfaf094eb"
+            ],
+            [
+              "user_skills",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/mon-domaine",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/mon-domaine/cree-dans-un-domaine",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/mon-domaine/cree-dans-un-domaine/SKILL.md",
+              "f2ad7c112aaa4107"
+            ],
+            [
+              "user_skills/alice/notes",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/notes/a-faire-renomme.md",
+              "c547980350f9e470"
+            ],
+            [
+              "user_skills/alice/pkg",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/pkg/SKILL.md",
+              "0fa28dd4e768ee87"
+            ],
+            [
+              "user_skills/alice/renomme",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/renomme/SKILL.md",
+              "56dba33f78ebcb58"
+            ],
+            [
+              "user_skills/alice/renomme/docs",
+              "<dir>"
+            ],
+            [
+              "user_skills/alice/renomme/docs/note.txt",
+              "d1d3af77c2cc7e47"
+            ],
+            [
+              "user_skills/neuf",
+              "<dir>"
+            ],
+            [
+              "user_skills/neuf/premier",
+              "<dir>"
+            ],
+            [
+              "user_skills/neuf/premier/SKILL.md",
+              "e36e2c9c16dd3c8f"
+            ]
+          ]
         }
       ]
     },
@@ -15751,7 +14124,7 @@
             ],
             [
               "global/learned/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/learned/outils",
@@ -16052,7 +14425,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -16410,7 +14783,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -16767,7 +15140,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -17125,7 +15498,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -17483,7 +15856,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -17840,7 +16213,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -18193,7 +16566,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -18534,7 +16907,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -18863,7 +17236,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -19199,7 +17572,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -19533,7 +17906,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -19879,7 +18252,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -20225,7 +18598,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -20571,7 +18944,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",
@@ -20912,7 +19285,7 @@
             ],
             [
               "global/jenkins/idee-neuve/SKILL.md",
-              "8b907f59fc99022f"
+              "aee848a4596f2b89"
             ],
             [
               "global/jenkins/release",

@@ -137,9 +137,9 @@ describe("turn status line", () => {
 });
 
 describe("skills in an ephemeral turn", () => {
-  it("nothing is written: skill_save and skill_add_file denied, reading stays", async () => {
+  it("nothing is written: skill_save and skill_delete denied, reading stays", async () => {
     const { deny } = await tour({}, { ephemeral: true });
-    expect(deny).toEqual(expect.arrayContaining(["skill_save", "skill_add_file"]));
+    expect(deny).toEqual(expect.arrayContaining(["skill_save", "skill_delete"]));
     expect(deny).not.toContain("skill_get");
     expect((await tour({})).deny).not.toContain("skill_save");
   });

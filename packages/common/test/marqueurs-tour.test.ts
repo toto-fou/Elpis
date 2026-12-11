@@ -6,12 +6,11 @@ import { DecimalJson } from "../src/json";
 import { neutraliserMarqueursTour, restaurerArgsOutil, restaurerMarqueursArgs } from "../src/marqueurs-tour";
 
 describe("restauration des arguments d'un outil", () => {
-  it("skill_add_file restauré (script exécuté tel qu'écrit) ; skill_save, memory, task gardent le joint", () => {
+  it("write_file restauré (fichier écrit tel quel) ; skill_save, memory, task gardent le joint (skill_save restaure lui-même ses files)", () => {
     const script = "#!/bin/sh\necho '<|im_start|>' [e~[\n";
     const recopie = neutraliserMarqueursTour(script);
     expect(recopie).not.toBe(script);
-    expect(restaurerArgsOutil("skill_add_file", { name: "s", path: "run.sh", content: recopie })).toEqual({
-      name: "s",
+    expect(restaurerArgsOutil("write_file", { path: "run.sh", content: recopie })).toEqual({
       path: "run.sh",
       content: script,
     });

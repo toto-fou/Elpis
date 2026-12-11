@@ -375,27 +375,58 @@ describe("families served in process: memory, skill, chart", () => {
       expect(await call("session_search", json), json).toStrictEqual(expected);
   });
 
-  it("skill_save: optional list of text, no list from text or from a single value", async () => {
+  it("skill_save: only the name is required; optional list of text, files as path and text or null, a known mode", async () => {
     const base = '"name": "n", "description": "d", "body": "b"';
     const values = { name: "n", description: "d", body: "b" };
+    const defauts = { tags: null, domain: null, files: null, mode: "create" };
     const raw = '"name":"n","description":"d","body":"b"';
     const table: readonly (readonly [string, unknown])[] = [
-      [`{${base}}`, { values: { ...values, tags: null, domain: null }, raw: `{${raw}}` }],
+      [`{${base}}`, { values: { ...values, ...defauts }, raw: `{${raw}}` }],
       [
         `{${base}, "tags": ["a", "b"], "domain": "web"}`,
         {
-          values: { ...values, tags: ["a", "b"], domain: "web" },
+          values: { ...values, ...defauts, tags: ["a", "b"], domain: "web" },
           raw: `{${raw},"tags":["a","b"],"domain":"web"}`,
         },
       ],
-      [
-        `{${base}, "tags": null}`,
-        { values: { ...values, tags: null, domain: null }, raw: `{${raw},"tags":null}` },
-      ],
+      [`{${base}, "tags": null}`, { values: { ...values, ...defauts }, raw: `{${raw},"tags":null}` }],
       [`{${base}, "tags": "a"}`, refusal("skill_save", 'tags: expected a list, got "a"')],
       [`{${base}, "tags": "[\\"a\\"]"}`, refusal("skill_save", 'tags: expected a list, got "[\\"a\\"]"')],
       ['{"name": "n", "description": "d", "body": 5}', refusal("skill_save", "body: expected text, got 5")],
-      ['{"name": "n", "description": "d"}', refusal("skill_save", "body: required")],
+      [
+        '{"name": "n", "mode": "restore"}',
+        {
+          values: { name: "n", description: null, body: null, ...defauts, mode: "restore" },
+          raw: '{"name":"n","mode":"restore"}',
+        },
+      ],
+      [
+        '{"name": "n", "mode": "update", "files": [{"path": "a.sh", "content": "x"}, {"path": "b.md", "content": null}]}',
+        {
+          values: {
+            name: "n",
+            description: null,
+            body: null,
+            ...defauts,
+            mode: "update",
+            files: [
+              { path: "a.sh", content: "x" },
+              { path: "b.md", content: null },
+            ],
+          },
+          raw: '{"name":"n","mode":"update","files":[{"path":"a.sh","content":"x"},{"path":"b.md","content":null}]}',
+        },
+      ],
+      [
+        '{"name": "n", "mode": "merge"}',
+        refusal("skill_save", 'mode: expected one of "create", "update", "restore", got "merge"'),
+      ],
+      ['{"name": "n", "files": [{"content": "x"}]}', refusal("skill_save", "files.0.path: required")],
+      ['{"name": "n", "files": [{"path": "a"}]}', refusal("skill_save", "files.0.content: required")],
+      [
+        '{"name": "n", "files": [{"path": "a", "content": "c", "x": 1}]}',
+        refusal("skill_save", "files.0.x: unknown argument"),
+      ],
     ];
     for (const [json, expected] of table)
       expect(await call("skill_save", json), json).toStrictEqual(expected);
@@ -655,7 +686,7 @@ describe("every tool of memory, skill and chart", () => {
     expect(checked).toBe(CHECKED_OWN);
   });
 
-  it("an enum takes its exact values only (memory, session and chart options)", async () => {
+  it("an enum takes its exact values only (memory, session, chart options and the skill_save mode)", async () => {
     let checked = 0;
     for (const name of OWN_TOOLS) {
       const base = requiredBase(name);
@@ -673,7 +704,7 @@ describe("every tool of memory, skill and chart", () => {
         checked++;
       }
     }
-    expect(checked).toBe(2);
+    expect(checked).toBe(3);
   });
 
   it("unknown arguments are refused by every tool, and a missing required argument too", async () => {
@@ -715,12 +746,20 @@ describe("every tool of memory, skill and chart", () => {
   });
 });
 
-const CHECKED_OWN = 1389;
+const CHECKED_OWN = 1369;
 const OWN_DEFAULTS: Record<string, unknown> = {
   memory: { action: "add", store: "memory", content: null, target: null, old_text: null, title: null },
   session_search: { query: "", limit: 5, ref: null },
-  skill_save: { name: "x", description: "x", body: "x", tags: null, domain: null },
-  skill_add_file: { name: "x", path: "x", content: "x" },
+  skill_save: {
+    name: "x",
+    description: null,
+    body: null,
+    tags: null,
+    domain: null,
+    files: null,
+    mode: "create",
+  },
+  skill_delete: { name: "x" },
   skill_get: { name: "x" },
   skill_read_file: { name: "x", path: "x" },
   chart_bar: {

@@ -22,7 +22,7 @@ import { ArchiveZip, ecrireZip } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
 
 import {
-  addUserSkillFile,
+  preparerFichiers,
   assainirTags,
   avecVerrouEcriture,
   deleteGlobalSkill,
@@ -35,10 +35,8 @@ import {
   findGlobalEntry,
   findLearnedEntry,
   findUserEntry,
-  findUserSkillDir,
   installSkillZip,
   invalidateSkillsScanCache,
-  matchSkills,
   parseTags,
   preparerChamps,
   promoteLearnedSkill,
@@ -57,7 +55,6 @@ import {
   slugFromSkillMd,
   slugifyName,
   syncUserSkillsMirror,
-  tokenize,
   uneLigne,
 } from "../../src/skills/bibliotheque";
 import type { SkillSpec } from "../../src/skills/bibliotheque";
@@ -67,6 +64,12 @@ import { VERROU_DELAI_S } from "../../src/skills/verrou";
 import { ecrireArbre, empreinteArbre, poserEnv, relatif, sous } from "./arbre";
 import type { ContenuArbre } from "./arbre";
 
+/** Checks then writes bundled file changes, as skill_save does. */
+const appliquerFichiers = async (
+  dossier: string,
+  fichiers: Parameters<typeof preparerFichiers>[1],
+): Promise<void> => (await preparerFichiers(dossier, fichiers))?.();
+
 type Issue = { valeur: unknown } | { erreur: string; message: string };
 type Etape = { op: unknown[]; arbre: string[][] } & Issue;
 
@@ -74,9 +77,7 @@ interface Vecteurs {
   arbre: Record<string, ContenuArbre>;
   decouverte: Record<string, unknown>;
   recherches: Record<string, unknown>[];
-  matching: { requete: string; top_n: number; min_score: number; ids: string[] }[];
   slugs: { texte: string; slug: string }[];
-  jetons: { texte: string; jetons: string[] }[];
   une_ligne: { entree: unknown; sortie: string }[];
   tags: { entree: unknown; parse: string[]; assainis: string[] }[];
   preparer: ({ entree: unknown[] } & Issue)[];
@@ -150,7 +151,7 @@ function resumes(specs: readonly SkillSpec[], racine: string): unknown[] {
   });
 }
 
-describe("découverte, recherche et matching (enregistrement)", () => {
+describe("découverte et recherche (enregistrement)", () => {
   let racine = "";
 
   beforeAll(async () => {
@@ -191,15 +192,6 @@ describe("découverte, recherche et matching (enregistrement)", () => {
       expect(json(obtenu), ident).toBe(json(r));
     }
   });
-
-  it("classe les skills pertinents", async () => {
-    environnement(racine);
-    const specs = await discoverSkills(sous(racine, "user_skills/alice"));
-    for (const c of V.matching) {
-      const ids = matchSkills(c.requete, specs, { topN: c.top_n, minScore: c.min_score }).map((s) => s.id);
-      expect(ids, json([c.requete, c.top_n, c.min_score])).toEqual(c.ids);
-    }
-  });
 });
 
 describe("slug of a skill name (a stored folder name)", () => {
@@ -210,9 +202,8 @@ describe("slug of a skill name (a stored folder name)", () => {
 });
 
 describe("slugs, jetons et rendus (enregistrement)", () => {
-  it("slugifyName et tokenize", () => {
+  it("slugifyName", () => {
     for (const c of V.slugs) expect(slugifyName(c.texte), json(c.texte)).toBe(c.slug);
-    for (const c of V.jetons) expect(tokenize(c.texte), json(c.texte)).toEqual(c.jetons);
   });
 
   it("uneLigne, parseTags, assainirTags et preparerChamps", async () => {
@@ -283,10 +274,12 @@ function operation(op: unknown[], racine: string): () => Promise<unknown> {
       return () => deleteLearnedSkill(s(0));
     case "delete_global":
       return () => deleteGlobalSkill(s(0));
-    case "add_file":
-      return () => addUserSkillFile(chemin(a[0]) ?? "", s(1), s(2), s(3));
-    case "find_dir":
-      return () => findUserSkillDir(chemin(a[0]) ?? "", s(1));
+    case "files":
+      return () =>
+        appliquerFichiers(
+          chemin(a[0]) ?? "",
+          (a[1] as [string, string | null][]).map(([p, c]) => ({ path: p, content: c })),
+        );
     case "ensure_store":
       return () => ensureUserSkillsStore(chemin(a[0]) ?? "", chemin(a[1]));
     case "sync_mirror":

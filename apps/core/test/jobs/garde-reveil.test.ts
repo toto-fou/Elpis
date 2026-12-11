@@ -91,7 +91,7 @@ describe("tour de réveil : sélection d'outils de la conversation", () => {
     const id = await lancerJob(b, 1, "c1");
     await b.service.recevoir(1, [ev(id)], 0);
     await b.horloge.avancer(3, b.service);
-    expect(b.outilsTours[0]?.mcp).toHaveLength(0);
+    expect(b.outilsTours[0]?.mcp.map((s) => s["filter_categories"])).toEqual([[]]);
     expect(b.tours).toHaveLength(1);
   });
 });

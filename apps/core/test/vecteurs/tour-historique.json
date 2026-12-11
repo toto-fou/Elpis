@@ -2882,11 +2882,11 @@
       ]
     ],
     "textes": [
-      ["", "", "z"],
-      ["abc", "abc", "z\nabc"],
-      ["a b", "a b", "z\na b"],
-      ["", "", "z"],
-      ["", "", "z"]
+      ["", ""],
+      ["abc", "abc"],
+      ["a b", "a b"],
+      ["", ""],
+      ["", ""]
     ],
     "legendes": [
       "[Image générée : « un chat bleu »]",

@@ -52,7 +52,12 @@ afterAll(async () => {
 async function tour(
   reglages: Dict,
   o: { plan?: boolean; ephemeral?: boolean; reveil?: boolean } = {},
-): Promise<{ proposes: string[]; deny: string[]; outils: Readonly<Record<string, OutilIntegre>> }> {
+): Promise<{
+  proposes: string[];
+  deny: string[];
+  outils: Readonly<Record<string, OutilIntegre>>;
+  modes: string[];
+}> {
   const chat = `integres${(n += 1)}`;
   await mergeUserSettings(
     t.base,
@@ -65,6 +70,7 @@ async function tour(
   }
   const vu = {
     proposes: [] as string[],
+    modes: [] as string[],
     deny: [] as string[],
     outils: {} as Readonly<Record<string, OutilIntegre>>,
   };
@@ -89,7 +95,8 @@ async function tour(
     },
     o.reveil ? { origin: "job_wake", wake: {}, depth: 1 } : null,
   );
-  for await (const _ev of runTurn({ base: t.base }, r.plan, r.res, r.base, new AbortController().signal));
+  for await (const ev of runTurn({ base: t.base }, r.plan, r.res, r.base, new AbortController().signal))
+    if ((ev as Dict)["type"] === "mode") vu.modes.push(String((ev as Dict)["text"]));
   return vu;
 }
 
@@ -118,6 +125,23 @@ describe("routine_save intégré au tour", () => {
 
   it("absent d'un tour éphémère (Studio)", async () => {
     expect((await tour({}, { ephemeral: true })).proposes).not.toContain("routine_save");
+  });
+});
+
+describe("turn status line", () => {
+  it("no category ticked: the built-in server of the native families is not named", async () => {
+    const { modes } = await tour({});
+    expect(modes.length).toBeGreaterThan(0);
+    for (const m of modes) expect(m).not.toContain("MCP");
+  });
+});
+
+describe("skills in an ephemeral turn", () => {
+  it("nothing is written: skill_save and skill_add_file denied, reading stays", async () => {
+    const { deny } = await tour({}, { ephemeral: true });
+    expect(deny).toEqual(expect.arrayContaining(["skill_save", "skill_add_file"]));
+    expect(deny).not.toContain("skill_get");
+    expect((await tour({})).deny).not.toContain("skill_save");
   });
 });
 

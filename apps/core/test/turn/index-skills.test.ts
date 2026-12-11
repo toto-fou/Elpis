@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/index-skills.test.ts — the skills index enters the system message only when the built-in server serves the « skill » family: an external server, alone or next to another family, never brings it. */
+/** apps/core/test/turn/index-skills.test.ts — skills are native: whatever the servers posted, and even without MCP, the index is in the system message and the built-in server that serves the skill tools is there. */
 import "../moteur-environnement";
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -71,14 +71,14 @@ const local = (cats: string[]): Dict => ({
 });
 const EXTERNAL = { id: "srv", name: "docx", type: "sse", url: "http://10.0.0.5:8080/sse", visible: true };
 
-/** The system message of a turn opened (not played) with these servers. */
-async function systeme(servers: Dict[]): Promise<string> {
+/** System message and servers of a turn opened (not played) with these servers. */
+async function tour(servers: Dict[], enable_mcp = true): Promise<{ sys: string; serveurs: Dict[] }> {
   await mergeUserSettings(
     t.base,
     1,
     (r) =>
       void Object.assign(r, {
-        enable_mcp: true,
+        enable_mcp,
         memory_enabled: false,
         agents_enabled: false,
         mcp_servers: [EXTERNAL],
@@ -90,24 +90,24 @@ async function systeme(servers: Dict[]): Promise<string> {
     { chat_id: `skills${(n += 1)}`, messages: [{ role: "user", content: "x" }], active_mcp_servers: servers },
     null,
   );
-  return r.plan.msgsForLlm
-    .filter((m) => m["role"] === "system")
-    .map((m) => String(m["content"]))
-    .join("\n");
+  const sys = r.plan.msgsForLlm.filter((m) => m["role"] === "system").map((m) => String(m["content"]));
+  return { sys: sys.join("\n"), serveurs: r.plan.activeMcpServers as Dict[] };
 }
 
 describe("skills index in the system message", () => {
-  it("skill family checked: the index and its tools are there", async () => {
-    const sys = await systeme([local(["skill"])]);
-    expect(sys).toContain("# Skills (known procedures)");
-    expect(sys).toContain("zeta");
-  });
-
-  it("external server alone or next to another family: no index, no skill tool named", async () => {
-    for (const servers of [[{ id: "srv" }], [local(["chart"]), { id: "srv" }]]) {
-      const sys = await systeme(servers);
-      expect(sys).not.toContain("# Skills (known procedures)");
-      expect(sys).not.toContain("skill_get");
+  it("any servers, with or without MCP: the index is there, served by the built-in server", async () => {
+    const cas: [Dict[], boolean][] = [
+      [[], true],
+      [[local(["chart"])], true],
+      [[{ id: "srv" }], true],
+      [[local(["chart"]), { id: "srv" }], true],
+      [[local(["fs"])], false],
+    ];
+    for (const [servers, mcp] of cas) {
+      const { sys, serveurs } = await tour(servers, mcp);
+      expect(sys).toContain("# Skills");
+      expect(sys).toContain("- **zeta** — Procédure zêta");
+      expect(serveurs.filter((s) => s["command"] === "DEFAULT_LOCAL_PYTHON")).toHaveLength(1);
     }
   });
 });

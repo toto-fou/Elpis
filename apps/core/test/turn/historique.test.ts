@@ -28,7 +28,6 @@ import {
   lastUserText,
   msgText,
   normalizeClientMessages,
-  recentUserText,
   resumeInstruction,
 } from "../../src/turn/historique";
 import {
@@ -193,14 +192,6 @@ describe("expansion vers le modèle", () => {
     const obtenu = (E["textes"] as unknown[]).map((t) => [
       msgText(t),
       lastUserText([{ role: "user", content: t }]),
-      recentUserText(
-        [
-          { role: "user", content: t },
-          { role: "user", content: "  " },
-          { role: "user", content: "z" },
-        ],
-        3,
-      ),
     ]);
     expect(obtenu).toStrictEqual(S["textes"]);
   });

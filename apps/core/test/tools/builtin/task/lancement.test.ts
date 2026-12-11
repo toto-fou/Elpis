@@ -510,6 +510,26 @@ describe("handler task", () => {
     expect(recu!.priority).toBe("low");
   });
 
+  it("custom agent with no local category: its servers plus the built-in server (skills, memory)", async () => {
+    const recus: OptionsRun[] = [];
+    const { appeler } = construire(
+      async (o) => {
+        recus.push(o);
+        return ["ok", [], {}];
+      },
+      {
+        customAgents: [{ name: "jira", prompt: "Read Jira.", tool_categories: [], mcp_server_ids: ["srv"] }],
+        userMcpConfigs: [{ id: "srv", name: "Jira", type: "http", url: "http://jira" }],
+      },
+    );
+    await appeler({ subagent_type: "jira", prompt: "x", description: "d" });
+    const configs = recus[0]!.mcpConfigs as Dict[];
+    expect(configs.map((m) => m["name"])).toContain("Jira");
+    expect(configs.filter((m) => m["command"] === "DEFAULT_LOCAL_PYTHON")).toMatchObject([
+      { filter_categories: [] },
+    ]);
+  });
+
   it("agents du compte : surcharge d'un intégré, agent personnalisé, banque vide = pas d'outil", async () => {
     const { outils } = construire(async () => ["", [], {}], {
       customAgents: [

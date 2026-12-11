@@ -133,7 +133,7 @@ afterEach(async () => {
 });
 
 describe("pré-chauffage des outils MCP", () => {
-  it("installation neuve : main pré-chauffe au démarrage, un compte non admin voit aussitôt les familles du manifeste (mémoire et tâches cachées)", async () => {
+  it("installation neuve : main pré-chauffe au démarrage, un compte non admin voit aussitôt les familles du manifeste (mémoire, skills et tâches cachées)", async () => {
     const hote = await demarrerFauxServeur({ jeton: JETON, outils: OUTILS_FS });
     ouverts.push(hote);
     ecrireManifeste(hote.base);
@@ -144,11 +144,11 @@ describe("pré-chauffage des outils MCP", () => {
       expect(await categoriesVues(app, BOB)).toEqual([]);
       await cycle.demarrer("main");
       let vues: string[] = [];
-      for (let n = 0; n < 100 && vues.length < 3; n++) {
+      for (let n = 0; n < 100 && vues.length < 2; n++) {
         await attendre(50);
         vues = await categoriesVues(app, BOB);
       }
-      expect(vues).toEqual(["chart", "fs", "skill"]);
+      expect(vues).toEqual(["chart", "fs"]);
       expect(hote.requetes.every((r) => r.autorisation === `Bearer ${JETON}`)).toBe(true);
       // Le process admin, qui ne se connecte pas, lit ce cache.
       expect(existsSync(cheminCacheCategories())).toBe(true);

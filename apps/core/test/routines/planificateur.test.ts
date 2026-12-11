@@ -51,7 +51,7 @@ import { brancherCoffreMcpDuCore, ecrireSecretMcp } from "../../src/secrets/mcp"
 import type { PorteeRoutine } from "../../src/routines/ports";
 import type { readUserSettings as readUserSettingsReel } from "@elpis/auth";
 import type { toolsDeniedFor as toolsDeniedForReel } from "../../src/tools/categories";
-import type { buildAttachedSkillsBlock as buildAttachedSkillsBlockReel } from "../../src/prompts/systeme";
+import type { buildSkillsBlock as buildSkillsBlockReel } from "../../src/prompts/systeme";
 
 const etat = vi.hoisted(() => ({
   reglagesEnPanne: false,
@@ -84,11 +84,11 @@ vi.mock("../../src/tools/categories", async (orig) => {
 });
 
 vi.mock("../../src/prompts/systeme", async (orig) => {
-  const reel = await orig<{ buildAttachedSkillsBlock: typeof buildAttachedSkillsBlockReel }>();
+  const reel = await orig<{ buildSkillsBlock: typeof buildSkillsBlockReel }>();
   return {
     ...reel,
-    buildAttachedSkillsBlock: (...a: Parameters<typeof reel.buildAttachedSkillsBlock>) =>
-      etat.bloc ? etat.bloc(a[0], a[1]) : reel.buildAttachedSkillsBlock(...a),
+    buildSkillsBlock: (...a: Parameters<typeof reel.buildSkillsBlock>) =>
+      etat.bloc ? etat.bloc(a[0], a[1]) : reel.buildSkillsBlock(...a),
   };
 });
 
@@ -367,15 +367,17 @@ describe("exécuteur", () => {
     );
   });
 
-  it("skills attachés : bloc ajouté au prompt système ou devenu système ; échec au mieux ; aucun skill = aucun appel", async () => {
+  it("skills : bloc (index et attachés) ajouté au prompt système ou devenu système ; sans skill attaché, l'index seul ; serveur intégré toujours là", async () => {
     const vus: unknown[] = [];
     etat.bloc = async (uid, ids) => {
       vus.push([uid, [...(ids as string[])]]);
       return "# Skills (procédures à appliquer)\n\nBLOC-SKILL";
     };
     const messages: unknown[] = [];
+    const serveurs: unknown[] = [];
     const capture: Runner = async (o) => {
       messages.push(o.messages);
+      serveurs.push(o.mcpConfigs);
       return ["ok", [], {}];
     };
     const a = await routine({ system_prompt: "SYS-BASE", skills: ["jenkins/deploy"] });
@@ -392,11 +394,6 @@ describe("exécuteur", () => {
       { role: "system", content: "BLOC-SEUL" },
       { role: "user", content: "do it" },
     ]);
-    etat.bloc = async () => {
-      throw new Error("disque illisible");
-    };
-    await planif(capture).executerRun(c, await admettre(c));
-    expect(messages[2]).toEqual([{ role: "user", content: "do it" }]);
     vus.length = 0;
     etat.bloc = async (uid, ids) => {
       vus.push([uid, ids]);
@@ -404,7 +401,9 @@ describe("exécuteur", () => {
     };
     const sans = await routine();
     await planif(capture).executerRun(sans, await admettre(sans));
-    expect(vus).toEqual([]);
+    expect(vus).toEqual([[1, []]]);
+    for (const s of serveurs)
+      expect((s as Dict[]).filter((c) => c["command"] === "DEFAULT_LOCAL_PYTHON")).toHaveLength(1);
   });
 
   it("résumé : partie visible seulement (raisonnement retiré), vide si tout est raisonnement", async () => {

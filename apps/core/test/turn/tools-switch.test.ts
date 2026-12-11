@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/turn/tools-switch.test.ts — the `enable_mcp` switch really cuts the tools on the server side (servers, categories, sub-agents), memory alone survives; when on, the historical plan is intact. */
+/** apps/core/test/turn/tools-switch.test.ts — the `enable_mcp` switch really cuts the tools on the server side (servers, categories, sub-agents, scripts), the native families (memory, skills) survive; when on, the historical plan is intact. */
 import "../moteur-environnement";
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -79,29 +79,25 @@ async function plan(settings: Dict, servers: Dict[] = []) {
 }
 
 const EXTERNAL = { id: "srv", name: "docx", type: "sse", url: "http://10.0.0.5:8080/sse", visible: true };
+const NATIF = { command: "DEFAULT_LOCAL_PYTHON", filter_categories: [] };
 
 describe("enable_mcp switch", () => {
-  it("off: no server and no tool category left", async () => {
-    const p = await plan({ enable_mcp: false }, [LOCAL]);
-    expect(p.activeMcpServers).toEqual([]);
-    expect(p.uiToolCats).toEqual([]);
-    expect(p.mcpOn).toBe(false);
-  });
-
-  it("off: only memory survives, and todowrite stays denied", async () => {
-    const p = await plan({ enable_mcp: false, memory_enabled: true }, [LOCAL]);
-    expect(p.activeMcpServers).toHaveLength(1);
-    expect(p.activeMcpServers[0]).toMatchObject({
-      command: "DEFAULT_LOCAL_PYTHON",
-      filter_categories: [],
-    });
-    expect([...(p.denyTools ?? [])]).toContain("todowrite");
+  it("off: no tool category left, the built-in server keeps the native families, scripts and todowrite denied", async () => {
+    for (const settings of [{ enable_mcp: false }, { enable_mcp: false, memory_enabled: true }]) {
+      const p = await plan(settings, [LOCAL]);
+      expect(p.activeMcpServers).toHaveLength(1);
+      expect(p.activeMcpServers[0]).toMatchObject(NATIF);
+      expect(p.uiToolCats).toEqual([]);
+      expect(p.mcpOn).toBe(false);
+      expect([...(p.denyTools ?? [])].sort()).toEqual(["skill_run_script", "todowrite"]);
+    }
   });
 
   it("off: sub-agents are removed", async () => {
     const p = await plan({ enable_mcp: false, agents_enabled: true });
     expect(p.agentsOn).toBe(false);
-    expect(p.activeMcpServers).toEqual([]);
+    expect(p.activeMcpServers).toHaveLength(1);
+    expect(p.activeMcpServers[0]).toMatchObject(NATIF);
   });
 
   it("on: historical behaviour intact", async () => {
@@ -123,9 +119,10 @@ describe("enable_mcp switch", () => {
     expect(p.activeMcpServers[1]).toMatchObject({ command: "DEFAULT_LOCAL_PYTHON", filter_categories: [] });
   });
 
-  it("off with an external server: nothing is kept", async () => {
+  it("off with an external server: only the built-in server is kept", async () => {
     await t.base.run("UPDATE users SET is_admin=1 WHERE id=1");
     const p = await plan({ enable_mcp: false, mcp_servers: [EXTERNAL] }, [{ id: "srv" }]);
-    expect(p.activeMcpServers).toEqual([]);
+    expect(p.activeMcpServers).toHaveLength(1);
+    expect(p.activeMcpServers[0]).toMatchObject(NATIF);
   });
 });

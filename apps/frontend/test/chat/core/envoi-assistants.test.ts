@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/core/envoi-assistants.test.ts — ouverture et lancement des assistants de création : champ requis, prérequis absents (catégorie, réglage, fonction de l'instance), fermeture, catégories cochées, skill épinglé une fois, lignes envoyées. */
+/** apps/frontend/test/chat/core/envoi-assistants.test.ts — ouverture et lancement des assistants de création : champ requis, prérequis absents (réglage, fonction de l'instance), fermeture, catégories cochées, skill épinglé une fois, lignes envoyées ; jamais d'avis « Skills » (famille native). */
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
@@ -82,14 +82,14 @@ describe("lancerAssistantForm", () => {
     expect(generateResponse).not.toHaveBeenCalled();
   });
 
-  it("ferme le formulaire, coche les catégories, épingle le skill et envoie les lignes", async () => {
-    const { c, envoi, toasts, generateResponse, pinnedSkills, startNewChat } = monter({ skill: false });
+  it("ferme le formulaire, épingle le skill et envoie les lignes ; aucune catégorie à cocher pour une routine", async () => {
+    const { c, envoi, toasts, generateResponse, pinnedSkills, startNewChat } = monter({ fs: false });
     envoi.ouvrirAssistant("routine", { objectif: "Résumer les tickets", quand: "lundi 8 h" });
     await envoi.lancerAssistantForm();
     expect(c.e.assistantForm.value.open).toBe(false);
     expect(c.r.currentView.value).toBe("chat");
     expect(startNewChat).toHaveBeenCalledOnce();
-    expect(c.e.localTools.value).toEqual({ skill: true });
+    expect(c.e.localTools.value).toEqual({ fs: false });
     expect(pinnedSkills.value.map((s) => s.name)).toEqual(["create-a-routine"]);
     expect(toasts).toEqual([]);
     const envoye = c.r.messages.value[0]?.content ?? "";
@@ -106,7 +106,7 @@ describe("lancerAssistantForm", () => {
     expect(generateResponse).toHaveBeenCalledOnce();
   });
 
-  it("skill épinglé une seule fois ; catégorie absente : toast seulement si le descripteur le prévoit", async () => {
+  it("skill épinglé une seule fois ; la catégorie Fichiers est cochée, sans avis", async () => {
     const { c, envoi, toasts, pinnedSkills } = monter({ fs: false });
     envoi.ouvrirAssistant("skill", { sujet: "Déployer" });
     await envoi.lancerAssistantForm();
@@ -114,13 +114,10 @@ describe("lancerAssistantForm", () => {
     await envoi.lancerAssistantForm();
     expect(pinnedSkills.value).toHaveLength(1);
     expect(c.e.localTools.value).toEqual({ fs: true });
-    expect(toasts.map((x) => x.m)).toEqual([
-      "Outils « Skills » indisponibles : l’assistant rédigera le skill sans pouvoir l’enregistrer lui-même",
-      "Outils « Skills » indisponibles : l’assistant rédigera le skill sans pouvoir l’enregistrer lui-même",
-    ]);
+    expect(toasts).toEqual([]);
   });
 
-  it("routine : réglage « Créer des routines » coupé ou catégorie skill absente, toast ; sinon silence", async () => {
+  it("routine : réglage « Créer des routines » coupé, toast ; sinon silence, même sans aucune catégorie", async () => {
     const coupe = monter({ skill: true }, { routine_tool_enabled: false });
     coupe.envoi.ouvrirAssistant("routine", { objectif: "Veille" });
     await coupe.envoi.lancerAssistantForm();
@@ -130,8 +127,7 @@ describe("lancerAssistantForm", () => {
     const sansSkill = monter({}, {});
     sansSkill.envoi.ouvrirAssistant("routine", { objectif: "Veille" });
     await sansSkill.envoi.lancerAssistantForm();
-    expect(sansSkill.toasts).toHaveLength(1);
-    expect(sansSkill.toasts[0]!.m).toContain("Skills");
+    expect(sansSkill.toasts).toEqual([]);
     const ok = monter({ skill: true }, { routine_tool_enabled: true });
     ok.envoi.ouvrirAssistant("routine", { objectif: "Veille" });
     await ok.envoi.lancerAssistantForm();

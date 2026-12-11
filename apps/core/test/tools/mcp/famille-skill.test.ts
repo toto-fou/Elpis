@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { outilsSkill } from "../../../src/tools/mcp/famille-skill";
 import { SKILL_FILE_READ_CAP } from "../../../src/skills/outils";
 import { invalidateSkillsScanCache } from "../../../src/skills/bibliotheque";
+import { ingestTools, reinitialiserRegistre, toolsDeniedFor } from "../../../src/tools/categories";
 import { ecrireArbre, empreinteArbre, poserEnv, relatif } from "../../skills/arbre";
 import { compacter, developper } from "../../skills/vecteurs-skill";
 import type { ContenuArbre } from "../../skills/arbre";
@@ -134,4 +135,22 @@ describe("outils de la famille skill rejoués sur les enregistrements", () => {
         expect(await empreinteArbre(racine), `${etiquette} (arbre)`).toEqual(arbre);
       }
     });
+});
+
+describe("write policy", () => {
+  it("skill writes are denied to routines and subagents; reading is served everywhere", () => {
+    const golden = JSON.parse(
+      readFileSync(new URL("../../../src/tools/mcp/skill.golden.json", import.meta.url), "utf-8"),
+    ) as { outils: unknown[] };
+    ingestTools(golden.outils);
+    try {
+      for (const role of ["routine", "subagent"])
+        expect([...toolsDeniedFor(role)].filter((n) => n.startsWith("skill_")).sort(), role).toEqual([
+          "skill_add_file",
+          "skill_save",
+        ]);
+    } finally {
+      reinitialiserRegistre();
+    }
+  });
 });

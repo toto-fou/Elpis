@@ -307,6 +307,16 @@ describe("budget dur, sélection des marques, pipeline par itération", () => {
     }
   });
 
+  it("seule une procédure chargée (skill_get) est protégée : les autres outils skill s'élaguent comme toute sortie", async () => {
+    const b = V.async.budgets[0]!;
+    const protege = await selectPruneKeys(b.messages, { ctxSize: b.ctx, alreadyMarked: [] });
+    const renomme = JSON.parse(
+      JSON.stringify(b.messages).replaceAll('"skill_get"', '"skill_run_script"'),
+    ) as Dict[];
+    const libre = await selectPruneKeys(renomme, { ctxSize: b.ctx, alreadyMarked: [] });
+    expect(libre.length).toBeGreaterThan(protege.length);
+  });
+
   it.each(V.async.fits.map((f, i) => [i, f] as const))("pipeline n° %i", async (_i, f) => {
     const b = V.async.budgets[f.messages_de]!;
     const stats: Dict = {};

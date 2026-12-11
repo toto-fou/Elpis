@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import {
-  buildAttachedSkillsBlock,
   buildCapabilityBlock,
+  buildSkillsBlock,
   capabilityWantsRuntimeContext,
   reglerSystemePourTests,
 } from "../../src/prompts/systeme";
@@ -62,8 +62,9 @@ describe("categories of the capability block", () => {
 });
 
 describe("skill identifiers of the attached-skill block", () => {
-  it("an empty or blank list gives no block", async () => {
-    expect(await buildAttachedSkillsBlock(null, [])).toBeNull();
-    expect(await buildAttachedSkillsBlock(null, [" ", ""])).toBeNull();
+  it("blank names attach nothing: the block is the index alone", async () => {
+    const seul = await buildSkillsBlock(null, []);
+    expect(await buildSkillsBlock(null, [" ", ""])).toBe(seul);
+    expect(seul ?? "").not.toContain("## Attached procedure");
   });
 });

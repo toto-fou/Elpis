@@ -477,7 +477,7 @@ const BOOT_READ_PATHS_TODAY: readonly string[] = [
   "memory.enabled", "memory.memory_char_limit", "memory.user_char_limit",
   "metrics.business_hours.days", "metrics.business_hours.end", "metrics.business_hours.start",
   "metrics.timezone",
-  "skills.char_budget", "skills.dir", "skills.index_max", "skills.min_score", "skills.user_dir",
+  "skills.char_budget", "skills.dir", "skills.index_budget", "skills.user_dir",
   "skins.dir",
   "tools.git.timeout_s",
   "vision.a11y_skip_min", "vision.endpoint_url", "vision.format", "vision.model", "vision.passes",

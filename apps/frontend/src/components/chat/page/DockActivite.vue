@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/DockActivite.vue — dock d'activité en haut de la carte du composeur, au même niveau que le questionnaire : onglet replié (points d'état, libellé court), liste de hauteur fixe des agents et des commandes du tour (œil : fenêtre de l'agent ou journal de la commande ; Arrêter), limite et réveil sous « … ». -->
+<!-- apps/frontend/src/components/chat/page/DockActivite.vue — dock d'activité en haut de la carte du composeur, au même niveau que le questionnaire : onglet-poignée toujours en place (points d'état, libellé court ; il ouvre et replie), liste de hauteur fixe des agents et des commandes du tour (œil : fenêtre de l'agent ou journal de la commande ; Arrêter), limite et réveil sous « … ». -->
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef } from "vue";
 
@@ -14,7 +14,6 @@ const id = useId();
 const filtre = ref<"tout" | EntreeDock["genre"]>("tout");
 const options = ref(false);
 const onglet = useTemplateRef<HTMLButtonElement>("onglet");
-const replier = useTemplateRef<HTMLButtonElement>("replier");
 
 const entrees = computed(() => entreesDock(p.messages, p.jobsChat, !!p.settings.enable_editor));
 const visibles = computed(() =>
@@ -59,12 +58,12 @@ const ETATS: Readonly<Record<EtatDock, string>> = {
   arrete: "Arrêté",
 };
 
-// Ouvert ou replié au geste : le focus passe à ce qui reste à l'écran (Replier, sinon l'onglet).
+// Ouvert ou replié au geste : l'onglet reste en place, le focus y revient (Échap depuis la liste).
 async function basculer(ouvrir: boolean): Promise<void> {
   p.jobsBasculer(ouvrir);
   options.value = false;
   await nextTick();
-  (ouvrir ? replier : onglet).value?.focus();
+  onglet.value?.focus();
 }
 function filtrer(f: (typeof FILTRES)[number]["id"]): void {
   filtre.value = f;
@@ -91,15 +90,14 @@ function toutArreter(): void {
 <template>
   <template v-if="entrees.length">
     <button
-      v-if="!p.jobsOuvert"
       ref="onglet"
       type="button"
       class="elpis-dock-onglet inline-flex items-center gap-1.5 pl-2 pr-2.5 text-xs text-slate-500 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-      aria-expanded="false"
+      :aria-expanded="p.jobsOuvert ? 'true' : 'false'"
       :aria-controls="id"
-      :title="'Afficher l\'activité : ' + resume.phrase"
+      :title="p.jobsOuvert ? 'Replier l\'activité' : 'Afficher l\'activité : ' + resume.phrase"
       data-dock-onglet
-      @click="basculer(true)"
+      @click="basculer(!p.jobsOuvert)"
     >
       <i class="ph ph-caret-up text-[11px]" aria-hidden="true"></i>
       <span class="inline-flex items-center gap-1" aria-hidden="true"
@@ -126,18 +124,6 @@ function toutArreter(): void {
         @keydown.esc="surEchap"
       >
         <div class="flex items-center gap-2 h-11 shrink-0 pl-2 pr-2.5 border-b border-slate-100">
-          <button
-            ref="replier"
-            type="button"
-            class="shrink-0 w-6 h-6 inline-flex items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-            aria-expanded="true"
-            :aria-controls="id"
-            aria-label="Replier l'activité"
-            title="Replier"
-            @click="basculer(false)"
-          >
-            <i class="ph ph-caret-down text-sm" aria-hidden="true"></i>
-          </button>
           <div
             role="tablist"
             aria-label="Filtrer l'activité"

@@ -1,22 +1,25 @@
 /* ================================================================
  * Dock d'activité (DockActivite.vue), en haut de la carte du composeur
- *   comme le questionnaire : l'onglet replié se pose sur le bord haut de la
- *   carte (fond et bordure hérités d'elle : un seul bloc dans tous les
- *   skins), la liste ouverte a une hauteur fixe (3 lignes de 52 px, le reste
- *   défile) et glisse à l'ouverture, le chat suit.
+ *   comme le questionnaire : l'onglet se pose sur le bord haut de la carte au
+ *   ras de son bord gauche (fond et bordure hérités d'elle : un seul bloc dans
+ *   tous les skins, coin haut-gauche de la carte rendu droit) et y reste ouvert
+ *   comme replié (sa flèche pivote) ; la liste, de hauteur fixe (3 lignes de
+ *   52 px, le reste défile), se déplie dessous dans la carte, le chat suit.
  * Puis la fenêtre d'un sous-agent (ModaleAgent) : badges et bilan.
  * ================================================================ */
-.elpis-compose-card:has(> .elpis-dock-onglet) { margin-top: 24px; }
+/* Classe doublée et !important : les skins figent l'arrondi de la carte en !important. */
+.elpis-compose-card.elpis-compose-card:has(> .elpis-dock-onglet) { margin-top: 24px; border-top-left-radius: 0 !important; }
 .elpis-dock-onglet {
     position: absolute;
     bottom: 100%;
-    left: 18px;
+    left: -1px;
     height: 24px;
     border: inherit;
     border-bottom: 0;
     border-radius: 9px 9px 0 0;
     background: inherit;
 }
+.elpis-dock-onglet[aria-expanded="true"] > .ph-caret-up { transform: rotate(180deg); }
 .elpis-dock { container-type: inline-size; box-sizing: content-box; height: 208px; border-bottom: 1px solid var(--border); }
 .elpis-dock__corps { flex: none; height: 164px; overflow-y: auto; overscroll-behavior: contain; }
 .elpis-dock__ligne { height: 52px; overflow: hidden; }
@@ -25,9 +28,11 @@
     overflow: hidden;
     transition: height var(--duree) var(--courbe-volet), opacity var(--duree) var(--courbe-fondu);
 }
+.elpis-dock-enter-active { transition-duration: var(--duree-longue); }
 .elpis-dock-enter-from, .elpis-dock-leave-to { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
     .elpis-dock-enter-from, .elpis-dock-leave-to { height: 0; }
+    .elpis-dock-onglet > .ph-caret-up { transition: transform var(--duree) var(--courbe-volet); }
 }
 /* Bilan du harnais dans la fenêtre d'un sous-agent : badge de statut coloré par son ton. */
 .task-run-badge {

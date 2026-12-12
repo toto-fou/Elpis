@@ -211,7 +211,7 @@ export const LLAMA_TOOL_PARALLELISM = envInt(process.env, "LLAMA_TOOL_PARALLELIS
 export const LLAMA_TOOL_SERIAL_PREFIXES: readonly string[] = (
   process.env["LLAMA_TOOL_SERIAL_PREFIXES"] ??
   "write_file,edit_file,sandbox_,git_,fs_write,fs_edit,fs_delete,fs_move,fs_rename,skill_run_script,memory," +
-    "manage_files,skill_save,skill_add_file,task,desktop_,pw_"
+    "manage_files,skill_save,skill_delete,task,desktop_,pw_"
 )
   .split(",")
   .map((x) => x.trim())

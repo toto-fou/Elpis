@@ -452,7 +452,7 @@ export async function prepareTurn(
   if (planMode)
     denyTools = new Set([...(denyTools ?? []), "task", "generate_image", "routine_save", "agent_save"]);
   // An ephemeral turn leaves nothing behind: no skill written.
-  if (ephemeral) denyTools = new Set([...(denyTools ?? []), "skill_save", "skill_add_file"]);
+  if (ephemeral) denyTools = new Set([...(denyTools ?? []), "skill_save", "skill_delete"]);
   let imageToolOn = false;
   if (mcpOn && !planMode && toolEnabledIn(settings)) {
     try {

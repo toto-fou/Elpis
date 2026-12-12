@@ -10,18 +10,24 @@ import type { SkillSpec } from "./decouverte";
 /** `PATH_MAX` de Linux : au-delà, le noyau refuse le chemin (ENAMETOOLONG). */
 export const PATH_MAX = 4096;
 
-/** Skill visible de l'appelant (perso de `dossierPerso` > global ; learned exclu) : id qualifié, puis nom exact, puis slug ; et la liste vue. */
+/** Skill visible to the caller (personal from `dossierPerso` > global; learned left out): qualified id, exact name, `domain/name`, then slug (never an empty one); and the list seen. */
 export async function resoudreSkill(
   dossierPerso: string | null,
   nom: unknown,
 ): Promise<[SkillSpec | null, SkillSpec[]]> {
   const skills = await discoverSkills(dossierPerso, { includeLearned: false });
-  const voulu = asStr(nom);
+  const voulu = asStr(nom).trim();
+  const [domaine, feuille, reste] = voulu.split("/").map(slugifyName);
   const slug = slugifyName(voulu);
   const spec =
-    skills.find((s) => (s.id || s.name) === voulu) ??
+    skills.find((s) => s.id === voulu) ??
     skills.find((s) => s.name === voulu) ??
-    skills.find((s) => slugifyName(s.name) === slug) ??
+    (domaine && feuille && reste === undefined
+      ? skills.find(
+          (s) => s.depth === 0 && slugifyName(s.domain) === domaine && slugifyName(s.name) === feuille,
+        )
+      : undefined) ??
+    (slug ? skills.find((s) => slugifyName(s.name) === slug) : undefined) ??
     null;
   return [spec, skills];
 }

@@ -2,7 +2,7 @@
 name: create-a-skill
 description: Create a new skill through a guided interview — ask grouped, numbered questions (trigger, exact steps, commands, pitfalls, files to bundle), then draft the skill (kebab-case name, keyword-rich description, markdown procedure), save it with skill_save and verify it with skill_get
 tags: [skill, skills, creation, assistant, entretien, interview, procedure, scripts, documentation, capitalisation]
-compatibility: skill_save/skill_add_file/skill_get tools (Skills category); ask_user is a general built-in tool
+compatibility: skill_save/skill_get/skill_delete tools (always available); ask_user is a general built-in tool
 ---
 
 # Create a skill — guided interview
@@ -71,8 +71,9 @@ pitfalls & checks · files/scripts to bundle · domain.
 
 - `name`: short kebab-case slug (lowercase, digits, hyphens — e.g.
   `reset-config`).
-- `description`: ONE keyword-rich sentence in English — the model picks
-  skills from it; name the task with precise verbs and nouns.
+- `description`: ONE keyword-rich sentence in English (at most 1024
+  characters, no `<` or `>`) — the model picks skills from it; say what the
+  skill does and when to use it, with precise verbs and nouns.
 - `tags`: a few keywords in English AND in the user's language: the skill
   search of the interface matches them.
 - Body: self-contained, concrete markdown in English —
@@ -83,24 +84,24 @@ pitfalls & checks · files/scripts to bundle · domain.
 
 ## 3. Saving
 
-1. `skill_save(name, description, body, tags, domain)` — the skill is
-   written to the user's protected personal store (the copy visible in the
-   sandbox under `skills/<slug>/` is only a disposable working mirror).
-2. Bundled files: AFTER skill_save, add each file with
-   `skill_add_file(name=<slug>, path="scripts/<file>", content=…)`.
-   ⚠ NEVER use `write_file` for this: the sandbox copy is regenerated from
-   the store — anything written there directly is lost. In the body,
-   reference bundled files by RELATIVE path (`scripts/<file>`): at use time,
-   `skill_get` tells where to read/run them.
+1. `skill_save(name, description, body, tags, domain, files)` — ONE call
+   writes the skill to the user's personal store, outside `/work`.
+2. Bundled files go in `files` of that call:
+   `files=[{"path": "scripts/<file>", "content": "…"}]`.
+   ⚠ NEVER use `write_file` for this: a file written in `/work` is not part
+   of the skill. In the body, reference bundled files by RELATIVE path
+   (`scripts/<file>`): `skill_read_file` reads them, `skill_run_script` runs
+   them.
 3. If the `skill_save` tool is unavailable: output the full SKILL.md
    (frontmatter + body) in a code block, for the user to paste into
    **Settings → Skills** (« Paramètres → Skills »), "New" button (« Nouveau »).
 
 ## 4. Verify and hand over
 
-- Re-read with `skill_get(<slug>)`; fix and re-save if anything is off
-  (wrong slug → save under the correct name, then tell the user to delete
-  the bad one from Settings → Skills).
+- Re-read with `skill_get(<slug>)`; fix anything off with
+  `skill_save(<slug>, mode="update", …)` (only the fields to change; a file
+  with `"content": null` is removed). Wrong slug → save under the correct
+  name, then `skill_delete` the wrong one.
 - Tell the user (in their language): the skill lives in **Settings →
   Skills** (« Paramètres → Skills », personal scope), can be pinned in any
   chat via `/<slug>`, can be attached to a **Routine**, and an admin can

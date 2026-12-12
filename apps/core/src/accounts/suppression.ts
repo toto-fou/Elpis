@@ -16,6 +16,7 @@ import { journal } from "../journal";
 import { deletePrincipalRows } from "../llm/acces-moteurs";
 import { exigerAdminLocal } from "../identity/etat";
 import { LEGACY_MEMORY_SUBDIR, MEMORY_SUBDIR } from "../memory/portee";
+import { racinePrecedentes } from "../skills/bibliotheque";
 
 const log = journal("users");
 
@@ -45,13 +46,15 @@ export function bacDuNomMisDeCote(base: Base, uid: number, nom: string): Promise
   return nomSurExclusif(base, nom, uid);
 }
 
-/** Magasins rangés par nom de compte (skills perso et, en compte unique, leur miroir hors /work ; mémoire, cache des graphiques) : purgés, sinon un compte recréé sous ce nom en hériterait. */
+/** Magasins rangés par nom de compte (skills perso, leurs versions gardées et, en compte unique, leur miroir hors /work ; mémoire, cache des graphiques) : purgés, sinon un compte recréé sous ce nom en hériterait. */
 async function purgerDossiersDuNom(nom: string): Promise<void> {
   const sur = safeSandboxName(nom);
   const bac = path.posix.join(config.SANDBOX_DIR, sur);
   const memoire = path.posix.join(config.MEMORY_DIR, sur);
+  const skills = path.posix.join(config.USER_SKILLS_DIR, sur);
   const entrees = [
-    path.posix.join(config.USER_SKILLS_DIR, sur),
+    skills,
+    racinePrecedentes(skills),
     ...(groupeDonnees() === null
       ? [path.posix.join(bac, "skills"), path.posix.join(bac, ".skills-mirror.tmp")]
       : []),

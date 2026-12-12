@@ -2,7 +2,7 @@
 name: appearance
 description: Design a personal Elpis theme (skin) through a short interview — ask the mood, main colour, light/dark base, contrast and corner radius, then output ONE elpis-skin JSON block of design tokens that the chat card verifies, previews and lets the USER import with a click
 tags: [apparence, skin, habillage, theme, thème, couleurs, colors, dark, design, tokens, assistant, entretien, interview]
-compatibility: skill_get/skill_read_file tools (Skills category) and ask_user (general built-in tool); the elpis-skin card of the chat does the checking and the import
+compatibility: skill_get/skill_read_file tools and ask_user (general built-in tool); the elpis-skin card of the chat does the checking and the import
 ---
 
 # Personal theme — guided design
@@ -36,7 +36,7 @@ Answer with ONE fenced block, language `elpis-skin`, containing only this JSON:
 
 - `id`: `^[a-z][a-z0-9_-]{1,31}$` · `label` ≤ 40 chars · `desc` ≤ 200.
   `label` and `desc` are shown to the user: write them in the user's language.
-- Tokens come ONLY from `references/jetons.md` (read it with `skill_get`); the
+- Tokens come ONLY from `references/jetons.md` (read it with `skill_read_file`); the
   8 required ones must be set in light AND dark. With `"darkBase": true` the
   theme is dark-only: give `light` only, it serves both modes.
 - Colours: `#hex` or numeric `rgb()/rgba()/hsl()/hsla()`. `--radius`: 0 to 32px.

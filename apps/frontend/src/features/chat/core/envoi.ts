@@ -260,7 +260,7 @@ export function creerEnvoi(c: CoeurChat, dep: DependancesEnvoi) {
 
   // Chat neuf cadré : Paramètres fermés, catégories cochées, skill de procédure épinglé, cadrage envoyé au premier message.
   async function lancerAssistant(o: {
-    categories: string[];
+    categories?: string[];
     skill: { name: string; description: string };
     lignes: string[];
     manquantes?: Record<string, string>;
@@ -274,7 +274,7 @@ export function creerEnvoi(c: CoeurChat, dep: DependancesEnvoi) {
     r.currentView.value = "chat";
     await dep.startNewChat();
     const lt = { ...e.localTools.value };
-    for (const cat of o.categories) if (cat in lt) lt[cat] = true;
+    for (const cat of o.categories ?? []) if (cat in lt) lt[cat] = true;
     for (const [cle, message] of Object.entries(o.manquantes ?? {})) {
       const reglage = cle.startsWith(PREFIXE_REGLAGE) ? cle.slice(PREFIXE_REGLAGE.length) : null;
       const fonction = cle.startsWith(PREFIXE_FONCTION) ? cle.slice(PREFIXE_FONCTION.length) : null;

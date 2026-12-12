@@ -210,7 +210,7 @@
           "label": "Skills",
           "icon": "ph-graduation-cap",
           "color": "violet",
-          "hidden": false
+          "hidden": true
         },
         "policy": {
           "serial": true,

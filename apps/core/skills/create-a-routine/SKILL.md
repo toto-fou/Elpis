@@ -65,9 +65,9 @@ Rules:
 - `skills`: names of existing skills worth attaching, chosen from the skills
   index you already have (12 at most). Attach only skills that exist.
 - `tool_categories`: only the categories the task really needs; leave empty when none.
-  Valid values: `browser`, `chart`, `desktop`, `fs`, `git`, `memory`, `office`,
-  `shell`, `skill`. An unknown category is refused: the tool error lists the
-  valid values.
+  Valid values: `browser`, `chart`, `desktop`, `fs`, `git`, `office`, `shell`
+  (skills are always there). An unknown category is refused: the tool error
+  lists the valid values.
 - `notify_on`: `all`, `error` or `none`, from the user's answer.
 - `system_prompt` (in English) and `thinking_mode`: only if the user asked for
   them.

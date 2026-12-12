@@ -59,7 +59,7 @@ Rules:
   parent model WHEN to delegate to this agent and what it returns (it appears
   in the agent list of `task`).
 - `tool_categories`: only what the mission needs. Valid values: `browser`,
-  `chart`, `desktop`, `fs`, `git`, `memory`, `office`, `shell`, `skill`. An
+  `chart`, `desktop`, `fs`, `git`, `office`, `shell` (skills and memory are always there). An
   unknown category is refused: the tool error lists the valid values.
 - `mcp_server_ids`: only when the user named one of their MCP servers. If you
   do not know its id, pass the name the user gave: the tool error lists the

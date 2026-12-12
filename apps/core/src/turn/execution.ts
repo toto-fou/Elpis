@@ -508,8 +508,10 @@ export async function* runTurn(
     try {
       await persisterQuestion();
       const parts: string[] = [];
-      if (plan.activeMcpServers.length)
-        parts.push("MCP: " + plan.activeMcpServers.map((s) => s.name ?? "?").join(", "));
+      const coches = plan.activeMcpServers.filter(
+        (s) => !Array.isArray(s.filter_categories) || s.filter_categories.length > 0,
+      );
+      if (coches.length) parts.push("MCP: " + coches.map((s) => s.name ?? "?").join(", "));
       if (plan.imageToolOn) parts.push("Images");
       await onEvent({ type: "mode", text: parts.length ? parts.join(" + ") : "Génération en cours…" });
 

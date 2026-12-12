@@ -240,12 +240,12 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
 - **`memory`** (main) — `memory` (add/replace/remove/rewrite targeted by short
   id or normalized substring) and `session_search` (FTS5 over the history).
 - **`skill`** (main) and **`skill_run`** (tool host) — `skill_save`, `skill_add_file`, `skill_get`,
-  `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated). `ask_user` (non-blocking
-  question; **refused** to subagents) is a built-in core tool, outside this family.
-- **`todo`** (main) — `todowrite`: session todo list, **hidden** category,
-  included automatically as soon as a tool server is active. An
-  ephemeral `<todo_status>` is re-injected each turn while tasks are
-  open.
+  `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated). **Hidden** category: skills are
+  native, offered to every conversation, routine and subagent whatever the ticked categories; with MCP
+  off, `skill_run_script` is refused. `ask_user` (non-blocking question; **refused** to subagents) is a
+  built-in core tool, outside this family.
+- **`todo`** (main) — `todowrite`: session todo list, **hidden** category, always included while MCP
+  is on. An ephemeral `<todo_status>` is re-injected each turn while tasks are open.
 
 ## Adding a tool
 

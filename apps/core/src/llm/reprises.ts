@@ -64,8 +64,18 @@ function codeStatut(e: HTTPStatusError): number {
   return e.response.statusCode;
 }
 
-/** Rejouer la MÊME requête reproduira l'erreur : 4xx hors 408, 409 et 429. */
+/** A reply the provider stopped on its own policy (Claude `stop_reason: "refusal"`, OpenAI `finish_reason: "content_filter"`), with the category and explanation it gives. */
+export class ProviderRefusal extends Error {
+  override name = "ProviderRefusal";
+
+  constructor(category: string | null = null, explanation: string | null = null) {
+    super([category && `category ${category}`, explanation].filter(Boolean).join(": "));
+  }
+}
+
+/** Rejouer la MÊME requête reproduira l'erreur : refus du fournisseur, 4xx hors 408, 409 et 429. */
 export function llmErrorIsFatal(e: unknown): boolean {
+  if (e instanceof ProviderRefusal) return true;
   if (!(e instanceof HTTPStatusError)) return false;
   const code = codeStatut(e);
   return code >= 400 && code < 500 && ![408, 409, 429].includes(code);
@@ -109,6 +119,7 @@ export const KIND_CONTEXT_OVERFLOW = "context_overflow";
 export const KIND_INVALID_REQUEST = "invalid_request";
 export const KIND_FORBIDDEN = "forbidden";
 export const KIND_RATE_LIMITED = "rate_limited";
+export const KIND_REFUSED = "refused";
 const KIND_LOADING = "loading";
 const KIND_UNREACHABLE = "unreachable";
 const KIND_TIMEOUT = "timeout";
@@ -175,6 +186,7 @@ export function providerMessage(e: unknown, limit = 220): string {
 
 /** Famille de panne, pour choisir le message montré à l'utilisateur. */
 export function llmErrorKind(e: unknown): string {
+  if (e instanceof ProviderRefusal) return KIND_REFUSED;
   if (e instanceof HTTPStatusError) {
     const code = codeStatut(e);
     const corps = errorBodyText(e).toLowerCase();
@@ -203,6 +215,9 @@ export const KIND_MESSAGES: Readonly<Record<string, string>> = {
   [KIND_FORBIDDEN]:
     "La clé de ce connecteur n'ouvre pas ce modèle. Mettez une clé qui y donne droit, ou choisissez un modèle que " +
     "la vôtre couvre — relancer à l'identique donnera le même refus.",
+  [KIND_REFUSED]:
+    "Le fournisseur du modèle a refusé de poursuivre cette demande (filtre de son service). Relancer à l'identique " +
+    "donnera le même refus : reformulez la demande ou choisissez un autre modèle.",
   [KIND_RATE_LIMITED]:
     "Le service du modèle limite le débit des requêtes. Patientez quelques instants avant de relancer.",
   [KIND_LOADING]:
@@ -218,7 +233,7 @@ export const KIND_MESSAGES: Readonly<Record<string, string>> = {
 /** Notre conseil, suivi de l'explication du fournisseur quand il en donne une. */
 export function llmErrorUserMessage(e: unknown): string {
   const base = KIND_MESSAGES[llmErrorKind(e)] ?? KIND_MESSAGES[KIND_UNKNOWN] ?? "";
-  const message = providerMessage(e);
+  const message = e instanceof ProviderRefusal ? e.message : providerMessage(e);
   if (!message) return base;
   return `${base} Le fournisseur répond : « ${message.replace(/\.+$/u, "")} ».`;
 }

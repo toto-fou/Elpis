@@ -23,12 +23,21 @@ Image generation keeps its own slots per image engine
 ([apps/core/src/llm/scheduler/README.md](../apps/core/src/llm/scheduler/README.md)).
 
 **Error taxonomy** (`llmErrorKind`, `apps/core/src/llm/reprises.ts`): each failure is classified as
-`context_overflow`, `invalid_request`, `rate_limited`, `loading`, `unreachable`,
+`context_overflow`, `invalid_request`, `rate_limited`, `refused`, `loading`, `unreachable`,
 `timeout`, `unknown`. Each kind has a dedicated user message and its own
 retry policy (full-jitter exponential backoff capped at
 `LLAMA_RETRY_BACKOFF_CAP_S`). A 503 "model loading" on a local server
 does not burn retries: `/health` is polled up to
 `LLAMA_LOADING_WAIT_S`.
+
+A reply the provider stops on its own policy comes back as HTTP 200: Claude's
+`stop_reason: "refusal"` (with its `stop_details` category) and the OpenAI
+`finish_reason: "content_filter"` end the turn as `refused`, never retried, the
+declined partial output discarded and the work of the earlier steps kept. A failure
+the loop reports is stored on the assistant message (`error`), so a reloaded chat
+still shows it. Claude's
+`model_context_window_exceeded` cuts the reply like `max_tokens`; any other stop
+reason is logged as a warning.
 
 > ⚠ When streaming, read the body of an error response BEFORE throwing,
 > otherwise the provider's diagnostic disappears.

@@ -49,6 +49,7 @@ import {
   KIND_FORBIDDEN,
   KIND_INVALID_REQUEST,
   KIND_RATE_LIMITED,
+  KIND_REFUSED,
   KIND_UNKNOWN,
   llmErrorKind,
   LLMFailure,
@@ -79,7 +80,7 @@ const EMPTY_CHOICES_RETRY_MAX = 3;
 
 /** La relance « hoquet » peut-elle aboutir pour cette famille de panne (non pour les pannes déterministes) ? */
 export function llmErrorHiccupOk(kind: string, err: unknown, o: { flattenPending: boolean }): boolean {
-  if (kind === KIND_CONTEXT_OVERFLOW || kind === KIND_FORBIDDEN) return false;
+  if (kind === KIND_CONTEXT_OVERFLOW || kind === KIND_FORBIDDEN || kind === KIND_REFUSED) return false;
   if (kind === KIND_RATE_LIMITED) {
     const corps = errorBodyText(err).toLowerCase();
     if (QUOTA_MARKERS.some((m) => corps.includes(m))) return false;

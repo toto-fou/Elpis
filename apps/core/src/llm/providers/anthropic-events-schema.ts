@@ -93,7 +93,13 @@ const knownEvents = z.discriminatedUnion("type", [
   z.object({ type: z.literal("content_block_stop"), index }),
   z.object({
     type: z.literal("message_delta"),
-    delta: z.object({ stop_reason: nullishText }).nullish(),
+    delta: z
+      .object({
+        stop_reason: nullishText,
+        // Informational, absent or partial on some refusals: never fails the event.
+        stop_details: z.object({ category: nullishText, explanation: nullishText }).nullish().catch(null),
+      })
+      .nullish(),
     usage: z.unknown().optional(),
   }),
   z.object({ type: z.literal("message_stop") }),

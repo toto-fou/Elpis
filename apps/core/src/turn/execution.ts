@@ -64,7 +64,7 @@ import {
 } from "./evenements";
 import { countOf, nonEmptyList, wholeNumber } from "./fields";
 import { CANCEL_PLACEHOLDER, compactionPourMessage, fcMerge } from "./historique";
-import { erreurPourMessage, JournalEtapes } from "./journal-etapes";
+import { erreurPourMessage, erreurPropre, JournalEtapes } from "./journal-etapes";
 import { marquerAnnonce, RunJournal } from "./journal-run";
 import {
   CONTINUE_ADDITIVE_METRICS,
@@ -380,7 +380,7 @@ export async function* runTurn(
       if (st["compressed"] === true)
         compactions.push(compactionPourMessage({ ...st, ...compactionEnCours, path: ev["path"] ?? null }));
       compactionEnCours = {};
-    }
+    } else if (t === "error") erreurTour = erreurPropre(ev) ?? erreurTour; // kept on the message, shown again after a reload
     if (t === "tool_result" || t === "task_step") fcMerge(fichiers, ev["files"]);
     if (dropEventAfterCancel(t, isChatCancelled(uid, chatId), ev["status"])) return;
     etapes.noter(ev);
@@ -632,6 +632,7 @@ export async function* runTurn(
         toolImages: Array.isArray(imageSink["images"]) ? (imageSink["images"] as unknown[]) : null,
         toolMeta: etapes.versMessage(),
       });
+      if (erreurTour) msg["error"] = erreurTour;
       assistant = contenu;
       let full = await avecEtatCompression([...avant, msg, ...apres]);
       full = (await embedChartConfigs(db, uid, chatId, full)) as Dict[];

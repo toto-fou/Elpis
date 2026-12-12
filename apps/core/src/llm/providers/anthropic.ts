@@ -26,7 +26,7 @@ import { journal } from "../../journal";
 import { avecFlux, CancelledError, getLlmClient } from "../client-http";
 import type { ReponseFlux } from "../client-http";
 import { executions } from "../ports";
-import { providerHttpError, ProviderError, ProviderEventError } from "../reprises";
+import { providerHttpError, ProviderError, ProviderEventError, ProviderRefusal } from "../reprises";
 import type { Usage } from "../usage";
 import { parseAnthropicEvent, readAnthropicUsage } from "./anthropic-events-schema";
 import type { AnthropicEvent, AnthropicUsage, RedactedThinkingBlock } from "./anthropic-events-schema";
@@ -457,6 +457,7 @@ interface Reading {
   readonly blocks: Map<number, Block>;
   usage: AnthropicUsage;
   stopReason: string;
+  refusal: ProviderRefusal | null;
   model: string;
   truncatedArgs: boolean;
   nextToolIndex: number;
@@ -592,6 +593,10 @@ async function readEvent(
       return stopBlock(r, event);
     case "message_delta":
       if (event.delta?.stop_reason) r.stopReason = event.delta.stop_reason;
+      if (event.delta?.stop_reason === "refusal") {
+        const d = event.delta.stop_details;
+        r.refusal = new ProviderRefusal(d?.category ?? null, d?.explanation ?? null);
+      }
       r.usage = mergeUsage(r.usage, readAnthropicUsage(event.usage, event.type));
       return;
     case "ping":
@@ -633,6 +638,7 @@ export async function consumeStream(
     blocks: new Map(),
     usage: {},
     stopReason: "",
+    refusal: null,
     model: typeof body["model"] === "string" ? body["model"] : "",
     truncatedArgs: false,
     nextToolIndex: 0,
@@ -661,6 +667,8 @@ export async function consumeStream(
         if (event.type === "error") throw streamError(event.error, raw, url);
         await readEvent(r, event, callbacks);
       }
+      // The reply is declined: its partial output is discarded, as the API asks.
+      if (r.refusal) throw r.refusal;
       warnOpenToolBlocks(r);
     },
   );
@@ -695,12 +703,21 @@ export function normalizeUsage(u: AnthropicUsage): Usage {
   };
 }
 
-/** Anthropic `stop_reason` as an OpenAI `finish_reason` ("length" before "tool_calls"). */
+/** Anthropic `stop_reason` as an OpenAI `finish_reason` ("length" before "tool_calls"); a full context window cuts the reply like the output cap. */
 export function finishFromStopReason(stopReason: string | null, options: { hasToolCalls: boolean }): string {
-  if (stopReason === "max_tokens") return "length";
+  if (stopReason === "max_tokens" || stopReason === "model_context_window_exceeded") return "length";
   if (options.hasToolCalls) return "tool_calls";
   return stopReason ? "stop" : "";
 }
+
+/** Stop reasons this adapter acts on (`refusal` is raised before); any other (`pause_turn` of server tools Elpis does not send, a new one) is logged as a warning. */
+const HANDLED_STOP_REASONS = new Set([
+  "end_turn",
+  "tool_use",
+  "stop_sequence",
+  "max_tokens",
+  "model_context_window_exceeded",
+]);
 
 interface OptionsChat {
   target: CibleAnthropic;
@@ -782,6 +799,9 @@ export async function anthropicChatWithToolsStream(
     if (res.thinking_blocks.length > 0) message["_anthropic_thinking"] = res.thinking_blocks;
   }
   const fin = finishFromStopReason(res.stop_reason, { hasToolCalls: res.tool_calls.length > 0 });
+  const trace = `[llm] anthropic ${res.model} stop_reason=${res.stop_reason || "none"}`;
+  if (HANDLED_STOP_REASONS.has(res.stop_reason)) log.info(trace);
+  else log.warn(`${trace}: not handled by Elpis, the reply is kept as it came`);
   return {
     choices: [{ index: 0, message, finish_reason: fin }],
     usage: res.usage,

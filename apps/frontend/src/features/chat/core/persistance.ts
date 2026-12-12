@@ -52,6 +52,7 @@ export function projeterPourPersistance(m: MessageChat): Objet {
     o["metrics"] = pied;
   }
   if (m.role === "assistant" && m.thinking) o["thinking"] = m.thinking;
+  if (m.role === "assistant" && m.reasoning_content) o["reasoning_content"] = m.reasoning_content;
   if (m.role === "assistant" && m.tool_meta) o["tool_meta"] = m.tool_meta;
   if (m.role === "assistant" && m.isError && m.errorMessage)
     o["error"] = { text: m.errorMessage, detail: m.errorDetail || "", kind: m.errorKind || "" };

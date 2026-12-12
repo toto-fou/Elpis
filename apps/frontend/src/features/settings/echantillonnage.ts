@@ -27,7 +27,6 @@ export interface SurchargeEchantillonnage {
   max_tool_iterations: number | null;
   thinking_budget_tokens: number | null;
   reasoning_effort: string | null;
-  preserve_reasoning: boolean | null;
 }
 
 export type CleSurcharge = keyof SurchargeEchantillonnage;
@@ -86,10 +85,9 @@ const vide = (): SurchargeEchantillonnage => ({
   max_tool_iterations: null,
   thinking_budget_tokens: null,
   reasoning_effort: null,
-  preserve_reasoning: null,
 });
 
-export type CleNombre = Exclude<CleSurcharge, "reasoning_effort" | "preserve_reasoning">;
+export type CleNombre = Exclude<CleSurcharge, "reasoning_effort">;
 const CLES_NOMBRE: readonly CleNombre[] = [
   "temperature",
   "top_p",
@@ -119,8 +117,6 @@ export function lireSurcharge(brut: unknown): SurchargeEchantillonnage {
   if (!estObjet(brut)) return cible;
   const effort = brut["reasoning_effort"];
   if (typeof effort === "string" && EFFORTS_CONNUS.includes(effort)) cible.reasoning_effort = effort;
-  const conserve = brut["preserve_reasoning"];
-  if (typeof conserve === "boolean") cible.preserve_reasoning = conserve;
   for (const k of CLES_NOMBRE) {
     const v = brut[k];
     if (typeof v === "number" && Number.isFinite(v)) cible[k] = v;
@@ -161,9 +157,6 @@ function lireParametres(brut: unknown): DonneesParametres | null {
   sortie.degraded = bool(brut["degraded"]) ?? undefined;
   sortie.supports_thinking = bool(brut["supports_thinking"]) ?? null;
   sortie.supports_reasoning_effort = bool(brut["supports_reasoning_effort"]) ?? null;
-  sortie.supports_preserve_reasoning = bool(brut["supports_preserve_reasoning"]) ?? null;
-  const conserveDefaut = bool(brut["preserve_reasoning_default"]);
-  if (typeof conserveDefaut === "boolean") sortie.preserve_reasoning_default = conserveDefaut;
   sortie.reasoning_effort_values = Array.isArray(efforts)
     ? efforts.filter((e): e is string => typeof e === "string")
     : [];
@@ -217,7 +210,6 @@ function repliDegrade(id: string): DonneesParametres {
     supports_thinking: null,
     supports_reasoning_effort: null,
     reasoning_effort_values: [],
-    supports_preserve_reasoning: null,
     sources: { props: {}, task_profile: {}, user_override: {} },
     agent_defaults: {},
   };
@@ -393,7 +385,6 @@ export function setupEchantillonnage(
           !d.reasoning_effort_values.includes(effort));
       if (inconnu) o.reasoning_effort = null;
     }
-    if (d.supports_preserve_reasoning === false && o.preserve_reasoning !== null) o.preserve_reasoning = null;
   }
 
   function resetSamplingOverride(): void {
@@ -477,22 +468,6 @@ export function setupEchantillonnage(
     samplingOverride.value.thinking_budget_tokens =
       v <= 0 ? 0 : Math.min(Math.max(Math.round(v), 512), 131072);
   }
-
-  // Le serveur ne déclare `true` que là où c'est su : gabarit lu sur /props (llama.cpp), ou SGLang avec un parseur de réflexion.
-  const preserveReasoningSupported = computed(() => {
-    const d = effectiveParamsData.value;
-    if (!d || d.supports_preserve_reasoning !== true) return false;
-    return d.model_id === selectedModel.value;
-  });
-  const preserveReasoningEnabled = computed({
-    get: () =>
-      samplingOverride.value.preserve_reasoning ??
-      effectiveParamsData.value?.preserve_reasoning_default ??
-      true,
-    set: (actif: boolean) => {
-      samplingOverride.value.preserve_reasoning = !!actif;
-    },
-  });
 
   // Le serveur ne déclare l'effort que là où il est connu : props de llama.cpp, dialecte de vLLM et SGLang, ou modèle Claude.
   const reasoningEffortValues = computed<string[]>(() => {
@@ -579,8 +554,6 @@ export function setupEchantillonnage(
     retablirModele,
     openSamplingPanel,
     closeSamplingPanel,
-    preserveReasoningSupported,
-    preserveReasoningEnabled,
     reasoningEffortValues,
     showReasoningEffortMenu,
     toggleReasoningEffortMenu,

@@ -251,6 +251,8 @@ export function construireMessages(
     }
     if (m.tool_history) msg.tool_history = m.tool_history;
     if (m.tool_history_delta) msg.tool_history_delta = true;
+    if (m.role === "assistant" && typeof m.reasoning_content === "string" && m.reasoning_content)
+      msg.reasoning_content = m.reasoning_content;
     const lue = m.role === "assistant" && m.tool_meta ? schemaMetaOutils.safeParse(m.tool_meta) : null;
     const meta = lue?.success ? lue.data : null;
     if (meta) {

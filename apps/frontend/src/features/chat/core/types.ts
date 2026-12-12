@@ -129,6 +129,8 @@ export interface MessageChat {
   thinkingOpen?: boolean;
   thinkingTruncated?: boolean;
   resume_thinking?: string;
+  /** Reasoning written before the answer, sent back with the history on every later request. */
+  reasoning_content?: string;
   isStreaming?: boolean;
   isError?: boolean;
   errorMessage?: string;

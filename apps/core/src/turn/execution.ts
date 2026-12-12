@@ -200,6 +200,7 @@ export function payloadFinal(
   const metMsg = estDict(msg["metrics"]) ? msg["metrics"] : {};
   const avec = estDict(metrics) && Object.keys(metrics).length > 0;
   const metriques: Dict | null = avec ? { ...metrics } : metrics;
+  if (metriques) delete metriques["final_reasoning"];
   if (avec)
     for (const k of [...CONTINUE_ADDITIVE_METRICS, "segments", "thinking_tokens_estimated"])
       if (k in metMsg) metriques![k] = metMsg[k];
@@ -217,6 +218,7 @@ export function payloadFinal(
     ...(o.titleWasGenerated ? { title: o.finalTitle } : {}),
     metrics: metriques,
     thinking: "thinking" in msg ? msg["thinking"] : thinkingText,
+    ...(typeof msg["reasoning_content"] === "string" ? { reasoning_content: msg["reasoning_content"] } : {}),
     tool_limit_reached: avec && metrics["tool_limit_reached"] === true,
     truncated: avec && (metrics["truncated"] === true || metrics["tool_limit_reached"] === true),
     truncated_in_think: avec && metrics["truncated_in_think"] === true,

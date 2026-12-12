@@ -10,8 +10,6 @@ import { contentText, roleOf } from "../context/history-message";
 import type { CompactionThreshold } from "../context/porte-compaction";
 import { LLAMA_MAX_TOOL_ITERATIONS } from "../llm/constantes";
 import { resolveContextWindow } from "../llm/fenetre-contexte";
-import { currentEngine } from "../llm/moteurs";
-import { reflexionDuTourRendue } from "../llm/parametres";
 import { verifyLlmAvailability } from "../llm/sante";
 import { journal } from "../journal";
 import { neutraliserMarqueursTour } from "@elpis/security";
@@ -355,9 +353,8 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
   const poserMessagesParent = (): void => {
     for (const texte of o.canal?.recevoir() ?? []) workingMessages.push({ role: "user", content: texte });
   };
-  const reflexionRendue = reflexionDuTourRendue(currentEngine().profil, o.samplingOverride ?? null);
 
-  /** Jalon du budget : dans le dernier résultat d'outil du lot quand la réflexion est rendue au moteur (un message `user` mi-tour lui ferait retirer cette réflexion par le gabarit), sinon message éphémère. */
+  /** Jalon du budget : dans le dernier résultat d'outil du lot en appels natifs (un message `user` mi-tour ferait retirer la réflexion du tour par le gabarit), sinon message éphémère. */
   const injecterPointEtape = (natif: boolean): void => {
     const hardLeft = Math.max(0, capDur - hardIter);
     const occ = rec.lastUsage.prompt + rec.lastUsage.completion;
@@ -371,7 +368,7 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     const cle = hardLeft <= 5 ? `hard:${hardLeft}` : `steps:${effectiveIter}`;
     if (cle === dernierJalon) return;
     dernierJalon = cle;
-    if (!(reflexionRendue && natif && jalonDansDernierResultat(workingMessages, ligne)))
+    if (!(natif && jalonDansDernierResultat(workingMessages, ligne)))
       workingMessages.push(ephemeral("user", ligne));
     o.surPointEtape?.({
       texte: ligne,
@@ -387,7 +384,6 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
     userId: o.userId ?? null,
     samplingOverride: o.samplingOverride ?? null,
     thinkingMode: o.thinkingMode ?? false,
-    reflexionRendue,
     isCancelled: o.isCancelled ?? null,
     signal,
     compressionEnabled: o.compressionEnabled ?? null,
@@ -594,7 +590,13 @@ async function runImpl(o: OptionsRun, acc: RunUsageAcc): Promise<SortieRun> {
       }
       malformedRetry = 0;
       channel = TEXTE;
-      prepared = openTextRound(ctx, rec, workingMessages, { rawText, calls: legacy, finish, iteration });
+      prepared = openTextRound(ctx, rec, workingMessages, {
+        rawText,
+        calls: legacy,
+        finish,
+        iteration,
+        iterThinking,
+      });
     }
     trunc.reset();
     resume.resetChain();

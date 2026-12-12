@@ -714,8 +714,6 @@ export function setupChat(
     resetSamplingOverride: ech["resetSamplingOverride"],
     retablirCle: ech["retablirCle"],
     retablirModele: ech["retablirModele"],
-    preserveReasoningSupported: ech["preserveReasoningSupported"],
-    preserveReasoningEnabled: ech["preserveReasoningEnabled"],
     reasoningEffortValues: ech["reasoningEffortValues"],
     showReasoningEffortMenu: ech["showReasoningEffortMenu"],
     toggleReasoningEffortMenu: ech["toggleReasoningEffortMenu"],

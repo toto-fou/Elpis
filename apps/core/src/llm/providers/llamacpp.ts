@@ -16,7 +16,7 @@ import {
 } from "../constantes";
 import { getModelContextSize } from "../modeles";
 import { currentEngine } from "../moteurs";
-import { getPreserveReasoningSupport, getReasoningEffortValues } from "../parametres";
+import { getReasoningEffortValues } from "../parametres";
 import { executions } from "../ports";
 import { EFFORTS_DIALECTE_ETENDU } from "../profils";
 import { providerHttpError } from "../reprises";
@@ -93,7 +93,8 @@ interface OptionsPayload {
   thinkingMode: boolean;
   chatId: string | null;
   reasoningEffort?: string | null;
-  preserveReasoning?: boolean | null;
+  /** Field the engine reads an assistant message's reasoning from (`ProfilMoteur.dialecte.replayedReasoningField`). */
+  replayedReasoningField?: "reasoning_content" | "reasoning";
   /** Limite de réflexion de la requête, posée au champ du moteur (`champBudget`). */
   reasoningBudget?: number | null;
   /** Champ de la limite de réflexion du moteur (`ProfilMoteur.dialecte.champBudget`) ; absent : aucun. */
@@ -120,9 +121,26 @@ function poserChamp(corps: Dict, champ: string, valeur: unknown): void {
   corps[parent] = { ...(estDict(existant) ? existant : {}), [champ.slice(point + 1)]: valeur };
 }
 
+/** Assistant messages with their reasoning under the engine's field (`reasoning` for vLLM), as the engine sent it back; the list is copied, never edited. */
+export function withReplayedReasoningField(
+  msgs: unknown[],
+  field: "reasoning_content" | "reasoning",
+): unknown[] {
+  if (field === "reasoning_content") return msgs;
+  return msgs.map((m) => {
+    const reasoning = roleOf(m) === "assistant" ? reasoningContent(m) : null;
+    if (reasoning === null || !estDict(m)) return m;
+    const { reasoning_content: _replaced, ...rest } = m;
+    return { ...rest, reasoning };
+  });
+}
+
 /** Corps COMMUN aux moteurs : squelette, cache KV, plafond adapté au n_ctx, kwargs de gabarit (llama.cpp, vLLM, SGLang), sortie comptée à chaque morceau (timings de llama.cpp, usage continu de vLLM et SGLang), épinglage de slot. */
 export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload): Promise<Dict> {
-  const msgs = coalesceTrailingAssistants(ensureUserQuery(msgsEntree));
+  const msgs = withReplayedReasoningField(
+    coalesceTrailingAssistants(ensureUserQuery(msgsEntree)),
+    o.replayedReasoningField ?? "reasoning_content",
+  );
   const payload: Dict = {
     model: o.targetModel,
     messages: msgs,
@@ -169,15 +187,6 @@ export async function buildLlamaPayload(msgsEntree: unknown[], o: OptionsPayload
         efforts = [];
       }
       if (efforts.includes(o.reasoningEffort)) kwargs["reasoning_effort"] = o.reasoningEffort;
-    }
-    if (o.preserveReasoning !== null && o.preserveReasoning !== undefined && o.localLlamacpp) {
-      let ok: boolean;
-      try {
-        ok = await getPreserveReasoningSupport(o.targetModel);
-      } catch {
-        ok = false;
-      }
-      if (ok) kwargs["preserve_reasoning"] = Boolean(o.preserveReasoning);
     }
   }
   if (o.llamaNative && msgs.length > 0) {

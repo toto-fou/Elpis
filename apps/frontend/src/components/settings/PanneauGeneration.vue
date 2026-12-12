@@ -97,17 +97,7 @@ const jauge = computed(() => {
 const reflexion = computed(
   () => !!d.value && (!!d.value.supports_thinking || (!!d.value.degraded && !!rg.selectedConnector)),
 );
-const sectionReflexion = computed(
-  () => reflexion.value || rg.reasoningEffortValues.length > 0 || rg.preserveReasoningSupported,
-);
-const conserveParDefaut = computed(() => d.value?.preserve_reasoning_default ?? true);
-const aideConserve = computed(
-  () =>
-    (rg.preserveReasoningEnabled
-      ? "Activé · la réflexion déjà produite est rendue au modèle, son gabarit décide de ce qu'il garde. Plus cohérent, prompt plus long ; avec SGLang, la question suivante recalcule les appels d'outils du tour."
-      : "Désactivé · seule la réflexion en cours compte. Prompt plus court.") +
-    " Changer en cours de conversation force un re-calcul du cache une fois.",
-);
+const sectionReflexion = computed(() => reflexion.value || rg.reasoningEffortValues.length > 0);
 const efforts = computed<readonly (string | null)[]>(() => [null, ...rg.reasoningEffortValues]);
 
 const nombre = (n: number): string => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
@@ -371,28 +361,6 @@ const SEGMENT_INACTIF = "text-slate-600 hover:text-slate-800";
                 :class="[CHAMP, 'w-20']"
                 @change="rg.clampThinkingBudget"
               />
-            </LigneGeneration>
-            <LigneGeneration
-              v-if="rg.preserveReasoningSupported"
-              libelle="Raisonnement conservé"
-              :pour="`${id}-conserve`"
-              :modifie="modifiees.has('preserve_reasoning')"
-              :reference="conserveParDefaut ? 'Activé' : 'Désactivé'"
-              :aide="aideConserve"
-              @retablir="rg.retablirCle('preserve_reasoning')"
-            >
-              <span class="relative inline-flex items-center shrink-0">
-                <input
-                  :id="`${id}-conserve`"
-                  v-model="rg.preserveReasoningEnabled"
-                  type="checkbox"
-                  role="switch"
-                  class="sr-only peer"
-                  :aria-describedby="`${id}-conserve-aide`"
-                />
-                <span class="set-switch-track peer-checked:bg-blue-600 peer-checked:border-blue-600"></span>
-              </span>
-              <span :id="`${id}-conserve-aide`" class="sr-only">{{ aideConserve }}</span>
             </LigneGeneration>
           </section>
 

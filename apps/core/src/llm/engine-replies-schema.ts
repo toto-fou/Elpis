@@ -140,7 +140,6 @@ const llamaPropsSchema = z.object({
   model: name,
   model_path: name,
   chat_template: name,
-  chat_template_caps: z.preprocess(unset, z.object({ supports_preserve_reasoning: lenientFlag }).optional()),
   build_info: z.preprocess(unset, z.string().optional()),
 });
 

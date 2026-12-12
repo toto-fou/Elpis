@@ -329,6 +329,8 @@ export function normalizeClientMessages(messages: unknown): [Dict[], Dict[]] {
       if (m["tool_history_delta"] === true) mm["tool_history_delta"] = true;
     }
     if (nonEmptyText(m["thinking"])) mm["thinking"] = m["thinking"];
+    if (m["role"] === "assistant" && nonEmptyText(m["reasoning_content"]))
+      mm["reasoning_content"] = m["reasoning_content"];
     if (nonEmptyText(m["resume_thinking"])) mm["resume_thinking"] = m["resume_thinking"];
     if (m["thinkingTruncated"] === true) mm["thinkingTruncated"] = true;
     if (nonEmptyList(m["images"])) mm["images"] = m["images"];
@@ -411,7 +413,7 @@ function suiteDeReprise(rt: string, resumeNative: boolean): Dict[] {
   ];
 }
 
-/** Historique client → messages OpenAI : `tool_history` intercalée (préfixe rejoué des formats cumulatifs coupé), résultats élagués en condensé d'une ligne, marqueurs de tour des résultats neutralisés, suffixes de questions, reprise d'un « Continuer ». */
+/** Historique client → messages OpenAI : `tool_history` intercalée (préfixe rejoué des formats cumulatifs coupé), réflexion de chaque étape et réponse rendue, résultats élagués en condensé d'une ligne, marqueurs de tour neutralisés, suffixes de questions, reprise d'un « Continuer ». */
 export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}): Dict[] {
   const isContinue = o.isContinue ?? false;
   const pruned = new Set((o.prunedKeys ?? []).filter((k): k is string => typeof k === "string"));
@@ -468,6 +470,8 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
         if ("content" in h)
           e["content"] = hr === "tool" ? resultatRejoue(h["content"] ?? null) : (h["content"] ?? null);
         if (hr === "assistant" && Array.isArray(toolCallsOf(h))) e["tool_calls"] = h["tool_calls"];
+        if (hr === "assistant" && nonEmptyText(h["reasoning_content"]))
+          e["reasoning_content"] = h["reasoning_content"];
         appels.noter(h);
         if (hr === "tool" && resultId(h) !== null) {
           e["tool_call_id"] = h["tool_call_id"];
@@ -480,7 +484,7 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
         for (const s of toolEntrySigs(h)) vues.add(s);
       }
       if (isContinue && i === dernier) reprise(contenu, m);
-      else if (!isEmptyContent(contenu)) out.push({ role: "assistant", content: contenu });
+      else if (!isEmptyContent(contenu)) out.push(avecReflexion({ role: "assistant", content: contenu }, m));
       return;
     }
     if (isContinue && i === dernier && role === "assistant") {
@@ -494,7 +498,16 @@ export function expandHistoryForLlm(messages: Dict[], o: OptionsExpansion = {}):
       if (texte !== null) contenu = mergeUserSuffix(contenu, texte);
     }
     if (role === "user") rangQuestion += 1;
-    out.push({ role, content: contenu ?? null });
+    out.push(
+      role === "assistant"
+        ? avecReflexion({ role, content: contenu ?? null }, m)
+        : { role, content: contenu ?? null },
+    );
   });
   return out;
+}
+
+/** The replayed answer with the reasoning its engine wrote before it (kept for every later request, as engines expect). */
+function avecReflexion(e: Dict, m: Dict): Dict {
+  return nonEmptyText(m["reasoning_content"]) ? { ...e, reasoning_content: m["reasoning_content"] } : e;
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/loop/analyse-appels.ts — appels d'outils écrits en texte (Qwen, GLM, `<function=…>`, JSON) et nettoyage de leur balisage visible. */
+/** apps/core/src/loop/analyse-appels.ts — appels d'outils écrits en texte (Qwen, GLM, `<function=…>`, JSON), nettoyage de leur balisage visible et réflexion gardée sur chaque étape. */
 import {
   bestEffort,
   estDict,
@@ -9,6 +9,7 @@ import {
   safeSlice,
   stringifyExactInts,
 } from "@elpis/common";
+import type { Dict } from "@elpis/common";
 
 import { argumentsTooDeep } from "../context/history-message";
 import { journal } from "../journal";
@@ -301,6 +302,12 @@ export function stripToolCallMarkup<T extends string | null | undefined>(text: T
   let s: string = text;
   for (const re of NETTOYAGES) s = s.replace(re, "");
   return s.trim() as T;
+}
+
+/** The assistant step with the reasoning that produced it (tool-call markup removed), kept so engines get it back on every later request; unchanged without reasoning. */
+export function withStepReasoning(step: Dict, thinking: string | null | undefined): Dict {
+  const reasoning = stripToolCallMarkup(thinking || "").trim();
+  return reasoning ? { ...step, reasoning_content: reasoning } : step;
 }
 
 const SEGMENT_APPEL = new RegExp(`<${TC}>.*?</${TC}>|<${FN}=[^>]*>(?:.*?</${FN}>|.*$)|</?${TC}>`, "gsu");

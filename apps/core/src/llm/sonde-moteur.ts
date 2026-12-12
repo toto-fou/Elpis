@@ -157,12 +157,6 @@ export async function infosServeur(
   return valeur;
 }
 
-/** « Raisonnement conservé » est effectif : le moteur rend la réflexion des tours d'outils au gabarit (SGLang) et un parseur de réflexion la sépare de la réponse. */
-export async function reflexionConservable(engine: EngineRef): Promise<boolean> {
-  if (!engine.profil.capacites.reflexionRenvoyee) return false;
-  return (await infosServeur(engine)).parseurReflexion !== null;
-}
-
 /** Le moteur dit n'avoir aucun parseur d'appels d'outils (SGLang lancé sans `--tool-call-parser`) : ses appels n'arrivent qu'en texte. */
 export async function outilsEnTexteDeclares(engine: EngineRef): Promise<boolean> {
   if (engine.profil.type !== "sglang") return false;

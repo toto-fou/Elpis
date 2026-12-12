@@ -39,7 +39,6 @@ import {
 import { ephemeral, pruneOldVisionFrames, VISION_KEEP, VISION_SEUIL } from "../context/elagage";
 import { prepareToolResultForModel } from "../context/tool-result-view";
 import { currentEngine } from "../llm/moteurs";
-import { reflexionDuTourRendue } from "../llm/parametres";
 import type { ReportedUsage } from "../llm/usage";
 import { noterObservation, outilsEnTexteDeclares } from "../llm/sonde-moteur";
 import { journal } from "../journal";
@@ -57,7 +56,12 @@ import {
 import { bornesDuLot } from "../tools/builtin/task/tour";
 import { fetchRelayedBytes } from "../relay/services";
 import * as Analyse from "./analyse-appels";
-import { looksLikePureToolCallText, stripToolCallMarkup, TOOL_MARKUP_TRACE_RE } from "./analyse-appels";
+import {
+  looksLikePureToolCallText,
+  stripToolCallMarkup,
+  TOOL_MARKUP_TRACE_RE,
+  withStepReasoning,
+} from "./analyse-appels";
 import type { AppelTexte } from "./analyse-appels";
 import { resultIsToolFailure } from "./contrat-resultat";
 import { emit } from "./evenements";
@@ -791,7 +795,7 @@ function notAnObject(toolName: string, decoded: unknown): Dict | null {
   return r.ok ? null : r.refusal;
 }
 
-/** Canal natif : message assistant du tour (reste du texte direct émis d'abord ; réflexion rendue au moteur si « Raisonnement conservé » est activé, jamais persistée) et lot préparé. */
+/** Canal natif : message assistant du tour (reste du texte direct émis d'abord ; réflexion gardée sur le message, enregistrée et renvoyée au moteur à chaque requête suivante) et lot préparé. */
 export async function openNativeRound(
   ctx: RunContext,
   rec: RunRecord,
@@ -870,13 +874,12 @@ export async function openNativeRound(
   const calls = unreadable.size
     ? o.toolCalls.map((tc) => (unreadable.has(tc) && estDict(tc) ? withoutArguments(tc) : tc))
     : o.toolCalls;
-  const round: Dict = { role: "assistant", content: o.iterClean || null, tool_calls: calls };
+  const round = withStepReasoning(
+    { role: "assistant", content: o.iterClean || null, tool_calls: calls },
+    o.iterThinking,
+  );
   if (o.msg["_anthropic_thinking"]) round["_anthropic_thinking"] = o.msg["_anthropic_thinking"];
-  const pensee = stripToolCallMarkup(o.iterThinking || "").trim();
-  const rendue =
-    pensee !== "" &&
-    (ctx.c.reflexionRendue ?? reflexionDuTourRendue(currentEngine().profil, ctx.c.samplingOverride));
-  workingMessages.push(rendue ? { ...round, reasoning_content: pensee } : round);
+  workingMessages.push(round);
   rec.runToolHistory.push(round);
   return prepared;
 }
@@ -964,7 +967,7 @@ export async function relaunchUnparsedCall(
       );
       await o.live.flush();
       if (reply.iterClean) {
-        const garde = { role: "assistant", content: reply.iterClean };
+        const garde = withStepReasoning({ role: "assistant", content: reply.iterClean }, o.iterThinking);
         workingMessages.push(garde);
         rec.runToolHistory.push(garde);
       }
@@ -1009,7 +1012,7 @@ export function openTextRound(
   ctx: RunContext,
   rec: RunRecord,
   workingMessages: Dict[],
-  o: { rawText: string; calls: AppelTexte[]; finish: string; iteration: number },
+  o: { rawText: string; calls: AppelTexte[]; finish: string; iteration: number; iterThinking?: string },
 ): PreparedCall[] {
   log.warn(
     `[run_chat_multi_mcp] Fallback legacy tool-call sur itération ${o.iteration} (finish_reason='${o.finish}')`,
@@ -1066,15 +1069,18 @@ export function openTextRound(
       ...(argsError !== null ? { args_error: argsError } : {}),
     });
   });
-  const round: Dict = {
-    role: "assistant",
-    content: stripToolCallMarkup(o.rawText) || null,
-    tool_calls: prepared.map((p) => ({
-      id: p.call_id,
-      type: "function",
-      function: { name: p.tool_name, arguments: stringifyExactInts(p.final_args) },
-    })),
-  };
+  const round = withStepReasoning(
+    {
+      role: "assistant",
+      content: stripToolCallMarkup(o.rawText) || null,
+      tool_calls: prepared.map((p) => ({
+        id: p.call_id,
+        type: "function",
+        function: { name: p.tool_name, arguments: stringifyExactInts(p.final_args) },
+      })),
+    },
+    o.iterThinking,
+  );
   workingMessages.push(round);
   rec.runToolHistory.push(round);
   return prepared;

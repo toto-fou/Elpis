@@ -47,7 +47,6 @@ import {
   continueFinalSupport,
   noteContinueFinalSupport,
   resolveSampling,
-  sanitizePreserveReasoning,
   sanitizeReasoningEffort,
 } from "../llm/parametres";
 import { contentText, textContent } from "../context/history-message";
@@ -563,7 +562,7 @@ export async function llamaChatWithToolsStream(
       thinkingMode: tm,
       chatId,
       reasoningEffort: sanitizeReasoningEffort(o.samplingOverride),
-      preserveReasoning: sanitizePreserveReasoning(o.samplingOverride),
+      replayedReasoningField: target.profil.dialecte.replayedReasoningField,
       reasoningBudget:
         o.reasoningBudget ?? (tm && budgetNatif ? budgetReflexionInterface({}, o.samplingOverride) : null),
       champBudget,

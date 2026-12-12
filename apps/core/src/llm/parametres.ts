@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/parametres.ts — sampling effectif (props du modèle < profil de tâche < surcharge validée) et capacités lues sur `/props` (raisonnement, effort, raisonnement conservé). */
+/** apps/core/src/llm/parametres.ts — sampling effectif (props du modèle < profil de tâche < surcharge validée) et capacités lues sur `/props` (raisonnement, effort). */
 import { estDict, warnThrottled } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { z } from "zod";
@@ -12,7 +12,6 @@ import { llamaGet, monotonic } from "./llama-http";
 import { autoloadSuffix } from "./modeles";
 import { currentEngine } from "./moteurs";
 import { profilDuType } from "./profils";
-import type { ProfilMoteur } from "./profils";
 import { surChangementDeModele, surInvalidationGlobale } from "./registre-caches";
 
 const log = journal("llm_params");
@@ -71,8 +70,6 @@ export const thinkingCache = new Map<string, boolean>();
 const thinkingCacheTs = new Map<string, number>();
 const reasoningEffortCache = new Map<string, string[]>();
 const reasoningEffortCacheTs = new Map<string, number>();
-const preserveReasoningCache = new Map<string, boolean>();
-const preserveReasoningCacheTs = new Map<string, number>();
 export const continueFinalCache = new Map<string, boolean>();
 const continueFinalCacheTs = new Map<string, number>();
 
@@ -113,7 +110,6 @@ const PAIRES: readonly [Map<string, unknown>, Map<string, number>][] = [
   [propsCache, propsCacheTs],
   [thinkingCache, thinkingCacheTs],
   [reasoningEffortCache, reasoningEffortCacheTs],
-  [preserveReasoningCache, preserveReasoningCacheTs],
   [continueFinalCache, continueFinalCacheTs],
 ];
 
@@ -450,47 +446,6 @@ export function sanitizeReasoningEffort(samplingOverride: unknown): string | nul
   return null;
 }
 
-const PRESERVE_REASONING_TEMPLATE_MARKERS = [
-  "preserve_thinking",
-  "clear_thinking",
-  "truncate_history_thinking",
-  "drop_thinking",
-];
-
-/** `chat_template_caps.supports_preserve_reasoning` (autoritaire), sinon les variables miroir du gabarit. */
-export function detectPreserveReasoningFromProps(props: unknown): boolean {
-  const declared = parseLlamaProps(props)?.chat_template_caps?.supports_preserve_reasoning;
-  if (declared !== undefined) return declared;
-  const tl = propsChatTemplate(props).toLowerCase();
-  return PRESERVE_REASONING_TEMPLATE_MARKERS.some((m) => tl.includes(m));
-}
-
-/** Le gabarit honore-t-il `preserve_reasoning` ? (cache par modèle). */
-export async function getPreserveReasoningSupport(
-  modelId: string | null | undefined,
-  options: { autoload?: boolean } = {},
-): Promise<boolean> {
-  const cle = engineKey(modelId);
-  const enCache = preserveReasoningCache.get(cle);
-  if (enCache !== undefined && cacheFrais(preserveReasoningCacheTs, cle)) return enCache;
-  const brut = await fetchRawProps(modelId, options);
-  const resultat = detectPreserveReasoningFromProps(brut);
-  if (Object.keys(brut).length === 0) return resultat;
-  preserveReasoningCache.set(cle, resultat);
-  preserveReasoningCacheTs.set(cle, monotonic());
-  log.info(`preserve_reasoning pour ${modelId || "<default>"} : ${resultat ? "True" : "False"}`);
-  return resultat;
-}
-
-/** Tri-état : `null` = absent ou invalide (le gabarit garde son défaut), sinon le choix explicite. */
-export function sanitizePreserveReasoning(samplingOverride: unknown): boolean | null {
-  if (!estDict(samplingOverride)) return null;
-  const v = Object.hasOwn(samplingOverride, "preserve_reasoning")
-    ? samplingOverride["preserve_reasoning"]
-    : undefined;
-  return typeof v === "boolean" ? v : null;
-}
-
 const ECHANTILLONNAGE_COMPTE = ["temperature", "top_p", "top_k", "min_p", "repeat_penalty", "max_tokens"];
 const BORNES_COMPTE: Readonly<Record<string, readonly [number, number]>> = {
   max_tool_iterations: [1, 500],
@@ -510,14 +465,7 @@ export function sanitizeStoredOverride(brut: unknown): Dict {
   }
   const effort = sanitizeReasoningEffort(brut);
   if (effort) sortie["reasoning_effort"] = effort;
-  const conserve = sanitizePreserveReasoning(brut);
-  if (conserve !== null) sortie["preserve_reasoning"] = conserve;
   return sortie;
-}
-
-/** Réflexion des tours d'outils rendue au moteur : profil qui la transmet au gabarit (SGLang) et « Raisonnement conservé » activé explicitement (éteint par défaut). */
-export function reflexionDuTourRendue(profil: ProfilMoteur, samplingOverride: unknown): boolean {
-  return profil.capacites.reflexionRenvoyee && sanitizePreserveReasoning(samplingOverride) === true;
 }
 
 function agentDefaults(): Dict {
@@ -558,7 +506,6 @@ export function describeEffectiveParamsDegraded(
     supports_thinking: efforts || providerType === "anthropic" ? true : null,
     supports_reasoning_effort: efforts ? efforts.length > 0 : null,
     reasoning_effort_values: efforts ?? [],
-    supports_preserve_reasoning: null,
     supports_continue_final_message: null,
     sources: { props: {}, task_profile: { ...tache }, user_override: {} },
     effective: { ...tache },
@@ -582,7 +529,6 @@ export async function describeEffectiveParams(
   const dialecte = effortsDuDialecte(currentEngine().providerType);
   const pense = dialecte ? true : await getThinkingSupport(modelId, { autoload: false });
   const efforts = dialecte ?? (await getReasoningEffortValues(modelId, { autoload: false }));
-  const conserve = await getPreserveReasoningSupport(modelId, { autoload: false });
   const effectif: Dict = {};
   const sources: Dict = {};
   for (const [k, v] of Object.entries(props)) {
@@ -604,7 +550,6 @@ export async function describeEffectiveParams(
     supports_thinking: pense,
     supports_reasoning_effort: efforts.length > 0,
     reasoning_effort_values: efforts,
-    supports_preserve_reasoning: conserve,
     supports_continue_final_message: continueFinalSupport(modelId),
     props_unavailable: degrade,
     sources: { props, task_profile: { ...tache }, user_override: surcharge },

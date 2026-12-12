@@ -68,7 +68,7 @@ import { describeEffectiveParams, describeEffectiveParamsDegraded } from "./para
 import { diffusion, ErreurPortAbsent } from "./ports";
 import { profilDe, vuePubliqueProfil } from "./profils";
 import { contexteAnnonce, getLlmHealth, setLoadedModelCache } from "./sante";
-import { infosServeur, reflexionConservable } from "./sonde-moteur";
+import { infosServeur } from "./sonde-moteur";
 import type { Famille } from "../routes";
 import { auditer, refusStockage } from "../admin/routes-llm";
 import { utilisateur } from "../accounts/routes";
@@ -567,10 +567,8 @@ async function parametresEffectifs(
   const moteur = eng.isBuiltin ? null : eng;
   const sansReseau = degrade || (eng.isBuiltin ? !estModeleLocal(modelId) : !eng.profil.capacites.props);
   const vue = sansReseau
-    ? await avecReflexionRenvoyee(eng, describeEffectiveParamsDegraded(modelId, task, eng.providerType))
-    : eng.isBuiltin
-      ? await avecReflexionRenvoyee(eng, await resoudre(null))
-      : await avecReflexionRenvoyee(eng, await resoudre(eng));
+    ? describeEffectiveParamsDegraded(modelId, task, eng.providerType)
+    : await resoudre(eng.isBuiltin ? null : eng);
   // Un modèle local non chargé n'est pas sondé (lire sa fenêtre le chargerait) ; `/v1/models` se lit sans risque.
   const sonder = !sansReseau || eng.profil.capacites.contexte === "modeles";
   return { ...vue, context_window: await fenetreDuCompte(dep, uid, moteur, sonder ? modelId : null) };
@@ -593,15 +591,6 @@ async function fenetreDuCompte(
   }
   const settings = await readUserSettings(dep.base, uid);
   return resumeFenetre(ctx, resolveThreshold(settings), compactionActive(settings));
-}
-
-/** Moteur qui rend la réflexion des tours d'outils : « Raisonnement conservé » offert si le gabarit le déclare (llama.cpp, `/props`) ou si un parseur de réflexion la sépare (SGLang), éteint par défaut. */
-export async function avecReflexionRenvoyee(eng: EngineRef, d: Dict): Promise<Dict> {
-  if (!eng.profil.capacites.reflexionRenvoyee) return d;
-  const offert = eng.profil.capacites.props
-    ? d["supports_preserve_reasoning"] === true
-    : await reflexionConservable(eng);
-  return { ...d, supports_preserve_reasoning: offert, preserve_reasoning_default: false };
 }
 
 // ── Cycle de vie ─────────────────────────────────────────────────────────────

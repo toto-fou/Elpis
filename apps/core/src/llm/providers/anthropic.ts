@@ -22,11 +22,14 @@ import {
   textContent,
   toolCallsOf,
 } from "../../context/history-message";
+import { z } from "zod";
+
 import { journal } from "../../journal";
 import { avecFlux, CancelledError, getLlmClient } from "../client-http";
 import type { ReponseFlux } from "../client-http";
+import { count, parseByField } from "../engine-replies-schema";
 import { executions } from "../ports";
-import { providerHttpError, ProviderError, ProviderEventError } from "../reprises";
+import { providerHttpError, ProviderError, ProviderEventError, ProviderRefusal } from "../reprises";
 import type { Usage } from "../usage";
 import { parseAnthropicEvent, readAnthropicUsage } from "./anthropic-events-schema";
 import type { AnthropicEvent, AnthropicUsage, RedactedThinkingBlock } from "./anthropic-events-schema";
@@ -36,9 +39,8 @@ const log = journal("anthropic");
 
 const ANTHROPIC_VERSION = "2023-06-01";
 const DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-4-6";
-const DEFAULT_MAX_TOKENS_CHAT = 8192;
-const DEFAULT_MAX_TOKENS_THINKING = 16000;
-const MAX_TOKENS_CEILING = 64000;
+/** Default `max_tokens` of a streamed request, as the Claude API advises; capped by the model's announced output limit. */
+const DEFAULT_MAX_TOKENS = 64_000;
 const DEFAULT_THINKING_BUDGET = 10000;
 
 /** Type d'un événement `error` du flux → code HTTP que l'API aurait rendu. */
@@ -275,15 +277,57 @@ export function toAnthropicTools(toolsPayload: readonly unknown[] | null | undef
   return sortie;
 }
 
-function resolveMaxTokens(samplingOverride: unknown, thinkingMode: boolean): number {
+/** The user's `max_tokens` (or `max_completion_tokens`), else the default; never above `outputCap` when the model announced one (0 = unknown). */
+function resolveMaxTokens(samplingOverride: unknown, outputCap: number): number {
+  let n = DEFAULT_MAX_TOKENS;
   if (estDict(samplingOverride)) {
     for (const k of ["max_tokens", "max_completion_tokens"]) {
       const v = samplingOverride[k];
-      if ((typeof v === "number" || typeof v === "boolean") && Number(v) > 0)
-        return Math.min(Math.trunc(Number(v)), MAX_TOKENS_CEILING);
+      if ((typeof v === "number" || typeof v === "boolean") && Number(v) > 0) {
+        n = Math.trunc(Number(v));
+        break;
+      }
     }
   }
-  return Math.min(thinkingMode ? DEFAULT_MAX_TOKENS_THINKING : DEFAULT_MAX_TOKENS_CHAT, MAX_TOKENS_CEILING);
+  return outputCap > 0 ? Math.min(n, outputCap) : n;
+}
+
+/** Context window and output cap of one Claude model, in tokens; 0 = not announced. */
+export interface ClaudeLimits {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+}
+
+const limitsSchema = z.object({ max_input_tokens: count, max_tokens: count });
+const KNOWN_LIMITS_TTL_S = 3600.0;
+const UNKNOWN_LIMITS_TTL_S = 60.0;
+const limitsCache = new Map<string, [ClaudeLimits | null, number]>();
+
+/** `max_input_tokens` and `max_tokens` from the Models API (`GET /v1/models/{id}`); `null` when it does not answer (kept 60 s, an answer 1 h). */
+export async function claudeLimits(target: CibleAnthropic, model: string): Promise<ClaudeLimits | null> {
+  const id = model.trim();
+  if (!id) return null;
+  const cle = JSON.stringify([apiRoot(target), id]);
+  const maintenant = performance.now() / 1000;
+  const hit = limitsCache.get(cle);
+  if (hit !== undefined && maintenant - hit[1] < (hit[0] ? KNOWN_LIMITS_TTL_S : UNKNOWN_LIMITS_TTL_S))
+    return hit[0];
+  let limits: ClaudeLimits | null = null;
+  try {
+    const r = await getLlmClient(target.baseUrl || "https://api.anthropic.com").get(
+      `${apiRoot(target)}/v1/models/${encodeURIComponent(id)}`,
+      { headers: buildHeaders(target), timeout: 3.0 },
+    );
+    if (r.statusCode === 200) {
+      const v = parseByField("Anthropic model", limitsSchema, r.json()).value;
+      if (v) limits = { inputTokens: v.max_input_tokens ?? 0, outputTokens: v.max_tokens ?? 0 };
+      if (limits) log.info(`Models API: ${id} window=${limits.inputTokens} output=${limits.outputTokens}`);
+    } else log.warn(`Models API: HTTP ${r.statusCode} for ${id}, limits unknown`);
+  } catch (e) {
+    warnThrottled("[llm] Anthropic Models API unreachable, model limits unknown", e, log);
+  }
+  limitsCache.set(cle, [limits, maintenant]);
+  return limits;
 }
 
 const CLAUDE_VERSION_RE = /claude-(?:opus|sonnet|haiku)-(\d+)(?:-(\d{1,2}))?(?!\d)/u;
@@ -337,7 +381,7 @@ export function poserPointsCache(corps: Dict): void {
   }
 }
 
-/** Corps `/v1/messages` (pure) : pas de sampling, réflexion adaptative même avec outils (budget fixe : sans outils seulement), effort si le modèle l'accepte ; points de cache sur demande (boucle d'outils). */
+/** Corps `/v1/messages` (pure) : pas de sampling, `max_tokens` borné par le plafond annoncé du modèle, réflexion adaptative même avec outils (budget fixe : sans outils seulement), effort si le modèle l'accepte ; points de cache sur demande. */
 export function buildBody(
   target: CibleAnthropic,
   messages: readonly unknown[],
@@ -348,6 +392,7 @@ export function buildBody(
     model?: string | null;
     stream?: boolean;
     cache?: boolean;
+    outputCap?: number;
   } = {},
 ): Dict {
   const outils = toAnthropicTools(options.toolsPayload ?? null);
@@ -355,7 +400,7 @@ export function buildBody(
   const corps: Dict = {
     model: options.model || target.model || DEFAULT_ANTHROPIC_MODEL,
     messages: msgs,
-    max_tokens: resolveMaxTokens(options.samplingOverride, options.thinkingMode ?? false),
+    max_tokens: resolveMaxTokens(options.samplingOverride, options.outputCap ?? 0),
     stream: options.stream ?? true,
   };
   if (systeme) corps["system"] = systeme;
@@ -457,6 +502,7 @@ interface Reading {
   readonly blocks: Map<number, Block>;
   usage: AnthropicUsage;
   stopReason: string;
+  refusal: ProviderRefusal | null;
   model: string;
   truncatedArgs: boolean;
   nextToolIndex: number;
@@ -592,6 +638,10 @@ async function readEvent(
       return stopBlock(r, event);
     case "message_delta":
       if (event.delta?.stop_reason) r.stopReason = event.delta.stop_reason;
+      if (event.delta?.stop_reason === "refusal") {
+        const d = event.delta.stop_details;
+        r.refusal = new ProviderRefusal(d?.category ?? null, d?.explanation ?? null);
+      }
       r.usage = mergeUsage(r.usage, readAnthropicUsage(event.usage, event.type));
       return;
     case "ping":
@@ -633,6 +683,7 @@ export async function consumeStream(
     blocks: new Map(),
     usage: {},
     stopReason: "",
+    refusal: null,
     model: typeof body["model"] === "string" ? body["model"] : "",
     truncatedArgs: false,
     nextToolIndex: 0,
@@ -661,6 +712,8 @@ export async function consumeStream(
         if (event.type === "error") throw streamError(event.error, raw, url);
         await readEvent(r, event, callbacks);
       }
+      // The reply is declined: its partial output is discarded, as the API asks.
+      if (r.refusal) throw r.refusal;
       warnOpenToolBlocks(r);
     },
   );
@@ -695,12 +748,21 @@ export function normalizeUsage(u: AnthropicUsage): Usage {
   };
 }
 
-/** Anthropic `stop_reason` as an OpenAI `finish_reason` ("length" before "tool_calls"). */
+/** Anthropic `stop_reason` as an OpenAI `finish_reason` ("length" before "tool_calls"); a full context window cuts the reply like the output cap. */
 export function finishFromStopReason(stopReason: string | null, options: { hasToolCalls: boolean }): string {
-  if (stopReason === "max_tokens") return "length";
+  if (stopReason === "max_tokens" || stopReason === "model_context_window_exceeded") return "length";
   if (options.hasToolCalls) return "tool_calls";
   return stopReason ? "stop" : "";
 }
+
+/** Stop reasons this adapter acts on (`refusal` is raised before); any other (`pause_turn` of server tools Elpis does not send, a new one) is logged as a warning. */
+const HANDLED_STOP_REASONS = new Set([
+  "end_turn",
+  "tool_use",
+  "stop_sequence",
+  "max_tokens",
+  "model_context_window_exceeded",
+]);
 
 interface OptionsChat {
   target: CibleAnthropic;
@@ -740,6 +802,10 @@ export async function anthropicChatWithToolsStream(
   toolsPayload: readonly unknown[],
   options: OptionsChat & { onToolCallDelta?: ToolDeltaCallback },
 ): Promise<Dict> {
+  const limits = await claudeLimits(
+    options.target,
+    options.model || options.target.model || DEFAULT_ANTHROPIC_MODEL,
+  );
   const body = buildBody(options.target, messages, {
     toolsPayload,
     samplingOverride: options.samplingOverride,
@@ -747,6 +813,7 @@ export async function anthropicChatWithToolsStream(
     model: options.model ?? null,
     stream: true,
     cache: true,
+    outputCap: limits?.outputTokens ?? 0,
   });
   let premierMs: number | null = null;
   const vu = (): void => void (premierMs ??= performance.now());
@@ -782,6 +849,9 @@ export async function anthropicChatWithToolsStream(
     if (res.thinking_blocks.length > 0) message["_anthropic_thinking"] = res.thinking_blocks;
   }
   const fin = finishFromStopReason(res.stop_reason, { hasToolCalls: res.tool_calls.length > 0 });
+  const trace = `[llm] anthropic ${res.model} stop_reason=${res.stop_reason || "none"}`;
+  if (HANDLED_STOP_REASONS.has(res.stop_reason)) log.info(trace);
+  else log.warn(`${trace}: not handled by Elpis, the reply is kept as it came`);
   return {
     choices: [{ index: 0, message, finish_reason: fin }],
     usage: res.usage,

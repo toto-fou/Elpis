@@ -3,7 +3,14 @@
 import { config, envInt } from "@elpis/config";
 import { bestEffort, estDict, estErreurAnnulation } from "@elpis/common";
 
-import { callFunction, contentText, resultId, roleOf, toolCallsOf } from "../context/history-message";
+import {
+  callFunction,
+  contentText,
+  reasoningContent,
+  resultId,
+  roleOf,
+  toolCallsOf,
+} from "../context/history-message";
 import { estTokensText, toolPromptTokens } from "../context/tokens";
 import { cacheReported, readReportedTimings, readReportedUsage } from "../llm/usage";
 import type { ReportedTimings, ReportedUsage } from "../llm/usage";
@@ -70,16 +77,16 @@ function toolCallArgsWeight(msg: Dict): number {
   return total;
 }
 
-/** Poids d'un message de la `tool_history`, arguments compris. */
+/** Poids d'un message de la `tool_history`, arguments et réflexion compris. */
 export function toolMsgWeight(msg: Dict): number {
   const c = msg["content"];
   let total = 0;
   if (typeof c === "string") total += c.length;
   else if (c !== null && c !== undefined) total += poidsJson(c);
-  return total + toolCallArgsWeight(msg);
+  return total + toolCallArgsWeight(msg) + (reasoningContent(msg)?.length ?? 0);
 }
 
-/** Borne la `tool_history` d'un run : vieux résultats puis vieux arguments élagués, structure intacte. */
+/** Borne la `tool_history` d'un run : vieux résultats, vieux arguments puis vieilles réflexions élagués, structure intacte. */
 export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_BYTES): Dict[] {
   let total = hist.reduce((n, m) => n + toolMsgWeight(m), 0);
   if (total <= maxBytes) return hist;
@@ -128,6 +135,13 @@ export function capRunToolHistory(hist: Dict[], maxBytes = RUN_TOOL_HISTORY_MAX_
       total -= w - toolCallArgsWeight(out[i]!);
     }
   }
+  for (let i = 0; total > maxBytes && i < Math.max(0, out.length - 8); i++) {
+    const reasoning = reasoningContent(out[i]);
+    if (reasoning === null) continue;
+    const { reasoning_content: _dropped, ...step } = out[i]!;
+    out[i] = step;
+    total -= reasoning.length;
+  }
   if (total > maxBytes)
     log.warn(`[run_chat_multi_mcp] tool_history encore à ${total} o après élagage (budget ${maxBytes} o)`);
   return out;
@@ -171,8 +185,6 @@ export interface ChampsRun {
   conclure?: AbortSignal | null;
   wrapupSuffix?: string | null;
   surTexteSynthese?: ((delta: string) => void) | null;
-  /** La réflexion des tours d'outils repart au moteur (`reasoning_content`), décidé une fois par run ; absent, relu du profil du moteur. */
-  reflexionRendue?: boolean;
   /** Affinité de slot llama.cpp du run (cf. `OptionsRun`). */
   slotKey?: string | null;
   slotAvoid?: (() => Iterable<number>) | null;

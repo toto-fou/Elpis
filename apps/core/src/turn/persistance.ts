@@ -171,12 +171,15 @@ export function messageAssistant(
   const avecMetriques = estDict(metrics) && Object.keys(metrics).length > 0;
   if (avecMetriques) {
     const m: Dict = {};
-    for (const [k, v] of Object.entries(metrics)) if (k !== "tool_history" && k !== "thinking") m[k] = v;
+    for (const [k, v] of Object.entries(metrics))
+      if (k !== "tool_history" && k !== "thinking" && k !== "final_reasoning") m[k] = v;
     if (a.ctxSnap)
       m["kv_cache"] = { used: a.ctxSnap["used"], total: a.ctxSnap["total"], pct: a.ctxSnap["pct"] };
     msg["metrics"] = m;
   }
   if (thinkingText) msg["thinking"] = thinkingText;
+  if (avecMetriques && typeof metrics["final_reasoning"] === "string" && metrics["final_reasoning"])
+    msg["reasoning_content"] = metrics["final_reasoning"];
   if (avecMetriques && metrics["truncated_in_think"] === true && thinkingText) {
     msg["resume_thinking"] = clipResumeThinking(thinkingText);
     msg["thinkingTruncated"] = true;

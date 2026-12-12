@@ -11,7 +11,7 @@ import { currentTarget } from "../llm/cible";
 import { measureThinkingTokens } from "../llm/jetons-raisonnement";
 import { currentEngine } from "../llm/moteurs";
 import { readReportedTimings, readReportedUsage } from "../llm/usage";
-import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
+import { KIND_REFUSED, llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { noterObservation } from "../llm/sonde-moteur";
 import { journal } from "../journal";
 import { stripToolCallMarkup } from "./analyse-appels";
@@ -174,8 +174,10 @@ export async function finishOk(
     clipThinkingHistory(rec.allThinking);
     await emit(onEvent, { type: "thinking_content", text: finalThinking });
   }
+  let answerReasoning = finalThinking;
   if (streame) {
     const [stThink, stClean] = extractThinking(streame, { truncated: coupe });
+    answerReasoning ||= stThink;
     if (stThink) noterObservation(currentEngine(), "reflexion_en_ligne");
     if (stThink && !new Set(rec.allThinking.map(normThinking)).has(normThinking(stThink))) {
       rec.allThinking.push(stThink);
@@ -201,6 +203,7 @@ export async function finishOk(
     if (promu) promu = stripToolCallMarkup(promu);
     if (promu) {
       finalClean = promu;
+      answerReasoning = "";
       if (rec.allThinking.length && rec.allThinking[rec.allThinking.length - 1] === o.iterThinking)
         rec.allThinking.pop();
       allThinkingText = rec.allThinking.join("\n\n");
@@ -258,6 +261,8 @@ export async function finishOk(
   metrics["last_prompt_tokens"] = rec.lastUsage.promptUnknown ? null : rec.lastUsage.prompt;
   metrics["last_completion_tokens"] = rec.lastUsage.completionUnknown ? null : rec.lastUsage.completion;
   if (allThinkingText) metrics["thinking"] = allThinkingText;
+  const reasoningKept = truncatedInThink ? "" : stripToolCallMarkup(answerReasoning).trim();
+  if (reasoningKept && (finalClean || "").trim()) metrics["final_reasoning"] = reasoningKept;
 
   const modeleReel = modeleDe(ctx);
   recordTurnUsage({
@@ -562,7 +567,9 @@ export async function finishOnError(
     iteration: `${Math.min(o.effectiveIter + 1, budget)}/${budget}`,
     hard_iteration: `${o.hardIter + 1}/${ctx.c.hardIterCap}`,
   });
-  let partiel = ((resume.pendingContent || "") + o.live.parts.join("")).trim();
+  // A declined reply's partial output is discarded, as the providers ask.
+  const flux = o.errKind === KIND_REFUSED ? "" : o.live.parts.join("");
+  let partiel = ((resume.pendingContent || "") + flux).trim();
   if (!partiel) partiel = rec.lastAssistantText();
   if (partiel) partiel = stripToolCallMarkup(partiel);
   const metrics: Dict = {

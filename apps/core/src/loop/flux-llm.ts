@@ -47,14 +47,20 @@ import {
   continueFinalSupport,
   noteContinueFinalSupport,
   resolveSampling,
-  sanitizePreserveReasoning,
   sanitizeReasoningEffort,
 } from "../llm/parametres";
 import { contentText, textContent } from "../context/history-message";
 import { aDialecteEtendu, texteReflexion } from "../llm/profils";
 import { noterObservation } from "../llm/sonde-moteur";
 import type { DecodeProgress } from "../llm/usage";
-import { llmErrorDetail, llmErrorIsFatal, LLMFailure, noteLlmSuccess, retryPause } from "../llm/reprises";
+import {
+  llmErrorDetail,
+  llmErrorIsFatal,
+  LLMFailure,
+  noteLlmSuccess,
+  ProviderRefusal,
+  retryPause,
+} from "../llm/reprises";
 import { journal } from "../journal";
 import { sanitizeSchemaForGrammar } from "../tools/mcp/clients";
 import {
@@ -563,7 +569,7 @@ export async function llamaChatWithToolsStream(
       thinkingMode: tm,
       chatId,
       reasoningEffort: sanitizeReasoningEffort(o.samplingOverride),
-      preserveReasoning: sanitizePreserveReasoning(o.samplingOverride),
+      replayedReasoningField: target.profil.dialecte.replayedReasoningField,
       reasoningBudget:
         o.reasoningBudget ?? (tm && budgetNatif ? budgetReflexionInterface({}, o.samplingOverride) : null),
       champBudget,
@@ -683,6 +689,7 @@ export async function llamaChatWithToolsStream(
       usage = sse.usage;
       timings = sse.timings;
       let finishReason = sse.finishReason ?? "";
+      if (finishReason === "content_filter") throw new ProviderRefusal();
       const preEmis = sse.streamPreEmittedThinking;
 
       let builtTcs: Dict[] = sse.builtToolCalls();
@@ -768,7 +775,10 @@ export async function llamaChatWithToolsStream(
       log.warn(
         `[LLM_REQ ${reqId}] tools_stream attempt ${attempt + 1} failed: ${safeSlice(String(e), 0, 200)}`,
       );
-      if (contentParts.length || thinkingParts.length || toolCallsAcc.size) {
+      if (
+        !(e instanceof ProviderRefusal) &&
+        (contentParts.length || thinkingParts.length || toolCallsAcc.size)
+      ) {
         log.warn(
           `[LLM_REQ ${reqId}] tools_stream interrompu après émission partielle — pas de retry, retour du partiel.`,
         );

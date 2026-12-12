@@ -1916,7 +1916,7 @@ The panel contains:
 
 - **Contexte** (Context): a gauge of the space used in the model's window. **Régler** (Adjust) opens the compaction threshold, in Paramètres (Settings) › **Assistant** › **Compaction** (see [The conversation context](#the-conversation-context)).
 - **Sortie** (Output): **Température** (Temperature) (the higher it is, the more varied the answers) and **Longueur** (Length). **Auto** lets the application choose according to the space available; **Limiter** (Limit) sets a maximum in tokens.
-- **Réflexion** (Reasoning), if the model can reason: the **Réflexion** switch, the **Effort**, the **Limite de réflexion** (Reasoning limit: reasoning tokens at most in each call to the model) and **Raisonnement conservé** (Reasoning kept).
+- **Réflexion** (Reasoning), if the model can reason: the **Réflexion** switch, the **Effort** and the **Limite de réflexion** (Reasoning limit: reasoning tokens at most in each call to the model). The model's earlier reasoning always goes back to it with the conversation, as engines expect.
 - **Outils** (Tools): **Tours d'outils** (Tool turns), the number of calls to the model within a single answer when it uses tools.
 - **Avancé**: **Top P**, **Top K**, **Min P** and **Pénalité de répétition** (Repetition penalty).
 

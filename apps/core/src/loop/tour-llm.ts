@@ -39,8 +39,6 @@ import {
 import { currentTarget } from "../llm/cible";
 import { declaredWindow } from "../llm/fenetre-contexte";
 import { getModelContextSize } from "../llm/modeles";
-import { currentEngine } from "../llm/moteurs";
-import { reflexionDuTourRendue } from "../llm/parametres";
 import { readDecodeProgress, readPromptProgress, readReportedTimings, readReportedUsage } from "../llm/usage";
 import type { DecodeProgress, ReportedUsage } from "../llm/usage";
 import {
@@ -49,12 +47,13 @@ import {
   KIND_FORBIDDEN,
   KIND_INVALID_REQUEST,
   KIND_RATE_LIMITED,
+  KIND_REFUSED,
   KIND_UNKNOWN,
   llmErrorKind,
   LLMFailure,
 } from "../llm/reprises";
 import { journal } from "../journal";
-import { stripToolCallMarkup } from "./analyse-appels";
+import { stripToolCallMarkup, withStepReasoning } from "./analyse-appels";
 import { extractThinking } from "./chat-commun";
 import { emit } from "./evenements";
 import { dormir, tokenHex } from "./ports";
@@ -79,7 +78,7 @@ const EMPTY_CHOICES_RETRY_MAX = 3;
 
 /** La relance « hoquet » peut-elle aboutir pour cette famille de panne (non pour les pannes déterministes) ? */
 export function llmErrorHiccupOk(kind: string, err: unknown, o: { flattenPending: boolean }): boolean {
-  if (kind === KIND_CONTEXT_OVERFLOW || kind === KIND_FORBIDDEN) return false;
+  if (kind === KIND_CONTEXT_OVERFLOW || kind === KIND_FORBIDDEN || kind === KIND_REFUSED) return false;
   if (kind === KIND_RATE_LIMITED) {
     const corps = errorBodyText(err).toLowerCase();
     if (QUOTA_MARKERS.some((m) => corps.includes(m))) return false;
@@ -299,11 +298,8 @@ export async function garderGenerationCoupee(
   }
   const texte = stripToolCallMarkup(turn.iterClean).trim();
   if (!texte) return;
-  const garde: Dict = { role: "assistant", content: texte };
-  const rendue =
-    pensee !== "" &&
-    (ctx.c.reflexionRendue ?? reflexionDuTourRendue(currentEngine().profil, ctx.c.samplingOverride));
-  workingMessages.push(rendue ? { ...garde, reasoning_content: pensee } : garde);
+  const garde = withStepReasoning({ role: "assistant", content: texte }, pensee);
+  workingMessages.push(garde);
   rec.runToolHistory.push(garde);
 }
 

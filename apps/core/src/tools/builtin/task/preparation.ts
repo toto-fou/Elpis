@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/tools/builtin/task/preparation.ts — ce qu'un enfant reçoit à son départ : sources d'outils, messages (neuf ou repris), échantillonnage et réflexion fixés à son lancement. */
+import { BUILTIN_SENTINEL, builtinClientCfg } from "@elpis/mcp";
 import type { ConfigMcp } from "@elpis/mcp";
 import { estErreurAnnulation } from "@elpis/common";
 import { neutraliserMarqueursTour } from "@elpis/security";
@@ -7,7 +8,7 @@ import type { Dict } from "@elpis/common";
 
 import { journal } from "../../../journal";
 import { reflexionPossible } from "../../../llm/parametres";
-import { buildSkillsIndexBlock, loadAgentPersona } from "../../../prompts/systeme";
+import { buildSkillsBlock, loadAgentPersona } from "../../../prompts/systeme";
 import type { AppelIntegre } from "../../catalogue";
 import {
   blocHerite,
@@ -39,7 +40,7 @@ async function reflexionEnfant(mode: ModeReflexion, parent: boolean, model: stri
 /** Réglages d'échantillonnage propres à la réflexion, retirés à un enfant qui ne réfléchit pas (le mode `off` du type ne garde rien de ceux de l'agent principal). */
 const REGLAGES_REFLEXION = ["reasoning_effort", "thinking_budget_tokens", "preserve_reasoning"] as const;
 
-/** Sources d'outils de l'enfant : le serveur local filtré par les catégories de son type, ses serveurs MCP du compte, sinon le socle. */
+/** Sources d'outils de l'enfant : le serveur local filtré par les catégories de son type, ses serveurs MCP du compte, sinon le socle ; le serveur intégré toujours (familles natives). */
 function configsMcpEnfant(c: Cadre): ConfigMcp[] {
   const { s, agentType } = c;
   const userMcp = c.t.o.userMcpConfigs;
@@ -66,28 +67,18 @@ function configsMcpEnfant(c: Cadre): ConfigMcp[] {
       filter_categories: customDefaultCategories(),
     });
   }
+  if (!configs.some((m) => m.command === BUILTIN_SENTINEL)) configs.push(builtinClientCfg([]));
   return configs;
 }
 
-/** Tête système d'un enfant neuf : persona, règles communes, index des skills si son type les a. */
+/** Tête système d'un enfant neuf : persona, règles communes, index des skills (famille native, toujours servie). */
 async function systemeEnfant(c: Cadre): Promise<string> {
   const { s, t } = c;
   const persona = s.personaText !== null ? s.personaText : await loadAgentPersona(s.personaStem);
   if (!persona) log.warn(`[task_tool] persona '${s.personaStem}' introuvable — enfant sans tête dédiée`);
-  let systeme = (persona + "\n\n" + subagentRulesBlock()).trim();
-  const userId = t.o.userId;
-  if (userId !== null && userId !== undefined && (s.filterCategories ?? []).includes("skill")) {
-    let index: string | null;
-    try {
-      index = await buildSkillsIndexBlock(userId);
-    } catch (e) {
-      if (estErreurAnnulation(e)) throw e;
-      log.warn(`[task_tool] index skills non construit (${String(e)})`);
-      index = null;
-    }
-    if (index) systeme = `${systeme}\n\n${index}`;
-  }
-  return systeme;
+  const systeme = (persona + "\n\n" + subagentRulesBlock()).trim();
+  const index = await buildSkillsBlock(t.o.userId ?? null);
+  return index ? `${systeme}\n\n${index}` : systeme;
 }
 
 /** Messages de départ : historique repris et consigne de reprise, ou tête système et premier message (contexte de l'appel, brief). */

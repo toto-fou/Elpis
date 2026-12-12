@@ -20,22 +20,12 @@ const log = (): ReturnType<typeof journal> => journal("skills");
 const texteErreur = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 const SKILLS_HEADER =
-  "# Skills (known procedures)\n\n" +
-  "The index below lists ALL available pre-written procedures " +
-  "(name — description). When one matches the task, load its content with the " +
-  "`skill_get(name)` tool BEFORE acting — do not invent the steps. A skill " +
-  'marked "files/scripts" ships resources (scripts, references, templates): ' +
-  "they live OUTSIDE the `/work` sandbox (a `skills/` folder in the sandbox " +
-  "is only a disposable mirror) — read one with " +
-  "`skill_read_file(name, path)` and run a script with " +
-  "`skill_run_script(name, script, args, env)` (do not use read_file / " +
-  "execute_shell for that, and do not copy the code out). Scripts execute " +
-  "FROM `/work`: pass your sandbox files in `args` exactly as you see them " +
-  "(relative paths resolve against `/work`), and script outputs land in " +
-  "`/work`.";
-
-const SKILLS_ATTACHED_HEADER =
-  "# Skills (procedures to apply)\n\nProcedures attached to this agent — apply them for this task.";
+  "# Skills\n\n" +
+  "Known procedures (name — description). When one fits the task, load it with " +
+  "`skill_get(name)` BEFORE acting and follow it; never rebuild one from memory. " +
+  'A skill marked "files" ships scripts or references kept outside `/work`: read one with ' +
+  "`skill_read_file(name, path)`, run a script with `skill_run_script(name, script, args)` " +
+  "(it runs from `/work`: pass your files as you see them there).";
 
 /** Repli si `apps/core/systems/PLAN_MODE.md` manque (déploiement partiel). */
 const PLAN_MODE_BLOCK =
@@ -101,11 +91,92 @@ function surcharge(chemin: TextPath, defaut: string): string {
 
 // ── Bloc des skills ──────────────────────────────────────────────────────
 
-/** Index (garde-fou anti mauvais matching) puis corps des skills épinglés, sous `SKILLS_CHAR_BUDGET`, marqueurs de tour inertes ; `null` si rien. */
-async function blocSkills(
+/** One line of at most `max` characters: a name, domain or description cannot add a line to the prompt. */
+const ligne = (t: string, max: number): string => safeSlice(t.replace(/\s+/gu, " ").trim(), 0, max);
+
+/** Largest `x` in `[0, haut]` for which `tient(x)` holds (`tient` holds up to a point, then never). */
+function plusGrand(tient: (x: number) => boolean, haut: number): number {
+  let bas = 0;
+  while (bas < haut) {
+    const milieu = Math.ceil((bas + haut) / 2);
+    if (tient(milieu)) bas = milieu;
+    else haut = milieu - 1;
+  }
+  return bas;
+}
+
+/** `## Index` by domain within `budget` characters (0: no limit): descriptions shortened evenly, then dropped, then the last names replaced by a count. */
+function indexSkills(skills: readonly SkillSpec[], budget: number): string {
+  const racines = skills.filter((s) => s.depth === 0);
+  const parents = new Set(skills.map((s) => s.parentId));
+  const descriptions = racines.map((s) => ligne(s.description, 1024));
+  const rendu = (cap: number, n = racines.length): string => {
+    const lignes = ["## Index"];
+    let domaine: string | null = null;
+    racines.slice(0, n).forEach((s, i) => {
+      if (s.domain !== domaine) lignes.push(`\n### ${ligne(s.domain, 64) || "General"}`);
+      domaine = s.domain;
+      const d = descriptions[i] ?? "";
+      const texte = d.length > cap ? `${safeSlice(d, 0, cap - 1).trimEnd()}…` : d;
+      const marque = parents.has(s.id) ? " · sub-skills" : s.files.length > 0 ? " · files" : "";
+      lignes.push(`- **${ligne(s.name, 64)}**${texte && cap > 0 ? ` — ${texte}` : ""}${marque}`);
+    });
+    if (n < racines.length)
+      lignes.push(`\n_(+${racines.length - n} more: \`skill_get(name)\` loads any skill)_`);
+    return lignes.join("\n");
+  };
+  const max = Math.max(0, ...descriptions.map((d) => d.length));
+  const tient = (texte: string): boolean => !budget || texte.length <= budget;
+  if (tient(rendu(max))) return rendu(max);
+  const cap = plusGrand((c) => tient(rendu(c)), max);
+  if (cap >= 24) return rendu(cap);
+  if (tient(rendu(0))) return rendu(0);
+  return rendu(
+    0,
+    plusGrand((n) => tient(rendu(0, n)), racines.length),
+  );
+}
+
+/** Bodies of the attached skills (name or id), then the sub-skills of the attached packages, under `budget` characters: the first one cut when it alone exceeds it, those left out named. */
+function corpsAttaches(
+  skills: readonly SkillSpec[],
+  attaches: readonly unknown[],
+  budget: number,
+): string | null {
+  const parCle = new Map<string, SkillSpec>();
+  for (const s of skills) parCle.set(s.name, s);
+  for (const s of skills) parCle.set(s.id, s);
+  const epingles = attaches.flatMap((nom) => {
+    const sp = typeof nom === "string" ? parCle.get(nom.trim()) : undefined;
+    return sp === undefined ? [] : [sp];
+  });
+  const choisis = new Set([
+    ...epingles,
+    ...epingles.flatMap((p) => skills.filter((s) => s.id.startsWith(`${p.id}/`))),
+  ]);
+  const blocs: string[] = [];
+  const omis: string[] = [];
+  let utilise = 0;
+  for (const s of choisis) {
+    let bloc = `## Attached procedure: ${s.id}\n${s.body.trim()}`;
+    if (budget && blocs.length > 0 && utilise + bloc.length > budget) {
+      omis.push(s.id);
+      continue;
+    }
+    if (budget && bloc.length > budget)
+      bloc = `${safeSlice(bloc, 0, budget).trimEnd()}\n\n…[procedure truncated]`;
+    blocs.push(bloc);
+    utilise += bloc.length;
+  }
+  if (omis.length > 0)
+    blocs.push(`_(Not attached for lack of room: ${omis.join(", ")}; load them with \`skill_get\`.)_`);
+  return blocs.length > 0 ? blocs.join("\n\n") : null;
+}
+
+/** Skills block of a conversation, routine or sub-agent: header, index, then the attached bodies; turn markers made inert; `null` without any visible skill. */
+export async function buildSkillsBlock(
   uid: number | null,
-  epingles: readonly unknown[] | null,
-  avecIndex = true,
+  attaches: readonly unknown[] = [],
 ): Promise<string | null> {
   let skills: SkillSpec[];
   try {
@@ -115,60 +186,13 @@ async function blocSkills(
     return null;
   }
   if (skills.length === 0) return null;
-  const parties: string[] = [];
-  if (avecIndex) {
-    const indexMax = config.SKILLS_INDEX_MAX;
-    const racines = skills.filter((s) => s.depth === 0);
-    const avecEnfants = new Set(skills.map((s) => s.parentId).filter((p) => p));
-    const indexes = indexMax && indexMax > 0 ? racines.slice(0, indexMax) : racines;
-    const lignes = ["## Index"];
-    let domaine: string | null = null;
-    for (const s of indexes) {
-      if (s.domain !== domaine) {
-        domaine = s.domain;
-        lignes.push(`\n### ${s.domain || "General"}`);
-      }
-      const marque = avecEnfants.has(s.id)
-        ? " · sub-skills (`skill_get`)"
-        : s.isFolder && s.files.length > 0
-          ? " · files/scripts"
-          : "";
-      lignes.push(`- **${s.name}** — ${s.description || "(no description)"}${marque}`);
-    }
-    if (indexes.length < racines.length)
-      lignes.push(`\n_(+${racines.length - indexes.length} more — \`skill_get(name)\`)_`);
-    parties.push(surcharge("skills.header", SKILLS_HEADER), lignes.join("\n"));
-  }
-  const parCle = new Map<string, SkillSpec>();
-  for (const s of skills) parCle.set(s.name, s);
-  for (const s of skills) parCle.set(s.id || s.name, s);
-  const ordonnes: SkillSpec[] = [];
-  const vus = new Set<string>();
-  for (const nm of epingles ?? []) {
-    const sp = typeof nm === "string" ? parCle.get(nm) : undefined;
-    if (sp !== undefined && !vus.has(sp.id || sp.name)) {
-      ordonnes.push(sp);
-      vus.add(sp.id || sp.name);
-    }
-  }
-  if (ordonnes.length > 0) {
-    const budget = config.SKILLS_CHAR_BUDGET;
-    let utilise = 0;
-    const blocs: string[] = [];
-    for (const s of ordonnes) {
-      let bloc = `## ${s.name}\n${s.body.trim()}`;
-      if (budget && blocs.length > 0 && utilise + bloc.length > budget) break;
-      if (budget && bloc.length > budget)
-        bloc = `${safeSlice(bloc, 0, budget).trimEnd()}\n\n…[procedure truncated]`;
-      blocs.push(bloc);
-      utilise += bloc.length;
-    }
-    if (blocs.length > 0) {
-      if (!avecIndex) parties.push(SKILLS_ATTACHED_HEADER);
-      parties.push(blocs.join("\n\n"));
-    }
-  }
-  return parties.length > 0 ? neutraliserMarqueursTour(parties.join("\n\n")) : null;
+  const parties = [
+    surcharge("skills.header", SKILLS_HEADER),
+    indexSkills(skills, config.SKILLS_INDEX_BUDGET),
+  ];
+  const corps = corpsAttaches(skills, attaches, config.SKILLS_CHAR_BUDGET);
+  if (corps) parties.push(corps);
+  return neutraliserMarqueursTour(parties.join("\n\n"));
 }
 
 // ── Assemblage ───────────────────────────────────────────────────────────
@@ -177,12 +201,10 @@ export interface EntreesSysteme {
   customSys: string | null;
   /** Ignoré (pas de bloc « Tool Protocols »), gardé pour les appelants. */
   activeMcpServers?: unknown;
-  lastUserText?: string | null;
   userId?: number | null;
   pinnedSkills?: readonly unknown[] | null;
   memoryBlock?: string | null;
   today?: string | null;
-  skillsEnabled?: boolean;
   planMode?: boolean;
   modelLabel?: string | null;
 }
@@ -206,30 +228,15 @@ export async function assembleSystemMessages(e: EntreesSysteme): Promise<Message
   if (e.planMode) parties.push((await chargerFragment("PLAN_MODE")) || PLAN_MODE_BLOCK);
   const memoire = neutraliserMarqueursTour((e.memoryBlock || "").trim());
   if (memoire) parties.push(memoire);
-  const epingles = e.pinnedSkills ?? null;
-  const aEpingles = epingles !== null && epingles.length > 0;
-  const skillsActifs = e.skillsEnabled ?? true;
-  const texteDonne = e.lastUserText !== null && e.lastUserText !== undefined;
-  if ((skillsActifs || aEpingles) && (texteDonne || aEpingles)) {
-    const skills = await blocSkills(e.userId ?? null, epingles, skillsActifs);
-    if (skills) parties.push(skills);
-  }
+  const skills = await buildSkillsBlock(e.userId ?? null, e.pinnedSkills ?? []);
+  if (skills) parties.push(skills);
   if (parties.length === 0) return [];
   return [{ role: "system", content: parties.join(surcharge("assembly.separator", "\n\n---\n\n")) }];
 }
 
 /** Le prompt assemblé en un texte (inspection). */
 export async function preview(e: EntreesSysteme): Promise<string> {
-  const messages = await assembleSystemMessages({
-    customSys: e.customSys,
-    activeMcpServers: e.activeMcpServers,
-    lastUserText: e.lastUserText ?? null,
-    userId: e.userId ?? null,
-    pinnedSkills: e.pinnedSkills ?? null,
-    memoryBlock: e.memoryBlock ?? null,
-    today: e.today ?? null,
-  });
-  return messages.map((m) => m.content).join(`\n\n${"=".repeat(60)}\n\n`);
+  return (await assembleSystemMessages(e)).map((m) => m.content).join(`\n\n${"=".repeat(60)}\n\n`);
 }
 
 // ── Fragments de capacité ────────────────────────────────────────────────
@@ -346,41 +353,6 @@ export async function buildCapabilityBlock(actives: Iterable<string>): Promise<s
     if (b) blocs.push(b);
   }
   return blocs.length > 0 ? blocs.join("\n\n") : null;
-}
-
-/** Index seul (sous-agent qui a les outils `skill_*` hors du chat) ; `null` sans skill visible. */
-export function buildSkillsIndexBlock(uid: number | null): Promise<string | null> {
-  return blocSkills(uid, null, true);
-}
-
-/** Corps complets des skills désignés, sans index ; un paquet épinglé embarque ses sous-skills (ordre de l'arbre). */
-export async function buildAttachedSkillsBlock(
-  uid: number | null,
-  skillIds: readonly string[],
-): Promise<string | null> {
-  let ids = skillIds.map((s) => s.trim()).filter((s) => s);
-  if (ids.length === 0) return null;
-  try {
-    const specs = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });
-    const parCle = new Map<string, SkillSpec>();
-    for (const sp of specs) parCle.set(sp.name, sp);
-    for (const sp of specs) parCle.set(sp.id || sp.name, sp);
-    const etendus: string[] = [];
-    for (const brut of ids) {
-      const sp = parCle.get(brut);
-      const rid = sp === undefined ? brut : sp.id || sp.name;
-      if (!etendus.includes(rid)) etendus.push(rid);
-      if (sp === undefined) continue;
-      for (const enfant of specs) {
-        const cid = enfant.id || enfant.name;
-        if (cid.startsWith(`${rid}/`) && !etendus.includes(cid)) etendus.push(cid);
-      }
-    }
-    ids = etendus;
-  } catch (e) {
-    warnThrottled("[prompts] skill pack expansion", e);
-  }
-  return blocSkills(uid, ids, false);
 }
 
 /** Stems des `.md` de `apps/core/systems/` (hors `_…`), triés. */

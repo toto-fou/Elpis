@@ -4,10 +4,10 @@ import { getUsername, readMetaField, tokenIdentity, typedToolFromGolden } from "
 import type { ContexteAppel, Golden, ToolDefinition } from "@elpis/mcp-tools";
 import goldenSkill from "./skill.golden.json" with { type: "json" };
 
-import { skillAddFile, skillGet, skillReadFile, skillSave } from "../../skills/outils";
+import { skillDelete, skillGet, skillReadFile, skillSave } from "../../skills/outils";
 import type { AppelSkill } from "../../skills/outils";
 import {
-  skillAddFileArgumentsSchema,
+  skillDeleteArgumentsSchema,
   skillGetArgumentsSchema,
   skillReadFileArgumentsSchema,
   skillSaveArgumentsSchema,
@@ -31,9 +31,9 @@ export function outilsSkill(): ToolDefinition[] {
       arguments: skillSaveArgumentsSchema,
       traiter: (a, ctx) => skillSave(a, appelDe(ctx)),
     }),
-    typedToolFromGolden(GOLDEN, "skill_add_file", {
-      arguments: skillAddFileArgumentsSchema,
-      traiter: (a, ctx) => skillAddFile(a, appelDe(ctx)),
+    typedToolFromGolden(GOLDEN, "skill_delete", {
+      arguments: skillDeleteArgumentsSchema,
+      traiter: (a, ctx) => skillDelete(a, appelDe(ctx)),
     }),
     typedToolFromGolden(GOLDEN, "skill_get", {
       arguments: skillGetArgumentsSchema,

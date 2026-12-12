@@ -883,9 +883,8 @@ export const configFileSchema = z.object({
   skills: section({
     dir: text("user_db/global_skills"),
     user_dir: textOrUnset(),
-    min_score: decimal(1),
     char_budget: int(12000),
-    index_max: int(100),
+    index_budget: int(8000),
   }),
   skins: section({
     dir: textOrUnset(),

@@ -86,9 +86,9 @@ built-in ones (`generate_image`, `ask_user`) before sending. Only
 another turn's prompt: `memory`, `skill_save` (skill body), `todowrite`
 (task reminder at the start of a turn), `task` (a subagent's brief), `task_send` (message to a
 background subagent), `routine_save`
-(routine prompt) and `agent_save` (an agent's persona); `skill_get` and `skill_read_file` only receive names.
-`skill_add_file` is restored like the others: its files are scripts run
-by `skill_run_script` or re-read by a tool (result neutralized at emission).
+(routine prompt) and `agent_save` (an agent's persona); `skill_get`, `skill_read_file` and `skill_delete`
+only receive names. `skill_save` restores the `files` it writes itself: they are scripts run by
+`skill_run_script` or re-read by a tool (result neutralized at emission).
 **Restoration limit**: it removes every U+2060 that follows the start of a marker from
 the list, including a deliberate U+2060 (an `edit_file` `old_string` copied from a file that
 really contains `<` U+2060 `|im_start|>` becomes `<|im_start|>` and does not match there);
@@ -239,13 +239,16 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   with the app, otherwise an `!id` cannot be found.
 - **`memory`** (main) — `memory` (add/replace/remove/rewrite targeted by short
   id or normalized substring) and `session_search` (FTS5 over the history).
-- **`skill`** (main) and **`skill_run`** (tool host) — `skill_save`, `skill_add_file`, `skill_get`,
-  `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated). `ask_user` (non-blocking
-  question; **refused** to subagents) is a built-in core tool, outside this family.
-- **`todo`** (main) — `todowrite`: session todo list, **hidden** category,
-  included automatically as soon as a tool server is active. An
-  ephemeral `<todo_status>` is re-injected each turn while tasks are
-  open.
+- **`skill`** (main) and **`skill_run`** (tool host) — `skill_save` (create, update or restore a
+  personal skill and its files), `skill_delete` (personal skills, last version kept), `skill_get`,
+  `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated; output budget of `execute_shell`: a long
+  output is saved whole under `/work/.tool-output/` and shown as its head and tail). **Hidden** category: skills are
+  native, offered to every conversation, routine and subagent whatever the ticked categories; with MCP
+  off, `skill_run_script` is refused; `skill_save` and `skill_delete` stay in the chat (denied to
+  routines, subagents and ephemeral chats). `ask_user` (non-blocking question; **refused** to subagents) is a
+  built-in core tool, outside this family.
+- **`todo`** (main) — `todowrite`: session todo list, **hidden** category, always included while MCP
+  is on. An ephemeral `<todo_status>` is re-injected each turn while tasks are open.
 
 ## Adding a tool
 

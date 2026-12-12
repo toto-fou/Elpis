@@ -32,19 +32,6 @@ export function lastUserText(messages: unknown): string {
   return "";
 }
 
-/** Textes des `k` dernières questions non vides (récente d'abord), pour le choix des skills. */
-export function recentUserText(messages: unknown, k = 3): string {
-  if (!Array.isArray(messages) || k <= 0) return "";
-  const textes: string[] = [];
-  for (const m of [...messages].reverse()) {
-    if (!estDict(m) || m["role"] !== "user") continue;
-    const t = msgText(m["content"]).trim();
-    if (t) textes.push(t);
-    if (textes.length >= k) break;
-  }
-  return textes.join("\n");
-}
-
 /** A number of a decoded message. */
 function nombre(v: unknown): number | null {
   return typeof v === "number" ? v : null;

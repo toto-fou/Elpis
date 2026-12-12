@@ -41,12 +41,12 @@ export const reglagesPont = {
   purgeIntervalleMs: 3_600_000,
 };
 
-/** Script de purge (sh du conteneur, dans /work) : journaux de l'outil seulement, jamais un fichier ouvert par un processus ; `$1` jours, `$2` octets, `$3` secondes. */
+/** Purge script (sh of the container, in /work): the tool logs only (shell and skill outputs, detached runs), never a file a process holds open; `$1` days, `$2` bytes, `$3` seconds. */
 export const SCRIPT_PURGE =
   'age=$(($1 * 86400)); max="$2"; recent="$3"; now=$(date +%s); base=$(pwd -P); ' +
   'ouverts=$(for f in /proc/[0-9]*/fd/*; do readlink "$f"; done 2>/dev/null | sort -u); ' +
   "liste=$(find .tool-output .bg -maxdepth 1 -type f -regextype posix-extended " +
-  "-regex '[.](tool-output/shell|bg/bg)-[0-9]+-[0-9a-f]{6}[.]log' -printf '%T@ %s %p\\n' 2>/dev/null | sort -n); " +
+  "-regex '[.](tool-output/(shell|skill)|bg/bg)-[0-9]+-[0-9a-f]{6}[.]log' -printf '%T@ %s %p\\n' 2>/dev/null | sort -n); " +
   "total=$(printf '%s\\n' \"$liste\" | awk 'NF == 3 { t += $2 } END { print t + 0 }'); " +
   'printf \'%s\\n\' "$liste" | while read -r t taille p; do [ -n "$p" ] || continue; t=${t%.*}; ' +
   'if [ $((now - t)) -gt "$age" ] || { [ "$total" -gt "$max" ] && [ $((now - t)) -gt "$recent" ]; }; then ' +

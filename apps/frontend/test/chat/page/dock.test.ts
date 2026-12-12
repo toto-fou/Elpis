@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/chat/page/dock.test.ts — dock d'activité : entrées du tour (ordre, états, agent en fond, réveil), méta et résumé ; onglet, liste de hauteur fixe, œil, Arrêter, « … », Échap ; mesures de sa feuille de style. */
+/** apps/frontend/test/chat/page/dock.test.ts — dock d'activité : entrées du tour (ordre, états, agent en fond, réveil), méta et résumé ; onglet-poignée, liste de hauteur fixe, œil, Arrêter, « … », Échap ; mesures de sa feuille de style. */
 import path from "node:path";
 
 import { nextTick } from "vue";
@@ -247,9 +247,15 @@ describe("dock d'activité", () => {
     expect(hote.querySelector("[data-dock-onglet]")).toBeNull();
   });
 
-  it("ouvert : région « Activité », filtres comptés, une ligne ne se déplie pas ; œil et Arrêter nommés", async () => {
+  it("ouvert : l'onglet reste en place et replie ; région « Activité », filtres comptés, une ligne ne se déplie pas ; œil et Arrêter nommés", async () => {
     const hote = monterDock(page({ jobsOuvert: true }));
+    const onglet = hote.querySelector<HTMLButtonElement>("[data-dock-onglet]");
     const dock = hote.querySelector("[data-dock]");
+    expect([onglet?.getAttribute("aria-expanded"), onglet?.title]).toEqual(["true", "Replier l'activité"]);
+    expect(onglet?.getAttribute("aria-controls")).toBe(dock?.id);
+    expect(dock?.querySelector("[aria-expanded]")).toBeNull();
+    onglet?.click();
+    expect(appelsDe("jobsBasculer")).toEqual([[false]]);
     expect([dock?.getAttribute("role"), dock?.getAttribute("aria-label")]).toEqual(["region", "Activité"]);
     expect([...hote.querySelectorAll("[role=tab]")].map(texte)).toEqual([
       "Tout 5",
@@ -346,10 +352,15 @@ describe("mesures du dock (feuille de style)", () => {
     return i < 0 ? "" : css.slice(i, css.indexOf("}", i));
   };
 
-  it("onglet collé au bord haut de la carte, à 18 px, 24 px de haut ; liste de 208 px dont 164 de corps, lignes de 52 px", () => {
-    expect(regle(".elpis-dock-onglet")).toMatch(/bottom: 100%;[\s\S]*left: 18px;[\s\S]*height: 24px;/);
+  it("onglet collé au bord haut de la carte, au ras du bord gauche, 24 px de haut ; liste de 208 px dont 164 de corps, lignes de 52 px", () => {
+    expect(regle(".elpis-dock-onglet")).toMatch(/bottom: 100%;[\s\S]*left: -1px;[\s\S]*height: 24px;/);
     expect(regle(".elpis-dock-onglet")).toMatch(/background: inherit/);
-    expect(css).toContain(".elpis-compose-card:has(> .elpis-dock-onglet) { margin-top: 24px; }");
+    expect(css).toContain(
+      '.elpis-dock-onglet[aria-expanded="true"] > .ph-caret-up { transform: rotate(180deg); }',
+    );
+    expect(css).toContain(
+      ".elpis-compose-card.elpis-compose-card:has(> .elpis-dock-onglet) { margin-top: 24px; border-top-left-radius: 0 !important; }",
+    );
     expect(regle(".elpis-dock")).toMatch(/height: 208px/);
     expect(regle(".elpis-dock__corps")).toMatch(/height: 164px;[\s\S]*overflow-y: auto/);
     expect(regle(".elpis-dock__ligne")).toMatch(/height: 52px/);
@@ -359,7 +370,7 @@ describe("mesures du dock (feuille de style)", () => {
     const reduit = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduit).toContain(".elpis-dock-enter-active, .elpis-dock-leave-active,");
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.elpis-dock-enter-from, \.elpis-dock-leave-to \{ height: 0; \}/,
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.elpis-dock-enter-from, \.elpis-dock-leave-to \{ height: 0; \}\s*\.elpis-dock-onglet > \.ph-caret-up \{ transition: transform/,
     );
   });
 });

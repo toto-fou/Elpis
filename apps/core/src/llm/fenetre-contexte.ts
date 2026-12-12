@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/llm/fenetre-contexte.ts — fenêtre de contexte de la cible courante : lue sur le moteur selon son profil (`/props`, `max_model_len`), sinon déclarée, famille connue, défaut du fournisseur ou `LLM_REMOTE_N_CTX`. */
+/** apps/core/src/llm/fenetre-contexte.ts — fenêtre de contexte de la cible courante : lue sur le moteur selon son profil (`/props`, `max_model_len`) ou sur l'API Models d'Anthropic, sinon déclarée, famille connue, défaut du fournisseur ou `LLM_REMOTE_N_CTX`. */
 import { warnThrottled } from "@elpis/common";
 import { envInt } from "@elpis/config";
 import { z } from "zod";
@@ -14,6 +14,7 @@ import { engineForTarget, useEngine } from "./moteurs";
 import type { CibleMoteur } from "./moteurs";
 import { connecteurs } from "./ports";
 import { profilDe } from "./profils";
+import { claudeLimits } from "./providers/anthropic";
 import type { SourceContexte } from "./profils";
 import { surInvalidationGlobale } from "./registre-caches";
 
@@ -21,17 +22,6 @@ const log = journal("ctx_window");
 
 /** Préfixe (minuscules) du nom de modèle → fenêtre ; conservateur, le premier préfixe trouvé gagne. */
 export const KNOWN_WINDOWS: readonly (readonly [string, number])[] = [
-  ["claude-opus-5", 200_000],
-  ["claude-sonnet-5", 200_000],
-  ["claude-fable-5", 200_000],
-  ["claude-haiku-4-5", 200_000],
-  ["claude-opus-4", 200_000],
-  ["claude-sonnet-4", 200_000],
-  ["claude-haiku-4", 200_000],
-  ["claude-3-7", 200_000],
-  ["claude-3-5", 200_000],
-  ["claude-3", 200_000],
-  ["claude-", 200_000],
   ["gpt-5", 200_000],
   ["gpt-4.1", 1_000_000],
   ["gpt-4o", 128_000],
@@ -129,6 +119,7 @@ export function envDefault(): number {
 
 /** Ce que la résolution lit d'une cible (une `LlmTarget` ou tout objet de même forme). */
 interface CibleFenetre extends CibleMoteur {
+  wire?: string | null;
   isLocalLlamacpp?: boolean;
   isLlamacpp?: boolean;
   model?: string | null;
@@ -161,12 +152,20 @@ export async function resolveContextWindow(
   }
   const modele = (modelId || cible.model || "").trim();
   const cid = cible.connectorId ?? null;
-  const annoncee = sourceContexte(cible) !== "aucune";
+  const anthropic = cible.wire === "anthropic";
+  const annoncee = anthropic || sourceContexte(cible) !== "aucune";
   if (annoncee) {
     const declaree = await declaredWindow(cid);
     if (declaree > 0) return declaree;
     try {
-      const vivante = await useEngine(engineForTarget(cible), () => getModelContextSize(modele));
+      const vivante = anthropic
+        ? ((
+            await claudeLimits(
+              { baseUrl: cible.baseUrl ?? "", apiKey: cible.apiKey ?? "", model: modele },
+              modele,
+            )
+          )?.inputTokens ?? 0)
+        : await useEngine(engineForTarget(cible), () => getModelContextSize(modele));
       if (vivante > 0) return vivante;
     } catch (e) {
       log.debug(`fenêtre du moteur muette (${String(e)}) — la suite décide`);

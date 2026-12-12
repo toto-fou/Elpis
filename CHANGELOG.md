@@ -6,6 +6,55 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.3.2 — 2026-12-12
+
+### Upgrading
+
+- **Daily report removed.** The Supervision › Rapport page, its sending and its two settings are gone. The settings left in `config.json` are ignored; the `daily_usage_reports` table stays in place, unused, and can be dropped by hand.
+- **Skills settings.** `skills.index_max` and `skills.min_score` are no longer read: the skills index follows its character budget, `skills.index_budget`.
+- **"Raisonnement conservé" removed.** The model's earlier reasoning is now always sent back; a saved value of the switch is ignored.
+- **Backups are built in `$TMPDIR`, otherwise `/var/tmp`**, no longer in `/tmp` (memory on Debian 13): keep room there for an archive.
+
+### Added
+
+- **Paste a screenshot** into the chat message box to attach it, with the file picker's limits; a paste that also carries text stays text.
+- **Activity dock** above the composer: the turn's sub-agents and background commands, running first, with view, stop and stop all; `/jobs` opens it. It replaces the background tasks chip and the live agent and command lines of the thread.
+- **Secrets submenu** in the + menu, under Conversation, to attach or detach a conversation's secrets.
+- **Backup progress.** The console and `./elpis backup` show what is being saved, and **Annuler** stops the build.
+- **Skills from the agent.** `skill_save` creates, updates and restores a skill with its files in one call, and `skill_delete` removes a personal skill; the replaced version is kept for `restore`.
+
+### Changed
+
+- **Model reasoning is sent back on every request**, under the field each engine reads (`reasoning` for vLLM, `reasoning_content` for llama.cpp, SGLang and OpenAI-compatible APIs): Qwen-style models keep reasoning through long tool turns instead of stopping after a few calls.
+- **Claude's limits come from the Models API**: the context window (1M on current models, no longer a 200k guess) and the output cap; `max_tokens` defaults to 64k within that cap. A window declared on the connector still wins.
+- **Provider refusals show in the chat.** Claude's `refusal` and the OpenAI `content_filter` end the turn with "refus du fournisseur" and the provider's category, never retried; a failed turn keeps its error after a reload. A full context window cuts the reply like `max_tokens`.
+- **The reasoning limit goes to the engine** in its own field (llama.cpp, vLLM, SGLang) instead of an estimate in characters, and a `max_tokens` set by the user stops automatic resumes.
+- **Skills are a native family**, offered in every turn, routine and sub-agent; the index has a character budget and names what it leaves out. `skill_run_script` gets the output budget of `execute_shell`.
+- **Memory block frozen for the conversation**: a memory change is announced once after the next question instead of rebuilding the prompt head, so earlier turns stay cached.
+- **Run clock and speed.** The run timer follows the server's start time across reloads, and tokens per second come from the engine while it generates.
+- **Chronologie is the default flow** for new accounts; a flow already chosen is kept.
+- **Reasoning effort** shows the providers' names (`low`, `medium`, `high`, `xhigh`, `max`…).
+- **Console.** The SSO OpenID Connect page is a four-step wizard with plain labels; accounts and groups show where each server and model access comes from.
+- **Faster files.** Backups, sandbox folder zips and uploads store content that does not compress, use far less memory on many small files, and folder downloads run in place without a size cap. The editor reads the file tree by folder, and panels stay fluid with a large tree.
+- **Notifications** open beside the folded side bar, and the sandbox keeps its cube icon.
+
+### Fixed
+
+- The default tools are checked on the welcome screen at load, not only after **Nouveau chat**.
+- The skills index enters the system message only when the skills family is served.
+- Claude's reasoning is never shown or saved as its answer.
+- `./elpis upgrade` checks the sandbox image through `sudo` when the account cannot reach Docker.
+- After a change of the built-in engine's address or key, the console's report and **Tester** probe the new engine.
+- The first row of the `/` and `@` lists stays whole when scrolling up; quick open closes on Escape and on a click outside.
+
+### Removed
+
+- The daily report (see Upgrading) and the multi-file zip route, replaced by folder download jobs.
+
+### Security
+
+- Dependencies: undici 8.14.1, Monaco 0.58 with its own instance of DOMPurify 3.5.1, Playwright 1.65.2, highlight.js 11.12.
+
 ## 0.3.1 — 2026-12-06
 
 ### Upgrading

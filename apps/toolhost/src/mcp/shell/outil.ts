@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: MIT
 /** apps/toolhost/src/mcp/shell/outil.ts — `shell` family served by the host: `execute_shell` in the account's container, definition frozen by the golden file. */
-import { randomBytes } from "node:crypto";
-
 import { estErreurAgent, racineTravail } from "@elpis/sandbox";
 import type { PortProfilRappel } from "@elpis/sandbox";
 import { safeSlice, trimChars, trimEndChars, warnThrottled } from "@elpis/common";
@@ -24,7 +22,14 @@ import {
 } from "@elpis/security";
 
 import { alerteRemplissage, refusRemplissage } from "../../files/quota";
-import { plancherDebord } from "./budget";
+import {
+  DEFAULT_MAX_OUTPUT,
+  logStamp,
+  noteSavedOutput,
+  plancherDebord,
+  spillFile,
+  spillOptions,
+} from "./budget";
 import { strErreurAnglais } from "../anglais";
 import { executerDetache } from "./jobs/detache";
 import { MAX_COMMANDE, shellJob } from "./jobs/outil";
@@ -42,7 +47,6 @@ import { redactedCause } from "../../redacted-cause";
 
 const DEFAULT_TIMEOUT_S = 120;
 const MAX_TIMEOUT_S = 600;
-const DEFAULT_MAX_OUTPUT = 20_000;
 /** Commande en argument positionnel (`$1`), jamais réinterpolée ; `;` et `setsid` : `$!` est le PID de la commande. */
 export const WRAPPER_FOND =
   'mkdir -p "$(dirname "$2")"; nohup setsid bash -c "$1" >"$2" 2>&1 </dev/null & echo "$!"';
@@ -95,8 +99,12 @@ export const ATTENTE_ALERTE_MS = ATTENTE_DISQUE_MS;
 
 const dernieresPurges = new Map<string, number>();
 
-/** Purge lancée sans être attendue, au plus une fois par intervalle et par compte ; une panne est ignorée. */
-export function purgerAuBesoin(a: AppuisShell, uid: number, username: string): Promise<void> | null {
+/** Purge of the tool logs started without waiting, at most once per interval and per account (shell and skill scripts); a failure is logged. */
+export function purgerAuBesoin(
+  a: Pick<AppuisShell, "purger">,
+  uid: number,
+  username: string,
+): Promise<void> | null {
   const maintenant = Date.now();
   const avant = dernieresPurges.get(username);
   if (!a.purger || (avant !== undefined && maintenant - avant < reglagesPont.purgeIntervalleMs)) return null;
@@ -187,10 +195,6 @@ async function resoudreCwd(
   return rel;
 }
 
-function horodatage(): string {
-  return `${Math.floor(Date.now() / 1000)}-${randomBytes(3).toString("hex")}`;
-}
-
 /** `execute_shell` : commande passée telle quelle à `bash -c` dans le conteneur du compte ; erreurs rendues en enveloppe, jamais levées. */
 export async function executeShell(
   args: ExecuteShellArguments,
@@ -227,7 +231,7 @@ export async function executeShell(
         throw e;
       }
     }
-    const autoSpill = !args.save_stdout && !args.background ? `.tool-output/shell-${horodatage()}.log` : null;
+    const autoSpill = !args.save_stdout && !args.background ? spillFile("shell") : null;
     if (args.stdin && args.stdin_b64)
       return errShell("stdin_conflict", "Use either stdin (text) or stdin_b64 (bytes), not both.");
     let stdin: Buffer | null = null;
@@ -249,7 +253,7 @@ export async function executeShell(
     let delai: number;
     let journalFond = "";
     if (args.background) {
-      journalFond = `/work/.bg/bg-${horodatage()}.log`;
+      journalFond = `/work/.bg/bg-${logStamp()}.log`;
       const fond = args.strict
         ? WRAPPER_FOND.replace('bash -c "$1"', `bash ${BASH_STRICT.join(" ")} -c "$1"`)
         : WRAPPER_FOND;
@@ -328,16 +332,13 @@ export async function executeShell(
         sandboxRoot: sb,
         envExtra,
         timeoutS: delai,
-        maxOutput: DEFAULT_MAX_OUTPUT,
         stdin,
         userId: uid,
         username,
         ctx,
         streamLive: live,
         saveStdoutRel: saveRel,
-        autoSpillRel: autoSpill,
-        spillOverChars: a.plancherDebord(),
-        resumerBinaire: true,
+        ...spillOptions(autoSpill, a.plancherDebord()),
         ...(args.background ? {} : { signal: ctx.signal }),
       });
     } catch (e) {
@@ -377,33 +378,7 @@ export async function executeShell(
       wc.attacher(result);
     }
     result["cmd"] = cmdEcho;
-    const reduit = result["apercu"] === true;
-    delete result["apercu"];
-    let autoSauve = false;
-    if (!(saveRel !== null && Object.hasOwn(result, "saved_bytes"))) {
-      autoSauve = result["auto_saved"] === true;
-      delete result["auto_saved"];
-    }
-    const lireLeReste = (ct: string, quoi: string): string =>
-      ` Output shortened to its head and tail — the FULL ${quoi} was saved to ${ct}. Read the part you need ` +
-      `with read_file(path="${ct}", grep="...") or tail; do not re-run the command just to see more.`;
-    if (saveRel !== null && Object.hasOwn(result, "saved_bytes")) {
-      result["saved_to"] = toContainer(saveRel);
-      if (reduit)
-        result["hint"] = (textOf(result["hint"]) + lireLeReste(toContainer(saveRel), "stdout")).trim();
-    } else if (autoSauve && autoSpill !== null) {
-      const ct = toContainer(autoSpill);
-      result["saved_to"] = ct;
-      const phrase = reduit
-        ? lireLeReste(ct, "output")
-        : result["stdout_binary"] === true || result["stderr_binary"] === true
-          ? ""
-          : result["truncated"] === true
-            ? ` Output truncated — the FULL output was saved to ${ct}. Use read_file with grep/tail on it; do not ` +
-              `re-run the command just to see more.`
-            : ` Full output also saved to ${ct} (the stdout below is COMPLETE — no need to read the file).`;
-      result["hint"] = (textOf(result["hint"]) + phrase).trim();
-    }
+    noteSavedOutput(result, autoSpill, saveRel);
     const rc = result["returncode"];
     if (rc === 127 && !Object.hasOwn(result, "fix")) {
       result["fix"] = PYTHON_NU.test(args.command)

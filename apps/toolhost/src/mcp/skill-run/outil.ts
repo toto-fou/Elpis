@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/skill-run/outil.ts — famille `skill_run` servie par l'hôte (llm_core/tools/skill_tools.py `register_run`) : script d'un skill du compte exécuté dans SON conteneur par le pont d'exécution du shell, définition figée par le golden. */
+/** apps/toolhost/src/mcp/skill-run/outil.ts — `skill_run` family served by the host: a script bundled with a skill, run in the account's container through the shell's bridge with the output budget of `execute_shell`, definition frozen by the golden file. */
 import path from "node:path";
 
 import { racineTravail } from "@elpis/sandbox";
@@ -23,17 +23,19 @@ import type { SkillSpec } from "@elpis/skills";
 import { userIdFor } from "@elpis/security";
 import type { z } from "zod";
 
+import { strErreurAnglais } from "../anglais";
 import { uidFor, WorkChanges } from "../changements";
 import { brancherRappelProfil } from "../espace";
-import { enveloppeAnnulee, PontExec, strErreur } from "../shell/pont";
+import { noteSavedOutput, plancherDebord, spillFile, spillOptions } from "../shell/budget";
+import { enveloppeAnnulee, PontExec } from "../shell/pont";
 import type { OptionsShell } from "../shell/pont";
 import { MAX_COMMANDE } from "../shell/jobs/outil";
+import { purgerAuBesoin } from "../shell/outil";
 import type { ReleveCommande } from "../shell/outil";
 import { archiverDossier, ErreurArchive, tailleDossier } from "./archive";
 import { redactedCause } from "../../redacted-cause";
 
 const SKILL_RUN_MAX_BYTES = 8 * 1024 * 1024;
-const SKILL_RUN_MAX_OUTPUT = 64 * 1024;
 const SKILL_RUN_DEFAULT_TIMEOUT = 60;
 const SKILL_RUN_MAX_TIMEOUT = 300;
 const SKILL_RUN_MAX_ENV = 16;
@@ -57,6 +59,18 @@ const SKILL_ENV_DENYLIST: ReadonlySet<string> = new Set([
   "SHELL",
   "SKILL_DIR",
 ]);
+/** Keys of the bridge result about a binary or saved output, carried as they are; its `hint` only with a saved file (alone, it repeats the timeout of `note`). */
+const OUTPUT_KEYS = [
+  "stdout_binary",
+  "stdout_bytes",
+  "stdout_preview_hex",
+  "stderr_binary",
+  "stderr_bytes",
+  "stderr_preview_hex",
+  "saved_to",
+  "saved_bytes",
+  "save_error",
+] as const;
 /** `$1` = interprète, `$2` = script relatif ; archive du skill sur l'entrée standard, extraite hors de /work, script lancé depuis /work, dossier retiré même après `timeout`. */
 export const RUNNER =
   'i="$1"; r="$2"; shift 2; ' +
@@ -82,6 +96,9 @@ export interface AppuisSkillRun {
   uidFor(username: string): Promise<number | null>;
   releve(uid: number | null, username: string, racine: string): ReleveCommande;
   executer(o: OptionsShell): Promise<Dict>;
+  plancherDebord(): number;
+  /** Purge of the tool logs in the sandbox, shared with `execute_shell`; absent: none. */
+  purger?(uid: number, username: string): Promise<void>;
 }
 
 /** `ErrEnvelope(...)` dumpé : tous les champs du modèle, dans son ordre. */
@@ -132,7 +149,7 @@ function environnement(env: Dict | null): [Dict | null, Record<string, string>] 
   return [null, retenu];
 }
 
-/** Skill demandé et script du skill, vérifiés sur l'hôte : `[spec, relatif, interprète]` ou l'enveloppe de refus. */
+/** The requested skill and its script, checked on the host: `[spec, relative path, interpreter]` or the refusal envelope. */
 async function scriptDuSkill(
   args: ArgsSkillRun,
   username: string,
@@ -142,7 +159,7 @@ async function scriptDuSkill(
   try {
     [spec] = await resoudreSkill(a.dossierPerso(username), args.name);
   } catch (e) {
-    return enveloppe("skill_run_failed", `resolution failed: ${strErreur(e)}`, { retryable: true });
+    return enveloppe("skill_run_failed", `resolution failed: ${strErreurAnglais(e)}`, { retryable: true });
   }
   if (spec === null)
     return enveloppe("skill_not_found", `no skill named '${asStr(args.name)}'.`, {
@@ -150,13 +167,13 @@ async function scriptDuSkill(
     });
   if (!spec.skillDir || statIfPresent(spec.skillDir)?.isDirectory() !== true)
     return enveloppe("skill_no_files", "this skill bundles no executable scripts.", {
-      fix: "skill_get(name) renvoie le corps (SKILL.md) du skill.",
+      fix: "Follow the skill's procedure instead: skill_get(name) returns its body (SKILL.md).",
     });
   const rel = asStr(args.script).trim().replace(/^\/+/u, "");
   const sous = fichierSousSkill(spec.skillDir, rel);
   if ("erreur" in sous)
     return enveloppe("skill_run_rejected", sous.erreur, {
-      fix: "script relatif au dossier du skill, ex. 'scripts/run.py'.",
+      fix: "Give the script path relative to the skill folder, e.g. 'scripts/run.py'.",
     });
   if ("tropLong" in sous) throw new Error(messageErreurOs({ code: "ENAMETOOLONG" }, sous.tropLong));
   if (statIfPresent(sous.chemin)?.isFile() !== true)
@@ -172,35 +189,34 @@ async function scriptDuSkill(
   return [spec, rel, interp];
 }
 
-/** Dossier entier du skill en archive pour le conteneur, ou l'enveloppe d'échec (trop gros, erreur d'OS). */
+/** The whole skill folder archived for the container, or the failure envelope (too large, OS error). */
 async function archiveDuSkill(dossier: string): Promise<Dict | Buffer> {
   let total: number;
   let archive: Buffer;
   try {
     total = await tailleDossier(dossier);
     if (total > SKILL_RUN_MAX_BYTES)
-      return enveloppe(
-        "skill_run_too_large",
-        `dossier du skill trop volumineux (${total} octets) pour le staging.`,
-        { fix: `Shrink the bundled files (limit ~${SKILL_RUN_MAX_BYTES} bytes).` },
-      );
+      return enveloppe("skill_run_too_large", `skill folder too large to stage (${total} bytes).`, {
+        fix: `Shrink the bundled files (limit ~${SKILL_RUN_MAX_BYTES} bytes).`,
+      });
     archive = await archiverDossier(dossier);
   } catch (e) {
-    const texte = e instanceof ErreurArchive ? e.message : strErreur(e);
+    const texte = e instanceof ErreurArchive ? e.message : strErreurAnglais(e);
     return enveloppe("skill_run_failed", `staging failed: ${texte}`, { retryable: true });
   }
   return archive;
 }
 
-/** Note lisible d'un code de sortie du runner. */
+/** Note on an exit code of the runner. */
 function noteDuCode(rc: number, delai: number): string | null {
-  if (rc === 124) return `Script interrompu (timeout ${delai}s).`;
+  if (rc === 124)
+    return `Timed out: the script was killed after ${delai}s (timeout_sec, ${SKILL_RUN_MAX_TIMEOUT} at most).`;
   if (rc === 95 || rc === 96) return "Skill staging into the container failed (retry).";
   if (rc === 94) return "/work unavailable in the container (sandbox to recreate?).";
   return null;
 }
 
-/** `skill_run_script` : dossier du skill (magasin ou miroir du compte, ou bibliothèque globale) archivé, extrait hors de /work dans le conteneur du compte, script lancé depuis /work par son interprète. */
+/** `skill_run_script`: the skill folder (account store or mirror, or global library) archived and extracted outside /work in the account's container, the script run from /work by its interpreter, a long output saved under /work/.tool-output/. */
 export async function skillRunScript(
   args: ArgsSkillRun,
   ctx: ContexteAppel,
@@ -227,45 +243,52 @@ export async function skillRunScript(
   const tokens = ["bash", "-c", RUNNER, "skill_run", interp, rel, ...argList];
   const racine = await a.racine(username);
   const live = readMetaField(ctx, "live_shell") === "1";
+  const spill = spillFile("skill");
   const wc = a.releve(await a.uidFor(username), username, racine);
   await wc.debut();
   let res: Dict;
   try {
+    const userId = await a.userIdFor(username);
+    void purgerAuBesoin(a, userId, username);
     res = await a.executer({
       tokens,
       sandboxRoot: racine,
       envExtra: env,
       timeoutS: delai,
-      maxOutput: SKILL_RUN_MAX_OUTPUT,
       stdin: archive,
-      userId: await a.userIdFor(username),
+      userId,
       username,
       auditKind: "tools.skill_run",
       ctx,
       streamLive: live,
+      ...spillOptions(spill, a.plancherDebord()),
       signal: ctx.signal,
     });
   } catch (e) {
     if (ctx.signal?.aborted) return enveloppeAnnulee("skill_run_script");
-    return enveloppe("skill_run_failed", `execution failed: ${strErreur(e)}`, { retryable: true });
+    return enveloppe("skill_run_failed", `execution failed: ${strErreurAnglais(e)}`, { retryable: true });
   } finally {
     await wc.fin();
   }
+  noteSavedOutput(res, spill, null, "skill");
   const rc = typeof res["returncode"] === "number" ? res["returncode"] : -1;
-  await ctx.info(`skill_run_script: ${spec.name}/${rel} rc=${rc}`);
-  return wc.attacher({
+  await ctx.info(`skill_run_script: ${spec.id}/${rel} rc=${rc}`);
+  const resultat: Dict = {
     ok: rc === 0,
-    name: spec.name,
+    name: spec.id,
     script: rel,
     returncode: rc,
-    stdout: asStr(Object.hasOwn(res, "stdout") ? res["stdout"] : ""),
-    stderr: asStr(Object.hasOwn(res, "stderr") ? res["stderr"] : ""),
+    stdout: typeof res["stdout"] === "string" ? res["stdout"] : "",
+    stderr: typeof res["stderr"] === "string" ? res["stderr"] : "",
     truncated: res["truncated"] === true,
     note: noteDuCode(rc, delai),
-  });
+  };
+  for (const k of OUTPUT_KEYS) if (Object.hasOwn(res, k)) resultat[k] = res[k];
+  if (Object.hasOwn(res, "saved_to")) resultat["hint"] = res["hint"];
+  return wc.attacher(resultat);
 }
 
-/** Points d'appui réels : magasin ou miroir du compte, `/work` du bac, identité de l'enveloppe, relevé par l'agent, pont d'exécution du shell. */
+/** Real anchors: the account's store or mirror, the sandbox's `/work`, identity from the envelope, readout by the agent, the shell's bridge with its output budget and purge. */
 function appuisParDefaut(pont: PontExec): AppuisSkillRun {
   return {
     dossierPerso: dossierPersoDuCompte,
@@ -281,6 +304,8 @@ function appuisParDefaut(pont: PontExec): AppuisSkillRun {
       };
     },
     executer: (o) => pont.runShell(o),
+    plancherDebord,
+    purger: (uid, username) => pont.purger(uid, username),
   };
 }
 

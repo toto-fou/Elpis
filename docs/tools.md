@@ -241,7 +241,8 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   id or normalized substring) and `session_search` (FTS5 over the history).
 - **`skill`** (main) and **`skill_run`** (tool host) — `skill_save` (create, update or restore a
   personal skill and its files), `skill_delete` (personal skills, last version kept), `skill_get`,
-  `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated). **Hidden** category: skills are
+  `skill_read_file`, `skill_run_script` (cwd `/work`, env propagated; output budget of `execute_shell`: a long
+  output is saved whole under `/work/.tool-output/` and shown as its head and tail). **Hidden** category: skills are
   native, offered to every conversation, routine and subagent whatever the ticked categories; with MCP
   off, `skill_run_script` is refused; `skill_save` and `skill_delete` stay in the chat (denied to
   routines, subagents and ephemeral chats). `ask_user` (non-blocking question; **refused** to subagents) is a

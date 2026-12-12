@@ -472,6 +472,45 @@ describe("Anthropic : flux SSE servis par un faux serveur", () => {
     expect(vide["timings"]).toEqual({});
   });
 
+  it("chemin outils : un refus du fournisseur lève ProviderRefusal (catégorie, explication), partiel écarté ; fenêtre pleine coupée comme max_tokens ; autre raison gardée", async () => {
+    const cible = { baseUrl: s.url, apiKey: "k", model: "" };
+    const outils = [{ type: "function", function: { name: "f" } }];
+    const appel = (stop: string): Promise<unknown> => {
+      s.sse("POST /v1/messages", [
+        'data: {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "début"}}',
+        `data: {"type": "message_delta", "delta": ${stop}}`,
+      ]);
+      return m.anthropic
+        .anthropicChatWithToolsStream([{ role: "user", content: "x" }], outils, { target: cible })
+        .catch((e: unknown) => e);
+    };
+    const refus = await appel(
+      '{"stop_reason": "refusal", "stop_details": {"type": "refusal", "category": "cyber", "explanation": "Declined."}}',
+    );
+    expect(refus).toBeInstanceOf(m.reprises.ProviderRefusal);
+    expect(m.reprises.llmErrorKind(refus)).toBe("refused");
+    expect(m.reprises.llmErrorIsFatal(refus)).toBe(true);
+    expect(m.reprises.llmErrorUserMessage(refus)).toBe(
+      `${m.reprises.KIND_MESSAGES["refused"]} Le fournisseur répond : « category cyber: Declined ».`,
+    );
+    // stop_details is informational: absent or unreadable, the refusal still stands, with our message alone.
+    for (const stop of ['{"stop_reason": "refusal"}', '{"stop_reason": "refusal", "stop_details": 3}']) {
+      const nu = await appel(stop);
+      expect(nu, stop).toBeInstanceOf(m.reprises.ProviderRefusal);
+      expect(m.reprises.llmErrorUserMessage(nu)).toBe(m.reprises.KIND_MESSAGES["refused"]);
+    }
+    const plein = (await appel('{"stop_reason": "model_context_window_exceeded"}')) as Dict;
+    expect((plein["choices"] as Dict[])[0]).toMatchObject({
+      finish_reason: "length",
+      message: { content: "début" },
+    });
+    const pause = (await appel('{"stop_reason": "pause_turn"}')) as Dict;
+    expect((pause["choices"] as Dict[])[0]).toMatchObject({
+      finish_reason: "stop",
+      message: { content: "début" },
+    });
+  });
+
   it("chemin outils : un refus 400 lié à la réflexion est rejoué une fois sans réflexion ni blocs", async () => {
     let tour = 0;
     s.route("POST /v1/messages", (_q, rep) => {

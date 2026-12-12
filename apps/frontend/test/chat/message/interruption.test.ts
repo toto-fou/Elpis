@@ -46,6 +46,7 @@ describe("cause typée", () => {
     ["loading", "modèle en chargement", "reprendre"],
     ["network", "connexion perdue", "reprendre"],
     ["forbidden", "accès refusé", null],
+    ["refused", "refus du fournisseur", null],
   ])("%s → « %s »", (kind, cause, action) => {
     expect(interruption({ errorMessage: "m", errorKind: kind })).toMatchObject({ cause, action });
   });

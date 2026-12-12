@@ -21,7 +21,7 @@ import { RESUME_AFTER_THINK_INSTRUCTION } from "../../src/loop/reprise-raisonnem
 import { ConnectError, ReadError } from "../../src/llm/client-http";
 import { SseStreamResult } from "../../src/llm/providers/llamacpp";
 import { continueFinalCache } from "../../src/llm/parametres";
-import { KIND_CONTEXT_OVERFLOW, LLMFailure } from "../../src/llm/reprises";
+import { KIND_CONTEXT_OVERFLOW, KIND_REFUSED, LLMFailure } from "../../src/llm/reprises";
 import { data, FauxClient, FauxFlux, replyText, reponse } from "./faux-moteur";
 import type {
   chatCompletionsUrl as chatCompletionsUrlReel,
@@ -137,6 +137,16 @@ describe("flux avec outils : fin et récupération", () => {
     expect(((ch["message"] as Dict)["tool_calls"] as Dict[])[0]!["function"]).toMatchObject({
       name: "write_file",
     });
+  });
+
+  it("filtre de contenu du fournisseur : échec typé « refused » dès la première tentative, partiel écarté", async () => {
+    const c = installer(
+      new FauxClient([[data({ choices: [{ delta: { content: "début" } }] }), fin("content_filter")]]),
+    );
+    const e = await llamaChatWithToolsStream(Q, [outil("a")]).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(LLMFailure);
+    expect((e as LLMFailure).kind).toBe(KIND_REFUSED);
+    expect([c.nStream, etat.pauses.length]).toEqual([1, 0]);
   });
 
   it("flux vide sans fin : relancé, puis échec typé après toutes les tentatives", async () => {

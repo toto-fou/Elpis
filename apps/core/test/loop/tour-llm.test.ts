@@ -24,7 +24,7 @@ import { AUTO } from "../../src/context/porte-compaction";
 import { LlmTarget, useLlmTarget } from "../../src/llm/cible";
 import { ConnectError } from "../../src/llm/client-http";
 import { installerConnecteurs } from "../../src/llm/ports";
-import { LLMFailure, providerHttpError } from "../../src/llm/reprises";
+import { KIND_REFUSED, LLMFailure, providerHttpError, ProviderRefusal } from "../../src/llm/reprises";
 import { deplier } from "./aides";
 
 vi.mock("../../src/llm/modeles", async (orig) => ({
@@ -69,6 +69,10 @@ describe("fonctions pures du tour (enregistrement)", () => {
       expect(llmErrorHiccupOk(kind, providerHttpError(429, corps), { flattenPending: enAttente })).toBe(
         attendu,
       );
+    for (const enAttente of [true, false])
+      expect(
+        llmErrorHiccupOk(KIND_REFUSED, new ProviderRefusal("cyber"), { flattenPending: enAttente }),
+      ).toBe(false);
   });
 });
 

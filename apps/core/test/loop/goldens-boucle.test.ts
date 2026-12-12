@@ -7,6 +7,7 @@ import { readdirSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import { llamaChatWithToolsStream } from "../../src/loop/flux-llm";
+import { ProviderRefusal } from "../../src/llm/reprises";
 import type { FluxFn } from "../../src/loop/run";
 import type { Dict } from "@elpis/common";
 import { lireGolden, RACINE_GOLDENS, rejouer } from "./harnais-boucle";
@@ -166,6 +167,20 @@ async function replayWith(stream: FluxFn): Promise<Dict> {
 
 const errorEvent = (out: Dict): Dict =>
   (out["evenements"] as Dict[]).find((e) => e["type"] === "error") ?? {};
+
+describe("a reply the provider declines", () => {
+  it("ends the turn as refused, never retried, its streamed text discarded", async () => {
+    let calls = 0;
+    const out = await replayWith(async (_m, _t, o) => {
+      calls += 1;
+      await o?.onContentToken?.("declined start");
+      throw new ProviderRefusal("cyber", "Declined.");
+    });
+    const ev = errorEvent(out);
+    expect([ev["kind"], calls, out["final"]]).toEqual(["refused", 1, ""]);
+    expect(String(ev["text"])).toContain("« category cyber: Declined »");
+  });
+});
 
 describe("the detail under a failed answer when the engine call throws something that is not an LLM failure", () => {
   it.each([

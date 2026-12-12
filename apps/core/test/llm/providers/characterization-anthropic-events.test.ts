@@ -375,10 +375,10 @@ const MESSAGE_DELTA: Case[] = [
     expect: eventError("Anthropic stream event message_delta is malformed at delta.stop_reason"),
   },
   {
-    name: "stop_reason refusal",
+    name: "stop_reason refusal: the reply is declined, its streamed text discarded",
     base: "text",
     alter: edit(7, '"end_turn"', '"refusal"'),
-    expect: { result: { stop_reason: "refusal" } },
+    expect: { error: { name: "ProviderRefusal", message: "" } },
   },
 ];
 

@@ -4,6 +4,7 @@
     "invalid_request": "Le modèle a refusé la requête telle qu'elle a été construite. Réessayer à l'identique donnera le même résultat : changez de modèle, ou désactivez les outils du chat pour isoler la cause.",
     "forbidden": "La clé de ce connecteur n'ouvre pas ce modèle. Mettez une clé qui y donne droit, ou choisissez un modèle que la vôtre couvre — relancer à l'identique donnera le même refus.",
     "rate_limited": "Le service du modèle limite le débit des requêtes. Patientez quelques instants avant de relancer.",
+    "refused": "Le fournisseur du modèle a refusé de poursuivre cette demande (filtre de son service). Relancer à l'identique donnera le même refus : reformulez la demande ou choisissez un autre modèle.",
     "loading": "Le modèle est encore en cours de chargement. Relancez la génération dans quelques instants.",
     "unreachable": "Le serveur du modèle est injoignable. Vérifiez qu'il est démarré, puis relancez la génération.",
     "timeout": "Le modèle n'a pas répondu dans le temps imparti. Relancez la génération, ou choisissez un modèle plus léger.",

@@ -11,7 +11,7 @@ import { currentTarget } from "../llm/cible";
 import { measureThinkingTokens } from "../llm/jetons-raisonnement";
 import { currentEngine } from "../llm/moteurs";
 import { readReportedTimings, readReportedUsage } from "../llm/usage";
-import { llmErrorUserMessage, LLMFailure } from "../llm/reprises";
+import { KIND_REFUSED, llmErrorUserMessage, LLMFailure } from "../llm/reprises";
 import { noterObservation } from "../llm/sonde-moteur";
 import { journal } from "../journal";
 import { stripToolCallMarkup } from "./analyse-appels";
@@ -567,7 +567,9 @@ export async function finishOnError(
     iteration: `${Math.min(o.effectiveIter + 1, budget)}/${budget}`,
     hard_iteration: `${o.hardIter + 1}/${ctx.c.hardIterCap}`,
   });
-  let partiel = ((resume.pendingContent || "") + o.live.parts.join("")).trim();
+  // A declined reply's partial output is discarded, as the providers ask.
+  const flux = o.errKind === KIND_REFUSED ? "" : o.live.parts.join("");
+  let partiel = ((resume.pendingContent || "") + flux).trim();
   if (!partiel) partiel = rec.lastAssistantText();
   if (partiel) partiel = stripToolCallMarkup(partiel);
   const metrics: Dict = {

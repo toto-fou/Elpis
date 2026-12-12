@@ -27,6 +27,7 @@ const CAUSES: Readonly<Record<string, readonly [string, ActionInterruption]>> = 
   context_overflow: ["contexte saturé", "nouveau"],
   forbidden: ["accès refusé", null],
   invalid_request: ["requête refusée", null],
+  refused: ["refus du fournisseur", null],
   unknown: ["erreur interne", "reprendre"],
 };
 

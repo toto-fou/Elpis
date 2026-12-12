@@ -368,6 +368,7 @@ export const SCHEMAS_EVENEMENTS = {
         "invalid_request",
         "forbidden",
         "rate_limited",
+        "refused",
         "loading",
         "unreachable",
         "timeout",

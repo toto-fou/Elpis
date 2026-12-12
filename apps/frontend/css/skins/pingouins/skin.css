@@ -190,6 +190,8 @@ body.elpis-skin-pingouins .elpis-compose-card .bg-blue-600 {
     border-radius: 9999px !important;
 }
 body.elpis-skin-pingouins .elpis-compose-card .hover\:bg-blue-700:hover { background-color: var(--tr-cyan) !important; }
+/* Onglet du dock au ras du bord gauche : la bordure de la carte fait 3 px. */
+body.elpis-skin-pingouins .elpis-dock-onglet { left: -3px; }
 
 /* Bloc thinking : encadré citron */
 body.elpis-skin-pingouins [data-think] {

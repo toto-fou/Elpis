@@ -626,6 +626,8 @@ body.elpis-skin-terminal main .elpis-compose-card.elpis-compose-card {
     backdrop-filter: none;
 }
 body.elpis-skin-terminal .elpis-compose-card:focus-within { border-top-color: var(--tm-cyan); }
+/* Onglet du dock au ras du bord gauche : la carte n'a pas de bordure gauche. */
+body.elpis-skin-terminal .elpis-dock-onglet { left: 0; }
 body.elpis-skin-terminal .elpis-compose-card > .flex-col {
     position: relative;
     flex-direction: row;

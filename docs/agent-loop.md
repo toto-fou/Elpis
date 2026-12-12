@@ -92,9 +92,16 @@ routing of each turn, budget checkpoint (`<harness_status>`, ephemeral
 message at the tail). Even on cancellation, it purges the last screenshot
 and records the usage consumed.
 
-**Budget milestone and returned thinking.** When the turn's thinking is returned to
-the engine (SGLang with "Reasoning kept", decided once per run in
-`RunContext.reflexionRendue`) and the batch comes from the native channel, the milestone is
+**Returned thinking.** Every assistant step keeps the reasoning that produced it
+(`withStepReasoning`): in the working messages, in the recorded `tool_history` and, for the
+final answer, in the message's `reasoning_content`. It goes back to the engine on every later
+request, of this turn and of the next ones, under the field the engine reads
+(`replayedReasoningField`: `reasoning` for vLLM, `reasoning_content` elsewhere); the chat
+template decides what it keeps. Without it, templates show an empty thinking block before each
+earlier step, and the model stops thinking after a few tool calls. The run's tool history drops
+the oldest reasoning last, after old results and old arguments (`capRunToolHistory`).
+
+**Budget milestone.** When the batch comes from the native channel, the milestone is
 appended to the end of the batch's last tool result, separated by a blank line
 (`jalonDansDernierResultat`), instead of being posted as a `user` message: a new `user`
 in the middle of a tool turn makes Qwen3-style templates

@@ -39,8 +39,6 @@ import {
 import { currentTarget } from "../llm/cible";
 import { declaredWindow } from "../llm/fenetre-contexte";
 import { getModelContextSize } from "../llm/modeles";
-import { currentEngine } from "../llm/moteurs";
-import { reflexionDuTourRendue } from "../llm/parametres";
 import { readDecodeProgress, readPromptProgress, readReportedTimings, readReportedUsage } from "../llm/usage";
 import type { DecodeProgress, ReportedUsage } from "../llm/usage";
 import {
@@ -54,7 +52,7 @@ import {
   LLMFailure,
 } from "../llm/reprises";
 import { journal } from "../journal";
-import { stripToolCallMarkup } from "./analyse-appels";
+import { stripToolCallMarkup, withStepReasoning } from "./analyse-appels";
 import { extractThinking } from "./chat-commun";
 import { emit } from "./evenements";
 import { dormir, tokenHex } from "./ports";
@@ -299,11 +297,8 @@ export async function garderGenerationCoupee(
   }
   const texte = stripToolCallMarkup(turn.iterClean).trim();
   if (!texte) return;
-  const garde: Dict = { role: "assistant", content: texte };
-  const rendue =
-    pensee !== "" &&
-    (ctx.c.reflexionRendue ?? reflexionDuTourRendue(currentEngine().profil, ctx.c.samplingOverride));
-  workingMessages.push(rendue ? { ...garde, reasoning_content: pensee } : garde);
+  const garde = withStepReasoning({ role: "assistant", content: texte }, pensee);
+  workingMessages.push(garde);
   rec.runToolHistory.push(garde);
 }
 

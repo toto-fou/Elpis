@@ -180,8 +180,8 @@ now knows `task` only through its own bound (`bornesDuLot`) and the refusal of a
 - **Thinking**: mode per type (`agents.thinking.defaults`: `off`, `on`, `inherit` = that of the parent
   turn) overridden by the account (agent `thinking`), effective if the engine honors it
   (`reflexionPossible`), computed once at launch; `agents.thinking_budget_tokens` unless the parent's budget
-  is lower; a child that does not think loses `reasoning_effort`,
-  `thinking_budget_tokens` and `preserve_reasoning` (`REGLAGES_REFLEXION`). The card shows
+  is lower; a child that does not think loses `reasoning_effort` and
+  `thinking_budget_tokens` (`REGLAGES_REFLEXION`). The card shows
   "thinking" if `think_tokens` > 0.
 - **Slot affinity (llama.cpp)**: key `<parent chat>#task-<type>` (`slotKey`), so two successive
   children of the same type find the persona + tools prefix again. The child avoids the parent's last slot

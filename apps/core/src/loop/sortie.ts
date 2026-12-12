@@ -174,8 +174,10 @@ export async function finishOk(
     clipThinkingHistory(rec.allThinking);
     await emit(onEvent, { type: "thinking_content", text: finalThinking });
   }
+  let answerReasoning = finalThinking;
   if (streame) {
     const [stThink, stClean] = extractThinking(streame, { truncated: coupe });
+    answerReasoning ||= stThink;
     if (stThink) noterObservation(currentEngine(), "reflexion_en_ligne");
     if (stThink && !new Set(rec.allThinking.map(normThinking)).has(normThinking(stThink))) {
       rec.allThinking.push(stThink);
@@ -201,6 +203,7 @@ export async function finishOk(
     if (promu) promu = stripToolCallMarkup(promu);
     if (promu) {
       finalClean = promu;
+      answerReasoning = "";
       if (rec.allThinking.length && rec.allThinking[rec.allThinking.length - 1] === o.iterThinking)
         rec.allThinking.pop();
       allThinkingText = rec.allThinking.join("\n\n");
@@ -258,6 +261,8 @@ export async function finishOk(
   metrics["last_prompt_tokens"] = rec.lastUsage.promptUnknown ? null : rec.lastUsage.prompt;
   metrics["last_completion_tokens"] = rec.lastUsage.completionUnknown ? null : rec.lastUsage.completion;
   if (allThinkingText) metrics["thinking"] = allThinkingText;
+  const reasoningKept = truncatedInThink ? "" : stripToolCallMarkup(answerReasoning).trim();
+  if (reasoningKept && (finalClean || "").trim()) metrics["final_reasoning"] = reasoningKept;
 
   const modeleReel = modeleDe(ctx);
   recordTurnUsage({

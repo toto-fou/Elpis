@@ -95,7 +95,7 @@ export function tokensToCharsStable(nTokens: number): number {
   return Math.max(0, Math.trunc(nTokens * CHARS_PER_TOKEN));
 }
 
-/** Réflexion rendue au moteur avec un message assistant (`reasoning_content`, SGLang) : comptée comme le contenu. */
+/** Réflexion renvoyée au moteur avec un message assistant (`reasoning_content`) : comptée comme le contenu. */
 function reflexionRenvoyee(m: Dict): string {
   return reasoningContent(m) ?? "";
 }

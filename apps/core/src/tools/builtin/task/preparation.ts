@@ -38,7 +38,7 @@ async function reflexionEnfant(mode: ModeReflexion, parent: boolean, model: stri
 }
 
 /** Réglages d'échantillonnage propres à la réflexion, retirés à un enfant qui ne réfléchit pas (le mode `off` du type ne garde rien de ceux de l'agent principal). */
-const REGLAGES_REFLEXION = ["reasoning_effort", "thinking_budget_tokens", "preserve_reasoning"] as const;
+const REGLAGES_REFLEXION = ["reasoning_effort", "thinking_budget_tokens"] as const;
 
 /** Sources d'outils de l'enfant : le serveur local filtré par les catégories de son type, ses serveurs MCP du compte, sinon le socle ; le serveur intégré toujours (familles natives). */
 function configsMcpEnfant(c: Cadre): ConfigMcp[] {

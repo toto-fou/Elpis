@@ -29,8 +29,8 @@ account agent.
   when the child is launched (resume by `task_id` included): it never changes
   between two iterations of the same child, since the head of the prompt depends on it. It
   never loads a model and, at the slightest failure, thinking is turned off. A
-  child that does not think receives none of the main agent's `reasoning_effort`,
-  `thinking_budget_tokens` or `preserve_reasoning`.
+  child that does not think receives neither the main agent's `reasoning_effort` nor its
+  `thinking_budget_tokens`.
   `think_tokens` of the final `task_step` step and of the run counts its thinking tokens,
   and the chat card shows "thinking" only if they are measured
   (> 0).

@@ -484,6 +484,7 @@ export function creerVueFlux(c: CoeurChat) {
       ...(meta?.success ? { tool_meta: meta.data } : {}),
       content: contenu,
       thinking: reflexion,
+      reasoning_content: chaine(d["reasoning_content"]) || undefined,
       thinkingOpen: deplier,
       thinkingTruncated: coupeEnReflexion,
       _pendingPreContent: "",

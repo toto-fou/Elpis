@@ -160,4 +160,5 @@
    fond propre à rogner — une teinte d'état se pose sur un élément INTERNE
    déjà arrondi, jamais sur la rangée pleine largeur. */
 .set-block--flush { padding: 0; }
-
+/* Beta badge of a feature in beta (menu, console row). */
+.elpis-beta { display: inline-block; margin-left: .375rem; padding: 0 .4rem; border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-surface); color: var(--accent-text); font-size: .625rem; font-weight: 600; letter-spacing: .03em; line-height: 1.25rem; text-transform: uppercase; vertical-align: 1px; }

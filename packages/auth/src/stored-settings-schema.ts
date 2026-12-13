@@ -77,6 +77,7 @@ const storedSettingsSchema = z.object({
   shared_mcp_visible: opaque([]),
   custom_agents: opaque([]),
   image_prefs: opaque(),
+  beta_features: opaque(),
 });
 
 export type StoredSettings = z.infer<typeof storedSettingsSchema>;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/settings/types.ts — types communs des réglages du compte : document `settings`, serveurs MCP, agents, contexte hôte et liens entre familles. */
-import type { ModeReflexionAgent, UserSettings } from "@elpis/contracts";
+import type { BetaChoices, BetaState, ModeReflexionAgent, UserSettings } from "@elpis/contracts";
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 
@@ -70,6 +70,8 @@ export type ReglagesApp = Omit<UserSettings, keyof NarrowedFields> &
     assistant_name?: string;
     sandbox_path_display?: string;
     enable_model_selector?: boolean;
+    beta?: BetaState;
+    beta_features?: BetaChoices;
     [cle: string]: unknown;
   };
 

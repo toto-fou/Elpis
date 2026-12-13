@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/admin/config.ts — configuration de l'instance (config.json) dans la console : chargement avec défauts, enregistrement champ par champ (PATCH) et reprise des conflits, logos, machines de bureau, commandes d'installation, mascottes de l'écran d'accueil. */
-import { schemaConflitConfig, schemaReponseFichierConfig } from "@elpis/contracts";
+import { BETA_FEATURE_IDS, schemaConflitConfig, schemaReponseFichierConfig } from "@elpis/contracts";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
@@ -191,7 +191,10 @@ function completerConfig(brut: Noeud): ConfigAdmin {
   if (c["app"])
     completer(section(c, "app"), { upload_dir: "user_db/uploads", sandbox_dir: "../user_sandboxes" });
 
-  completer(section(c, "features"), { office_preview: true });
+  completer(section(c, "features"), {
+    office_preview: true,
+    ...Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])),
+  });
   completer(section(c, "skins"), { user_custom: true, user_max: 10 });
 
   const session = security["session"];

@@ -9,6 +9,7 @@ import { creerAgents } from "./agents";
 import { creerAide } from "./aide";
 import { creerApparence } from "./apparence";
 import { creerArchives } from "./archives";
+import { createBeta } from "./beta";
 import { setupGitConnecteurs } from "./connecteurs-git";
 import { setupLlmConnecteurs } from "./connecteurs-llm";
 import { setupConnexions } from "./connexions";
@@ -47,6 +48,7 @@ export function setupReglages(vue: VueReglages, refs: RefsReglages, ctx: CtxRegl
   const { stopSandboxPolling, ...sandbox } = creerSandbox(vue, ctx);
   const { reinitialiserEpingles, ...preferences } = creerPreferences(vue, settings, ctx, persistance);
   const agents = creerAgents(vue, settings, ctx, persistance);
+  const beta = createBeta(settings);
 
   const connexions = setupConnexions(ctx, http);
   // Un compte git porte un secret du coffre, et réciproquement : chaque liste suit les changements de l'autre.
@@ -140,6 +142,7 @@ export function setupReglages(vue: VueReglages, refs: RefsReglages, ctx: CtxRegl
     ...sandbox,
     ...preferences,
     ...agents,
+    ...beta,
     ...modale,
     showSettingsModal,
     secretsCompte: reactive(secrets),

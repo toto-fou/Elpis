@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/admin/PageGeneral.vue — pages Instance, Écran d'accueil et Vision. -->
 <script setup lang="ts">
+import { BETA_FEATURE_IDS } from "@elpis/contracts";
+
 import { domaineAdmin } from "../../features/admin/domaine";
 import { PRODUCT_VERSION } from "../../platform/version";
 import RecadrageImage from "../common/RecadrageImage.vue";
@@ -860,6 +862,22 @@ const adm = domaineAdmin();
               data-field="config:features.office_preview"
             />
           </div>
+        </div>
+      </section>
+
+      <section
+        v-if="adm.adminTab === 'rights' && BETA_FEATURE_IDS.length > 0"
+        id="beta-features"
+        class="adm-card scroll-mt-32"
+      >
+        <header class="adm-card__head">
+          <i class="ph ph-flask adm-card__icon" aria-hidden="true"></i>
+          <div>
+            <h3 class="adm-card__title">Fonctionnalités bêta</h3>
+          </div>
+        </header>
+        <div class="adm-rows">
+          <!-- A feature in beta adds its row here, written out like the Office preview row (static data-field="config:features.<id>", a BetaBadge after its label): the console search indexes static fields only. -->
         </div>
       </section>
     </div>

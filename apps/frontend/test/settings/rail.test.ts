@@ -18,11 +18,18 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function monter(onglet = "profile"): {
+function monter(
+  onglet = "profile",
+  available = true,
+): {
   rg: { settingsTab: string; settingsSections: Record<string, string> };
   racine: HTMLElement;
 } {
-  const rg = reactive({ settingsTab: onglet, settingsSections: {} }) as unknown as {
+  const rg = reactive({
+    settingsTab: onglet,
+    settingsSections: {},
+    isBetaAvailable: () => available,
+  }) as unknown as {
     settingsTab: string;
     settingsSections: Record<string, string>;
   };
@@ -59,6 +66,34 @@ describe("rail des Paramètres", () => {
     const { racine } = monter();
     expect(racine.querySelectorAll("nav button")).toHaveLength(13);
     expect(racine.querySelector("nav [aria-expanded]")).toBeNull();
+  });
+
+  it("an entry of a beta feature carries the badge; until the admin makes it available, it disappears", () => {
+    const group = GROUPES_RAIL[0]!;
+    const entry = {
+      id: "fake",
+      libelle: "Fonction fictive",
+      icone: "ph-flask",
+      mots: "fictif",
+      beta: "fake",
+    };
+    (group.entrees as unknown[]).push(entry);
+    try {
+      const { racine } = monter();
+      const button = [...racine.querySelectorAll("nav button")].find((b) =>
+        b.textContent?.includes("Fonction fictive"),
+      );
+      expect(button?.querySelector(".elpis-beta")?.textContent).toBe("Bêta");
+      expect(racine.querySelectorAll("nav .elpis-beta")).toHaveLength(1);
+      expect(filtrerRail("fictif").flatMap((g) => g.entrees.map((e) => e.id))).toEqual(["fake"]);
+      app?.unmount();
+      const hidden = monter("profile", false).racine;
+      expect(hidden.querySelectorAll("nav button")).toHaveLength(13);
+      expect(hidden.querySelector("nav")!.textContent).not.toContain("Fonction fictive");
+      expect(filtrerRail("fictif", () => false)).toEqual([]);
+    } finally {
+      (group.entrees as unknown[]).pop();
+    }
   });
 
   it("trouve un réglage par son libellé, sans accent ni casse", () => {

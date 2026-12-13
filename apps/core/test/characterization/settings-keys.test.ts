@@ -71,6 +71,7 @@ const SAMPLES: Record<string, unknown> = {
   thinking_display: "hidden",
   footer_metrics: "essential",
   thread_density: "compact",
+  beta_features: {},
   ui_motion: "reduced",
   sampling_override: {},
 };

@@ -60,5 +60,6 @@ context_display <- "ring" : put=200:{"ok":true} get="ring"
 thinking_display <- "hidden" : put=200:{"ok":true} get="hidden"
 footer_metrics <- "essential" : put=200:{"ok":true} get="essential"
 thread_density <- "compact" : put=200:{"ok":true} get="compact"
+beta_features <- {} : put=200:{"ok":true} get={}
 ui_motion <- "reduced" : put=200:{"ok":true} get="reduced"
 sampling_override <- {} : put=200:{"ok":true} get={}

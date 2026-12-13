@@ -239,4 +239,28 @@ the other colors are semantic (status).
   gives the logo, except for a skin that brings its own as long as the account has not turned it off.
   The console's `mascotte_defaut` puts a mascot at the top of the account's list.
 
+## Beta features
+
+One list, `BETA_FEATURES` (`packages/contracts/src/rest/reglages.ts`): `{ <id>: { accountDefault } }`, empty
+until a feature enters beta. A feature in it gets the « Bêta » badge (`components/common/BetaBadge.vue`)
+next to its name (settings menu entry, console row) and two switches:
+
+- the admin makes it available to every account: Console › Rights › Beta features, `features.<id>` of
+  `config.json`, on by default; off, its settings entry disappears and the feature does nothing;
+- each account turns it on or off (`beta_features`, else `accountDefault`), from a switch in its tab (`setBeta`).
+
+`GET /api/settings` gives `beta: { <id>: { available, enabled } }`; the front reads it with
+`isBetaAvailable(id)` / `isBetaOn(id)` / `setBeta(id, on)` (`features/settings/beta.ts`), the server with
+`isBetaActive()` (`apps/core/src/accounts/beta.ts`).
+
+To add a feature:
+
+1. a line in `BETA_FEATURES`;
+2. `beta: "<id>"` on its entry of the settings rail (`features/settings/rail.ts`): badge, and hidden while unavailable;
+3. its row in the Beta features card of `components/admin/PageGeneral.vue`, written out (static `data-field`) so
+   the console search indexes it;
+4. `isBetaActive(settings.beta_features, uid, "<id>")` where the server acts.
+
+Leaving beta = removing the line (and the checks it guarded).
+
 [↑ Contents](architecture.md#contents)

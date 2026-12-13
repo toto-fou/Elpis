@@ -5,6 +5,39 @@ import { z } from "zod";
 import { modeReflexionAgent, schemaLectureSeuleAgents, schemaReflexionAgents } from "./admin-agents";
 import { dictionnaire, entier, nestedDeeperThan } from "./commun";
 
+/** A beta feature: `accountDefault` is the state of an account that has not chosen. */
+export interface BetaDefinition {
+  readonly accountDefault: boolean;
+}
+export type BetaRegistry = Readonly<Record<string, BetaDefinition>>;
+
+/** Features in beta: the admin makes each one available (`features.<id>` of config.json, on by default), each account turns it on or off (`beta_features`, else `accountDefault`); add `<id>: { accountDefault: boolean }` to enter beta, remove the line to leave. */
+export const BETA_FEATURES = {} as const satisfies BetaRegistry;
+export type BetaFeature = keyof typeof BETA_FEATURES;
+export const BETA_FEATURE_IDS = Object.keys(BETA_FEATURES) as [BetaFeature, ...BetaFeature[]];
+
+/** Choices of an account for the features of `registry`: a feature the registry does not know is refused. */
+export function betaChoicesSchemaOf<R extends BetaRegistry>(registry: R) {
+  const ids = Object.keys(registry) as [keyof R & string, ...(keyof R & string)[]];
+  return z.partialRecord(z.enum(ids), z.boolean());
+}
+export const betaChoicesSchema = betaChoicesSchemaOf(BETA_FEATURES);
+export type BetaChoices = z.infer<typeof betaChoicesSchema>;
+export interface BetaStatus {
+  readonly available: boolean;
+  readonly enabled: boolean;
+}
+export type BetaState = Readonly<Record<BetaFeature, BetaStatus>>;
+
+/** The account's choice for the beta feature `id`, else its default (a feature the registry does not know: off). */
+export function isBetaChosen(
+  choices: BetaChoices | undefined,
+  id: BetaFeature,
+  registry: BetaRegistry = BETA_FEATURES,
+): boolean {
+  return choices?.[id] ?? registry[id]?.accountDefault ?? false;
+}
+
 /** Every key added here becomes writable by the account through PUT /api/settings; server-owned or computed keys belong in `schemaReglages` only. */
 const reglagesEcrivables = {
   mcp_servers: z.array(dictionnaire),
@@ -80,6 +113,8 @@ const reglagesEcrivables = {
   ui_motion: z.enum(["system", "full", "reduced"]),
   /** Réglages du panneau Génération (échantillonnage, longueur, réflexion, tours d'outils), communs à tous les chats du compte. */
   sampling_override: dictionnaire,
+  /** Beta features turned on or off by the account. */
+  beta_features: betaChoicesSchema,
 };
 
 /** Keys a user may write through PUT /api/settings: the single allowlist, derived from the schema. */
@@ -160,6 +195,8 @@ export const schemaReglages = reglagesFacultatifs
     sandbox_path_display: z.string(),
     /** Set by the server (configuration, network profile): a PUT carrying them is ignored. */
     enable_model_selector: z.boolean(),
+    /** Each beta feature: made available by the admin, enabled by the account. */
+    beta: z.record(z.enum(BETA_FEATURE_IDS), z.object({ available: z.boolean(), enabled: z.boolean() })),
     sandbox_mode: z.unknown().optional(),
     network_profile_id: z.unknown().optional(),
     image_ready: z.boolean(),

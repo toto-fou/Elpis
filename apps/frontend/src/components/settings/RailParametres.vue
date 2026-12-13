@@ -6,11 +6,12 @@ import { computed, ref } from "vue";
 import { domaineReglages } from "../../features/settings/domaine";
 import { filtrerRail } from "../../features/settings/rail";
 import { sectionTrouvee } from "../../features/settings/sections";
+import BetaBadge from "../common/BetaBadge.vue";
 
 const rg = domaineReglages();
 const requete = ref("");
 
-const groupes = computed(() => filtrerRail(requete.value));
+const groupes = computed(() => filtrerRail(requete.value, rg.isBetaAvailable));
 
 function choisir(id: string): void {
   rg.settingsTab = id;
@@ -75,7 +76,7 @@ function choisirDepuisListe(ev: Event): void {
           @click="choisir(e.id)"
         >
           <i class="ph text-base" :class="e.icone" aria-hidden="true"></i>
-          {{ e.libelle }}
+          {{ e.libelle }}<BetaBadge v-if="e.beta" />
         </button>
       </div>
     </nav>

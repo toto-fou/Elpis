@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/settings/rail.ts — rail des Paramètres : groupes par intention, sections de chaque entrée, recherche par libellé ou mot-clé. */
+import type { BetaFeature } from "@elpis/contracts";
 
 /** Partie d'un onglet : un élément du sous-menu, avec le titre et l'aide de sa page. */
 export interface SectionRail {
@@ -17,6 +18,8 @@ interface EntreeRail {
   readonly mots: string;
   readonly ancien?: string;
   readonly sections?: readonly SectionRail[];
+  /** Feature in beta: shows the badge, and is hidden while the admin has not made it available. */
+  readonly beta?: BetaFeature;
 }
 
 interface GroupeRail {
@@ -225,16 +228,19 @@ export function entreeRail(id: string): EntreeRail | undefined {
 }
 
 /** Groupes réduits aux entrées dont le libellé, l'ancien nom, les mots-clés ou une section contiennent la requête. */
-export function filtrerRail(requete: string): GroupeRail[] {
+export function filtrerRail(
+  requete: string,
+  available: (id: BetaFeature) => boolean = () => true,
+): GroupeRail[] {
   const q = sansAccent(requete.trim());
-  if (!q) return GROUPES_RAIL.map((g) => g);
+  const matches = (e: EntreeRail): boolean =>
+    !q ||
+    sansAccent(
+      `${e.libelle} ${e.ancien ?? ""} ${e.mots} ${(e.sections ?? []).map((s) => `${s.libelle} ${s.mots}`).join(" ")}`,
+    ).includes(q);
   const res: GroupeRail[] = [];
   for (const g of GROUPES_RAIL) {
-    const entrees = g.entrees.filter((e) =>
-      sansAccent(
-        `${e.libelle} ${e.ancien ?? ""} ${e.mots} ${(e.sections ?? []).map((s) => `${s.libelle} ${s.mots}`).join(" ")}`,
-      ).includes(q),
-    );
+    const entrees = g.entrees.filter((e) => (!e.beta || available(e.beta)) && matches(e));
     if (entrees.length) res.push({ ...g, entrees });
   }
   return res;

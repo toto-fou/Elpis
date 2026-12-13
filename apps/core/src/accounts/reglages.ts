@@ -59,6 +59,7 @@ import { sanitizeStoredOverride } from "../llm/parametres";
 import { CustomAgentsError } from "../erreur-bilingue";
 import { validateCustomAgents } from "../tools/builtin/task/roster";
 import { refusMcpEnHttp } from "../secrets/mcp";
+import { betaState } from "./beta";
 
 /** Seules clés que le processus admin accepte en écriture (menu « Compte et apparence » de la console). */
 export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set(["skin", "dark_mode", "dark_mode_auto"]);
@@ -182,6 +183,7 @@ export async function lireReglages(base: Base, uid: number, journal: Journal, mo
   saved["mascottes_on"] = allumees;
   saved["sandbox_path_display"] = cheminSandbox((await getUsernameById(base, uid)) || "guest");
   saved["enable_model_selector"] = selecteurDeModele();
+  saved["beta"] = betaState(saved["beta_features"], uid);
   const cfg = getImageConfig();
   const pret = await readyFor(base, uid, cfg);
   saved["image_ready"] = pret;

@@ -23,8 +23,8 @@ import { engineCaps } from "../llm/providers/llama-capacites";
 import { endReasoning } from "../llm/providers/llama-flux";
 import { BUILTIN_KEY, resolveEngineForUser } from "../llm/moteurs";
 import { cancelChild } from "../tools/builtin/task/registre";
-import { getRun } from "../routines/magasin";
-import { planificateurDuProcess } from "../routines/planificateur";
+import { getRun } from "../routines/store";
+import { processScheduler } from "../routines/scheduler";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import {
   controleRaisonnementDuProcess,
@@ -87,12 +87,12 @@ async function reasoningEnd(dep: DependancesChatControle, req: FastifyRequest): 
 /** Stop of a routine run: only if it belongs to the account and to this routine. */
 async function arreterRoutine(base: Base, uid: number, chatId: string): Promise<void> {
   const m = RUN_DE_ROUTINE.exec(chatId);
-  const planificateur = planificateurDuProcess();
+  const planificateur = processScheduler();
   if (!m || planificateur === null) return;
   const [routineId, runId] = [Number(m[1]), Number(m[2])];
   try {
     const run = await getRun(base, runId, uid);
-    if (run && run.routine_id === routineId) planificateur.demanderArret(uid, routineId, runId);
+    if (run && run.routine_id === routineId) planificateur.requestStop(uid, routineId, runId);
   } catch (e) {
     log.debug(`[chat_cancel.routine] ${String(e)}`);
   }

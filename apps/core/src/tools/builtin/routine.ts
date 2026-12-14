@@ -10,8 +10,8 @@ import type { RoutineBody } from "@elpis/contracts";
 import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";
 import { getToolCategoriesDict } from "../categories";
 import { texteModele } from "../../erreur-bilingue";
-import { createRoutine } from "../../routines/magasin";
-import { chargeRoutine } from "../../routines/validation";
+import { createRoutine } from "../../routines/store";
+import { buildRoutineFields } from "../../routines/validation";
 import type { OutilIntegre } from "../catalogue";
 import { checkBuiltinArguments } from "./published-arguments";
 import { routineSaveArgumentsSchema } from "./routine-arguments-schema";
@@ -149,7 +149,7 @@ async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict
     if (!a.cron_expr.trim()) throw new HttpError(400, "cron_expr required");
     if (!a.task_prompt.trim()) throw new HttpError(400, "task_prompt required");
     const cats = categoriesDemandees(a.tool_categories);
-    const champs = await chargeRoutine(base, corpsForce(a, cats), uid);
+    const champs = await buildRoutineFields(base, corpsForce(a, cats), uid);
     const id = await createRoutine(base, uid, champs);
     const note = (await moteurIntegreAccessible(base, uid))
       ? NOTE_PAUSE

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/webhooks.ts — pièces pures de la livraison webhook (scheduling/routes_webhooks.py) : résumé d'événement, branche visée, limiteur de débit par IP. */
+/** apps/core/src/routines/webhooks.ts — pure pieces of webhook delivery (scheduling/routes_webhooks.py): event summary, target branch, per-IP rate limiter. */
 import { estDict, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 
-export const CORPS_MAX = 1024 * 1024;
+export const BODY_MAX = 1024 * 1024;
 const CTX_CAP = 2000;
-const FENETRE_DEBIT_S = 60.0;
-const DEBIT_MAX = 120;
+const RATE_WINDOW_S = 60.0;
+const RATE_MAX = 120;
 const IPS_MAX = 1024;
-const CLES_GIT = ["repository", "pull_request", "head_commit", "pusher", "ref"];
+const GIT_KEYS = ["repository", "pull_request", "head_commit", "pusher", "ref"];
 
 /** An own property of a payload object; anything that is not an object, or lacks the key, gives undefined. */
 function field(v: unknown, key: string): unknown {
@@ -34,44 +34,43 @@ export function payloadRepository(payload: Dict): string {
 }
 
 /** `_event_summary`: the chosen Git fields, else the payload JSON (indented when it fits), cut at 2000 UTF-16 units; a field of the wrong type reads as absent. */
-export function resumeEvenement(event: string, payload: Dict): string {
-  const lignes = [`- type: ${event || "unknown"}`];
-  if (!CLES_GIT.some((k) => Object.hasOwn(payload, k))) {
+export function eventSummary(event: string, payload: Dict): string {
+  const lines = [`- type: ${event || "unknown"}`];
+  if (!GIT_KEYS.some((k) => Object.hasOwn(payload, k))) {
     if (Object.keys(payload).length > 0) {
-      let corps = JSON.stringify(payload);
-      if (corps.length <= CTX_CAP - 200) corps = JSON.stringify(payload, null, 2);
-      if (corps.length > CTX_CAP - 200)
-        corps = safeSlice(corps, 0, CTX_CAP - 200) + "\n… (payload truncated)";
-      lignes.push("- payload:\n```json\n" + corps + "\n```");
+      let body = JSON.stringify(payload);
+      if (body.length <= CTX_CAP - 200) body = JSON.stringify(payload, null, 2);
+      if (body.length > CTX_CAP - 200) body = safeSlice(body, 0, CTX_CAP - 200) + "\n… (payload truncated)";
+      lines.push("- payload:\n```json\n" + body + "\n```");
     }
-    return safeSlice(lignes.join("\n"), 0, CTX_CAP);
+    return safeSlice(lines.join("\n"), 0, CTX_CAP);
   }
-  const depot = payloadRepository(payload);
-  if (depot) lignes.push(`- repository: ${depot}`);
+  const repo = payloadRepository(payload);
+  if (repo) lines.push(`- repository: ${repo}`);
   const ref = text(field(payload, "ref"));
-  if (ref) lignes.push(`- ref: ${ref}`);
+  if (ref) lines.push(`- ref: ${ref}`);
   const pr = filled(field(payload, "pull_request"));
   if (pr !== undefined) {
     const base = text(field(field(pr, "base"), "ref"));
-    const tete = text(field(field(pr, "head"), "ref"));
-    lignes.push(
+    const head = text(field(field(pr, "head"), "ref"));
+    lines.push(
       `- pull request #${pullRequestNumber(pr)}: ${safeSlice(text(field(pr, "title")).trim(), 0, 200)}`,
     );
-    if (base || tete) lignes.push(`- branches: ${tete} → ${base}`);
+    if (base || head) lines.push(`- branches: ${head} → ${base}`);
     const action = text(field(payload, "action"));
-    if (action) lignes.push(`- action: ${action}`);
+    if (action) lines.push(`- action: ${action}`);
   }
   const subject = text(field(field(payload, "head_commit"), "message")).trim();
   if (subject !== "")
-    lignes.push("- last commit: " + safeSlice(subject.split(/\r\n|[\r\n]/u)[0] ?? "", 0, 200));
-  const auteur =
+    lines.push("- last commit: " + safeSlice(subject.split(/\r\n|[\r\n]/u)[0] ?? "", 0, 200));
+  const author =
     text(field(field(payload, "pusher"), "login")) || text(field(field(payload, "sender"), "login"));
-  if (auteur) lignes.push(`- author: ${auteur}`);
-  return safeSlice(lignes.join("\n"), 0, CTX_CAP);
+  if (author) lines.push(`- author: ${author}`);
+  return safeSlice(lines.join("\n"), 0, CTX_CAP);
 }
 
-/** `_branch_of` : PR → branche cible (base), push → `refs/heads/x` sans préfixe, sinon la ref telle quelle. */
-export function brancheDe(_event: string, payload: Dict): string | null {
+/** `_branch_of`: PR → target (base) branch, push → `refs/heads/x` without the prefix, otherwise the ref as is. */
+export function branchOf(_event: string, payload: Dict): string | null {
   const pr = filled(field(payload, "pull_request"));
   if (pr !== undefined) return text(field(field(pr, "base"), "ref")) || null;
   const ref = text(field(payload, "ref"));
@@ -79,23 +78,23 @@ export function brancheDe(_event: string, payload: Dict): string | null {
   return ref || null;
 }
 
-/** `_rate_limited` : fenêtre glissante par IP, propre au process ; IP inactives purgées au-delà de 1024. */
-export class LimiteurDebit {
-  private readonly seaux = new Map<string, number[]>();
+/** `_rate_limited`: per-IP sliding window, local to the process; idle IPs purged beyond 1024. */
+export class RateLimiter {
+  private readonly buckets = new Map<string, number[]>();
 
-  limite(ip: string, maintenant: number = Date.now() / 1000): boolean {
-    let seau = this.seaux.get(ip);
-    if (seau === undefined) {
-      seau = [];
-      this.seaux.set(ip, seau);
+  isLimited(ip: string, now: number = Date.now() / 1000): boolean {
+    let bucket = this.buckets.get(ip);
+    if (bucket === undefined) {
+      bucket = [];
+      this.buckets.set(ip, bucket);
     }
-    const seuil = maintenant - FENETRE_DEBIT_S;
-    while (seau.length && (seau[0] as number) < seuil) seau.shift();
-    if (seau.length >= DEBIT_MAX) return true;
-    seau.push(maintenant);
-    if (this.seaux.size > IPS_MAX)
-      for (const [k, v] of [...this.seaux])
-        if (!v.length || (v[v.length - 1] as number) < seuil) this.seaux.delete(k);
+    const cutoff = now - RATE_WINDOW_S;
+    while (bucket.length && (bucket[0] as number) < cutoff) bucket.shift();
+    if (bucket.length >= RATE_MAX) return true;
+    bucket.push(now);
+    if (this.buckets.size > IPS_MAX)
+      for (const [k, v] of [...this.buckets])
+        if (!v.length || (v[v.length - 1] as number) < cutoff) this.buckets.delete(k);
     return false;
   }
 }

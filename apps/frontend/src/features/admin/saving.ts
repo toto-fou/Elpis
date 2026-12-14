@@ -36,6 +36,7 @@ const isBlockReversible = (c: PageChange): boolean =>
   c.store === "compression" ||
   c.store === "allowed" ||
   c.store === "agents" ||
+  c.store === "routines" ||
   c.store === "audit" ||
   (c.store === "exec" && !/^network_profiles/.test(c.path));
 
@@ -84,6 +85,12 @@ export function createSaving(b: BaseAdmin) {
       snapshot: () => JSON.stringify(e.agentsConfig.value),
       save: () => links.saveAgentsConfig(),
       reload: () => links.loadAgentsConfig(),
+    },
+    routines: {
+      label: "admin:general.changes.blocks.routines",
+      snapshot: () => JSON.stringify(e.routinesConfig.value),
+      save: () => links.saveRoutinesConfig(),
+      reload: () => links.loadRoutinesConfig(),
     },
     audit: {
       label: "admin:general.changes.blocks.logging",
@@ -205,6 +212,7 @@ export function createSaving(b: BaseAdmin) {
       e.admLlmAllowed.value = Array.isArray(c.before) ? [...(c.before as string[])] : [];
     else if (c.store === "exec" && e.execConfig.value) writePath(e.execConfig.value, c.path, c.before);
     else if (c.store === "agents") writePath(e.agentsConfig.value, c.path, c.before);
+    else if (c.store === "routines") writePath(e.routinesConfig.value, c.path, c.before);
     else if (c.store === "audit" && e.auditForm.value) writePath(e.auditForm.value, c.path, c.before);
     void ctx.nextTick().then(() => {
       if (!adminDirtyCount.value) e.adminChangesOpen.value = false;

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/routines/routines.ts — routines page: list, read view, grouped form, schedule, webhook, live run log. */
+/** apps/frontend/src/features/routines/routines.ts — routines page: week agenda, sorted cards, editor dialog in sections, schedule, webhook, live run log. */
 import { computed, ref } from "vue";
 import type { Ref } from "vue";
 import type { ResumeSkill, RoutineRun } from "@elpis/contracts";
 import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 
+import { buildAgenda, nextRun, waitingAhead } from "./agenda";
 import type { ListedRoutine, RoutinesApi, WebhookFilterBody } from "./api";
 import {
   MAX_ROUTINE_SKILLS,
@@ -49,12 +50,23 @@ const NOTIFY_MODES: ReadonlyArray<{ id: string; label: TextKey }> = [
   { id: "error", label: "routines:notify.error" },
   { id: "none", label: "routines:notify.none" },
 ];
-const EDIT_TABS: ReadonlyArray<{ id: string; label: TextKey; icon: string }> = [
-  { id: "general", label: "routines:tabs.general", icon: "ph-textbox" },
-  { id: "schedule", label: "routines:tabs.schedule", icon: "ph-clock" },
-  { id: "prompt", label: "routines:tabs.task", icon: "ph-chat-text" },
-  { id: "tools", label: "routines:tabs.tools", icon: "ph-plugs-connected" },
+const EDIT_TABS: ReadonlyArray<{ id: EditTab; label: TextKey; icon: string }> = [
+  { id: "task", label: "routines:tabs.task", icon: "ph-text-align-left" },
+  { id: "schedule", label: "routines:tabs.schedule", icon: "ph-calendar-blank" },
+  { id: "tools", label: "routines:tabs.tools", icon: "ph-wrench" },
+  { id: "result", label: "routines:tabs.result", icon: "ph-bell" },
+  { id: "runs", label: "routines:tabs.runs", icon: "ph-list-bullets" },
 ];
+const SORT_MODES: ReadonlyArray<{ id: SortMode; label: TextKey }> = [
+  { id: "next", label: "routines:sort.next" },
+  { id: "name", label: "routines:sort.name" },
+  { id: "state", label: "routines:sort.state" },
+];
+/** How often the agenda and the next runs move forward with the clock. */
+const CLOCK_TICK_MS = 60_000;
+
+type EditTab = "task" | "schedule" | "tools" | "result" | "runs";
+type SortMode = "next" | "name" | "state";
 
 type EntityId = number | string;
 type TriggerMode = "ok" | "error" | "always";
@@ -169,6 +181,11 @@ function parseSnapshot(snapshot: unknown): { localCats: string[]; externalServer
   return { localCats, externalServers };
 }
 
+/** A run still to finish: running, or waiting for a slot. */
+function isActiveRun(status: string): boolean {
+  return status === "running" || status === "waiting";
+}
+
 export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRoutines) {
   const { currentView } = refs;
   const { showToast, openConfirm } = ctx;
@@ -180,15 +197,24 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   const routineSkills = ref<ResumeSkill[]>([]);
   const routineSkillsLoading = ref(false);
   const routineSkillsLoadedOk = ref(false);
+  /** "" (dialog closed), "create" or "edit". */
   const routineEditMode = ref("");
   const selectedRoutineId = ref<number | null>(null);
   const routineForm = ref<RoutineForm>(emptyForm());
-  const routineEditTab = ref("general");
+  const routineEditTab = ref<EditTab>("task");
+  const deleteArmed = ref(false);
+  const sortMode = ref<SortMode>("next");
+  /** Concurrent runs allowed to the account; past it, a due routine waits for a free slot. */
+  const slots = ref(1);
+  /** The server policy: routines allowed for this account, public webhooks open. */
+  const routinesAllowed = ref(true);
+  const publicWebhooks = ref(true);
+  const clock = ref(new Date());
+  let clockTimer: ReturnType<typeof setInterval> | null = null;
   const routineIsEditing = computed(
     () => routineEditMode.value === "create" || routineEditMode.value === "edit",
   );
   const schedule = ref<Schedule>(defaultSchedule());
-  const viewed = ref<ListedRoutine | null>(null);
   const routineRuns = ref<RoutineRun[]>([]);
   const routineRunsLoading = ref(false);
   const expandedRunId = ref<number | null>(null);
@@ -204,6 +230,10 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   let listTimer: Timer | null = null;
 
   function stopPolling(): void {
+    if (clockTimer) {
+      clearInterval(clockTimer);
+      clockTimer = null;
+    }
     if (runsTimer) {
       clearTimeout(runsTimer);
       runsTimer = null;
@@ -221,11 +251,49 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     }
     if (currentView.value === "routines") {
       void loadRoutines();
+      startClock();
       const id = selectedRoutineId.value;
-      if (id && (routineEditMode.value === "edit" || routineEditMode.value === "view")) void loadRuns(id);
+      if (id && routineEditMode.value === "edit") void loadRuns(id);
     }
   }
   document.addEventListener("visibilitychange", onForeground);
+
+  function startClock(): void {
+    clock.value = new Date();
+    if (clockTimer) return;
+    clockTimer = setInterval(() => {
+      clock.value = new Date();
+    }, CLOCK_TICK_MS);
+  }
+
+  const agenda = computed(() => buildAgenda(routines.value, clock.value, slots.value));
+  /** Start time at which each routine will wait for a slot, for the ones that will. */
+  const waitingSoon = computed(() => waitingAhead(agenda.value, clock.value));
+  const nextRuns = computed(() => {
+    const out = new Map<number, Date | null>();
+    for (const r of routines.value) out.set(r.id, r.enabled ? nextRun(r.cron_expr, clock.value) : null);
+    return out;
+  });
+  function nextRunOf(r: ListedRoutine): Date | null {
+    return nextRuns.value.get(r.id) ?? null;
+  }
+  /** Running first, then waiting, then the others; paused routines last. */
+  function stateRank(r: ListedRoutine): number {
+    if (r.running_count > 0) return 0;
+    if (r.waiting_count > 0 || waitingSoon.value.has(r.id)) return 1;
+    return r.enabled ? 2 : 3;
+  }
+  const sortedRoutines = computed(() => {
+    const list = [...routines.value];
+    const byName = (a: ListedRoutine, b: ListedRoutine): number => a.name.localeCompare(b.name);
+    if (sortMode.value === "name") return list.sort(byName);
+    if (sortMode.value === "state") return list.sort((a, b) => stateRank(a) - stateRank(b) || byName(a, b));
+    const time = (r: ListedRoutine): number => {
+      if (r.running_count > 0 || r.waiting_count > 0) return -1;
+      return nextRunOf(r)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+    };
+    return list.sort((a, b) => Number(!a.enabled) - Number(!b.enabled) || time(a) - time(b) || byName(a, b));
+  });
 
   function cronReadable(expr: string): string {
     const plan = scheduleFromCron(expr);
@@ -375,7 +443,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   function resetEditor(): void {
     routineEditMode.value = "";
     selectedRoutineId.value = null;
-    viewed.value = null;
+    deleteArmed.value = false;
     routineForm.value = emptyForm();
     schedule.value = defaultSchedule();
     routineRuns.value = [];
@@ -389,16 +457,9 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   async function openRoutinesPage(): Promise<void> {
     currentView.value = "routines";
     resetEditor();
+    startClock();
     void reloadRoutineSkills();
-    // The list kept from the previous visit stays shown, its first routine open, while it is read again.
-    const known = routines.value[0];
-    if (known) viewRoutine(known);
     await loadRoutines();
-    const chosen = selectedRoutineId.value;
-    if (routines.value.some((r) => r.id === chosen)) return;
-    const firstRoutine = routines.value[0];
-    if (firstRoutine) viewRoutine(firstRoutine);
-    else if (chosen !== null) resetEditor();
   }
   function closeRoutinesPage(): void {
     currentView.value = "chat";
@@ -413,11 +474,9 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     const listed = await api.list();
     if (listed.ok) {
       routines.value = listed.items;
-      if (viewed.value) {
-        const viewedId = viewed.value.id;
-        const fresh = routines.value.find((x) => x.id === viewedId);
-        if (fresh) viewed.value = fresh;
-      }
+      slots.value = listed.slots;
+      routinesAllowed.value = listed.allowed;
+      publicWebhooks.value = listed.publicWebhooks;
     } else {
       routinesError.value = t(
         listed.failure === "network" ? "routines:list.network_error" : "routines:list.load_failed",
@@ -428,7 +487,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       clearTimeout(listTimer);
       listTimer = null;
     }
-    const hasRunning = routines.value.some((r) => (r.running_count || 0) > 0);
+    const hasRunning = routines.value.some((r) => r.running_count > 0 || r.waiting_count > 0);
     if (hasRunning && currentView.value === "routines" && !document.hidden) {
       listTimer = setTimeout(() => void loadRoutines(), 4000);
     }
@@ -438,27 +497,20 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     routineForm.value = emptyForm();
     schedule.value = defaultSchedule();
     selectedRoutineId.value = null;
-    viewed.value = null;
     routineRuns.value = [];
     collapsedSkillParents.value = [];
     webhookEnabled.value = false;
     webhookSecret.value = null;
     webhookEventsInput.value = "";
     webhookFilterForm.value = { events: [], branch: "", repo: "" };
-    routineEditTab.value = "general";
+    routineEditTab.value = "task";
+    deleteArmed.value = false;
     routineEditMode.value = "create";
     saveBaseline();
   }
 
-  function viewRoutine(r: ListedRoutine): void {
-    viewed.value = r;
-    selectedRoutineId.value = r.id;
-    expandedRunId.value = null;
-    routineEditMode.value = "view";
-    void loadRuns(r.id);
-  }
-
-  function editRoutine(r: ListedRoutine): void {
+  /** Opens the editor dialog on a routine, at the given section (the task by default). */
+  function openRoutine(r: ListedRoutine, tab: EditTab = "task"): void {
     const parsed = parseSnapshot(r.mcp_snapshot);
     routineForm.value = {
       name: r.name || "",
@@ -489,7 +541,9 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     };
     webhookEventsInput.value = webhookFilterForm.value.events.join(", ");
     selectedRoutineId.value = r.id;
-    routineEditTab.value = "general";
+    expandedRunId.value = null;
+    deleteArmed.value = false;
+    routineEditTab.value = tab;
     routineEditMode.value = "edit";
     saveBaseline();
     void loadRuns(r.id);
@@ -501,15 +555,10 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     return openConfirm(t("routines:confirm.discard.title"), t("routines:confirm.discard.text"), true);
   }
 
+  /** Closes the editor dialog, after confirmation when there are unsaved changes. */
   async function cancelRoutineEdit(): Promise<void> {
     if (!(await confirmDiscard())) return;
-    if (routineEditMode.value === "edit" && viewed.value) {
-      viewRoutine(viewed.value);
-      return;
-    }
-    const firstRoutine = routines.value[0];
-    if (firstRoutine) viewRoutine(firstRoutine);
-    else resetEditor();
+    resetEditor();
   }
 
   const baselineFingerprint = ref("");
@@ -545,15 +594,16 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     return body;
   }
 
-  async function saveRoutine(): Promise<void> {
+  async function saveRoutine(opts: { paused?: boolean } = {}): Promise<void> {
+    if (opts.paused) routineForm.value.enabled = false;
     const payload = buildBody();
     if (!payload.name) {
-      routineEditTab.value = "general";
+      routineEditTab.value = "task";
       showToast(t("routines:toast.name_required"), "error");
       return;
     }
     if (!payload.task_prompt.trim()) {
-      routineEditTab.value = "prompt";
+      routineEditTab.value = "task";
       showToast(t("routines:toast.task_required"), "error");
       return;
     }
@@ -568,37 +618,29 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     const editing = editingId !== null && editingId !== 0;
     const r = await api.save(editing ? editingId : null, payload);
     if (r.ok) {
-      const savedId = editing ? selectedRoutineId.value : (r.value.id ?? selectedRoutineId.value);
       if (editing && webhookEnabled.value) await saveWebhookFilter({ silent: true });
       showToast(t(editing ? "routines:toast.saved" : "routines:toast.created"));
+      resetEditor();
       await loadRoutines();
-      const saved = routines.value.find((x) => x.id === savedId);
-      if (saved) viewRoutine(saved);
-      else resetEditor();
     } else if (r.failure === "network") showToast(t("common:errors.network"), "error");
     else showToast(r.detail || t("routines:toast.save_failed"), "error");
     routinesBusy.value = false;
   }
 
-  async function deleteRoutine(r?: ListedRoutine): Promise<void> {
-    const target =
-      r ||
-      (selectedRoutineId.value ? routines.value.find((x) => x.id === selectedRoutineId.value) : undefined);
-    if (!target) return;
-    if (routinesBusy.value) return;
-    routinesBusy.value = true;
-    const ok = await openConfirm(t("routines:confirm.delete.title"), t("routines:confirm.delete.text"), true);
-    if (!ok) {
-      routinesBusy.value = false;
+  /** Delete from the dialog: the first click arms the button, the second deletes (same button, same place). */
+  async function deleteRoutine(): Promise<void> {
+    const id = selectedRoutineId.value;
+    if (!id || routinesBusy.value) return;
+    if (!deleteArmed.value) {
+      deleteArmed.value = true;
       return;
     }
-    const res = await api.remove(target.id);
+    routinesBusy.value = true;
+    const res = await api.remove(id);
     if (res.ok) {
       showToast(t("routines:toast.deleted"));
-      if (selectedRoutineId.value === target.id) resetEditor();
+      resetEditor();
       await loadRoutines();
-      const firstRoutine = routines.value[0];
-      if (routineEditMode.value === "" && firstRoutine) viewRoutine(firstRoutine);
     } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
     else showToast(t("routines:toast.delete_failed"), "error");
     routinesBusy.value = false;
@@ -608,14 +650,12 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     const res = await api.setEnabled(r.id, !r.enabled);
     if (res.ok) {
       r.enabled = !r.enabled;
-      if (selectedRoutineId.value === r.id) routineForm.value.enabled = r.enabled;
-      if (viewed.value && viewed.value.id === r.id) viewed.value.enabled = r.enabled;
     } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
     else showToast(t("routines:toast.action_failed"), "error");
   }
 
-  async function runRoutineNow(): Promise<void> {
-    const id = selectedRoutineId.value;
+  async function runRoutineNow(r?: ListedRoutine): Promise<void> {
+    const id = r ? r.id : selectedRoutineId.value;
     if (!id) return;
     routinesBusy.value = true;
     const res = await api.runNow(id);
@@ -638,11 +678,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
 
   function applyToWebhook(patch: Partial<ListedRoutine>): void {
     const id = selectedRoutineId.value;
-    const targets = [
-      routines.value.find((x) => x.id === id),
-      viewed.value && viewed.value.id === id ? viewed.value : null,
-    ];
-    for (const o of targets) if (o) Object.assign(o, patch);
+    const target = routines.value.find((x) => x.id === id);
+    if (target) Object.assign(target, patch);
   }
   function webhookUrl(): string {
     if (!selectedRoutineId.value) return "";
@@ -715,7 +752,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   }
   async function stopRoutineRun(run: RoutineRun): Promise<void> {
     const rid = (run && run.routine_id) || selectedRoutineId.value;
-    if (!rid || !run || run.status !== "running" || runStopping(run)) return;
+    if (!rid || !run || !isActiveRun(run.status) || runStopping(run)) return;
     markStopping(run.id, true);
     const res = await api.stopRun(rid, run.id);
     if (res.ok) {
@@ -734,7 +771,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     }
   }
   function stopActiveRun(): void {
-    const run = routineRuns.value.find((r) => r.status === "running");
+    const run = routineRuns.value.find((r) => isActiveRun(r.status));
     if (run) void stopRoutineRun(run);
   }
 
@@ -751,7 +788,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       if (stoppingRunIds.value.size) {
         const stillStopping = new Set<number>();
         for (const r of routineRuns.value)
-          if (r.status === "running" && stoppingRunIds.value.has(r.id)) stillStopping.add(r.id);
+          if (isActiveRun(r.status) && stoppingRunIds.value.has(r.id)) stillStopping.add(r.id);
         stoppingRunIds.value = stillStopping;
       }
     }
@@ -760,21 +797,21 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       clearTimeout(runsTimer);
       runsTimer = null;
     }
-    const hasRunning = routineRuns.value.some((r) => r.status === "running");
+    const hasRunning = routineRuns.value.some((r) => isActiveRun(r.status));
     if (
       hasRunning &&
       selectedRoutineId.value === routineId &&
       currentView.value === "routines" &&
-      (routineEditMode.value === "edit" || routineEditMode.value === "view") &&
+      routineEditMode.value === "edit" &&
       !document.hidden
     ) {
       runsTimer = setTimeout(() => void loadRuns(routineId), 3000);
     }
   }
 
-  const anyRunActive = computed(() => routineRuns.value.some((r) => r.status === "running"));
+  const anyRunActive = computed(() => routineRuns.value.some((r) => isActiveRun(r.status)));
   const activeRunStopping = computed(() =>
-    routineRuns.value.some((r) => r.status === "running" && stoppingRunIds.value.has(r.id)),
+    routineRuns.value.some((r) => isActiveRun(r.status) && stoppingRunIds.value.has(r.id)),
   );
   function toggleRunExpand(id: number): void {
     expandedRunId.value = expandedRunId.value === id ? null : id;
@@ -813,8 +850,18 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     routineEditMode,
     selectedRoutineId,
     routineForm,
-    viewed,
     routineEditTab,
+    deleteArmed,
+    sortMode,
+    sortModes: SORT_MODES,
+    sortedRoutines,
+    slots,
+    routinesAllowed,
+    publicWebhooks,
+    clock,
+    agenda,
+    waitingSoon,
+    nextRunOf,
     routineDirty,
     routineEditTabs: EDIT_TABS,
     routineIsEditing,
@@ -837,8 +884,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     closeRoutinesPage,
     loadRoutines,
     startCreateRoutine,
-    viewRoutine,
-    editRoutine,
+    openRoutine,
     cancelRoutineEdit,
     saveRoutine,
     deleteRoutine,

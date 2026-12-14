@@ -46,8 +46,13 @@ export interface WebhookFilterBody {
   repo: string;
 }
 
+/** The account's routines, its concurrent-run slots, and what the server policy lets it do. */
+type ListResult =
+  | { ok: true; items: ListedRoutine[]; slots: number; allowed: boolean; publicWebhooks: boolean }
+  | { ok: false; failure: "network" | "refused" };
+
 export interface RoutinesApi {
-  list(): Promise<ReadResult<ListedRoutine>>;
+  list(): Promise<ListResult>;
   runs(id: number | string, limit?: number): Promise<ReadResult<RoutineRun>>;
   skills(): Promise<ApiResult<{ skills: ResumeSkill[] }>>;
   save(id: number | string | null, body: unknown): Promise<WriteResult<{ id?: number }>>;
@@ -74,7 +79,16 @@ export function createRoutinesApi(http: HttpClient): RoutinesApi {
     );
   return {
     async list() {
-      return toRead(await http.request("/api/routines", {}, { schema: routinesResponseSchema }));
+      const r = await http.request("/api/routines", {}, { schema: routinesResponseSchema });
+      if (r.type === "ok")
+        return {
+          ok: true,
+          items: r.value.items,
+          slots: r.value.slots,
+          allowed: r.value.allowed,
+          publicWebhooks: r.value.public_webhooks,
+        };
+      return { ok: false, failure: r.type === "network" ? "network" : "refused" };
     },
     async runs(id, limit = 50) {
       const url = `/api/routines/${seg(id)}/runs?limit=${limit}`;

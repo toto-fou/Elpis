@@ -24,6 +24,7 @@ import PromptsPage from "./PromptsPage.vue";
 import SecretsPage from "./SecretsPage.vue";
 import SandboxPage from "./SandboxPage.vue";
 import SubagentsPage from "./SubagentsPage.vue";
+import RoutinesAdminPage from "./RoutinesAdminPage.vue";
 import MaintenancePage from "./MaintenancePage.vue";
 import DataPage from "./DataPage.vue";
 import ConsoleModals from "./ConsoleModals.vue";
@@ -135,6 +136,7 @@ const hour = dateFormatter({ timeStyle: "short" });
         <SecretsPage />
         <SandboxPage />
         <SubagentsPage />
+        <RoutinesAdminPage />
         <MaintenancePage />
         <DataPage />
         <EnterpriseSignInPage v-if="adm.adminTab === 'oidc'" />

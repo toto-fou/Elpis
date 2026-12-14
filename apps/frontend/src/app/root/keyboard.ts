@@ -64,7 +64,8 @@ export function createKeyboard(s: KeyboardState) {
       isOn(e?.showGitPushAuth) ||
       isOn(e?.showGitMergeModal) ||
       isOn(a?.resetTarget) ||
-      isOn(m.auth?.showNewUserModal)
+      isOn(m.auth?.showNewUserModal) ||
+      isOn(m.routines?.routineIsEditing)
     );
   });
 
@@ -310,7 +311,7 @@ export function createKeyboard(s: KeyboardState) {
     const view = s.currentView.value;
     if (view === "routines") {
       const ro = m.routines;
-      // While editing, Esc goes back to reading (same gesture as the arrow) instead of discarding everything.
+      // Editor dialog open: Esc closes it (unsaved changes ask first); otherwise back to the chat.
       if (ro?.routineIsEditing.value) void ro.cancelRoutineEdit();
       else if (ro) ro.closeRoutinesPage();
       else s.currentView.value = "chat";

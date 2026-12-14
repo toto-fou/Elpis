@@ -40,6 +40,7 @@ import { routes as adminImages } from "./routes/admin-images";
 import { routes as adminIntegrations } from "./routes/admin-integrations";
 import { routes as adminExecuteurs } from "./routes/admin-executeurs";
 import { routes as adminAgents } from "./routes/admin-agents";
+import { routes as adminRoutines } from "./routes/admin-routines";
 import { routes as adminSauvegarde } from "./routes/admin-sauvegarde";
 import { routes as ax } from "./routes/ax";
 import { routes as outils } from "./routes/outils";
@@ -87,6 +88,7 @@ export const CONTRATS_REST: readonly ContratRoute[] = [
   adminIntegrations,
   adminExecuteurs,
   adminAgents,
+  adminRoutines,
   adminSauvegarde,
   ax,
   outils,

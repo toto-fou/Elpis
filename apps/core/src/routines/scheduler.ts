@@ -14,6 +14,7 @@ import {
 import type { Fraicheurs, StoredSettings } from "@elpis/auth";
 import {
   bestEffort,
+  bestEffortDetached,
   CancelledError,
   dormirMs,
   estDict,
@@ -55,10 +56,13 @@ import { BUILTIN_KEY, connectorKey, currentEngine } from "../llm/moteurs";
 import { getLlmHealth } from "../llm/sante";
 import { pousserNotification } from "../notifications/envoi";
 import { pruneRefNotifications } from "../notifications/stockage";
-import { toolsDeniedFor } from "../tools/categories";
+import { getToolCategoriesDict, toolsDeniedFor } from "../tools/categories";
 import { buildSkillsBlock } from "../prompts/systeme";
 import {
-  admitAndInsertRun,
+  admitOrQueueRun,
+  endWaitingRun,
+  heartbeatRun as heartbeatWaitingRun,
+  promoteWaitingRun,
   claimMinuteFire,
   countRunningForRoutine,
   getRoutineInternal,
@@ -77,6 +81,7 @@ import {
 import { wholeCount } from "./rows-schema";
 import type { Routine } from "./rows-schema";
 import { STALE_REASON, notifyStale } from "./staleness";
+import { NOT_ALLOWED_REASON, routinesAllowed, routinesPolicy } from "./policy";
 import { withRoutineScope } from "./ports";
 
 const log = journal("routines");
@@ -114,6 +119,8 @@ export const TICK_SECONDS = 60;
 export const HEARTBEAT_SECONDS = 60;
 export const RECONCILE_EVERY_TICKS = 5;
 export const ORPHAN_STALE_AFTER_S = 300.0;
+/** Seconds between two passes over this process's waiting runs (promotion, expiry, heartbeat). */
+export const QUEUE_PASS_SECONDS = 15;
 const DRAIN_TIMEOUT_S = 10.0;
 const HEARTBEAT_MAX_FAILURES = 3;
 const HEARTBEAT_OP_TIMEOUT_S = 10.0;
@@ -121,13 +128,16 @@ const FINAL_STATUSES = new Set(["ok", "error", "skipped", "cancelled"]);
 const CANCELLATION_TTL_S = 3600.0;
 const CANCELLATION_SWEEP_MIN = 256;
 
-/** Settings read at import (environment variables); tests replace them. */
+/** Settings read at import (environment variables); tests replace them. Slots and wait come from the console (`routinesPolicy`). */
 export const SETTINGS = {
-  perUserCap: intSetting("ROUTINES_PER_USER_CAP", 5, 1),
   runMaxAttempts: intSetting("ROUTINES_RUN_MAX_ATTEMPTS", 2, 1),
   runRetryBackoffS: floatSetting("ROUTINES_RUN_RETRY_BACKOFF_S", 3.0, 0, BACKOFF_MAX_S),
   chainMaxDepth: intSetting("ROUTINES_CHAIN_MAX_DEPTH", 5, 1),
 };
+
+/** Stored reasons of a run refused at admission. */
+export const NO_SLOT_REASON = "no free slot: the account's concurrent runs are all busy";
+export const ALREADY_ACTIVE_REASON = "a run of this routine is already running or waiting";
 
 /** Identity of this process in the runs it admits (diagnostics). */
 const BOOT_ID = randomBytes(8).toString("hex");
@@ -206,14 +216,18 @@ export function unevaluatedMinutes(now: Date, last: Date): number {
   return Math.floor((after - before) / 60_000) - 1;
 }
 
-/** Tools removed from a routine: `ask_user`, `routine_save`, `agent_save` and the sub-agents (`task`, `task_status`, `task_wait`, `task_send`) hard-coded, and those of the registry policy. */
+/** Tools removed from a routine: `ask_user`, `routine_save`, `agent_save` and the sub-agents (`task`, `task_status`, `task_wait`, `task_send`) hard-coded, those of the registry policy, and the tool categories the console denies to routines. */
 export function deniedForRoutine(): Set<string> {
   const fixed = ["ask_user", "routine_save", "agent_save", "task", "task_status", "task_wait", "task_send"];
   try {
-    return new Set([...fixed, ...toolsDeniedFor("routine", fixed)]);
+    const categories = getToolCategoriesDict();
+    const byConsole = routinesPolicy().deniedToolCategories.flatMap((c) =>
+      Object.hasOwn(categories, c) ? (categories[c] ?? []) : [],
+    );
+    return new Set([...fixed, ...toolsDeniedFor("routine", fixed), ...byConsole]);
   } catch (e) {
     log.error({ err: e }, "[routines] tool policy unreadable");
-    throw new Error("Outils indisponibles : demandez à votre administrateur.", { cause: e });
+    throw new Error("Tools unavailable: ask your administrator.", { cause: e });
   }
 }
 
@@ -357,6 +371,14 @@ export interface LaunchOptions {
   readonly chainDepth?: number;
 }
 
+/** A run admitted `waiting`: its routine and launch options (webhook or upstream context) stay in this process until a slot frees. */
+interface WaitingRun {
+  readonly routine: Routine;
+  readonly options: LaunchOptions;
+  /** Seconds since the epoch when it was queued. */
+  readonly since: number;
+}
+
 interface ActiveRun {
   /** Owner account of the routine: only its stop cuts the run. */
   readonly uid: number;
@@ -379,6 +401,11 @@ export class Scheduler {
   private readonly localReserved: () => boolean;
   private readonly runs = new Map<number, ActiveRun>();
   private readonly cancellations = new Map<string, number>();
+  private readonly waiting = new Map<number, WaitingRun>();
+  private queueTimer: ReturnType<typeof setTimeout> | null = null;
+  private queuePass: Promise<void> | null = null;
+  private queueAgain = false;
+  private stopped = false;
   private lastTick: number | null = null;
 
   constructor(dep: SchedulerDeps) {
@@ -405,7 +432,7 @@ export class Scheduler {
 
   /** `start_routines_scheduler`: the loop until the process stops (no timer holds it). */
   start(signal: AbortSignal): Promise<void> {
-    log.info(`[ROUTINES] scheduler démarré (boot_id=${this.bootId}, cap/user=${SETTINGS.perUserCap})`);
+    log.info(`[ROUTINES] scheduler started (boot_id=${this.bootId})`);
     return this.loop(signal);
   }
 
@@ -518,25 +545,48 @@ export class Scheduler {
       log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (compte suspendu)`);
       return null;
     }
-    const runId = await admitAndInsertRun(this.base, rid, uid, {
+    const policy = routinesPolicy();
+    if (!(await routinesAllowed(this.base, uid, policy))) {
+      if (o.trigger !== "schedule")
+        await bestEffort("[routines] record skipped run (routines not allowed)", () =>
+          insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: NOT_ALLOWED_REASON }),
+        );
+      log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (routines not allowed)`);
+      return null;
+    }
+    const admitted = await admitOrQueueRun(this.base, rid, uid, {
       trigger: o.trigger,
-      cap: SETTINGS.perUserCap,
+      cap: policy.slotsPerAccount,
       workerBootId: this.bootId,
       overlapFreshAfterS: ORPHAN_STALE_AFTER_S,
+      queueWhenFull: o.trigger !== "manual" && policy.waitMaxS > 0,
     });
-    if (runId === null) {
-      let reason = "cap de runs simultanés atteint";
-      const alreadyRunning = await bestEffort(
+    if (admitted === null) {
+      let reason = NO_SLOT_REASON;
+      const alreadyActive = await bestEffort(
         "[routines] count running runs",
-        async () => (await countRunningForRoutine(this.base, rid, ORPHAN_STALE_AFTER_S)) > 0,
+        async () => (await countRunningForRoutine(this.base, rid, ORPHAN_STALE_AFTER_S, true)) > 0,
       );
-      if (alreadyRunning === true) reason = "run déjà en cours pour cette routine";
+      if (alreadyActive === true) reason = ALREADY_ACTIVE_REASON;
       await bestEffort("[routines] record skipped run (admission refused)", () =>
         insertSkippedRun(this.base, rid, uid, { trigger: o.trigger, reason: reason }),
       );
       log.info(`[ROUTINES] SKIP routine=${rid} user=${uid} (${reason})`);
       return null;
     }
+    if (admitted.waiting) {
+      this.waiting.set(admitted.id, { routine, options: o, since: Date.now() / 1000 });
+      log.info(`[ROUTINES] WAIT routine=${rid} user=${uid} run=${admitted.id} (all slots busy)`);
+      this.scheduleQueuePass(QUEUE_PASS_SECONDS * 1000);
+      return admitted.id;
+    }
+    this.startRun(routine, admitted.id, o);
+    return admitted.id;
+  }
+
+  /** An admitted run executed in this process; its end gives the account's waiting runs a chance at once. */
+  private startRun(routine: Routine, runId: number, o: LaunchOptions): void {
+    const uid = routine.owner_user_id;
     const entry: ActiveRun = {
       uid,
       controller: new AbortController(),
@@ -553,8 +603,74 @@ export class Scheduler {
       .finally(() => {
         entry.finished = true;
         if (this.runs.get(runId) === entry) this.runs.delete(runId);
+        this.scheduleQueuePass(0);
       });
-    return runId;
+  }
+
+  /** A waiting run ended elsewhere (stopped by its owner): this process no longer holds it. */
+  forgetWaiting(runId: number): void {
+    this.waiting.delete(runId);
+  }
+
+  /** Runs this process holds waiting for a slot. */
+  waitingRunCount(): number {
+    return this.waiting.size;
+  }
+
+  /** Next pass over the waiting runs, after `delayMs`; an earlier request wins over a later one. */
+  private scheduleQueuePass(delayMs: number): void {
+    if (this.waiting.size === 0 || this.stopped) return;
+    if (this.queuePass !== null) {
+      this.queueAgain = true;
+      return;
+    }
+    if (this.queueTimer !== null) {
+      if (delayMs > 0) return;
+      clearTimeout(this.queueTimer);
+    }
+    this.queueTimer = setTimeout(() => {
+      this.queueTimer = null;
+      void this.passQueue();
+    }, delayMs);
+    this.queueTimer.unref();
+  }
+
+  /** One pass over this process's waiting runs, oldest first: past the wait they are skipped, otherwise started when they lead the account's queue and a slot is free; the others keep their heartbeat. */
+  async passQueue(): Promise<void> {
+    if (this.queuePass !== null) return this.queuePass;
+    this.queuePass = (async () => {
+      const policy = routinesPolicy();
+      const t = Date.now() / 1000;
+      for (const [runId, w] of [...this.waiting].sort((a, b) => a[1].since - b[1].since)) {
+        if (this.stopped) return;
+        try {
+          if (t - w.since >= policy.waitMaxS) {
+            this.waiting.delete(runId);
+            const reason = `no free slot within ${Math.round(policy.waitMaxS / 60)} min`;
+            await endWaitingRun(this.base, runId, { status: "skipped", reason });
+            log.info(`[ROUTINES] SKIP routine=${w.routine.id} run=${runId} (${reason})`);
+          } else if (
+            await promoteWaitingRun(this.base, runId, {
+              ownerUserId: w.routine.owner_user_id,
+              cap: policy.slotsPerAccount,
+              workerBootId: this.bootId,
+              freshAfterS: ORPHAN_STALE_AFTER_S,
+            })
+          ) {
+            this.waiting.delete(runId);
+            this.startRun(w.routine, runId, w.options);
+          } else if (!(await heartbeatWaitingRun(this.base, runId))) this.waiting.delete(runId);
+        } catch (e) {
+          log.warn(`[ROUTINES] waiting run ${runId}: ${errorMessage(e)}`);
+        }
+      }
+    })().finally(() => {
+      this.queuePass = null;
+      const again = this.queueAgain;
+      this.queueAgain = false;
+      this.scheduleQueuePass(again ? 0 : QUEUE_PASS_SECONDS * 1000);
+    });
+    return this.queuePass;
   }
 
   /** Stop requested by the owner: flag set (read by the loop) and run cut immediately if registered in this process; false, doing nothing, for another account's run. */
@@ -571,6 +687,14 @@ export class Scheduler {
   /** Cuts the account's in-flight runs at once (suspension); number of runs cut. */
   stopAccount(uid: number): number {
     let n = 0;
+    for (const [runId, w] of this.waiting) {
+      if (w.routine.owner_user_id !== uid) continue;
+      this.waiting.delete(runId);
+      bestEffortDetached("[routines] skip waiting run (suspended account)", () =>
+        endWaitingRun(this.base, runId, { status: "skipped", reason: "compte suspendu" }),
+      );
+      n += 1;
+    }
     for (const r of this.runs.values()) {
       if (r.uid !== uid || r.finished) continue;
       r.controller.abort(new CancelledError("compte suspendu"));
@@ -611,6 +735,15 @@ export class Scheduler {
 
   /** Process shutdown: leadership is released first (another process may take over), then the runs are drained. */
   async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.queueTimer !== null) clearTimeout(this.queueTimer);
+    await this.queuePass;
+    for (const runId of [...this.waiting.keys()]) {
+      this.waiting.delete(runId);
+      await bestEffort("[routines] skip waiting run (server stopping)", () =>
+        endWaitingRun(this.base, runId, { status: "skipped", reason: "server stopping" }),
+      );
+    }
     try {
       await this.leader.release();
     } catch (e) {

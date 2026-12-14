@@ -4,6 +4,7 @@ import { module as chatEngine } from "./chat-engine";
 import type { CoreModule } from "./core-module";
 import { module as defaultRoutes } from "./familles";
 import { module as adminAgents } from "./admin/routes-agents";
+import { module as adminRoutines } from "./admin/routes-routines";
 import { module as adminAccounts } from "./admin/routes-comptes";
 import { module as adminConfig } from "./admin/routes-config";
 import { module as adminExecutors } from "./admin/routes-executeurs";
@@ -112,6 +113,7 @@ export const CORE_MODULES: readonly CoreModule[] = [
   adminLlm,
   adminExecutors,
   adminAgents,
+  adminRoutines,
   adminIntegrations,
   usage,
   metrics,

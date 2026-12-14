@@ -16,6 +16,7 @@ export * from "./rest/jobs";
 export * from "./rest/admin-sauvegarde";
 export * from "./rest/admin-executeurs";
 export * from "./rest/admin-agents";
+export * from "./rest/admin-routines";
 export * from "./rest/admin-integrations";
 export * from "./rest/admin-images";
 export * from "./rest/admin-llm";

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/routines.ts — routines planifiées du compte (`/api/routines*`) : CRUD, activation, exécution immédiate, historique des runs, webhook. */
+/** packages/contracts/src/rest/routines.ts — the account's scheduled routines (`/api/routines*`): CRUD, on/off, run now, run log, webhook. */
 import { z } from "zod";
 
 import { dictionnaire, entier, horodatage } from "./commun";
 
-export const schemaRoutine = z.object({
+export const routineSchema = z.object({
   id: entier,
   owner_user_id: entier,
   name: z.string(),
@@ -12,7 +12,7 @@ export const schemaRoutine = z.object({
   model: z.string().nullable(),
   system_prompt: z.string(),
   task_prompt: z.string(),
-  /** Références des serveurs MCP (id, manifeste, url) et non les serveurs eux-mêmes. */
+  /** References to the MCP servers (id, manifest, url), not the servers themselves. */
   mcp_snapshot: z.array(dictionnaire),
   skills: z.array(z.string()),
   thinking_mode: z.boolean(),
@@ -27,21 +27,28 @@ export const schemaRoutine = z.object({
   webhook_filter: dictionnaire,
   trigger_after_id: entier.nullable(),
   trigger_after_on: z.enum(["ok", "error", "always"]),
-  /** Toujours faux : une routine n'a pas de sous-agents (champ gardé pour les clients existants). */
+  /** Always false: a routine has no sub-agents (field kept for existing clients). */
   agents_enabled: z.boolean(),
   connector_id: entier.nullable(),
   webhook_has_secret: z.boolean(),
 });
-export type Routine = z.infer<typeof schemaRoutine>;
-/** La liste ajoute le dernier run et le nombre de runs en cours. */
-export const schemaRoutineListee = schemaRoutine.extend({
+export type Routine = z.infer<typeof routineSchema>;
+/** The list adds the last run and the number of runs running and waiting. */
+export const listedRoutineSchema = routineSchema.extend({
   last_run: z.looseObject({}).nullable(),
   running_count: entier,
+  waiting_count: entier,
 });
-export const schemaReponseRoutines = z.object({ items: z.array(schemaRoutineListee) });
+/** `slots`: the account's concurrent runs; `allowed`: the account may create and run routines; `public_webhooks`: webhooks are open on this server. */
+export const routinesResponseSchema = z.object({
+  items: z.array(listedRoutineSchema),
+  slots: entier,
+  allowed: z.boolean(),
+  public_webhooks: z.boolean(),
+});
 
 /** `cron` stands for `cron_expr` and `active_mcp_servers` for `mcp_servers`; `null` for an absent field; ids and kept counts may be decimal text; the server trims texts and checks the enumerations. */
-export const schemaCorpsRoutine = z.object({
+export const routineBodySchema = z.object({
   name: z.string(),
   cron_expr: z.string().nullable().optional(),
   cron: z.string().nullable().optional(),
@@ -60,20 +67,20 @@ export const schemaCorpsRoutine = z.object({
   notify_on: z.string().nullable().optional(),
   notify_keep: z.union([entier, z.string(), z.null()]).optional(),
 });
-export type RoutineBody = z.infer<typeof schemaCorpsRoutine>;
-/** Mise à jour partielle : une clé absente reste inchangée. */
-export const schemaCorpsMajRoutine = schemaCorpsRoutine.partial();
-export type RoutineUpdateBody = z.infer<typeof schemaCorpsMajRoutine>;
-export const schemaReponseRoutineCreee = z.object({ id: entier, ok: z.literal(true) });
-export const schemaReponseActivationRoutine = z.object({ ok: z.literal(true), enabled: z.boolean() });
+export type RoutineBody = z.infer<typeof routineBodySchema>;
+/** Partial update: a missing key stays unchanged. */
+export const routineUpdateBodySchema = routineBodySchema.partial();
+export type RoutineUpdateBody = z.infer<typeof routineUpdateBodySchema>;
+export const routineCreatedSchema = z.object({ id: entier, ok: z.literal(true) });
+export const routineEnabledSchema = z.object({ ok: z.literal(true), enabled: z.boolean() });
 
-/** Soit le run démarré, soit `skipped` avec la raison (cap de runs simultanés ou refus du planificateur). */
-export const schemaReponseLancementRoutine = z.union([
+/** The run started (or waiting for a slot), or `skipped` with its reason (no free slot, or the scheduler refused). */
+export const routineLaunchSchema = z.union([
   z.object({ ok: z.literal(true), run_id: entier }),
   z.object({ ok: z.literal(false), skipped: z.literal(true), reason: z.string() }),
 ]);
 
-export const schemaRunRoutine = z.object({
+export const routineRunSchema = z.object({
   id: entier,
   routine_id: entier,
   owner_user_id: entier,
@@ -91,37 +98,37 @@ export const schemaRunRoutine = z.object({
   heartbeat_at: horodatage.nullable(),
   files: z.array(z.unknown()),
 });
-export type RunRoutine = z.infer<typeof schemaRunRoutine>;
-export const schemaReponseRunsRoutine = z.object({ items: z.array(schemaRunRoutine) });
-/** `stopping` vrai : arrêt demandé ; faux : le run n'était plus actif (`status` dit pourquoi). */
-export const schemaReponseArretRun = z.union([
+export type RoutineRun = z.infer<typeof routineRunSchema>;
+export const routineRunsResponseSchema = z.object({ items: z.array(routineRunSchema) });
+/** `stopping` true: stop requested; false: the run was no longer active (`status` says why). */
+export const runStopSchema = z.union([
   z.object({ ok: z.literal(true), stopping: z.literal(true) }),
   z.object({ ok: z.literal(true), stopping: z.literal(false), status: z.string().nullable() }),
 ]);
 
-/** Le secret n'est rendu qu'à la rotation. */
-export const schemaReponseRotationWebhook = z.object({
+/** The secret is returned on rotation only. */
+export const webhookRotationSchema = z.object({
   ok: z.literal(true),
   secret: z.string(),
   path: z.string(),
 });
-export const schemaReponseDesactivationWebhook = z.object({
+export const webhookDisabledSchema = z.object({
   ok: z.literal(true),
   webhook_enabled: z.literal(false),
 });
-export const schemaFiltreWebhook = z.object({
+export const webhookFilterSchema = z.object({
   events: z.array(z.string()),
   branch: z.string(),
   repo: z.string(),
 });
 /** Partial filter; `null` stands for an absent field. */
-export const schemaCorpsFiltreWebhook = z.object({
+export const webhookFilterBodySchema = z.object({
   events: z.array(z.string()).nullable().optional(),
   branch: z.string().nullable().optional(),
   repo: z.string().nullable().optional(),
 });
-export type WebhookFilterBody = z.infer<typeof schemaCorpsFiltreWebhook>;
-export const schemaReponseFiltreWebhook = z.object({
+export type WebhookFilterBody = z.infer<typeof webhookFilterBodySchema>;
+export const webhookFilterResponseSchema = z.object({
   ok: z.literal(true),
-  webhook_filter: schemaFiltreWebhook,
+  webhook_filter: webhookFilterSchema,
 });

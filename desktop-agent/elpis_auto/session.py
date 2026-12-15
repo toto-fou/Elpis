@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .report import Report
 
-__version__ = "0.3.2"
+__version__ = "0.4.0"
 
 
 class StepError(RuntimeError):

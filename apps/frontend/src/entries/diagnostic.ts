@@ -1,55 +1,70 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/entries/diagnostic.ts — entrée de diagnostic, chargée avant l'application : si rien n'est monté après 4 s, la fenêtre d'erreur de la page liste les erreurs capturées. */
+/** apps/frontend/src/entries/diagnostic.ts — diagnosis entry, loaded before the application: if nothing is mounted after 4 s, the page's error window lists the errors caught, in the page's language (texts written by the server, English otherwise). */
+import boot from "../../../../packages/i18n/locales/en/boot.json";
+import { log } from "../platform/log";
 import "../styles/diagnostic.css";
 
-interface ErreurCapturee {
+interface CapturedError {
   msg: string;
   src?: string;
   line?: number;
 }
 
-const erreurs: ErreurCapturee[] = [];
+type DiagnosticTexts = typeof boot.diagnostic;
 
-window.addEventListener("error", (e) => {
-  erreurs.push({ msg: e.message, src: e.filename, line: e.lineno });
-});
-window.addEventListener("unhandledrejection", (e) => {
-  const raison: unknown = e.reason;
-  const msg = raison instanceof Error ? raison.message : String(raison ?? "inconnue");
-  erreurs.push({ msg: "Promise: " + msg });
-});
-
-function rapport(): string {
-  const lignes = ["[KO] application non montée après 4 s"];
-  if (erreurs.length) {
-    lignes.push("\nErreurs JS capturées :");
-    for (const e of erreurs)
-      lignes.push("  → " + e.msg + (e.src ? ` (${e.src}:${String(e.line ?? "?")})` : ""));
-  } else {
-    lignes.push(
-      "\nAucune erreur capturée (un module illisible ou absent ne déclenche pas d'erreur visible ici)",
-    );
+/** Texts the server put in the page (`<!-- @diagnostic-texts -->`); the English ones when the page has none. */
+function texts(): DiagnosticTexts {
+  const block = document.getElementById("elpis-diagnostic-texts")?.textContent;
+  if (!block) return boot.diagnostic;
+  try {
+    return { ...boot.diagnostic, ...(JSON.parse(block) as Partial<DiagnosticTexts>) };
+  } catch (e) {
+    log.warn("[diagnostic] texts of the page unreadable: English is shown", e);
+    return boot.diagnostic;
   }
-  lignes.push("\nActions à tenter :");
-  lignes.push("  1. Ctrl+Shift+R (rechargement sans cache)");
-  lignes.push("  2. F12 → Console pour voir les erreurs rouges");
-  lignes.push("  3. F12 → Réseau → cocher « Désactiver le cache » et recharger");
-  return lignes.join("\n");
 }
 
-// Montage tardif (poste lent) : la fenêtre se retire dès que l'application finit par monter, borné à 60 s.
+const errors: CapturedError[] = [];
+
+window.addEventListener("error", (e) => {
+  errors.push({ msg: e.message, src: e.filename, line: e.lineno });
+});
+window.addEventListener("unhandledrejection", (e) => {
+  const reason: unknown = e.reason;
+  const msg = reason instanceof Error ? reason.message : String(reason ?? texts().unknown_reason);
+  errors.push({ msg: "Promise: " + msg });
+});
+
+function report(): string {
+  const tx = texts();
+  const lines = [tx.not_mounted];
+  if (errors.length) {
+    lines.push("\n" + tx.errors_caught);
+    for (const e of errors)
+      lines.push("  → " + e.msg + (e.src ? ` (${e.src}:${String(e.line ?? "?")})` : ""));
+  } else {
+    lines.push("\n" + tx.no_error);
+  }
+  lines.push("\n" + tx.actions);
+  lines.push("  " + tx.action_reload);
+  lines.push("  " + tx.action_console);
+  lines.push("  " + tx.action_network);
+  return lines.join("\n");
+}
+
+// Late mount (slow machine): the window goes away as soon as the application finally mounts, capped at 60 s.
 setTimeout(() => {
   const app = document.getElementById("app");
-  const fenetre = document.getElementById("vue-error-overlay");
-  if (!app?.hasAttribute("v-cloak") || !fenetre) return;
-  fenetre.classList.add("active");
+  const overlay = document.getElementById("vue-error-overlay");
+  if (!app?.hasAttribute("v-cloak") || !overlay) return;
+  overlay.classList.add("active");
   const details = document.getElementById("vue-error-details");
-  if (details) details.textContent = rapport();
-  let essais = 0;
-  const veille = setInterval(() => {
+  if (details) details.textContent = report();
+  let attempts = 0;
+  const timer = setInterval(() => {
     if (!app.hasAttribute("v-cloak")) {
-      fenetre.classList.remove("active");
-      clearInterval(veille);
-    } else if (++essais > 120) clearInterval(veille);
+      overlay.classList.remove("active");
+      clearInterval(timer);
+    } else if (++attempts > 120) clearInterval(timer);
   }, 500);
 }, 4000);

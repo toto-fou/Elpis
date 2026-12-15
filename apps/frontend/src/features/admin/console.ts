@@ -1,55 +1,56 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/console.ts — composition de la console d'administration (`setupAdmin`) : familles de pages, liens entre elles et surface plate lue par la racine. */
+/** apps/frontend/src/features/admin/console.ts — composition of the administration console (`setupAdmin`): page families, links between them and flat surface read by the root. */
 import { reactive } from "vue";
 
-import type { ClientHttp } from "../../platform/http/client";
-import { creerApiSecrets } from "../secrets/api";
-import { creerGestionSecrets } from "../secrets/gestion";
-import { creerAgentsAdmin } from "./agents";
-import { creerApercu } from "./apercu";
-import { creerAx } from "./ax";
-import { creerComptes } from "./comptes";
-import { creerConfig } from "./config";
-import { creerDonnees } from "./donnees";
-import { creerEnregistrement } from "./enregistrement";
-import { creerEtatAdmin } from "./etat";
-import type { BaseAdmin, LiensAdmin } from "./etat";
-import { setupAdminHotesOutils } from "./hotes-outils";
-import { creerInference } from "./inference";
-import { creerJournalSecurite } from "./journal-securite";
-import { creerIdentite } from "./identite";
-import { creerRattachement } from "./rattachement";
-import { creerJournalisation } from "./journalisation";
-import { creerJournaux } from "./journaux";
-import { creerMetriques } from "./metriques";
-import { creerNavigation } from "./navigation";
-import { creerObservabilite } from "./observabilite";
-import { setupAdminMcp } from "./outils-mcp";
-import { creerPalette } from "./palette";
+import type { HttpClient } from "../../platform/http/client";
+import { createSecretsApi } from "../secrets/api";
+import { createSecretsManager } from "../secrets/manager";
+import { createAgentsAdmin } from "./agents";
+import { createOverview } from "./overview";
+import { createAx } from "./ax";
+import { createAccounts } from "./accounts";
+import { createConfig } from "./config";
+import { createData } from "./data";
+import { createSaving } from "./saving";
+import { createAdminState } from "./state";
+import type { BaseAdmin, AdminLinks } from "./state";
+import { setupAdminToolHosts } from "./tool-hosts";
+import { createInference } from "./inference";
+import { createSecurityLog } from "./security-log";
+import { createIdentity } from "./identity";
+import { createAccountLinking } from "./account-linking";
+import { createLogging } from "./logging";
+import { createLogs } from "./logs";
+import { createMetrics } from "./metrics";
+import { createNavigation } from "./navigation";
+import { createObservability } from "./observability";
+import { setupAdminMcp } from "./mcp-tools";
+import { createPalette } from "./palette";
 import { setupAdminPrometheus } from "./prometheus";
-import { creerPrompts } from "./prompts";
-import { NAV_ADMIN } from "./registre";
-import { creerSandboxAdmin } from "./sandbox";
-import { creerSecurite } from "./securite";
-import { creerServeur } from "./serveur";
-import { creerTransferts } from "./transferts";
-import type { CtxAdmin, RefsAdmin, VueAdmin } from "./types";
+import { createPrompts } from "./prompts";
+import { NAV_ADMIN } from "./registry";
+import { createSandboxAdmin } from "./sandbox";
+import { createSecurity } from "./security";
+import { createServer } from "./server";
+import { createTransfers } from "./transfers";
+import type { CtxAdmin, RefsAdmin, VueApi } from "./types";
+import { t } from "../../platform/i18n";
 
-/** Confirmation saisie (irréversible) ; repli sur la confirmation simple si l'hôte ne la fournit pas. */
-function avecConfirmationSaisie(ctx: CtxAdmin): CtxAdmin {
+/** Typed confirmation (irreversible); falls back to the simple confirmation if the host does not provide it. */
+function withConfirmationInput(ctx: CtxAdmin): CtxAdmin {
   if (ctx.openTypedConfirm) return ctx;
   return Object.create(ctx, {
     openTypedConfirm: {
-      value: (titre: string, texte: string, _mot: string, libelle: string): Promise<boolean> =>
-        ctx.openConfirm(titre, texte, true, libelle),
+      value: (title: string, text: string, _word: string, label: string): Promise<boolean> =>
+        ctx.openConfirm(title, text, true, label),
     },
   }) as CtxAdmin;
 }
 
-export function setupAdmin(vue: VueAdmin, refs: RefsAdmin, ctxHote: CtxAdmin, http: ClientHttp) {
-  const ctx = avecConfirmationSaisie(ctxHote);
-  const e = creerEtatAdmin(vue);
-  const lien = {} as LiensAdmin;
+export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctxHote: CtxAdmin, http: HttpClient) {
+  const ctx = withConfirmationInput(ctxHote);
+  const e = createAdminState(vue);
+  const links = {} as AdminLinks;
   const b: BaseAdmin = {
     http,
     vue,
@@ -57,150 +58,153 @@ export function setupAdmin(vue: VueAdmin, refs: RefsAdmin, ctxHote: CtxAdmin, ht
     ctx,
     nav: NAV_ADMIN,
     e,
-    lien,
-    estAdmin: () => !!(refs.user.value && refs.user.value.role === "admin"),
+    links,
+    isAdmin: () => !!(refs.user.value && refs.user.value.role === "admin"),
   };
 
-  const {
-    storeSnapshot,
-    markAdminStoreClean,
-    liberer: libererEnregistrement,
-    ...enregistrement
-  } = creerEnregistrement(b);
-  Object.assign(lien, {
-    adminConfirmLeave: enregistrement.adminConfirmLeave,
-    adminDirtyCount: () => enregistrement.adminDirtyCount.value,
-    adminChangeLabel: enregistrement.adminChangeLabel,
+  const { storeSnapshot, markAdminStoreClean, release: releaseSaving, ...saving } = createSaving(b);
+  Object.assign(links, {
+    adminConfirmLeave: saving.adminConfirmLeave,
+    adminDirtyCount: () => saving.adminDirtyCount.value,
+    adminChangeLabel: saving.adminChangeLabel,
     storeSnapshot,
     markAdminStoreClean,
   });
-  const { liberer: libererNavigation, ...navigation } = creerNavigation(b);
-  Object.assign(lien, { goAdminPage: navigation.goAdminPage, focusAdminTitle: navigation.focusAdminTitle });
-  const securite = creerSecurite(b);
-  Object.assign(lien, {
-    revokeAllSessions: securite.revokeAllSessions,
-    loadSecurityOverview: securite.loadSecurityOverview,
-    loadHttpsStatus: securite.loadHttpsStatus,
+  const { release: releaseNavigation, ...navigation } = createNavigation(b);
+  Object.assign(links, { goAdminPage: navigation.goAdminPage, focusAdminTitle: navigation.focusAdminTitle });
+  const security = createSecurity(b);
+  Object.assign(links, {
+    revokeAllSessions: security.revokeAllSessions,
+    loadSecurityOverview: security.loadSecurityOverview,
+    loadHttpsStatus: security.loadHttpsStatus,
   });
-  const serveur = creerServeur(b);
-  lien.restartServer = serveur.restartServer;
-  const apercu = creerApercu(b);
-  Object.assign(lien, {
-    loadOverview: apercu.loadOverview,
-    overviewShortcut: apercu.overviewShortcut,
-    loadRestartStatus: apercu.loadRestartStatus,
+  const server = createServer(b);
+  links.restartServer = server.restartServer;
+  const preview = createOverview(b);
+  Object.assign(links, {
+    loadOverview: preview.loadOverview,
+    overviewShortcut: preview.overviewShortcut,
+    loadRestartStatus: preview.loadRestartStatus,
   });
-  const { liberer: libererMetriques, ...metriques } = creerMetriques(b);
-  Object.assign(lien, {
-    loadAdminStats: metriques.loadAdminStats,
-    destroyAllCharts: metriques.destroyAllCharts,
+  const { release: releaseMetrics, ...metrics } = createMetrics(b);
+  Object.assign(links, {
+    loadAdminStats: metrics.loadAdminStats,
+    destroyAllCharts: metrics.destroyAllCharts,
   });
-  const { liberer: libererJournaux, ...journaux } = creerJournaux(b);
-  lien.loadRecentLogs = journaux.loadRecentLogs;
-  const transferts = creerTransferts(b);
-  Object.assign(lien, {
-    downloadBackup: transferts.downloadBackup,
-    downloadWithModal: transferts.downloadWithModal,
+  const { release: releaseLogs, ...logs } = createLogs(b);
+  links.loadRecentLogs = logs.loadRecentLogs;
+  const transfers = createTransfers(b);
+  Object.assign(links, {
+    downloadBackup: transfers.downloadBackup,
+    downloadWithModal: transfers.downloadWithModal,
   });
-  const comptes = creerComptes(b);
-  Object.assign(lien, {
-    loadUsers: comptes.loadUsers,
-    loadAdmLlmAccessOptions: comptes.loadAdmLlmAccessOptions,
+  const accounts = createAccounts(b);
+  Object.assign(links, {
+    loadUsers: accounts.loadUsers,
+    loadAdmLlmAccessOptions: accounts.loadAdmLlmAccessOptions,
   });
-  const inference = creerInference(b);
-  Object.assign(lien, {
+  const inference = createInference(b);
+  Object.assign(links, {
     loadCompressionCfg: inference.loadCompressionCfg,
     saveCompressionCfg: inference.saveCompressionCfg,
     loadAdminLlmConnectors: inference.loadAdminLlmConnectors,
-    loadRapportMoteur: inference.loadRapportMoteur,
+    loadEngineReport: inference.loadEngineReport,
     saveAdmAllowed: inference.saveAdmAllowed,
     onEngineSelect: inference.onEngineSelect,
   });
-  const donnees = creerDonnees(b);
-  Object.assign(lien, { loadVoiceModels: donnees.loadVoiceModels, loadImageModels: donnees.loadImageModels });
-  const prompts = creerPrompts(b);
-  Object.assign(lien, { savePrompt: prompts.savePrompt, reloadPrompt: prompts.reloadPrompt });
-  const { execConfigPayload, ...sandbox } = creerSandboxAdmin(b);
-  Object.assign(lien, {
+  const data = createData(b);
+  Object.assign(links, {
+    loadVoiceModels: data.loadVoiceModels,
+    loadImageModels: data.loadImageModels,
+  });
+  const prompts = createPrompts(b);
+  Object.assign(links, { savePrompt: prompts.savePrompt, reloadPrompt: prompts.reloadPrompt });
+  const { execConfigPayload, ...sandbox } = createSandboxAdmin(b);
+  Object.assign(links, {
     loadExecConfig: sandbox.loadExecConfig,
     saveExecConfig: sandbox.saveExecConfig,
     execConfigPayload,
   });
-  const agents = creerAgentsAdmin(b);
-  Object.assign(lien, {
+  const agents = createAgentsAdmin(b);
+  Object.assign(links, {
     loadAgentsConfig: agents.loadAgentsConfig,
     saveAgentsConfig: agents.saveAgentsConfig,
   });
-  const journalisation = creerJournalisation(b);
-  Object.assign(lien, {
-    loadAuditStatus: journalisation.loadAuditStatus,
-    saveAuditSettings: journalisation.saveAuditSettings,
+  const logging = createLogging(b);
+  Object.assign(links, {
+    loadAuditStatus: logging.loadAuditStatus,
+    saveAuditSettings: logging.saveAuditSettings,
   });
-  const identite = creerIdentite(b);
-  const rattachement = creerRattachement(b, identite);
-  const config = creerConfig(b);
-  Object.assign(lien, { loadAdminConfig: config.loadAdminConfig, saveConfigStore: config.saveConfigStore });
-  const { liberer: libererPalette, ...palette } = creerPalette(b, {
-    liberer: libererNavigation,
+  const identity = createIdentity(b);
+  const link = createAccountLinking(b, identity);
+  const config = createConfig(b);
+  Object.assign(links, { loadAdminConfig: config.loadAdminConfig, saveConfigStore: config.saveConfigStore });
+  const { release: releasePalette, ...palette } = createPalette(b, {
+    release: releaseNavigation,
     ...navigation,
   });
-  const observabilite = creerObservabilite(b);
-  const journalSecurite = creerJournalSecurite(b);
-  const ax = creerAx(b);
+  const observabilite = createObservability(b);
+  const securityLog = createSecurityLog(b);
+  const ax = createAx(b);
 
   const prometheus = setupAdminPrometheus(ctx, http);
-  const outilsMcp = setupAdminMcp(ctx, http);
-  const hotes = setupAdminHotesOutils(ctx, http);
-  const secrets = creerGestionSecrets({
-    api: creerApiSecrets(http),
-    portee: "instance",
+  const mcpTools = setupAdminMcp(ctx, http);
+  const hosts = setupAdminToolHosts(ctx, http);
+  const secrets = createSecretsManager({
+    api: createSecretsApi(http),
+    scope: "instance",
     toast: ctx.showToast,
-    ouvrir: (cible) => navigation.goAdminPage(cible),
-    demanderAbandon: () =>
-      ctx.openConfirm("Abandonner la saisie ?", "La saisie de ce secret sera perdue.", true, "Abandonner"),
+    open: (target) => navigation.goAdminPage(target),
+    confirmAbandon: () =>
+      ctx.openConfirm(
+        t("admin:shell.secret_abandon.title"),
+        t("admin:shell.secret_abandon.text"),
+        true,
+        t("admin:shell.secret_abandon.confirm"),
+      ),
   });
-  // Déconnexion ou autre compte : la liste lue avec l'ancienne session disparaît.
+  // Sign-out or another account: the list read with the previous session disappears.
   vue.watch(
     () => refs.user.value?.username ?? null,
-    () => secrets.vider(),
+    () => secrets.clear(),
   );
 
   vue.onUnmounted(() => {
-    libererMetriques();
-    libererJournaux();
-    libererNavigation();
-    libererEnregistrement();
-    libererPalette();
+    releaseMetrics();
+    releaseLogs();
+    releaseNavigation();
+    releaseSaving();
+    releasePalette();
   });
 
   return {
-    ...apercu,
+    ...preview,
     ...navigation,
     ...palette,
-    ...enregistrement,
-    ...securite,
-    ...serveur,
-    ...metriques,
-    ...journaux,
-    ...transferts,
-    ...comptes,
+    ...saving,
+    ...security,
+    ...server,
+    ...metrics,
+    ...logs,
+    ...transfers,
+    ...accounts,
     ...inference,
-    ...donnees,
+    ...data,
     ...prompts,
     ...sandbox,
     ...agents,
-    ...journalisation,
-    ...identite,
-    ...rattachement,
+    ...logging,
+    ...identity,
+    ...link,
     ...config,
     ...observabilite,
-    ...journalSecurite,
+    ...securityLog,
     ...ax,
     ...prometheus,
-    ...outilsMcp,
-    ...hotes,
+    ...mcpTools,
+    ...hosts,
     secretsInstance: reactive(secrets),
-    loadInstanceSecrets: secrets.charger,
+    loadInstanceSecrets: secrets.load,
     adminTab: e.adminTab,
     adminMeOpen: e.adminMeOpen,
     adminChangesOpen: e.adminChangesOpen,

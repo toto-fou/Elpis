@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/sandbox.ts — console › Sandbox : limites et politique, profils réseau (cartes repliables, puces validées à la saisie, ce que voient leurs sandboxes), conteneurs des comptes et nettoyage. */
+/** apps/frontend/src/features/admin/sandbox.ts — console › Sandbox: limits and policy, network profiles (collapsible cards, chips validated on entry, what their sandboxes see), account containers and cleanup. */
 import {
   schemaReponseConteneurs,
   schemaReponseEtatExecuteurs,
@@ -11,18 +11,20 @@ import {
 import type { CompteProfilReseau, MachineReseau } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { copierTexte } from "../../utils/dom";
-import { signalerEchec, signalerLecture } from "./echec";
-import { DISQUE_PAR_DEFAUT, JOBS_PAR_DEFAUT } from "./etat";
-import type { BaseAdmin, ConfigExecEditee, ProfilReseauEdite } from "./etat";
-import { pluriel } from "./formats";
-import { domainesSansAdresse, IPV4, profilDurci, reglesPosees, texteRegles } from "./reseau-vue";
-import type { ContexteVue, EtatServeur } from "./reseau-vue";
-import { chargementEchoue, chargementReussi } from "./suivi-chargement";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { copyText } from "../../utils/dom";
+import { reportFailure, reportReadFailure } from "./failure";
+import { DEFAULT_DISK, DEFAULT_JOBS } from "./state";
+import type { BaseAdmin, EditedExecConfig, EditedNetworkProfile } from "./state";
+import { domainsWithoutAddress, IPV4, isHardenedProfile, appliedRules } from "./network-view";
+import { rulesText } from "./network-labels";
+import type { ViewContext, ServerState } from "./network-view";
+import { loadFailed, loadSucceeded } from "./load-tracking";
 import { trimEndChars } from "@elpis/common/text-slicing";
 
-type ConteneurBac = (typeof schemaReponseConteneurs._output)["containers"][number];
-interface SanteDocker {
+type SandboxContainer = (typeof schemaReponseConteneurs._output)["containers"][number];
+interface DockerHealth {
   daemon_ok: boolean;
   error?: string;
   hint?: string;
@@ -32,225 +34,216 @@ interface SanteDocker {
   image_hint?: string;
   archive_available?: boolean;
   archive_path?: string | null;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
-interface ConteneurPerime {
+interface StaleContainer {
   container?: string;
   username?: string;
   user_id?: number | string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
-type CleListe = "ips" | "domains" | "ports" | "dns";
-type CleProtection = "block_metadata" | "block_lan" | "block_host";
+type ListKey = "ips" | "domains" | "ports" | "dns";
+type ProtectionKey = "block_metadata" | "block_lan" | "block_host";
 
-/** Protections d'un profil ouvert : cochées, elles font tourner ses sandboxes sans sudo. */
-export const PROTECTIONS_RESEAU: readonly { key: CleProtection; label: string; title: string }[] =
+/** Protections of an open profile: when ticked, its sandboxes run without sudo. */
+export const NETWORK_PROTECTIONS: readonly { key: ProtectionKey; label: TextKey; title: TextKey }[] =
   Object.freeze([
     {
       key: "block_metadata",
-      label: "Métadonnées du cloud",
-      title:
-        "Refuse 169.254.0.0/16 et les autres adresses de métadonnées des principaux clouds (jetons de la machine).",
+      label: "admin:sandbox.protections.metadata.label",
+      title: "admin:sandbox.protections.metadata.title",
     },
     {
       key: "block_lan",
-      label: "Réseau local",
-      title:
-        "Refuse les adresses privées (10/8, 172.16/12, 192.168/16, 100.64/10), le lien local, la multidiffusion et les adresses réservées.",
+      label: "admin:sandbox.protections.lan.label",
+      title: "admin:sandbox.protections.lan.title",
     },
     {
       key: "block_host",
-      label: "Machine hôte",
-      title:
-        "Refuse les adresses de la machine qui héberge Elpis, la diffusion et la multidiffusion ; relues avant chaque usage, la sandbox est recréée si elles changent.",
+      label: "admin:sandbox.protections.host.label",
+      title: "admin:sandbox.protections.host.title",
     },
   ]);
 
-interface ChampReseau {
-  key: CleListe;
-  label: string;
-  ph: string;
-  /** Aide visible sous le champ ; `title` garde le détail. */
-  aide: string;
-  title: string;
-  quick?: { label: string; values: number[] }[];
+interface NetField {
+  key: ListKey;
+  label: TextKey;
+  ph: TextKey;
+  /** Help shown under the field; `title` keeps the detail. */
+  help: TextKey;
+  title: TextKey;
+  quick?: { label: TextKey; values: number[] }[];
 }
 
-const CHAMPS_RESEAU: readonly ChampReseau[] = Object.freeze([
+const NET_FIELDS: readonly NetField[] = Object.freeze([
   {
     key: "ips",
-    label: "Adresses et réseaux",
-    ph: "203.0.113.10 ou 10.20.0.0/16",
-    aide: "IPv4 ou réseau IPv4 ; l'IPv6 est refusée.",
-    title:
-      "Une IP (10.0.0.5) ou un réseau CIDR (10.0.0.0/24). Plusieurs valeurs acceptées, séparées par un espace ou une virgule.",
+    label: "admin:sandbox.fields.ips.label",
+    ph: "admin:sandbox.fields.ips.placeholder",
+    help: "admin:sandbox.fields.ips.help",
+    title: "admin:sandbox.fields.ips.title",
   },
   {
     key: "domains",
-    label: "Domaines",
-    ph: "api.exemple.com",
-    aide: "Résolus à la création de la sandbox : la première adresse est épinglée, toutes sont autorisées.",
-    title:
-      "Résolu côté hôte à la création du conteneur : sa première adresse est épinglée dans /etc/hosts, toutes sont autorisées ; pas besoin d'ouvrir le DNS, et le rebinding est neutralisé.",
+    label: "admin:sandbox.fields.domains.label",
+    ph: "admin:sandbox.fields.domains.placeholder",
+    help: "admin:sandbox.fields.domains.help",
+    title: "admin:sandbox.fields.domains.title",
   },
   {
     key: "ports",
-    label: "Ports",
-    ph: "443",
-    aide: "Liste : TCP sur ces ports ; Tous : tous ports et protocoles.",
-    title: "Ports TCP sortants autorisés, pour toutes les destinations du profil.",
+    label: "admin:sandbox.fields.ports.label",
+    ph: "admin:sandbox.fields.ports.placeholder",
+    help: "admin:sandbox.fields.ports.help",
+    title: "admin:sandbox.fields.ports.title",
     quick: [
-      { label: "Web", values: [80, 443] },
-      { label: "SSH", values: [22] },
+      { label: "admin:sandbox.fields.quick_web", values: [80, 443] },
+      { label: "admin:sandbox.fields.quick_ssh", values: [22] },
     ],
   },
   {
     key: "dns",
-    label: "Résolveurs DNS",
-    ph: "10.0.0.53",
-    aide: "Joignables sur le port 53 seulement ; sans résolveur, seuls les domaines listés ont une adresse.",
-    title:
-      "Résolveurs joignables (--dns + port 53). Utile seulement si le conteneur doit résoudre en direct ; les domaines listés ci-dessus n'en ont pas besoin.",
+    label: "admin:sandbox.fields.dns.label",
+    ph: "admin:sandbox.fields.dns.placeholder",
+    help: "admin:sandbox.fields.dns.help",
+    title: "admin:sandbox.fields.dns.title",
   },
 ]);
 
-/** Règle Git d'un profil : ce que le relais Git joint pour ses sandboxes, quel que soit le mode réseau. */
-export const ACCES_GIT: readonly { key: string; label: string; title: string; aide: string }[] =
+/** Git rule of a profile: what the Git relay attaches to its sandboxes, whatever the network mode. */
+export const GIT_ACCESS: readonly { key: string; label: TextKey; title: TextKey; help: TextKey }[] =
   Object.freeze([
     {
       key: "all",
-      label: "Tous",
-      title: "Tous les dépôts que le relais Git peut joindre (par défaut).",
-      aide: "Le relais Git joint tous les dépôts (par défaut).",
+      label: "admin:sandbox.git.all.label",
+      title: "admin:sandbox.git.all.title",
+      help: "admin:sandbox.git.all.help",
     },
     {
       key: "servers",
-      label: "Serveurs choisis",
-      title:
-        "Seuls les serveurs listés, entiers (git.exemple.lan) ou limités à une organisation (github.com/acme).",
-      aide: "Seuls les serveurs listés, entiers (git.exemple.lan) ou limités à une organisation (github.com/acme).",
+      label: "admin:sandbox.git.servers.label",
+      title: "admin:sandbox.git.servers.title",
+      help: "admin:sandbox.git.servers.title",
     },
     {
       key: "accounts",
-      label: "Comptes Git",
-      title:
-        "Seuls les dépôts que couvrent les comptes Git de chaque utilisateur (Paramètres › Secrets › Comptes Git).",
-      aide: "Seuls les dépôts que couvrent les comptes Git vérifiés de chaque utilisateur.",
+      label: "admin:sandbox.git.accounts.label",
+      title: "admin:sandbox.git.accounts.title",
+      help: "admin:sandbox.git.accounts.help",
     },
   ]);
 
-/** Aide visible du mode réseau d'un profil. */
-const AIDES_MODE: Readonly<Record<string, string>> = {
-  none: "Le conteneur n'a aucune interface réseau ; seuls les relais de l'hôte (Git, navigateur) répondent.",
-  allowlist_ip:
-    "Tout est refusé, sauf les destinations listées ci-dessous ; les sandboxes tournent sans sudo.",
-  bridge: "Internet ouvert ; cochez ce qu'il faut refuser en plus.",
+/** Help shown for a profile's network mode. */
+const MODE_HELP: Readonly<Record<string, TextKey>> = {
+  none: "admin:sandbox.mode.none",
+  allowlist_ip: "admin:sandbox.mode.allowlist",
+  bridge: "admin:sandbox.mode.bridge",
 };
-/** Onglets du panneau « Ce que voient les sandboxes ». */
-export const VUES_RESEAU = ["graphe", "tableau", "regles"] as const;
-export type VueReseau = (typeof VUES_RESEAU)[number];
-const SERVEUR_GIT =
+/** Tabs of the "What the sandboxes see" panel. */
+export const NETWORK_VIEWS = ["graphe", "tableau", "regles"] as const;
+export type NetworkView = (typeof NETWORK_VIEWS)[number];
+const GIT_SERVER =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::[1-9][0-9]{0,4})?(?:\/[A-Za-z0-9._~-]+)*$/;
 
-/** Serveur Git saisi, en forme (`https://` et `.git` retirés, hôte sans la casse, chemin tel quel) ; `null` s'il ne se lit pas. */
-function serveurGitSaisi(brut: string): string | null {
-  let s = trimEndChars(brut.trim().replace(/^https?:\/\//i, ""), "/");
+/** Git server entered, normalized (`https://` and `.git` removed, host lowercased, path as is); `null` if it cannot be read. */
+function gitServerEntered(raw: string): string | null {
+  let s = trimEndChars(raw.trim().replace(/^https?:\/\//i, ""), "/");
   if (s.toLowerCase().endsWith(".git")) s = s.slice(0, -4);
-  const barre = s.indexOf("/");
-  s = barre < 0 ? s.toLowerCase() : s.slice(0, barre).toLowerCase() + s.slice(barre);
+  const slash = s.indexOf("/");
+  s = slash < 0 ? s.toLowerCase() : s.slice(0, slash).toLowerCase() + s.slice(slash);
   const port = /^[^/]*:([0-9]+)(?:\/|$)/.exec(s)?.[1];
   if (port !== undefined && Number(port) > 65535) return null;
-  return SERVEUR_GIT.test(s) && !s.split("/").some((x) => x === "." || x === "..") ? s : null;
+  return GIT_SERVER.test(s) && !s.split("/").some((x) => x === "." || x === "..") ? s : null;
 }
 
-const DOMAINE = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+const DOMAIN = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/i;
 
-/** Le serveur revalide tout ; ici une faute de frappe ne se découvre pas qu'au 400 de la sauvegarde. */
-function normaliserValeur(
-  cle: CleListe,
-  brut: unknown,
-): { value: string | number | null } | { error: string } {
-  const s = String(brut || "").trim();
+/** The server re-validates everything; here a typo is only found at the save's 400. */
+function normalizeValue(key: ListKey, raw: unknown): { value: string | number | null } | { error: string } {
+  const s = String(raw || "").trim();
   if (!s) return { value: null };
-  if (cle === "ports") {
-    if (!/^\d{1,5}$/.test(s)) return { error: `« ${s} » n'est pas un port` };
+  if (key === "ports") {
+    if (!/^\d{1,5}$/.test(s)) return { error: t("admin:sandbox.errors.not_port", { s }) };
     const n = parseInt(s, 10);
-    if (n < 1 || n > 65535) return { error: `Port hors plage : ${s}` };
+    if (n < 1 || n > 65535) return { error: t("admin:sandbox.errors.port_range", { s }) };
     return { value: n };
   }
-  if (cle === "dns") {
-    if (!IPV4.test(s)) return { error: `« ${s} » doit être l'adresse IPv4 d'un résolveur` };
+  if (key === "dns") {
+    if (!IPV4.test(s)) return { error: t("admin:sandbox.errors.dns_ipv4", { s }) };
     return { value: s };
   }
-  if (cle === "domains") {
+  if (key === "domains") {
     let d = s.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split("/")[0] ?? "";
     d = (d.split("?")[0] ?? "").split("@").pop() ?? "";
     d = d.replace(/:\d+$/, "").toLowerCase().replace(/\.$/, "");
-    if (!DOMAINE.test(d)) return { error: `« ${s} » n'est pas un domaine valide` };
+    if (!DOMAIN.test(d)) return { error: t("admin:sandbox.errors.not_domain", { s }) };
     return { value: d };
   }
-  const [addr = "", prefixe, ...extra] = s.split("/");
-  if (extra.length || !IPV4.test(addr))
-    return { error: `« ${s} » n'est ni une adresse IPv4 ni un réseau IPv4` };
-  if (prefixe !== undefined && (!/^\d{1,2}$/.test(prefixe) || parseInt(prefixe, 10) > 32))
-    return { error: `Préfixe invalide dans « ${s} » (0 à 32)` };
+  const [addr = "", prefix, ...extra] = s.split("/");
+  if (extra.length || !IPV4.test(addr)) return { error: t("admin:sandbox.errors.not_ip_or_network", { s }) };
+  if (prefix !== undefined && (!/^\d{1,2}$/.test(prefix) || parseInt(prefix, 10) > 32))
+    return { error: t("admin:sandbox.errors.bad_prefix", { s }) };
   return { value: s };
 }
 
-export function netModeKey(prof: Pick<ProfilReseauEdite, "mode">): string {
+export function netModeKey(prof: Pick<EditedNetworkProfile, "mode">): string {
   return prof.mode === "bridge" ? "open" : prof.mode === "allowlist_ip" ? "filter" : "block";
 }
-export function netModeLabel(prof: Pick<ProfilReseauEdite, "mode">): string {
-  return prof.mode === "bridge" ? "Ouvert" : prof.mode === "allowlist_ip" ? "Liste" : "Bloqué";
+export function netModeLabel(prof: Pick<EditedNetworkProfile, "mode">): string {
+  return prof.mode === "bridge"
+    ? t("admin:sandbox.mode_label.open")
+    : prof.mode === "allowlist_ip"
+      ? t("admin:sandbox.mode_label.list")
+      : t("admin:sandbox.mode_label.blocked");
 }
-export function netModeIcon(prof: Pick<ProfilReseauEdite, "mode">): string {
+export function netModeIcon(prof: Pick<EditedNetworkProfile, "mode">): string {
   return prof.mode === "bridge"
     ? "ph-globe-hemisphere-west"
     : prof.mode === "allowlist_ip"
       ? "ph-funnel"
       : "ph-prohibit";
 }
-export function netPortsMode(prof: ProfilReseauEdite): string {
+export function netPortsMode(prof: EditedNetworkProfile): string {
   return prof._portsMode || ((prof.ports || []).length ? "list" : "all");
 }
 
-/** Bilans d'une écriture déjà faite : un champ absent ou inattendu ne la défait pas. */
-const schemaEcrits = schemaReponseExecuteursEcrits.partial().catch({});
-const schemaNettoyage = schemaReponseNettoyageBacs.partial().catch({});
+/** Reports of a write already done: a missing or unexpected field does not undo it. */
+const schemaWritten = schemaReponseExecuteursEcrits.partial().catch({});
+const schemaCleanup = schemaReponseNettoyageBacs.partial().catch({});
 
-export function creerSandboxAdmin(b: BaseAdmin) {
-  const { vue, ctx, e, lien, http } = b;
+export function createSandboxAdmin(b: BaseAdmin) {
+  const { vue, ctx, e, links, http } = b;
   const { computed, ref } = vue;
   const { showToast, openConfirm } = ctx;
   const { execConfig } = e;
   const execLoading = ref(false);
-  const execCharge = ref(false);
-  const execHealthcheck: Ref<SanteDocker | null> = ref(null);
-  const sandboxContainers: Ref<ConteneurBac[]> = ref([]);
-  const staleNetContainers: Ref<ConteneurPerime[]> = ref([]);
+  const execLoaded = ref(false);
+  const execHealthcheck: Ref<DockerHealth | null> = ref(null);
+  const sandboxContainers: Ref<SandboxContainer[]> = ref([]);
+  const staleNetContainers: Ref<StaleContainer[]> = ref([]);
   const staleNetBusy = ref(false);
-  /** Résolution du moment des domaines des profils filtrés : par profil puis par domaine (`[]` irrésoluble, `null` sans réponse). */
-  const etatDomaines: Ref<Record<string, Record<string, string[] | null>>> = ref({});
-  /** Comptes et profil effectif de leur sandbox ; `null` tant que l'état n'est pas lu. */
-  const comptesReseau: Ref<CompteProfilReseau[] | null> = ref(null);
-  /** Relevé de la machine, ce que refuse la protection « hôte » ; `null` s'il manque. */
-  const machineReseau: Ref<MachineReseau | null> = ref(null);
-  /** État de `/api/admin/executors/status` : attendu, en échec ou reçu. */
-  const etatReseau: Ref<EtatServeur> = ref("attente");
-  /** Hôtes d'outils distants déclarés : leurs sandboxes reçoivent les adresses de leur hôte, pas celles relevées ici. */
-  const hotesDistants = ref(false);
-  /** Ce que la vue d'un profil sait en plus du profil édité : sudo, machine, adresses des domaines par nom, état du serveur. */
-  const contexteReseau = computed<ContexteVue>(() => ({
+  /** Resolution state of filtered profiles' domains: per profile then per domain (`[]` unresolvable, `null` no answer). */
+  const domainStates: Ref<Record<string, Record<string, string[] | null>>> = ref({});
+  /** Accounts and effective profile of their sandbox; `null` until the state is read. */
+  const networkAccounts: Ref<CompteProfilReseau[] | null> = ref(null);
+  /** Machine reading, what the "host" protection refuses; `null` if missing. */
+  const netMachine: Ref<MachineReseau | null> = ref(null);
+  /** State of `/api/admin/executors/status`: awaiting, failed or received. */
+  const netState: Ref<ServerState> = ref("pending");
+  /** Declared remote tool hosts: their sandboxes receive their host's addresses, not those read here. */
+  const remoteHosts = ref(false);
+  /** What a profile's view knows beyond the edited profile: sudo, machine, domain addresses by name, server state. */
+  const networkContext = computed<ViewContext>(() => ({
     sudo: execConfig.value.allow_sudo,
-    machine: machineReseau.value,
-    domaines: Object.assign({}, ...Object.values(etatDomaines.value)) as Record<string, string[] | null>,
-    etat: etatReseau.value,
+    machine: netMachine.value,
+    domains: Object.assign({}, ...Object.values(domainStates.value)) as Record<string, string[] | null>,
+    state: netState.value,
   }));
-  let compteurProfils = 0;
-  /** Sauvegardes lancées depuis le chargement : un état demandé avant la dernière est ignoré. */
-  let generationEtat = 0;
+  let profileCounter = 0;
+  /** Saves started since loading: a state requested before the last one is ignored. */
+  let stateGeneration = 0;
 
-  /** Textarea « un flag par ligne » ↔ liste `extra_run_args`. */
+  /** Textarea "one flag per line" ↔ `extra_run_args` list. */
   const execExtraArgsText = computed({
     get: () => (execConfig.value.extra_run_args || []).join("\n"),
     set: (v: string) => {
@@ -261,59 +254,62 @@ export function creerSandboxAdmin(b: BaseAdmin) {
     },
   });
 
-  /** Champs d'UI d'un profil (brouillons, erreurs, clé stable) : préfixés « _ » et retirés de l'enregistrement. */
-  function decorerProfil(
-    p: Partial<ProfilReseauEdite> & { id: string; name: string; mode: string },
-  ): ProfilReseauEdite {
+  /** UI fields of a profile (drafts, errors, stable key): prefixed "_" and removed from the saved record. */
+  function decorateProfile(
+    p: Partial<EditedNetworkProfile> & { id: string; name: string; mode: string },
+  ): EditedNetworkProfile {
     return {
       domains: [],
       ports: [],
       dns: [],
       ips: [],
       ...p,
-      _uid: `np${++compteurProfils}`,
-      _idCharge: p.id,
+      _uid: `np${++profileCounter}`,
+      _loadedId: p.id,
       _open: false,
-      _onglet: "graphe",
+      _tab: "graphe",
       _portsMode: (p.ports || []).length ? "list" : "all",
       _draft: { ips: "", domains: "", ports: "", dns: "", git_servers: (p.git_servers || []).join("\n") },
       _err: { ips: "", domains: "", ports: "", dns: "", git_servers: "" },
     };
   }
 
-  /** Résumé lisible des règles, affiché sur la carte repliée. */
-  function netProfileSummary(prof: ProfilReseauEdite): string {
-    if (prof.mode === "none") return "Aucune sortie réseau";
+  /** Readable summary of the rules, shown on the folded card. */
+  function netProfileSummary(prof: EditedNetworkProfile): string {
+    if (prof.mode === "none") return t("admin:sandbox.summary.none");
     if (prof.mode === "bridge") {
-      const refus = PROTECTIONS_RESEAU.filter((x) => prof[x.key] === true).map((x) => x.label.toLowerCase());
-      return refus.length
-        ? `Internet ; refusés : ${refus.join(", ")}`
-        : "Internet, réseau local, machine hôte et métadonnées du cloud";
+      const refused = NETWORK_PROTECTIONS.filter((x) => prof[x.key] === true).map((x) =>
+        t(x.label).toLowerCase(),
+      );
+      return refused.length
+        ? t("admin:sandbox.summary.internet_except", { list: refused.join(", ") })
+        : t("admin:sandbox.summary.everything");
     }
     const n = (a: unknown[] | undefined): number => (a || []).length;
-    const morceaux: string[] = [];
-    if (n(prof.ips)) morceaux.push(n(prof.ips) + " réseau" + (n(prof.ips) > 1 ? "x" : ""));
-    if (n(prof.domains)) morceaux.push(n(prof.domains) + " domaine" + (n(prof.domains) > 1 ? "s" : ""));
-    morceaux.push(
-      netPortsMode(prof) === "list" && n(prof.ports) ? "ports " + prof.ports.join(", ") : "tous ports",
+    const parts: string[] = [];
+    if (n(prof.ips)) parts.push(t("admin:sandbox.summary.networks", { count: n(prof.ips) }));
+    if (n(prof.domains)) parts.push(t("admin:sandbox.summary.domains", { count: n(prof.domains) }));
+    parts.push(
+      netPortsMode(prof) === "list" && n(prof.ports)
+        ? t("admin:sandbox.summary.ports", { ports: prof.ports.join(", ") })
+        : t("admin:sandbox.summary.all_ports"),
     );
-    if (n(prof.dns)) morceaux.push(n(prof.dns) + " DNS");
-    return morceaux.join(" · ");
+    if (n(prof.dns)) parts.push(t("admin:sandbox.summary.dns", { value: n(prof.dns) }));
+    return parts.join(" · ");
   }
-  /** Motif de refus par le serveur, visible sur la carte repliée (sinon découvert au 400, après avoir tout replié). */
-  function netProfileIssue(prof: ProfilReseauEdite): string {
-    if (!prof.name || !String(prof.name).trim()) return "Donnez un nom à ce profil.";
-    if (!/^[a-z0-9_-]+$/.test(String(prof.id || "")))
-      return "Identifiant invalide : minuscules, chiffres, _ ou - uniquement.";
+  /** Refusal reason from the server, visible on the folded card (otherwise found at the 400, after folding everything). */
+  function netProfileIssue(prof: EditedNetworkProfile): string {
+    if (!prof.name || !String(prof.name).trim()) return t("admin:sandbox.issues.no_name");
+    if (!/^[a-z0-9_-]+$/.test(String(prof.id || ""))) return t("admin:sandbox.issues.invalid_id");
     if (prof.mode === "allowlist_ip" && !(prof.ips || []).length && !(prof.domains || []).length) {
-      return "Ajoutez au moins une IP ou un domaine — sinon la sauvegarde est refusée.";
+      return t("admin:sandbox.issues.empty");
     }
     return "";
   }
-  /** À la fermeture d'une carte, les brouillons encore en cours de frappe sont validés (ils seraient perdus). */
-  function toggleProfile(prof: ProfilReseauEdite): void {
+  /** When a card closes, drafts still being typed are validated (they would be lost). */
+  function toggleProfile(prof: EditedNetworkProfile): void {
     if (prof._open) {
-      for (const f of CHAMPS_RESEAU) commitNetValue(prof, f.key);
+      for (const f of NET_FIELDS) commitNetValue(prof, f.key);
       if (prof.git_access === "servers") commitGitServers(prof);
     }
     prof._open = !prof._open;
@@ -324,15 +320,15 @@ export function creerSandboxAdmin(b: BaseAdmin) {
     return {
       ...c,
       network_profiles: (c.network_profiles || []).map((p) => {
-        const sortie: Record<string, unknown> = {};
-        for (const k of Object.keys(p)) if (k.charAt(0) !== "_") sortie[k] = p[k];
-        // « Tous » force la liste vide : une liste résiduelle masquée ne doit pas partir en douce.
-        sortie["ports"] = netPortsMode(p) === "list" ? p.ports || [] : [];
-        return sortie;
+        const out: Record<string, unknown> = {};
+        for (const k of Object.keys(p)) if (k.charAt(0) !== "_") out[k] = p[k];
+        // "All" forces the list empty: a hidden leftover list must not be sent silently.
+        out["ports"] = netPortsMode(p) === "list" ? p.ports || [] : [];
+        return out;
       }),
     };
   }
-  function setPortsMode(prof: ProfilReseauEdite, mode: string): void {
+  function setPortsMode(prof: EditedNetworkProfile, mode: string): void {
     prof._portsMode = mode;
     if (mode === "all") {
       prof.ports = [];
@@ -340,62 +336,66 @@ export function creerSandboxAdmin(b: BaseAdmin) {
       prof._draft["ports"] = "";
     }
   }
-  function setProfileMode(prof: ProfilReseauEdite, mode: string): void {
+  function setProfileMode(prof: EditedNetworkProfile, mode: string): void {
     if (prof.id === "isolated") return;
     prof.mode = mode;
   }
 
-  /** Ajoute le brouillon du champ à la liste, plusieurs valeurs d'un coup ; les valeurs refusées restent dans le champ avec le motif. */
-  function commitNetValue(prof: ProfilReseauEdite, cle: CleListe): void {
-    const brouillon = String(prof._draft[cle] || "").trim();
-    prof._err[cle] = "";
-    if (!brouillon) return;
-    const liste = prof[cle];
-    const refusees: string[] = [];
-    let premiereErreur = "";
-    for (const part of brouillon.split(/[\s,;]+/).filter(Boolean)) {
-      const res = normaliserValeur(cle, part);
+  /** Adds the field's draft to the list, several values at once; refused values stay in the field with the reason. */
+  function commitNetValue(prof: EditedNetworkProfile, key: ListKey): void {
+    const draft = String(prof._draft[key] || "").trim();
+    prof._err[key] = "";
+    if (!draft) return;
+    const list = prof[key];
+    const refusedList: string[] = [];
+    let firstError = "";
+    for (const part of draft.split(/[\s,;]+/).filter(Boolean)) {
+      const res = normalizeValue(key, part);
       if ("error" in res) {
-        refusees.push(part);
-        if (!premiereErreur) premiereErreur = res.error;
+        refusedList.push(part);
+        if (!firstError) firstError = res.error;
         continue;
       }
       if (res.value === null) continue;
-      if (!liste.some((x) => String(x) === String(res.value))) liste.push(res.value);
+      if (!list.some((x) => String(x) === String(res.value))) list.push(res.value);
     }
-    prof._draft[cle] = refusees.join(" ");
-    prof._err[cle] = refusees.length ? premiereErreur : "";
+    prof._draft[key] = refusedList.join(" ");
+    prof._err[key] = refusedList.length ? firstError : "";
   }
-  /** Serveurs Git du brouillon, un par ligne : les illisibles restent dans le champ avec le motif. */
-  function commitGitServers(prof: ProfilReseauEdite): void {
-    const gardes: string[] = [];
-    const refus: string[] = [];
+  /** Git servers of the draft, one per line: unreadable ones stay in the field with the reason. */
+  function commitGitServers(prof: EditedNetworkProfile): void {
+    const kept: string[] = [];
+    const refused: string[] = [];
     for (const part of String(prof._draft["git_servers"] || "")
       .split(/[\s,;]+/)
       .filter(Boolean)) {
-      const v = serveurGitSaisi(part);
-      if (v === null) refus.push(part);
-      else if (!gardes.includes(v)) gardes.push(v);
+      const v = gitServerEntered(part);
+      if (v === null) refused.push(part);
+      else if (!kept.includes(v)) kept.push(v);
     }
-    prof.git_servers = gardes;
-    prof._draft["git_servers"] = [...gardes, ...refus].join("\n");
-    prof._err["git_servers"] = refus.length
-      ? `Serveur illisible : ${refus.join(", ")} (hôte[:port] ou hôte/organisation)`
+    prof.git_servers = kept;
+    prof._draft["git_servers"] = [...kept, ...refused].join("\n");
+    prof._err["git_servers"] = refused.length
+      ? t("admin:sandbox.git_server_unreadable", { server: refused.join(", ") })
       : "";
   }
-  function removeNetValue(prof: ProfilReseauEdite, cle: CleListe, idx: number): void {
-    prof[cle].splice(idx, 1);
-    prof._err[cle] = "";
+  function removeNetValue(prof: EditedNetworkProfile, key: ListKey, index: number): void {
+    prof[key].splice(index, 1);
+    prof._err[key] = "";
   }
-  function addNetPreset(prof: ProfilReseauEdite, cle: CleListe, valeurs: readonly (string | number)[]): void {
-    for (const v of valeurs) if (!prof[cle].some((x) => String(x) === String(v))) prof[cle].push(v);
-    prof._err[cle] = "";
+  function addNetPreset(
+    prof: EditedNetworkProfile,
+    key: ListKey,
+    values: readonly (string | number)[],
+  ): void {
+    for (const v of values) if (!prof[key].some((x) => String(x) === String(v))) prof[key].push(v);
+    prof._err[key] = "";
   }
   function addNetworkProfile(): void {
-    const idx = execConfig.value.network_profiles.length;
-    const p = decorerProfil({
-      id: `profil_${idx}`,
-      name: `Profil ${idx + 1}`,
+    const index = execConfig.value.network_profiles.length;
+    const p = decorateProfile({
+      id: `profil_${index}`,
+      name: t("admin:sandbox.profile_name", { name: index + 1 }),
       mode: "allowlist_ip",
       description: "",
       block_metadata: true,
@@ -405,43 +405,46 @@ export function creerSandboxAdmin(b: BaseAdmin) {
     p._open = true;
     execConfig.value.network_profiles.push(p);
   }
-  /** Règle Git du profil de repli, telle qu'éditée : le message de suppression la nomme. */
-  function regleGitIsole(): string {
-    const iso = execConfig.value.network_profiles.find((q) => q.id === "isolated");
-    const acces = ACCES_GIT.find((x) => x.key === (iso?.git_access || "all"));
-    return (acces?.label ?? "Tous").toLowerCase();
+  /** Git rule of the fallback profile, as edited: the delete message names it. */
+  function isolatedGitRule(): string {
+    const isolated = execConfig.value.network_profiles.find((q) => q.id === "isolated");
+    const access = GIT_ACCESS.find((x) => x.key === (isolated?.git_access || "all"));
+    return t(access?.label ?? "admin:sandbox.git.all.label").toLowerCase();
   }
 
-  async function removeNetworkProfile(idx: number): Promise<void> {
-    const p = execConfig.value.network_profiles[idx];
+  async function removeNetworkProfile(index: number): Promise<void> {
+    const p = execConfig.value.network_profiles[index];
     if (p && p.id === "isolated") {
-      showToast("Le profil 'isolated' ne peut pas être supprimé.", "warn");
+      showToast(t("admin:sandbox.isolated_protected"), "warning");
       return;
     }
     const ok = await openConfirm(
-      "Supprimer le profil ?",
-      `Le profil "${p?.name}" sera retiré. Les utilisateurs qui l'avaient sélectionné repasseront en "isolated" : aucune sortie réseau, et la règle Git de ce profil (${regleGitIsole()}).`,
+      t("admin:sandbox.remove_title"),
+      t("admin:sandbox.remove_body", { name: p?.name, git: isolatedGitRule() }),
       true,
-      "Supprimer",
+      t("common:actions.delete"),
     );
     if (!ok) return;
-    execConfig.value.network_profiles.splice(idx, 1);
+    execConfig.value.network_profiles.splice(index, 1);
   }
 
   async function recreateStaleNetContainers(): Promise<void> {
     if (!staleNetContainers.value.length || staleNetBusy.value) return;
     staleNetBusy.value = true;
-    let reussis = 0;
+    let succeeded = 0;
     try {
       for (const c of staleNetContainers.value) {
-        const r = await http.requete(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
-        if (r.type === "ok") reussis++;
+        const r = await http.request(`/api/admin/sandbox/containers/${c.user_id}`, { method: "DELETE" });
+        if (r.type === "ok") succeeded++;
       }
       showToast(
-        reussis === staleNetContainers.value.length
-          ? `${reussis} conteneur(s) recréé(s) au prochain accès`
-          : `${reussis}/${staleNetContainers.value.length} conteneur(s) traités`,
-        reussis ? "success" : "error",
+        succeeded === staleNetContainers.value.length
+          ? t("admin:sandbox.containers_recreated", { done: succeeded })
+          : t("admin:sandbox.containers_partial", {
+              done: succeeded,
+              total: staleNetContainers.value.length,
+            }),
+        succeeded ? "success" : "error",
       );
       staleNetContainers.value = [];
       await loadSandboxContainers();
@@ -453,149 +456,145 @@ export function creerSandboxAdmin(b: BaseAdmin) {
   async function loadExecConfig(): Promise<void> {
     execLoading.value = true;
     try {
-      const r = await http.requete("/api/admin/executors", {}, { schema: schemaReponseExecuteurs });
+      const r = await http.request("/api/admin/executors", {}, { schema: schemaReponseExecuteurs });
       if (r.type !== "ok") {
-        chargementEchoue(
+        loadFailed(
           "loadExecConfig",
-          r.type === "reseau"
-            ? "Erreur réseau."
-            : "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+          r.type === "network" ? t("admin:fields.network_error") : t("admin:sandbox.exec_unavailable"),
           () => loadExecConfig(),
         );
         return;
       }
-      const data = r.valeur;
+      const data = r.value;
       const cfg = data.config;
-      const limites = Object.keys(cfg.limits || {}).length
+      const limits = Object.keys(cfg.limits || {}).length
         ? cfg.limits
         : { memory_mb: 2048, cpu_quota_pct: 100, pids_max: 512, timeout_s: 600 };
-      const nouvelle: ConfigExecEditee = {
-        // L'image vit à la racine de la réponse ; elle est en lecture seule (config.json fait foi).
+      const next: EditedExecConfig = {
+        // The image lives at the root of the response; it is read-only (config.json is authoritative).
         image: data.image || "",
-        limits: limites,
+        limits: limits,
         force_user_docker: !!cfg.force_user_docker,
         idle_kill_hours: cfg.idle_kill_hours || 24,
         network_profiles: (cfg.network_profiles || []).map((p) =>
-          decorerProfil({ ...p, ports: p.ports as (string | number)[] }),
+          decorateProfile({ ...p, ports: p.ports as (string | number)[] }),
         ),
         exec_user: cfg.exec_user || "10001:10001",
         runtime: cfg.runtime || "",
         extra_run_args: cfg.extra_run_args || [],
         allow_sudo: cfg.allow_sudo !== false,
-        jobs: { ...JOBS_PAR_DEFAUT, ...cfg.jobs },
-        disk: { ...DISQUE_PAR_DEFAUT, ...cfg.disk },
+        jobs: { ...DEFAULT_JOBS, ...cfg.jobs },
+        disk: { ...DEFAULT_DISK, ...cfg.disk },
       };
-      execConfig.value = nouvelle;
-      lien.markAdminStoreClean("exec");
-      execCharge.value = true;
-      chargementReussi("loadExecConfig");
+      execConfig.value = next;
+      links.markAdminStoreClean("exec");
+      execLoaded.value = true;
+      loadSucceeded("loadExecConfig");
       await loadExecHealthcheck();
       await loadSandboxContainers();
       void loadExecStatus();
     } catch (err) {
-      chargementEchoue("loadExecConfig", err instanceof Error ? err.message : String(err), () =>
-        loadExecConfig(),
-      );
+      loadFailed("loadExecConfig", err instanceof Error ? err.message : String(err), () => loadExecConfig());
     } finally {
       execLoading.value = false;
     }
   }
-  /** Domaines résolus, conteneurs à recréer, comptes et relevé de la machine, en arrière-plan : une résolution lente ne retient pas la page, un échec est dit par la vue. */
+  /** Resolved domains, containers to recreate, accounts and machine reading, in the background: a slow resolution does not hold the page; a failure is shown by the view. */
   async function loadExecStatus(): Promise<void> {
-    const generation = generationEtat;
-    const r = await http.requete("/api/admin/executors/status", {}, { schema: schemaReponseEtatExecuteurs });
-    if (generation !== generationEtat) return;
+    const generation = stateGeneration;
+    const r = await http.request("/api/admin/executors/status", {}, { schema: schemaReponseEtatExecuteurs });
+    if (generation !== stateGeneration) return;
     if (r.type !== "ok") {
-      etatReseau.value = "echec";
+      netState.value = "failed";
       return;
     }
-    const d = r.valeur;
-    etatDomaines.value = d.domains_status;
-    comptesReseau.value = d.accounts;
-    machineReseau.value = d.machine;
-    hotesDistants.value = d.remote_toolhosts;
-    etatReseau.value = "charge";
-    if (d.stale_containers.length) staleNetContainers.value = d.stale_containers as ConteneurPerime[];
+    const d = r.value;
+    domainStates.value = d.domains_status;
+    networkAccounts.value = d.accounts;
+    netMachine.value = d.machine;
+    remoteHosts.value = d.remote_toolhosts;
+    netState.value = "loaded";
+    if (d.stale_containers.length) staleNetContainers.value = d.stale_containers as StaleContainer[];
   }
-  /** Domaines d'un profil sans adresse à l'instant (irrésolus, ou sans réponse à temps). */
-  function domainesNonResolus(prof: ProfilReseauEdite): string[] {
-    return domainesSansAdresse(prof, contexteReseau.value);
+  /** A profile's domains without an address right now (unresolved, or no answer in time). */
+  function unresolvedDomains(prof: EditedNetworkProfile): string[] {
+    return domainsWithoutAddress(prof, networkContext.value);
   }
-  /** Comptes dont la sandbox suit ce profil, rattachés par son identifiant enregistré. */
-  function comptesDuProfil(prof: ProfilReseauEdite): CompteProfilReseau[] {
-    return (comptesReseau.value ?? []).filter((c) => c.profile_id === prof._idCharge);
+  /** Accounts whose sandbox follows this profile, linked by its saved id. */
+  function profileAccounts(prof: EditedNetworkProfile): CompteProfilReseau[] {
+    return (networkAccounts.value ?? []).filter((c) => c.profile_id === prof._loadedId);
   }
-  /** Identifiant changé alors que des comptes suivent le profil : à l'enregistrement, ils repassent sur le profil isolé ; `""` sinon. */
-  function avertissementIdentifiant(prof: ProfilReseauEdite): string {
-    const n = prof.id === prof._idCharge ? 0 : comptesDuProfil(prof).length;
+  /** Id changed while accounts follow the profile: on save, they go back to the isolated profile; `""` otherwise. */
+  function idWarning(prof: EditedNetworkProfile): string {
+    const n = prof.id === prof._loadedId ? 0 : profileAccounts(prof).length;
     if (n === 0) return "";
-    const [verbe, leur] = n > 1 ? ["repasseront", "leur"] : ["repassera", "son"];
-    return `Identifiant changé : à l'enregistrement, ${pluriel(n, "compte")} ${verbe} sur le profil isolé, car ${leur} réglage vise « ${prof._idCharge} ».`;
+    return t("admin:sandbox.id_changed", { count: n, id: prof._loadedId });
   }
-  /** Sandboxes du profil durcies : sans sudo, système en lecture seule. */
-  function sansSudo(prof: ProfilReseauEdite): boolean {
-    return profilDurci(prof, execConfig.value.allow_sudo);
+  /** Hardened profile sandboxes: without sudo, read-only system. */
+  function withoutSudo(prof: EditedNetworkProfile): boolean {
+    return isHardenedProfile(prof, execConfig.value.allow_sudo);
   }
-  function aideMode(prof: ProfilReseauEdite): string {
+  function modeHelp(prof: EditedNetworkProfile): string {
     return (
-      (prof.id === "isolated" ? "Profil de repli : toujours sans réseau. " : "") +
-      (AIDES_MODE[prof.mode] ?? "")
+      (prof.id === "isolated" ? t("admin:sandbox.fallback_help") + " " : "") +
+      (MODE_HELP[prof.mode] ? t(MODE_HELP[prof.mode]!) : "")
     );
   }
-  function aideAccesGit(prof: ProfilReseauEdite): string {
-    return ACCES_GIT.find((g) => g.key === (prof.git_access || "all"))?.aide ?? "";
+  function gitAccessHelp(prof: EditedNetworkProfile): string {
+    const help = GIT_ACCESS.find((g) => g.key === (prof.git_access || "all"))?.help;
+    return help ? t(help) : "";
   }
-  function choisirVueReseau(prof: ProfilReseauEdite, vue: VueReseau): void {
-    prof._onglet = vue;
+  function chooseNetworkView(prof: EditedNetworkProfile, view: NetworkView): void {
+    prof._tab = view;
   }
-  /** Copie les règles qu'une sandbox du profil recevrait maintenant. */
-  async function copierReglesReseau(prof: ProfilReseauEdite): Promise<void> {
-    const r = reglesPosees(prof, contexteReseau.value);
-    if (r.genre !== "regles") return;
+  /** Copies the rules a profile's sandbox would now receive. */
+  async function copyNetworkRules(prof: EditedNetworkProfile): Promise<void> {
+    const r = appliedRules(prof, networkContext.value);
+    if (r.kind !== "rules") return;
     try {
-      await copierTexte(texteRegles(r));
-      showToast("Règles copiées", "success");
+      await copyText(rulesText(r));
+      showToast(t("admin:sandbox.rules_copied"), "success");
     } catch {
-      showToast("Copie impossible : sélectionnez le texte", "error");
+      showToast(t("admin:sandbox.copy_failed"), "error");
     }
   }
   async function loadExecHealthcheck(): Promise<void> {
-    const r = await http.requete(
+    const r = await http.request(
       "/api/admin/executors/healthcheck",
       {},
       { schema: schemaReponseSanteDocker },
     );
-    execHealthcheck.value = r.type === "ok" ? r.valeur : null;
+    execHealthcheck.value = r.type === "ok" ? r.value : null;
   }
-  /** Le détail d'un refus serveur (règles de validation des profils) garde son propre toast ; le bilan est celui de la page. */
+  /** The detail of a server refusal (profile validation rules) keeps its own toast; the summary is the page's. */
   async function saveExecConfig(): Promise<boolean> {
     execLoading.value = true;
-    generationEtat++;
+    stateGeneration++;
     try {
-      // Un brouillon encore dans un champ serait perdu : validé d'abord, comme si l'opérateur avait appuyé sur Entrée.
+      // A draft still in a field would be lost: validated first, as if the operator had pressed Enter.
       for (const p of execConfig.value.network_profiles || []) {
         if (p._draft && p.git_access === "servers") commitGitServers(p);
         if (p.mode !== "allowlist_ip" || !p._draft) continue;
-        for (const f of CHAMPS_RESEAU) commitNetValue(p, f.key);
+        for (const f of NET_FIELDS) commitNetValue(p, f.key);
       }
-      const r = await http.requete(
+      const r = await http.request(
         "/api/admin/executors",
         { method: "POST" },
-        { json: { executors: execConfigPayload() }, schema: schemaEcrits },
+        { json: { executors: execConfigPayload() }, schema: schemaWritten },
       );
       if (r.type !== "ok") {
         const detail =
-          r.type === "requete" || r.type === "refus" || r.type === "conflit" ? r.erreur.detail : null;
-        if (detail !== null) showToast("Sauvegarde refusée : " + detail, "error");
+          r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" ? r.error.detail : null;
+        if (detail !== null) showToast(t("admin:sandbox.save_refused", { detail }), "error");
         else
-          signalerEchec(ctx, r, "Sauvegarde impossible : demandez à votre administrateur.", {
-            ambigu: "Sauvegarde non confirmée : relisez la page ou demandez à votre administrateur.",
+          reportFailure(ctx, r, t("admin:sandbox.save_failed"), {
+            ambigu: t("admin:sandbox.save_unconfirmed"),
           });
         return false;
       }
-      const d = r.valeur;
-      for (const p of execConfig.value.network_profiles) p._idCharge = p.id;
-      for (const w of d.warnings ?? []) showToast(w, "warn");
+      const d = r.value;
+      for (const p of execConfig.value.network_profiles) p._loadedId = p.id;
+      for (const w of d.warnings ?? []) showToast(w, "warning");
       staleNetContainers.value = (d.stale_containers ?? []) as typeof staleNetContainers.value;
       await loadExecHealthcheck();
       void loadExecStatus();
@@ -606,65 +605,65 @@ export function creerSandboxAdmin(b: BaseAdmin) {
   }
 
   async function loadSandboxContainers(): Promise<void> {
-    const r = await http.requete("/api/admin/sandbox/containers", {}, { schema: schemaReponseConteneurs });
-    if (r.type === "ok") sandboxContainers.value = r.valeur.containers;
+    const r = await http.request("/api/admin/sandbox/containers", {}, { schema: schemaReponseConteneurs });
+    if (r.type === "ok") sandboxContainers.value = r.value.containers;
     else {
-      signalerLecture(ctx, r, "Liste des conteneurs indisponible : demandez à votre administrateur.");
+      reportReadFailure(ctx, r, t("admin:sandbox.containers.unavailable"));
       sandboxContainers.value = [];
     }
   }
   async function adminStopUserSandbox(userId: number | string | null): Promise<void> {
     const ok = await openConfirm(
-      "Arrêter ce conteneur ?",
-      `Le conteneur de l'utilisateur ${userId} sera arrêté. Les processus en cours seront tués.`,
+      t("admin:sandbox.containers.stop_title"),
+      t("admin:sandbox.containers.stop_body", { userId }),
       false,
-      "Arrêter",
+      t("admin:sandbox.containers.stop"),
     );
     if (!ok) return;
-    const r = await http.requete(`/api/admin/sandbox/containers/${userId}/stop`, { method: "POST" });
+    const r = await http.request(`/api/admin/sandbox/containers/${userId}/stop`, { method: "POST" });
     if (r.type !== "ok") {
-      signalerEchec(ctx, r, "Échec : demandez à votre administrateur.", { detail: true });
+      reportFailure(ctx, r, t("admin:sandbox.containers.failed"), { detail: true });
       return;
     }
-    showToast("Conteneur arrêté.", "success");
+    showToast(t("admin:sandbox.containers.stopped"), "success");
     await loadSandboxContainers();
   }
   async function adminDestroyUserSandbox(userId: number | string | null): Promise<void> {
     const ok = await openConfirm(
-      "Détruire ce conteneur ?",
-      `Le conteneur de l'utilisateur ${userId} sera supprimé. Son dossier de travail reste intact.`,
+      t("admin:sandbox.containers.destroy_title"),
+      t("admin:sandbox.containers.destroy_body", { userId }),
       true,
-      "Détruire",
+      t("admin:sandbox.containers.destroy"),
     );
     if (!ok) return;
-    const r = await http.requete(`/api/admin/sandbox/containers/${userId}`, { method: "DELETE" });
+    const r = await http.request(`/api/admin/sandbox/containers/${userId}`, { method: "DELETE" });
     if (r.type !== "ok") {
-      signalerEchec(ctx, r, "Échec : demandez à votre administrateur.", { detail: true });
+      reportFailure(ctx, r, t("admin:sandbox.containers.failed"), { detail: true });
       return;
     }
-    showToast("Conteneur détruit.", "success");
+    showToast(t("admin:sandbox.containers.destroyed"), "success");
     await loadSandboxContainers();
   }
   async function triggerSandboxGc(): Promise<void> {
     const ok = await openConfirm(
-      "Lancer le GC ?",
-      "Les conteneurs Docker inactifs depuis plus de la durée configurée seront arrêtés.",
+      t("admin:sandbox.gc.title"),
+      t("admin:sandbox.gc.body"),
       false,
-      "Lancer le GC",
+      t("admin:sandbox.gc.run"),
     );
     if (!ok) return;
-    const r = await http.requete("/api/admin/sandbox/gc", { method: "POST" }, { schema: schemaNettoyage });
+    const r = await http.request("/api/admin/sandbox/gc", { method: "POST" }, { schema: schemaCleanup });
     if (r.type !== "ok") {
-      signalerEchec(ctx, r, "Le nettoyage a échoué : demandez à votre administrateur.", { detail: true });
+      reportFailure(ctx, r, t("admin:sandbox.gc.failed"), { detail: true });
       return;
     }
-    showToast(`GC terminé — ${(r.valeur.stopped ?? []).length} container(s) arrêté(s).`, "success");
+    showToast(t("admin:sandbox.gc.done", { value: (r.value.stopped ?? []).length }), "success");
     await loadSandboxContainers();
   }
 
   return {
     execLoading,
-    execCharge,
+    execLoaded,
     execConfig,
     execHealthcheck,
     execExtraArgsText,
@@ -672,24 +671,24 @@ export function creerSandboxAdmin(b: BaseAdmin) {
     staleNetContainers,
     staleNetBusy,
     recreateStaleNetContainers,
-    etatDomaines,
-    domainesNonResolus,
-    comptesReseau,
-    contexteReseau,
-    hotesDistants,
-    comptesDuProfil,
-    avertissementIdentifiant,
-    sansSudo,
-    aideMode,
-    aideAccesGit,
-    choisirVueReseau,
-    copierReglesReseau,
-    netProtections: PROTECTIONS_RESEAU,
-    accesGit: ACCES_GIT,
+    domainStates,
+    unresolvedDomains,
+    networkAccounts,
+    networkContext,
+    remoteHosts,
+    profileAccounts,
+    idWarning,
+    withoutSudo,
+    modeHelp,
+    gitAccessHelp,
+    chooseNetworkView,
+    copyNetworkRules,
+    netProtections: NETWORK_PROTECTIONS,
+    gitAccess: GIT_ACCESS,
     commitGitServers,
     addNetworkProfile,
     removeNetworkProfile,
-    netFields: CHAMPS_RESEAU,
+    netFields: NET_FIELDS,
     netPortsMode,
     setPortsMode,
     setProfileMode,

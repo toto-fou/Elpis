@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/prompts.ts — Paramètres › Prompts : prompts sauvegardés, templates à raccourci, prompts partagés reçus, boîte de réception et fenêtre de partage. */
+/** apps/frontend/src/features/settings/prompts.ts — Settings › Prompts: saved prompts, shortcut templates, received shared prompts, inbox and share window. */
 import {
   schemaReponseBoiteReception,
   schemaReponseComptesLite,
@@ -11,55 +11,57 @@ import {
 import type { ModelePrompt, Prompt, PromptPartage, ReponseComptesLite } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { messageEchec } from "../../platform/http/resultat";
-import type { ApiResult } from "../../platform/http/resultat";
+import { compareText, formatDate, formatDateTime } from "../../platform/format";
+import { failureMessage } from "../../platform/http/result";
+import type { ApiResult } from "../../platform/http/result";
+import { t } from "../../platform/i18n";
 import { elpisTemplates } from "../chat/composer/templates";
-import type { AnalyseTemplate } from "../chat/composer/templates";
-import type { CtxReglages, RefsReglages, VueReglages } from "./types";
-import { journal } from "../../platform/journal";
+import type { TemplateAnalysis } from "../chat/composer/templates";
+import type { SettingsContext, SettingsRefs, VueApi } from "./types";
+import { log } from "../../platform/log";
 
-type ModeTriPrompts = "recent" | "ancien" | "titre";
+type PromptSortMode = "recent" | "ancien" | "titre";
 
-interface FormulaireTemplate {
+interface TemplateForm {
   id: number | null;
   name: string;
   title: string;
   content: string;
 }
 
-type CompteLite = ReponseComptesLite["users"][number];
-interface GroupeLite {
+type LiteUser = ReponseComptesLite["users"][number];
+interface LiteGroup {
   id: number;
   name: string;
 }
-interface GroupeAffiche {
+interface GroupView {
   groupLabel: string | null;
-  users: CompteLite[];
+  users: LiteUser[];
 }
 
-/** API des templates du composeur (analyse, validité d'un raccourci). */
+/** API of the composer templates (parse, shortcut validity). */
 interface ApiTemplates {
-  parse(contenu: string): AnalyseTemplate;
-  validName(nom: string): boolean;
+  parse(content: string): TemplateAnalysis;
+  validName(name: string): boolean;
 }
 
-interface LiensPrompts {
+interface PromptLinks {
   closeSettings(): Promise<void>;
 }
 
-/** Insensible à la casse et aux accents, caractère par caractère (les index restent valables dans le texte d'origine). */
-function normaliser(s: unknown): string {
-  let sortie = "";
+/** Case- and accent-insensitive, character by character (indexes stay valid in the original text). */
+function normalizeText(s: unknown): string {
+  let out = "";
   for (const c of String(s ?? "")) {
     const d = c.normalize("NFD").replace(/[̀-ͯ]/g, "");
-    sortie += d || c;
+    out += d || c;
   }
-  return sortie.toLowerCase();
+  return out.toLowerCase();
 }
 
-/** Raccourci proposé depuis un titre : « Résumé d'un texte » devient « resume-d-un-texte ». */
-function slugModele(s: string): string {
-  return normaliser(s)
+/** Shortcut proposed from a title: « Résumé d'un texte » becomes « resume-d-un-texte ». */
+function slugTemplate(s: string): string {
+  return normalizeText(s)
     .replace(/[^a-z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .replace(/-{2,}/g, "-")
@@ -67,26 +69,20 @@ function slugModele(s: string): string {
     .replace(/-+$/, "");
 }
 
-const AIDE_SYNTAXE_TEMPLATE =
-  'Variables : {{nom}} · {{nom | textarea}} · {{nom | select:options=["a","b"]}}\n' +
-  'Options : :placeholder="…" :default="…" :required\n' +
-  "Automatiques : {{date}} {{heure}} {{jour}} {{utilisateur}} {{presse_papier}}\n" +
-  "Dans le chat : /template <raccourci>";
-
-function signaler(nom: string): void {
+function notify(name: string): void {
   try {
-    window.dispatchEvent(new Event(nom));
+    window.dispatchEvent(new Event(name));
   } catch (err) {
-    journal.debug("[settings] event not dispatched", err);
+    log.debug("[settings] event not dispatched", err);
   }
 }
 
-export function creerPrompts(
-  vue: VueReglages,
-  refs: RefsReglages,
-  ctx: CtxReglages,
+export function createPrompts(
+  vue: VueApi,
+  refs: SettingsRefs,
+  ctx: SettingsContext,
   showSettingsModal: Ref<boolean>,
-  liens: LiensPrompts,
+  links: PromptLinks,
 ) {
   const { computed, nextTick, ref, watch } = vue;
   const { showToast, openConfirm, openPrompt, http } = ctx;
@@ -94,26 +90,26 @@ export function creerPrompts(
 
   const savedPromptsList: Ref<Prompt[]> = ref([]);
   const promptSearch = ref("");
-  const promptSort: Ref<ModeTriPrompts> = ref("recent");
+  const promptSort: Ref<PromptSortMode> = ref("recent");
   const promptOpen: Ref<Record<string, boolean>> = ref({});
 
   const togglePrompt = (id: number | string): void => {
     promptOpen.value = { ...promptOpen.value, [id]: !promptOpen.value[id] };
   };
 
-  /** Message d'échec d'un appel, sauf fin de session (déjà annoncée) ou réponse périmée. */
-  function echec(r: ApiResult<unknown>, repli: string, detail = false): void {
-    const message = messageEchec(r, repli, { detail });
+  /** Failure message of a call, unless the session ended (already announced) or the response is stale. */
+  function failure(r: ApiResult<unknown>, fallback: string, detail = false): void {
+    const message = failureMessage(r, fallback, { detail });
     if (message !== null) showToast(message, "error");
   }
 
   async function loadSavedPrompts(): Promise<void> {
-    const r = await http.requete("/api/prompts", {}, { schema: schemaReponsePrompts });
-    if (r.type === "ok") savedPromptsList.value = r.valeur.items;
-    else echec(r, "Liste des prompts indisponible : demandez à votre administrateur.");
+    const r = await http.request("/api/prompts", {}, { schema: schemaReponsePrompts });
+    if (r.type === "ok") savedPromptsList.value = r.value.items;
+    else failure(r, t("settings:prompts.errors.list_unavailable"));
   }
 
-  /** Copie le prompt tel quel (texte source, jamais rendu en Markdown) ; repli `execCommand` hors contexte sécurisé. */
+  /** Copies the prompt as is (source text, never rendered as Markdown); falls back to `execCommand` outside a secure context. */
   async function copyPrompt(content: string): Promise<void> {
     if (!content) return;
     try {
@@ -129,20 +125,20 @@ export function creerPrompts(
         document.execCommand("copy");
         document.body.removeChild(ta);
       }
-      showToast("Prompt copié");
+      showToast(t("settings:prompts.copied"));
     } catch (e) {
-      showToast("Impossible de copier : " + (e instanceof Error ? e.message : ""), "error");
+      showToast(t("settings:prompts.copy_failed", { message: e instanceof Error ? e.message : "" }), "error");
     }
   }
 
-  const promptsAffiches = computed(() => {
-    const q = normaliser(promptSearch.value).trim();
+  const visiblePrompts = computed(() => {
+    const q = normalizeText(promptSearch.value).trim();
     let items = savedPromptsList.value.slice();
-    if (q) items = items.filter((p) => normaliser((p.title || "") + " " + (p.content || "")).includes(q));
+    if (q) items = items.filter((p) => normalizeText((p.title || "") + " " + (p.content || "")).includes(q));
     const mode = promptSort.value;
     items.sort((a, b) => {
       if (mode === "titre")
-        return String(a.title || "").localeCompare(String(b.title || ""), "fr", { sensitivity: "base" });
+        return compareText(String(a.title || ""), String(b.title || ""), { sensitivity: "base" });
       const ta = Number(a.created_at) || 0;
       const tb = Number(b.created_at) || 0;
       return mode === "ancien" ? ta - tb : tb - ta;
@@ -153,11 +149,7 @@ export function creerPrompts(
   function promptDate(ts: unknown): string {
     if (!ts) return "";
     try {
-      return new Date(Number(ts) * 1000).toLocaleDateString("fr-FR", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      });
+      return formatDate(Number(ts) * 1000, { day: "2-digit", month: "short", year: "numeric" });
     } catch (err) {
       if (!(err instanceof RangeError)) throw err;
       return "";
@@ -166,49 +158,54 @@ export function creerPrompts(
   function promptDateFull(ts: unknown): string {
     if (!ts) return "";
     try {
-      return new Date(Number(ts) * 1000).toLocaleString("fr-FR");
+      return formatDateTime(Number(ts) * 1000);
     } catch (err) {
       if (!(err instanceof RangeError)) throw err;
       return "";
     }
   }
 
-  /** Extrait centré sur la correspondance (vide si trouvé par le titre ou si les longueurs divergent). */
-  function promptExtrait(p: Pick<Prompt, "content"> | null | undefined): string {
-    const q = normaliser(promptSearch.value).trim();
+  /** Excerpt centred on the match (empty if found by the title or if the lengths differ). */
+  function promptExcerpt(p: Pick<Prompt, "content"> | null | undefined): string {
+    const q = normalizeText(promptSearch.value).trim();
     if (!q) return "";
-    const brut = String(p?.content ?? "");
-    const norm = normaliser(brut);
+    const raw = String(p?.content ?? "");
+    const norm = normalizeText(raw);
     const i = norm.indexOf(q);
-    if (i < 0 || norm.length !== brut.length) return "";
-    const debut = Math.max(0, i - 35);
-    const fin = Math.min(brut.length, i + q.length + 55);
+    if (i < 0 || norm.length !== raw.length) return "";
+    const start = Math.max(0, i - 35);
+    const end = Math.min(raw.length, i + q.length + 55);
     return (
-      (debut > 0 ? "…" : "") +
-      brut.slice(debut, fin).replace(/\s+/g, " ").trim() +
-      (fin < brut.length ? "…" : "")
+      (start > 0 ? "…" : "") +
+      raw.slice(start, end).replace(/\s+/g, " ").trim() +
+      (end < raw.length ? "…" : "")
     );
   }
 
   async function saveThisPrompt(content: string): Promise<void> {
-    const title = await openPrompt("Sauvegarder", "");
+    const title = await openPrompt(t("settings:prompts.save_title"), "");
     if (!title) return;
-    const r = await http.requete("/api/prompts", { method: "POST" }, { json: { title, content } });
-    if (r.type !== "ok") echec(r, "Sauvegarde du prompt impossible : demandez à votre administrateur.");
-    signaler("prompts:changed");
+    const r = await http.request("/api/prompts", { method: "POST" }, { json: { title, content } });
+    if (r.type !== "ok") failure(r, t("settings:prompts.errors.save_failed"));
+    notify("prompts:changed");
   }
 
   async function deleteSavedPrompt(id: number, title?: string): Promise<void> {
-    const confirme = await openConfirm("Supprimer ce prompt ?", title || "", true, "Supprimer");
-    if (!confirme) return;
-    const r = await http.requete(`/api/prompts/${id}`, { method: "DELETE" });
-    if (r.type !== "ok") echec(r, "Suppression du prompt impossible : demandez à votre administrateur.");
+    const confirmed = await openConfirm(
+      t("settings:prompts.delete_title"),
+      title || "",
+      true,
+      t("common:actions.delete"),
+    );
+    if (!confirmed) return;
+    const r = await http.request(`/api/prompts/${id}`, { method: "DELETE" });
+    if (r.type !== "ok") failure(r, t("settings:prompts.errors.delete_failed"));
     void loadSavedPrompts();
-    signaler("prompts:changed");
+    notify("prompts:changed");
   }
 
-  /** Ferme les Paramètres par le chemin officiel avant d'insérer ; refus d'abandonner : rien n'est inséré. */
-  async function inserer(content: string): Promise<void> {
+  /** Closes Settings through the official path before inserting; a refusal to discard: nothing is inserted. */
+  async function insert(content: string): Promise<void> {
     inputMessage.value = content;
     void nextTick(() => {
       void ctx.autoResize?.();
@@ -216,9 +213,9 @@ export function creerPrompts(
     });
   }
   async function usePrompt(content: string): Promise<void> {
-    await liens.closeSettings();
+    await links.closeSettings();
     if (showSettingsModal.value) return;
-    await inserer(content);
+    await insert(content);
   }
 
   // ── Templates ────────────────────────────────────────────────────────────
@@ -226,35 +223,35 @@ export function creerPrompts(
   const templatesList: Ref<ModelePrompt[]> = ref([]);
   const templateSearch = ref("");
   const templateOpen: Ref<Record<string, boolean>> = ref({});
-  const templateForm: Ref<FormulaireTemplate | null> = ref(null);
+  const templateForm: Ref<TemplateForm | null> = ref(null);
   const templateFormSnap = ref("");
   const templateSaving = ref(false);
   const templateFormError = ref("");
   const templateDirty = computed(
     () => !!templateForm.value && JSON.stringify(templateForm.value) !== templateFormSnap.value,
   );
-  const templateSyntaxHelp = AIDE_SYNTAXE_TEMPLATE;
+  const templateSyntaxHelp = computed(() => t("settings:prompts.syntax_help", { open: "{{", close: "}}" }));
 
   async function loadPromptTemplates(): Promise<void> {
-    const r = await http.requete("/api/prompt-templates", {}, { schema: schemaReponseModelesPrompt });
-    if (r.type === "ok") templatesList.value = r.valeur.items;
-    else echec(r, "Modèles de prompt indisponibles : demandez à votre administrateur.");
+    const r = await http.request("/api/prompt-templates", {}, { schema: schemaReponseModelesPrompt });
+    if (r.type === "ok") templatesList.value = r.value.items;
+    else failure(r, t("settings:prompts.errors.templates_unavailable"));
   }
 
-  const templatesAffiches = computed(() => {
-    const q = normaliser(templateSearch.value).trim();
+  const visibleTemplates = computed(() => {
+    const q = normalizeText(templateSearch.value).trim();
     let items = templatesList.value.slice();
     if (q)
-      items = items.filter((t) =>
-        normaliser(t.name + " " + (t.title || "") + " " + (t.content || "")).includes(q),
+      items = items.filter((tpl) =>
+        normalizeText(tpl.name + " " + (tpl.title || "") + " " + (tpl.content || "")).includes(q),
       );
-    return items.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    return items.sort((a, b) => compareText(String(a.name), String(b.name)));
   });
 
-  function templateVarsOf(t: { content?: string } | null | undefined): AnalyseTemplate {
+  function templateVarsOf(tpl: { content?: string } | null | undefined): TemplateAnalysis {
     const api: ApiTemplates = elpisTemplates;
-    if (!t) return { vars: [], system: [] };
-    return api.parse(t.content || "");
+    if (!tpl) return { vars: [], system: [] };
+    return api.parse(tpl.content || "");
   }
   const templateFormVars = computed(() => templateVarsOf(templateForm.value));
 
@@ -262,7 +259,7 @@ export function creerPrompts(
     templateOpen.value = { ...templateOpen.value, [id]: !templateOpen.value[id] };
   };
 
-  function ouvrirFormulaireTemplate(data: Partial<FormulaireTemplate>): void {
+  function openTemplateForm(data: Partial<TemplateForm>): void {
     promptsView.value = "templates";
     templateForm.value = {
       id: data.id || null,
@@ -276,31 +273,30 @@ export function creerPrompts(
       document.getElementById(data.id ? "tpl-content" : "tpl-name")?.focus();
     });
   }
-  const startNewTemplate = (prefill?: Partial<FormulaireTemplate>): void =>
-    ouvrirFormulaireTemplate(prefill ?? {});
-  const editTemplate = (t: ModelePrompt | null | undefined): void => {
-    if (t) ouvrirFormulaireTemplate(t);
+  const startNewTemplate = (prefill?: Partial<TemplateForm>): void => openTemplateForm(prefill ?? {});
+  const editTemplate = (tpl: ModelePrompt | null | undefined): void => {
+    if (tpl) openTemplateForm(tpl);
   };
   function templateFromPrompt(p: Pick<Prompt, "title" | "content"> | null | undefined): void {
     if (!p) return;
-    ouvrirFormulaireTemplate({
-      name: slugModele(p.title || ""),
+    openTemplateForm({
+      name: slugTemplate(p.title || ""),
       title: p.title || "",
       content: p.content || "",
     });
   }
   function templateTitleBlur(): void {
     const f = templateForm.value;
-    if (f && !f.id && !f.name.trim() && f.title.trim()) f.name = slugModele(f.title);
+    if (f && !f.id && !f.name.trim() && f.title.trim()) f.name = slugTemplate(f.title);
   }
 
   async function cancelTemplateEdit(): Promise<void> {
     if (templateDirty.value) {
       const ok = await openConfirm(
-        "Abandonner ce template ?",
-        "Les modifications seront perdues.",
+        t("settings:prompts.discard_template.title"),
+        t("settings:prompts.discard_template.message"),
         true,
-        "Abandonner",
+        t("settings:prompts.discard_template.confirm"),
       );
       if (!ok) return;
     }
@@ -317,32 +313,34 @@ export function creerPrompts(
       .toLowerCase();
     const api: ApiTemplates = elpisTemplates;
     if (!api.validName(name)) {
-      templateFormError.value = "Raccourci : minuscules, chiffres, - et _, sans espace.";
+      templateFormError.value = t("settings:prompts.errors.shortcut");
       return;
     }
     if (!String(f.content || "").trim()) {
-      templateFormError.value = "Contenu requis.";
+      templateFormError.value = t("settings:prompts.errors.content_required");
       return;
     }
     templateSaving.value = true;
     templateFormError.value = "";
     try {
-      const r = await http.requete(
+      const r = await http.request(
         f.id ? `/api/prompt-templates/${f.id}` : "/api/prompt-templates",
         { method: f.id ? "PUT" : "POST" },
         { json: { name, title: f.title || "", content: f.content } },
       );
       if (r.type === "ok") {
-        showToast(f.id ? "Template mis à jour" : "Template créé : /template " + name, "success");
+        showToast(
+          f.id ? t("settings:prompts.template_updated") : t("settings:prompts.template_created", { name }),
+          "success",
+        );
         templateForm.value = null;
         await loadPromptTemplates();
-        signaler("templates:changed");
+        notify("templates:changed");
       } else {
         templateFormError.value =
-          messageEchec(r, "Enregistrement refusé", {
+          failureMessage(r, t("settings:prompts.errors.save_refused"), {
             detail: true,
-            unconfirmed:
-              "Enregistrement non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+            unconfirmed: t("settings:prompts.errors.save_unconfirmed"),
           }) ?? templateFormError.value;
       }
     } finally {
@@ -350,71 +348,77 @@ export function creerPrompts(
     }
   }
 
-  async function deleteTemplate(t: ModelePrompt | null | undefined): Promise<void> {
-    if (!t) return;
-    const ok = await openConfirm("Supprimer ce template ?", "/template " + t.name, true, "Supprimer");
+  async function deleteTemplate(tpl: ModelePrompt | null | undefined): Promise<void> {
+    if (!tpl) return;
+    const ok = await openConfirm(
+      t("settings:prompts.delete_template_title"),
+      // eslint-disable-next-line elpis/no-ui-literal -- the command as the user types it, not a sentence
+      "/template " + tpl.name,
+      true,
+      t("common:actions.delete"),
+    );
     if (!ok) return;
-    const r = await http.requete(`/api/prompt-templates/${t.id}`, { method: "DELETE" });
+    const r = await http.request(`/api/prompt-templates/${tpl.id}`, { method: "DELETE" });
     if (r.type === "ok") {
-      if (templateForm.value?.id === t.id) templateForm.value = null;
+      if (templateForm.value?.id === tpl.id) templateForm.value = null;
       await loadPromptTemplates();
-      signaler("templates:changed");
+      notify("templates:changed");
     } else {
-      const message = messageEchec(r, "Suppression refusée", {
-        unconfirmed: "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+      const message = failureMessage(r, t("settings:prompts.errors.delete_refused"), {
+        unconfirmed: t("settings:prompts.errors.delete_unconfirmed"),
       });
       if (message !== null) showToast(message, "error");
     }
   }
 
-  /** « Insérer » : même chemin que « /template » dans le chat, après fermeture des Paramètres. */
-  async function insertTemplate(t: ModelePrompt): Promise<void> {
-    await liens.closeSettings();
+  /** « Insert »: same path as « /template » in the chat, after Settings close. */
+  async function insertTemplate(tpl: ModelePrompt): Promise<void> {
+    await links.closeSettings();
     if (showSettingsModal.value) return;
-    ctx.openTemplate?.(t);
+    ctx.openTemplate?.(tpl);
   }
 
-  // ── Prompts partagés reçus et boîte de réception ─────────────────────────
+  // ── Received shared prompts and inbox ───────────────────────────────────
   const showSharedPrompts = ref(false);
   const sharedPromptsList: Ref<PromptPartage[]> = ref([]);
   const inboxCount = ref(0);
   const sharedSelectMode = ref(false);
   const sharedSelected: Ref<number[]> = ref([]);
-  let minuterieBoite: ReturnType<typeof setInterval> | null = null;
+  let inboxTimer: ReturnType<typeof setInterval> | null = null;
 
   async function loadSharedPrompts(): Promise<void> {
-    const r = await http.requete("/api/prompts/shared", {}, { schema: schemaReponsePromptsPartages });
-    if (r.type === "ok") sharedPromptsList.value = r.valeur.items;
-    else echec(r, "Prompts partagés indisponibles : demandez à votre administrateur.");
+    const r = await http.request("/api/prompts/shared", {}, { schema: schemaReponsePromptsPartages });
+    if (r.type === "ok") sharedPromptsList.value = r.value.items;
+    else failure(r, t("settings:prompts.errors.shared_unavailable"));
   }
 
   async function refreshInboxCount(): Promise<void> {
-    // Sondage de fond : un échec est tracé par le client, sans message à l'écran.
-    const r = await http.requete("/api/inbox/count", {}, { schema: schemaReponseBoiteReception });
-    if (r.type === "ok") inboxCount.value = r.valeur.count || 0;
+    // Background poll: a failure is traced by the client, with no message on screen.
+    const r = await http.request("/api/inbox/count", {}, { schema: schemaReponseBoiteReception });
+    if (r.type === "ok") inboxCount.value = r.value.count || 0;
   }
 
   function startInboxPolling(): void {
     void refreshInboxCount();
-    if (minuterieBoite) clearInterval(minuterieBoite);
-    minuterieBoite = setInterval(() => {
+    if (inboxTimer) clearInterval(inboxTimer);
+    inboxTimer = setInterval(() => {
       if (document.visibilityState === "visible") void refreshInboxCount();
     }, 30000);
   }
   function stopInboxPolling(): void {
-    if (minuterieBoite) {
-      clearInterval(minuterieBoite);
-      minuterieBoite = null;
+    if (inboxTimer) {
+      clearInterval(inboxTimer);
+      inboxTimer = null;
     }
   }
 
   async function useSharedPrompt(content: string): Promise<void> {
     showSharedPrompts.value = false;
     if (showSettingsModal.value) {
-      await liens.closeSettings();
+      await links.closeSettings();
       if (showSettingsModal.value) return;
     }
-    await inserer(content);
+    await insert(content);
   }
 
   async function deleteSharedPrompt(
@@ -423,29 +427,34 @@ export function creerPrompts(
     title?: string,
   ): Promise<void> {
     if (event) event.stopPropagation();
-    const confirme = await openConfirm("Supprimer ce partage ?", title || "", true, "Supprimer");
-    if (!confirme) return;
-    const r = await http.requete(`/api/prompts/shared/${id}`, { method: "DELETE" });
+    const confirmed = await openConfirm(
+      t("settings:prompts.delete_share_title"),
+      title || "",
+      true,
+      t("common:actions.delete"),
+    );
+    if (!confirmed) return;
+    const r = await http.request(`/api/prompts/shared/${id}`, { method: "DELETE" });
     if (r.type === "ok") {
       void loadSharedPrompts();
       void refreshInboxCount();
-    } else echec(r, "Suppression du partage impossible : demandez à votre administrateur.");
+    } else failure(r, t("settings:prompts.errors.delete_share_failed"));
   }
 
   async function clearAllSharedPrompts(): Promise<void> {
     const n = sharedPromptsList.value.length;
-    const confirme = await openConfirm(
-      "Vider les partages reçus ?",
-      n ? `${n} partage(s) seront supprimés.` : "",
+    const confirmed = await openConfirm(
+      t("settings:prompts.clear_shared.title"),
+      n ? t("settings:prompts.clear_shared.message", { count: n }) : "",
       true,
-      "Vider",
+      t("settings:prompts.clear_shared.confirm"),
     );
-    if (!confirme) return;
-    const r = await http.requete("/api/prompts/shared/all", { method: "DELETE" });
+    if (!confirmed) return;
+    const r = await http.request("/api/prompts/shared/all", { method: "DELETE" });
     if (r.type === "ok") {
       void loadSharedPrompts();
       void refreshInboxCount();
-    } else echec(r, "Boîte de réception non vidée : demandez à votre administrateur.");
+    } else failure(r, t("settings:prompts.errors.clear_shared_failed"));
   }
 
   const toggleSharedSelect = (id: number): void => {
@@ -455,58 +464,62 @@ export function creerPrompts(
   };
 
   async function deleteSelectedSharedPrompts(): Promise<void> {
-    const confirme = await openConfirm(`Supprimer ${sharedSelected.value.length} prompt(s) ?`, "", true);
-    if (!confirme) return;
-    const r = await http.requete(
+    const confirmed = await openConfirm(
+      t("settings:prompts.delete_selected.title", { count: sharedSelected.value.length }),
+      "",
+      true,
+    );
+    if (!confirmed) return;
+    const r = await http.request(
       "/api/prompts/shared/delete-batch",
       { method: "POST" },
       { json: { ids: sharedSelected.value }, schema: schemaReponseSuppressionPrompts },
     );
     if (r.type === "ok") {
-      showToast(`${r.valeur.deleted} prompt(s) supprimé(s)`);
+      showToast(t("settings:prompts.delete_selected.done", { count: r.value.deleted }));
       sharedSelected.value = [];
       sharedSelectMode.value = false;
       void loadSharedPrompts();
-    } else echec(r, "Suppression impossible : réessayez ou demandez à votre administrateur.");
+    } else failure(r, t("settings:prompts.errors.delete_selected_failed"));
   }
 
-  // ── Fenêtre de partage ───────────────────────────────────────────────────
+  // ── Share window ────────────────────────────────────────────────────────
   const isShareModalOpen = ref(false);
   const promptToShare: Ref<Prompt | null> = ref(null);
-  const allUsersLite: Ref<CompteLite[]> = ref([]);
-  const myGroups: Ref<GroupeLite[]> = ref([]);
+  const allUsersLite: Ref<LiteUser[]> = ref([]);
+  const myGroups: Ref<LiteGroup[]> = ref([]);
   const selectedGroupFilter: Ref<number | null> = ref(null);
   const shareTargetUsers: Ref<number[]> = ref([]);
   const selectAllUsers = ref(false);
   const shareSending = ref(false);
 
-  /** `[{groupLabel, users}]` pour l'affichage groupé, ou une liste plate quand un filtre est actif. */
-  const groupedShareUsers = computed<GroupeAffiche[]>(() => {
+  /** `[{groupLabel, users}]` for the grouped display, or a flat list when a filter is active. */
+  const groupedShareUsers = computed<GroupView[]>(() => {
     const users = allUsersLite.value;
     if (selectedGroupFilter.value) {
       const gname = myGroups.value.find((g) => g.id === selectedGroupFilter.value)?.name;
-      const filtres = gname ? users.filter((u) => u.groups && u.groups.split(", ").includes(gname)) : users;
-      return [{ groupLabel: gname || "Groupe", users: filtres }];
+      const filtered = gname ? users.filter((u) => u.groups && u.groups.split(", ").includes(gname)) : users;
+      return [{ groupLabel: gname || t("settings:prompts.group"), users: filtered }];
     }
     if (!myGroups.value.length) return [{ groupLabel: null, users }];
-    const groupes: Record<string, CompteLite[]> = {};
-    const sansGroupe: CompteLite[] = [];
+    const groups: Record<string, LiteUser[]> = {};
+    const ungrouped: LiteUser[] = [];
     users.forEach((u) => {
       const gs = u.groups ? u.groups.split(", ").filter(Boolean) : [];
       if (!gs.length) {
-        sansGroupe.push(u);
+        ungrouped.push(u);
         return;
       }
-      gs.forEach((g) => (groupes[g] ??= []).push(u));
+      gs.forEach((g) => (groups[g] ??= []).push(u));
     });
-    const resultat: GroupeAffiche[] = Object.entries(groupes)
-      .sort(([a], [b]) => a.localeCompare(b))
+    const result: GroupView[] = Object.entries(groups)
+      .sort(([a], [b]) => compareText(a, b))
       .map(([label, us]) => ({
         groupLabel: label,
-        users: us.sort((a, b) => a.username.localeCompare(b.username)),
+        users: us.sort((a, b) => compareText(a.username, b.username)),
       }));
-    if (sansGroupe.length) resultat.push({ groupLabel: "Sans groupe", users: sansGroupe });
-    return resultat;
+    if (ungrouped.length) result.push({ groupLabel: t("settings:prompts.no_group"), users: ungrouped });
+    return result;
   });
   const filteredShareUsers = computed(() => groupedShareUsers.value.flatMap((g) => g.users));
 
@@ -516,38 +529,37 @@ export function creerPrompts(
     selectAllUsers.value = false;
     selectedGroupFilter.value = null;
     isShareModalOpen.value = true;
-    const r = await http.requete("/api/users/lite", {}, { schema: schemaReponseComptesLite });
+    const r = await http.request("/api/users/lite", {}, { schema: schemaReponseComptesLite });
     if (r.type === "ok") {
-      allUsersLite.value = r.valeur.users;
-      myGroups.value = r.valeur.my_groups;
-    } else echec(r, "Liste des destinataires indisponible : demandez à votre administrateur.");
+      allUsersLite.value = r.value.users;
+      myGroups.value = r.value.my_groups;
+    } else failure(r, t("settings:prompts.errors.recipients_unavailable"));
   }
 
   function toggleSelectAllUsers(): void {
     shareTargetUsers.value = selectAllUsers.value ? filteredShareUsers.value.map((u) => u.id) : [];
   }
-  watch(shareTargetUsers, (valeur) => {
+  watch(shareTargetUsers, (value) => {
     selectAllUsers.value =
-      filteredShareUsers.value.length > 0 && valeur.length === filteredShareUsers.value.length;
+      filteredShareUsers.value.length > 0 && value.length === filteredShareUsers.value.length;
   });
 
   async function confirmShare(): Promise<void> {
     if (shareTargetUsers.value.length === 0 || !promptToShare.value || shareSending.value) return;
     shareSending.value = true;
     try {
-      const r = await http.requete(
+      const r = await http.request(
         "/api/prompts/share",
         { method: "POST" },
         { json: { prompt_id: promptToShare.value.id, user_ids: shareTargetUsers.value } },
       );
       if (r.type === "ok") {
-        showToast("Prompt partagé");
+        showToast(t("settings:prompts.shared"));
         isShareModalOpen.value = false;
       } else {
-        const message = messageEchec(r, "Échec du partage", {
+        const message = failureMessage(r, t("settings:prompts.errors.share_failed"), {
           detail: true,
-          unconfirmed:
-            "Partage non confirmé : vérifiez auprès des destinataires ou demandez à votre administrateur.",
+          unconfirmed: t("settings:prompts.errors.share_unconfirmed"),
         });
         if (message !== null) showToast(message, "error");
       }
@@ -556,8 +568,8 @@ export function creerPrompts(
     }
   }
 
-  /** Remise à plat à la fermeture des Paramètres (recherche, dépliages, sélection). */
-  function reinitialiserAFermeture(): void {
+  /** Reset when Settings close (search, expansions, selection). */
+  function resetOnClose(): void {
     sharedSelectMode.value = false;
     sharedSelected.value = [];
     promptSearch.value = "";
@@ -569,11 +581,11 @@ export function creerPrompts(
     promptSearch,
     promptSort,
     promptOpen,
-    promptsAffiches,
+    visiblePrompts,
     togglePrompt,
     promptDate,
     promptDateFull,
-    promptExtrait,
+    promptExcerpt,
     copyPrompt,
     loadSavedPrompts,
     saveThisPrompt,
@@ -588,7 +600,7 @@ export function creerPrompts(
     templateFormError,
     templateDirty,
     templateSyntaxHelp,
-    templatesAffiches,
+    visibleTemplates,
     templateFormVars,
     templateVarsOf,
     toggleTemplate,
@@ -628,6 +640,6 @@ export function creerPrompts(
     openShareModal,
     toggleSelectAllUsers,
     confirmShare,
-    reinitialiserAFermeture,
+    resetOnClose,
   };
 }

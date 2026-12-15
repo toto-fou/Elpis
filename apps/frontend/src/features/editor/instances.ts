@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/instances.ts — éditeurs Monaco de l'éditeur (principal, puis diff et panneau droit à leur premier besoin) : options issues des réglages, abonnements et observateur possédés puis libérés ensemble, préférences et thème appliqués à chaud. */
-import { journal } from "../../platform/journal";
+/** apps/frontend/src/features/editor/instances.ts — the editor's Monaco editors (main, then diff and right pane at their first need): options from the settings, subscriptions and observer owned then released together, preferences and theme applied live. */
+import { log } from "../../platform/log";
 import type { UserSettings } from "@elpis/contracts";
 import { markRaw } from "vue";
 
-import { lireChoixMouvement, mouvementReduitPour } from "../../platform/mouvement";
+import { readMotionChoice, reducedMotionFor } from "../../platform/motion";
 
-interface Jetable {
+interface Disposable {
   dispose(): void;
 }
 
@@ -25,20 +25,20 @@ type EditorContractFields = Pick<
   | "editor_line_numbers"
 >;
 
-/** Editor settings: fields typed by the settings contract, plus loosely read ones that `preferencesEditeur` sanitises. */
-export type ReglagesEditeur = Partial<EditorContractFields> & {
+/** Editor settings: fields typed by the settings contract, and loosely read ones that `editorPreferences` sanitises. */
+export type EditorSettings = Partial<EditorContractFields> & {
   sandbox_path_display?: string;
-  /** Animations de l'interface choisies par le compte (`system`, `full`, `reduced`). */
+  /** UI animations chosen by the account (`system`, `full`, `reduced`). */
   ui_motion?: unknown;
   editor_font_size?: unknown;
   editor_font_family?: unknown;
   editor_tab_size?: unknown;
   editor_word_wrap?: unknown;
   editor_minimap?: unknown;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 };
 
-interface PreferencesEditeur {
+interface EditorPreferences {
   fontSize: number;
   fontFamily: string;
   tabSize: number;
@@ -48,131 +48,128 @@ interface PreferencesEditeur {
   lineNumbers: "off" | "on";
 }
 
-const POLICES_SECOURS = ', "Fira Code", "Cascadia Code", Consolas, monospace';
+const FALLBACK_FONTS = ', "Fira Code", "Cascadia Code", Consolas, monospace';
 
-/** Préférences bornées (taille 8 à 32, tabulation 1 à 8), police de secours ajoutée. */
-export function preferencesEditeur(s: ReglagesEditeur | null | undefined): PreferencesEditeur {
+/** Preferences bounded (size 8 to 32, tab 1 to 8), fallback font added. */
+export function editorPreferences(s: EditorSettings | null | undefined): EditorPreferences {
   const r = s || {};
-  const retour = r.editor_word_wrap;
+  const wrap = r.editor_word_wrap;
   return {
     fontSize: Math.max(8, Math.min(32, Number(r.editor_font_size) || 14)),
-    fontFamily: String(r.editor_font_family || "JetBrains Mono") + POLICES_SECOURS,
+    fontFamily: String(r.editor_font_family || "JetBrains Mono") + FALLBACK_FONTS,
     tabSize: Math.max(1, Math.min(8, Number(r.editor_tab_size) || 4)),
     insertSpaces: r.editor_insert_spaces !== false,
-    wordWrap: retour === "on" || retour === "bounded" ? retour : "off",
+    wordWrap: wrap === "on" || wrap === "bounded" ? wrap : "off",
     minimap: { enabled: !!r.editor_minimap },
     lineNumbers: r.editor_line_numbers === false ? "off" : "on",
   };
 }
 
-/** Thème sombre par défaut (l'éditeur l'a toujours été). */
-export function themeEditeur(s: ReglagesEditeur | null | undefined): "vs" | "vs-dark" {
+/** Dark theme by default (the editor always was). */
+export function editorTheme(s: EditorSettings | null | undefined): "vs" | "vs-dark" {
   return s && s.editor_dark_mode === false ? "vs" : "vs-dark";
 }
 
-interface EvenementMenu {
+interface MenuEvent {
   event: { preventDefault(): void; stopPropagation(): void; browserEvent: MouseEvent };
 }
 
-export interface EditeurMonaco extends Jetable {
-  onDidChangeCursorPosition(fn: () => void): Jetable;
-  onDidChangeModelContent(fn: () => void): Jetable;
-  onDidChangeCursorSelection(fn: () => void): Jetable;
-  onDidChangeModel(fn: () => void): Jetable;
-  onDidChangeModelOptions(fn: () => void): Jetable;
-  onDidBlurEditorText(fn: () => void): Jetable;
-  onDidFocusEditorText(fn: () => void): Jetable;
-  onContextMenu(fn: (e: EvenementMenu) => void): Jetable;
-  addCommand(touches: number, fn: () => void): unknown;
+export interface MonacoEditor extends Disposable {
+  onDidChangeCursorPosition(fn: () => void): Disposable;
+  onDidChangeModelContent(fn: () => void): Disposable;
+  onDidChangeCursorSelection(fn: () => void): Disposable;
+  onDidChangeModel(fn: () => void): Disposable;
+  onDidChangeModelOptions(fn: () => void): Disposable;
+  onDidBlurEditorText(fn: () => void): Disposable;
+  onDidFocusEditorText(fn: () => void): Disposable;
+  onContextMenu(fn: (e: MenuEvent) => void): Disposable;
+  addCommand(keys: number, fn: () => void): unknown;
   updateOptions(o: object): void;
   layout(): void;
 }
 
-interface EditeurDiffMonaco extends Jetable {
+interface DiffEditorMonaco extends Disposable {
   updateOptions(o: object): void;
   layout(): void;
 }
 
-type ModeleJetable = Jetable & { isDisposed(): boolean };
+type DisposableModel = Disposable & { isDisposed(): boolean };
 
-export interface MonacoEditeurs<
-  E extends EditeurMonaco = EditeurMonaco,
-  D extends EditeurDiffMonaco = EditeurDiffMonaco,
-  Mo extends ModeleJetable = ModeleJetable,
+export interface MonacoEditors<
+  E extends MonacoEditor = MonacoEditor,
+  D extends DiffEditorMonaco = DiffEditorMonaco,
+  Model extends DisposableModel = DisposableModel,
 > {
   editor: {
     create(el: HTMLElement, o: object): E;
     createDiffEditor(el: HTMLElement, o: object): D;
-    createModel(texte: string, langue: string): Mo;
-    onDidChangeMarkers(fn: () => void): Jetable;
-    setTheme(nom: string): void;
+    createModel(text: string, language: string): Model;
+    onDidChangeMarkers(fn: () => void): Disposable;
+    setTheme(name: string): void;
   };
-  languages: { registerDocumentFormattingEditProvider(langue: string, p: object): Jetable };
+  languages: { registerDocumentFormattingEditProvider(language: string, p: object): Disposable };
   KeyMod: { CtrlCmd: number; Alt: number };
   KeyCode: { KeyS: number; Backslash: number };
 }
 
-export interface RappelsEditeurs<Mo = unknown> {
-  curseur(): void;
-  contenuPrincipal(): void;
+export interface EditorsCallbacks<Model = unknown> {
+  cursor(): void;
+  mainContent(): void;
   selection(): void;
-  modeleChange(): void;
-  optionsModele(): void;
-  completer(): void;
-  flouPrincipal(): void;
+  modelChange(): void;
+  modelOptions(): void;
+  complete(): void;
+  mainBlur(): void;
   menu(e: MouseEvent): void;
-  focusGauche(): void;
-  focusDroit(): void;
-  contenuDroit(): void;
-  flouDroit(): void;
-  /** Ctrl+S reçu par Monaco, après le raccourci de la fenêtre qui enregistre le panneau actif. */
-  enregistrerAutre(): void;
-  redimension(): void;
-  problemes(): void;
-  formaterPython(modele: Mo): unknown;
+  leftFocus(): void;
+  rightFocus(): void;
+  rightContent(): void;
+  rightBlur(): void;
+  /** Ctrl+S received by Monaco, after the window shortcut that saves the active pane. */
+  saveOther(): void;
+  resize(): void;
+  problems(): void;
+  formatPython(model: Model): unknown;
 }
 
-interface ElementsEditeurs {
-  principal: HTMLElement;
+interface EditorElements {
+  main: HTMLElement;
   diff: HTMLElement | null;
-  droit: HTMLElement | null;
+  right: HTMLElement | null;
 }
 
-export interface Editeurs<
-  E extends EditeurMonaco = EditeurMonaco,
-  D extends EditeurDiffMonaco = EditeurDiffMonaco,
-  Mo extends ModeleJetable = ModeleJetable,
+export interface Editors<
+  E extends MonacoEditor = MonacoEditor,
+  D extends DiffEditorMonaco = DiffEditorMonaco,
+  Model extends DisposableModel = DisposableModel,
 > {
   instance: E;
-  /** Éditeur du panneau droit, créé au premier appel ; `null` sans son conteneur ou après `liberer`. */
-  droit(): E | null;
-  /** Éditeur de différences et modèle d'origine, créés au premier appel ; `null` sans leur conteneur ou après `liberer`. */
-  differences(): { diff: D; original: Mo } | null;
-  /** Abonnements, observateur et éditeurs vivants (0 après `liberer`). */
-  readonly ressources: number;
-  appliquerPreferences(s: ReglagesEditeur | null | undefined): void;
-  mettreEnPage(): void;
-  liberer(): void;
+  /** Right-pane editor, created on first call; `null` without its container or after `dispose`. */
+  right(): E | null;
+  /** Diff editor and original model, created on first call; `null` without their container or after `dispose`. */
+  diffs(): { diff: D; original: Model } | null;
+  /** Subscriptions, observer and live editors (0 after `dispose`). */
+  readonly resources: number;
+  applyPreferences(s: EditorSettings | null | undefined): void;
+  relayout(): void;
+  dispose(): void;
 }
 
 // Once per page (Monaco is global): Python formatter and marker tracking.
-let globauxEnregistres = false;
+let globalsRegistered = false;
 
-/** Défilement et curseur animés, sauf en mouvement réduit : choix du compte lu dans les réglages reçus (l'état de la page peut ne pas l'avoir encore pris), sinon poste ; le curseur animé est celui de l'éditeur principal. */
-function optionsMouvement(
-  s: ReglagesEditeur | null | undefined,
-  principal: boolean,
-): Record<string, unknown> {
-  const reduit = mouvementReduitPour(lireChoixMouvement(s?.ui_motion));
+/** Smooth scrolling and cursor animation, except with reduced motion: the account's choice read from the settings received (the page state may not have taken it yet), else the device; the animated cursor is the main editor's. */
+function motionOptions(s: EditorSettings | null | undefined, main: boolean): Record<string, unknown> {
+  const reduced = reducedMotionFor(readMotionChoice(s?.ui_motion));
   return {
-    smoothScrolling: !reduit,
-    ...(principal
-      ? { cursorBlinking: reduit ? "blink" : "smooth", cursorSmoothCaretAnimation: reduit ? "off" : "on" }
+    smoothScrolling: !reduced,
+    ...(main
+      ? { cursorBlinking: reduced ? "blink" : "smooth", cursorSmoothCaretAnimation: reduced ? "off" : "on" }
       : {}),
   };
 }
 
-function options(p: PreferencesEditeur, theme: string): Record<string, unknown> {
+function options(p: EditorPreferences, theme: string): Record<string, unknown> {
   return {
     value: "",
     language: "plaintext",
@@ -195,87 +192,91 @@ function options(p: PreferencesEditeur, theme: string): Record<string, unknown> 
   };
 }
 
-// Éditeurs créés : plus rien à préchauffer ; préchauffage déjà lancé : pas une seconde fois.
-let monacoServi = false;
-let prechauffageLance = false;
+// Editors created: nothing left to warm up; warm-up already started: not a second time.
+let monacoUsed = false;
+let warmupStarted = false;
 
-/** Crée puis libère, hors écran et sans toucher au thème global, un éditeur puis un éditeur de différences aux réglages du compte, chacun dans sa tranche (sautée si les vrais éditeurs existent déjà) : polices mesurées et services de Monaco prêts avant la première ouverture. */
-export function prechaufferEditeurs(
-  monaco: MonacoEditeurs,
-  reglages: ReglagesEditeur | null | undefined,
-  tranche: (f: () => void) => void = (f) => f(),
+/** Creates then releases, off screen and without touching the global theme, an editor then a diff editor with the account's settings, each in its slot (skipped if the real editors already exist): fonts measured and Monaco services ready before the first opening. */
+export function prewarmEditors(
+  monaco: MonacoEditors,
+  settings: EditorSettings | null | undefined,
+  slot: (f: () => void) => void = (f) => f(),
 ): void {
-  if (monacoServi || prechauffageLance) return;
-  prechauffageLance = true;
-  const o = { ...options(preferencesEditeur(reglages), ""), ...optionsMouvement(reglages, false) };
+  if (monacoUsed || warmupStarted) return;
+  warmupStarted = true;
+  const o = { ...options(editorPreferences(settings), ""), ...motionOptions(settings, false) };
   delete o.theme;
-  const horsEcran = (creer: (hote: HTMLElement) => { dispose(): void }) => (): void => {
-    if (monacoServi) return;
-    const hote = document.createElement("div");
-    hote.style.cssText = "position:fixed;left:-10000px;top:0;width:640px;height:420px;visibility:hidden";
-    document.body.appendChild(hote);
+  const offscreen = (create: (host: HTMLElement) => { dispose(): void }) => (): void => {
+    if (monacoUsed) return;
+    const host = document.createElement("div");
+    host.style.cssText = "position:fixed;left:-10000px;top:0;width:640px;height:420px;visibility:hidden";
+    document.body.appendChild(host);
     try {
-      creer(hote).dispose();
+      create(host).dispose();
     } catch (err) {
-      journal.debug("[editor] warm-up skipped:", err);
+      log.debug("[editor] warm-up skipped:", err);
     } finally {
-      hote.remove();
+      host.remove();
     }
   };
-  tranche(horsEcran((hote) => monaco.editor.create(hote, o)));
-  tranche(horsEcran((hote) => monaco.editor.createDiffEditor(hote, { automaticLayout: false })));
+  slot(offscreen((host) => monaco.editor.create(host, o)));
+  slot(offscreen((host) => monaco.editor.createDiffEditor(host, { automaticLayout: false })));
 }
 
-/** Crée l'éditeur principal, les deux autres à leur premier besoin (sans option de thème : le thème global reste celui de la page) ; tout ce qu'ils posent est libéré par `liberer`. */
-export function creerEditeurs<E extends EditeurMonaco, D extends EditeurDiffMonaco, Mo extends ModeleJetable>(
-  monaco: MonacoEditeurs<E, D, Mo>,
-  el: ElementsEditeurs,
-  reglages: ReglagesEditeur | null | undefined,
-  r: RappelsEditeurs<Mo>,
-): Editeurs<E, D, Mo> {
-  monacoServi = true;
-  let prefs = preferencesEditeur(reglages);
-  let courants = reglages;
-  let prefsAppliquees = false;
-  const theme = themeEditeur(reglages);
-  const jetables: Jetable[] = [];
-  const garder = (j: Jetable): void => {
-    jetables.push(j);
+/** Creates the main editor, the other two at their first need (no theme option: the page's global theme stays); everything they set up is released by `dispose`. */
+export function createEditors<
+  E extends MonacoEditor,
+  D extends DiffEditorMonaco,
+  Model extends DisposableModel,
+>(
+  monaco: MonacoEditors<E, D, Model>,
+  el: EditorElements,
+  settings: EditorSettings | null | undefined,
+  r: EditorsCallbacks<Model>,
+): Editors<E, D, Model> {
+  monacoUsed = true;
+  let prefs = editorPreferences(settings);
+  let current = settings;
+  let prefsApplied = false;
+  const theme = editorTheme(settings);
+  const disposables: Disposable[] = [];
+  const keep = (j: Disposable): void => {
+    disposables.push(j);
   };
   const instance = markRaw(
-    monaco.editor.create(el.principal, {
+    monaco.editor.create(el.main, {
       ...options(prefs, theme),
-      ...optionsMouvement(reglages, true),
+      ...motionOptions(settings, true),
       renderWhitespace: "selection",
       "semanticHighlighting.enabled": true,
       suggest: { showWords: false },
     }),
   );
-  garder(instance.onDidChangeCursorPosition(r.curseur));
-  garder(instance.onDidChangeModelContent(r.contenuPrincipal));
-  garder(instance.onDidChangeCursorSelection(r.selection));
-  garder(instance.onDidChangeModel(r.modeleChange));
-  garder(instance.onDidChangeModelOptions(r.optionsModele));
-  instance.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.Backslash, r.completer);
-  if (!globauxEnregistres) {
-    globauxEnregistres = true;
+  keep(instance.onDidChangeCursorPosition(r.cursor));
+  keep(instance.onDidChangeModelContent(r.mainContent));
+  keep(instance.onDidChangeCursorSelection(r.selection));
+  keep(instance.onDidChangeModel(r.modelChange));
+  keep(instance.onDidChangeModelOptions(r.modelOptions));
+  instance.addCommand(monaco.KeyMod.Alt | monaco.KeyCode.Backslash, r.complete);
+  if (!globalsRegistered) {
+    globalsRegistered = true;
     try {
       monaco.languages.registerDocumentFormattingEditProvider("python", {
-        provideDocumentFormattingEdits: (m: Mo) => r.formaterPython(m),
+        provideDocumentFormattingEdits: (m: Model) => r.formatPython(m),
       });
     } catch (err) {
-      journal.debug("[editor] python formatter not registered:", err);
+      log.debug("[editor] python formatter not registered:", err);
     }
     try {
-      monaco.editor.onDidChangeMarkers(() => r.problemes());
+      monaco.editor.onDidChangeMarkers(() => r.problems());
     } catch (err) {
-      journal.debug("[editor] markers listener not registered:", err);
+      log.debug("[editor] markers listener not registered:", err);
     }
   }
-  garder(instance.onDidBlurEditorText(r.flouPrincipal));
-  // Une commande Monaco vaut pour tous ses éditeurs (la dernière posée l'emporte) : Ctrl+S n'en a qu'une, posée ici.
-  instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, r.enregistrerAutre);
-  garder(
+  keep(instance.onDidBlurEditorText(r.mainBlur));
+  // A Monaco command applies to all its editors (the last one set wins): Ctrl+S has only one, set here.
+  instance.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, r.saveOther);
+  keep(
     instance.onContextMenu((e) => {
       e.event.preventDefault();
       e.event.stopPropagation();
@@ -283,13 +284,13 @@ export function creerEditeurs<E extends EditeurMonaco, D extends EditeurDiffMona
     }),
   );
 
-  garder(instance.onDidFocusEditorText(r.focusGauche));
+  keep(instance.onDidFocusEditorText(r.leftFocus));
 
-  let libere = false;
+  let released = false;
   let diff: D | null = null;
-  let originalModel: Mo | null = null;
-  function differences(): { diff: D; original: Mo } | null {
-    if (!diff && el.diff && !libere) {
+  let originalModel: Model | null = null;
+  function diffEditors(): { diff: D; original: Model } | null {
+    if (!diff && el.diff && !released) {
       const d = markRaw(
         monaco.editor.createDiffEditor(el.diff, {
           automaticLayout: false,
@@ -298,24 +299,24 @@ export function creerEditeurs<E extends EditeurMonaco, D extends EditeurDiffMona
           renderSideBySide: true,
         }),
       );
-      if (prefsAppliquees) d.updateOptions(prefs);
+      if (prefsApplied) d.updateOptions(prefs);
       originalModel = markRaw(monaco.editor.createModel("", "plaintext"));
       diff = d;
     }
-    return diff && originalModel && !libere ? { diff, original: originalModel } : null;
+    return diff && originalModel && !released ? { diff, original: originalModel } : null;
   }
 
   let instance2: E | null = null;
-  function droit(): E | null {
-    if (!instance2 && el.droit && !libere) {
-      const o = { ...options(prefs, ""), ...optionsMouvement(courants, false) };
+  function rightEditor(): E | null {
+    if (!instance2 && el.right && !released) {
+      const o = { ...options(prefs, ""), ...motionOptions(current, false) };
       delete o.theme;
-      const d = markRaw(monaco.editor.create(el.droit, o));
-      garder(d.onDidFocusEditorText(r.focusDroit));
-      garder(d.onDidChangeCursorPosition(r.curseur));
-      garder(d.onDidChangeModelContent(r.contenuDroit));
-      garder(d.onDidBlurEditorText(r.flouDroit));
-      garder(
+      const d = markRaw(monaco.editor.create(el.right, o));
+      keep(d.onDidFocusEditorText(r.rightFocus));
+      keep(d.onDidChangeCursorPosition(r.cursor));
+      keep(d.onDidChangeModelContent(r.rightContent));
+      keep(d.onDidBlurEditorText(r.rightBlur));
+      keep(
         d.onContextMenu((e) => {
           e.event.preventDefault();
           e.event.stopPropagation();
@@ -323,64 +324,64 @@ export function creerEditeurs<E extends EditeurMonaco, D extends EditeurDiffMona
       );
       instance2 = d;
     }
-    return libere ? null : instance2;
+    return released ? null : instance2;
   }
 
-  let observateur: ResizeObserver | null = null;
-  const conteneur = el.principal.parentElement;
-  if (typeof ResizeObserver !== "undefined" && conteneur) {
-    observateur = new ResizeObserver(() => r.redimension());
-    observateur.observe(conteneur);
+  let observer: ResizeObserver | null = null;
+  const container = el.main.parentElement;
+  if (typeof ResizeObserver !== "undefined" && container) {
+    observer = new ResizeObserver(() => r.resize());
+    observer.observe(container);
   }
 
   return {
     instance,
-    droit,
-    differences,
-    get ressources() {
-      if (libere) return 0;
-      return jetables.length + (observateur ? 1 : 0) + 1 + (instance2 ? 1 : 0) + (diff ? 1 : 0);
+    right: rightEditor,
+    diffs: diffEditors,
+    get resources() {
+      if (released) return 0;
+      return disposables.length + (observer ? 1 : 0) + 1 + (instance2 ? 1 : 0) + (diff ? 1 : 0);
     },
-    /** Préférences sur les éditeurs créés, le panneau droit compris ; ceux créés ensuite les reprennent. */
-    appliquerPreferences(s) {
-      prefs = preferencesEditeur(s);
-      courants = s;
-      prefsAppliquees = true;
-      // L'éditeur de différences garde le défilement d'origine de Monaco, comme à sa création.
+    /** Preferences applied to the created editors, the right pane included; those created later take them too. */
+    applyPreferences(s) {
+      prefs = editorPreferences(s);
+      current = s;
+      prefsApplied = true;
+      // The diff editor keeps Monaco's original scrolling, as at its creation.
       for (const ed of [instance, instance2, diff]) {
         try {
-          ed?.updateOptions(ed === diff ? prefs : { ...prefs, ...optionsMouvement(s, ed === instance) });
+          ed?.updateOptions(ed === diff ? prefs : { ...prefs, ...motionOptions(s, ed === instance) });
         } catch (err) {
-          journal.debug("[editor] options update skipped:", err);
+          log.debug("[editor] options update skipped:", err);
         }
       }
     },
-    /** Mise en page explicite (`automaticLayout: false`) : minimap et retour à la ligne recalculés. */
-    mettreEnPage() {
+    /** Explicit layout (`automaticLayout: false`): minimap and word wrap recomputed. */
+    relayout() {
       try {
         instance.layout();
         diff?.layout();
       } catch (err) {
-        journal.debug("[editor] layout skipped:", err);
+        log.debug("[editor] layout skipped:", err);
       }
     },
-    liberer() {
-      if (libere) return;
-      libere = true;
-      observateur?.disconnect();
-      observateur = null;
-      for (const j of jetables.splice(0)) {
+    dispose() {
+      if (released) return;
+      released = true;
+      observer?.disconnect();
+      observer = null;
+      for (const j of disposables.splice(0)) {
         try {
           j.dispose();
         } catch (err) {
-          journal.debug("[editor] already disposed:", err);
+          log.debug("[editor] already disposed:", err);
         }
       }
       for (const j of [originalModel, instance, instance2, diff]) {
         try {
           if (j && !("isDisposed" in j && j.isDisposed())) j.dispose();
         } catch (err) {
-          journal.debug("[editor] already disposed:", err);
+          log.debug("[editor] already disposed:", err);
         }
       }
     },

@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/core/types.ts — formes du cœur du chat : message et étape d'outil mutables, événement de flux appliqué à la vue, refs et contexte fournis par la racine (app.js). */
+/** apps/frontend/src/features/chat/core/types.ts — chat core shapes: mutable message and tool step, stream event applied to the view, refs and context provided by the root (app.js). */
 import type { BilanTache, MetaOutils, ResumeReveil } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import type { ClientHttp } from "../../../platform/http/client";
-import type { EtatFlux } from "../render/flux-blocs.ts";
-import type { PorteurFlux } from "../render/porteur-flux.ts";
+import type { HttpClient } from "../../../platform/http/client";
+import type { BlockStreamState } from "../render/stream-blocks.ts";
+import type { StreamHolder } from "../render/stream-holder.ts";
 import type { AgentsSlash } from "../composer/slash.ts";
+import type { TextKey } from "../../../platform/i18n";
 
-export type Objet = Record<string, unknown>;
+export type Dict = Record<string, unknown>;
 
-interface JournalOutil {
+interface ToolLog {
   level: string;
   message: string;
   logger: string;
   at: number;
 }
 
-/** Étape d'outil d'un message (posée au `tool_call`, complétée au fil des événements). */
-export interface EtapeChat {
+/** Tool step of a message (set at `tool_call`, completed as events arrive). */
+export interface ChatStep {
   name: string;
   status?: string;
-  args?: Objet | null;
+  args?: Dict | null;
   result?: unknown;
   callId?: string | null;
   seg?: number;
@@ -30,38 +31,38 @@ export interface EtapeChat {
   _is_error?: boolean;
   thinking?: string;
   thinkingOpen?: boolean;
-  /** Durée de la réflexion qui précède l'appel. */
+  /** Duration of the reasoning that precedes the call. */
   thinkingMs?: number;
-  /** Longueur du résultat complet quand `result` en est un extrait (rechargement). */
+  /** Length of the full result when `result` is an excerpt (reload). */
   resultLength?: number;
   durationMs?: number;
-  /** Horodatage de l'appel (direct) : durée d'une étape arrêtée. */
+  /** Call timestamp (live): duration of a stopped step. */
   startedAt?: number;
   progress?: number;
   progressInfo?: { value: number; total: number | null; pct: number | null; message: string; at: number };
-  logs?: JournalOutil[];
+  logs?: ToolLog[];
   shellOut?: string | null;
   shellSeq?: number;
   shellDone?: boolean;
   shellRc?: number | null;
   shellMs?: number;
   shellLiveTruncated?: boolean;
-  stats?: Objet | null;
+  stats?: Dict | null;
   reasonLabel?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface OutilSousAgent {
+export interface SubAgentTool {
   tool: string;
   args_preview: string;
   status: string;
   result_preview?: string;
 }
 
-/** Entrée du déroulé d'un sous-agent : narration (`text`) ou étape d'outil. */
-export interface EntreeDeroule {
+/** Entry of a sub-agent's layout: narration (`text`) or tool step. */
+export interface TranscriptEntry {
   text?: string;
-  /** Message de l'agent parent remis à l'agent en fond (`task_send`). */
+  /** Parent agent message delivered to the background agent (`task_send`). */
   parent?: string;
   tool?: string;
   args_preview?: string;
@@ -69,10 +70,10 @@ export interface EntreeDeroule {
   result_preview?: string;
 }
 
-/** Exécution d'un sous-agent (outil `task`), carte persistante du message. */
-export interface ExecutionTache {
+/** Run of a sub-agent (`task` tool), persistent card of the message. */
+export interface TaskRun {
   id: string | null;
-  /** Appel `task` du message : les étapes du sous-agent s'y rattachent. */
+  /** `task` call of the message: the sub-agent's steps attach to it. */
   callId?: string | null;
   agent?: string;
   label?: string;
@@ -85,22 +86,22 @@ export interface ExecutionTache {
   output_tokens?: number;
   cache_tokens?: number;
   think_tokens?: number;
-  /** Lancé en fond : son état suit son job après le tour (`chat_job`, liste des tâches de fond). */
+  /** Started in the background: its state follows its job after the turn (`chat_job`, background task list). */
   background?: boolean;
   job_id?: string | null;
   duration_ms?: number;
-  tools?: OutilSousAgent[];
-  transcript?: EntreeDeroule[];
+  tools?: SubAgentTool[];
+  transcript?: TranscriptEntry[];
   progress?: { step: number; max_steps: number } | null;
   result?: string;
   cancelRequested?: boolean;
   cancelSent?: boolean;
-  /** Bloc du harnais (`harness` de l'étape finale), validé à la réception. */
+  /** Harness block (`harness` of the final step), validated on receipt. */
   harness?: BilanTache;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface CaptureChat {
+export interface ChatCapture {
   blobUrl?: string | null;
   serverUrl?: string;
   tool?: string;
@@ -110,16 +111,16 @@ export interface CaptureChat {
   ts?: number;
   args?: unknown;
   pending?: boolean;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface BlocRendu {
+export interface RenderedBlock {
   i: number;
   html: string;
 }
 
-/** Message de la conversation : champs persistés et champs d'affichage du flux (`_md*`, `_pp*`, statut). */
-export interface MessageChat {
+/** Conversation message: persisted fields and stream display fields (`_md*`, `_pp*`, status). */
+export interface ChatMessageData {
   role: string;
   origin?: string | null;
   wake?: ResumeReveil | null;
@@ -138,22 +139,22 @@ export interface MessageChat {
   errorKind?: string;
   isTruncated?: boolean;
   toolLoopTruncated?: boolean;
-  toolLoopStats?: Objet | null;
+  toolLoopStats?: Dict | null;
   iterBudget?: { n: number; max: number } | null;
-  toolSteps?: EtapeChat[];
+  toolSteps?: ChatStep[];
   segTexts?: string[];
-  taskRuns?: ExecutionTache[];
-  webScreenshots?: CaptureChat[];
+  taskRuns?: TaskRun[];
+  webScreenshots?: ChatCapture[];
   webScreenshotIdx?: number | null;
   webScreenshotExpanded?: boolean;
   images?: { dataUrl: string; name?: string; mimeType?: string }[];
   files?: unknown[];
-  image_request?: Objet | null;
+  image_request?: Dict | null;
   tool_history?: unknown[] | null;
   tool_history_delta?: boolean;
-  /** Durées, réflexions, captures et arrêts des étapes, enregistrés avec le message. */
+  /** Durations, reasoning, captures and stops of the steps, saved with the message. */
   tool_meta?: MetaOutils | null;
-  metrics?: Objet | null;
+  metrics?: Dict | null;
   run_ids?: unknown[] | null;
   files_changed?: unknown[] | null;
   compactions?: unknown[] | null;
@@ -164,85 +165,89 @@ export interface MessageChat {
   tokens_after?: number | null;
   summary?: string | null;
   _statusLine?: string;
+  /** Kind of a status line written here (not by the server): `think` = waiting for the first event, `delta` = tool call being written. */
+  _statusKind?: "think" | "delta";
+  /** Catalogue key of the phrase this turn shows while it waits (drawn once, when the turn starts). */
+  _waitPhrase?: TextKey;
   _pendingPreContent?: string;
-  _mdBlocks?: BlocRendu[] | null;
+  _mdBlocks?: RenderedBlock[] | null;
   _mdActiveHtml?: string;
-  /** Texte dont `_mdActiveHtml` est le rendu exact (vide : le prochain ajout passe par un rendu). */
-  _mdActifTexte?: string;
-  _mdFlux?: EtatFlux | null;
-  _ppBlocks?: BlocRendu[] | null;
-  _ppFlux?: EtatFlux | null;
-  /** Porteur d'affichage du flux en cours (hors réactivité), lâché quand le message sort du flux. */
-  _flux?: PorteurFlux | null;
+  /** Text whose exact render is `_mdActiveHtml` (empty: the next addition goes through a render). */
+  _mdActiveText?: string;
+  _mdStream?: BlockStreamState | null;
+  _ppBlocks?: RenderedBlock[] | null;
+  _ppStream?: BlockStreamState | null;
+  /** Display carrier of the stream in progress (outside reactivity), released when the message leaves the stream. */
+  _stream?: StreamHolder | null;
   _prefillPct?: number;
   _prefillCachePct?: number;
   _thinkingStartedAt?: number;
   _thinkingEndedAt?: number;
-  /** Durée de la réflexion finale relue de l'historique. */
+  /** Duration of the final reasoning read back from history. */
   _thinkingMs?: number;
-  /** Réflexion de l’appel précédent déjà posée sur son étape (outil hors liste) : la suivante repart de zéro. */
-  _reflexionPosee?: boolean;
+  /** Reasoning of the previous call already set on its step (tool off-list): the next one restarts from zero. */
+  _thinkingSet?: boolean;
   _lastToolResultAt?: number | null;
-  _modelLoad?: Objet | null;
+  _modelLoad?: Dict | null;
   _imageTurn?: boolean;
   _followBubble?: boolean;
   _respondNowPrefill?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-/** Événement de flux décodé par `SuiviFlux` (valide, ou hors contrat signalé et passé à la vue). */
-export interface DonneesFlux {
+/** Stream event decoded by `SuiviFlux` (valid, or off-contract, reported and passed to the view). */
+export interface StreamData {
   type: string;
   chat_id?: string;
   text?: string;
   n?: number;
   name?: string;
   call_id?: string;
-  args?: Objet | null;
+  args?: Dict | null;
   result?: string;
   iter?: number;
   index?: number;
   name_delta?: string;
   args_delta?: string;
   reset?: boolean;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface ResumeConversation {
+export interface ChatSummary {
   id: string;
   title: string;
   _renamed?: boolean;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface Utilisateur {
+export interface User {
   username?: string;
   display_name?: string;
   role?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-interface ReglagesChat {
+interface ChatSettings {
   sandbox_path_display?: string | null;
   enable_editor?: boolean;
   enable_mcp?: boolean;
   live_shell_enabled?: boolean;
-  mcp_servers?: { id?: unknown; visible?: boolean; [cle: string]: unknown }[];
+  mcp_servers?: { id?: unknown; visible?: boolean; [key: string]: unknown }[];
   assistant_name?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
 interface ConfigChat {
   active_mcp_ids: string[];
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-/** Refs partagées fournies par la racine historique (app.js). */
-export interface RefsRacineChat {
-  user: Ref<Utilisateur | null>;
-  settings: Ref<ReglagesChat>;
+/** Shared refs provided by the legacy root (app.js). */
+export interface ChatRootRefs {
+  user: Ref<User | null>;
+  settings: Ref<ChatSettings>;
   config: Ref<ConfigChat>;
-  messages: Ref<MessageChat[]>;
+  messages: Ref<ChatMessageData[]>;
   currentChatId: Ref<string | null>;
   inputMessage: Ref<string>;
   inputRef: Ref<HTMLTextAreaElement | null>;
@@ -254,68 +259,62 @@ export interface RefsRacineChat {
   features?: Ref<Record<string, unknown> | null>;
 }
 
-export interface OptionsToast {
+export interface ToastOptions {
   duration?: number;
   actionLabel?: string;
   onAction?: () => void;
 }
 
-interface FinEcriture {
+interface WriteEnd {
   success: boolean;
   finalContent?: string | null;
   disk?: unknown;
 }
 
-interface ModeleEditeur {
+interface EditorModel {
   isDisposed(): boolean;
 }
 
-/** Contexte de la racine (app.js) : utilitaires et proxies paresseux vers les autres modules. */
-export interface CtxChat {
-  showToast(message: string, type?: string, options?: OptionsToast): void;
-  /** Client REST typé de l'application (les fonctionnalités du chat y passent une à une). */
-  http: ClientHttp;
-  openConfirm(
-    titre: string,
-    texte: string,
-    danger?: boolean,
-    ok?: string,
-    annuler?: string,
-  ): Promise<boolean>;
-  openPrompt(titre: string, valeur?: string, indice?: string): Promise<string | null | undefined>;
+/** Root context (app.js): utilities and lazy proxies to the other modules. */
+export interface ChatContext {
+  showToast(message: string, type?: string, options?: ToastOptions): void;
+  /** Typed REST client of the application (chat features move onto it one by one). */
+  http: HttpClient;
+  openConfirm(title: string, text: string, danger?: boolean, ok?: string, cancel?: string): Promise<boolean>;
+  openPrompt(title: string, value?: string, index?: string): Promise<string | null | undefined>;
   readonly showSidebar?: Ref<boolean>;
   readonly autoResize?: () => void;
   readonly announce?: (message: string) => void;
   readonly pinnedServers?: Ref<{ id?: unknown; name?: string; type?: string; shared?: boolean }[]>;
-  readonly models?: Record<string, ModeleEditeur | undefined> | null;
+  readonly models?: Record<string, EditorModel | undefined> | null;
   _lockAutoScroll?: () => void;
   checkAuth?: () => Promise<unknown>;
   clearSavedSession?: () => void;
   loadChatsList?: () => unknown;
-  notifyChatDone?: (id: string, titre: string) => void;
+  notifyChatDone?: (id: string, title: string) => void;
   refreshNotifBadge?: () => void;
   onNotificationEvent?: (data: unknown) => void;
   onAnnotationFrame?: (data: unknown) => void;
-  openSettingsTab?: (onglet: string) => unknown;
+  openSettingsTab?: (tab: string) => unknown;
   openHelp?: (section?: string) => unknown;
-  closeSettings?: (sansConfirmer?: boolean) => unknown;
+  closeSettings?: (withoutConfirm?: boolean) => unknown;
   loadSettingsData?: () => unknown;
-  checkExternalModsSoon?: (delai?: number) => void;
+  checkExternalModsSoon?: (delay?: number) => void;
   loadSandboxFiles?: () => unknown;
-  isStreamActive?: (chemin: string) => boolean;
+  isStreamActive?: (path: string) => boolean;
   streamOpenForWrite?: (
-    chemin: string,
+    path: string,
     o: { append: boolean; preloadContent: string | null },
   ) => Promise<boolean>;
-  streamLocateEdit?: (chemin: string, o: Objet) => Promise<boolean>;
-  streamWriteChunk?: (chemin: string, morceau: string) => void;
-  streamFinalize?: (chemin: string, o: FinEcriture) => Promise<unknown> | unknown;
-  getStreamPreSnapshot?: (chemin: string) => string | null;
-  capturePreWrite?: (chemin: string) => string | null;
-  updateEditor?: (chemin: string, contenu: string, disque?: unknown) => Promise<unknown>;
-  editorIsViewerPath?: (chemin: string) => boolean;
-  editorRefreshViewer?: (chemin: string) => Promise<unknown>;
-  /** Commande `/agents` (page Agents et réglage des sous-agents de la racine). */
-  readonly agentsCommande?: AgentsSlash | null;
-  [cle: string]: unknown;
+  streamLocateEdit?: (path: string, o: Dict) => Promise<boolean>;
+  streamWriteChunk?: (path: string, chunk: string) => void;
+  streamFinalize?: (path: string, o: WriteEnd) => Promise<unknown> | unknown;
+  getStreamPreSnapshot?: (path: string) => string | null;
+  capturePreWrite?: (path: string) => string | null;
+  updateEditor?: (path: string, content: string, disk?: unknown) => Promise<unknown>;
+  editorIsViewerPath?: (path: string) => boolean;
+  editorRefreshViewer?: (path: string) => Promise<unknown>;
+  /** `/agents` command (Agents page and sub-agent setting of the root). */
+  readonly agentsCommand?: AgentsSlash | null;
+  [key: string]: unknown;
 }

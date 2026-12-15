@@ -1,53 +1,56 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/secrets/presentation.ts — ce qu'une ligne de secret montre, pour la liste des Paramètres comme pour la table de la console : dernier usage en clair, sites repliés au-delà de trois, coupures d'un hôte. */
+/** apps/frontend/src/features/secrets/presentation.ts — what a secret row shows, for the Settings list and the console table: last use in plain words, sites folded beyond three, break points of a host. */
 import type { Secret } from "@elpis/contracts";
 import { ref } from "vue";
 
-import { maintenantServeurS } from "../../platform/horloge";
-import { dernierUsage, porteeTexte } from "./format";
+import { serverNowSeconds } from "../../platform/clock";
+import { formatDateTime } from "../../platform/format";
+import { t } from "../../platform/i18n";
+import { lastUsage, scopeText } from "./format";
 
-/** Sites montrés d'emblée ; au-delà, la liste se déplie. */
-const SITES_VISIBLES = 3;
-const dateCourte = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
+/** Sites shown at once; beyond, the list unfolds. */
+const VISIBLE_SITES = 3;
 
-export const infoUsage = (s: Secret): string =>
-  s.last_used_at ? dateCourte.format(s.last_used_at * 1000) : "jamais utilisé";
+export const usageInfo = (s: Secret): string =>
+  s.last_used_at
+    ? formatDateTime(s.last_used_at * 1000, { dateStyle: "short", timeStyle: "short" })
+    : t("secrets:usage.never");
 
-/** Infobulle du nom : tout ce que la ligne résume. */
-export const infoNom = (s: Secret): string =>
-  `${s.name}\nuser=${s.username ?? "—"} · tls=${s.policy.tls} · version ${s.version}\n${s.use_count} usages · dernier : ${infoUsage(s)}`;
+/** Tooltip of the name: everything the row sums up. */
+export const nameInfo = (s: Secret): string =>
+  `${s.name}\nuser=${s.username ?? "—"} · tls=${s.policy.tls} · version ${s.version}\n${t("secrets:usage.info", { count: s.use_count, last: usageInfo(s) })}`;
 
-export const usages = (s: Secret): string => `${s.use_count} usage${s.use_count > 1 ? "s" : ""}`;
+export const usageCount = (s: Secret): string => t("secrets:usage.count", { count: s.use_count });
 
-/** Dernier usage en clair : « il y a 2 min », « à l'instant », « jamais ». */
-export function quand(s: Secret): string {
-  if (!s.last_used_at) return "jamais";
-  const duree = dernierUsage(s.last_used_at, maintenantServeurS());
-  return duree.startsWith("<") ? "à l'instant" : `il y a ${duree}`;
+/** Last use in plain words: "2 min ago", "just now", "never". */
+export function whenUsed(s: Secret): string {
+  if (!s.last_used_at) return t("secrets:usage.never_short");
+  const duration = lastUsage(s.last_used_at, serverNowSeconds());
+  return duration.startsWith("<") ? t("secrets:usage.just_now") : t("secrets:usage.ago", { duration });
 }
 
-/** Morceaux d'un hôte ou d'un identifiant entre lesquels une ligne peut se couper : après un point, une arobase ou une barre, avant un port. */
-export const morceaux = (texte: string): string[] => texte.split(/(?<=[.@/])|(?=:)/u);
+/** Pieces of a host or an identifier a line may break between: after a dot, an at-sign or a slash, before a port. */
+export const hostPieces = (text: string): string[] => text.split(/(?<=[.@/])|(?=:)/u);
 
-/** Schéma d'un site (`https://`) et le reste : l'hôte se lit d'abord. */
-export function partiesSite(site: string): [string, string] {
+/** Scheme of a site (`https://`) and the rest: the host reads first. */
+export function siteParts(site: string): [string, string] {
   const i = site.indexOf("://");
   return i < 0 ? ["", site] : [site.slice(0, i + 3), site.slice(i + 3)];
 }
 
-/** Sites d'un secret, repliés quand ils sont nombreux : ceux à montrer, combien restent, et la bascule. */
-export function sitesRepliables() {
-  const deplies = ref<ReadonlySet<number>>(new Set());
-  const repliable = (s: Secret): boolean => porteeTexte(s).length > SITES_VISIBLES + 1;
-  function sitesMontres(s: Secret): string[] {
-    const tous = porteeTexte(s);
-    return deplies.value.has(s.id) || !repliable(s) ? tous : tous.slice(0, SITES_VISIBLES);
+/** Sites of a secret, folded when many: the ones to show, how many remain, and the toggle. */
+export function collapsibleSites() {
+  const expanded = ref<ReadonlySet<number>>(new Set());
+  const collapsible = (s: Secret): boolean => scopeText(s).length > VISIBLE_SITES + 1;
+  function shownSites(s: Secret): string[] {
+    const all = scopeText(s);
+    return expanded.value.has(s.id) || !collapsible(s) ? all : all.slice(0, VISIBLE_SITES);
   }
-  const sitesCaches = (s: Secret): number => porteeTexte(s).length - sitesMontres(s).length;
-  function basculerSites(id: number): void {
-    const suite = new Set(deplies.value);
-    if (!suite.delete(id)) suite.add(id);
-    deplies.value = suite;
+  const hiddenCount = (s: Secret): number => scopeText(s).length - shownSites(s).length;
+  function toggleSites(id: number): void {
+    const next = new Set(expanded.value);
+    if (!next.delete(id)) next.add(id);
+    expanded.value = next;
   }
-  return { deplies, repliable, sitesMontres, sitesCaches, basculerSites };
+  return { expanded, collapsible, shownSites, hiddenCount, toggleSites };
 }

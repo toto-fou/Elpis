@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/line-diff.ts — hunks de lignes (add/mod/del, 1-indexés dans « après ») : préfixe/suffixe puis LCS bornée. */
+/** apps/frontend/src/utils/line-diff.ts — line hunks (add/mod/del, 1-indexed in the "after" text): common prefix/suffix, then a bounded LCS. */
 
 interface Hunk {
   type: "add" | "mod" | "del";
@@ -9,9 +9,9 @@ interface Hunk {
 
 const MAX_CELLS = 4000000;
 
-export function hunks(avant?: readonly string[] | null, apres?: readonly string[] | null): Hunk[] {
-  const a = avant ?? [];
-  const b = apres ?? [];
+export function hunks(before?: readonly string[] | null, after?: readonly string[] | null): Hunk[] {
+  const a = before ?? [];
+  const b = after ?? [];
   const n = a.length;
   const m = b.length;
   let top = 0;
@@ -72,7 +72,7 @@ export function hunks(avant?: readonly string[] | null, apres?: readonly string[
   return out;
 }
 
-/** Découpe un texte en lignes (\n, \r\n ou \r). */
+/** Splits a text into lines (\n, \r\n or \r). */
 export function lines(text: unknown): string[] {
   return String(text == null ? "" : text).split(/\r\n|\r|\n/);
 }

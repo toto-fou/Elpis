@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/api.ts — réponses `/api/desktop/*` du Studio : JSON de succès validé par les schémas C2, corps d'erreur rendu tel quel. */
+/** apps/frontend/src/features/studio/api.ts — Studio `/api/desktop/*` responses: success JSON validated by the C2 schemas, error body returned as it is. */
 import {
   schemaReponseActionBureau,
   schemaReponseCaptureBureau,
@@ -14,28 +14,30 @@ import {
   schemaReponseMatriceBureau,
 } from "@elpis/contracts";
 
+import { t } from "../../platform/i18n";
+
 const SCHEMAS = {
-  cibles: schemaReponseCiblesBureau,
-  cibleActive: schemaReponseCibleActive,
+  targets: schemaReponseCiblesBureau,
+  activeTarget: schemaReponseCibleActive,
   capture: schemaReponseCaptureBureau,
-  ecrans: schemaReponseEcransBureau,
-  choixEcran: schemaReponseChoixEcran,
-  lecture: schemaReponseLectureBureau,
+  screens: schemaReponseEcransBureau,
+  screenChoice: schemaReponseChoixEcran,
+  read: schemaReponseLectureBureau,
   action: schemaReponseActionBureau,
-  lancement: schemaReponseLancementBureau,
+  launch: schemaReponseLancementBureau,
   execution: schemaReponseExecutionBureau,
-  etat: schemaReponseEtatExecutionBureau,
-  matrice: schemaReponseMatriceBureau,
+  state: schemaReponseEtatExecutionBureau,
+  matrix: schemaReponseMatriceBureau,
 } as const;
 
-export type CleBureau = keyof typeof SCHEMAS;
-/** Corps JSON d'une réponse (`{}` sans réponse) ; un succès hors contrat devient un échec `reponse_invalide`. */
-export type LecteurBureau = (r: Response | null, cle: CleBureau) => Promise<Record<string, unknown>>;
+export type DesktopKey = keyof typeof SCHEMAS;
+/** JSON body of a response (`{}` without a response); a success outside the contract becomes a failure `reponse_invalide`. */
+export type DesktopReader = (r: Response | null, key: DesktopKey) => Promise<Record<string, unknown>>;
 
-export const lireJsonBureau: LecteurBureau = async (r, cle) => {
+export const readDesktopJson: DesktopReader = async (r, key) => {
   if (!r) return {};
-  const brut = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-  if (r.ok && !SCHEMAS[cle].safeParse(brut).success)
-    return { ok: false, error: "reponse_invalide", message: "Réponse du serveur invalide" };
-  return brut;
+  const raw = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  if (r.ok && !SCHEMAS[key].safeParse(raw).success)
+    return { ok: false, error: "reponse_invalide", message: t("studio:errors.invalid_response") };
+  return raw;
 };

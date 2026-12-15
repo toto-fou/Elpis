@@ -62,7 +62,12 @@ import { refusMcpEnHttp } from "../secrets/mcp";
 import { betaState } from "./beta";
 
 /** Seules clés que le processus admin accepte en écriture (menu « Compte et apparence » de la console). */
-export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set(["skin", "dark_mode", "dark_mode_auto"]);
+export const ADMIN_PORT_SETTINGS: ReadonlySet<string> = new Set([
+  "skin",
+  "dark_mode",
+  "dark_mode_auto",
+  "ui_lang",
+]);
 
 const MUTABLES_MCP = new Set([
   "visible",

@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/settings/sections.ts — settings sub-menus: why a section is locked, the section shown, the section found by a search. */
-import { entreeRail, sansAccent } from "./rail";
-import type { SectionRail } from "./rail";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { railEntry, stripAccents } from "./rail";
+import type { RailSection } from "./rail";
 
-/** Ce que lisent les conditions d'affichage (une partie du domaine des réglages). */
-export interface ContexteSections {
+/** What the display conditions read (part of the settings domain). */
+export interface SectionsContext {
   settingsSections: Record<string, string>;
   settings: {
     enable_editor?: unknown;
@@ -13,48 +15,49 @@ export interface ContexteSections {
     image_prefs?: unknown;
   };
   features: { voice_stt?: unknown; voice_tts?: unknown };
-  mascottesOffertes: boolean;
+  mascotsOffered: boolean;
 }
 
-/** Why a section is unavailable; `moduleOff`: the account turns it on in Fonctionnalités › Modules. */
+/** Why a section is unavailable; `moduleOff`: the account turns it on in Features › Modules. */
 interface SectionLock {
   readonly reason: string;
   readonly moduleOff?: boolean;
 }
 
-const ASK_ADMIN: SectionLock = { reason: "Non disponible : demandez à votre administrateur." };
-const needsModule = (name: string): SectionLock => ({
-  reason: `Activez le module ${name} pour accéder à ces réglages.`,
+const askAdmin = (): SectionLock => ({ reason: t("settings:locked.ask_admin") });
+const needsModule = (name: TextKey): SectionLock => ({
+  reason: t("settings:locked.needs_module", { name: t(name) }),
   moduleOff: true,
 });
 
 /** Lockable sections by `tab/section`; the others are always available. */
-const LOCKS: Readonly<Record<string, (c: ContexteSections) => SectionLock | null>> = {
-  "appearance/mascotte": (c) => (c.mascottesOffertes ? null : ASK_ADMIN),
-  "chat/voix": (c) => (c.features.voice_stt || c.features.voice_tts ? null : ASK_ADMIN),
+const LOCKS: Readonly<Record<string, (c: SectionsContext) => SectionLock | null>> = {
+  "appearance/mascotte": (c) => (c.mascotsOffered ? null : askAdmin()),
+  "chat/voix": (c) => (c.features.voice_stt || c.features.voice_tts ? null : askAdmin()),
   "features/images": (c) => {
-    if (!c.settings.image_ready) return ASK_ADMIN;
-    if (c.settings.image_enabled === false) return needsModule("Images");
-    return c.settings.image_prefs ? null : ASK_ADMIN;
+    if (!c.settings.image_ready) return askAdmin();
+    if (c.settings.image_enabled === false) return needsModule("settings:features.modules.images");
+    return c.settings.image_prefs ? null : askAdmin();
   },
-  "features/editeur": (c) => (c.settings.enable_editor ? null : needsModule("Sandbox")),
+  "features/editeur": (c) =>
+    c.settings.enable_editor ? null : needsModule("settings:features.modules.sandbox"),
 };
 
 /** Why this section is unavailable to the account, or null when it is available. */
-export function sectionLock(c: ContexteSections, tab: string, id: string): SectionLock | null {
+export function sectionLock(c: SectionsContext, tab: string, id: string): SectionLock | null {
   return LOCKS[`${tab}/${id}`]?.(c) ?? null;
 }
 
 /** Section shown: the last one chosen, otherwise the first. */
-export function sectionCourante(c: ContexteSections, onglet: string): SectionRail | null {
-  const liste = entreeRail(onglet)?.sections ?? [];
-  return liste.find((s) => s.id === c.settingsSections[onglet]) ?? liste[0] ?? null;
+export function currentSection(c: SectionsContext, tab: string): RailSection | null {
+  const list = railEntry(tab)?.sections ?? [];
+  return list.find((s) => s.id === c.settingsSections[tab]) ?? list[0] ?? null;
 }
 
-/** Première section d'un onglet dont le libellé ou les mots-clés contiennent la requête. */
-export function sectionTrouvee(onglet: string, requete: string): string | null {
-  const q = sansAccent(requete.trim());
+/** First section of a tab whose label or keywords, in the interface language, hold the query. */
+export function foundSection(tab: string, query: string): string | null {
+  const q = stripAccents(query.trim());
   if (!q) return null;
-  const s = entreeRail(onglet)?.sections?.find((x) => sansAccent(`${x.libelle} ${x.mots}`).includes(q));
+  const s = railEntry(tab)?.sections?.find((x) => stripAccents(`${t(x.label)} ${t(x.keywords)}`).includes(q));
   return s?.id ?? null;
 }

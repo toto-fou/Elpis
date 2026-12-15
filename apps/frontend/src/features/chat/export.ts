@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/export.ts — export d'une conversation en JSON, Markdown, texte ou PDF (fenêtre d'impression). */
+/** apps/frontend/src/features/chat/export.ts — exports a conversation as JSON, Markdown, text or PDF (print window). */
 import * as marked from "marked";
 
-import { escapeHtml, fmtElapsed } from "../../utils/utils-purs.ts";
-import { purificateur } from "./render/instance.ts";
+import { formatDate } from "../../platform/format";
+import { t } from "../../platform/i18n";
+import { escapeHtml, fmtElapsed } from "../../utils/pure-utils.ts";
+import { purifier } from "./render/instance.ts";
 
-export type FormatExport = "json" | "md" | "txt" | "pdf";
+export type ExportFormat = "json" | "md" | "txt" | "pdf";
 
-export interface MessageExporte {
+export interface ExportedMessage {
   role?: string;
   content?: string | null;
   metrics?: { duration?: number; write_tps?: number | string; model?: string } | null;
@@ -15,46 +17,46 @@ export interface MessageExporte {
   attachments?: readonly { name?: string; type?: string }[] | null;
 }
 
-interface ConversationExportee {
-  messages: readonly MessageExporte[];
+interface ExportedConversation {
+  messages: readonly ExportedMessage[];
   titre: string;
   chatId: string;
   utilisateur: string;
   assistant: string;
 }
 
-/** Téléchargement d'un Blob : ancre dans le document et révocation différée (sinon Firefox avorte sans erreur). */
-export function telechargerBlob(blob: Blob, nom: string): void {
+/** Downloads a Blob: anchor in the document and deferred revoke (otherwise Firefox aborts silently). */
+export function downloadBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
-  const a = Object.assign(document.createElement("a"), { href: url, download: nom });
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
 
-/** Markdown en HTML purifié : la fenêtre d'impression est de la même origine que l'application. */
-function versHtml(texte: string): string {
-  return purificateur()(marked.parse(texte) as string);
+/** Markdown to purified HTML: the print window has the same origin as the application. */
+function toHtml(text: string): string {
+  return purifier()(marked.parse(text) as string);
 }
 
-function exporterPdf(c: ConversationExportee): void {
-  const titre = escapeHtml(c.titre);
+function exportPdf(c: ExportedConversation): void {
+  const title = escapeHtml(c.titre);
   const user = escapeHtml(c.utilisateur);
   const asst = escapeHtml(c.assistant);
   const rows = c.messages
     .filter((m) => m.role && m.content)
     .map((m) => {
       const isUser = m.role === "user";
-      const html = versHtml(m.content || "");
+      const html = toHtml(m.content || "");
       const bg = isUser ? "#f0f4ff" : "#ffffff";
       const border = isUser ? "#c7d2fe" : "#e2e8f0";
-      const duree = fmtElapsed(m.metrics && m.metrics.duration);
+      const duration = fmtElapsed(m.metrics && m.metrics.duration);
       const metrics = m.metrics
         ? '<div style="font-size:10px;color:#94a3b8;margin-top:6px">' +
           escapeHtml(m.metrics.write_tps || "") +
           " t/s · " +
-          escapeHtml(duree) +
+          escapeHtml(duration) +
           " · " +
           escapeHtml(m.metrics.model || "") +
           "</div>"
@@ -76,7 +78,7 @@ function exporterPdf(c: ConversationExportee): void {
     .join("");
   const w = window.open("", "_blank");
   if (!w) return;
-  const date = new Date().toLocaleDateString("fr-FR", {
+  const date = formatDate(new Date(), {
     day: "2-digit",
     month: "long",
     year: "numeric",
@@ -85,30 +87,28 @@ function exporterPdf(c: ConversationExportee): void {
   });
   w.document.write(
     '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' +
-      titre +
+      title +
       '</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;max-width:820px;margin:40px auto;color:#1e293b;background:#fff}h1{font-size:20px;font-weight:800;color:#0f172a;margin-bottom:4px}.meta{font-size:12px;color:#94a3b8;margin-bottom:32px}pre{background:#1e293b;color:#e2e8f0;padding:12px;border-radius:8px;overflow-x:auto;font-size:12px}code{font-family:monospace;font-size:13px;background:#f1f5f9;padding:2px 5px;border-radius:4px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #e2e8f0;padding:8px}@media print{body{margin:0}@page{margin:20mm}}</style></head><body><h1>' +
-      titre +
-      '</h1><div class="meta">Exporté le ' +
-      date +
-      " · " +
-      c.messages.length +
-      " messages</div>" +
+      title +
+      '</h1><div class="meta">' +
+      escapeHtml(t("chat:page.export.pdf_meta", { date, count: c.messages.length })) +
+      "</div>" +
       rows +
       "</body></html>",
   );
   w.document.close();
   w.focus();
-  // Impression lancée d'ici (même origine) : la fenêtre about:blank hérite de la CSP de la page, sans script en ligne.
-  const imprimer = (): void => {
+  // Printing started from here (same origin): the about:blank window inherits the page CSP, with no inline script.
+  const printNow = (): void => {
     setTimeout(() => w.print(), 150);
   };
-  if (w.document.readyState === "complete") imprimer();
-  else w.addEventListener("load", imprimer, { once: true });
+  if (w.document.readyState === "complete") printNow();
+  else w.addEventListener("load", printNow, { once: true });
 }
 
-export function exporterConversation(format: FormatExport, c: ConversationExportee): void {
+export function exportChat(format: ExportFormat, c: ExportedConversation): void {
   if (!c.messages.length) return;
-  const nomRole = (m: MessageExporte): string => (m.role === "user" ? c.utilisateur : c.assistant);
+  const roleName = (m: ExportedMessage): string => (m.role === "user" ? c.utilisateur : c.assistant);
   if (format === "json") {
     const data = {
       title: c.titre,
@@ -121,19 +121,19 @@ export function exporterConversation(format: FormatExport, c: ConversationExport
         ...(m.attachments ? { attachments: m.attachments.map((a) => ({ name: a.name, type: a.type })) } : {}),
       })),
     };
-    telechargerBlob(
+    downloadBlob(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
       "chat_" + c.chatId + ".json",
     );
   } else if (format === "md") {
     let md = "# " + c.titre + "\n\n";
-    for (const m of c.messages) md += "### " + nomRole(m) + "\n" + m.content + "\n\n---\n\n";
-    telechargerBlob(new Blob([md], { type: "text/markdown" }), "chat_" + c.chatId + ".md");
+    for (const m of c.messages) md += "### " + roleName(m) + "\n" + m.content + "\n\n---\n\n";
+    downloadBlob(new Blob([md], { type: "text/markdown" }), "chat_" + c.chatId + ".md");
   } else if (format === "txt") {
     let txt = c.titre + "\n" + "=".repeat(c.titre.length) + "\n\n";
-    for (const m of c.messages) txt += "[" + nomRole(m) + "]\n" + m.content + "\n\n";
-    telechargerBlob(new Blob([txt], { type: "text/plain" }), "chat_" + c.chatId + ".txt");
+    for (const m of c.messages) txt += "[" + roleName(m) + "]\n" + m.content + "\n\n";
+    downloadBlob(new Blob([txt], { type: "text/plain" }), "chat_" + c.chatId + ".txt");
   } else if (format === "pdf") {
-    exporterPdf(c);
+    exportPdf(c);
   }
 }

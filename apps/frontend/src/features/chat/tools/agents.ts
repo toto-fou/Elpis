@@ -1,21 +1,22 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/tools/agents.ts — un sous-agent dit comme une étape : ce qu'il fait, son bilan court, son état en français, et sa chronologie (narrations et étapes groupées) pour la fenêtre de l'agent. */
+/** apps/frontend/src/features/chat/tools/agents.ts — a sub-agent described like a step: what it does, its short summary, its state, and its timeline (narrations and grouped steps) for the agent window. */
 import type { ResumeJob } from "@elpis/contracts";
 
-import { fmtTokenCount, tokenBreakdown } from "../../../utils/utils-purs.ts";
-import type { EtapeNumerotee } from "../message/chronologie.ts";
+import { fmtTokenCount, tokenBreakdown } from "../../../utils/pure-utils.ts";
+import type { NumberedStep } from "../message/timeline.ts";
 import {
-  libelleEtatRun,
-  libelleReserve,
-  lireBilanTache,
-  resumeDetailsTache,
-  statutReserve,
-} from "./bilan-tache.ts";
-import type { EtapeOutil, ExecutionSousAgent } from "./types.ts";
-import { texteEtape } from "./verbes.ts";
-import { journal } from "../../../platform/journal";
+  runStateLabel,
+  reserveLabel,
+  readTaskSummary,
+  taskDetailsSummary,
+  reserveStatus,
+} from "./task-summary.ts";
+import type { ToolStep, SubAgentRun } from "./types.ts";
+import { stepText } from "./verbs.ts";
+import { t } from "../../../platform/i18n";
+import { log } from "../../../platform/log";
 
-interface EntreeAgent {
+interface AgentEntry {
   text?: string;
   parent?: string;
   tool?: string;
@@ -24,136 +25,143 @@ interface EntreeAgent {
   result_preview?: string;
 }
 
-type BlocAgent =
-  | { k: "texte"; cle: string; texte: string }
-  | { k: "parent"; cle: string; texte: string }
-  | { k: "etapes"; cle: string; etapes: EtapeNumerotee[] };
+type BlockAgent =
+  | { k: "texte"; key: string; text: string }
+  | { k: "parent"; key: string; text: string }
+  | { k: "etapes"; key: string; steps: NumberedStep[] };
 
-const entrees = (run: ExecutionSousAgent): EntreeAgent[] =>
+const entries = (run: SubAgentRun): AgentEntry[] =>
   (Array.isArray(run.transcript) ? run.transcript : []).filter(
-    (e): e is EntreeAgent => !!e && typeof e === "object",
+    (e): e is AgentEntry => !!e && typeof e === "object",
   );
 
-// L'aperçu des arguments est un texte : objet JSON relu si possible, sinon gardé comme objet de l'étape.
-function argumentsLus(apercu: string): Record<string, unknown> {
+// The argument preview is text: parsed back as a JSON object when possible, else kept as the step's object.
+function argsRead(preview: string): Record<string, unknown> {
   try {
-    const o: unknown = JSON.parse(apercu);
+    const o: unknown = JSON.parse(preview);
     if (o && typeof o === "object" && !Array.isArray(o)) return o as Record<string, unknown>;
   } catch (err) {
-    journal.debug("[chat] preview is not JSON", err);
+    log.debug("[chat] preview is not JSON", err);
   }
-  return apercu ? { query: apercu } : {};
+  return preview ? { query: preview } : {};
 }
 
-const STATUTS: Readonly<Record<string, string>> = { running: "running", cancelled: "stopped" };
+const STATUSES: Readonly<Record<string, string>> = { running: "running", cancelled: "stopped" };
 
-/** Entrée d'outil du déroulé → étape affichable (même grammaire que le fil). */
-function etapeDeroule(e: EntreeAgent): EtapeOutil {
+/** Tool entry of the layout → displayable step (same grammar as the thread). */
+function layoutStep(e: AgentEntry): ToolStep {
   return {
-    name: e.tool || "outil",
-    status: STATUTS[e.status ?? ""] ?? "done",
+    name: e.tool || t("chat:tools.verbs.tool"),
+    status: STATUSES[e.status ?? ""] ?? "done",
     _is_error: e.status === "error",
-    args: argumentsLus(e.args_preview ?? ""),
+    args: argsRead(e.args_preview ?? ""),
     result: e.result_preview ?? null,
   };
 }
 
-/** Chronologie d'un agent : narrations et messages du parent à leur place, étapes consécutives groupées, numérotées sur tout le déroulé. */
-export function chronologieAgent(run: ExecutionSousAgent): BlocAgent[] {
-  const blocs: BlocAgent[] = [];
-  let numero = 0;
-  entrees(run).forEach((e, i) => {
+/** Timeline of an agent: narrations and parent messages in place, consecutive steps grouped, numbered over the whole layout. */
+export function agentTimeline(run: SubAgentRun): BlockAgent[] {
+  const blocks: BlockAgent[] = [];
+  let number = 0;
+  entries(run).forEach((e, i) => {
     if (e.parent) {
-      blocs.push({ k: "parent", cle: "p:" + i, texte: e.parent });
+      blocks.push({ k: "parent", key: "p:" + i, text: e.parent });
       return;
     }
     if (e.text) {
-      blocs.push({ k: "texte", cle: "t:" + i, texte: e.text });
+      blocks.push({ k: "texte", key: "t:" + i, text: e.text });
       return;
     }
-    const etape = { etape: etapeDeroule(e), flat: i, numero: ++numero };
-    const dernier = blocs[blocs.length - 1];
-    if (dernier?.k === "etapes") dernier.etapes.push(etape);
-    else blocs.push({ k: "etapes", cle: "e:" + i, etapes: [etape] });
+    const step = { step: layoutStep(e), flat: i, number: ++number };
+    const last = blocks[blocks.length - 1];
+    if (last?.k === "etapes") last.steps.push(step);
+    else blocks.push({ k: "etapes", key: "e:" + i, steps: [step] });
   });
-  return blocs;
+  return blocks;
 }
 
-/** « Lit query.ts » pendant que l'agent travaille (son numéro d'étape est dit à part) ; vide avant sa première étape. */
-export function etapeCouranteAgent(run: ExecutionSousAgent): string {
-  const outils = entrees(run).filter((e) => e.tool);
-  const e = [...outils].reverse().find((x) => x.status === "running") ?? outils[outils.length - 1];
-  return e ? texteEtape(etapeDeroule(e)) : "";
+/** "Reads query.ts" while the agent works (its step number is shown separately); empty before its first step. */
+export function agentCurrentStep(run: SubAgentRun): string {
+  const tools = entries(run).filter((e) => e.tool);
+  const e = [...tools].reverse().find((x) => x.status === "running") ?? tools[tools.length - 1];
+  return e ? stepText(layoutStep(e)) : "";
 }
 
-/** Bilan court d'un agent fini (« 2 fichiers · 1 commit », « 14 appels ») précédé de son état, ou de sa réserve s'il est terminé sans réussite déclarée. */
-export function bilanCourtAgent(run: ExecutionSousAgent): string {
+/** Short summary of a finished agent ("2 files · 1 commit", "14 calls") preceded by its state, or by its reserve if it ended without a declared success. */
+export function agentShortSummary(run: SubAgentRun): string {
   const h = run.harness;
-  const bilan = h
-    ? resumeDetailsTache(h) || `${h.tool_calls} appel${h.tool_calls > 1 ? "s" : ""}`
+  const summary = h
+    ? taskDetailsSummary(h) || t("chat:tools.agent.calls", { count: h.tool_calls })
     : run.steps_total
-      ? `${run.steps_total} appel${run.steps_total > 1 ? "s" : ""}`
+      ? t("chat:tools.agent.calls", { count: run.steps_total })
       : "";
-  const reserve = statutReserve(run);
-  if (run.state === "completed" && reserve === null) return bilan || "terminé";
-  return [reserve === null ? libelleEtatRun(run.state) : libelleReserve(reserve), bilan]
+  const reserve = reserveStatus(run);
+  if (run.state === "completed" && reserve === null)
+    return summary || t("chat:tools.task.run_state.completed");
+  return [reserve === null ? runStateLabel(run.state) : reserveLabel(reserve), summary]
     .filter(Boolean)
     .join(" · ");
 }
 
-interface JetonsAgent {
-  /** « 42,9 k jetons » : contexte de la dernière requête de l'agent tel que le moteur l'a rapporté, comme le pied du message principal ; vide avant la première requête. */
-  conso: string;
-  /** Détail pour l'infobulle, comme celle du message principal : contexte, puis entrée et sortie cumulées sur ses appels au moteur. */
+interface AgentTokens {
+  /** "42.9k tokens": context of the agent's last request as the engine reported it, like the footer of the main message; empty before the first request. */
+  usage: string;
+  /** Tooltip detail, like the main message's: context, then input and output summed over its engine calls. */
   detail: string;
 }
 
-/** Jetons d'un sous-agent affichés comme ceux du message principal : seulement ce que le moteur a rapporté, le contexte de la dernière requête en vue, les cumuls dans le détail. */
-export function jetonsAgent(run: ExecutionSousAgent): JetonsAgent {
+/** Tokens of a sub-agent shown like the main message's: only what the engine reported, the last request's context in view, the totals in the detail. */
+export function agentTokens(run: SubAgentRun): AgentTokens {
   const d = tokenBreakdown(run.input_tokens, run.output_tokens, run.cache_tokens, run.think_tokens);
   const ctx = Math.max(0, Number(run.tokens) || 0);
   const k = fmtTokenCount;
-  const lignes: string[] = [];
-  if (ctx > 0) lignes.push(`Contexte ${k(ctx)} à la dernière requête au moteur`);
+  const lines: string[] = [];
+  if (ctx > 0) lines.push(t("chat:tools.agent.context_line", { tokens: k(ctx) }));
   if (d.input)
-    lignes.push(
-      `Entrée ${k(d.input)} cumulée sur ses appels au moteur` +
-        (d.cache ? ` · cache ${k(d.cache)} (${d.cache_pct} %)` : ""),
+    lines.push(
+      d.cache
+        ? t("chat:tools.agent.input_cache_line", { tokens: k(d.input), cache: k(d.cache), pct: d.cache_pct })
+        : t("chat:tools.agent.input_line", { tokens: k(d.input) }),
     );
   if (d.output)
-    lignes.push(
-      `Sortie ${k(d.output)}` +
-        (d.thinking ? ` · réflexion ${k(d.thinking)} · réponse ${k(d.response)}` : ""),
+    lines.push(
+      d.thinking
+        ? t("chat:tools.agent.output_thinking_line", {
+            tokens: k(d.output),
+            thinking: k(d.thinking),
+            response: k(d.response),
+          })
+        : t("chat:tools.agent.output_line", { tokens: k(d.output) }),
     );
   return {
-    conso: ctx > 0 ? `${k(ctx)} jetons` : "",
-    detail: lignes.join("\n"),
+    usage: ctx > 0 ? t("chat:tools.agent.tokens_short", { tokens: k(ctx) }) : "",
+    detail: lines.join("\n"),
   };
 }
 
 const nb = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 
-/** Sous-agent lancé en fond vu à travers son job : progression en direct, puis état final (statut du harnais, rapport, jetons) une fois le tour fini ou la page rechargée ; tout autre run tel quel. */
-export function avecJobFond<T extends ExecutionSousAgent>(run: T, jobs: readonly ResumeJob[]): T {
+/** Background sub-agent seen through its job: live progress, then final state (harness status, report, tokens) once the turn ends or the page reloads; any other run as is. */
+export function withBackgroundJob<T extends SubAgentRun>(run: T, jobs: readonly ResumeJob[]): T {
   if (!run.background || !jobs.length) return run;
   const job = jobs.find(
     (j) => j.kind === "agent" && (j.id === run.job_id || (run.id && j.agent?.child_id === run.id)),
   );
   const d = job?.agent;
   if (!job || !d) return run;
-  const actif = job.state === "running" || job.state === "starting";
-  const plus = (a: number | null | undefined, b: number | undefined): number | undefined =>
+  const active = job.state === "running" || job.state === "starting";
+  const addTokens = (a: number | null | undefined, b: number | undefined): number | undefined =>
     b === undefined ? (a ?? undefined) : Math.max(a ?? 0, b);
-  const vu: ExecutionSousAgent = {
+  const vu: SubAgentRun = {
     ...run,
     id: run.id || d.child_id,
-    tokens: plus(run.tokens, nb(d.context_tokens)) ?? null,
-    input_tokens: plus(run.input_tokens, nb(d.input_tokens)) ?? null,
-    output_tokens: plus(run.output_tokens, nb(d.output_tokens)) ?? null,
-    cache_tokens: plus(run.cache_tokens, nb(d.cache_tokens)) ?? null,
-    think_tokens: plus(run.think_tokens, nb(d.think_tokens)) ?? null,
+    tokens: addTokens(run.tokens, nb(d.context_tokens)) ?? null,
+    input_tokens: addTokens(run.input_tokens, nb(d.input_tokens)) ?? null,
+    output_tokens: addTokens(run.output_tokens, nb(d.output_tokens)) ?? null,
+    cache_tokens: addTokens(run.cache_tokens, nb(d.cache_tokens)) ?? null,
+    think_tokens: addTokens(run.think_tokens, nb(d.think_tokens)) ?? null,
   };
-  if (actif) {
+  if (active) {
     if (run.state !== "running") return run;
     if (typeof d.step === "number" && (run.progress?.step ?? 0) < d.step)
       vu.progress = { step: d.step, max_steps: d.max_steps ?? run.progress?.max_steps ?? null };
@@ -161,8 +169,8 @@ export function avecJobFond<T extends ExecutionSousAgent>(run: T, jobs: readonly
       vu.startedAt = d.started_at * 1000;
     return vu as T;
   }
-  const bilan = lireBilanTache(d.harness);
-  const resultat = d.result;
+  const summary = readTaskSummary(d.harness);
+  const outcome = d.result;
   vu.state =
     job.state === "lost"
       ? "lost"
@@ -175,7 +183,7 @@ export function avecJobFond<T extends ExecutionSousAgent>(run: T, jobs: readonly
   vu.cancelRequested = false;
   if (typeof d.tool_calls === "number") vu.steps_total = d.tool_calls;
   if (typeof d.duration_s === "number") vu.duration_ms = Math.round(d.duration_s * 1000);
-  if (bilan) vu.harness = bilan;
-  if (!run.result && typeof resultat === "string") vu.result = resultat;
+  if (summary) vu.harness = summary;
+  if (!run.result && typeof outcome === "string") vu.result = outcome;
   return vu as T;
 }

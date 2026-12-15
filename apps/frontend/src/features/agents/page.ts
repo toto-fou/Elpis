@@ -1,177 +1,171 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/agents/page.ts — page Agents : bande de cinq capacités, groupes de la grille, libellés des cartes et onglets de la fiche (logique pure). */
+/** apps/frontend/src/features/agents/page.ts — Agents page: five-capability strip, grid groups, card labels and detail tabs (pure logic). */
 import { capacitesAgent } from "@elpis/contracts";
 import type { CleCapaciteAgent } from "@elpis/contracts";
 
-import { categoriesEffectives, typeReglable } from "../settings/agents";
-import type { FormulaireAgent, RangeeAgent } from "../settings/agents";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { effectiveCategories, configurableAgentType } from "../settings/agents";
+import type { AgentForm, AgentRow } from "../settings/agents";
 
-/** Case de la bande : `oui` accordée, `non` absente, `verrou` retirée par la lecture seule (remplace Modifier). */
-export type EtatCase = "oui" | "non" | "verrou";
+/** Cell state: `oui` granted, `non` absent, `verrou` removed by read-only mode (replaces Edit); the values reach `data-etat`. */
+export type CellState = "oui" | "non" | "verrou";
 
-interface CaseCapacite {
-  cle: CleCapaciteAgent;
-  libelle: string;
-  icone: string;
-  etat: EtatCase;
-  titre: string;
+interface CapabilityCell {
+  key: CleCapaciteAgent;
+  label: string;
+  icon: string;
+  state: CellState;
+  title: string;
 }
 
-export interface BandeAgent {
-  cases: CaseCapacite[];
-  /** Texte pour les lecteurs d'écran. */
-  lecteur: string;
-  /** Catégories d'un modèle livré inconnues : les cases ne disent rien. */
-  inconnu: boolean;
+export interface AgentStrip {
+  cells: CapabilityCell[];
+  /** Text for screen readers. */
+  srText: string;
+  /** Categories of a shipped template unknown: the cells say nothing. */
+  unknown: boolean;
 }
 
-/** Ce que la bande lit d'un agent : son type, ses catégories effectives, la lecture seule effective. */
-interface EntreeBande {
-  nom: string;
-  livre: boolean;
+/** What the strip reads of an agent: its type, effective categories and effective read-only mode. */
+interface StripEntry {
+  name: string;
+  shipped: boolean;
   categories: readonly string[];
-  lectureSeule: boolean;
-  /** Catégories d'un modèle livré inconnues : les cinq cases restent absentes. */
-  inconnu?: boolean;
+  readOnly: boolean;
+  /** Categories of a shipped template unknown: the five cells stay absent. */
+  unknown?: boolean;
 }
 
-// Tables littérales : une classe d'icône composée à la volée serait absente de la feuille générée.
-const CASES: Readonly<Record<CleCapaciteAgent, { libelle: string; icone: string }>> = {
-  lire: { libelle: "Lire", icone: "ph-book-open" },
-  modifier: { libelle: "Modifier", icone: "ph-pencil-simple" },
-  terminal: { libelle: "Terminal", icone: "ph-terminal-window" },
-  git: { libelle: "Git", icone: "ph-git-branch" },
-  web: { libelle: "Web", icone: "ph-globe" },
+// Literal table: an icon class built on the fly would be missing from the generated stylesheet.
+const CELLS: Readonly<Record<CleCapaciteAgent, { label: TextKey; icon: string }>> = {
+  lire: { label: "agents:capability.read", icon: "ph-book-open" },
+  modifier: { label: "agents:capability.edit", icon: "ph-pencil-simple" },
+  terminal: { label: "agents:capability.terminal", icon: "ph-terminal-window" },
+  git: { label: "agents:capability.git", icon: "ph-git-branch" },
+  web: { label: "agents:capability.web", icon: "ph-globe" },
 };
 
-/** Les cinq cases dans l'ordre fixe Lire, Modifier, Terminal, Git, Web ; calculées par `capacitesAgent` comme les puces. */
-export function bandeCapacites(e: EntreeBande): BandeAgent {
-  const type = typeReglable(e.nom, e.livre);
-  const calcul = capacitesAgent({
+/** The five cells in the fixed order Read, Edit, Terminal, Git, Web; computed by `capacitesAgent` like the chips. */
+export function capabilityStrip(e: StripEntry): AgentStrip {
+  const type = configurableAgentType(e.name, e.shipped);
+  const capabilities = capacitesAgent({
     type,
-    categories: e.inconnu ? [] : e.categories,
-    lectureSeule: e.lectureSeule,
+    categories: e.unknown ? [] : e.categories,
+    lectureSeule: e.readOnly,
   });
-  const cases = calcul.map((c): CaseCapacite => {
-    const { libelle, icone } = CASES[c.cle];
+  const cells = capabilities.map((c): CapabilityCell => {
+    const icon = CELLS[c.cle].icon;
+    const label = t(CELLS[c.cle].label);
     if (c.cle === "modifier" && c.etat === "lecture_seule")
       return {
-        cle: c.cle,
-        libelle,
-        icone: "ph-lock-simple",
-        etat: "verrou",
-        titre: "Lecture seule : Modifier retiré",
+        key: c.cle,
+        label,
+        icon: "ph-lock-simple",
+        state: "verrou",
+        title: t("agents:strip.edit_removed"),
       };
     if (c.etat === "lecture_seule")
-      return { cle: c.cle, libelle, icone, etat: "non", titre: `${libelle} : retiré par la lecture seule` };
-    if (c.cle === "git" && c.etat === "oui" && e.lectureSeule && type !== "verify")
-      return {
-        cle: c.cle,
-        libelle,
-        icone,
-        etat: "oui",
-        titre: "Git : consultation seule, écritures retirées par la lecture seule",
-      };
+      return { key: c.cle, label, icon, state: "non", title: t("agents:strip.removed_read_only", { label }) };
+    if (c.cle === "git" && c.etat === "oui" && e.readOnly && type !== "verify")
+      return { key: c.cle, label, icon, state: "oui", title: t("agents:strip.git_view_only") };
     return {
-      cle: c.cle,
-      libelle,
-      icone,
-      etat: c.etat,
-      titre: `${libelle} : ${c.etat === "oui" ? "oui" : "non"}`,
+      key: c.cle,
+      label,
+      icon,
+      state: c.etat,
+      title: t(c.etat === "oui" ? "agents:strip.yes" : "agents:strip.no", { label }),
     };
   });
-  const peut = cases.filter((c) => c.etat === "oui").map((c) => c.libelle);
-  const gitConsulte =
-    e.lectureSeule && type !== "verify" && cases.some((c) => c.cle === "git" && c.etat === "oui");
-  const ro = gitConsulte || cases.some((c) => c.etat === "verrou") ? " ; lecture seule" : "";
-  const lecteur = e.inconnu ? "Capacités inconnues" : `Peut : ${peut.length ? peut.join(", ") : "rien"}${ro}`;
-  return { cases, lecteur, inconnu: e.inconnu === true };
+  const can = cells.filter((c) => c.state === "oui").map((c) => c.label);
+  const gitViewOnly =
+    e.readOnly && type !== "verify" && cells.some((c) => c.key === "git" && c.state === "oui");
+  const readOnly = gitViewOnly || cells.some((c) => c.state === "verrou");
+  const list = can.length ? can.join(", ") : t("agents:strip.nothing");
+  const srText = e.unknown
+    ? t("agents:strip.unknown")
+    : t(readOnly ? "agents:strip.can_read_only" : "agents:strip.can", { list });
+  return { cells, srText, unknown: e.unknown === true };
 }
 
-/** Bande d'une rangée de la banque. */
-export function bandeDeRangee(row: RangeeAgent, socle: readonly string[]): BandeAgent {
-  return bandeCapacites({
-    nom: row.name,
-    livre: row.template,
-    categories: categoriesEffectives(row, socle),
-    lectureSeule: row.read_only,
-    inconnu: row.template && !row.tool_categories.length,
+/** Strip of a bank row. */
+export function stripForRow(row: AgentRow, base: readonly string[]): AgentStrip {
+  return capabilityStrip({
+    name: row.name,
+    shipped: row.template,
+    categories: effectiveCategories(row, base),
+    readOnly: row.read_only,
+    unknown: row.template && !row.tool_categories.length,
   });
 }
 
-/** Bande du formulaire ouvert, relue à chaque saisie : catégories du modèle si aucune n'est cochée, socle pour un agent personnel. */
-export function bandeDeFormulaire(
-  f: FormulaireAgent,
-  lectureSeule: boolean,
-  socle: readonly string[],
-): BandeAgent {
-  const cochees = f.tool_categories.length > 0;
-  const categories = cochees
+/** Strip of the open form, read again at each keystroke: the template's categories if none is ticked, the base for a personal agent. */
+export function stripForForm(f: AgentForm, readOnly: boolean, base: readonly string[]): AgentStrip {
+  const ticked = f.tool_categories.length > 0;
+  const categories = ticked
     ? f.tool_categories
     : f._template
       ? (f._tplCats ?? [])
       : f.mcp_server_ids.length
         ? []
-        : socle;
-  return bandeCapacites({
-    nom: f.name.trim().toLowerCase(),
-    livre: f._template,
+        : base;
+  return capabilityStrip({
+    name: f.name.trim().toLowerCase(),
+    shipped: f._template,
     categories,
-    lectureSeule,
-    inconnu: f._template && !categories.length,
+    readOnly,
+    unknown: f._template && !categories.length,
   });
 }
 
-/** « Livré », « Livré · personnalisé » ou « Personnel ». */
-export function etiquetteAgent(row: Pick<RangeeAgent, "template" | "modified">): string {
-  if (!row.template) return "Personnel";
-  return row.modified ? "Livré · personnalisé" : "Livré";
+/** "Built-in", "Built-in · customized" or "Personal". */
+export function agentKindLabel(row: Pick<AgentRow, "template" | "modified">): string {
+  if (!row.template) return t("agents:kind.personal");
+  return t(row.modified ? "agents:kind.customized" : "agents:kind.shipped");
 }
 
-/** « 60 appels » puis « · réflexion » si elle est activée ; « Budget par défaut » sans budget. */
-export function metaAgent(row: Pick<RangeeAgent, "max_iters" | "thinking">): string {
-  const budget = row.max_iters > 0 ? `${row.max_iters} appels` : "Budget par défaut";
-  return row.thinking === "on" ? `${budget} · réflexion` : budget;
+/** "60 calls", then "· thinking" when it is on; "Default budget" without a budget. */
+export function agentMeta(row: Pick<AgentRow, "max_iters" | "thinking">): string {
+  const budget =
+    row.max_iters > 0 ? t("agents:meta.calls", { count: row.max_iters }) : t("agents:meta.default_budget");
+  return row.thinking === "on" ? t("agents:meta.with_thinking", { budget }) : budget;
 }
 
-interface GroupeAgents {
+interface AgentGroup {
   id: "livres" | "perso";
-  titre: string;
-  agents: RangeeAgent[];
+  title: string;
+  agents: AgentRow[];
 }
 
-/** Groupes de la grille : « Livrés », puis « Personnels · n sur MAX ». */
-export function groupesAgents(banque: readonly RangeeAgent[], nbPerso: number, max: number): GroupeAgents[] {
+/** Grid groups: "Built-in", then "Personal · n of MAX"; the ids reach `data-agent-groupe`. */
+export function agentGroups(bank: readonly AgentRow[], personalCount: number, max: number): AgentGroup[] {
   return [
-    { id: "livres", titre: "Livrés", agents: banque.filter((a) => a.template) },
-    { id: "perso", titre: `Personnels · ${nbPerso} sur ${max}`, agents: banque.filter((a) => !a.template) },
+    { id: "livres", title: t("agents:group.shipped"), agents: bank.filter((a) => a.template) },
+    {
+      id: "perso",
+      title: t("agents:group.personal_count", { used: personalCount, max }),
+      agents: bank.filter((a) => !a.template),
+    },
   ];
 }
 
-/** Rangée que le formulaire ouvert édite : un modèle par son nom, un agent personnel par sa place ; `null` pour un nouvel agent. */
-export function rangeeDuFormulaire(
-  banque: readonly RangeeAgent[],
-  f: FormulaireAgent | null,
-): RangeeAgent | null {
+/** Row the open form edits: a template by its name, a personal agent by its place; `null` for a new agent. */
+export function formRow(bank: readonly AgentRow[], f: AgentForm | null): AgentRow | null {
   if (!f) return null;
-  const trouvee = f._template
-    ? banque.find((a) => a.template && a.name === f.name)
+  const found = f._template
+    ? bank.find((a) => a.template && a.name === f.name)
     : f._idx >= 0
-      ? banque.find((a) => !a.template && a._idx === f._idx)
+      ? bank.find((a) => !a.template && a._idx === f._idx)
       : undefined;
-  return trouvee ?? null;
+  return found ?? null;
 }
 
-export type OngletFiche = "general" | "droits" | "outils" | "instructions";
+export type DetailTab = "general" | "droits" | "outils" | "instructions";
 
-/** Onglets de la fiche : un mot chacun, le détail en infobulle. */
-export const ONGLETS_FICHE: readonly { id: OngletFiche; libelle: string; info: string }[] = [
-  { id: "general", libelle: "Général", info: "Nom, description et budget d'appels d'outils" },
-  { id: "outils", libelle: "Outils", info: "Catégories d'outils et serveurs MCP de l'agent" },
-  {
-    id: "droits",
-    libelle: "Droits",
-    info: "Fichiers, réflexion et, avec des outils web, session du navigateur",
-  },
-  { id: "instructions", libelle: "Instructions", info: "Texte lu par l'agent, en anglais" },
+/** Tabs of the detail view: one word each, the detail in a tooltip; the ids reach `data-agent-onglet`. */
+export const DETAIL_TABS: readonly { id: DetailTab; label: TextKey; hint: TextKey }[] = [
+  { id: "general", label: "agents:tabs.general.label", hint: "agents:tabs.general.hint" },
+  { id: "outils", label: "agents:tabs.tools.label", hint: "agents:tabs.tools.hint" },
+  { id: "droits", label: "agents:tabs.permissions.label", hint: "agents:tabs.permissions.hint" },
+  { id: "instructions", label: "agents:tabs.instructions.label", hint: "agents:tabs.instructions.hint" },
 ];

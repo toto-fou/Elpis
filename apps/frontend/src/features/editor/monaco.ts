@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/monaco.ts — Monaco en ESM : workers livrés par Vite, global `window.monaco` posé pour les scripts historiques. */
+/** apps/frontend/src/features/editor/monaco.ts — Monaco as ESM: workers shipped by Vite, global `window.monaco` set for legacy scripts. */
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import CssWorker from "monaco-editor/language/css/css.worker?worker";
@@ -15,19 +15,19 @@ declare global {
   }
 }
 
-/** Worker propre à un langage, éditeur générique sinon (même répartition que le chargeur AMD). */
-function creerWorker(langage: string): Worker {
-  if (langage === "json") return new JsonWorker();
-  if (langage === "css" || langage === "scss" || langage === "less") return new CssWorker();
-  if (langage === "html" || langage === "handlebars" || langage === "razor") return new HtmlWorker();
-  if (langage === "typescript" || langage === "javascript") return new TsWorker();
+/** Worker per language, generic editor otherwise (same split as the AMD loader). */
+function createWorker(language: string): Worker {
+  if (language === "json") return new JsonWorker();
+  if (language === "css" || language === "scss" || language === "less") return new CssWorker();
+  if (language === "html" || language === "handlebars" || language === "razor") return new HtmlWorker();
+  if (language === "typescript" || language === "javascript") return new TsWorker();
   return new EditorWorker();
 }
 
-/** Déclare les workers puis publie l'API ; idempotent. */
-export function installerMonaco(): Monaco {
-  const cible = self as unknown as { MonacoEnvironment?: monaco.Environment };
-  cible.MonacoEnvironment ??= { getWorker: (_id: string, langage: string) => creerWorker(langage) };
+/** Declares the workers then publishes the API; idempotent. */
+export function installMonaco(): Monaco {
+  const target = self as unknown as { MonacoEnvironment?: monaco.Environment };
+  target.MonacoEnvironment ??= { getWorker: (_id: string, language: string) => createWorker(language) };
   window.monaco ??= monaco;
   return window.monaco;
 }

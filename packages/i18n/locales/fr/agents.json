@@ -1,0 +1,172 @@
+{
+  "builtin": {
+    "explore": {
+      "hint": "Explore le code et répond, sans rien modifier"
+    },
+    "implement": {
+      "hint": "Écrit la modification et la vérifie, sans commiter"
+    },
+    "verify": {
+      "hint": "Lance les tests, diagnostique, ne modifie rien"
+    },
+    "web": {
+      "hint": "Recherche web sur navigateur réel, avec sources"
+    },
+    "pr": {
+      "hint": "Branche, commite et ouvre la pull request"
+    }
+  },
+  "new_agent": "Nouvel agent",
+  "state": {
+    "active": "Actif",
+    "inactive": "Inactif",
+    "inactive_hint": "Inactif : l'assistant ne le lance pas",
+    "new": "Nouveau"
+  },
+  "kind": {
+    "personal": "Personnel",
+    "shipped": "Livré",
+    "customized": "Livré · personnalisé"
+  },
+  "meta": {
+    "calls_one": "{{count}} appel",
+    "calls_many": "{{count}} appels",
+    "calls_other": "{{count}} appels",
+    "default_budget": "Budget par défaut",
+    "with_thinking": "{{budget}} · réflexion"
+  },
+  "group": {
+    "shipped": "Livrés",
+    "personal": "Personnels",
+    "personal_count": "Personnels · {{used}} sur {{max}}",
+    "personal_hint": "Agents personnalisés (les modèles livrés ne comptent pas)"
+  },
+  "capability": {
+    "read": "Lire",
+    "edit": "Modifier",
+    "terminal": "Terminal",
+    "git": "Git",
+    "web": "Web"
+  },
+  "strip": {
+    "edit_removed": "Lecture seule : Modifier retiré",
+    "removed_read_only": "{{label}} : retiré par la lecture seule",
+    "git_view_only": "Git : consultation seule, écritures retirées par la lecture seule",
+    "yes": "{{label}} : oui",
+    "no": "{{label}} : non",
+    "nothing": "rien",
+    "unknown": "Capacités inconnues",
+    "can": "Peut : {{list}}",
+    "can_read_only": "Peut : {{list}} ; lecture seule"
+  },
+  "tabs": {
+    "general": {
+      "label": "Général",
+      "hint": "Nom, description et budget d'appels d'outils"
+    },
+    "tools": {
+      "label": "Outils",
+      "hint": "Catégories d'outils et serveurs MCP de l'agent"
+    },
+    "permissions": {
+      "label": "Droits",
+      "hint": "Fichiers, réflexion et, avec des outils web, session du navigateur"
+    },
+    "instructions": {
+      "label": "Instructions",
+      "hint": "Texte lu par l'agent, en anglais"
+    }
+  },
+  "page": {
+    "region": "Gestion des agents",
+    "back_to_agents": "Retour aux agents",
+    "back_to_chat": "Retour au chat",
+    "title": "Agents",
+    "subtitle": "Sous-missions confiées par l'assistant",
+    "breadcrumb": "Agents › {{group}}",
+    "assistant_title": "Créer un agent en dialoguant : l'assistant pose les questions et l'enregistre désactivé",
+    "subagents": "Sous-agents",
+    "global_hint": "Désactivés par défaut. Activés, l'assistant peut déléguer une sous-mission (explorer, implémenter, vérifier, chercher sur le web, ouvrir une PR) via l'outil task.",
+    "global_state": {
+      "disabled_by_admin": "Désactivés par l'administrateur",
+      "on": "Activés",
+      "off": "Désactivés"
+    },
+    "duplicate": "Dupliquer",
+    "duplicate_hint": "Crée un agent personnel pré-rempli de celui-ci",
+    "reset": "Réinitialiser",
+    "reset_hint": "Reprend le modèle livré : prompt, outils et budget",
+    "save_hint": "Enregistré pour votre compte seulement"
+  },
+  "card": {
+    "switch_label": "{{name}} : {{state}}"
+  },
+  "grid": {
+    "disabled_by_admin": "Sous-agents désactivés sur cette instance (réglage administrateur).",
+    "none_active": "Aucun agent actif : outil task indisponible.",
+    "create_with_assistant": "Créer avec l'assistant"
+  },
+  "detail": {
+    "sections": "Sections de l'agent"
+  },
+  "general": {
+    "name": "Nom",
+    "name_hint_shipped": "Fixe pour un agent livré : une variante se fait par Dupliquer.",
+    "name_hint_personal": "1 à 32 caractères : a-z, 0-9, tirets. C'est la valeur que le modèle passe à l'outil task.",
+    "name_placeholder": "docs-writer",
+    "description": "Description",
+    "description_hint": "Une ligne lue par l'assistant pour choisir cet agent, en anglais.",
+    "description_placeholder": "writes the repo docs",
+    "description_placeholder_shipped": "template description",
+    "budget": "Budget",
+    "budget_hint": "Appels d'outils au plus ; vide : valeur par défaut.",
+    "budget_default": "défaut",
+    "budget_unit": "appels d'outils"
+  },
+  "tools": {
+    "categories": "Catégories",
+    "categories_hint_shipped": "Catégories entières. Aucune sélection : celles du modèle.",
+    "categories_hint_personal": "Catégories entières. Aucune sélection : socle par défaut (Fichiers, Terminal, Git).",
+    "no_categories": "Aucune catégorie d'outils disponible.",
+    "mcp_servers": "Serveurs MCP",
+    "mcp_hint": "L'agent se connecte à ces serveurs en plus des outils cochés, même s'ils ne sont pas actifs dans le chat."
+  },
+  "instructions": {
+    "text": "Texte",
+    "hint_shipped": "Texte lu par l'agent, en anglais. Identique au livré : l'agent suit les mises à jour du modèle.",
+    "hint_personal": "Texte lu par l'agent, en anglais. Remplace le prompt de base pour cet agent.",
+    "chars_one": "{{count}} caractère",
+    "chars_many": "{{count}} caractères",
+    "chars_other": "{{count}} caractères",
+    "restore": "Rétablir",
+    "restore_hint": "Rendre le texte livré avec ce modèle",
+    "template": "Gabarit",
+    "template_hint": "Insère la structure des agents livrés : rôle, objectif, outils, méthode, effort, contraintes, rapport, exemples",
+    "label": "Instructions de l'agent",
+    "placeholder": "You are a specialist in…"
+  },
+  "permissions": {
+    "enforced": "Imposé",
+    "enforced_hint": "Imposé par l'administrateur",
+    "default": "Défaut",
+    "default_hint": "Revenir au défaut de l'administrateur : {{value}}",
+    "files": {
+      "title": "Fichiers",
+      "write": "Écriture",
+      "read_only": "Lecture seule",
+      "write_help": "Peut créer et modifier des fichiers de votre espace de travail.",
+      "read_only_help": "Lit et cherche seulement : rien n'est modifié, et le Terminal est retiré."
+    },
+    "thinking": "Réflexion",
+    "browser": {
+      "title": "Navigateur",
+      "forbidden": "Interdit",
+      "forbidden_hint": "L'administrateur interdit la session web du compte aux sous-agents",
+      "private": "Session privée",
+      "account": "Ma session web",
+      "private_help": "Navigue dans une session vide, sans vos connexions, fermée à la fin de l'agent.",
+      "account_help": "Navigue avec votre session connectée : il agit sur les sites comme vous.",
+      "not_applicable": "Sans objet : cet agent n'a pas d'outil web (onglet Outils)."
+    }
+  }
+}

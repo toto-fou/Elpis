@@ -1,187 +1,215 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/core/assistants.ts — descripteurs des assistants de création (skill, routine, apparence, agent) : cadrage, outils à cocher, skill épinglé et message d'amorce ; un nouvel assistant = un descripteur ici. */
+/** apps/frontend/src/features/chat/core/assistants.ts — descriptors of the creation assistants (skill, routine, appearance, agent): framing fields, tools to tick, pinned skill and opening message; a new assistant is one descriptor here. */
+import { t } from "../../../platform/i18n";
+import type { TextKey } from "../../../platform/i18n";
 
-export interface ChampAssistant {
-  cle: string;
-  libelle: string;
-  type: "input" | "textarea" | "choix";
-  requis?: boolean;
-  placeholder?: string;
-  options?: string[];
-  /** Deux champs « demi » consécutifs partagent une rangée. */
-  demi?: boolean;
+export interface AssistantField {
+  key: string;
+  label: TextKey;
+  type: "input" | "textarea" | "choice";
+  required?: boolean;
+  placeholder?: TextKey;
+  options?: TextKey[];
+  /** Two consecutive `half` fields share a row. */
+  half?: boolean;
 }
 
-/** Préfixe d'une clé `manquantes` qui désigne un réglage du compte coupé plutôt qu'une catégorie d'outils. */
-export const PREFIXE_REGLAGE = "reglage:";
-/** Préfixe d'une clé `manquantes` qui désigne une fonction de l'instance coupée par l'administrateur (`features`). */
-export const PREFIXE_FONCTION = "fonction:";
+/** Prefix of a `missing` key that names an account setting turned off rather than a tool category. */
+export const SETTING_PREFIX = "reglage:";
+/** Prefix of a `missing` key that names an instance feature turned off by the administrator (`features`). */
+export const FEATURE_PREFIX = "fonction:";
 
-interface DescripteurAssistant {
+export interface AssistantDescriptor {
   id: string;
-  titre: string;
-  intro: string;
-  champs: ChampAssistant[];
-  bouton: string;
-  /** Catégories d'outils cochées dans le chat neuf (les skills sont toujours là). */
+  title: TextKey;
+  intro: TextKey;
+  fields: AssistantField[];
+  button: TextKey;
+  /** Tool categories ticked in the new chat (skills are always there). */
   categories?: string[];
-  /** Toasts d'un prérequis absent : clé = catégorie d'outils manquante, `reglage:<clé>` d'un réglage du compte coupé ou `fonction:<clé>` d'une fonction coupée par l'administrateur. */
-  manquantes?: Record<string, string>;
-  skill: { name: string; description: string };
-  amorce: string;
-  consigne: string;
+  /** Toasts of a missing prerequisite: key = missing tool category, `reglage:<key>` for an account setting turned off or `fonction:<key>` for a feature turned off by the administrator. */
+  missing?: Record<string, TextKey>;
+  skill: { name: string; description: TextKey };
+  lead: TextKey;
+  instruction: TextKey;
 }
 
-export interface EtatAssistant {
+export interface AssistantState {
   open: boolean;
   id: string;
-  valeurs: Record<string, string>;
+  values: Record<string, string>;
 }
 
-export const ASSISTANTS: Readonly<Record<string, DescripteurAssistant>> = {
+export const ASSISTANTS: Readonly<Record<string, AssistantDescriptor>> = {
   skill: {
     id: "skill",
-    titre: "Créer un skill avec l'assistant",
-    intro:
-      "Pose les bases ici — l'assistant complétera par des questionnaires interactifs dans le chat, puis rédigera et enregistrera le skill.",
-    champs: [
+    title: "chat:core.assistants.skill.title",
+    intro: "chat:core.assistants.skill.intro",
+    fields: [
       {
-        cle: "sujet",
-        libelle: "Sujet",
+        key: "sujet",
+        label: "chat:core.assistants.skill.subject",
         type: "input",
-        requis: true,
-        placeholder: "Déployer l'app sur le serveur de staging",
+        required: true,
+        placeholder: "chat:core.assistants.skill.subject_placeholder",
       },
       {
-        cle: "objectif",
-        libelle: "Objectif / résultat attendu",
+        key: "objectif",
+        label: "chat:core.assistants.skill.goal",
         type: "textarea",
-        placeholder: "À la fin, l'app tourne sur staging et le smoke-test passe.",
+        placeholder: "chat:core.assistants.skill.goal_placeholder",
       },
-      { cle: "domaine", libelle: "Domaine", type: "input", placeholder: "jenkins, backup…", demi: true },
       {
-        cle: "scripts",
-        libelle: "Scripts à embarquer ?",
-        type: "choix",
-        options: ["oui", "non", "à voir"],
-        demi: true,
+        key: "domaine",
+        label: "chat:core.assistants.skill.domain",
+        type: "input",
+        placeholder: "chat:core.assistants.skill.domain_placeholder",
+        half: true,
+      },
+      {
+        key: "scripts",
+        label: "chat:core.assistants.skill.scripts",
+        type: "choice",
+        options: [
+          "chat:core.assistants.skill.scripts_yes",
+          "chat:core.assistants.skill.scripts_no",
+          "chat:core.assistants.skill.scripts_maybe",
+        ],
+        half: true,
       },
     ],
-    bouton: "Commencer l'entretien",
+    button: "chat:core.assistants.start",
     categories: ["fs"],
-    skill: { name: "create-a-skill", description: "Entretien guidé de création de skill" },
-    amorce: "Je veux créer un nouveau skill. Voici le cadrage initial :",
-    consigne:
-      "Mène l'entretien pour le reste en posant tes questions groupées et numérotées en texte (plusieurs à la fois), puis rédige, enregistre et vérifie le skill.",
+    skill: { name: "create-a-skill", description: "chat:core.assistants.skill.skill_description" },
+    lead: "chat:core.assistants.skill.lead",
+    instruction: "chat:core.assistants.skill.instruction",
   },
   routine: {
     id: "routine",
-    titre: "Créer une routine avec l'assistant",
-    intro:
-      "Décris l'objectif ici — l'assistant précisera la fréquence et les outils par un questionnaire dans le chat, puis créera la routine en pause.",
-    champs: [
+    title: "chat:core.assistants.routine.title",
+    intro: "chat:core.assistants.routine.intro",
+    fields: [
       {
-        cle: "objectif",
-        libelle: "Objectif",
+        key: "objectif",
+        label: "chat:core.assistants.routine.goal",
         type: "textarea",
-        requis: true,
-        placeholder: "Résumer chaque matin les nouveautés d'un dépôt.",
+        required: true,
+        placeholder: "chat:core.assistants.routine.goal_placeholder",
       },
-      { cle: "quand", libelle: "Quand", type: "input", placeholder: "Chaque lundi à 8 h" },
       {
-        cle: "resultat",
-        libelle: "Résultat attendu",
+        key: "quand",
+        label: "chat:core.assistants.routine.when",
+        type: "input",
+        placeholder: "chat:core.assistants.routine.when_placeholder",
+      },
+      {
+        key: "resultat",
+        label: "chat:core.assistants.routine.result",
         type: "textarea",
-        placeholder: "Un résumé de dix lignes, notifié à chaque exécution.",
+        placeholder: "chat:core.assistants.routine.result_placeholder",
       },
     ],
-    bouton: "Commencer l'entretien",
-    manquantes: {
-      [`${PREFIXE_REGLAGE}routine_tool_enabled`]:
-        "Création de routines coupée (Paramètres › Fonctionnalités) : l’assistant rédigera la routine sans pouvoir l’enregistrer",
+    button: "chat:core.assistants.start",
+    missing: {
+      [`${SETTING_PREFIX}routine_tool_enabled`]: "chat:core.assistants.routine.disabled",
     },
-    skill: { name: "create-a-routine", description: "Entretien guidé de création de routine" },
-    amorce: "Je veux créer une nouvelle routine planifiée. Voici le cadrage initial :",
-    consigne:
-      "Mène l'entretien pour le reste avec ask_user (deux tours au plus), montre le brouillon complet, puis crée la routine (en pause) après mon accord.",
+    skill: { name: "create-a-routine", description: "chat:core.assistants.routine.skill_description" },
+    lead: "chat:core.assistants.routine.lead",
+    instruction: "chat:core.assistants.routine.instruction",
   },
   apparence: {
     id: "apparence",
-    titre: "Créer un habillage avec l'assistant",
-    intro:
-      "Décris l'ambiance ici — l'assistant précisera par un questionnaire dans le chat, puis te proposera un habillage à prévisualiser et importer toi-même.",
-    champs: [
+    title: "chat:core.assistants.skin.title",
+    intro: "chat:core.assistants.skin.intro",
+    fields: [
       {
-        cle: "ambiance",
-        libelle: "Ambiance / inspiration",
+        key: "ambiance",
+        label: "chat:core.assistants.skin.mood",
         type: "textarea",
-        requis: true,
-        placeholder: "Papier chaud et calme, comme un carnet de notes.",
+        required: true,
+        placeholder: "chat:core.assistants.skin.mood_placeholder",
       },
-      { cle: "couleurs", libelle: "Couleurs", type: "input", placeholder: "Terre cuite, crème…", demi: true },
       {
-        cle: "base",
-        libelle: "Base",
-        type: "choix",
-        options: ["claire", "sombre", "les deux"],
-        demi: true,
+        key: "couleurs",
+        label: "chat:core.assistants.skin.colors",
+        type: "input",
+        placeholder: "chat:core.assistants.skin.colors_placeholder",
+        half: true,
+      },
+      {
+        key: "base",
+        label: "chat:core.assistants.skin.base",
+        type: "choice",
+        options: [
+          "chat:core.assistants.skin.base_light",
+          "chat:core.assistants.skin.base_dark",
+          "chat:core.assistants.skin.base_both",
+        ],
+        half: true,
       },
     ],
-    bouton: "Commencer l'entretien",
-    skill: { name: "appearance", description: "Entretien guidé de création d'habillage personnel" },
-    amorce: "Je veux créer un habillage personnel. Voici le cadrage initial :",
-    consigne:
-      "Mène l'entretien pour le reste avec ask_user (deux tours au plus), puis envoie UN bloc elpis-skin : je le prévisualiserai et l'importerai moi-même.",
+    button: "chat:core.assistants.start",
+    skill: { name: "appearance", description: "chat:core.assistants.skin.skill_description" },
+    lead: "chat:core.assistants.skin.lead",
+    instruction: "chat:core.assistants.skin.instruction",
   },
   agent: {
     id: "agent",
-    titre: "Créer un agent avec l'assistant",
-    intro:
-      "Décris la mission ici — l'assistant précisera les outils et les droits par un questionnaire dans le chat, puis enregistrera l'agent désactivé.",
-    champs: [
-      { cle: "nom", libelle: "Nom", type: "input", requis: true, placeholder: "revue-sql" },
+    title: "chat:core.assistants.agent.title",
+    intro: "chat:core.assistants.agent.intro",
+    fields: [
       {
-        cle: "mission",
-        libelle: "Mission",
-        type: "textarea",
-        requis: true,
-        placeholder: "Relire les migrations SQL avant leur mise en production et signaler les risques.",
+        key: "nom",
+        label: "chat:core.assistants.agent.name",
+        type: "input",
+        required: true,
+        placeholder: "chat:core.assistants.agent.name_placeholder",
       },
-      { cle: "outils", libelle: "Outils", type: "input", placeholder: "Fichiers, Git, serveur MCP Jira…" },
       {
-        cle: "contraintes",
-        libelle: "Contraintes",
+        key: "mission",
+        label: "chat:core.assistants.agent.mission",
         type: "textarea",
-        placeholder: "Lecture seule ; ne jamais toucher au dossier deploy/.",
+        required: true,
+        placeholder: "chat:core.assistants.agent.mission_placeholder",
+      },
+      {
+        key: "outils",
+        label: "chat:core.assistants.agent.tools",
+        type: "input",
+        placeholder: "chat:core.assistants.agent.tools_placeholder",
+      },
+      {
+        key: "contraintes",
+        label: "chat:core.assistants.agent.constraints",
+        type: "textarea",
+        placeholder: "chat:core.assistants.agent.constraints_placeholder",
       },
     ],
-    bouton: "Commencer l'entretien",
-    manquantes: {
-      [`${PREFIXE_FONCTION}agents`]:
-        "Sous-agents coupés par l’administrateur : l’assistant rédigera l’agent sans pouvoir l’enregistrer",
+    button: "chat:core.assistants.start",
+    missing: {
+      [`${FEATURE_PREFIX}agents`]: "chat:core.assistants.agent.disabled",
     },
-    skill: { name: "create-an-agent", description: "Entretien guidé de création d'agent personnel" },
-    amorce: "Je veux créer un nouvel agent personnel. Voici le cadrage initial :",
-    consigne:
-      "Mène l'entretien pour le reste avec ask_user (deux tours au plus), montre la fiche complète, puis enregistre l'agent (désactivé) après mon accord.",
+    skill: { name: "create-an-agent", description: "chat:core.assistants.agent.skill_description" },
+    lead: "chat:core.assistants.agent.lead",
+    instruction: "chat:core.assistants.agent.instruction",
   },
 };
 
-/** Lignes du message de cadrage : une ligne `**Libellé :** valeur` par champ renseigné (le « ? » final du libellé est retiré). */
-export function lignesCadrage(d: DescripteurAssistant, valeurs: Record<string, string>): string[] {
-  const lignes = [d.amorce];
-  for (const c of d.champs) {
-    const v = (valeurs[c.cle] || "").trim();
-    if (v) lignes.push(`**${c.libelle.replace(/\s*\?$/, "")} :** ${v}`);
+/** Lines of the framing message: one `**Label:** value` line per filled field (the label's trailing "?" is dropped). */
+export function framingLines(d: AssistantDescriptor, values: Record<string, string>): string[] {
+  const lines = [t(d.lead)];
+  for (const f of d.fields) {
+    const v = (values[f.key] || "").trim();
+    if (v) lines.push(t("chat:core.assistants.line", { label: t(f.label).replace(/\s*\?$/, ""), value: v }));
   }
-  lignes.push("", d.consigne);
-  return lignes;
+  lines.push("", t(d.instruction));
+  return lines;
 }
 
-/** Valeurs initiales vides d'un descripteur, éventuellement préremplies. */
-export function valeursInitiales(
-  d: DescripteurAssistant,
-  pre: Record<string, string> = {},
+/** Empty initial values of a descriptor, optionally prefilled. */
+export function initialValues(
+  d: AssistantDescriptor,
+  prefill: Record<string, string> = {},
 ): Record<string, string> {
-  return Object.fromEntries(d.champs.map((c) => [c.cle, pre[c.cle] ?? ""]));
+  return Object.fromEntries(d.fields.map((f) => [f.key, prefill[f.key] ?? ""]));
 }

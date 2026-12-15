@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/agents.ts — console › Sandbox › Sous-agents : lecture seule et réflexion par type, budget de réflexion, plafonds par tour et sous-agents en fond, section `agents` de config.json (`/api/admin/agents`). */
+/** apps/frontend/src/features/admin/agents.ts — console › Sandbox › Subagents: read-only and thinking per type, thinking budget, per-turn and background caps, the `agents` section of config.json (`/api/admin/agents`). */
 import {
   BORNES_BUDGET_REFLEXION_AGENTS,
   BORNES_DELAI_FOND_AGENTS,
@@ -11,56 +11,55 @@ import {
 import type { CorpsReglagesAgents } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { signalerEchec } from "./echec";
-import type { BaseAdmin } from "./etat";
+import { reportFailure } from "./failure";
+import type { BaseAdmin } from "./state";
+import { t } from "../../platform/i18n";
 
-export function creerAgentsAdmin(b: BaseAdmin) {
-  const { vue, ctx, e, lien, http } = b;
+export function createAgentsAdmin(b: BaseAdmin) {
+  const { vue, ctx, e, links, http } = b;
   const { ref } = vue;
-  const agentsBoundsReflexion: Ref<readonly [number, number]> = ref([...BORNES_BUDGET_REFLEXION_AGENTS]);
-  const agentsBoundsTaches: Ref<readonly [number, number]> = ref([...BORNES_TACHES_PAR_TOUR_AGENTS]);
-  const agentsBoundsJetons: Ref<readonly [number, number]> = ref([...BORNES_JETONS_ENFANTS_AGENTS]);
-  const agentsBoundsDelaiFond: Ref<readonly [number, number]> = ref([...BORNES_DELAI_FOND_AGENTS]);
+  const agentsBoundsThinking: Ref<readonly [number, number]> = ref([...BORNES_BUDGET_REFLEXION_AGENTS]);
+  const agentsBoundsTasks: Ref<readonly [number, number]> = ref([...BORNES_TACHES_PAR_TOUR_AGENTS]);
+  const agentsBoundsTokens: Ref<readonly [number, number]> = ref([...BORNES_JETONS_ENFANTS_AGENTS]);
+  const agentsBoundsBackgroundDelay: Ref<readonly [number, number]> = ref([...BORNES_DELAI_FOND_AGENTS]);
   const agentsSaving = ref(false);
 
   async function loadAgentsConfig(): Promise<void> {
-    const r = await http.requete("/api/admin/agents", {}, { schema: schemaReponseReglagesAgents });
+    const r = await http.request("/api/admin/agents", {}, { schema: schemaReponseReglagesAgents });
     if (r.type !== "ok") return;
-    const d = r.valeur;
+    const d = r.value;
     e.agentsConfig.value = d.config;
-    agentsBoundsReflexion.value = d.bounds.thinking_budget_tokens;
-    agentsBoundsTaches.value = d.bounds.max_tasks_per_turn;
-    agentsBoundsJetons.value = d.bounds.max_child_tokens_per_turn;
-    agentsBoundsDelaiFond.value = d.bounds.background_timeout_s;
-    lien.markAdminStoreClean("agents");
+    agentsBoundsThinking.value = d.bounds.thinking_budget_tokens;
+    agentsBoundsTasks.value = d.bounds.max_tasks_per_turn;
+    agentsBoundsTokens.value = d.bounds.max_child_tokens_per_turn;
+    agentsBoundsBackgroundDelay.value = d.bounds.background_timeout_s;
+    links.markAdminStoreClean("agents");
   }
 
-  /** Section entière envoyée ; un type ou un mode inconnu, un nombre hors bornes est refusé par le core (400). */
+  /** Whole section sent; an unknown type or mode, or a number out of bounds, is refused by the core (400). */
   async function saveAgentsConfig(): Promise<boolean> {
     if (agentsSaving.value) return false;
     agentsSaving.value = true;
     try {
-      const corps: CorpsReglagesAgents = { agents: e.agentsConfig.value };
-      const r = await http.requete(
+      const body: CorpsReglagesAgents = { agents: e.agentsConfig.value };
+      const r = await http.request(
         "/api/admin/agents",
         { method: "POST" },
-        { json: corps, schema: schemaReponseReglagesAgentsEcrits },
+        { json: body, schema: schemaReponseReglagesAgentsEcrits },
       );
       if (r.type === "ok") {
-        e.agentsConfig.value = r.valeur.config;
+        e.agentsConfig.value = r.value.config;
         return true;
       }
       const detail =
-        r.type === "requete" || r.type === "refus" || r.type === "conflit" ? r.erreur.detail : null;
-      if (detail !== null) ctx.showToast("Sauvegarde refusée : " + detail, "error");
+        r.type === "rejected" || r.type === "forbidden" || r.type === "conflict" ? r.error.detail : null;
+      if (detail !== null) ctx.showToast(t("admin:subagents.save_refused", { detail }), "error");
       else
-        signalerEchec(
+        reportFailure(
           ctx,
           r,
-          r.type === "invalide"
-            ? "Sauvegarde non confirmée : vérifiez les réglages ou demandez à votre administrateur."
-            : "Sauvegarde impossible : demandez à votre administrateur.",
-          { reseau: "Sauvegarde impossible : serveur injoignable. Réessayez." },
+          r.type === "invalid" ? t("admin:subagents.save_unconfirmed") : t("admin:subagents.save_failed"),
+          { network: t("admin:subagents.save_unreachable") },
         );
       return false;
     } finally {
@@ -70,10 +69,10 @@ export function creerAgentsAdmin(b: BaseAdmin) {
 
   return {
     agentsConfig: e.agentsConfig,
-    agentsBoundsReflexion,
-    agentsBoundsTaches,
-    agentsBoundsJetons,
-    agentsBoundsDelaiFond,
+    agentsBoundsThinking,
+    agentsBoundsTasks,
+    agentsBoundsTokens,
+    agentsBoundsBackgroundDelay,
     agentsSaving,
     loadAgentsConfig,
     saveAgentsConfig,

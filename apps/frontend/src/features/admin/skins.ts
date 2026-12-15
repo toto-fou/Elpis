@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/skins.ts — console › Système › Apparence : skins de l'instance (activation, défaut, import, éditeur de jetons) via `/api/admin/skins*`. */
+/** apps/frontend/src/features/admin/skins.ts — console › System › Appearance: instance skins (activation, default, import, token editor) via `/api/admin/skins*`. */
 import {
   schemaDetailSkin,
   schemaReponseSkinEcrit,
@@ -10,47 +10,49 @@ import type { DetailSkin, SkinConsole } from "@elpis/contracts";
 import { computed, ref } from "vue";
 import type { Ref } from "vue";
 
-import type { ClientHttp } from "../../platform/http/client";
-import { messageEchec } from "../../platform/http/resultat";
-import type { ApiResult } from "../../platform/http/resultat";
-import { avecFeuilles } from "../settings/habillage";
-import { journal } from "../../platform/journal";
+import type { HttpClient } from "../../platform/http/client";
+import { failureMessage } from "../../platform/http/result";
+import type { ApiResult } from "../../platform/http/result";
+import { withStylesheets } from "../settings/skin";
+import { log } from "../../platform/log";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
 
-interface JetonSkin {
+interface SkinToken {
   k: string;
-  l: string;
+  l: TextKey;
   color?: boolean;
 }
 
-export const SKIN_TOKENS: readonly JetonSkin[] = [
-  { k: "--accent", l: "Accent" },
-  { k: "--accent-fg", l: "Sur accent" },
-  { k: "--app-bg", l: "Fond" },
-  { k: "--surface", l: "Surface" },
-  { k: "--surface-2", l: "Surface 2" },
-  { k: "--text-900", l: "Texte" },
-  { k: "--text-700", l: "Texte 2" },
-  { k: "--text-500", l: "Discret" },
-  { k: "--border", l: "Bordure" },
-  { k: "--rail-bg", l: "Rail" },
-  { k: "--rail-text", l: "Texte rail" },
-  { k: "--rail-active-bg", l: "Rail actif" },
-  { k: "--ok", l: "Succès" },
-  { k: "--warn", l: "Alerte" },
-  { k: "--danger-text", l: "Erreur" },
-  { k: "--prose-link", l: "Lien" },
-  { k: "--radius", l: "Rayon", color: false },
-  { k: "--cl-ink", l: "Encre" },
-  { k: "--cl-clay", l: "Argile" },
-  { k: "--cl-muted", l: "Sourdine" },
+export const SKIN_TOKENS: readonly SkinToken[] = [
+  { k: "--accent", l: "admin:appearance.tokens.accent" },
+  { k: "--accent-fg", l: "admin:appearance.tokens.on_accent" },
+  { k: "--app-bg", l: "admin:appearance.tokens.background" },
+  { k: "--surface", l: "admin:appearance.tokens.surface" },
+  { k: "--surface-2", l: "admin:appearance.tokens.surface_2" },
+  { k: "--text-900", l: "admin:appearance.tokens.text" },
+  { k: "--text-700", l: "admin:appearance.tokens.text_2" },
+  { k: "--text-500", l: "admin:appearance.tokens.subtle" },
+  { k: "--border", l: "admin:appearance.tokens.border" },
+  { k: "--rail-bg", l: "admin:appearance.tokens.rail" },
+  { k: "--rail-text", l: "admin:appearance.tokens.rail_text" },
+  { k: "--rail-active-bg", l: "admin:appearance.tokens.rail_active" },
+  { k: "--ok", l: "admin:appearance.tokens.success" },
+  { k: "--warn", l: "admin:appearance.tokens.warning" },
+  { k: "--danger-text", l: "admin:appearance.tokens.error" },
+  { k: "--prose-link", l: "admin:appearance.tokens.link" },
+  { k: "--radius", l: "admin:appearance.tokens.radius", color: false },
+  { k: "--cl-ink", l: "admin:appearance.tokens.ink" },
+  { k: "--cl-clay", l: "admin:appearance.tokens.clay" },
+  { k: "--cl-muted", l: "admin:appearance.tokens.muted" },
 ];
-const PRINCIPAUX = new Set(SKIN_TOKENS.map((t) => t.k));
-const DERIVES = new Set(["--radius-sm", "--radius-md", "--radius-lg", "--radius-xl"]);
-type Jetons = Record<string, string>;
+const MAIN_TOKENS = new Set(SKIN_TOKENS.map((token) => token.k));
+const DERIVED = new Set(["--radius-sm", "--radius-md", "--radius-lg", "--radius-xl"]);
+type Tokens = Record<string, string>;
 type Modes = "light" | "dark";
 
-/** Mêmes interdits que le serveur (`check_token_value`). */
-export function valeurJetonOk(v: unknown): boolean {
+/** Same restrictions as the server (`check_token_value`). */
+export function tokenValueOk(v: unknown): boolean {
   return (
     typeof v === "string" &&
     !!v.trim() &&
@@ -60,7 +62,7 @@ export function valeurJetonOk(v: unknown): boolean {
   );
 }
 
-interface EditeurSkin {
+interface SkinEditor {
   mode: "create" | "edit";
   id: string;
   label: string;
@@ -68,8 +70,8 @@ interface EditeurSkin {
   base: string;
   darkBase: boolean;
   swatch: string[];
-  tokens: Record<Modes, Jetons>;
-  extra: Record<Modes, Jetons>;
+  tokens: Record<Modes, Tokens>;
+  extra: Record<Modes, Tokens>;
   css: string;
   editeurCss: string;
   brand: string;
@@ -84,16 +86,16 @@ interface EditeurSkin {
 interface CtxSkinsAdmin {
   showToast?(message: string, type?: string): void;
   openConfirm?(
-    titre: string,
+    title: string,
     message: string,
     danger: boolean,
-    libelle?: string,
-    annuler?: string,
+    label?: string,
+    cancel?: string,
   ): Promise<boolean>;
   reloadAppSkins?(): unknown;
 }
 
-interface EtatSkins {
+interface SkinsState {
   loading: boolean;
   loaded: boolean;
   error: string;
@@ -101,43 +103,41 @@ interface EtatSkins {
   default: string;
 }
 
-const CHECK_LIST = " : vérifiez la liste ou demandez à votre administrateur.";
-
 /** Text of a failed call: the server's detail for a refusal, `unconfirmed` for a write of unknown outcome; `null` once the session guard has spoken. */
-function failureText(r: ApiResult<unknown>, repli: string, unconfirmed?: string): string | null {
-  return messageEchec(r, repli, { detail: true, reseau: "Erreur réseau.", unconfirmed });
+function failureText(r: ApiResult<unknown>, fallback: string, unconfirmed?: string): string | null {
+  return failureMessage(r, fallback, { detail: true, network: t("admin:fields.network_error"), unconfirmed });
 }
 
-function nomsJetons(baseId: string): string[] {
-  const noms = new Set<string>();
-  const sels = new Set([":root", "body.elpis-app-dark", "body.elpis-dark-surface"]);
-  const pref = baseId ? "body.elpis-skin-" + baseId : null;
-  for (const sh of Array.from(document.styleSheets)) {
+function tokenNames(baseId: string): string[] {
+  const names = new Set<string>();
+  const selectors = new Set([":root", "body.elpis-app-dark", "body.elpis-dark-surface"]);
+  const prefix = baseId ? "body.elpis-skin-" + baseId : null;
+  for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList;
     try {
-      rules = sh.cssRules;
+      rules = sheet.cssRules;
     } catch {
       continue;
     }
     for (const r of Array.from(rules)) {
       if (!(r instanceof CSSStyleRule)) continue;
       const sel = r.selectorText || "";
-      if (!(sels.has(sel) || (pref && sel.startsWith(pref) && !sel.includes(" ")))) continue;
+      if (!(selectors.has(sel) || (prefix && sel.startsWith(prefix) && !sel.includes(" ")))) continue;
       for (let i = 0; i < r.style.length; i++) {
         const n = r.style[i]!;
-        if (n.startsWith("--")) noms.add(n);
+        if (n.startsWith("--")) names.add(n);
       }
     }
   }
-  for (const t of SKIN_TOKENS) noms.add(t.k);
-  return Array.from(noms);
+  for (const token of SKIN_TOKENS) names.add(token.k);
+  return Array.from(names);
 }
 
-/** Valeurs calculées sous les classes d'un skin, posées et retirées dans la même tâche : aucun rendu intermédiaire. */
-function lireJetons(baseId: string, dark: boolean, darkBase: boolean, noms: readonly string[]): Jetons {
+/** Computed values under a skin's classes, set and removed in the same task: no intermediate render. */
+function readTokens(baseId: string, dark: boolean, darkBase: boolean, names: readonly string[]): Tokens {
   const body = document.body;
-  const avant = body.className;
-  const out: Jetons = {};
+  const before = body.className;
+  const out: Tokens = {};
   try {
     const cls = body.classList;
     for (const c of Array.from(cls)) {
@@ -147,27 +147,27 @@ function lireJetons(baseId: string, dark: boolean, darkBase: boolean, noms: read
     if (dark) cls.add("elpis-app-dark");
     if (dark || darkBase) cls.add("elpis-dark-surface");
     const cs = getComputedStyle(body);
-    for (const n of noms) out[n] = (cs.getPropertyValue(n) || "").trim();
+    for (const n of names) out[n] = (cs.getPropertyValue(n) || "").trim();
   } finally {
-    body.className = avant;
+    body.className = before;
   }
   return out;
 }
 
-function jetonsDepuis(base: Jetons, ardoise: Jetons): { principaux: Jetons; autres: Jetons } {
-  const principaux: Jetons = {};
-  const autres: Jetons = {};
-  for (const t of SKIN_TOKENS) principaux[t.k] = base[t.k] || ardoise[t.k] || "";
+function tokensFrom(base: Tokens, slate: Tokens): { main: Tokens; others: Tokens } {
+  const main: Tokens = {};
+  const others: Tokens = {};
+  for (const token of SKIN_TOKENS) main[token.k] = base[token.k] || slate[token.k] || "";
   for (const n of Object.keys(base)) {
-    if (PRINCIPAUX.has(n) || DERIVES.has(n)) continue;
+    if (MAIN_TOKENS.has(n) || DERIVED.has(n)) continue;
     const v = base[n]!;
-    if (v && v !== ardoise[n] && valeurJetonOk(v)) autres[n] = v;
+    if (v && v !== slate[n] && tokenValueOk(v)) others[n] = v;
   }
-  return { principaux, autres };
+  return { main, others };
 }
 
 let ctx2d: CanvasRenderingContext2D | null = null;
-/** Couleur quelconque vers #rrggbb pour `<input type=color>` (alpha perdu). */
+/** Any colour to #rrggbb for `<input type=color>` (alpha lost). */
 export function skinHex(v: unknown): string {
   try {
     ctx2d ??= document.createElement("canvas").getContext("2d");
@@ -180,34 +180,34 @@ export function skinHex(v: unknown): string {
       if (m) return "#" + [m[1], m[2], m[3]].map((x) => Number(x).toString(16).padStart(2, "0")).join("");
     }
   } catch (err) {
-    journal.debug("[admin-skins] colour not parsed, black used", err);
+    log.debug("[admin-skins] colour not parsed, black used", err);
   }
   return "#000000";
 }
 
-export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: ClientHttp) {
+export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: HttpClient) {
   const toast = (m: string, type?: string): void => ctx?.showToast?.(m, type);
-  const skinAdm: Ref<EtatSkins> = ref({ loading: false, loaded: false, error: "", list: [], default: "" });
+  const skinAdm: Ref<SkinsState> = ref({ loading: false, loaded: false, error: "", list: [], default: "" });
   const skinAdmBusy = ref("");
   const skinImportInput: Ref<HTMLInputElement | null> = ref(null);
   const skinImportErr = ref("");
-  const skinEd: Ref<EditeurSkin | null> = ref(null);
+  const skinEd: Ref<SkinEditor | null> = ref(null);
   const skinAdmPlugins = computed(() => skinAdm.value.list.filter((s) => s.source === "plugin").length);
-  const json = (methode: string, corps: unknown): RequestInit => ({
-    method: methode,
+  const json = (method: string, body: unknown): RequestInit => ({
+    method,
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(corps),
+    body: JSON.stringify(body),
   });
 
-  function appliquer(d: { skins: SkinConsole[]; default: string }): void {
+  function apply(d: { skins: SkinConsole[]; default: string }): void {
     skinAdm.value.list = d.skins;
     skinAdm.value.default = d.default;
   }
-  function relireCompte(): void {
+  function rereadAccount(): void {
     try {
       void ctx?.reloadAppSkins?.();
     } catch (err) {
-      journal.avertir("[admin-skins] account skins reload failed", err);
+      log.warn("[admin-skins] account skins reload failed", err);
     }
   }
 
@@ -215,32 +215,35 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
     skinAdm.value.loading = true;
     skinAdm.value.error = "";
     try {
-      const r = await http.requete("/api/admin/skins", {}, { schema: schemaReponseSkinsConsole });
+      const r = await http.request("/api/admin/skins", {}, { schema: schemaReponseSkinsConsole });
       if (r.type === "ok") {
-        appliquer(r.valeur);
+        apply(r.value);
         skinAdm.value.loaded = true;
       } else {
-        skinAdm.value.error =
-          failureText(r, "Liste des skins indisponible : demandez à votre administrateur.") ?? "";
+        skinAdm.value.error = failureText(r, t("admin:appearance.skins.load_failed")) ?? "";
       }
     } finally {
       skinAdm.value.loading = false;
     }
   }
 
-  async function putState(corps: unknown, busyId: string): Promise<boolean> {
+  async function putState(body: unknown, busyId: string): Promise<boolean> {
     skinAdmBusy.value = busyId;
     try {
-      const r = await http.requete("/api/admin/skins", json("PUT", corps), {
+      const r = await http.request("/api/admin/skins", json("PUT", body), {
         schema: schemaReponseSkinsConsole,
       });
       if (r.type !== "ok") {
-        const message = failureText(r, "Modification refusée.", "Modification non confirmée" + CHECK_LIST);
+        const message = failureText(
+          r,
+          t("admin:appearance.skins.update_failed"),
+          t("admin:appearance.skins.update_unconfirmed"),
+        );
         if (message !== null) toast(message, "error");
         return false;
       }
-      appliquer(r.valeur);
-      relireCompte();
+      apply(r.value);
+      rereadAccount();
       return true;
     } finally {
       skinAdmBusy.value = "";
@@ -264,27 +267,31 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
   async function skinDelete(sk: SkinConsole): Promise<void> {
     if (sk.source !== "plugin") return;
     const ok = await ctx?.openConfirm?.(
-      "Supprimer « " + sk.label + " » ?",
-      "Les comptes qui l'utilisent passeront au skin par défaut.",
+      t("admin:appearance.skins.delete_title", { name: sk.label }),
+      t("admin:appearance.skins.delete_body"),
       true,
-      "Supprimer",
+      t("common:actions.delete"),
     );
     if (!ok) return;
     skinAdmBusy.value = sk.id;
     try {
-      const r = await http.requete(
+      const r = await http.request(
         "/api/admin/skins/" + encodeURIComponent(sk.id),
         { method: "DELETE" },
         { schema: schemaReponseSkinSupprime },
       );
       if (r.type !== "ok") {
-        const message = failureText(r, "Suppression refusée.", "Suppression non confirmée" + CHECK_LIST);
+        const message = failureText(
+          r,
+          t("admin:appearance.skins.delete_failed"),
+          t("admin:appearance.skins.delete_unconfirmed"),
+        );
         if (message !== null) toast(message, "error");
         return;
       }
-      appliquer(r.valeur);
-      relireCompte();
-      toast("Skin supprimé.");
+      apply(r.value);
+      rereadAccount();
+      toast(t("admin:appearance.skins.deleted"));
     } finally {
       skinAdmBusy.value = "";
     }
@@ -295,64 +302,70 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
     skinImportInput.value?.click();
   }
 
-  const envoyerZip = (file: File, ecraser: boolean) => {
-    const fd = new FormData();
-    fd.append("file", file);
-    fd.append("overwrite", ecraser ? "true" : "false");
-    return http.requete(
+  const sendZip = (file: File, overwrite: boolean) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("overwrite", overwrite ? "true" : "false");
+    return http.request(
       "/api/admin/skins/import",
-      { method: "POST", body: fd },
+      { method: "POST", body: form },
       { schema: schemaReponseSkinEcrit },
     );
   };
 
-  async function proposerActivation(sk: SkinConsole, titre: string, repli: string): Promise<void> {
+  async function proposedActivation(sk: SkinConsole, title: string, fallback: string): Promise<void> {
     if (sk.id && !sk.enabled) {
-      const act = await ctx?.openConfirm?.(
-        titre,
-        "Il est désactivé : aucun compte ne le voit encore.",
+      const accepted = await ctx?.openConfirm?.(
+        title,
+        t("admin:appearance.skins.activate_body"),
         false,
-        "Activer",
-        "Plus tard",
+        t("admin:appearance.skins.activate"),
+        t("admin:appearance.skins.later"),
       );
-      if (act) await putState({ enabled: { [sk.id]: true } }, sk.id);
+      if (accepted) await putState({ enabled: { [sk.id]: true } }, sk.id);
     } else {
-      toast(repli);
-      relireCompte();
+      toast(fallback);
+      rereadAccount();
     }
   }
 
   async function skinImportFile(ev: Event): Promise<void> {
-    const cible = ev.target as HTMLInputElement | null;
-    const file = cible?.files?.[0];
-    if (cible) cible.value = "";
+    const target = ev.target as HTMLInputElement | null;
+    const file = target?.files?.[0];
+    if (target) target.value = "";
     if (!file) return;
     skinImportErr.value = "";
     skinAdmBusy.value = "__import";
     try {
-      let r = await envoyerZip(file, false);
-      if (r.type === "conflit") {
+      let r = await sendZip(file, false);
+      if (r.type === "conflict") {
         const ok = await ctx?.openConfirm?.(
-          "Remplacer ?",
-          (r.erreur.detail || "Ce skin existe déjà.") + " Son état est conservé.",
+          t("admin:appearance.skins.replace_title"),
+          (r.error.detail || t("admin:appearance.skins.exists")) +
+            " " +
+            t("admin:appearance.skins.state_kept"),
           true,
-          "Remplacer",
+          t("admin:appearance.skins.replace"),
         );
         if (!ok) return;
-        r = await envoyerZip(file, true);
+        r = await sendZip(file, true);
       }
       if (r.type !== "ok") {
         skinImportErr.value =
           failureText(
             r,
-            "Import refusé : demandez à votre administrateur.",
-            "Import non confirmé" + CHECK_LIST,
+            t("admin:appearance.skins.import_failed"),
+            t("admin:appearance.skins.import_unconfirmed"),
           ) ?? "";
         return;
       }
-      appliquer(r.valeur);
-      const sk = r.valeur.skin;
-      await proposerActivation(sk, "« " + (sk.label || sk.id) + " » importé", "Skin importé.");
+      apply(r.value);
+      const sk = r.value.skin;
+      await proposedActivation(
+        sk,
+        t("admin:appearance.skins.imported_title", { name: sk.label || sk.id }),
+        t("admin:appearance.skins.imported_toast"),
+      );
     } finally {
       skinAdmBusy.value = "";
     }
@@ -362,50 +375,50 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
     skinAdm.value.list.filter((s) => s.source === "builtin" || s.source === "plugin"),
   );
 
-  async function remplirDepuis(ed: EditeurSkin, baseId: string): Promise<void> {
+  async function fillFrom(editor: SkinEditor, baseId: string): Promise<void> {
     const base = skinAdm.value.list.find((s) => s.id === baseId);
     const source = base?.source ?? "builtin";
     const id = base?.id ?? "";
     let detail: DetailSkin | null = null;
     if (base && source === "plugin") {
-      const r = await http.requete(
+      const r = await http.request(
         "/api/admin/skins/" + encodeURIComponent(id),
         {},
         { schema: schemaDetailSkin },
       );
-      if (r.type === "ok") detail = r.valeur;
+      if (r.type === "ok") detail = r.value;
     }
     const builtinId = source === "builtin" ? id : "";
     const darkBase = !!base?.darkBase;
-    // Seule la feuille du skin actif est chargée : celle de la base l'est le temps de la lecture.
-    const modes = await avecFeuilles(builtinId, () => {
-      const noms = nomsJetons(builtinId);
-      const lus = {} as Record<Modes, ReturnType<typeof jetonsDepuis>>;
+    // Only the active skin's sheet is loaded: the base one is loaded while reading.
+    const modes = await withStylesheets(builtinId, () => {
+      const names = tokenNames(builtinId);
+      const read = {} as Record<Modes, ReturnType<typeof tokensFrom>>;
       for (const mode of ["light", "dark"] as const) {
         const dark = mode === "dark";
-        const ardoise = lireJetons("", dark, false, noms);
-        let vals = lireJetons(builtinId, dark, darkBase, noms);
-        if (detail) vals = { ...ardoise, ...(detail.tokens[mode] ?? {}) };
-        lus[mode] = jetonsDepuis(vals, ardoise);
+        const slate = readTokens("", dark, false, names);
+        let vals = readTokens(builtinId, dark, darkBase, names);
+        if (detail) vals = { ...slate, ...(detail.tokens[mode] ?? {}) };
+        read[mode] = tokensFrom(vals, slate);
       }
-      return lus;
+      return read;
     });
-    ed.tokens = { light: modes.light.principaux, dark: modes.dark.principaux };
-    ed.extra = { light: modes.light.autres, dark: modes.dark.autres };
-    ed.darkBase = darkBase;
-    ed.swatch =
+    editor.tokens = { light: modes.light.main, dark: modes.dark.main };
+    editor.extra = { light: modes.light.others, dark: modes.dark.others };
+    editor.darkBase = darkBase;
+    editor.swatch =
       base?.sw.length === 3
         ? base.sw.slice()
         : [
-            ed.tokens.light["--rail-bg"] ?? "",
-            ed.tokens.light["--app-bg"] ?? "",
-            ed.tokens.light["--accent"] ?? "",
+            editor.tokens.light["--rail-bg"] ?? "",
+            editor.tokens.light["--app-bg"] ?? "",
+            editor.tokens.light["--accent"] ?? "",
           ];
-    if (detail?.css && !ed.css) ed.css = detail.css;
+    if (detail?.css && !editor.css) editor.css = detail.css;
   }
 
   async function skinNew(): Promise<void> {
-    const ed: EditeurSkin = {
+    const editor: SkinEditor = {
       mode: "create",
       id: "",
       label: "",
@@ -422,30 +435,30 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
       error: "",
       saving: false,
     };
-    await remplirDepuis(ed, ed.base);
-    skinEd.value = ed;
+    await fillFrom(editor, editor.base);
+    skinEd.value = editor;
   }
 
   async function skinEdBase(baseId: string): Promise<void> {
     if (!skinEd.value) return;
     skinEd.value.base = baseId;
-    await remplirDepuis(skinEd.value, baseId);
+    await fillFrom(skinEd.value, baseId);
   }
 
   async function skinEdit(sk: SkinConsole): Promise<void> {
     if (sk.source !== "plugin") return;
-    const r = await http.requete(
+    const r = await http.request(
       "/api/admin/skins/" + encodeURIComponent(sk.id),
       {},
       { schema: schemaDetailSkin },
     );
     if (r.type !== "ok") {
-      toast("Skin illisible.", "error");
+      toast(t("admin:appearance.skins.unreadable"), "error");
       return;
     }
-    const d = r.valeur;
-    const noms = nomsJetons("");
-    const ed: EditeurSkin = {
+    const d = r.value;
+    const names = tokenNames("");
+    const editor: SkinEditor = {
       mode: "edit",
       id: d.id,
       label: d.label,
@@ -466,83 +479,88 @@ export function setupAdminSkins(ctx: CtxSkinsAdmin | null | undefined, http: Cli
       saving: false,
     };
     for (const mode of ["light", "dark"] as const) {
-      const ardoise = lireJetons("", mode === "dark", false, noms);
-      const t = d.tokens[mode] ?? {};
-      for (const x of SKIN_TOKENS) ed.tokens[mode][x.k] = t[x.k] || ardoise[x.k] || "";
-      for (const n of Object.keys(t)) if (!PRINCIPAUX.has(n)) ed.extra[mode][n] = t[n]!;
+      const slate = readTokens("", mode === "dark", false, names);
+      const modeTokens = d.tokens[mode] ?? {};
+      for (const x of SKIN_TOKENS) editor.tokens[mode][x.k] = modeTokens[x.k] || slate[x.k] || "";
+      for (const n of Object.keys(modeTokens))
+        if (!MAIN_TOKENS.has(n)) editor.extra[mode][n] = modeTokens[n]!;
     }
-    skinEd.value = ed;
+    skinEd.value = editor;
   }
 
   const skinEdClose = (): void => {
     skinEd.value = null;
   };
 
-  const skinPreviewStyle = computed<Jetons>(() => {
-    const ed = skinEd.value;
-    if (!ed) return {};
-    const m = ed.view === "dark" ? "dark" : "light";
-    const st: Jetons = { ...ed.extra[m], ...ed.tokens[m] };
-    const rayon = st["--radius"];
-    if (rayon) {
-      st["--radius-sm"] = "calc(" + rayon + " - 4px)";
-      st["--radius-md"] = "calc(" + rayon + " - 2px)";
-      st["--radius-lg"] = rayon;
-      st["--radius-xl"] = "calc(" + rayon + " + 4px)";
+  const skinPreviewStyle = computed<Tokens>(() => {
+    const editor = skinEd.value;
+    if (!editor) return {};
+    const m = editor.view === "dark" ? "dark" : "light";
+    const style: Tokens = { ...editor.extra[m], ...editor.tokens[m] };
+    const radius = style["--radius"];
+    if (radius) {
+      style["--radius-sm"] = "calc(" + radius + " - 4px)";
+      style["--radius-md"] = "calc(" + radius + " - 2px)";
+      style["--radius-lg"] = radius;
+      style["--radius-xl"] = "calc(" + radius + " + 4px)";
     }
-    return st;
+    return style;
   });
   const skinEdExtraCount = computed(() => {
-    const ed = skinEd.value;
-    return ed ? Object.keys(ed.extra.light).length + Object.keys(ed.extra.dark).length : 0;
+    const editor = skinEd.value;
+    return editor ? Object.keys(editor.extra.light).length + Object.keys(editor.extra.dark).length : 0;
   });
 
   async function skinEdSave(): Promise<void> {
-    const ed = skinEd.value;
-    if (!ed || ed.saving) return;
-    ed.error = "";
-    const tokens: Record<Modes, Jetons> = { light: {}, dark: {} };
+    const editor = skinEd.value;
+    if (!editor || editor.saving) return;
+    editor.error = "";
+    const tokens: Record<Modes, Tokens> = { light: {}, dark: {} };
     for (const m of ["light", "dark"] as const) {
-      Object.assign(tokens[m], ed.extra[m]);
-      for (const t of SKIN_TOKENS) {
-        const v = String(ed.tokens[m][t.k] || "").trim();
-        if (v) tokens[m][t.k] = v;
+      Object.assign(tokens[m], editor.extra[m]);
+      for (const token of SKIN_TOKENS) {
+        const v = String(editor.tokens[m][token.k] || "").trim();
+        if (v) tokens[m][token.k] = v;
       }
     }
-    const corps: Record<string, unknown> = {
-      id: String(ed.id || "").trim(),
-      label: ed.label,
-      description: ed.description,
-      darkBase: !!ed.darkBase,
-      swatch: ed.swatch,
+    const body: Record<string, unknown> = {
+      id: String(editor.id || "").trim(),
+      label: editor.label,
+      description: editor.description,
+      darkBase: !!editor.darkBase,
+      swatch: editor.swatch,
       tokens,
-      css: ed.css || "",
-      editeur_css: ed.editeurCss || "",
-      brand: ed.brand ? { name: ed.brand } : null,
-      update: ed.mode === "edit",
+      css: editor.css || "",
+      editeur_css: editor.editeurCss || "",
+      brand: editor.brand ? { name: editor.brand } : null,
+      update: editor.mode === "edit",
     };
-    if (ed.mode === "edit")
-      Object.assign(corps, { version: ed.version, author: ed.author, license: ed.license });
-    ed.saving = true;
+    if (editor.mode === "edit")
+      Object.assign(body, { version: editor.version, author: editor.author, license: editor.license });
+    editor.saving = true;
     try {
-      const r = await http.requete("/api/admin/skins", json("POST", corps), {
+      const r = await http.request("/api/admin/skins", json("POST", body), {
         schema: schemaReponseSkinEcrit,
       });
       if (r.type !== "ok") {
-        ed.error =
+        editor.error =
           failureText(
             r,
-            "Enregistrement refusé : demandez à votre administrateur.",
-            "Enregistrement non confirmé" + CHECK_LIST,
+            t("admin:appearance.skins.save_failed"),
+            t("admin:appearance.skins.save_unconfirmed"),
           ) ?? "";
         return;
       }
-      appliquer(r.valeur);
+      apply(r.value);
       skinEd.value = null;
-      const sk = r.valeur.skin;
-      await proposerActivation(sk, "« " + (sk.label || sk.id) + " » créé", "Skin enregistré.");
+      const sk = r.value.skin;
+      await proposedActivation(
+        sk,
+        t("admin:appearance.skins.created_title", { name: sk.label || sk.id }),
+        t("admin:appearance.skins.saved"),
+      );
     } finally {
-      ed.saving = false;
+      editor.saving = false;
     }
   }
 

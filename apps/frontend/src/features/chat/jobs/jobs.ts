@@ -1,369 +1,377 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/jobs/jobs.ts — état des tâches de fond du chat : listes, file de réveil et réveils prévus (suivis en direct), SSE `chat_job` / `chat_wake`, arrêt, interrupteur, ping de saisie. */
+/** apps/frontend/src/features/chat/jobs/jobs.ts — chat background job state: lists, wake queue and planned wake-ups (followed live), SSE `chat_job` / `chat_wake`, stop, switch, typing ping. */
 import type { ReponseArretJobs, ReponseJobs, ResumeJob, ResumeReveil } from "@elpis/contracts";
 import { ref, watch } from "vue";
 import type { Ref } from "vue";
 
-import type { ChatJobData, ChatWakeData } from "../../auth/sse-systeme";
-import { maintenantServeurS } from "../../../platform/horloge";
-import type { ClientHttp } from "../../../platform/http/client";
-import { messageEchec } from "../../../platform/http/resultat";
-import type { ApiResult } from "../../../platform/http/resultat";
+import type { ChatJobData, ChatWakeData } from "../../auth/system-sse";
+import { serverNowSeconds } from "../../../platform/clock";
+import type { HttpClient } from "../../../platform/http/client";
+import { failureMessage } from "../../../platform/http/result";
+import type { ApiResult } from "../../../platform/http/result";
+import { t } from "../../../platform/i18n";
 
-import { arreterJobs, chargerJobs, reglerReveil, signalerSaisie } from "./client";
-import type { CorpsArret } from "./client";
-import { jobActif } from "./format";
+import { stopJobs, loadJobs, setWakeEnabled, reportTyping } from "./client";
+import type { StopBody } from "./client";
+import { isJobActive } from "./format";
 
-export type PorteeJobs = "chat" | "all";
+export type JobsScope = "chat" | "all";
 
-interface RefsJobs {
+interface JobsRefs {
   readonly currentChatId: Ref<unknown>;
   readonly inputMessage: Ref<string>;
   readonly isStreaming: Ref<boolean>;
-  /** Questionnaire ouvert ou avec des réponses : compte comme une saisie en cours. */
-  readonly questionnaireActif?: Ref<boolean>;
+  /** Questionnaire open or with answers: counts as typing in progress. */
+  readonly activeQuestionnaire?: Ref<boolean>;
 }
 
-export interface CtxJobs {
-  http: ClientHttp;
+export interface JobsContext {
+  http: HttpClient;
   showToast(message: string, type?: string): void;
-  openConfirm(titre: string, texte?: string, danger?: boolean, libelle?: string): Promise<boolean>;
-  openInEditor?: (chemin: string) => unknown;
+  openConfirm(title: string, text?: string, danger?: boolean, label?: string): Promise<boolean>;
+  openInEditor?: (path: string) => unknown;
   loadChat(id: string, opts?: { force?: boolean; noAttach?: boolean }): Promise<unknown>;
-  reattachOrFollow(id: string, reveil?: ResumeReveil): Promise<void>;
+  reattachOrFollow(id: string, wake?: ResumeReveil): Promise<void>;
 }
 
-interface ResultatJobs {
+interface JobsResult {
   ok: boolean;
   msg: string;
   info?: boolean;
 }
 
-/** Ce que les commandes `/jobs` lisent du module. */
+/** What the `/jobs` commands read from the module. */
 export interface JobsSlash {
-  lister(portee: PorteeJobs): Promise<ResultatJobs>;
-  arreter(cible: string): Promise<ResultatJobs>;
-  ids(): ValeurId[];
-  actualiser(): void;
+  list(scope: JobsScope): Promise<JobsResult>;
+  stop(target: string): Promise<JobsResult>;
+  ids(): IdValue[];
+  refresh(): void;
 }
 
-interface ValeurId {
+interface IdValue {
   value: string;
   label: string;
 }
 
 const PING_MS = 10_000;
-const MESSAGE_ARRET = "Arrêt impossible.";
-const STOP_UNCONFIRMED = "Arrêt non confirmé : vérifiez la liste ou demandez à votre administrateur.";
+
 const RE_ID = /^j-[0-9a-f]{8}$/;
 
-const idServeur = (id: unknown): string | null => {
+const serverId = (id: unknown): string | null => {
   const s = typeof id === "string" ? id : "";
   return s && !s.startsWith("__") ? s : null;
 };
 
-const pluriel = (n: number, un: string, plusieurs: string): string => `${n} ${n > 1 ? plusieurs : un}`;
-
-/** Remplace ou ajoute un job (le plus récent d'abord), dans une liste fraîche. */
-function fusionner(liste: readonly ResumeJob[], job: ResumeJob): ResumeJob[] {
-  const reste = liste.filter((j) => j.id !== job.id);
-  return [job, ...reste].sort((a, b) => b.created_at - a.created_at);
+/** Replaces or adds a job (most recent first), in a fresh list. */
+function merge(list: readonly ResumeJob[], job: ResumeJob): ResumeJob[] {
+  const rest = list.filter((j) => j.id !== job.id);
+  return [job, ...rest].sort((a, b) => b.created_at - a.created_at);
 }
 
-export function creerJobs(refs: RefsJobs, ctx: CtxJobs) {
-  const { currentChatId, inputMessage, isStreaming, questionnaireActif } = refs;
+export function createJobs(refs: JobsRefs, ctx: JobsContext) {
+  const { currentChatId, inputMessage, isStreaming, activeQuestionnaire } = refs;
   const jobsChat = ref<ResumeJob[]>([]);
-  const jobsTous = ref<ResumeJob[]>([]);
-  const ouvert = ref(false);
-  const fileReveil = ref<ReponseJobs["wake_queue"]>([]);
-  const reveilEnCours = ref<ReponseJobs["wake_running"]>([]);
-  // Tâches de la conversation affichée dont le réveil est en route : fin vue en direct avec des événements à remettre, réveil en file ou en cours.
-  const reveilsPrevus = ref<string[]>([]);
-  const reveilDesactive = ref(false);
-  const limites = ref({ chat: 3, compte: 5 });
-  let relirePour: string | null = null;
+  const jobsAll = ref<ResumeJob[]>([]);
+  const open = ref(false);
+  const wakeQueue = ref<ReponseJobs["wake_queue"]>([]);
+  const wakeRunning = ref<ReponseJobs["wake_running"]>([]);
+  // Tasks of the displayed chat whose wake-up is on the way: end seen live with events to put back, wake queued or running.
+  const plannedWakes = ref<string[]>([]);
+  const wakeDisabled = ref(false);
+  const limits = ref({ chat: 3, account: 5 });
+  let rereadFor: string | null = null;
   let generation = 0;
 
-  const chatCourant = (): string | null => idServeur(currentChatId.value);
+  const activeChat = (): string | null => serverId(currentChatId.value);
 
-  function appliquer(rep: ReponseJobs, tous: boolean): void {
-    if (tous) jobsTous.value = rep.jobs;
+  function applyReply(reply: ReponseJobs, all: boolean): void {
+    if (all) jobsAll.value = reply.jobs;
     else {
-      jobsChat.value = rep.jobs;
-      if (rep.wake_disabled !== undefined) reveilDesactive.value = rep.wake_disabled;
+      jobsChat.value = reply.jobs;
+      if (reply.wake_disabled !== undefined) wakeDisabled.value = reply.wake_disabled;
     }
-    fileReveil.value = rep.wake_queue;
-    reveilEnCours.value = rep.wake_running;
-    limites.value = { chat: rep.max_per_chat, compte: rep.max_per_user };
+    wakeQueue.value = reply.wake_queue;
+    wakeRunning.value = reply.wake_running;
+    limits.value = { chat: reply.max_per_chat, account: reply.max_per_user };
   }
 
-  /** Relit la liste de la conversation. */
-  async function recharger(): Promise<void> {
-    const mien = ++generation;
-    const id = chatCourant();
+  /** Rereads the chat's list. */
+  async function reload(): Promise<void> {
+    const mine = ++generation;
+    const id = activeChat();
     if (!id) {
       jobsChat.value = [];
-      reveilDesactive.value = false;
+      wakeDisabled.value = false;
     } else {
-      const rep = await chargerJobs(ctx.http, id);
-      if (mien === generation && rep && id === chatCourant()) appliquer(rep, false);
+      const reply = await loadJobs(ctx.http, id);
+      if (mine === generation && reply && id === activeChat()) applyReply(reply, false);
     }
   }
 
-  async function chargerTous(): Promise<void> {
-    const rep = await chargerJobs(ctx.http, null);
-    if (rep) appliquer(rep, true);
+  async function loadAll(): Promise<void> {
+    const reply = await loadJobs(ctx.http, null);
+    if (reply) applyReply(reply, true);
   }
 
-  function prevoir(ids: readonly string[], oui: boolean): void {
-    const reste = reveilsPrevus.value.filter((id) => !ids.includes(id));
-    if (oui) reveilsPrevus.value = [...reste, ...ids];
-    else if (reste.length !== reveilsPrevus.value.length) reveilsPrevus.value = reste;
+  function plan(ids: readonly string[], on: boolean): void {
+    const rest = plannedWakes.value.filter((id) => !ids.includes(id));
+    if (on) plannedWakes.value = [...rest, ...ids];
+    else if (rest.length !== plannedWakes.value.length) plannedWakes.value = rest;
   }
 
-  function surChatJob(d: ChatJobData): void {
-    jobsTous.value = fusionner(jobsTous.value, d.job);
-    if (d.chat_id === chatCourant()) {
-      jobsChat.value = fusionner(jobsChat.value, d.job);
-      // Fin réveillante (un arrêt par l'utilisateur ne réveille jamais) : le core décide du réveil après sa fenêtre de calme.
+  function onChatJob(d: ChatJobData): void {
+    jobsAll.value = merge(jobsAll.value, d.job);
+    if (d.chat_id === activeChat()) {
+      jobsChat.value = merge(jobsChat.value, d.job);
+      // Waking end (a stop by the user never wakes): the core decides the wake-up after its quiet window.
       const j = d.job;
-      if (j.pending_events === 0) prevoir([j.id], false);
-      else if (!jobActif(j) && j.wake && j.state !== "killed") prevoir([j.id], true);
+      if (j.pending_events === 0) plan([j.id], false);
+      else if (!isJobActive(j) && j.wake && j.state !== "killed") plan([j.id], true);
     }
   }
 
-  /** File de réveil du compte et réveils en cours tenus à jour par `chat_wake`, sans relire la liste. */
-  function suivreFile(d: ChatWakeData): void {
-    const autres = <T extends { chat_id: string }>(l: readonly T[]): T[] =>
+  /** Account wake queue and running wake-ups kept up to date by `chat_wake`, without rereading the list. */
+  function trackQueue(d: ChatWakeData): void {
+    const others = <T extends { chat_id: string }>(l: readonly T[]): T[] =>
       l.filter((x) => x.chat_id !== d.chat_id);
-    const t = maintenantServeurS();
+    const now = serverNowSeconds();
     const base = { chat_id: d.chat_id, chat_title: d.chat_title };
-    fileReveil.value =
+    wakeQueue.value =
       d.status === "queued"
-        ? [...autres(fileReveil.value), { ...base, since: t, events: d.wake.events.length }]
-        : autres(fileReveil.value);
-    reveilEnCours.value =
+        ? [...others(wakeQueue.value), { ...base, since: now, events: d.wake.events.length }]
+        : others(wakeQueue.value);
+    wakeRunning.value =
       d.status === "started" && d.run_id
-        ? [...autres(reveilEnCours.value), { ...base, run_id: d.run_id, started_at: t }]
-        : autres(reveilEnCours.value);
+        ? [...others(wakeRunning.value), { ...base, run_id: d.run_id, started_at: now }]
+        : others(wakeRunning.value);
   }
 
-  function surChatWake(d: ChatWakeData): void {
-    const courant = d.chat_id === chatCourant();
-    suivreFile(d);
-    if (courant)
-      prevoir(
+  function onChatWake(d: ChatWakeData): void {
+    const isCurrent = d.chat_id === activeChat();
+    trackQueue(d);
+    if (isCurrent)
+      plan(
         d.wake.events.map((e) => e.job_id),
         d.status === "queued" || d.status === "started",
       );
-    if (d.status === "started" && courant) {
+    if (d.status === "started" && isCurrent) {
       void ctx.reattachOrFollow(d.chat_id, d.wake);
-    } else if (d.status === "done" && courant) {
-      if (isStreaming.value) relirePour = d.chat_id;
+    } else if (d.status === "done" && isCurrent) {
+      if (isStreaming.value) rereadFor = d.chat_id;
       else void ctx.loadChat(d.chat_id, { force: true, noAttach: true });
     }
-    if (ouvert.value) void recharger();
+    if (open.value) void reload();
   }
 
-  watch(isStreaming, (v) => {
-    if (v || !relirePour) return;
-    const id = relirePour;
-    relirePour = null;
-    if (id === chatCourant()) void ctx.loadChat(id, { force: true, noAttach: true });
+  watch(isStreaming, (value) => {
+    if (value || !rereadFor) return;
+    const id = rereadFor;
+    rereadFor = null;
+    if (id === activeChat()) void ctx.loadChat(id, { force: true, noAttach: true });
   });
 
   watch(currentChatId, () => {
     jobsChat.value = [];
-    reveilsPrevus.value = [];
-    reveilDesactive.value = false;
-    void recharger();
+    plannedWakes.value = [];
+    wakeDisabled.value = false;
+    void reload();
   });
 
-  function basculer(v?: boolean): void {
-    ouvert.value = v ?? !ouvert.value;
-    if (ouvert.value) void recharger();
+  function toggle(v?: boolean): void {
+    open.value = v ?? !open.value;
+    if (open.value) void reload();
   }
 
-  // `/jobs` ouvre le dock de la conversation ; `/jobs all` ne fait que compter sur le compte.
-  async function listerParCommande(p: PorteeJobs): Promise<ResultatJobs> {
-    if (p === "chat" && !chatCourant())
+  // `/jobs` opens the chat's dock; `/jobs all` only counts on the account.
+  async function listByCommand(scope: JobsScope): Promise<JobsResult> {
+    if (scope === "chat" && !activeChat())
       return {
         ok: true,
         info: true,
-        msg: "Aucune tâche de fond : la conversation n'est pas encore enregistrée.",
+        msg: t("chat:jobs.none_unsaved"),
       };
-    if (p === "all") {
-      await chargerTous();
-      const n = jobsTous.value.filter(jobActif).length;
-      const q = fileReveil.value.length;
+    if (scope === "all") {
+      await loadAll();
+      const n = jobsAll.value.filter(isJobActive).length;
+      const queued = wakeQueue.value.length;
       return {
         ok: true,
         info: true,
-        msg: `${pluriel(n, "tâche active", "tâches actives")} sur le compte, ${pluriel(q, "réveil en attente", "réveils en attente")}.`,
+        msg: t("chat:jobs.account_summary", {
+          tasks: t("chat:jobs.active", { count: n }),
+          wakes: t("chat:jobs.wakes", { count: queued }),
+        }),
       };
     }
-    ouvert.value = true;
-    await recharger();
-    const n = jobsChat.value.filter(jobActif).length;
+    open.value = true;
+    await reload();
+    const n = jobsChat.value.filter(isJobActive).length;
     return {
       ok: true,
       info: true,
-      msg: `${pluriel(n, "tâche de fond active", "tâches de fond actives")} dans cette conversation.`,
+      msg: t("chat:jobs.chat_summary", { tasks: t("chat:jobs.chat_active", { count: n }) }),
     };
   }
 
-  /** Demande l'arrêt puis relit les listes ; nul si la route a échoué. */
-  async function lancerArret(corps: CorpsArret): Promise<ApiResult<ReponseArretJobs>> {
-    const rep = await arreterJobs(ctx.http, corps);
-    if (rep.type === "ok") void recharger();
-    return rep;
+  /** Asks for the stop then rereads the lists; null if the route failed. */
+  async function runStop(body: StopBody): Promise<ApiResult<ReponseArretJobs>> {
+    const reply = await stopJobs(ctx.http, body);
+    if (reply.type === "ok") void reload();
+    return reply;
   }
 
-  function annoncerArret(r: ApiResult<ReponseArretJobs>): void {
+  function announceStop(r: ApiResult<ReponseArretJobs>): void {
     if (r.type !== "ok") {
-      const message = messageEchec(r, MESSAGE_ARRET, { unconfirmed: STOP_UNCONFIRMED });
+      const message = failureMessage(r, t("chat:jobs.stop_failed"), {
+        unconfirmed: t("chat:jobs.stop_unconfirmed"),
+      });
       if (message !== null) ctx.showToast(message, "error");
       return;
     }
-    const rep = r.valeur;
-    if (rep.not_found.length) ctx.showToast(`Tâche introuvable : ${rep.not_found.join(", ")}`, "error");
-    else ctx.showToast(pluriel(rep.stopped.length, "tâche arrêtée", "tâches arrêtées"), "success");
+    const reply = r.value;
+    if (reply.not_found.length)
+      ctx.showToast(t("chat:jobs.not_found", { ids: reply.not_found.join(", ") }), "error");
+    else ctx.showToast(t("chat:jobs.stopped", { count: reply.stopped.length }), "success");
   }
 
-  async function arreterUn(id: string): Promise<void> {
-    annoncerArret(await lancerArret({ ids: [id] }));
+  async function stopOne(id: string): Promise<void> {
+    announceStop(await runStop({ ids: [id] }));
   }
 
-  /** Après une seule confirmation : les tâches de fond de la conversation, et les agents du tour que le dock arrête avec elles. */
-  async function toutArreter(agents = 0, arreterAgents?: () => void): Promise<void> {
-    const id = chatCourant();
-    const n = id ? jobsChat.value.filter(jobActif).length : 0;
+  /** After a single confirmation: the chat's background tasks, and the turn's agents that the dock stops with them. */
+  async function stopAll(agents = 0, stopAgents?: () => void): Promise<void> {
+    const id = activeChat();
+    const n = id ? jobsChat.value.filter(isJobActive).length : 0;
     if (!n && !agents) return;
-    const texte = agents
-      ? `À arrêter : ${pluriel(agents, "agent", "agents")}${n ? " et " + pluriel(n, "tâche de fond", "tâches de fond") : ""}.`
-      : `${pluriel(n, "tâche de fond sera arrêtée", "tâches de fond seront arrêtées")}.`;
-    if (!(await ctx.openConfirm("Tout arrêter ?", texte, true, "Arrêter"))) return;
-    arreterAgents?.();
-    if (n && id) annoncerArret(await lancerArret({ chat_id: id }));
+    const text = agents
+      ? n
+        ? t("chat:jobs.to_stop_both", {
+            agents: t("chat:page.dock.agents_count", { count: agents }),
+            tasks: t("chat:jobs.tasks_count", { count: n }),
+          })
+        : t("chat:jobs.to_stop_agents", { agents: t("chat:page.dock.agents_count", { count: agents }) })
+      : t("chat:history.jobs_warning", { count: n });
+    if (!(await ctx.openConfirm(t("chat:jobs.stop_all_title"), text, true, t("chat:page.dock.stop")))) return;
+    stopAgents?.();
+    if (n && id) announceStop(await runStop({ chat_id: id }));
   }
 
-  /** Commandes `/jobs stop` : le résultat est rendu par la commande, sans toast propre. */
-  async function arreterParCommande(cible: "all" | string): Promise<ResultatJobs> {
-    const id = chatCourant();
-    if (cible === "all" && !id)
-      return { ok: true, info: true, msg: "Aucune tâche de fond dans une conversation non enregistrée." };
-    const r = await lancerArret(cible === "all" ? { chat_id: id as string } : { ids: [cible] });
+  /** `/jobs stop` commands: the result is rendered by the command, without its own toast. */
+  async function stopByCommand(target: "all" | string): Promise<JobsResult> {
+    const id = activeChat();
+    if (target === "all" && !id) return { ok: true, info: true, msg: t("chat:jobs.none_unsaved_stop") };
+    const r = await runStop(target === "all" ? { chat_id: id as string } : { ids: [target] });
     if (r.type !== "ok")
       return {
         ok: false,
-        msg: messageEchec(r, MESSAGE_ARRET, { unconfirmed: STOP_UNCONFIRMED }) ?? MESSAGE_ARRET,
+        msg:
+          failureMessage(r, t("chat:jobs.stop_failed"), { unconfirmed: t("chat:jobs.stop_unconfirmed") }) ??
+          t("chat:jobs.stop_failed"),
       };
-    const rep = r.valeur;
-    if (rep.not_found.length) return { ok: false, msg: `Tâche introuvable : ${rep.not_found.join(", ")}` };
-    return { ok: true, msg: pluriel(rep.stopped.length, "tâche arrêtée", "tâches arrêtées") + "." };
+    const reply = r.value;
+    if (reply.not_found.length)
+      return { ok: false, msg: t("chat:jobs.not_found", { ids: reply.not_found.join(", ") }) };
+    return { ok: true, msg: t("chat:jobs.stopped_sentence", { count: reply.stopped.length }) };
   }
 
-  async function basculerReveil(): Promise<void> {
-    const id = chatCourant();
+  async function toggleWake(): Promise<void> {
+    const id = activeChat();
     if (!id) return;
-    const voulu = !reveilDesactive.value;
-    const r = await reglerReveil(ctx.http, id, voulu);
-    if (r.type === "ok") reveilDesactive.value = r.valeur;
+    const wanted = !wakeDisabled.value;
+    const r = await setWakeEnabled(ctx.http, id, wanted);
+    if (r.type === "ok") wakeDisabled.value = r.value;
     else {
-      const message = messageEchec(
-        r,
-        "Réglage du réveil impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      );
+      const message = failureMessage(r, t("chat:jobs.wake_failed"));
       if (message !== null) ctx.showToast(message, "error");
     }
   }
 
-  function ouvrirJournal(job: ResumeJob): void {
-    const chemin = job.log.startsWith("/") ? job.log : "/work/" + job.log.replace(/^\.?\//, "");
-    ctx.openInEditor?.(chemin);
+  function openLog(job: ResumeJob): void {
+    const path = job.log.startsWith("/") ? job.log : "/work/" + job.log.replace(/^\.?\//, "");
+    ctx.openInEditor?.(path);
   }
 
-  /** Jobs actifs d'une conversation (confirmation de suppression) ; la liste du compte sert aux suppressions groupées. */
-  async function compterActifs(chatIds: readonly string[]): Promise<number> {
+  /** Active jobs of a chat (delete confirmation); the account list serves the bulk deletes. */
+  async function countActive(chatIds: readonly string[]): Promise<number> {
     const ids = new Set(chatIds);
-    const rep = await chargerJobs(ctx.http, null);
-    return rep ? rep.jobs.filter((j) => jobActif(j) && ids.has(j.chat_id)).length : 0;
+    const reply = await loadJobs(ctx.http, null);
+    return reply ? reply.jobs.filter((j) => isJobActive(j) && ids.has(j.chat_id)).length : 0;
   }
 
-  let derniereActualisation = 0;
-  /** Relecture déclenchée par la frappe : au plus une toutes les 3 s. */
-  function actualiserLimite(): void {
-    const t = Date.now();
-    if (t - derniereActualisation < 3000) return;
-    derniereActualisation = t;
-    void Promise.all([recharger(), chargerTous()]);
+  let lastRefresh = 0;
+  /** Reread triggered by typing: at most one every 3 s. */
+  function refreshLimited(): void {
+    const now = Date.now();
+    if (now - lastRefresh < 3000) return;
+    lastRefresh = now;
+    void Promise.all([reload(), loadAll()]);
   }
 
-  /** Ids actifs proposés par la cascade de `/jobs stop`. */
-  function idsActifs(): ValeurId[] {
-    const src = jobsTous.value.length ? jobsTous.value : jobsChat.value;
-    return src.filter(jobActif).map((j) => ({ value: j.id, label: j.label || j.command }));
+  /** Active ids offered by the `/jobs stop` cascade. */
+  function activeIds(): IdValue[] {
+    const src = jobsAll.value.length ? jobsAll.value : jobsChat.value;
+    return src.filter(isJobActive).map((j) => ({ value: j.id, label: j.label || j.command }));
   }
 
-  // Saisie en cours : le core diffère les réveils tant que le brouillon n'est pas vide.
-  let minuterieSaisie: ReturnType<typeof setInterval> | null = null;
-  function pingSaisie(): void {
-    const id = chatCourant();
-    if (id) void signalerSaisie(ctx.http, id);
+  // Typing in progress: the core defers the wake-ups while the draft is not empty.
+  let typingTimer: ReturnType<typeof setInterval> | null = null;
+  function pingTyping(): void {
+    const id = activeChat();
+    if (id) void reportTyping(ctx.http, id);
   }
-  function arreterPing(): void {
-    if (minuterieSaisie) clearInterval(minuterieSaisie);
-    minuterieSaisie = null;
+  function stopPing(): void {
+    if (typingTimer) clearInterval(typingTimer);
+    typingTimer = null;
   }
-  const saisieEnCours = (): boolean => !!inputMessage.value.trim() || !!questionnaireActif?.value;
-  watch([inputMessage, currentChatId, () => !!questionnaireActif?.value], () => {
-    if (!saisieEnCours()) {
-      arreterPing();
+  const isTyping = (): boolean => !!inputMessage.value.trim() || !!activeQuestionnaire?.value;
+  watch([inputMessage, currentChatId, () => !!activeQuestionnaire?.value], () => {
+    if (!isTyping()) {
+      stopPing();
       return;
     }
-    if (minuterieSaisie) return;
-    pingSaisie();
-    minuterieSaisie = setInterval(() => {
-      if (!saisieEnCours()) arreterPing();
-      else pingSaisie();
+    if (typingTimer) return;
+    pingTyping();
+    typingTimer = setInterval(() => {
+      if (!isTyping()) stopPing();
+      else pingTyping();
     }, PING_MS);
   });
 
-  function reinitialiser(): void {
-    arreterPing();
+  function reset(): void {
+    stopPing();
     jobsChat.value = [];
-    jobsTous.value = [];
-    fileReveil.value = [];
-    reveilEnCours.value = [];
-    reveilsPrevus.value = [];
-    ouvert.value = false;
+    jobsAll.value = [];
+    wakeQueue.value = [];
+    wakeRunning.value = [];
+    plannedWakes.value = [];
+    open.value = false;
   }
 
   return {
     jobsChat,
-    jobsOuvert: ouvert,
-    jobsFileReveil: fileReveil,
-    jobsReveilEnCours: reveilEnCours,
-    jobsReveilsPrevus: reveilsPrevus,
-    jobsReveilDesactive: reveilDesactive,
-    jobsLimites: limites,
-    jobsRecharger: recharger,
-    jobsSurChatJob: surChatJob,
-    jobsSurChatWake: surChatWake,
-    jobsBasculer: basculer,
-    jobsArreter: arreterUn,
-    jobsToutArreter: toutArreter,
+    jobsOpen: open,
+    jobsWakeQueue: wakeQueue,
+    jobsWakeInProgress: wakeRunning,
+    jobsWakesPlanned: plannedWakes,
+    jobsWakeDisabled: wakeDisabled,
+    jobsLimits: limits,
+    jobsReload: reload,
+    jobsOnChatJob: onChatJob,
+    jobsOnChatWake: onChatWake,
+    jobsToggle: toggle,
+    jobsStop: stopOne,
+    jobsStopAll: stopAll,
     jobsSlash: {
-      lister: listerParCommande,
-      arreter: arreterParCommande,
-      ids: idsActifs,
-      actualiser: actualiserLimite,
+      list: listByCommand,
+      stop: stopByCommand,
+      ids: activeIds,
+      refresh: refreshLimited,
     } satisfies JobsSlash,
-    jobsBasculerReveil: basculerReveil,
-    jobsOuvrirJournal: ouvrirJournal,
-    jobsCompterActifs: compterActifs,
-    jobsIdsActifs: idsActifs,
-    jobsReinitialiser: reinitialiser,
-    jobsEstId: (s: string): boolean => RE_ID.test(s),
+    jobsToggleWake: toggleWake,
+    jobsOpenLog: openLog,
+    jobsCountActive: countActive,
+    jobsActiveIds: activeIds,
+    jobsReset: reset,
+    jobsHasId: (s: string): boolean => RE_ID.test(s),
   };
 }

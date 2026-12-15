@@ -1,24 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/formats.ts — formats d'affichage communs de la console : accord au pluriel, tailles en unités binaires. */
+/** apps/frontend/src/features/admin/formats.ts — console display formats: sizes in binary units. */
+import { formatNumber } from "../../platform/format";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
 
-/** Entier au format français (« 1 284 »). */
-export const nombre = (n: number): string => n.toLocaleString("fr-FR");
+const BYTE_UNITS = [
+  "admin:common.units.byte",
+  "admin:common.units.kibibyte",
+  "admin:common.units.mebibyte",
+  "admin:common.units.gibibyte",
+  "admin:common.units.tebibyte",
+] as const satisfies readonly TextKey[];
 
-let formatDixieme: Intl.NumberFormat | undefined;
-
-/** « 3 fichiers », « 1 fichier » : accord au singulier jusqu'à 1 inclus. */
-export function pluriel(n: number, mot: string): string {
-  return `${nombre(n)} ${mot}${n > 1 ? "s" : ""}`;
-}
-
-/** Taille lisible en unités binaires (Kio, Mio, Gio, Tio). */
-export function octets(n: number): string {
-  const unites = ["o", "Kio", "Mio", "Gio", "Tio"];
+/** Readable size in binary units (KiB, MiB, GiB, TiB). */
+export function formatBytes(n: number): string {
   let v = n;
   let i = 0;
-  while (v >= 1024 && i < unites.length - 1) {
+  while (v >= 1024 && i < BYTE_UNITS.length - 1) {
     v /= 1024;
     i += 1;
   }
-  return `${i === 0 ? v : (formatDixieme ??= new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 })).format(v)} ${unites[i]}`;
+  const unit = t(BYTE_UNITS[i] ?? BYTE_UNITS[0]);
+  return `${i === 0 ? v : formatNumber(v, { maximumFractionDigits: 1 })} ${unit}`;
 }

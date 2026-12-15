@@ -1,33 +1,33 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/root/AppConsole.vue — racine de la console d'administration séparée (admin.html) : ni éditeur, ni pages du chat ; la console, le transfert, les détails d'exécution et les groupes. -->
+<!-- apps/frontend/src/components/root/AppConsole.vue — root of the separate admin console (admin.html): no editor, no chat pages; the console, the transfer, the run details and the groups. -->
 <script setup lang="ts">
-import { fournirDomaineAdmin } from "../../features/admin/domaine";
-import { fournirDomaineModales } from "../../features/chat/modals/domaine";
-import { creerRacine } from "../../app/root/racine";
-import { fournirDomainesRacine } from "../../app/root/domaine";
-import CoqueConsole from "../admin/CoqueConsole.vue";
-import ModalesGroupes from "../admin/ModalesGroupes.vue";
-import DetailsExecution from "../chat/modals/DetailsExecution.vue";
-import ModaleTransfert from "../chat/modals/ModaleTransfert.vue";
-import CartesConnexion from "./CartesConnexion.vue";
-import ChromeApp from "./ChromeApp.vue";
+import { provideAdminDomain } from "../../features/admin/domain";
+import { provideModalsDomain } from "../../features/chat/modals/domain";
+import { createRoot } from "../../app/root/root";
+import { provideRootDomains } from "../../app/root/domain";
+import ConsoleShell from "../admin/ConsoleShell.vue";
+import GroupModals from "../admin/GroupModals.vue";
+import RunDetails from "../chat/modals/RunDetails.vue";
+import TransferModal from "../chat/modals/TransferModal.vue";
+import LoginCards from "./LoginCards.vue";
+import AppChrome from "./AppChrome.vue";
 
-const r = creerRacine();
+const r = createRoot();
 
-fournirDomainesRacine(r);
-fournirDomaineAdmin(r);
-fournirDomaineModales(r, true);
+provideRootDomains(r);
+provideAdminDomain(r);
+provideModalsDomain(r, true);
 </script>
 
 <template>
-  <ChromeApp />
-  <CartesConnexion />
+  <AppChrome />
+  <LoginCards />
 
-  <!-- Console verrouillée sur la vue d'administration (drapeau de page posé par l'entrée). -->
+  <!-- Console locked on the admin view (page flag set by the entry). -->
   <div v-if="r.user" class="h-full w-full flex bg-slate-50 overflow-hidden">
-    <CoqueConsole />
-    <ModaleTransfert />
-    <DetailsExecution />
-    <ModalesGroupes />
+    <ConsoleShell />
+    <TransferModal />
+    <RunDetails />
+    <GroupModals />
   </div>
 </template>

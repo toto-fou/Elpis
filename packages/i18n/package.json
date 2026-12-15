@@ -1,0 +1,16 @@
+{
+  "name": "@elpis/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "description": "Interface languages: registry, i18next catalogues (JSON v4), Intl formats, catalogue check and pseudo-language",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/server.ts",
+    "./languages.json": "./languages.json"
+  },
+  "dependencies": {
+    "i18next": "27.2.12"
+  }
+}

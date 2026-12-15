@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/voice/compat.ts — compatibilité navigateur de la voix : identification, détection des capacités, contournements connus. */
+/** apps/frontend/src/features/voice/compat.ts — browser compatibility of voice: identification, capability detection, known workarounds. */
+import { t } from "../../platform/i18n";
 
-export interface Navigateur {
-  nom: string;
+export interface BrowserInfo {
+  name: string;
   version: number;
-  moteur: string;
+  engine: string;
 }
 
-interface Capacite {
+interface Capability {
   ok: boolean;
-  raison: string;
+  reason: string;
 }
 
-export interface DiagnosticVoix {
-  navigateur: Navigateur;
-  dictee: Capacite;
-  lecture: Capacite;
-  tauxNatifDirect: boolean;
-  avertissement: string | null;
+export interface VoiceDiagnostic {
+  browser: BrowserInfo;
+  dictation: Capability;
+  read: Capability;
+  directNativeRate: boolean;
+  warning: string | null;
 }
 
-/** Environnement du diagnostic, fourni en test ; les capacités sont lues telles quelles. */
-interface EnvironnementVoix {
+/** Diagnosis environment, supplied in tests; capabilities are read as they are. */
+interface VoiceEnvironment {
   ua?: string;
   isSecureContext?: boolean;
   mediaDevices?: { getUserMedia?: unknown } | null;
@@ -32,93 +33,97 @@ interface EnvironnementVoix {
   AbortController?: unknown;
 }
 
-/** Plus anciennes versions éprouvées ou encore maintenues, par moteur. */
+/** Oldest proven or still-maintained versions, per engine. */
 const MINIMUM: Readonly<Record<string, number>> = { firefox: 115, chromium: 100, safari: 16 };
 
-/** Moteurs sur lesquels la voix a été éprouvée ; les autres passent s'ils ont les capacités, avec un avertissement. */
+/** Engines on which voice has been proven; others pass if they have the capabilities, with a warning. */
 const TESTES: Readonly<Record<string, boolean>> = { firefox: true, chromium: true };
 
-/** Nom et version majeure depuis le User-Agent ; l'ordre compte (Edge et Opera annoncent aussi Chrome). */
-function identifie(ua: unknown): Navigateur {
+/** Name and major version from the User-Agent; order matters (Edge and Opera also announce Chrome). */
+function identified(ua: unknown): BrowserInfo {
   const s = String(ua || "");
   let m: RegExpMatchArray | null;
   if ((m = s.match(/Firefox\/(\d+)/)) && !/Seamonkey/i.test(s)) {
-    return { nom: "Firefox", version: +(m[1] ?? 0), moteur: "firefox" };
+    return { name: "Firefox", version: +(m[1] ?? 0), engine: "firefox" };
   }
   if ((m = s.match(/Edg(?:e|A|iOS)?\/(\d+)/)))
-    return { nom: "Edge", version: +(m[1] ?? 0), moteur: "chromium" };
-  if ((m = s.match(/OPR\/(\d+)/))) return { nom: "Opera", version: +(m[1] ?? 0), moteur: "chromium" };
+    return { name: "Edge", version: +(m[1] ?? 0), engine: "chromium" };
+  if ((m = s.match(/OPR\/(\d+)/))) return { name: "Opera", version: +(m[1] ?? 0), engine: "chromium" };
   if ((m = s.match(/(?:Chrome|Chromium|CriOS)\/(\d+)/))) {
-    return { nom: "Chrome", version: +(m[1] ?? 0), moteur: "chromium" };
+    return { name: "Chrome", version: +(m[1] ?? 0), engine: "chromium" };
   }
   if (/Safari\//.test(s) && (m = s.match(/Version\/(\d+)/))) {
-    return { nom: "Safari", version: +(m[1] ?? 0), moteur: "safari" };
+    return { name: "Safari", version: +(m[1] ?? 0), engine: "safari" };
   }
-  return { nom: "Inconnu", version: 0, moteur: "inconnu" };
+  return { name: t("chat:voice.compat.unknown_browser"), version: 0, engine: "inconnu" };
 }
 
-function nomVersion(nav: Navigateur): string {
-  return nav.version ? `${nav.nom} ${nav.version}` : nav.nom;
+function versionName(nav: BrowserInfo): string {
+  return nav.version ? `${nav.name} ${nav.version}` : nav.name;
 }
 
-/** Le calcul sur un environnement explicite, testable sans navigateur. */
-export function diagnostic(env: EnvironnementVoix): DiagnosticVoix {
-  const nav = identifie(env.ua);
-  const minimum = MINIMUM[nav.moteur];
-  const tropAncien = !!(minimum && nav.version && nav.version < minimum);
+/** The computation on an explicit environment, testable without a browser. */
+export function diagnose(env: VoiceEnvironment): VoiceDiagnostic {
+  const nav = identified(env.ua);
+  const minimum = MINIMUM[nav.engine];
+  const tooOld = !!(minimum && nav.version && nav.version < minimum);
 
-  let dictee: Capacite = { ok: true, raison: "" };
+  let dictation: Capability = { ok: true, reason: "" };
   const AC = env.AudioContext;
   const protoAC = (AC as { prototype?: object } | undefined)?.prototype;
-  if (tropAncien) {
-    dictee = {
+  if (tooOld) {
+    dictation = {
       ok: false,
-      raison: `${nomVersion(nav)} est trop ancien pour la dictée (${nav.nom} ${minimum} minimum).`,
+      reason: t("chat:voice.compat.too_old_dictation", {
+        browser: versionName(nav),
+        name: nav.name,
+        minimum,
+      }),
     };
   } else if (env.isSecureContext === false) {
-    dictee = {
+    dictation = {
       ok: false,
-      raison:
-        "Le navigateur n'autorise le micro qu'en HTTPS (ou sur localhost). " +
-        "Un administrateur peut activer HTTPS dans l'administration.",
+      reason: t("chat:voice.compat.insecure"),
     };
   } else if (!env.mediaDevices || typeof env.mediaDevices.getUserMedia !== "function") {
-    dictee = { ok: false, raison: "Ce navigateur ne donne pas accès au micro." };
+    dictation = { ok: false, reason: t("chat:voice.compat.no_mic") };
   } else if (typeof AC !== "function") {
-    dictee = { ok: false, raison: "Ce navigateur ne sait pas traiter l'audio (AudioContext absent)." };
+    dictation = { ok: false, reason: t("chat:voice.compat.no_audio") };
   } else if (typeof env.AudioWorkletNode !== "function" || !(protoAC && "audioWorklet" in protoAC)) {
-    dictee = {
+    dictation = {
       ok: false,
-      raison:
-        `${nomVersion(nav)} ne prend pas en charge la capture audio ` +
-        "moderne (AudioWorklet). Mettez le navigateur à jour.",
+      reason: t("chat:voice.compat.no_worklet", { browser: versionName(nav) }),
     };
   }
 
-  let lecture: Capacite = { ok: true, raison: "" };
-  if (tropAncien) {
-    lecture = { ok: false, raison: `${nomVersion(nav)} est trop ancien pour la lecture à voix haute.` };
+  let read: Capability = { ok: true, reason: "" };
+  if (tooOld) {
+    read = { ok: false, reason: t("chat:voice.compat.too_old_reading", { browser: versionName(nav) }) };
   } else if (
     typeof env.Audio !== "function" ||
     typeof env.fetch !== "function" ||
     typeof env.AbortController !== "function"
   ) {
-    lecture = { ok: false, raison: "Ce navigateur ne peut pas lire les réponses à voix haute." };
+    read = { ok: false, reason: t("chat:voice.compat.no_reading") };
   }
 
-  const tauxNatifDirect = nav.moteur === "firefox" || nav.moteur === "safari";
+  const directNativeRate = nav.engine === "firefox" || nav.engine === "safari";
 
-  let avertissement: string | null = null;
-  if ((dictee.ok || lecture.ok) && !TESTES[nav.moteur]) {
-    avertissement =
-      `${nomVersion(nav)} n'a pas été testé avec le moteur vocal : ` +
-      "en cas de souci, utilisez Firefox ou Chrome.";
+  let warning: string | null = null;
+  if ((dictation.ok || read.ok) && !TESTES[nav.engine]) {
+    warning = t("chat:voice.compat.untested", { browser: versionName(nav) });
   }
 
-  return { navigateur: nav, dictee, lecture, tauxNatifDirect, avertissement };
+  return {
+    browser: nav,
+    dictation,
+    read,
+    directNativeRate,
+    warning,
+  };
 }
 
-interface FenetreVoix {
+interface VoiceWindow {
   isSecureContext?: boolean;
   AudioContext?: unknown;
   webkitAudioContext?: unknown;
@@ -128,14 +133,14 @@ interface FenetreVoix {
   AbortController?: unknown;
 }
 
-let cache: DiagnosticVoix | null = null;
+let cache: VoiceEnvironment | null = null;
 
-/** Diagnostic du navigateur courant, mis en cache. */
-export function voiceCompat(): DiagnosticVoix {
-  if (cache) return cache;
-  const w: FenetreVoix = typeof window !== "undefined" ? (window as unknown as FenetreVoix) : {};
+/** Diagnosis of the current browser: the environment is cached, the texts follow the language. */
+export function voiceCompat(): VoiceDiagnostic {
+  if (cache) return diagnose(cache);
+  const w: VoiceWindow = typeof window !== "undefined" ? (window as unknown as VoiceWindow) : {};
   const n = typeof navigator !== "undefined" ? navigator : undefined;
-  cache = diagnostic({
+  cache = {
     ua: n?.userAgent,
     isSecureContext: w.isSecureContext,
     mediaDevices: n?.mediaDevices,
@@ -144,6 +149,6 @@ export function voiceCompat(): DiagnosticVoix {
     Audio: w.Audio,
     fetch: w.fetch,
     AbortController: w.AbortController,
-  });
-  return cache;
+  };
+  return diagnose(cache);
 }

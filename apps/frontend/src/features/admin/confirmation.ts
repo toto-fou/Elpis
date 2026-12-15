@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/confirmation.ts — confirmation d'une action irréversible par la saisie d'un mot. */
+/** apps/frontend/src/features/admin/confirmation.ts — confirmation of an irreversible action by typing a word. */
 import type { CtxAdmin } from "./types";
 
-/** Demande de taper le mot ; sans dialogue de saisie dans l'hôte, la confirmation simple en danger. */
-export function confirmerParMot(
+/** Asks to type the word; without a typed-input dialog in the host, falls back to the simple danger confirmation. */
+export function confirmByWord(
   ctx: Pick<CtxAdmin, "openConfirm" | "openTypedConfirm">,
-  titre: string,
-  texte: string,
-  mot: string,
-  libelle: string,
+  title: string,
+  text: string,
+  word: string,
+  label: string,
 ): Promise<boolean> {
   return ctx.openTypedConfirm
-    ? ctx.openTypedConfirm(titre, texte, mot, libelle)
-    : ctx.openConfirm(titre, texte, true, libelle);
+    ? ctx.openTypedConfirm(title, text, word, label)
+    : ctx.openConfirm(title, text, true, label);
 }

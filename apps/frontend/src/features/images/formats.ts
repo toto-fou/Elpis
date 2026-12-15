@@ -1,25 +1,28 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/images/formats.ts — fonctions pures de la génération d'images : champs d'un message, formats, tailles, commande /image, libellés de progression et d'erreur. */
+/** apps/frontend/src/features/images/formats.ts — pure image helpers: message fields, ratios, sizes, /image command, progress and error labels. */
 
-/** Statut du moteur tel que lu par les fonctions pures (champs optionnels : le statut peut manquer). */
-export interface StatutImages {
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+
+/** Engine status as read by the pure helpers (all fields optional: the status may be missing). */
+export interface ImageStatus {
   ratios?: readonly string[];
   sides?: readonly number[];
   max_side?: number;
   default_side?: number;
   max_n?: number;
   enhance_enabled?: boolean;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface PreferencesImages {
+export interface ImagePreferences {
   ratio: string;
   side: number;
   n: number;
   enhance: boolean;
 }
 
-export interface DemandeImage {
+export interface ImageRequest {
   size?: string;
   n?: number;
   ratio?: string;
@@ -30,10 +33,10 @@ export interface DemandeImage {
   strength?: number;
   steps?: number;
   negative_prompt?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface ProgressionImage {
+export interface ImageProgress {
   state?: string;
   queue_position?: number | null;
   elapsed_s?: number;
@@ -44,24 +47,24 @@ export interface ProgressionImage {
   height?: number;
   n?: number;
   preview?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
 interface ReferenceImage {
   id?: string;
   seed?: number | string | null;
   mime?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-interface CommandeImage {
+interface ImageCommand {
   prompt: string;
   ratio: string | null;
   n: number | null;
   error: string;
 }
 
-/** Champs d'image d'un message : une seule liste pour la persistance, la réhydratation et l'instantané de session. */
+/** Image fields of a message: one list for persistence, rehydration and the session snapshot. */
 export const IMAGE_MSG_KEYS: readonly string[] = Object.freeze([
   "image_request",
   "generated_images",
@@ -83,38 +86,41 @@ export const IMAGE_RATIOS_ALL: readonly string[] = Object.freeze([
   "9:21",
 ]);
 
-/** Les cinq formats du composeur ; l'orientation se bascule à part. */
+/** The five composer ratios; orientation is toggled separately. */
 export const IMAGE_BASE_RATIOS: readonly string[] = Object.freeze(["1:1", "4:3", "3:2", "16:9", "21:9"]);
 
+/** Words accepted in `/image` for a ratio: French aliases users type (carré, paysage) and English. */
 const ALIAS_RATIOS: Readonly<Record<string, string>> = Object.freeze({
   carré: "1:1",
   carre: "1:1",
+  square: "1:1",
   portrait: "2:3",
   paysage: "3:2",
+  landscape: "3:2",
 });
 
-const TEXTES_ERREUR: Readonly<Record<string, string>> = Object.freeze({
-  unavailable: "Moteur d’images indisponible",
-  forbidden: "Images non autorisées pour ce compte",
-  invalid: "Demande invalide",
-  timeout: "Délai dépassé",
-  busy: "Moteur occupé",
-  refused: "Demande refusée par le moteur",
-  engine: "Erreur du moteur d’images",
-  cancelled: "Génération interrompue",
-  too_large: "Image trop lourde",
-  enhance: "Enrichir indisponible",
-});
+const ERROR_KEYS = {
+  unavailable: "images:errors.unavailable",
+  forbidden: "images:errors.forbidden",
+  invalid: "images:errors.invalid",
+  timeout: "images:errors.timeout",
+  busy: "images:errors.busy",
+  refused: "images:errors.refused",
+  engine: "images:errors.engine",
+  cancelled: "images:errors.cancelled",
+  too_large: "images:errors.too_large",
+  enhance: "images:errors.enhance",
+} as const satisfies Record<string, TextKey>;
 
 type MessageImage = Record<string, unknown> & { role?: unknown };
 
-/** Recopie les champs d'image non vides de `src` dans `dst`. */
+/** Copies the non-empty image fields of `src` into `dst`. */
 export function copyImageFields(src: unknown, dst?: Record<string, unknown>): Record<string, unknown> {
   const out = dst || {};
   if (!src || typeof src !== "object") return out;
-  const lu = src as Record<string, unknown>;
+  const read = src as Record<string, unknown>;
   for (const k of IMAGE_MSG_KEYS) {
-    const v = lu[k];
+    const v = read[k];
     if (v === undefined || v === null || v === "" || v === false) continue;
     if (Array.isArray(v) && !v.length) continue;
     out[k] = v;
@@ -122,7 +128,7 @@ export function copyImageFields(src: unknown, dst?: Record<string, unknown>): Re
   return out;
 }
 
-/** Message produit (ou en cours de production) par le moteur d'images. */
+/** Message produced (or being produced) by the image engine. */
 export function isImageMessage(msg: unknown): boolean {
   if (!msg || typeof msg !== "object") return false;
   const m = msg as MessageImage & {
@@ -138,49 +144,49 @@ export function isImageMessage(msg: unknown): boolean {
   );
 }
 
-function partiesRatio(ratio: unknown): [number, number] | null {
+function parseRatioParts(ratio: unknown): [number, number] | null {
   const m = /^(\d{1,2}):(\d{1,2})$/.exec(String(ratio || "").trim());
   if (!m || !+(m[1] ?? 0) || !+(m[2] ?? 0)) return null;
   return [+(m[1] ?? 0), +(m[2] ?? 0)];
 }
 
 export function ratioParts(ratio: unknown): [number, number] | null {
-  return partiesRatio(ratio);
+  return parseRatioParts(ratio);
 }
 
 export function imageRatioName(ratio: unknown): string {
-  return ratio === "1:1" ? "Carré" : String(ratio || "");
+  return ratio === "1:1" ? t("images:ratio.square") : String(ratio || "");
 }
 
 export function imageIsPortrait(ratio: unknown): boolean {
-  const p = partiesRatio(ratio);
+  const p = parseRatioParts(ratio);
   return !!(p && p[1] > p[0]);
 }
 
 export function imageFlipRatio(ratio: unknown): string {
-  const p = partiesRatio(ratio);
+  const p = parseRatioParts(ratio);
   return p ? `${p[1]}:${p[0]}` : "1:1";
 }
 
-/** Forme « paysage » d'un ratio (celle du bouton qui le représente). */
+/** Landscape form of a ratio (the one the button shows). */
 export function imageBaseRatio(ratio: unknown): string {
-  const p = partiesRatio(ratio);
+  const p = parseRatioParts(ratio);
   if (!p) return "1:1";
   return p[0] >= p[1] ? `${p[0]}:${p[1]}` : `${p[1]}:${p[0]}`;
 }
 
-/** Dimensions d'un ratio pour un plus grand côté, au pas `step`. */
-export function imageSizeFor(ratio: unknown, side: unknown, step?: unknown): { w: number; h: number } {
-  const pas = Number(step) > 0 ? Number(step) : 64;
-  const cote = Number(side) > 0 ? Number(side) : 1024;
-  const p = partiesRatio(ratio) || [1, 1];
-  const arrondi = (v: number): number => Math.max(pas, Math.round(v / pas) * pas);
+/** Dimensions of a ratio for a given longest side, in `stepPx` increments. */
+export function imageSizeFor(ratio: unknown, side: unknown, stepPx?: unknown): { w: number; h: number } {
+  const step = Number(stepPx) > 0 ? Number(stepPx) : 64;
+  const longSide = Number(side) > 0 ? Number(side) : 1024;
+  const p = parseRatioParts(ratio) || [1, 1];
+  const roundTo = (v: number): number => Math.max(step, Math.round(v / step) * step);
   return p[0] >= p[1]
-    ? { w: arrondi(cote), h: arrondi((cote * p[1]) / p[0]) }
-    : { w: arrondi((cote * p[0]) / p[1]), h: arrondi(cote) };
+    ? { w: roundTo(longSide), h: roundTo((longSide * p[1]) / p[0]) }
+    : { w: roundTo((longSide * p[0]) / p[1]), h: roundTo(longSide) };
 }
 
-export function analyserTaille(size: unknown): { w: number; h: number } | null {
+export function parseSize(size: unknown): { w: number; h: number } | null {
   const m = /^(\d{2,5})x(\d{2,5})$/.exec(
     String(size || "")
       .trim()
@@ -189,22 +195,22 @@ export function analyserTaille(size: unknown): { w: number; h: number } | null {
   return m ? { w: +(m[1] ?? 0), h: +(m[2] ?? 0) } : null;
 }
 
-/** Taille fixe (politique `fixed`) la plus proche d'un ratio et d'un côté. */
+/** Fixed size (`fixed` policy) closest to a ratio and a side. */
 export function imagePickFixed(
   sizes: readonly unknown[] | null | undefined,
   ratio: unknown,
   side: unknown,
 ): string {
-  const liste = (sizes || []).map(analyserTaille).filter((s): s is { w: number; h: number } => s !== null);
-  const premiere = liste[0];
-  if (!premiere) return "";
-  const p = partiesRatio(ratio) || [1, 1];
-  const cible = Math.log(p[0] / p[1]);
-  const cote = Number(side) || 1024;
-  let best = premiere;
+  const list = (sizes || []).map(parseSize).filter((s): s is { w: number; h: number } => s !== null);
+  const first = list[0];
+  if (!first) return "";
+  const p = parseRatioParts(ratio) || [1, 1];
+  const target = Math.log(p[0] / p[1]);
+  const longSide = Number(side) || 1024;
+  let best = first;
   let score = Infinity;
-  for (const s of liste) {
-    const d = Math.abs(Math.log(s.w / s.h) - cible) * 10000 + Math.abs(Math.max(s.w, s.h) - cote);
+  for (const s of list) {
+    const d = Math.abs(Math.log(s.w / s.h) - target) * 10000 + Math.abs(Math.max(s.w, s.h) - longSide);
     if (d < score) {
       score = d;
       best = s;
@@ -213,23 +219,23 @@ export function imagePickFixed(
   return `${best.w}x${best.h}`;
 }
 
-/** Boîte d'une image dans le fil : même taille pour la tuile en cours et l'image finale. */
+/** Box of an image in the thread: same size for the running tile and the final image. */
 export function imageCellStyle(w: unknown, h: unknown, n: unknown): { width: string; aspectRatio: string } {
   const W = Number(w) > 0 ? Number(w) : 1;
   const H = Number(h) > 0 ? Number(h) : 1;
-  const boite = (Number(n) || 1) > 1 ? 208 : 360;
-  const k = boite / Math.max(W, H);
+  const box = (Number(n) || 1) > 1 ? 208 : 360;
+  const k = box / Math.max(W, H);
   return { width: `${Math.round(W * k)}px`, aspectRatio: `${W} / ${H}` };
 }
 
-/** Préférences du compte ramenées à ce que le moteur permet. */
+/** Account preferences clamped to what the engine allows. */
 export function normalizeImagePrefs(
   prefs: unknown,
-  status: StatutImages | null | undefined,
-): PreferencesImages {
+  status: ImageStatus | null | undefined,
+): ImagePreferences {
   const st = status || {};
   const p = (prefs && typeof prefs === "object" ? prefs : {}) as Partial<
-    Record<keyof PreferencesImages, unknown>
+    Record<keyof ImagePreferences, unknown>
   >;
   const ratios = st.ratios && st.ratios.length ? st.ratios : IMAGE_RATIOS_ALL;
   const ratio =
@@ -242,8 +248,8 @@ export function normalizeImagePrefs(
   const sides = st.sides && st.sides.length ? st.sides.filter((s) => s <= maxSide) : [];
   let side = Number(p.side) || Number(st.default_side) || 1024;
   if (sides.length && sides.indexOf(side) < 0) {
-    const dessous = sides.filter((s) => s <= side);
-    side = dessous.length ? Math.max(...dessous) : Math.min(...sides);
+    const below = sides.filter((s) => s <= side);
+    side = below.length ? Math.max(...below) : Math.min(...sides);
   }
   side = Math.min(side, maxSide);
   const maxN = Math.max(1, Number(st.max_n) || 1);
@@ -252,39 +258,39 @@ export function normalizeImagePrefs(
   return { ratio, side, n, enhance };
 }
 
-/** `/image [ratio] [xN] description` → description, ratio, nombre et erreur éventuelle. */
-export function parseImageCommand(raw: unknown, status?: StatutImages | null): CommandeImage {
+/** `/image [ratio] [xN] description` → prompt, ratio, count and error if any. */
+export function parseImageCommand(raw: unknown, status?: ImageStatus | null): ImageCommand {
   const st = status || {};
   const ratios = st.ratios && st.ratios.length ? st.ratios : IMAGE_RATIOS_ALL;
-  const out: CommandeImage = { prompt: "", ratio: null, n: null, error: "" };
-  let reste = String(raw || "").replace(/^\s+/, "");
+  const out: ImageCommand = { prompt: "", ratio: null, n: null, error: "" };
+  let rest = String(raw || "").replace(/^\s+/, "");
   for (let k = 0; k < 2; k++) {
-    let m = /^(\d{1,2}:\d{1,2}|carr[ée]|portrait|paysage)(?=\s|$)\s*/i.exec(reste);
+    let m = /^(\d{1,2}:\d{1,2}|carr[ée]|square|portrait|paysage|landscape)(?=\s|$)\s*/i.exec(rest);
     if (m && !out.ratio) {
-      const brut = (m[1] ?? "").toLowerCase();
-      const r = ALIAS_RATIOS[brut] || brut;
+      const raw = (m[1] ?? "").toLowerCase();
+      const r = ALIAS_RATIOS[raw] || raw;
       if (ratios.indexOf(r) < 0) {
-        out.error = `Format non proposé : ${m[1] ?? ""}`;
+        out.error = t("images:command.format_unavailable", { format: m[1] ?? "" });
         return out;
       }
       out.ratio = r;
-      reste = reste.slice(m[0].length);
+      rest = rest.slice(m[0].length);
       continue;
     }
-    m = /^[x×](\d{1,2})(?=\s|$)\s*/i.exec(reste);
+    m = /^[x×](\d{1,2})(?=\s|$)\s*/i.exec(rest);
     if (m && out.n === null) {
-      const plafond = Math.max(1, Number(st.max_n) || 8);
-      out.n = Math.max(1, Math.min(parseInt(m[1] ?? "", 10) || 1, plafond));
-      reste = reste.slice(m[0].length);
+      const cap = Math.max(1, Number(st.max_n) || 8);
+      out.n = Math.max(1, Math.min(parseInt(m[1] ?? "", 10) || 1, cap));
+      rest = rest.slice(m[0].length);
       continue;
     }
     break;
   }
-  out.prompt = reste.trim();
+  out.prompt = rest.trim();
   return out;
 }
 
-/** Nom de fichier commun : `<description>-<graine>.<ext>`, l'id court à défaut de graine. */
+/** Common file name: `<prompt>-<seed>.<ext>`, the short id when there is no seed. */
 export function imageFileName(ref: ReferenceImage | null | undefined, prompt: unknown): string {
   const r = ref || {};
   let base = String(prompt || "")
@@ -293,7 +299,7 @@ export function imageFileName(ref: ReferenceImage | null | undefined, prompt: un
     .slice(0, 40)
     .replace(/-+$/, "");
   if (!base) base = "image";
-  const etiquette =
+  const label =
     r.seed !== undefined && r.seed !== null && r.seed !== ""
       ? String(r.seed)
       : String(r.id || "").slice(0, 8);
@@ -304,80 +310,101 @@ export function imageFileName(ref: ReferenceImage | null | undefined, prompt: un
       : mime.indexOf("webp") >= 0
         ? "webp"
         : "png";
-  return `${base}${etiquette ? `-${etiquette}` : ""}.${ext}`;
+  return `${base}${label ? `-${label}` : ""}.${ext}`;
 }
 
-/** « Variantes » : même demande, graine tirée à nouveau par le moteur. */
-export function imageVariantRequest(req: DemandeImage | null | undefined): DemandeImage {
-  const r: DemandeImage = Object.assign({}, req || {});
+/** "Variants": same request, seed drawn again by the engine. */
+export function imageVariantRequest(req: ImageRequest | null | undefined): ImageRequest {
+  const r: ImageRequest = Object.assign({}, req || {});
   delete r.seed;
   return r;
 }
 
-/** `"1024x576"` → `"16:9 · 1024×576"` (nom du ratio s'il est proposé). */
+/** `"1024x576"` → `"16:9 · 1024×576"` (ratio name when one is offered). */
 export function imageSizeLabel(size: unknown): string {
-  const d = size && typeof size === "object" ? (size as { w: number; h: number }) : analyserTaille(size);
+  const d = size && typeof size === "object" ? (size as { w: number; h: number }) : parseSize(size);
   if (!d) return "";
-  let nom = "";
+  let name = "";
   for (const r of IMAGE_RATIOS_ALL) {
-    const p = partiesRatio(r);
+    const p = parseRatioParts(r);
     if (!p) continue;
     const v = p[0] / p[1];
     if (Math.abs(d.w / d.h - v) < 0.05 * v) {
-      nom = imageRatioName(r);
+      name = imageRatioName(r);
       break;
     }
   }
-  return `${nom ? `${nom} · ` : ""}${d.w}×${d.h}`;
+  return `${name ? `${name} · ` : ""}${d.w}×${d.h}`;
 }
 
-/** Ligne sous la bulle utilisateur : « 16:9 · 1024×576 · ×2 · graine 42 ». */
-export function imageRequestLabel(req: DemandeImage | null | undefined): string {
+/** Line under the user bubble: "16:9 · 1024×576 · ×2 · seed 42". */
+export function imageRequestLabel(req: ImageRequest | null | undefined): string {
   if (!req) return "";
   const parts: string[] = [];
-  const sz = imageSizeLabel(req.size);
-  if (sz) parts.push(sz);
+  const size = imageSizeLabel(req.size);
+  if (size) parts.push(size);
   if (req.n !== undefined && req.n > 1) parts.push(`×${req.n}`);
-  if (req.seed !== undefined && req.seed !== null) parts.push(`graine ${req.seed}`);
-  if (req.ref_image_id || req.strength !== undefined) parts.push("modification");
-  if (req.enhance) parts.push("enrichie");
+  if (req.seed !== undefined && req.seed !== null) parts.push(t("images:grid.seed", { seed: req.seed }));
+  if (req.ref_image_id || req.strength !== undefined) parts.push(t("images:request.edit"));
+  if (req.enhance) parts.push(t("images:request.enhanced"));
   return parts.join(" · ");
 }
 
 export function imageFmtSec(s: unknown): string {
   const n = Math.max(0, Math.round(Number(s) || 0));
-  if (n < 60) return `${n} s`;
-  return `${Math.floor(n / 60)} min ${String(n % 60).padStart(2, "0")} s`;
+  if (n < 60) return t("chat:core.duration.seconds", { value: n });
+  return t("chat:core.duration.minutes_seconds", {
+    minutes: Math.floor(n / 60),
+    seconds: String(n % 60).padStart(2, "0"),
+  });
 }
 
-/** Libellé visible de la tuile ; seul un avancement publié par le moteur (`pct_real`) s'affiche en %. */
-export function imageProgressText(p: ProgressionImage | null | undefined, elapsed?: number | null): string {
-  const pr = p || {};
-  const ecoule = elapsed === undefined || elapsed === null ? pr.elapsed_s || 0 : elapsed;
+/** State of the tile without the elapsed time, `null` while it is only generating. */
+function stateText(pr: ImageProgress): string | null {
   if (pr.state === "queued") {
     const q = Number(pr.queue_position) || 0;
-    return q > 0 ? `En file · ${q}${q === 1 ? "re" : "e"}` : "En file";
+    if (q <= 0) return t("images:progress.queued");
+    return q === 1 ? t("images:progress.queued_first") : t("images:progress.queued_nth", { n: q });
   }
-  if (pr.state === "waiting") return "En attente d’un créneau";
-  if (pr.state === "enhancing") return "Description en cours";
-  if (pr.pct_real && typeof pr.pct === "number") {
-    return `Génération · ${Math.max(0, Math.min(100, Math.round(pr.pct)))} %`;
-  }
+  if (pr.state === "waiting") return t("images:progress.waiting");
+  if (pr.state === "enhancing") return t("images:progress.enhancing");
+  if (pr.pct_real && typeof pr.pct === "number")
+    return t("images:progress.generating_pct", { pct: Math.max(0, Math.min(100, Math.round(pr.pct))) });
+  return null;
+}
+
+/** Tile state label without the duration (screen readers). */
+export function imageStateText(p: ImageProgress | null | undefined): string {
+  return stateText(p || {}) ?? t("images:progress.generating");
+}
+
+/** Visible tile label; only progress published by the engine (`pct_real`) shows a %. */
+export function imageProgressText(p: ImageProgress | null | undefined, elapsed?: number | null): string {
+  const pr = p || {};
+  const shownElapsed = elapsed === undefined || elapsed === null ? pr.elapsed_s || 0 : elapsed;
+  const state = stateText(pr);
+  if (state !== null) return state;
   const eta = Number(pr.eta_s) || 0;
-  return `Génération · ${imageFmtSec(ecoule)}${eta > 0 ? ` / ≈${imageFmtSec(eta)}` : ""}`;
+  return eta > 0
+    ? t("images:progress.generating_eta", { elapsed: imageFmtSec(shownElapsed), eta: imageFmtSec(eta) })
+    : t("images:progress.generating_elapsed", { elapsed: imageFmtSec(shownElapsed) });
 }
 
 export function imageErrorText(err: unknown): string {
   if (!err) return "";
   if (typeof err === "string") return err;
-  if (typeof err !== "object") return TEXTES_ERREUR["engine"] ?? "";
+  if (typeof err !== "object") return t(ERROR_KEYS.engine);
   const e = err as { message?: unknown; code?: unknown };
-  return String(e.message || TEXTES_ERREUR[String(e.code)] || TEXTES_ERREUR["engine"]);
+  const code = String(e.code);
+  return String(
+    e.message ||
+      t(Object.hasOwn(ERROR_KEYS, code) ? ERROR_KEYS[code as keyof typeof ERROR_KEYS] : ERROR_KEYS.engine),
+  );
 }
 
-/** Tuile affichée dès l'envoi, au format demandé (avant le premier événement). */
-export function imageInitialProgress(req: DemandeImage | null | undefined): ProgressionImage {
-  const d = analyserTaille(req && req.size) || { w: 1024, h: 1024 };
+/** Tile shown as soon as the request is sent, in the requested format (before the first event). */
+export function imageInitialProgress(req: ImageRequest | null | undefined): ImageProgress {
+  const d = parseSize(req && req.size) || { w: 1024, h: 1024 };
   return {
     state: "queued",
     queue_position: null,

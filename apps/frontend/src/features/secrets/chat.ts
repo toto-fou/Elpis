@@ -1,399 +1,403 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/secrets/chat.ts — secrets attachés à la conversation : puces `secret:<name>` (chat existant : `PUT /api/chats/:id/secrets`, une requête à la fois et réponses d'un autre chat ignorées ; chat neuf : sélection gardée puis envoyée avec le premier tour), commande `/secret` (liste, attach, detach, complétion des noms) et sous-menu Secrets du « + » (cases à cocher). */
+/** apps/frontend/src/features/secrets/chat.ts — secrets attached to the chat: `secret:<name>` chips (existing chat: `PUT /api/chats/:id/secrets`, one request at a time, answers for another chat ignored; new chat: selection kept then sent with the first turn), `/secret` command (list, attach, detach, name completion) and the "+" Secrets submenu (checkboxes). */
 import { SECRETS_ATTACHES_MAX } from "@elpis/contracts";
 import type { Secret } from "@elpis/contracts";
 import { computed, ref } from "vue";
 import type { Ref } from "vue";
 
-import type { ApiSecrets } from "./api";
-import { estAttachable, resumeSecret } from "./format";
-import { journal } from "../../platform/journal";
+import { compareText } from "../../platform/format";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { log } from "../../platform/log";
+import type { SecretsApi } from "./api";
+import { isAttachable, secretSummary } from "./format";
 
-/** Ligne d'un menu de la commande (même forme que les valeurs du menu « / »). */
-interface ValeurMenuSecret {
+/** Row of a command menu (same shape as the values of the "/" menu). */
+interface MenuValueSecret {
   value: string;
   label: string;
-  indice?: string;
-  icone?: string;
+  index?: string;
+  iconClass?: string;
 }
 
-/** Même forme que le résultat d'une commande « / » du composeur. */
-interface ResultatCommandeSecret {
+/** Same shape as the result of a "/" command of the composer. */
+interface CommandResultSecret {
   ok: boolean;
   msg?: string;
   info?: boolean;
   silent?: boolean;
 }
 
-interface DepsSecretsChat {
-  readonly api: ApiSecrets;
+interface SecretsChatDeps {
+  readonly api: SecretsApi;
   readonly currentChatId: Ref<string | null>;
   readonly toast: (message: string, type?: string) => void;
-  readonly maintenant?: () => number;
+  readonly now?: () => number;
 }
 
-const SOUS_COMMANDES_SECRET: readonly ValeurMenuSecret[] = [
-  { value: "attach", indice: "name…", label: "Attacher à la conversation", icone: "ph-link" },
-  { value: "detach", indice: "name|--all", label: "Détacher", icone: "ph-link-break" },
-];
+const SUBCOMMANDS = [
+  { value: "attach", index: "name…", label: "secrets:chat.attach", iconClass: "ph-link" },
+  { value: "detach", index: "name|--all", label: "secrets:chat.detach", iconClass: "ph-link-break" },
+] as const satisfies readonly { value: string; index: string; label: TextKey; iconClass: string }[];
 
-/** Relecture des secrets du compte pour les menus : au plus une toutes les 10 s. */
-const RELECTURE_MS = 10_000;
+/** Account secrets re-read for the menus: at most once every 10 s. */
+const RELOAD_MS = 10_000;
 
-/** `/secret <verbe> <noms…>` : verbe en minuscules (vide = liste), noms sans doublon. */
-export function analyserCommandeSecret(raw: string): { verbe: string; noms: string[] } {
-  const mots = raw.trim().split(/\s+/u).filter(Boolean);
-  const verbe = (mots[0] ?? "").toLowerCase();
-  return { verbe, noms: [...new Set(mots.slice(1).map((m) => m.toLowerCase()))] };
+/** `/secret <verb> <names…>`: verb in lowercase (empty = list), names without duplicates. */
+export function parseSecretCommand(raw: string): { verb: string; names: string[] } {
+  const words = raw.trim().split(/\s+/u).filter(Boolean);
+  const verb = (words[0] ?? "").toLowerCase();
+  return { verb, names: [...new Set(words.slice(1).map((m) => m.toLowerCase()))] };
 }
 
-const idsValides = (brut: unknown): number[] =>
-  Array.isArray(brut)
-    ? brut.filter((v): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0)
+const validIds = (rawList: unknown): number[] =>
+  Array.isArray(rawList)
+    ? rawList.filter((v): v is number => typeof v === "number" && Number.isSafeInteger(v) && v > 0)
     : [];
 
-/** Nouvel ensemble calculé sur l'ensemble courant, ou refus (`info` : rien à faire, sans erreur). */
-type Calcul = (
-  courants: readonly Secret[],
+/** New set computed from the current set, or a refusal (`info`: nothing to do, no error). */
+type ComputeFn = (
+  attachedNow: readonly Secret[],
   chat: string | null,
 ) => readonly Secret[] | { readonly message: string; readonly info?: boolean };
 
-/** Issue d'un changement : retenu, refusé, ou périmé (conversation changée entre-temps : rien à dire). */
-type IssueEnsemble =
+/** Outcome of a change: kept, refused, or stale (conversation changed in the meantime: nothing to say). */
+type SetOutcome =
   | { readonly ok: true }
   | { readonly ok: false; readonly message: string; readonly info?: boolean }
-  | { readonly ok: false; readonly perime: true };
+  | { readonly ok: false; readonly stale: true };
 
-const PERIME = { ok: false, perime: true } as const;
-const memesIds = (a: readonly Secret[], b: readonly Secret[]): boolean =>
+const STALE = { ok: false, stale: true } as const;
+const sameIds = (a: readonly Secret[], b: readonly Secret[]): boolean =>
   a.length === b.length && a.every((s, i) => s.id === b[i]?.id);
 
-export function creerSecretsChat(dep: DepsSecretsChat) {
-  const maintenant = dep.maintenant ?? ((): number => Date.now());
-  const attaches = ref<readonly Secret[]>([]);
-  const compte = ref<readonly Secret[]>([]);
-  /** Liste du compte lue (ou refusée) au moins une fois : avant, le « + » montre des lignes squelettes. */
-  const compteLu = ref(false);
-  let compteA = 0;
-  let lecture: Promise<boolean> | null = null;
-  /** Sélection faite sur un chat neuf, pas encore partie avec un tour. */
-  let aSceller = false;
-  /** Chat ouvert avec des secrets dont la lecture n'a pas encore abouti : les puces vides ne disent rien. */
-  let inconnu = false;
-  /** Lectures et écritures de l'ensemble attaché, une à la fois ; un changement de chat ouvre une nouvelle file. */
-  let file: Promise<unknown> = Promise.resolve();
+export function createSecretsChat(dep: SecretsChatDeps) {
+  const now = dep.now ?? ((): number => Date.now());
+  const attached = ref<readonly Secret[]>([]);
+  const account = ref<readonly Secret[]>([]);
+  /** Account list read (or refused) at least once: before, the "+" shows skeleton rows. */
+  const accountLoaded = ref(false);
+  let accountAt = 0;
+  let pendingRead: Promise<boolean> | null = null;
+  /** Selection made on a new chat, not yet sent with a turn. */
+  let pendingSeal = false;
+  /** Chat opened with secrets whose read has not succeeded yet: the empty chips say nothing. */
+  let chipsUnknown = false;
+  /** Reads and writes of the attached set, one at a time; a chat change opens a new queue. */
+  let queue: Promise<unknown> = Promise.resolve();
   let generation = 0;
 
-  const disponibles = computed(() =>
-    compte.value.filter((s) => estAttachable(s) && !attaches.value.some((a) => a.id === s.id)),
+  const available = computed(() =>
+    account.value.filter((s) => isAttachable(s) && !attached.value.some((a) => a.id === s.id)),
   );
-  /** Lignes du « + » : secrets attachés et attachables, par nom ; `null` avant la première lecture du compte. */
+  /** Rows of the "+": attached and attachable secrets, by name; `null` before the first account read. */
   const menu = computed<readonly Secret[] | null>(() =>
-    compteLu.value
-      ? [...attaches.value, ...disponibles.value].sort((a, b) => a.name.localeCompare(b.name))
+    accountLoaded.value
+      ? [...attached.value, ...available.value].sort((a, b) => compareText(a.name, b.name))
       : null,
   );
 
-  /** Secrets du compte relus au plus toutes les 10 s (ou `force`) ; `false` si la lecture a échoué. */
-  async function lireCompte(force = false): Promise<boolean> {
-    if (lecture) return lecture;
-    if (!force && compteA && maintenant() - compteA < RELECTURE_MS) return true;
-    lecture = (async () => {
-      const r = await dep.api.lister("compte");
-      compteLu.value = true;
+  /** Account secrets re-read at most every 10 s (or `force`); `false` if the read failed. */
+  async function readAccount(force = false): Promise<boolean> {
+    if (pendingRead) return pendingRead;
+    if (!force && accountAt && now() - accountAt < RELOAD_MS) return true;
+    pendingRead = (async () => {
+      const r = await dep.api.list("compte");
+      accountLoaded.value = true;
       if (!r.ok) return false;
-      compte.value = [...r.valeur].sort((a, b) => a.name.localeCompare(b.name));
-      compteA = maintenant();
+      account.value = [...r.value].sort((a, b) => compareText(a.name, b.name));
+      accountAt = now();
       return true;
     })().finally(() => {
-      lecture = null;
+      pendingRead = null;
     });
-    return lecture;
+    return pendingRead;
   }
 
-  /** Menus de `/secret` : secrets du compte relus au plus toutes les 10 s. */
-  function actualiser(): void {
-    void lireCompte();
+  /** `/secret` menus: account secrets re-read at most every 10 s. */
+  function refresh(): void {
+    void readAccount();
   }
 
-  /** Tâche mise en file : elle part après la précédente et sait si la conversation a changé depuis. */
-  function enFile<T>(tache: (gen: number) => Promise<T>): Promise<T> {
+  /** Task queued: it runs after the previous one and knows whether the conversation changed since. */
+  function enqueue<T>(task: (gen: number) => Promise<T>): Promise<T> {
     const gen = generation;
-    const suite = file.then(
-      () => tache(gen),
-      () => tache(gen),
+    const outcome = queue.then(
+      () => task(gen),
+      () => task(gen),
     );
-    file = suite.then(
+    queue = outcome.then(
       () => undefined,
       (err: unknown) => {
-        journal.debug("[secrets] queued task failed, reported to its caller", err);
+        log.debug("[secrets] queued task failed, reported to its caller", err);
       },
     );
-    return suite;
+    return outcome;
   }
 
-  function nouvelleConversation(): void {
+  function newChat(): void {
     generation++;
-    file = Promise.resolve();
-    aSceller = false;
-    inconnu = false;
-    attaches.value = [];
+    queue = Promise.resolve();
+    pendingSeal = false;
+    chipsUnknown = false;
+    attached.value = [];
   }
 
-  const courante = (gen: number, chat: string | null): boolean =>
+  const isCurrent = (gen: number, chat: string | null): boolean =>
     gen === generation && dep.currentChatId.value === chat;
 
-  /** Puces relues du serveur, après les changements en cours ; ignorées si le chat a changé. */
-  function recharger(chatId: string): Promise<void> {
-    return enFile(async (gen) => {
-      if (!courante(gen, chatId)) return;
-      const r = await dep.api.attaches(chatId);
-      if (courante(gen, chatId) && r.ok) {
-        attaches.value = r.valeur;
-        inconnu = false;
+  /** Chips re-read from the server, after the changes in progress; ignored if the chat changed. */
+  function reload(chatId: string): Promise<void> {
+    return enqueue(async (gen) => {
+      if (!isCurrent(gen, chatId)) return;
+      const r = await dep.api.attached(chatId);
+      if (isCurrent(gen, chatId) && r.ok) {
+        attached.value = r.value;
+        chipsUnknown = false;
       }
     });
   }
 
-  /** Ensemble du chat relu si sa lecture à l'ouverture a échoué : rien n'est calculé sur des puces inconnues. */
-  async function assurerEnsemble(gen: number, chat: string): Promise<IssueEnsemble | null> {
-    if (!inconnu) return null;
-    const r = await dep.api.attaches(chat);
-    if (!courante(gen, chat)) return PERIME;
-    if (!r.ok) return { ok: false, message: r.message || "Secrets de la conversation illisibles." };
-    attaches.value = r.valeur;
-    inconnu = false;
+  /** Chat set re-read if its read at opening failed: nothing is computed on unknown chips. */
+  async function ensureSet(gen: number, chat: string): Promise<SetOutcome | null> {
+    if (!chipsUnknown) return null;
+    const r = await dep.api.attached(chat);
+    if (!isCurrent(gen, chat)) return STALE;
+    if (!r.ok) return { ok: false, message: r.message || t("secrets:chat.chat_unreadable") };
+    attached.value = r.value;
+    chipsUnknown = false;
     return null;
   }
 
-  /** Changement de l'ensemble calculé sur les puces à jour ; un secret supprimé ailleurs (`secret_unknown`) fait relire l'ensemble et rejouer le calcul une fois. */
-  function muter(calcul: Calcul): Promise<IssueEnsemble> {
-    return enFile(async (gen): Promise<IssueEnsemble> => {
+  /** Change of the set computed on up-to-date chips; a secret deleted elsewhere (`secret_unknown`) re-reads the set and replays the computation once. */
+  function mutate(compute: ComputeFn): Promise<SetOutcome> {
+    return enqueue(async (gen): Promise<SetOutcome> => {
       const chat = dep.currentChatId.value;
-      if (gen !== generation) return PERIME;
-      const avant = chat ? await assurerEnsemble(gen, chat) : null;
-      if (avant) return avant;
-      const liste = calcul(attaches.value, chat);
-      if ("message" in liste) return { ok: false, ...liste };
-      if (liste.length > SECRETS_ATTACHES_MAX)
-        return { ok: false, message: `${SECRETS_ATTACHES_MAX} secrets au plus par conversation.` };
+      if (gen !== generation) return STALE;
+      const before = chat ? await ensureSet(gen, chat) : null;
+      if (before) return before;
+      const nextSet = compute(attached.value, chat);
+      if ("message" in nextSet) return { ok: false, ...nextSet };
+      if (nextSet.length > SECRETS_ATTACHES_MAX)
+        return { ok: false, message: t("secrets:chat.max_per_chat", { max: SECRETS_ATTACHES_MAX }) };
       if (!chat) {
-        attaches.value = [...liste];
-        aSceller = liste.length > 0;
+        attached.value = [...nextSet];
+        pendingSeal = nextSet.length > 0;
         return { ok: true };
       }
-      if (memesIds(liste, attaches.value)) return { ok: true };
-      let r = await dep.api.attacher(
+      if (sameIds(nextSet, attached.value)) return { ok: true };
+      let r = await dep.api.attach(
         chat,
-        liste.map((s) => s.id),
+        nextSet.map((s) => s.id),
       );
-      if (!r.ok && r.code === "secret_unknown" && courante(gen, chat)) {
-        const relu = await dep.api.attaches(chat);
-        if (!courante(gen, chat)) return PERIME;
-        if (relu.ok) {
-          attaches.value = relu.valeur;
-          const encore = calcul(relu.valeur, chat);
-          if ("message" in encore) return { ok: false, ...encore };
-          r = await dep.api.attacher(
+      if (!r.ok && r.code === "secret_unknown" && isCurrent(gen, chat)) {
+        const reread = await dep.api.attached(chat);
+        if (!isCurrent(gen, chat)) return STALE;
+        if (reread.ok) {
+          attached.value = reread.value;
+          const again = compute(reread.value, chat);
+          if ("message" in again) return { ok: false, ...again };
+          r = await dep.api.attach(
             chat,
-            encore.map((s) => s.id),
+            again.map((s) => s.id),
           );
         }
       }
-      if (!courante(gen, chat)) return PERIME;
-      if (!r.ok) return { ok: false, message: r.message || "Secrets non enregistrés." };
-      attaches.value = r.valeur;
-      aSceller = false;
+      if (!isCurrent(gen, chat)) return STALE;
+      if (!r.ok) return { ok: false, message: r.message || t("secrets:chat.not_saved") };
+      attached.value = r.value;
+      pendingSeal = false;
       return { ok: true };
     });
   }
 
-  /** Chat chargé : ses ids enregistrés (`secrets` de la conversation) ; métadonnées relues s'il y en a. */
-  function appliquerDuChat(ids: unknown, chatId: string): void {
-    nouvelleConversation();
-    if (!chatId || !idsValides(ids).length) return;
-    inconnu = true;
-    void recharger(chatId);
+  /** Chat loaded: its saved ids (the conversation's `secrets`); metadata re-read if there are any. */
+  function applyFromChat(ids: unknown, chatId: string): void {
+    newChat();
+    if (!chatId || !validIds(ids).length) return;
+    chipsUnknown = true;
+    void reload(chatId);
   }
 
-  function reinitialiser(): void {
-    nouvelleConversation();
+  function reset(): void {
+    newChat();
   }
 
-  function vider(): void {
-    reinitialiser();
-    compte.value = [];
-    compteLu.value = false;
-    compteA = 0;
+  function clear(): void {
+    reset();
+    account.value = [];
+    accountLoaded.value = false;
+    accountAt = 0;
   }
 
-  /** Ids à envoyer avec le premier tour d'un chat neuf ; `null` : rien à sceller (l'ensemble du serveur reste). */
-  function enAttente(): number[] | null {
-    return aSceller && attaches.value.length ? attaches.value.map((s) => s.id) : null;
+  /** Ids to send with the first turn of a new chat; `null`: nothing to seal (the server's set stays). */
+  function pending(): number[] | null {
+    return pendingSeal && attached.value.length ? attached.value.map((s) => s.id) : null;
   }
 
-  /** Premier tour accepté : le serveur a attaché l'ensemble avant le flux ; les puces sont relues de lui. */
-  function envoyes(chatId: string): void {
+  /** First turn accepted: the server attached the set before the stream; the chips are re-read from it. */
+  function sent(chatId: string): void {
     if (dep.currentChatId.value !== chatId) return;
-    aSceller = false;
-    void recharger(chatId);
+    pendingSeal = false;
+    void reload(chatId);
   }
 
-  /** Liste du compte changée ailleurs (Paramètres) : menus relus, puces resynchronisées. */
-  function changementCompte(): void {
-    compteA = 0;
+  /** Account list changed elsewhere (Settings): menus re-read, chips resynced. */
+  function accountChanged(): void {
+    accountAt = 0;
     const chat = dep.currentChatId.value;
-    if (chat && !aSceller && attaches.value.length) void recharger(chat);
+    if (chat && !pendingSeal && attached.value.length) void reload(chat);
   }
 
-  async function detacher(id: number): Promise<void> {
-    const r = await muter((courants) => courants.filter((s) => s.id !== id));
-    if (!r.ok && !("perime" in r)) dep.toast(r.message, "error");
+  async function detach(id: number): Promise<void> {
+    const r = await mutate((attachedNow) => attachedNow.filter((s) => s.id !== id));
+    if (!r.ok && !("stale" in r)) dep.toast(r.message, "error");
   }
 
-  /** Sous-menu Secrets du « + » ouvert : liste du compte relue (au plus toutes les 10 s), un échec est dit. */
-  async function ouvrirMenu(): Promise<void> {
-    if (!(await lireCompte()))
-      dep.toast(
-        "La liste des secrets n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-        "error",
-      );
+  /** Secrets submenu of the "+" opened: account list re-read (at most every 10 s), a failure is reported. */
+  async function openMenu(): Promise<void> {
+    if (!(await readAccount())) dep.toast(t("secrets:chat.list_failed"), "error");
   }
 
-  /** Case du « + » : un secret attaché est détaché, sinon attaché à la conversation comme par `/secret attach`. */
-  async function basculer(s: Secret): Promise<void> {
-    if (attaches.value.some((a) => a.id === s.id)) return detacher(s.id);
-    const r = await attacher([s.name]);
+  /** Checkbox of the "+": an attached secret is detached, otherwise attached to the conversation as with `/secret attach`. */
+  async function toggle(s: Secret): Promise<void> {
+    if (attached.value.some((a) => a.id === s.id)) return detach(s.id);
+    const r = await attachNames([s.name]);
     if (!r.ok && !r.silent && r.msg) dep.toast(r.msg, "error");
   }
 
-  function valeurs(avant: readonly string[]): readonly ValeurMenuSecret[] {
-    const verbe = avant[0];
-    if (verbe === undefined) return SOUS_COMMANDES_SECRET;
-    const deja = new Set(avant.slice(1).map((m) => m.toLowerCase()));
-    if (verbe === "attach")
-      return disponibles.value
-        .filter((s) => !deja.has(s.name))
-        .map((s) => ({ value: s.name, label: resumeSecret(s), icone: "ph-key" }));
-    if (verbe === "detach" && attaches.value.length)
+  function values(before: readonly string[]): readonly MenuValueSecret[] {
+    const sub = before[0];
+    if (sub === undefined) return SUBCOMMANDS.map((c) => ({ ...c, label: t(c.label) }));
+    const alreadyNamed = new Set(before.slice(1).map((m) => m.toLowerCase()));
+    if (sub === "attach")
+      return available.value
+        .filter((s) => !alreadyNamed.has(s.name))
+        .map((s) => ({ value: s.name, label: secretSummary(s), iconClass: "ph-key" }));
+    if (sub === "detach" && attached.value.length)
       return [
-        { value: "--all", label: "Tout détacher", icone: "ph-link-break" },
-        ...attaches.value
-          .filter((s) => !deja.has(s.name))
-          .map((s) => ({ value: s.name, label: resumeSecret(s), icone: "ph-key" })),
+        { value: "--all", label: t("secrets:chat.detach_all"), iconClass: "ph-link-break" },
+        ...attached.value
+          .filter((s) => !alreadyNamed.has(s.name))
+          .map((s) => ({ value: s.name, label: secretSummary(s), iconClass: "ph-key" })),
       ];
     return [];
   }
 
-  async function lister(): Promise<ResultatCommandeSecret> {
-    const [, ensemble] = await Promise.all([
-      lireCompte(true),
-      enFile((gen) => {
+  async function showList(): Promise<CommandResultSecret> {
+    const [, setOutcome] = await Promise.all([
+      readAccount(true),
+      enqueue((gen) => {
         const chat = dep.currentChatId.value;
-        return chat ? assurerEnsemble(gen, chat) : Promise.resolve(null);
+        return chat ? ensureSet(gen, chat) : Promise.resolve(null);
       }),
     ]);
-    if (ensemble) return resultat(ensemble, "");
-    const noms = (l: readonly Secret[]): string => l.map((s) => s.name).join(", ") || "aucun";
+    if (setOutcome) return toResult(setOutcome, "");
+    const names = (l: readonly Secret[]): string => l.map((s) => s.name).join(", ") || t("secrets:chat.none");
     return {
       ok: true,
       info: true,
-      msg: `Attachés : ${noms(attaches.value)} · disponibles : ${noms(disponibles.value)}`,
+      msg: t("secrets:chat.listing", {
+        attached: names(attached.value),
+        available: names(available.value),
+      }),
     };
   }
 
-  /** Chat neuf : aucun appel pour l'en juger, la règle du serveur (genre du navigateur, vérifié) est appliquée ici. */
-  function refusLocal(s: Secret): string | null {
+  /** New chat: no call to judge it; the server's rule (browser kind, verified) is applied here. */
+  function localRefusal(s: Secret): string | null {
     if (s.kind !== "web-login" && s.kind !== "http-auth")
-      return `${s.name} : type ${s.kind}, seuls web-login et http-auth s'attachent.`;
-    if (s.state !== "active") return `${s.name} : unverified, à vérifier dans Paramètres › Secrets.`;
+      return t("secrets:chat.wrong_kind", { name: s.name, kind: s.kind });
+    if (s.state !== "active") return t("secrets:chat.unverified", { name: s.name });
     return null;
   }
 
-  /** Résultat de la commande pour une issue : une issue périmée (chat changé) ne dit rien. */
-  function resultat(r: IssueEnsemble, succes: string): ResultatCommandeSecret {
-    if (r.ok) return { ok: true, msg: succes };
-    if ("perime" in r) return { ok: false, silent: true };
+  /** Command result for an outcome: a stale outcome (chat changed) says nothing. */
+  function toResult(r: SetOutcome, successMsg: string): CommandResultSecret {
+    if (r.ok) return { ok: true, msg: successMsg };
+    if ("stale" in r) return { ok: false, silent: true };
     return r.info ? { ok: true, info: true, msg: r.message } : { ok: false, msg: r.message };
   }
 
-  async function attacher(noms: readonly string[]): Promise<ResultatCommandeSecret> {
-    if (!noms.length) return { ok: false, msg: "Usage : /secret attach <name>…" };
-    await lireCompte();
-    let relu = false;
-    const trouves: Secret[] = [];
-    for (const nom of noms) {
-      let trouve = compte.value.find((x) => x.name === nom);
-      if (!trouve && !relu) {
-        relu = true;
-        await lireCompte(true);
-        trouve = compte.value.find((x) => x.name === nom);
+  async function attachNames(nameArgs: readonly string[]): Promise<CommandResultSecret> {
+    if (!nameArgs.length) return { ok: false, msg: t("secrets:chat.usage_attach") };
+    await readAccount();
+    let reread = false;
+    const foundList: Secret[] = [];
+    for (const wanted of nameArgs) {
+      let found = account.value.find((x) => x.name === wanted);
+      if (!found && !reread) {
+        reread = true;
+        await readAccount(true);
+        found = account.value.find((x) => x.name === wanted);
       }
-      if (!trouve) return { ok: false, msg: `Secret inconnu : ${nom}.` };
-      trouves.push(trouve);
+      if (!found) return { ok: false, msg: t("secrets:chat.unknown_secret", { name: wanted }) };
+      foundList.push(found);
     }
-    let ajoutes: string[] = [];
-    const r = await muter((courants, chat) => {
-      const liste = [...courants];
-      ajoutes = [];
-      for (const s of trouves) {
-        const refus = chat ? null : refusLocal(s);
-        if (refus) return { message: refus };
-        if (liste.some((x) => x.id === s.id)) continue;
-        liste.push(s);
-        ajoutes.push(s.name);
+    let added: string[] = [];
+    const r = await mutate((attachedNow, chat) => {
+      const nextSet = [...attachedNow];
+      added = [];
+      for (const s of foundList) {
+        const refusal = chat ? null : localRefusal(s);
+        if (refusal) return { message: refusal };
+        if (nextSet.some((x) => x.id === s.id)) continue;
+        nextSet.push(s);
+        added.push(s.name);
       }
-      return ajoutes.length ? liste : { message: `Déjà attaché : ${noms.join(", ")}.`, info: true };
+      return added.length
+        ? nextSet
+        : { message: t("secrets:chat.already_attached", { names: nameArgs.join(", ") }), info: true };
     });
-    return resultat(r, `Attaché : ${ajoutes.join(", ")}.`);
+    return toResult(r, t("secrets:chat.attached", { names: added.join(", ") }));
   }
 
-  async function detacherNoms(noms: readonly string[]): Promise<ResultatCommandeSecret> {
-    if (!noms.length) return { ok: false, msg: "Usage : /secret detach <name>|--all" };
-    const tout = noms.includes("--all");
-    let retires: string[] = [];
-    const r = await muter((courants) => {
-      if (!courants.length) return { message: "Aucun secret attaché.", info: true };
-      const absent = tout ? undefined : noms.find((n) => !courants.some((s) => s.name === n));
-      if (absent !== undefined) return { message: `Non attaché : ${absent}.` };
-      retires = tout ? courants.map((s) => s.name) : [...noms];
-      return tout ? [] : courants.filter((s) => !noms.includes(s.name));
+  async function detachNames(nameArgs: readonly string[]): Promise<CommandResultSecret> {
+    if (!nameArgs.length) return { ok: false, msg: t("secrets:chat.usage_detach") };
+    const allFlag = nameArgs.includes("--all");
+    let removed: string[] = [];
+    const r = await mutate((attachedNow) => {
+      if (!attachedNow.length) return { message: t("secrets:chat.nothing_attached"), info: true };
+      const missing = allFlag ? undefined : nameArgs.find((n) => !attachedNow.some((s) => s.name === n));
+      if (missing !== undefined) return { message: t("secrets:chat.not_attached", { name: missing }) };
+      removed = allFlag ? attachedNow.map((s) => s.name) : [...nameArgs];
+      return allFlag ? [] : attachedNow.filter((s) => !nameArgs.includes(s.name));
     });
-    return resultat(r, `Détaché : ${retires.join(", ")}.`);
+    return toResult(r, t("secrets:chat.detached", { names: removed.join(", ") }));
   }
 
-  async function lancer(raw: string): Promise<ResultatCommandeSecret> {
-    const { verbe, noms } = analyserCommandeSecret(raw);
-    if (verbe === "") return lister();
-    if (verbe === "attach") return attacher(noms);
-    if (verbe === "detach") return detacherNoms(noms);
-    return { ok: false, msg: `Sous-commande inconnue : ${verbe}. attach, detach.` };
+  async function launch(raw: string): Promise<CommandResultSecret> {
+    const { verb, names } = parseSecretCommand(raw);
+    if (verb === "") return showList();
+    if (verb === "attach") return attachNames(names);
+    if (verb === "detach") return detachNames(names);
+    return { ok: false, msg: t("secrets:chat.unknown_subcommand", { verb }) };
   }
 
   return {
-    attaches,
-    compte,
-    disponibles,
+    attached,
+    account,
+    available,
     menu,
-    ouvrirMenu,
-    basculer,
-    actualiser,
-    recharger,
-    appliquerDuChat,
-    reinitialiser,
-    vider,
-    enAttente,
-    envoyes,
-    changementCompte,
-    detacher,
-    /** Commande `/secret` lue par le menu « / » du composeur. */
-    commande: {
-      disponible: (): boolean => true,
-      valeurs,
-      actualiser,
-      lancer,
+    openMenu,
+    toggle,
+    refresh,
+    reload,
+    applyFromChat,
+    reset,
+    clear,
+    pending,
+    sent,
+    accountChanged,
+    detach,
+    /** `/secret` command read by the composer's "/" menu. */
+    command: {
+      available: (): boolean => true,
+      values,
+      refresh,
+      launch,
     },
   };
 }
 
-export type SecretsChat = ReturnType<typeof creerSecretsChat>;
+export type SecretsChat = ReturnType<typeof createSecretsChat>;

@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/entries/admin.ts — entrée de la console séparée (admin.html) : Zod sans évaluation (en premier), drapeaux de la page, carte vendor et worklet de la voix, puis montage de la racine précompilée. */
-// En premier : les schémas construits à l'import liraient sinon `jitless` à faux et sonderaient `new Function`.
-import "../platform/zod-sans-eval";
+/** apps/frontend/src/entries/admin.ts — entry of the separate console (admin.html): Zod without evaluation (first), the page flags, the vendor map and the voice worklet, the interface language, then the precompiled root is mounted. */
+// First: schemas built at import would otherwise read `jitless` as false and probe `new Function`.
+import "../platform/zod-no-eval";
 
 import "@highlightjs/cdn-assets/styles/github-dark.min.css";
 import "../styles/racine.css";
 
 import { createApp } from "vue";
-import carteVendor from "virtual:elpis-vendor";
+import vendorMap from "virtual:elpis-vendor";
 
-import { installerPageConsole } from "../app/page";
+import { installConsolePage } from "../app/page";
 import AppConsole from "../components/root/AppConsole.vue";
-import { definirUrlWorklet } from "../features/voice/micro";
+import { setWorkletUrl } from "../features/voice/mic";
 import urlWorklet from "../features/voice/worklet?worker&url";
-import { definirCarteVendor } from "../platform/vendor";
+import { installI18n, startI18n } from "../platform/i18n";
+import { setVendorMap } from "../platform/vendor";
 
-installerPageConsole();
-definirCarteVendor(carteVendor);
-definirUrlWorklet(urlWorklet);
-createApp(AppConsole).mount("#app");
+installConsolePage();
+setVendorMap(vendorMap);
+setWorkletUrl(urlWorklet);
+await startI18n({ title: "boot:console.title" });
+const app = createApp(AppConsole);
+installI18n(app);
+app.mount("#app");

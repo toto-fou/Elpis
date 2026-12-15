@@ -22,6 +22,7 @@
     "@elpis/contracts": "*",
     "@elpis/db": "*",
     "@elpis/http": "*",
+    "@elpis/i18n": "*",
     "@elpis/images": "*",
     "@elpis/mcp": "*",
     "@elpis/browser": "*",

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/auth/sso.ts — connexion par SSO : méthodes proposées, départ du flux, retour en erreur et preuve du titulaire. */
+/** apps/frontend/src/features/auth/sso.ts — SSO sign-in: the methods offered, the start of the flow, the error return and the proof of ownership. */
 import {
   CODES_ERREUR_CONNEXION,
   schemaHoteNonCanonique,
@@ -12,282 +12,280 @@ import type { CodeErreurConnexion, CorpsDepartOidc, MethodeConnexionSso } from "
 import { ref } from "vue";
 import { z } from "zod";
 
-import type { ClientHttp } from "../../platform/http/client";
-import type { ApiResult } from "../../platform/http/resultat";
-import { journal } from "../../platform/journal";
+import type { HttpClient } from "../../platform/http/client";
+import type { ApiResult } from "../../platform/http/result";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { log } from "../../platform/log";
 
-/** Accès à l'adresse courante et à la navigation, remplaçable dans les tests. */
-export interface EnvSso {
-  origine(): string;
-  chemin(): string;
-  recherche(): string;
-  naviguer(url: string): void;
-  remplacerUrl(url: string): void;
+/** Access to the current address and to navigation, replaceable in tests. */
+export interface SsoEnv {
+  origin(): string;
+  path(): string;
+  search(): string;
+  navigate(url: string): void;
+  replaceUrl(url: string): void;
 }
 
-export const envNavigateur: EnvSso = {
-  origine: () => window.location.origin,
-  chemin: () => window.location.pathname,
-  recherche: () => window.location.search,
-  naviguer: (url) => window.location.assign(url),
-  remplacerUrl: (url) => window.history.replaceState(window.history.state, "", url),
+export const browserEnv: SsoEnv = {
+  origin: () => window.location.origin,
+  path: () => window.location.pathname,
+  search: () => window.location.search,
+  navigate: (url) => window.location.assign(url),
+  replaceUrl: (url) => window.history.replaceState(window.history.state, "", url),
 };
 
-const MESSAGE_AUTORISATION =
-  "Votre compte n'est pas autorisé à utiliser Elpis. Demandez à votre administrateur.";
-const MESSAGE_ECHEC = "La connexion n'a pas abouti. Réessayez ou demandez à votre administrateur.";
-const MESSAGE_PREUVE_EXPIREE =
-  "Cette demande a expiré. Reconnectez-vous par le service de votre organisation.";
-const MESSAGE_PREUVE_CADUQUE =
-  "Cette demande n'est plus valable. Reconnectez-vous par le service de votre organisation ou demandez à votre administrateur.";
-const MESSAGE_DEBIT = "Trop de tentatives, réessayez dans un instant.";
-const MESSAGE_INDISPONIBLE =
-  "Le service de connexion de votre organisation ne répond pas. Réessayez plus tard ou demandez à votre administrateur.";
+const AUTHORIZATION_MESSAGE = "auth:sso.errors.not_authorized";
+const FAILED_MESSAGE = "auth:sso.errors.failed";
+const PROOF_EXPIRED_MESSAGE = "auth:sso.errors.proof_expired";
+const PROOF_STALE_MESSAGE = "auth:sso.errors.proof_stale";
+const RATE_LIMIT_MESSAGE = "auth:sso.errors.rate_limited";
+const UNAVAILABLE_MESSAGE = "auth:sso.errors.service_unavailable";
 
-/** Message affiché pour chaque code de la liste fermée. */
-const MESSAGES_ERREUR_CONNEXION: Record<CodeErreurConnexion, string> = {
-  denied: "Connexion refusée par le service de votre organisation.",
-  expired: "La connexion a pris trop de temps. Réessayez.",
-  not_in_group: MESSAGE_AUTORISATION,
-  groups_unknown: MESSAGE_AUTORISATION,
-  conflict: MESSAGE_AUTORISATION,
-  suspended: MESSAGE_AUTORISATION,
-  mfa_required: "Une vérification en deux étapes est exigée. Reconnectez-vous en la validant.",
-  unavailable: "Le service de connexion de votre organisation ne répond pas. Réessayez plus tard.",
-  failed: MESSAGE_ECHEC,
-};
+/** Text shown for each code of the closed list. */
+const LOGIN_ERROR_MESSAGES = {
+  denied: "auth:sso.errors.denied",
+  expired: "auth:sso.errors.timeout",
+  not_in_group: AUTHORIZATION_MESSAGE,
+  groups_unknown: AUTHORIZATION_MESSAGE,
+  conflict: AUTHORIZATION_MESSAGE,
+  suspended: AUTHORIZATION_MESSAGE,
+  mfa_required: "auth:sso.errors.mfa_required",
+  unavailable: "auth:sso.errors.unavailable",
+  failed: FAILED_MESSAGE,
+} as const satisfies Record<CodeErreurConnexion, TextKey>;
 
-/** Adresse sûre pour une navigation : https seulement. */
-export function adresseHttps(valeur: unknown): string | null {
-  if (typeof valeur !== "string" || !valeur.startsWith("https://")) return null;
+/** Safe address for a navigation: https only. */
+export function httpsUrl(value: unknown): string | null {
+  if (typeof value !== "string" || !value.startsWith("https://")) return null;
   try {
-    return new URL(valeur).protocol === "https:" ? valeur : null;
+    return new URL(value).protocol === "https:" ? value : null;
   } catch (err) {
     if (!(err instanceof TypeError)) throw err;
     return null;
   }
 }
 
-/** Suite d'une connexion rendue par le serveur : chemin local (jamais `//` ni `\`) ou adresse https, sinon l'accueil. */
-function suiteSure(valeur: unknown): string {
-  if (typeof valeur !== "string") return "/";
-  if (valeur.startsWith("/") && !valeur.startsWith("//") && !valeur.includes("\\")) return valeur;
-  return adresseHttps(valeur) ?? "/";
+/** Where to go after a sign-in, as the server returns it: a local path (never `//` nor `\`) or an https address, otherwise home. */
+function safeNext(value: unknown): string {
+  if (typeof value !== "string") return "/";
+  if (value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")) return value;
+  return httpsUrl(value) ?? "/";
 }
 
-/** Origine https nue (sans chemin) venue du serveur, sinon `null`. */
-function origineHttps(valeur: unknown): string | null {
-  const adresse = adresseHttps(valeur);
-  if (adresse === null) return null;
-  const u = new URL(adresse);
+/** Bare https origin (no path) coming from the server, otherwise `null`. */
+function httpsOrigin(value: unknown): string | null {
+  const address = httpsUrl(value);
+  if (address === null) return null;
+  const u = new URL(address);
   return u.origin === "null" ? null : u.origin;
 }
 
-/** Suite d'un flux d'autorisation OAuth lue dans la recherche, ou chaîne vide (jamais une redirection ouverte). */
-export function suiteOAuthValide(recherche: string): string {
-  let suite: string;
+/** Continuation of an OAuth authorization flow read from the query string, or an empty string (never an open redirect). */
+export function validOAuthNext(search: string): string {
+  let next: string;
   try {
-    suite = new URLSearchParams(recherche).get("oauth_next") || "";
+    next = new URLSearchParams(search).get("oauth_next") || "";
   } catch (err) {
     if (!(err instanceof TypeError)) throw err;
     return "";
   }
-  return suite.startsWith("/oauth/authorize?") && !suite.startsWith("//") ? suite : "";
+  return next.startsWith("/oauth/authorize?") && !next.startsWith("//") ? next : "";
 }
 
-const schemaMethodes = z.array(schemaMethodeConnexionSso);
+const methodsSchema = z.array(schemaMethodeConnexionSso);
 const REFERENCE = /^[A-Za-z0-9_-]{8}$/u;
-const PARAMETRES_RETOUR = ["auth_error", "ref", "auth_link"];
+const RETURN_PARAMS = ["auth_error", "ref", "auth_link"];
 
-/** Code de la liste fermée, sinon `failed`. */
-function codeErreur(brut: string): CodeErreurConnexion {
-  return (CODES_ERREUR_CONNEXION as readonly string[]).includes(brut)
-    ? (brut as CodeErreurConnexion)
+/** Code of the closed list, otherwise `failed`. */
+function errorCode(raw: string): CodeErreurConnexion {
+  return (CODES_ERREUR_CONNEXION as readonly string[]).includes(raw)
+    ? (raw as CodeErreurConnexion)
     : "failed";
 }
 
-export interface ErreurRetour {
+export interface ReturnError {
   readonly message: string;
   readonly reference: string | null;
 }
 
-interface CrochetsSso {
-  /** Relit la configuration publique (méthode éteinte entre-temps). */
-  rechargerConfig(): Promise<unknown>;
-  /** Vrai dans la console d'administration (départ du flux avec `target: "console"`). */
-  depuisConsole?(): boolean;
+interface SsoHooks {
+  /** Reads the public configuration again (a method turned off meanwhile). */
+  reloadConfig(): Promise<unknown>;
+  /** True in the admin console (the flow starts with `target: "console"`). */
+  fromConsole?(): boolean;
 }
 
-export function setupSso(http: ClientHttp, crochets: CrochetsSso, env: EnvSso) {
+export function setupSso(http: HttpClient, hooks: SsoHooks, env: SsoEnv) {
   const loginMethods = ref<MethodeConnexionSso[]>([]);
   const authOrigin = ref("");
   const ssoBusy = ref(false);
   const ssoError = ref("");
-  const authRetour = ref<ErreurRetour | null>(null);
-  const preuveUsername = ref<string | null>(null);
-  const preuveMotDePasse = ref("");
-  const preuveBusy = ref(false);
-  const preuveError = ref("");
+  const authReturn = ref<ReturnError | null>(null);
+  const proofUsername = ref<string | null>(null);
+  const proofPassword = ref("");
+  const proofBusy = ref(false);
+  const proofError = ref("");
 
-  /** Mémorise méthodes et origine canonique rendues par la configuration publique (valeurs invalides ignorées). */
-  function appliquerConfig(data: { login_methods?: unknown; auth_origin?: unknown }): void {
-    const m = schemaMethodes.safeParse(data.login_methods);
+  /** Keeps the methods and canonical origin the public configuration returns (invalid values ignored). */
+  function applyConfig(data: { login_methods?: unknown; auth_origin?: unknown }): void {
+    const m = methodsSchema.safeParse(data.login_methods);
     loginMethods.value = m.success ? m.data : [];
-    authOrigin.value = loginMethods.value.length > 0 ? (origineHttps(data.auth_origin) ?? "") : "";
+    authOrigin.value = loginMethods.value.length > 0 ? (httpsOrigin(data.auth_origin) ?? "") : "";
   }
 
-  async function demarrer(id: string): Promise<void> {
-    const enConsole = crochets.depuisConsole?.() === true;
-    const corps: CorpsDepartOidc = { target: enConsole ? "console" : "app" };
-    const suite = enConsole ? "" : suiteOAuthValide(env.recherche());
-    if (suite !== "") corps.oauth_next = suite;
-    const r: ApiResult<{ url: string }> = await http.requete(
+  async function start(id: string): Promise<void> {
+    const inConsole = hooks.fromConsole?.() === true;
+    const body: CorpsDepartOidc = { target: inConsole ? "console" : "app" };
+    const next = inConsole ? "" : validOAuthNext(env.search());
+    if (next !== "") body.oauth_next = next;
+    const r: ApiResult<{ url: string }> = await http.request(
       `/api/auth/oidc/${encodeURIComponent(id)}/start`,
-      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) },
-      { schema: schemaReponseDepartOidc, sans401: true },
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) },
+      { schema: schemaReponseDepartOidc, ignore401: true },
     );
     if (r.type === "ok") {
-      const url = adresseHttps(r.valeur.url);
-      if (url === null) ssoError.value = MESSAGE_ECHEC;
+      const url = httpsUrl(r.value.url);
+      if (url === null) ssoError.value = t(FAILED_MESSAGE);
       else {
-        env.naviguer(url);
+        env.navigate(url);
         return;
       }
-    } else if (r.type === "conflit") {
-      const h = schemaHoteNonCanonique.safeParse(r.erreur.brut);
-      const cible = h.success ? origineHttps(h.data.canonical) : null;
-      if (cible === null) ssoError.value = MESSAGE_ECHEC;
+    } else if (r.type === "conflict") {
+      const h = schemaHoteNonCanonique.safeParse(r.error.raw);
+      const target = h.success ? httpsOrigin(h.data.canonical) : null;
+      if (target === null) ssoError.value = t(FAILED_MESSAGE);
       else {
-        env.naviguer(cible + env.chemin() + env.recherche());
+        env.navigate(target + env.path() + env.search());
         return;
       }
-    } else if (r.type === "requete" && r.statut === 429) ssoError.value = MESSAGE_DEBIT;
-    else if (r.type === "requete" && r.statut === 404) {
-      ssoError.value = MESSAGE_ECHEC;
-      await crochets.rechargerConfig();
-    } else if (r.type === "serveur" && r.statut === 503) ssoError.value = MESSAGE_INDISPONIBLE;
-    else if (r.type === "reseau") ssoError.value = "Serveur injoignable — vérifiez votre connexion réseau.";
-    else if (r.type !== "annulation" && r.type !== "perime") ssoError.value = MESSAGE_ECHEC;
+    } else if (r.type === "rejected" && r.status === 429) ssoError.value = t(RATE_LIMIT_MESSAGE);
+    else if (r.type === "rejected" && r.status === 404) {
+      ssoError.value = t(FAILED_MESSAGE);
+      await hooks.reloadConfig();
+    } else if (r.type === "server" && r.status === 503) ssoError.value = t(UNAVAILABLE_MESSAGE);
+    else if (r.type === "network") ssoError.value = t("auth:errors.offline");
+    else if (r.type !== "aborted" && r.type !== "stale") ssoError.value = t(FAILED_MESSAGE);
     ssoBusy.value = false;
   }
 
-  /** Adresse courante (port, chemin, paramètres gardés) portée sur le nom d'hôte canonique. */
-  function urlSurHote(hote: string): string {
-    const u = new URL(env.origine() + env.chemin() + env.recherche());
-    u.hostname = hote;
+  /** Current address (port, path, parameters kept) moved onto the canonical host name. */
+  function urlOnHost(host: string): string {
+    const u = new URL(env.origin() + env.path() + env.search());
+    u.hostname = host;
     return u.toString();
   }
 
-  /** Clic sur une méthode : hôte canonique d'abord, puis départ du flux ; un seul flux à la fois. */
+  /** Click on a method: the canonical host first, then the flow starts; one flow at a time. */
   async function startSso(id: string): Promise<void> {
     if (ssoBusy.value) return;
     ssoBusy.value = true;
     ssoError.value = "";
     try {
-      const hoteCanonique = authOrigin.value === "" ? "" : new URL(authOrigin.value).hostname;
-      if (hoteCanonique !== "" && new URL(env.origine()).hostname !== hoteCanonique) {
-        const cible = adresseHttps(urlSurHote(hoteCanonique));
-        if (cible === null) {
-          ssoError.value = MESSAGE_ECHEC;
+      const canonicalHost = authOrigin.value === "" ? "" : new URL(authOrigin.value).hostname;
+      if (canonicalHost !== "" && new URL(env.origin()).hostname !== canonicalHost) {
+        const target = httpsUrl(urlOnHost(canonicalHost));
+        if (target === null) {
+          ssoError.value = t(FAILED_MESSAGE);
           ssoBusy.value = false;
           return;
         }
-        env.naviguer(cible);
+        env.navigate(target);
         return;
       }
-      await demarrer(id);
+      await start(id);
     } catch (err) {
-      journal.avertir("[auth] SSO start failed", err);
-      ssoError.value = MESSAGE_ECHEC;
+      log.warn("[auth] SSO start failed", err);
+      ssoError.value = t(FAILED_MESSAGE);
       ssoBusy.value = false;
     }
   }
 
-  function nettoyerUrl(): void {
-    const p = new URLSearchParams(env.recherche());
-    if (!PARAMETRES_RETOUR.some((c) => p.has(c))) return;
-    for (const c of PARAMETRES_RETOUR) p.delete(c);
-    const reste = p.toString();
+  function cleanUrl(): void {
+    const p = new URLSearchParams(env.search());
+    if (!RETURN_PARAMS.some((c) => p.has(c))) return;
+    for (const c of RETURN_PARAMS) p.delete(c);
+    const rest = p.toString();
     try {
-      env.remplacerUrl(env.chemin() + (reste === "" ? "" : "?" + reste));
+      env.replaceUrl(env.path() + (rest === "" ? "" : "?" + rest));
     } catch (err) {
-      journal.debug("[auth] history unavailable", err);
+      log.debug("[auth] history unavailable", err);
     }
   }
 
-  async function lireRetour(): Promise<void> {
-    const p = new URLSearchParams(env.recherche());
-    const brut = p.get("auth_error");
-    const lien = p.get("auth_link") === "1";
-    if (brut !== null) {
+  async function readReturn(): Promise<void> {
+    const p = new URLSearchParams(env.search());
+    const rawError = p.get("auth_error");
+    const link = p.get("auth_link") === "1";
+    if (rawError !== null) {
       const reference = p.get("ref");
-      authRetour.value = {
-        message: MESSAGES_ERREUR_CONNEXION[codeErreur(brut)],
+      authReturn.value = {
+        message: t(LOGIN_ERROR_MESSAGES[errorCode(rawError)]),
         reference: reference !== null && REFERENCE.test(reference) ? reference : null,
       };
     }
-    nettoyerUrl();
-    if (!lien) return;
-    const r = await http.requete(
+    cleanUrl();
+    if (!link) return;
+    const r = await http.request(
       "/api/auth/oidc/link-proof",
       {},
-      { schema: schemaReponsePreuveLien, sans401: true },
+      { schema: schemaReponsePreuveLien, ignore401: true },
     );
-    if (r.type === "ok" && r.valeur.pending && r.valeur.username !== null)
-      preuveUsername.value = r.valeur.username;
+    if (r.type === "ok" && r.value.pending && r.value.username !== null)
+      proofUsername.value = r.value.username;
     else if (r.type === "ok") {
-      authRetour.value = { message: MESSAGE_PREUVE_EXPIREE, reference: null };
-    } else if (r.type === "reseau" || r.type === "serveur" || r.type === "invalide") {
-      authRetour.value = { message: MESSAGE_ECHEC, reference: null };
+      authReturn.value = { message: t(PROOF_EXPIRED_MESSAGE), reference: null };
+    } else if (r.type === "network" || r.type === "server" || r.type === "invalid") {
+      authReturn.value = { message: t(FAILED_MESSAGE), reference: null };
     }
   }
 
-  /** Une fois la configuration publique connue : sans méthode externe, les paramètres de retour sont ignorés et retirés de l'URL. */
-  async function traiterRetour(): Promise<void> {
-    if (loginMethods.value.length === 0) nettoyerUrl();
-    else await lireRetour();
+  /** Once the public configuration is known: without an external method, the return parameters are ignored and removed from the URL. */
+  async function handleReturn(): Promise<void> {
+    if (loginMethods.value.length === 0) cleanUrl();
+    else await readReturn();
   }
 
-  function annulerPreuve(): void {
-    preuveUsername.value = null;
-    preuveMotDePasse.value = "";
-    preuveError.value = "";
+  function cancelProof(): void {
+    proofUsername.value = null;
+    proofPassword.value = "";
+    proofError.value = "";
   }
 
-  /** Envoie le mot de passe à la seule route de preuve, puis l'efface du champ quelle que soit la réponse. */
-  async function envoyerPreuve(): Promise<void> {
-    if (preuveBusy.value || preuveMotDePasse.value === "") return;
-    preuveBusy.value = true;
-    preuveError.value = "";
+  /** Sends the password to the proof route only, then clears it from the field whatever the answer. */
+  async function submitProof(): Promise<void> {
+    if (proofBusy.value || proofPassword.value === "") return;
+    proofBusy.value = true;
+    proofError.value = "";
     let r: ApiResult<{ ok: true; next: string }>;
     try {
-      r = await http.requete(
+      r = await http.request(
         "/api/auth/oidc/link-proof",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password: preuveMotDePasse.value }),
+          body: JSON.stringify({ password: proofPassword.value }),
         },
-        { schema: schemaReponsePreuveLienReussie, sans401: true },
+        { schema: schemaReponsePreuveLienReussie, ignore401: true },
       );
     } finally {
-      preuveMotDePasse.value = "";
+      proofPassword.value = "";
     }
     try {
       if (r.type === "ok") {
-        annulerPreuve();
-        env.naviguer(suiteSure(r.valeur.next));
+        cancelProof();
+        env.navigate(safeNext(r.value.next));
         return;
-      } else if (r.type === "requete" && r.statut === 401) preuveError.value = "Mot de passe incorrect.";
-      else if (r.type === "conflit") {
-        annulerPreuve();
-        authRetour.value = { message: MESSAGE_PREUVE_CADUQUE, reference: null };
-      } else if (r.type === "requete" && r.statut === 429) preuveError.value = MESSAGE_DEBIT;
-      else if (r.type === "reseau")
-        preuveError.value = "Serveur injoignable — vérifiez votre connexion réseau.";
-      else if (r.type !== "annulation" && r.type !== "perime") preuveError.value = MESSAGE_ECHEC;
+      } else if (r.type === "rejected" && r.status === 401)
+        proofError.value = t("auth:sso.errors.wrong_password");
+      else if (r.type === "conflict") {
+        cancelProof();
+        authReturn.value = { message: t(PROOF_STALE_MESSAGE), reference: null };
+      } else if (r.type === "rejected" && r.status === 429) proofError.value = t(RATE_LIMIT_MESSAGE);
+      else if (r.type === "network") proofError.value = t("auth:errors.offline");
+      else if (r.type !== "aborted" && r.type !== "stale") proofError.value = t(FAILED_MESSAGE);
     } finally {
-      preuveBusy.value = false;
+      proofBusy.value = false;
     }
   }
 
@@ -296,16 +294,16 @@ export function setupSso(http: ClientHttp, crochets: CrochetsSso, env: EnvSso) {
     authOrigin,
     ssoBusy,
     ssoError,
-    authRetour,
-    preuveUsername,
-    preuveMotDePasse,
-    preuveBusy,
-    preuveError,
-    appliquerConfig,
+    authReturn,
+    proofUsername,
+    proofPassword,
+    proofBusy,
+    proofError,
+    applyConfig,
     startSso,
-    lireRetour,
-    traiterRetour,
-    annulerPreuve,
-    envoyerPreuve,
+    readReturn,
+    handleReturn,
+    cancelProof,
+    submitProof,
   };
 }

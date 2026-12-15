@@ -1,69 +1,69 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/platform/vendor.ts — bibliothèques UMD chargées à la demande (Mermaid, highlight.js, Chart.js, ECharts) depuis les fichiers hachés du build. */
-type GroupeVendor = "mermaid" | "highlight" | "chart" | "echarts";
+/** apps/frontend/src/platform/vendor.ts — UMD libraries loaded on demand (Mermaid, highlight.js, Chart.js, ECharts) from the build's hashed files. */
+type VendorGroup = "mermaid" | "highlight" | "chart" | "echarts";
 
-interface GlobalsVendor {
+interface VendorGlobals {
   mermaid?: unknown;
   hljs?: unknown;
   echarts?: unknown;
   Chart?: unknown;
 }
 
-interface Groupe {
+interface Group {
   readonly urls: readonly string[];
-  pret(): boolean;
+  ready(): boolean;
 }
 
-const g = (): GlobalsVendor => window as unknown as GlobalsVendor;
+const globals = (): VendorGlobals => window as unknown as VendorGlobals;
 
-const GROUPES: Readonly<Record<GroupeVendor, Groupe>> = {
-  mermaid: { urls: ["vendor/mermaid.min.js"], pret: () => !!g().mermaid },
-  highlight: { urls: ["vendor/highlight.min.js"], pret: () => !!g().hljs },
-  chart: { urls: ["vendor/chart.js"], pret: () => g().Chart !== undefined },
-  echarts: { urls: ["vendor/echarts.min.js", "vendor/echarts-langFR.js"], pret: () => !!g().echarts },
+const GROUPS: Readonly<Record<VendorGroup, Group>> = {
+  mermaid: { urls: ["vendor/mermaid.min.js"], ready: () => !!globals().mermaid },
+  highlight: { urls: ["vendor/highlight.min.js"], ready: () => !!globals().hljs },
+  chart: { urls: ["vendor/chart.js"], ready: () => globals().Chart !== undefined },
+  echarts: { urls: ["vendor/echarts.min.js", "vendor/echarts-langFR.js"], ready: () => !!globals().echarts },
 };
 
-const enAttente = new Map<GroupeVendor, Promise<void>>();
-let carteVendor: Readonly<Record<string, string>> = {};
+const pending = new Map<VendorGroup, Promise<void>>();
+let vendorMap: Readonly<Record<string, string>> = {};
 
-/** Carte clé historique → URL hachée (`virtual:elpis-vendor`), posée par l'entrée : ce module reste chargeable hors build. */
-export function definirCarteVendor(carte: Readonly<Record<string, string>>): void {
-  carteVendor = Object.freeze({ ...carte });
+/** Map from the historical key to the hashed URL (`virtual:elpis-vendor`), set by the entry: this module stays loadable outside the build. */
+export function setVendorMap(map: Readonly<Record<string, string>>): void {
+  vendorMap = Object.freeze({ ...map });
 }
 
-/** URL construite (hachée) d'un fichier vendor ; la clé historique telle quelle si le build ne la connaît pas. */
-export function urlVendor(cle: string): string {
-  const nette = cle.replace(/^static\//, "");
-  return carteVendor[nette] ?? cle;
+/** Built (hashed) URL of a vendor file; the historical key as is when the build does not know it. */
+export function vendorUrl(key: string): string {
+  const clean = key.replace(/^static\//, "");
+  return vendorMap[clean] ?? key;
 }
 
-function chargerScript(url: string): Promise<void> {
+function loadScript(url: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const el = document.createElement("script");
     el.src = url;
     el.async = false;
     el.onload = () => resolve();
-    el.onerror = () => reject(new Error("Chargement impossible : " + url));
+    el.onerror = () => reject(new Error("Cannot load " + url));
     document.head.appendChild(el);
   });
 }
 
-/** Charge un groupe une fois (scripts demandés ensemble, exécutés dans l'ordre ; appels concurrents partagés) ; un échec purge la mémoïsation. */
-export function ensureVendor(nom: string): Promise<void> {
-  const groupe = (GROUPES as Readonly<Record<string, Groupe | undefined>>)[nom];
-  if (!groupe) return Promise.reject(new Error("Groupe vendor inconnu : " + nom));
-  if (groupe.pret()) return Promise.resolve();
-  const cle = nom as GroupeVendor;
-  const deja = enAttente.get(cle);
-  if (deja) return deja;
-  const p = Promise.all(groupe.urls.map((u) => chargerScript(urlVendor(u))))
+/** Loads a group once (scripts requested together, run in order; concurrent calls share it); a failure clears the memo. */
+export function ensureVendor(name: string): Promise<void> {
+  const group = (GROUPS as Readonly<Record<string, Group | undefined>>)[name];
+  if (!group) return Promise.reject(new Error("Unknown vendor group: " + name));
+  if (group.ready()) return Promise.resolve();
+  const key = name as VendorGroup;
+  const already = pending.get(key);
+  if (already) return already;
+  const p = Promise.all(group.urls.map((u) => loadScript(vendorUrl(u))))
     .then(() => {
-      if (!groupe.pret()) throw new Error("Bibliothèque non disponible après chargement : " + nom);
+      if (!group.ready()) throw new Error("Library not available after loading: " + name);
     })
     .catch((err: unknown) => {
-      enAttente.delete(cle);
+      pending.delete(key);
       throw err;
     });
-  enAttente.set(cle, p);
+  pending.set(key, p);
   return p;
 }

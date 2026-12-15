@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/jobs/format.ts — tâches de fond en français : issue (code de sortie, issue d'un sous-agent en fond), durée, déclencheurs. */
+/** apps/frontend/src/features/chat/jobs/format.ts — background jobs display: outcome (exit code, background sub-agent outcome), duration, triggers. */
 import type { ResumeJob } from "@elpis/contracts";
 
-export const jobActif = (j: Pick<ResumeJob, "state">): boolean =>
+import { t } from "../../../platform/i18n";
+
+export const isJobActive = (j: Pick<ResumeJob, "state">): boolean =>
   j.state === "starting" || j.state === "running";
 
-export type IssueJob = "actif" | "reussi" | "echec" | "arrete" | "perdu";
+export type JobOutcome = "actif" | "reussi" | "echec" | "arrete" | "perdu";
 
-type IssueLue = Pick<ResumeJob, "state" | "exit_code" | "signal" | "kind" | "agent">;
+type OutcomeSource = Pick<ResumeJob, "state" | "exit_code" | "signal" | "kind" | "agent">;
 
-/** Issue d'un job : une sortie en code ≠ 0 ou par signal est un échec, pas une fin normale ; un sous-agent réussit s'il a fini son travail (`done`). */
-export function issueJob(j: IssueLue): IssueJob {
-  if (jobActif(j)) return "actif";
+/** Job outcome: an exit with code ≠ 0 or by signal is a failure, not a normal end; a sub-agent succeeds if it finished its work (`done`). */
+export function jobOutcome(j: OutcomeSource): JobOutcome {
+  if (isJobActive(j)) return "actif";
   if (j.state === "exited" && j.kind === "agent")
     return j.agent?.state === "completed" && (j.agent.status ?? "done") === "done" ? "reussi" : "echec";
   if (j.state === "exited") return j.exit_code === 0 && !j.signal ? "reussi" : "echec";
@@ -19,42 +21,42 @@ export function issueJob(j: IssueLue): IssueJob {
   return j.state === "lost" ? "perdu" : "echec";
 }
 
-/** « 10 min 03 s », « 42 s », « 1 h 02 min » ; vide si la durée est inconnue. */
-export function dureeFr(secondes: number | null | undefined): string {
-  if (secondes == null || !Number.isFinite(secondes) || secondes < 0) return "";
-  const s = Math.floor(secondes);
+/** "10 min 03 s", "42 s", "1 h 02 min"; empty if the duration is unknown. */
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "";
+  const s = Math.floor(seconds);
   if (s < 60) return `${s} s`;
   const pad = (n: number): string => String(n).padStart(2, "0");
   if (s < 3600) return `${Math.floor(s / 60)} min ${pad(s % 60)} s`;
   return `${Math.floor(s / 3600)} h ${pad(Math.floor((s % 3600) / 60))} min`;
 }
 
-/** Durée d'un job : écoulée depuis le départ s'il tourne, sinon totale. */
-export function dureeJob(j: ResumeJob, maintenantS: number): string {
+/** Duration of a job: elapsed since start if it runs, otherwise total. */
+export function jobDuration(j: ResumeJob, nowS: number): string {
   if (j.started_at == null) return "";
-  return dureeFr((j.ended_at ?? maintenantS) - j.started_at);
+  return formatDuration((j.ended_at ?? nowS) - j.started_at);
 }
 
-/** Déclencheur armé en français : « exit » devient « fin du programme ». */
-export function libelleArme(entree: string): string {
-  const [type = "", ...reste] = entree.split(":");
-  const arg = reste.join(":");
+/** Armed trigger, in readable form: "exit" becomes "end of program". */
+export function triggerLabel(entry: string): string {
+  const [type = "", ...rest] = entry.split(":");
+  const arg = rest.join(":");
   switch (type) {
     case "exit":
-      return "fin du programme";
+      return t("chat:jobs.trigger.exit");
     case "match":
-      return `texte « ${arg} »`;
+      return t("chat:jobs.trigger.match", { arg });
     case "regex":
-      return `motif /${arg}/`;
+      return t("chat:jobs.trigger.regex", { arg });
     case "port":
-      return `port ${arg}`;
+      return t("chat:jobs.trigger.port", { arg });
     case "file":
-      return `fichier ${arg}`;
+      return t("chat:jobs.trigger.file", { arg });
     case "idle":
-      return `silence ${arg} s`;
+      return t("chat:jobs.trigger.idle", { arg });
     case "timeout":
-      return `après ${arg} s`;
+      return t("chat:jobs.trigger.timeout", { arg });
     default:
-      return entree;
+      return entry;
   }
 }

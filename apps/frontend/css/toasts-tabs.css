@@ -180,7 +180,7 @@
 .elpis-texte-coule .elpis-stream-caret { animation: none; }
 
 /* Fil du tour : le dernier élément d'un texte rend sa marge,
- * l'espacement entre réflexion, texte et étapes est celui du fil (FilTour.vue). */
+ * l'espacement entre réflexion, texte et étapes est celui du fil (TurnTimeline.vue). */
 [data-fil-tour] > .markdown-body > :last-child,
 [data-fil-tour] > .markdown-body > div:last-child > :last-child { margin-bottom: 0; }
 

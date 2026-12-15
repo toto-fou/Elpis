@@ -13,9 +13,11 @@ import {
   PAGE_APERCU_CODE,
   POLITIQUE_APERCU_CODE,
   Pages,
+  adminSeparatedPage,
   enteteCsp,
   modeCspConfigure,
 } from "./pages";
+import { pageLanguage, serverTexts } from "./page-language";
 import { adresseEcoute, hotePourConfig } from "../ecoute";
 import { servirStatique } from "./statiques";
 import { resoudreUrlPublique } from "./urls-publiques";
@@ -32,18 +34,6 @@ const SANS_CACHE = {
 };
 const PAGE_ABSENTE = (fichier: string): string =>
   `<h1>${fichier} missing</h1><p>Run <code>./elpis start</code> from the project root.</p>`;
-const PAGE_ADMIN_SEPAREE =
-  "<!doctype html><meta charset=utf-8>" +
-  "<title>Admin separated</title>" +
-  "<style>body{font-family:system-ui;max-width:560px;margin:8em auto;padding:2em;" +
-  "background:#f8fafc;color:#1e293b;border-radius:12px}</style>" +
-  "<h2>Console d'administration</h2>" +
-  "<p>L'application d'administration s'exécute désormais dans un " +
-  "processus séparé pour réduire la surface d'attaque côté usager.</p>" +
-  "<p>Configurez la variable d'environnement <code>ADMIN_PUBLIC_URL</code> " +
-  "(ex&nbsp;: <code>http://votre-host:8002/admin</code>) pour activer la " +
-  "redirection automatique.</p>";
-
 type Dict = Record<string, unknown>;
 
 /** Méthodes de connexion SSO actives vues par la page de connexion (`login_methods`, `auth_origin`). */
@@ -158,6 +148,7 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
           },
     // Deliberate choice: fingerprinted address of the app logo, assistant avatar everywhere.
     app_logo_url: logoApp ? `/api/app-logo?v=${logoApp.empreinte}` : LOGO_ELPIS,
+    i18n: configFile().i18n,
     login_page:
       "login_page" in vue
         ? vue["login_page"]
@@ -189,12 +180,12 @@ function configPublique(req: FastifyRequest, mode: ModeApp): Dict {
 /** Routes de l'interface d'un process ; le dossier `apps/frontend/` et le BUILD_ID viennent de la config. */
 export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexion): Famille {
   const frontend = join(config.PROJECT_ROOT, "apps", "frontend");
-  const pages = new Pages(frontend, config.BUILD_ID);
+  const pages = new Pages(frontend, config.BUILD_ID, serverTexts);
   const page =
-    (fichier: string, entetes: Record<string, string>) => (_req: FastifyRequest, rep: FastifyReply) => {
+    (fichier: string, entetes: Record<string, string>) => (req: FastifyRequest, rep: FastifyReply) => {
       let html: string;
       try {
-        html = pages.rendre(fichier);
+        html = pages.rendre(fichier, pageLanguage(req.headers.cookie));
       } catch (e) {
         if (mode !== "admin" || (e as { code?: string }).code !== "ENOENT") throw e;
         return rep.code(500).type("text/html; charset=utf-8").send(PAGE_ABSENTE(fichier));
@@ -212,7 +203,9 @@ export function creerFamilleInterface(mode: ModeApp, methodes?: MethodesConnexio
         cible.replace(/[^\w.~:/%#?=@[\]!$&'()*+,;-]/gu, (c) => encodeURIComponent(c)),
         302,
       );
-    return rep.type("text/html; charset=utf-8").send(PAGE_ADMIN_SEPAREE);
+    return rep
+      .type("text/html; charset=utf-8")
+      .send(adminSeparatedPage(serverTexts(pageLanguage(req.headers.cookie))));
   };
   const routes: DefinitionRoute[] = [
     {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/mcp.ts — serveurs MCP du compte : gestionnaire à deux volets (liste, détail éditable, test, épinglage), bibliothèque partagée, modèles. */
+/** apps/frontend/src/features/settings/mcp.ts — the account's MCP servers: two-pane manager (list, editable detail, test, pinning), shared library, templates. */
 import {
   schemaReponseServeurPartage,
   schemaReponseServeursPartages,
@@ -9,23 +9,25 @@ import type { ServeurPartage } from "@elpis/contracts";
 import type { Ref } from "vue";
 import { z } from "zod";
 
-import { listeObjets, objet } from "../../utils/lecture-json";
-import { messageEchec, messageErreur } from "../../platform/http/resultat";
-import type { Persistance } from "./persistance";
-import { clonerValeur } from "./types";
-import type { ConfigChat, CtxReglages, PaireMcp, ReglagesApp, ServeurMcp, VueReglages } from "./types";
-import { journal } from "../../platform/journal";
+import { asObjectArray, asObject } from "../../utils/json-read";
+import { failureMessage, legacyErrorMessage } from "../../platform/http/result";
+import type { Persistence } from "./persistence";
+import { cloneValue } from "./types";
+import type { ChatConfig, SettingsContext, McpPair, AppSettings, McpServer, VueApi } from "./types";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { log } from "../../platform/log";
 
-/** Seule la liste des serveurs compte dans la relecture des réglages ; chaque entrée est normalisée ensuite. */
-const schemaReglagesMcp = z.looseObject({ mcp_servers: z.unknown().optional() });
-const MAX_PAIRES = 20;
-const DUREE_FLASH_MS = 1600;
+/** Only the server list counts when the settings are re-read; each entry is normalized afterwards. */
+const mcpSettingsSchema = z.looseObject({ mcp_servers: z.unknown().optional() });
+const MAX_PAIRS = 20;
+const FLASH_MS = 1600;
 
-type PorteeMcp = "perso" | "partage";
+type McpScope = "perso" | "partage";
 
-/** Formulaire unique du détail : un serveur perso ou publié, `id` vide pour un nouveau. */
-interface FormulaireMcp {
-  portee: PorteeMcp;
+/** Single form for the detail: a personal or published server, `id` empty for a new one. */
+interface McpForm {
+  scope: McpScope;
   id: string;
   name: string;
   type: string;
@@ -35,41 +37,40 @@ interface FormulaireMcp {
   auth_user: string;
   auth_secret: string;
   has_auth: boolean;
-  headers: PaireMcp[];
-  env: PaireMcp[];
+  headers: McpPair[];
+  env: McpPair[];
   enabled: boolean;
-  /** Secret du coffre illisible, retiré ou non repris (lecture seule) : à ressaisir. */
+  /** Vault secret unreadable, removed or not carried over (read-only): to re-enter. */
   secret_error?: string;
 }
 
-/** Serveur affichable dans le panneau MCP : perso (visible) ou publié par la bibliothèque partagée. */
-interface ServeurEpingle {
+/** Server shown in the MCP panel: personal (visible) or published by the shared library. */
+interface PinnedServer {
   id: string;
   name: string;
   type: string;
   visible: boolean;
   shared?: boolean;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface EtatTestMcp {
+export interface McpTestState {
   busy: boolean;
   ok: boolean | null;
   msg: string;
-  outils: number;
+  tools: number;
   ms: number;
 }
 
-type GenreEtatMcp = "ok" | "err" | "none" | "busy";
+type McpStateKind = "ok" | "err" | "none" | "busy";
 
-type Recette = Pick<FormulaireMcp, "name" | "type" | "auth_mode" | "auth_user" | "headers" | "env"> &
-  Partial<Pick<FormulaireMcp, "url" | "command">>;
+type McpPreset = Pick<McpForm, "name" | "type" | "auth_mode" | "auth_user" | "headers" | "env"> &
+  Partial<Pick<McpForm, "url" | "command">>;
 
-const MCP_PRESETS: Readonly<Record<string, Recette>> = {
+const MCP_PRESETS: Readonly<Record<string, McpPreset>> = {
   jenkins: {
     name: "Jenkins",
     type: "sse",
-    url: "https://VOTRE-JENKINS/mcp-server/sse",
     auth_mode: "basic",
     auth_user: "",
     headers: [],
@@ -78,7 +79,6 @@ const MCP_PRESETS: Readonly<Record<string, Recette>> = {
   wikijs: {
     name: "Wiki.js",
     type: "http",
-    url: "http://VOTRE-HOTE:4445/mcp",
     auth_mode: "bearer",
     auth_user: "",
     headers: [{ name: "X-API-Key", value: "", has_value: false }],
@@ -86,18 +86,24 @@ const MCP_PRESETS: Readonly<Record<string, Recette>> = {
   },
 };
 
-export const MODELES_MCP: readonly { cle: string; libelle: string; type: string }[] = Object.entries(
+export const MCP_TEMPLATES: readonly { key: string; label: string; type: string }[] = Object.entries(
   MCP_PRESETS,
-).map(([cle, r]) => ({ cle, libelle: r.name, type: r.type }));
-export const TYPES_MCP: Readonly<Record<string, string>> = { http: "HTTP", sse: "SSE", stdio: "Local" };
-export const ICONES_MCP: Readonly<Record<string, string>> = {
+).map(([preset, r]) => ({ key: preset, label: r.name, type: r.type }));
+const PRESET_URLS = {
+  jenkins: "settings:mcp.preset.jenkins_url",
+  wikijs: "settings:mcp.preset.wikijs_url",
+} as const satisfies Record<string, TextKey>;
+/** Label of a server type: HTTP and SSE are protocol names, `stdio` reads "Local". */
+export const mcpTypeLabel = (type: string): string =>
+  type === "stdio" ? t("settings:mcp.type.local") : type === "http" ? "HTTP" : type === "sse" ? "SSE" : type;
+export const MCP_ICONS: Readonly<Record<string, string>> = {
   http: "ph-globe",
   sse: "ph-broadcast",
   stdio: "ph-terminal-window",
 };
 
-const formulaireVide = (portee: PorteeMcp = "perso"): FormulaireMcp => ({
-  portee,
+const emptyForm = (scope: McpScope = "perso"): McpForm => ({
+  scope,
   id: "",
   name: "",
   type: "http",
@@ -113,20 +119,20 @@ const formulaireVide = (portee: PorteeMcp = "perso"): FormulaireMcp => ({
   secret_error: "",
 });
 
-/** Paires relues du serveur : la valeur n'est jamais rendue, un champ laissé vide la laisse inchangée. */
-const pairesVides = (src: readonly { name?: string; has_value?: boolean }[] | undefined): PaireMcp[] =>
+/** Pairs read from the server: the value is never returned; a field left empty leaves it unchanged. */
+const emptyPairs = (src: readonly { name?: string; has_value?: boolean }[] | undefined): McpPair[] =>
   (src ?? []).map((p) => ({ name: p.name || "", value: "", has_value: !!p.has_value }));
 
-/** Entrées nommées d'une liste de paires, prêtes à partir ; les lignes sans nom sont abandonnées. */
-function payloadPaires(paires: readonly PaireMcp[] | undefined): { name: string; value: string }[] {
+/** Named entries of a pair list, ready to send; rows without a name are dropped. */
+function pairPayload(paires: readonly McpPair[] | undefined): { name: string; value: string }[] {
   return (paires ?? [])
     .filter((p) => (p.name || "").trim())
     .map((p) => ({ name: p.name.trim(), value: p.value || "" }));
 }
 
-function formDepuis(srv: Partial<ServeurMcp> | ServeurPartage, portee: PorteeMcp): FormulaireMcp {
+function formFrom(srv: Partial<McpServer> | ServeurPartage, scope: McpScope): McpForm {
   return {
-    portee,
+    scope,
     id: String(srv.id ?? ""),
     name: srv.name || "",
     type: srv.type || "sse",
@@ -136,16 +142,16 @@ function formDepuis(srv: Partial<ServeurMcp> | ServeurPartage, portee: PorteeMcp
     auth_user: srv.auth_user || "",
     auth_secret: "",
     has_auth: !!srv.has_auth,
-    headers: pairesVides(srv.headers),
-    env: pairesVides(srv.env),
+    headers: emptyPairs(srv.headers),
+    env: emptyPairs(srv.env),
     enabled: "enabled" in srv ? srv.enabled !== false : true,
     secret_error: typeof srv.secret_error === "string" ? srv.secret_error : "",
   };
 }
 
-const instantane = (f: FormulaireMcp | null): string => (f ? JSON.stringify(f) : "");
-/** Ce que « Tester » éprouve, sans aucune valeur secrète : sert à périmer un résultat. */
-const empreinte = (f: FormulaireMcp): string =>
+const snapshotOf = (f: McpForm | null): string => (f ? JSON.stringify(f) : "");
+/** What « Test » exercises, without any secret value: used to stale a result. */
+const fingerprint = (f: McpForm): string =>
   JSON.stringify([
     f.type,
     f.url,
@@ -156,33 +162,39 @@ const empreinte = (f: FormulaireMcp): string =>
     f.env.map((p) => p.name),
   ]);
 
-/** Champs requis manquants, par nom de champ (affichés sous le champ). */
-export function erreursFormulaireMcp(f: FormulaireMcp): Record<string, string> {
+/** Missing required fields, by field name (shown under the field). */
+export function mcpFormErrors(f: McpForm): Record<string, string> {
   const e: Record<string, string> = {};
-  if (!f.name.trim()) e["name"] = "Nom requis";
+  if (!f.name.trim()) e["name"] = t("settings:mcp.errors.name_required");
   if (f.type === "stdio") {
-    if (!f.command.trim()) e["command"] = "Commande requise";
-  } else if (!f.url.trim()) e["url"] = "Adresse requise, ex. http://hote:4445/mcp";
+    if (!f.command.trim()) e["command"] = t("settings:mcp.errors.command_required");
+  } else if (!f.url.trim()) e["url"] = t("settings:mcp.errors.address_required");
   return e;
 }
 
-/** Libellé court ou long du dernier test ; « 0 erreur » reste neutre, seul l'échec est coloré. */
-export function resumeTestMcp(
-  t: EtatTestMcp | undefined,
+/** Short or long label of the last test; « 0 errors » stays neutral, only the failure is coloured. */
+export function mcpTestSummary(
+  test: McpTestState | undefined,
   long = false,
-): { genre: GenreEtatMcp; texte: string } {
-  if (t?.busy) return { genre: "busy", texte: "Test…" };
-  if (!t || t.ok === null) return { genre: "none", texte: "Non testé" };
-  if (t.ok) {
-    const outils = `${t.outils} outil${t.outils > 1 ? "s" : ""}`;
-    return { genre: "ok", texte: long ? `${outils} · ${t.ms} ms` : outils };
+): { kind: McpStateKind; text: string } {
+  if (test?.busy) return { kind: "busy", text: t("settings:mcp.test.running") };
+  if (!test || test.ok === null) return { kind: "none", text: t("settings:mcp.test.not_tested") };
+  if (test.ok) {
+    const tools = t("settings:mcp.test.tools", { count: test.tools });
+    return {
+      kind: "ok",
+      text: long ? t("settings:mcp.test.tools_ms", { tools, ms: test.ms }) : tools,
+    };
   }
-  return { genre: "err", texte: long ? `Échec · ${t.msg}` : "Échec" };
+  return {
+    kind: "err",
+    text: long ? t("settings:mcp.test.failed_detail", { message: test.msg }) : t("settings:mcp.test.failed"),
+  };
 }
 
-/** Liste perso telle que le core la sert : jamais de secret, `has_auth` / `has_value` pour l'indice « inchangé ». */
-export function normaliserServeursMcp(brut: unknown): ServeurMcp[] {
-  return listeObjets(brut).map((s, idx) => ({
+/** Personal list as the core serves it: never a secret; `has_auth` / `has_value` for the « unchanged » hint. */
+export function normalizeMcpServers(raw: unknown): McpServer[] {
+  return asObjectArray(raw).map((s, idx) => ({
     ...s,
     visible: s["visible"] !== undefined ? Boolean(s["visible"]) : true,
     type: typeof s["type"] === "string" && s["type"] ? s["type"] : "sse",
@@ -198,120 +210,117 @@ export function normaliserServeursMcp(brut: unknown): ServeurMcp[] {
   }));
 }
 
-/** Serveur sans valeur secrète, drapeaux `has_auth` / `has_value` posés comme le core les rendrait. */
-function sansSecrets(srv: ServeurMcp): ServeurMcp {
-  const { auth_secret, ...reste } = srv;
-  const masquer = (l: readonly PaireMcp[] | undefined): PaireMcp[] | undefined =>
+/** Server without secret value, `has_auth` / `has_value` flags set as the core would return them. */
+function withoutSecrets(srv: McpServer): McpServer {
+  const { auth_secret, ...rest } = srv;
+  const mask = (l: readonly McpPair[] | undefined): McpPair[] | undefined =>
     l?.map((p) => ({ name: p.name, value: "", has_value: !!p.value || !!p.has_value }));
   return {
-    ...reste,
+    ...rest,
     has_auth: !!auth_secret || !!srv.has_auth,
-    headers: masquer(srv.headers),
-    env: masquer(srv.env),
+    headers: mask(srv.headers),
+    env: mask(srv.env),
   };
 }
 
-export function mcpAddPair(form: FormulaireMcp | null, kind: "headers" | "env"): void {
-  if (!form || form[kind].length >= MAX_PAIRES) return;
+export function mcpAddPair(form: McpForm | null, kind: "headers" | "env"): void {
+  if (!form || form[kind].length >= MAX_PAIRS) return;
   form[kind].push({ name: "", value: "", has_value: false });
 }
 
-export function mcpRemovePair(form: FormulaireMcp | null, kind: "headers" | "env", idx: number): void {
+export function mcpRemovePair(form: McpForm | null, kind: "headers" | "env", idx: number): void {
   form?.[kind].splice(idx, 1);
 }
 
-export function creerMcp(
-  vue: VueReglages,
-  settings: Ref<ReglagesApp>,
-  config: Ref<ConfigChat>,
-  ctx: CtxReglages,
-  persistance: Persistance,
+export function createMcp(
+  vue: VueApi,
+  settings: Ref<AppSettings>,
+  config: Ref<ChatConfig>,
+  ctx: SettingsContext,
+  persistence: Persistence,
 ) {
   const { computed, ref } = vue;
   const { showToast, http } = ctx;
   const showMcpManagerModal = ref(false);
   const mcpSel: Ref<string | null> = ref(null);
-  const mcpForm: Ref<FormulaireMcp | null> = ref(null);
+  const mcpForm: Ref<McpForm | null> = ref(null);
   const mcpOrig = ref("");
-  const mcpGarde: Ref<string | null> = ref(null);
-  const mcpConfirmer = ref(false);
-  const mcpErreurs: Ref<Record<string, string>> = ref({});
-  const mcpErreur = ref("");
-  const mcpOccupe = ref(false);
+  const mcpGuard: Ref<string | null> = ref(null);
+  const mcpConfirming = ref(false);
+  const mcpErrors: Ref<Record<string, string>> = ref({});
+  const mcpError = ref("");
+  const mcpBusy = ref(false);
   const mcpFlash = ref("");
-  const mcpTests: Ref<Record<string, EtatTestMcp>> = ref({});
+  const mcpTests: Ref<Record<string, McpTestState>> = ref({});
   const mcpSearch = ref("");
   const sharedMcpServers: Ref<ServeurPartage[]> = ref([]);
-  let minuterieFlash: ReturnType<typeof setTimeout> | null = null;
-  const testsEnVol = new Map<number, string | null>();
-  const configTestee: Record<string, string> = {};
-  let numeroTest = 0;
+  let flashTimer: ReturnType<typeof setTimeout> | null = null;
+  const inFlightTests = new Map<number, string | null>();
+  const testedConfig: Record<string, string> = {};
+  let testNumber = 0;
 
-  /** Redirige les tests en vol (et la config éprouvée) d'une clé vers une autre ; `null` les abandonne. */
-  function reorienterTests(de: string, vers: string | null): void {
-    for (const [n, cle] of testsEnVol) if (cle === de) testsEnVol.set(n, vers);
-    const c = configTestee[de];
-    delete configTestee[de];
-    if (vers && c !== undefined) configTestee[vers] = c;
+  /** Redirects in-flight tests (and the tested config) from one key to another; `null` drops them. */
+  function retargetTests(source: string, dest: string | null): void {
+    for (const [n, key] of inFlightTests) if (key === source) inFlightTests.set(n, dest);
+    const c = testedConfig[source];
+    delete testedConfig[source];
+    if (dest && c !== undefined) testedConfig[dest] = c;
   }
 
-  const mcpSale = computed(() => !!mcpForm.value && instantane(mcpForm.value) !== mcpOrig.value);
-  const cherche = (s: { name?: string; url?: string; command?: string; type?: string }): boolean => {
+  const mcpDirty = computed(() => !!mcpForm.value && snapshotOf(mcpForm.value) !== mcpOrig.value);
+  const matches = (s: { name?: string; url?: string; command?: string; type?: string }): boolean => {
     const q = mcpSearch.value.trim().toLowerCase();
     return !q || [s.name, s.url, s.command, s.type].filter(Boolean).join(" ").toLowerCase().includes(q);
   };
-  const mcpListePerso = computed(() => (settings.value.mcp_servers ?? []).filter(cherche));
-  const mcpListePartages = computed(() => sharedMcpServers.value.filter(cherche));
+  const mcpPersonalList = computed(() => (settings.value.mcp_servers ?? []).filter(matches));
+  const mcpSharedList = computed(() => sharedMcpServers.value.filter(matches));
 
   async function loadSharedMcpServers(): Promise<void> {
-    const r = await http.requete("/api/mcp/shared-servers", {}, { schema: schemaReponseServeursPartages });
+    const r = await http.request("/api/mcp/shared-servers", {}, { schema: schemaReponseServeursPartages });
     if (r.type === "ok") {
-      sharedMcpServers.value = r.valeur.servers;
+      sharedMcpServers.value = r.value.servers;
       return;
     }
-    const message = messageEchec(
-      r,
-      "Bibliothèque de serveurs MCP indisponible : demandez à votre administrateur.",
-    );
+    const message = failureMessage(r, t("settings:mcp.errors.library_unavailable"));
     if (message !== null) showToast(message, "error");
   }
 
   const isSharedVisible = (id: string): boolean => (settings.value.shared_mcp_visible ?? []).includes(id);
 
-  /** Projection unique de la bibliothèque partagée vers la forme « serveur » du panneau MCP. */
+  /** Single projection of the shared library into the « server » shape of the MCP panel. */
   const visibleSharedServers = computed(() =>
     sharedMcpServers.value
       .filter((s) => s.enabled && isSharedVisible(s.id))
       .map((s) => ({ id: s.id, name: s.name, type: s.type, visible: true, shared: true })),
   );
-  const pinnedServers = computed<ServeurEpingle[]>(() => [
+  const pinnedServers = computed<PinnedServer[]>(() => [
     ...(settings.value.mcp_servers ?? []).filter((s) => s.visible),
     ...visibleSharedServers.value,
   ]);
-  const agentMcpChoices = computed<ServeurEpingle[]>(() => [
+  const agentMcpChoices = computed<PinnedServer[]>(() => [
     ...(settings.value.mcp_servers ?? []),
     ...visibleSharedServers.value,
   ]);
 
-  const retirerActif = (id: string): void => {
+  const removeActive = (id: string): void => {
     config.value.active_mcp_ids = (config.value.active_mcp_ids ?? []).filter((x) => x !== id);
   };
 
   async function toggleSharedVisibility(id: string): Promise<void> {
-    const visibles = settings.value.shared_mcp_visible ?? (settings.value.shared_mcp_visible = []);
-    const avant = [...visibles];
-    const actifsAvant = clonerValeur(config.value.active_mcp_ids ?? []);
-    const i = visibles.indexOf(id);
+    const visibleIds = settings.value.shared_mcp_visible ?? (settings.value.shared_mcp_visible = []);
+    const before = [...visibleIds];
+    const activeBefore = cloneValue(config.value.active_mcp_ids ?? []);
+    const i = visibleIds.indexOf(id);
     if (i >= 0) {
-      visibles.splice(i, 1);
-      retirerActif(id);
+      visibleIds.splice(i, 1);
+      removeActive(id);
     } else {
-      visibles.push(id);
+      visibleIds.push(id);
     }
-    await persistance.persistKeys(["shared_mcp_visible"], {
+    await persistence.persistKeys(["shared_mcp_visible"], {
       rollback: () => {
-        settings.value.shared_mcp_visible = avant;
-        config.value.active_mcp_ids = actifsAvant;
+        settings.value.shared_mcp_visible = before;
+        config.value.active_mcp_ids = activeBefore;
       },
     });
   }
@@ -319,29 +328,27 @@ export function creerMcp(
   async function toggleServerVisibility(id: string): Promise<void> {
     const srv = settings.value.mcp_servers?.find((s) => s.id === id);
     if (!srv) return;
-    const actifsAvant = clonerValeur(config.value.active_mcp_ids ?? []);
+    const activeBefore = cloneValue(config.value.active_mcp_ids ?? []);
     srv.visible = !srv.visible;
-    if (!srv.visible) retirerActif(srv.id);
-    await persistance.persistKeys(["mcp_servers"], {
+    if (!srv.visible) removeActive(srv.id);
+    await persistence.persistKeys(["mcp_servers"], {
       rollback: () => {
         srv.visible = !srv.visible;
-        config.value.active_mcp_ids = actifsAvant;
+        config.value.active_mcp_ids = activeBefore;
       },
     });
   }
 
-  const mcpEstEpingle = (portee: PorteeMcp, id: string): boolean =>
-    portee === "perso"
-      ? !!settings.value.mcp_servers?.find((s) => s.id === id)?.visible
-      : isSharedVisible(id);
+  const mcpIsPinned = (scope: McpScope, id: string): boolean =>
+    scope === "perso" ? !!settings.value.mcp_servers?.find((s) => s.id === id)?.visible : isSharedVisible(id);
 
-  async function mcpBasculerPanneau(): Promise<void> {
+  async function mcpTogglePanel(): Promise<void> {
     const f = mcpForm.value;
     if (!f?.id) return;
-    await (f.portee === "perso" ? toggleServerVisibility(f.id) : toggleSharedVisibility(f.id));
+    await (f.scope === "perso" ? toggleServerVisibility(f.id) : toggleSharedVisibility(f.id));
   }
 
-  /** Bascule l'id dans la liste active ; l'état par chat est poussé par le watcher du panneau MCP. */
+  /** Toggles the id in the active list; the per-chat state is pushed by the MCP panel watcher. */
   function activateExternalServer(id: string): void {
     if (!config.value.active_mcp_ids) config.value.active_mcp_ids = [];
     const i = config.value.active_mcp_ids.indexOf(id);
@@ -349,72 +356,73 @@ export function creerMcp(
     else config.value.active_mcp_ids.push(id);
   }
 
-  /** Charge la sélection (« p:<id> », « s:<id> » ou « nouveau ») dans le détail. */
-  function charger(cle: string | null): void {
-    mcpSel.value = cle;
-    mcpConfirmer.value = false;
-    mcpGarde.value = null;
-    mcpErreurs.value = {};
-    mcpErreur.value = "";
+  /** Loads the selection (« p:<id> », « s:<id> » or « nouveau ») into the detail. */
+  function load(key: string | null): void {
+    mcpSel.value = key;
+    mcpConfirming.value = false;
+    mcpGuard.value = null;
+    mcpErrors.value = {};
+    mcpError.value = "";
     mcpFlash.value = "";
-    reorienterTests("nouveau", null);
+    retargetTests("nouveau", null);
     delete mcpTests.value["nouveau"];
-    const id = cle ? cle.slice(2) : "";
-    if (cle === "nouveau") mcpForm.value = formulaireVide();
-    else if (cle?.startsWith("p:")) {
+    const id = key ? key.slice(2) : "";
+    if (key === "nouveau") mcpForm.value = emptyForm();
+    else if (key?.startsWith("p:")) {
       const srv = settings.value.mcp_servers?.find((s) => s.id === id);
-      mcpForm.value = srv ? formDepuis(srv, "perso") : null;
-    } else if (cle?.startsWith("s:")) {
+      mcpForm.value = srv ? formFrom(srv, "perso") : null;
+    } else if (key?.startsWith("s:")) {
       const srv = sharedMcpServers.value.find((s) => s.id === id);
-      mcpForm.value = srv ? formDepuis(srv, "partage") : null;
+      mcpForm.value = srv ? formFrom(srv, "partage") : null;
     } else mcpForm.value = null;
-    mcpOrig.value = cle === "nouveau" ? instantane(formulaireVide()) : instantane(mcpForm.value);
+    mcpOrig.value = key === "nouveau" ? snapshotOf(emptyForm()) : snapshotOf(mcpForm.value);
   }
 
-  const premiereCle = (): string => {
+  const firstKey = (): string => {
     const p = settings.value.mcp_servers?.[0];
     return p ? `p:${p.id}` : "nouveau";
   };
 
-  /** Change de sélection ; une saisie en cours passe d'abord par la garde. */
-  function mcpChoisir(cle: string): void {
-    if (cle === mcpSel.value || mcpOccupe.value) return;
-    if (mcpSale.value) {
-      mcpGarde.value = cle;
+  /** Changes the selection; an entry in progress goes through the guard first. */
+  function mcpSelect(key: string): void {
+    if (key === mcpSel.value || mcpBusy.value) return;
+    if (mcpDirty.value) {
+      mcpGuard.value = key;
       return;
     }
-    charger(cle);
+    load(key);
   }
 
-  const mcpNouveau = (): void => mcpChoisir("nouveau");
+  const mcpNew = (): void => mcpSelect("nouveau");
 
-  function mcpAppliquerModele(cle: string): void {
-    const p = MCP_PRESETS[cle];
+  function mcpApplyTemplate(key: string): void {
+    const p = MCP_PRESETS[key];
     const f = mcpForm.value;
     if (!p || !f || f.id) return;
-    Object.assign(f, formulaireVide(f.portee), clonerValeur(p));
-    mcpErreurs.value = {};
+    Object.assign(f, emptyForm(f.scope), cloneValue(p));
+    f.url = t(PRESET_URLS[key as keyof typeof PRESET_URLS]);
+    mcpErrors.value = {};
   }
 
   function mcpSetType(type: string): void {
     const f = mcpForm.value;
     if (!f || type === "stdio") return;
     f.type = type;
-    mcpErreurs.value = {};
+    mcpErrors.value = {};
   }
 
-  /** Portée d'un nouveau serveur. */
-  function mcpSetPortee(portee: PorteeMcp): void {
+  /** Scope of a new server. */
+  function mcpSetScope(scope: McpScope): void {
     const f = mcpForm.value;
     if (!f || f.id) return;
-    f.portee = portee;
+    f.scope = scope;
   }
 
-  const mcpEffacerErreur = (champ: string): void => {
-    if (mcpErreurs.value[champ]) delete mcpErreurs.value[champ];
+  const mcpClearError = (field: string): void => {
+    if (mcpErrors.value[field]) delete mcpErrors.value[field];
   };
 
-  function corpsServeur(f: FormulaireMcp): Record<string, unknown> {
+  function serverBody(f: McpForm): Record<string, unknown> {
     return {
       name: f.name.trim(),
       type: f.type || "sse",
@@ -423,31 +431,30 @@ export function creerMcp(
       auth_mode: f.auth_mode || "",
       auth_user: f.auth_user || "",
       auth_secret: f.auth_secret || "",
-      headers: payloadPaires(f.headers),
-      env: payloadPaires(f.env),
+      headers: pairPayload(f.headers),
+      env: pairPayload(f.env),
     };
   }
 
-  // Après un enregistrement : la copie locale portait les secrets saisis, la vue du core (ou à défaut la copie expurgée) la remplace.
-  async function relireServeursPerso(): Promise<void> {
-    const r = await http.requete("/api/settings", {}, { schema: schemaReglagesMcp });
-    const lus = r.type === "ok" ? normaliserServeursMcp(r.valeur.mcp_servers) : null;
-    if (r.type !== "ok")
-      journal.avertir("[settings] MCP servers reread failed, redacted local copy kept", r.type);
-    const propres = lus ?? (settings.value.mcp_servers ?? []).map(sansSecrets);
-    settings.value.mcp_servers = propres;
-    persistance.majInstantane((s) => {
-      s["mcp_servers"] = clonerValeur(propres);
+  // After a save: the local copy held the secrets typed; the core's view (or else the redacted copy) replaces it.
+  async function rereadPersonalServers(): Promise<void> {
+    const r = await http.request("/api/settings", {}, { schema: mcpSettingsSchema });
+    const read = r.type === "ok" ? normalizeMcpServers(r.value.mcp_servers) : null;
+    if (r.type !== "ok") log.warn("[settings] MCP servers reread failed, redacted local copy kept", r.type);
+    const own = read ?? (settings.value.mcp_servers ?? []).map(withoutSecrets);
+    settings.value.mcp_servers = own;
+    persistence.updateSnapshot((s) => {
+      s["mcp_servers"] = cloneValue(own);
     });
   }
 
-  async function enregistrerPerso(f: FormulaireMcp): Promise<string | null> {
+  async function savePersonal(f: McpForm): Promise<string | null> {
     if (!settings.value.mcp_servers) settings.value.mcp_servers = [];
-    const liste = settings.value.mcp_servers;
-    const i = f.id ? liste.findIndex((s) => s.id === f.id) : -1;
-    const prev = i >= 0 ? liste[i] : undefined;
+    const list = settings.value.mcp_servers;
+    const i = f.id ? list.findIndex((s) => s.id === f.id) : -1;
+    const prev = i >= 0 ? list[i] : undefined;
     const local = f.type === "stdio";
-    const srv: ServeurMcp = {
+    const srv: McpServer = {
       name: f.name.trim(),
       type: f.type,
       url: local ? "" : f.url.trim(),
@@ -460,161 +467,167 @@ export function creerMcp(
       srv.auth_mode = mode;
       if (mode === "basic" || mode === "header") srv.auth_user = f.auth_user || "";
       if (mode && f.auth_secret) srv.auth_secret = f.auth_secret;
-      srv.headers = payloadPaires(f.headers) as PaireMcp[];
+      srv.headers = pairPayload(f.headers) as McpPair[];
     } else {
-      srv.env = payloadPaires(f.env) as PaireMcp[];
+      srv.env = pairPayload(f.env) as McpPair[];
     }
-    const avant = clonerValeur(liste);
-    if (i >= 0) liste[i] = srv;
-    else liste.push(srv);
-    const ok = await persistance.persistKeys(["mcp_servers"], {
+    const before = cloneValue(list);
+    if (i >= 0) list[i] = srv;
+    else list.push(srv);
+    const ok = await persistence.persistKeys(["mcp_servers"], {
       rollback: () => {
-        settings.value.mcp_servers = avant;
+        settings.value.mcp_servers = before;
       },
     });
     if (!ok) return null;
-    await relireServeursPerso();
+    await rereadPersonalServers();
     return srv.id;
   }
 
-  async function enregistrerPartage(f: FormulaireMcp): Promise<string | null> {
+  async function savePublished(f: McpForm): Promise<string | null> {
     const url = f.id ? "/api/mcp/shared-servers/" + encodeURIComponent(f.id) : "/api/mcp/shared-servers";
-    const r = await http.requete(
+    const r = await http.request(
       url,
       { method: f.id ? "PUT" : "POST" },
-      { json: { ...corpsServeur(f), enabled: f.enabled }, schema: schemaReponseServeurPartage },
+      { json: { ...serverBody(f), enabled: f.enabled }, schema: schemaReponseServeurPartage },
     );
-    if (r.type === "ok" || r.type === "invalide") {
-      // La réponse du core fait foi si la relecture de la bibliothèque échoue.
+    if (r.type === "ok" || r.type === "invalid") {
+      // The core's response is authoritative if rereading the library fails.
       if (r.type === "ok") {
-        const srv = r.valeur.server;
+        const srv = r.value.server;
         const i = sharedMcpServers.value.findIndex((x) => x.id === srv.id);
         if (i >= 0) sharedMcpServers.value[i] = srv;
         else sharedMcpServers.value.push(srv);
       }
       await loadSharedMcpServers();
-      return r.type === "ok" ? r.valeur.server.id : f.id || null;
+      return r.type === "ok" ? r.value.server.id : f.id || null;
     }
-    mcpErreur.value =
-      messageEchec(r, "Publication refusée.", {
+    mcpError.value =
+      failureMessage(r, t("settings:mcp.errors.publish_refused"), {
         detail: true,
-        reseau: "Erreur réseau.",
-        unconfirmed: "Publication non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+        network: t("settings:errors.network"),
+        unconfirmed: t("settings:mcp.errors.publish_unconfirmed"),
       }) ?? "";
     return null;
   }
 
-  function flash(texteFlash: string): void {
-    mcpFlash.value = texteFlash;
-    if (minuterieFlash) clearTimeout(minuterieFlash);
-    minuterieFlash = setTimeout(() => {
+  function flash(text: string): void {
+    mcpFlash.value = text;
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
       mcpFlash.value = "";
-    }, DUREE_FLASH_MS);
+    }, FLASH_MS);
   }
 
-  /** Enregistre le détail (perso ou publié) puis le recharge depuis la source ; vrai si c'est fait. */
-  async function mcpEnregistrer(): Promise<boolean> {
+  /** Saves the detail (personal or published) then reloads it from the source; true if done. */
+  async function mcpSave(): Promise<boolean> {
     const f = mcpForm.value;
-    if (!f || mcpOccupe.value) return false;
-    mcpErreurs.value = erreursFormulaireMcp(f);
-    mcpErreur.value = "";
-    if (Object.keys(mcpErreurs.value).length) return false;
-    const neuf = !f.id;
-    mcpOccupe.value = true;
+    if (!f || mcpBusy.value) return false;
+    mcpErrors.value = mcpFormErrors(f);
+    mcpError.value = "";
+    if (Object.keys(mcpErrors.value).length) return false;
+    const fresh = !f.id;
+    mcpBusy.value = true;
     try {
-      const id = f.portee === "perso" ? await enregistrerPerso(f) : await enregistrerPartage(f);
+      const id = f.scope === "perso" ? await savePersonal(f) : await savePublished(f);
       if (!id) return false;
-      const cleAvant = neuf ? "nouveau" : id;
-      if (configTestee[cleAvant] === empreinte(f)) {
-        reorienterTests(cleAvant, id);
-        const essai = mcpTests.value[cleAvant];
-        if (essai) mcpTests.value[id] = essai;
+      const keyBefore = fresh ? "nouveau" : id;
+      if (testedConfig[keyBefore] === fingerprint(f)) {
+        retargetTests(keyBefore, id);
+        const trial = mcpTests.value[keyBefore];
+        if (trial) mcpTests.value[id] = trial;
       } else {
-        reorienterTests(cleAvant, null);
+        retargetTests(keyBefore, null);
         delete mcpTests.value[id];
       }
-      charger(`${f.portee === "perso" ? "p" : "s"}:${id}`);
-      flash(neuf ? (f.portee === "partage" ? "Publié" : "Ajouté") : "Enregistré");
+      load(`${f.scope === "perso" ? "p" : "s"}:${id}`);
+      flash(
+        fresh
+          ? t(f.scope === "partage" ? "settings:mcp.flash.published" : "settings:mcp.flash.added")
+          : t("common:states.saved"),
+      );
       return true;
     } finally {
-      mcpOccupe.value = false;
+      mcpBusy.value = false;
     }
   }
 
-  /** Éprouve la configuration telle que saisie, sans l'enregistrer ; secret vide = celui déjà stocké. */
-  async function mcpTester(): Promise<void> {
+  /** Tests the configuration as typed, without saving it; empty secret = the one already stored. */
+  async function mcpRunTest(): Promise<void> {
     const f = mcpForm.value;
     if (!f) return;
-    const cle = f.id || "nouveau";
-    const corps = corpsServeur(f);
-    if (f.portee === "partage") corps["shared"] = true;
-    if (f.id) corps["id"] = f.id;
-    const n = ++numeroTest;
-    testsEnVol.set(n, cle);
-    configTestee[cle] = empreinte(f);
-    mcpTests.value[cle] = { busy: true, ok: null, msg: "", outils: 0, ms: 0 };
-    let etat: EtatTestMcp;
-    const r = await http.requete(
+    const key = f.id || "nouveau";
+    const body = serverBody(f);
+    if (f.scope === "partage") body["shared"] = true;
+    if (f.id) body["id"] = f.id;
+    const n = ++testNumber;
+    inFlightTests.set(n, key);
+    testedConfig[key] = fingerprint(f);
+    mcpTests.value[key] = { busy: true, ok: null, msg: "", tools: 0, ms: 0 };
+    let state: McpTestState;
+    const r = await http.request(
       "/api/mcp/test",
       { method: "POST" },
-      { json: corps, schema: schemaReponseTestMcp },
+      { json: body, schema: schemaReponseTestMcp },
     );
     if (r.type === "ok")
-      etat = r.valeur.ok
-        ? { busy: false, ok: true, msg: "", outils: r.valeur.tools.length, ms: r.valeur.ms }
-        : { busy: false, ok: false, msg: r.valeur.error || "Échec", outils: 0, ms: 0 };
-    else if (r.type === "invalide") etat = { busy: false, ok: false, msg: "Échec", outils: 0, ms: 0 };
-    else if (r.type === "requete" || r.type === "refus" || r.type === "conflit")
-      etat = {
+      state = r.value.ok
+        ? { busy: false, ok: true, msg: "", tools: r.value.tools.length, ms: r.value.ms }
+        : { busy: false, ok: false, msg: r.value.error || t("settings:mcp.test.failed"), tools: 0, ms: 0 };
+    else if (r.type === "invalid")
+      state = { busy: false, ok: false, msg: t("settings:mcp.test.failed"), tools: 0, ms: 0 };
+    else if (r.type === "rejected" || r.type === "forbidden" || r.type === "conflict")
+      state = {
         busy: false,
         ok: false,
         msg:
-          messageEchec(r, "Test refusé : demandez à votre administrateur.", { detail: true }) ??
-          "Requête impossible",
-        outils: 0,
+          failureMessage(r, t("settings:mcp.test.refused"), { detail: true }) ??
+          t("settings:mcp.test.request_failed"),
+        tools: 0,
         ms: 0,
       };
-    else if (r.type === "serveur") etat = { busy: false, ok: false, msg: messageErreur(r), outils: 0, ms: 0 };
-    else etat = { busy: false, ok: false, msg: "Requête impossible", outils: 0, ms: 0 };
-    const cible = testsEnVol.get(n);
-    testsEnVol.delete(n);
-    if (cible) mcpTests.value[cible] = etat;
+    else if (r.type === "server")
+      state = { busy: false, ok: false, msg: legacyErrorMessage(r), tools: 0, ms: 0 };
+    else state = { busy: false, ok: false, msg: t("settings:mcp.test.request_failed"), tools: 0, ms: 0 };
+    const target = inFlightTests.get(n);
+    inFlightTests.delete(n);
+    if (target) mcpTests.value[target] = state;
   }
 
-  const mcpDemanderSuppression = (): void => {
-    mcpConfirmer.value = true;
+  const mcpRequestDelete = (): void => {
+    mcpConfirming.value = true;
   };
-  const mcpAnnulerSuppression = (): void => {
-    mcpConfirmer.value = false;
+  const mcpCancelDelete = (): void => {
+    mcpConfirming.value = false;
   };
 
-  /** Supprime la sélection (serveur perso ou publié), confirmée en ligne. */
-  async function mcpSupprimer(): Promise<void> {
-    const cle = mcpSel.value;
-    if (!cle || mcpOccupe.value) return;
-    const id = cle.slice(2);
-    mcpOccupe.value = true;
+  /** Deletes the selection (personal or published server), confirmed inline. */
+  async function mcpDelete(): Promise<void> {
+    const key = mcpSel.value;
+    if (!key || mcpBusy.value) return;
+    const id = key.slice(2);
+    mcpBusy.value = true;
     try {
-      if (cle.startsWith("p:")) {
-        const avant = clonerValeur(settings.value.mcp_servers ?? []);
-        const actifsAvant = clonerValeur(config.value.active_mcp_ids ?? []);
+      if (key.startsWith("p:")) {
+        const before = cloneValue(settings.value.mcp_servers ?? []);
+        const activeBefore = cloneValue(config.value.active_mcp_ids ?? []);
         settings.value.mcp_servers = (settings.value.mcp_servers ?? []).filter((s) => s.id !== id);
-        retirerActif(id);
-        const ok = await persistance.persistKeys(["mcp_servers"], {
+        removeActive(id);
+        const ok = await persistence.persistKeys(["mcp_servers"], {
           rollback: () => {
-            settings.value.mcp_servers = avant;
-            config.value.active_mcp_ids = actifsAvant;
+            settings.value.mcp_servers = before;
+            config.value.active_mcp_ids = activeBefore;
           },
         });
         if (!ok) return;
       } else {
-        const r = await http.requete("/api/mcp/shared-servers/" + encodeURIComponent(id), {
+        const r = await http.request("/api/mcp/shared-servers/" + encodeURIComponent(id), {
           method: "DELETE",
         });
         if (r.type !== "ok") {
-          const message = messageEchec(r, "Suppression refusée", {
+          const message = failureMessage(r, t("settings:mcp.errors.delete_refused"), {
             detail: true,
-            unconfirmed: "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+            unconfirmed: t("settings:mcp.errors.delete_unconfirmed"),
           });
           if (message !== null) showToast(message, "error");
           return;
@@ -622,63 +635,63 @@ export function creerMcp(
         await loadSharedMcpServers();
       }
       delete mcpTests.value[id];
-      charger(premiereCle());
+      load(firstKey());
     } catch {
-      showToast("Erreur réseau", "error");
+      showToast(t("common:errors.network"), "error");
     } finally {
-      mcpOccupe.value = false;
-      mcpConfirmer.value = false;
+      mcpBusy.value = false;
+      mcpConfirming.value = false;
     }
   }
 
-  function fermer(): void {
+  function closePanel(): void {
     showMcpManagerModal.value = false;
     try {
-      const snap = objet(JSON.parse(persistance.snapshot.value || "{}"));
+      const snap = asObject(JSON.parse(persistence.snapshot.value || "{}"));
       if (JSON.stringify(settings.value.mcp_servers ?? []) !== JSON.stringify(snap["mcp_servers"] ?? [])) {
-        void persistance.persistKeys(["mcp_servers"]);
+        void persistence.persistKeys(["mcp_servers"]);
       }
     } catch (err) {
-      journal.avertir("[settings] settings snapshot unreadable", err);
+      log.warn("[settings] settings snapshot unreadable", err);
     }
     mcpForm.value = null;
     mcpSel.value = null;
     mcpOrig.value = "";
-    mcpGarde.value = null;
-    mcpConfirmer.value = false;
+    mcpGuard.value = null;
+    mcpConfirming.value = false;
   }
 
-  /** Abandonne la saisie et poursuit le geste retenu par la garde. */
-  function mcpAbandonner(): void {
-    if (mcpOccupe.value) return;
-    const g = mcpGarde.value;
-    mcpGarde.value = null;
-    if (g === "fermer") fermer();
-    else if (g) charger(g);
+  /** Discards the entry and carries on with the action the guard held. */
+  function mcpDiscard(): void {
+    if (mcpBusy.value) return;
+    const guard = mcpGuard.value;
+    mcpGuard.value = null;
+    if (guard === "fermer") closePanel();
+    else if (guard) load(guard);
   }
 
-  async function mcpGardeEnregistrer(): Promise<void> {
-    if (mcpOccupe.value) return;
-    const g = mcpGarde.value;
-    mcpGarde.value = null;
-    if (!(await mcpEnregistrer())) return;
-    if (g === "fermer") fermer();
-    else if (g) charger(g);
+  async function mcpGuardSave(): Promise<void> {
+    if (mcpBusy.value) return;
+    const guard = mcpGuard.value;
+    mcpGuard.value = null;
+    if (!(await mcpSave())) return;
+    if (guard === "fermer") closePanel();
+    else if (guard) load(guard);
   }
 
   function openMcpManager(): void {
     showMcpManagerModal.value = true;
-    if (!mcpSel.value) charger(premiereCle());
+    if (!mcpSel.value) load(firstKey());
     void loadSharedMcpServers();
   }
 
-  /** Échap, croix ou voile : referme d'abord la garde ou la confirmation, garde une saisie en cours. */
+  /** Esc, close button or veil: closes the guard or the confirmation first, keeps an entry in progress. */
   function closeMcpManager(): void {
-    if (mcpOccupe.value) return;
-    if (mcpGarde.value) mcpGarde.value = null;
-    else if (mcpConfirmer.value) mcpConfirmer.value = false;
-    else if (mcpSale.value) mcpGarde.value = "fermer";
-    else fermer();
+    if (mcpBusy.value) return;
+    if (mcpGuard.value) mcpGuard.value = null;
+    else if (mcpConfirming.value) mcpConfirming.value = false;
+    else if (mcpDirty.value) mcpGuard.value = "fermer";
+    else closePanel();
   }
 
   return {
@@ -687,39 +700,39 @@ export function creerMcp(
     closeMcpManager,
     mcpSel,
     mcpForm,
-    mcpSale,
-    mcpGarde,
-    mcpConfirmer,
-    mcpErreurs,
-    mcpErreur,
-    mcpOccupe,
+    mcpDirty,
+    mcpGuard,
+    mcpConfirming,
+    mcpErrors,
+    mcpError,
+    mcpBusy,
     mcpFlash,
     mcpTests,
     mcpSearch,
-    mcpListePerso,
-    mcpListePartages,
+    mcpPersonalList,
+    mcpSharedList,
     sharedMcpServers,
     pinnedServers,
     agentMcpChoices,
     loadSharedMcpServers,
     isSharedVisible,
-    mcpEstEpingle,
-    mcpBasculerPanneau,
+    mcpIsPinned,
+    mcpTogglePanel,
     activateExternalServer,
-    mcpChoisir,
-    mcpNouveau,
-    mcpAppliquerModele,
+    mcpSelect,
+    mcpNew,
+    mcpApplyTemplate,
     mcpSetType,
-    mcpSetPortee,
-    mcpEffacerErreur,
+    mcpSetScope,
+    mcpClearError,
     mcpAddPair,
     mcpRemovePair,
-    mcpEnregistrer,
-    mcpTester,
-    mcpDemanderSuppression,
-    mcpAnnulerSuppression,
-    mcpSupprimer,
-    mcpAbandonner,
-    mcpGardeEnregistrer,
+    mcpSave,
+    mcpRunTest,
+    mcpRequestDelete,
+    mcpCancelDelete,
+    mcpDelete,
+    mcpDiscard,
+    mcpGuardSave,
   };
 }

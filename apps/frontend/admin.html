@@ -1,25 +1,25 @@
 <!DOCTYPE html>
-<!-- apps/frontend/admin.html — console d'administration séparée, servie par le processus d'administration (apps/core,
-     APP_MODE=admin) sur / et /admin ; ni éditeur ni Monaco ni pages du chat. -->
-<html lang="fr" class="h-full">
+<!-- apps/frontend/admin.html — the separate admin console, served by the administration process (apps/core,
+     APP_MODE=admin) on / and /admin; no editor, no Monaco, no chat pages. -->
+<html lang="@lang" dir="@dir" class="h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Elpis — Administration</title>
+    <title><!-- @text "boot:console.title" --></title>
     <link rel="icon" type="image/png" sizes="32x32" href="static/elpis-32.png">
     <link rel="apple-touch-icon" href="static/elpis-256.png">
-    <!-- Police des icônes préchargée à l'URL que style.css demande : le « ./ » la soustrait à la réécriture des `?v=` vendor du core. -->
+    <!-- Icon font preloaded at the URL style.css asks for: the "./" keeps it out of the core's rewrite of the vendor `?v=`. -->
     <link rel="preload" href="./static/vendor/src/regular/Phosphor.woff2" as="font" type="font/woff2" crossorigin>
-    <!-- Entrées Vite (apps/frontend/src/entries/, balises écrites par apps/core/src/web/pages.ts) : le diagnostic de
-         démarrage, puis la console. -->
+    <!-- Vite entries (apps/frontend/src/entries/, tags written by apps/core/src/web/pages.ts): the start-up
+         diagnosis, then the console. -->
     <!-- @entree diagnostic -->
     <!-- @entree admin -->
     <link rel="stylesheet" href="static/vendor/src/regular/style.css">
     <link rel="stylesheet" href="static/css/style.css?v=1783300021">
-    <!-- Habillages intégrés : modèle inerte, après style.css (égalités de spécificité sur les jetons). Le script
-         @habillage qui le suit (apps/core/src/web/pages.ts, autorisé par son empreinte dans la CSP) y prend, avant
-         le premier rendu, les feuilles et la police du dernier habillage de ce navigateur ; features/settings/habillage.ts
-         celles d'un autre, chargées avant la bascule. -->
+    <!-- Built-in skins: inert template, after style.css (specificity ties on the tokens). The @habillage script
+         that follows (apps/core/src/web/pages.ts, allowed by its hash in the CSP) takes from it, before the first
+         render, the sheets and font of this browser's last skin; features/settings/skin.ts takes those of
+         another one, loaded before the switch. -->
     <template id="elpis-habillages">
         <link rel="stylesheet" href="static/css/skins/llamacpp/skin.css?v=1783300021" data-habillage="llamacpp">
         <link rel="stylesheet" href="static/css/skins/emeraude/skin.css?v=1783300021" data-habillage="emeraude">
@@ -37,23 +37,25 @@
         <link rel="stylesheet" href="static/css/skins/terminal/skin.css?v=1783300021" data-habillage="terminal">
     </template>
     <!-- @habillage -->
-    <!-- Aperçu du mot animé (carte « Écran d'accueil ») et vignettes des mascottes proposées. -->
+    <!-- Preview of the animated word ("Home screen" card) and thumbnails of the mascots offered. -->
     <link rel="stylesheet" href="static/assets/mascotte/accueil.css?v=1783300021">
     <link rel="stylesheet" href="static/assets/mascotte/socle-mascottes.css?v=1783300021">
-    <!-- Feuille Tailwind précompilée : en fin de <head> (voir index.html). -->
+    <!-- Precompiled Tailwind sheet: at the end of <head> (see index.html). -->
     <link rel="stylesheet" href="static/css/style.tailwind.css?v=1783300021">
-    <!-- Feuille d'un skin importé ou personnel du dernier habillage : en fin de tête, après Tailwind (@habillage). -->
+    <!-- Sheet of an imported or personal skin, the last one used: at the end of the head, after Tailwind (@habillage). -->
     <!-- @habillage -->
 </head>
-<!-- Fond et texte : jetons de la règle body de style.css. -->
+<!-- Background and text: tokens of the body rule of style.css. -->
 <body class="h-full antialiased overflow-hidden selection:bg-blue-100 selection:text-blue-900">
 
 <div id="vue-error-overlay">
     <div class="box">
-        <h2>La console admin n'a pas pu démarrer</h2>
-        <pre id="vue-error-details">Diagnostic en cours...</pre>
+        <h2><!-- @text "boot:console.failed_title" --></h2>
+        <pre id="vue-error-details"><!-- @text "boot:diagnostic.running" --></pre>
     </div>
 </div>
+<!-- Texts of the start-up diagnosis (entries/diagnostic.ts), in the language of the page. -->
+<!-- @diagnostic-texts -->
 
 <!-- Point de montage : apps/frontend/src/components/root/AppConsole.vue. -->
 <div id="app" class="h-full w-full relative flex" v-cloak></div>

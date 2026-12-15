@@ -1,35 +1,36 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/auth/auth.ts — module de connexion des scripts historiques (`setupAuth`) : me-lite, connexion, déconnexion, comptes. */
+/** apps/frontend/src/features/auth/auth.ts — sign-in module of the historical scripts (`setupAuth`): me-lite, sign-in, sign-out, accounts. */
 import { schemaReponseConnexion, schemaReponseDeconnexion, schemaReponseMoi } from "@elpis/contracts";
 import { ref } from "vue";
 import type { Ref } from "vue";
 import { z } from "zod";
 
-import type { ClientHttp } from "../../platform/http/client";
+import type { HttpClient } from "../../platform/http/client";
+import { setLanguageConfig, t } from "../../platform/i18n";
 import { PRODUCT_VERSION } from "../../platform/version";
-import { messageEchec } from "../../platform/http/resultat";
-import type { ApiResult } from "../../platform/http/resultat";
-import { adresseLogo } from "../common/logo";
-import type { Compte, GestionnaireSession } from "./session";
-import { adresseHttps, envNavigateur, setupSso } from "./sso";
-import type { EnvSso } from "./sso";
-import { journal } from "../../platform/journal";
+import { failureMessage } from "../../platform/http/result";
+import type { ApiResult } from "../../platform/http/result";
+import { logoUrl } from "../common/logo";
+import type { SessionAccount, SessionManager } from "./session";
+import { httpsUrl, browserEnv, setupSso } from "./sso";
+import type { SsoEnv } from "./sso";
+import { log } from "../../platform/log";
 
-export type UtilisateurAffiche = Compte;
+export type DisplayedUser = SessionAccount;
 
-interface RefsAuth {
-  readonly user: Ref<UtilisateurAffiche | null>;
+interface AuthRefs {
+  readonly user: Ref<DisplayedUser | null>;
   readonly isAdminView: Ref<boolean>;
   readonly messages: Ref<unknown[]>;
   readonly currentChatId: Ref<unknown>;
   readonly isStreaming: Ref<boolean>;
 }
 
-interface Jetable {
+interface Disposable {
   dispose(): void;
 }
 
-/** Sous-ensemble du `ctx` d'app.js lu par ce module ; tout est facultatif (console séparée). */
+/** Subset of the root context read by this module; everything is optional (separate console). */
 export interface CtxAuth {
   readonly showToast: (message: string, type?: string, options?: { duration?: number }) => void;
   readonly appInfo?: Ref<unknown>;
@@ -39,10 +40,10 @@ export interface CtxAuth {
   readonly chats?: Ref<unknown[]>;
   readonly showEditor?: Ref<boolean>;
   readonly openTabs?: Ref<unknown[]>;
-  readonly models?: Record<string, Jetable>;
+  readonly models?: Record<string, Disposable>;
   readonly monacoRef?: {
-    instance: Jetable | null;
-    diff: Jetable | null;
+    instance: Disposable | null;
+    diff: Disposable | null;
     initPromise: unknown;
     originalModel: unknown;
   };
@@ -55,15 +56,15 @@ export interface CtxAuth {
   resetEditorOnLogout?(): unknown;
 }
 
-interface DependancesAuth {
-  readonly session: GestionnaireSession;
-  readonly http: ClientHttp;
-  readonly fenetre?: FenetreElpis;
-  readonly envSso?: EnvSso;
+interface AuthDeps {
+  readonly session: SessionManager;
+  readonly http: HttpClient;
+  readonly pageWindow?: ElpisWindow;
+  readonly ssoEnv?: SsoEnv;
 }
 
-/** Globals posés par `index.html`/`admin.html` et relus ici. */
-export interface FenetreElpis {
+/** Globals set by `index.html`/`admin.html` and read here. */
+export interface ElpisWindow {
   __ADMIN_ONLY_MODE__?: unknown;
   __APP_MODE__?: unknown;
   __ADMIN_APP_URL__?: unknown;
@@ -71,54 +72,52 @@ export interface FenetreElpis {
   location: { href: string };
 }
 
-/** Au-delà, la carte de connexion s'affiche même si la session n'est toujours pas connue (serveur qui ne répond pas). */
-export const DELAI_SESSION_MS = 3000;
+/** Beyond this, the sign-in card shows even if the session is still unknown (a server that does not answer). */
+export const SESSION_WAIT_MS = 3000;
 
-const objet = z.record(z.string(), z.unknown());
-const schemaConfigPublique = z.looseObject({
-  welcome: objet.nullish(),
-  login_page: objet.nullish(),
-  app_info: objet.nullish(),
+const recordSchema = z.record(z.string(), z.unknown());
+const publicConfigSchema = z.looseObject({
+  welcome: recordSchema.nullish(),
+  login_page: recordSchema.nullish(),
+  app_info: recordSchema.nullish(),
   app_logo_url: z.unknown().optional(),
   admin_url: z.unknown().optional(),
   main_url: z.unknown().optional(),
   app_mode: z.unknown().optional(),
-  features: objet.nullish(),
+  features: recordSchema.nullish(),
+  i18n: recordSchema.nullish(),
   login_methods: z.unknown().optional(),
   auth_origin: z.unknown().optional(),
 });
-function ou(v: unknown, defaut: unknown): unknown {
-  return v ? v : defaut;
+function orDefault(v: unknown, fallbackValue: unknown): unknown {
+  return v ? v : fallbackValue;
 }
 
-export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
+export function setupAuth(refs: AuthRefs, ctx: CtxAuth, dep: AuthDeps) {
   const { user, isAdminView, messages, currentChatId, isStreaming } = refs;
   const { showToast } = ctx;
   const { session, http } = dep;
-  const fen = (): FenetreElpis => dep.fenetre ?? (window as unknown as FenetreElpis);
+  const pageWin = (): ElpisWindow => dep.pageWindow ?? (window as unknown as ElpisWindow);
 
-  /** Actualisation lancée sans attente : un échec est montré, sinon la liste reste périmée. */
-  function lancer(fn: (() => unknown) | undefined): void {
+  /** Refresh started without waiting: a failure is shown, otherwise the list stays stale. */
+  function runInBackground(fn: (() => unknown) | undefined): void {
     if (!fn) return;
     const generation = session.generation;
     const r = fn();
     if (r instanceof Promise)
       r.catch((err: unknown) => {
-        journal.avertir("[auth] background refresh failed", err);
-        // Session finie entre-temps (401) : l'expiration est déjà annoncée.
-        if (!session.estCourante(generation)) return;
-        showToast(
-          "Actualisation impossible : rechargez la page ou demandez à votre administrateur.",
-          "error",
-        );
+        log.warn("[auth] background refresh failed", err);
+        // Session ended meanwhile (401): the expiry is already announced.
+        if (!session.isCurrent(generation)) return;
+        showToast(t("auth:errors.refresh_failed"), "error");
       });
   }
 
   const loginForm = ref({ username: "", password: "" });
   const loginError = ref("");
   const isLoading = ref(false);
-  // Vrai jusqu'à la première réponse sur la session : la carte de connexion attend, sinon elle clignote avant l'application.
-  const sessionEnAttente = ref(true);
+  // True until the first answer about the session: the sign-in card waits, otherwise it flashes before the application.
+  const sessionPending = ref(true);
   const mustChangePassword = ref(false);
   const newPasswordForce = ref("");
   const showNewUserModal = ref(false);
@@ -131,7 +130,7 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     image_b64: "static/elpis-256.png",
   });
   const loginConfig = ref<Record<string, unknown>>({
-    title: "Connexion",
+    title: "",
     subtitle: "",
     icon_type: "phosphor",
     icon: "ph-robot",
@@ -144,68 +143,69 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     btn_color: "#0f172a",
   });
 
-  const env = dep.envSso ?? envNavigateur;
+  const env = dep.ssoEnv ?? browserEnv;
   const sso = setupSso(
     http,
     {
-      depuisConsole: () => !!fen().__ADMIN_ONLY_MODE__,
-      rechargerConfig: () => loadPublicConfig(),
+      fromConsole: () => !!pageWin().__ADMIN_ONLY_MODE__,
+      reloadConfig: () => loadPublicConfig(),
     },
     env,
   );
-  let retourTraite = false;
+  let returnHandled = false;
 
-  const modeSepare = (): boolean => {
-    const mode = fen().__APP_MODE__ || "";
+  const isSplitMode = (): boolean => {
+    const mode = pageWin().__APP_MODE__ || "";
     return mode === "main" || mode === "admin" || !!ctx.adminAppUrl?.value;
   };
 
   async function loadPublicConfig(): Promise<void> {
-    const r = await http.requete("/api/public-config", {}, { schema: schemaConfigPublique, sans401: true });
+    const r = await http.request("/api/public-config", {}, { schema: publicConfigSchema, ignore401: true });
     if (r.type !== "ok") return;
-    const data = r.valeur;
+    const data = r.value;
+    setLanguageConfig(data.i18n);
     if (data.welcome) {
       const w = data.welcome;
       welcomeConfig.value = {
-        type: ou(w.type, "icon"),
-        icon: String(ou(w.icon, "ph-sparkle")).split(" ")[0],
-        width: ou(w.width, 96),
-        height: ou(w.height, 96),
-        image_b64: ou(w.image_b64, "static/elpis-256.png"),
-        scene: ou(w.scene, null),
+        type: orDefault(w.type, "icon"),
+        icon: String(orDefault(w.icon, "ph-sparkle")).split(" ")[0],
+        width: orDefault(w.width, 96),
+        height: orDefault(w.height, 96),
+        image_b64: orDefault(w.image_b64, "static/elpis-256.png"),
+        scene: orDefault(w.scene, null),
       };
     }
-    sso.appliquerConfig(data);
-    if (!retourTraite) {
-      retourTraite = true;
-      void sso.traiterRetour();
+    sso.applyConfig(data);
+    if (!returnHandled) {
+      returnHandled = true;
+      void sso.handleReturn();
     }
     if (data.login_page) loginConfig.value = { ...loginConfig.value, ...data.login_page };
     if (data.app_info && ctx.appInfo) {
       const a = data.app_info;
       ctx.appInfo.value = {
-        name: ou(a.name, "Elpis"),
-        version: ou(a.version, PRODUCT_VERSION),
-        teamName: ou(a.team_name, ""),
-        engine: ou(a.engine, "llama.cpp"),
-        description: ou(a.description, ""),
-        iconType: ou(a.icon_type, "phosphor"),
-        icon: ou(a.icon, "ph-robot"),
-        iconColor: ou(a.icon_color, "#ffffff"),
-        iconBg: ou(a.icon_bg, "#0f172a"),
-        logoBb64: ou(a.logo_b64, ""),
-        logoUrl: adresseLogo(data.app_logo_url),
+        name: orDefault(a.name, "Elpis"),
+        version: orDefault(a.version, PRODUCT_VERSION),
+        teamName: orDefault(a.team_name, ""),
+        engine: orDefault(a.engine, "llama.cpp"),
+        description: orDefault(a.description, ""),
+        iconType: orDefault(a.icon_type, "phosphor"),
+        icon: orDefault(a.icon, "ph-robot"),
+        iconColor: orDefault(a.icon_color, "#ffffff"),
+        iconBg: orDefault(a.icon_bg, "#0f172a"),
+        logoBb64: orDefault(a.logo_b64, ""),
+        logoUrl: logoUrl(data.app_logo_url),
       };
     }
     if (typeof data.admin_url === "string" && data.admin_url) {
-      fen().__ADMIN_APP_URL__ = data.admin_url;
+      pageWin().__ADMIN_APP_URL__ = data.admin_url;
       if (ctx.adminAppUrl && ctx.adminAppUrl.value !== undefined) ctx.adminAppUrl.value = data.admin_url;
     }
     if (typeof data.main_url === "string" && data.main_url) {
-      fen().__MAIN_APP_URL__ = data.main_url;
+      pageWin().__MAIN_APP_URL__ = data.main_url;
       if (ctx.mainAppUrl && ctx.mainAppUrl.value !== undefined) ctx.mainAppUrl.value = data.main_url;
     }
-    if (data.app_mode) fen().__APP_MODE__ = data.app_mode;
+    if (data.app_mode) pageWin().__APP_MODE__ = data.app_mode;
     if (data.features && ctx.features?.value) {
       const f = data.features;
       ctx.features.value = {
@@ -217,22 +217,21 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     }
   }
 
-  async function relireSession(configEnCours?: Promise<unknown>): Promise<void> {
-    const adminOnly = !!fen().__ADMIN_ONLY_MODE__;
+  async function refreshSession(pendingConfig?: Promise<unknown>): Promise<void> {
+    const adminOnly = !!pageWin().__ADMIN_ONLY_MODE__;
     const generation = session.generation;
-    const r = await http.requete("/api/me-lite", {}, { schema: schemaReponseMoi, sans401: true });
-    // La configuration publique est appliquée avant la session, quel que soit l'ordre des réponses.
-    await configEnCours;
-    if (r.type === "reseau" && !user.value && session.estCourante(generation)) {
-      loginError.value = "Serveur injoignable — vérifiez votre connexion réseau.";
-    } else if (r.type === "serveur" && !user.value && session.estCourante(generation)) {
-      loginError.value =
-        "Service momentanément indisponible. Réessayez dans un instant, ou demandez à votre administrateur si le problème persiste.";
+    const r = await http.request("/api/me-lite", {}, { schema: schemaReponseMoi, ignore401: true });
+    // The public configuration is applied before the session, whatever the order of the answers.
+    await pendingConfig;
+    if (r.type === "network" && !user.value && session.isCurrent(generation)) {
+      loginError.value = t("auth:errors.offline");
+    } else if (r.type === "server" && !user.value && session.isCurrent(generation)) {
+      loginError.value = t("auth:errors.unavailable_retry");
     }
-    if (r.type !== "ok" || !session.estCourante(generation)) return;
-    const data = r.valeur;
+    if (r.type !== "ok" || !session.isCurrent(generation)) return;
+    const data = r.value;
     if (data.logged_in) {
-      const compte: Compte = {
+      const account: SessionAccount = {
         id: data.id,
         username: data.username,
         is_admin: data.is_admin,
@@ -240,44 +239,44 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
         avatar: data.avatar,
         password_managed: data.password_managed === true,
       };
-      session.ouvrir(compte);
-      user.value = compte;
+      session.open(account);
+      user.value = account;
       mustChangePassword.value = false;
       if (adminOnly) {
         isAdminView.value = true;
-        lancer(ctx.loadSettingsData);
+        runInBackground(ctx.loadSettingsData);
       } else {
-        const liste = ctx.loadChatsList?.();
-        lancer(ctx.loadSettingsData);
-        lancer(ctx.loadSandboxFiles);
-        await liste;
+        const chatsLoad = ctx.loadChatsList?.();
+        runInBackground(ctx.loadSettingsData);
+        runInBackground(ctx.loadSandboxFiles);
+        await chatsLoad;
       }
     } else if ("must_change_password" in data) {
-      session.motDePasseAChanger();
+      session.requirePasswordChange();
       user.value = null;
       mustChangePassword.value = true;
     } else {
-      if (!session.fermer("expiration")) session.constaterDeconnecte();
+      if (!session.end("expired")) session.noteSignedOut();
       user.value = null;
       mustChangePassword.value = false;
     }
   }
 
-  /** Relit `/api/me-lite`, au besoin pendant que la configuration publique charge ; une réponse partie avant un changement de session est ignorée (génération). */
-  async function checkAuth(configEnCours?: Promise<unknown>): Promise<void> {
-    const config = configEnCours?.catch((err: unknown) => {
-      journal.avertir("[auth] public configuration failed to load", err);
+  /** Reads `/api/me-lite` again, if need be while the public configuration loads; an answer sent before a session change is ignored (generation). */
+  async function checkAuth(pendingConfig?: Promise<unknown>): Promise<void> {
+    const config = pendingConfig?.catch((err: unknown) => {
+      log.warn("[auth] public configuration failed to load", err);
     });
-    const secours = sessionEnAttente.value
+    const fallbackTimer = sessionPending.value
       ? setTimeout(() => {
-          sessionEnAttente.value = false;
-        }, DELAI_SESSION_MS)
+          sessionPending.value = false;
+        }, SESSION_WAIT_MS)
       : null;
     try {
-      await relireSession(config);
+      await refreshSession(config);
     } finally {
-      if (secours !== null) clearTimeout(secours);
-      sessionEnAttente.value = false;
+      if (fallbackTimer !== null) clearTimeout(fallbackTimer);
+      sessionPending.value = false;
     }
   }
 
@@ -286,60 +285,59 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     isLoading.value = true;
     loginError.value = "";
     try {
-      const r = await http.requete(
+      const r = await http.request(
         "/api/login-lite",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(loginForm.value),
         },
-        { schema: schemaReponseConnexion, sans401: true },
+        { schema: schemaReponseConnexion, ignore401: true },
       );
       if (r.type === "ok") {
-        const data = r.valeur;
+        const data = r.value;
         loginForm.value = { username: loginForm.value.username, password: "" };
         if (data.must_change_password) {
-          session.motDePasseAChanger();
+          session.requirePasswordChange();
           mustChangePassword.value = true;
           return;
         }
         await checkAuth();
-        showToast("Bienvenue");
-        if (fen().__ADMIN_ONLY_MODE__) {
-          if (data.is_admin) lancer(ctx.loadUsers);
+        showToast(t("auth:toast.welcome"));
+        if (pageWin().__ADMIN_ONLY_MODE__) {
+          if (data.is_admin) runInBackground(ctx.loadUsers);
           else {
-            showToast("Accès admin requis pour cette console.", "error");
-            const quitte = await http.requete(
+            showToast(t("auth:toast.admin_required"), "error");
+            const loggedOut = await http.request(
               "/api/logout-lite",
               { method: "POST" },
-              { schema: schemaReponseDeconnexion.optional(), sans401: true },
+              { schema: schemaReponseDeconnexion.optional(), ignore401: true },
             );
-            session.fermer("deconnexion");
+            session.end("logout");
             user.value = null;
-            quitterFournisseur(quitte);
+            leaveProvider(loggedOut);
           }
-        } else if (data.is_admin && !modeSepare()) {
+        } else if (data.is_admin && !isSplitMode()) {
           isAdminView.value = true;
-          lancer(ctx.loadUsers);
+          runInBackground(ctx.loadUsers);
         }
-      } else if (r.type === "reseau") {
-        loginError.value = "Serveur injoignable — vérifiez votre connexion réseau.";
-      } else if ((r.type === "requete" && r.statut === 401) || r.type === "refus") {
-        loginError.value = "Identifiant ou mot de passe incorrect.";
-      } else if (r.type === "requete" && r.statut === 429) {
-        loginError.value = "Trop de tentatives. Patientez quelques minutes avant de réessayer.";
-      } else if (r.type !== "annulation" && r.type !== "perime" && r.type !== "expiration") {
-        loginError.value =
-          "Service momentanément indisponible. Vos identifiants n’ont pas été vérifiés — réessayez dans un instant, ou demandez à votre administrateur si le problème persiste.";
+      } else if (r.type === "network") {
+        loginError.value = t("auth:errors.offline");
+      } else if ((r.type === "rejected" && r.status === 401) || r.type === "forbidden") {
+        loginError.value = t("auth:errors.bad_credentials");
+      } else if (r.type === "rejected" && r.status === 429) {
+        loginError.value = t("auth:errors.too_many_attempts");
+      } else if (r.type !== "aborted" && r.type !== "stale" && r.type !== "expired") {
+        loginError.value = t("auth:errors.unavailable_unverified");
       }
     } finally {
       isLoading.value = false;
     }
   }
 
-  /** Message d'un échec des actions de compte : le détail du serveur, sinon `repli` ; rien après une fin de session (déjà annoncée). */
-  function echec(r: ApiResult<unknown>, repli: string): void {
-    const message = messageEchec(r, repli, { detail: true });
+  /** Message of a failed account action: the server's detail, otherwise `fallback`; nothing after a session end (already announced). */
+  function reportFailure(r: ApiResult<unknown>, fallback: string): void {
+    const message = failureMessage(r, fallback, { detail: true });
     if (message !== null) showToast(message, "error");
   }
 
@@ -347,7 +345,7 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     if (!newPasswordForce.value) return;
     isLoading.value = true;
     try {
-      const r = await http.requete(
+      const r = await http.request(
         "/api/users/change-password",
         { method: "POST" },
         { json: { new_password: newPasswordForce.value } },
@@ -356,20 +354,20 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
         mustChangePassword.value = false;
         newPasswordForce.value = "";
         await checkAuth();
-        showToast("Mot de passe mis à jour ! Bienvenue.");
-        if (fen().__ADMIN_ONLY_MODE__) {
-          if (user.value && user.value.is_admin) lancer(ctx.loadUsers);
-        } else if (user.value && user.value.is_admin && !modeSepare()) {
+        showToast(t("auth:toast.password_updated"));
+        if (pageWin().__ADMIN_ONLY_MODE__) {
+          if (user.value && user.value.is_admin) runInBackground(ctx.loadUsers);
+        } else if (user.value && user.value.is_admin && !isSplitMode()) {
           isAdminView.value = true;
-          lancer(ctx.loadUsers);
+          runInBackground(ctx.loadUsers);
         }
-      } else if (r.type === "expiration") {
-        // Pas de session connectée à annoncer ici : la carte de connexion reprend, avec son message.
+      } else if (r.type === "expired") {
+        // No signed-in session to announce here: the sign-in card takes over, with its message.
         mustChangePassword.value = false;
         newPasswordForce.value = "";
-        showToast("Session expirée — reconnectez-vous.", "warning");
+        showToast(t("auth:toast.reconnect"), "warning");
       } else {
-        echec(r, "Le mot de passe n'a pas pu être changé : réessayez ou demandez à votre administrateur.");
+        reportFailure(r, t("auth:errors.password_change_failed"));
       }
     } finally {
       isLoading.value = false;
@@ -378,62 +376,62 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
 
   async function createUserAdmin(): Promise<void> {
     if (!newUserForm.value.username || !newUserForm.value.password) return;
-    const r = await http.requete("/api/admin/users/new", { method: "POST" }, { json: newUserForm.value });
+    const r = await http.request("/api/admin/users/new", { method: "POST" }, { json: newUserForm.value });
     if (r.type === "ok") {
-      showToast("Utilisateur créé !");
+      showToast(t("auth:toast.user_created"));
       showNewUserModal.value = false;
       newUserForm.value = { username: "", password: "", role: "user" };
-      lancer(ctx.loadUsers);
+      runInBackground(ctx.loadUsers);
     } else {
-      echec(r, "Le compte n'a pas pu être créé : réessayez ou demandez à votre administrateur.");
+      reportFailure(r, t("auth:errors.user_create_failed"));
     }
   }
 
   async function changeUserRole(userId: number | string, role: string): Promise<void> {
-    const r = await http.requete(
+    const r = await http.request(
       "/api/admin/users/" + String(userId) + "/role",
       { method: "POST" },
       { json: { role } },
     );
-    if (r.type === "ok") showToast("Rôle mis à jour");
-    else echec(r, "Le rôle n'a pas pu être changé : réessayez ou demandez à votre administrateur.");
-    lancer(ctx.loadUsers);
+    if (r.type === "ok") showToast(t("auth:toast.role_updated"));
+    else reportFailure(r, t("auth:errors.role_change_failed"));
+    runInBackground(ctx.loadUsers);
   }
 
-  function essayer(fn: () => unknown): void {
+  function attempt(fn: () => unknown): void {
     try {
       fn();
     } catch (err) {
-      journal.avertir("[auth] logout cleanup step failed", err);
+      log.warn("[auth] logout cleanup step failed", err);
     }
   }
 
-  /** Après la déconnexion locale, va chez le fournisseur si le serveur rend une adresse https ; un échec de navigation ne défait rien. */
-  function quitterFournisseur(r: ApiResult<{ logout_url?: string } | undefined>): boolean {
-    const url = r.type === "ok" ? adresseHttps(r.valeur?.logout_url) : null;
+  /** After the local sign-out, goes to the provider if the server returns an https address; a navigation failure undoes nothing. */
+  function leaveProvider(r: ApiResult<{ logout_url?: string } | undefined>): boolean {
+    const url = r.type === "ok" ? httpsUrl(r.value?.logout_url) : null;
     if (url === null) return false;
     try {
-      env.naviguer(url);
+      env.navigate(url);
     } catch (err) {
-      journal.avertir("[auth] provider logout navigation failed", err);
+      log.warn("[auth] provider logout navigation failed", err);
       return false;
     }
     return true;
   }
 
-  /** Départ volontaire : seul cas où la génération en cours est arrêtée côté serveur. */
+  /** Voluntary sign-out: the only case where the running generation is stopped on the server. */
   async function logout(): Promise<void> {
-    essayer(() => ctx.rescueEditorBuffers?.());
-    const r = await http.requete(
+    attempt(() => ctx.rescueEditorBuffers?.());
+    const r = await http.request(
       "/api/logout-lite",
       { method: "POST" },
-      { schema: schemaReponseDeconnexion.optional(), sans401: true },
+      { schema: schemaReponseDeconnexion.optional(), ignore401: true },
     );
-    if (r.type === "reseau") {
-      showToast("Déconnexion impossible : serveur injoignable", "error");
+    if (r.type === "network") {
+      showToast(t("auth:errors.logout_unreachable"), "error");
       return;
     }
-    session.fermer("deconnexion");
+    session.end("logout");
     user.value = null;
     isAdminView.value = false;
     messages.value = [];
@@ -443,38 +441,38 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     if (ctx.openTabs) ctx.openTabs.value = [];
     const models = ctx.models;
     if (models) {
-      for (const m of Object.values(models)) essayer(() => m.dispose());
+      for (const m of Object.values(models)) attempt(() => m.dispose());
       for (const k of Object.keys(models)) delete models[k];
     }
     const monaco = ctx.monacoRef;
     if (monaco) {
       if (monaco.instance) {
         const i = monaco.instance;
-        essayer(() => i.dispose());
+        attempt(() => i.dispose());
         monaco.instance = null;
       }
       if (monaco.diff) {
         const d = monaco.diff;
-        essayer(() => d.dispose());
+        attempt(() => d.dispose());
         monaco.diff = null;
       }
       monaco.initPromise = null;
       monaco.originalModel = null;
     }
-    essayer(() => ctx.resetChatOnLogout?.(true));
-    essayer(() => ctx.resetEditorOnLogout?.());
+    attempt(() => ctx.resetChatOnLogout?.(true));
+    attempt(() => ctx.resetEditorOnLogout?.());
     isStreaming.value = false;
     loginForm.value = { username: "", password: "" };
     loginError.value = "";
     mustChangePassword.value = false;
     newPasswordForce.value = "";
-    showToast("Déconnecté");
-    if (quitterFournisseur(r)) return;
-    const f = fen();
+    showToast(t("auth:toast.signed_out"));
+    if (leaveProvider(r)) return;
+    const f = pageWin();
     if (f.__ADMIN_ONLY_MODE__ && typeof f.__MAIN_APP_URL__ === "string" && f.__MAIN_APP_URL__) {
-      const cible = f.__MAIN_APP_URL__;
+      const target = f.__MAIN_APP_URL__;
       setTimeout(() => {
-        f.location.href = cible;
+        f.location.href = target;
       }, 600);
     }
   }
@@ -483,7 +481,7 @@ export function setupAuth(refs: RefsAuth, ctx: CtxAuth, dep: DependancesAuth) {
     loginForm,
     loginError,
     isLoading,
-    sessionEnAttente,
+    sessionPending,
     mustChangePassword,
     newPasswordForce,
     showNewUserModal,

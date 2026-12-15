@@ -1,75 +1,77 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/config.ts — configuration de l'instance (config.json) dans la console : chargement avec défauts, enregistrement champ par champ (PATCH) et reprise des conflits, logos, machines de bureau, commandes d'installation, mascottes de l'écran d'accueil. */
+/** apps/frontend/src/features/admin/config.ts — instance configuration (config.json) in the console: load with defaults, field-by-field save (PATCH) and conflict resume, logos, desktop machines, install commands, home screen mascots. */
 import { BETA_FEATURE_IDS, schemaConflitConfig, schemaReponseFichierConfig } from "@elpis/contracts";
+import { DEFAULT_INSTANCE_LANGUAGE } from "@elpis/i18n";
 import { shallowRef } from "vue";
 import type { Ref } from "vue";
 
-import { estObjet, listeObjets, objet, texte } from "../../utils/lecture-json";
-import { schemaObjet, signalerEchec } from "./echec";
-import type { BaseAdmin } from "./etat";
-import { diffFeuilles, lireChemin, poserChemin } from "./etat";
-import { journal } from "../../platform/journal";
+import { isObject, asObjectArray, asObject, asString } from "../../utils/json-read";
+import { objectSchema, reportFailure } from "./failure";
+import type { BaseAdmin } from "./state";
+import { diffLeaves, readPath, writePath } from "./state";
+import { log } from "../../platform/log";
 import { PRODUCT_VERSION } from "../../platform/version";
-import { suivreHotePort } from "../../utils/llama-url";
+import { followHostPort } from "../../utils/llama-url";
 import type { ConfigAdmin } from "./types";
-import { chargementEchoue, chargementReussi } from "./suivi-chargement";
+import { loadFailed, loadSucceeded } from "./load-tracking";
 import { trimEndChars } from "@elpis/common/text-slicing";
+import { t } from "../../platform/i18n";
 
-type Noeud = Record<string, unknown>;
+type Tree = Record<string, unknown>;
 
-interface MascotteAdmin {
+interface AdminMascot {
   id: string;
   label: string;
-  apercu?: boolean;
+  preview?: boolean;
 }
 
-interface ScenePrevisualisee {
-  detruire(): void;
+interface PreviewScene {
+  destroy(): void;
 }
-interface ModuleAccueil {
-  montrerAccueil(
-    hote: HTMLElement,
+interface HomeModule {
+  showHome(
+    host: HTMLElement,
     options: {
       base: string;
-      perso: string;
-      motif: string;
+      character: string;
+      typeface: string;
       scenario: string;
       intro: boolean;
-      mouvement: string;
-      echelleMot: number;
-      echellePerso: number;
+      motion: string;
+      wordScale: number;
+      characterScale: number;
     },
-  ): ScenePrevisualisee;
+  ): PreviewScene;
 }
 
-const BASE_MASCOTTE = "/static/assets/mascotte/";
-const TOUTES_MASCOTTES = ["boite_or", "flamme", "flamme_bleue", "fantome", "elpis"];
-// Au-delà, l'entrée sur une page de réglages relit config.json (modification faite ailleurs).
-const FRAICHEUR_CONFIG_MS = 30_000;
+const BASE_MASCOT = "/static/assets/mascotte/";
+const ALL_MASCOTS = ["boite_or", "flamme", "flamme_bleue", "fantome", "elpis"];
+// Beyond that, opening a settings page re-reads config.json (changed elsewhere).
+const CONFIG_FRESH_MS = 30_000;
 
-/** Section objet de `parent[cle]`, créée au besoin. */
-function section(parent: Noeud, cle: string): Noeud {
-  const v = parent[cle];
-  if (estObjet(v)) return v;
-  const neuf: Noeud = {};
-  parent[cle] = neuf;
-  return neuf;
+/** Object section `parent[key]`, created if needed. */
+function section(parent: Tree, key: string): Tree {
+  const v = parent[key];
+  if (isObject(v)) return v;
+  const fresh: Tree = {};
+  parent[key] = fresh;
+  return fresh;
 }
-/** Complète les clés absentes (`undefined`) d'une section. */
-function completer(cible: Noeud, defauts: Noeud): void {
-  for (const [k, v] of Object.entries(defauts))
-    if (cible[k] === undefined) cible[k] = Array.isArray(v) ? [...v] : v;
+/** Fills the missing (`undefined`) keys of a section. */
+function fillMissing(target: Tree, defaults: Tree): void {
+  for (const [k, v] of Object.entries(defaults))
+    if (target[k] === undefined) target[k] = Array.isArray(v) ? [...v] : v;
 }
-/** Remplit les valeurs vides (fausses) d'une section. */
-function remplirVides(cible: Noeud, defauts: Noeud): void {
-  for (const [k, v] of Object.entries(defauts)) if (!cible[k]) cible[k] = v;
+/** Fills the empty (falsy) values of a section. */
+function fillEmpty(target: Tree, defaults: Tree): void {
+  for (const [k, v] of Object.entries(defaults)) if (!target[k]) target[k] = v;
 }
 
-/** Défauts miroirs de ceux du serveur : un défaut divergent s'écrirait au premier « Enregistrer ». */
-function completerConfig(brut: Noeud): ConfigAdmin {
-  const c = brut;
+/** Defaults mirroring the server's: a divergent default would be written on the first "Save". */
+function completeConfig(raw: Tree): ConfigAdmin {
+  const c = raw;
   const w = c["welcome"];
-  if (!estObjet(w)) {
+  if (!isObject(w)) {
     c["welcome"] = { type: "icon", icon: "ph-sparkle", width: 96, height: 96, image_b64: "" };
   } else {
     if (!w["width"]) w["width"] = 96;
@@ -79,21 +81,21 @@ function completerConfig(brut: Noeud): ConfigAdmin {
       w["icon"] = w["icon"].split(" ")[0] || "ph-sparkle";
   }
   const welcome = section(c, "welcome");
-  const sc = objet(welcome["scene"]);
-  const actives = (Array.isArray(sc["mascottes_actives"]) ? sc["mascottes_actives"] : []).filter(
-    (m): m is string => typeof m === "string" && TOUTES_MASCOTTES.includes(m),
+  const sc = asObject(welcome["scene"]);
+  const active = (Array.isArray(sc["mascottes_actives"]) ? sc["mascottes_actives"] : []).filter(
+    (m): m is string => typeof m === "string" && ALL_MASCOTS.includes(m),
   );
   welcome["scene"] = {
     mascottes_on: sc["mascottes_on"] !== false,
-    motif: texte(sc["motif"]) || "or",
+    motif: asString(sc["motif"]) || "or",
     word_scale: Number(sc["word_scale"]) || 1,
     mascot_scale: Number(sc["mascot_scale"]) || 0.78,
-    mascottes_actives: actives.length ? actives : TOUTES_MASCOTTES,
-    mascotte_defaut: texte(sc["mascotte_defaut"]) || "boite_or",
+    mascottes_actives: active.length ? active : ALL_MASCOTS,
+    mascotte_defaut: asString(sc["mascotte_defaut"]) || "boite_or",
   };
 
   const maintenance = section(c, "maintenance");
-  const defautsEntretien: Noeud = {
+  const maintenanceDefaults: Tree = {
     hour: 6,
     metrics_retention_days: 90,
     usage_events_retention_days: 180,
@@ -101,7 +103,7 @@ function completerConfig(brut: Noeud): ConfigAdmin {
     tool_metrics_retention_days: 90,
     routine_runs_retention_days: 180,
   };
-  for (const [k, v] of Object.entries(defautsEntretien))
+  for (const [k, v] of Object.entries(maintenanceDefaults))
     if (maintenance[k] === undefined || maintenance[k] === null) maintenance[k] = v;
 
   const security = section(c, "security");
@@ -117,7 +119,7 @@ function completerConfig(brut: Noeud): ConfigAdmin {
 
   if (!c["login_page"]) {
     c["login_page"] = {
-      title: "Connexion",
+      title: t("admin:general.login.heading_placeholder"),
       subtitle: "",
       icon_type: "phosphor",
       icon: "ph-robot",
@@ -130,7 +132,7 @@ function completerConfig(brut: Noeud): ConfigAdmin {
       btn_color: "#0f172a",
     };
   } else {
-    remplirVides(section(c, "login_page"), {
+    fillEmpty(section(c, "login_page"), {
       icon: "ph-robot",
       icon_color: "#ffffff",
       icon_bg: "#2563eb",
@@ -157,12 +159,12 @@ function completerConfig(brut: Noeud): ConfigAdmin {
     };
   } else {
     const ai = section(c, "app_info");
-    remplirVides(ai, { icon: "ph-robot", icon_color: "#ffffff", icon_bg: "#0f172a", engine: "llama.cpp" });
+    fillEmpty(ai, { icon: "ph-robot", icon_color: "#ffffff", icon_bg: "#0f172a", engine: "llama.cpp" });
     if (ai["description"] === undefined) ai["description"] = "";
   }
 
   if (c["llama"]) {
-    completer(section(c, "llama"), {
+    fillMissing(section(c, "llama"), {
       engine: "llamacpp",
       url: "",
       model: "local-model",
@@ -171,17 +173,17 @@ function completerConfig(brut: Noeud): ConfigAdmin {
       n_ctx: 4096,
     });
   }
-  completer(section(c, "llm"), { max_requests_per_user: 0 });
+  fillMissing(section(c, "llm"), { max_requests_per_user: 0 });
 
   const mcp = section(c, "mcp");
-  completer(mcp, { servers_dir: "../mcp_custom_servers", tools_cache_ttl_sec: 0 });
-  completer(section(mcp, "tokens"), {
+  fillMissing(mcp, { servers_dir: "../mcp_custom_servers", tools_cache_ttl_sec: 0 });
+  fillMissing(section(mcp, "tokens"), {
     tools_enabled: true,
     tools_families: "fs,shell,git,desktop,browser,skill_run",
     max_days: 90,
     max_per_user: 20,
   });
-  completer(section(mcp, "oauth"), {
+  fillMissing(section(mcp, "oauth"), {
     enabled: true,
     dcr_enabled: true,
     access_ttl_s: 3600,
@@ -189,13 +191,14 @@ function completerConfig(brut: Noeud): ConfigAdmin {
   });
 
   if (c["app"])
-    completer(section(c, "app"), { upload_dir: "user_db/uploads", sandbox_dir: "../user_sandboxes" });
+    fillMissing(section(c, "app"), { upload_dir: "user_db/uploads", sandbox_dir: "../user_sandboxes" });
 
-  completer(section(c, "features"), {
+  fillMissing(section(c, "features"), {
     office_preview: true,
     ...Object.fromEntries(BETA_FEATURE_IDS.map((f) => [f, true])),
   });
-  completer(section(c, "skins"), { user_custom: true, user_max: 10 });
+  fillMissing(section(c, "skins"), { user_custom: true, user_max: 10 });
+  fillMissing(section(c, "i18n"), { default_language: DEFAULT_INSTANCE_LANGUAGE, preview: false });
 
   const session = security["session"];
   if (!session) {
@@ -208,7 +211,7 @@ function completerConfig(brut: Noeud): ConfigAdmin {
       global_min_ts: 0,
     };
   } else {
-    completer(section(security, "session"), {
+    fillMissing(section(security, "session"), {
       max_age_sec: 86400,
       idle_timeout_sec: 0,
       cookie_name: "mcpwebui_session",
@@ -221,7 +224,7 @@ function completerConfig(brut: Noeud): ConfigAdmin {
   if (!c["vision"])
     c["vision"] = { endpoint_url: "", format: "omniparser", prompt: "", model: "", passes: 2 };
   else
-    completer(section(c, "vision"), {
+    fillMissing(section(c, "vision"), {
       endpoint_url: "",
       format: "omniparser",
       prompt: "",
@@ -231,7 +234,7 @@ function completerConfig(brut: Noeud): ConfigAdmin {
 
   const voice = section(c, "voice");
   if (voice["enabled"] === undefined) voice["enabled"] = false;
-  const defautsVoix: Record<"stt" | "tts", Noeud> = {
+  const voiceDefaults: Record<"stt" | "tts", Tree> = {
     stt: {
       endpoint_url: "",
       format: "whisper.cpp",
@@ -259,10 +262,10 @@ function completerConfig(brut: Noeud): ConfigAdmin {
       verify: true,
     },
   };
-  for (const sect of ["stt", "tts"] as const) completer(section(voice, sect), defautsVoix[sect]);
+  for (const sect of ["stt", "tts"] as const) fillMissing(section(voice, sect), voiceDefaults[sect]);
 
   const image = section(c, "image");
-  completer(image, {
+  fillMissing(image, {
     enabled: false,
     provider: "sdcpp",
     url: "",
@@ -286,130 +289,124 @@ function completerConfig(brut: Noeud): ConfigAdmin {
   const desktop = section(c, "desktop");
   // One machine written alone is a list of one, as the server reads it.
   const targets = desktop["targets"];
-  if (!Array.isArray(targets)) desktop["targets"] = estObjet(targets) ? [targets] : [];
-  completer(desktop, { screenshot_format: "png", screenshot_quality: 85 });
+  if (!Array.isArray(targets)) desktop["targets"] = isObject(targets) ? [targets] : [];
+  fillMissing(desktop, { screenshot_format: "png", screenshot_quality: 85 });
   return c as ConfigAdmin;
 }
 
-export function creerConfig(b: BaseAdmin) {
-  const { vue, ctx, e, lien, http } = b;
+export function createConfig(b: BaseAdmin) {
+  const { vue, ctx, e, links, http } = b;
   const { computed, ref, watch } = vue;
   const { showToast } = ctx;
   const configForm = e.configForm;
 
-  // Moteur local : l'URL complète suit l'hôte et le port quand elle visait exactement l'ancien hôte:port.
+  // Local engine: the full URL follows the host and port when it pointed exactly at the old host:port.
   watch(
     () => {
       const l = configForm.value?.llama;
       return l ? [l.ip, l.port] : null;
     },
-    (nv, ov) => {
+    (next, prev) => {
       const l = configForm.value?.llama;
-      if (!l || !nv || !ov) return;
-      const url = suivreHotePort(l.url, ov[0], ov[1], nv[0], nv[1]);
+      if (!l || !next || !prev) return;
+      const url = followHostPort(l.url, prev[0], prev[1], next[0], next[1]);
       if (url !== l.url) l.url = url;
     },
   );
 
-  let lecture: Promise<void> | null = null;
-  let luA = 0;
-  let dernierContenu: string | null = null;
-  /** Le disque a changé sous le formulaire : la prochaine entrée relit et remplace, même pour un fichier redevenu identique. */
-  const aRelire = (): void => {
-    luA = 0;
-    dernierContenu = null;
+  let reading: Promise<void> | null = null;
+  let loadedAt = 0;
+  let lastContent: string | null = null;
+  /** The disk changed under the form: the next entry re-reads and replaces, even for a file back to identical. */
+  const needsReread = (): void => {
+    loadedAt = 0;
+    lastContent = null;
   };
-  const formulaireModifie = (): boolean =>
+  const formChanged = (): boolean =>
     !!configForm.value &&
     e.adminPristine.value.config !== null &&
     JSON.stringify(configForm.value) !== e.adminPristine.value.config;
 
-  /** Relit config.json s'il n'est pas chargé, date de plus de 30 s ou vient d'être enregistré ; jamais par-dessus une saisie en cours. */
+  /** Re-reads config.json if not loaded, older than 30 s or just saved; never over an edit in progress. */
   function loadAdminConfig(type: string): Promise<void> {
     if (type !== "main") return Promise.resolve();
-    if (lecture) return lecture;
-    const frais = e.adminPristine.value.config !== null && Date.now() - luA < FRAICHEUR_CONFIG_MS;
-    if (frais || formulaireModifie()) return Promise.resolve();
-    lecture = lireConfig().finally(() => {
-      lecture = null;
+    if (reading) return reading;
+    const fresh = e.adminPristine.value.config !== null && Date.now() - loadedAt < CONFIG_FRESH_MS;
+    if (fresh || formChanged()) return Promise.resolve();
+    reading = readConfig().finally(() => {
+      reading = null;
     });
-    return lecture;
+    return reading;
   }
 
-  /** Remplace le formulaire seulement si le fichier a changé (ou s'il faut repartir du disque) et que rien n'a été saisi entre-temps. */
-  async function lireConfig(): Promise<void> {
+  /** Replaces the form only if the file changed (or it must restart from disk) and nothing was typed meanwhile. */
+  async function readConfig(): Promise<void> {
     try {
-      const r = await http.requete(
+      const r = await http.request(
         "/api/admin/config-file?type=main",
         {},
         { schema: schemaReponseFichierConfig },
       );
       if (r.type !== "ok") {
-        chargementEchoue(
+        loadFailed(
           "loadAdminConfig",
-          r.type === "reseau"
-            ? "Erreur réseau."
-            : "Le serveur n'a pas pu répondre : demandez à votre administrateur.",
+          r.type === "network" ? t("admin:fields.network_error") : t("admin:general.config.unavailable"),
           () => loadAdminConfig("main"),
         );
         return;
       }
-      const d = r.valeur;
-      chargementReussi("loadAdminConfig");
-      luA = Date.now();
-      if (formulaireModifie()) {
-        luA = 0;
+      const d = r.value;
+      loadSucceeded("loadAdminConfig");
+      loadedAt = Date.now();
+      if (formChanged()) {
+        loadedAt = 0;
         return;
       }
-      if (d.content === dernierContenu && e.adminPristine.value.config !== null) return;
-      dernierContenu = d.content;
-      let sur: Record<string, unknown>;
+      if (d.content === lastContent && e.adminPristine.value.config !== null) return;
+      lastContent = d.content;
+      let parsed: Record<string, unknown>;
       try {
-        sur = objet(JSON.parse(d.content));
+        parsed = asObject(JSON.parse(d.content));
       } catch (err) {
-        journal.avertir("[admin-config] config file unparsable, form kept unavailable", err);
+        log.warn("[admin-config] config file unparsable, form kept unavailable", err);
         configForm.value = null;
         e.adminPristine.value.config = null;
-        dernierContenu = null;
-        luA = 0;
-        chargementEchoue(
-          "loadAdminConfig",
-          "Le fichier de configuration est illisible : rien ne peut être enregistré. Demandez à votre administrateur.",
-          () => loadAdminConfig("main"),
-        );
+        lastContent = null;
+        loadedAt = 0;
+        loadFailed("loadAdminConfig", t("admin:general.config.unreadable"), () => loadAdminConfig("main"));
         return;
       }
-      // Copie de ce qui est sur disque, avant tout défaut rempli : c'est la valeur « from » du PATCH.
-      e.configRaw = sur;
-      // Separate copy: editing the form must never change the « from » values.
-      configForm.value = completerConfig(structuredClone(sur));
-      // Référence « propre » après remplissage des défauts : toute divergence ultérieure est une modification.
-      lien.markAdminStoreClean("config");
+      // Copy of what is on disk, before any default is filled: this is the PATCH "from" value.
+      e.configRaw = parsed;
+      // Separate copy: editing the form must never change the "from" values.
+      configForm.value = completeConfig(structuredClone(parsed));
+      // "Clean" reference after filling defaults: any later divergence is a change.
+      links.markAdminStoreClean("config");
     } catch {
-      chargementEchoue("loadAdminConfig", "Erreur réseau.", () => loadAdminConfig("main"));
+      loadFailed("loadAdminConfig", t("admin:fields.network_error"), () => loadAdminConfig("main"));
     }
   }
 
-  /** Sondes des services d'une page (voix, images), une fois config.json disponible. */
+  /** Probes of a page's services (voice, images), once config.json is available. */
   async function loadServiceModels(page: "voice" | "images"): Promise<void> {
     await loadAdminConfig("main");
-    if (page === "images") return lien.loadImageModels();
-    await Promise.all([lien.loadVoiceModels("stt"), lien.loadVoiceModels("tts")]);
+    if (page === "images") return links.loadImageModels();
+    await Promise.all([links.loadVoiceModels("stt"), links.loadVoiceModels("tts")]);
   }
 
-  const patchRaw = (chemin: string, valeur: unknown): void => poserChemin(e.configRaw, chemin, valeur);
+  const patchRaw = (path: string, value: unknown): void => writePath(e.configRaw, path, value);
 
-  /** Écriture champ par champ : seuls les champs modifiés partent, chacun avec sa valeur d'origine ; 409 propose reprise ou écrasement. */
+  /** Field-by-field write: only changed fields are sent, each with its original value; 409 offers resume or overwrite. */
   async function saveConfigStore(force?: boolean): Promise<boolean> {
     if (e.isSavingAdminConfig.value) return false;
     if (!configForm.value || e.adminPristine.value.config == null) return false;
-    const diff = diffFeuilles(JSON.parse(e.adminPristine.value.config), configForm.value);
+    const diff = diffLeaves(JSON.parse(e.adminPristine.value.config), configForm.value);
     if (!diff.length) return true;
-    const changements = diff.map((d) => {
+    const changes = diff.map((d) => {
       const c: Record<string, unknown> = { path: d.path };
       if (d.removed) c["delete"] = true;
       else c["to"] = d.after;
-      const r = lireChemin(e.configRaw, d.path);
+      const r = readPath(e.configRaw, d.path);
       if (r.found) c["from"] = r.value;
       else c["from_absent"] = true;
       return c;
@@ -417,110 +414,110 @@ export function creerConfig(b: BaseAdmin) {
     e.isSavingAdminConfig.value = true;
     let r;
     try {
-      r = await http.requete(
+      r = await http.request(
         "/api/admin/config",
         { method: "PATCH" },
-        { json: force === true ? { changes: changements, force: true } : { changes: changements } },
+        { json: force === true ? { changes: changes, force: true } : { changes: changes } },
       );
     } finally {
       e.isSavingAdminConfig.value = false;
     }
     if (r.type === "ok") {
-      for (const c of changements) patchRaw(String(c["path"]), c["delete"] ? undefined : c["to"]);
-      aRelire();
+      for (const c of changes) patchRaw(String(c["path"]), c["delete"] ? undefined : c["to"]);
+      needsReread();
       void ctx.loadPublicConfig();
-      void lien.loadRestartStatus();
-      if (changements.some((c) => String(c["path"]).startsWith("llama."))) void lien.loadRapportMoteur();
+      void links.loadRestartStatus();
+      if (changes.some((c) => String(c["path"]).startsWith("llama."))) void links.loadEngineReport();
       return true;
     }
-    const conflit = r.type === "conflit" ? schemaConflitConfig.safeParse(r.erreur.brut) : null;
-    if (conflit?.success && conflit.data.conflicts.length) {
-      const noms = conflit.data.conflicts
-        .map((c) => lien.adminChangeLabel({ store: "config", path: c.path }))
+    const conflict = r.type === "conflict" ? schemaConflitConfig.safeParse(r.error.raw) : null;
+    if (conflict?.success && conflict.data.conflicts.length) {
+      const names = conflict.data.conflicts
+        .map((c) => links.adminChangeLabel({ store: "config", path: c.path }))
         .join(", ");
-      const choix = await ctx.openChoice(
-        "Modifié ailleurs entre-temps",
-        noms + " : la valeur a changé sur le serveur depuis l’ouverture de la page.",
+      const choice = await ctx.openChoice(
+        t("admin:general.config.conflict_title"),
+        t("admin:general.config.conflict_body", { names }),
         [
-          { id: "force", label: "Écraser", tone: "danger" },
-          { id: "reload", label: "Reprendre la valeur du serveur", tone: "primary" },
+          { id: "force", label: t("admin:general.config.overwrite"), tone: "danger" },
+          { id: "reload", label: t("admin:general.config.take_server"), tone: "primary" },
         ],
-        "Annuler",
+        t("common:actions.cancel"),
       );
-      if (choix === "force") return saveConfigStore(true);
-      if (choix === "reload") {
-        // On adopte la valeur du serveur pour les champs en conflit ; le diff recalculé n'envoie plus que les autres.
-        const propre: unknown = JSON.parse(e.adminPristine.value.config);
-        for (const c of conflit.data.conflicts) {
+      if (choice === "force") return saveConfigStore(true);
+      if (choice === "reload") {
+        // Adopts the server value for conflicting fields; the recomputed diff now only sends the others.
+        const clean: unknown = JSON.parse(e.adminPristine.value.config);
+        for (const c of conflict.data.conflicts) {
           const v = c.absent ? undefined : c.current;
-          poserChemin(configForm.value, c.path, v);
-          poserChemin(propre, c.path, v);
+          writePath(configForm.value, c.path, v);
+          writePath(clean, c.path, v);
           patchRaw(c.path, v);
         }
-        e.adminPristine.value.config = JSON.stringify(propre);
-        aRelire();
-        // Les observateurs de la page (URL qui suit l'hôte) passent avant le diff.
+        e.adminPristine.value.config = JSON.stringify(clean);
+        needsReread();
+        // The page watchers (URL following the host) run before the diff.
         await ctx.nextTick();
         return saveConfigStore();
       }
       return false;
     }
-    signalerEchec(ctx, r, "Enregistrement refusé : demandez à votre administrateur.", {
+    reportFailure(ctx, r, t("admin:general.config.save_refused"), {
       detail: true,
-      ambigu: "Enregistrement non confirmé : relisez la page ou demandez à votre administrateur.",
+      ambigu: t("admin:general.config.save_unconfirmed"),
     });
     return false;
   }
 
-  // ── Logos et image d'accueil ─────────────────────────────────────────────
-  const fichierChoisi = (event: Event): File | null =>
+  // ── Logos and home image ─────────────────────────────────────────────
+  const chosenFile = (event: Event): File | null =>
     (event.target instanceof HTMLInputElement ? event.target.files?.[0] : undefined) ?? null;
-  function lireEnDonnees(fichier: File, suite: (donnees: string) => void): void {
-    const lecteur = new FileReader();
-    lecteur.onload = () => {
-      if (typeof lecteur.result === "string") suite(lecteur.result);
+  function readAsData(file: File, next: (data: string) => void): void {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") next(reader.result);
     };
-    lecteur.readAsDataURL(fichier);
+    reader.readAsDataURL(file);
   }
   function handleLoginLogoUpload(event: Event): void {
-    const f = fichierChoisi(event);
+    const f = chosenFile(event);
     if (!f) return;
-    lireEnDonnees(f, (data) => {
-      const lp = configForm.value?.login_page;
-      if (!lp) return;
-      lp.logo_b64 = data;
-      lp.icon_type = "image";
+    readAsData(f, (data) => {
+      const loginPage = configForm.value?.login_page;
+      if (!loginPage) return;
+      loginPage.logo_b64 = data;
+      loginPage.icon_type = "image";
     });
   }
-  const logoARecadrer: Ref<File | null> = shallowRef(null);
-  /** Le logo choisi passe d'abord par la fenêtre de recadrage ; le champ est vidé pour pouvoir reprendre le même fichier. */
+  const logoToCrop: Ref<File | null> = shallowRef(null);
+  /** The chosen logo goes first through the crop window; the field is cleared so the same file can be picked again. */
   function handleAppInfoLogoUpload(event: Event): void {
-    const f = fichierChoisi(event);
+    const f = chosenFile(event);
     if (event.target instanceof HTMLInputElement) event.target.value = "";
-    if (f) logoARecadrer.value = f;
+    if (f) logoToCrop.value = f;
   }
-  /** Logo recadré (carré, redimensionné par le navigateur) posé dans le formulaire, enregistré avec lui. */
-  function appliquerLogoRecadre(f: File): void {
-    logoARecadrer.value = null;
-    lireEnDonnees(f, (data) => {
+  /** Cropped logo (square, resized by the browser) set in the form, saved with it. */
+  function applyCroppedLogo(f: File): void {
+    logoToCrop.value = null;
+    readAsData(f, (data) => {
       const ai = configForm.value?.app_info;
       if (!ai) return;
       ai.logo_b64 = data;
       ai.use_welcome_image = false;
     });
   }
-  function annulerRecadrageLogo(): void {
-    logoARecadrer.value = null;
+  function cancelLogoCrop(): void {
+    logoToCrop.value = null;
   }
-  function erreurRecadrageLogo(message: string): void {
-    logoARecadrer.value = null;
+  function logoCropError(message: string): void {
+    logoToCrop.value = null;
     showToast(message, "error");
   }
   function handleAdminWelcomeUpload(event: Event): void {
-    const f = fichierChoisi(event);
+    const f = chosenFile(event);
     if (!f) return;
-    if (f.size > 1024 * 1024) showToast("L'image est un peu lourde (>1Mo).", "warning");
-    lireEnDonnees(f, (data) => {
+    if (f.size > 1024 * 1024) showToast(t("admin:general.config.image_heavy"), "warning");
+    readAsData(f, (data) => {
       const form = configForm.value;
       if (!form) return;
       if (!form.welcome) {
@@ -537,7 +534,7 @@ export function creerConfig(b: BaseAdmin) {
     });
   }
 
-  // ── Machines pilotables ──────────────────────────────────────────────────
+  // ── Controllable machines ──────────────────────────────────────────────────
   function addDesktopTarget(): void {
     const form = configForm.value;
     if (!form) return;
@@ -554,22 +551,22 @@ export function creerConfig(b: BaseAdmin) {
     });
   }
   function removeDesktopTarget(i: number): void {
-    const cibles = configForm.value?.desktop?.targets;
-    if (Array.isArray(cibles)) cibles.splice(i, 1);
+    const targets = configForm.value?.desktop?.targets;
+    if (Array.isArray(targets)) targets.splice(i, 1);
   }
   function setDefaultTarget(i: number): void {
-    configForm.value?.desktop?.targets?.forEach((t, j) => {
-      t.default = j === i;
+    configForm.value?.desktop?.targets?.forEach((target, j) => {
+      target.default = j === i;
     });
   }
 
-  // ── Installation de l'agent de bureau ────────────────────────────────────
-  // Les routes /api/desktop/* ne vivent que sur le process principal : en mode scindé on préfère l'URL publique du process main.
+  // ── Desktop agent installation ────────────────────────────────────
+  // The /api/desktop/* routes only live on the main process: in split mode the main process public URL is preferred.
   const baseInstallation = computed(() => {
     const main = ctx.mainAppUrl?.value;
     return typeof main === "string" && main ? trimEndChars(main, "/") : window.location.origin;
   });
-  const baseAmorcage = computed(() => {
+  const seedBase = computed(() => {
     const base = baseInstallation.value;
     try {
       return base.startsWith("https:") ? "http://" + new URL(base).hostname : base;
@@ -578,100 +575,100 @@ export function creerConfig(b: BaseAdmin) {
       return base;
     }
   });
-  const installShCmd = computed(() => "curl -fsSL " + baseAmorcage.value + "/agent | bash");
-  const installPs1Cmd = computed(() => "iex(irm " + baseAmorcage.value + "/agent.ps1)");
-  /** Endpoint public potentiellement inter-origines : la navigation passe là où un fetch serait bloqué par CORS. */
+  const installShCmd = computed(() => "curl -fsSL " + seedBase.value + "/agent | bash");
+  const installPs1Cmd = computed(() => "iex(irm " + seedBase.value + "/agent.ps1)");
+  /** Public endpoint, possibly cross-origin: navigation goes where a fetch would be blocked by CORS. */
   function downloadAgentBundle(): void {
     window.open(baseInstallation.value + "/api/desktop/agent-bundle", "_blank");
   }
   function copyInstallCmd(cmd: string): void {
     try {
       void navigator.clipboard.writeText(cmd);
-      showToast("Commande copiée");
+      showToast(t("admin:general.config.command_copied"));
     } catch {
-      showToast("Copie impossible", "error");
+      showToast(t("admin:general.config.copy_failed"), "error");
     }
   }
 
-  // ── Mascottes de l'écran d'accueil ───────────────────────────────────────
-  const MASCOTTES_ADMIN: Ref<MascotteAdmin[]> = ref([
-    { id: "boite_or", label: "Coffre" },
-    { id: "flamme", label: "Flamme" },
-    { id: "flamme_bleue", label: "Flamme bleue", apercu: false },
-    { id: "fantome", label: "Fantôme" },
-    { id: "elpis", label: "Elpis" },
+  // ── Home screen mascots ───────────────────────────────────────
+  const MASCOTTES_ADMIN: Ref<AdminMascot[]> = ref([
+    { id: "boite_or", label: t("admin:general.mascots.vault") },
+    { id: "flamme", label: t("admin:general.mascots.flame") },
+    { id: "flamme_bleue", label: t("admin:general.mascots.blue_flame"), preview: false },
+    { id: "fantome", label: t("admin:general.mascots.ghost") },
+    { id: "elpis", label: t("admin:general.mascots.elpis") },
   ]);
   void (async () => {
-    const r = await http.requete(BASE_MASCOTTE + "mascottes.json", {}, { schema: schemaObjet });
-    const l = r.type === "ok" ? listeObjets(r.valeur["mascottes"]).filter((m) => m["id"]) : [];
-    if (l.length) MASCOTTES_ADMIN.value = l as unknown as MascotteAdmin[];
+    const r = await http.request(BASE_MASCOT + "mascottes.json", {}, { schema: objectSchema });
+    const l = r.type === "ok" ? asObjectArray(r.value["mascottes"]).filter((m) => m["id"]) : [];
+    if (l.length) MASCOTTES_ADMIN.value = l as unknown as AdminMascot[];
   })();
 
-  const mascotteActive = (id: string): boolean =>
+  const activeMascot = (id: string): boolean =>
     !!configForm.value?.welcome?.scene?.mascottes_actives?.includes(id);
-  /** Décocher la dernière est refusé ; décocher le défaut le déplace (un défaut désactivé serait un réglage qui ment). */
-  function basculerMascotte(id: string): void {
+  /** Unticking the last one is refused; unticking the default moves it (a disabled default would be a misleading setting). */
+  function toggleMascot(id: string): void {
     const sc = configForm.value?.welcome.scene;
     if (!sc) return;
-    const actives = new Set(sc.mascottes_actives || []);
-    if (actives.has(id)) {
-      if (actives.size <= 1) {
-        showToast("Il faut en garder au moins une active.", "warning");
+    const active = new Set(sc.mascottes_actives || []);
+    if (active.has(id)) {
+      if (active.size <= 1) {
+        showToast(t("admin:general.config.keep_one_mascot"), "warning");
         return;
       }
-      actives.delete(id);
+      active.delete(id);
     } else {
-      actives.add(id);
+      active.add(id);
     }
-    sc.mascottes_actives = MASCOTTES_ADMIN.value.map((m) => m.id).filter((x) => actives.has(x));
-    if (!actives.has(sc.mascotte_defaut)) sc.mascotte_defaut = sc.mascottes_actives[0] ?? sc.mascotte_defaut;
+    sc.mascottes_actives = MASCOTTES_ADMIN.value.map((m) => m.id).filter((x) => active.has(x));
+    if (!active.has(sc.mascotte_defaut)) sc.mascotte_defaut = sc.mascottes_actives[0] ?? sc.mascotte_defaut;
   }
-  const MASCOTTES_APERCU = computed(() => MASCOTTES_ADMIN.value.filter((m) => m.apercu !== false));
-  const apercuAccueil: Ref<HTMLElement | null> = ref(null);
-  const apercuPerso = ref("boite_or");
-  let scene: ScenePrevisualisee | null = null;
-  let montage = 0;
+  const MASCOT_PREVIEWS = computed(() => MASCOTTES_ADMIN.value.filter((m) => m.preview !== false));
+  const homePreview: Ref<HTMLElement | null> = ref(null);
+  const customPreview = ref("boite_or");
+  let scene: PreviewScene | null = null;
+  let mounting = 0;
 
-  /** Aperçu vivant du mot animé, monté à la demande : la console ne télécharge pas le moteur d'accueil avant cet onglet. */
-  async function monterApercuAccueil(): Promise<void> {
-    const hote = apercuAccueil.value;
+  /** Live preview of the animated word, mounted on demand: the console does not download the home engine before this tab. */
+  async function mountHomePreview(): Promise<void> {
+    const host = homePreview.value;
     const sc = configForm.value?.welcome?.scene;
-    if (!hote || !sc) return;
-    const jeton = ++montage;
-    let mod: ModuleAccueil;
+    if (!host || !sc) return;
+    const token = ++mounting;
+    let mod: HomeModule;
     try {
-      mod = await import("../mascot/accueil");
+      mod = await import("../mascot/home");
     } catch (err) {
-      journal.erreur("[admin] accueil.js illisible :", err);
+      log.error("[admin] home module unreadable:", err);
       return;
     }
-    if (jeton !== montage) return;
-    scene?.detruire();
-    scene = mod.montrerAccueil(hote, {
-      base: BASE_MASCOTTE,
-      perso: apercuPerso.value,
-      motif: sc.motif || "or",
+    if (token !== mounting) return;
+    scene?.destroy();
+    scene = mod.showHome(host, {
+      base: BASE_MASCOT,
+      character: customPreview.value,
+      typeface: sc.motif || "or",
       scenario: "vol",
       intro: false,
-      mouvement: "toujours",
-      echelleMot: Number(sc.word_scale) || 1,
-      echellePerso: Number(sc.mascot_scale) || 0.78,
+      motion: "always",
+      wordScale: Number(sc.word_scale) || 1,
+      characterScale: Number(sc.mascot_scale) || 0.78,
     });
   }
-  watch(apercuAccueil, (h) => {
-    if (h) void monterApercuAccueil();
+  watch(homePreview, (h) => {
+    if (h) void mountHomePreview();
     else {
-      scene?.detruire();
+      scene?.destroy();
       scene = null;
     }
   });
   watch(
     () => {
       const sc = configForm.value?.welcome?.scene;
-      return sc ? `${sc.motif}|${sc.word_scale}|${sc.mascot_scale}|${apercuPerso.value}` : "";
+      return sc ? `${sc.motif}|${sc.word_scale}|${sc.mascot_scale}|${customPreview.value}` : "";
     },
     () => {
-      if (apercuAccueil.value) void monterApercuAccueil();
+      if (homePreview.value) void mountHomePreview();
     },
   );
 
@@ -683,10 +680,10 @@ export function creerConfig(b: BaseAdmin) {
     saveConfigStore,
     handleLoginLogoUpload,
     handleAppInfoLogoUpload,
-    logoARecadrer,
-    appliquerLogoRecadre,
-    annulerRecadrageLogo,
-    erreurRecadrageLogo,
+    logoToCrop,
+    applyCroppedLogo,
+    cancelLogoCrop,
+    logoCropError,
     handleAdminWelcomeUpload,
     addDesktopTarget,
     removeDesktopTarget,
@@ -695,11 +692,11 @@ export function creerConfig(b: BaseAdmin) {
     installShCmd,
     installPs1Cmd,
     copyInstallCmd,
-    apercuAccueil,
-    apercuPerso,
-    MASCOTTES_APERCU,
+    homePreview,
+    customPreview,
+    MASCOT_PREVIEWS,
     MASCOTTES_ADMIN,
-    mascotteActive,
-    basculerMascotte,
+    activeMascot,
+    toggleMascot,
   };
 }

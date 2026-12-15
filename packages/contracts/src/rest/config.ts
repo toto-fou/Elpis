@@ -57,6 +57,8 @@ export const schemaReponseConfigPublique = z.object({
   /** Logo de l'application et avatar de l'assistant : `/api/app-logo?v=<empreinte>` si l'administrateur en a chargé un, sinon celui d'Elpis. */
   app_logo_url: z.string(),
   login_page: schemaPageConnexion,
+  /** Interface language of the instance and whether languages in progress are offered. */
+  i18n: z.object({ default_language: z.string(), preview: z.boolean() }),
   admin_url: z.string(),
   main_url: z.string(),
   app_mode: z.enum(["main", "admin"]),

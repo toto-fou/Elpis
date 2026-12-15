@@ -14,6 +14,7 @@
     "generer": "tsx scripts/generer.ts && tsc -p tsconfig.dts.json"
   },
   "dependencies": {
+    "@elpis/i18n": "*",
     "zod": "4.6.7"
   }
 }

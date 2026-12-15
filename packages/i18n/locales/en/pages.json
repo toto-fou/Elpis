@@ -1,0 +1,8 @@
+{
+  "admin_separated": {
+    "title": "Admin console",
+    "text": "The admin application now runs in a separate process to reduce the attack surface on the user side.",
+    "configure": "Set the {{variable}} environment variable (for example {{example}}) to enable automatic redirection.",
+    "example": "http://your-host:8002/admin"
+  }
+}

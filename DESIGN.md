@@ -126,7 +126,7 @@ the classic components to `--ed-*` tokens; `editeur.css` sets them, under
 An `editeur.css` changes the appearance (colors, radii, fonts, active tab
 shape, active row marker), never the position of elements or their
 behavior. The contrast of the bundled skins is tested
-(`apps/frontend/test/css/contraste-editeur.test.ts`): text 4.5:1, icons 3:1.
+(`apps/frontend/test/css/editor-contrast.test.ts`): text 4.5:1, icons 3:1.
 
 ## Typography
 
@@ -178,7 +178,7 @@ De facto scale, to follow so a new layer finds its place:
   root, `transform` on its children; rails from the left, right panels from the
   right) and leaves the same way. The rails get their width from a CSS
   transition; a panel that is itself the transition root is driven by
-  `features/common/volet.ts`, which also hands the focus over. A panel wider
+  `features/common/slide-panel.ts`, which also hands the focus over. A panel wider
   than 550 px glides proportionally longer, up to 1.5 times (the editor on a
   wide screen: 390 ms to open, 300 ms to close): at equal duration it would move
   three to four times faster than the others. `volet.ts` writes that duration
@@ -224,7 +224,7 @@ De facto scale, to follow so a new layer finds its place:
 - The account chooses its animations (Settings › Appearance › Animations,
   `ui_motion`): follow the workstation (default), full, or reduced. Style sheets
   only ever read `prefers-reduced-motion`; when the choice contradicts the
-  workstation, `platform/mouvement.ts` inverts that media feature in every
+  workstation, `platform/motion.ts` inverts that media feature in every
   loaded sheet (skins included) and restores it otherwise, so a sheet needs
   nothing more than the two media blocks above. Code never reads the media
   query itself: it calls `mouvementReduit()`. The code editor follows it too:

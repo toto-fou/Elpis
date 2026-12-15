@@ -1,23 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/palette.ts — recherche Ctrl+K de la console : pages, réglages (index généré des gabarits) et actions, classement par sous-mot puis flou compact, révélation du champ. */
+/** apps/frontend/src/features/admin/palette.ts — console Ctrl+K search: pages, settings (index generated from the templates) and actions, ranked by sub-word then compact fuzzy match, field reveal. */
 import type { Ref } from "vue";
 
-import { mouvementReduit } from "../../platform/mouvement";
-import { fuzzyMatch } from "../../utils/utils-purs";
-import { CHAMPS_ADMIN } from "virtual:admin-fields";
-import type { BaseAdmin } from "./etat";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { log } from "../../platform/log";
+import { reducedMotion } from "../../platform/motion";
+import { fuzzyMatch } from "../../utils/pure-utils";
+import { ADMIN_FIELDS, fieldControl, fieldHint, fieldLabel } from "./field-index";
 import type { SurfaceNavigation } from "./navigation";
-import { journal } from "../../platform/journal";
+import type { BaseAdmin } from "./state";
 
-type GenreElement = "page" | "field" | "action";
+type ElementKind = "page" | "field" | "action";
 
 interface ElementPalette {
-  kind: GenreElement;
+  kind: ElementKind;
   label: string;
   meta?: string;
   icon: string;
   page?: string;
-  onglet?: string;
+  tab?: string;
   field?: string;
   keywords: string;
   run?: () => unknown;
@@ -28,211 +30,216 @@ interface Segment {
   hit: boolean;
 }
 
-export interface ResultatPalette extends ElementPalette {
+export interface PaletteResult extends ElementPalette {
   key: string;
   kindLabel: string;
   segs: Segment[];
 }
 
-interface Classement {
+interface Ranking {
   score: number;
   idx: number[];
 }
 
-const LIBELLES_GENRE: Readonly<Record<GenreElement, string>> = {
-  page: "Page",
-  field: "Réglage",
-  action: "Action",
-};
-const ORDRE_GENRE: Readonly<Record<GenreElement, number>> = { page: 0, action: 1, field: 2 };
-const SEPARATEUR = /[\s'’›&(/._:-]/;
+const KIND_LABELS = {
+  page: "admin:palette.kind.page",
+  field: "admin:palette.kind.field",
+  action: "admin:palette.kind.action",
+} as const satisfies Record<ElementKind, TextKey>;
+const KIND_ORDER: Readonly<Record<ElementKind, number>> = { page: 0, action: 1, field: 2 };
+const SEPARATOR = /[\s'’›&(/._:-]/;
 
-const normaliser = (t: unknown): string => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const plage = (debut: number, longueur: number): number[] =>
-  Array.from({ length: longueur }, (_, k) => debut + k);
+const normalize = (value: unknown): string =>
+  String(value).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const range = (start: number, length: number): number[] => Array.from({ length }, (_, k) => start + k);
 
-function segments(texte: string, indices: readonly number[]): Segment[] {
+function segments(text: string, indices: readonly number[]): Segment[] {
   const touches = new Set(indices);
-  const sortie: Segment[] = [];
-  for (let i = 0; i < texte.length; i++) {
+  const output: Segment[] = [];
+  for (let i = 0; i < text.length; i++) {
     const hit = touches.has(i);
-    const dernier = sortie[sortie.length - 1];
-    if (dernier && dernier.hit === hit) dernier.t += texte.charAt(i);
-    else sortie.push({ t: texte.charAt(i), hit });
+    const last = output[output.length - 1];
+    if (last && last.hit === hit) last.t += text.charAt(i);
+    else output.push({ t: text.charAt(i), hit });
   }
-  return sortie;
+  return output;
 }
 
-/** Correspondance floue compacte : lettres rapprochées seulement (initiales, fautes de frappe). */
-function flouCompact(q: string, texte: string, n: string): Classement | null {
-  const m = fuzzyMatch(q, texte);
+/** Compact fuzzy match: letters close together only (initials, typos). */
+function compactBlur(q: string, text: string, n: string): Ranking | null {
+  const m = fuzzyMatch(q, text);
   if (!m || n.length < 2 || !m.idx.length) return null;
-  const premier = m.idx[0] ?? 0;
-  const dernier = m.idx[m.idx.length - 1] ?? 0;
-  const etendue = dernier - premier + 1;
-  return etendue <= Math.max(2 * n.length, n.length + 3) ? { score: 50 + m.score, idx: m.idx } : null;
+  const first = m.idx[0] ?? 0;
+  const last = m.idx[m.idx.length - 1] ?? 0;
+  const extent = last - first + 1;
+  return extent <= Math.max(2 * n.length, n.length + 3) ? { score: 50 + m.score, idx: m.idx } : null;
 }
 
-/** Sous-mot contigu d'abord (début de mot en tête), puis tous les mots de la saisie, puis flou compact. */
-function classer(q: string, texte: string, flouAutorise: boolean): Classement | null {
-  const t = normaliser(texte);
-  const n = normaliser(q).trim();
+/** Contiguous sub-word first (word start first), then all the words typed, then compact fuzzy match. */
+function classer(q: string, text: string, blurAllowed: boolean): Ranking | null {
+  const hay = normalize(text);
+  const n = normalize(q).trim();
   if (!n) return null;
-  const pos = t.indexOf(n);
+  const pos = hay.indexOf(n);
   if (pos >= 0) {
-    const debut = pos === 0 || SEPARATEUR.test(t.charAt(pos - 1));
-    return { score: (debut ? 400 : 300) - pos * 0.5 - t.length * 0.05, idx: plage(pos, n.length) };
+    const start = pos === 0 || SEPARATOR.test(hay.charAt(pos - 1));
+    return { score: (start ? 400 : 300) - pos * 0.5 - hay.length * 0.05, idx: range(pos, n.length) };
   }
   const mots = n.split(/\s+/).filter(Boolean);
   if (mots.length > 1) {
-    let score = 200 - t.length * 0.05;
+    let score = 200 - hay.length * 0.05;
     const idx: number[] = [];
     for (const w of mots) {
-      const p = t.indexOf(w);
-      if (p < 0) return flouAutorise ? flouCompact(q, texte, n) : null;
-      if (!(p === 0 || SEPARATEUR.test(t.charAt(p - 1)))) score -= 10;
-      idx.push(...plage(p, w.length));
+      const p = hay.indexOf(w);
+      if (p < 0) return blurAllowed ? compactBlur(q, text, n) : null;
+      if (!(p === 0 || SEPARATOR.test(hay.charAt(p - 1)))) score -= 10;
+      idx.push(...range(p, w.length));
     }
     return { score, idx };
   }
-  return flouAutorise ? flouCompact(q, texte, n) : null;
+  return blurAllowed ? compactBlur(q, text, n) : null;
 }
 
-export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
-  const { vue, ctx, e, nav, lien, refs } = b;
+export function createPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
+  const { vue, ctx, e, nav, links, refs } = b;
   const { computed, ref, watch } = vue;
   const paletteOpen = ref(false);
   const paletteQuery = ref("");
   const paletteIndex = ref(0);
   const paletteInput: Ref<HTMLInputElement | null> = ref(null);
-  let retour: Element | null = null;
+  let returnTarget: Element | null = null;
 
   function actions(): ElementPalette[] {
-    const sortie: ElementPalette[] = [];
-    const ajouter = (
+    const output: ElementPalette[] = [];
+    const add = (
       label: string,
       icon: string,
       run: () => unknown,
       keywords?: string,
       admin?: boolean,
     ): void => {
-      if (admin && !b.estAdmin()) return;
-      sortie.push({ kind: "action", label, icon, run, keywords: keywords ?? "" });
+      if (admin && !b.isAdmin()) return;
+      output.push({ kind: "action", label, icon, run, keywords: keywords ?? "" });
     };
-    ajouter(
-      "Tester toutes les connexions",
+    add(
+      t("admin:palette.actions.test_all.label"),
       "ph-arrows-clockwise",
       async () => {
-        if (await lien.goAdminPage("overview")) await lien.loadOverview(true);
+        if (await links.goAdminPage("overview")) await links.loadOverview(true);
       },
-      "services sondes état joignable",
+      t("admin:palette.actions.test_all.keywords"),
       true,
     );
-    ajouter(
-      "Redémarrer le serveur",
+    add(
+      t("admin:palette.actions.restart.label"),
       "ph-power",
-      () => lien.restartServer(),
-      "relancer appliquer réglages",
+      () => links.restartServer(),
+      t("admin:palette.actions.restart.keywords"),
       true,
     );
-    ajouter(
-      "Télécharger une sauvegarde",
+    add(
+      t("admin:palette.actions.backup.label"),
       "ph-download-simple",
-      () => lien.downloadBackup("full"),
-      "archive backup export",
+      () => links.downloadBackup("full"),
+      t("admin:palette.actions.backup.keywords"),
       true,
     );
-    ajouter(
-      "Révoquer toutes les sessions",
+    add(
+      t("admin:palette.actions.revoke.label"),
       "ph-sign-out",
-      () => lien.revokeAllSessions(),
-      "déconnecter tout le monde cookies",
+      () => links.revokeAllSessions(),
+      t("admin:palette.actions.revoke.keywords"),
       true,
     );
-    ajouter(
-      "Créer un compte",
+    add(
+      t("admin:palette.actions.create_account.label"),
       "ph-user-plus",
-      () => lien.overviewShortcut("account"),
-      "utilisateur nouveau ajouter",
+      () => links.overviewShortcut("account"),
+      t("admin:palette.actions.create_account.keywords"),
       true,
     );
-    ajouter(
-      "Ajouter un moteur",
+    add(
+      t("admin:palette.actions.add_engine.label"),
       "ph-plugs",
-      () => lien.overviewShortcut("engine"),
-      "connecteur llm vllm serveur",
+      () => links.overviewShortcut("engine"),
+      t("admin:palette.actions.add_engine.keywords"),
       true,
     );
     const theme = ctx.themeApi;
     if (theme?.toggleThemeMode) {
-      ajouter(
-        "Basculer le mode sombre",
+      add(
+        t("admin:palette.actions.toggle_dark.label"),
         "ph-moon",
         () => theme.toggleThemeMode(),
-        "clair sombre apparence nuit",
+        t("admin:palette.actions.toggle_dark.keywords"),
       );
       for (const sk of theme.skins || []) {
-        ajouter(
-          "Thème : " + sk.label,
+        add(
+          t("admin:palette.actions.skin", { name: sk.label }),
           "ph-palette",
           () => theme.setAppSkin(sk.id),
-          "apparence couleurs skin",
+          t("admin:palette.actions.skin_keywords"),
         );
       }
     }
-    return sortie;
+    return output;
   }
 
   const corpus = computed<ElementPalette[]>(() => {
     const items: ElementPalette[] = [];
-    for (const en of navigation.adminNav.value) {
-      for (const p of en.pages) {
+    for (const entry of navigation.adminNav.value) {
+      for (const p of entry.pages) {
         if (!navigation.adminCanOpen(p.id)) continue;
+        const pageLabel = t(p.labelKey);
+        const groupLabel = t(entry.labelKey);
+        const keywordsKey = nav.pages[p.id]?.keywordsKey;
         items.push({
           kind: "page",
-          label: p.label,
-          meta: en.label !== p.label ? en.label : "",
-          icon: en.icon,
+          label: pageLabel,
+          meta: groupLabel !== pageLabel ? groupLabel : "",
+          icon: entry.icon,
           page: p.id,
-          keywords: nav.pages[p.id]?.motsCles.join(" ") ?? "",
+          keywords: keywordsKey ? t(keywordsKey) : "",
         });
         const def = nav.pages[p.id];
-        for (const o of def?.onglets ?? []) {
+        for (const o of def?.tabs ?? []) {
           if (!navigation.adminCanOpen(p.id, o.id)) continue;
           items.push({
             kind: "page",
-            label: p.label + " › " + o.label,
-            meta: en.label,
-            icon: en.icon,
+            label: pageLabel + " › " + t(o.labelKey),
+            meta: groupLabel,
+            icon: entry.icon,
             page: p.id,
-            onglet: o.id,
+            tab: o.id,
             keywords: "",
           });
         }
       }
     }
-    const vus = new Set<string>();
-    for (const f of CHAMPS_ADMIN) {
+    const seen = new Set<string>();
+    for (const f of ADMIN_FIELDS) {
       const page = nav.pages[f.page];
       if (!navigation.adminCanOpen(f.page) || !page) continue;
-      const label = f.control && f.control !== f.label ? f.label + " › " + f.control : f.label;
-      const cle = f.page + "|" + label;
-      if (vus.has(cle)) continue;
-      vus.add(cle);
+      const fieldName = fieldLabel(f);
+      const control = fieldControl(f);
+      const label = control && control !== fieldName ? fieldName + " › " + control : fieldName;
+      const key = f.page + "|" + label;
+      if (seen.has(key)) continue;
+      seen.add(key);
       items.push({
         kind: "field",
         label,
-        meta: page.label,
+        meta: t(page.labelKey),
         icon: "ph-sliders-horizontal",
         page: f.page,
         field: f.store + ":" + f.path,
-        keywords: (f.hint || "") + " " + f.path,
+        keywords: fieldHint(f) + " " + f.path,
       });
     }
     return items.concat(actions());
   });
 
-  const paletteResults = computed<ResultatPalette[]>(() => {
+  const paletteResults = computed<PaletteResult[]>(() => {
     const q = paletteQuery.value.trim();
     const notes: { it: ElementPalette; score: number; idx: number[] }[] = [];
     for (const it of corpus.value) {
@@ -251,11 +258,11 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
       } else if (it.kind === "field") continue;
       notes.push({ it, score, idx });
     }
-    notes.sort((x, y) => y.score - x.score || ORDRE_GENRE[x.it.kind] - ORDRE_GENRE[y.it.kind]);
+    notes.sort((x, y) => y.score - x.score || KIND_ORDER[x.it.kind] - KIND_ORDER[y.it.kind]);
     return notes.slice(0, 40).map((r, i) => ({
       ...r.it,
       key: r.it.kind + ":" + (r.it.field || r.it.page || r.it.label) + ":" + i,
-      kindLabel: LIBELLES_GENRE[r.it.kind],
+      kindLabel: t(KIND_LABELS[r.it.kind]),
       segs: segments(r.it.label, r.idx),
     }));
   });
@@ -265,7 +272,7 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
 
   function openPalette(): void {
     if (paletteOpen.value) return;
-    retour = document.activeElement;
+    returnTarget = document.activeElement;
     paletteQuery.value = "";
     paletteIndex.value = 0;
     paletteOpen.value = true;
@@ -273,24 +280,24 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     e.dashMenu.value = null;
     void ctx.nextTick().then(() => paletteInput.value?.focus());
   }
-  function closePalette(garderFocus?: unknown): void {
+  function closePalette(keepFocus?: unknown): void {
     if (!paletteOpen.value) return;
     paletteOpen.value = false;
-    if (garderFocus !== true && retour instanceof HTMLElement) {
+    if (keepFocus !== true && returnTarget instanceof HTMLElement) {
       try {
-        retour.focus({ preventScroll: true });
+        returnTarget.focus({ preventScroll: true });
       } catch (err) {
-        journal.debug("[admin-palette] focus failed", err);
+        log.debug("[admin-palette] focus failed", err);
       }
     }
-    retour = null;
+    returnTarget = null;
   }
 
-  /** Attend le champ (les chargeurs de la page sont asynchrones), déplie son « Avancé », le centre et le fait clignoter. */
-  async function revelerChamp(champ: string): Promise<boolean> {
+  /** Waits for the field (the page loaders are asynchronous), expands its "Advanced" section, centres it and makes it blink. */
+  async function revealField(field: string): Promise<boolean> {
     const findField = (): HTMLElement | null =>
       [...document.querySelectorAll<HTMLElement>("[data-field]")].find(
-        (x) => x.getAttribute("data-field") === champ,
+        (x) => x.getAttribute("data-field") === field,
       ) ?? null;
     let el: HTMLElement | null = null;
     for (let i = 0; i < 40 && !el; i++) {
@@ -299,19 +306,19 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     }
     if (!el) return false;
     for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
-    el.scrollIntoView({ block: "center", behavior: mouvementReduit() ? "auto" : "smooth" });
+    el.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
     try {
       el.focus({ preventScroll: true });
     } catch (err) {
-      journal.debug("[admin-palette] focus failed", err);
+      log.debug("[admin-palette] focus failed", err);
     }
-    const ligne = el.closest(".adm-row") ?? el;
-    ligne.classList.add("adm-flash");
-    setTimeout(() => ligne.classList.remove("adm-flash"), 1600);
+    const row = el.closest(".adm-row") ?? el;
+    row.classList.add("adm-flash");
+    setTimeout(() => row.classList.remove("adm-flash"), 1600);
     return true;
   }
 
-  async function runPaletteItem(r: ResultatPalette | undefined): Promise<void> {
+  async function runPaletteItem(r: PaletteResult | undefined): Promise<void> {
     if (!r) return;
     if (r.kind === "action") {
       closePalette();
@@ -319,8 +326,8 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
       return;
     }
     closePalette(r.kind === "field");
-    if (!(await lien.goAdminPage(r.page ?? "", r.onglet))) return;
-    if (r.kind === "field") await revelerChamp(r.field ?? "");
+    if (!(await links.goAdminPage(r.page ?? "", r.tab))) return;
+    if (r.kind === "field") await revealField(r.field ?? "");
     else navigation.focusAdminTitle();
   }
 
@@ -348,7 +355,7 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     });
   }
 
-  function raccourci(ev: KeyboardEvent): void {
+  function shortcut(ev: KeyboardEvent): void {
     if (!(ev.ctrlKey || ev.metaKey) || ev.altKey || ev.shiftKey || String(ev.key).toLowerCase() !== "k")
       return;
     if (refs.isAdminView && !refs.isAdminView.value) return;
@@ -356,8 +363,8 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     if (paletteOpen.value) closePalette();
     else openPalette();
   }
-  document.addEventListener("keydown", raccourci);
-  const liberer = (): void => document.removeEventListener("keydown", raccourci);
+  document.addEventListener("keydown", shortcut);
+  const release = (): void => document.removeEventListener("keydown", shortcut);
 
   return {
     paletteOpen,
@@ -369,6 +376,6 @@ export function creerPalette(b: BaseAdmin, navigation: SurfaceNavigation) {
     closePalette,
     runPaletteItem,
     onPaletteKey,
-    liberer,
+    release,
   };
 }

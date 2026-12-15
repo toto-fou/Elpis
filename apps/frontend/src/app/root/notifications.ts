@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/app/root/notifications.ts — centre de notifications (cloche) : liste paginée, lu et non lu, événements en direct, notification du système, badge du titre d'onglet, signaux de fin des chats en arrière-plan. */
+/** apps/frontend/src/app/root/notifications.ts — notification center (bell): paged list, read and unread, live events, system notification, tab-title badge, end-of-chat signals from background chats. */
 import { computed, ref, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -11,12 +11,14 @@ import {
   schemaReponseToutLu,
 } from "@elpis/contracts";
 
-import { capturerSession } from "../../features/auth/garde-session";
-import type { ClientHttp } from "../../platform/http/client";
-import type { ApiResult } from "../../platform/http/resultat";
-import { maintenantServeurS } from "../../platform/horloge";
-import { journal } from "../../platform/journal";
-import type { OptionsToast } from "./chrome";
+import { captureSession } from "../../features/auth/session-guard";
+import type { HttpClient } from "../../platform/http/client";
+import type { ApiResult } from "../../platform/http/result";
+import { serverNowSeconds } from "../../platform/clock";
+import { formatRelative } from "../../platform/format";
+import { t } from "../../platform/i18n";
+import { log } from "../../platform/log";
+import type { ToastOptions } from "./chrome";
 
 export interface Notification {
   id: number | string;
@@ -30,36 +32,36 @@ export interface Notification {
   _onClick?: () => void;
 }
 
-interface GroupeNotifications {
+interface NotificationGroup {
   label: string;
   items: Notification[];
 }
 
-/** Routines, pour le lien profond d'une notification de routine. */
-interface RoutinesNotif {
+/** Routines, for the deep link of a routine notification. */
+interface NotificationRoutines {
   openRoutinesPage(): Promise<unknown> | unknown;
   readonly routines: Ref<readonly { id?: unknown }[]>;
   viewRoutine(r: never): unknown;
 }
 
-interface DependancesNotifications {
-  readonly http: ClientHttp;
+interface NotificationsDeps {
+  readonly http: HttpClient;
   readonly user: Ref<{ id?: unknown; user_id?: unknown } | null>;
-  showToast(message: string, type?: string, opts?: OptionsToast): unknown;
+  showToast(message: string, type?: string, opts?: ToastOptions): unknown;
   announce(message: string): void;
   openChatById(id: unknown): void;
-  routines(): RoutinesNotif | null;
+  routines(): NotificationRoutines | null;
 }
 
-const PAGE = 50;
+const PAGE_SIZE = 50;
 
 export function notifTimeAgo(ts: number | null | undefined, _tick?: number): string {
   if (!ts) return "";
-  const s = Math.max(0, Math.floor(maintenantServeurS() - ts));
-  if (s < 60) return "à l'instant";
-  if (s < 3600) return "il y a " + String(Math.floor(s / 60)) + " min";
-  if (s < 86400) return "il y a " + String(Math.floor(s / 3600)) + " h";
-  return "il y a " + String(Math.floor(s / 86400)) + " j";
+  const s = Math.max(0, Math.floor(serverNowSeconds() - ts));
+  if (s < 60) return t("shell:notifications.just_now");
+  if (s < 3600) return formatRelative(-Math.floor(s / 60), "minute", { style: "short" });
+  if (s < 86400) return formatRelative(-Math.floor(s / 3600), "hour", { style: "short" });
+  return formatRelative(-Math.floor(s / 86400), "day", { style: "short" });
 }
 
 export function notifIcon(kind: string): string {
@@ -89,50 +91,50 @@ export function notifColor(kind: string): string {
   return "text-emerald-500";
 }
 
-function tranche(ts: number): string {
-  const maintenant = new Date();
+function dayBucket(ts: number): string {
+  const now = new Date();
   const d = new Date((ts || 0) * 1000);
-  const memeJour = (a: Date, b: Date): boolean =>
+  const sameDay = (a: Date, b: Date): boolean =>
     a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  const hier = new Date(maintenant);
-  hier.setDate(maintenant.getDate() - 1);
-  if (memeJour(d, maintenant)) return "Aujourd'hui";
-  if (memeJour(d, hier)) return "Hier";
-  if (maintenantServeurS() - (ts || 0) < 7 * 86400) return "Cette semaine";
-  return "Plus ancien";
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, now)) return t("common:time.today");
+  if (sameDay(d, yesterday)) return t("common:time.yesterday");
+  if (serverNowSeconds() - (ts || 0) < 7 * 86400) return t("shell:notifications.this_week");
+  return t("common:time.older");
 }
 
-export function creerNotifications(dep: DependancesNotifications) {
+export function createNotifications(dep: NotificationsDeps) {
   const notifications = ref<Notification[]>([]);
   const notifUnread = ref(0);
   const showNotifPanel = ref(false);
-  // Préférence par appareil (la permission du navigateur est liée à l'appareil, pas au compte).
+  // Per-device preference (the browser's permission belongs to the device, not the account).
   const notifyOSSupported = typeof window !== "undefined" && "Notification" in window;
-  // Les notifications du système exigent un contexte sécurisé (HTTPS ou localhost).
+  // System notifications require a secure context (HTTPS or localhost).
   const notifyOSSecure = typeof window === "undefined" || window.isSecureContext !== false;
   const notifyOSEnabled = ref(false);
   try {
     notifyOSEnabled.value =
       typeof localStorage !== "undefined" && localStorage.getItem("elpis.notifyOS") === "1";
   } catch (err) {
-    journal.debug("[app] system notification preference unreadable", err);
+    log.debug("[app] system notification preference unreadable", err);
   }
   const notifLoading = ref(false);
   const notifError = ref(false);
   const notifHasMore = ref(false);
   const notifNowTick = ref(0);
-  // Repère « nouveau » de la consultation courante, indépendant de read_at (soldé à l'ouverture).
+  // "New" marker of the current visit, independent of read_at (settled on opening).
   const notifNewIds = ref<Set<Notification["id"]>>(new Set());
 
   const isNotifNew = (n: Notification | null | undefined): boolean => !!n && notifNewIds.value.has(n.id);
 
   const groupedNotifications = computed(() => {
-    const out: GroupeNotifications[] = [];
-    let cur: GroupeNotifications | null = null;
+    const out: NotificationGroup[] = [];
+    let cur: NotificationGroup | null = null;
     for (const n of notifications.value) {
-      const b = tranche(n.created_at);
-      if (!cur || cur.label !== b) {
-        cur = { label: b, items: [] };
+      const bucket = dayBucket(n.created_at);
+      if (!cur || cur.label !== bucket) {
+        cur = { label: bucket, items: [] };
         out.push(cur);
       }
       cur.items.push(n);
@@ -144,73 +146,70 @@ export function creerNotifications(dep: DependancesNotifications) {
     notifLoading.value = true;
     notifError.value = false;
     try {
-      const r = await dep.http.requete(
-        "/api/notifications?limit=" + String(PAGE),
+      const r = await dep.http.request(
+        "/api/notifications?limit=" + String(PAGE_SIZE),
         {},
         { schema: schemaReponseNotifications },
       );
       if (r.type === "ok") {
-        notifications.value = r.valeur.items;
-        notifHasMore.value = notifications.value.length >= PAGE;
-        notifUnread.value = r.valeur.unread;
+        notifications.value = r.value.items;
+        notifHasMore.value = notifications.value.length >= PAGE_SIZE;
+        notifUnread.value = r.value.unread;
       } else {
-        journal.avertir("[app] notification list unavailable");
+        log.warn("[app] notification list unavailable");
         notifError.value = true;
       }
     } catch (err) {
-      journal.avertir("[app] notification list load failed", err);
+      log.warn("[app] notification list load failed", err);
       notifError.value = true;
     } finally {
       notifLoading.value = false;
     }
   }
 
-  function signalerSuiteIndisponible(cause: unknown): void {
-    journal.avertir("[app] next notifications load failed", cause);
-    dep.showToast(
-      "Les notifications suivantes n'ont pas pu être chargées. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      "error",
-    );
+  function reportNextPageFailed(cause: unknown): void {
+    log.warn("[app] next notifications load failed", cause);
+    dep.showToast(t("shell:notifications.load_more_failed"), "error");
   }
 
-  /** « Voir plus » : lot suivant par le curseur d'identifiant. */
+  /** "See more": next batch through the id cursor. */
   async function loadMoreNotifs(): Promise<void> {
-    const dernier = notifications.value[notifications.value.length - 1];
-    if (!dernier) return;
+    const last = notifications.value[notifications.value.length - 1];
+    if (!last) return;
     notifLoading.value = true;
     try {
-      const r = await dep.http.requete(
-        "/api/notifications?limit=" + String(PAGE) + "&before=" + String(dernier.id),
+      const r = await dep.http.request(
+        "/api/notifications?limit=" + String(PAGE_SIZE) + "&before=" + String(last.id),
         {},
         { schema: schemaReponseNotifications },
       );
       if (r.type === "ok") {
-        notifications.value = notifications.value.concat(r.valeur.items);
-        notifHasMore.value = r.valeur.items.length >= PAGE;
-      } else if (r.type !== "expiration" && r.type !== "perime") {
-        signalerSuiteIndisponible(r.type);
+        notifications.value = notifications.value.concat(r.value.items);
+        notifHasMore.value = r.value.items.length >= PAGE_SIZE;
+      } else if (r.type !== "expired" && r.type !== "stale") {
+        reportNextPageFailed(r.type);
       }
     } catch (err) {
-      signalerSuiteIndisponible(err);
+      reportNextPageFailed(err);
     } finally {
       notifLoading.value = false;
     }
   }
 
   async function refreshNotifUnread(): Promise<void> {
-    const r = await dep.http.requete("/api/notifications/unread-count", {}, { schema: schemaReponseNonLues });
-    if (r.type === "ok") notifUnread.value = r.valeur.count;
+    const r = await dep.http.request("/api/notifications/unread-count", {}, { schema: schemaReponseNonLues });
+    if (r.type === "ok") notifUnread.value = r.value.count;
   }
 
-  function lireNonLus(r: ApiResult<{ unread: number }>): void {
-    if (r.type === "ok") notifUnread.value = r.valeur.unread;
+  function readUnread(r: ApiResult<{ unread: number }>): void {
+    if (r.type === "ok") notifUnread.value = r.value.unread;
   }
 
   async function markNotifRead(id: Notification["id"]): Promise<void> {
     const n = notifications.value.find((x) => x.id === id);
-    if (n && !n.read_at) n.read_at = maintenantServeurS();
-    lireNonLus(
-      await dep.http.requete(
+    if (n && !n.read_at) n.read_at = serverNowSeconds();
+    readUnread(
+      await dep.http.request(
         "/api/notifications/" + String(id) + "/read",
         { method: "PATCH" },
         { schema: schemaReponseNotificationModifiee },
@@ -218,27 +217,27 @@ export function creerNotifications(dep: DependancesNotifications) {
     );
   }
 
-  /** Bascule lu ⇄ non lu d'une notification (« à traiter plus tard »). */
+  /** Toggles a notification between read and unread ("to handle later"). */
   async function toggleNotifReadState(n: Notification | null | undefined): Promise<void> {
     if (!n) return;
-    const nonLu = !!n.read_at;
-    n.read_at = nonLu ? null : maintenantServeurS();
-    const suivant = new Set(notifNewIds.value);
-    if (nonLu) suivant.add(n.id);
-    else suivant.delete(n.id);
-    notifNewIds.value = suivant;
-    const chemin = "/api/notifications/" + String(n.id) + (nonLu ? "/unread" : "/read");
-    lireNonLus(
-      await dep.http.requete(chemin, { method: "PATCH" }, { schema: schemaReponseNotificationModifiee }),
+    const wasRead = !!n.read_at;
+    n.read_at = wasRead ? null : serverNowSeconds();
+    const next = new Set(notifNewIds.value);
+    if (wasRead) next.add(n.id);
+    else next.delete(n.id);
+    notifNewIds.value = next;
+    const path = "/api/notifications/" + String(n.id) + (wasRead ? "/unread" : "/read");
+    readUnread(
+      await dep.http.request(path, { method: "PATCH" }, { schema: schemaReponseNotificationModifiee }),
     );
   }
 
   async function markAllNotifsRead(): Promise<void> {
-    const now = maintenantServeurS();
+    const now = serverNowSeconds();
     for (const n of notifications.value) if (!n.read_at) n.read_at = now;
     notifUnread.value = 0;
     notifNewIds.value = new Set();
-    await dep.http.requete(
+    await dep.http.request(
       "/api/notifications/read-all",
       { method: "POST" },
       { schema: schemaReponseToutLu },
@@ -247,8 +246,8 @@ export function creerNotifications(dep: DependancesNotifications) {
 
   async function deleteNotif(id: Notification["id"]): Promise<void> {
     notifications.value = notifications.value.filter((n) => n.id !== id);
-    lireNonLus(
-      await dep.http.requete(
+    readUnread(
+      await dep.http.request(
         "/api/notifications/" + String(id),
         { method: "DELETE" },
         { schema: schemaReponseNotificationModifiee },
@@ -256,91 +255,92 @@ export function creerNotifications(dep: DependancesNotifications) {
     );
   }
 
-  // Effacement différé : la liste disparaît aussitôt, le serveur n'est vidé qu'à la fin du toast « Annuler ».
+  // Deferred clearing: the list disappears at once, the server is emptied only when the "Cancel" toast ends.
   function clearNotifs(): void {
-    const avant = { liste: notifications.value, nonLus: notifUnread.value, nouvelles: notifNewIds.value };
-    if (!avant.liste.length) return;
+    const before = { list: notifications.value, unread: notifUnread.value, fresh: notifNewIds.value };
+    if (!before.list.length) return;
     notifications.value = [];
     notifUnread.value = 0;
     notifNewIds.value = new Set();
-    let annule = false;
-    const sessionAlive = capturerSession(dep.http.session);
-    const n = avant.liste.length;
-    dep.showToast(`${n} notification${n > 1 ? "s effacées" : " effacée"}`, "success", {
+    let undone = false;
+    const sessionAlive = captureSession(dep.http.session);
+    const clearOnServer = (): void => {
+      void dep.http.request(
+        "/api/notifications/clear",
+        { method: "POST" },
+        { schema: schemaReponseToutEffacer },
+      );
+    };
+    dep.showToast(t("shell:notifications.cleared", { count: before.list.length }), "success", {
       duration: 6000,
-      actionLabel: "Annuler",
+      actionLabel: t("common:actions.cancel"),
       onAction: () => {
-        annule = true;
+        undone = true;
         if (!sessionAlive()) return;
-        notifications.value = avant.liste;
-        notifUnread.value = avant.nonLus;
-        notifNewIds.value = avant.nouvelles;
-        dep.showToast("Notifications restaurées");
+        notifications.value = before.list;
+        notifUnread.value = before.unread;
+        notifNewIds.value = before.fresh;
+        dep.showToast(t("shell:notifications.restored"));
       },
       onExpire: () => {
-        if (!annule && sessionAlive())
-          void dep.http.requete(
-            "/api/notifications/clear",
-            { method: "POST" },
-            { schema: schemaReponseToutEffacer },
-          );
+        if (!undone && sessionAlive()) clearOnServer();
       },
     });
   }
 
-  // Ouvrir le panneau vaut « vu » : compteur soldé et read_at posé localement.
-  async function soldeSilencieux(): Promise<void> {
+  // Opening the panel counts as "seen": counter settled and read_at set locally.
+  async function settleUnread(): Promise<void> {
     if (!notifUnread.value) return;
-    const now = maintenantServeurS();
+    const now = serverNowSeconds();
     for (const n of notifications.value) if (!n.read_at) n.read_at = now;
     notifUnread.value = 0;
-    await dep.http.requete(
+    await dep.http.request(
       "/api/notifications/read-all",
       { method: "POST" },
       { schema: schemaReponseToutLu },
     );
   }
 
-  // Horloge des « il y a … » : ne tourne que panneau ouvert (granularité d'une minute).
-  let horloge: ReturnType<typeof setInterval> | null = null;
-  function demarrerHorloge(): void {
-    horloge ??= setInterval(() => {
+  // Clock of the "… ago" labels: runs only while the panel is open (one-minute granularity).
+  let clock: ReturnType<typeof setInterval> | null = null;
+  function startClock(): void {
+    clock ??= setInterval(() => {
       notifNowTick.value++;
     }, 60000);
   }
-  function arreterHorloge(): void {
-    if (horloge) clearInterval(horloge);
-    horloge = null;
+  function stopClock(): void {
+    if (clock) clearInterval(clock);
+    clock = null;
   }
 
   function openNotifPanel(): void {
     showNotifPanel.value = true;
-    demarrerHorloge();
+    startClock();
     void loadNotifications().then(() => {
       notifNewIds.value = new Set(notifications.value.filter((n) => !n.read_at).map((n) => n.id));
-      void soldeSilencieux();
+      void settleUnread();
     });
   }
   function closeNotifPanel(): void {
     showNotifPanel.value = false;
-    arreterHorloge();
+    stopClock();
   }
   function toggleNotifPanel(): void {
     if (showNotifPanel.value) closeNotifPanel();
     else openNotifPanel();
   }
 
-  /** Ouvre la page Routines sur la routine `rid` ; toast si elle n'existe plus. */
-  async function ouvrirRoutine(rid: unknown): Promise<void> {
+  /** Opens the Routines page on routine `rid`; a toast if it no longer exists. */
+  async function openRoutine(rid: unknown): Promise<void> {
     const routines = dep.routines();
     if (!routines) return;
     await routines.openRoutinesPage();
-    const trouvee = rid != null ? (routines.routines.value || []).find((r) => r.id === rid) : null;
-    if (trouvee) routines.viewRoutine(trouvee as never);
-    else if (rid != null) dep.showToast("Routine introuvable (supprimée ?)", "info");
+    const found = rid != null ? (routines.routines.value || []).find((r) => r.id === rid) : null;
+    if (found) routines.viewRoutine(found as never);
+    else if (rid != null) dep.showToast(t("shell:notifications.routine_missing"), "info");
   }
 
-  /** Clic sur une notification : marquée lue, puis lien vers sa source quand elle existe encore. */
+  /** Click on a notification: marked read, then a link to its source while it still exists. */
   async function openNotifItem(n: Notification | null | undefined): Promise<void> {
     if (!n) return;
     if (!n.read_at) void markNotifRead(n.id);
@@ -349,26 +349,23 @@ export function creerNotifications(dep: DependancesNotifications) {
     try {
       if (rt === "routine" && dep.routines()) {
         showNotifPanel.value = false;
-        await ouvrirRoutine(rid);
+        await openRoutine(rid);
       } else if (rt === "chat" && rid != null) {
         dep.openChatById(rid);
       }
     } catch (err) {
-      journal.avertir("[app] notification link failed", err);
-      dep.showToast(
-        "Cette notification n'a pas pu être ouverte. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-        "error",
-      );
+      log.warn("[app] notification link failed", err);
+      dep.showToast(t("shell:notifications.open_failed"), "error");
     }
   }
 
-  /** Notification du système, seulement si activée et l'onglet en arrière-plan. */
-  function notifierSysteme(n: Notification | null): void {
+  /** System notification, only if turned on and the tab is in the background. */
+  function notifySystem(n: Notification | null): void {
     if (!n || !notifyOSEnabled.value || !notifyOSSupported) return;
     try {
       if (Notification.permission !== "granted") return;
       if (document.visibilityState !== "hidden") return;
-      const osn = new Notification(n.title || "Notification", {
+      const osn = new Notification(n.title || t("shell:notifications.default_title"), {
         body: n.body || "",
         tag: "elpis-notif-" + String(n.id),
       });
@@ -376,29 +373,29 @@ export function creerNotifications(dep: DependancesNotifications) {
         try {
           window.focus();
         } catch (err) {
-          journal.debug("[app] window focus refused", err);
+          log.debug("[app] window focus refused", err);
         }
         if (typeof n._onClick === "function") n._onClick();
         else void openNotifItem(n);
         try {
           osn.close();
         } catch (err) {
-          journal.debug("[app] system notification already closed", err);
+          log.debug("[app] system notification already closed", err);
         }
       };
     } catch (err) {
-      journal.debug("[app] system notification unavailable", err);
+      log.debug("[app] system notification unavailable", err);
     }
   }
 
-  /** Événement `notification` du flux système : charge enrichie (insérée sans aller-retour), destinataire filtré. */
-  function onNotificationEvent(brut: unknown): void {
-    if (!brut || typeof brut !== "object") return;
-    const data = brut as Record<string, unknown>;
+  /** `notification` event of the system stream: enriched payload (inserted without a round trip), recipient filtered. */
+  function onNotificationEvent(raw: unknown): void {
+    if (!raw || typeof raw !== "object") return;
+    const data = raw as Record<string, unknown>;
     const u = dep.user.value;
     if (u && data["user_id"] != null) {
-      const moi = u.id ?? u.user_id;
-      if (moi != null && String(data["user_id"]) !== String(moi)) return;
+      const me = u.id ?? u.user_id;
+      if (me != null && String(data["user_id"]) !== String(me)) return;
     }
     if (typeof data["unread"] === "number") notifUnread.value = data["unread"];
     else notifUnread.value = (notifUnread.value || 0) + 1;
@@ -413,73 +410,68 @@ export function creerNotifications(dep: DependancesNotifications) {
             ref_type: String(data["ref_type"] || ""),
             ref_id: data["ref_id"] != null ? (data["ref_id"] as Notification["ref_id"]) : null,
             read_at: null,
-            created_at: maintenantServeurS(),
+            created_at: serverNowSeconds(),
           }
         : null;
     if (notif && !notifications.value.some((n) => n.id === notif.id)) {
       notifications.value.unshift(notif);
-      // Plafond local : l'historique complet reste en base, le panneau pagine.
+      // Local cap: the full history stays in the database, the panel pages.
       if (notifications.value.length > 200) notifications.value.length = 200;
     }
-    // Panneau ouvert : déjà vue, surlignée et soldée, sans toast ni notification du système.
+    // Panel open: already seen, highlighted and settled, with no toast or system notification.
     if (showNotifPanel.value) {
       if (notif) {
         const s = new Set(notifNewIds.value);
         s.add(notif.id);
         notifNewIds.value = s;
       }
-      void soldeSilencieux();
+      void settleUnread();
       return;
     }
-    if (notif?.title) dep.announce("Nouvelle notification : " + notif.title);
+    if (notif?.title) dep.announce(t("shell:notifications.new_announce", { title: notif.title }));
     if (notif) {
       dep.showToast(
-        notif.title || "Nouvelle notification",
+        notif.title || t("shell:notifications.new_title"),
         /error|failed/.test(notif.kind) ? "error" : "success",
         {
-          actionLabel: "Voir",
+          actionLabel: t("shell:notifications.view"),
           onAction: () => void openNotifItem(notif),
         },
       );
     }
-    notifierSysteme(notif);
+    notifySystem(notif);
   }
 
-  /** Active ou coupe la notification du système (permission demandée au besoin). */
+  /** Turns the system notification on or off (permission asked when needed). */
   async function toggleNotifyOS(): Promise<void> {
     if (notifyOSEnabled.value) {
       notifyOSEnabled.value = false;
       try {
         localStorage.setItem("elpis.notifyOS", "0");
       } catch (err) {
-        journal.debug("[app] system notification preference not stored", err);
+        log.debug("[app] system notification preference not stored", err);
       }
       return;
     }
     if (!notifyOSSupported) {
-      dep.showToast("Notifications système non supportées par ce navigateur", "error");
+      dep.showToast(t("shell:notifications.os_unsupported"), "error");
       return;
     }
     if (!notifyOSSecure) {
-      dep.showToast(
-        "Notifications indisponibles : page non sécurisée. Ouvrez l'app en HTTPS ou via http://localhost.",
-        "error",
-        { duration: 8000 },
-      );
+      dep.showToast(t("shell:notifications.os_insecure"), "error", { duration: 8000 });
       return;
     }
-    const bloquees =
-      "Notifications bloquées pour ce site dans le navigateur. Autorisez-les via le cadenas de la barre d'adresse, puis réessayez.";
+    const blocked = t("shell:notifications.os_blocked");
     let perm = Notification.permission;
     if (perm === "denied") {
-      dep.showToast(bloquees, "error", { duration: 8000 });
+      dep.showToast(blocked, "error", { duration: 8000 });
       return;
     }
     if (perm === "default") {
       try {
         perm = await Notification.requestPermission();
       } catch (err) {
-        journal.avertir("[app] notification permission request failed", err);
+        log.warn("[app] notification permission request failed", err);
         perm = "denied";
       }
     }
@@ -488,28 +480,28 @@ export function creerNotifications(dep: DependancesNotifications) {
       try {
         localStorage.setItem("elpis.notifyOS", "1");
       } catch (err) {
-        journal.debug("[app] system notification preference not stored", err);
+        log.debug("[app] system notification preference not stored", err);
       }
-      dep.showToast("Notifications système activées", "success");
+      dep.showToast(t("shell:notifications.os_enabled"), "success");
     } else {
       notifyOSEnabled.value = false;
-      dep.showToast(bloquees, "error", { duration: 8000 });
+      dep.showToast(blocked, "error", { duration: 8000 });
     }
   }
 
-  /** Réponse prête d'un chat lancé en arrière-plan : toast cliquable, notification du système, annonce. */
+  /** Response ready for a chat started in the background: clickable toast, system notification, announcement. */
   function notifyChatDone(chatId: string, title?: string): void {
-    const t = title || "Conversation";
-    dep.announce("Réponse prête : " + t);
-    dep.showToast(t + " — réponse prête", "success", {
-      actionLabel: "Ouvrir",
+    const name = title || t("shell:notifications.chat_fallback");
+    dep.announce(t("shell:notifications.chat_ready_announce", { title: name }));
+    dep.showToast(t("shell:notifications.chat_ready_toast", { title: name }), "success", {
+      actionLabel: t("common:actions.open"),
       onAction: () => dep.openChatById(chatId),
     });
-    notifierSysteme({
+    notifySystem({
       id: "chat-" + chatId,
       kind: "chat_done",
-      title: t,
-      body: "La réponse est prête.",
+      title: name,
+      body: t("shell:notifications.chat_ready_body"),
       ref_type: "",
       ref_id: null,
       read_at: null,
@@ -519,17 +511,20 @@ export function creerNotifications(dep: DependancesNotifications) {
   }
 
   function notifyChatError(chatId: string, title?: string, detail?: unknown): void {
-    const t = title || "Conversation";
-    dep.announce("Erreur dans : " + t);
-    dep.showToast(t + " — erreur" + (detail ? " : " + String(detail).slice(0, 80) : ""), "error", {
-      actionLabel: "Ouvrir",
+    const name = title || t("shell:notifications.chat_fallback");
+    dep.announce(t("shell:notifications.chat_error_announce", { title: name }));
+    const toast = detail
+      ? t("shell:notifications.chat_error_toast_detail", { title: name, detail: String(detail).slice(0, 80) })
+      : t("shell:notifications.chat_error_toast", { title: name });
+    dep.showToast(toast, "error", {
+      actionLabel: t("common:actions.open"),
       onAction: () => dep.openChatById(chatId),
     });
-    notifierSysteme({
+    notifySystem({
       id: "chaterr-" + chatId,
       kind: "tool_error",
-      title: t,
-      body: detail ? String(detail) : "Une erreur est survenue.",
+      title: name,
+      body: detail ? String(detail) : t("shell:notifications.chat_error_body"),
       ref_type: "",
       ref_id: null,
       read_at: null,
@@ -538,24 +533,24 @@ export function creerNotifications(dep: DependancesNotifications) {
     });
   }
 
-  // Badge « (N) Elpis » dans le titre de l'onglet en arrière-plan, retiré au retour ou à zéro.
-  const titreBase = typeof document !== "undefined" ? document.title || "Elpis" : "Elpis";
-  function appliquerBadgeTitre(): void {
+  // "(N) Elpis" badge in the background tab's title, removed on return or at zero.
+  const baseTitle = typeof document !== "undefined" ? document.title || "Elpis" : "Elpis";
+  function applyTitleBadge(): void {
     if (typeof document === "undefined") return;
     const n = notifUnread.value || 0;
     document.title =
       n > 0 && document.visibilityState === "hidden"
-        ? "(" + (n > 99 ? "99+" : String(n)) + ") " + titreBase
-        : titreBase;
+        ? "(" + (n > 99 ? "99+" : String(n)) + ") " + baseTitle
+        : baseTitle;
   }
-  watch(notifUnread, appliquerBadgeTitre);
-  watch(showNotifPanel, (ouvert) => {
-    if (ouvert) demarrerHorloge();
-    else arreterHorloge();
+  watch(notifUnread, applyTitleBadge);
+  watch(showNotifPanel, (open) => {
+    if (open) startClock();
+    else stopClock();
   });
 
-  /** Déconnexion : liste et compteur vidés, panneau fermé. */
-  function viderNotifications(): void {
+  /** Sign-out: list and counter emptied, panel closed. */
+  function resetNotifications(): void {
     notifications.value = [];
     notifUnread.value = 0;
     showNotifPanel.value = false;
@@ -575,7 +570,7 @@ export function creerNotifications(dep: DependancesNotifications) {
     deleteNotif,
     clearNotifs,
     openNotifItem,
-    ouvrirRoutine,
+    openRoutine,
     toggleNotifReadState,
     notifTimeAgo,
     notifIcon,
@@ -593,7 +588,7 @@ export function creerNotifications(dep: DependancesNotifications) {
     onNotificationEvent,
     notifyChatDone,
     notifyChatError,
-    appliquerBadgeTitre,
-    viderNotifications,
+    applyTitleBadge,
+    resetNotifications,
   };
 }

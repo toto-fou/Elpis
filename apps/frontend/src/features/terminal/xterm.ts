@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/terminal/xterm.ts — chargement à la demande de xterm et création d'un terminal possédé (objets tiers hors réactivité). */
+/** apps/frontend/src/features/terminal/xterm.ts — lazy xterm loading and creation of an owned terminal (third-party objects kept out of reactivity). */
 import type { FitAddon } from "@xterm/addon-fit";
 import type { ITerminalOptions, Terminal } from "@xterm/xterm";
 import { markRaw } from "vue";
@@ -8,44 +8,44 @@ import type * as Xterm from "./xterm-module";
 
 type ModuleXterm = typeof Xterm;
 
-let enCours: Promise<ModuleXterm> | null = null;
-let charge: ModuleXterm | null = null;
+let loading: Promise<ModuleXterm> | null = null;
+let loaded: ModuleXterm | null = null;
 
-/** Importe le chunk une fois ; un échec purge la mémoïsation pour permettre un nouvel essai. */
-export function chargerXterm(): Promise<ModuleXterm> {
-  enCours ??= import("./xterm-module").then(
+/** Imports the chunk once; a failure clears the memo so a retry is possible. */
+export function loadXterm(): Promise<ModuleXterm> {
+  loading ??= import("./xterm-module").then(
     (m) => {
-      charge = m;
+      loaded = m;
       return m;
     },
     (err: unknown) => {
-      enCours = null;
+      loading = null;
       throw err;
     },
   );
-  return enCours;
+  return loading;
 }
 
-export interface TerminalPossede {
+export interface OwnedTerminal {
   readonly term: Terminal;
   readonly fitAddon: FitAddon;
-  /** Libère le terminal et son extension (idempotent). */
-  liberer(): void;
+  /** Releases the terminal and its addon (idempotent). */
+  dispose(): void;
 }
 
-/** Terminal et ajustement créés après `chargerXterm()`, marqués non réactifs. */
-export function creerTerminal(options: ITerminalOptions): TerminalPossede {
-  if (!charge) throw new Error("xterm non chargé");
-  const term = markRaw(new charge.Terminal(options));
-  const fitAddon = markRaw(new charge.FitAddon());
+/** Terminal and fit addon created after `loadXterm()`, marked non-reactive. */
+export function createTerminal(options: ITerminalOptions): OwnedTerminal {
+  if (!loaded) throw new Error("xterm not loaded");
+  const term = markRaw(new loaded.Terminal(options));
+  const fitAddon = markRaw(new loaded.FitAddon());
   term.loadAddon(fitAddon);
-  let libere = false;
+  let released = false;
   return {
     term,
     fitAddon,
-    liberer() {
-      if (libere) return;
-      libere = true;
+    dispose() {
+      if (released) return;
+      released = true;
       term.dispose();
     },
   };

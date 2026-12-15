@@ -6,6 +6,25 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.0 — 2026-12-15
+
+### Upgrading
+
+- **Interface language.** `config.json` gets an `i18n` section: `default_language` (default `fr`) and `preview` (default `false`). Nothing to change: an instance stays in French until its administrator offers English. Each account's choice is its `ui_lang` setting.
+
+### Added
+
+- **English interface (preview).** Every interface text comes from the French and English catalogues. Settings › Language picks the account's language; the console sets the instance's default and offers the languages in progress. Numbers, dates, charts and the code editor follow the language; server messages stay in English.
+- **Beta features.** A registry, a "Bêta" badge, the administrator's switch (`features.<id>`) and each account's (`beta_features` setting); the registry is empty for now.
+- **Waiting phrases.** While the model works, a light phrase per model call replaces "Réflexion".
+
+### Changed
+
+- **Activity dock.** Its tab sits flush with the card's left edge and stays as the toggle; the list unfolds beneath it.
+- **Status line** drops its pulsing dot.
+- **French plurals** read right ("1 outil", "1 jour").
+- **Frontend code in English**: files, exports and names. Stored data, server fields and ids keep their names. `npm run i18n:check` runs in CI.
+
 ## 0.3.2 — 2026-12-12
 
 ### Upgrading

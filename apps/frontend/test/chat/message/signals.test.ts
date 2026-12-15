@@ -96,7 +96,7 @@ describe("signaux sobres", () => {
     expect(carte.querySelector("button[aria-label='Fermer le détail']")).not.toBeNull();
   });
 
-  it("compression : « Compression du contexte », « Voir le résumé », jetons", () => {
+  it("compaction: « Compaction du contexte », « Voir le résumé », jetons", () => {
     const hote = monter(() =>
       h(ToolCard, {
         step: {
@@ -109,9 +109,9 @@ describe("signaux sobres", () => {
         compactOpen: false,
       }),
     );
-    expect(hote.textContent).toContain("Compression du contexte");
+    expect(hote.textContent).toContain("Compaction du contexte");
     expect(hote.textContent).toContain("Voir le résumé");
     expect(hote.textContent).toContain("jetons");
-    expect(hote.textContent).not.toContain("compact");
+    expect(hote.textContent).not.toContain("Context compaction");
   });
 });

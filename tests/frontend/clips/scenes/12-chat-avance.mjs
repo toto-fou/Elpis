@@ -317,8 +317,8 @@ export default {
                 await page.locator('[data-contexte-jetons]').hover();
                 await pause(400);
                 await page.locator('[data-alerte-compacter]').click();
-                await page.getByText('Compaction en cours').waitFor();
-                await page.getByText('Conversation compressée').waitFor({ timeout: 20000 });
+                await page.locator('[data-compaction-marker].is-running').waitFor();
+                await page.locator('.elpis-msg-notice [data-compaction-marker]').waitFor({ timeout: 20000 });
                 await page.locator('[data-alerte-contexte]').waitFor({ state: 'detached' });
                 await pause(300);
             },

@@ -363,3 +363,69 @@ describe("TurnTimeline", () => {
     expect(hote.querySelector("details[data-think]")).not.toBeNull();
   });
 });
+
+describe("compaction during a turn", () => {
+  it("running: the automatic compaction marker, its real elapsed time", () => {
+    vi.useFakeTimers({ now: 1_700_000_005_000 });
+    const hote = monter({
+      role: "assistant",
+      isStreaming: true,
+      content: "",
+      segTexts: [""],
+      toolSteps: [
+        {
+          name: "context_compress",
+          _kind: "compression",
+          status: "running",
+          seg: 0,
+          started_at: 1_700_000_000_000,
+        },
+      ],
+    } as DisplayedMessage);
+    const marker = hote.querySelector("[data-ligne-compression]");
+    expect(marker?.classList.contains("is-running")).toBe(true);
+    expect(marker?.textContent).toContain("Compaction automatique…");
+    expect(marker?.textContent).toContain("5 s");
+  });
+
+  const done = (open: boolean): DisplayedMessage =>
+    ({
+      role: "assistant",
+      content: "Fin.",
+      segTexts: [""],
+      ...(open ? { _activeToolStep: 0 } : {}),
+      toolSteps: [
+        {
+          name: "context_compress",
+          _kind: "compression",
+          status: "done",
+          seg: 0,
+          stats: { tokens_before: 40_000, tokens_after: 8000, tokens_saved: 32_000, duration_ms: 12_000 },
+        },
+      ],
+    }) as DisplayedMessage;
+
+  it("done: gain and duration on the marker, the detail card behind its toggle", () => {
+    const hote = monter(done(false));
+    const marker = hote.querySelector("[data-ligne-compression]");
+    expect(marker?.textContent).toContain("Compacté");
+    expect(marker?.textContent).toContain("−80 %");
+    expect(marker?.textContent).toContain("12 s");
+    const toggle = marker?.querySelector("button");
+    expect([toggle?.textContent?.trim(), toggle?.getAttribute("aria-expanded")]).toEqual([
+      "Détails",
+      "false",
+    ]);
+    toggle?.click();
+    expect(appels.find((a) => a[0] === "setMsgUi")?.[2]).toEqual({ _activeToolStep: 0 });
+    expect(hote.textContent).not.toContain("Compaction du contexte");
+    app?.unmount();
+    const open = monter(done(true));
+    const button = open.querySelector("[data-ligne-compression] button");
+    expect([button?.textContent?.trim(), button?.getAttribute("aria-expanded")]).toEqual([
+      "Masquer les détails",
+      "true",
+    ]);
+    expect(open.textContent).toContain("Compaction du contexte");
+  });
+});

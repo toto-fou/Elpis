@@ -105,6 +105,50 @@ function monter(msg: DisplayedMessage, ctx: MessageContext, idx = 1, classique =
   );
 }
 
+describe("compaction notice row", () => {
+  const SUMMARY = "## Goal\nExport CSV.\n\n## Progress\n### Done\n- Route `GET /export`";
+  const notice = (open: boolean): DisplayedMessage =>
+    ({
+      role: "notice",
+      kind: "compaction",
+      content: "",
+      ts: 1_700_000_000,
+      tokens_after: 18_000,
+      summary: SUMMARY,
+      _compactOpen: open,
+    }) as DisplayedMessage;
+
+  it("a marker line with the engine figures and a summary toggle, without avatar", () => {
+    const hote = monter(notice(false), contexte({ fmtNoticeTs: () => "14:32" }), 4);
+    const row = hote.querySelector("[data-vs-idx='4']");
+    expect(row?.classList.contains("elpis-msg-notice")).toBe(true);
+    expect(row?.querySelector("img")).toBeNull();
+    const marker = row?.querySelector("[data-compaction-marker]");
+    expect(marker?.textContent).toContain("Compacté");
+    expect(marker?.textContent).toContain("14:32");
+    expect(marker?.textContent).toMatch(/≈ 18\s000 jetons/u);
+    expect(hote.querySelector("[data-compaction-summary]")).toBeNull();
+    const toggle = marker?.querySelector("button");
+    expect([toggle?.textContent?.trim(), toggle?.getAttribute("aria-expanded")]).toEqual(["Résumé", "false"]);
+    toggle?.click();
+    expect(appels.find((a) => a[0] === "setMsgUi")?.[2]).toEqual({ _compactOpen: true });
+  });
+
+  it("open: the summary as titled sections in the interface language", () => {
+    const hote = monter(notice(true), contexte(), 4);
+    const summary = hote.querySelector("[data-compaction-summary]");
+    expect([...(summary?.querySelectorAll("h4") ?? [])].map((h4) => h4.textContent)).toEqual([
+      "Objectif",
+      "Fait",
+    ]);
+    expect(summary?.querySelector("li")?.textContent).toBe("Route GET /export");
+    expect(summary?.querySelector("li code")?.textContent).toBe("GET /export");
+    expect(hote.querySelector("[data-compaction-marker] button")?.textContent?.trim()).toBe(
+      "Masquer le résumé",
+    );
+  });
+});
+
 describe("MessageChat", () => {
   it("message utilisateur : en-tête, actions, pièces jointes, demande d'image", () => {
     const hote = monter(
@@ -302,22 +346,64 @@ describe("MessageList", () => {
     expect(hote.querySelector("[data-vs-idx='41']")?.classList.contains("vs-jump-flash")).toBe(true);
   });
 
-  it("avis de compaction : avatar = logo de l'application", () => {
-    const LOGO = "/api/app-logo?v=0123456789abcdef";
+  it("running compaction: a marker with the real elapsed time, no avatar, no estimated percentage", () => {
+    vi.useFakeTimers({ now: 1_700_000_012_000 });
+    try {
+      const ctx = contexte({
+        visibleMessages: [],
+        vsTopPad: 0,
+        vsBotPad: 0,
+        isThinking: false,
+        statusText: "",
+        compactionNotice: { chatId: "c1", state: "running", since: 1_700_000_000_000 },
+        currentChatId: "c1",
+        vsFlashIdx: null,
+      }) as ListContext;
+      const hote = monterRendu(() => h(MessageList), ctx);
+      const marker = hote.querySelector("[data-compaction-marker]");
+      expect(marker?.classList.contains("is-running")).toBe(true);
+      expect(marker?.getAttribute("role")).toBe("status");
+      expect(marker?.textContent).toContain("Compaction…");
+      expect(marker?.textContent).toContain("12 s");
+      expect(hote.textContent).not.toContain("%");
+      expect(hote.querySelector("img[data-avatar-assistant]")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("compaction not applied: the reason and a retry that runs the compaction again", () => {
     const ctx = contexte({
-      appLogo: LOGO,
       visibleMessages: [],
       vsTopPad: 0,
       vsBotPad: 0,
       isThinking: false,
       statusText: "",
-      compactionNotice: { chatId: "c1", state: "running", pct: 40 },
+      compactionNotice: { chatId: "c1", state: "skip", reason: "Résumé invalide — annulée" },
       currentChatId: "c1",
       vsFlashIdx: null,
     }) as ListContext;
     const hote = monterRendu(() => h(MessageList), ctx);
-    expect(hote.textContent).toContain("Compaction en cours");
-    expect(hote.querySelector("img[data-avatar-assistant]")?.getAttribute("src")).toBe(LOGO);
-    expect(hote.querySelector(".ph-robot")).toBeNull();
+    const marker = hote.querySelector("[data-compaction-marker]");
+    expect(marker?.classList.contains("is-skipped")).toBe(true);
+    expect(marker?.textContent).toContain("Compaction non appliquée");
+    expect(marker?.textContent).toContain("Résumé invalide — annulée");
+    const retry = [...hote.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Réessayer");
+    retry?.click();
+    expect(appels).toContainEqual(["manualCompress"]);
+  });
+
+  it("a notice for another chat shows nothing", () => {
+    const ctx = contexte({
+      visibleMessages: [],
+      vsTopPad: 0,
+      vsBotPad: 0,
+      isThinking: false,
+      statusText: "",
+      compactionNotice: { chatId: "c2", state: "running", since: 1 },
+      currentChatId: "c1",
+      vsFlashIdx: null,
+    }) as ListContext;
+    expect(monterRendu(() => h(MessageList), ctx).querySelector("[data-compaction-marker]")).toBeNull();
   });
 });

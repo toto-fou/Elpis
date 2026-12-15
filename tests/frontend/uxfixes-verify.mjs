@@ -159,75 +159,47 @@ try {
   // Un sélecteur textuel se casserait au moindre remaniement de formulation.
   await page.locator("#slash-list li[data-slash-row]").filter({ hasText: "/compact" }).first().click();
   await page.waitForTimeout(500); // POST mocké répond en 1200 ms → fenêtre « en cours »
-  const banner = page.locator('div[role="status"].elpis-msg-assistant');
+  // Running compaction: one marker line in the thread, real elapsed time, no estimated percentage, no avatar.
+  const banner = page.locator("[data-compaction-marker].is-running");
   ok(
-    "ligne « compaction en cours » visible",
+    "marker « Compaction… » visible",
     await banner
-      .getByText("Compaction en cours")
+      .getByText("Compaction…")
       .isVisible()
       .catch(() => false),
   );
-  // Progression VISIBLE sans animation CSS (prefers-reduced-motion, l'OS du
-  // user) : pourcentage + barre pilotés par JS — le harnais tourne d'ailleurs
-  // en reducedMotion:'reduce', comme la vraie machine.
-  ok("…avec un pourcentage de progression", /\d+\s?%/.test(await banner.innerText().catch(() => "")));
-  ok(
-    "…avec l'avatar de l'agent",
-    await banner
-      .locator(".w-9.h-9 i.ph-robot")
-      .first()
-      .isVisible()
-      .catch(() => false),
-  );
-  ok(
-    "…avec le nom de l'agent (Elpis)",
-    await banner
-      .getByText("Elpis")
-      .first()
-      .isVisible()
-      .catch(() => false),
-  );
-  // Alignement : la gouttière avatar du bandeau == celle d'un message assistant.
-  const avMsg = await page.locator(".elpis-msg-assistant > .shrink-0").first().boundingBox();
-  const avBan = await banner.locator("> .shrink-0").first().boundingBox();
-  ok("gouttière avatar alignée sur les messages", !!avMsg && !!avBan && Math.abs(avMsg.x - avBan.x) < 1);
+  const runningTxt = await banner.innerText().catch(() => "");
+  ok("…with the elapsed time", /\d+\s?s/.test(runningTxt));
+  ok("…without an estimated percentage", !/%/.test(runningTxt));
+  ok("…without an avatar", !(await banner.locator("img, .ph-robot").count()));
   await page.screenshot({ path: path.join(SHOTS, "ux3-compaction-running.png") });
   await page.waitForTimeout(1600);
-  const notice = page.locator('.elpis-msg-assistant:has-text("Conversation compactée")').first();
+  const notice = page.locator(".elpis-msg-notice [data-compaction-marker]").first();
   ok(
-    "notice persistante « Conversation compactée » dans le fil",
-    await notice.isVisible().catch(() => false),
-  );
-  ok(
-    "notice : avatar agent présent",
+    "persisted « Compacté » marker in the thread",
     await notice
-      .locator(".w-9.h-9 i.ph-robot")
-      .first()
+      .getByText("Compacté")
       .isVisible()
       .catch(() => false),
   );
-  ok("notice : taille de contexte affichée", /≈\s*300/.test(await notice.innerText().catch(() => "")));
-  // Accordéon « Vérifier le compact » (UX 2026-07-25) : replié par défaut,
-  // le résumé produit n'apparaît qu'au clic — et il apparaît EN ENTIER.
-  const compactToggle = notice.getByText("Vérifier le compact").first();
-  ok(
-    "notice : accordéon « Vérifier le compact » présent",
-    await compactToggle.isVisible().catch(() => false),
-  );
-  ok(
-    "accordéon replié : résumé non visible",
-    !/clef: valeur importante/.test(await notice.innerText().catch(() => "")) ||
-      !(await notice.locator("details[open]").count()),
-  );
+  ok("marker: context size shown", /≈\s*300/.test(await notice.innerText().catch(() => "")));
+  // Summary toggle: closed by default, the whole summary shows on click.
+  const compactToggle = notice.getByRole("button", { name: "Résumé" });
+  ok("marker: « Résumé » toggle present", await compactToggle.isVisible().catch(() => false));
+  ok("toggle closed: summary hidden", !(await page.locator("[data-compaction-summary]").count()));
   await compactToggle.click();
   await page.waitForTimeout(200);
-  const noticeTxt = await notice.innerText().catch(() => "");
+  const noticeTxt = await page
+    .locator("[data-compaction-summary]")
+    .first()
+    .innerText()
+    .catch(() => "");
   ok(
-    "accordéon ouvert : résumé complet affiché (context + facts)",
+    "toggle open: whole summary shown (context + facts)",
     /Conversation de test compactée/.test(noticeTxt) && /clef: valeur importante/.test(noticeTxt),
   );
   await page.screenshot({ path: path.join(SHOTS, "ux3-compaction-notice.png") });
-  await compactToggle.click(); // referme pour la suite
+  await notice.getByRole("button", { name: "Masquer le résumé" }).click(); // closes it for what follows
   await page.waitForTimeout(150);
 
   // ════ 4. Stats live DANS la barre du composeur ═══════════════════════

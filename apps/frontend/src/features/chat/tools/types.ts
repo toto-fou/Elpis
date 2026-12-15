@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/tools/types.ts — formes lues par les composants des segments d'outils (étapes, groupes, sous-agents, tâches). */
+/** apps/frontend/src/features/chat/tools/types.ts — shapes read by the tool segment components (steps, groups, sub-agents, tasks). */
 import type { BilanTache } from "@elpis/contracts";
 
-export interface StatsCompression {
+export interface CompactionStats {
   tokens_before?: number;
   tokens_after?: number;
   tokens_saved?: number;
@@ -17,12 +17,12 @@ export interface StatsCompression {
   new_state?: { summary_xml?: string | null } | null;
 }
 
-interface LigneJournalOutil {
+interface LogLineTool {
   level: string;
   message: string;
 }
 
-export interface EtapeOutil {
+export interface ToolStep {
   name: string;
   status?: string;
   callId?: string | null;
@@ -39,11 +39,11 @@ export interface EtapeOutil {
   durationMs?: number | null;
   progress?: number;
   progressInfo?: { pct: number | null; message?: string | null } | null;
-  logs?: readonly LigneJournalOutil[] | null;
+  logs?: readonly LogLineTool[] | null;
   turns?: number;
   pct?: number;
   reasonLabel?: string | null;
-  stats?: StatsCompression | null;
+  stats?: CompactionStats | null;
   est_ms?: number;
   path?: string;
   reason?: string;
@@ -57,19 +57,19 @@ export interface EtapeOutil {
   shellLiveTruncated?: boolean;
 }
 
-interface EtapeAffichee {
-  step: EtapeOutil;
+interface DisplayedStep {
+  step: ToolStep;
   flat: number;
   shell: boolean;
 }
 
-interface PastilleOutil {
+interface ToolPill {
   name: string;
   count: number;
   icon: string;
 }
 
-export interface MetaConsoleShell {
+export interface ShellConsoleMeta {
   n: number;
   running: boolean;
   nFail: number;
@@ -79,61 +79,61 @@ export interface MetaConsoleShell {
   truncated: boolean;
 }
 
-export interface GroupeSegment {
+export interface SegmentGroup {
   gi: number;
   text: string;
-  steps: readonly EtapeOutil[];
-  disp: readonly EtapeAffichee[];
+  steps: readonly ToolStep[];
+  disp: readonly DisplayedStep[];
   nTools: number;
   nComp: number;
-  pills: { pills: readonly PastilleOutil[]; extraCount: number };
+  pills: { pills: readonly ToolPill[]; extraCount: number };
   running: boolean;
-  shellRuns: readonly { step: EtapeOutil; flat: number }[];
-  shellMeta: MetaConsoleShell | null;
+  shellRuns: readonly { step: ToolStep; flat: number }[];
+  shellMeta: ShellConsoleMeta | null;
 }
 
-/** Champs d'interface d'un message lus par les segments (posés par `setMsgUi`). */
-export interface MessageOutils {
+/** UI fields of a message read by the segments (set by `setMsgUi`). */
+export interface ToolMessage {
   _segsOpen?: Readonly<Record<number, boolean>> | null;
   _activeToolStep?: number | null;
   _compactOpen?: boolean;
 }
 
-export type PatchUiMessage = Readonly<Record<string, unknown>>;
+export type MessageUiPatch = Readonly<Record<string, unknown>>;
 
-export interface ExecutionSousAgent {
+export interface SubAgentRun {
   id?: string | null;
-  /** Appel `task` qui l'a lancé (ligne du fil, fenêtre de l'agent). */
+  /** `task` call that started it (thread line, agent window). */
   callId?: string | null;
   agent?: string;
   label?: string | null;
   depth?: number;
   state?: string;
-  /** Occupation du contexte de l'agent (dernière requête), affichée à part de sa consommation. */
+  /** Context occupancy of the agent (last request), shown apart from its consumption. */
   tokens?: number | null;
   progress?: { step?: number; max_steps?: number | null } | null;
   steps_total?: number | null;
-  /** Consommation rapportée par le moteur, cumulée sur ses requêtes : entrée (part en cache comprise), sortie (réflexion comprise). */
+  /** Consumption reported by the engine, summed over its requests: input (cached part included), output (reasoning included). */
   input_tokens?: number | null;
   output_tokens?: number | null;
   cache_tokens?: number | null;
-  /** Jetons de réflexion mesurés (étape finale, run persisté) ; absent sur les anciens runs. */
+  /** Measured reasoning tokens (final step, persisted run); absent on old runs. */
   think_tokens?: number | null;
   transcript?: readonly unknown[] | null;
   cancelRequested?: boolean;
-  /** Bloc du harnais validé à la réception ; absent sur les anciens runs. */
+  /** Harness block validated on receipt; absent on old runs. */
   harness?: BilanTache | null;
   prompt?: string | null;
   result?: string | null;
   duration_ms?: number | null;
-  /** Horodatage du lancement (direct) : horloge de la ligne et du volet. */
+  /** Launch timestamp (live): clock of the line and the panel. */
   startedAt?: number;
-  /** Lancé en fond (`task(background=true)`) : il survit au tour, son état suit son job. */
+  /** Started in the background (`task(background=true)`): it survives the turn, its state follows its job. */
   background?: boolean;
   job_id?: string | null;
 }
 
-export interface TacheSession {
+export interface SessionTask {
   content: string;
   status: string;
   priority?: string;

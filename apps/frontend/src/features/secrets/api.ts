@@ -1,98 +1,98 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/secrets/api.ts — coffre « Secrets » vu du navigateur : routes du compte (`/api/secrets*`), de la console (`/api/admin/secrets*`) et secrets attachés à une conversation ; réponses validées par les contrats, refus rendus en français par leur code `secret_*` (le `detail` anglais pour un code inconnu). */
+/** apps/frontend/src/features/secrets/api.ts — the "Secrets" vault seen from the browser: account routes (`/api/secrets*`), console routes (`/api/admin/secrets*`) and secrets attached to a chat; responses validated by the contracts, refusals worded by their `secret_*` code (the English `detail` for an unknown code). */
 import { schemaReponseSecret, schemaReponseSecrets, schemaReponseSecretsChat } from "@elpis/contracts";
 import type { CorpsCreationSecret, CorpsMajSecret, Secret } from "@elpis/contracts";
 
-import type { ClientHttp } from "../../platform/http/client";
-import { messageErreur } from "../../platform/http/resultat";
-import type { ApiResult } from "../../platform/http/resultat";
-import { messageSecret } from "./format";
+import type { HttpClient } from "../../platform/http/client";
+import { legacyErrorMessage } from "../../platform/http/result";
+import type { ApiResult } from "../../platform/http/result";
+import { secretMessage } from "./format";
 
-/** Propriétaire des secrets lus : le compte de la session, ou l'instance (console). */
-export type PorteeCoffre = "compte" | "instance";
+/** Owner of the secrets read: the session's account (`compte`) or the instance (console); the values reach `data-secrets-portee`. */
+export type VaultScope = "compte" | "instance";
 
-/** Issue d'un appel : la valeur, ou le message du refus et son code. */
-type IssueSecrets<T> =
-  | { readonly ok: true; readonly valeur: T }
+/** Outcome of a call: the value, or the refusal message and its code. */
+type SecretsResult<T> =
+  | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly message: string; readonly code: string | null };
 
-function echec<T>(r: ApiResult<unknown>): IssueSecrets<T> {
-  const erreur = "erreur" in r ? r.erreur : null;
-  const brut = erreur?.brut;
+function failure<T>(r: ApiResult<unknown>): SecretsResult<T> {
+  const error = "error" in r ? r.error : null;
+  const raw = error?.raw;
   const code =
-    brut && typeof brut === "object" && typeof (brut as Record<string, unknown>)["code"] === "string"
-      ? String((brut as Record<string, unknown>)["code"])
+    raw && typeof raw === "object" && typeof (raw as Record<string, unknown>)["code"] === "string"
+      ? String((raw as Record<string, unknown>)["code"])
       : null;
-  const detail = erreur?.detail ?? null;
-  return { ok: false, message: messageSecret(code, detail) ?? (detail || messageErreur(r)), code };
+  const detail = error?.detail ?? null;
+  return { ok: false, message: secretMessage(code, detail) ?? (detail || legacyErrorMessage(r)), code };
 }
 
-function issue<T, U>(r: ApiResult<T>, lire: (v: T) => U): IssueSecrets<U> {
-  return r.type === "ok" ? { ok: true, valeur: lire(r.valeur) } : echec<U>(r);
+function result<T, U>(r: ApiResult<T>, read: (v: T) => U): SecretsResult<U> {
+  return r.type === "ok" ? { ok: true, value: read(r.value) } : failure<U>(r);
 }
 
-const JSON_ENTETES = { "Content-Type": "application/json" };
-const corps = (method: string, donnees: unknown): RequestInit => ({
+const JSON_HEADERS = { "Content-Type": "application/json" };
+const jsonBody = (method: string, data: unknown): RequestInit => ({
   method,
-  headers: JSON_ENTETES,
-  body: JSON.stringify(donnees),
+  headers: JSON_HEADERS,
+  body: JSON.stringify(data),
 });
 const segment = (v: number | string): string => encodeURIComponent(String(v));
 
-export function creerApiSecrets(http: ClientHttp) {
-  const racine = (p: PorteeCoffre): string => (p === "instance" ? "/api/admin/secrets" : "/api/secrets");
-  const unSecret = (s: { secret: Secret }): Secret => s.secret;
+export function createSecretsApi(http: HttpClient) {
+  const root = (p: VaultScope): string => (p === "instance" ? "/api/admin/secrets" : "/api/secrets");
+  const oneSecret = (s: { secret: Secret }): Secret => s.secret;
 
   return {
-    async lister(p: PorteeCoffre): Promise<IssueSecrets<Secret[]>> {
-      const r = await http.requete(racine(p), {}, { schema: schemaReponseSecrets });
-      return issue(r, (v) => v.secrets);
+    async list(p: VaultScope): Promise<SecretsResult<Secret[]>> {
+      const r = await http.request(root(p), {}, { schema: schemaReponseSecrets });
+      return result(r, (v) => v.secrets);
     },
-    async creer(donnees: CorpsCreationSecret): Promise<IssueSecrets<Secret>> {
-      const r = await http.requete("/api/secrets", corps("POST", donnees), { schema: schemaReponseSecret });
-      return issue(r, unSecret);
+    async create(data: CorpsCreationSecret): Promise<SecretsResult<Secret>> {
+      const r = await http.request("/api/secrets", jsonBody("POST", data), { schema: schemaReponseSecret });
+      return result(r, oneSecret);
     },
-    async modifier(id: number, donnees: CorpsMajSecret): Promise<IssueSecrets<Secret>> {
-      const r = await http.requete(`/api/secrets/${segment(id)}`, corps("PUT", donnees), {
+    async update(id: number, data: CorpsMajSecret): Promise<SecretsResult<Secret>> {
+      const r = await http.request(`/api/secrets/${segment(id)}`, jsonBody("PUT", data), {
         schema: schemaReponseSecret,
       });
-      return issue(r, unSecret);
+      return result(r, oneSecret);
     },
-    async tourner(p: PorteeCoffre, id: number, valeur: string): Promise<IssueSecrets<Secret>> {
-      const r = await http.requete(`${racine(p)}/${segment(id)}/rotate`, corps("POST", { value: valeur }), {
+    async rotate(p: VaultScope, id: number, value: string): Promise<SecretsResult<Secret>> {
+      const r = await http.request(`${root(p)}/${segment(id)}/rotate`, jsonBody("POST", { value }), {
         schema: schemaReponseSecret,
       });
-      return issue(r, unSecret);
+      return result(r, oneSecret);
     },
-    async verifier(id: number): Promise<IssueSecrets<Secret>> {
-      const r = await http.requete(
+    async verify(id: number): Promise<SecretsResult<Secret>> {
+      const r = await http.request(
         `/api/secrets/${segment(id)}/verify`,
         { method: "POST" },
         { schema: schemaReponseSecret },
       );
-      return issue(r, unSecret);
+      return result(r, oneSecret);
     },
-    async supprimer(p: PorteeCoffre, id: number): Promise<IssueSecrets<true>> {
-      const r = await http.requete(`${racine(p)}/${segment(id)}`, { method: "DELETE" });
-      return issue(r, () => true as const);
+    async remove(p: VaultScope, id: number): Promise<SecretsResult<true>> {
+      const r = await http.request(`${root(p)}/${segment(id)}`, { method: "DELETE" });
+      return result(r, () => true as const);
     },
-    async attaches(chatId: string): Promise<IssueSecrets<Secret[]>> {
-      const r = await http.requete(
+    async attached(chatId: string): Promise<SecretsResult<Secret[]>> {
+      const r = await http.request(
         `/api/chats/${segment(chatId)}/secrets`,
         {},
         {
           schema: schemaReponseSecretsChat,
         },
       );
-      return issue(r, (v) => v.secrets);
+      return result(r, (v) => v.secrets);
     },
-    async attacher(chatId: string, ids: readonly number[]): Promise<IssueSecrets<Secret[]>> {
-      const r = await http.requete(`/api/chats/${segment(chatId)}/secrets`, corps("PUT", { ids }), {
+    async attach(chatId: string, ids: readonly number[]): Promise<SecretsResult<Secret[]>> {
+      const r = await http.request(`/api/chats/${segment(chatId)}/secrets`, jsonBody("PUT", { ids }), {
         schema: schemaReponseSecretsChat,
       });
-      return issue(r, (v) => v.secrets);
+      return result(r, (v) => v.secrets);
     },
   };
 }
 
-export type ApiSecrets = ReturnType<typeof creerApiSecrets>;
+export type SecretsApi = ReturnType<typeof createSecretsApi>;

@@ -1,0 +1,71 @@
+{
+  "beta": {
+    "badge": "Bêta"
+  },
+  "actions": {
+    "cancel": "Annuler",
+    "delete": "Supprimer",
+    "close": "Fermer",
+    "retry": "Réessayer",
+    "confirm": "Confirmer",
+    "rename": "Renommer",
+    "download": "Télécharger",
+    "open": "Ouvrir",
+    "reload": "Recharger",
+    "validate": "Valider",
+    "save": "Enregistrer",
+    "add": "Ajouter",
+    "edit": "Modifier",
+    "copy": "Copier",
+    "create": "Créer",
+    "remove": "Retirer"
+  },
+  "errors": {
+    "network": "Erreur réseau",
+    "session_expired": "Session expirée",
+    "access_denied": "Accès refusé",
+    "conflict": "Conflit",
+    "rejected": "Requête refusée.",
+    "canceled": "Requête annulée",
+    "unexpected_response": "Réponse inattendue du serveur. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    "server_problem": "Le serveur a rencontré un problème. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    "validation_field": "{{field}} : {{message}}",
+    "validation_join": " ; "
+  },
+  "time": {
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "older": "Plus ancien"
+  },
+  "crop": {
+    "errors": {
+      "unreadable": "Image illisible : choisissez un fichier PNG, JPEG, WebP ou GIF.",
+      "too_large": "Image trop lourde : 40 Mo au plus.",
+      "no_size": "Image sans dimensions.",
+      "no_canvas": "Canevas indisponible dans ce navigateur.",
+      "export_failed": "Export de l'image impossible.",
+      "prepare_failed": "Préparation de l'image impossible.",
+      "unreadable_short": "Image illisible."
+    },
+    "cancel_label": "Annuler le recadrage",
+    "image_label": "Image à recadrer",
+    "loading": "Chargement de l'image…",
+    "help": "Glissez pour déplacer, molette pour zoomer. Clavier : flèches, + et -, Échap pour annuler.",
+    "zoom_out": "Dézoomer",
+    "zoom": "Zoom",
+    "zoom_in": "Zoomer",
+    "percent": "{{value}} %",
+    "fit_title": "Image entière dans le cadre",
+    "fit": "Ajuster",
+    "fill_title": "Cadre entièrement couvert",
+    "fill": "Remplir",
+    "rotate_left": "Pivoter à gauche",
+    "rotate_right": "Pivoter à droite",
+    "confirm": "Valider"
+  },
+  "states": {
+    "loading": "Chargement…",
+    "copied": "Copié.",
+    "saved": "Enregistré"
+  }
+}

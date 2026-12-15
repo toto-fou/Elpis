@@ -45,9 +45,9 @@ Defined by the admin in `executors.network_profiles`:
   container is reconfigured.
 - The console (Sandbox › Network) shows, for the profile being edited, the iptables
   rules a sandbox created now would receive and what its sandboxes reach (graph and
-  table), computed in the browser by `apps/frontend/src/features/admin/reseau-vue.ts`:
+  table), computed in the browser by `apps/frontend/src/features/admin/network-view.ts`:
   a mirror of `plagesRefusees` and of `services/sandbox-agent/demarrage.sh`, which
-  `apps/core/test/administration-reseau-vue.test.ts` compares with the real script (rules, `--dns`,
+  `apps/core/test/admin-network-view.test.ts` compares with the real script (rules, `--dns`,
   `--add-host`), so a change to either goes with the mirror. Each verdict is read from
   those rules (first matching rule of the OUTPUT chain, then the policy) for
   representative addresses: the machine's, one per local range, the three metadata

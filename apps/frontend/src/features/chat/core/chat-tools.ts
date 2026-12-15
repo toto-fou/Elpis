@@ -1,0 +1,312 @@
+// SPDX-License-Identifier: MIT
+/** apps/frontend/src/features/chat/core/chat-tools.ts — per-conversation tools and settings (ported from `app-chat.js`): MCP categories, manifest servers, unchecked tools, per-chat persistence (PUT /tools), plan mode, restored context occupancy, tool sheet. */
+import { nextTick, watch } from "vue";
+import { z } from "zod";
+
+import { failureMessage } from "../../../platform/http/result";
+import type { ApiResult } from "../../../platform/http/result";
+import { t } from "../../../platform/i18n";
+import { log } from "../../../platform/log";
+
+import type { McpCategory, ManifestServer } from "./state.ts";
+import type { ChatCore } from "./links.ts";
+import { captureSession } from "../../auth/session-guard";
+import type { SessionManager } from "../../auth/session";
+import type { Dict } from "./types.ts";
+
+const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
+const consoleOnly = (): boolean => !!(window as { __ADMIN_ONLY_MODE__?: boolean }).__ADMIN_ONLY_MODE__;
+
+const schemaBody = z.unknown();
+
+/** The `key` list of a registry reply `{ok, <key>: [...]}`, or null if the read failed. */
+function readList(rep: ApiResult<unknown>, key: string): unknown[] | null {
+  if (rep.type !== "ok") return null;
+  const d = rep.value;
+  if (!isObject(d) || !d["ok"]) return null;
+  const l = d[key];
+  return Array.isArray(l) ? (l as unknown[]) : [];
+}
+
+export function createChatTools(c: ChatCore, session: SessionManager) {
+  const { r, ctx, e } = c;
+  let putTimer: ReturnType<typeof setTimeout> | null = null;
+  let putPending: { chatId: string; tools: string[] } | null = null;
+  let lastSignature = "";
+  let lastToolNotice = 0;
+
+  // External MCP servers this account can display (Settings module list, fallback to personal servers).
+  function pinnedServers(): { id?: unknown; name?: string; type?: string; shared?: boolean }[] {
+    const p = ctx.pinnedServers;
+    if (p && Array.isArray(p.value)) return p.value;
+    return (r.settings.value?.mcp_servers || []).filter((s) => s && s.visible) as {
+      id?: unknown;
+      name?: string;
+    }[];
+  }
+
+  // Tools actually removed: those of a checked category (an exclusion under an off category is ignored).
+  function excludedNames(): string[] {
+    const active = new Set<string>();
+    for (const cat of e.mcpUserCategories.value || [])
+      if (e.localTools.value[cat.name]) for (const t of cat.tools || []) active.add(t.name);
+    return Object.keys(e.excludedTools.value).filter((n) => e.excludedTools.value[n] && active.has(n));
+  }
+
+  /** Per-chat state of the whole MCP panel: categories, `ext:<id>`, `mf:<name>`, exclusions `-<tool>`. */
+  function activeToolCats(): string[] {
+    const cats = Object.keys(e.localTools.value)
+      .filter((k) => e.localTools.value[k])
+      .sort();
+    const ext = (r.config.value.active_mcp_ids || []).map((id) => "ext:" + id).sort();
+    const mf = Object.keys(e.manifestTools.value)
+      .filter((k) => e.manifestTools.value[k])
+      .map((n) => "mf:" + n)
+      .sort();
+    const excl = excludedNames()
+      .map((n) => "-" + n)
+      .sort();
+    return cats.concat(ext, mf, excl);
+  }
+
+  function isToolOn(name: string): boolean {
+    return !e.excludedTools.value[name];
+  }
+
+  function setToolOn(name: string, on: boolean): void {
+    const suite = { ...e.excludedTools.value };
+    if (on) delete suite[name];
+    else suite[name] = true;
+    e.excludedTools.value = suite;
+  }
+
+  function toggleTool(name: string): void {
+    setToolOn(name, !isToolOn(name));
+  }
+
+  function catToolsCount(cat: McpCategory | null | undefined): string {
+    const tools = cat?.tools || [];
+    if (!tools.length) return "";
+    const on = tools.filter((t) => isToolOn(t.name)).length;
+    return on === tools.length ? "" : on + "/" + tools.length;
+  }
+
+  function toggleToolCatOpen(name: string): void {
+    e.openToolCats.value = { ...e.openToolCats.value, [name]: !e.openToolCats.value[name] };
+  }
+
+  function resetCatTools(cat: McpCategory | null | undefined): void {
+    const suite = { ...e.excludedTools.value };
+    for (const t of cat?.tools || []) delete suite[t.name];
+    e.excludedTools.value = suite;
+  }
+
+  function openToolInfo(tool: Dict | null | undefined, cat: McpCategory | null | undefined): void {
+    e.toolInfo.value = Object.assign({}, tool || {}, { cat: (cat && (cat.label || cat.name)) || "" });
+  }
+
+  function closeToolInfo(): void {
+    e.toolInfo.value = null;
+  }
+
+  /** The chosen tools are not kept for this conversation: a notice at most every 30 s. */
+  function reportUnregisteredTools(res: ApiResult<unknown>, sessionActive: () => boolean): void {
+    const message = failureMessage(res, t("chat:core.tools.not_saved"));
+    if (message === null || !sessionActive()) return;
+    const now = Date.now();
+    if (now - lastToolNotice < 30_000) return;
+    lastToolNotice = now;
+    ctx.showToast(message, "error");
+  }
+
+  function sendTools(): void {
+    const p = putPending;
+    putPending = null;
+    if (putTimer) {
+      clearTimeout(putTimer);
+      putTimer = null;
+    }
+    if (!p || !p.chatId) return;
+    lastSignature = p.chatId + "|" + p.tools.join(",");
+    const sessionActive = captureSession(session);
+    void ctx.http
+      .request(
+        "/api/saved/chats/" + encodeURIComponent(p.chatId) + "/tools",
+        { method: "PUT" },
+        { json: { tools: p.tools } },
+      )
+      .then((res) => {
+        if (res.type !== "ok") reportUnregisteredTools(res, sessionActive);
+      });
+  }
+
+  /** Restore on load: null = chat from before the feature (current state kept), [] = everything unchecked. */
+  function applyChatTools(saved: unknown): void {
+    if (!Array.isArray(saved)) return;
+    const suite: Record<string, boolean> = {};
+    for (const k of Object.keys(e.localTools.value)) suite[k] = false;
+    const suiteMf: Record<string, boolean> = {};
+    for (const k of Object.keys(e.manifestTools.value)) suiteMf[k] = false;
+    const extIds: string[] = [];
+    const excluded: Record<string, boolean> = {};
+    for (const k of saved as unknown[]) {
+      if (typeof k !== "string" || !k) continue;
+      if (k.startsWith("ext:")) extIds.push(k.slice(4));
+      else if (k.startsWith("mf:")) suiteMf[k.slice(3)] = true;
+      else if (k.startsWith("-")) excluded[k.slice(1)] = true;
+      else suite[k] = true;
+    }
+    e.localTools.value = suite;
+    e.manifestTools.value = suiteMf;
+    e.excludedTools.value = excluded;
+    // External ids restored as they are: filtering on lists still in flight would empty the selection in the database.
+    r.config.value.active_mcp_ids = extIds;
+    lastSignature = (r.currentChatId.value || "") + "|" + activeToolCats().join(",");
+  }
+
+  function applyChatPlanMode(v: unknown): void {
+    e.planMode.value = !!v;
+  }
+
+  // Deferred by one tick: the conversation change resets these states right after.
+  function applyChatCtxUsage(usage: unknown, chatId: unknown): void {
+    void nextTick(() => {
+      if (String(r.currentChatId.value) !== String(chatId)) return;
+      const u = isObject(usage) ? usage : {};
+      const used = Number(u["used"]) || 0;
+      const total = Number(u["total"]) || 0;
+      if (!(used > 0) || !(total > 0)) return;
+      const pct = typeof u["pct"] === "number" ? u["pct"] : Math.min(100, Math.round((used / total) * 100));
+      c.f.lastCtxUsed = used;
+      e.ctxRealPct.value = pct;
+      e.ctxUsage.value = { used, total, pct, persisted: true };
+    });
+  }
+
+  // Read-only mode: local mirror set only after a successful round trip (blank chat: armed locally).
+  async function setPlanMode(on: boolean): Promise<boolean> {
+    const id = r.currentChatId.value;
+    if (!id) {
+      e.planMode.value = !!on;
+      return true;
+    }
+    const res = await ctx.http.request(
+      "/api/saved/chats/" + encodeURIComponent(id) + "/plan-mode",
+      { method: "PUT" },
+      { json: { plan_mode: !!on } },
+    );
+    if (res.type !== "ok") return false;
+    e.planMode.value = !!on;
+    return true;
+  }
+
+  function schedulePut(): void {
+    const chatId = r.currentChatId.value;
+    if (!chatId) return;
+    const sig = chatId + "|" + activeToolCats().join(",");
+    if (sig === lastSignature && !putPending) return;
+    if (putPending && putPending.chatId !== chatId) sendTools();
+    putPending = { chatId, tools: activeToolCats() };
+    if (putTimer) clearTimeout(putTimer);
+    putTimer = setTimeout(() => {
+      putTimer = null;
+      sendTools();
+    }, 600);
+  }
+  watch(e.localTools, schedulePut, { deep: true });
+  watch(e.excludedTools, schedulePut, { deep: true });
+  watch(() => (r.config.value.active_mcp_ids || []).join(","), schedulePut);
+  watch(e.manifestTools, schedulePut, { deep: true });
+
+  async function loadManifestServers(): Promise<void> {
+    try {
+      const list = readList(
+        await ctx.http.request("/api/mcp/manifest-servers", {}, { schema: schemaBody }),
+        "servers",
+      );
+      if (!list) return;
+      const servers = list.filter((s): s is ManifestServer => isObject(s) && typeof s["name"] === "string");
+      e.manifestServers.value = servers;
+      const suite = { ...e.manifestTools.value };
+      for (const s of servers) if (!(s.name in suite)) suite[s.name] = false;
+      const valid = new Set(servers.map((s) => s.name));
+      for (const k of Object.keys(suite)) if (!valid.has(k)) delete suite[k];
+      e.manifestTools.value = suite;
+    } catch (err) {
+      log.warn("[mcp] loadManifestServers failed:", (err instanceof Error && err.message) || err);
+    }
+  }
+
+  // Visible categories of the registry; existing toggles are kept, vanished ones removed.
+  async function loadMcpUserCategories(): Promise<void> {
+    try {
+      const list = readList(
+        await ctx.http.request("/api/mcp/categories", {}, { schema: schemaBody }),
+        "categories",
+      );
+      if (list) {
+        const cats = list.filter((x): x is McpCategory => isObject(x) && typeof x["name"] === "string");
+        e.mcpUserCategories.value = cats;
+        const suite = { ...e.localTools.value };
+        for (const cat of cats) if (!(cat.name in suite)) suite[cat.name] = false;
+        const valid = new Set(cats.map((x) => x.name));
+        for (const k of Object.keys(suite)) if (!valid.has(k)) delete suite[k];
+        e.localTools.value = suite;
+      } else return;
+    } catch (err) {
+      log.warn("[mcp] loadMcpUserCategories failed:", (err instanceof Error && err.message) || err);
+    }
+    await loadManifestServers();
+  }
+
+  /** Keys pre-checked for a new chat: categories and `default_on` servers of the manifest. */
+  function defaultToolKeys(): string[] {
+    const out: string[] = [];
+    for (const cat of e.mcpUserCategories.value || []) if (cat && cat.default_on) out.push(cat.name);
+    for (const s of e.manifestServers.value || []) if (s && s.default_on) out.push("mf:" + s.name);
+    return out;
+  }
+
+  /** Blank home on load (no chat opened or resumed): the default tools, like "New chat". */
+  function checkWelcomeDefaults(): void {
+    const keys = defaultToolKeys();
+    if (keys.length && !r.currentChatId.value && !r.messages.value.length) applyChatTools(keys);
+  }
+
+  watch(
+    r.user,
+    (u) => {
+      if (u && !consoleOnly()) void loadMcpUserCategories().then(checkWelcomeDefaults);
+      else {
+        e.localTools.value = {};
+        e.mcpUserCategories.value = [];
+        e.excludedTools.value = {};
+      }
+    },
+    { immediate: true },
+  );
+  watch(e.showMcpPanel, (open) => {
+    if (open && r.user.value) void loadMcpUserCategories();
+  });
+
+  return {
+    pinnedServers,
+    excludedNames,
+    activeToolCats,
+    isToolOn,
+    setToolOn,
+    toggleTool,
+    catToolsCount,
+    toggleToolCatOpen,
+    resetCatTools,
+    openToolInfo,
+    closeToolInfo,
+    applyChatTools,
+    applyChatPlanMode,
+    applyChatCtxUsage,
+    setPlanMode,
+    loadManifestServers,
+    loadMcpUserCategories,
+    defaultToolKeys,
+  };
+}

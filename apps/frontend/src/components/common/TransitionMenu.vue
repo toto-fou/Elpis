@@ -1,23 +1,23 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/common/TransitionMenu.vue — ouverture et fermeture d'un menu flottant : « popover » vers le bas, « popover-up » s'il est ancré par le bas ; le menu qui sort est inerte et lâche le focus, comme s'il était déjà retiré. -->
+<!-- apps/frontend/src/components/common/TransitionMenu.vue — opening and closing of a floating menu: "popover" downwards, "popover-up" if it is anchored at the bottom; the leaving menu is inert and drops focus, as if it were already removed. -->
 <script setup lang="ts">
-const props = defineProps<{ haut?: boolean }>();
+const props = defineProps<{ up?: boolean }>();
 
-/** Le menu qui part ne prend plus ni focus ni clavier ; le focus qu'il tenait retombe sur la page. */
-function sortir(el: Element): void {
+/** The leaving menu takes no more focus or keyboard; the focus it held falls back on the page. */
+function leave(el: Element): void {
   el.setAttribute("inert", "");
-  const actif = globalThis.document.activeElement;
-  if (actif instanceof HTMLElement && el.contains(actif)) actif.blur();
+  const active = globalThis.document.activeElement;
+  if (active instanceof HTMLElement && el.contains(active)) active.blur();
 }
 
-/** Un menu rouvert (v-show) redevient actif. */
-function entrer(el: Element): void {
+/** A reopened menu (v-show) becomes active again. */
+function enter(el: Element): void {
   el.removeAttribute("inert");
 }
 </script>
 
 <template>
-  <Transition :name="props.haut ? 'popover-up' : 'popover'" @before-enter="entrer" @before-leave="sortir">
+  <Transition :name="props.up ? 'popover-up' : 'popover'" @before-enter="enter" @before-leave="leave">
     <slot></slot>
   </Transition>
 </template>

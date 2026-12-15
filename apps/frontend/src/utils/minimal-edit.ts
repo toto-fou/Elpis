@@ -1,31 +1,32 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/minimal-edit.ts — édition minimale d'un modèle Monaco : une seule opération sur la fenêtre de lignes modifiée. */
+/** apps/frontend/src/utils/minimal-edit.ts — minimal edit of a Monaco model: one operation over the changed window of lines. */
 
-export interface PlageEdition {
+export interface EditRange {
   startLineNumber: number;
   startColumn: number;
   endLineNumber: number;
   endColumn: number;
 }
 
-interface EditionMinimale {
-  range: PlageEdition;
+interface MinimalEdit {
+  range: EditRange;
   text: string;
   startLine: number;
   endLine: number;
   changed: number;
 }
 
-/** Colonne de fin d'une ligne au sens Monaco (le \r d'un CRLF n'en fait pas partie). */
+/** End column of a line in Monaco's sense (the \r of a CRLF is not part of it). */
 function maxCol(line: string | undefined): number {
   let s = line || "";
   if (s.charCodeAt(s.length - 1) === 13) s = s.slice(0, -1);
   return s.length + 1;
 }
 
-export function compute(ancien: unknown, nouveau: unknown): EditionMinimale | null {
-  const oldText = String(ancien == null ? "" : ancien);
-  const newText = String(nouveau == null ? "" : nouveau);
+/** Smallest single edit turning `before` into `after`; null when they are equal. */
+export function compute(before: unknown, after: unknown): MinimalEdit | null {
+  const oldText = String(before == null ? "" : before);
+  const newText = String(after == null ? "" : after);
   if (oldText === newText) return null;
   const oldLines = oldText.split("\n");
   const newLines = newText.split("\n");
@@ -40,7 +41,7 @@ export function compute(ancien: unknown, nouveau: unknown): EditionMinimale | nu
   const oldEmpty = oldBot < top;
   const newEmpty = newBot < top;
   const mid = newLines.slice(top, newBot + 1).join("\n");
-  let range: PlageEdition;
+  let range: EditRange;
   let text: string;
   if (!oldEmpty && !newEmpty) {
     range = {
@@ -83,12 +84,9 @@ export function compute(ancien: unknown, nouveau: unknown): EditionMinimale | nu
   return { range, text, startLine: top + 1, endLine: top + 1 + Math.max(0, changed - 1), changed };
 }
 
-/** Application de référence sur une chaîne (fins de ligne LF, colonnes à la Monaco). */
-export function apply(
-  ancien: unknown,
-  edit: Pick<EditionMinimale, "range" | "text"> | null | undefined,
-): string {
-  const oldText = String(ancien);
+/** Reference application on a string (LF line endings, Monaco-style columns). */
+export function apply(before: unknown, edit: Pick<MinimalEdit, "range" | "text"> | null | undefined): string {
+  const oldText = String(before);
   if (!edit) return oldText;
   const lines = oldText.split("\n");
   const offset = (line: number, col: number): number => {

@@ -1,0 +1,69 @@
+{
+  "grid": {
+    "seed": "seed {{seed}}",
+    "generated_image": "Generated image",
+    "expired": "Expired",
+    "deleted": "Deleted",
+    "enlarge": "Enlarge image {{n}}",
+    "edit_image": "Edit the image",
+    "download_image": "Download the image",
+    "delete_image": "Delete the image",
+    "copy_description": "Copy the description",
+    "variants_title": "New images, same request, another seed",
+    "variants": "Variants",
+    "description_used": "Description used"
+  },
+  "tile": {
+    "stop": "Stop",
+    "stop_generation": "Stop the generation"
+  },
+  "errors": {
+    "unavailable": "Image engine unavailable",
+    "forbidden": "Images not allowed for this account",
+    "invalid": "Invalid request",
+    "timeout": "Timed out",
+    "busy": "Engine busy",
+    "refused": "Request refused by the engine",
+    "engine": "Image engine error",
+    "cancelled": "Generation stopped",
+    "too_large": "Image too large",
+    "enhance": "Enhance unavailable"
+  },
+  "ratio": {
+    "square": "Square"
+  },
+  "command": {
+    "format_unavailable": "Format not offered: {{format}}"
+  },
+  "request": {
+    "edit": "edit",
+    "enhanced": "enhanced"
+  },
+  "progress": {
+    "queued": "Queued",
+    "queued_first": "Queued · #1",
+    "queued_nth": "Queued · #{{n}}",
+    "waiting": "Waiting for a slot",
+    "enhancing": "Writing the description",
+    "generating": "Generating",
+    "generating_pct": "Generating · {{pct}}%",
+    "generating_eta": "Generating · {{elapsed}} / ≈{{eta}}",
+    "generating_elapsed": "Generating · {{elapsed}}"
+  },
+  "toasts": {
+    "prefs_not_saved": "Image preferences not saved: ask your administrator.",
+    "disabled": "Images are turned off in your Settings.",
+    "no_engine": "No image engine available.",
+    "attachment_replaced": "Attachment removed: the image to edit replaces it.",
+    "deleted": "Image deleted.",
+    "description_copied": "Description copied.",
+    "copy_failed": "Copy failed.",
+    "delete_failed": "Could not delete."
+  },
+  "format": {
+    "custom": "Custom"
+  },
+  "gallery": {
+    "unavailable": "Gallery unavailable."
+  }
+}

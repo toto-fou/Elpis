@@ -15,20 +15,21 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 `apps/core/src/web/pages.ts` replaces with the tags of the Vite manifest
 (hashed names, long cache).
 
-| Area | Role |
-|---|---|
-| `src/platform/http/` | Typed REST client: `ApiResult<T>` (success, expiry, denial, conflict, cancellation, network, server error, invalid payload), `{"detail"}`/422 decoding, XHR attached to the session; `fetchAuth`/`fetchJsonAuth` for the last legacy callers |
-| `src/platform/streams/ndjson.ts` | NDJSON reader of the chat stream |
-| `src/features/auth/` | Session (state machine, generation, resource owners), sign-in, sign-out, public config, system SSE (`sse-systeme.ts`) |
-| `src/features/chat/` | Chat core (`coeur/`: `setupChat`, stream view `vue-flux.ts`, send, resume, stop, reattachment to runs, parts linked by `liens.ts`), exhaustive reducer on `EvenementFlux`, composer (`composeur/`: "/" menu, templates, drop), history and search, virtual scrolling, sanitized Markdown/SVG rendering (`rendu/`), tool segments, models |
-| `src/components/chat/` | Chat SFCs: column (`PageChat`), sidebar, message, windows (`modales/`) |
-| `src/features/editor/`, `src/components/editor/` | Editor: Monaco (ESM, workers), tree, tabs, split view, save (409/412/503), Git, terminal, previews, Office; `src/features/terminal/` (xterm, sessions) |
-| `src/features/admin/`, `src/components/admin/` | Console: page registry (`registre.ts`), navigation, per-page saving, Ctrl+K palette (`virtual:admin-fields`, built from the pages), pages as SFCs (`Page*.vue`) |
-| `src/features/settings/`, `src/components/settings/` | Settings: appearance and skins, prompts, archives, MCP servers, connectors, sampling, memory |
-| `src/features/{routines,studio,images,voix,mascotte,skills}/` and `src/components/` of the same name | Routines, automation Studio, image generation, voice (AudioWorklet), mascots, skills |
-| `src/utils/`, `src/models/` | Pure functions (JSON, ANSI, line diff, minimal edit, Office model, scenarios and automations) |
-| `src/app/root/`, `src/components/root/` | Page root: `creerRacine()` (shared state, session and HTTP, module mounting), common layer (toasts, confirmation windows, context menu), keyboard (focus trap, Esc cascade, shortcuts), outside click, thread scrolling, notifications, tab resume; `App.vue` (chat) and `AppConsole.vue` (console) |
-| `apps/frontend/test/` | Vitest tests (`web` project, happy-dom), same layout |
+| Area                                                                                                 | Role                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/platform/http/`                                                                                 | Typed REST client: `ApiResult<T>` (success, expiry, denial, conflict, cancellation, network, server error, invalid payload), `{"detail"}`/422 decoding, XHR attached to the session; `fetchAuth`/`fetchJsonAuth` for the last legacy callers                                                                                             |
+| `src/platform/streams/ndjson.ts`                                                                     | NDJSON reader of the chat stream                                                                                                                                                                                                                                                                                                         |
+| `src/platform/i18n.ts`                                                                               | Interface language: the one `t("namespace:key")`, catalogues of `packages/i18n/locales` loaded per language, switch without reload, `elpis_lang` cookie ([docs/i18n.md](i18n.md))                                                                                                                                                        |
+| `src/features/auth/`                                                                                 | Session (state machine, generation, resource owners), sign-in, sign-out, public config, system SSE (`system-sse.ts`)                                                                                                                                                                                                                     |
+| `src/features/chat/`                                                                                 | Chat core (`coeur/`: `setupChat`, stream view `vue-flux.ts`, send, resume, stop, reattachment to runs, parts linked by `liens.ts`), exhaustive reducer on `EvenementFlux`, composer (`composeur/`: "/" menu, templates, drop), history and search, virtual scrolling, sanitized Markdown/SVG rendering (`rendu/`), tool segments, models |
+| `src/components/chat/`                                                                               | Chat SFCs: column (`PageChat`), sidebar, message, windows (`modales/`)                                                                                                                                                                                                                                                                   |
+| `src/features/editor/`, `src/components/editor/`                                                     | Editor: Monaco (ESM, workers), tree, tabs, split view, save (409/412/503), Git, terminal, previews, Office; `src/features/terminal/` (xterm, sessions)                                                                                                                                                                                   |
+| `src/features/admin/`, `src/components/admin/`                                                       | Console: page registry (`registry.ts`), navigation, per-page saving, Ctrl+K palette (`virtual:admin-fields`, built from the pages), pages as SFCs (`*Page.vue`)                                                                                                                                                                          |
+| `src/features/settings/`, `src/components/settings/`                                                 | Settings: appearance and skins, prompts, archives, MCP servers, connectors, sampling, memory                                                                                                                                                                                                                                             |
+| `src/features/{routines,studio,images,voix,mascotte,skills}/` and `src/components/` of the same name | Routines, automation Studio, image generation, voice (AudioWorklet), mascots, skills                                                                                                                                                                                                                                                     |
+| `src/utils/`, `src/models/`                                                                          | Pure functions (JSON, ANSI, line diff, minimal edit, Office model, scenarios and automations)                                                                                                                                                                                                                                            |
+| `src/app/root/`, `src/components/root/`                                                              | Page root: `createRoot()` (shared state, session and HTTP, module mounting), common layer (toasts, confirmation windows, context menu), keyboard (focus trap, Esc cascade, shortcuts), outside click, thread scrolling, notifications, tab resume; `App.vue` (chat) and `AppConsole.vue` (console)                                       |
+| `apps/frontend/test/`                                                                                | Vitest tests (`web` project, happy-dom), same layout                                                                                                                                                                                                                                                                                     |
 
 ### Architecture rules
 
@@ -39,8 +40,8 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
   events are listed, and an unknown event is logged without
   being applied.
 - **Injected domains.** Each feature exposes a typed domain, provided
-  through `provide` under a key (`features/chat/page/domaines.ts`,
-  `features/editor/domaine.ts`, `features/admin/domaine.ts`…) and read by its
+  through `provide` under a key (`features/chat/page/domains.ts`,
+  `features/editor/domain.ts`, `features/admin/domain.ts`…) and read by its
   components; a missing key is named at mount time. No `$root`, no global
   store; local state for windows and controls.
 - **Third-party objects outside reactivity.** Monaco, xterm, editor models:
@@ -48,7 +49,7 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
 - **Interleaved chat**: text and tools alternate in their actual order (`segTexts` +
   `step.seg`); `tool_history` is sent as a **delta**, not cumulatively.
 - **Frozen messages**: persisted messages are not made reactive
-  (`features/chat/history/historique.ts`); mutations go through `setMsgUi`
+  (`features/chat/history/history.ts`); mutations go through `setMsgUi`
   only.
 - **Single serialization**: one serializer per complex payload (e.g.
   `execConfigPayload()` in the console).
@@ -70,17 +71,17 @@ routines, Studio…) and `src/entries/admin.ts` (console), preceded by
   (`?v=`).
 - **SFC roots.** `src/entries/main.ts` and `admin.ts` mount
   `components/root/App.vue` (chat) and `AppConsole.vue` (console) with
-  `createApp(…).mount("#app")`. Both call `creerRacine()`
-  (`src/app/root/racine.ts`): shared state (`user`, `settings`,
+  `createApp(…).mount("#app")`. Both call `createRoot()`
+  (`src/app/root/root.ts`): shared state (`user`, `settings`,
   `messages`…), session and HTTP client, module mounting (`setupChat`,
   `setupEditor`, `setupAdmin`, `setupReglages`… ; the console ships neither
   the editor nor the chat pages), context passed to the modules, lifecycle
   (sign-in, purge on sign-out, tab resume). The returned object is
   provided to the injected domains. Common parts: `chrome.ts` (toasts,
   announcements, confirmation, input and choice windows, context menu),
-  `clavier.ts` (Esc cascade, Tab trap of large windows, Alt+I,
-  Ctrl+Shift+O), `clic-exterieur.ts`, `notifications.ts`,
-  `defilement.ts`, `session-onglet.ts`. No global is published for other
+  `keyboard.ts` (Esc cascade, Tab trap of large windows, Alt+I,
+  Ctrl+Shift+O), `outside-click.ts`, `notifications.ts`,
+  `scroll.ts`, `tab-session.ts`. No global is published for other
   scripts; only page flags (`window.__ADMIN_ONLY_MODE__`, addresses
   of the other process) are set before mounting (`src/app/page.ts`).
 - **Compiler-free Vue.** `vue` is resolved to `vue.runtime.esm-bundler.js`
@@ -108,10 +109,10 @@ base-uri 'self'; frame-ancestors 'self'; form-action 'self'
 One inline script only, allowed by its hash: `SCRIPT_HABILLAGE`, written by the
 server in place of the `<!-- @habillage -->` marker, sets the body classes (and
 the skin's stylesheets) of the last appearance remembered by the browser
-(`apps/frontend/src/features/settings/habillage.ts`, `localStorage` key
+(`apps/frontend/src/features/settings/skin.ts`, `localStorage` key
 `elpis-habillage`) before the first paint. No other inline script, no evaluated
 script (`eval`, `new Function`): Zod runs in
-`jitless` mode, set by `src/platform/zod-sans-eval.ts`, imported first by
+`jitless` mode, set by `src/platform/zod-no-eval.ts`, imported first by
 the entry points (a schema built earlier would read `jitless` as false and probe
 `new Function`). Each opening is justified by a violation report:
 `'unsafe-inline'` for styles (Monaco, Mermaid, xterm, ECharts set
@@ -123,7 +124,7 @@ keep their own policy.
 A document `about:srcdoc`, `about:blank`, `blob:` or `data:` opened by the page
 inherits this policy: its inline scripts are blocked there. Two cases:
 
-- **HTML preview of a code block** (`features/chat/render/enrichissement.ts`):
+- **HTML preview of a code block** (`features/chat/render/enrichment.ts`):
   the iframe (`sandbox="allow-scripts"`, opaque origin) loads `/apercu-code`,
   a fixed core page with its own policy (`POLITIQUE_APERCU_CODE`: sandboxed
   even when opened alone, `default-src 'none'`, inline scripts and styles,
@@ -134,9 +135,9 @@ inherits this policy: its inline scripts are blocked there. Two cases:
 - **PDF export** (`features/chat/export.ts`): the print window
   contains no script; the page calls `print()` once its document
   is loaded. Report in the browser checks:
-`ELPIS_CSP_JOURNAL=<file>`;
-`ELPIS_CSP=report-only` to report without blocking; `ELPIS_CSP_POLITIQUE` sets
-the policy on the pages of the fake servers.
+  `ELPIS_CSP_JOURNAL=<file>`;
+  `ELPIS_CSP=report-only` to report without blocking; `ELPIS_CSP_POLITIQUE` sets
+  the policy on the pages of the fake servers.
 
 ### Known pitfalls
 
@@ -146,7 +147,7 @@ the policy on the pages of the fake servers.
   `overflow: clip` + input as `absolute`.
 - The global `Esc` listener is in **capture** mode: a component's `stopPropagation`
   is not enough, you must insert into the cascade of
-  `src/app/root/clavier.ts`.
+  `src/app/root/keyboard.ts`.
 - A resource of a new type (font, worker, iframe from another origin,
   image or its `blob:`) must pass the CSP: report it (`ELPIS_CSP_JOURNAL`)
   before opening a directive in `POLITIQUE_CSP`.
@@ -166,7 +167,7 @@ the other colors are semantic (status).
   `css/skins/<id>/skin.css` is listed in the inert `<template id="elpis-habillages">` of
   `index.html` and `admin.html`: only the active skin's sheets are linked, before the first
   paint from the appearance remembered by the browser (`@habillage` script), then on demand,
-  loaded before the body classes switch (`apps/frontend/src/features/settings/habillage.ts`).
+  loaded before the body classes switch (`apps/frontend/src/features/settings/skin.ts`).
   Slate (empty `id`) is `style.css` with no class. `css/skins/<id>/editeur.css`
   (`ardoise/` for Slate) carries the skin's editor style; its presence is enough.
   `css/skins/<id>/polices.css` declares the skin's bundled fonts, apart from
@@ -181,7 +182,7 @@ the other colors are semantic (status).
 - **Plugins.** Imported (zip) or created from the console, stored in
   `SKINS_DIR` (`APP_SKINS_DIR` or `skins.dir`, default `user_skins/`):
   `<id>/skin.json` (`id, label, description, version, author, license,
-  darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
+darkBase, swatch, tokens: {light, dark}, css?, brand?`), optional `skin.css` and
   `editeur.css`, `assets/` (png, jpg, webp, gif). Strict validation
   (`apps/core/src/appearance/skins.ts`): tokens `--[a-z0-9-]`, values without
   `; { } < > \`, `url(` or `@`; stylesheet without `@import`, without external URL (only
@@ -195,7 +196,7 @@ the other colors are semantic (status).
   `editor_ui` setting is `skin` (absent: default) or `classic`. The front end links the
   stylesheet on demand (`<link id="elpis-skin-editeur">`, without remounting Monaco),
   sets `.ed2` on the editor root and derives the Monaco and terminal theme from its
-  tokens (`features/editor/theme-editeur.ts`). An imported stylesheet follows
+  tokens (`features/editor/editor-theme.ts`). An imported stylesheet follows
   the validation of `skin.css`.
 - **State.** `config.json` › `skins`: `{"enabled": {id: bool}, "default": id}`,
   reread on each call. A plugin arrives disabled; Kiki is disabled by
@@ -206,7 +207,7 @@ the other colors are semantic (status).
   `GET /api/skins/{id}/assets/{nom}`, on `main` and the console; a disabled skin
   is read only in the console, by an administrator;
   `/api/admin/skins` (`GET`, `PUT` state, `POST` form, `POST /import`,
-  `GET /{id}/export`, `DELETE /{id}`), console only, page *System › Appearance*.
+  `GET /{id}/export`, `DELETE /{id}`), console only, page _System › Appearance_.
 - **Two worlds.** The account has its own skin only in `main`: `/api/skins/perso*`
   is mounted only there, the console lists only instance skins and resets a
   `perso:<id>` to the default on read, without touching the stored value, and refuses it on
@@ -257,7 +258,7 @@ To add a feature:
 
 1. a line in `BETA_FEATURES`;
 2. `beta: "<id>"` on its entry of the settings rail (`features/settings/rail.ts`): badge, and hidden while unavailable;
-3. its row in the Beta features card of `components/admin/PageGeneral.vue`, written out (static `data-field`) so
+3. its row in the Beta features card of `components/admin/GeneralPage.vue`, written out (static `data-field`) so
    the console search indexes it;
 4. `isBetaActive(settings.beta_features, uid, "<id>")` where the server acts.
 

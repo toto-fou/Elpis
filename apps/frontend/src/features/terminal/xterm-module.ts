@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/terminal/xterm-module.ts — chunk xterm (bibliothèque, ajustement, styles), importé à la première ouverture du terminal. */
+/** apps/frontend/src/features/terminal/xterm-module.ts — xterm chunk (library, fit addon, styles), imported on the first terminal opening. */
 import "@xterm/xterm/css/xterm.css";
 
 export { FitAddon } from "@xterm/addon-fit";

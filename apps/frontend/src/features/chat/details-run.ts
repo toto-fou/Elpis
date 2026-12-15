@@ -1,27 +1,29 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/details-run.ts — « Détails » d'une réponse : chronologie de l'exécution, agrégats et export, côté compte ou console (porté de `chat/_run_details.js`). */
+/** apps/frontend/src/features/chat/details-run.ts — "Details" of a reply: execution timeline, totals and export, on the account or console side (ported from `chat/_run_details.js`). */
 import { ref } from "vue";
 import { z } from "zod";
 
-import { fmtTokenCount, tokenBreakdown } from "../../utils/utils-purs.ts";
-import type { DetailTokens } from "../../utils/utils-purs.ts";
-import { telechargerBlob } from "./export.ts";
-import type { ClientHttp } from "../../platform/http/client";
-import { messageEchec } from "../../platform/http/resultat";
-import { journal } from "../../platform/journal";
+import { fmtTokenCount, tokenBreakdown } from "../../utils/pure-utils.ts";
+import type { TokenDetail } from "../../utils/pure-utils.ts";
+import { downloadBlob } from "./export.ts";
+import type { HttpClient } from "../../platform/http/client";
+import { formatNumber, formatTime } from "../../platform/format";
+import { failureMessage } from "../../platform/http/result";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
 
-interface EtatDetailsRun {
+interface RunDetailsState {
   runId: string;
   ids: string[];
   admin: boolean;
   loading: boolean;
   error: string;
-  data: ChronologieRun | null;
+  data: RunTimeline | null;
   open: Record<number, boolean>;
   exportError?: string;
 }
 
-interface LigneTokens {
+interface TokenRow {
   input_tokens?: unknown;
   output_tokens?: unknown;
   cache_read_tokens?: unknown;
@@ -30,7 +32,7 @@ interface LigneTokens {
   cache_creation_tokens?: unknown;
 }
 
-interface EvenementRun extends LigneTokens {
+interface RunEvent extends TokenRow {
   type?: string;
   model?: string;
   tool_name?: string;
@@ -51,7 +53,7 @@ interface EvenementRun extends LigneTokens {
   run_id?: string;
 }
 
-interface ExecutionRun extends LigneTokens {
+interface ExecutionRun extends TokenRow {
   status?: string;
   started_at: number;
   ended_at?: number | null;
@@ -66,51 +68,51 @@ interface ExecutionRun extends LigneTokens {
   sandbox_mem_peak_mb?: number | null;
 }
 
-interface ChronologieRun {
+interface RunTimeline {
   run: ExecutionRun;
-  events: EvenementRun[];
+  events: RunEvent[];
 }
 
-/** Chronologie reçue de `/timeline` : exécution et liste d'événements, ou null hors forme. */
-export function lireChronologie(d: unknown): ChronologieRun | null {
+/** Timeline received from `/timeline`: run and event list, or null if the shape is wrong. */
+export function readTimeline(d: unknown): RunTimeline | null {
   if (!d || typeof d !== "object") return null;
   const o = d as { run?: unknown; events?: unknown };
   if (!o.run || typeof o.run !== "object") return null;
   const run = o.run as ExecutionRun;
   const events = Array.isArray(o.events)
-    ? (o.events as unknown[]).filter((e): e is EvenementRun => !!e && typeof e === "object")
+    ? (o.events as unknown[]).filter((e): e is RunEvent => !!e && typeof e === "object")
     : [];
   return { run: { ...run, started_at: Number(run.started_at) || 0 }, events };
 }
 
-const GENRES: Readonly<Record<string, string>> = {
-  chat: "Tour de chat",
-  routine: "Routine",
-  subagent: "Sous-agent",
-  compaction: "Compaction",
-  image: "Images",
+const KIND_LABELS: Readonly<Record<string, TextKey>> = {
+  chat: "chat:modals.run_events.chat",
+  routine: "chat:modals.run_events.routine",
+  subagent: "chat:modals.run_events.subagent",
+  compaction: "chat:modals.run_events.compaction",
+  image: "chat:modals.run_events.image",
 };
 
-/** En-tête que la console pose sur ses lectures tracées. */
-const ENTETE_CONSOLE = "X-Elpis-Console";
-const base = (admin: boolean): string => (admin ? "/api/admin/runs/" : "/api/runs/");
+/** Header the console sets on its traced reads. */
+const CONSOLE_HEADER = "X-Elpis-Console";
+const basePath = (admin: boolean): string => (admin ? "/api/admin/runs/" : "/api/runs/");
 
 export function runDuration(ms: unknown): string {
   const n = Math.round(Number(ms) || 0);
   if (n < 1000) return n + " ms";
-  if (n < 60000) return (n / 1000).toFixed(1).replace(".", ",") + " s";
+  if (n < 60000) return formatNumber(n / 1000, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " s";
   return Math.floor(n / 60000) + " min " + Math.round((n % 60000) / 1000) + " s";
 }
 
-export function runEventLabel(ev: EvenementRun | null | undefined): string {
+export function runEventLabel(ev: RunEvent | null | undefined): string {
   if (!ev) return "";
-  if (ev.type === "llm") return "Modèle" + (ev.model ? " · " + ev.model : "");
-  if (ev.type === "tool") return ev.tool_name || "Outil";
-  if (ev.type === "child") return GENRES[ev.kind || ""] || "Exécution";
+  if (ev.type === "llm") return t("chat:modals.run_events.model") + (ev.model ? " · " + ev.model : "");
+  if (ev.type === "tool") return ev.tool_name || t("chat:modals.run_events.tool");
+  if (ev.type === "child") return t(KIND_LABELS[ev.kind || ""] ?? "chat:modals.run_events.run");
   return "";
 }
 
-function postes(r: LigneTokens | null | undefined): DetailTokens {
+function breakdownOf(r: TokenRow | null | undefined): TokenDetail {
   return tokenBreakdown(
     r?.input_tokens,
     r?.output_tokens,
@@ -120,45 +122,50 @@ function postes(r: LigneTokens | null | undefined): DetailTokens {
   );
 }
 
-export function runInput(r: LigneTokens | null | undefined): string {
-  const b = postes(r);
-  return fmtTokenCount(b.input) + (b.cache ? " (cache " + b.cache_pct + " %)" : "");
+export function runInput(r: TokenRow | null | undefined): string {
+  const b = breakdownOf(r);
+  return b.cache
+    ? t("chat:modals.run_events.input_cache", { tokens: fmtTokenCount(b.input), pct: b.cache_pct })
+    : fmtTokenCount(b.input);
 }
 
-export function runOutput(r: LigneTokens | null | undefined): string {
-  const b = postes(r);
-  return fmtTokenCount(b.output) + (b.thinking ? " (réflexion " + fmtTokenCount(b.thinking) + ")" : "");
+export function runOutput(r: TokenRow | null | undefined): string {
+  const b = breakdownOf(r);
+  return b.thinking
+    ? t("chat:modals.run_events.output_thinking", {
+        tokens: fmtTokenCount(b.output),
+        thinking: fmtTokenCount(b.thinking),
+      })
+    : fmtTokenCount(b.output);
 }
 
-/** Comptes exacts, pour l'infobulle des tuiles. */
-export function runTokensTitle(r: LigneTokens | null | undefined): string {
-  const b = postes(r);
-  const n = (x: number): string => x.toLocaleString("fr-FR");
-  let t =
-    "Entrée " +
-    n(b.input) +
-    " : cache " +
-    n(b.cache) +
-    " · utile " +
-    n(b.input_new) +
-    (b.tools ? " · outils ≈ " + n(b.tools) : "") +
-    "\nSortie " +
-    n(b.output) +
-    " : réflexion " +
-    n(b.thinking) +
-    " · réponse " +
-    n(b.response);
-  const crees = Number(r?.cache_creation_tokens) || 0;
-  if (crees) t += "\nMis en cache " + n(crees);
-  return t;
+/** Exact counts, for the tile tooltip. */
+export function runTokensTitle(r: TokenRow | null | undefined): string {
+  const b = breakdownOf(r);
+  const n = (x: number): string => formatNumber(x);
+  const entry = { input: n(b.input), cache: n(b.cache), fresh: n(b.input_new) };
+  const lines = [
+    b.tools
+      ? t("chat:modals.run_events.tokens_input_tools", { ...entry, tools: n(b.tools) })
+      : t("chat:modals.run_events.tokens_input", entry),
+    t("chat:modals.run_events.tokens_output", {
+      output: n(b.output),
+      thinking: n(b.thinking),
+      response: n(b.response),
+    }),
+  ];
+  const created = Number(r?.cache_creation_tokens) || 0;
+  if (created) lines.push(t("chat:modals.run_events.tokens_cached", { n: n(created) }));
+  return lines.join("\n");
 }
 
-export function runEventMeta(ev: EvenementRun | null | undefined): string {
+export function runEventMeta(ev: RunEvent | null | undefined): string {
   if (!ev) return "";
   if (ev.type === "llm") return runInput(ev) + " → " + runOutput(ev);
   if (ev.type === "tool") {
     const parts: string[] = [];
-    if (ev.exit_code !== null && ev.exit_code !== undefined) parts.push("code " + ev.exit_code);
+    if (ev.exit_code !== null && ev.exit_code !== undefined)
+      parts.push(t("chat:page.dock.exit_code", { code: ev.exit_code }));
     if (ev.argument) parts.push(ev.argument);
     return parts.join(" · ");
   }
@@ -166,7 +173,7 @@ export function runEventMeta(ev: EvenementRun | null | undefined): string {
   return "";
 }
 
-export function runEventState(ev: EvenementRun | null | undefined): string {
+export function runEventState(ev: RunEvent | null | undefined): string {
   const s = String(ev?.status || "ok");
   if (s === "ok" || s === "success") return "ok";
   if (s === "cancelled" || s === "aborted") return "stop";
@@ -174,19 +181,14 @@ export function runEventState(ev: EvenementRun | null | undefined): string {
 }
 
 export function runClock(ts: unknown): string {
-  try {
-    return new Date(Number(ts) * 1000).toLocaleTimeString("fr-FR");
-  } catch (err) {
-    journal.debug("[chat] timestamp not formattable", err);
-    return "";
-  }
+  return formatTime(Number(ts) * 1000);
 }
 
-export function setupRunDetails(_vue: unknown, ctx: { readonly http: ClientHttp }) {
-  const runDetails = ref<EtatDetailsRun | null>(null);
+export function setupRunDetails(_vue: unknown, ctx: { readonly http: HttpClient }) {
+  const runDetails = ref<RunDetailsState | null>(null);
   const { http } = ctx;
-  // Une réponse arrivée après fermeture ou changement d'onglet n'écrit rien.
-  const courant = (id: string): EtatDetailsRun | null =>
+  // A reply arriving after close or tab change writes nothing.
+  const current = (id: string): RunDetailsState | null =>
     runDetails.value && runDetails.value.runId === id ? runDetails.value : null;
 
   async function showRunDetails(
@@ -194,40 +196,45 @@ export function setupRunDetails(_vue: unknown, ctx: { readonly http: ClientHttp 
     ids?: readonly string[] | null,
     opts?: { admin?: boolean },
   ): Promise<void> {
-    const liste = Array.isArray(ids) && ids.length ? [...ids] : [runId];
+    const list = Array.isArray(ids) && ids.length ? [...ids] : [runId];
     const admin = opts && typeof opts.admin === "boolean" ? opts.admin : !!runDetails.value?.admin;
-    runDetails.value = { runId, ids: liste, admin, loading: true, error: "", data: null, open: {} };
-    const r = await http.requete(
-      base(admin) + encodeURIComponent(runId) + "/timeline",
+    runDetails.value = { runId, ids: list, admin, loading: true, error: "", data: null, open: {} };
+    const r = await http.request(
+      basePath(admin) + encodeURIComponent(runId) + "/timeline",
       {},
       { schema: z.unknown() },
     );
-    const d = courant(runId);
+    const d = current(runId);
     if (!d) return;
     if (r.type !== "ok") {
       const message =
-        r.type === "requete" && r.statut === 404
-          ? "Détails indisponibles (exécution purgée ou antérieure à cette version)."
-          : messageEchec(
-              r,
-              "Détails indisponibles. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-              {
-                reseau: "Détails indisponibles (réseau).",
-              },
-            );
-      runDetails.value = { ...d, loading: false, error: message ?? "Détails indisponibles." };
+        r.type === "rejected" && r.status === 404
+          ? t("chat:modals.run_events.details_gone")
+          : failureMessage(r, t("chat:modals.run_events.details_failed"), {
+              network: t("chat:modals.run_events.details_network"),
+            });
+      runDetails.value = {
+        ...d,
+        loading: false,
+        error: message ?? t("chat:modals.run_events.details_short"),
+      };
       return;
     }
-    const data = lireChronologie(r.valeur);
-    runDetails.value = { ...d, loading: false, data, error: data ? "" : "Détails indisponibles." };
+    const data = readTimeline(r.value);
+    runDetails.value = {
+      ...d,
+      loading: false,
+      data,
+      error: data ? "" : t("chat:modals.run_events.details_short"),
+    };
   }
 
   function openRunDetails(msg: { run_ids?: readonly unknown[] | null } | null | undefined): void {
     const ids = Array.isArray(msg?.run_ids)
       ? msg.run_ids.filter((x): x is string => typeof x === "string" && !!x)
       : [];
-    const dernier = ids[ids.length - 1];
-    if (dernier) void showRunDetails(dernier, ids, { admin: false });
+    const last = ids[ids.length - 1];
+    if (last) void showRunDetails(last, ids, { admin: false });
   }
 
   function closeRunDetails(): void {
@@ -240,27 +247,26 @@ export function setupRunDetails(_vue: unknown, ctx: { readonly http: ClientHttp 
   }
 
   function runExportHref(id: string): string {
-    return base(!!runDetails.value?.admin) + encodeURIComponent(id) + "/export";
+    return basePath(!!runDetails.value?.admin) + encodeURIComponent(id) + "/export";
   }
 
-  /** Export côté console : fetch avec l'en-tête de la console (un lien de navigation ne peut pas le porter), puis enregistrement ; le refus s'affiche dans la fenêtre. */
-  async function exporterRun(id: string): Promise<void> {
-    const echec = (exportError: string): void => {
-      const d = courant(id);
+  /** Console-side export: fetch with the console header (a navigation link cannot carry it), then save; a refusal shows in the window. */
+  async function exportRun(id: string): Promise<void> {
+    const fail = (exportError: string): void => {
+      const d = current(id);
       if (d) runDetails.value = { ...d, exportError };
     };
-    echec("");
-    const r = await http.octets(runExportHref(id), { headers: { [ENTETE_CONSOLE]: "1" } });
+    fail("");
+    const r = await http.bytes(runExportHref(id), { headers: { [CONSOLE_HEADER]: "1" } });
     if (r.type === "ok") {
-      telechargerBlob(r.valeur, `execution-${id}.json`);
+      downloadBlob(r.value, `execution-${id}.json`);
       return;
     }
-    const message = messageEchec(
-      r,
-      "Export impossible. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-      { detail: true, reseau: "Export impossible (réseau)." },
-    );
-    if (message !== null) echec(message);
+    const message = failureMessage(r, t("chat:modals.run_events.export_failed"), {
+      detail: true,
+      network: t("chat:modals.run_events.export_network"),
+    });
+    if (message !== null) fail(message);
   }
 
   return {
@@ -275,7 +281,7 @@ export function setupRunDetails(_vue: unknown, ctx: { readonly http: ClientHttp 
     runEventState,
     runClock,
     runExportHref,
-    exporterRun,
+    exportRun,
     runInput,
     runOutput,
     runTokensTitle,

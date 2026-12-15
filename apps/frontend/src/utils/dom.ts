@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/dom.ts — petites aides DOM partagées par les composants : préférence de mouvement, presse-papiers, dépliage d'une réflexion. */
-import { mouvementReduit } from "../platform/mouvement.ts";
+/** apps/frontend/src/utils/dom.ts — small DOM helpers shared by components: motion preference, clipboard, opening a thinking block. */
+import { reducedMotion } from "../platform/motion.ts";
 
-export { mouvementReduit };
+export { reducedMotion };
 
-/** Copie dans le presse-papiers, repli `execCommand` hors contexte sécurisé ; lève en cas d'échec. */
-export async function copierTexte(texte: string): Promise<void> {
+/** Copies to the clipboard, falling back to `execCommand` outside a secure context; throws on failure. */
+export async function copyText(text: string): Promise<void> {
   if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-    await navigator.clipboard.writeText(texte);
+    await navigator.clipboard.writeText(text);
     return;
   }
   const ta = document.createElement("textarea");
-  ta.value = texte;
+  ta.value = text;
   ta.style.position = "fixed";
   ta.style.opacity = "0";
   document.body.appendChild(ta);
@@ -20,16 +20,16 @@ export async function copierTexte(texte: string): Promise<void> {
   document.body.removeChild(ta);
 }
 
-/** À l'ouverture d'un `<details>` de réflexion : le ramène dans la vue et cale son `<pre>` en bas. */
-export function suivreReflexionOuverte(el: HTMLDetailsElement): void {
+/** When a thinking `<details>` opens: brings it into view and scrolls its `<pre>` to the bottom. */
+export function followThinkingOpen(el: HTMLDetailsElement): void {
   if (!el.open) return;
   setTimeout(() => {
-    el.scrollIntoView({ behavior: mouvementReduit() ? "auto" : "smooth", block: "nearest" });
-    const p = el.querySelector("pre");
-    if (p) p.scrollTop = p.scrollHeight;
+    el.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "nearest" });
+    const pre = el.querySelector("pre");
+    if (pre) pre.scrollTop = pre.scrollHeight;
   }, 60);
 }
 
-export function messageErreur(e: unknown): string {
+export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : "";
 }

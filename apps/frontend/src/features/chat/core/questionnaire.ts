@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/core/questionnaire.ts — questionnaire de l'outil `ask_user` (porté d'`app-chat.js`) : questions normalisées au `tool_call`, panneau ouvert à la fin du tour, réponses envoyées en un message. */
+/** apps/frontend/src/features/chat/core/questionnaire.ts — `ask_user` tool questionnaire (ported from `app-chat.js`): questions normalised at the `tool_call`, panel opened at the end of the turn, answers sent as one message. */
 import { computed } from "vue";
 
-import type { QuestionAsk } from "./etat.ts";
-import { focaliserSaisie } from "./envoi.ts";
-import type { CoeurChat } from "./liens.ts";
+import { t } from "../../../platform/i18n";
 
-/** Questions de l'outil (8 au plus, 12 options chacune), ou null. */
-export function normaliserQuestions(raw: unknown): QuestionAsk[] | null {
+import type { QuestionAsk } from "./state.ts";
+import { focusInput } from "./send.ts";
+import type { ChatCore } from "./links.ts";
+
+/** Tool questions (8 at most, 12 options each), or null. */
+export function normalizeQuestions(raw: unknown): QuestionAsk[] | null {
   if (!Array.isArray(raw) || !raw.length) return null;
   const items = (raw as unknown[]).slice(0, 8).map((x): QuestionAsk => {
     const o = (x && typeof x === "object" ? x : {}) as {
@@ -28,70 +30,70 @@ export function normaliserQuestions(raw: unknown): QuestionAsk[] | null {
       _free: "",
     };
   });
-  const retenues = items.filter((x) => x.q);
-  return retenues.length ? retenues : null;
+  const kept = items.filter((x) => x.q);
+  return kept.length ? kept : null;
 }
 
-/** `menuOuvert` : un menu « / » ou « @ » est ouvert sous la saisie, il reçoit les touches avant le questionnaire. */
-export function creerQuestionnaire(c: CoeurChat, menuOuvert: () => boolean = () => false) {
+/** `menuOpen`: a "/" or "@" menu is open under the input; it receives the keys before the questionnaire. */
+export function createQuestionnaire(c: ChatCore, menuOpen: () => boolean = () => false) {
   const { r, ctx, e, f, l } = c;
   const askUserCurrent = computed(() => {
     const p = e.askUserPanel.value;
     return p ? (p.items[p.idx] ?? null) : null;
   });
 
-  // Un questionnaire en attente meurt avec le tour ; le brouillon mis de côté revient dans la zone, ouvert ou non.
+  // A pending questionnaire dies with the turn; the set-aside draft returns to the field, open or not.
   function resetAskUser(): void {
     f.pendingAskUser = null;
     const p = e.askUserPanel.value;
     e.askUserPanel.value = null;
     if (!p) return;
-    if (p.ouvert) {
-      r.inputMessage.value = p.brouillon;
+    if (p.open) {
+      r.inputMessage.value = p.draft;
       return;
     }
-    const brouillon = p.brouillon.trim() ? p.brouillon : (f.composeRestoreDraft ?? "");
+    const draft = p.draft.trim() ? p.draft : (f.composeRestoreDraft ?? "");
     f.composeRestoreDraft = null;
-    if (!brouillon.trim()) return;
-    r.inputMessage.value = r.inputMessage.value.trim() ? `${brouillon}\n${r.inputMessage.value}` : brouillon;
+    if (!draft.trim()) return;
+    r.inputMessage.value = r.inputMessage.value.trim() ? `${draft}\n${r.inputMessage.value}` : draft;
   }
 
-  // Le texte de la zone devient le champ libre de la question courante.
-  function noterZone(): void {
+  // The field's text becomes the free-text answer of the current question.
+  function noteZone(): void {
     const qq = askUserCurrent.value;
     if (qq) qq._free = r.inputMessage.value;
   }
 
-  // Ouvre (ou rouvre) le questionnaire : le texte du composeur est mis de côté (ajouté à un brouillon existant), la zone reçoit le champ libre.
-  function ouvrirPanneau(seulSiLibre: boolean): void {
+  // Opens (or reopens) the questionnaire: the composer text is set aside (added to an existing draft), the field receives the free text.
+  function openPanel(onlyIfFree: boolean): void {
     const p = e.askUserPanel.value;
-    if (!p || p.ouvert) return;
-    if (f.composeRestoreDraft !== null && !p.brouillon.trim()) p.brouillon = f.composeRestoreDraft;
+    if (!p || p.open) return;
+    if (f.composeRestoreDraft !== null && !p.draft.trim()) p.draft = f.composeRestoreDraft;
     f.composeRestoreDraft = null;
     const zone = r.inputMessage.value;
     if (zone.trim() && zone !== p.items[p.idx]?._free)
-      p.brouillon = p.brouillon.trim() ? `${p.brouillon}\n${zone}` : zone;
-    p.ouvert = true;
+      p.draft = p.draft.trim() ? `${p.draft}\n${zone}` : zone;
+    p.open = true;
     r.inputMessage.value = p.items[p.idx]?._free ?? "";
-    focaliserSaisie(c, seulSiLibre);
+    focusInput(c, onlyIfFree);
   }
 
-  function rouvrirAskUser(): void {
-    ouvrirPanneau(false);
+  function reopenAskUser(): void {
+    openPanel(false);
   }
 
-  // Ouverture en fin de tour : le focus n'est pris que s'il n'est pas ailleurs dans la page.
-  function ouvrirAskUser(items: QuestionAsk[]): void {
-    e.askUserPanel.value = { items, idx: 0, ouvert: false, brouillon: "" };
-    ouvrirPanneau(true);
+  // Opening at the end of a turn: focus is taken only if it is not elsewhere on the page.
+  function openAskUser(items: QuestionAsk[]): void {
+    e.askUserPanel.value = { items, idx: 0, open: false, draft: "" };
+    openPanel(true);
   }
 
-  // Nombre de questions déjà répondues (option ou texte libre).
-  const askUserRepondues = computed(() => {
+  // Number of questions already answered (option or free text).
+  const askUserAnswered = computed(() => {
     const p = e.askUserPanel.value;
     if (!p) return 0;
     return p.items.filter(
-      (qq, i) => qq._sel.length || (i === p.idx && p.ouvert ? r.inputMessage.value : qq._free).trim(),
+      (qq, i) => qq._sel.length || (i === p.idx && p.open ? r.inputMessage.value : qq._free).trim(),
     ).length;
   });
 
@@ -111,52 +113,52 @@ export function creerQuestionnaire(c: CoeurChat, menuOuvert: () => boolean = () 
     }
   }
 
-  // Change de question : la zone passe dans le champ libre quitté, et reçoit celui de la question atteinte.
-  function aller(delta: number): void {
+  // Changes question: the field goes into the free text left, and receives that of the reached question.
+  function go(delta: number): void {
     const p = e.askUserPanel.value;
-    const cible = p?.items[p.idx + delta];
-    if (!p || !cible) return;
-    noterZone();
+    const target = p?.items[p.idx + delta];
+    if (!p || !target) return;
+    noteZone();
     p.idx += delta;
-    r.inputMessage.value = cible._free;
-    focaliserSaisie(c);
+    r.inputMessage.value = target._free;
+    focusInput(c);
   }
 
   function askUserPrev(): void {
-    aller(-1);
+    go(-1);
   }
 
-  // Suivant, ou envoi groupé sur la dernière question.
+  // Next, or grouped send on the last question.
   function askUserNext(): void {
     const p = e.askUserPanel.value;
     if (!p) return;
-    if (p.idx < p.items.length - 1) aller(1);
+    if (p.idx < p.items.length - 1) go(1);
     else submitAskUser();
   }
 
-  // Ferme le questionnaire en gardant les réponses ; la zone garde le texte tapé (le brouillon revient après son envoi), sinon reprend le brouillon.
+  // Closes the questionnaire keeping the answers; the field keeps the typed text (the draft returns after its send), else resumes the draft.
   function dismissAskUser(): void {
     const p = e.askUserPanel.value;
-    if (!p || !p.ouvert) return;
-    noterZone();
-    p.ouvert = false;
-    if (!r.inputMessage.value.trim()) r.inputMessage.value = p.brouillon;
-    else if (p.brouillon.trim()) f.composeRestoreDraft = p.brouillon;
-    p.brouillon = "";
-    focaliserSaisie(c);
+    if (!p || !p.open) return;
+    noteZone();
+    p.open = false;
+    if (!r.inputMessage.value.trim()) r.inputMessage.value = p.draft;
+    else if (p.draft.trim()) f.composeRestoreDraft = p.draft;
+    p.draft = "";
+    focusInput(c);
   }
 
-  // Chiffres, Entrée, Échap du questionnaire ouvert ; vrai si la touche est prise (composition IME et Échap déjà consommé compris).
+  // Digits, Enter, Escape of the open questionnaire; true if the key is taken (IME composition and an already consumed Escape included).
   function askUserKeydown(ev: KeyboardEvent): boolean {
     const p = e.askUserPanel.value;
-    if (!p?.ouvert || ev.defaultPrevented) return false;
+    if (!p?.open || ev.defaultPrevented) return false;
     if (ev.isComposing || ev.keyCode === 229) return true;
-    if (ev.key === "Escape" && (ev as KeyboardEvent & { _elpisEchapPris?: boolean })._elpisEchapPris)
+    if (ev.key === "Escape" && (ev as KeyboardEvent & { _elpisEscapeTaken?: boolean })._elpisEscapeTaken)
       return true;
-    const cible = ev.target as HTMLElement | null;
-    const zone = cible?.tagName === "TEXTAREA";
-    if (!zone && !cible?.closest?.("[data-ask-bloc]")) return false;
-    if (menuOuvert()) return false;
+    const target = ev.target as HTMLElement | null;
+    const zone = target?.tagName === "TEXTAREA";
+    if (!zone && !target?.closest?.("[data-ask-bloc]")) return false;
+    if (menuOpen()) return false;
     if (/^[1-9]$/.test(ev.key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
       const opt = askUserCurrent.value?.options?.[Number(ev.key) - 1];
       if (opt === undefined || (zone && r.inputMessage.value !== "")) return false;
@@ -179,31 +181,31 @@ export function creerQuestionnaire(c: CoeurChat, menuOuvert: () => boolean = () 
     return false;
   }
 
-  // Le message est composé des réponses ; le brouillon mis de côté revient après l'envoi.
+  // The message is composed of the answers; the set-aside draft returns after the send.
   function submitAskUser(): void {
     const p = e.askUserPanel.value;
     if (!p) return;
     if (r.isStreaming.value) {
-      ctx.showToast("Réponse en cours : envoi possible une fois terminée", "info");
+      ctx.showToast(t("chat:core.questionnaire.busy"), "info");
       return;
     }
-    noterZone();
-    const lignes: string[] = [];
+    noteZone();
+    const lines: string[] = [];
     for (const qq of p.items) {
       const parts = [...(qq._sel || [])];
       if ((qq._free || "").trim()) parts.push(qq._free.trim());
-      if (parts.length) lignes.push(`**${qq.q}**  \n${parts.join(" ; ")}`);
+      if (parts.length) lines.push(`**${qq.q}**  \n${parts.join(" ; ")}`);
     }
-    if (!lignes.length) {
-      ctx.showToast("Réponds à au moins une question", "info");
+    if (!lines.length) {
+      ctx.showToast(t("chat:core.questionnaire.answer_at_least"), "info");
       return;
     }
-    f.composeRestoreDraft = p.brouillon.trim() ? p.brouillon : null;
-    f.envoiQuestionnaire = true;
-    r.inputMessage.value = lignes.join("\n\n");
-    // Ni le mode Images ni un brouillon resté en route ne passent à l'envoi suivant.
+    f.composeRestoreDraft = p.draft.trim() ? p.draft : null;
+    f.questionnaireSend = true;
+    r.inputMessage.value = lines.join("\n\n");
+    // Neither Images mode nor a draft left in transit carries over to the next send.
     void Promise.resolve(l.sendMessage()).finally(() => {
-      f.envoiQuestionnaire = false;
+      f.questionnaireSend = false;
       f.composeRestoreDraft = null;
     });
   }
@@ -211,10 +213,10 @@ export function creerQuestionnaire(c: CoeurChat, menuOuvert: () => boolean = () 
   return {
     askUserCurrent,
     resetAskUser,
-    ouvrirAskUser,
-    rouvrirAskUser,
+    openAskUser,
+    reopenAskUser,
     askUserKeydown,
-    askUserRepondues,
+    askUserAnswered,
     isAskOptionOn,
     toggleAskOption,
     askUserPrev,

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig, type Plugin } from "vite";
 
-import { adminFieldsPlugin } from "./champs-admin.mts";
+import { adminFieldsPlugin } from "./admin-fields.mts";
 import { precompression } from "./precompression.mts";
 import { vendorElpis } from "./vendor.config.mts";
 
@@ -38,7 +38,7 @@ export default defineConfig({
   publicDir: false,
   plugins: [vue(), dompurifyMonaco(), vendorElpis(), adminFieldsPlugin(), precompression()],
   resolve: {
-    // Build runtime : tous les gabarits sont des SFC compilés au build (apps/frontend/test/build/sans-compilateur.test.ts).
+    // Build runtime : tous les gabarits sont des SFC compilés au build (apps/frontend/test/build/no-compiler.test.ts).
     alias: [{ find: /^vue$/, replacement: "vue/dist/vue.runtime.esm-bundler.js" }],
   },
   define: {
@@ -65,7 +65,7 @@ export default defineConfig({
           groups: [
             { name: "socle", test: /node_modules[\\/](?:vue|@vue|marked|dompurify)[\\/]/ },
             // Zod avec son réglage sans évaluation : posé avant tout schéma, quel que soit l'ordre des autres fichiers.
-            { name: "zod", test: /node_modules[\\/]zod[\\/]|[\\/]platform[\\/]zod-sans-eval\.ts$/ },
+            { name: "zod", test: /node_modules[\\/]zod[\\/]|[\\/]platform[\\/]zod-no-eval\.ts$/ },
           ],
         },
       },

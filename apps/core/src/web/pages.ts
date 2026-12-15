@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { bestEffort, isErrno, warnThrottled } from "@elpis/common";
 import { buildIdDepuis, configFile } from "@elpis/config";
 import { SCRIPT_HABILLAGE } from "@elpis/contracts";
+import { findLanguage } from "@elpis/i18n";
+import type { TextKey, Translate } from "@elpis/i18n";
 
 import { MAIN_STYLESHEET, expandedStylesheet } from "./stylesheet";
 import { empreinteFichier } from "./statiques";
@@ -21,6 +23,11 @@ const NOM_ENTREE = /^[a-z][a-z0-9-]*$/;
 const FICHIER_CONSTRUIT = /^assets\/[\w.-]+\.(?:js|css)$/;
 
 const HABILLAGE = /<!--\s*@habillage\s*-->/g;
+
+/** `"@lang"` and `"@dir"` attribute values, a catalogue text `<!-- @text "ns:key" -->`, the texts of the start-up diagnosis. */
+const LANGUAGE_ATTRIBUTE = /"@(lang|dir)"/g;
+const TEXT = /<!--\s*@text\s+"([a-z]+:[\w.-]+)"\s*-->/g;
+const DIAGNOSTIC_TEXTS = /<!--\s*@diagnostic-texts\s*-->/g;
 
 /** Mode de la CSP des pages (`security.csp` de config.json) : appliquée, signalée seulement, ou absente. */
 type ModeCsp = "enforce" | "report-only" | "off";
@@ -88,6 +95,25 @@ function echapperHtml(texte: string): string {
   return texte.replace(/[&<>"']/g, (c) => ENTITES[c] ?? c);
 }
 
+/** The page of `/admin` in the main process when the console's address is not configured, in the language of the page asked. */
+export function adminSeparatedPage(t: Translate): string {
+  const code = (text: string): string => `<code>${echapperHtml(text)}</code>`;
+  const configure = echapperHtml(
+    t("pages:admin_separated.configure", { variable: "\u0001", example: "\u0002" }),
+  )
+    .replace("\u0001", code("ADMIN_PUBLIC_URL"))
+    .replace("\u0002", code(t("pages:admin_separated.example")));
+  return (
+    "<!doctype html><meta charset=utf-8>" +
+    `<title>${echapperHtml(t("pages:admin_separated.title"))}</title>` +
+    "<style>body{font-family:system-ui;max-width:560px;margin:8em auto;padding:2em;" +
+    "background:#f8fafc;color:#1e293b;border-radius:12px}</style>" +
+    `<h2>${echapperHtml(t("pages:admin_separated.title"))}</h2>` +
+    `<p>${echapperHtml(t("pages:admin_separated.text"))}</p>` +
+    `<p>${configure}</p>`
+  );
+}
+
 /** Mode lu dans la configuration vivante (relue quand config.json change). */
 export function modeCspConfigure(): ModeCsp {
   return configFile().security.csp;
@@ -104,6 +130,34 @@ interface PageEnCache {
   sources: string[];
   cle: string;
   html: string;
+  /** The page in each language asked for, rebuilt with the page. */
+  languages: Map<string, string>;
+}
+
+/** Texts of the diagnosis shown when the application does not mount (read by `entries/diagnostic.ts`), safe inside a script element. */
+function diagnosticTexts(t: Translate): string {
+  return JSON.stringify({
+    not_mounted: t("boot:diagnostic.not_mounted"),
+    errors_caught: t("boot:diagnostic.errors_caught"),
+    no_error: t("boot:diagnostic.no_error"),
+    unknown_reason: t("boot:diagnostic.unknown_reason"),
+    actions: t("boot:diagnostic.actions"),
+    action_reload: t("boot:diagnostic.action_reload"),
+    action_console: t("boot:diagnostic.action_console"),
+    action_network: t("boot:diagnostic.action_network"),
+  }).replace(/</g, "\\u003c");
+}
+
+/** The assembled page in one language: `lang` and `dir` of the registry, catalogue texts escaped, the diagnosis texts. */
+export function localizePage(html: string, code: string, t: Translate): string {
+  const dir = findLanguage(code)?.dir ?? "ltr";
+  return html
+    .replace(LANGUAGE_ATTRIBUTE, (_m, which: string) => `"${echapperHtml(which === "lang" ? code : dir)}"`)
+    .replace(TEXT, (_m, key: string) => echapperHtml(t(key as TextKey)))
+    .replace(
+      DIAGNOSTIC_TEXTS,
+      () => `<script type="application/json" id="elpis-diagnostic-texts">${diagnosticTexts(t)}</script>`,
+    );
 }
 
 const MISSING_FILE = (e: unknown): boolean => isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR");
@@ -172,11 +226,13 @@ export class Pages {
 
   private readonly frontend: string;
   private readonly buildId: string;
+  private readonly texts: (code: string) => Translate;
 
-  /** Un BUILD_ID hors de la forme sûre est remplacé par un identifiant neuf avant toute injection. */
-  constructor(frontend: string, buildId: string) {
+  /** Un BUILD_ID hors de la forme sûre est remplacé par un identifiant neuf avant toute injection ; `texts` gives the catalogue texts of a language. */
+  constructor(frontend: string, buildId: string, texts: (code: string) => Translate) {
     this.frontend = frontend;
     this.buildId = buildIdDepuis(buildId);
+    this.texts = texts;
   }
 
   /** Files the last version of the main stylesheet was built from (the stylesheet alone when it could not be read). */
@@ -198,14 +254,22 @@ export class Pages {
     }
   }
 
-  rendre(page: string): string {
+  /** The page in the language `code`, assembled again when one of its files changes. */
+  rendre(page: string, code: string): string {
     const chemin = join(this.frontend, page);
-    const enCache = this.cache.get(page);
-    if (enCache && cleSources(enCache.sources) === enCache.cle) return enCache.html;
-    const lus = [chemin];
-    const html = this.assembler(lireTexte(chemin), lus);
-    this.cache.set(page, { sources: lus, cle: cleSources(lus), html });
-    return html;
+    let enCache = this.cache.get(page);
+    if (!enCache || cleSources(enCache.sources) !== enCache.cle) {
+      const lus = [chemin];
+      const html = this.assembler(lireTexte(chemin), lus);
+      enCache = { sources: lus, cle: cleSources(lus), html, languages: new Map() };
+      this.cache.set(page, enCache);
+    }
+    let localized = enCache.languages.get(code);
+    if (localized === undefined) {
+      localized = localizePage(enCache.html, code, this.texts(code));
+      enCache.languages.set(code, localized);
+    }
+    return localized;
   }
 
   /** Fichier versionné ou vendor à son empreinte (relu s'il change), script d'habillage, puis les entrées Vite ; un build absent laisse un commentaire. */

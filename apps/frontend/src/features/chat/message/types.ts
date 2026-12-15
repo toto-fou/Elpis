@@ -1,20 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/message/types.ts — message affiché et adaptateur de données et d'actions des composants Message (l'app historique pendant la coexistence). */
+/** apps/frontend/src/features/chat/message/types.ts — displayed message and the data/actions adapter used by the Message components (the legacy app during coexistence). */
 import type { ResumeReveil } from "@elpis/contracts";
-import type { MessageMarkdown } from "../../../components/chat/ContenuMarkdown.vue";
-import type { MessageNarration } from "../../../components/chat/NarrationVivante.vue";
-import type {
-  EtapeOutil,
-  ExecutionSousAgent,
-  GroupeSegment,
-  MessageOutils,
-  PatchUiMessage,
-} from "../tools/types";
-import type { ProgressionImage } from "../../images/formats";
-import type { PorteurFlux } from "../render/porteur-flux";
-import type { ImageAffichee } from "../../images/partage";
+import type { MessageMarkdown } from "../../../components/chat/MarkdownContent.vue";
+import type { MessageNarration } from "../../../components/chat/LiveNarration.vue";
+import type { ToolStep, SubAgentRun, SegmentGroup, ToolMessage, MessageUiPatch } from "../tools/types";
+import type { ImageProgress } from "../../images/formats";
+import type { StreamHolder } from "../render/stream-holder";
+import type { DisplayedImage } from "../../images/sharing";
 
-interface MetriquesMessage {
+interface MessageMetrics {
   model?: string;
   duration?: number;
   read_tps?: number | string;
@@ -24,41 +18,41 @@ interface MetriquesMessage {
   kv_cache?: { used: number; total: number; pct: number } | null;
 }
 
-export interface CaptureWeb {
+export interface WebCapture {
   tool?: string;
   blobUrl?: string | null;
-  /** Adresse de la capture sur le serveur (relue au rechargement, peut avoir expiré). */
+  /** Server address of the capture (re-read on reload, may have expired). */
   serverUrl?: string;
-  /** Position dans `toolSteps` de l'étape qui l'a prise. */
+  /** Position in `toolSteps` of the step that took it. */
   stepIdx?: number;
   pending?: boolean;
 }
 
-export interface FichierJoint {
+export interface AttachedFile {
   name: string;
   lines?: number;
 }
 
-interface ImageJointe {
+interface ImageAttachment {
   dataUrl: string;
   name?: string;
 }
 
-interface DemandeImage {
+interface ImageRequestInfo {
   ref_image_id?: string | null;
   size?: string;
   n?: number;
 }
 
-interface StatsBoucle {
+interface LoopStats {
   iterations?: number;
   max_iterations?: number;
   tool_calls_done?: number;
 }
 
-export interface MessageAffiche extends MessageMarkdown, MessageNarration, MessageOutils {
+export interface DisplayedMessage extends MessageMarkdown, MessageNarration, ToolMessage {
   role: string;
-  /** « job_wake » : message remis par une tâche de fond, affiché en ligne de réveil. */
+  /** "job_wake": message delivered by a background task, shown as a wake-up line. */
   origin?: string | null;
   wake?: ResumeReveil | null;
   content?: string | null;
@@ -70,7 +64,7 @@ export interface MessageAffiche extends MessageMarkdown, MessageNarration, Messa
   errorKind?: string | null;
   isTruncated?: boolean;
   toolLoopTruncated?: boolean;
-  toolLoopStats?: StatsBoucle | null;
+  toolLoopStats?: LoopStats | null;
   iterBudget?: { n: number; max: number } | null;
   pruned?: number;
   thinking?: string | null;
@@ -80,47 +74,47 @@ export interface MessageAffiche extends MessageMarkdown, MessageNarration, Messa
   summary?: string | null;
   tokens_after?: number | null;
   ts?: string | number | null;
-  metrics?: MetriquesMessage | null;
-  webScreenshots?: readonly CaptureWeb[] | null;
+  metrics?: MessageMetrics | null;
+  webScreenshots?: readonly WebCapture[] | null;
   webScreenshotIdx?: number | null;
   webScreenshotExpanded?: boolean;
-  taskRuns?: readonly ExecutionSousAgent[] | null;
-  images?: readonly ImageJointe[] | null;
-  files?: readonly (string | FichierJoint)[] | null;
-  image_request?: DemandeImage | null;
-  generated_images?: readonly ImageAffichee[] | null;
+  taskRuns?: readonly SubAgentRun[] | null;
+  images?: readonly ImageAttachment[] | null;
+  files?: readonly (string | AttachedFile)[] | null;
+  image_request?: ImageRequestInfo | null;
+  generated_images?: readonly DisplayedImage[] | null;
   revised_prompt?: string | null;
   image_meta?: unknown;
   image_error?: unknown;
-  _imageProgress?: ProgressionImage | null;
+  _imageProgress?: ImageProgress | null;
   _imageErrorLive?: boolean;
-  _toolImageProgress?: ProgressionImage | null;
-  tool_images?: readonly ImageAffichee[] | null;
+  _toolImageProgress?: ImageProgress | null;
+  tool_images?: readonly DisplayedImage[] | null;
   tool_history?: readonly unknown[] | null;
   run_ids?: readonly string[] | null;
   _journalTruncated?: boolean;
-  toolSteps?: readonly EtapeOutil[] | null;
-  /** Narrations des segments du tour (texte écrit entre deux outils), dans l'ordre. */
+  toolSteps?: readonly ToolStep[] | null;
+  /** Narrations of the turn's segments (text written between two tools), in order. */
   segTexts?: readonly string[] | null;
-  /** Lignes dépliées du fil chronologique (réflexions, groupes d'étapes), par clé de bloc. */
-  _filOuverts?: Readonly<Record<string, boolean>> | null;
+  /** Expanded lines of the timeline thread (reasoning, step groups), keyed by block. */
+  _threadOpen?: Readonly<Record<string, boolean>> | null;
   _thinkingMs?: number;
-  /** Réflexion repliée à la main quand le compte les veut dépliées (déroulé classique). */
+  /** Reasoning collapsed by hand when the account wants them expanded (classic layout). */
   _thinkingReplie?: boolean;
   _thinkingStartedAt?: number;
   _thinkingEndedAt?: number;
-  /** Porteur du flux en cours : corps, narration et réflexion mis à jour sans remplacer le message. */
-  _flux?: PorteurFlux | null;
+  /** Carrier of the current stream: body, narration and reasoning updated without replacing the message. */
+  _stream?: StreamHolder | null;
 }
 
-export interface EntreeMessage {
+export interface MessageEntry {
   idx: number;
-  msg: MessageAffiche;
-  /** Réveils et réponses qui continuent la bulle de ce message de l'agent (regroupement d'affichage). */
-  suite?: readonly EntreeMessage[];
+  msg: DisplayedMessage;
+  /** Wake-ups and replies that continue this agent message's bubble (display grouping). */
+  suite?: readonly MessageEntry[];
 }
 
-interface ReglagesAffichage {
+interface DisplaySettings {
   assistant_name?: string;
   live_shell_enabled?: boolean;
   skin?: string;
@@ -131,12 +125,13 @@ export type Pipeline =
   | { show: false }
   | { show: true; nTools: number; nComp: number; running: boolean; label: string; summary: string };
 
-interface PhaseStatut {
+interface PhaseStatus {
   kind: string;
   label: string;
+  spoken?: string;
 }
 
-export interface LigneEffet {
+export interface EffectLine {
   key: string;
   kind: string;
   label: string;
@@ -151,7 +146,7 @@ export interface LigneEffet {
   message?: string;
 }
 
-export interface DetailEffet {
+export interface EffectDetail {
   state: string;
   error?: string;
   undoing?: boolean;
@@ -166,12 +161,12 @@ export interface DetailEffet {
   } | null;
 }
 
-export interface LigneDiff {
+export interface DiffLine {
   t: string;
   text: string;
 }
 
-export interface FichierModifie {
+export interface ChangedFile {
   path: string;
   name: string;
   dir: string;
@@ -184,23 +179,23 @@ export interface FichierModifie {
   additions: number;
   deletions: number;
   open?: boolean;
-  lines?: readonly LigneDiff[] | null;
+  lines?: readonly DiffLine[] | null;
   truncated?: boolean;
 }
 
-export interface ImageVisionneuse {
+export interface ViewerImage {
   id: string;
   url: string;
 }
 
-/** Ce que les composants Message lisent et appellent sur l'app historique (sa racine, `$root`). */
-export interface ContexteMessage {
-  readonly settings: ReglagesAffichage;
+/** What the Message components read and call on the legacy app (its root, `$root`). */
+export interface MessageContext {
+  readonly settings: DisplaySettings;
   readonly user: { username?: string; avatar?: string | null };
-  readonly skinCourant: { brand?: unknown };
-  readonly nomMarque: string;
-  /** Avatar de l'assistant : logo de l'application (console), sinon celui d'Elpis. */
-  readonly logoApp: string;
+  readonly currentSkin: { brand?: unknown };
+  readonly brandName: string;
+  /** Assistant avatar: the application logo (console), otherwise Elpis's. */
+  readonly appLogo: string;
   readonly lastAssistantIdx: number;
   readonly isStreaming: boolean;
   readonly editingMessageIndex: number | null;
@@ -210,9 +205,9 @@ export interface ContexteMessage {
   readonly compressionStatus: unknown;
   readonly voiceReadingIdx: number | null;
   readonly voiceCanRead: boolean;
-  /** Ligne mise en évidence après un saut (plan, recherche), posée par le fenêtrage. */
+  /** Line highlighted after a jump (plan, search), set by the windowing. */
   readonly vsFlashIdx?: number | null;
-  setMsgUi(entry: EntreeMessage, patch: PatchUiMessage): void;
+  setMsgUi(entry: MessageEntry, patch: MessageUiPatch): void;
   handleMarkdownClick(e: MouseEvent): void;
   showToast(message: string, type?: string): void;
   startEditMessage(idx: number): void;
@@ -220,58 +215,53 @@ export interface ContexteMessage {
   cancelEditMessage(): void;
   saveThisPrompt(content: string | null | undefined): unknown;
   fmtNoticeTs(ts: string | number): string;
-  fmtThinkingMeta(msg: MessageAffiche): string;
+  fmtThinkingMeta(msg: DisplayedMessage): string;
   respondNow(idx: number): unknown;
-  pipelineFor(msg: MessageAffiche): Pipeline;
-  segGroupsFor(msg: MessageAffiche): readonly GroupeSegment[];
-  toggleToolDetail(entry: EntreeMessage, flat: number, gi: number): void;
-  webShotToggleExpand(msg: MessageAffiche): void;
-  webShotPrev(msg: MessageAffiche): void;
-  webShotNext(msg: MessageAffiche): void;
-  webShotGoto(msg: MessageAffiche, i: number): void;
-  openTaskModal(entry: EntreeMessage, index: number): void;
-  cancelTaskRun(run: ExecutionSousAgent): unknown;
-  effectLinesFor(msg: MessageAffiche, idx: number): readonly LigneEffet[];
-  effectIsOpen(line: LigneEffet): boolean;
-  effectDetail(line: LigneEffet): DetailEffet | null;
-  toggleEffect(line: LigneEffet): void;
-  undoMemoryEffect(line: LigneEffet): unknown;
+  pipelineFor(msg: DisplayedMessage): Pipeline;
+  segGroupsFor(msg: DisplayedMessage): readonly SegmentGroup[];
+  toggleToolDetail(entry: MessageEntry, flat: number, gi: number): void;
+  webShotToggleExpand(msg: DisplayedMessage): void;
+  webShotPrev(msg: DisplayedMessage): void;
+  webShotNext(msg: DisplayedMessage): void;
+  webShotGoto(msg: DisplayedMessage, i: number): void;
+  openTaskModal(entry: MessageEntry, index: number): void;
+  cancelTaskRun(run: SubAgentRun): unknown;
+  effectLinesFor(msg: DisplayedMessage, idx: number): readonly EffectLine[];
+  effectIsOpen(line: EffectLine): boolean;
+  effectDetail(line: EffectLine): EffectDetail | null;
+  toggleEffect(line: EffectLine): void;
+  undoMemoryEffect(line: EffectLine): unknown;
   manageMemory(): void;
-  statusPhase(msg: MessageAffiche): PhaseStatut | null;
-  statusDotClass(kind: string): string;
-  isImageMessage(msg: MessageAffiche): boolean;
+  statusPhase(msg: DisplayedMessage): PhaseStatus | null;
+  isImageMessage(msg: DisplayedMessage): boolean;
   imagePromptFor(idx: number): string;
   imageVariants(idx: number): unknown;
-  imageReqDims(req: DemandeImage | null): { w: number; h: number; n: number };
-  imageRequestFor(idx: number): DemandeImage | null;
-  imageRequestLabel(req: DemandeImage): string;
-  openImageViewer(
-    items: readonly ImageVisionneuse[],
-    idx: number,
-    info: Readonly<Record<string, unknown>>,
-  ): void;
+  imageReqDims(req: ImageRequestInfo | null): { w: number; h: number; n: number };
+  imageRequestFor(idx: number): ImageRequestInfo | null;
+  imageRequestLabel(req: ImageRequestInfo): string;
+  openImageViewer(items: readonly ViewerImage[], idx: number, info: Readonly<Record<string, unknown>>): void;
   stopGeneration(): void;
   retryGeneration(idx: number): unknown;
   continueGeneration(): unknown;
   resumeAfterError(idx: number): unknown;
   isDiffEditorEnabled(): boolean;
-  hasDiffFiles(msg: MessageAffiche): boolean;
-  diffFilesFor(msg: MessageAffiche, idx: number): readonly FichierModifie[];
-  onDiffRowClick(idx: number, file: FichierModifie): unknown;
+  hasDiffFiles(msg: DisplayedMessage): boolean;
+  diffFilesFor(msg: DisplayedMessage, idx: number): readonly ChangedFile[];
+  onDiffRowClick(idx: number, file: ChangedFile): unknown;
   downloadOneFile(path: string): void;
   downloadAllFilesAsZip(paths: readonly string[]): unknown;
-  metricsTooltip(m: MetriquesMessage): string;
+  metricsTooltip(m: MessageMetrics): string;
   fmtElapsed(sec: number): string;
-  thinkingTokensOf(m: MetriquesMessage): number;
-  fmtThinkingTokens(m: MetriquesMessage): string;
-  cachePctOf(m: MetriquesMessage): number;
-  cacheTitle(m: MetriquesMessage): string;
+  thinkingTokensOf(m: MessageMetrics): number;
+  fmtThinkingTokens(m: MessageMetrics): string;
+  cachePctOf(m: MessageMetrics): number;
+  cacheTitle(m: MessageMetrics): string;
   kvDimClass(pct: number): string;
-  fmtKvCache(m: MetriquesMessage): string;
+  fmtKvCache(m: MessageMetrics): string;
   copyAssistantMessage(content: string | null | undefined): unknown;
-  openRunDetails(msg: MessageAffiche): void;
-  speakMessage(idx: number, texte: string | null | undefined): void;
-  toolLimitLabel(stats: StatsBoucle | null | undefined): string;
+  openRunDetails(msg: DisplayedMessage): void;
+  speakMessage(idx: number, text: string | null | undefined): void;
+  toolLimitLabel(stats: LoopStats | null | undefined): string;
 }
 
 interface NoticeCompaction {
@@ -281,13 +271,15 @@ interface NoticeCompaction {
   reason?: string;
 }
 
-/** Ce que la liste lit en plus sur l'app historique : fenêtre virtuelle, statut du tour. */
-export interface ContexteListe extends ContexteMessage {
-  readonly visibleMessages: readonly EntreeMessage[];
+/** What the list also reads on the legacy app: virtual window, turn status. */
+export interface ListContext extends MessageContext {
+  readonly visibleMessages: readonly MessageEntry[];
   readonly vsTopPad: number;
   readonly vsBotPad: number;
   readonly isThinking: boolean;
   readonly statusText: string;
+  /** The status text is a reconnection attempt of the stream request. */
+  readonly reconnecting: boolean;
   readonly compactionNotice: NoticeCompaction | null;
   readonly currentChatId: string | null;
 }

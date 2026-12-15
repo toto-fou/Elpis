@@ -1,51 +1,51 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/focus.ts — focus des fenêtres : garde (mémorise puis restitue l'élément actif) et piège Tab. */
-import { journal } from "../platform/journal";
+/** apps/frontend/src/utils/focus.ts — focus of dialogs: a keeper (remembers then restores the active element) and the Tab trap. */
+import { log } from "../platform/log";
 
-interface GardeFocus {
+interface FocusKeeper {
   remember(): void;
   restore(): void;
 }
 
-export const SELECTEUR_FOCUSABLES =
+export const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([type="hidden"]), ' +
   'select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/** Mémorise l'élément actif à l'ouverture d'une fenêtre et le refocalise à la fermeture s'il est encore là. */
-export function gardeFocus(): GardeFocus {
-  let memorise: HTMLElement | null = null;
+/** Remembers the active element when a dialog opens and focuses it again on close if it is still there. */
+export function focusKeeper(): FocusKeeper {
+  let remembered: HTMLElement | null = null;
   return {
     remember() {
-      memorise = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      remembered = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     },
     restore() {
-      if (memorise && document.contains(memorise)) {
+      if (remembered && document.contains(remembered)) {
         try {
-          memorise.focus();
+          remembered.focus();
         } catch (err) {
-          journal.debug("[focus] element no longer focusable", err);
+          log.debug("[focus] element no longer focusable", err);
         }
       }
-      memorise = null;
+      remembered = null;
     },
   };
 }
 
-/** Tab et Maj+Tab bouclent dans `conteneur`, sur ses éléments visibles. */
-export function piegerTab(e: KeyboardEvent, conteneur: HTMLElement | null): void {
-  if (!conteneur || e.key !== "Tab") return;
-  const items = [...conteneur.querySelectorAll<HTMLElement>(SELECTEUR_FOCUSABLES)].filter(
+/** Tab and Shift+Tab loop inside `container`, over its visible elements. */
+export function trapTab(e: KeyboardEvent, container: HTMLElement | null): void {
+  if (!container || e.key !== "Tab") return;
+  const items = [...container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)].filter(
     (el) => el.offsetParent !== null,
   );
-  const premier = items[0];
-  const dernier = items[items.length - 1];
-  if (!premier || !dernier) return;
-  const actif = document.activeElement;
-  if (e.shiftKey && (actif === premier || !conteneur.contains(actif))) {
+  const first = items[0];
+  const last = items[items.length - 1];
+  if (!first || !last) return;
+  const active = document.activeElement;
+  if (e.shiftKey && (active === first || !container.contains(active))) {
     e.preventDefault();
-    dernier.focus();
-  } else if (!e.shiftKey && actif === dernier) {
+    last.focus();
+  } else if (!e.shiftKey && active === last) {
     e.preventDefault();
-    premier.focus();
+    first.focus();
   }
 }

@@ -1,23 +1,24 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/models/automation-model.ts — modèle pur d'une automatisation du Studio et générateur de code Python (runtime elpis_auto). */
+/** apps/frontend/src/models/automation-model.ts — pure model of a Studio automation and its Python generator (elpis_auto runtime). */
+import { t } from "../platform/i18n";
 import { summarizeExpect, summarizeStep } from "./scenario-model.ts";
-import type { Ancre, ArgsAction, Attente, PasScenario } from "./scenario-model.ts";
+import type { Anchor, ActionArgs, Expectation, ScenarioStep } from "./scenario-model.ts";
 
 export interface Condition {
   type?: string;
-  anchor?: Ancre;
+  anchor?: Anchor;
   query?: string;
   expected?: string;
   cmp?: string;
   state?: string;
 }
 
-export interface EtapeAuto {
+export interface AutomationStep {
   kind?: string;
   op?: string;
-  anchor?: Ancre;
-  args?: ArgsAction;
-  expect?: Attente | null;
+  anchor?: Anchor;
+  args?: ActionArgs;
+  expect?: Expectation | null;
   timeout_ms?: number;
   retry?: number;
   on_error?: string;
@@ -30,27 +31,27 @@ export interface EtapeAuto {
   source?: string;
   key?: string;
   query?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-interface ParamAuto {
+interface AutomationParam {
   name: string;
   value?: unknown;
 }
 
-export interface ScriptAuto {
+export interface AutomationScript {
   version?: number;
   name?: string;
   target?: string;
   os?: string;
   monitor?: number | string;
   timeout_s?: number | string | null;
-  params?: ParamAuto[];
-  steps?: EtapeAuto[];
+  params?: AutomationParam[];
+  steps?: AutomationStep[];
   updated_at?: string | null;
 }
 
-export interface LignePlan {
+export interface OutlineLine {
   line: number;
   indent: number;
   text: string;
@@ -65,8 +66,9 @@ export const FOOTER = "raise SystemExit(s.finish())";
 
 const TIMEOUT_RX = /^(TIMEOUT[ \t]*=[ \t]*)(\d+(?:\.\d+)?)([ \t]*(?:#.*)?)$/m;
 const TIMEOUT_DECL_RX = /^TIMEOUT[ \t]*(?::[^=\n]*)?=(?!=)/m;
-const TIMEOUT_COMMENT =
-  "   # délai par défaut (s) de tout ce qui attend ; timeout=… sur une ligne pour la changer";
+
+/** The comment that follows the `TIMEOUT = N` line, in the interface language. */
+const timeoutComment = (): string => "   # " + t("studio:model.script.timeout_comment");
 const NEEDS_TARGET = [
   "click",
   "left_click",
@@ -100,8 +102,8 @@ const IDENTITY_KEYS = [
   "at",
 ];
 
-export function newAutomation(entree?: Partial<ScriptAuto> | null): ScriptAuto {
-  const fields = entree || {};
+export function newAutomation(input?: Partial<AutomationScript> | null): AutomationScript {
+  const fields = input || {};
   return {
     version: 2,
     name: fields.name || "",
@@ -115,82 +117,78 @@ export function newAutomation(entree?: Partial<ScriptAuto> | null): ScriptAuto {
   };
 }
 
-/** Étape d'action normalisée par scenario-model ({op, anchor, args, expect?}) devenue kind « action ». */
-export function actionStep(step?: Partial<PasScenario> | null): EtapeAuto {
-  return { ...(step || {}), kind: "action" } as EtapeAuto;
+/** A scenario step ({op, anchor, args, expect?}) turned into an automation step of kind "action". */
+export function actionStep(step?: Partial<ScenarioStep> | null): AutomationStep {
+  return { ...(step || {}), kind: "action" } as AutomationStep;
 }
 
-export function makeStep(kind: string, fields?: Partial<EtapeAuto> | null): EtapeAuto {
-  if (KINDS.indexOf(kind) < 0) throw new Error("kind inconnu : " + kind);
-  const st: EtapeAuto = { kind, ...(fields || {}) };
+export function makeStep(kind: string, fields?: Partial<AutomationStep> | null): AutomationStep {
+  if (KINDS.indexOf(kind) < 0) throw new Error("unknown step kind: " + kind);
+  const st: AutomationStep = { kind, ...(fields || {}) };
   if (kind === "loop" && !(Number(st.times) > 0)) st.times = 3;
   if (kind === "if" && !st.cond) st.cond = { type: "exists", query: "" };
-  if (kind === "var" && !st.name) st.name = "valeur";
+  if (kind === "var" && !st.name) st.name = defaultVariableName();
   if (kind === "var" && !st.source) st.source = "value";
   return st;
 }
 
-function condLabel(entree?: Condition | null): string {
-  const cond = entree || {};
+function conditionLabel(input?: Condition | null): string {
+  const cond = input || {};
   const who = (cond.anchor && (cond.anchor.label || cond.anchor.auto_id)) || cond.query || "?";
+  const expected = cond.expected || "";
   switch (cond.type) {
     case "missing":
-      return "si « " + who + " » absent";
+      return t("studio:model.cond.missing", { who });
     case "value":
-      return (
-        "si « " +
-        who +
-        " » " +
-        (cond.cmp === "exact" ? "= " : "contient ") +
-        "« " +
-        (cond.expected || "") +
-        " »"
-      );
+      return cond.cmp === "exact"
+        ? t("studio:model.cond.value_equals", { who, expected })
+        : t("studio:model.cond.value_contains", { who, expected });
     case "state":
-      return "si « " + who + " » est " + (cond.state || "?");
+      return t("studio:model.cond.state", { who, state: cond.state || "?" });
     case "text":
-      return "si le texte « " + (cond.query || "") + " » est visible";
+      return t("studio:model.cond.text", { query: cond.query || "" });
     default:
-      return "si « " + who + " » présent";
+      return t("studio:model.cond.exists", { who });
   }
 }
 
-export function stepLabel(step?: EtapeAuto | null): string {
+export function stepLabel(step?: AutomationStep | null): string {
   if (!step) return "";
-  const exp = (): string => summarizeExpect(step.expect, step.timeout_ms || DEFAULT_TIMEOUT_MS);
+  const expectation = (): string => summarizeExpect(step.expect, step.timeout_ms || DEFAULT_TIMEOUT_MS);
+  const name = step.name ?? "";
   switch (step.kind) {
     case "wait":
-      return "attendre : " + exp();
+      return t("studio:model.step.wait", { summary: expectation() });
     case "check":
-      return "vérifier : " + exp();
+      return t("studio:model.step.check", { summary: expectation() });
     case "if":
-      return condLabel(step.cond);
+      return conditionLabel(step.cond);
     case "else":
-      return "sinon";
+      return t("studio:model.step.else");
     case "end":
-      return "fin";
+      return t("studio:model.step.end");
     case "loop":
-      return "répéter " + (step.times || 1) + " fois";
+      return t("studio:model.step.loop", { count: Number(step.times) || 1 });
     case "focus":
-      return "premier plan « " + (step.window || "") + " »";
+      return t("studio:model.step.focus", { window: step.window || "" });
     case "note":
-      return "note : " + (step.text || "");
+      return t("studio:model.step.note", { text: step.text || "" });
     case "var":
-      return (
-        step.name +
-        " ← " +
-        (step.source === "clipboard"
-          ? "presse-papiers"
-          : step.source === "param"
-            ? "paramètre " + (step.key || "")
-            : "valeur de « " + ((step.anchor && step.anchor.label) || step.query || "?") + " »")
-      );
+      if (step.source === "clipboard") return t("studio:model.step.var_clipboard", { name });
+      if (step.source === "param") return t("studio:model.step.var_param", { name, key: step.key || "" });
+      return t("studio:model.step.var_value", {
+        name,
+        target: (step.anchor && step.anchor.label) || step.query || "?",
+      });
     case "code":
-      return "code : " + String(step.text || "").split("\n")[0];
+      return t("studio:model.step.code", { line: String(step.text || "").split("\n")[0] ?? "" });
     default:
-      return summarizeStep(step as Partial<PasScenario>);
+      return summarizeStep(step as Partial<ScenarioStep>);
   }
 }
+
+/** Name given to a variable step that has none, in the interface language. */
+const defaultVariableName = (): string => t("studio:model.script.default_variable");
 
 function pyStr(s: unknown): string {
   const v = String(s == null ? "" : s);
@@ -207,29 +205,29 @@ function pyStr(s: unknown): string {
 }
 
 function pyIdent(s: unknown): string {
-  let v = String(s || "valeur").replace(/[^A-Za-z0-9_]/g, "_");
+  let v = String(s || defaultVariableName()).replace(/[^A-Za-z0-9_]/g, "_");
   if (/^[0-9]/.test(v)) v = "_" + v;
-  return v || "valeur";
+  return v || defaultVariableName();
 }
 
-/** Qualité d'ancrage d'une cible : uia | nom | chemin | vision | coords | "" (décide ce que le code contient). */
-export function anchorQuality(entree?: Ancre | null): string {
-  const anchor = entree || {};
+/** How well a target is anchored: uia | name | path | vision | coords | "" (decides what the code contains). */
+export function anchorQuality(input?: Anchor | null): string {
+  const anchor = input || {};
   if (anchor.auto_id) return "uia";
   let name = anchor.label || anchor.query || "";
   if (name && anchor.role && name === anchor.role) name = "";
-  if (name && anchor.source !== "vision" && !anchor.ambiguous) return "nom";
-  if (anchor.path && anchor.source !== "vision") return "chemin";
-  if (name && anchor.source !== "vision") return "nom";
+  if (name && anchor.source !== "vision" && !anchor.ambiguous) return "name";
+  if (anchor.path && anchor.source !== "vision") return "path";
+  if (name && anchor.source !== "vision") return "name";
   if (name) return "vision";
   const c = anchor.center;
   if ((Array.isArray(c) && c.length >= 2) || (anchor.x !== undefined && anchor.x !== null)) return "coords";
   return "";
 }
 
-/** kwargs de ciblage : identité principale (auto_id | nom+rôle | chemin) puis replis ; `lean` = identité seule. */
-export function targetKwargs(entree?: Ancre | null, opts?: { lean?: boolean } | null): string {
-  const anchor = entree || {};
+/** Targeting kwargs: main identity (auto_id | name+role | path) then fallbacks; `lean` keeps the identity only. */
+export function targetKwargs(input?: Anchor | null, opts?: { lean?: boolean } | null): string {
+  const anchor = input || {};
   const lean = !!(opts && opts.lean);
   const parts: string[] = [];
   const q = anchorQuality(anchor);
@@ -241,7 +239,7 @@ export function targetKwargs(entree?: Ancre | null, opts?: { lean?: boolean } | 
       parts.push("rel=(" + Number(anchor.rel[0]).toFixed(3) + ", " + Number(anchor.rel[1]).toFixed(3) + ")");
     }
   };
-  if (q === "chemin") {
+  if (q === "path") {
     parts.push("path=" + pyStr(anchor.path));
     if (!lean && anchor.near) {
       parts.push("near=" + pyStr(anchor.near));
@@ -269,7 +267,7 @@ export function targetKwargs(entree?: Ancre | null, opts?: { lean?: boolean } | 
   return parts.join(", ");
 }
 
-const usable = (a: Ancre | null | undefined): boolean =>
+const usable = (a: Anchor | null | undefined): boolean =>
   !!(a && (a.auto_id || a.label || a.path || a.near || a.image));
 
 function timeoutKw(ms: unknown): string {
@@ -284,7 +282,7 @@ function fmtSec(sec: unknown): string {
   return String(Math.round(v * 10) / 10);
 }
 
-/** Valeur de `TIMEOUT = N` dans le code, ou null s'il n'y en a pas (ou si elle est calculée). */
+/** Value of `TIMEOUT = N` in the code, or null when absent or computed. */
 export function readTimeoutValue(code: unknown): number | null {
   const m = TIMEOUT_RX.exec(String(code || ""));
   return m ? Number(m[2]) : null;
@@ -294,7 +292,7 @@ export function timeoutDeclared(code: unknown): boolean {
   return TIMEOUT_DECL_RX.test(String(code || ""));
 }
 
-/** Le code sans chaînes (vidées en « "" ») ni commentaires, pour chercher un nom sans se faire piéger. */
+/** The code without strings (emptied to `""`) or comments, to look for a name without false hits. */
 function pyCodeOnly(code: unknown): string {
   const s = String(code || "");
   const n = s.length;
@@ -334,14 +332,14 @@ export function usesTimeoutVar(code: unknown): boolean {
   return /\bTIMEOUT\b/.test(pyCodeOnly(code));
 }
 
-/** Dernière ligne de l'en-tête (docstring, imports, Session, params) : rien ne s'insère au-dessus. */
+/** Last line of the header (docstring, imports, Session, params): nothing is inserted above it. */
 export function headerEnd(lines?: readonly string[] | null): number {
   let end = -1;
   let inDoc = false;
   const all = lines || [];
   for (let i = 0; i < all.length; i++) {
-    const t = String(all[i] || "").trim();
-    const q = (t.match(/"""/g) || []).length;
+    const trimmed = String(all[i] || "").trim();
+    const q = (trimmed.match(/"""/g) || []).length;
     if (inDoc) {
       end = i;
       if (q % 2 === 1) inDoc = false;
@@ -352,8 +350,8 @@ export function headerEnd(lines?: readonly string[] | null): number {
       if (q % 2 === 1) inDoc = true;
       continue;
     }
-    if (!t || t.charAt(0) === "#") continue;
-    if (/^(s = Session\(|p = s\.params\(|from |import |TIMEOUT\s*=)/.test(t)) {
+    if (!trimmed || trimmed.charAt(0) === "#") continue;
+    if (/^(s = Session\(|p = s\.params\(|from |import |TIMEOUT\s*=)/.test(trimmed)) {
       end = i;
       continue;
     }
@@ -362,34 +360,34 @@ export function headerEnd(lines?: readonly string[] | null): number {
   return end;
 }
 
-/** Garantit la variable TIMEOUT (valeur d'un ancien `timeout=N` conservée ; délai calculé intact). */
-export function ensureTimeoutVar(entree: unknown, secondes?: unknown): string {
-  const code = String(entree || "");
-  let sec = secondes;
+/** Makes sure the TIMEOUT variable exists (an old `timeout=N` value is kept; a computed delay is left alone). */
+export function ensureTimeoutVar(input: unknown, seconds?: unknown): string {
+  const code = String(input || "");
+  let sec = seconds;
   if (timeoutDeclared(code)) return code;
   const all = code.split("\n");
   const i = all.findIndex((l) => /^s = Session\(/.test(l));
   if (i < 0) {
-    all.splice(headerEnd(all) + 1, 0, TIMEOUT_VAR + " = " + fmtSec(sec) + TIMEOUT_COMMENT);
+    all.splice(headerEnd(all) + 1, 0, TIMEOUT_VAR + " = " + fmtSec(sec) + timeoutComment());
     return all.join("\n");
   }
   let line = all[i] ?? "";
-  const lit = /\btimeout\s*=\s*(\d+(?:\.\d+)?)\s*(?=[,)])/.exec(line);
-  if (lit) {
-    sec = Number(lit[1]);
+  const match = /\btimeout\s*=\s*(\d+(?:\.\d+)?)\s*(?=[,)])/.exec(line);
+  if (match) {
+    sec = Number(match[1]);
     line = line.replace(/\btimeout\s*=\s*\d+(?:\.\d+)?(?=\s*[,)])/, "timeout=" + TIMEOUT_VAR);
   } else if (!/\btimeout\s*=/.test(line)) {
     if (/\(\s*\)/.test(line)) line = line.replace(/\(\s*\)/, "(timeout=" + TIMEOUT_VAR + ")");
     else line = line.replace(/([^(\s])\s*\)(\s*(#.*)?)$/, "$1, timeout=" + TIMEOUT_VAR + ")$2");
   }
   all[i] = line;
-  all.splice(i, 0, TIMEOUT_VAR + " = " + fmtSec(sec) + TIMEOUT_COMMENT);
+  all.splice(i, 0, TIMEOUT_VAR + " = " + fmtSec(sec) + timeoutComment());
   return all.join("\n");
 }
 
-/** Change la valeur par défaut (`TIMEOUT = sec`), en déclarant la variable si besoin ; une déclaration calculée reste intacte. */
-export function setTimeoutValue(entree: unknown, sec: unknown): string {
-  const code = String(entree || "");
+/** Sets the default delay (`TIMEOUT = sec`), declaring the variable if needed; a computed declaration is left alone. */
+export function setTimeoutValue(input: unknown, sec: unknown): string {
+  const code = String(input || "");
   if (TIMEOUT_RX.test(code))
     return code.replace(
       TIMEOUT_RX,
@@ -401,16 +399,16 @@ export function setTimeoutValue(entree: unknown, sec: unknown): string {
 
 const join = (parts: readonly string[]): string => parts.filter((p) => p).join(", ");
 
-function expectTarget(expect: Attente): string {
-  let a: Ancre = expect.anchor || {};
+function expectTarget(expect: Expectation): string {
+  let a: Anchor = expect.anchor || {};
   if (!a.label && !a.auto_id && expect.query) a = { label: expect.query, role: a.role };
   return targetKwargs(a, { lean: true });
 }
 
-/** Lignes Python d'une attente ou d'une vérification (après une action, ou étape seule). */
-function expectLines(entree: Attente | null | undefined, timeoutMs: unknown, asCheck: boolean): string[] {
-  const expect = entree || {};
-  const t = timeoutKw(timeoutMs);
+/** Python lines of a wait or a check (after an action, or as a step of its own). */
+function expectLines(input: Expectation | null | undefined, timeoutMs: unknown, asCheck: boolean): string[] {
+  const expect = input || {};
+  const timeoutArg = timeoutKw(timeoutMs);
   const q = expect.query || "";
   const cmpKw = (): string => {
     const e = pyStr(expect.expected || "");
@@ -422,29 +420,44 @@ function expectLines(entree: Attente | null | undefined, timeoutMs: unknown, asC
     case "none":
       return [];
     case "stable":
-      return ["s.wait.stable(" + t + ")"];
+      return ["s.wait.stable(" + timeoutArg + ")"];
     case "pause":
       return ["s.wait.seconds(" + Math.round(Math.max(0, Number(timeoutMs) || 0) / 100) / 10 + ")"];
     case "window_ready":
-      return ["s.wait.window(" + join([pyStr(q || "."), t]) + ")"];
+      return ["s.wait.window(" + join([pyStr(q || "."), timeoutArg]) + ")"];
     case "appear":
-      return ["s.wait.appear(" + t + ")"];
+      return ["s.wait.appear(" + timeoutArg + ")"];
     case "element":
       return [
-        "s." + (asCheck ? "expect.exists" : "wait.element") + "(" + join([expectTarget(expect), t]) + ")",
+        "s." +
+          (asCheck ? "expect.exists" : "wait.element") +
+          "(" +
+          join([expectTarget(expect), timeoutArg]) +
+          ")",
       ];
     case "element_gone":
-      return ["s." + (asCheck ? "expect.gone" : "wait.gone") + "(" + join([expectTarget(expect), t]) + ")"];
+      return [
+        "s." + (asCheck ? "expect.gone" : "wait.gone") + "(" + join([expectTarget(expect), timeoutArg]) + ")",
+      ];
     case "text":
-      return ["s.wait.text(" + join([pyStr(q), t]) + ")   # vision : exige Elpis"];
+      return [
+        "s.wait.text(" + join([pyStr(q), timeoutArg]) + ")   # " + t("studio:model.script.vision_comment"),
+      ];
     case "text_gone":
-      return ["s.wait.text(" + join([pyStr(q), "gone=True", t]) + ")   # vision : exige Elpis"];
+      return [
+        "s.wait.text(" +
+          join([pyStr(q), "gone=True", timeoutArg]) +
+          ")   # " +
+          t("studio:model.script.vision_comment"),
+      ];
     case "value":
-      return ["s.expect.value(" + join([expectTarget(expect), cmpKw(), t]) + ")"];
+      return ["s.expect.value(" + join([expectTarget(expect), cmpKw(), timeoutArg]) + ")"];
     case "value_gone":
-      return ["s.expect.value(" + join([expectTarget(expect), cmpKw(), "negate=True", t]) + ")"];
+      return ["s.expect.value(" + join([expectTarget(expect), cmpKw(), "negate=True", timeoutArg]) + ")"];
     case "state":
-      return ["s.expect.state(" + join([pyStr(expect.state || "enabled"), expectTarget(expect), t]) + ")"];
+      return [
+        "s.expect.state(" + join([pyStr(expect.state || "enabled"), expectTarget(expect), timeoutArg]) + ")",
+      ];
     case "count":
       return [
         "s.expect.count(" +
@@ -453,22 +466,22 @@ function expectLines(entree: Attente | null | undefined, timeoutMs: unknown, asC
             q ? "contains=" + pyStr(q) : "",
             "op=" + pyStr(expect.op || "=="),
             "n=" + Number(expect.count || 0),
-            t,
+            timeoutArg,
           ]) +
           ")",
       ];
     default:
-      return ["s.wait.stable(" + t + ")"];
+      return ["s.wait.stable(" + timeoutArg + ")"];
   }
 }
 
-function actionLines(step: EtapeAuto): string[] {
+function actionLines(step: AutomationStep): string[] {
   const a = step.args || {};
   const an = step.anchor || {};
-  const t = targetKwargs(an);
+  const target = targetKwargs(an);
   let lines: string[] = [];
   const op = step.op || "click";
-  let ex: Attente | null | undefined = step.expect;
+  let ex: Expectation | null | undefined = step.expect;
   const needSnapshot = !!ex && ex.kind === "appear";
   if (needSnapshot) lines.push("s.snapshot()");
   const mods = a.modifiers ? "modifiers=" + pyStr(a.modifiers) : "";
@@ -480,32 +493,30 @@ function actionLines(step: EtapeAuto): string[] {
     const c = Number(a.clicks) > 1 ? Number(a.clicks) : dflt;
     return c > 1 ? "clicks=" + c : "";
   };
-  if (!t && NEEDS_TARGET.indexOf(op) >= 0) {
-    return [
-      "# s." +
-        (op === "set_value" ? "set_value" : op.indexOf("click") >= 0 || op === "invoke" ? "click" : op) +
-        "(…)   # cible non retrouvée à l'enregistrement" +
-        (an.id ? " (" + an.id + ")" : "") +
-        " : à compléter",
-    ];
+  if (!target && NEEDS_TARGET.indexOf(op) >= 0) {
+    const call = op.indexOf("click") >= 0 || op === "invoke" ? "click" : op;
+    const lost = an.id
+      ? t("studio:model.script.target_lost_id", { id: an.id })
+      : t("studio:model.script.target_lost");
+    return ["# s." + call + "(…)   # " + lost];
   }
   switch (op) {
     case "click":
     case "left_click":
     case "invoke":
-      lines.push("s.click(" + join([t, btnKw(), clicksKw(1), mods]) + ")");
+      lines.push("s.click(" + join([target, btnKw(), clicksKw(1), mods]) + ")");
       break;
     case "double_click":
-      lines.push("s.click(" + join([t, btnKw(), clicksKw(2) || "clicks=2", mods]) + ")");
+      lines.push("s.click(" + join([target, btnKw(), clicksKw(2) || "clicks=2", mods]) + ")");
       break;
     case "triple_click":
-      lines.push("s.click(" + join([t, btnKw(), "clicks=3", mods]) + ")");
+      lines.push("s.click(" + join([target, btnKw(), "clicks=3", mods]) + ")");
       break;
     case "right_click":
-      lines.push("s.click(" + join([t, 'button="right"', clicksKw(1), mods]) + ")");
+      lines.push("s.click(" + join([target, 'button="right"', clicksKw(1), mods]) + ")");
       break;
     case "middle_click":
-      lines.push("s.click(" + join([t, 'button="middle"', clicksKw(1), mods]) + ")");
+      lines.push("s.click(" + join([target, 'button="middle"', clicksKw(1), mods]) + ")");
       break;
     case "type":
       lines.push("s.type(" + pyStr(a.text || "") + ")");
@@ -522,20 +533,20 @@ function actionLines(step: EtapeAuto): string[] {
       lines.push("s.key(" + pyStr(a.keys || "") + ")");
       break;
     case "set_value":
-      lines.push("s.set_value(" + join([pyStr(a.text || ""), t]) + ")");
+      lines.push("s.set_value(" + join([pyStr(a.text || ""), target]) + ")");
       break;
     case "scroll":
-      lines.push("s.scroll(" + join([String(Number(a.dy || 0)), t]) + ")");
+      lines.push("s.scroll(" + join([String(Number(a.dy || 0)), target]) + ")");
       break;
     case "move":
-      lines.push("s.move(" + t + ")");
+      lines.push("s.move(" + target + ")");
       break;
     case "drag":
       lines.push(
         "s.drag(" +
           join([
             "to=(" + Math.round(Number(a.x2 || 0)) + ", " + Math.round(Number(a.y2 || 0)) + ")",
-            t,
+            target,
             a.modifiers ? "modifiers=" + pyStr(a.modifiers) : "",
           ]) +
           ")",
@@ -562,19 +573,19 @@ function actionLines(step: EtapeAuto): string[] {
     case "expand":
     case "collapse":
     case "scroll_into_view":
-      lines.push("s." + op + "(" + t + ")");
+      lines.push("s." + op + "(" + target + ")");
       break;
     default:
-      lines.push("# opération inconnue : " + op);
+      lines.push("# " + t("studio:model.script.unknown_op", { op }));
       break;
   }
   if (Number(step.retry) > 0) {
     const k = needSnapshot ? 1 : 0;
-    const cible = lines[k];
-    if (cible && /^s\.[a-z_]+\(/.test(cible)) {
-      lines[k] = cible.replace(
+    const callLine = lines[k];
+    if (callLine && /^s\.[a-z_]+\(/.test(callLine)) {
+      lines[k] = callLine.replace(
         /\)$/,
-        (cible.endsWith("()") ? "" : ", ") + "retry=" + Number(step.retry) + ")",
+        (callLine.endsWith("()") ? "" : ", ") + "retry=" + Number(step.retry) + ")",
       );
     }
   }
@@ -582,27 +593,27 @@ function actionLines(step: EtapeAuto): string[] {
   return lines;
 }
 
-function condExpr(entree?: Condition | null): string {
-  const cond = entree || {};
-  let a: Ancre = cond.anchor || {};
+function condExpr(input?: Condition | null): string {
+  const cond = input || {};
+  let a: Anchor = cond.anchor || {};
   if (!a.label && !a.auto_id && cond.query) a = { label: cond.query, role: a.role };
-  const t = targetKwargs(a, { lean: true });
+  const target = targetKwargs(a, { lean: true });
   switch (cond.type) {
     case "missing":
-      return "not s.exists(" + t + ")";
+      return "not s.exists(" + target + ")";
     case "value":
-      if (cond.cmp === "exact") return "s.value(" + t + ") == " + pyStr(cond.expected || "");
-      return pyStr(cond.expected || "") + " in s.value(" + t + ")";
+      if (cond.cmp === "exact") return "s.value(" + target + ") == " + pyStr(cond.expected || "");
+      return pyStr(cond.expected || "") + " in s.value(" + target + ")";
     case "state":
-      return "s.state(" + join([pyStr(cond.state || "enabled"), t]) + ")";
+      return "s.state(" + join([pyStr(cond.state || "enabled"), target]) + ")";
     case "text":
       return "s.sees(" + pyStr(cond.query || "") + ")";
     default:
-      return "s.exists(" + t + ")";
+      return "s.exists(" + target + ")";
   }
 }
 
-export function needsVision(steps?: readonly EtapeAuto[] | null): boolean {
+export function needsVision(steps?: readonly AutomationStep[] | null): boolean {
   return (steps || []).some((st) => {
     const ex = st.expect || {};
     if (ex.kind === "text" || ex.kind === "text_gone") return true;
@@ -610,9 +621,9 @@ export function needsVision(steps?: readonly EtapeAuto[] | null): boolean {
   });
 }
 
-/** Le script complet ; `now` est injectable pour des tests déterministes. */
-export function automationToPython(entree?: ScriptAuto | null, now?: Date | null): string {
-  const script = entree || {};
+/** The whole script; `now` can be injected for deterministic tests. */
+export function automationToPython(input?: AutomationScript | null, now?: Date | null): string {
+  const script = input || {};
   const steps = script.steps || [];
   const d = now || new Date();
   const p2 = (n: number): string => String(n).padStart(2, "0");
@@ -626,25 +637,24 @@ export function automationToPython(entree?: ScriptAuto | null, now?: Date | null
     p2(d.getHours()) +
     ":" +
     p2(d.getMinutes());
-  const name = script.name || "automatisation";
+  const name = script.name || t("studio:model.script.default_name");
   const out: string[] = [];
   out.push("# -*- coding: utf-8 -*-");
   const doc = (v: unknown): string => String(v).replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"');
-  out.push('"""' + doc(name) + " — généré par Elpis Studio le " + stamp + ".");
+  out.push('"""' + t("studio:model.script.generated", { name: doc(name), date: stamp }));
+  const target = doc(script.target || "?");
+  const monitor = Number(script.monitor || 0);
   out.push(
-    "Cible : " +
-      doc(script.target || "?") +
-      (script.os ? " (" + doc(script.os) + ")" : "") +
-      ", écran " +
-      Number(script.monitor || 0) +
-      ".",
+    script.os
+      ? t("studio:model.script.target_os", { target, os: doc(script.os), monitor })
+      : t("studio:model.script.target", { target, monitor }),
   );
-  out.push("Exécuter sur la machine cible : run-script.bat " + pyIdent(name) + ".py [--param=valeur ...]");
+  out.push(t("studio:model.script.run", { file: pyIdent(name) }));
   out.push('"""');
   out.push("from elpis_auto import Session");
   out.push("");
   const vision = needsVision(steps);
-  out.push(TIMEOUT_VAR + " = " + fmtSec(script.timeout_s) + TIMEOUT_COMMENT);
+  out.push(TIMEOUT_VAR + " = " + fmtSec(script.timeout_s) + timeoutComment());
   out.push(
     "s = Session(" +
       join([
@@ -693,10 +703,10 @@ export function automationToPython(entree?: ScriptAuto | null, now?: Date | null
         break;
       case "else":
         if (closeBlock()) openBlock("else:");
-        else emit("# « Sinon » sans « Si » — ignoré");
+        else emit("# " + t("studio:model.script.else_without_if"));
         break;
       case "end":
-        if (!closeBlock()) emit("# « Fin » sans bloc ouvert — ignoré");
+        if (!closeBlock()) emit("# " + t("studio:model.script.end_without_block"));
         break;
       case "loop":
         openBlock("for _i in range(" + Math.max(1, Number(st.times || 1)) + "):");
@@ -743,7 +753,7 @@ export function automationToPython(entree?: ScriptAuto | null, now?: Date | null
     }
   }
   while (lastOpen.length) {
-    out.push(pad(depth) + "# bloc non fermé — fermé ici");
+    out.push(pad(depth) + "# " + t("studio:model.script.unclosed_block"));
     closeBlock();
   }
   out.push("");
@@ -752,20 +762,20 @@ export function automationToPython(entree?: ScriptAuto | null, now?: Date | null
   return out.join("\n");
 }
 
-/** Squelette d'un script neuf : en-tête, Session et pied. */
-export function scriptSkeleton(meta?: Partial<ScriptAuto> | null, now?: Date | null): string {
+/** Skeleton of a new script: header, Session and footer. */
+export function scriptSkeleton(meta?: Partial<AutomationScript> | null, now?: Date | null): string {
   return automationToPython(newAutomation(meta || {}), now);
 }
 
-/** Indice de la ligne de pied (ou la fin). */
+/** Index of the footer line (or the end). */
 export function footerIndex(lines: readonly string[]): number {
   for (let i = lines.length - 1; i >= 0; i--) if ((lines[i] ?? "").trim() === FOOTER) return i;
   return lines.length;
 }
 
-/** Lignes Python d'une étape, pour l'insertion dans l'éditeur. */
-export function stepLines(entree?: EtapeAuto | null): string[] {
-  const step = entree || {};
+/** Python lines of a step, for insertion in the editor. */
+export function stepLines(input?: AutomationStep | null): string[] {
+  const step = input || {};
   switch (step.kind) {
     case "wait":
       return expectLines(step.expect, step.timeout_ms, false);
@@ -802,7 +812,7 @@ const indentOf = (line: string | null | undefined): number => {
   return m ? (m[1] ?? "").length : 0;
 };
 
-/** La ligne ouvre-t-elle un bloc ? Le « : » final est lu hors chaînes et commentaires. */
+/** Does the line open a block? The final colon is read outside strings and comments. */
 export function isBlockOpener(line: string | null | undefined): boolean {
   return (
     /^\s*(if|elif|else|for|while|with|try|except|finally|def|class)\b/.test(line || "") &&
@@ -811,11 +821,11 @@ export function isBlockOpener(line: string | null | undefined): boolean {
 }
 
 const blank = (l: string | null | undefined): boolean => {
-  const t = String(l || "").trim();
-  return !t || t.charAt(0) === "#";
+  const trimmed = String(l || "").trim();
+  return !trimmed || trimmed.charAt(0) === "#";
 };
 
-/** Dernière ligne du bloc ouvert en `i` (corps plus indenté, vides et commentaires ignorés). */
+/** Last line of the block opened at `i` (more indented body; blanks and comments ignored). */
 function blockEnd(lines: readonly string[], i: number): number {
   const base = indentOf(lines[i]);
   let end = i;
@@ -827,12 +837,12 @@ function blockEnd(lines: readonly string[], i: number): number {
   return end;
 }
 
-/** Où écrire « else: » pour le curseur en `cur` : après la fin du bloc qui le contient, à son indentation ; null sinon. */
+/** Where to write `else:` for the cursor at `cur`: after the end of the enclosing block, at its indentation; null otherwise. */
 export function elseInsertPoint(
-  entree: readonly string[] | null | undefined,
+  input: readonly string[] | null | undefined,
   cur: number | null | undefined,
 ): { after: number; indent: number } | null {
-  const lines = entree || [];
+  const lines = input || [];
   if (cur == null || cur < 0 || cur >= lines.length) return null;
   const CLAUSE = /^\s*(if|elif|for|while|try|except)\b/;
   let op = -1;
@@ -856,13 +866,13 @@ export function elseInsertPoint(
   return { after: blockEnd(lines, op), indent: indentOf(lines[op]) };
 }
 
-/** Retire la ligne `i` sans casser le Python : un ouvrant part avec son corps et ses clauses ; un corps vidé reçoit « pass ». */
+/** Removes line `i` without breaking the Python: an opener goes with its body and clauses; an emptied body gets `pass`. */
 export function deleteLineAt(
-  entree: unknown,
+  input: unknown,
   i: number | null | undefined,
 ): { code: string; removed: number } {
-  const all = String(entree || "").split("\n");
-  if (i == null || i < 0 || i >= all.length) return { code: String(entree || ""), removed: 0 };
+  const all = String(input || "").split("\n");
+  if (i == null || i < 0 || i >= all.length) return { code: String(input || ""), removed: 0 };
   const start = i;
   let end = i;
   const base = indentOf(all[i]);
@@ -896,15 +906,15 @@ export function deleteLineAt(
   return { code: all.join("\n"), removed: end - start + 1 };
 }
 
-/** Insère `lines` après la ligne `after` (-1 : avant le pied), à son indentation ; un « pass » de bloc vide est remplacé. */
+/** Inserts `lines` after line `after` (-1: before the footer), at its indentation; an empty block's `pass` is replaced. */
 export function insertLinesAt(
-  entree: unknown,
-  apres: number | null | undefined,
+  input: unknown,
+  afterIndex: number | null | undefined,
   lines?: readonly string[] | null,
   indentOverride?: number | null,
 ): { code: string; line: number } {
-  const all = String(entree || "").split("\n");
-  let after = apres;
+  const all = String(input || "").split("\n");
+  let after = afterIndex;
   if (after != null && after >= 0 && (after <= headerEnd(all) || after >= footerIndex(all))) after = -1;
   let at = after == null || after < 0 || after >= all.length ? footerIndex(all) : after + 1;
   const ref = after != null && after >= 0 && after < all.length ? (all[after] ?? "") : "";
@@ -913,8 +923,14 @@ export function insertLinesAt(
   if (opener) n += 4;
   const indent = " ".repeat(n);
   let replacePass = ref.trim() === "pass" && indentOverride == null;
-  const suivante = after == null ? undefined : all[after + 1];
-  if (after != null && opener && suivante != null && suivante.trim() === "pass" && indentOf(suivante) === n) {
+  const following = after == null ? undefined : all[after + 1];
+  if (
+    after != null &&
+    opener &&
+    following != null &&
+    following.trim() === "pass" &&
+    indentOf(following) === n
+  ) {
     after = after + 1;
     at = after;
     replacePass = true;
@@ -927,43 +943,44 @@ export function insertLinesAt(
   return { code: all.join("\n"), line: first };
 }
 
-/** Plan de lecture du code : une ligne par instruction utile, avec niveau, genre et qualité d'ancrage. */
-export function outlineFromCode(code: unknown): LignePlan[] {
-  const rows: LignePlan[] = [];
+/** Reading outline of the code: one row per useful statement, with level, kind and anchor quality. */
+export function outlineFromCode(code: unknown): OutlineLine[] {
+  const rows: OutlineLine[] = [];
   let inDoc = false;
   String(code || "")
     .split("\n")
     .forEach((raw, i) => {
-      const t = raw.trim();
-      const quotes = (t.match(/"""/g) || []).length;
+      const trimmed = raw.trim();
+      const quotes = (trimmed.match(/"""/g) || []).length;
       if (quotes % 2 === 1) {
         inDoc = !inDoc;
         return;
       }
       if (inDoc || quotes) return;
-      if (!t || t.charAt(0) === "#" || t === "pass") return;
-      if (/^(from |import |s = Session\(|p = s\.params\(|raise SystemExit|TIMEOUT\s*=)/.test(t)) return;
+      if (!trimmed || trimmed.charAt(0) === "#" || trimmed === "pass") return;
+      if (/^(from |import |s = Session\(|p = s\.params\(|raise SystemExit|TIMEOUT\s*=)/.test(trimmed)) return;
       let kind = "code";
-      if (/:$/.test(t) && /^(if |elif |else|for |while |with |try|except|finally)/.test(t)) kind = "block";
-      else if (/^s\.wait\./.test(t)) kind = "wait";
-      else if (/^s\.expect\./.test(t)) kind = "check";
-      else if (/^s\.note\(/.test(t)) kind = "note";
-      else if (/^s\.(launch|focus|close)\(/.test(t)) kind = "window";
-      else if (/^s\.[a-z_]+\(/.test(t)) kind = "action";
+      if (/:$/.test(trimmed) && /^(if |elif |else|for |while |with |try|except|finally)/.test(trimmed))
+        kind = "block";
+      else if (/^s\.wait\./.test(trimmed)) kind = "wait";
+      else if (/^s\.expect\./.test(trimmed)) kind = "check";
+      else if (/^s\.note\(/.test(trimmed)) kind = "note";
+      else if (/^s\.(launch|focus|close)\(/.test(trimmed)) kind = "window";
+      else if (/^s\.[a-z_]+\(/.test(trimmed)) kind = "action";
       let anchor = "";
-      if (/auto_id=/.test(t)) anchor = "uia";
-      else if (/\bname=/.test(t)) anchor = "nom";
-      else if (/\bpath=/.test(t)) anchor = "chemin";
-      else if (/\bnear=/.test(t)) anchor = "voisin";
-      else if (/\bimage=/.test(t)) anchor = "image";
-      else if (/\bdescribe=/.test(t)) anchor = "vision";
-      else if (/\bat=\(|\brel=\(/.test(t)) anchor = "coords";
-      rows.push({ line: i, indent: Math.floor(indentOf(raw) / 4), text: t, kind, anchor });
+      if (/auto_id=/.test(trimmed)) anchor = "uia";
+      else if (/\bname=/.test(trimmed)) anchor = "name";
+      else if (/\bpath=/.test(trimmed)) anchor = "path";
+      else if (/\bnear=/.test(trimmed)) anchor = "near";
+      else if (/\bimage=/.test(trimmed)) anchor = "image";
+      else if (/\bdescribe=/.test(trimmed)) anchor = "vision";
+      else if (/\bat=\(|\brel=\(/.test(trimmed)) anchor = "coords";
+      rows.push({ line: i, indent: Math.floor(indentOf(raw) / 4), text: trimmed, kind, anchor });
     });
   return rows;
 }
 
-/** Découpe les arguments d'un appel Python au niveau 0 (tuples et chaînes respectés). */
+/** Splits the arguments of a Python call at depth 0 (tuples and strings respected). */
 function splitArgs(argstr: string): string[] {
   const out: string[] = [];
   let cur = "";
@@ -997,7 +1014,7 @@ function splitArgs(argstr: string): string[] {
 
 const keyOf = (a: string): string => (a.split("=")[0] ?? "").trim();
 
-/** Applique une identité proposée à une ligne : l'identité principale est remplacée, replis et autres arguments gardés. */
+/** Applies a suggested identity to a line: the main identity is replaced, fallbacks and other arguments kept. */
 export function applyIdentity(line: string | null | undefined, suggest: string | null | undefined): string {
   const m = /^(\s*)(.*?)(\(([\s\S]*)\))(\s*#.*)?$/.exec(line || "");
   if (!m || !suggest) return line ?? "";
@@ -1023,33 +1040,33 @@ export function applyIdentity(line: string | null | undefined, suggest: string |
   return head + "(" + positional.concat(sug, ordered).join(", ") + ")" + tail;
 }
 
-/** Le premier bloc ```python d'une réponse (sinon tout le texte s'il ressemble à du code, sinon rien). */
-export function extractPythonBlock(texte: unknown): string {
-  const text = String(texte || "");
+/** The first ```python block of a reply (else the whole text if it looks like code, else nothing). */
+export function extractPythonBlock(reply: unknown): string {
+  const text = String(reply || "");
   const m = /```(?:python|py)?\s*\n([\s\S]*?)```/i.exec(text);
   if (m) return (m[1] ?? "").replace(/\s+$/, "");
   if (/^\s*s\.[a-z_]+\(/m.test(text)) return text.trim();
   return "";
 }
 
-/** Aide-mémoire de l'API elpis_auto (assistant IA et aide à l'écran). */
+/** Cheat sheet of the elpis_auto API (AI assistant and on-screen help). */
 export const API_CHEATSHEET = [
   "elpis_auto API (object s = Session) — one line = one action:",
-  's.launch("calc.exe", wait_window="Calculatrice", timeout=TIMEOUT)   s.focus(window="Bloc-notes")   s.close(window="…", timeout=TIMEOUT)',
+  's.launch("calc.exe", wait_window="Calculator", timeout=TIMEOUT)   s.focus(window="Notepad")   s.close(window="…", timeout=TIMEOUT)',
   's.click(auto_id="…", name="…", role="button")   clicks=2 (double)   button="right"   at=(x, y) as a last resort',
   's.click(path="#Panel/group[2]/button[1]")   control WITHOUT a name: path from a named ancestor (#auto_id or role:Name), role[index] at each step',
-  'Identity stack (tried in order): auto_id, path, name+role, near="Libellé" (+side=right|left|below|above), image="assets/x.png", describe="…" (vision Elpis), window="#Win"+rel=(fx, fy), at=(x, y)',
-  's.require(window="Titre", launch="app.exe")   s.require(gone="Titre")   s.require(checked=True, name="…")   preconditions (guaranteed starting state)',
-  "Options : python -m elpis_auto --dry-run | --trace | --repeat N | --data jeu.csv script.py   ·   import lib.xxx (lib/ folder next to the script)",
-  's.type("texte")   s.key("ctrl+s")   s.paste("texte")   v = s.copy()   s.set_value("12", auto_id="…")',
+  'Identity stack (tried in order): auto_id, path, name+role, near="Label" (+side=right|left|below|above), image="assets/x.png", describe="…" (vision Elpis), window="#Win"+rel=(fx, fy), at=(x, y)',
+  's.require(window="Title", launch="app.exe")   s.require(gone="Title")   s.require(checked=True, name="…")   preconditions (guaranteed starting state)',
+  "Options: python -m elpis_auto --dry-run | --trace | --repeat N | --data data.csv script.py   ·   import lib.xxx (lib/ folder next to the script)",
+  's.type("text")   s.key("ctrl+s")   s.paste("text")   v = s.copy()   s.set_value("12", auto_id="…")',
   's.scroll(-3, name="…")   s.drag(to=(x, y), name="…")   s.toggle/check/uncheck/select/expand/collapse(name="…")',
   "TIMEOUT = 30 at the top of the script: default delay for everything that waits. Write timeout=TIMEOUT on every wait/expect/launch; use a literal value (timeout=120) only for a step that needs a different delay",
-  's.wait.window("Titre", timeout=TIMEOUT)   s.wait.element(name="…", timeout=TIMEOUT)   s.wait.gone(name="…", timeout=TIMEOUT)   s.wait.stable(timeout=TIMEOUT)   s.wait.appear(timeout=TIMEOUT)',
+  's.wait.window("Title", timeout=TIMEOUT)   s.wait.element(name="…", timeout=TIMEOUT)   s.wait.gone(name="…", timeout=TIMEOUT)   s.wait.stable(timeout=TIMEOUT)   s.wait.appear(timeout=TIMEOUT)',
   "s.wait.seconds(20) : FIXED pause (only when nothing observable signals the end; otherwise a named wait returns earlier)",
   's = Session(monitor=1, timeout=TIMEOUT, patience=120) : delay WITHOUT screen activity (while the screen keeps changing, it waits, up to patience s); heavy app: TIMEOUT = 90 and patience=300   window="Title" on a click = bring to foreground if possible, never a failure',
   's.expect.exists(name="…", timeout=TIMEOUT)   s.expect.gone(…, timeout=TIMEOUT)   s.expect.value(name="Total", contains="42" | equals= | regex=, timeout=TIMEOUT)',
   's.expect.state("checked", name="…")   s.expect.count(role="button", op=">=", n=3)',
   's.exists(name="…") -> bool   s.value(name="…") -> str   s.state("checked", name="…") -> bool   s.note("…")',
-  'with s.step("libellé", on_error="continue"): …   retry=2 on an action   p = s.params({"cle": "défaut"})',
+  'with s.step("label", on_error="continue"): …   retry=2 on an action   p = s.params({"key": "default"})',
   "Rule: target auto_id, otherwise name + role (accessibility tree), otherwise path=; at=(x, y) only if there is nothing else.",
 ].join("\n");

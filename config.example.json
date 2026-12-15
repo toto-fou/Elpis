@@ -27,6 +27,10 @@
     "name": "Elpis",
     "engine": "llama.cpp"
   },
+  "i18n": {
+    "default_language": "fr",
+    "preview": false
+  },
   "security": {
     "session": {
       "cookie_name": "elpis_session",

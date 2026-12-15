@@ -1,63 +1,63 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/platform/streams/ndjson.ts — lecteur NDJSON sur `ReadableStream` (flux de génération du chat, pas le SSE système). */
-import { journal } from "../journal";
+/** apps/frontend/src/platform/streams/ndjson.ts — NDJSON reader over a `ReadableStream` (the chat's generation stream, not the system SSE). */
+import { log } from "../log";
 
-interface OptionsNdjson {
-  /** Ligne non JSON : signalée puis sautée, jamais appliquée. */
-  readonly surLigneInvalide?: (ligne: string, erreur: unknown) => void;
+interface NdjsonOptions {
+  /** A line that is not JSON: reported, then skipped, never applied. */
+  readonly onInvalidLine?: (line: string, error: unknown) => void;
 }
 
-function analyser(ligne: string, opts: OptionsNdjson): { ok: true; valeur: unknown } | { ok: false } {
+function parseLine(line: string, opts: NdjsonOptions): { ok: true; value: unknown } | { ok: false } {
   try {
-    return { ok: true, valeur: JSON.parse(ligne) as unknown };
+    return { ok: true, value: JSON.parse(line) as unknown };
   } catch (e) {
-    if (opts.surLigneInvalide) opts.surLigneInvalide(ligne, e);
-    else journal.avertir("[flux] ligne NDJSON illisible, ignorée :", ligne.slice(0, 200));
+    if (opts.onInvalidLine) opts.onInvalidLine(line, e);
+    else log.warn("[stream] unreadable NDJSON line, ignored:", line.slice(0, 200));
     return { ok: false };
   }
 }
 
-/** Valeurs JSON du flux, une par ligne non vide ; la dernière ligne sans saut est lue ; sortir de la boucle annule le lecteur. */
-export async function* lireNdjson(
-  flux: ReadableStream<Uint8Array>,
-  opts: OptionsNdjson = {},
+/** The stream's JSON values, one per non-empty line; a last line without a newline is read; leaving the loop cancels the reader. */
+export async function* readNdjson(
+  stream: ReadableStream<Uint8Array>,
+  opts: NdjsonOptions = {},
 ): AsyncGenerator<unknown, void, undefined> {
-  const lecteur = flux.getReader();
-  const decodeur = new TextDecoder("utf-8");
-  let tampon = "";
-  let fini = false;
+  const reader = stream.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let finished = false;
   try {
     for (;;) {
-      const { done, value } = await lecteur.read();
+      const { done, value } = await reader.read();
       if (done) {
-        fini = true;
-        tampon += decodeur.decode();
+        finished = true;
+        buffer += decoder.decode();
         break;
       }
-      tampon += decodeur.decode(value, { stream: true });
-      let fin = tampon.indexOf("\n");
-      while (fin >= 0) {
-        const ligne = tampon.slice(0, fin).trim();
-        tampon = tampon.slice(fin + 1);
-        if (ligne) {
-          const r = analyser(ligne, opts);
-          if (r.ok) yield r.valeur;
+      buffer += decoder.decode(value, { stream: true });
+      let end = buffer.indexOf("\n");
+      while (end >= 0) {
+        const line = buffer.slice(0, end).trim();
+        buffer = buffer.slice(end + 1);
+        if (line) {
+          const r = parseLine(line, opts);
+          if (r.ok) yield r.value;
         }
-        fin = tampon.indexOf("\n");
+        end = buffer.indexOf("\n");
       }
     }
-    const reste = tampon.trim();
-    if (reste) {
-      const r = analyser(reste, opts);
-      if (r.ok) yield r.valeur;
+    const rest = buffer.trim();
+    if (rest) {
+      const r = parseLine(rest, opts);
+      if (r.ok) yield r.value;
     }
   } finally {
-    if (!fini)
-      lecteur.cancel().catch((e: unknown) => {
+    if (!finished)
+      reader.cancel().catch((e: unknown) => {
         // Cancelling an aborted read rejects with AbortError: that is the stop itself, not a failure.
         if (!(typeof e === "object" && e !== null && "name" in e && e.name === "AbortError"))
-          journal.debug("[flux] reader cancel failed", e);
+          log.debug("[stream] reader cancel failed", e);
       });
-    lecteur.releaseLock();
+    reader.releaseLock();
   }
 }

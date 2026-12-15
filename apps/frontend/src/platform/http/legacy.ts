@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/platform/http/legacy.ts — `fetchAuth` (Response ou `null`) réservé à Studio, zone gelée (lint : `ZONES_HTTP_LEGACY`), sur la session TS ; `showToast` et `deconnecterAffichage` ne servent qu'à lui ; l'affichage des fins de session est dans `features/auth/garde-session.ts`. */
-import type { GestionnaireSession } from "../../features/auth/session";
+/** apps/frontend/src/platform/http/legacy.ts — `fetchAuth` (Response or `null`) reserved to Studio, a frozen zone (lint: `ZONES_HTTP_LEGACY`), on the TS session; `showToast` and `showSignedOut` serve only it; the display of session ends lives in `features/auth/session-guard.ts`. */
+import type { SessionManager } from "../../features/auth/session";
+import { t } from "../i18n";
+import { noteServerTime } from "../clock";
 import type { Fetch } from "./client";
-import { estAbandon } from "./client";
-import { noterHeureServeur } from "../horloge";
+import { isAbortError } from "./client";
 
 type Toast = (message: string, type?: string, options?: { duration?: number }) => void;
 
-interface DependancesHttpLegacy {
-  readonly session: GestionnaireSession;
+interface HttpLegacyDeps {
+  readonly session: SessionManager;
   readonly showToast: Toast;
-  /** Bascule l'affichage sur la carte de connexion (`user = null`). */
-  readonly deconnecterAffichage: () => void;
-  /** Fin de session sur un 401 (garde de session : ferme, détache l'affichage). */
+  /** Switches the display to the sign-in card (`user = null`). */
+  readonly showSignedOut: () => void;
+  /** Session end on a 401 (session guard: closes it, detaches the display). */
   readonly handleSessionExpired: () => void;
   readonly fetch?: Fetch;
 }
@@ -21,22 +22,22 @@ export interface HttpLegacy {
   fetchAuth(url: string, options?: RequestInit, soft?: boolean): Promise<Response | null>;
 }
 
-export function creerHttpLegacy(dep: DependancesHttpLegacy): HttpLegacy {
-  const faireFetch: Fetch = dep.fetch ?? ((u, i) => globalThis.fetch(u, i));
+export function createHttpLegacy(dep: HttpLegacyDeps): HttpLegacy {
+  const doFetch: Fetch = dep.fetch ?? ((u, i) => globalThis.fetch(u, i));
   const handleSessionExpired = dep.handleSessionExpired;
 
   async function fetchAuth(url: string, init: RequestInit = {}, soft = false): Promise<Response | null> {
     const generation = dep.session.generation;
     let res: Response;
     try {
-      res = await faireFetch(url, { credentials: "same-origin", ...init });
+      res = await doFetch(url, { credentials: "same-origin", ...init });
     } catch (e) {
-      if (estAbandon(e)) return null;
-      if (!soft) dep.showToast("Erreur réseau", "error");
+      if (isAbortError(e)) return null;
+      if (!soft) dep.showToast(t("common:errors.network"), "error");
       return null;
     }
-    noterHeureServeur(res.headers?.get("date"));
-    if (!dep.session.estCourante(generation)) return null;
+    noteServerTime(res.headers?.get("date"));
+    if (!dep.session.isCurrent(generation)) return null;
     if (res.status === 401) {
       handleSessionExpired();
       return null;
@@ -44,14 +45,14 @@ export function creerHttpLegacy(dep: DependancesHttpLegacy): HttpLegacy {
     if (res.status === 403) {
       let detail: unknown = null;
       try {
-        const corps: unknown = await res.clone().json();
-        if (corps !== null && typeof corps === "object") detail = (corps as { detail?: unknown }).detail;
+        const body: unknown = await res.clone().json();
+        if (body !== null && typeof body === "object") detail = (body as { detail?: unknown }).detail;
       } catch {
         detail = null;
       }
       if (detail === "must_change_password") {
-        dep.session.motDePasseAChanger();
-        dep.deconnecterAffichage();
+        dep.session.requirePasswordChange();
+        dep.showSignedOut();
         return null;
       }
     }

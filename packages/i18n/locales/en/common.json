@@ -1,0 +1,71 @@
+{
+  "beta": {
+    "badge": "Beta"
+  },
+  "actions": {
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "close": "Close",
+    "retry": "Retry",
+    "confirm": "Confirm",
+    "rename": "Rename",
+    "download": "Download",
+    "open": "Open",
+    "reload": "Reload",
+    "validate": "OK",
+    "save": "Save",
+    "add": "Add",
+    "edit": "Edit",
+    "copy": "Copy",
+    "create": "Create",
+    "remove": "Remove"
+  },
+  "errors": {
+    "network": "Network error",
+    "session_expired": "Session expired",
+    "access_denied": "Access denied",
+    "conflict": "Conflict",
+    "rejected": "Request rejected.",
+    "canceled": "Request canceled",
+    "unexpected_response": "Unexpected response from the server. Try again, or ask your administrator if the problem persists.",
+    "server_problem": "The server ran into a problem. Try again, or ask your administrator if the problem persists.",
+    "validation_field": "{{field}}: {{message}}",
+    "validation_join": "; "
+  },
+  "time": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "older": "Older"
+  },
+  "crop": {
+    "errors": {
+      "unreadable": "Unreadable image: choose a PNG, JPEG, WebP or GIF file.",
+      "too_large": "Image too large: 40 MB at most.",
+      "no_size": "The image has no dimensions.",
+      "no_canvas": "Canvas not available in this browser.",
+      "export_failed": "The image could not be exported.",
+      "prepare_failed": "The image could not be prepared.",
+      "unreadable_short": "Unreadable image."
+    },
+    "cancel_label": "Cancel cropping",
+    "image_label": "Image to crop",
+    "loading": "Loading the image…",
+    "help": "Drag to move, wheel to zoom. Keyboard: arrows, + and -, Esc to cancel.",
+    "zoom_out": "Zoom out",
+    "zoom": "Zoom",
+    "zoom_in": "Zoom in",
+    "percent": "{{value}}%",
+    "fit_title": "Whole image inside the frame",
+    "fit": "Fit",
+    "fill_title": "Frame fully covered",
+    "fill": "Fill",
+    "rotate_left": "Rotate left",
+    "rotate_right": "Rotate right",
+    "confirm": "Confirm"
+  },
+  "states": {
+    "loading": "Loading…",
+    "copied": "Copied.",
+    "saved": "Saved"
+  }
+}

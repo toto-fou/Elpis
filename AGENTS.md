@@ -14,7 +14,7 @@ host in TypeScript (Node 24, Fastify); interface in TypeScript and Vue 3
 (SFCs compiled by Vite). Still in Python: the Office engine (`services/office/`, a tool host worker), `desktop-agent/`, the sandbox agent (`services/sandbox-agent/`) and
 the installation (`deploy/configure.py`, `deploy/wizard.py`). Inference
 `llama-server` (llama.cpp) or any OpenAI-compatible engine. Interface in
-French, documentation in English. MIT license.
+French and English (texts in `packages/i18n/locales`), documentation in English. MIT license.
 
 `docs/architecture.md` is detailed; when in doubt, the code is authoritative, then
 ARCHITECTURE.md.
@@ -134,11 +134,15 @@ into `services/browser/dist/main.mjs` by `npm run build:browser`.
 
 - Code identifiers, file and folder names, comments and commit messages are
   **English**. One plain English word per domain
-  concept, the same everywhere. No new French name; an existing one is renamed only by a dedicated rename lot.
-  Existing French names, comments and history stay until their rename lot;
-  new and modified code is English.
-- Interface in **French**, formal "vous", labels of one or two words; the
-  detail goes in `title`, the placeholder text or the documentation.
+  concept, the same everywhere. No new French name. A file a lot reworks moves entirely to English:
+  identifiers, comments and file name, with their importers. External contracts keep their names:
+  stored keys (database, config, `localStorage`), REST fields, and the CSS classes, `data-*`
+  attributes and ids that skins or tests rely on. History stays as it is.
+- Interface texts live in the **catalogues** (`packages/i18n/locales/<language>/<namespace>.json`),
+  never in the code: `t("namespace:key")` from `apps/frontend/src/platform/i18n.ts`, keys typed from
+  English; see [docs/i18n.md](docs/i18n.md). French keeps the formal "vous"; labels of one or two
+  words, the detail in `title`, the placeholder text or the documentation. Server messages
+  (HTTP errors, logs), the CLI and the installer are in English only.
 - **No emoji** in the interface (✓ ✗ ⚠ tolerated); Phosphor icons.
 - System prompts (`apps/core/systems/*.md`) are in **English**, with no emoji,
   within their character budgets.
@@ -206,8 +210,8 @@ enforce it, with a suppression baseline that only shrinks.
   (moderator): always compare the value (`Number(is_admin) === 1`), never
   a plain truthiness test.
 - Admin console: one page = one entry in the registry
-  `apps/frontend/src/features/admin/registre.ts` (title, `#page` link, loaders,
-  registered blocks) and one SFC `apps/frontend/src/components/admin/Page*.vue`; a
+  `apps/frontend/src/features/admin/registry.ts` (title, `#page` link, loaders,
+  registered blocks) and one SFC `apps/frontend/src/components/admin/*Page.vue`; a
   `config.json` field carries `data-field="config:path"` and is sent by
   `PATCH /api/admin/config` with its page's save bar.
 
@@ -251,11 +255,11 @@ enforce it, with a suppression baseline that only shrinks.
   is logged, never applied). A cast is not a validation. A newly consumed
   route = its schema in `packages/contracts`.
 - State: one domain per feature, passed by typed injection (`provide` /
-  `inject` key, e.g. `features/chat/page/domaines.ts`,
-  `features/editor/domaine.ts`), missing keys named at mount; no `$root`,
+  `inject` key, e.g. `features/chat/page/domains.ts`,
+  `features/editor/domain.ts`), missing keys named at mount; no `$root`,
   no global store. Monaco, xterm and third-party objects in `shallowRef`/`markRaw`.
 - Roots: `src/components/root/App.vue` (chat) and `AppConsole.vue`
-  (console), on `creerRacine()` (`src/app/root/racine.ts`); they
+  (console), on `createRoot()` (`src/app/root/root.ts`); they
   provide the injected domains. `index.html` and `admin.html` are just
   shells (`<div id="app">`): no template in the DOM, no classic
   script. The build embeds the Vue runtime without a template compiler

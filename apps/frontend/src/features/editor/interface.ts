@@ -1,30 +1,32 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/interface.ts — éditeur choisi par le compte (selon le skin ou classique) : valeurs fermées, lecture normalisée, interface affichée, choix du réglage. */
+/** apps/frontend/src/features/editor/interface.ts — editor chosen by the account (per the skin or classic): closed values, normalized reading, displayed UI, setting choice. */
 
-export const INTERFACES_EDITEUR = ["skin", "classic"] as const;
-export type InterfaceEditeur = (typeof INTERFACES_EDITEUR)[number];
+import type { TextKey } from "../../platform/i18n";
 
-/** Choix du compte ; absent ou inconnu : selon le skin. */
-export function lireInterfaceEditeur(s: unknown): InterfaceEditeur {
+export const EDITOR_UIS = ["skin", "classic"] as const;
+export type EditorUi = (typeof EDITOR_UIS)[number];
+
+/** The account's choice; absent or unknown: per the skin. */
+export function readEditorUi(s: unknown): EditorUi {
   const v = s && typeof s === "object" ? (s as { editor_ui?: unknown }).editor_ui : undefined;
   return v === "classic" ? "classic" : "skin";
 }
 
-/** Interface affichée : le style du skin s'il a une feuille d'éditeur, sinon le classique. */
-export function interfaceAffichee(s: unknown, feuille: string): InterfaceEditeur {
-  return feuille && lireInterfaceEditeur(s) === "skin" ? "skin" : "classic";
+/** Displayed UI: the skin style if it has an editor sheet, else the classic one. */
+export function displayedUi(s: unknown, sheet: string): EditorUi {
+  return sheet && readEditorUi(s) === "skin" ? "skin" : "classic";
 }
 
-interface ChoixInterface {
-  readonly valeur: InterfaceEditeur;
-  readonly libelle: string;
-  readonly aide: string;
+interface InterfaceChoice {
+  readonly value: EditorUi;
+  readonly label: TextKey;
+  readonly help: TextKey;
 }
 
-/** Choix proposés dans Paramètres, dans cet ordre. */
-export const CHOIX_INTERFACES_EDITEUR: readonly ChoixInterface[] = [
-  { valeur: "skin", libelle: "Selon le skin", aide: "Le style d'éditeur fourni par le skin." },
-  { valeur: "classic", libelle: "Classique", aide: "L'éditeur d'origine, quel que soit le skin." },
+/** Choices offered in Settings, in this order. */
+export const EDITOR_UI_CHOICES: readonly InterfaceChoice[] = [
+  { value: "skin", label: "editor:interface.skin", help: "editor:interface.skin_help" },
+  { value: "classic", label: "editor:interface.classic", help: "editor:interface.classic_help" },
 ];
 
-export const AIDE_SKIN_SANS_EDITEUR = "Ce skin n'a pas de style d'éditeur : éditeur classique.";
+export const NO_SKIN_EDITOR_HELP: TextKey = "editor:interface.no_skin_editor";

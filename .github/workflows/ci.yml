@@ -36,6 +36,7 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run i18n:check
       - run: npm run build
       # Unités systemd rendues depuis deploy/systemd/ : chacune reste « OK » pour systemd-analyze (exposition sous 5, seuil 49).
       - name: systemd units exposure

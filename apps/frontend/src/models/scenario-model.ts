@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/models/scenario-model.ts — modèle pur d'un scénario de test desktop : pas reproductible, ancres, attentes, arbre d'éléments. */
+/** apps/frontend/src/models/scenario-model.ts — pure model of a desktop test scenario: replayable steps, anchors, expectations, element tree. */
 import { sansFormule } from "@elpis/common/csv";
 
-import { journal } from "../platform/journal";
+import { t } from "../platform/i18n";
+import type { TextKey } from "../platform/i18n";
+import { log } from "../platform/log";
 
-export interface ElementUi {
+export interface UiElement {
   id?: string | number | null;
   label?: string;
   role?: string;
@@ -18,10 +20,10 @@ export interface ElementUi {
   patterns?: string[];
   states?: string[];
   query?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface Ancre {
+export interface Anchor {
   id?: string | number | null;
   label?: string;
   role?: string;
@@ -38,10 +40,10 @@ export interface Ancre {
   center?: number[];
   x?: number;
   y?: number;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface ArgsAction {
+export interface ActionArgs {
   text?: string;
   keys?: string;
   modifiers?: unknown;
@@ -57,13 +59,13 @@ export interface ArgsAction {
   op?: string;
   element_id?: string | number | null;
   query?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface Attente {
+export interface Expectation {
   kind?: string;
   query?: string;
-  anchor?: Ancre;
+  anchor?: Anchor;
   cmp?: string;
   match?: unknown;
   expected?: string;
@@ -71,28 +73,28 @@ export interface Attente {
   role?: string;
   op?: string;
   count?: number;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface PasScenario {
+export interface ScenarioStep {
   op: string;
-  anchor: Ancre;
-  args: ArgsAction;
+  anchor: Anchor;
+  args: ActionArgs;
   assert?: { type: string };
-  expect?: Attente;
+  expect?: Expectation;
   sigBefore?: string;
   sigAfter?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-interface LigneArbre {
-  el: ElementUi;
+interface TreeRow {
+  el: UiElement;
   depth: number;
   hasChildren: boolean;
   collapsed: boolean;
 }
 
-interface Couche {
+interface Layer {
   index: number;
   id: string | number | null | undefined;
   label: string;
@@ -101,8 +103,8 @@ interface Couche {
   count: number;
 }
 
-export interface AuditLigne {
-  id: ElementUi["id"];
+export interface AuditRow {
+  id: UiElement["id"];
   role: string;
   missing: string;
   volatile: boolean;
@@ -113,11 +115,11 @@ export interface AuditLigne {
 
 export interface Audit {
   interactive: number;
-  rows: AuditLigne[];
+  rows: AuditRow[];
   unnamed: number;
 }
 
-type Elements = readonly (ElementUi | null | undefined)[] | null | undefined;
+type Elements = readonly (UiElement | null | undefined)[] | null | undefined;
 
 export const ANCHOR_FIELDS = ["id", "label", "role", "source", "box", "center", "auto_id"];
 export const INTERACTIVE_ROLES = [
@@ -141,10 +143,11 @@ const MIN_TIMEOUT_MS = 1500;
 const MAX_TIMEOUT_MS = 300000;
 const DEFAULT_TIMEOUT_MS = 30000;
 
-const liste = (elements: Elements): ElementUi[] => (elements ?? []).filter((e): e is ElementUi => !!e);
+const presentElements = (elements: Elements): UiElement[] =>
+  (elements ?? []).filter((e): e is UiElement => !!e);
 
-/** Nom réel d'un élément : un libellé fabriqué depuis le rôle n'identifie rien. */
-export function realName(el: ElementUi | null | undefined): string {
+/** Real name of an element: a label made up from the role identifies nothing. */
+export function realName(el: UiElement | null | undefined): string {
   if (!el) return "";
   if (el.unnamed) return "";
   if (el.name !== undefined && el.name !== null) return String(el.name);
@@ -154,13 +157,13 @@ export function realName(el: ElementUi | null | undefined): string {
   return label;
 }
 
-/** auto_id volatil « view_N » d'un moteur Chromium/WebView2 : jamais une identité fiable. */
+/** Volatile `view_N` auto_id of a Chromium/WebView2 engine: never a reliable identity. */
 export function volatileId(id: unknown): boolean {
   return !!id && /^view_\d+$/i.test(String(id));
 }
 
-const inTree = (el: ElementUi | null | undefined): el is ElementUi => !!el && el.source !== "vision";
-const depthOf = (el: ElementUi | null | undefined): number => Number((el && el.depth) || 0);
+const inTree = (el: UiElement | null | undefined): el is UiElement => !!el && el.source !== "vision";
+const depthOf = (el: UiElement | null | undefined): number => Number((el && el.depth) || 0);
 
 function inBox(box: unknown, pt: readonly number[] | null | undefined): boolean {
   return (
@@ -175,7 +178,7 @@ function inBox(box: unknown, pt: readonly number[] | null | undefined): boolean 
   );
 }
 
-function centerOf(el: ElementUi | null | undefined): number[] | null {
+function centerOf(el: UiElement | null | undefined): number[] | null {
   if (el && Array.isArray(el.center) && el.center.length >= 2) return el.center;
   const b = el && el.box;
   return Array.isArray(b) && b.length === 4
@@ -189,77 +192,77 @@ const norm = (s: unknown): string =>
     .trim()
     .toLowerCase();
 
-interface Nomme {
-  e: ElementUi;
+interface NamedElement {
+  e: UiElement;
   nm: string;
   c: number[];
 }
 
-/** Index d'une liste, bâti en une passe : premier rang par objet et par identifiant, parent et enfants ; compteurs, racines et libellés à la demande. */
-interface IndexElements {
-  readonly els: readonly (ElementUi | null | undefined)[];
-  readonly parObjet: Map<unknown, number>;
-  readonly parId: Map<unknown, number>;
+/** Index of a list, built in one pass: first position by object and by id, parent and children; counts, roots and labels on demand. */
+interface ElementIndex {
+  readonly els: readonly (UiElement | null | undefined)[];
+  readonly byObject: Map<unknown, number>;
+  readonly byId: Map<unknown, number>;
   readonly parent: Int32Array;
-  readonly enfants: (ElementUi[] | undefined)[];
-  aids?: Map<unknown, number>;
-  noms?: Map<string, Map<string, number>>;
-  racines?: ElementUi[];
-  nommes?: Nomme[];
+  readonly children: (UiElement[] | undefined)[];
+  autoIdCounts?: Map<unknown, number>;
+  nameCounts?: Map<string, Map<string, number>>;
+  roots?: UiElement[];
+  named?: NamedElement[];
 }
 
-/** Le parent d'un élément d'arbre est le plus proche avant lui et moins profond : une pile des candidats le donne en une passe. */
-export function indexerElements(elements: Elements): IndexElements {
+/** The parent of a tree element is the nearest earlier, shallower one: a stack of candidates gives it in one pass. */
+export function indexElements(elements: Elements): ElementIndex {
   const els = elements ?? [];
-  const ix: IndexElements = {
+  const ix: ElementIndex = {
     els,
-    parObjet: new Map(),
-    parId: new Map(),
+    byObject: new Map(),
+    byId: new Map(),
     parent: new Int32Array(els.length).fill(-1),
-    enfants: [],
+    children: [],
   };
-  const prof = new Float64Array(els.length);
-  const pile: number[] = [];
+  const depths = new Float64Array(els.length);
+  const stack: number[] = [];
   for (let i = 0; i < els.length; i++) {
     const e = els[i];
     if (!e) continue;
-    if (!ix.parObjet.has(e)) ix.parObjet.set(e, i);
-    if (e.id !== undefined && !ix.parId.has(e.id)) ix.parId.set(e.id, i);
+    if (!ix.byObject.has(e)) ix.byObject.set(e, i);
+    if (e.id !== undefined && !ix.byId.has(e.id)) ix.byId.set(e.id, i);
     if (!inTree(e)) continue;
-    const d = (prof[i] = depthOf(e));
-    for (let k = pile.length - 1; k >= 0; k--) {
-      const j = pile[k] as number;
-      if ((prof[j] as number) < d) {
+    const d = (depths[i] = depthOf(e));
+    for (let k = stack.length - 1; k >= 0; k--) {
+      const j = stack[k] as number;
+      if ((depths[j] as number) < d) {
         ix.parent[i] = j;
-        (ix.enfants[j] ??= []).push(e);
+        (ix.children[j] ??= []).push(e);
         break;
       }
     }
-    while (pile.length && (prof[pile[pile.length - 1] as number] as number) >= d) pile.pop();
-    pile.push(i);
+    while (stack.length && (depths[stack[stack.length - 1] as number] as number) >= d) stack.pop();
+    stack.push(i);
   }
   return ix;
 }
 
-/** Rang du premier élément qui est `el` ou porte son identifiant ; -1 hors liste. */
-function position(ix: IndexElements, el: ElementUi | null | undefined): number {
+/** Position of the first element that is `el` or has its id; -1 when not in the list. */
+function position(ix: ElementIndex, el: UiElement | null | undefined): number {
   if (!el) return -1;
-  const a = ix.parObjet.get(el) ?? -1;
-  const b = el.id !== undefined && !Number.isNaN(el.id) ? (ix.parId.get(el.id) ?? -1) : -1;
+  const a = ix.byObject.get(el) ?? -1;
+  const b = el.id !== undefined && !Number.isNaN(el.id) ? (ix.byId.get(el.id) ?? -1) : -1;
   return a < 0 || (b >= 0 && b < a) ? b : a;
 }
 
-/** Un identifiant partagé renvoie au rang d'un autre élément : le parcours linéaire depuis ce rang tranche. */
+/** A shared id points at another element's position: a linear walk from that position settles it. */
 export function elementParent(
   elements: Elements,
-  el: ElementUi | null | undefined,
-  ix: IndexElements = indexerElements(elements),
-): ElementUi | null {
+  el: UiElement | null | undefined,
+  ix: ElementIndex = indexElements(elements),
+): UiElement | null {
   const i = position(ix, el);
   if (i < 0 || !inTree(el)) return null;
   if (ix.els[i] === el) {
     const p = ix.parent[i] as number;
-    return p >= 0 ? (ix.els[p] as ElementUi) : null;
+    return p >= 0 ? (ix.els[p] as UiElement) : null;
   }
   const d = depthOf(el);
   for (let j = i - 1; j >= 0; j--) {
@@ -269,13 +272,13 @@ export function elementParent(
   return null;
 }
 
-/** Ancêtres, racine en premier (sans l'élément lui-même). */
+/** Ancestors, root first (without the element itself). */
 export function elementAncestors(
   elements: Elements,
-  el: ElementUi | null | undefined,
-  ix: IndexElements = indexerElements(elements),
-): ElementUi[] {
-  const out: ElementUi[] = [];
+  el: UiElement | null | undefined,
+  ix: ElementIndex = indexElements(elements),
+): UiElement[] {
+  const out: UiElement[] = [];
   let p = elementParent(ix.els, el, ix);
   let guard = 0;
   while (p && guard++ < 64) {
@@ -285,17 +288,17 @@ export function elementAncestors(
   return out;
 }
 
-/** Enfants directs dans l'ordre de la liste ; hors index (identifiant partagé, profondeur illisible), parcours linéaire. */
+/** Direct children in list order; outside the index (shared id, unreadable depth), a linear walk. */
 export function elementChildren(
   elements: Elements,
-  el: ElementUi | null | undefined,
-  ix: IndexElements = indexerElements(elements),
-): ElementUi[] {
+  el: UiElement | null | undefined,
+  ix: ElementIndex = indexElements(elements),
+): UiElement[] {
   const i = position(ix, el);
   if (i < 0 || !inTree(el)) return [];
   const d = depthOf(el);
-  if (ix.els[i] === el && !Number.isNaN(d)) return ix.enfants[i] ?? [];
-  const out: ElementUi[] = [];
+  if (ix.els[i] === el && !Number.isNaN(d)) return ix.children[i] ?? [];
+  const out: UiElement[] = [];
   let runMin = Infinity;
   for (let j = i + 1; j < ix.els.length; j++) {
     const e = ix.els[j];
@@ -308,19 +311,19 @@ export function elementChildren(
   return out;
 }
 
-export function elementRoots(elements: Elements, ix: IndexElements = indexerElements(elements)): ElementUi[] {
-  return (ix.racines ??= ix.els.filter(
-    (e): e is ElementUi => inTree(e) && elementParent(ix.els, e, ix) === null,
+export function elementRoots(elements: Elements, ix: ElementIndex = indexElements(elements)): UiElement[] {
+  return (ix.roots ??= ix.els.filter(
+    (e): e is UiElement => inTree(e) && elementParent(ix.els, e, ix) === null,
   ));
 }
 
 export function elementDescendants(
   elements: Elements,
-  el: ElementUi | null | undefined,
-  ix: IndexElements = indexerElements(elements),
-): ElementUi[] {
+  el: UiElement | null | undefined,
+  ix: ElementIndex = indexElements(elements),
+): UiElement[] {
   const i = position(ix, el);
-  const out: ElementUi[] = [];
+  const out: UiElement[] = [];
   if (i < 0 || !inTree(el)) return out;
   const d = depthOf(el);
   for (let j = i + 1; j < ix.els.length; j++) {
@@ -332,56 +335,56 @@ export function elementDescendants(
   return out;
 }
 
-function nbAutoId(ix: IndexElements, aid: unknown): number {
-  if (!ix.aids) {
-    const aids = (ix.aids = new Map());
-    for (const e of ix.els) if (e && e.auto_id) aids.set(e.auto_id, (aids.get(e.auto_id) ?? 0) + 1);
+function autoIdCount(ix: ElementIndex, aid: unknown): number {
+  if (!ix.autoIdCounts) {
+    const counts = (ix.autoIdCounts = new Map());
+    for (const e of ix.els) if (e && e.auto_id) counts.set(e.auto_id, (counts.get(e.auto_id) ?? 0) + 1);
   }
-  return ix.aids.get(aid) ?? 0;
+  return ix.autoIdCounts.get(aid) ?? 0;
 }
 
-function nbNomRole(ix: IndexElements, nm: string, role: string): number {
-  if (!ix.noms) {
-    const noms = (ix.noms = new Map<string, Map<string, number>>());
+function nameRoleCount(ix: ElementIndex, nm: string, role: string): number {
+  if (!ix.nameCounts) {
+    const counts = (ix.nameCounts = new Map<string, Map<string, number>>());
     for (const e of ix.els) {
       const n = norm(realName(e));
       if (!n) continue;
       const r = norm(e && e.role);
-      let parRole = noms.get(n);
-      if (!parRole) noms.set(n, (parRole = new Map()));
-      parRole.set(r, (parRole.get(r) ?? 0) + 1);
+      let perRole = counts.get(n);
+      if (!perRole) counts.set(n, (perRole = new Map()));
+      perRole.set(r, (perRole.get(r) ?? 0) + 1);
     }
   }
-  return ix.noms.get(nm)?.get(role) ?? 0;
+  return ix.nameCounts.get(nm)?.get(role) ?? 0;
 }
 
-/** Un nom (+ rôle) porté par plusieurs éléments du frame : le chemin tranche. */
+/** A name (+ role) carried by several elements of the frame: the path settles it. */
 export function isAmbiguous(
   elements: Elements,
-  el: ElementUi | null | undefined,
-  ix: IndexElements = indexerElements(elements),
+  el: UiElement | null | undefined,
+  ix: ElementIndex = indexElements(elements),
 ): boolean {
   const nm = norm(realName(el));
-  return !!nm && nbNomRole(ix, nm, norm(el && el.role)) > 1;
+  return !!nm && nameRoleCount(ix, nm, norm(el && el.role)) > 1;
 }
 
-function uniqueAid(ix: IndexElements, el: ElementUi | null | undefined): boolean {
+function uniqueAid(ix: ElementIndex, el: UiElement | null | undefined): boolean {
   if (!el || !el.auto_id || volatileId(el.auto_id) || String(el.auto_id).indexOf("/") >= 0) return false;
-  return nbAutoId(ix, el.auto_id) <= 1;
+  return autoIdCount(ix, el.auto_id) <= 1;
 }
 
-function anchorSeg(el: ElementUi, ix: IndexElements): string {
+function anchorSeg(el: UiElement, ix: ElementIndex): string {
   if (uniqueAid(ix, el)) return "#" + el.auto_id;
   return (el.role ? String(el.role) + ":" : "") + realName(el);
 }
 
-function anchorable(ix: IndexElements, el: ElementUi | null | undefined): boolean {
+function anchorable(ix: ElementIndex, el: UiElement | null | undefined): boolean {
   if (!el) return false;
   const nm = realName(el);
   return !!(uniqueAid(ix, el) || (nm && nm.indexOf("/") < 0 && !isAmbiguous(ix.els, el, ix)));
 }
 
-function seg(el: ElementUi, siblings: readonly ElementUi[]): string {
+function seg(el: UiElement, siblings: readonly UiElement[]): string {
   const role = String(el.role || "") || "element";
   let n = 0;
   let k = 0;
@@ -394,11 +397,11 @@ function seg(el: ElementUi, siblings: readonly ElementUi[]): string {
   return role + "[" + (k || 1) + "]";
 }
 
-/** Chemin structurel « <ancre>/role[n]/… » d'un élément ; vide hors arbre. */
+/** Structural path `<anchor>/role[n]/…` of an element; empty outside the tree. */
 export function elementPath(
   elements: Elements,
-  el: ElementUi | null | undefined,
-  ix: IndexElements = indexerElements(elements),
+  el: UiElement | null | undefined,
+  ix: ElementIndex = indexElements(elements),
 ): string {
   if (!inTree(el) || position(ix, el) < 0) return "";
   if (anchorable(ix, el)) return anchorSeg(el, ix);
@@ -411,27 +414,27 @@ export function elementPath(
     }
   }
   const segs: string[] = [];
-  if (start >= 0) segs.push(anchorSeg(chain[start] as ElementUi, ix));
+  if (start >= 0) segs.push(anchorSeg(chain[start] as UiElement, ix));
   else {
-    segs.push(seg(chain[0] as ElementUi, elementRoots(ix.els, ix)));
+    segs.push(seg(chain[0] as UiElement, elementRoots(ix.els, ix)));
     start = 0;
   }
   for (let j = start + 1; j < chain.length; j++) {
-    segs.push(seg(chain[j] as ElementUi, elementChildren(ix.els, chain[j - 1] as ElementUi, ix)));
+    segs.push(seg(chain[j] as UiElement, elementChildren(ix.els, chain[j - 1] as UiElement, ix)));
   }
   return segs.join("/");
 }
 
-export interface SegmentChemin {
+export interface PathSegment {
   auto_id?: string;
   role?: string;
   name?: string;
   n?: number;
 }
 
-/** Un pas de chemin vers {auto_id} | {role, name} | {name} | {role, n}. */
-export function parsePathSeg(brut: unknown): SegmentChemin | null {
-  const s = String(brut || "").trim();
+/** A path step read as {auto_id} | {role, name} | {name} | {role, n}. */
+export function parsePathSeg(raw: unknown): PathSegment | null {
+  const s = String(raw || "").trim();
   if (!s) return null;
   if (s.charAt(0) === "#") return { auto_id: s.slice(1) };
   const m = /^([a-z_]+)\[(\d+)\]$/i.exec(s);
@@ -443,9 +446,9 @@ export function parsePathSeg(brut: unknown): SegmentChemin | null {
 }
 
 function matchSeg(
-  el: ElementUi | null | undefined,
-  p: SegmentChemin | null,
-  siblings: readonly ElementUi[],
+  el: UiElement | null | undefined,
+  p: PathSegment | null,
+  siblings: readonly UiElement[],
 ): boolean {
   if (!el || !p) return false;
   if (p.auto_id !== undefined) return String(el.auto_id || "") === p.auto_id;
@@ -464,21 +467,21 @@ function matchSeg(
   return false;
 }
 
-/** Résout un chemin dans la liste (strict, ou relâché : ancre puis N-ième descendant de ce rôle). */
-export function resolvePath(elements: Elements, path: unknown, relaxed: boolean = true): ElementUi | null {
+/** Resolves a path in the list (strict, or relaxed: anchor then the Nth descendant of that role). */
+export function resolvePath(elements: Elements, path: unknown, relaxed: boolean = true): UiElement | null {
   const els = elements ?? [];
-  const ix = indexerElements(els);
+  const ix = indexElements(els);
   const segs = String(path || "")
     .split("/")
     .map(parsePathSeg)
-    .filter((s): s is SegmentChemin => !!s);
+    .filter((s): s is PathSegment => !!s);
   const first = segs[0];
   if (!first) return null;
   const pool =
     first.n !== undefined && first.auto_id === undefined && first.name === undefined
       ? elementRoots(els, ix)
-      : liste(els).filter(inTree);
-  let anchor: ElementUi | null = null;
+      : presentElements(els).filter(inTree);
+  let anchor: UiElement | null = null;
   for (const p of pool) {
     if (matchSeg(p, first, pool)) {
       anchor = p;
@@ -495,10 +498,10 @@ export function resolvePath(elements: Elements, path: unknown, relaxed: boolean 
       }
     }
   }
-  let cur: ElementUi | null = anchor;
+  let cur: UiElement | null = anchor;
   for (let s = 1; cur && s < segs.length; s++) {
     const kids = elementChildren(els, cur, ix);
-    let next: ElementUi | null = null;
+    let next: UiElement | null = null;
     for (const k of kids) {
       if (matchSeg(k, segs[s] ?? null, kids)) {
         next = k;
@@ -508,7 +511,7 @@ export function resolvePath(elements: Elements, path: unknown, relaxed: boolean 
     cur = next;
   }
   if (cur || !relaxed || !anchor || segs.length < 2) return cur || null;
-  const last = segs[segs.length - 1] as SegmentChemin;
+  const last = segs[segs.length - 1] as PathSegment;
   const sub = elementDescendants(els, anchor, ix);
   if (last.n !== undefined) {
     const same = sub.filter((e) => norm(e.role) === last.role);
@@ -518,8 +521,8 @@ export function resolvePath(elements: Elements, path: unknown, relaxed: boolean 
   return null;
 }
 
-function nommes(els: readonly (ElementUi | null | undefined)[]): Nomme[] {
-  const out: Nomme[] = [];
+function namedElements(els: readonly (UiElement | null | undefined)[]): NamedElement[] {
+  const out: NamedElement[] = [];
   for (const e of els) {
     if (!inTree(e)) continue;
     const nm = realName(e);
@@ -529,18 +532,18 @@ function nommes(els: readonly (ElementUi | null | undefined)[]): Nomme[] {
   return out;
 }
 
-/** Libellé nommé le plus proche (même parent d'abord, puis géométrie) et son côté. */
+/** Nearest named label (same parent first, then geometry) and its side. */
 export function nearestLabel(
   elements: Elements,
-  el: ElementUi | null | undefined,
-  ix: IndexElements = indexerElements(elements),
+  el: UiElement | null | undefined,
+  ix: ElementIndex = indexElements(elements),
 ): { label: string; side: string } | null {
   const c = centerOf(el);
   if (!c) return null;
   const parent = elementParent(ix.els, el, ix);
-  const pools: Nomme[][] = [];
-  if (parent) pools.push(nommes(elementChildren(ix.els, parent, ix)));
-  pools.push((ix.nommes ??= nommes(ix.els)));
+  const pools: NamedElement[][] = [];
+  if (parent) pools.push(namedElements(elementChildren(ix.els, parent, ix)));
+  pools.push((ix.named ??= namedElements(ix.els)));
   for (const pool of pools) {
     let best: { label: string; dx: number; dy: number } | null = null;
     let bestD = Infinity;
@@ -569,14 +572,14 @@ export function nearestLabel(
   return null;
 }
 
-/** Fenêtre (racine) de l'élément et position relative de son centre dans son rectangle. */
+/** Window (root) of the element and the relative position of its center in its rectangle. */
 export function windowAnchor(
   elements: Elements,
-  el: ElementUi | null | undefined,
-  ix: IndexElements = indexerElements(elements),
+  el: UiElement | null | undefined,
+  ix: ElementIndex = indexElements(elements),
 ): { window: string; rel: [number, number] } | null {
-  const anc = elementAncestors(ix.els, el, ix);
-  const root = anc.length ? (anc[0] as ElementUi) : null;
+  const ancestors = elementAncestors(ix.els, el, ix);
+  const root = ancestors.length ? (ancestors[0] as UiElement) : null;
   if (!root || !Array.isArray(root.box) || root.box.length !== 4) return null;
   const c = centerOf(el);
   if (!c) return null;
@@ -595,8 +598,8 @@ export function windowAnchor(
   };
 }
 
-function buildAnchor(el: ElementUi, elements: Elements, index?: IndexElements): Ancre {
-  const a: Ancre = {};
+function buildAnchor(el: UiElement, elements: Elements, index?: ElementIndex): Anchor {
+  const a: Anchor = {};
   for (const k of ANCHOR_FIELDS) {
     if (k === "label") continue;
     const v = el[k];
@@ -604,16 +607,16 @@ function buildAnchor(el: ElementUi, elements: Elements, index?: IndexElements): 
   }
   const nm = realName(el);
   if (nm) a.label = nm;
-  const ix = elements && elements.length ? (index ?? indexerElements(elements)) : null;
+  const ix = elements && elements.length ? (index ?? indexElements(elements)) : null;
   if (ix) {
     const p = elementPath(ix.els, el, ix);
     if (p) a.path = p;
     if (nm && isAmbiguous(ix.els, el, ix)) a["ambiguous"] = true;
     if (!nm && !el.auto_id) {
-      const nb = nearestLabel(ix.els, el, ix);
-      if (nb) {
-        a["near"] = nb.label;
-        a["side"] = nb.side;
+      const neighbor = nearestLabel(ix.els, el, ix);
+      if (neighbor) {
+        a["near"] = neighbor.label;
+        a["side"] = neighbor.side;
       }
     }
     const w = windowAnchor(ix.els, el, ix);
@@ -626,29 +629,29 @@ function buildAnchor(el: ElementUi, elements: Elements, index?: IndexElements): 
     a["volatile_id"] = true;
     if (nm || a.path) delete a["auto_id"];
   }
-  if (a["auto_id"] && ix && nbAutoId(ix, a["auto_id"]) > 1) {
+  if (a["auto_id"] && ix && autoIdCount(ix, a["auto_id"]) > 1) {
     a["shared_id"] = true;
     if (nm || a.path) delete a["auto_id"];
   }
   return a;
 }
 
-/** `ix` : index déjà bâti sur `elements` (survol de l'inspecteur). */
+/** `ix`: index already built on `elements` (inspector hover). */
 export function anchorFromElement(
-  el: ElementUi | null | undefined,
+  el: UiElement | null | undefined,
   elements?: Elements,
-  ix?: IndexElements,
-): Ancre {
+  ix?: ElementIndex,
+): Anchor {
   return buildAnchor(el || {}, elements, ix);
 }
 
-/** Contrôles interactifs de l'arbre, et ceux qui n'ont pas à la fois un nom et un auto_id stable. */
-function controlesAuditables(elements: Elements): {
+/** Interactive controls of the tree, and those lacking a name or a stable auto_id. */
+function auditableControls(elements: Elements): {
   interactive: number;
-  aNommer: { e: ElementUi; role: string; nm: string; stableAid: boolean }[];
+  toName: { e: UiElement; role: string; nm: string; stableAid: boolean }[];
 } {
   let interactive = 0;
-  const aNommer: { e: ElementUi; role: string; nm: string; stableAid: boolean }[] = [];
+  const toName: { e: UiElement; role: string; nm: string; stableAid: boolean }[] = [];
   for (const e of elements ?? []) {
     if (!inTree(e)) continue;
     const role = String(e.role || "").toLowerCase();
@@ -656,51 +659,57 @@ function controlesAuditables(elements: Elements): {
     interactive++;
     const nm = realName(e);
     const stableAid = !!(e.auto_id && !volatileId(e.auto_id));
-    if (!(nm && stableAid)) aNommer.push({ e, role, nm, stableAid });
+    if (!(nm && stableAid)) toName.push({ e, role, nm, stableAid });
   }
-  return { interactive, aNommer };
+  return { interactive, toName };
 }
 
-/** Comptes de l'audit, sans chemins ni voisins : le bouton les affiche à chaque trame. */
+/** Audit counts, without paths or neighbors: the button shows them on every frame. */
 export function a11yAuditResume(elements?: Elements): { interactive: number; rows: number; unnamed: number } {
-  const { interactive, aNommer } = controlesAuditables(elements);
-  return { interactive, rows: aNommer.length, unnamed: aNommer.filter((c) => !c.nm).length };
+  const { interactive, toName } = auditableControls(elements);
+  return { interactive, rows: toName.length, unnamed: toName.filter((c) => !c.nm).length };
 }
 
-/** Audit d'accessibilité : contrôles interactifs sans nom ni auto_id stable. */
-export function a11yAudit(elements?: Elements, ix: IndexElements = indexerElements(elements)): Audit {
-  const { interactive, aNommer } = controlesAuditables(elements);
-  const rows = aNommer.map(({ e, role, nm, stableAid }): AuditLigne => ({
+const MISSING_KEYS = {
+  nameAndId: "studio:model.audit.missing_name_and_id",
+  name: "studio:model.audit.missing_name",
+  id: "studio:model.audit.missing_id",
+} as const satisfies Record<string, TextKey>;
+
+/** Accessibility audit: interactive controls lacking a name or a stable auto_id. */
+export function a11yAudit(elements?: Elements, ix: ElementIndex = indexElements(elements)): Audit {
+  const { interactive, toName } = auditableControls(elements);
+  const rows = toName.map(({ e, role, nm, stableAid }): AuditRow => ({
     id: e.id,
     role,
-    missing: !nm && !stableAid ? "nom et auto_id" : !nm ? "nom" : "auto_id",
+    missing: t(MISSING_KEYS[!nm && !stableAid ? "nameAndId" : !nm ? "name" : "id"]),
     volatile: !!(e.auto_id && volatileId(e.auto_id)),
     path: elementPath(ix.els, e, ix),
     near: nearestLabel(ix.els, e, ix)?.label ?? "",
     box: e.box,
   }));
-  return { interactive, rows, unnamed: rows.filter((r) => r.missing !== "auto_id").length };
+  return { interactive, rows, unnamed: toName.filter((c) => !c.nm).length };
 }
 
-/** Cellule de l'export séparé par `;` : formule neutralisée (un nombre reste un nombre), champ cité s'il contient `;`, `"` ou un retour. */
-function celluleCsv(v: unknown): string {
+/** Cell of the `;`-separated export: formula neutralized (a number stays a number), field quoted when it holds `;`, `"` or a line break. */
+function csvCell(v: unknown): string {
   const t = sansFormule(v, String(v ?? ""), ";");
   return /[;"\r\n]/u.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
 }
 
 export function a11yAuditCsv(audit?: Audit | null): string {
-  const out = ["rôle;manque;chemin;voisin;x1;y1;x2;y2"];
+  const out = [t("studio:model.audit.csv_header")];
   for (const r of (audit && audit.rows) || []) {
     const b: readonly (number | string)[] = r.box || ["", "", "", ""];
-    out.push([r.role, r.missing, r.path, r.near, b[0], b[1], b[2], b[3]].map(celluleCsv).join(";"));
+    out.push([r.role, r.missing, r.path, r.near, b[0], b[1], b[2], b[3]].map(csvCell).join(";"));
   }
   return out.join("\n");
 }
 
-/** Arguments d'action conservés (les défauts sont omis pour un pas propre). */
-export function pickActionArgs(entree?: ArgsAction | null): ArgsAction {
-  const args = entree || {};
-  const out: ArgsAction = {};
+/** Action arguments kept (defaults are left out for a clean step). */
+export function pickActionArgs(input?: ActionArgs | null): ActionArgs {
+  const args = input || {};
+  const out: ActionArgs = {};
   for (const k of ["text", "keys", "modifiers", "app"]) {
     if (args[k]) out[k] = args[k];
   }
@@ -715,25 +724,25 @@ export function pickActionArgs(entree?: ArgsAction | null): ArgsAction {
   return out;
 }
 
-/** Attente inférée de l'opération (launch : fenêtre prête), sinon null (stable implicite). */
-export function inferDefaultExpect(op: string): Attente | null {
+/** Expectation inferred from the operation (launch: window ready), else null (implicit stable). */
+export function inferDefaultExpect(op: string): Expectation | null {
   if (op === "launch") return { kind: "window_ready", query: "" };
   return null;
 }
 
-interface EntreeAct {
-  [cle: string]: unknown;
-  args?: ArgsAction | null;
+interface ActInput {
+  [key: string]: unknown;
+  args?: ActionArgs | null;
   elements?: Elements;
   op?: string;
 }
 
-export function scenarioStepFromAct(entree?: EntreeAct | null): PasScenario {
-  const input = entree || {};
+export function scenarioStepFromAct(raw?: ActInput | null): ScenarioStep {
+  const input = raw || {};
   const args = input.args || {};
   const elements = input.elements || [];
   const op = args.op || input.op || "click";
-  let anchor: Ancre | null = null;
+  let anchor: Anchor | null = null;
   if (args.element_id) {
     for (const e of elements) {
       if (e && String(e.id) === String(args.element_id)) {
@@ -748,14 +757,14 @@ export function scenarioStepFromAct(entree?: EntreeAct | null): PasScenario {
   }
   if (!anchor && args.element_id) anchor = { id: args.element_id, lost: true };
   if (!anchor) anchor = {};
-  const step: PasScenario = { op, anchor, args: pickActionArgs(args), assert: { type: "action_ok" } };
+  const step: ScenarioStep = { op, anchor, args: pickActionArgs(args), assert: { type: "action_ok" } };
   const ex = inferDefaultExpect(op);
   if (ex) step.expect = ex;
   return step;
 }
 
-/** Un clic sur une case devient check/uncheck selon l'état avant le clic (le script vise un état). */
-function toggleOp(op: string, el: ElementUi | null | undefined): string {
+/** A click on a checkbox becomes check/uncheck from its state before the click (the script aims at a state). */
+function toggleOp(op: string, el: UiElement | null | undefined): string {
   if (op !== "click" || !el) return op;
   const role = String(el.role || "").toLowerCase();
   const pats = Array.isArray(el.patterns) ? el.patterns : [];
@@ -768,19 +777,19 @@ function toggleOp(op: string, el: ElementUi | null | undefined): string {
   return states.indexOf("checked") >= 0 ? "uncheck" : "check";
 }
 
-interface EntreeDirecte {
-  [cle: string]: unknown;
-  element?: ElementUi | null;
+interface DirectInput {
+  [key: string]: unknown;
+  element?: UiElement | null;
   op?: string;
   elements?: Elements;
-  args?: ArgsAction | null;
+  args?: ActionArgs | null;
 }
 
-export function scenarioStepFromDirect(entree?: EntreeDirecte | null): PasScenario {
-  const input = entree || {};
+export function scenarioStepFromDirect(raw?: DirectInput | null): ScenarioStep {
+  const input = raw || {};
   const el = input.element || {};
   const op = toggleOp(input.op || "click", el);
-  const step: PasScenario = {
+  const step: ScenarioStep = {
     op,
     anchor: buildAnchor(el, input.elements || []),
     args: pickActionArgs(input.args || {}),
@@ -790,7 +799,7 @@ export function scenarioStepFromDirect(entree?: EntreeDirecte | null): PasScenar
   return step;
 }
 
-/** Le résultat d'un outil (chaîne JSON ou objet) est-il un succès ? */
+/** Is a tool result (JSON string or object) a success? */
 export function resultOk(result: unknown): boolean {
   if (result == null) return false;
   let obj: unknown = result;
@@ -798,7 +807,7 @@ export function resultOk(result: unknown): boolean {
     try {
       obj = JSON.parse(result);
     } catch (err) {
-      journal.debug("[scenario] tool result is not JSON, read as text", err);
+      log.debug("[scenario] tool result is not JSON, read as text", err);
       return !/"(ok)"\s*:\s*false|"error"/.test(result);
     }
   }
@@ -811,7 +820,7 @@ export function resultOk(result: unknown): boolean {
   return true;
 }
 
-export function summarizeStep(step?: Partial<PasScenario> | null): string {
+export function summarizeStep(step?: Partial<ScenarioStep> | null): string {
   if (!step) return "";
   const op = step.op || "?";
   const a = step.anchor || {};
@@ -821,22 +830,22 @@ export function summarizeStep(step?: Partial<PasScenario> | null): string {
     (a.id ? "#" + a.id : null) ||
     (a["x"] !== undefined ? "(" + String(a["x"]) + "," + String(a["y"]) + ")" : "");
   const args = step.args || {};
-  if (op === "type" || op === "paste") return op + " « " + (args.text || "") + " »";
+  if (op === "type" || op === "paste") return t("studio:model.step.quoted", { op, value: args.text || "" });
   if (op === "key") return "key " + (args.keys || "");
   if (op === "scroll") return "scroll " + (args.dy || 0);
   if (op === "drag") return "drag → (" + String(args.x2) + "," + String(args.y2) + ")";
-  if (op === "launch") return "lancer " + (args.app || args.target || "");
-  return op + (who ? " « " + who + " »" : "");
+  if (op === "launch") return t("studio:model.step.launch", { app: args.app || args.target || "" });
+  return who ? t("studio:model.step.quoted", { op, value: who }) : op;
 }
 
-/** Distance de Hamming entre deux signatures hex ; 64 si on ne peut pas conclure. */
+/** Hamming distance between two hex signatures; 64 when no conclusion is possible. */
 export function hamming(a?: string | null, b?: string | null): number {
   if (!a || !b || a.length !== b.length) return 64;
   let x: bigint;
   try {
     x = BigInt("0x" + a) ^ BigInt("0x" + b);
   } catch (err) {
-    journal.debug("[scenario] signature not hexadecimal", err);
+    log.debug("[scenario] signature not hexadecimal", err);
     return 64;
   }
   let c = 0;
@@ -853,9 +862,9 @@ export function frameEffect(
   after?: string | null,
   threshold?: number | null,
 ): "changed" | "none" | "unknown" {
-  const seuil = threshold == null ? 6 : threshold;
+  const limit = threshold == null ? 6 : threshold;
   if (!before || !after) return "unknown";
-  return hamming(before, after) > seuil ? "changed" : "none";
+  return hamming(before, after) > limit ? "changed" : "none";
 }
 
 export function isWindowRole(role: unknown): boolean {
@@ -868,23 +877,23 @@ export function clampTimeout(ms: unknown): number {
   return Math.max(MIN_TIMEOUT_MS, Math.min(MAX_TIMEOUT_MS, Math.round(v)));
 }
 
-function elKey(el: ElementUi): string {
+function elKey(el: UiElement): string {
   const label = ((el && el.label) || "").trim().toLowerCase();
   const role = ((el && el.role) || "").toLowerCase();
   return label ? label + "\u0001" + role : "#" + ((el && el.id) || "");
 }
 
-function area(el: ElementUi): number {
+function area(el: UiElement): number {
   const b = el && el.box;
   if (!b || b.length < 4) return 0;
   return Math.max(0, (b[2] ?? 0) - (b[0] ?? 0)) * Math.max(0, (b[3] ?? 0) - (b[1] ?? 0));
 }
 
-/** Éléments apparus (triés par surface décroissante) et disparus entre deux observations. */
+/** Elements that appeared (largest area first) and disappeared between two observations. */
 export function diffElements(
-  before?: readonly ElementUi[] | null,
-  after?: readonly ElementUi[] | null,
-): { added: ElementUi[]; removed: ElementUi[] } {
+  before?: readonly UiElement[] | null,
+  after?: readonly UiElement[] | null,
+): { added: UiElement[]; removed: UiElement[] } {
   const b = before || [];
   const a = after || [];
   const bk: Record<string, boolean> = {};
@@ -897,72 +906,73 @@ export function diffElements(
   return { added, removed };
 }
 
-function fmtMs(ms: unknown): string {
-  const s = Math.round(clampTimeout(ms) / 1000);
-  return s >= 60 ? Math.round(s / 6) / 10 + " min" : s + " s";
+function formatDuration(ms: unknown): string {
+  const seconds = Math.round(clampTimeout(ms) / 1000);
+  return seconds >= 60
+    ? t("studio:model.duration.minutes", { value: Math.round(seconds / 6) / 10 })
+    : t("studio:model.duration.seconds", { value: seconds });
 }
 
-function cmpLabel(expect: Attente | null | undefined): string {
-  const c = (expect && expect.cmp) || (expect && expect.match ? "regex" : "partiel");
-  return c === "exact" ? " (exact)" : c === "regex" ? " (regex)" : "";
+function comparisonSuffix(expect: Expectation | null | undefined): string {
+  const cmp = (expect && expect.cmp) || (expect && expect.match ? "regex" : "");
+  return cmp === "exact" ? t("studio:model.cmp.exact") : cmp === "regex" ? t("studio:model.cmp.regex") : "";
 }
 
-/** Résumé lisible de l'attente (badge UI, journal de rejeu). */
-export function summarizeExpect(entree?: Attente | null, timeoutMs?: unknown): string {
-  const expect = entree || {};
-  const t = fmtMs(timeoutMs);
-  const q = expect.query || (expect.anchor && (expect.anchor.label || expect.anchor.query)) || "";
+/** Readable summary of an expectation (UI badge, replay log). */
+export function summarizeExpect(input?: Expectation | null, timeoutMs?: unknown): string {
+  const expect = input || {};
+  const timeout = formatDuration(timeoutMs);
+  const query = expect.query || (expect.anchor && (expect.anchor.label || expect.anchor.query)) || "";
+  const expected = expect.expected || "";
   switch (expect.kind) {
     case "element":
-      return "attend « " + q + " » · " + t;
+      return t("studio:model.expect.element", { query, timeout });
     case "element_gone":
-      return "« " + q + " » disparaît · " + t;
+      return t("studio:model.expect.element_gone", { query, timeout });
     case "text":
-      return "texte « " + q + " »" + cmpLabel(expect) + " · " + t;
+      return t("studio:model.expect.text", { query, cmp: comparisonSuffix(expect), timeout });
     case "text_gone":
-      return "texte « " + q + " » disparaît" + cmpLabel(expect) + " · " + t;
+      return t("studio:model.expect.text_gone", { query, cmp: comparisonSuffix(expect), timeout });
     case "appear":
-      return "nouvelle fenêtre/élément · " + t;
+      return t("studio:model.expect.appear", { timeout });
     case "window_ready":
-      return "fenêtre prête" + (q ? " « " + q + " »" : "") + " · " + t;
+      return query
+        ? t("studio:model.expect.window_ready_named", { query, timeout })
+        : t("studio:model.expect.window_ready", { timeout });
     case "value":
-      return "champ « " + q + " » = « " + (expect.expected || "") + " »" + cmpLabel(expect) + " · " + t;
+      return t("studio:model.expect.value", { query, expected, cmp: comparisonSuffix(expect), timeout });
     case "value_gone":
-      return "champ « " + q + " » ≠ « " + (expect.expected || "") + " »" + cmpLabel(expect) + " · " + t;
+      return t("studio:model.expect.value_gone", { query, expected, cmp: comparisonSuffix(expect), timeout });
     case "state":
-      return "« " + q + " » est " + (expect.state || "?") + " · " + t;
+      return t("studio:model.expect.state", { query, state: expect.state || "?", timeout });
     case "count":
-      return (
-        "compte « " +
-        (q || expect.role || "*") +
-        " » " +
-        (expect.op || "==") +
-        " " +
-        (expect.count || 0) +
-        " · " +
-        t
-      );
+      return t("studio:model.expect.count", {
+        target: query || expect.role || "*",
+        op: expect.op || "==",
+        value: expect.count || 0,
+        timeout,
+      });
     case "pause":
-      return "pause · " + t;
+      return t("studio:model.expect.pause", { timeout });
     case "none":
-      return "aucune vérification";
+      return t("studio:model.expect.none");
     default:
-      return "écran stable · " + t;
+      return t("studio:model.expect.stable", { timeout });
   }
 }
 
-/** Liste plate (pré-ordre + depth) en lignes visibles d'un arbre repliable ; recherche à plat si `filter`. */
+/** Flat list (pre-order + depth) as the visible rows of a collapsible tree; flat search when `filter` is set. */
 export function elementTreeRows(
-  elements?: readonly ElementUi[] | null,
+  elements?: readonly UiElement[] | null,
   collapsed?: Record<string, boolean> | null,
   filter?: unknown,
-): LigneArbre[] {
+): TreeRow[] {
   const els = elements || [];
-  const repli = collapsed || {};
+  const folded = collapsed || {};
   const f = String(filter || "")
     .trim()
     .toLowerCase();
-  const rows: LigneArbre[] = [];
+  const rows: TreeRow[] = [];
   if (f) {
     for (const e of els) {
       const hay = ((e.label || "") + " " + (e.role || "") + " " + (e.auto_id || "")).toLowerCase();
@@ -972,22 +982,22 @@ export function elementTreeRows(
   }
   let hideBelow = -1;
   for (let i = 0; i < els.length; i++) {
-    const el = els[i] as ElementUi;
+    const el = els[i] as UiElement;
     const depth = Number(el.depth || 0);
     if (hideBelow >= 0 && depth > hideBelow) continue;
     hideBelow = -1;
-    const nextDepth = i + 1 < els.length ? Number((els[i + 1] as ElementUi).depth || 0) : -1;
+    const nextDepth = i + 1 < els.length ? Number((els[i + 1] as UiElement).depth || 0) : -1;
     const hasChildren = nextDepth > depth;
-    const isCollapsed = hasChildren && !!repli[String(el.id)];
+    const isCollapsed = hasChildren && !!folded[String(el.id)];
     rows.push({ el, depth, hasChildren, collapsed: isCollapsed });
     if (isCollapsed) hideBelow = depth;
   }
   return rows;
 }
 
-/** L'élément le plus profond sous un point : le plus petit qui le contient, puis le plus profond. */
-export function deepestAt(elements: Elements, point: readonly number[]): ElementUi | null {
-  let best: ElementUi | null = null;
+/** The deepest element under a point: the smallest that contains it, then the deepest. */
+export function deepestAt(elements: Elements, point: readonly number[]): UiElement | null {
+  let best: UiElement | null = null;
   let bestA = Infinity;
   for (const el of elements ?? []) {
     const b = el && el.box;
@@ -1001,12 +1011,12 @@ export function deepestAt(elements: Elements, point: readonly number[]): Element
   return best;
 }
 
-/** Plans : chaque racine (depth 0, hors vision) ouvre un plan ; les boxes de vision rejoignent le plan qui contient leur centre. */
-export function elementLayers(elements?: Elements): { layers: Couche[]; layerOf: Record<string, number> } {
+/** Layers: each root (depth 0, not vision) opens a layer; vision boxes join the layer that contains their center. */
+export function elementLayers(elements?: Elements): { layers: Layer[]; layerOf: Record<string, number> } {
   const els = elements ?? [];
-  const layers: Couche[] = [];
+  const layers: Layer[] = [];
   const layerOf: Record<string, number> = {};
-  const orphans: ElementUi[] = [];
+  const orphans: UiElement[] = [];
   let current = 0;
   for (const el of els) {
     if (!el) continue;
@@ -1016,7 +1026,7 @@ export function elementLayers(elements?: Elements): { layers: Couche[]; layerOf:
       layers.push({
         index: current,
         id: el.id,
-        label: el.label || el.role || "plan " + current,
+        label: el.label || el.role || t("studio:model.layer.default", { index: current }),
         role: el.role || "",
         box: el.box,
         count: 0,
@@ -1027,7 +1037,7 @@ export function elementLayers(elements?: Elements): { layers: Couche[]; layerOf:
       continue;
     }
     layerOf[String(el.id)] = current;
-    (layers[current - 1] as Couche).count++;
+    (layers[current - 1] as Layer).count++;
   }
   for (const el of orphans) {
     const c = centerOf(el);
@@ -1040,27 +1050,34 @@ export function elementLayers(elements?: Elements): { layers: Couche[]; layerOf:
     }
     if (!hit) {
       if (!layers.length)
-        layers.push({ index: 1, id: null, label: "sans fenêtre", role: "", box: null, count: 0 });
+        layers.push({
+          index: 1,
+          id: null,
+          label: t("studio:model.layer.no_window"),
+          role: "",
+          box: null,
+          count: 0,
+        });
       hit = 1;
     }
     layerOf[String(el.id)] = hit;
-    (layers[hit - 1] as Couche).count++;
+    (layers[hit - 1] as Layer).count++;
   }
   return { layers, layerOf };
 }
 
-/** Filtre par plans actifs (vide = tous) et par profondeur maximale (0 = toutes ; la vision passe toujours). */
+/** Filters by active layers (empty = all) and by maximum depth (0 = all; vision always passes). */
 export function filterByLayers(
   elements?: Elements,
   on?: Record<string, boolean> | null,
   depthMax?: number | null,
   layerOf?: Record<string, number> | null,
-): ElementUi[] {
+): UiElement[] {
   const els = elements ?? [];
   const keys = on ? Object.keys(on).filter((k) => on[k]) : [];
   const lo = layerOf || elementLayers(els).layerOf;
   const dm = Number(depthMax || 0);
-  return liste(els).filter((el) => {
+  return presentElements(els).filter((el) => {
     if (keys.length && !(on && on[String(lo[String(el.id)])])) return false;
     if (dm > 0 && el.source !== "vision" && Number(el.depth || 0) > dm - 1) return false;
     return true;
@@ -1068,10 +1085,10 @@ export function filterByLayers(
 }
 
 export function layerOrdinal(index: number): string {
-  return index === 1 ? "1er plan" : index + "e plan";
+  return index === 1 ? t("studio:model.layer.first") : t("studio:model.layer.nth", { index });
 }
 
-/** Une box est visible si elle chevauche le cadre [0,0,W,H] ; dimensions inconnues : oui. */
+/** A box is visible when it overlaps the [0,0,W,H] frame; unknown dimensions: yes. */
 export function boxOnScreen(box: unknown, W?: number, H?: number): boolean {
   if (!Array.isArray(box) || box.length !== 4 || !box.every((n) => typeof n === "number" && isFinite(n)))
     return false;

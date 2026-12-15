@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/ansi.ts — rendu ANSI minimal (SGR seul) de la sortie shell en HTML sûr, \r résolus. */
+/** apps/frontend/src/utils/ansi.ts — minimal ANSI rendering (SGR only) of shell output as safe HTML, carriage returns resolved. */
 
-interface EtatSgr {
+interface SgrState {
   fg: number | null;
   bold: boolean;
   dim: boolean;
 }
 
-const ECHAPPEMENT_HTML: Readonly<Record<string, string>> = {
+const HTML_ESCAPES: Readonly<Record<string, string>> = {
   "&": "&amp;",
   "<": "&lt;",
   ">": "&gt;",
@@ -23,14 +23,14 @@ const RE_SGR = /\x1b\[([0-9;]*)m/g;
 /* eslint-enable no-control-regex */
 
 export function escapeHtml(s: unknown): string {
-  return String(s).replace(/[&<>"]/g, (c) => ECHAPPEMENT_HTML[c] ?? c);
+  return String(s).replace(/[&<>"]/g, (c) => HTML_ESCAPES[c] ?? c);
 }
 
 function stripNonSgr(s: string): string {
   return s.replace(RE_OSC, "").replace(RE_CSI, "").replace(RE_MISC, "").replace(RE_CTRL, "");
 }
 
-/** Chaque segment après `\r` écrase le début de la ligne accumulée. */
+/** Each segment after `\r` overwrites the start of the accumulated line. */
 function resolveCarriage(line: string): string {
   const segs = line.split("\r");
   if (segs.length === 1) return line;
@@ -42,7 +42,7 @@ function resolveCarriage(line: string): string {
   return acc;
 }
 
-function applySgrCodes(state: EtatSgr, paramStr: string): void {
+function applySgrCodes(state: SgrState, paramStr: string): void {
   const parts = paramStr === "" ? ["0"] : paramStr.split(";");
   for (const part of parts) {
     const n = parseInt(part || "0", 10);
@@ -62,7 +62,7 @@ function applySgrCodes(state: EtatSgr, paramStr: string): void {
   }
 }
 
-function spanOpen(state: EtatSgr): string {
+function spanOpen(state: SgrState): string {
   const cls: string[] = [];
   if (state.fg !== null) cls.push("sh-fg-" + state.fg);
   if (state.bold) cls.push("sh-b");
@@ -70,14 +70,14 @@ function spanOpen(state: EtatSgr): string {
   return cls.length ? `<span class="${cls.join(" ")}">` : "";
 }
 
-/** Sortie brute d'un shell (ANSI, \r, \n) en HTML échappé avec spans de couleur. */
+/** Raw shell output (ANSI, \r, \n) as escaped HTML with colour spans. */
 export function ansiToHtml(text: unknown): string {
   if (text == null || text === "") return "";
   const lines = stripNonSgr(String(text)).split("\n");
-  const state: EtatSgr = { fg: null, bold: false, dim: false };
+  const state: SgrState = { fg: null, bold: false, dim: false };
   const out: string[] = [];
-  for (const brute of lines) {
-    const line = resolveCarriage(brute);
+  for (const rawLine of lines) {
+    const line = resolveCarriage(rawLine);
     let html = "";
     let last = 0;
     let open = spanOpen(state);

@@ -1,0 +1,301 @@
+{
+  "state": {
+    "active": "Active",
+    "paused": "En pause"
+  },
+  "status": {
+    "ok": "Réussi",
+    "error": "Échec",
+    "running": "En cours",
+    "skipped": "Ignoré",
+    "orphaned": "Interrompu",
+    "cancelled": "Arrêté"
+  },
+  "duration": {
+    "ms": "{{value}} ms",
+    "seconds": "{{value}} s",
+    "minutes": "{{value}} min",
+    "hours": "{{hours}} h {{minutes}}"
+  },
+  "time": {
+    "just_now": "à l'instant",
+    "minutes_ago": "il y a {{value}} min",
+    "hours_ago": "il y a {{value}} h",
+    "days_ago": "il y a {{value}} j"
+  },
+  "weekday": {
+    "short": {
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mer",
+      "thu": "Jeu",
+      "fri": "Ven",
+      "sat": "Sam",
+      "sun": "Dim"
+    },
+    "long": {
+      "mon": "lundi",
+      "tue": "mardi",
+      "wed": "mercredi",
+      "thu": "jeudi",
+      "fri": "vendredi",
+      "sat": "samedi",
+      "sun": "dimanche"
+    }
+  },
+  "schedule": {
+    "summary": {
+      "none": "Aucune planification (manuel / webhook)",
+      "minutes_one": "Toutes les {{count}} minute(s)",
+      "minutes_many": "Toutes les {{count}} minute(s)",
+      "minutes_other": "Toutes les {{count}} minute(s)",
+      "hourly": "Toutes les heures (à :{{minute}})",
+      "daily": "Tous les jours à {{time}}",
+      "weekly_days": "Chaque {{days}} à {{time}}",
+      "weekly": "Chaque semaine à {{time}}",
+      "monthly": "Le {{day}} du mois à {{time}}",
+      "custom": "Planification personnalisée (cron)"
+    }
+  },
+  "skills": {
+    "not_found": "Skill introuvable (supprimé ou renommé ?)"
+  },
+  "notify": {
+    "all": "Toutes",
+    "error": "Échecs seulement",
+    "none": "Aucune"
+  },
+  "keep": {
+    "all": "Toutes",
+    "last": "{{value}} dernières"
+  },
+  "tabs": {
+    "general": "Général",
+    "schedule": "Planification",
+    "task": "Tâche",
+    "tools": "Outils"
+  },
+  "list": {
+    "network_error": "Erreur réseau.",
+    "load_failed": "Chargement impossible.",
+    "empty": "Aucune routine.",
+    "empty_hint": "Créez-en une avec « Nouvelle », en haut à droite.",
+    "running": "En cours…",
+    "never_run": "Jamais exécutée"
+  },
+  "confirm": {
+    "discard": {
+      "title": "Abandonner les modifications ?",
+      "text": "Les changements de cette routine ne sont pas enregistrés."
+    },
+    "delete": {
+      "title": "Supprimer cette routine ?",
+      "text": "Ses exécutions journalisées seront aussi supprimées."
+    }
+  },
+  "toast": {
+    "skills_max": "Maximum {{max}} skills par routine",
+    "name_required": "Nom requis",
+    "task_required": "Tâche requise",
+    "schedule_invalid": "Planification invalide (cron : 5 champs)",
+    "saved": "Routine enregistrée",
+    "created": "Routine créée",
+    "save_failed": "Erreur sauvegarde",
+    "deleted": "Routine supprimée",
+    "delete_failed": "Suppression impossible",
+    "action_failed": "Action impossible",
+    "not_started": "Non lancé : {{reason}}",
+    "not_started_cap": "cap de runs simultanés atteint",
+    "run_started": "Exécution lancée",
+    "run_failed": "Lancement impossible",
+    "webhook_on": "Webhook activé — copiez le secret maintenant, il ne sera plus affiché",
+    "webhook_on_failed": "Activation impossible",
+    "webhook_off": "Webhook désactivé",
+    "webhook_off_failed": "Désactivation impossible",
+    "webhook_saved": "Webhook enregistré",
+    "webhook_save_failed": "Enregistrement impossible",
+    "copied": "Copié",
+    "copy_failed": "Copie impossible",
+    "stop_requested": "Arrêt demandé",
+    "stopped_dead": "Run arrêté (le processus exécutant était déjà mort)",
+    "already_finished": "Run déjà terminé",
+    "stop_failed": "Arrêt impossible",
+    "response_copied": "Réponse copiée",
+    "editor_unavailable": "Éditeur indisponible",
+    "open_failed": "Ouverture impossible"
+  },
+  "page": {
+    "region": "Gestion des routines",
+    "cancel_and_back": "Annuler et revenir",
+    "back_to_chat": "Retour au chat",
+    "unsaved": "Modifications non enregistrées",
+    "title": "Routines",
+    "edit_title": "Modifier la routine",
+    "new_title": "Nouvelle routine",
+    "subtitle": "Tâches planifiées",
+    "subtitle_hint": "L’assistant exécute une tâche planifiée avec les outils MCP et les skills choisis",
+    "unnamed": "Sans nom",
+    "new": "Nouvelle",
+    "assistant_title": "Créer une routine en dialoguant : l'assistant pose les questions et l'enregistre en pause",
+    "refresh": "Rafraîchir",
+    "none_scheduled": "Aucune routine planifiée.",
+    "create": "Créer une routine",
+    "select_hint": "Sélectionnez une routine à gauche pour voir ses exécutions."
+  },
+  "view": {
+    "webhook": "webhook",
+    "webhook_hint": "Déclenchable par webhook — config dans Configurer → Déclencheurs",
+    "after_title": "Se lance après « {{name}} » ({{when}})",
+    "after": "après {{name}}",
+    "when": {
+      "ok": "si succès",
+      "error": "si échec",
+      "always": "toujours"
+    },
+    "run_now": "Exécuter maintenant",
+    "paused_hint": "Routine en pause — réactivez-la pour l'exécuter",
+    "run": "Exécuter",
+    "configure": "Configurer",
+    "model": "Modèle",
+    "model_default": "Par défaut",
+    "thinking": "Réflexion",
+    "thinking_on": "Activée",
+    "thinking_off": "Désactivée",
+    "log": "Journal",
+    "notifications": "Notifications",
+    "notify_kept_one": "· {{count}} gardée",
+    "notify_kept_many": "· {{count}} gardées",
+    "notify_kept_other": "· {{count}} gardées",
+    "mcp_servers": "Serveurs MCP",
+    "no_tools": "Aucun outil sélectionné.",
+    "skills": "Skills",
+    "no_skills": "Aucun skill attaché.",
+    "task": "Tâche",
+    "runs": "Exécutions",
+    "running_inline": "en cours…",
+    "stop_active_hint": "Arrêter l'exécution en cours",
+    "stopping_short": "Arrêt…",
+    "stop": "Arrêter",
+    "no_runs": "Aucune exécution pour l'instant.",
+    "no_runs_hint": "Elle se lancera selon la planification, ou via « Exécuter ».",
+    "trigger": {
+      "manual": "Déclenché manuellement",
+      "webhook": "Déclenché par webhook",
+      "chain": "Déclenché par enchaînement",
+      "schedule": "Planifié"
+    },
+    "tokens": "{{value}} tk",
+    "files_written_one": "{{count}} fichier écrit",
+    "files_written_many": "{{count}} fichiers écrits",
+    "files_written_other": "{{count}} fichiers écrits",
+    "files_produced": "Fichiers produits",
+    "copy_response": "Copier la réponse",
+    "truncated": "Réponse tronquée à 4000 caractères dans le journal.",
+    "empty": {
+      "running": "Exécution en cours…",
+      "skipped": "Run non lancé (cap atteint ou routine désactivée).",
+      "cancelled": "Exécution arrêtée à la demande.",
+      "none": "Aucune réponse enregistrée."
+    },
+    "stopping_run": "Arrêt en cours…",
+    "stop_run": "Arrêter ce run",
+    "tokens_in_out": "{{input}} entrée / {{output}} sortie tk",
+    "tool_limit": "limite d'outils atteinte"
+  },
+  "form": {
+    "sections": "Sections de la configuration",
+    "name": "Nom",
+    "name_placeholder": "Veille quotidienne",
+    "active": "Active",
+    "history": {
+      "title": "Historique",
+      "hint": "0 = tout conserver",
+      "runs_kept": "Exécutions gardées",
+      "runs_kept_hint": "Nombre d'exécutions conservées au journal (0 = toutes)",
+      "notifications": "Notifications",
+      "notifications_kept": "Notifications gardées",
+      "notifications_kept_hint": "Nombre de notifications conservées pour cette routine (0 = toutes)"
+    },
+    "freq": {
+      "minutes": "Toutes les X minutes",
+      "hourly": "Toutes les heures",
+      "daily": "Tous les jours",
+      "weekly": "Chaque semaine",
+      "monthly": "Chaque mois",
+      "custom": "Avancé (cron)",
+      "none": "Aucune (manuel / webhook)"
+    },
+    "every": "Toutes les",
+    "minutes": "minutes",
+    "at_minute": "À la minute",
+    "of_each_hour": "de chaque heure",
+    "at_time": "À",
+    "at_time_lower": "à",
+    "server_time": "Heure du serveur",
+    "on_day": "Le",
+    "of_month_at": "du mois à",
+    "cron_format": "Format : {{format}} (Lun=1 … Dim=7).",
+    "cron_format_fields": "min heure jour mois jour-semaine",
+    "manual_only": "La routine ne se lancera que via « Exécuter » ou par webhook (section ci-dessous).",
+    "cron_built_hint": "Expression cron générée",
+    "webhook": {
+      "title": "Webhook",
+      "active": "Actif",
+      "save_first": "Enregistrez d'abord la routine.",
+      "generate": "Générer un jeton",
+      "disable": "Désactiver",
+      "token": "Jeton",
+      "token_once": "(affiché une seule fois)",
+      "copy": "Copier",
+      "url": "URL",
+      "events": "Événements",
+      "events_hint": "Liste séparée par des virgules (ex. push, release)",
+      "events_placeholder": "tous",
+      "branch": "Branche",
+      "repo": "Dépôt",
+      "repo_placeholder": "owner/nom"
+    },
+    "chain": {
+      "title": "Enchaînement",
+      "after": "Après",
+      "none": "— aucune —",
+      "if": "Si",
+      "success": "Succès",
+      "failure": "Échec",
+      "always": "Toujours"
+    },
+    "task": {
+      "server": "Serveur",
+      "builtin": "Intégré",
+      "model": "Modèle",
+      "models_unavailable": "(liste indisponible : modèle par défaut)",
+      "default_model": "(modèle par défaut)",
+      "system_prompt": "Prompt système",
+      "optional": "(optionnel)",
+      "system_prompt_placeholder": "Tu es un assistant de veille…",
+      "task_prompt": "Tâche à exécuter",
+      "task_prompt_placeholder": "Liste les fichiers modifiés aujourd'hui dans /work et résume-les.",
+      "thinking_mode": "Mode réflexion (thinking)"
+    },
+    "tools": {
+      "mcp_servers": "Serveurs MCP utilisés par la tâche",
+      "local": "Outils locaux",
+      "no_local": "Aucune catégorie locale disponible.",
+      "external": "Serveurs externes",
+      "no_external": "Aucun serveur MCP externe configuré."
+    },
+    "skills": {
+      "title": "Skills attachés à la tâche",
+      "selected": "— {{count}} sélectionné(s)",
+      "package_hint": "Cocher un paquet embarque tous ses skills ; cocher un skill dessous ne cible que lui.",
+      "none_personal": "Aucun skill personnel. Créez-les depuis la page Skills ou {link}.",
+      "create_with_assistant": "créez-en un avec l'assistant",
+      "load_error": "Skills indisponibles (erreur de chargement).",
+      "none_available": "Aucun skill disponible.",
+      "children_of": "Sous-skills de {{name}}",
+      "children_count": "{{count}} sous-skill(s)",
+      "orphan_hint": "Skill introuvable (supprimé ou renommé ?) — sera retiré à l'enregistrement",
+      "remove": "Retirer {{name}}"
+    }
+  }
+}

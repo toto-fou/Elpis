@@ -14,7 +14,7 @@
  *  No transparent overlays — they looked dirty on white. Solid
  *  Tailwind palette colors only. Monaco's own editor area is
  *  themed separately by ``monaco.editor.setTheme('vs')`` (see
- *  watcher in src/features/editor/editeur.ts).
+ *  watcher in src/features/editor/editor.ts).
  *
  *  Specificity (0,2,0) > Tailwind base utilities (0,1,0), so no
  *  !important needed.

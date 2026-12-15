@@ -1,0 +1,298 @@
+{
+  "state": {
+    "active": "Active",
+    "paused": "Paused"
+  },
+  "status": {
+    "ok": "Succeeded",
+    "error": "Failed",
+    "running": "Running",
+    "skipped": "Skipped",
+    "orphaned": "Interrupted",
+    "cancelled": "Stopped"
+  },
+  "duration": {
+    "ms": "{{value}} ms",
+    "seconds": "{{value}} s",
+    "minutes": "{{value}} min",
+    "hours": "{{hours}} h {{minutes}}"
+  },
+  "time": {
+    "just_now": "just now",
+    "minutes_ago": "{{value}} min ago",
+    "hours_ago": "{{value}} h ago",
+    "days_ago": "{{value}} d ago"
+  },
+  "weekday": {
+    "short": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
+    "long": {
+      "mon": "Monday",
+      "tue": "Tuesday",
+      "wed": "Wednesday",
+      "thu": "Thursday",
+      "fri": "Friday",
+      "sat": "Saturday",
+      "sun": "Sunday"
+    }
+  },
+  "schedule": {
+    "summary": {
+      "none": "No schedule (manual / webhook)",
+      "minutes_one": "Every {{count}} minute",
+      "minutes_other": "Every {{count}} minutes",
+      "hourly": "Every hour (at :{{minute}})",
+      "daily": "Every day at {{time}}",
+      "weekly_days": "Every {{days}} at {{time}}",
+      "weekly": "Every week at {{time}}",
+      "monthly": "On day {{day}} of the month at {{time}}",
+      "custom": "Custom schedule (cron)"
+    }
+  },
+  "skills": {
+    "not_found": "Skill not found (deleted or renamed?)"
+  },
+  "notify": {
+    "all": "All",
+    "error": "Failures only",
+    "none": "None"
+  },
+  "keep": {
+    "all": "All",
+    "last": "Last {{value}}"
+  },
+  "tabs": {
+    "general": "General",
+    "schedule": "Schedule",
+    "task": "Task",
+    "tools": "Tools"
+  },
+  "list": {
+    "network_error": "Network error.",
+    "load_failed": "Could not load the routines.",
+    "empty": "No routines.",
+    "empty_hint": "Create one with “New”, at the top right.",
+    "running": "Running…",
+    "never_run": "Never run"
+  },
+  "confirm": {
+    "discard": {
+      "title": "Discard your changes?",
+      "text": "The changes to this routine are not saved."
+    },
+    "delete": {
+      "title": "Delete this routine?",
+      "text": "Its logged runs will be deleted too."
+    }
+  },
+  "toast": {
+    "skills_max": "Maximum {{max}} skills per routine",
+    "name_required": "Name required",
+    "task_required": "Task required",
+    "schedule_invalid": "Invalid schedule (cron: 5 fields)",
+    "saved": "Routine saved",
+    "created": "Routine created",
+    "save_failed": "Could not save the routine",
+    "deleted": "Routine deleted",
+    "delete_failed": "Could not delete the routine",
+    "action_failed": "Action failed",
+    "not_started": "Not started: {{reason}}",
+    "not_started_cap": "concurrent run limit reached",
+    "run_started": "Run started",
+    "run_failed": "Could not start the run",
+    "webhook_on": "Webhook turned on — copy the secret now, it will not be shown again",
+    "webhook_on_failed": "Could not turn the webhook on",
+    "webhook_off": "Webhook turned off",
+    "webhook_off_failed": "Could not turn the webhook off",
+    "webhook_saved": "Webhook saved",
+    "webhook_save_failed": "Could not save the webhook",
+    "copied": "Copied",
+    "copy_failed": "Could not copy",
+    "stop_requested": "Stop requested",
+    "stopped_dead": "Run stopped (the process running it had already died)",
+    "already_finished": "Run already finished",
+    "stop_failed": "Could not stop the run",
+    "response_copied": "Response copied",
+    "editor_unavailable": "Editor unavailable",
+    "open_failed": "Could not open the file"
+  },
+  "page": {
+    "region": "Routine management",
+    "cancel_and_back": "Cancel and go back",
+    "back_to_chat": "Back to chat",
+    "unsaved": "Unsaved changes",
+    "title": "Routines",
+    "edit_title": "Edit routine",
+    "new_title": "New routine",
+    "subtitle": "Scheduled tasks",
+    "subtitle_hint": "The assistant runs a scheduled task with the MCP tools and skills you choose",
+    "unnamed": "Unnamed",
+    "new": "New",
+    "assistant_title": "Create a routine by chatting: the assistant asks the questions and saves it paused",
+    "refresh": "Refresh",
+    "none_scheduled": "No scheduled routines.",
+    "create": "Create a routine",
+    "select_hint": "Select a routine on the left to see its runs."
+  },
+  "view": {
+    "webhook": "webhook",
+    "webhook_hint": "Can be triggered by webhook — set up in Configure → Triggers",
+    "after_title": "Runs after “{{name}}” ({{when}})",
+    "after": "after {{name}}",
+    "when": {
+      "ok": "on success",
+      "error": "on failure",
+      "always": "always"
+    },
+    "run_now": "Run now",
+    "paused_hint": "Routine paused — turn it back on to run it",
+    "run": "Run",
+    "configure": "Configure",
+    "model": "Model",
+    "model_default": "Default",
+    "thinking": "Thinking",
+    "thinking_on": "On",
+    "thinking_off": "Off",
+    "log": "Log",
+    "notifications": "Notifications",
+    "notify_kept_one": "· {{count}} kept",
+    "notify_kept_other": "· {{count}} kept",
+    "mcp_servers": "MCP servers",
+    "no_tools": "No tool selected.",
+    "skills": "Skills",
+    "no_skills": "No skill attached.",
+    "task": "Task",
+    "runs": "Runs",
+    "running_inline": "running…",
+    "stop_active_hint": "Stop the current run",
+    "stopping_short": "Stopping…",
+    "stop": "Stop",
+    "no_runs": "No runs yet.",
+    "no_runs_hint": "It will run on its schedule, or with “Run”.",
+    "trigger": {
+      "manual": "Triggered manually",
+      "webhook": "Triggered by webhook",
+      "chain": "Triggered by a chained routine",
+      "schedule": "Scheduled"
+    },
+    "tokens": "{{value}} tk",
+    "files_written_one": "{{count}} file written",
+    "files_written_other": "{{count}} files written",
+    "files_produced": "Files produced",
+    "copy_response": "Copy response",
+    "truncated": "Response truncated to 4000 characters in the log.",
+    "empty": {
+      "running": "Run in progress…",
+      "skipped": "Run not started (limit reached or routine turned off).",
+      "cancelled": "Run stopped on request.",
+      "none": "No response recorded."
+    },
+    "stopping_run": "Stopping…",
+    "stop_run": "Stop this run",
+    "tokens_in_out": "{{input}} in / {{output}} out tk",
+    "tool_limit": "tool limit reached"
+  },
+  "form": {
+    "sections": "Configuration sections",
+    "name": "Name",
+    "name_placeholder": "Daily watch",
+    "active": "Active",
+    "history": {
+      "title": "History",
+      "hint": "0 = keep all",
+      "runs_kept": "Runs kept",
+      "runs_kept_hint": "Number of runs kept in the log (0 = all)",
+      "notifications": "Notifications",
+      "notifications_kept": "Notifications kept",
+      "notifications_kept_hint": "Number of notifications kept for this routine (0 = all)"
+    },
+    "freq": {
+      "minutes": "Every X minutes",
+      "hourly": "Every hour",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "custom": "Advanced (cron)",
+      "none": "None (manual / webhook)"
+    },
+    "every": "Every",
+    "minutes": "minutes",
+    "at_minute": "At minute",
+    "of_each_hour": "of every hour",
+    "at_time": "At",
+    "at_time_lower": "at",
+    "server_time": "Server time",
+    "on_day": "On day",
+    "of_month_at": "of the month at",
+    "cron_format": "Format: {{format}} (Mon=1 … Sun=7).",
+    "cron_format_fields": "min hour day month weekday",
+    "manual_only": "The routine will only run with “Run” or by webhook (section below).",
+    "cron_built_hint": "Generated cron expression",
+    "webhook": {
+      "title": "Webhook",
+      "active": "Active",
+      "save_first": "Save the routine first.",
+      "generate": "Generate a token",
+      "disable": "Turn off",
+      "token": "Token",
+      "token_once": "(shown only once)",
+      "copy": "Copy",
+      "url": "URL",
+      "events": "Events",
+      "events_hint": "Comma-separated list (e.g. push, release)",
+      "events_placeholder": "all",
+      "branch": "Branch",
+      "repo": "Repository",
+      "repo_placeholder": "owner/name"
+    },
+    "chain": {
+      "title": "Chaining",
+      "after": "After",
+      "none": "— none —",
+      "if": "If",
+      "success": "Success",
+      "failure": "Failure",
+      "always": "Always"
+    },
+    "task": {
+      "server": "Server",
+      "builtin": "Built-in",
+      "model": "Model",
+      "models_unavailable": "(list unavailable: default model)",
+      "default_model": "(default model)",
+      "system_prompt": "System prompt",
+      "optional": "(optional)",
+      "system_prompt_placeholder": "You are a monitoring assistant…",
+      "task_prompt": "Task to run",
+      "task_prompt_placeholder": "List the files changed today in /work and summarize them.",
+      "thinking_mode": "Thinking mode"
+    },
+    "tools": {
+      "mcp_servers": "MCP servers used by the task",
+      "local": "Local tools",
+      "no_local": "No local category available.",
+      "external": "External servers",
+      "no_external": "No external MCP server configured."
+    },
+    "skills": {
+      "title": "Skills attached to the task",
+      "selected": "— {{count}} selected",
+      "package_hint": "Ticking a package includes all its skills; ticking a skill below targets only that one.",
+      "none_personal": "No personal skill. Create them from the Skills page or {link}.",
+      "create_with_assistant": "create one with the assistant",
+      "load_error": "Skills unavailable (loading error).",
+      "none_available": "No skill available.",
+      "children_of": "Subskills of {{name}}",
+      "children_count": "{{count}} subskill(s)",
+      "orphan_hint": "Skill not found (deleted or renamed?) — will be removed when you save",
+      "remove": "Remove {{name}}"
+    }
+  }
+}

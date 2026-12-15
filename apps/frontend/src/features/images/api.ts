@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/images/api.ts — accès REST aux images (`/api/image/status`, `/api/images*`, préférences du compte), réponses validées par les schémas C2. */
+/** apps/frontend/src/features/images/api.ts — REST access to images, responses checked against the contract schemas. */
 import { schemaReponseEtatImages, schemaReponseGalerieImages } from "@elpis/contracts";
 import type { ImageGeneree } from "@elpis/contracts";
 
-import type { ClientHttp } from "../../platform/http/client";
-import type { PreferencesImages } from "./formats";
+import type { HttpClient } from "../../platform/http/client";
+import type { ImagePreferences } from "./formats";
 
-/** État du moteur, vu en champs optionnels : seuls `ready` et `available` sont garantis. */
-export interface StatutMoteurImages {
+/** Engine status, all fields optional except `ready` and `available`. */
+export interface ImageEngineStatus {
   ready: boolean;
   available: boolean;
   tool_enabled?: boolean;
@@ -24,59 +24,59 @@ export interface StatutMoteurImages {
   features?: { seed?: boolean; negative?: boolean; steps?: boolean; strength?: boolean; edit?: boolean };
   enhance_enabled?: boolean;
   keep_per_user?: number;
-  prefs?: PreferencesImages;
+  prefs?: ImagePreferences;
   stored?: number;
 }
 
-export interface PageGalerie {
+export interface GalleryPage {
   items: ImageGeneree[];
   next_before: number | null;
   total: number;
   keep: number;
 }
 
-type ResultatSuppression = "ok" | "absente" | "echec";
+type DeleteResult = "ok" | "absente" | "echec";
 
 export interface ApiImages {
-  statut(): Promise<StatutMoteurImages | null>;
-  galerie(params: {
-    limite: number;
-    avant?: number | null;
+  status(): Promise<ImageEngineStatus | null>;
+  gallery(params: {
+    limit: number;
+    before?: number | null;
     chat?: string | null;
-  }): Promise<PageGalerie | null>;
-  supprimer(id: string): Promise<ResultatSuppression>;
-  enregistrerPreferences(prefs: PreferencesImages): Promise<void>;
+  }): Promise<GalleryPage | null>;
+  delete(id: string): Promise<DeleteResult>;
+  savePreferences(prefs: ImagePreferences): Promise<void>;
 }
 
-export function creerApiImages(http: ClientHttp): ApiImages {
+export function createImagesApi(http: HttpClient): ApiImages {
   return {
-    async statut() {
-      const r = await http.requete("/api/image/status", {}, { schema: schemaReponseEtatImages });
-      return r.type === "ok" ? (r.valeur as StatutMoteurImages) : null;
+    async status() {
+      const r = await http.request("/api/image/status", {}, { schema: schemaReponseEtatImages });
+      return r.type === "ok" ? (r.value as ImageEngineStatus) : null;
     },
-    async galerie({ limite, avant, chat }) {
-      const qs = new URLSearchParams({ limit: String(limite) });
-      if (avant !== null && avant !== undefined) qs.set("before", String(avant));
+    async gallery({ limit, before, chat }) {
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (before !== null && before !== undefined) qs.set("before", String(before));
       if (chat) qs.set("chat_id", chat);
-      const r = await http.requete(
+      const r = await http.request(
         `/api/images?${qs.toString()}`,
         {},
         { schema: schemaReponseGalerieImages },
       );
-      return r.type === "ok" ? r.valeur : null;
+      return r.type === "ok" ? r.value : null;
     },
-    async supprimer(id) {
-      const r = await http.requete(`/api/images/${encodeURIComponent(id)}`, { method: "DELETE" });
+    async delete(id) {
+      const r = await http.request(`/api/images/${encodeURIComponent(id)}`, { method: "DELETE" });
       if (r.type === "ok") return "ok";
-      return r.type === "requete" && r.statut === 404 ? "absente" : "echec";
+      return r.type === "rejected" && r.status === 404 ? "absente" : "echec";
     },
-    async enregistrerPreferences(prefs) {
-      const r = await http.requete("/api/settings", {
+    async savePreferences(prefs) {
+      const r = await http.request("/api/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image_prefs: prefs }),
       });
-      if (r.type !== "ok" && r.type !== "perime" && r.type !== "annulation" && r.type !== "expiration")
+      if (r.type !== "ok" && r.type !== "stale" && r.type !== "aborted" && r.type !== "expired")
         throw new Error(`[images] preferences not saved (${r.type})`);
     },
   };

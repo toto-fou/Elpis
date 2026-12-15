@@ -1,25 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/helpers-json.ts — décodage progressif des arguments JSON d'un tool_call en cours de flux. */
+/** apps/frontend/src/utils/helpers-json.ts — incremental decoding of the JSON arguments of a tool call while it streams. */
 
-type ScalaireJson =
+type JsonScalar =
   | { type: "string"; value: string; endIdx: number }
   | { type: "number"; value: number; endIdx: number }
   | { type: "bool"; value: boolean; endIdx: number }
   | { type: "null"; value: null; endIdx: number };
 
-export interface EtatChampChaine {
+export interface StringFieldState {
   complete?: boolean;
   valueStart?: number;
   cursor?: number;
 }
 
-export interface TrancheChamp {
+export interface FieldSlice {
   chunk: string;
   complete: boolean;
   found: boolean;
 }
 
-const ECHAPPEMENTS: Readonly<Record<string, string>> = {
+const ESCAPES: Readonly<Record<string, string>> = {
   n: "\n",
   t: "\t",
   r: "\r",
@@ -42,20 +42,20 @@ export function reEsc(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Décode un échappement en `i` ; null si le buffer est coupé au milieu. */
-function decoderEchappement(buf: string, i: number): { texte: string; suivant: number } | null {
+/** Decodes the escape at `i`; null if the buffer is cut in the middle. */
+function decodeEscape(buf: string, i: number): { text: string; next: number } | null {
   if (i + 1 >= buf.length) return null;
   const nx = buf.charAt(i + 1);
   if (nx === "u") {
     if (i + 6 > buf.length) return null;
     const code = parseInt(buf.substring(i + 2, i + 6), 16);
-    return { texte: Number.isNaN(code) ? "" : String.fromCharCode(code), suivant: i + 6 };
+    return { text: Number.isNaN(code) ? "" : String.fromCharCode(code), next: i + 6 };
   }
-  return { texte: ECHAPPEMENTS[nx] ?? nx, suivant: i + 2 };
+  return { text: ESCAPES[nx] ?? nx, next: i + 2 };
 }
 
-/** Scalaire JSON d'un champ, seulement une fois complètement arrivé ; undefined sinon. */
-export function extractJsonScalar(buf: string, fieldName: string): ScalaireJson | undefined {
+/** JSON scalar of a field, only once it has fully arrived; undefined otherwise. */
+export function extractJsonScalar(buf: string, fieldName: string): JsonScalar | undefined {
   const m = new RegExp('"' + reEsc(fieldName) + '"\\s*:\\s*').exec(buf);
   if (!m) return undefined;
   const start = m.index + m[0].length;
@@ -67,10 +67,10 @@ export function extractJsonScalar(buf: string, fieldName: string): ScalaireJson 
     while (i < buf.length) {
       const c = buf.charAt(i);
       if (c === "\\") {
-        const esc = decoderEchappement(buf, i);
+        const esc = decodeEscape(buf, i);
         if (!esc) return undefined;
-        out += esc.texte;
-        i = esc.suivant;
+        out += esc.text;
+        i = esc.next;
       } else if (c === '"') {
         return { type: "string", value: out, endIdx: i + 1 };
       } else {
@@ -96,8 +96,8 @@ export function extractJsonScalar(buf: string, fieldName: string): ScalaireJson 
   return undefined;
 }
 
-/** Consomme les caractères d'un champ chaîne depuis le curseur de `state` (muté) et rend le morceau décodé. */
-export function pullJsonStringField(buf: string, fieldName: string, state: EtatChampChaine): TrancheChamp {
+/** Consumes the characters of a string field from the cursor of `state` (mutated) and returns the decoded slice. */
+export function pullJsonStringField(buf: string, fieldName: string, state: StringFieldState): FieldSlice {
   if (state.complete) return { chunk: "", complete: true, found: true };
   if (state.valueStart === undefined) {
     const m = new RegExp('"' + reEsc(fieldName) + '"\\s*:\\s*"').exec(buf);
@@ -110,10 +110,10 @@ export function pullJsonStringField(buf: string, fieldName: string, state: EtatC
   while (i < buf.length) {
     const c = buf.charAt(i);
     if (c === "\\") {
-      const esc = decoderEchappement(buf, i);
+      const esc = decodeEscape(buf, i);
       if (!esc) break;
-      out += esc.texte;
-      i = esc.suivant;
+      out += esc.text;
+      i = esc.next;
     } else if (c === '"') {
       state.complete = true;
       state.cursor = i + 1;
@@ -127,7 +127,7 @@ export function pullJsonStringField(buf: string, fieldName: string, state: EtatC
   return { chunk: out, complete: false, found: true };
 }
 
-/** Fabrique historique `setupChatHelpersJson()` : les quatre helpers sous leurs anciens noms. */
+/** Historical factory `setupChatHelpersJson()`: the four helpers under their old names. */
 export function setupChatHelpersJson() {
   return {
     _makeToolStreamKey: makeToolStreamKey,

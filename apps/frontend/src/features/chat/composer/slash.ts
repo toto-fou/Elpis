@@ -1,64 +1,67 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/composer/slash.ts — menu « / » du composeur : registre des commandes (arguments, disponibilité), skills épinglés, prompts, cascade clavier, résolution à l'envoi. */
+/** apps/frontend/src/features/chat/composer/slash.ts — composer "/" menu: command registry, skills, prompts, keyboard, send-time resolution. */
 import type * as Vue from "vue";
 import type { ComputedRef, Ref } from "vue";
 import { z } from "zod";
 
-import type { ClientHttp } from "../../../platform/http/client";
+import { compareText } from "../../../platform/format";
+import type { HttpClient } from "../../../platform/http/client";
+import { t } from "../../../platform/i18n";
+import type { TextKey } from "../../../platform/i18n";
 
-import { ANCIENS_ONGLETS } from "../../settings/rail.ts";
+import { LEGACY_TABS } from "../../settings/rail.ts";
 import type { JobsSlash } from "../jobs/jobs.ts";
-import { listeServeur } from "./liste-serveur.ts";
-import type { ResultatCommande, TemplatesChat } from "./templates.ts";
-import { journal } from "../../../platform/journal";
+import { serverList } from "./server-list.ts";
+import type { CommandResult, ChatTemplates } from "./templates.ts";
+import { log } from "../../../platform/log";
 
 interface EnvSlash {
   chatId?: string | null;
   isStreaming?: boolean;
   planMode?: boolean;
   imageAvailable?: boolean;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface ValeurArgument {
+export interface ArgumentValue {
   value: string;
   label: string;
   last?: boolean;
-  /** Icône de la rangée (classe Phosphor) à la place du chevron. */
-  icone?: string;
+  /** Row icon (Phosphor class) shown instead of the chevron. */
+  iconClass?: string;
   /** Argument expected after the value, written in parentheses: `(name)`. */
-  indice?: string;
+  index?: string;
 }
 
 interface SpecArgument {
   name: string;
   label: string;
-  readonly values: readonly ValeurArgument[];
-  /** Valeurs qui dépendent des mots déjà saisis (prioritaires sur `values`). */
-  /** Garde l'ordre déclaré (la valeur par défaut en tête) au lieu du tri par nom. */
-  readonly ordreDonne?: boolean;
-  readonly valuesFor?: (avant: readonly string[]) => readonly ValeurArgument[];
-  /** Titre de l'en-tête du menu des valeurs (par défaut « Valeurs »). */
-  readonly titre?: (avant: readonly string[]) => string;
-  /** L'argument prend le reste de la ligne (un nom de plusieurs mots) : le choix le remplace en entier. */
-  readonly libre?: boolean;
+  readonly values: readonly ArgumentValue[];
+  /** Keeps the declared order (default value first) instead of sorting by name. */
+  readonly orderGiven?: boolean;
+  /** Values depending on the words already typed (take precedence over `values`). */
+  readonly valuesFor?: (before: readonly string[]) => readonly ArgumentValue[];
+  /** Header title of the values menu (default: the catalogue values header). */
+  readonly title?: (before: readonly string[]) => string;
+  /** The argument takes the rest of the line (a multi-word name): the choice replaces it all. */
+  readonly free?: boolean;
 }
 
-interface CommandeSlash {
+interface CommandSlash {
   name: string;
   label: string;
   icon: string;
   desc: string;
   mode?: "skills" | "prompts";
   args?: readonly SpecArgument[];
-  /** Arguments appliqués quand la commande validée est tapée en entier, sans argument. */
-  sansArgument?: readonly string[];
-  /** Les mots saisis suffisent à lancer la commande (sinon : autant que d'arguments). */
-  complet?: (mots: readonly string[]) => boolean;
+  /** Arguments applied when the validated command is typed in full, without argument. */
+  bareArgs?: readonly string[];
+  /** Typed words are enough to run the command (otherwise: as many as there are arguments). */
+  complete?: (words: readonly string[]) => boolean;
   when?: (env: EnvSlash) => boolean;
   whenLabel?: string;
   hidden?: (env: EnvSlash) => boolean;
-  run?: (args: readonly string[], raw: string) => Promise<ResultatCommande | null | undefined>;
+  run?: (args: readonly string[], raw: string) => Promise<CommandResult | null | undefined>;
 }
 
 export interface Skill {
@@ -76,7 +79,7 @@ interface PromptSlash {
   from?: string;
 }
 
-interface ContexteSaisie {
+interface SlashInput {
   head: boolean;
   name: string;
   raw: string;
@@ -87,414 +90,492 @@ interface ContexteSaisie {
   end: number;
 }
 
-type Niveau = "commands" | "values" | "skills" | "prompts";
-type Rangee = CommandeSlash | ValeurArgument | Skill | PromptSlash;
+type Level = "commands" | "values" | "skills" | "prompts";
+type Row = CommandSlash | ArgumentValue | Skill | PromptSlash;
 
 interface RefsSlash {
   inputRef: Ref<HTMLTextAreaElement | null>;
   inputMessage: Ref<string>;
   showMentionDropdown?: Ref<boolean>;
-  templates?: TemplatesChat | null;
+  templates?: ChatTemplates | null;
 }
 
-/** Commande `/secret` : secrets attachés à la conversation, sous-commandes et noms des menus (features/secrets/chat.ts). */
+/** ResolvedCommand `/secret`: secrets attached to the chat, sub-commands and menu names (features/secrets/chat.ts). */
 export interface SecretSlash {
-  disponible(): boolean;
-  valeurs(avant: readonly string[]): readonly ValeurArgument[];
-  actualiser(): void;
-  lancer(raw: string): Promise<ResultatCommande>;
+  available(): boolean;
+  values(before: readonly string[]): readonly ArgumentValue[];
+  refresh(): void;
+  launch(raw: string): Promise<CommandResult>;
 }
 
-/** Commande `/agents` : page Agents, sous-agents du compte activés ou non. */
+/** ResolvedCommand `/agents`: Agents page; account sub-agents on or off. */
 export interface AgentsSlash {
-  disponible(): boolean;
-  actifs(): boolean;
-  ouvrir(): unknown;
-  basculer(on: boolean): Promise<unknown>;
+  available(): boolean;
+  active(): boolean;
+  open(): unknown;
+  toggle(on: boolean): Promise<unknown>;
 }
 
-export interface CtxSlash {
-  readonly http: ClientHttp;
+export interface SlashContext {
+  readonly http: HttpClient;
   showToast(message: string, type?: string): void;
   readonly autoResize?: (() => void) | undefined;
   readonly env?: EnvSlash;
   manualCompress?: () => unknown;
-  openSettingsTab?: (onglet: string | null) => unknown;
+  openSettingsTab?: (tab: string | null) => unknown;
   openHelp?: () => unknown;
   setPlanMode?: (on: boolean) => unknown;
-  imageSlash?: (raw: string) => Promise<ResultatCommande> | ResultatCommande;
-  ouvrirAssistant?: (id: string, pre?: Record<string, string>) => unknown;
+  imageSlash?: (raw: string) => Promise<CommandResult> | CommandResult;
+  openAssistant?: (id: string, pre?: Record<string, string>) => unknown;
   jobs?: JobsSlash;
   secrets?: SecretSlash | null;
   agents?: AgentsSlash | null;
 }
 
-export interface Commande {
-  cmd: CommandeSlash;
+export interface ResolvedCommand {
+  cmd: CommandSlash;
   raw: string;
   args: string[];
 }
 
-export type VueSlash = Pick<typeof Vue, "ref" | "computed" | "nextTick">;
+export type SlashVueApi = Pick<typeof Vue, "ref" | "computed" | "nextTick">;
 
-export interface MenuSlash {
+export interface SlashMenuApi {
   showSlash: ComputedRef<boolean>;
-  slashLevel: ComputedRef<Niveau>;
-  slashList: ComputedRef<readonly Rangee[]>;
+  slashLevel: ComputedRef<Level>;
+  slashList: ComputedRef<readonly Row[]>;
   slashIdx: Ref<number>;
-  slashRaw: Ref<ContexteSaisie | null>;
+  slashRaw: Ref<SlashInput | null>;
   pinnedSkills: Ref<Skill[]>;
-  /** Skills et prompts du compte, partagés avec le « + » (`null` avant la première lecture). */
+  /** Skills and prompts of the account, shared with the "+" menu (`null` before the first read). */
   catalogueSkills: Ref<Skill[] | null>;
   cataloguePrompts: Ref<PromptSlash[] | null>;
-  /** Lit skills, prompts et gabarits s'ils ont plus de 30 s, ou toujours avec `relire` (ouverture du « + »). */
-  prechargerCatalogue(relire?: boolean): void;
-  selectSlash(item: Rangee | null | undefined): Promise<void>;
-  selectValue(v: ValeurArgument | null | undefined): Promise<void>;
+  /** Reads skills, prompts and templates if older than 30 s, or always with `reload` (opening the "+" menu). */
+  preloadCatalogue(reload?: boolean): void;
+  selectSlash(item: Row | null | undefined): Promise<void>;
+  selectValue(v: ArgumentValue | null | undefined): Promise<void>;
   selectSkill(skill: Skill | null | undefined): void;
   selectPrompt(p: PromptSlash | null | undefined): void;
-  removePinnedSkill(nom: string): void;
+  removePinnedSkill(name: string): void;
   slashDismiss(): void;
   slashSetIdx(i: number): void;
   resetSlash(): void;
   slashKeydown(e: KeyboardEvent): boolean;
   onInput(): void;
-  slashResolve(texte: string): Commande | null;
-  slashRun(hit: Commande | null | undefined): Promise<void>;
-  slashCmdOk(cmd: CommandeSlash | null | undefined): boolean;
-  slashRowKey(item: Rangee | null | undefined, i: number): string;
+  slashResolve(text: string): ResolvedCommand | null;
+  slashRun(hit: ResolvedCommand | null | undefined): Promise<void>;
+  slashCmdOk(cmd: CommandSlash | null | undefined): boolean;
+  slashRowKey(item: Row | null | undefined, i: number): string;
   promptPreview(p: PromptSlash | null | undefined): string;
-  slashRowTitle(item: Rangee | null | undefined): string;
+  slashRowTitle(item: Row | null | undefined): string;
   slashHeaderIcon: ComputedRef<string>;
   slashHeaderLabel: ComputedRef<string>;
-  /** Commande écrite dans l'en-tête : `/secret attach` quand le menu liste les valeurs d'une sous-commande. */
+  /** ResolvedCommand written in the header: `/secret attach` when the menu lists a sub-command's values. */
   slashHeaderCmd: ComputedRef<string>;
 }
 
-/** Onglets réels de la modale Paramètres (identifiants attendus par settingsTab). */
-const SETTINGS_TABS: readonly ValeurArgument[] = [
-  { value: "profile", label: "Profil" },
-  { value: "chat", label: "Chat" },
-  { value: "ai_models", label: "Moteurs" },
-  { value: "appearance", label: "Apparence" },
-  { value: "features", label: "Fonctions" },
-  { value: "usage", label: "Utilisation" },
-  { value: "memory", label: "Mémoire" },
-  { value: "agents", label: "Agents" },
-  { value: "prompts", label: "Prompts" },
-  { value: "skills", label: "Skills" },
-  { value: "archives", label: "Archives" },
-  { value: "sandbox", label: "Sandbox" },
-  { value: "secrets", label: "Secrets" },
-  { value: "secrets:git", label: "Comptes Git" },
-  { value: "secrets:jetons", label: "Jetons MCP" },
+/** A choice row whose label is read, and translated, when the menu renders. */
+const choice = (value: string, key: TextKey, extra: Partial<ArgumentValue> = {}): ArgumentValue => ({
+  value,
+  ...extra,
+  get label() {
+    return t(key);
+  },
+});
+
+/** Real tabs of the Settings modal (ids expected by settingsTab). */
+const SETTINGS_TABS: readonly ArgumentValue[] = [
+  choice("profile", "chat:composer.slash.tab.profile"),
+  choice("chat", "chat:composer.slash.tab.chat"),
+  choice("ai_models", "chat:composer.slash.tab.ai_models"),
+  choice("appearance", "chat:composer.slash.tab.appearance"),
+  choice("features", "chat:composer.slash.tab.features"),
+  choice("usage", "chat:composer.slash.tab.usage"),
+  choice("memory", "chat:composer.slash.tab.memory"),
+  choice("agents", "chat:composer.slash.tab.agents"),
+  choice("prompts", "chat:composer.slash.tab.prompts"),
+  choice("skills", "chat:composer.slash.tab.skills"),
+  choice("archives", "chat:composer.slash.tab.archives"),
+  choice("sandbox", "chat:composer.slash.tab.sandbox"),
+  choice("secrets", "chat:composer.slash.tab.secrets"),
+  choice("secrets:git", "chat:composer.slash.tab.git"),
+  choice("secrets:jetons", "chat:composer.slash.tab.tokens"),
 ];
 
-// Tables littérales : une classe d'icône composée à la volée serait absente de la feuille générée.
-const HEADER_ICON: Readonly<Record<Niveau, string>> = {
+// Literal tables: an icon class built on the fly would be missing from the generated stylesheet.
+const HEADER_ICON: Readonly<Record<Level, string>> = {
   commands: "ph-terminal",
   values: "ph-caret-right",
   prompts: "ph-bookmark-simple",
   skills: "ph-graduation-cap",
 };
-const HEADER_LABEL: Readonly<Record<Niveau, string>> = {
-  commands: "Commandes",
-  values: "Valeurs",
-  prompts: "Prompts",
-  skills: "Skills",
+const HEADER_LABEL: Readonly<Record<Level, TextKey>> = {
+  commands: "chat:composer.slash.header.commands",
+  values: "chat:composer.slash.header.values",
+  prompts: "chat:composer.slash.header.prompts",
+  skills: "chat:composer.slash.header.skills",
 };
 
-const objet = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object";
+const isObject = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object";
 
-/** Tri en deux paquets : préfixe d'abord, sous-chaîne ensuite, chacun par ordre alphabétique. */
-function paquets<T>(src: readonly T[], q: string, texte: (x: T) => string): T[] {
-  const parNom = (a: T, b: T): number => texte(a).localeCompare(texte(b));
-  const debut = src.filter((x) => texte(x).toLowerCase().startsWith(q));
-  const dedans = q
-    ? src.filter((x) => !texte(x).toLowerCase().startsWith(q) && texte(x).toLowerCase().includes(q))
+/** Two groups: prefix matches first, substring matches after, each alphabetical. */
+function groupMatches<T>(src: readonly T[], query: string, textOf: (x: T) => string): T[] {
+  const byName = (a: T, b: T): number => compareText(textOf(a), textOf(b));
+  const prefix = src.filter((x) => textOf(x).toLowerCase().startsWith(query));
+  const inside = query
+    ? src.filter((x) => !textOf(x).toLowerCase().startsWith(query) && textOf(x).toLowerCase().includes(query))
     : [];
-  return [...debut.sort(parNom), ...dedans.sort(parNom)];
+  return [...prefix.sort(byName), ...inside.sort(byName)];
 }
 
-/** Même contrat que l'ancien `setupChatSlash(vue, refs, ctx)` de chat/_slash.js. */
-export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): MenuSlash {
+/** Same contract as the former `setupChatSlash(vue, refs, ctx)` in chat/_slash.js. */
+export function createSlashMenu(vue: SlashVueApi, refs: RefsSlash, ctx: SlashContext): SlashMenuApi {
   const { ref, computed, nextTick } = vue;
   const { inputRef, inputMessage, showMentionDropdown } = refs;
   const templates = refs.templates || null;
   const { http, showToast } = ctx;
   const env = (): EnvSlash => ctx.env || {};
 
-  // Poussé par l'événement input : il dépend de `selectionStart`, qui n'est pas réactif.
-  const slashRaw = ref<ContexteSaisie | null>(null);
+  // Pushed by the input event: it depends on `selectionStart`, which is not reactive.
+  const slashRaw = ref<SlashInput | null>(null);
   const slashDismissed = ref(false);
   const slashIdx = ref(0);
-  // Sous-niveau choisi explicitement (/skills, /prompt) : la frappe « / » seule est ambiguë.
+  // Sub-level chosen explicitly (/skills, /prompt): a lone "/" keystroke is ambiguous.
   const slashSub = ref<"skills" | "prompts" | null>(null);
   const pinnedSkills = ref<Skill[]>([]);
 
-  async function lireJson(url: string): Promise<Record<string, unknown> | null> {
-    const res = await http.requete(url, {}, { schema: z.unknown() });
-    return res.type === "ok" && objet(res.valeur) ? res.valeur : null;
+  async function readJson(url: string): Promise<Record<string, unknown> | null> {
+    const res = await http.request(url, {}, { schema: z.unknown() });
+    return res.type === "ok" && isObject(res.value) ? res.value : null;
   }
 
-  // Une seule liste de skills et de prompts pour le menu « / » et le « + ».
-  const skills = listeServeur<Skill>(
+  // One list of skills and prompts for the "/" menu and the "+" menu.
+  const skills = serverList<Skill>(
     "skills:changed",
     async () => {
-      const data = await lireJson("/api/skills");
+      const data = await readJson("/api/skills");
       return data ? (Array.isArray(data.skills) ? (data.skills as Skill[]) : []) : null;
     },
-    () =>
-      showToast(
-        "La liste des skills n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-        "error",
-      ),
+    () => showToast(t("chat:composer.slash.load_failed_skills"), "error"),
     http.session,
   );
-  // Prompts personnels et reçus en partage : deux routes lues ensemble, une liste.
-  const prompts = listeServeur<PromptSlash>(
+  // Personal prompts and prompts shared with us: two routes read together, one list.
+  const prompts = serverList<PromptSlash>(
     "prompts:changed",
     async () => {
-      const lus = await Promise.all(
+      const results = await Promise.all(
         ["/api/prompts", "/api/prompts/shared"].map((u) =>
-          lireJson(u).catch((err: unknown) => {
-            journal.avertir("[chat] prompts request failed", err);
+          readJson(u).catch((err: unknown) => {
+            log.warn("[chat] prompts request failed", err);
             return null;
           }),
         ),
       );
-      if (lus.every((d) => d === null)) return null;
-      return lus.flatMap((data, partage) =>
+      if (results.every((d) => d === null)) return null;
+      return results.flatMap((data, shared) =>
         (data && Array.isArray(data.items) ? data.items : [])
-          .filter((p): p is Record<string, unknown> => objet(p) && !!p.content)
+          .filter((p): p is Record<string, unknown> => isObject(p) && !!p.content)
           .map((p) => ({
-            id: partage ? "s" + String(p.id) : (p.id as string),
+            id: shared ? "s" + String(p.id) : (p.id as string),
             title: String(p.title || ""),
             content: String(p.content),
-            shared: !!partage,
-            ...(partage ? { from: String(p.from_username || "") } : {}),
+            shared: !!shared,
+            ...(shared ? { from: String(p.from_username || "") } : {}),
           })),
       );
     },
-    () =>
-      showToast(
-        "La liste des prompts n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-        "error",
-      ),
+    () => showToast(t("chat:composer.slash.load_failed_prompts"), "error"),
     http.session,
   );
 
-  function prechargerCatalogue(relire?: boolean): void {
-    void skills.charger(relire);
-    void prompts.charger(relire);
-    void templates?.loadTemplates(relire);
+  function preloadCatalogue(reload?: boolean): void {
+    void skills.load(reload);
+    void prompts.load(reload);
+    void templates?.loadTemplates(reload);
   }
 
-  const SLASH_CORE: readonly CommandeSlash[] = [
+  const SLASH_CORE: readonly CommandSlash[] = [
     {
       name: "skills",
-      label: "Skills",
+      get label() {
+        return t("chat:composer.slash.skills.label");
+      },
       icon: "ph-graduation-cap",
-      desc: "Parcourir et épingler un skill dans le prompt",
+      get desc() {
+        return t("chat:composer.slash.skills.desc");
+      },
       mode: "skills",
     },
     {
       name: "routine",
-      label: "Routine",
+      get label() {
+        return t("chat:composer.slash.routine.label");
+      },
       icon: "ph-clock-countdown",
-      desc: "Créer une routine avec l'assistant : /routine objectif",
+      get desc() {
+        return t("chat:composer.slash.routine.desc");
+      },
       when: (e) => !e.isStreaming,
-      whenLabel: "Hors génération",
+      get whenLabel() {
+        return t("chat:composer.slash.not_generating");
+      },
       run: async (_a, raw) => {
-        if (!ctx.ouvrirAssistant) return { ok: false, msg: "Assistant indisponible." };
-        ctx.ouvrirAssistant("routine", { objectif: raw.trim() });
+        if (!ctx.openAssistant) return { ok: false, msg: t("chat:composer.slash.routine.unavailable") };
+        ctx.openAssistant("routine", { objectif: raw.trim() });
         return { ok: true, silent: true };
       },
     },
     {
       name: "prompt",
-      label: "Prompts",
+      get label() {
+        return t("chat:composer.slash.prompt.label");
+      },
       icon: "ph-bookmark-simple",
-      desc: "Reprendre un prompt sauvegardé ou reçu",
+      get desc() {
+        return t("chat:composer.slash.prompt.desc");
+      },
       mode: "prompts",
     },
     {
       name: "template",
-      label: "Gabarits",
+      get label() {
+        return t("chat:composer.slash.template.label");
+      },
       icon: "ph-brackets-curly",
-      desc: "Insérer un gabarit de prompt, variables à remplir",
+      get desc() {
+        return t("chat:composer.slash.template.desc");
+      },
       args: [
         {
           name: "nom",
-          label: "nom",
-          get values(): ValeurArgument[] {
-            const liste = templates?.templatesAll.value ?? [];
-            return liste
-              .map((t): ValeurArgument => ({ value: t.name, label: t.title || t.name }))
-              .concat([{ value: "+", label: "Nouveau gabarit", last: true }]);
+          get label() {
+            return t("chat:composer.slash.template.arg");
+          },
+          get values(): ArgumentValue[] {
+            const list = templates?.templatesAll.value ?? [];
+            return list
+              .map((tpl): ArgumentValue => ({ value: tpl.name, label: tpl.title || tpl.name }))
+              .concat([choice("+", "chat:composer.slash.template.new", { last: true })]);
           },
         },
       ],
       when: () => !!templates,
-      whenLabel: "Indisponible",
+      get whenLabel() {
+        return t("chat:composer.slash.unavailable");
+      },
       run: async (a) => (templates ? templates.runTemplateByName(a[0] || "") : null),
     },
     {
       name: "plan",
-      label: "Mode plan",
+      get label() {
+        return t("chat:composer.slash.plan.label");
+      },
       icon: "ph-binoculars",
-      desc: "Préparer un plan : outils d'écriture retirés jusqu'à la réponse",
-      // Bascule immédiate ; bloquée pendant une génération (le tour en cours a déjà ses outils).
+      get desc() {
+        return t("chat:composer.slash.plan.desc");
+      },
+      // Immediate toggle; blocked while generating (the current turn already has its tools).
       when: (e) => !e.isStreaming,
-      whenLabel: "Hors génération",
+      get whenLabel() {
+        return t("chat:composer.slash.not_generating");
+      },
       run: async (a) => {
-        const avant = !!env().planMode;
-        const on = a[0] === "on" ? true : a[0] === "off" ? false : !avant;
-        if (on === avant)
-          return { ok: true, info: true, msg: "Mode plan déjà " + (on ? "actif." : "coupé.") };
+        const before = !!env().planMode;
+        const on = a[0] === "on" ? true : a[0] === "off" ? false : !before;
+        if (on === before)
+          return {
+            ok: true,
+            info: true,
+            msg: on ? t("chat:composer.slash.plan.already_on") : t("chat:composer.slash.plan.already_off"),
+          };
         const ok = await ctx.setPlanMode?.(on);
-        if (!ok) return { ok: false, msg: "Bascule impossible." };
-        if (on && !env().chatId)
-          return { ok: true, msg: "Mode plan armé — la " + "conversation démarrera sans outils d'écriture." };
+        if (!ok) return { ok: false, msg: t("chat:composer.slash.plan.toggle_failed") };
+        if (on && !env().chatId) return { ok: true, msg: t("chat:composer.slash.plan.armed") };
         return {
           ok: true,
-          msg: on ? "Mode plan actif — outils d'écriture retirés jusqu'à la réponse." : "Mode plan coupé.",
+          msg: on ? t("chat:composer.slash.plan.on") : t("chat:composer.slash.plan.off"),
         };
       },
     },
     {
       name: "image",
-      label: "Images",
+      get label() {
+        return t("chat:composer.slash.image.label");
+      },
       icon: "ph-image",
-      desc: "Générer une image : /image 16:9 x2 description",
+      get desc() {
+        return t("chat:composer.slash.image.desc");
+      },
       hidden: (e) => !e.imageAvailable,
       when: (e) => !e.isStreaming,
-      whenLabel: "Hors génération",
+      get whenLabel() {
+        return t("chat:composer.slash.not_generating");
+      },
       run: async (_a, raw) =>
-        ctx.imageSlash ? ctx.imageSlash(raw) : { ok: false, msg: "Génération d’images indisponible." },
+        ctx.imageSlash ? ctx.imageSlash(raw) : { ok: false, msg: t("chat:composer.slash.image.unavailable") },
     },
     {
       name: "secret",
-      label: "Secrets",
+      get label() {
+        return t("chat:composer.slash.secret.label");
+      },
       icon: "ph-key",
-      desc: "Secrets de la conversation : /secret, attach <name>…, detach <name>|--all",
+      get desc() {
+        return t("chat:composer.slash.secret.desc");
+      },
       args: [
         {
           name: "action",
-          label: "action",
-          ordreDonne: true,
-          titre: () => "Secrets",
-          get values(): ValeurArgument[] {
-            return [...(ctx.secrets?.valeurs([]) ?? [])];
+          get label() {
+            return t("chat:composer.slash.secret.arg_action");
+          },
+          orderGiven: true,
+          title: () => t("chat:composer.slash.secret.title"),
+          get values(): ArgumentValue[] {
+            return [...(ctx.secrets?.values([]) ?? [])];
           },
         },
         {
           name: "name",
-          label: "name",
+          get label() {
+            return t("chat:composer.slash.secret.arg_name");
+          },
           values: [],
-          ordreDonne: true,
-          titre: (avant) => (avant[0] === "detach" ? "Secrets attachés" : "Secrets à attacher"),
-          valuesFor: (avant) => [...(ctx.secrets?.valeurs(avant) ?? [])],
+          orderGiven: true,
+          title: (before) =>
+            before[0] === "detach"
+              ? t("chat:composer.slash.secret.attached")
+              : t("chat:composer.slash.secret.to_attach"),
+          valuesFor: (before) => [...(ctx.secrets?.values(before) ?? [])],
         },
       ],
-      // « /secret » seul liste ; attach et detach attendent un nom (ou --all).
-      sansArgument: [],
-      complet: (mots) => (mots[0] === "attach" || mots[0] === "detach") && mots.length >= 2,
-      hidden: () => !ctx.secrets || !ctx.secrets.disponible(),
+      // "/secret" alone lists; attach and detach wait for a name (or --all).
+      bareArgs: [],
+      complete: (words) => (words[0] === "attach" || words[0] === "detach") && words.length >= 2,
+      hidden: () => !ctx.secrets || !ctx.secrets.available(),
       run: async (_a, raw) =>
-        ctx.secrets ? ctx.secrets.lancer(raw) : { ok: false, msg: "Secrets indisponibles." },
+        ctx.secrets
+          ? ctx.secrets.launch(raw)
+          : { ok: false, msg: t("chat:composer.slash.secret.unavailable") },
     },
     {
       name: "agents",
-      label: "Agents",
+      get label() {
+        return t("chat:composer.slash.agents.label");
+      },
       icon: "ph-robot",
-      desc: "Sous-agents : /agents on, off, open",
+      get desc() {
+        return t("chat:composer.slash.agents.desc");
+      },
       args: [
         {
           name: "action",
-          label: "action",
-          ordreDonne: true,
-          titre: () => (ctx.agents?.actifs() ? "Sous-agents activés" : "Sous-agents désactivés"),
+          get label() {
+            return t("chat:composer.slash.agents.arg_action");
+          },
+          orderGiven: true,
+          title: () =>
+            ctx.agents?.active()
+              ? t("chat:composer.slash.agents.title_on")
+              : t("chat:composer.slash.agents.title_off"),
           values: [
-            { value: "on", label: "Activer" },
-            { value: "off", label: "Désactiver" },
-            { value: "open", label: "Ouvrir la page" },
+            choice("on", "chat:composer.slash.agents.on"),
+            choice("off", "chat:composer.slash.agents.off"),
+            choice("open", "chat:composer.slash.agents.open"),
           ],
         },
       ],
-      sansArgument: ["open"],
-      complet: (mots) => mots[0] === "on" || mots[0] === "off" || mots[0] === "open",
-      hidden: () => !ctx.agents || !ctx.agents.disponible(),
+      bareArgs: ["open"],
+      complete: (words) => words[0] === "on" || words[0] === "off" || words[0] === "open",
+      hidden: () => !ctx.agents || !ctx.agents.available(),
       run: async (a) => {
         const agents = ctx.agents;
-        if (!agents) return { ok: false, msg: "Agents indisponibles." };
-        const [verbe] = a;
-        if (!verbe || verbe === "open") {
-          await agents.ouvrir();
+        if (!agents) return { ok: false, msg: t("chat:composer.slash.agents.unavailable") };
+        const [verb] = a;
+        if (!verb || verb === "open") {
+          await agents.open();
           return { ok: true, silent: true };
         }
-        if (verbe === "on" || verbe === "off") {
-          await agents.basculer(verbe === "on");
+        if (verb === "on" || verb === "off") {
+          await agents.toggle(verb === "on");
           return { ok: true, silent: true };
         }
-        return { ok: false, msg: "Usage : /agents [on|off|open]" };
+        return { ok: false, msg: t("chat:composer.slash.agents.usage") };
       },
     },
     {
       name: "jobs",
-      label: "Tâches de fond",
+      get label() {
+        return t("chat:composer.slash.jobs.label");
+      },
       icon: "ph-timer",
-      desc: "Lister les tâches de fond : /jobs, /jobs all, /jobs stop <id|all>",
+      get desc() {
+        return t("chat:composer.slash.jobs.desc");
+      },
       args: [
         {
           name: "action",
-          label: "action",
-          ordreDonne: true,
+          get label() {
+            return t("chat:composer.slash.jobs.arg_action");
+          },
+          orderGiven: true,
           values: [
-            { value: "list", label: "Cette conversation" },
-            { value: "all", label: "Toutes les conversations" },
-            { value: "stop", label: "Arrêter une tâche" },
+            choice("list", "chat:composer.slash.jobs.list"),
+            choice("all", "chat:composer.slash.jobs.all"),
+            choice("stop", "chat:composer.slash.jobs.stop"),
           ],
         },
         {
+          // Keep: "tâche" is an argument name the model may use.
           name: "tâche",
-          label: "tâche",
+          get label() {
+            return t("chat:composer.slash.jobs.arg_task");
+          },
           values: [],
-          valuesFor: (avant) =>
-            avant[0] === "stop"
+          valuesFor: (before) =>
+            before[0] === "stop"
               ? [
-                  { value: "all", label: "Toutes celles de la conversation" },
-                  ...(ctx.jobs?.ids() ?? []).map((v): ValeurArgument => ({ ...v })),
+                  choice("all", "chat:composer.slash.jobs.stop_all"),
+                  ...(ctx.jobs?.ids() ?? []).map((v): ArgumentValue => ({ ...v })),
                 ]
               : [],
         },
       ],
-      sansArgument: ["list"],
-      complet: (mots) => mots[0] === "list" || mots[0] === "all" || (mots[0] === "stop" && mots.length >= 2),
+      bareArgs: ["list"],
+      complete: (words) =>
+        words[0] === "list" || words[0] === "all" || (words[0] === "stop" && words.length >= 2),
       when: () => !!ctx.jobs,
-      whenLabel: "Indisponible",
+      get whenLabel() {
+        return t("chat:composer.slash.unavailable");
+      },
       run: async (a) => {
         const jobs = ctx.jobs;
-        if (!jobs) return { ok: false, msg: "Tâches de fond indisponibles." };
-        const [verbe, cible] = a;
-        if (!verbe || verbe === "list") return jobs.lister("chat");
-        if (verbe === "all") return jobs.lister("all");
-        if (verbe === "stop" && cible) {
-          if (cible !== "all" && !/^j-[0-9a-f]{8}$/.test(cible))
-            return { ok: false, msg: "Identifiant de tâche invalide : " + cible };
-          return jobs.arreter(cible);
+        if (!jobs) return { ok: false, msg: t("chat:composer.slash.jobs.unavailable") };
+        const [verb, target] = a;
+        if (!verb || verb === "list") return jobs.list("chat");
+        if (verb === "all") return jobs.list("all");
+        if (verb === "stop" && target) {
+          if (target !== "all" && !/^j-[0-9a-f]{8}$/.test(target))
+            return { ok: false, msg: t("chat:composer.slash.jobs.invalid_id", { id: target }) };
+          return jobs.stop(target);
         }
-        return { ok: false, msg: "Usage : /jobs [all] ou /jobs stop <id|all>" };
+        return { ok: false, msg: t("chat:composer.slash.jobs.usage") };
       },
     },
     {
       name: "compact",
-      label: "Compacter",
+      get label() {
+        return t("chat:composer.slash.compact.label");
+      },
       icon: "ph-arrows-in-simple",
-      desc: "Résume l'historique ancien pour libérer du contexte",
+      get desc() {
+        return t("chat:composer.slash.compact.desc");
+      },
       when: (e) => !!e.chatId && !e.isStreaming,
-      whenLabel: "Demande une conversation en cours, hors génération",
-      // La compaction a sa propre progression puis sa notice : pas de toast en plus.
+      get whenLabel() {
+        return t("chat:composer.slash.compact.unavailable");
+      },
+      // Compaction has its own progress, then its notice: no extra toast.
       run: async () => {
         await ctx.manualCompress?.();
         return { ok: true, silent: true };
@@ -502,23 +583,40 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     },
     {
       name: "settings",
-      label: "Paramètres",
+      get label() {
+        return t("chat:composer.slash.settings.label");
+      },
       icon: "ph-gear",
-      desc: "Ouvrir les paramètres sur un onglet",
-      args: [{ name: "onglet", label: "onglet", values: SETTINGS_TABS }],
+      get desc() {
+        return t("chat:composer.slash.settings.desc");
+      },
+      args: [
+        {
+          name: "onglet",
+          get label() {
+            return t("chat:composer.slash.settings.arg");
+          },
+          values: SETTINGS_TABS,
+        },
+      ],
       run: async (a) => {
-        const tab = a[0] ? SETTINGS_TABS.find((t) => t.value === a[0]) || null : null;
-        const ancien = a[0] !== undefined && Object.hasOwn(ANCIENS_ONGLETS, a[0]) ? a[0] : null;
-        if (a[0] && !tab && !ancien) return { ok: false, msg: "Onglet inconnu : " + a[0] };
-        await ctx.openSettingsTab?.(tab ? tab.value : ancien);
+        const tab = a[0] ? SETTINGS_TABS.find((opt) => opt.value === a[0]) || null : null;
+        const legacy = a[0] !== undefined && Object.hasOwn(LEGACY_TABS, a[0]) ? a[0] : null;
+        if (a[0] && !tab && !legacy)
+          return { ok: false, msg: t("chat:composer.slash.settings.unknown_tab", { tab: a[0] }) };
+        await ctx.openSettingsTab?.(tab ? tab.value : legacy);
         return { ok: true, silent: true };
       },
     },
     {
       name: "memory",
-      label: "Mémoire",
+      get label() {
+        return t("chat:composer.slash.memory.label");
+      },
       icon: "ph-brain",
-      desc: "Ouvrir la mémoire long terme",
+      get desc() {
+        return t("chat:composer.slash.memory.desc");
+      },
       run: async () => {
         await ctx.openSettingsTab?.("memory");
         return { ok: true, silent: true };
@@ -526,9 +624,13 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     },
     {
       name: "usage",
-      label: "Utilisation",
+      get label() {
+        return t("chat:composer.slash.usage.label");
+      },
       icon: "ph-chart-bar",
-      desc: "Ouvrir votre consommation",
+      get desc() {
+        return t("chat:composer.slash.usage.desc");
+      },
       run: async () => {
         await ctx.openSettingsTab?.("usage");
         return { ok: true, silent: true };
@@ -536,9 +638,13 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     },
     {
       name: "help",
-      label: "Aide",
+      get label() {
+        return t("chat:composer.slash.help.label");
+      },
       icon: "ph-question",
-      desc: "Ouvrir l'aide",
+      get desc() {
+        return t("chat:composer.slash.help.desc");
+      },
       run: async () => {
         await ctx.openHelp?.();
         return { ok: true, silent: true };
@@ -546,157 +652,154 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     },
   ];
 
-  function cachee(cmd: CommandeSlash): boolean {
+  function isHidden(cmd: CommandSlash): boolean {
     if (typeof cmd.hidden !== "function") return false;
     try {
       return !!cmd.hidden(env());
     } catch (err) {
-      journal.avertir("[chat] slash command hidden() failed", err);
+      log.warn("[chat] slash command hidden() failed", err);
       return false;
     }
   }
 
-  function trouver(name: unknown): CommandeSlash | null {
+  function findCommand(name: unknown): CommandSlash | null {
     const n = String(name || "").toLowerCase();
-    return SLASH_CORE.find((c) => c.name === n && !cachee(c)) || null;
+    return SLASH_CORE.find((c) => c.name === n && !isHidden(c)) || null;
   }
 
-  function slashCmdOk(cmd: CommandeSlash | null | undefined): boolean {
+  function slashCmdOk(cmd: CommandSlash | null | undefined): boolean {
     if (!cmd || typeof cmd.when !== "function") return true;
     try {
       return !!cmd.when(env());
     } catch (err) {
-      journal.avertir("[chat] slash command when() failed", err);
+      log.warn("[chat] slash command when() failed", err);
       return true;
     }
   }
 
-  // Deux régimes : tête « /nom arg1 arg2 » (arguments admis) et en ligne « …texte /frag » (sans argument).
-  function contexteSaisie(): ContexteSaisie | null {
+  // Two modes: head "/name arg1 arg2" (arguments allowed) and inline "…text /frag" (no argument).
+  function readInput(): SlashInput | null {
     const el = inputRef.value;
     if (!el) return null;
     const cursor = el.selectionStart;
-    const avant = (inputMessage.value || "").substring(0, cursor);
-    const tete = avant.match(/^\/([\w.-]*)((?:[ \t]+[^\n]*)?)$/);
-    if (tete) {
-      const brut = (tete[2] || "").replace(/^[ \t]+/, "");
+    const before = (inputMessage.value || "").substring(0, cursor);
+    const headMatch = before.match(/^\/([\w.-]*)((?:[ \t]+[^\n]*)?)$/);
+    if (headMatch) {
+      const rawArgs = (headMatch[2] || "").replace(/^[ \t]+/, "");
       return {
         head: true,
-        name: tete[1] ?? "",
-        raw: brut,
-        words: brut ? brut.split(/[ \t]+/) : [],
-        hasSpace: !!tete[2],
-        trailing: /[ \t]$/.test(avant),
+        name: headMatch[1] ?? "",
+        raw: rawArgs,
+        words: rawArgs ? rawArgs.split(/[ \t]+/) : [],
+        hasSpace: !!headMatch[2],
+        trailing: /[ \t]$/.test(before),
         start: 0,
         end: cursor,
       };
     }
-    const m = avant.match(/(?:^|\s)\/([\w.-]*)$/);
-    const nom = m ? (m[1] ?? "") : "";
+    const m = before.match(/(?:^|\s)\/([\w.-]*)$/);
+    const commandName = m ? (m[1] ?? "") : "";
     return m
       ? {
           head: false,
-          name: nom,
+          name: commandName,
           raw: "",
           words: [],
           hasSpace: false,
           trailing: false,
-          start: cursor - nom.length - 1,
+          start: cursor - commandName.length - 1,
           end: cursor,
         }
       : null;
   }
 
-  const requete = computed(() => (slashRaw.value?.name || "").toLowerCase());
+  const query = computed(() => (slashRaw.value?.name || "").toLowerCase());
   const slashCmdList = computed(() =>
-    paquets(
-      SLASH_CORE.filter((c) => !cachee(c)),
-      requete.value,
+    groupMatches(
+      SLASH_CORE.filter((c) => !isHidden(c)),
+      query.value,
       (c) => c.name,
     ),
   );
   const slashSkillList = computed(() => {
-    const q = requete.value.trim();
-    const tous = skills.items.value ?? [];
-    const liste = !q
-      ? tous
-      : tous.filter((s) =>
+    const q = query.value.trim();
+    const all = skills.items.value ?? [];
+    const list = !q
+      ? all
+      : all.filter((s) =>
           [s.name, s.description, s.domain, (s.tags || []).join(" ")].join(" ").toLowerCase().includes(q),
         );
-    return liste
+    return list
       .slice()
-      .sort(
-        (a, b) =>
-          (a.domain || "").localeCompare(b.domain || "") || (a.name || "").localeCompare(b.name || ""),
-      );
+      .sort((a, b) => compareText(a.domain || "", b.domain || "") || compareText(a.name || "", b.name || ""));
   });
   const slashPromptList = computed(() => {
-    const q = requete.value.trim();
-    const tous = prompts.items.value ?? [];
-    return q ? tous.filter((p) => (p.title + " " + p.content).toLowerCase().includes(q)) : tous;
+    const q = query.value.trim();
+    const all = prompts.items.value ?? [];
+    return q ? all.filter((p) => (p.title + " " + p.content).toLowerCase().includes(q)) : all;
   });
-  interface PositionArgument {
-    cmd: CommandeSlash;
+  interface PositionArg {
+    cmd: CommandSlash;
     spec: SpecArgument;
-    mots: string[];
-    /** Rang du mot en cours de saisie. */
+    tokens: string[];
+    /** Rank of the word being typed. */
     i: number;
-    /** Rang de la spécification d'argument qui s'applique. */
-    rang: number;
+    /** Rank of the argument spec that applies. */
+    rank: number;
   }
 
-  function positionArgument(): PositionArgument | null {
+  function positionArgument(): PositionArg | null {
     const c = slashRaw.value;
-    const cmd = c && c.head ? trouver(c.name) : null;
+    const cmd = c && c.head ? findCommand(c.name) : null;
     if (!c || !cmd || !(cmd.args || []).length) return null;
     const args = cmd.args || [];
-    const mots = c.words.filter(Boolean);
-    const i = c.trailing ? mots.length : Math.max(0, mots.length - 1);
-    const rang = Math.min(i, args.length - 1);
-    const spec = args[rang];
-    return spec ? { cmd, spec, mots, i, rang } : null;
+    const tokens = c.words.filter(Boolean);
+    const i = c.trailing ? tokens.length : Math.max(0, tokens.length - 1);
+    const rank = Math.min(i, args.length - 1);
+    const spec = args[rank];
+    return spec ? { cmd, spec, tokens, i, rank } : null;
   }
 
-  const slashValueList = computed((): ValeurArgument[] => {
+  const slashValueList = computed((): ArgumentValue[] => {
     const c = slashRaw.value;
     const pos = positionArgument();
     if (!c || !pos) return [];
-    const { spec, mots, i, rang } = pos;
+    const { spec, tokens, i, rank } = pos;
     if (!(spec.values || spec.valuesFor)) return [];
-    const valeurs = spec.valuesFor ? spec.valuesFor(mots.slice(0, i)) : spec.values;
-    // Un argument libre est filtré par tout ce qui a été tapé depuis son rang (un nom de plusieurs mots).
+    const values = spec.valuesFor ? spec.valuesFor(tokens.slice(0, i)) : spec.values;
+    // A free argument is filtered by everything typed since its rank (a multi-word name).
     const q = (
-      spec.libre && i >= rang
-        ? mots.slice(rang).join(" ") + (c.trailing && mots.length > rang ? " " : "")
+      spec.free && i >= rank
+        ? tokens.slice(rank).join(" ") + (c.trailing && tokens.length > rank ? " " : "")
         : c.trailing
           ? ""
-          : mots[mots.length - 1] || ""
+          : tokens[tokens.length - 1] || ""
     ).toLowerCase();
-    // La rangée d'action (« Nouveau template ») reste en dernier, hors filtre.
-    const tries = spec.ordreDonne
-      ? valeurs.filter((v) => !v.last && v.value.toLowerCase().includes(q))
-      : paquets(
-          valeurs.filter((v) => !v.last),
+    // The action row ("New template") stays last, outside the filter.
+    const sorted = spec.orderGiven
+      ? values.filter((v) => !v.last && v.value.toLowerCase().includes(q))
+      : groupMatches(
+          values.filter((v) => !v.last),
           q,
           (v) => v.value,
         );
-    return q ? tries : tries.concat(valeurs.filter((v) => v.last));
+    return q ? sorted : sorted.concat(values.filter((v) => v.last));
   });
 
-  const slashLevel = computed((): Niveau => {
+  const slashLevel = computed((): Level => {
     const c = slashRaw.value;
     if (!c) return "commands";
     if (slashSub.value && !c.hasSpace) return slashSub.value;
     if (c.head) {
-      const exacte = trouver(c.name);
-      if (exacte && c.hasSpace && (exacte.args || []).length) return "values";
+      const exact = findCommand(c.name);
+      if (exact && c.hasSpace && (exact.args || []).length) return "values";
     }
     if (slashCmdList.value.length) return "commands";
-    // Aucune commande ne correspond : la frappe filtre les skills (geste du menu /skill historique).
+    // No command matches: typing filters skills (the former /skill menu gesture).
     return "skills";
   });
 
-  const slashList = computed((): readonly Rangee[] => {
+  const slashList = computed((): readonly Row[] => {
     switch (slashLevel.value) {
       case "values":
         return slashValueList.value;
@@ -717,12 +820,12 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
       slashList.value.length > 0,
   );
 
-  function remplacer(c: ContexteSaisie | null, texte: string): void {
+  function replaceInput(c: SlashInput | null, text: string): void {
     if (!c) return;
-    const avant = (inputMessage.value || "").substring(0, c.start);
-    const apres = (inputMessage.value || "").substring(c.end);
-    inputMessage.value = avant + texte + apres;
-    const pos = c.start + texte.length;
+    const before = (inputMessage.value || "").substring(0, c.start);
+    const after = (inputMessage.value || "").substring(c.end);
+    inputMessage.value = before + text + after;
+    const pos = c.start + text.length;
     void nextTick(() => {
       if (inputRef.value) {
         inputRef.value.setSelectionRange(pos, pos);
@@ -732,97 +835,97 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     });
   }
 
-  function rafraichir(): void {
-    slashRaw.value = contexteSaisie();
+  function refresh(): void {
+    slashRaw.value = readInput();
     if (slashRaw.value === null) slashSub.value = null;
     slashIdx.value = 0;
   }
 
-  async function slashRun(hit: Commande | null | undefined): Promise<void> {
+  async function slashRun(hit: ResolvedCommand | null | undefined): Promise<void> {
     if (!hit || !hit.cmd) return;
     const cmd = hit.cmd;
     if (!slashCmdOk(cmd)) {
-      showToast(cmd.whenLabel || "Indisponible ici.", "error");
+      showToast(cmd.whenLabel || t("chat:composer.slash.unavailable_here"), "error");
       return;
     }
-    let out: ResultatCommande | null | undefined;
+    let out: CommandResult | null | undefined;
     try {
       out = cmd.run ? await cmd.run(hit.args || [], hit.raw || "") : null;
     } catch {
-      showToast("Échec de /" + cmd.name, "error");
+      showToast(t("chat:composer.slash.failed", { name: cmd.name }), "error");
       return;
     }
     const r = out || { ok: true };
-    // Une commande confirme toujours, sauf celles qui ont leur propre rendu.
+    // A command always confirms, except those with their own rendering.
     if (!r.silent && r.msg) showToast(r.msg, r.ok ? (r.info ? "info" : "success") : "error");
   }
 
-  async function consommerPuisLancer(cmd: CommandeSlash, args: string[], raw: string): Promise<void> {
-    remplacer(slashRaw.value, "");
+  async function consumeAndRun(cmd: CommandSlash, args: string[], raw: string): Promise<void> {
+    replaceInput(slashRaw.value, "");
     slashDismissed.value = true;
     slashSub.value = null;
     await slashRun({ cmd, args, raw });
   }
 
-  async function selectSlash(item: Rangee | null | undefined): Promise<void> {
+  async function selectSlash(item: Row | null | undefined): Promise<void> {
     if (!item) return;
-    const niveau = slashLevel.value;
-    if (niveau === "skills") return selectSkill(item as Skill);
-    if (niveau === "prompts") return selectPrompt(item as PromptSlash);
-    if (niveau === "values") return selectValue(item as ValeurArgument);
-    const cmd = item as CommandeSlash;
+    const level = slashLevel.value;
+    if (level === "skills") return selectSkill(item as Skill);
+    if (level === "prompts") return selectPrompt(item as PromptSlash);
+    if (level === "values") return selectValue(item as ArgumentValue);
+    const cmd = item as CommandSlash;
     if (cmd.mode) {
-      remplacer(slashRaw.value, "/");
+      replaceInput(slashRaw.value, "/");
       slashSub.value = cmd.mode;
-      void (cmd.mode === "skills" ? skills : prompts).charger();
-      void nextTick(rafraichir);
+      void (cmd.mode === "skills" ? skills : prompts).load();
+      void nextTick(refresh);
       return;
     }
-    const tape = slashRaw.value;
-    if (cmd.sansArgument && tape && tape.head && !tape.trailing && tape.name === cmd.name) {
-      await consommerPuisLancer(cmd, [...cmd.sansArgument], cmd.sansArgument.join(" "));
+    const typed = slashRaw.value;
+    if (cmd.bareArgs && typed && typed.head && !typed.trailing && typed.name === cmd.name) {
+      await consumeAndRun(cmd, [...cmd.bareArgs], cmd.bareArgs.join(" "));
       return;
     }
     if ((cmd.args || []).length) {
       if (cmd.name === "template" && templates) await templates.loadTemplates();
-      if (cmd.name === "secret") ctx.secrets?.actualiser();
-      remplacer(slashRaw.value, "/" + cmd.name + " ");
-      void nextTick(rafraichir);
+      if (cmd.name === "secret") ctx.secrets?.refresh();
+      replaceInput(slashRaw.value, "/" + cmd.name + " ");
+      void nextTick(refresh);
       return;
     }
-    // Arguments tapés à la main : relayés seulement si la rangée validée est la commande tapée.
+    // Arguments typed by hand: relayed only if the validated row is the typed command.
     const c = slashRaw.value;
-    const mots =
-      c && c.head && Array.isArray(c.words) && trouver(c.name) === cmd ? c.words.filter(Boolean) : [];
-    await consommerPuisLancer(cmd, mots, mots.join(" "));
+    const tokens =
+      c && c.head && Array.isArray(c.words) && findCommand(c.name) === cmd ? c.words.filter(Boolean) : [];
+    await consumeAndRun(cmd, tokens, tokens.join(" "));
   }
 
-  async function selectValue(v: ValeurArgument | null | undefined): Promise<void> {
+  async function selectValue(v: ArgumentValue | null | undefined): Promise<void> {
     const c = slashRaw.value;
     if (!c || !c.head || !v) return;
-    const cmd = trouver(c.name);
+    const cmd = findCommand(c.name);
     if (!cmd) return;
     const pos = positionArgument();
-    const saisis = c.words.filter(Boolean);
-    // Argument libre : le choix remplace tout ce qui a été tapé depuis son rang (« Procédures ré » devient « Procédures réseau »).
-    const mots =
-      pos && pos.spec.libre && pos.i >= pos.rang
-        ? saisis.slice(0, pos.rang)
+    const typedWords = c.words.filter(Boolean);
+    // Free argument: the choice replaces everything typed since its rank ("Procédures ré" becomes "Procédures réseau").
+    const tokens =
+      pos && pos.spec.free && pos.i >= pos.rank
+        ? typedWords.slice(0, pos.rank)
         : c.trailing
-          ? saisis
-          : saisis.slice(0, -1);
-    mots.push(v.value);
-    if (cmd.complet ? cmd.complet(mots) : mots.length >= (cmd.args || []).length) {
-      await consommerPuisLancer(cmd, mots, mots.join(" "));
+          ? typedWords
+          : typedWords.slice(0, -1);
+    tokens.push(v.value);
+    if (cmd.complete ? cmd.complete(tokens) : tokens.length >= (cmd.args || []).length) {
+      await consumeAndRun(cmd, tokens, tokens.join(" "));
       return;
     }
-    remplacer(c, "/" + cmd.name + " " + mots.join(" ") + " ");
-    void nextTick(rafraichir);
+    replaceInput(c, "/" + cmd.name + " " + tokens.join(" ") + " ");
+    void nextTick(refresh);
   }
 
   function selectSkill(skill: Skill | null | undefined): void {
     if (!skill || !skill.name) return;
-    remplacer(slashRaw.value, "");
+    replaceInput(slashRaw.value, "");
     slashDismissed.value = true;
     slashSub.value = null;
     if (pinnedSkills.value.some((s) => s.name === skill.name)) return;
@@ -833,14 +936,14 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     });
   }
 
-  function removePinnedSkill(nom: string): void {
-    pinnedSkills.value = pinnedSkills.value.filter((s) => s.name !== nom);
+  function removePinnedSkill(name: string): void {
+    pinnedSkills.value = pinnedSkills.value.filter((s) => s.name !== name);
   }
 
-  // Le prompt est inséré, jamais envoyé : l'utilisateur relit puis décide.
+  // The prompt is inserted, never sent: the user rereads, then decides.
   function selectPrompt(p: PromptSlash | null | undefined): void {
     if (!p || !p.content) return;
-    remplacer(slashRaw.value, "");
+    replaceInput(slashRaw.value, "");
     slashDismissed.value = true;
     slashSub.value = null;
     void nextTick(() => {
@@ -856,13 +959,13 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     });
   }
 
-  // Commande tapée en entier puis Entrée : exécutée au lieu de partir au modèle ; inconnue → null (envoi normal).
-  function slashResolve(texte: string): Commande | null {
-    const m = String(texte || "")
+  // Command typed in full then Enter: run instead of going to the model; unknown → null (normal send).
+  function slashResolve(text: string): ResolvedCommand | null {
+    const m = String(text || "")
       .trim()
       .match(/^\/([\w.-]+)(?:[ \t]+([\s\S]*))?$/);
     if (!m) return null;
-    const cmd = trouver(m[1]);
+    const cmd = findCommand(m[1]);
     if (!cmd || cmd.mode) return null;
     const raw = (m[2] || "").trim();
     return { cmd, raw, args: raw ? raw.split(/[ \t]+/) : [] };
@@ -885,15 +988,15 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
 
   function onInput(): void {
     slashDismissed.value = false;
-    rafraichir();
+    refresh();
     const c = slashRaw.value;
     if (c === null) return;
-    const niveau = slashLevel.value;
-    if (niveau === "skills" || slashSub.value === "skills") void skills.charger();
-    if (niveau === "prompts" || slashSub.value === "prompts") void prompts.charger();
+    const level = slashLevel.value;
+    if (level === "skills" || slashSub.value === "skills") void skills.load();
+    if (level === "prompts" || slashSub.value === "prompts") void prompts.load();
     if (c.head && "jobs".startsWith(String(c.name || "").toLowerCase()) && String(c.name || "").length >= 2)
-      ctx.jobs?.actualiser();
-    if (c.head && c.name.toLowerCase() === "secret") ctx.secrets?.actualiser();
+      ctx.jobs?.refresh();
+    if (c.head && c.name.toLowerCase() === "secret") ctx.secrets?.refresh();
     if (
       templates &&
       c.head &&
@@ -903,13 +1006,13 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
       void templates.loadTemplates();
   }
 
-  // Rend vrai si la touche est consommée ; la ligne active est gardée visible par MenuSlash.vue.
+  // Returns true if the key is consumed; the active row is kept visible by SlashMenuApi.vue.
   function slashKeydown(e: KeyboardEvent): boolean {
     if (!showSlash.value) return false;
-    const liste = slashList.value;
+    const list = slashList.value;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      slashIdx.value = Math.min(slashIdx.value + 1, liste.length - 1);
+      slashIdx.value = Math.min(slashIdx.value + 1, list.length - 1);
       return true;
     }
     if (e.key === "ArrowUp") {
@@ -919,8 +1022,8 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     }
     if (e.key === "Enter" || e.key === "Tab") {
       e.preventDefault();
-      const choisie = liste[slashIdx.value];
-      if (choisie) void selectSlash(choisie);
+      const chosen = list[slashIdx.value];
+      if (chosen) void selectSlash(chosen);
       return true;
     }
     if (e.key === "Escape") {
@@ -934,37 +1037,37 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
   const slashHeaderIcon = computed(() => HEADER_ICON[slashLevel.value] || "ph-terminal");
   const slashHeaderLabel = computed(() => {
     const pos = slashLevel.value === "values" ? positionArgument() : null;
-    const titre = pos?.spec.titre?.(pos.mots.slice(0, pos.rang));
-    return titre || HEADER_LABEL[slashLevel.value] || "Commandes";
+    const title = pos?.spec.title?.(pos.tokens.slice(0, pos.rank));
+    return title || t(HEADER_LABEL[slashLevel.value] ?? "chat:composer.slash.header.commands");
   });
   const slashHeaderCmd = computed(() => {
     const c = slashRaw.value;
     if (!c || !c.name) return "";
     const pos = slashLevel.value === "values" ? positionArgument() : null;
-    const avant = pos && pos.spec.titre ? pos.mots.slice(0, pos.rang) : [];
-    return "/" + [c.name, ...avant].join(" ");
+    const before = pos && pos.spec.title ? pos.tokens.slice(0, pos.rank) : [];
+    return "/" + [c.name, ...before].join(" ");
   });
 
-  function slashRowKey(item: Rangee | null | undefined, i: number): string {
+  function slashRowKey(item: Row | null | undefined, i: number): string {
     const r = item as unknown as Record<string, unknown> | null | undefined;
     const k = r && (r.name || r.value || r.id);
     return k != null ? String(k) : "row-" + i;
   }
 
   function promptPreview(p: PromptSlash | null | undefined): string {
-    const t = String(p?.content || "")
+    const text = String(p?.content || "")
       .replace(/\s+/g, " ")
       .trim();
-    return t.length > 90 ? t.slice(0, 90) + "…" : t;
+    return text.length > 90 ? text.slice(0, 90) + "…" : text;
   }
 
-  // Infobulle : texte complet, et pour une commande indisponible, la raison.
-  function slashRowTitle(item: Rangee | null | undefined): string {
+  // Tooltip: full text, and for an unavailable command, the reason.
+  function slashRowTitle(item: Row | null | undefined): string {
     if (!item) return "";
     const r = item as unknown as Record<string, unknown>;
     switch (slashLevel.value) {
       case "commands":
-        return String((slashCmdOk(item as CommandeSlash) ? r.desc : r.whenLabel) || "");
+        return String((slashCmdOk(item as CommandSlash) ? r.desc : r.whenLabel) || "");
       case "values":
         return String(r.label || "");
       case "prompts":
@@ -983,7 +1086,7 @@ export function creerMenuSlash(vue: VueSlash, refs: RefsSlash, ctx: CtxSlash): M
     pinnedSkills,
     catalogueSkills: skills.items,
     cataloguePrompts: prompts.items,
-    prechargerCatalogue,
+    preloadCatalogue,
     selectSlash,
     selectValue,
     selectSkill,

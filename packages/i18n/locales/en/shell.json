@@ -1,0 +1,92 @@
+{
+  "notifications": {
+    "just_now": "Just now",
+    "this_week": "This week",
+    "load_more_failed": "The next notifications could not be loaded. Try again, or ask your administrator if the problem persists.",
+    "cleared_one": "{{count}} notification cleared",
+    "cleared_other": "{{count}} notifications cleared",
+    "restored": "Notifications restored",
+    "routine_missing": "Routine not found (deleted?)",
+    "open_failed": "This notification could not be opened. Try again, or ask your administrator if the problem persists.",
+    "default_title": "Notification",
+    "new_announce": "New notification: {{title}}",
+    "new_title": "New notification",
+    "view": "View",
+    "os_unsupported": "System notifications are not supported by this browser",
+    "os_insecure": "Notifications unavailable: the page is not secure. Open the app over HTTPS or through http://localhost.",
+    "os_blocked": "Notifications are blocked for this site in the browser. Allow them with the padlock in the address bar, then try again.",
+    "os_enabled": "System notifications turned on",
+    "chat_fallback": "Chat",
+    "chat_ready_announce": "Response ready: {{title}}",
+    "chat_ready_toast": "{{title}} — response ready",
+    "chat_ready_body": "The response is ready.",
+    "chat_error_announce": "Error in: {{title}}",
+    "chat_error_toast": "{{title}} — error",
+    "chat_error_toast_detail": "{{title}} — error: {{detail}}",
+    "chat_error_body": "An error occurred."
+  },
+  "agents_page": {
+    "load_failed": "The Agents page could not be fully loaded. Try again, or ask your administrator if the problem persists."
+  },
+  "history": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "last_7_days": "Last 7 days",
+    "older": "Older"
+  },
+  "tab_session": {
+    "restore_failed": "Your current chat could not be restored. Reopen it from the history, or ask your administrator if the problem persists."
+  },
+  "chunks": {
+    "console": "Console",
+    "settings": "Settings",
+    "mcp": "MCP",
+    "git": "Git",
+    "routines": "Routines",
+    "agents": "Agents",
+    "studio": "Studio",
+    "load_failed": "{{name}}: could not load. Check the connection to the server.",
+    "updated": "Application updated: reload the page to open this window."
+  },
+  "chrome": {
+    "restarting": "Restarting",
+    "reconnecting": "Reconnecting automatically...",
+    "type_to_confirm": "Type {word} to confirm",
+    "menu": {
+      "label": "Actions",
+      "items_one": "{{count}} item",
+      "items_other": "{{count}} items",
+      "attach_to_chat": "Attach to chat",
+      "download_zip": "Download (zip)",
+      "new_file": "New file",
+      "new_folder": "New folder",
+      "collapse_all": "Collapse all",
+      "terminal_here": "Terminal here",
+      "duplicate": "Duplicate",
+      "copy_path": "Copy path",
+      "delete_key": "Del"
+    },
+    "server_restarting": "The server is restarting…"
+  },
+  "assistant_button": {
+    "label": "Assistant"
+  },
+  "mic": {
+    "start_title": "Dictate (Esc to stop)",
+    "start": "Turn on dictation",
+    "stop": "Stop dictation"
+  },
+  "home": {
+    "canvas_label": "{{word}} — the word in pixel art, with a mascot playing around it"
+  },
+  "mascot": {
+    "logo": "Logo",
+    "catalogue": {
+      "chest": "Chest",
+      "flame": "Flame",
+      "blue_flame": "Blue flame",
+      "ghost": "Ghost",
+      "elpis": "Elpis"
+    }
+  }
+}

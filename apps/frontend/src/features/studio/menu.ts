@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/menu.ts — Annotation Studio : capture annotée d'une cible desktop (live par SSE ou à la demande), plans, inspecteur, arbre UIA en colonne, zoom et déplacement de la scène. */
+/** apps/frontend/src/features/studio/menu.ts — Annotation Studio: annotated capture of a desktop target (live by SSE or on demand), layers, inspector, UIA tree column, zoom and pan of the scene. */
 import { computed, getCurrentScope, markRaw, nextTick, onScopeDispose, ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 
@@ -15,21 +15,23 @@ import {
   elementLayers,
   elementTreeRows,
   filterByLayers,
-  indexerElements,
+  indexElements,
   layerOrdinal,
   realName,
 } from "../../models/scenario-model.ts";
-import type { ElementUi } from "../../models/scenario-model.ts";
-import { parImage } from "../editor/redimension.ts";
-import type { LecteurBureau } from "./api.ts";
+import type { UiElement } from "../../models/scenario-model.ts";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { perFrame } from "../editor/resize.ts";
+import type { DesktopReader } from "./api.ts";
 
-/** Élément détecté par l'agent ou la vision : identifiant et boîte toujours présents (les autres filtrés par `boxOnScreen`). */
-export interface ElementStudio extends ElementUi {
+/** Element detected by the agent or vision: id and box always present (the others filtered by `boxOnScreen`). */
+export interface StudioElement extends UiElement {
   id: string | number;
   box: [number, number, number, number];
 }
 
-export interface AuditStudio {
+export interface StudioAudit {
   interactive: number;
   unnamed: number;
   rows: Array<{
@@ -43,16 +45,16 @@ export interface AuditStudio {
   }>;
 }
 
-export interface LigneArbreStudio {
-  el: ElementStudio;
+export interface StudioTreeRow {
+  el: StudioElement;
   depth: number;
   hasChildren: boolean;
   collapsed: boolean;
 }
 
-export interface FrameStudio {
+export interface StudioFrame {
   imageUrl: string;
-  boxes: ElementStudio[];
+  boxes: StudioElement[];
   imgW: number;
   imgH: number;
   target: string;
@@ -62,14 +64,14 @@ export interface FrameStudio {
   treeNodes?: number;
 }
 
-export interface CibleStudio {
+export interface StudioTarget {
   name: string;
   default?: boolean;
   os?: string;
-  [cle: string]: unknown;
+  [storageKey: string]: unknown;
 }
 
-export interface MoniteurStudio {
+export interface StudioMonitor {
   index: number;
   label?: string;
   width?: number;
@@ -78,11 +80,11 @@ export interface MoniteurStudio {
   top?: number;
 }
 
-/** Image reçue du serveur (champs snake_case de l'événement `annotation_frame` ou de la réponse de capture). */
-export interface TrameFil {
+/** Image received from the server (snake_case fields of the `annotation_frame` event or of the capture response). */
+export interface FrameEvent {
   image_url?: string;
   imageUrl?: string;
-  boxes?: ElementStudio[];
+  boxes?: StudioElement[];
   img_w?: number;
   imgW?: number;
   img_h?: number;
@@ -92,16 +94,16 @@ export interface TrameFil {
   tree_capped?: boolean;
   tree_nodes?: number;
   ts?: number;
-  [cle: string]: unknown;
+  [storageKey: string]: unknown;
 }
 
-export interface CtxMenuStudio {
+export interface StudioMenuContext {
   showToast?: (message: string, type?: string) => void;
   fetchAuth: (url: string, init?: RequestInit, soft?: boolean) => Promise<Response | null>;
-  lireJson?: LecteurBureau;
+  readJson?: DesktopReader;
 }
 
-export interface RefsMenuStudio {
+export interface StudioMenuRefs {
   currentView: Ref<string>;
 }
 
@@ -109,7 +111,7 @@ const TREE_W_DEFAULT = 300;
 const TREE_W_MIN = 220;
 const TREE_W_MAX = 560;
 const ZOOM_MAX = 8;
-const ICONES_ROLE: Readonly<Record<string, string>> = {
+const ROLE_ICONS: Readonly<Record<string, string>> = {
   window: "ph-app-window",
   dialog: "ph-app-window",
   frame: "ph-app-window",
@@ -125,6 +127,7 @@ const ICONES_ROLE: Readonly<Record<string, string>> = {
   listitem: "ph-list-bullets",
   list: "ph-list-bullets",
   combobox: "ph-caret-down",
+  // eslint-disable-next-line elpis/no-ui-literal -- icon class, not interface text
   text: "ph-text-aa",
   image: "ph-image",
   icon: "ph-image",
@@ -134,73 +137,77 @@ const ICONES_ROLE: Readonly<Record<string, string>> = {
   document: "ph-square",
 };
 
-function lireStockage(cle: string): string | null {
+function readStorage(storageKey: string): string | null {
   try {
-    return localStorage.getItem(cle);
+    return localStorage.getItem(storageKey);
   } catch {
     return null;
   }
 }
-function ecrireStockage(cle: string, valeur: string): void {
+function writeStorage(storageKey: string, stored: string): void {
   try {
-    localStorage.setItem(cle, valeur);
+    localStorage.setItem(storageKey, stored);
   } catch {
-    /* stockage privé ou plein */
+    /* private or full storage */
   }
 }
 
-function trameVide(): FrameStudio {
+function emptyFrame(): StudioFrame {
   return { imageUrl: "", boxes: [], imgW: 0, imgH: 0, target: "", ts: 0 };
 }
 
-const surface = (el: ElementUi | null | undefined): number => {
+const QUALITY_LABELS = {
+  uia: "studio:quality.uia",
+  nom: "studio:quality.name",
+  chemin: "studio:quality.path",
+  vision: "studio:quality.vision",
+  coords: "studio:quality.coords",
+} as const satisfies Record<string, TextKey>;
+
+const surface = (el: UiElement | null | undefined): number => {
   const b = el && el.box;
   return b && b.length >= 4
     ? Math.max(0, (b[2] ?? 0) - (b[0] ?? 0)) * Math.max(0, (b[3] ?? 0) - (b[1] ?? 0))
     : 0;
 };
 
-const jsonOuVide = async (r: Response | null): Promise<Record<string, unknown>> =>
+const jsonOrEmpty = async (r: Response | null): Promise<Record<string, unknown>> =>
   r ? ((await r.json().catch(() => ({}))) as Record<string, unknown>) : {};
 
-const FINS_GLISSER = ["pointerup", "pointercancel", "lostpointercapture"] as const;
+const DRAG_END_EVENTS = ["pointerup", "pointercancel", "lostpointercapture"] as const;
 
-/** Glisser d'une poignée de largeur : écart horizontal appliqué une fois par image, fin au relâchement ou à la perte du pointeur. */
-export function glisserPoignee(
-  ev: PointerEvent,
-  appliquer: (ecart: number) => void,
-  finir: () => void,
-): void {
+/** Drag of a width handle: horizontal gap applied once per frame, end on release or pointer loss. */
+export function dragHandle(ev: PointerEvent, apply: (delta: number) => void, finish: () => void): void {
   if (!ev || ev.button) return;
   const el = ev.currentTarget as HTMLElement;
-  const depart = ev.clientX;
-  const position = parImage((x) => appliquer(depart - x));
-  const deplacer = (e: PointerEvent): void => position.pousser(e.clientX);
-  const lacher = (): void => {
-    el.removeEventListener("pointermove", deplacer);
-    for (const t of FINS_GLISSER) el.removeEventListener(t, lacher);
-    position.vider();
-    finir();
+  const startX = ev.clientX;
+  const position = perFrame((x) => apply(startX - x));
+  const onMove = (e: PointerEvent): void => position.push(e.clientX);
+  const onRelease = (): void => {
+    el.removeEventListener("pointermove", onMove);
+    for (const ev of DRAG_END_EVENTS) el.removeEventListener(ev, onRelease);
+    position.flush();
+    finish();
   };
   try {
     el.setPointerCapture(ev.pointerId);
   } catch {
-    /* ancien navigateur */
+    /* old browser */
   }
-  el.addEventListener("pointermove", deplacer);
-  for (const t of FINS_GLISSER) el.addEventListener(t, lacher);
+  el.addEventListener("pointermove", onMove);
+  for (const ev of DRAG_END_EVENTS) el.addEventListener(ev, onRelease);
   ev.preventDefault();
 }
 
-export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
+export function createStudioMenu(refs: StudioMenuRefs, ctx: StudioMenuContext) {
   const { currentView } = refs;
   const { fetchAuth } = ctx;
-  const lireJson: LecteurBureau = ctx.lireJson ?? ((r) => jsonOuVide(r));
-  const toast = (m: string, t?: string): void => ctx.showToast?.(m, t);
+  const readJson: DesktopReader = ctx.readJson ?? ((r) => jsonOrEmpty(r));
+  const toast = (m: string, type?: string): void => ctx.showToast?.(m, type);
 
-  /** Trame toujours remplacée en entier : référence peu profonde, ses boîtes ne passent pas par les proxys de la réactivité. */
-  const studioFrame = shallowRef<FrameStudio>(trameVide());
-  const studioTargets = ref<CibleStudio[]>([]);
+  /** Frame always replaced whole: shallow reference, its boxes do not go through the reactivity proxies. */
+  const studioFrame = shallowRef<StudioFrame>(emptyFrame());
+  const studioTargets = ref<StudioTarget[]>([]);
   const selectedTarget = ref("");
   const studioPrompt = ref("");
   const studioLive = ref(false);
@@ -213,48 +220,48 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   const desktopActiveTarget = ref("");
   const studioSettingsOpen = ref(false);
   const studioActionsOpen = ref(false);
-  const studioMonitors = ref<MoniteurStudio[]>([]);
+  const studioMonitors = ref<StudioMonitor[]>([]);
   const studioMonitor = ref(1);
 
-  let dernierBlob = "";
-  let minuterieLive: ReturnType<typeof setTimeout> | null = null;
-  let activeChargee = false;
-  let sequenceTrame = 0;
+  let lastBlob = "";
+  let liveTimer: ReturnType<typeof setTimeout> | null = null;
+  let activeLoaded = false;
+  let frameSeq = 0;
 
-  const studioElements = computed<ElementStudio[]>(() => {
+  const studioElements = computed<StudioElement[]>(() => {
     const f = studioFrame.value;
     const W = Number(f.imgW || 0);
     const H = Number(f.imgH || 0);
     return (f.boxes || []).filter((b) => b && boxOnScreen(b.box, W, H));
   });
-  /** Index de l'arbre de la trame, partagé par l'inspecteur (chaque survol) et l'audit. */
-  const indexStudio = computed(() => indexerElements(studioElements.value));
+  /** Index of the frame's tree, shared by the inspector (each hover) and the audit. */
+  const indexStudio = computed(() => indexElements(studioElements.value));
 
-  /** Un grand cadre (fenêtre, conteneur) couvre l'écran : jamais dessiné en permanence, seulement au survol. */
-  function isContainerBox(el: ElementUi): boolean {
+  /** A large frame (window, container) covers the screen: never drawn permanently, only on hover. */
+  function isContainerBox(el: UiElement): boolean {
     const f = studioFrame.value;
-    const cadre = f && f.imgW && f.imgH ? f.imgW * f.imgH : 0;
-    return cadre ? surface(el) / cadre >= 0.5 : false;
+    const frameArea = f && f.imgW && f.imgH ? f.imgW * f.imgH : 0;
+    return frameArea ? surface(el) / frameArea >= 0.5 : false;
   }
 
   const studioLayersOpen = ref(false);
   const studioLayersOn = ref<Record<string, boolean>>({});
   const studioDepthMax = ref(0);
-  const infoPlans = computed(() => elementLayers(studioElements.value));
-  const studioLayers = computed(() => infoPlans.value.layers || []);
+  const layerInfo = computed(() => elementLayers(studioElements.value));
+  const studioLayers = computed(() => layerInfo.value.layers || []);
   const studioLayerActive = computed(
     () =>
       Object.keys(studioLayersOn.value).some((k) => studioLayersOn.value[k]) ||
       Number(studioDepthMax.value) > 0,
   );
-  const studioLayerFiltered = computed<ElementStudio[]>(() => {
+  const studioLayerFiltered = computed<StudioElement[]>(() => {
     if (!studioLayerActive.value) return studioElements.value;
     return filterByLayers(
       studioElements.value,
       studioLayersOn.value,
       studioDepthMax.value,
-      infoPlans.value.layerOf,
-    ) as ElementStudio[];
+      layerInfo.value.layerOf,
+    ) as StudioElement[];
   });
   function toggleStudioLayers(): void {
     studioLayersOpen.value = !studioLayersOpen.value;
@@ -284,35 +291,35 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
     studioDepthMax.value = Number(n) || 0;
   }
   function layerLabel(l: { index: number; label?: string }): string {
-    const ord = layerOrdinal(l.index);
-    return ord + (l.label && l.label !== ord ? ` — ${l.label}` : "");
+    const ordinal = layerOrdinal(l.index);
+    return ordinal + (l.label && l.label !== ordinal ? ` — ${l.label}` : "");
   }
 
-  /** Grands cadres au fond, petits éléments dessus : le clic cible toujours l'élément le plus spécifique. */
+  /** Large frames at the back, small elements on top: a click always targets the most specific element. */
   const studioOverlayElements = computed(() =>
     studioLayerFiltered.value.slice().sort((a, b) => surface(b) - surface(a)),
   );
 
-  function studioHitTest(point: readonly number[]): ElementUi | null {
+  function studioHitTest(point: readonly number[]): UiElement | null {
     return deepestAt(studioOverlayElements.value, point);
   }
-  function elementName(el: ElementUi | null | undefined): string {
+  function elementName(el: UiElement | null | undefined): string {
     return realName(el);
   }
-  function elementDisplay(el: ElementUi | null | undefined): string {
+  function elementDisplay(el: UiElement | null | undefined): string {
     if (!el) return "";
-    const nm = elementName(el);
-    if (nm) return nm;
-    return `(${el.role || "élément"} sans nom)`;
+    const displayName = elementName(el);
+    if (displayName) return displayName;
+    return t("studio:element.unnamed", { role: el.role || t("studio:element.default_role") });
   }
 
   const selectedElementId = ref<string | number>("");
   const studioLastHoverId = ref<string | number>("");
   const studioInspectOpen = ref(false);
-  const studioInspectEl = computed<ElementStudio | null>(() => {
-    const els = studioElements.value;
-    const pick = (id: string | number | null | undefined): ElementStudio | null =>
-      (id ? els.find((e) => e && e.id === id) : null) || null;
+  const studioInspectEl = computed<StudioElement | null>(() => {
+    const pool = studioElements.value;
+    const pick = (id: string | number | null | undefined): StudioElement | null =>
+      (id ? pool.find((e) => e && e.id === id) : null) || null;
     return (
       pick(hoveredElementId.value) ||
       pick(selectedElementId.value) ||
@@ -322,9 +329,9 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   const studioInspectInfo = computed(() => {
     const el = studioInspectEl.value;
     if (!el) return null;
-    const els = studioElements.value;
-    const crumbs = elementAncestors(els, el, indexStudio.value) as ElementStudio[];
-    const anchor = anchorFromElement(el, els, indexStudio.value);
+    const pool = studioElements.value;
+    const crumbs = elementAncestors(pool, el, indexStudio.value) as StudioElement[];
+    const anchor = anchorFromElement(el, pool, indexStudio.value);
     const quality = anchorQuality(anchor);
     const target = targetKwargs(anchor);
     const info = { el, crumbs, anchor, quality, target, path: anchor.path || "" };
@@ -340,30 +347,24 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
         rows.push({ k, v: Array.isArray(v) ? v.join(", ") : String(v) });
       }
     };
-    put("rôle", el.role);
-    put("nom", elementName(el));
-    put("auto_id", el.auto_id);
-    put("classe", el["class_name"]);
-    put("chemin", info.path);
-    put("box", el.box);
-    put("centre", el.center);
-    put("états", el.states);
-    put("patterns", el.patterns);
-    put("valeur", el["value"]);
-    put("profondeur", el.depth);
-    put("source", el.source);
-    put("id", el.id);
+    put(t("studio:inspect.role"), el.role);
+    put(t("studio:inspect.name"), elementName(el));
+    put(t("studio:inspect.auto_id"), el.auto_id);
+    put(t("studio:inspect.class"), el["class_name"]);
+    put(t("studio:inspect.path"), info.path);
+    put(t("studio:inspect.box"), el.box);
+    put(t("studio:inspect.center"), el.center);
+    put(t("studio:inspect.states"), el.states);
+    put(t("studio:inspect.patterns"), el.patterns);
+    put(t("studio:inspect.value"), el["value"]);
+    put(t("studio:inspect.depth"), el.depth);
+    put(t("studio:inspect.source"), el.source);
+    put(t("studio:inspect.id"), el.id);
     return rows;
   });
   function qualityLabel(q: string): string {
-    return (
-      (
-        { uia: "UIA", nom: "nom", chemin: "chemin", vision: "vision", coords: "x,y" } as Record<
-          string,
-          string
-        >
-      )[q] || "—"
-    );
+    const key = (QUALITY_LABELS as Record<string, TextKey>)[q];
+    return key ? t(key) : "—";
   }
   function qualityClass(q: string): string {
     return (
@@ -380,9 +381,9 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   }
 
   const studioAuditOpen = ref(false);
-  /** Lignes complètes (chemins, voisins) lues seulement par le panneau ouvert et l'export ; le bouton lit les comptes. */
+  /** Full rows (paths, neighbours) read only by the open panel and the export; the button reads the counts. */
   const studioAudit = computed(
-    () => a11yAudit(studioElements.value, indexStudio.value) as unknown as AuditStudio,
+    () => a11yAudit(studioElements.value, indexStudio.value) as unknown as StudioAudit,
   );
   const studioAuditResume = computed(() => a11yAuditResume(studioElements.value));
   function toggleStudioAudit(): void {
@@ -390,42 +391,42 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   }
 
   const studioTreeDock = ref(
-    lireStockage("studioTreeDock") === null ? true : lireStockage("studioTreeDock") === "1",
+    readStorage("studioTreeDock") === null ? true : readStorage("studioTreeDock") === "1",
   );
-  const studioExpert = ref(lireStockage("studioExpert") === "1");
-  function definirStudioExpert(actif: boolean): void {
-    studioExpert.value = actif;
-    ecrireStockage("studioExpert", actif ? "1" : "0");
+  const studioExpert = ref(readStorage("studioExpert") === "1");
+  function setStudioExpert(enabled: boolean): void {
+    studioExpert.value = enabled;
+    writeStorage("studioExpert", enabled ? "1" : "0");
   }
   const studioTreeWidth = ref(
     (() => {
-      const v = Number(lireStockage("studioTreeWidth"));
+      const v = Number(readStorage("studioTreeWidth"));
       return isFinite(v) && v >= TREE_W_MIN ? Math.min(TREE_W_MAX, v) : TREE_W_DEFAULT;
     })(),
   );
-  const memoriserDock = (): void => ecrireStockage("studioTreeDock", studioTreeDock.value ? "1" : "0");
+  const rememberDock = (): void => writeStorage("studioTreeDock", studioTreeDock.value ? "1" : "0");
   function toggleStudioTreeDock(): void {
     studioTreeDock.value = !studioTreeDock.value;
-    memoriserDock();
+    rememberDock();
   }
   function openStudioTreeDock(): void {
     if (!studioTreeDock.value) {
       studioTreeDock.value = true;
-      memoriserDock();
+      rememberDock();
     }
   }
   function studioTreeDockReset(): void {
     studioTreeWidth.value = TREE_W_DEFAULT;
-    ecrireStockage("studioTreeWidth", String(TREE_W_DEFAULT));
+    writeStorage("studioTreeWidth", String(TREE_W_DEFAULT));
   }
-  /** Poignée sur le bord gauche : glisser vers la gauche élargit l'arbre (la scène rétrécit). */
+  /** Handle on the left edge: dragging left widens the tree (the scene shrinks). */
   function studioTreeDockDragStart(ev: PointerEvent): void {
     const startW = studioTreeWidth.value;
-    glisserPoignee(
+    dragHandle(
       ev,
-      (ecart) =>
-        (studioTreeWidth.value = Math.round(Math.max(TREE_W_MIN, Math.min(TREE_W_MAX, startW + ecart)))),
-      () => ecrireStockage("studioTreeWidth", String(studioTreeWidth.value)),
+      (delta) =>
+        (studioTreeWidth.value = Math.round(Math.max(TREE_W_MIN, Math.min(TREE_W_MAX, startW + delta)))),
+      () => writeStorage("studioTreeWidth", String(studioTreeWidth.value)),
     );
   }
   function exportStudioAudit(): void {
@@ -441,7 +442,7 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      toast("Export impossible", "error");
+      toast(t("studio:toast.export_failed"), "error");
     }
   }
   async function copyStudioTarget(): Promise<void> {
@@ -449,9 +450,9 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
     if (!info || !info.target) return;
     try {
       await navigator.clipboard.writeText(info.target);
-      toast("Cible copiée");
+      toast(t("studio:toast.target_copied"));
     } catch {
-      toast("Copie impossible", "error");
+      toast(t("studio:toast.copy_failed"), "error");
     }
   }
 
@@ -462,24 +463,24 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
         studioTargets.value = [];
         return;
       }
-      const data = (await lireJson(r, "cibles")) as { targets?: CibleStudio[] };
+      const data = (await readJson(r, "targets")) as { targets?: StudioTarget[] };
       studioTargets.value = Array.isArray(data.targets) ? data.targets : [];
     } catch {
       studioTargets.value = [];
     }
     if (!selectedTarget.value && studioTargets.value.length) {
-      const def = studioTargets.value.find((t) => t.default) || studioTargets.value[0];
+      const def = studioTargets.value.find((tg) => tg.default) || studioTargets.value[0];
       selectedTarget.value = def ? def.name : "";
     }
   }
 
   async function ensureDesktopTargets(): Promise<void> {
     if (!studioTargets.value.length) await loadStudioTargets();
-    if (!activeChargee) {
-      activeChargee = true;
+    if (!activeLoaded) {
+      activeLoaded = true;
       try {
         const r = await fetchAuth("/api/desktop/active-target");
-        const d = r && r.ok ? await lireJson(r, "cibleActive") : {};
+        const d = r && r.ok ? await readJson(r, "activeTarget") : {};
         desktopActiveTarget.value = String(d["target"] || "");
       } catch {
         desktopActiveTarget.value = "";
@@ -493,9 +494,9 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
         method: "POST",
         body: JSON.stringify({ target: name || "" }),
       });
-      toast(name ? `Cible active : ${name}` : "Cible : défaut");
+      toast(name ? t("studio:toast.target_active", { name }) : t("studio:toast.target_default"));
     } catch {
-      toast("Échec changement de cible", "error");
+      toast(t("studio:toast.target_change_failed"), "error");
     }
   }
 
@@ -504,15 +505,15 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
     void loadStudioTargets();
   }
 
-  /** Quitter révoque la capture (blob) : l'écran de la machine cible ne reste pas vivant dans le tas. */
+  /** Leaving revokes the capture (blob): the target machine's screen does not stay alive in the heap. */
   function closeStudio(): void {
     currentView.value = "chat";
-    if (minuterieLive) {
-      clearTimeout(minuterieLive);
-      minuterieLive = null;
+    if (liveTimer) {
+      clearTimeout(liveTimer);
+      liveTimer = null;
     }
-    activeChargee = false;
-    sequenceTrame++;
+    activeLoaded = false;
+    frameSeq++;
     clearStudio();
   }
 
@@ -531,31 +532,31 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   }
 
   function clearStudio(): void {
-    if (dernierBlob) {
+    if (lastBlob) {
       try {
-        URL.revokeObjectURL(dernierBlob);
+        URL.revokeObjectURL(lastBlob);
       } catch {
-        /* URL déjà révoquée */
+        /* URL already revoked */
       }
-      dernierBlob = "";
+      lastBlob = "";
     }
-    studioFrame.value = trameVide();
+    studioFrame.value = emptyFrame();
     studioError.value = "";
     studioText.value = null;
     hoveredElementId.value = null;
     studioLastHoverId.value = "";
     selectedElementId.value = "";
     studioLive.value = false;
-    if (minuterieLive) {
-      clearTimeout(minuterieLive);
-      minuterieLive = null;
+    if (liveTimer) {
+      clearTimeout(liveTimer);
+      liveTimer = null;
     }
   }
 
-  /** Point d'entrée unique des images (live et manuel) ; seule la dernière demande écrit (jeton de séquence) ; Studio fermé aussi, le serveur purgeant ses trames après 15 min. */
-  async function applyFrame(frame: TrameFil | null | undefined): Promise<void> {
+  /** Single entry point for images (live and manual); only the last request writes (sequence token); also when Studio is closed, the server purging its frames after 15 min. */
+  async function applyFrame(frame: FrameEvent | null | undefined): Promise<void> {
     if (!frame) return;
-    const maSeq = ++sequenceTrame;
+    const mySeq = ++frameSeq;
     const url = frame.image_url || frame.imageUrl || "";
     let blobUrl = "";
     let natW = 0;
@@ -566,7 +567,7 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
         if (r && r.ok) {
           const blob = await r.blob();
           blobUrl = URL.createObjectURL(blob);
-          // Dimensions lues sur l'image si le serveur ne les donne pas : sans elles le viewBox tombe à « 0 0 1 1 ».
+          // Dimensions read from the image when the server does not give them: without them the viewBox falls to "0 0 1 1".
           if (!Number(frame.img_w || frame.imgW) || !Number(frame.img_h || frame.imgH)) {
             try {
               const bmp = await createImageBitmap(blob);
@@ -574,32 +575,32 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
               natH = bmp.height;
               if (bmp.close) bmp.close();
             } catch {
-              /* repli : onStageImgLoad */
+              /* fallback: onStageImgLoad */
             }
           }
         }
       } catch {
-        /* les boîtes restent même si l'image échoue */
+        /* the boxes stay even if the image fails */
       }
     }
-    if (maSeq !== sequenceTrame) {
+    if (mySeq !== frameSeq) {
       if (blobUrl) {
         try {
           URL.revokeObjectURL(blobUrl);
         } catch {
-          /* URL déjà révoquée */
+          /* URL already revoked */
         }
       }
       return;
     }
-    if (dernierBlob) {
+    if (lastBlob) {
       try {
-        URL.revokeObjectURL(dernierBlob);
+        URL.revokeObjectURL(lastBlob);
       } catch {
-        /* URL déjà révoquée */
+        /* URL already revoked */
       }
     }
-    dernierBlob = blobUrl;
+    lastBlob = blobUrl;
     const boxes = Array.isArray(frame.boxes) ? frame.boxes : [];
     for (const b of boxes) if (b && typeof b === "object") markRaw(b);
     studioFrame.value = {
@@ -615,8 +616,8 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
     };
     if (frame.target && !selectedTarget.value) selectedTarget.value = frame.target;
     studioLive.value = true;
-    if (minuterieLive) clearTimeout(minuterieLive);
-    minuterieLive = setTimeout(() => {
+    if (liveTimer) clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => {
       studioLive.value = false;
     }, 2500);
   }
@@ -624,7 +625,7 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   async function captureAndAnnotate(): Promise<void> {
     if (studioCapturing.value) return;
     if (!selectedTarget.value) {
-      toast("Choisis une cible", "error");
+      toast(t("studio:toast.pick_target"), "error");
       return;
     }
     studioCapturing.value = true;
@@ -638,23 +639,25 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
           raw: studioRaw.value,
         }),
       });
-      const data = (await lireJson(r, "capture")) as TrameFil & {
+      const data = (await readJson(r, "capture")) as FrameEvent & {
         message?: string;
         error?: string;
         ok?: boolean;
         note?: string;
       };
       if (!r || !r.ok || data.ok === false) {
-        studioError.value = data.message || data.error || "Capture échouée";
+        studioError.value = data.message || data.error || t("studio:toast.capture_failed");
         toast(studioError.value, "error");
       } else {
         await applyFrame(data);
-        if (data.note)
-          toast(data.note, String(data.note).startsWith("annotation vision KO") ? "warning" : "info");
+        if (data.note) {
+          const level = String(data.note).startsWith("annotation vision KO") ? "warning" : "info";
+          toast(data.note, level);
+        }
       }
     } catch (e) {
       studioError.value = String(e instanceof Error ? e.message : e);
-      toast("Capture échouée", "error");
+      toast(t("studio:toast.capture_failed"), "error");
     } finally {
       studioCapturing.value = false;
     }
@@ -671,8 +674,8 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
         {},
         true,
       );
-      const d = r && r.ok ? await lireJson(r, "ecrans") : {};
-      studioMonitors.value = Array.isArray(d["monitors"]) ? (d["monitors"] as MoniteurStudio[]) : [];
+      const d = r && r.ok ? await readJson(r, "screens") : {};
+      studioMonitors.value = Array.isArray(d["monitors"]) ? (d["monitors"] as StudioMonitor[]) : [];
       if (typeof d["selected"] === "number") studioMonitor.value = d["selected"];
     } catch {
       studioMonitors.value = [];
@@ -695,7 +698,7 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   }
   async function selectMonitor(idx: number): Promise<void> {
     if (!selectedTarget.value) {
-      toast("Choisis une cible", "error");
+      toast(t("studio:toast.pick_target"), "error");
       return;
     }
     try {
@@ -703,24 +706,24 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
         method: "POST",
         body: JSON.stringify({ target: selectedTarget.value, monitor: idx }),
       });
-      const d = await lireJson(r, "choixEcran");
+      const d = await readJson(r, "screenChoice");
       if (!r || !r.ok || d["ok"] === false) {
-        toast(String(d["error"] || "Sélection écran échouée"), "error");
+        toast(String(d["error"] || t("studio:toast.screen_pick_failed")), "error");
         return;
       }
       studioMonitor.value = typeof d["selected"] === "number" ? d["selected"] : idx;
-      toast("Écran sélectionné");
+      toast(t("studio:toast.screen_selected"));
       if (studioFrame.value.imageUrl) void captureAndAnnotate();
     } catch {
-      toast("Sélection écran échouée", "error");
+      toast(t("studio:toast.screen_pick_failed"), "error");
     }
   }
 
-  /** OCR : lit le texte visible de la cible (ce que l'arbre d'accessibilité n'expose pas) ; la requête de la barre cible une zone. */
+  /** OCR: reads the target's visible text (what the accessibility tree does not expose); the bar's query targets an area. */
   async function readText(): Promise<void> {
     if (studioReading.value) return;
     if (!selectedTarget.value) {
-      toast("Choisis une cible", "error");
+      toast(t("studio:toast.pick_target"), "error");
       return;
     }
     studioReading.value = true;
@@ -730,19 +733,19 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
         method: "POST",
         body: JSON.stringify({ target: selectedTarget.value, query: (studioPrompt.value || "").trim() }),
       });
-      const data = await lireJson(r, "lecture");
+      const data = await readJson(r, "read");
       if (!r || !r.ok || data["ok"] === false) {
-        studioError.value = String(data["message"] || data["error"] || "Lecture échouée");
+        studioError.value = String(data["message"] || data["error"] || t("studio:toast.read_failed"));
         toast(studioError.value, "error");
       } else {
         studioText.value = {
-          text: String(data["text"] || "(aucun texte)"),
+          text: String(data["text"] || t("studio:chat.no_text")),
           region: String(data["region"] || ""),
         };
       }
     } catch (e) {
       studioError.value = String(e instanceof Error ? e.message : e);
-      toast("Lecture échouée", "error");
+      toast(t("studio:toast.read_failed"), "error");
     } finally {
       studioReading.value = false;
     }
@@ -772,7 +775,7 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   const studioStage = ref({ w: 0, h: 0 });
   let elementScene: Element | null = null;
 
-  /** Mesure le cadre à l'écran ; l'objet n'est remplacé que si la taille change (chaque nouvel objet re-rend l'overlay). */
+  /** Measures the frame on screen; the object is only replaced when the size changes (each new object re-renders the overlay). */
   function measureStage(el?: Element | null): void {
     if (el) elementScene = el;
     if (!elementScene) return;
@@ -783,17 +786,17 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
     studioStage.value = { w: r.width, h: r.height };
   }
   if (typeof window !== "undefined") {
-    let enFile = false;
-    const surRedim = (): void => {
-      if (enFile || currentView.value !== "studio") return;
-      enFile = true;
+    let resizeQueued = false;
+    const onResize = (): void => {
+      if (resizeQueued || currentView.value !== "studio") return;
+      resizeQueued = true;
       requestAnimationFrame(() => {
-        enFile = false;
+        resizeQueued = false;
         measureStage();
       });
     };
-    window.addEventListener("resize", surRedim);
-    if (getCurrentScope() !== undefined) onScopeDispose(() => window.removeEventListener("resize", surRedim));
+    window.addEventListener("resize", onResize);
+    if (getCurrentScope() !== undefined) onScopeDispose(() => window.removeEventListener("resize", onResize));
   }
 
   const studioFitScale = computed(() => {
@@ -807,7 +810,7 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
       ? studioFitScale.value
       : Math.max(studioFitScale.value, Number(studioZoom.value) || 1),
   );
-  /** Le viewBox EST la fenêtre sur l'image : tout clic doit passer par la matrice du SVG, pas par un calcul d'échelle refait à la main. */
+  /** The viewBox IS the window on the image: every click must go through the SVG matrix, not through a scale computed by hand. */
   const studioViewBox = computed(() => {
     const f = studioFrame.value;
     const W = f.imgW || 1;
@@ -821,50 +824,49 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
     const y = Math.max(0, Math.min(H - vh, studioPan.value.y));
     return `${x} ${y} ${vw} ${vh}`;
   });
-  function vueRect(): { x: number; y: number; w: number; h: number } {
+  function viewRect(): { x: number; y: number; w: number; h: number } {
     const parts = String(studioViewBox.value).split(/\s+/).map(Number);
     const rect = { x: parts[0] || 0, y: parts[1] || 0, w: parts[2] || 1, h: parts[3] || 1 };
     return rect;
   }
-  /** Zoome en gardant le point visé immobile. */
-  function setStudioZoom(suivant: "fit" | number, ancre?: readonly number[] | null): void {
+  /** Zooms keeping the aimed point still. */
+  function setStudioZoom(next: "fit" | number, anchorArg?: readonly number[] | null): void {
     const f = studioFrame.value;
-    const plancher = studioFitScale.value;
-    const cible = suivant === "fit" ? "fit" : Math.max(plancher, Math.min(ZOOM_MAX, Number(suivant) || 1));
-    if (cible === "fit") {
+    const floor = studioFitScale.value;
+    const zoomTarget = next === "fit" ? "fit" : Math.max(floor, Math.min(ZOOM_MAX, Number(next) || 1));
+    if (zoomTarget === "fit") {
       studioZoom.value = "fit";
       studioPan.value = { x: 0, y: 0 };
       return;
     }
-    const avant = vueRect();
+    const before = viewRect();
     const st = studioStage.value;
-    const ax = ancre ? (ancre[0] ?? 0) : avant.x + avant.w / 2;
-    const ay = ancre ? (ancre[1] ?? 0) : avant.y + avant.h / 2;
-    const u = avant.w ? (ax - avant.x) / avant.w : 0.5;
-    const v = avant.h ? (ay - avant.y) / avant.h : 0.5;
-    const vw = Math.min(f.imgW || 1, (st.w || 1) / cible);
-    const vh = Math.min(f.imgH || 1, (st.h || 1) / cible);
-    studioZoom.value = cible;
+    const ax = anchorArg ? (anchorArg[0] ?? 0) : before.x + before.w / 2;
+    const ay = anchorArg ? (anchorArg[1] ?? 0) : before.y + before.h / 2;
+    const u = before.w ? (ax - before.x) / before.w : 0.5;
+    const v = before.h ? (ay - before.y) / before.h : 0.5;
+    const vw = Math.min(f.imgW || 1, (st.w || 1) / zoomTarget);
+    const vh = Math.min(f.imgH || 1, (st.h || 1) / zoomTarget);
+    studioZoom.value = zoomTarget;
     studioPan.value = { x: ax - u * vw, y: ay - v * vh };
   }
-  function zoomStudio(facteur: number, ancre?: readonly number[] | null): void {
-    setStudioZoom((studioZoom.value === "fit" ? studioFitScale.value : studioScale.value) * facteur, ancre);
+  function zoomStudio(factor: number, anchorArg?: readonly number[] | null): void {
+    setStudioZoom(
+      (studioZoom.value === "fit" ? studioFitScale.value : studioScale.value) * factor,
+      anchorArg,
+    );
   }
   function panStudio(dx: number, dy: number): void {
     if (studioZoom.value === "fit") return;
-    const vue = vueRect();
-    studioPan.value = { x: vue.x + dx, y: vue.y + dy };
+    const view = viewRect();
+    studioPan.value = { x: view.x + dx, y: view.y + dy };
   }
 
   const studioFilter = ref("");
   const treeCollapsed = ref<Record<string, boolean>>({});
   const studioTreeRows = computed(
     () =>
-      elementTreeRows(
-        studioLayerFiltered.value,
-        treeCollapsed.value,
-        studioFilter.value,
-      ) as LigneArbreStudio[],
+      elementTreeRows(studioLayerFiltered.value, treeCollapsed.value, studioFilter.value) as StudioTreeRow[],
   );
   const selectedElement = computed(
     () => studioElements.value.find((e) => e && e.id === selectedElementId.value) || null,
@@ -880,12 +882,12 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
     treeCollapsed.value = {};
   }
   function collapseAllTree(): void {
-    const els = studioElements.value;
+    const pool = studioElements.value;
     const c: Record<string, boolean> = {};
-    for (let i = 0; i < els.length; i++) {
-      const nd = Number((els[i + 1] || {}).depth);
-      const cur = els[i];
-      if (cur && !isNaN(nd) && nd > Number(cur.depth || 0)) c[String(cur.id)] = true;
+    for (let i = 0; i < pool.length; i++) {
+      const nextDepth = Number((pool[i + 1] || {}).depth);
+      const cur = pool[i];
+      if (cur && !isNaN(nextDepth) && nextDepth > Number(cur.depth || 0)) c[String(cur.id)] = true;
     }
     treeCollapsed.value = c;
   }
@@ -897,13 +899,13 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   }
   function revealInTree(id: string | number): void {
     openStudioTreeDock();
-    const els = studioElements.value;
-    const el = els.find((e) => e && e.id === id);
+    const pool = studioElements.value;
+    const el = pool.find((e) => e && e.id === id);
     if (!el) return;
-    const anc = elementAncestors(els, el, indexStudio.value);
-    if (anc.some((a) => treeCollapsed.value[String(a.id)])) {
+    const ancestors = elementAncestors(pool, el, indexStudio.value);
+    if (ancestors.some((a) => treeCollapsed.value[String(a.id)])) {
       const c = Object.assign({}, treeCollapsed.value);
-      for (const a of anc) delete c[String(a.id)];
+      for (const a of ancestors) delete c[String(a.id)];
       treeCollapsed.value = c;
     }
     void nextTick(() => {
@@ -913,12 +915,12 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
         );
         if (row && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
       } catch {
-        /* hors DOM */
+        /* out of DOM */
       }
     });
   }
   function roleIcon(role: unknown): string {
-    return ICONES_ROLE[String(role || "").toLowerCase()] || "ph-dot-outline";
+    return ROLE_ICONS[String(role || "").toLowerCase()] || "ph-dot-outline";
   }
 
   return {
@@ -959,7 +961,7 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
     roleIcon,
     studioTreeDock,
     studioExpert,
-    definirStudioExpert,
+    setStudioExpert,
     studioTreeWidth,
     toggleStudioTreeDock,
     openStudioTreeDock,
@@ -1023,4 +1025,4 @@ export function creerMenuStudio(refs: RefsMenuStudio, ctx: CtxMenuStudio) {
   };
 }
 
-export type SurfaceMenuStudio = ReturnType<typeof creerMenuStudio>;
+export type StudioMenuSurface = ReturnType<typeof createStudioMenu>;

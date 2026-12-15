@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/secrets/format.ts — règles pures du coffre côté interface : actions permises par genre et propriétaire, portée affichée, dernier usage, formulaire (slug, origines exactes, élargissement de portée) et corps des requêtes. */
+/** apps/frontend/src/features/secrets/format.ts — pure rules of the vault in the interface: actions allowed per kind and owner, scope shown, last use, form (slug, exact origins, scope widening) and request bodies. */
 import {
   GENRES_ATTACHABLES,
   ORIGINES_SECRET_MAX,
@@ -9,101 +9,105 @@ import {
 } from "@elpis/contracts";
 import type { CorpsCreationSecret, CorpsMajSecret, GenreSecret, Secret } from "@elpis/contracts";
 
-import type { PorteeCoffre } from "./api";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import type { VaultScope } from "./api";
 
-/** Genres créés depuis Paramètres › Secrets ; git, llm et mcp naissent dans le formulaire de leur connecteur. */
-export const GENRES_CREABLES = ["web-login", "http-auth", "token"] as const;
-export type GenreCreable = (typeof GENRES_CREABLES)[number];
+/** Kinds created from Settings › Secrets; git, llm and mcp are born in their connector's form. */
+export const CREATABLE_KINDS = ["web-login", "http-auth", "token"] as const;
+export type CreatableKind = (typeof CREATABLE_KINDS)[number];
 
-/** Endroit qui gère un secret de connecteur : identifiant de la cible et son libellé. */
-export interface Gestionnaire {
-  readonly cible: string;
-  readonly libelle: string;
+/** Place that manages a connector's secret: id of the target and the label of its page. */
+export interface Manager {
+  readonly target: string;
+  readonly label: TextKey;
 }
 
-export interface DroitsSecret {
-  readonly rotation: boolean;
-  readonly modification: boolean;
-  readonly verification: boolean;
-  readonly suppression: boolean;
-  readonly gere: Gestionnaire | null;
+export interface SecretRights {
+  readonly rotate: boolean;
+  readonly edit: boolean;
+  readonly verify: boolean;
+  readonly remove: boolean;
+  readonly managedBy: Manager | null;
 }
 
-const GERE_COMPTE: Readonly<Partial<Record<GenreSecret, Gestionnaire>>> = {
-  git: { cible: "secrets:git", libelle: "Comptes Git" },
-  llm: { cible: "ai_models", libelle: "Modèles IA" },
-  mcp: { cible: "mcp", libelle: "Serveurs MCP" },
+const ACCOUNT_MANAGERS: Readonly<Partial<Record<GenreSecret, Manager>>> = {
+  git: { target: "secrets:git", label: "secrets:managed_by.git" },
+  llm: { target: "ai_models", label: "secrets:managed_by.llm_account" },
+  mcp: { target: "mcp", label: "secrets:managed_by.mcp_account" },
 };
-const GERE_INSTANCE: Readonly<Partial<Record<GenreSecret, Gestionnaire>>> = {
-  llm: { cible: "inference", libelle: "Inférence" },
-  mcp: { cible: "mcp", libelle: "Outils MCP" },
+const INSTANCE_MANAGERS: Readonly<Partial<Record<GenreSecret, Manager>>> = {
+  llm: { target: "inference", label: "secrets:managed_by.llm_instance" },
+  mcp: { target: "mcp", label: "secrets:managed_by.mcp_instance" },
 };
-/** Genres dont le secret appartient à un connecteur : modifié et supprimé depuis sa page (refus `secret_managed`). */
-const GENRES_CONNECTEUR: readonly GenreSecret[] = ["git", "llm", "mcp"];
+const IMAGES_MANAGER: Manager = { target: "images", label: "secrets:managed_by.images" };
+/** Kinds whose secret belongs to a connector: edited and deleted from its page (refusal `secret_managed`). */
+const CONNECTOR_KINDS: readonly GenreSecret[] = ["git", "llm", "mcp"];
 
-/** Secrets web du compte sans les secrets de connecteur (gérés dans Modèles IA, Serveurs MCP, Comptes Git), sauf un jeton git importé à vérifier ; la console les liste tous. */
-export function visibleDansPortee(s: Pick<Secret, "kind" | "state">, portee: PorteeCoffre): boolean {
-  if (portee === "instance" || !GENRES_CONNECTEUR.includes(s.kind)) return true;
+/** Account web secrets without connector secrets (managed in AI models, MCP servers, Git accounts), except an imported git token to verify; the console lists them all. */
+export function visibleInScope(s: Pick<Secret, "kind" | "state">, scope: VaultScope): boolean {
+  if (scope === "instance" || !CONNECTOR_KINDS.includes(s.kind)) return true;
   return s.kind === "git" && s.state === "unverified";
 }
 
-function estCreable(kind: string): kind is GenreCreable {
-  return (GENRES_CREABLES as readonly string[]).includes(kind);
+function isCreatable(kind: string): kind is CreatableKind {
+  return (CREATABLE_KINDS as readonly string[]).includes(kind);
 }
 
-export function estAttachable(s: Pick<Secret, "kind" | "state">): boolean {
+export function isAttachable(s: Pick<Secret, "kind" | "state">): boolean {
   return (GENRES_ATTACHABLES as readonly string[]).includes(s.kind) && s.state === "active";
 }
 
-/** Même règle pour le compte et l'instance : un secret de connecteur (git, llm, mcp, moteur d'images) se gère depuis sa page ; une valeur `mcp` est un JSON, jamais remplacée par une valeur nue ; la console n'a pas de route de vérification. */
-export function droitsDe(s: Pick<Secret, "kind" | "state" | "name">, portee: PorteeCoffre): DroitsSecret {
-  const moteurImages = portee === "instance" && s.kind === "token" && s.name === "image-engine";
-  const connecteur = GENRES_CONNECTEUR.includes(s.kind) || moteurImages;
-  const gere = moteurImages
-    ? { cible: "images", libelle: "Images" }
-    : ((portee === "instance" ? GERE_INSTANCE : GERE_COMPTE)[s.kind] ?? null);
+/** Same rule for the account and the instance: a connector secret (git, llm, mcp, image engine) is managed from its page; an `mcp` value is JSON, never replaced by a bare value; the console has no verification route. */
+export function rightsOf(s: Pick<Secret, "kind" | "state" | "name">, scope: VaultScope): SecretRights {
+  const imageEngine = scope === "instance" && s.kind === "token" && s.name === "image-engine";
+  const connector = CONNECTOR_KINDS.includes(s.kind) || imageEngine;
+  const managedBy = imageEngine
+    ? IMAGES_MANAGER
+    : ((scope === "instance" ? INSTANCE_MANAGERS : ACCOUNT_MANAGERS)[s.kind] ?? null);
   return {
-    rotation: s.kind !== "mcp",
-    modification: portee === "compte" && estCreable(s.kind),
-    verification: portee === "compte" && s.state === "unverified",
-    suppression: !connecteur,
-    gere,
+    rotate: s.kind !== "mcp",
+    edit: scope === "compte" && isCreatable(s.kind),
+    verify: scope === "compte" && s.state === "unverified",
+    remove: !connector,
+    managedBy,
   };
 }
 
-/** Refus du coffre en une ligne, par code ; le `detail` anglais du serveur ne sert que pour un code inconnu. */
-const MESSAGES_CODE: Readonly<Record<string, string>> = {
-  secret_request_invalid: "requête refusée (champ invalide).",
-  secret_name_invalid: "nom invalide : slug [a-z0-9][a-z0-9._-]{0,47}.",
-  secret_name_taken: "nom déjà pris.",
-  secret_scope_invalid: "scope invalide : origines exactes scheme://hôte[:port].",
-  secret_value_required: "valeur requise.",
-  secret_value_invalid: `valeur invalide : ${VALEUR_SECRET_MAX} caractères au plus.`,
-  secret_meta_invalid: "métadonnées ou politique refusées.",
-  secret_limit: `${SECRETS_PAR_PROPRIETAIRE_MAX} secrets au plus.`,
-  secret_unknown: "secret introuvable (supprimé ailleurs ?).",
-  secret_type_mismatch: "seuls web-login et http-auth s'attachent à une conversation.",
-  secret_unverified: "unverified, à vérifier dans Paramètres › Secrets.",
-  secret_scope_mismatch: "hors du scope du secret.",
-  secret_not_attached: "non attaché à cette conversation.",
-  secret_ambiguous: "plusieurs secrets possibles : précisez le nom.",
-  secret_undecryptable: "indéchiffrable avec la clé courante : rotation, ou ./elpis vault rekey.",
-  secret_key_unavailable: "clé du coffre indisponible sur le serveur (./elpis doctor).",
-  secret_managed: "géré par son connecteur : à modifier depuis sa page.",
-};
+/** One-line vault refusals by code, as catalogue keys with their parameters; the server's English `detail` only serves for an unknown code. */
+const CODE_MESSAGES = {
+  secret_request_invalid: () => t("secrets:code.request_invalid"),
+  secret_name_invalid: () => t("secrets:code.name_invalid"),
+  secret_name_taken: () => t("secrets:code.name_taken"),
+  secret_scope_invalid: () => t("secrets:code.scope_invalid"),
+  secret_value_required: () => t("secrets:code.value_required"),
+  secret_value_invalid: () => t("secrets:code.value_invalid", { max: VALEUR_SECRET_MAX }),
+  secret_meta_invalid: () => t("secrets:code.meta_invalid"),
+  secret_limit: () => t("secrets:code.limit", { max: SECRETS_PAR_PROPRIETAIRE_MAX }),
+  secret_unknown: () => t("secrets:code.unknown"),
+  secret_type_mismatch: () => t("secrets:code.type_mismatch"),
+  secret_unverified: () => t("secrets:code.unverified"),
+  secret_scope_mismatch: () => t("secrets:code.scope_mismatch"),
+  secret_not_attached: () => t("secrets:code.not_attached"),
+  secret_ambiguous: () => t("secrets:code.ambiguous"),
+  secret_undecryptable: () => t("secrets:code.undecryptable"),
+  secret_key_unavailable: () => t("secrets:code.key_unavailable"),
+  secret_managed: () => t("secrets:code.managed"),
+} as const satisfies Record<string, () => string>;
 
-const capitale = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Message d'un refus : le nom cité par le serveur (`'nom'`) en tête quand il y en a un ; `null` pour un code inconnu. */
-export function messageSecret(code: string | null, detail: string | null): string | null {
-  const texte = code ? MESSAGES_CODE[code] : undefined;
-  if (texte === undefined) return null;
-  const nom = /'([a-z0-9][a-z0-9._-]{0,47})'/u.exec(detail ?? "")?.[1];
-  return nom ? `${nom} : ${texte}` : capitale(texte);
+/** Message of a refusal: the name quoted by the server (`'name'`) first when there is one; `null` for an unknown code. */
+export function secretMessage(code: string | null, detail: string | null): string | null {
+  const message = code ? (CODE_MESSAGES as Record<string, (() => string) | undefined>)[code] : undefined;
+  if (message === undefined) return null;
+  const text = message();
+  const name = /'([a-z0-9][a-z0-9._-]{0,47})'/u.exec(detail ?? "")?.[1];
+  return name ? t("secrets:code.named", { name, text }) : capitalize(text);
 }
 
-/** Portée lisible : origines, hôte (avec son chemin d'organisation ou de dépôt), connecteur ou serveur ; vide pour un jeton. */
-export function porteeTexte(s: Pick<Secret, "scope">): string[] {
+/** Readable scope: origins, host (with its organization or repository path), connector or server; empty for a token. */
+export function scopeText(s: Pick<Secret, "scope">): string[] {
   const p = s.scope as Record<string, unknown>;
   if (Array.isArray(p["origins"])) return p["origins"].filter((o): o is string => typeof o === "string");
   if (typeof p["host"] === "string")
@@ -113,58 +117,59 @@ export function porteeTexte(s: Pick<Secret, "scope">): string[] {
   return [];
 }
 
-/** Résumé d'une ligne de menu : genre, première portée, identifiant. */
-export function resumeSecret(s: Pick<Secret, "kind" | "scope" | "username">): string {
-  const portee = porteeTexte(s);
-  const premiere = portee[0] ? portee[0] + (portee.length > 1 ? ` +${portee.length - 1}` : "") : "";
-  return [s.kind, premiere, s.username ? `user=${s.username}` : ""].filter(Boolean).join(" · ");
+/** Summary of a menu line: kind, first scope, username. */
+export function secretSummary(s: Pick<Secret, "kind" | "scope" | "username">): string {
+  const scope = scopeText(s);
+  const first = scope[0] ? scope[0] + (scope.length > 1 ? ` +${scope.length - 1}` : "") : "";
+  return [s.kind, first, s.username ? `user=${s.username}` : ""].filter(Boolean).join(" · ");
 }
 
-/** Dernier usage compact (« 3 min », « 2 h », « 5 j ») ; « — » s'il n'a jamais servi. */
-export function dernierUsage(ts: number | null, maintenantS: number): string {
+/** Compact last use ("3 min", "2 h", "5 d"); "—" when it never served. */
+export function lastUsage(ts: number | null, nowSeconds: number): string {
   if (!ts) return "—";
-  const s = Math.max(0, Math.floor(maintenantS - ts));
-  if (s < 60) return "< 1 min";
-  if (s < 3600) return `${Math.floor(s / 60)} min`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h`;
-  return `${Math.floor(s / 86400)} j`;
+  const s = Math.max(0, Math.floor(nowSeconds - ts));
+  if (s < 60) return t("secrets:usage.under_a_minute");
+  if (s < 3600) return t("secrets:usage.minutes", { value: Math.floor(s / 60) });
+  if (s < 86400) return t("secrets:usage.hours", { value: Math.floor(s / 3600) });
+  return t("secrets:usage.days", { value: Math.floor(s / 86400) });
 }
 
-export const nomValide = (nom: string): boolean => RE_NOM_SECRET.test(nom);
+export const isValidName = (name: string): boolean => RE_NOM_SECRET.test(name);
 
-/** Origine exacte `scheme://hôte[:port]` d'une saisie (sans compte, chemin, requête ni fragment), comme le serveur ; `null` sinon. */
-export function origineExacte(brut: string): string | null {
-  const t = brut.trim();
-  if (!t || t.length > 2048 || !URL.canParse(t) || t.endsWith("?") || t.endsWith("#")) return null;
-  const u = new URL(t);
+/** Exact origin `scheme://host[:port]` of an input (no account, path, query or fragment), like the server; `null` otherwise. */
+export function exactOrigin(raw: string): string | null {
+  const text = raw.trim();
+  if (!text || text.length > 2048 || !URL.canParse(text) || text.endsWith("?") || text.endsWith("#"))
+    return null;
+  const u = new URL(text);
   if (u.protocol !== "http:" && u.protocol !== "https:") return null;
   if (!u.hostname || u.username || u.password || u.pathname !== "/" || u.search || u.hash) return null;
   return u.origin;
 }
 
-/** Origine d'une saisie de site : une URL complète (chemin, requête, fragment) est ramenée à son origine ; `null` si ce n'est pas une adresse http(s) avec hôte. */
-export function origineDeSaisie(brut: string): string | null {
-  const t = brut.trim();
-  if (!t || t.length > 2048 || !URL.canParse(t)) return null;
-  const u = new URL(t);
+/** Origin of a site input: a full URL (path, query, fragment) is reduced to its origin; `null` if it is not an http(s) address with a host. */
+export function originOfInput(raw: string): string | null {
+  const text = raw.trim();
+  if (!text || text.length > 2048 || !URL.canParse(text)) return null;
+  const u = new URL(text);
   if ((u.protocol !== "http:" && u.protocol !== "https:") || !u.hostname || u.username || u.password)
     return null;
   return u.origin;
 }
 
-/** Message d'une ligne de site refusée, au plus près de la cause. */
-export function erreurOrigine(brut: string): string {
-  if (!/^https?:\/\//iu.test(brut.trim())) return "Commencez par http:// ou https://.";
-  return "Adresse invalide : scheme://hôte[:port], sans compte.";
+/** Message of a refused site line, as close to the cause as possible. */
+export function originError(raw: string): string {
+  if (!/^https?:\/\//iu.test(raw.trim())) return t("secrets:origin.start_with_http");
+  return t("secrets:origin.invalid");
 }
 
-/** Lignes non vides d'une saisie d'origines, sans doublon. */
-function lignesOrigines(texte: string): string[] {
-  return [...new Set(texte.split(/\r?\n/u).map((l) => l.trim()))].filter(Boolean);
+/** Non-empty lines of an origins input, without duplicates. */
+function originLines(text: string): string[] {
+  return [...new Set(text.split(/\r?\n/u).map((l) => l.trim()))].filter(Boolean);
 }
 
-export interface FormulaireSecret {
-  /** `null` : création. */
+export interface SecretFormState {
+  /** `null`: creation. */
   id: number | null;
   kind: GenreSecret;
   name: string;
@@ -174,8 +179,8 @@ export interface FormulaireSecret {
   tls: "strict" | "insecure";
   subagents: boolean;
   routines: boolean;
-  /** Valeurs enregistrées (modification) : ce qui change part seul, et élargir exige la valeur. */
-  avant: {
+  /** Saved values (edit): what changes is sent alone, and widening requires the value. */
+  before: {
     name: string;
     origins: string[];
     username: string;
@@ -185,7 +190,7 @@ export interface FormulaireSecret {
   } | null;
 }
 
-export function formulaireVide(kind: GenreCreable = "web-login"): FormulaireSecret {
+export function emptyForm(kind: CreatableKind = "web-login"): SecretFormState {
   return {
     id: null,
     kind,
@@ -196,95 +201,96 @@ export function formulaireVide(kind: GenreCreable = "web-login"): FormulaireSecr
     tls: "strict",
     subagents: true,
     routines: false,
-    avant: null,
+    before: null,
   };
 }
 
-export function formulaireDe(s: Secret): FormulaireSecret {
-  const origines = Array.isArray((s.scope as { origins?: unknown }).origins) ? porteeTexte(s) : [];
-  const avant = {
+export function formFrom(s: Secret): SecretFormState {
+  const origins = Array.isArray((s.scope as { origins?: unknown }).origins) ? scopeText(s) : [];
+  const before = {
     name: s.name,
-    origins: origines,
+    origins,
     username: s.username ?? "",
     tls: s.policy.tls,
     subagents: s.policy.subagents,
     routines: s.policy.routines,
   };
-  return { id: s.id, kind: s.kind, ...avant, origins: origines.join("\n"), value: "", avant };
+  return { id: s.id, kind: s.kind, ...before, origins: origins.join("\n"), value: "", before };
 }
 
-export const parOrigines = (kind: string): boolean => kind === "web-login" || kind === "http-auth";
+export const usesOrigins = (kind: string): boolean => kind === "web-login" || kind === "http-auth";
 
-interface VerdictFormulaire {
-  readonly erreurs: Readonly<Partial<Record<"name" | "origins" | "username" | "value", string>>>;
-  /** Raison pour laquelle la valeur doit être ressaisie (modification), sinon `null`. */
-  readonly valeurExigee: string | null;
-  readonly corps: CorpsCreationSecret | CorpsMajSecret | null;
+interface FormVerdict {
+  readonly errors: Readonly<Partial<Record<"name" | "origins" | "username" | "value", string>>>;
+  /** Reason why the value must be typed again (edit), otherwise `null`. */
+  readonly requiredValueReason: string | null;
+  readonly body: CorpsCreationSecret | CorpsMajSecret | null;
 }
 
-/** Contrôle local (mêmes règles que le serveur) et corps de la requête : la création complète, la modification ne porte que ce qui change. */
-export function verdictFormulaire(f: FormulaireSecret): VerdictFormulaire {
-  const erreurs: Partial<Record<"name" | "origins" | "username" | "value", string>> = {};
-  if (!nomValide(f.name)) erreurs.name = "slug [a-z0-9][a-z0-9._-]{0,47}";
-  const origines: string[] = [];
-  if (parOrigines(f.kind)) {
-    const lignes = lignesOrigines(f.origins);
-    const fautive = lignes.find((l) => origineExacte(l) === null);
-    if (!lignes.length) erreurs.origins = "une origine au moins";
-    else if (fautive !== undefined) erreurs.origins = `origine invalide : ${fautive}`;
+/** Local check (same rules as the server) and request body: creation in full, edit carries only what changes. */
+export function formVerdict(f: SecretFormState): FormVerdict {
+  const errors: Partial<Record<"name" | "origins" | "username" | "value", string>> = {};
+  if (!isValidName(f.name)) errors.name = t("secrets:verdict.name");
+  const origins: string[] = [];
+  if (usesOrigins(f.kind)) {
+    const lines = originLines(f.origins);
+    const faulty = lines.find((l) => exactOrigin(l) === null);
+    if (!lines.length) errors.origins = t("secrets:verdict.origin_required");
+    else if (faulty !== undefined) errors.origins = t("secrets:verdict.origin_invalid", { origin: faulty });
     else {
-      for (const l of lignes) {
-        const o = origineExacte(l) as string;
-        if (!origines.includes(o)) origines.push(o);
+      for (const l of lines) {
+        const o = exactOrigin(l) as string;
+        if (!origins.includes(o)) origins.push(o);
       }
-      if (origines.length > ORIGINES_SECRET_MAX) erreurs.origins = `${ORIGINES_SECRET_MAX} origines au plus`;
+      if (origins.length > ORIGINES_SECRET_MAX)
+        errors.origins = t("secrets:verdict.origins_max", { max: ORIGINES_SECRET_MAX });
     }
   }
-  if (f.username.trim().length > 256) erreurs.username = "256 caractères au plus";
-  if (f.value.length > VALEUR_SECRET_MAX) erreurs.value = `${VALEUR_SECRET_MAX} caractères au plus`;
-  const a = f.avant;
-  const elargie = !!a && parOrigines(f.kind) && origines.some((o) => !a.origins.includes(o));
+  if (f.username.trim().length > 256) errors.username = t("secrets:verdict.username_max");
+  if (f.value.length > VALEUR_SECRET_MAX)
+    errors.value = t("secrets:verdict.value_max", { max: VALEUR_SECRET_MAX });
+  const a = f.before;
+  const widened = !!a && usesOrigins(f.kind) && origins.some((o) => !a.origins.includes(o));
   const insecure = !!a && f.tls === "insecure" && a.tls !== "insecure";
-  const valeurExigee =
+  const requiredValueReason =
     f.id === null
       ? null
-      : elargie
-        ? "valeur requise : portée élargie"
+      : widened
+        ? t("secrets:verdict.value_required_widened")
         : insecure
-          ? "valeur requise : tls insecure"
+          ? t("secrets:verdict.value_required_insecure")
           : null;
-  if (!erreurs.value && f.value === "" && (f.id === null || valeurExigee))
-    erreurs.value = valeurExigee ?? "valeur requise";
-  if (Object.keys(erreurs).length) return { erreurs, valeurExigee, corps: null };
+  if (!errors.value && f.value === "" && (f.id === null || requiredValueReason))
+    errors.value = requiredValueReason ?? t("secrets:verdict.value_required");
+  if (Object.keys(errors).length) return { errors, requiredValueReason, body: null };
   const username = f.username.trim() || null;
-  const politique = { tls: f.tls, subagents: f.subagents, routines: f.routines };
+  const policy = { tls: f.tls, subagents: f.subagents, routines: f.routines };
   if (f.id === null || !a) {
-    const commun = { name: f.name, username, value: f.value, policy: politique };
-    const corps: CorpsCreationSecret =
+    const common = { name: f.name, username, value: f.value, policy };
+    const body: CorpsCreationSecret =
       f.kind === "web-login" || f.kind === "http-auth"
-        ? { kind: f.kind, scope: { origins: origines }, ...commun }
-        : { kind: "token", ...commun };
-    return { erreurs, valeurExigee, corps };
+        ? { kind: f.kind, scope: { origins }, ...common }
+        : { kind: "token", ...common };
+    return { errors, requiredValueReason, body };
   }
-  const corps: CorpsMajSecret = {};
-  if (f.name !== a.name) corps.name = f.name;
-  if (parOrigines(f.kind) && origines.join("\n") !== a.origins.join("\n"))
-    corps.scope = { origins: origines };
-  if ((username ?? "") !== a.username) corps.username = username;
-  if (f.value !== "") corps.value = f.value;
-  if (f.tls !== a.tls || f.subagents !== a.subagents || f.routines !== a.routines) corps.policy = politique;
-  return { erreurs, valeurExigee, corps };
+  const body: CorpsMajSecret = {};
+  if (f.name !== a.name) body.name = f.name;
+  if (usesOrigins(f.kind) && origins.join("\n") !== a.origins.join("\n")) body.scope = { origins };
+  if ((username ?? "") !== a.username) body.username = username;
+  if (f.value !== "") body.value = f.value;
+  if (f.tls !== a.tls || f.subagents !== a.subagents || f.routines !== a.routines) body.policy = policy;
+  return { errors, requiredValueReason, body };
 }
 
-/** La saisie diffère de l'état de départ (garde de fermeture). */
-export function formulaireModifie(f: FormulaireSecret | null): boolean {
+/** The input differs from the starting state (close guard). */
+export function formChanged(f: SecretFormState | null): boolean {
   if (!f) return false;
   if (f.value !== "") return true;
-  const a = f.avant;
+  const a = f.before;
   if (!a) return f.name !== "" || f.origins.trim() !== "" || f.username.trim() !== "";
   return (
     f.name !== a.name ||
-    lignesOrigines(f.origins).join("\n") !== a.origins.join("\n") ||
+    originLines(f.origins).join("\n") !== a.origins.join("\n") ||
     f.username.trim() !== a.username ||
     f.tls !== a.tls ||
     f.subagents !== a.subagents ||

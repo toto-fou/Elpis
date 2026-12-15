@@ -1,118 +1,127 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/preferences.ts — bascules à effet immédiat des Paramètres : sous-agents, terminal, voix, compaction (activation, seuil, nombre maximal), interface de l'éditeur. */
+/** apps/frontend/src/features/settings/preferences.ts — immediate-effect switches of Settings: sub-agents, terminal, voice, compaction (activation, threshold, maximum count), editor interface. */
 import type { Ref } from "vue";
 
-import { CHOIX_INTERFACES_EDITEUR, lireInterfaceEditeur } from "../editor/interface";
-import type { InterfaceEditeur } from "../editor/interface";
+import { EDITOR_UI_CHOICES, readEditorUi } from "../editor/interface";
+import type { EditorUi } from "../editor/interface";
 import { voiceCompat } from "../voice/compat";
-import type { Persistance } from "./persistance";
-import type { CtxReglages, ReglagesApp, VueReglages } from "./types";
-import { journal } from "../../platform/journal";
+import type { Persistence } from "./persistence";
+import type { SettingsContext, AppSettings, VueApi } from "./types";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { log } from "../../platform/log";
 
-const COMPACTION_PCT_DEFAUT = 70;
-const COMPACTION_TOKENS_DEFAUT = 80000;
-const COMPACTION_ROUNDS_DEFAUT = 24;
+const COMPACTION_PCT_DEFAULT = 70;
+const COMPACTION_TOKENS_DEFAULT = 80000;
+const COMPACTION_ROUNDS_DEFAULT = 24;
 
-type UniteCompaction = "auto" | "pct" | "tokens";
-type ModeTours = "auto" | "custom" | "unlimited";
+const ON = {
+  masc: "settings:preferences.on_m",
+  fem: "settings:preferences.on_f",
+  plural: "settings:preferences.on_mp",
+} as const satisfies Record<string, TextKey>;
+const OFF = {
+  masc: "settings:preferences.off_m",
+  fem: "settings:preferences.off_f",
+  plural: "settings:preferences.off_mp",
+} as const satisfies Record<string, TextKey>;
 
-interface DiagnosticVoix {
-  navigateur: { nom: string; version: number };
-  dictee: { ok: boolean; raison: string };
-  lecture: { ok: boolean; raison: string };
-  avertissement: string | null;
+/** Toast texts of a switch: the failure and network ones name `label`, the success one `successLabel` agreed in `gender`. */
+function toggleMessages(label: TextKey, on: boolean, gender: keyof typeof ON, successLabel: TextKey = label) {
+  return {
+    failure: t("settings:preferences.failed", { label: t(label) }),
+    network: t("settings:preferences.network", { label: t(label) }),
+    success: t((on ? ON : OFF)[gender], { label: t(successLabel) }),
+  };
 }
 
-export function creerPreferences(
-  vue: VueReglages,
-  settings: Ref<ReglagesApp>,
-  ctx: CtxReglages,
-  persistance: Persistance,
+type CompactionUnit = "auto" | "pct" | "tokens";
+type RoundsMode = "auto" | "custom" | "unlimited";
+
+interface VoiceDiagnosis {
+  browser: { name: string; version: number };
+  dictation: { ok: boolean; reason: string };
+  read: { ok: boolean; reason: string };
+  warning: string | null;
+}
+
+export function createPreferences(
+  vue: VueApi,
+  settings: Ref<AppSettings>,
+  ctx: SettingsContext,
+  persistence: Persistence,
 ) {
   const { computed, ref } = vue;
-  const { persistImmediat } = persistance;
+  const { persistNow } = persistence;
 
   const persistAgentsEnabled = (): Promise<void> => {
     const val = !!settings.value.agents_enabled;
-    return persistImmediat(
+    return persistNow(
       { agents_enabled: val },
-      {
-        echec: "Sous-agents : enregistrement échoué.",
-        reseau: "Sous-agents : erreur réseau.",
-        succes: val ? "Sous-agents activés." : "Sous-agents désactivés.",
-      },
+      toggleMessages("settings:preferences.label.agents", val, "plural"),
     );
   };
 
   const persistLiveShell = (): Promise<void> => {
     const val = !!settings.value.live_shell_enabled;
-    return persistImmediat(
+    return persistNow(
       { live_shell_enabled: val },
-      {
-        echec: "Terminal en direct : enregistrement échoué.",
-        reseau: "Terminal en direct : erreur réseau.",
-        succes: val ? "Terminal en direct activé." : "Terminal en direct désactivé.",
-      },
+      toggleMessages("settings:preferences.label.live_shell", val, "masc"),
     );
   };
 
   const persistJobsWake = (): Promise<void> => {
     const val = settings.value.jobs_wake !== false;
-    return persistImmediat(
+    return persistNow(
       { jobs_wake: val },
-      {
-        echec: "Réveil par les tâches de fond : enregistrement échoué.",
-        reseau: "Réveil par les tâches de fond : erreur réseau.",
-        succes: val ? "Réveil par les tâches de fond activé." : "Réveil par les tâches de fond désactivé.",
-      },
+      toggleMessages("settings:preferences.label.jobs_wake", val, "masc"),
     );
   };
 
-  /** Ne gouverne que la compaction automatique : /compact reste disponible dans les deux états. */
+  /** Governs only automatic compaction: /compact stays available in both states. */
   const persistCompressionEnabled = (): Promise<void> => {
     const val = !!settings.value.compression_enabled;
-    return persistImmediat(
+    return persistNow(
       { compression_enabled: val },
+      toggleMessages(
+        "settings:preferences.label.compaction",
+        val,
+        "fem",
+        "settings:preferences.label.auto_compaction",
+      ),
+    );
+  };
+
+  /** Editor chosen from its menu: holds from the click, like a switch. */
+  const persistEditorUi = (choice: EditorUi): Promise<void> => {
+    if (readEditorUi(settings.value) === choice) return Promise.resolve();
+    const found = EDITOR_UI_CHOICES.find((c) => c.value === choice);
+    const label = found ? t(found.label) : choice;
+    settings.value.editor_ui = choice;
+    return persistNow(
+      { editor_ui: choice },
       {
-        echec: "Compaction : enregistrement échoué.",
-        reseau: "Compaction : erreur réseau.",
-        succes: val ? "Compaction automatique activée." : "Compaction automatique désactivée.",
+        failure: t("settings:preferences.failed", { label: t("settings:preferences.label.editor") }),
+        network: t("settings:preferences.network", { label: t("settings:preferences.label.editor") }),
+        success: t("settings:preferences.editor_chosen", { choice: label }),
       },
     );
   };
 
-  /** Éditeur choisi depuis son menu : tient dès le clic, comme une bascule. */
-  const persistEditorUi = (valeur: InterfaceEditeur): Promise<void> => {
-    if (lireInterfaceEditeur(settings.value) === valeur) return Promise.resolve();
-    const libelle = CHOIX_INTERFACES_EDITEUR.find((c) => c.valeur === valeur)?.libelle ?? valeur;
-    settings.value.editor_ui = valeur;
-    return persistImmediat(
-      { editor_ui: valeur },
-      {
-        echec: "Éditeur : enregistrement échoué.",
-        reseau: "Éditeur : erreur réseau.",
-        succes: "Éditeur : " + libelle + ".",
-      },
-    );
-  };
-
-  // ── Voix ─────────────────────────────────────────────────────────────────
-  const persisterVoix = (cle: string, val: boolean, libelle: string): Promise<void> =>
-    persistImmediat(
-      { [cle]: val },
-      {
-        echec: libelle + " : enregistrement échoué.",
-        reseau: libelle + " : erreur réseau.",
-        succes: val ? libelle + " activée." : libelle + " désactivée.",
-      },
-    );
+  // ── Voice ─────────────────────────────────────────────────────────────────
+  const persistVoice = (key: string, val: boolean, label: TextKey): Promise<void> =>
+    persistNow({ [key]: val }, toggleMessages(label, val, "fem"));
   const persistVoiceInput = (): Promise<void> =>
-    persisterVoix("voice_input_enabled", !!settings.value.voice_input_enabled, "Dictée");
+    persistVoice(
+      "voice_input_enabled",
+      !!settings.value.voice_input_enabled,
+      "settings:preferences.label.dictation",
+    );
   const persistVoiceReplyTools = (): Promise<void> =>
-    persisterVoix(
+    persistVoice(
       "voice_reply_tools_enabled",
       !!settings.value.voice_reply_tools_enabled,
-      "Lecture entre les outils",
+      "settings:preferences.label.reply_tools",
     );
   function persistVoiceReply(): Promise<void> {
     const val = !!settings.value.voice_reply_enabled;
@@ -120,44 +129,44 @@ export function creerPreferences(
       try {
         ctx.stopSpeaking?.();
       } catch (err) {
-        journal.debug("[settings] speech not stopped", err);
+        log.debug("[settings] speech not stopped", err);
       }
     }
-    return persisterVoix("voice_reply_enabled", val, "Réponse vocale");
+    return persistVoice("voice_reply_enabled", val, "settings:preferences.label.voice_reply");
   }
 
-  const diagnosticVoix: DiagnosticVoix | null = voiceCompat();
+  const voiceDiagnosis: VoiceDiagnosis | null = voiceCompat();
   const voiceMicSupported = computed(() => {
-    if (diagnosticVoix) return diagnosticVoix.dictee.ok;
+    if (voiceDiagnosis) return voiceDiagnosis.dictation.ok;
     return !!(
       window.isSecureContext !== false &&
       typeof navigator !== "undefined" &&
       navigator.mediaDevices?.getUserMedia
     );
   });
-  const voiceReadSupported = computed(() => !diagnosticVoix || diagnosticVoix.lecture.ok);
-  const voiceCompatInfo = computed<DiagnosticVoix>(
+  const voiceReadSupported = computed(() => !voiceDiagnosis || voiceDiagnosis.read.ok);
+  const voiceCompatInfo = computed<VoiceDiagnosis>(
     () =>
-      diagnosticVoix ?? {
-        navigateur: { nom: "", version: 0 },
-        dictee: { ok: true, raison: "" },
-        lecture: { ok: true, raison: "" },
-        avertissement: null,
+      voiceDiagnosis ?? {
+        browser: { name: "", version: 0 },
+        dictation: { ok: true, reason: "" },
+        read: { ok: true, reason: "" },
+        warning: null,
       },
   );
 
-  // ── Seuil de compaction ──────────────────────────────────────────────────
-  const compactionUnitPin: Ref<UniteCompaction | ""> = ref("");
-  const compactionRoundsPin: Ref<ModeTours | ""> = ref("");
+  // ── Compaction threshold ──────────────────────────────────────────────────
+  const compactionUnitPin: Ref<CompactionUnit | ""> = ref("");
+  const compactionRoundsPin: Ref<RoundsMode | ""> = ref("");
 
-  /** L'unité est dérivée des valeurs ; l'épingle ne tient que le temps d'une saisie. */
-  const compactionUnit = computed<UniteCompaction>(() => {
+  /** The unit is derived from the values; the pin holds only for the time of one entry. */
+  const compactionUnit = computed<CompactionUnit>(() => {
     if (Number(settings.value.compression_threshold_tokens) > 0) return "tokens";
     if (Number(settings.value.compression_threshold_pct) > 0) return "pct";
     return compactionUnitPin.value || "auto";
   });
   const compactionPct = computed(
-    () => Number(settings.value.compression_threshold_pct) || COMPACTION_PCT_DEFAUT,
+    () => Number(settings.value.compression_threshold_pct) || COMPACTION_PCT_DEFAULT,
   );
   const compactionTokensLabel = computed(() => {
     const n = Number(settings.value.compression_threshold_tokens) || 0;
@@ -167,40 +176,38 @@ export function creerPreferences(
     return String(n);
   });
   const compactionThresholdHint = computed(() => {
-    if (compactionUnit.value === "pct")
-      return "Compacte dès que le contexte atteint cette part de la fenêtre du modèle.";
-    if (compactionUnit.value === "tokens")
-      return "Compacte dès que le contexte atteint ce nombre de tokens. Plafonné à ce que le modèle courant supporte.";
-    return "Compacte quand la fenêtre du modèle est pleine.";
+    if (compactionUnit.value === "pct") return t("settings:preferences.threshold_hint.pct");
+    if (compactionUnit.value === "tokens") return t("settings:preferences.threshold_hint.tokens");
+    return t("settings:preferences.threshold_hint.auto");
   });
 
-  function setCompactionUnit(valeur: string): void {
-    const unit: UniteCompaction = valeur === "pct" || valeur === "tokens" ? valeur : "auto";
+  function setCompactionUnit(value: string): void {
+    const unit: CompactionUnit = value === "pct" || value === "tokens" ? value : "auto";
     compactionUnitPin.value = unit;
     if (unit === "pct") {
-      settings.value.compression_threshold_pct = COMPACTION_PCT_DEFAUT;
+      settings.value.compression_threshold_pct = COMPACTION_PCT_DEFAULT;
       settings.value.compression_threshold_tokens = 0;
     } else if (unit === "tokens") {
       settings.value.compression_threshold_pct = 0;
-      settings.value.compression_threshold_tokens = COMPACTION_TOKENS_DEFAUT;
+      settings.value.compression_threshold_tokens = COMPACTION_TOKENS_DEFAULT;
     } else {
       settings.value.compression_threshold_pct = 0;
       settings.value.compression_threshold_tokens = 0;
     }
     void persistCompactionThreshold();
   }
-  function setCompactionPct(brut: unknown): void {
-    const v = Math.round(Number(brut) || 0);
+  function setCompactionPct(raw: unknown): void {
+    const v = Math.round(Number(raw) || 0);
     settings.value.compression_threshold_pct = Math.max(30, Math.min(95, v));
     settings.value.compression_threshold_tokens = 0;
   }
-  function setCompactionTokens(brut: unknown): void {
-    const v = Math.round(Number(brut) || 0);
+  function setCompactionTokens(raw: unknown): void {
+    const v = Math.round(Number(raw) || 0);
     settings.value.compression_threshold_tokens = v > 0 ? Math.min(4000000, v) : 0;
     settings.value.compression_threshold_pct = 0;
   }
 
-  /** Persiste le couple (pct, tokens) à la fin du geste ; rien tant que le champ tokens est vide. */
+  /** Persists the (pct, tokens) pair at the end of the gesture; nothing while the tokens field is empty. */
   async function persistCompactionThreshold(): Promise<void> {
     const pct = Number(settings.value.compression_threshold_pct) || 0;
     let tok = Number(settings.value.compression_threshold_tokens) || 0;
@@ -209,44 +216,42 @@ export function creerPreferences(
       tok = Math.max(2048, Math.min(4000000, tok));
       settings.value.compression_threshold_tokens = tok;
     }
-    await persistImmediat(
+    await persistNow(
       { compression_threshold_pct: pct, compression_threshold_tokens: tok },
       {
-        echec: "Seuil de compaction : enregistrement échoué.",
-        reseau: "Seuil de compaction : erreur réseau.",
-        succes: tok
-          ? "Compaction à partir de " + compactionTokensLabel.value + " de contexte."
+        failure: t("settings:preferences.failed", { label: t("settings:preferences.label.threshold") }),
+        network: t("settings:preferences.network", { label: t("settings:preferences.label.threshold") }),
+        success: tok
+          ? t("settings:preferences.threshold_saved.tokens", { value: compactionTokensLabel.value })
           : pct
-            ? "Compaction à partir de " + pct + " % du contexte."
-            : "Compaction automatique : seuil auto.",
+            ? t("settings:preferences.threshold_saved.pct", { pct })
+            : t("settings:preferences.threshold_saved.auto"),
       },
     );
   }
 
-  // ── Compactions maximales par conversation ───────────────────────────────
-  const compactionRoundsMode = computed<ModeTours>(() => {
+  // ── Maximum compactions per conversation ───────────────────────────────
+  const compactionRoundsMode = computed<RoundsMode>(() => {
     const n = Number(settings.value.compression_max_rounds) || 0;
     if (n < 0) return "unlimited";
     if (n > 0) return "custom";
     return compactionRoundsPin.value || "auto";
   });
   const compactionRoundsHint = computed(() => {
-    if (compactionRoundsMode.value === "unlimited")
-      return "Aucun plafond : la conversation continue d'être résumée aussi longtemps qu'elle tourne.";
-    if (compactionRoundsMode.value === "custom")
-      return "Plafond atteint, les tours les plus anciens sont retirés du contexte au lieu d'être résumés.";
-    return "Plafond défini par l'instance.";
+    if (compactionRoundsMode.value === "unlimited") return t("settings:preferences.rounds_hint.unlimited");
+    if (compactionRoundsMode.value === "custom") return t("settings:preferences.rounds_hint.custom");
+    return t("settings:preferences.rounds_hint.auto");
   });
-  function setCompactionRoundsMode(valeur: string): void {
-    const mode: ModeTours = valeur === "unlimited" || valeur === "custom" ? valeur : "auto";
+  function setCompactionRoundsMode(value: string): void {
+    const mode: RoundsMode = value === "unlimited" || value === "custom" ? value : "auto";
     compactionRoundsPin.value = mode;
     if (mode === "unlimited") settings.value.compression_max_rounds = -1;
-    else if (mode === "custom") settings.value.compression_max_rounds = COMPACTION_ROUNDS_DEFAUT;
+    else if (mode === "custom") settings.value.compression_max_rounds = COMPACTION_ROUNDS_DEFAULT;
     else settings.value.compression_max_rounds = 0;
     void persistCompactionMaxRounds();
   }
-  function setCompactionRounds(brut: unknown): void {
-    const v = Math.round(Number(brut) || 0);
+  function setCompactionRounds(raw: unknown): void {
+    const v = Math.round(Number(raw) || 0);
     settings.value.compression_max_rounds = v > 0 ? Math.min(200, v) : 0;
   }
   async function persistCompactionMaxRounds(): Promise<void> {
@@ -256,23 +261,23 @@ export function creerPreferences(
       n = Math.max(1, Math.min(200, n));
       settings.value.compression_max_rounds = n;
     }
-    await persistImmediat(
+    await persistNow(
       { compression_max_rounds: n },
       {
-        echec: "Compactions max : enregistrement échoué.",
-        reseau: "Compactions max : erreur réseau.",
-        succes:
+        failure: t("settings:preferences.failed", { label: t("settings:preferences.label.max_rounds") }),
+        network: t("settings:preferences.network", { label: t("settings:preferences.label.max_rounds") }),
+        success:
           n < 0
-            ? "Compactions : sans limite."
+            ? t("settings:preferences.rounds_saved.unlimited")
             : n > 0
-              ? "Compactions : " + n + " au maximum par conversation."
-              : "Compactions : plafond de l'instance.",
+              ? t("settings:preferences.rounds_saved.custom", { n })
+              : t("settings:preferences.rounds_saved.auto"),
       },
     );
   }
 
-  /** Les épingles de saisie ne survivent pas à un rechargement des réglages. */
-  function reinitialiserEpingles(): void {
+  /** Entry pins do not survive a settings reload. */
+  function resetPins(): void {
     compactionUnitPin.value = "";
     compactionRoundsPin.value = "";
   }
@@ -302,6 +307,6 @@ export function creerPreferences(
     setCompactionRoundsMode,
     setCompactionRounds,
     persistCompactionMaxRounds,
-    reinitialiserEpingles,
+    resetPins,
   };
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/* Tests Node du clic direct du Studio (features/studio/dialogue.ts).
+/* Tests Node du clic direct du Studio (features/studio/mini-chat.ts).
  *
  * Vérifie le correctif des 400 « après quelques actions » : un clic direct agit
  * aux COORDONNÉES affichées (x,y), indépendant du cache d'observation par worker
@@ -7,12 +7,13 @@
  *
  * Lancer : node tests/frontend/test_studio_chat.js
  */
+require('./lib/i18n-stub.js');
 const path = require('path');
 const assert = require('assert');
 
-const { creerDialogueStudio } = require(path.join(__dirname, '../../apps/frontend/src/features/studio/dialogue.ts'));
+const { createStudioChat } = require(path.join(__dirname, '../../apps/frontend/src/features/studio/mini-chat.ts'));
 const vue = null;
-const setupStudioChat = (_vue, _refs, ctx, studioMenu) => creerDialogueStudio(ctx, studioMenu);
+const setupStudioChat = (_vue, _refs, ctx, studioMenu) => createStudioChat(ctx, studioMenu);
 
 // window : prompt (ctxKey/ctxType) + add/removeEventListener (Échap du DnD armé).
 global.window = {

@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { it } from "vitest";
 
-import { fuzzyMatch } from "../src/utils/utils-purs";
+import { fuzzyMatch } from "../src/utils/pure-utils";
 
 const match = fuzzyMatch;
 

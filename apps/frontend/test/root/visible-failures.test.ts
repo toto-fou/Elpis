@@ -3,9 +3,9 @@
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerNotifications } from "../../src/app/root/notifications";
-import { cleSession, creerSessionOnglet } from "../../src/app/root/session-onglet";
-import { journal } from "../../src/platform/journal";
+import { createNotifications } from "../../src/app/root/notifications";
+import { sessionKey, createTabSession } from "../../src/app/root/tab-session";
+import { log } from "../../src/platform/log";
 import { faireClient, json } from "../aides";
 
 let warn: ReturnType<typeof vi.spyOn>;
@@ -21,12 +21,12 @@ afterEach(() => {
 describe("journal.warnThrottled", () => {
   it("warns once per cause per minute", () => {
     vi.useFakeTimers();
-    journal.warnThrottled("c1", "first");
-    journal.warnThrottled("c1", "again");
-    journal.warnThrottled("c2", "other cause");
+    log.warnThrottled("c1", "first");
+    log.warnThrottled("c1", "again");
+    log.warnThrottled("c2", "other cause");
     expect(warn).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(61_000);
-    journal.warnThrottled("c1", "later");
+    log.warnThrottled("c1", "later");
     expect(warn).toHaveBeenCalledTimes(3);
   });
 });
@@ -34,7 +34,7 @@ describe("journal.warnThrottled", () => {
 describe("notifications", () => {
   function monter(reponses: Parameters<typeof faireClient>[0], routineOpen?: () => Promise<unknown>) {
     const toasts: string[] = [];
-    const n = creerNotifications({
+    const n = createNotifications({
       http: faireClient(reponses).http,
       user: ref({ id: 1 }),
       showToast: (m: string) => void toasts.push(m),
@@ -44,7 +44,7 @@ describe("notifications", () => {
         routineOpen
           ? { openRoutinesPage: routineOpen, viewRoutine: () => undefined, routines: ref([]) }
           : null,
-    } as unknown as Parameters<typeof creerNotifications>[0]);
+    } as unknown as Parameters<typeof createNotifications>[0]);
     n.notifications.value = [{ id: 5 } as never];
     return { n, toasts };
   }
@@ -87,10 +87,10 @@ describe("tab session restore", () => {
       showToast: (m: string) => void toasts.push(m),
       chat: () => null,
     };
-    const s = creerSessionOnglet(dep as never);
-    sessionStorage.setItem(cleSession({ id: 7 }), "{not json");
+    const s = createTabSession(dep as never);
+    sessionStorage.setItem(sessionKey({ id: 7 }), "{not json");
     dep.messages.value = [];
-    s.restaurerSession();
+    s.restoreSession();
     expect(toasts).toEqual([expect.stringContaining("n'a pas pu être restaurée")]);
     expect(warn).toHaveBeenCalled();
   });
@@ -107,15 +107,15 @@ describe("tab session restore, failure after a partial restore", () => {
       showToast: (m: string) => void toasts.push(m),
       chat: () => null,
     };
-    const s = creerSessionOnglet(dep as never);
-    const cle = cleSession({ id: 7 });
+    const s = createTabSession(dep as never);
+    const cle = sessionKey({ id: 7 });
     // A null message makes the rebuild throw after the chat id was already restored.
     sessionStorage.setItem(cle, JSON.stringify({ chatId: "c9", messages: [null], savedAt: Date.now() }));
-    s.restaurerSession();
+    s.restoreSession();
     expect(dep.currentChatId.value).toBe("c9");
     expect(toasts).toHaveLength(1);
     expect(sessionStorage.getItem(cle)).toBeNull();
-    s.restaurerSession();
+    s.restoreSession();
     expect(toasts).toHaveLength(1);
   });
 });
@@ -133,14 +133,14 @@ describe("notifications read through the typed client", () => {
   };
   function monter(reponses: Parameters<typeof faireClient>[0]) {
     const toasts: string[] = [];
-    const n = creerNotifications({
+    const n = createNotifications({
       http: faireClient(reponses).http,
       user: ref({ id: 1 }),
       showToast: (m: string) => void toasts.push(m),
       announce: () => undefined,
       openChatById: () => undefined,
       routines: () => null,
-    } as unknown as Parameters<typeof creerNotifications>[0]);
+    } as unknown as Parameters<typeof createNotifications>[0]);
     return { n, toasts };
   }
 

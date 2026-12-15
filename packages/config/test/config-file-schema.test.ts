@@ -157,6 +157,21 @@ describe("accepted forms", () => {
     ]);
   });
 
+  it("i18n: French and no preview when unset, a registry language in any case, anything else falls back", () => {
+    expect(read({}).file.i18n).toEqual({ default_language: "fr", preview: false });
+    expect(read({ i18n: { default_language: " EN ", preview: true } }).file.i18n).toEqual({
+      default_language: "en",
+      preview: true,
+    });
+    for (const value of ["en-XA", "xx", 3]) {
+      const bad = read({ i18n: { default_language: value } });
+      expect([bad.file.i18n.default_language, bad.fallbacks.map((f) => f.path)]).toEqual([
+        "fr",
+        ["i18n.default_language"],
+      ]);
+    }
+  });
+
   it("office_preview: defaults, integers, and max_mb as a table of megabytes where an unreadable entry is left out", () => {
     const d = read({}).file.office_preview;
     expect([

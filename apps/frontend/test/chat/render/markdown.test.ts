@@ -3,17 +3,17 @@
 import * as marked from "marked";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import type { EtatFlux } from "../../../src/features/chat/render/flux-blocs";
-import { moteurMarkdown, purificateur } from "../../../src/features/chat/render/instance";
-import { injecterCaret } from "../../../src/features/chat/render/markdown";
-import type { MoteurMarkdown } from "../../../src/features/chat/render/markdown";
-import { creerPurificateur } from "../../../src/features/chat/render/purification";
+import type { BlockStreamState } from "../../../src/features/chat/render/stream-blocks";
+import { markdownEngine, purifier } from "../../../src/features/chat/render/instance";
+import { injectCaret } from "../../../src/features/chat/render/markdown";
+import type { MarkdownEngine } from "../../../src/features/chat/render/markdown";
+import { createPurifier } from "../../../src/features/chat/render/sanitizing";
 
-let m: MoteurMarkdown;
+let m: MarkdownEngine;
 const hljsGlobal = window as unknown as { hljs?: unknown };
 
 beforeAll(() => {
-  m = moteurMarkdown();
+  m = markdownEngine();
 });
 
 afterEach(() => {
@@ -55,7 +55,7 @@ describe("purification", () => {
 
   it.each(CHARGES)("bloc actif du flux purifié : %s", (charge) => {
     sansDanger(m.renderStreamingActive("Texte " + charge));
-    sansDanger((m.terminerFlux(charge, null)?.etat.blocs ?? []).map((b) => b.html).join(""));
+    sansDanger((m.finishStream(charge, null)?.state.blocks ?? []).map((b) => b.html).join(""));
     sansDanger(m.renderMarkdownLive("a\n\n" + charge + "\n\nb"));
     sansDanger(m.renderMarkdownLive("a\n\nb " + charge));
   });
@@ -139,16 +139,16 @@ describe("purification", () => {
   });
 
   it("sans DOMPurify : texte échappé, jamais de HTML brut", () => {
-    const sans = creerPurificateur(undefined);
+    const sans = createPurifier(undefined);
     expect(sans('<img src=x onerror="alert(1)">')).toBe("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;");
     expect(sans(null)).toBe("");
-    expect(purificateur()("<b>gras</b>")).toBe("<b>gras</b>");
+    expect(purifier()("<b>gras</b>")).toBe("<b>gras</b>");
   });
 });
 
 describe("blocs figés : purification explicite", () => {
   const bloc = (md: string): string =>
-    (m.terminerFlux(md, null)?.etat.blocs ?? []).map((b) => b.html).join("");
+    (m.finishStream(md, null)?.state.blocks ?? []).map((b) => b.html).join("");
 
   it("le parseur de marked appelé seul laisse passer le HTML dangereux : le crochet ne s'exécute pas", () => {
     const html = marked.Parser.parse(
@@ -160,9 +160,9 @@ describe("blocs figés : purification explicite", () => {
 
   it.each(CHARGES)("bloc figé par le flux : %s", (charge) => {
     const texte = "Avant\n\n" + charge + "\n\nAprès\n\nFin";
-    const r = m.avancerFlux(texte, null);
-    expect(r.etat.blocs.length).toBe(2);
-    for (const b of r.etat.blocs) sansDanger(b.html);
+    const r = m.advanceStream(texte, null);
+    expect(r.state.blocks.length).toBe(2);
+    for (const b of r.state.blocks) sansDanger(b.html);
     sansDanger(bloc(texte));
     sansDanger(bloc("- liste\n\n  " + charge + "\n\nFin"));
   });
@@ -187,18 +187,20 @@ describe("blocs figés : purification explicite", () => {
 
   it("un texte déjà vu repasse par le cache par source, sans nouveau rendu", () => {
     const texte = "Un paragraphe **gras**.\n\nUne liste :\n\n- a\n- b\n\nFin\n";
-    m.terminerFlux(texte, null);
-    const taille = m.tailleCacheBlocs;
+    m.finishStream(texte, null);
+    const taille = m.blockCacheSize;
     expect(taille).toBeGreaterThanOrEqual(2);
-    const encore = m.terminerFlux(texte, null);
-    expect(m.tailleCacheBlocs).toBe(taille);
-    expect(encore?.etat.blocs.map((b) => b.html).join("")).toBe(m.renderMarkdown(texte));
+    const encore = m.finishStream(texte, null);
+    expect(m.blockCacheSize).toBe(taille);
+    expect(encore?.state.blocks.map((b) => b.html).join("")).toBe(m.renderMarkdown(texte));
   });
 
   it("le cache par source ne sert pas un bloc à crochets quand des liens de référence existent", () => {
-    m.terminerFlux("Voir [x].\n\nFin\n", null);
-    const avec = m.terminerFlux("[x]: https://exemple.test/x\n\nVoir [x].\n\nFin\n", null);
-    expect(avec?.etat.blocs.map((b) => b.html).join("")).toContain('<a href="https://exemple.test/x">x</a>');
+    m.finishStream("Voir [x].\n\nFin\n", null);
+    const avec = m.finishStream("[x]: https://exemple.test/x\n\nVoir [x].\n\nFin\n", null);
+    expect(avec?.state.blocks.map((b) => b.html).join("")).toContain(
+      '<a href="https://exemple.test/x">x</a>',
+    );
   });
 });
 
@@ -251,13 +253,13 @@ describe("fence active : fermeture partielle", () => {
 
   it("le bloc figé est le même que le dernier état affiché", () => {
     const texte = "```py\nx = 1\ny = 2\n```\n";
-    const fige = (m.terminerFlux(texte, null)?.etat.blocs ?? []).map((b) => b.html).join("");
+    const fige = (m.finishStream(texte, null)?.state.blocks ?? []).map((b) => b.html).join("");
     expect(m.renderStreamingActive(texte.slice(0, -1)).trim()).toBe(fige.trim());
   });
 });
 
 describe("numéro nu sous du texte", () => {
-  const actif = (texte: string): string => m.avancerFlux(texte, null).actifHtml;
+  const actif = (texte: string): string => m.advanceStream(texte, null).activeHtml;
 
   it("chiffres seuls sur la ligne inachevée : retenus tant que la suite ne tranche pas", () => {
     const liste = "1. un\n2. deux\n\n";
@@ -272,22 +274,22 @@ describe("numéro nu sous du texte", () => {
   it("jamais pour le premier texte du bloc, ni dans une fence, ni à la fin du texte", () => {
     expect(actif("42")).toContain("42");
     expect(actif("```\nx\n42")).toContain("42");
-    const fin = m.terminerFlux("Un.\n\n3", null);
-    expect(fin?.etat.blocs.map((b) => b.html).join("")).toContain("<p>3</p>");
+    const fin = m.finishStream("Un.\n\n3", null);
+    expect(fin?.state.blocks.map((b) => b.html).join("")).toContain("<p>3</p>");
   });
 });
 
 describe("rendu incrémental", () => {
   it("découpe monotone : le décalage ne recule jamais, un bloc figé ne change plus, jamais de coupe dans une fence", () => {
     const texte = "Titre\n\n```py\na = 1\n\nb = 2\n```\n\nFin du texte";
-    let etat: EtatFlux | null = null;
+    let etat: BlockStreamState | null = null;
     let pos = 0;
     const figes: string[] = [];
     for (let n = 1; n <= texte.length; n++) {
-      etat = m.avancerFlux(texte.slice(0, n), etat).etat;
+      etat = m.advanceStream(texte.slice(0, n), etat).state;
       expect(etat.pos).toBeGreaterThanOrEqual(pos);
       pos = etat.pos;
-      const srcs = etat.blocs.map((b) => b.src);
+      const srcs = etat.blocks.map((b) => b.src);
       expect(srcs.slice(0, figes.length)).toEqual(figes);
       figes.splice(0, figes.length, ...srcs);
     }
@@ -298,10 +300,10 @@ describe("rendu incrémental", () => {
   it("blocs figés mis en cache une fois, le delta ne repasse que le bloc actif", () => {
     const prose = "Paragraphe **un**.\n\nParagraphe deux.\n\nTrois.\n\n";
     m.renderMarkdownLive(prose + "en cours");
-    const taille = m.tailleCacheBlocs;
+    const taille = m.blockCacheSize;
     expect(taille).toBe(2);
     for (let i = 0; i < 20; i++) m.renderMarkdownLive(prose + "en cours" + "x".repeat(i));
-    expect(m.tailleCacheBlocs).toBe(taille);
+    expect(m.blockCacheSize).toBe(taille);
     expect(m.renderMarkdown("Paragraphe **un**.")).toBe(m.renderMarkdown("Paragraphe **un**."));
   });
 
@@ -312,7 +314,7 @@ describe("rendu incrémental", () => {
 
   it("cache LRU borné à 300 entrées", () => {
     for (let i = 0; i < 320; i++) m.renderMarkdown("ligne " + i);
-    expect(m.tailleCache).toBe(300);
+    expect(m.cacheSize).toBe(300);
   });
 
   it("le rendu n'appelle jamais highlight.js : code échappé, flux comme rendu final", () => {
@@ -368,13 +370,13 @@ describe("rendu incrémental", () => {
 describe("caret de flux", () => {
   it("injecté dans le dernier bloc de texte ou de code", () => {
     const caret = '<span class="elpis-stream-caret" aria-hidden="true"></span>';
-    expect(injecterCaret("<p>abc</p>\n")).toBe("<p>abc" + caret + "</p>");
-    expect(injecterCaret("<ul><li>a</li></ul>")).toBe("<ul><li>a" + caret + "</li></ul>");
-    expect(injecterCaret('<pre><code class="hljs">x</code></pre>')).toBe(
+    expect(injectCaret("<p>abc</p>\n")).toBe("<p>abc" + caret + "</p>");
+    expect(injectCaret("<ul><li>a</li></ul>")).toBe("<ul><li>a" + caret + "</li></ul>");
+    expect(injectCaret('<pre><code class="hljs">x</code></pre>')).toBe(
       '<pre><code class="hljs">x' + caret + "</code></pre>",
     );
-    expect(injecterCaret("brut")).toBe("brut" + caret);
-    expect(injecterCaret("")).toBe("");
+    expect(injectCaret("brut")).toBe("brut" + caret);
+    expect(injectCaret("")).toBe("");
   });
 });
 

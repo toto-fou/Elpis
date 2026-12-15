@@ -4,7 +4,7 @@ import * as Vue from "vue";
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
-import { setupChatModels } from "../../../src/features/chat/models/modeles";
+import { setupChatModels } from "../../../src/features/chat/models/models";
 import { COMPTE_B, clientSurFetch, json, sessionDeTest } from "../../aides";
 
 function mount(
@@ -74,6 +74,18 @@ describe("model connectors failure", () => {
     ]);
   });
 
+  it("a connector reported down without a reason is shown as unreachable, in the interface language", async () => {
+    const { modeles } = mount(
+      () => Promise.resolve(json({ connectors: [{ id: 7, enabled: true, label: "Local" }] })),
+      [],
+      true,
+      (url) => (url === "/api/llm/connectors/7/models" ? json({ ok: false }) : json({ models: [] })),
+    );
+    await modeles.loadLlmConnectors();
+    await vi.waitFor(() => expect(modeles.pickerConnState.value["7"]).toBeDefined());
+    expect(modeles.pickerConnState.value["7"]).toMatchObject({ ok: false, error: "injoignable" });
+  });
+
   it("shows nothing when the null answer only means the session ended", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const toasts: string[] = [];
@@ -100,8 +112,8 @@ describe("model connectors: session change", () => {
     await modeles.loadLlmConnectors();
     await flush();
     expect(modeles.pickerConnModels.value["7"]).toEqual(["alice-model"]);
-    session.fermer("deconnexion");
-    session.ouvrir(COMPTE_B);
+    session.end("logout");
+    session.open(COMPTE_B);
     expect(modeles.pickerConnModels.value["7"]).toBeUndefined();
     expect(modeles.pickerConnState.value["7"]).toBeUndefined();
     answer = BOB;
@@ -125,8 +137,8 @@ describe("model connectors: session change", () => {
       return json(BOB);
     });
     await modeles.loadLlmConnectors();
-    session.fermer("deconnexion");
-    session.ouvrir(COMPTE_B);
+    session.end("logout");
+    session.open(COMPTE_B);
     await modeles.loadLlmConnectors();
     await flush();
     release();

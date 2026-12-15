@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/preparation-dom.ts — préparation du projet « web » : getter `nodeName` conforme (DOMPurify), sans démarrage de l'i18n. */
+/** apps/frontend/test/preparation-dom.ts — setup of the "web" project: a spec-conforming `nodeName` getter (DOMPurify), the interface in French. */
+import { startI18n } from "../src/platform/i18n";
+
 const prototypeNode = globalThis.Node.prototype;
 
 function nomDuNoeud(this: Node): string {
@@ -15,3 +17,5 @@ function nomDuNoeud(this: Node): string {
 }
 
 Object.defineProperty(prototypeNode, "nodeName", { configurable: true, enumerable: true, get: nomDuNoeud });
+
+await startI18n({ language: "fr" });

@@ -4,10 +4,10 @@ import { effectScope, nextTick, ref } from "vue";
 import type { EffectScope } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerJobs } from "../../../src/features/chat/jobs/jobs";
-import type { CtxJobs } from "../../../src/features/chat/jobs/jobs";
+import { createJobs } from "../../../src/features/chat/jobs/jobs";
+import type { JobsContext } from "../../../src/features/chat/jobs/jobs";
 import { clientSurFetch } from "../../aides";
-import { job, json, reponse, REVEIL } from "./outils-jobs";
+import { job, json, reponse, REVEIL } from "./jobs-tools";
 
 let portee: EffectScope | null = null;
 
@@ -21,12 +21,12 @@ afterEach(() => {
 });
 
 interface Banc {
-  jobs: ReturnType<typeof creerJobs>;
+  jobs: ReturnType<typeof createJobs>;
   refs: {
     currentChatId: ReturnType<typeof ref<unknown>>;
     inputMessage: ReturnType<typeof ref<string>>;
     isStreaming: ReturnType<typeof ref<boolean>>;
-    questionnaireActif: ReturnType<typeof ref<boolean>>;
+    activeQuestionnaire: ReturnType<typeof ref<boolean>>;
   };
   urls: string[];
   toasts: { message: string; type?: string }[];
@@ -52,9 +52,9 @@ function monter(
     currentChatId: ref<unknown>(o.chat === undefined ? "c1" : o.chat),
     inputMessage: ref(""),
     isStreaming: ref(false),
-    questionnaireActif: ref(false),
+    activeQuestionnaire: ref(false),
   };
-  const ctx: CtxJobs = {
+  const ctx: JobsContext = {
     http: clientSurFetch((url, init) => {
       urls.push((init?.method || "GET") + " " + url);
       return routes(url, init as Record<string, unknown> | undefined);
@@ -76,7 +76,7 @@ function monter(
     },
   };
   portee = effectScope();
-  const jobs = portee.run(() => creerJobs(refs, ctx))!;
+  const jobs = portee.run(() => createJobs(refs, ctx))!;
   return { jobs, refs, urls, toasts, confirmations, ouverts, charges, rattaches, reveils };
 }
 
@@ -99,15 +99,15 @@ const routesParDefaut = (url: string): Response | null => {
 describe("état des tâches de fond", () => {
   it("relecture à l'ouverture d'une conversation : liste, limites, interrupteur", async () => {
     const b = monter(routesParDefaut);
-    await b.jobs.jobsRecharger();
+    await b.jobs.jobsReload();
     expect(b.urls).toEqual(["GET /api/jobs?chat_id=c1"]);
     expect(b.jobs.jobsChat.value.map((j) => j.id)).toEqual(["j-3f2a1c9e"]);
-    expect(b.jobs.jobsLimites.value).toEqual({ chat: 3, compte: 5 });
+    expect(b.jobs.jobsLimits.value).toEqual({ chat: 3, account: 5 });
   });
 
   it("changement de conversation : la liste précédente disparaît puis la nouvelle est relue", async () => {
     const b = monter(routesParDefaut);
-    await b.jobs.jobsRecharger();
+    await b.jobs.jobsReload();
     b.refs.currentChatId.value = "c9";
     await nextTick();
     expect(b.jobs.jobsChat.value).toEqual([]);
@@ -116,14 +116,14 @@ describe("état des tâches de fond", () => {
 
   it("conversation non enregistrée : aucune requête", async () => {
     const b = monter(routesParDefaut, { chat: "__nouveau" });
-    await b.jobs.jobsRecharger();
+    await b.jobs.jobsReload();
     expect(b.urls).toEqual([]);
   });
 
   it("chat_job de la conversation affichée : job inséré ou remplacé", () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsSurChatJob({ chat_id: "c1", job: job(), active: 1, active_total: 2 });
-    b.jobs.jobsSurChatJob({
+    b.jobs.jobsOnChatJob({ chat_id: "c1", job: job(), active: 1, active_total: 2 });
+    b.jobs.jobsOnChatJob({
       chat_id: "c1",
       job: job({ state: "exited", exit_code: 1 }),
       active: 0,
@@ -135,7 +135,7 @@ describe("état des tâches de fond", () => {
 
   it("chat_job d'une autre conversation : la liste de la conversation affichée ne bouge pas", () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsSurChatJob({
+    b.jobs.jobsOnChatJob({
       chat_id: "c2",
       job: job({ id: "j-00000002", chat_id: "c2" }),
       active: 1,
@@ -146,19 +146,19 @@ describe("état des tâches de fond", () => {
 
   it("/jobs ouvre le dock sur la conversation ; /jobs all compte sur le compte (scope=all) sans rien ouvrir", async () => {
     const b = monter(routesParDefaut);
-    const tous = await b.jobs.jobsSlash.lister("all");
+    const tous = await b.jobs.jobsSlash.list("all");
     expect(b.urls).toEqual(["GET /api/jobs?scope=all"]);
     expect(tous.msg).toBe("2 tâches actives sur le compte, 1 réveil en attente.");
-    expect(b.jobs.jobsOuvert.value).toBe(false);
-    expect(b.jobs.jobsFileReveil.value[0]?.chat_title).toBe("Docs");
-    const ici = await b.jobs.jobsSlash.lister("chat");
+    expect(b.jobs.jobsOpen.value).toBe(false);
+    expect(b.jobs.jobsWakeQueue.value[0]?.chat_title).toBe("Docs");
+    const ici = await b.jobs.jobsSlash.list("chat");
     expect(ici.msg).toBe("1 tâche de fond active dans cette conversation.");
-    expect(b.jobs.jobsOuvert.value).toBe(true);
+    expect(b.jobs.jobsOpen.value).toBe(true);
   });
 
   it("JB-12 : Arrêter envoie l'id, annonce le résultat et relit", async () => {
     const b = monter(routesParDefaut);
-    await b.jobs.jobsArreter("j-3f2a1c9e");
+    await b.jobs.jobsStop("j-3f2a1c9e");
     expect(b.urls[0]).toBe("POST /api/jobs/stop");
     expect(b.toasts[0]).toEqual({ message: "1 tâche arrêtée", type: "success" });
     await vi.waitFor(() => expect(b.urls).toContain("GET /api/jobs?chat_id=c1"));
@@ -168,23 +168,23 @@ describe("état des tâches de fond", () => {
     const a = monter((u) =>
       u === "/api/jobs/stop" ? json({ ok: true, stopped: [], not_found: ["j-x"] }) : null,
     );
-    await a.jobs.jobsArreter("j-x");
+    await a.jobs.jobsStop("j-x");
     expect(a.toasts[0]?.type).toBe("error");
     const b = monter(() => null);
-    await b.jobs.jobsArreter("j-x");
+    await b.jobs.jobsStop("j-x");
     expect(b.toasts[0]).toEqual({ message: "Erreur réseau", type: "error" });
   });
 
   it("JB-12 : Tout arrêter demande confirmation puis vise la conversation ; refus : rien", async () => {
     const b = monter(routesParDefaut);
-    await b.jobs.jobsRecharger();
-    await b.jobs.jobsToutArreter();
+    await b.jobs.jobsReload();
+    await b.jobs.jobsStopAll();
     expect(b.confirmations[0]).toBe("Tout arrêter ? | 1 tâche de fond sera arrêtée.");
     const post = b.urls.find((u) => u.startsWith("POST"));
     expect(post).toBe("POST /api/jobs/stop");
     const refus = monter(routesParDefaut, { confirmer: false });
-    await refus.jobs.jobsRecharger();
-    await refus.jobs.jobsToutArreter();
+    await refus.jobs.jobsReload();
+    await refus.jobs.jobsStopAll();
     expect(refus.urls.some((u) => u.startsWith("POST"))).toBe(false);
   });
 
@@ -195,13 +195,13 @@ describe("état des tâches de fond", () => {
       if (init?.body) corps.push(String(init.body));
       return routesParDefaut(url);
     });
-    await b.jobs.jobsRecharger();
-    await b.jobs.jobsToutArreter(2, () => agents.push("arrêtés"));
+    await b.jobs.jobsReload();
+    await b.jobs.jobsStopAll(2, () => agents.push("arrêtés"));
     expect(b.confirmations).toEqual(["Tout arrêter ? | À arrêter : 2 agents et 1 tâche de fond."]);
     expect(agents).toEqual(["arrêtés"]);
     expect(corps).toContain('{"chat_id":"c1"}');
     const refus = monter(routesParDefaut, { confirmer: false });
-    await refus.jobs.jobsToutArreter(1, () => agents.push("non"));
+    await refus.jobs.jobsStopAll(1, () => agents.push("non"));
     expect(refus.confirmations).toEqual(["Tout arrêter ? | À arrêter : 1 agent."]);
     expect(agents).toEqual(["arrêtés"]);
     expect(refus.urls.some((u) => u.startsWith("POST"))).toBe(false);
@@ -209,12 +209,12 @@ describe("état des tâches de fond", () => {
 
   it("JB-17 : l'interrupteur envoie la valeur inverse et garde la valeur effective", async () => {
     const b = monter(routesParDefaut);
-    await b.jobs.jobsBasculerReveil();
+    await b.jobs.jobsToggleWake();
     expect(b.urls[0]).toBe("PUT /api/saved/chats/c1/wake");
-    expect(b.jobs.jobsReveilDesactive.value).toBe(true);
+    expect(b.jobs.jobsWakeDisabled.value).toBe(true);
     const ko = monter(() => null);
-    await ko.jobs.jobsBasculerReveil();
-    expect(ko.jobs.jobsReveilDesactive.value).toBe(false);
+    await ko.jobs.jobsToggleWake();
+    expect(ko.jobs.jobsWakeDisabled.value).toBe(false);
     expect(ko.toasts[0]?.type).toBe("error");
   });
 
@@ -223,21 +223,21 @@ describe("état des tâches de fond", () => {
     const broken = monter((u) =>
       u === "/api/jobs/stop" || u.endsWith("/wake") ? json({ detail: "trace" }, 500) : json(reponse()),
     );
-    await broken.jobs.jobsArreter("j-x");
-    await broken.jobs.jobsBasculerReveil();
+    await broken.jobs.jobsStop("j-x");
+    await broken.jobs.jobsToggleWake();
     expect(broken.toasts.map((t) => t.message)).toEqual([
       "Arrêt non confirmé : vérifiez la liste ou demandez à votre administrateur.",
       "Réglage du réveil impossible. " + RETRY,
     ]);
     const refused = monter((u) => (u === "/api/jobs/stop" ? json({ detail: "chat not found" }, 404) : null));
-    await refused.jobs.jobsArreter("j-x");
+    await refused.jobs.jobsStop("j-x");
     expect(refused.toasts.map((t) => t.message)).toEqual(["Arrêt impossible."]);
   });
 
   it("Journal ouvre le fichier du bac dans l'éditeur, chemin relatif complété", () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsOuvrirJournal(job());
-    b.jobs.jobsOuvrirJournal(job({ log: ".bg/job-j-3f2a1c9e.log" }));
+    b.jobs.jobsOpenLog(job());
+    b.jobs.jobsOpenLog(job({ log: ".bg/job-j-3f2a1c9e.log" }));
     expect(b.ouverts).toEqual(["/work/.bg/job-j-3f2a1c9e.log", "/work/.bg/job-j-3f2a1c9e.log"]);
   });
 });
@@ -255,25 +255,25 @@ describe("chat_wake", () => {
 
   it("started sur la conversation affichée : rattachement au tour, la question y est déjà un réveil", () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsSurChatWake(wake("started"));
+    b.jobs.jobsOnChatWake(wake("started"));
     expect(b.rattaches).toEqual(["c1"]);
     expect(b.reveils).toEqual([REVEIL]);
   });
 
   it("started sur une autre conversation : rien (tour détaché, notification du core)", () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsSurChatWake(wake("started", { chat_id: "c2" }));
+    b.jobs.jobsOnChatWake(wake("started", { chat_id: "c2" }));
     expect(b.rattaches).toEqual([]);
   });
 
   it("done : conversation relue sans rattachement, sinon à la fin du flux en cours", async () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsSurChatWake(wake("done"));
+    b.jobs.jobsOnChatWake(wake("done"));
     expect(b.charges).toEqual(["c1"]);
     const c = monter(routesParDefaut);
     c.refs.isStreaming.value = true;
     await nextTick();
-    c.jobs.jobsSurChatWake(wake("done"));
+    c.jobs.jobsOnChatWake(wake("done"));
     expect(c.charges).toEqual([]);
     c.refs.isStreaming.value = false;
     await nextTick();
@@ -282,26 +282,26 @@ describe("chat_wake", () => {
 
   it("done d'une autre conversation : pas de relecture", () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsSurChatWake(wake("done", { chat_id: "c2" }));
+    b.jobs.jobsOnChatWake(wake("done", { chat_id: "c2" }));
     expect(b.charges).toEqual([]);
   });
 
   it("file de réveil et réveils en cours suivis en direct, volet fermé, sans relire la liste", () => {
     const b = monter(routesParDefaut);
     const avant = b.urls.length;
-    b.jobs.jobsSurChatWake(wake("queued", { chat_id: "c2", chat_title: "Docs" }));
-    b.jobs.jobsSurChatWake(wake("queued"));
-    expect(b.jobs.jobsFileReveil.value.map((q) => [q.chat_id, q.events])).toEqual([
+    b.jobs.jobsOnChatWake(wake("queued", { chat_id: "c2", chat_title: "Docs" }));
+    b.jobs.jobsOnChatWake(wake("queued"));
+    expect(b.jobs.jobsWakeQueue.value.map((q) => [q.chat_id, q.events])).toEqual([
       ["c2", 1],
       ["c1", 1],
     ]);
-    b.jobs.jobsSurChatWake(wake("started"));
-    expect(b.jobs.jobsFileReveil.value.map((q) => q.chat_id)).toEqual(["c2"]);
-    expect(b.jobs.jobsReveilEnCours.value.map((r) => [r.chat_id, r.run_id])).toEqual([["c1", "r1"]]);
-    b.jobs.jobsSurChatWake(wake("done"));
-    b.jobs.jobsSurChatWake(wake("skipped", { chat_id: "c2", reason: "quota" }));
-    expect(b.jobs.jobsFileReveil.value).toEqual([]);
-    expect(b.jobs.jobsReveilEnCours.value).toEqual([]);
+    b.jobs.jobsOnChatWake(wake("started"));
+    expect(b.jobs.jobsWakeQueue.value.map((q) => q.chat_id)).toEqual(["c2"]);
+    expect(b.jobs.jobsWakeInProgress.value.map((r) => [r.chat_id, r.run_id])).toEqual([["c1", "r1"]]);
+    b.jobs.jobsOnChatWake(wake("done"));
+    b.jobs.jobsOnChatWake(wake("skipped", { chat_id: "c2", reason: "quota" }));
+    expect(b.jobs.jobsWakeQueue.value).toEqual([]);
+    expect(b.jobs.jobsWakeInProgress.value).toEqual([]);
     expect(b.urls.length).toBe(avant);
   });
 
@@ -313,38 +313,38 @@ describe("chat_wake", () => {
       active: 0,
       active_total: 0,
     });
-    b.jobs.jobsSurChatJob(fin({ state: "running", ended_at: null }));
-    expect(b.jobs.jobsReveilsPrevus.value).toEqual([]);
-    b.jobs.jobsSurChatJob(fin());
-    expect(b.jobs.jobsReveilsPrevus.value).toEqual(["j-3f2a1c9e"]);
-    b.jobs.jobsSurChatWake(wake("queued"));
-    b.jobs.jobsSurChatWake(wake("started"));
-    expect(b.jobs.jobsReveilsPrevus.value).toEqual(["j-3f2a1c9e"]);
-    b.jobs.jobsSurChatWake(wake("done"));
-    expect(b.jobs.jobsReveilsPrevus.value).toEqual([]);
-    b.jobs.jobsSurChatJob(fin());
-    b.jobs.jobsSurChatWake(wake("skipped", { reason: "max_depth" }));
-    expect(b.jobs.jobsReveilsPrevus.value).toEqual([]);
+    b.jobs.jobsOnChatJob(fin({ state: "running", ended_at: null }));
+    expect(b.jobs.jobsWakesPlanned.value).toEqual([]);
+    b.jobs.jobsOnChatJob(fin());
+    expect(b.jobs.jobsWakesPlanned.value).toEqual(["j-3f2a1c9e"]);
+    b.jobs.jobsOnChatWake(wake("queued"));
+    b.jobs.jobsOnChatWake(wake("started"));
+    expect(b.jobs.jobsWakesPlanned.value).toEqual(["j-3f2a1c9e"]);
+    b.jobs.jobsOnChatWake(wake("done"));
+    expect(b.jobs.jobsWakesPlanned.value).toEqual([]);
+    b.jobs.jobsOnChatJob(fin());
+    b.jobs.jobsOnChatWake(wake("skipped", { reason: "max_depth" }));
+    expect(b.jobs.jobsWakesPlanned.value).toEqual([]);
     // Arrêt par l'utilisateur, tâche sans réveil, événements remis, autre conversation : aucun réveil prévu.
-    b.jobs.jobsSurChatJob(fin({ state: "killed", exit_code: null, signal: "SIGTERM" }));
-    b.jobs.jobsSurChatJob(fin({ wake: false }));
-    b.jobs.jobsSurChatJob({ ...fin(), chat_id: "c2" });
-    expect(b.jobs.jobsReveilsPrevus.value).toEqual([]);
-    b.jobs.jobsSurChatJob(fin());
-    b.jobs.jobsSurChatJob(fin({ pending_events: 0 }));
-    expect(b.jobs.jobsReveilsPrevus.value).toEqual([]);
-    b.jobs.jobsSurChatJob(fin());
+    b.jobs.jobsOnChatJob(fin({ state: "killed", exit_code: null, signal: "SIGTERM" }));
+    b.jobs.jobsOnChatJob(fin({ wake: false }));
+    b.jobs.jobsOnChatJob({ ...fin(), chat_id: "c2" });
+    expect(b.jobs.jobsWakesPlanned.value).toEqual([]);
+    b.jobs.jobsOnChatJob(fin());
+    b.jobs.jobsOnChatJob(fin({ pending_events: 0 }));
+    expect(b.jobs.jobsWakesPlanned.value).toEqual([]);
+    b.jobs.jobsOnChatJob(fin());
     b.refs.currentChatId.value = "c2";
     await nextTick();
-    expect(b.jobs.jobsReveilsPrevus.value).toEqual([]);
+    expect(b.jobs.jobsWakesPlanned.value).toEqual([]);
   });
 
   it("queued et skipped : aucun toast, les tâches de fond restent hors du flux des notifications", () => {
     const b = monter(routesParDefaut);
-    b.jobs.jobsSurChatWake(wake("queued", { queued: 1 }));
-    b.jobs.jobsSurChatWake(wake("queued", { queued: 3 }));
+    b.jobs.jobsOnChatWake(wake("queued", { queued: 1 }));
+    b.jobs.jobsOnChatWake(wake("queued", { queued: 3 }));
     for (const reason of ["wake_disabled", "max_depth", "quota", "chat_deleted"] as const)
-      b.jobs.jobsSurChatWake(wake("skipped", { reason }));
+      b.jobs.jobsOnChatWake(wake("skipped", { reason }));
     expect(b.toasts).toEqual([]);
   });
 });
@@ -380,12 +380,12 @@ describe("JB-08 : ping de saisie", () => {
 
   it("questionnaire ouvert ou avec des réponses : saisie en cours, même zone vide", async () => {
     const b = monter(routesParDefaut);
-    b.refs.questionnaireActif.value = true;
+    b.refs.activeQuestionnaire.value = true;
     await nextTick();
     expect(pings(b)).toBe(1);
     vi.advanceTimersByTime(10_000);
     expect(pings(b)).toBe(2);
-    b.refs.questionnaireActif.value = false;
+    b.refs.activeQuestionnaire.value = false;
     await nextTick();
     vi.advanceTimersByTime(60_000);
     expect(pings(b)).toBe(2);

@@ -3,160 +3,160 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  dernierUsage,
-  droitsDe,
-  estAttachable,
-  formulaireDe,
-  formulaireModifie,
-  formulaireVide,
-  messageSecret,
-  nomValide,
-  origineExacte,
-  porteeTexte,
-  resumeSecret,
-  verdictFormulaire,
+  lastUsage,
+  rightsOf,
+  isAttachable,
+  formFrom,
+  formChanged,
+  emptyForm,
+  secretMessage,
+  isValidName,
+  exactOrigin,
+  scopeText,
+  secretSummary,
+  formVerdict,
 } from "../../src/features/secrets/format";
-import { secret } from "./aides";
+import { secret } from "./helpers";
 
 describe("actions permises", () => {
   it("compte : web-login, http-auth et token complets ; git et llm en rotation seule ; mcp en lecture seule", () => {
     const d = (kind: "web-login" | "http-auth" | "token" | "git" | "llm" | "mcp", state = "active") =>
-      droitsDe(secret(1, { kind, state: state as "active" }), "compte");
+      rightsOf(secret(1, { kind, state: state as "active" }), "compte");
     expect(d("web-login")).toEqual({
-      rotation: true,
-      modification: true,
-      verification: false,
-      suppression: true,
-      gere: null,
+      rotate: true,
+      edit: true,
+      verify: false,
+      remove: true,
+      managedBy: null,
     });
-    expect(d("http-auth", "unverified").verification).toBe(true);
-    expect(d("token").suppression).toBe(true);
+    expect(d("http-auth", "unverified").verify).toBe(true);
+    expect(d("token").remove).toBe(true);
     expect(d("git")).toEqual({
-      rotation: true,
-      modification: false,
-      verification: false,
-      suppression: false,
-      gere: { cible: "secrets:git", libelle: "Comptes Git" },
+      rotate: true,
+      edit: false,
+      verify: false,
+      remove: false,
+      managedBy: { target: "secrets:git", label: "secrets:managed_by.git" },
     });
-    expect(d("llm")).toMatchObject({ rotation: true, suppression: false, gere: { cible: "ai_models" } });
+    expect(d("llm")).toMatchObject({ rotate: true, remove: false, managedBy: { target: "ai_models" } });
     expect(d("mcp")).toEqual({
-      rotation: false,
-      modification: false,
-      verification: false,
-      suppression: false,
-      gere: { cible: "mcp", libelle: "Serveurs MCP" },
+      rotate: false,
+      edit: false,
+      verify: false,
+      remove: false,
+      managedBy: { target: "mcp", label: "secrets:managed_by.mcp_account" },
     });
   });
 
   it("compte : Vérifier pour tout secret importé, git compris (jetons de la sandbox repris) ; rien d'autre ne change", () => {
-    const git = droitsDe(secret(1, { kind: "git", state: "unverified", scope: { host: "g.lan" } }), "compte");
+    const git = rightsOf(secret(1, { kind: "git", state: "unverified", scope: { host: "g.lan" } }), "compte");
     expect(git).toMatchObject({
-      verification: true,
-      rotation: true,
-      suppression: false,
-      modification: false,
+      verify: true,
+      rotate: true,
+      remove: false,
+      edit: false,
     });
-    expect(droitsDe(secret(1, { kind: "mcp", state: "unverified" }), "compte").verification).toBe(true);
+    expect(rightsOf(secret(1, { kind: "mcp", state: "unverified" }), "compte").verify).toBe(true);
   });
 
   it("instance : secrets de connecteur (llm, mcp, git, moteur d'images) sans suppression, mcp sans rotation ; renvoi gardé", () => {
     const d = (o: Parameters<typeof secret>[1]) =>
-      droitsDe(secret(1, { owner: "instance", ...o }), "instance");
+      rightsOf(secret(1, { owner: "instance", ...o }), "instance");
     expect(d({ kind: "llm" })).toEqual({
-      rotation: true,
-      modification: false,
-      verification: false,
-      suppression: false,
-      gere: { cible: "inference", libelle: "Inférence" },
+      rotate: true,
+      edit: false,
+      verify: false,
+      remove: false,
+      managedBy: { target: "inference", label: "secrets:managed_by.llm_instance" },
     });
     expect(d({ kind: "mcp" })).toEqual({
-      rotation: false,
-      modification: false,
-      verification: false,
-      suppression: false,
-      gere: { cible: "mcp", libelle: "Outils MCP" },
+      rotate: false,
+      edit: false,
+      verify: false,
+      remove: false,
+      managedBy: { target: "mcp", label: "secrets:managed_by.mcp_instance" },
     });
-    expect(d({ kind: "git" })).toMatchObject({ rotation: true, suppression: false });
+    expect(d({ kind: "git" })).toMatchObject({ rotate: true, remove: false });
     expect(d({ kind: "token", name: "image-engine" })).toMatchObject({
-      rotation: true,
-      suppression: false,
-      gere: { cible: "images", libelle: "Images" },
+      rotate: true,
+      remove: false,
+      managedBy: { target: "images", label: "secrets:managed_by.images" },
     });
-    expect(d({ kind: "token", name: "autre" })).toMatchObject({ suppression: true, gere: null });
+    expect(d({ kind: "token", name: "autre" })).toMatchObject({ remove: true, managedBy: null });
     expect(d({ kind: "web-login", state: "unverified" })).toMatchObject({
-      suppression: true,
-      verification: false,
+      remove: true,
+      verify: false,
     });
   });
 
   it("refus par code : une ligne en français, nom cité en tête ; code inconnu : rien (le détail anglais servira)", () => {
-    expect(messageSecret("secret_managed", "Secret 'llm-a' is managed by its connector.")).toBe(
+    expect(secretMessage("secret_managed", "Secret 'llm-a' is managed by its connector.")).toBe(
       "llm-a : géré par son connecteur : à modifier depuis sa page.",
     );
-    expect(messageSecret("secret_unknown", "No secret with id 5.")).toBe(
+    expect(secretMessage("secret_unknown", "No secret with id 5.")).toBe(
       "Secret introuvable (supprimé ailleurs ?).",
     );
-    expect(messageSecret("secret_name_taken", "A secret named 'x' already exists.")).toBe(
+    expect(secretMessage("secret_name_taken", "A secret named 'x' already exists.")).toBe(
       "x : nom déjà pris.",
     );
-    expect(messageSecret("secret_autre", "Other.")).toBeNull();
-    expect(messageSecret(null, "Other.")).toBeNull();
+    expect(secretMessage("secret_autre", "Other.")).toBeNull();
+    expect(secretMessage(null, "Other.")).toBeNull();
   });
 
   it("attachable : web-login ou http-auth, vérifié", () => {
-    expect(estAttachable(secret(1))).toBe(true);
-    expect(estAttachable(secret(1, { kind: "http-auth" }))).toBe(true);
-    expect(estAttachable(secret(1, { state: "unverified" }))).toBe(false);
-    expect(estAttachable(secret(1, { kind: "token", scope: {} }))).toBe(false);
+    expect(isAttachable(secret(1))).toBe(true);
+    expect(isAttachable(secret(1, { kind: "http-auth" }))).toBe(true);
+    expect(isAttachable(secret(1, { state: "unverified" }))).toBe(false);
+    expect(isAttachable(secret(1, { kind: "token", scope: {} }))).toBe(false);
   });
 });
 
 describe("affichage", () => {
   it("portée : origines, hôte, connecteur, serveur ; rien pour un jeton", () => {
-    expect(porteeTexte(secret(1, { scope: { origins: ["https://a.lan", "https://b.lan:8443"] } }))).toEqual([
+    expect(scopeText(secret(1, { scope: { origins: ["https://a.lan", "https://b.lan:8443"] } }))).toEqual([
       "https://a.lan",
       "https://b.lan:8443",
     ]);
-    expect(porteeTexte(secret(1, { kind: "git", scope: { host: "git.example.lan:3000" } }))).toEqual([
+    expect(scopeText(secret(1, { kind: "git", scope: { host: "git.example.lan:3000" } }))).toEqual([
       "git.example.lan:3000",
     ]);
     expect(
-      porteeTexte(secret(1, { kind: "git", scope: { host: "git.example.lan:3000", path: "acme/api" } })),
+      scopeText(secret(1, { kind: "git", scope: { host: "git.example.lan:3000", path: "acme/api" } })),
     ).toEqual(["git.example.lan:3000/acme/api"]);
-    expect(porteeTexte(secret(1, { kind: "llm", scope: { connector_id: 4 } }))).toEqual(["connector_id=4"]);
-    expect(porteeTexte(secret(1, { kind: "mcp", scope: { server: "srv-1" } }))).toEqual(["server=srv-1"]);
-    expect(porteeTexte(secret(1, { kind: "token", scope: {} }))).toEqual([]);
+    expect(scopeText(secret(1, { kind: "llm", scope: { connector_id: 4 } }))).toEqual(["connector_id=4"]);
+    expect(scopeText(secret(1, { kind: "mcp", scope: { server: "srv-1" } }))).toEqual(["server=srv-1"]);
+    expect(scopeText(secret(1, { kind: "token", scope: {} }))).toEqual([]);
   });
 
   it("résumé d'une ligne de menu : genre, première origine (+n), identifiant ; jamais de valeur", () => {
     const s = secret(1, { scope: { origins: ["https://a.lan", "https://idp.lan"] }, username: "svc" });
-    expect(resumeSecret(s)).toBe("web-login · https://a.lan +1 · user=svc");
-    expect(resumeSecret(secret(2, { kind: "token", scope: {}, username: null }))).toBe("token");
+    expect(secretSummary(s)).toBe("web-login · https://a.lan +1 · user=svc");
+    expect(secretSummary(secret(2, { kind: "token", scope: {}, username: null }))).toBe("token");
   });
 
   it("dernier usage compact ; jamais utilisé : tiret", () => {
     const t = 1_800_000_000;
-    expect(dernierUsage(null, t)).toBe("—");
-    expect(dernierUsage(t - 30, t)).toBe("< 1 min");
-    expect(dernierUsage(t - 180, t)).toBe("3 min");
-    expect(dernierUsage(t - 7200, t)).toBe("2 h");
-    expect(dernierUsage(t - 5 * 86400, t)).toBe("5 j");
+    expect(lastUsage(null, t)).toBe("—");
+    expect(lastUsage(t - 30, t)).toBe("< 1 min");
+    expect(lastUsage(t - 180, t)).toBe("3 min");
+    expect(lastUsage(t - 7200, t)).toBe("2 h");
+    expect(lastUsage(t - 5 * 86400, t)).toBe("5 j");
   });
 });
 
 describe("formulaire", () => {
   it("slug strict et origines exactes, comme le serveur", () => {
-    expect(["intranet-admin", "a", "proxy.basic_2"].every(nomValide)).toBe(true);
-    expect(["Intranet", "-a", "", "a".repeat(49), "nom avec espace"].some(nomValide)).toBe(false);
-    expect(origineExacte(" HTTPS://Intranet.Example.lan:443 ")).toBe("https://intranet.example.lan");
-    expect(origineExacte("https://intranet.example.lan:8443")).toBe("https://intranet.example.lan:8443");
+    expect(["intranet-admin", "a", "proxy.basic_2"].every(isValidName)).toBe(true);
+    expect(["Intranet", "-a", "", "a".repeat(49), "nom avec espace"].some(isValidName)).toBe(false);
+    expect(exactOrigin(" HTTPS://Intranet.Example.lan:443 ")).toBe("https://intranet.example.lan");
+    expect(exactOrigin("https://intranet.example.lan:8443")).toBe("https://intranet.example.lan:8443");
     for (const faux of ["https://a.lan/login", "https://u:p@a.lan", "ftp://a.lan", "https://a.lan?", "a.lan"])
-      expect(origineExacte(faux)).toBeNull();
+      expect(exactOrigin(faux)).toBeNull();
   });
 
   it("création : erreurs de champ, puis corps complet (portée normalisée, politique sans confirm_first_use)", () => {
-    const f = formulaireVide("web-login");
-    expect(verdictFormulaire(f).erreurs).toEqual({
+    const f = emptyForm("web-login");
+    expect(formVerdict(f).errors).toEqual({
       name: "slug [a-z0-9][a-z0-9._-]{0,47}",
       origins: "une origine au moins",
       value: "valeur requise",
@@ -170,7 +170,7 @@ describe("formulaire", () => {
       tls: "insecure",
       routines: true,
     });
-    expect(verdictFormulaire(f).corps).toEqual({
+    expect(formVerdict(f).body).toEqual({
       kind: "web-login",
       scope: { origins: ["https://intranet.example.lan:8443", "https://idp.example.lan"] },
       name: "intranet-admin",
@@ -179,14 +179,12 @@ describe("formulaire", () => {
       policy: { tls: "insecure", subagents: true, routines: true },
     });
     f.origins = "https://intranet.example.lan/login";
-    expect(verdictFormulaire(f).erreurs.origins).toBe(
-      "origine invalide : https://intranet.example.lan/login",
-    );
+    expect(formVerdict(f).errors.origins).toBe("origine invalide : https://intranet.example.lan/login");
   });
 
   it("création d'un jeton : aucune portée envoyée", () => {
-    const f = { ...formulaireVide("token"), name: "ci-token", value: "t" };
-    expect(verdictFormulaire(f).corps).toEqual({
+    const f = { ...emptyForm("token"), name: "ci-token", value: "t" };
+    expect(formVerdict(f).body).toEqual({
       kind: "token",
       name: "ci-token",
       username: null,
@@ -196,13 +194,13 @@ describe("formulaire", () => {
   });
 
   it("modification : seuls les champs changés partent, valeur vide = inchangée", () => {
-    const f = formulaireDe(secret(5, { name: "intranet", username: "admin" }));
-    expect(formulaireModifie(f)).toBe(false);
-    expect(verdictFormulaire(f).corps).toEqual({});
+    const f = formFrom(secret(5, { name: "intranet", username: "admin" }));
+    expect(formChanged(f)).toBe(false);
+    expect(formVerdict(f).body).toEqual({});
     f.username = "root";
     f.subagents = false;
-    expect(formulaireModifie(f)).toBe(true);
-    expect(verdictFormulaire(f).corps).toEqual({
+    expect(formChanged(f)).toBe(true);
+    expect(formVerdict(f).body).toEqual({
       username: "root",
       policy: { tls: "strict", subagents: false, routines: false },
     });
@@ -212,22 +210,22 @@ describe("formulaire", () => {
     const base = secret(5, {
       scope: { origins: ["https://a.lan", "https://b.lan"] },
     });
-    const restreinte = { ...formulaireDe(base), origins: "https://a.lan" };
-    expect(verdictFormulaire(restreinte)).toMatchObject({
-      valeurExigee: null,
-      corps: { scope: { origins: ["https://a.lan"] } },
+    const restreinte = { ...formFrom(base), origins: "https://a.lan" };
+    expect(formVerdict(restreinte)).toMatchObject({
+      requiredValueReason: null,
+      body: { scope: { origins: ["https://a.lan"] } },
     });
-    const elargie = { ...formulaireDe(base), origins: "https://a.lan\nhttps://c.lan" };
-    expect(verdictFormulaire(elargie)).toMatchObject({
-      valeurExigee: "valeur requise : portée élargie",
-      erreurs: { value: "valeur requise : portée élargie" },
-      corps: null,
+    const elargie = { ...formFrom(base), origins: "https://a.lan\nhttps://c.lan" };
+    expect(formVerdict(elargie)).toMatchObject({
+      requiredValueReason: "valeur requise : portée élargie",
+      errors: { value: "valeur requise : portée élargie" },
+      body: null,
     });
-    expect(verdictFormulaire({ ...elargie, value: "neuve" }).corps).toEqual({
+    expect(formVerdict({ ...elargie, value: "neuve" }).body).toEqual({
       scope: { origins: ["https://a.lan", "https://c.lan"] },
       value: "neuve",
     });
-    const insecure = { ...formulaireDe(base), tls: "insecure" as const };
-    expect(verdictFormulaire(insecure).valeurExigee).toBe("valeur requise : tls insecure");
+    const insecure = { ...formFrom(base), tls: "insecure" as const };
+    expect(formVerdict(insecure).requiredValueReason).toBe("valeur requise : tls insecure");
   });
 });

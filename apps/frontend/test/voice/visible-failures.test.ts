@@ -4,18 +4,18 @@ import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MockInstance } from "vitest";
 
-import { createVoiceMic } from "../../src/features/voice/micro";
-import type { OptionsMicro } from "../../src/features/voice/micro";
-import { creerVoix } from "../../src/features/voice/voix";
+import { createVoiceMic } from "../../src/features/voice/mic";
+import type { MicOptions } from "../../src/features/voice/mic";
+import { createVoice } from "../../src/features/voice/voice";
 import { clientSurFetch } from "../aides";
 
 vi.mock("../../src/features/voice/compat.ts", () => ({
   voiceCompat: () => ({
-    navigateur: { nom: "test", version: 1, moteur: "chromium" },
-    dictee: { ok: true, raison: "" },
-    lecture: { ok: true, raison: "" },
-    tauxNatifDirect: true,
-    avertissement: null,
+    browser: { name: "test", version: 1, engine: "chromium" },
+    dictation: { ok: true, reason: "" },
+    read: { ok: true, reason: "" },
+    directNativeRate: true,
+    warning: null,
   }),
 }));
 
@@ -68,8 +68,8 @@ describe("microphone start", () => {
 
 describe("server limits", () => {
   async function demarrerAvec(reponse: () => Response | null) {
-    const options: OptionsMicro[] = [];
-    const v = creerVoix(
+    const options: MicOptions[] = [];
+    const v = createVoice(
       {
         settings: ref({ voice_input_enabled: true }),
         features: ref({ voice_stt: true }),
@@ -78,8 +78,8 @@ describe("server limits", () => {
       {
         http: clientSurFetch(() => reponse()),
         showToast: () => undefined,
-        dependances: {
-          creerMicro: (o) => {
+        deps: {
+          createMic: (o) => {
             options.push(o);
             return { start: () => Promise.resolve(), stop: () => Promise.resolve() } as never;
           },

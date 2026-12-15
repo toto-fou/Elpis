@@ -65,7 +65,7 @@ async function fermerTout(h) {
       "showSamplingPanel",
     ])
       if (r[k]) r[k] = false;
-    if (r.menuPagesOuvert) r.menuPagesOuvert = false;
+    if (r.pagesMenuOpen) r.pagesMenuOpen = false;
   });
 }
 
@@ -104,7 +104,7 @@ async function ouvrirChat(h, titre, { forcer = false } = {}) {
       return (
         r.currentView === "chat" &&
         r.currentChatId === i &&
-        !r.chatEnOuverture &&
+        !r.openingChat &&
         document.querySelectorAll(".elpis-msg-user").length > 0
       );
     },
@@ -484,7 +484,7 @@ export function gestesChat() {
       const r = window.__racine();
       const f = document.querySelector(".elpis-fil");
       return (
-        !r.chatEnOuverture &&
+        !r.openingChat &&
         !!f &&
         !f.hasAttribute("aria-busy") &&
         f.scrollHeight - f.scrollTop - f.clientHeight <= 4
@@ -930,7 +930,7 @@ export function gestesChat() {
       return !!b && (b.textContent || "").trim().length > 0;
     },
     jalons: {
-      bulleAssistant: () => document.querySelectorAll(".elpis-msg-assistant").length > window.__ab.arg[1],
+      assistantBubble: () => document.querySelectorAll(".elpis-msg-assistant").length > window.__ab.arg[1],
       finDuTour: () =>
         !document.querySelector('button[title="Arrêter la génération"]') &&
         document.querySelectorAll(".elpis-msg-assistant").length > window.__ab.arg[1],

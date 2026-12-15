@@ -5,12 +5,12 @@ import * as Vue from "vue";
 import { ref } from "vue";
 import { describe, expect, it } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
+import { SessionManager } from "../../src/features/auth/session";
 import { setupAdmin } from "../../src/features/admin/console";
-import { JOBS_PAR_DEFAUT } from "../../src/features/admin/etat";
+import { DEFAULT_JOBS } from "../../src/features/admin/state";
 import type { CtxAdmin, RefsAdmin } from "../../src/features/admin/types";
-import { CHAMPS_ADMIN } from "virtual:admin-fields";
-import { ClientHttp } from "../../src/platform/http/client";
+import { ADMIN_FIELDS } from "virtual:admin-fields";
+import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
 
 const CONFIG = {
@@ -23,7 +23,7 @@ const CONFIG = {
   extra_run_args: [],
 };
 
-function monter(jobs?: unknown) {
+function mount(jobs?: unknown) {
   const corps: unknown[] = [];
   const route = (url: string, init?: RequestInit): Response => {
     if (url === "/api/admin/executors" && init?.method === "POST") {
@@ -50,21 +50,21 @@ function monter(jobs?: unknown) {
     loadPublicConfig: () => undefined,
     systemAlert: ref(""),
   };
-  const A = setupAdmin(Vue, refs, ctx, new ClientHttp(new GestionnaireSession(), fetchFaux));
+  const A = setupAdmin(Vue, refs, ctx, new HttpClient(new SessionManager(), fetchFaux));
   return { A, corps };
 }
 
 describe("console › Sandbox › Tâches de fond", () => {
   it("lecture : les neuf réglages du serveur, valeurs manquantes complétées par les défauts du contrat", async () => {
-    const { A } = monter({ ...JOBS_PAR_DEFAUT, max_per_chat: 4, wake_concurrency: 2 });
+    const { A } = mount({ ...DEFAULT_JOBS, max_per_chat: 4, wake_concurrency: 2 });
     await A.loadExecConfig();
-    expect(A.execConfig.value.jobs).toEqual({ ...JOBS_PAR_DEFAUT, max_per_chat: 4, wake_concurrency: 2 });
-    expect(Object.keys(JOBS_PAR_DEFAUT)).toHaveLength(9);
-    expect(JOBS_PAR_DEFAUT).toEqual(DEFAUTS_REGLAGES_JOBS);
+    expect(A.execConfig.value.jobs).toEqual({ ...DEFAULT_JOBS, max_per_chat: 4, wake_concurrency: 2 });
+    expect(Object.keys(DEFAULT_JOBS)).toHaveLength(9);
+    expect(DEFAULT_JOBS).toEqual(DEFAUTS_REGLAGES_JOBS);
   });
 
   it("chargement de la configuration : la section jobs alimente le formulaire", async () => {
-    const { A } = monter({ ...JOBS_PAR_DEFAUT, max_per_user: 8, event_max_bytes: 4096 });
+    const { A } = mount({ ...DEFAULT_JOBS, max_per_user: 8, event_max_bytes: 4096 });
     await A.loadExecConfig();
     expect(A.execConfig.value.jobs.max_per_user).toBe(8);
     expect(A.execConfig.value.jobs.event_max_bytes).toBe(4096);
@@ -72,23 +72,23 @@ describe("console › Sandbox › Tâches de fond", () => {
   });
 
   it("serveur sans section jobs : défauts du cahier des charges", async () => {
-    const { A } = monter();
+    const { A } = mount();
     await A.loadExecConfig();
-    expect(A.execConfig.value.jobs).toEqual(JOBS_PAR_DEFAUT);
+    expect(A.execConfig.value.jobs).toEqual(DEFAULT_JOBS);
   });
 
   it("enregistrement : la section jobs modifiée part dans le corps", async () => {
-    const { A, corps } = monter();
+    const { A, corps } = mount();
     await A.loadExecConfig();
     A.execConfig.value.jobs.wakes_per_hour = 30;
     expect(await A.saveExecConfig()).toBe(true);
-    const envoye = corps[0] as { executors: { jobs: Record<string, number> } };
-    expect(envoye.executors.jobs.wakes_per_hour).toBe(30);
-    expect(Object.keys(envoye.executors.jobs)).toHaveLength(9);
+    const sent = corps[0] as { executors: { jobs: Record<string, number> } };
+    expect(sent.executors.jobs.wakes_per_hour).toBe(30);
+    expect(Object.keys(sent.executors.jobs)).toHaveLength(9);
   });
 
   it("chaque réglage est un champ indexé pour la palette de la console", () => {
-    const chemins = CHAMPS_ADMIN.filter((c) => c.path.startsWith("jobs.")).map((c) => c.path.slice(5));
-    expect(chemins.sort()).toEqual(Object.keys(JOBS_PAR_DEFAUT).sort());
+    const paths = ADMIN_FIELDS.filter((c) => c.path.startsWith("jobs.")).map((c) => c.path.slice(5));
+    expect(paths.sort()).toEqual(Object.keys(DEFAULT_JOBS).sort());
   });
 });

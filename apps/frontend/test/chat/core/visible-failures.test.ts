@@ -3,24 +3,24 @@
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { GestionnaireSession } from "../../../src/features/auth/session";
+import type { SessionManager } from "../../../src/features/auth/session";
 import { setupChat } from "../../../src/features/chat/core/chat";
-import type { ModulesChat } from "../../../src/features/chat/core/chat";
-import type { CtxChat, MessageChat, RefsRacineChat } from "../../../src/features/chat/core/types";
+import type { ChatModules } from "../../../src/features/chat/core/chat";
+import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../../src/features/chat/core/types";
 import { clientSurFetch, sessionDeTest } from "../../aides";
 
 type Api = Record<string, unknown> & { stopGeneration(): void };
 
 // Modules du chat simulés (échantillonnage, voix, images) : le cœur ne lit que ces membres.
 const MODULES = {
-  echantillonnage: () => ({
+  sampling: () => ({
     showSamplingPanel: Vue.ref(false),
     samplingOverride: Vue.ref({}),
     loadEffectiveParams: () => undefined,
     _cleanSamplingOverride: () => null,
   }),
-  voix: () => ({
-    voiceState: Vue.ref("arrete"),
+  voice: () => ({
+    voiceState: Vue.ref("stopped"),
     cancelVoice: () => undefined,
     stopDictation: () => undefined,
     onAssistantStart: () => undefined,
@@ -43,9 +43,9 @@ const MODULES = {
     clearImageEditRef: () => undefined,
     loadImageStatus: async () => null,
   }),
-} as unknown as ModulesChat;
+} as unknown as ChatModules;
 
-function makeRefs(messages: MessageChat[] = []): RefsRacineChat {
+function makeRefs(messages: ChatMessageData[] = []): ChatRootRefs {
   return {
     user: Vue.ref({ id: 1 }),
     settings: Vue.ref({ enable_editor: false }),
@@ -58,10 +58,10 @@ function makeRefs(messages: MessageChat[] = []): RefsRacineChat {
     currentView: Vue.ref("chat"),
     isUserScrolling: Vue.ref(false),
     features: Vue.ref({}),
-  } as RefsRacineChat;
+  } as ChatRootRefs;
 }
 
-function makeCtx(toasts: string[] = []): CtxChat {
+function makeCtx(toasts: string[] = []): ChatContext {
   return {
     showToast: (m: string, t?: string) => void toasts.push((t || "") + ":" + m),
     http: clientSurFetch(async () => new Response("{}", { status: 404 })),
@@ -69,14 +69,14 @@ function makeCtx(toasts: string[] = []): CtxChat {
     openPrompt: async () => null,
     systemAlert: Vue.ref(null),
     liveLogs: Vue.ref(null),
-  } as unknown as CtxChat;
+  } as unknown as ChatContext;
 }
 
 function mount(
-  r: RefsRacineChat,
-  c: CtxChat = makeCtx(),
-  session: GestionnaireSession = sessionDeTest(),
-): { api: Api; scope: Vue.EffectScope; session: GestionnaireSession } {
+  r: ChatRootRefs,
+  c: ChatContext = makeCtx(),
+  session: SessionManager = sessionDeTest(),
+): { api: Api; scope: Vue.EffectScope; session: SessionManager } {
   const scope = Vue.effectScope();
   const api = scope.run(() => setupChat(session, r, c, MODULES)) as unknown as Api;
   return { api, scope, session };
@@ -97,7 +97,7 @@ function mountWith(
   statut: number | "null",
   toasts: string[],
   delayMs = 0,
-): { api: Api; r: RefsRacineChat; session: GestionnaireSession } {
+): { api: Api; r: ChatRootRefs; session: SessionManager } {
   const c = makeCtx(toasts);
   const session = sessionDeTest();
   c.http = clientSurFetch(async (): Promise<Response | null> => {
@@ -143,7 +143,7 @@ describe("session ended (401 or logout)", () => {
     const toasts: string[] = [];
     const { api, session } = mountWith("null", toasts, 50);
     api.stopGeneration();
-    session.fermer("expiration");
+    session.end("expired");
     await vi.advanceTimersByTimeAsync(100);
     expect(toasts).toEqual([]);
   });
@@ -151,7 +151,7 @@ describe("session ended (401 or logout)", () => {
   it("does not toast a stop request issued during logout", async () => {
     const toasts: string[] = [];
     const { api, session } = mountWith("null", toasts);
-    session.fermer("expiration");
+    session.end("expired");
     api.stopGeneration();
     await vi.advanceTimersByTimeAsync(0);
     expect(toasts).toEqual([]);
@@ -163,7 +163,7 @@ describe("session ended (401 or logout)", () => {
     const outils = api["localTools"] as Vue.Ref<Record<string, boolean>>;
     outils.value = { ...outils.value, shell: true };
     await vi.advanceTimersByTimeAsync(700);
-    session.fermer("expiration");
+    session.end("expired");
     await vi.advanceTimersByTimeAsync(6000);
     expect(toasts.filter((t) => t.includes("outils choisis"))).toEqual([]);
   });

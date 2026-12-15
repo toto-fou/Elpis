@@ -89,7 +89,7 @@ describe("Python-emulation helpers", { timeout: 120_000 }, () => {
       "export const probe = [veritePy, py, compilerRe];",
     ];
     const attendu = [`${STATIC}:1`, `${STATIC}:2`, `${STATIC}:3`];
-    expect(await refusals("apps/frontend/src/features/settings/aide.ts", source)).toEqual(attendu);
+    expect(await refusals("apps/frontend/src/features/settings/help.ts", source)).toEqual(attendu);
     expect(await refusals("apps/frontend/src/features/studio/menu.ts", source)).toEqual(attendu);
   });
 
@@ -99,12 +99,12 @@ describe("Python-emulation helpers", { timeout: 120_000 }, () => {
       'export const tardif = () => import("../../platform/http/legacy");',
       "export const probe = [creerHttpLegacy, tardif];",
     ];
-    expect(await refusals("apps/frontend/src/features/editor/editeur.ts", source)).toEqual([
+    expect(await refusals("apps/frontend/src/features/editor/editor.ts", source)).toEqual([
       `${STATIC}:1`,
       `${DYNAMIC}:2`,
     ]);
     expect(await refusals("apps/frontend/src/features/studio/menu.ts", source)).toEqual([]);
-    expect(await refusals("apps/frontend/src/app/root/racine.ts", source)).toEqual([]);
+    expect(await refusals("apps/frontend/src/app/root/root.ts", source)).toEqual([]);
   });
 
   it("a dynamic import() of a legacy path is refused outside the list, allowed inside", async () => {
@@ -142,5 +142,31 @@ describe("Python-emulation helpers", { timeout: 120_000 }, () => {
       "export const probe = validerArguments;",
     ];
     expect(await refusals("apps/core/src/cli/base.ts", relative)).toEqual([`${STATIC}:1`]);
+  });
+});
+
+describe("interface text guard", { timeout: 120_000 }, () => {
+  const eslint = new ESLint({ cwd: ROOT });
+  /** Lines where `elpis/no-ui-literal` refuses text written in the code of an interface file. */
+  const refused = async (lines: readonly string[]): Promise<number[]> => {
+    const [result] = await eslint.lintText(`${lines.join("\n")}\n`, {
+      filePath: path.join(ROOT, "apps/frontend/src/features/settings/help.ts"),
+    });
+    return (result?.messages ?? []).flatMap((m) => (m.ruleId === "elpis/no-ui-literal" ? [m.line] : []));
+  };
+
+  it("a text in a property that shows one, a toast or a confirmation is refused; a catalogue key is not", async () => {
+    const source = [
+      "declare function openConfirm(title: string, message?: string): void;",
+      "declare function openTypedConfirm(title: string, message: string, word: string): void;",
+      "declare function showToast(message: string, kind?: string): void;",
+      "declare const typed: string;",
+      'export const row = { label: "Bonjour", icon: "ph-robot" };',
+      'openConfirm("Supprimer ?");',
+      'openTypedConfirm("chat:confirm.title", "Irréversible", typed);',
+      'showToast("chat:toast.done", "error");',
+      'showToast("Terminé");',
+    ];
+    expect(await refused(source)).toEqual([5, 6, 7, 9]);
   });
 });

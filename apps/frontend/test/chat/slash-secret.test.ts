@@ -3,10 +3,10 @@
 import * as Vue from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { creerMenuSlash } from "../../src/features/chat/composer/slash";
-import type { CtxSlash, SecretSlash, ValeurArgument } from "../../src/features/chat/composer/slash";
-import { creerSecretsChat } from "../../src/features/secrets/chat";
-import { fauxServeur, json, secret } from "../secrets/aides";
+import { createSlashMenu } from "../../src/features/chat/composer/slash";
+import type { SlashContext, SecretSlash, ArgumentValue } from "../../src/features/chat/composer/slash";
+import { createSecretsChat } from "../../src/features/secrets/chat";
+import { fauxServeur, json, secret } from "../secrets/helpers";
 import { clientSurFetch } from "../aides";
 
 afterEach(() => {
@@ -30,13 +30,13 @@ function monter(chat: string | null = "c1") {
     const ids = methode === "PUT" ? (corps as { ids: number[] }).ids : [];
     return json({ secrets: COMPTE.filter((s) => ids.includes(s.id)) });
   });
-  const sc = creerSecretsChat({ api, currentChatId: Vue.ref(chat), toast: () => undefined });
-  const ctx: CtxSlash = {
+  const sc = createSecretsChat({ api, currentChatId: Vue.ref(chat), toast: () => undefined });
+  const ctx: SlashContext = {
     http: clientSurFetch(() => null),
     showToast: (m, t) => toasts.push({ m, t }),
-    secrets: sc.commande as SecretSlash,
+    secrets: sc.command as SecretSlash,
   };
-  const menu = creerMenuSlash(Vue, { inputRef, inputMessage }, ctx);
+  const menu = createSlashMenu(Vue, { inputRef, inputMessage }, ctx);
   const taper = (texte: string): void => {
     inputMessage.value = texte;
     ta.value = texte;
@@ -47,7 +47,7 @@ function monter(chat: string | null = "c1") {
 }
 
 const valeurs = (b: ReturnType<typeof monter>): string[] =>
-  (b.menu.slashList.value as readonly ValeurArgument[]).map((v) => v.value);
+  (b.menu.slashList.value as readonly ArgumentValue[]).map((v) => v.value);
 const attendre = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 describe("/secret : menu", () => {
@@ -55,7 +55,7 @@ describe("/secret : menu", () => {
     const b = monter();
     b.taper("/sec");
     expect(b.menu.slashList.value[0]).toMatchObject({ name: "secret", icon: "ph-key" });
-    const sans = creerMenuSlash(
+    const sans = createSlashMenu(
       Vue,
       { inputRef: Vue.ref(null), inputMessage: Vue.ref("") },
       { http: clientSurFetch(() => null), showToast: () => undefined },
@@ -68,8 +68,8 @@ describe("/secret : menu", () => {
     b.taper("/secret ");
     expect(b.menu.slashLevel.value).toBe("values");
     expect(valeurs(b)).toEqual(["attach", "detach"]);
-    expect(b.menu.slashList.value[0]).toMatchObject({ indice: "name…", label: "Attacher à la conversation" });
-    expect(b.menu.slashList.value[1]).toMatchObject({ indice: "name|--all" });
+    expect(b.menu.slashList.value[0]).toMatchObject({ index: "name…", label: "Attacher à la conversation" });
+    expect(b.menu.slashList.value[1]).toMatchObject({ index: "name|--all" });
     expect(b.menu.slashHeaderLabel.value).toBe("Secrets");
   });
 
@@ -94,14 +94,14 @@ describe("/secret : menu", () => {
 
   it("detach : --all puis les attachés ; « --all » détache tout", async () => {
     const b = monter();
-    await b.sc.commande.lancer("attach intranet-admin proxy-basic");
+    await b.sc.command.launch("attach intranet-admin proxy-basic");
     b.taper("/secret detach ");
     expect(valeurs(b)).toEqual(["--all", "intranet-admin", "proxy-basic"]);
     expect(b.menu.slashHeaderLabel.value).toBe("Secrets attachés");
     await b.menu.selectSlash(b.menu.slashList.value[0]);
     await attendre();
     expect(b.appels.at(-1)?.corps).toEqual({ ids: [] });
-    expect(b.sc.attaches.value).toEqual([]);
+    expect(b.sc.attached.value).toEqual([]);
   });
 
   it("commande tapée en entier puis Entrée : plusieurs noms attachés d'un coup", async () => {

@@ -8,13 +8,13 @@
 // `#app .accueil` par `assets/mascotte/accueil.js` ; les sprites ne subsistent
 // que sur le perchoir de la barre de saisie et dans les aperçus du sélecteur.
 // L'état, lui, n'est plus lisible sur un attribut DOM : il vit dans l'état de
-// l'application (`mascotteEtat`), qu'on lit ici.
+// l'application (`mascotState`), qu'on lit ici.
 //
 // S1 : défaut = le coffre, scène montée sur l'accueil, aucun logo à côté.
 // S2 : dans une conversation, l'accueil disparaît et la mascotte peut venir
 //      se PERCHER sur la barre de saisie (3 min sans geste) ; un geste la
 //      réveille et la fait repartir.
-// S3 : une génération en cours → état « chantier ».
+// S3 : une génération en cours → état « working ».
 // S4 : sélecteur d'Apparence — six cartes, aperçus STATIQUES, choix appliqué
 //      et persisté.
 // S5 : « Logo » (welcome_mascot: "") et id inconnu → logo de l'admin.
@@ -36,8 +36,8 @@ const ACCUEIL = '#app .accueil';
 const PERCHOIR = '#app .perchoir .socle-mascotte';
 const PROXY = 'window.__racine()';
 // La racine déballe ses refs : on lit la VALEUR, pas ``.value``.
-const etat = () => page.evaluate(`${PROXY}.mascotteEtat`);
-const perso = () => page.evaluate(`${PROXY}.mascotteId`);
+const etat = () => page.evaluate(`${PROXY}.mascotState`);
+const perso = () => page.evaluate(`${PROXY}.mascotId`);
 const setStream = (v) => page.evaluate(`${PROXY}.isStreaming = ${v ? 'true' : 'false'}`);
 
 try {
@@ -56,13 +56,13 @@ try {
        (await page.locator('#app .elpis-welcome img[src*="elpis.png"]').count()) === 0);
     await page.screenshot({ path: `${SHOTS}/s1-accueil-coffre.png` });
 
-    // ════ S3 — chantier pendant une génération ══════════════════════════
-    // Sur l'accueil, AVANT d'ouvrir une conversation : « chantier » prime sur
+    // ════ S3 — état working pendant une génération ══════════════════════════
+    // Sur l'accueil, AVANT d'ouvrir une conversation : « working » prime sur
     // tout le reste, et l'état d'avant revient à la fin du tour.
     const avant = await etat();
     await setStream(true);
     await page.waitForTimeout(200);
-    ok('S3 génération en cours → état « chantier »', (await etat()) === 'chantier');
+    ok('S3 génération en cours → état « working »', (await etat()) === 'working');
     await setStream(false);
     await page.waitForTimeout(200);
     ok('S3 fin de génération → retour à l\'état précédent', (await etat()) === avant);

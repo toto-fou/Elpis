@@ -64,7 +64,7 @@ try {
             await page.locator('button[aria-label="Basculer l\'explorateur de fichiers"]').click();
     };
     await ligne('Dossier src').waitFor({ timeout: 15000 }).catch(() => {});
-    v.ok('éditeur ouvert, arbre du bac rendu (SFC ElementArbre)', await ligne('Dossier src').isVisible());
+    v.ok('éditeur ouvert, arbre du bac rendu (SFC TreeItem)', await ligne('Dossier src').isVisible());
 
     await ligne('Dossier src').click();
     await ligne('Fichier a.js').click();

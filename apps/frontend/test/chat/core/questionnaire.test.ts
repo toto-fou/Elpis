@@ -3,7 +3,7 @@
 import { nextTick, ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
-import { creerQuestionnaire } from "../../../src/features/chat/core/questionnaire";
+import { createQuestionnaire } from "../../../src/features/chat/core/questionnaire";
 
 const QS = () => [
   { q: "Quoi ?", options: ["A", "B", "C"], multi: false, _sel: [], _free: "" },
@@ -21,13 +21,13 @@ function monter(brouillon = "", streaming = false, menu = ref(false)) {
     f: {
       pendingAskUser: null as unknown,
       composeRestoreDraft: null as string | null,
-      envoiQuestionnaire: false,
+      questionnaireSend: false,
     },
     l: { autoResize: () => undefined, sendMessage },
   };
-  const q = creerQuestionnaire(c as never, () => menu.value);
-  q.ouvrirAskUser(QS());
-  const panneau = () => c.e.askUserPanel.value as { idx: number; ouvert: boolean; brouillon: string };
+  const q = createQuestionnaire(c as never, () => menu.value);
+  q.openAskUser(QS());
+  const panneau = () => c.e.askUserPanel.value as { idx: number; open: boolean; draft: string };
   return { c, q, toasts, sendMessage, focus, panneau };
 }
 
@@ -46,7 +46,7 @@ function touche(key: string, cible: "zone" | "option" | "dehors", opts: Partial<
 describe("brouillon", () => {
   it("met le texte du composeur de côté à l'ouverture et le rend après l'envoi", async () => {
     const { c, q, panneau, sendMessage } = monter("mon brouillon");
-    expect(panneau().brouillon).toBe("mon brouillon");
+    expect(panneau().draft).toBe("mon brouillon");
     expect(c.r.inputMessage.value).toBe("");
     q.toggleAskOption("A");
     q.askUserNext();
@@ -177,7 +177,7 @@ describe("clavier", () => {
     const { q, panneau } = monter();
     expect(q.askUserKeydown(touche("Escape", "dehors"))).toBe(false);
     expect(q.askUserKeydown(touche("Escape", "zone"))).toBe(true);
-    expect(panneau().ouvert).toBe(false);
+    expect(panneau().open).toBe(false);
     expect(q.askUserKeydown(touche("1", "zone"))).toBe(false);
   });
 
@@ -195,10 +195,10 @@ describe("fermeture et puce Reprendre", () => {
     const { c, q, panneau } = monter("brouillon");
     q.toggleAskOption("A");
     q.dismissAskUser();
-    expect(panneau().ouvert).toBe(false);
+    expect(panneau().open).toBe(false);
     expect(c.r.inputMessage.value).toBe("brouillon");
     expect(q.isAskOptionOn("A")).toBe(true);
-    expect(q.askUserRepondues.value).toBe(1);
+    expect(q.askUserAnswered.value).toBe(1);
   });
 
   it("fermé avec du texte tapé : la zone le garde", () => {
@@ -214,10 +214,10 @@ describe("fermeture et puce Reprendre", () => {
     q.askUserNext();
     q.dismissAskUser();
     c.r.inputMessage.value = "autre brouillon";
-    q.rouvrirAskUser();
-    expect(panneau().ouvert).toBe(true);
+    q.reopenAskUser();
+    expect(panneau().open).toBe(true);
     expect(panneau().idx).toBe(1);
-    expect(panneau().brouillon).toBe("autre brouillon");
+    expect(panneau().draft).toBe("autre brouillon");
     expect(c.r.inputMessage.value).toBe("");
     q.askUserPrev();
     expect(q.isAskOptionOn("A")).toBe(true);
@@ -251,7 +251,7 @@ describe("brouillon rendu à toutes les sorties", () => {
     c.r.inputMessage.value = "F";
     q.dismissAskUser();
     expect(c.f.composeRestoreDraft).toBe("B");
-    expect(panneau().brouillon).toBe("");
+    expect(panneau().draft).toBe("");
     expect(c.r.inputMessage.value).toBe("F");
   });
 
@@ -270,8 +270,8 @@ describe("brouillon rendu à toutes les sorties", () => {
     const { c, q, panneau } = monter("B");
     c.r.inputMessage.value = "F";
     q.dismissAskUser();
-    q.rouvrirAskUser();
-    expect(panneau().brouillon).toBe("B");
+    q.reopenAskUser();
+    expect(panneau().draft).toBe("B");
     expect(c.f.composeRestoreDraft).toBeNull();
   });
 
@@ -280,8 +280,8 @@ describe("brouillon rendu à toutes les sorties", () => {
     c.r.inputMessage.value = "F";
     q.dismissAskUser();
     c.r.inputMessage.value = "F2";
-    q.rouvrirAskUser();
-    expect(panneau().brouillon).toBe("B\nF2");
+    q.reopenAskUser();
+    expect(panneau().draft).toBe("B\nF2");
   });
 });
 
@@ -310,9 +310,9 @@ describe("clavier : menus, IME, Échap déjà consommé", () => {
   it("Échap déjà consommé par la cascade : le questionnaire reste ouvert", () => {
     const { q, panneau } = monter();
     const ev = touche("Escape", "zone");
-    (ev as KeyboardEvent & { _elpisEchapPris?: boolean })._elpisEchapPris = true;
+    (ev as KeyboardEvent & { _elpisEscapeTaken?: boolean })._elpisEscapeTaken = true;
     expect(q.askUserKeydown(ev)).toBe(true);
-    expect(panneau().ouvert).toBe(true);
+    expect(panneau().open).toBe(true);
     expect(ev.defaultPrevented).toBe(false);
   });
 });
@@ -328,7 +328,7 @@ describe("focus, envoi", () => {
     q.dismissAskUser();
     await nextTick();
     focus.mockClear();
-    q.rouvrirAskUser();
+    q.reopenAskUser();
     await nextTick();
     expect(focus).toHaveBeenCalled();
     ailleurs.remove();
@@ -352,10 +352,10 @@ describe("focus, envoi", () => {
     q.toggleAskOption("A");
     q.askUserNext();
     q.askUserNext();
-    expect(c.f.envoiQuestionnaire).toBe(true);
+    expect(c.f.questionnaireSend).toBe(true);
     await Promise.resolve();
     await Promise.resolve();
-    expect(c.f.envoiQuestionnaire).toBe(false);
+    expect(c.f.questionnaireSend).toBe(false);
     expect(c.f.composeRestoreDraft).toBeNull();
     expect(sendMessage).toHaveBeenCalledTimes(1);
   });

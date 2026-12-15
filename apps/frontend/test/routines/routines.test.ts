@@ -3,10 +3,11 @@
 import { ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { creerApiRoutines } from "../../src/features/routines/api";
-import { creerRoutines } from "../../src/features/routines/routines";
-import { ClientHttp } from "../../src/platform/http/client";
+import { SessionManager } from "../../src/features/auth/session";
+import { createRoutinesApi } from "../../src/features/routines/api";
+import { createRoutines } from "../../src/features/routines/routines";
+import { t } from "../../src/platform/i18n";
+import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
 
 const ROUTINE = {
@@ -46,13 +47,13 @@ function monter(
   confirmer: (titre: string) => boolean = () => true,
 ) {
   const appels: Array<[string, string]> = [];
-  const http = new ClientHttp(new GestionnaireSession(), (u, i) => {
+  const http = new HttpClient(new SessionManager(), (u, i) => {
     appels.push([i?.method ?? "GET", u]);
     return Promise.resolve(routeur(u, i));
   });
   const toasts: string[] = [];
-  const surface = creerRoutines(
-    creerApiRoutines(http),
+  const surface = createRoutines(
+    createRoutinesApi(http),
     { currentView: ref("chat") },
     {
       showToast: (m) => void toasts.push(m),
@@ -77,7 +78,7 @@ describe("module des routines", () => {
     expect(s.routines.value).toHaveLength(1);
     expect(s.routineEditMode.value).toBe("view");
     expect(s.selectedRoutineId.value).toBe(3);
-    s._liberer();
+    s._release();
   });
 
   it("rouvrir la page montre la liste gardée et sa première routine pendant la relecture", async () => {
@@ -104,7 +105,7 @@ describe("module des routines", () => {
     await ouverture;
     // Routine supprimée ailleurs : la première de la liste relue prend sa place.
     expect(s.selectedRoutineId.value).toBe(4);
-    s._liberer();
+    s._release();
   });
 
   it("dernière routine supprimée ailleurs : la page rouverte ne la montre plus", async () => {
@@ -120,7 +121,7 @@ describe("module des routines", () => {
     await s.openRoutinesPage();
     expect(s.routines.value).toHaveLength(0);
     expect([s.routineEditMode.value, s.viewed.value?.id ?? null]).toEqual(["", null]);
-    s._liberer();
+    s._release();
   });
 
   it("enregistre une édition : charge utile complète et retour à la vue", async () => {
@@ -153,7 +154,7 @@ describe("module des routines", () => {
     expect(corps).not.toHaveProperty("agents_enabled");
     expect(toasts).toContain("Routine enregistrée");
     expect(s.routineEditMode.value).toBe("view");
-    s._liberer();
+    s._release();
   });
 
   it("refuse un nom vide sans appel réseau", async () => {
@@ -163,7 +164,7 @@ describe("module des routines", () => {
     expect(toasts).toEqual(["Nom requis"]);
     expect(s.routineEditTab.value).toBe("general");
     expect(appels).toHaveLength(0);
-    s._liberer();
+    s._release();
   });
 
   it("quitte sans question tant que rien n'a changé", async () => {
@@ -177,7 +178,7 @@ describe("module des routines", () => {
     await s.cancelRoutineEdit();
     expect(titres).toEqual([]);
     expect(s.routineEditMode.value).toBe("");
-    s._liberer();
+    s._release();
   });
 
   it("demande de confirmer l'abandon quand le formulaire a changé, et reste si on refuse", async () => {
@@ -196,15 +197,20 @@ describe("module des routines", () => {
     reponse = true;
     await s.cancelRoutineEdit();
     expect(s.routineEditMode.value).toBe("");
-    s._liberer();
+    s._release();
   });
 
   it("affiche la planification en clair et garde le cron brut quand il est personnalisé", () => {
     const { s } = monter(() => json({}));
-    expect(s.cronLisible("0 9 * * *")).toBe("Tous les jours à 09:00");
-    expect(s.cronLisible("5 4 2 3 *")).toBe("5 4 2 3 *");
-    expect(s.routineEditTabs.map((t) => t.label)).toEqual(["Général", "Planification", "Tâche", "Outils"]);
-    s._liberer();
+    expect(s.cronReadable("0 9 * * *")).toBe("Tous les jours à 09:00");
+    expect(s.cronReadable("5 4 2 3 *")).toBe("5 4 2 3 *");
+    expect(s.routineEditTabs.map((tab) => t(tab.label))).toEqual([
+      "Général",
+      "Planification",
+      "Tâche",
+      "Outils",
+    ]);
+    s._release();
   });
 
   it("arrête un run en cours une seule fois puis relit le journal", async () => {
@@ -220,7 +226,7 @@ describe("module des routines", () => {
     expect(appels.filter(([, u]) => u.endsWith("/stop"))).toHaveLength(1);
     expect(toasts).toContain("Arrêt demandé");
     expect(s.runStopping(run)).toBe(true);
-    s._liberer();
+    s._release();
   });
 
   it("active le webhook et garde le secret en mémoire", async () => {
@@ -236,6 +242,6 @@ describe("module des routines", () => {
     expect(s.webhookEnabled.value).toBe(true);
     expect(s.routines.value[0]?.webhook_enabled).toBe(true);
     expect(toasts[0]).toContain("Webhook activé");
-    s._liberer();
+    s._release();
   });
 });

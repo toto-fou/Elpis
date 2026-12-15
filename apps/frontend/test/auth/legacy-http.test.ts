@@ -2,34 +2,34 @@
 /** apps/frontend/test/auth/legacy-http.test.ts — `fetchAuth` réservé à Studio sur la garde de session : null, toasts, 401 unique, 403, réseau, abandon, réponse tardive. */
 import { describe, expect, it } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { brancherAffichageSession } from "../../src/features/auth/garde-session";
-import { creerHttpLegacy } from "../../src/platform/http/legacy";
+import { SessionManager } from "../../src/features/auth/session";
+import { attachSessionDisplay } from "../../src/features/auth/session-guard";
+import { createHttpLegacy } from "../../src/platform/http/legacy";
 import { abandon, COMPTE_A, COMPTE_B, fetchManuel, json } from "../aides";
 
 function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>) {
-  const session = new GestionnaireSession();
-  session.ouvrir(COMPTE_A);
+  const session = new SessionManager();
+  session.open(COMPTE_A);
   const toasts: string[] = [];
   const affichage = { user: true as boolean, mdp: false };
   const deconnecterAffichage = (): void => {
     affichage.user = false;
   };
-  const garde = brancherAffichageSession({
+  const garde = attachSessionDisplay({
     session,
     showToast: (m) => toasts.push(m),
-    deconnecterAffichage,
-    exigerMotDePasse: () => {
+    showSignedOut: deconnecterAffichage,
+    showPasswordChange: () => {
       if (affichage.mdp) return false;
       affichage.mdp = true;
       return true;
     },
   });
-  const h = creerHttpLegacy({
+  const h = createHttpLegacy({
     session,
     fetch,
     showToast: (m) => toasts.push(m),
-    deconnecterAffichage,
+    showSignedOut: deconnecterAffichage,
     handleSessionExpired: garde.handleSessionExpired,
   });
   return { session, toasts, affichage, h };
@@ -43,7 +43,7 @@ describe("fetchAuth", () => {
     const r403 = json({ detail: "refusé" }, 403);
     const b = monter(() => Promise.resolve(r403));
     expect(await b.h.fetchAuth("/x")).toBe(r403);
-    expect(session.etat.statut).toBe("connecte");
+    expect(session.state.status).toBe("signed_in");
     expect(b.affichage.user).toBe(true);
   });
 
@@ -55,7 +55,7 @@ describe("fetchAuth", () => {
     expect(await Promise.all(ps)).toEqual([null, null, null]);
     expect(toasts.filter((t) => t.startsWith("Session expirée"))).toHaveLength(1);
     expect(affichage.user).toBe(false);
-    expect(session.etat).toMatchObject({ statut: "deconnecte", raison: "expiration" });
+    expect(session.state).toMatchObject({ status: "signed_out", reason: "expired" });
   });
 
   it("panne réseau : toast sauf en mode soft, pas d'expiration", async () => {
@@ -63,7 +63,7 @@ describe("fetchAuth", () => {
     expect(await h.fetchAuth("/x")).toBeNull();
     expect(await h.fetchAuth("/x", {}, true)).toBeNull();
     expect(toasts).toEqual(["Erreur réseau"]);
-    expect(session.etat.statut).toBe("connecte");
+    expect(session.state.status).toBe("signed_in");
   });
 
   it("abandon : null, sans toast", async () => {
@@ -80,19 +80,19 @@ describe("fetchAuth", () => {
     expect(await h.fetchAuth("/y")).toBeNull();
     expect(affichage).toEqual({ user: false, mdp: true });
     expect(toasts).toEqual(["Votre mot de passe doit être changé avant de continuer."]);
-    expect(session.etat.statut).toBe("mot_de_passe_a_changer");
+    expect(session.state.status).toBe("password_change_required");
   });
 
   it("réponse tardive d'un ancien compte : null, le nouveau compte n'est pas déconnecté", async () => {
     const m = fetchManuel();
     const { h, session, affichage, toasts } = monter(m.fetch);
     const p = h.fetchAuth("/api/saved/chats");
-    session.fermer("deconnexion");
-    session.ouvrir(COMPTE_B);
+    session.end("logout");
+    session.open(COMPTE_B);
     m.appels[0]?.repondre(json({ detail: "not logged in" }, 401));
     expect(await p).toBeNull();
     expect(affichage.user).toBe(true);
-    expect(session.compte?.id).toBe(2);
+    expect(session.account?.id).toBe(2);
     expect(toasts).toEqual([]);
   });
 });

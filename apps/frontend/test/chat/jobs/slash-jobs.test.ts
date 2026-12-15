@@ -3,8 +3,8 @@
 import * as Vue from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { creerMenuSlash } from "../../../src/features/chat/composer/slash";
-import type { CtxSlash } from "../../../src/features/chat/composer/slash";
+import { createSlashMenu } from "../../../src/features/chat/composer/slash";
+import type { SlashContext } from "../../../src/features/chat/composer/slash";
 import type { JobsSlash } from "../../../src/features/chat/jobs/jobs";
 import { clientSurFetch } from "../../aides";
 
@@ -20,7 +20,7 @@ function monter() {
   const appels: string[] = [];
   const toasts: { m: string; t?: string }[] = [];
   const jobs: JobsSlash = {
-    lister: (p) => {
+    list: (p) => {
       appels.push("lister " + p);
       return Promise.resolve({
         ok: true,
@@ -28,7 +28,7 @@ function monter() {
         msg: p === "all" ? "2 tâches actives" : "1 tâche active",
       });
     },
-    arreter: (c) => {
+    stop: (c) => {
       appels.push("arreter " + c);
       return Promise.resolve({ ok: true, msg: "1 tâche arrêtée." });
     },
@@ -36,14 +36,14 @@ function monter() {
       { value: "j-3f2a1c9e", label: "pytest" },
       { value: "j-00000002", label: "build" },
     ],
-    actualiser: () => appels.push("actualiser"),
+    refresh: () => appels.push("actualiser"),
   };
-  const ctx: CtxSlash = {
+  const ctx: SlashContext = {
     http: clientSurFetch(() => null),
     showToast: (m, t) => toasts.push({ m, t }),
     jobs,
   };
-  const menu = creerMenuSlash(Vue, { inputRef, inputMessage }, ctx);
+  const menu = createSlashMenu(Vue, { inputRef, inputMessage }, ctx);
   const taper = (texte: string): void => {
     inputMessage.value = texte;
     ta.value = texte;
@@ -150,7 +150,7 @@ describe("/jobs", () => {
 
   it("sans module de jobs : commande indisponible", async () => {
     const ta = document.createElement("textarea");
-    const menu = creerMenuSlash(
+    const menu = createSlashMenu(
       Vue,
       { inputRef: Vue.ref(ta), inputMessage: Vue.ref("") },
       { http: clientSurFetch(() => null), showToast: () => undefined },

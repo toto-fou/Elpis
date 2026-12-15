@@ -10,14 +10,14 @@ const SRC = join(import.meta.dirname, "../../src");
 // Modules flattened together into the root object; add one here at the same time as its spread.
 const COMPOSABLES = [
   "features/chat/core/chat.ts",
-  "features/settings/reglages.ts",
-  "features/editor/editeur.ts",
+  "features/settings/settings.ts",
+  "features/editor/editor.ts",
   "features/auth/auth.ts",
   "features/routines/routines.ts",
   "features/skills/skills.ts",
   "features/studio/menu.ts",
-  "features/studio/automatisation.ts",
-  "features/mascot/mascotte.ts",
+  "features/studio/automation.ts",
+  "features/mascot/mascot.ts",
 ];
 
 // Pre-existing collision, never read flat (the root reaches it by name): add nothing without the same proof.

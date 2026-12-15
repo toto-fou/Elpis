@@ -4,22 +4,22 @@ import { createApp, h, nextTick, reactive } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import SousMenuReglages from "../../src/components/settings/SousMenuReglages.vue";
-import { CLE_REGLAGES } from "../../src/features/settings/domaine";
-import type { DomaineReglages } from "../../src/features/settings/domaine";
-import { GROUPES_RAIL, entreeRail } from "../../src/features/settings/rail";
-import { sectionCourante, sectionLock, sectionTrouvee } from "../../src/features/settings/sections";
-import type { ContexteSections } from "../../src/features/settings/sections";
+import SettingsSubmenu from "../../src/components/settings/SettingsSubmenu.vue";
+import { SETTINGS_DOMAIN_KEY } from "../../src/features/settings/domain";
+import type { SettingsDomain } from "../../src/features/settings/domain";
+import { RAIL_GROUPS, railEntry } from "../../src/features/settings/rail";
+import { currentSection, sectionLock, foundSection } from "../../src/features/settings/sections";
+import type { SectionsContext } from "../../src/features/settings/sections";
 
-const contexte = (extra: Partial<ContexteSections> = {}): ContexteSections => ({
+const contexte = (extra: Partial<SectionsContext> = {}): SectionsContext => ({
   settingsSections: {},
   settings: { enable_editor: true, image_ready: true, image_prefs: {} },
   features: { voice_stt: true },
-  mascottesOffertes: true,
+  mascotsOffered: true,
   ...extra,
 });
-const ids = (onglet: string): string[] => (entreeRail(onglet)?.sections ?? []).map((s) => s.id);
-const locked = (c: ContexteSections, onglet: string): string[] =>
+const ids = (onglet: string): string[] => (railEntry(onglet)?.sections ?? []).map((s) => s.id);
+const locked = (c: SectionsContext, onglet: string): string[] =>
   ids(onglet).filter((id) => sectionLock(c, onglet, id));
 
 let app: App | null = null;
@@ -31,28 +31,28 @@ afterEach(() => {
 
 describe("sections", () => {
   it("chaque section a un identifiant unique dans son onglet, un libellé et une aide", () => {
-    for (const e of GROUPES_RAIL.flatMap((g) => g.entrees)) {
+    for (const e of RAIL_GROUPS.flatMap((g) => g.entries)) {
       const liste = e.sections ?? [];
       expect(new Set(liste.map((s) => s.id)).size, e.id).toBe(liste.length);
-      for (const s of liste) expect(s.libelle && s.aide && s.icone, `${e.id}/${s.id}`).toBeTruthy();
+      for (const s of liste) expect(s.label && s.help && s.icon, `${e.id}/${s.id}`).toBeTruthy();
     }
   });
 
   it("Skills se divise en Global et Perso, Global d'abord", () => {
     expect(ids("skills")).toEqual(["global", "perso"]);
-    expect(sectionCourante(contexte(), "skills")?.id).toBe("global");
-    expect(sectionTrouvee("skills", "learned")).toBe("global");
+    expect(currentSection(contexte(), "skills")?.id).toBe("global");
+    expect(foundSection("skills", "learned")).toBe("global");
   });
 
   it("une entrée sans sections n'a pas de sous-menu", () => {
     expect(ids("profile")).toEqual([]);
-    expect(sectionCourante(contexte(), "profile")).toBeNull();
+    expect(currentSection(contexte(), "profile")).toBeNull();
   });
 
   it("verrouille, sans le masquer, ce que le compte ou l'instance n'a pas", () => {
     expect(ids("features")).toEqual(["modules", "images", "editeur"]);
     expect(locked(contexte(), "features")).toEqual([]);
-    expect(locked(contexte({ mascottesOffertes: false }), "appearance")).toEqual(["mascotte"]);
+    expect(locked(contexte({ mascotsOffered: false }), "appearance")).toEqual(["mascotte"]);
     expect(locked(contexte({ features: {} }), "chat")).toEqual(["voix"]);
     expect(locked(contexte({ settings: {} }), "features")).toEqual(["images", "editeur"]);
   });
@@ -70,27 +70,28 @@ describe("sections", () => {
 describe("section affichée", () => {
   it("revient à la dernière choisie, même verrouillée, sinon à la première", () => {
     const c = contexte({ settingsSections: { features: "editeur" } });
-    expect(sectionCourante(c, "features")?.id).toBe("editeur");
-    expect(sectionCourante({ ...c, settings: {} }, "features")?.id).toBe("editeur");
-    expect(sectionCourante(contexte(), "chat")?.id).toBe("conversation");
+    expect(currentSection(c, "features")?.id).toBe("editeur");
+    expect(currentSection({ ...c, settings: {} }, "features")?.id).toBe("editeur");
+    expect(currentSection(contexte(), "chat")?.id).toBe("conversation");
   });
 
   it("la recherche désigne la section, sans accent ni casse", () => {
-    expect(sectionTrouvee("appearance", "MASCOTTE")).toBe("mascotte");
-    expect(sectionTrouvee("appearance", "éditeur sombre")).toBe("editeur");
-    expect(sectionTrouvee("chat", "dictée")).toBe("voix");
-    expect(sectionTrouvee("chat", "")).toBeNull();
-    expect(sectionTrouvee("profile", "x")).toBeNull();
+    expect(foundSection("appearance", "MASCOTTE")).toBe("mascotte");
+    expect(foundSection("appearance", "english")).toBeNull();
+    expect(foundSection("appearance", "éditeur sombre")).toBe("editeur");
+    expect(foundSection("chat", "dictée")).toBe("voix");
+    expect(foundSection("chat", "")).toBeNull();
+    expect(foundSection("profile", "x")).toBeNull();
   });
 });
 
 describe("composant", () => {
-  function monter(onglet: string, extra: Partial<ContexteSections> = {}) {
+  function monter(onglet: string, extra: Partial<SectionsContext> = {}) {
     const rg = reactive({ settingsTab: onglet, ...contexte(extra) });
     const racine = document.createElement("div");
     document.body.appendChild(racine);
-    app = createApp({ render: () => h(SousMenuReglages) });
-    app.provide(CLE_REGLAGES, rg as unknown as DomaineReglages);
+    app = createApp({ render: () => h(SettingsSubmenu) });
+    app.provide(SETTINGS_DOMAIN_KEY, rg as unknown as SettingsDomain);
     app.mount(racine);
     return { rg, racine };
   }

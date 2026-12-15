@@ -17,32 +17,32 @@ try {
     await attendreMontage(page);
     const titre = page.locator(`text=${core.chats[0].titre}`).first();
     await titre.waitFor({ timeout: 15000 }).catch(() => {});
-    const etat = () => page.evaluate(() => ({ ...window.__racine().sessionPage.etat }));
+    const etat = () => page.evaluate(() => ({ ...window.__racine().sessionPage.state }));
     const e0 = await etat();
-    v.ok('session TS ouverte au chargement', e0.statut === 'connecte' && e0.compte.username === 'alice', JSON.stringify(e0));
+    v.ok('session TS ouverte au chargement', e0.status === 'signed_in' && e0.account.username === 'alice', JSON.stringify(e0));
     await page.waitForFunction(() => true, null, { timeout: 1000 });
     v.ok('flux SSE système ouvert', fluxSysteme >= 1, String(fluxSysteme));
 
     await page.route('**/api/saved/chats', (r) => r.abort('internetdisconnected'));
-    const reseau = await page.evaluate(async () => (await window.__racine().httpPage.requete('/api/saved/chats')).type);
+    const reseau = await page.evaluate(async () => (await window.__racine().httpPage.request('/api/saved/chats')).type);
     await page.unroute('**/api/saved/chats');
-    v.ok('panne réseau classée « reseau »', reseau === 'reseau', reseau);
-    v.ok('panne réseau : session toujours ouverte', (await etat()).statut === 'connecte');
+    v.ok('panne réseau classée « network »', reseau === 'network', reseau);
+    v.ok('panne réseau : session toujours ouverte', (await etat()).status === 'signed_in');
 
     const refus = await page.evaluate(async () => {
-        const r = await window.__racine().httpPage.requete('/api/admin/users');
-        return r.type === 'refus' || r.type === 'requete' ? r.type + ':' + r.statut : r.type;
+        const r = await window.__racine().httpPage.request('/api/admin/users');
+        return r.type === 'forbidden' || r.type === 'rejected' ? r.type + ':' + r.status : r.type;
     });
-    v.ok('route réservée : refus sans expiration', /^(refus:403|requete:404)$/.test(refus) && (await etat()).statut === 'connecte', refus);
+    v.ok('route réservée : refus sans expiration', /^(forbidden:403|rejected:404)$/.test(refus) && (await etat()).status === 'signed_in', refus);
 
     await ctx.clearCookies();
     const types = await page.evaluate(async () => {
-        const rs = await Promise.all(['/api/saved/chats', '/api/inbox/count', '/api/saved/chats'].map((u) => window.__racine().httpPage.requete(u)));
+        const rs = await Promise.all(['/api/saved/chats', '/api/inbox/count', '/api/saved/chats'].map((u) => window.__racine().httpPage.request(u)));
         return rs.map((r) => r.type).sort();
     });
-    v.ok('401 concurrents : au plus une expiration, les autres périmées', types.filter((t) => t === 'expiration').length <= 1 && types.every((t) => t === 'expiration' || t === 'perime'), JSON.stringify(types));
+    v.ok('401 concurrents : au plus une expiration, les autres périmées', types.filter((t) => t === 'expired').length <= 1 && types.every((t) => t === 'expired' || t === 'stale'), JSON.stringify(types));
     const e1 = await etat();
-    v.ok('session expirée (raison « expiration »)', e1.statut === 'deconnecte' && e1.raison === 'expiration', JSON.stringify(e1));
+    v.ok('session expirée (raison « expired »)', e1.status === 'signed_out' && e1.reason === 'expired', JSON.stringify(e1));
     const identifiant = page.locator('#login-identifiant');
     await identifiant.waitFor({ timeout: 10000 }).catch(() => {});
     v.ok('carte de connexion affichée après expiration', await identifiant.isVisible());
@@ -57,7 +57,7 @@ try {
     await page.locator('button[type="submit"]:has-text("Se connecter")').click();
     await identifiant.waitFor({ state: 'hidden', timeout: 15000 }).catch(() => {});
     const e2 = await etat();
-    v.ok('reconnexion : nouvelle génération', e2.statut === 'connecte' && e2.generation > e1.generation, JSON.stringify(e2));
+    v.ok('reconnexion : nouvelle génération', e2.status === 'signed_in' && e2.generation > e1.generation, JSON.stringify(e2));
     await titre.waitFor({ timeout: 15000 }).catch(() => {});
     v.ok('chats rechargés après reconnexion', await titre.isVisible());
     await page.waitForTimeout(300);
@@ -68,7 +68,7 @@ try {
     await page.locator('[data-compte-sortie]').click();
     await identifiant.waitFor({ timeout: 10000 }).catch(() => {});
     const e3 = await etat();
-    v.ok('déconnexion volontaire (raison « deconnexion »)', e3.statut === 'deconnecte' && e3.raison === 'deconnexion', JSON.stringify(e3));
+    v.ok('déconnexion volontaire (raison « logout »)', e3.status === 'signed_out' && e3.reason === 'logout', JSON.stringify(e3));
     const me = await page.evaluate(async () => (await fetch('/api/me-lite')).json());
     v.ok('cookie de session invalidé côté serveur', me.logged_in === false, JSON.stringify(me));
     v.ok('aucune erreur JS', erreurs.length === 0, erreurs.join(' | '));

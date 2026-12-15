@@ -2,11 +2,11 @@
 /** apps/frontend/test/settings/mcp-unreadable.test.ts — an entry the core could not read comes back as a placeholder: it keeps its id (a number as its digits) so that a save can name it. */
 import { describe, expect, it } from "vitest";
 
-import { normaliserServeursMcp } from "../../src/features/settings/mcp";
+import { normalizeMcpServers } from "../../src/features/settings/mcp";
 
 describe("placeholder of an unreadable MCP entry", () => {
   it("keeps its id, its flag and its name, with a number as its digits", () => {
-    const [a, b] = normaliserServeursMcp([
+    const [a, b] = normalizeMcpServers([
       { id: "g", name: "Odd", unreadable: true },
       { id: 7, unreadable: true },
     ]);

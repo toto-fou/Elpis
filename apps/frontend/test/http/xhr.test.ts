@@ -2,9 +2,9 @@
 /** apps/frontend/test/http/xhr.test.ts — envois XHR d'import : progression, annulation, fin de session (interruption, réponse périmée). */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { envoyerXhr } from "../../src/platform/http/xhr";
-import type { ControleXhr } from "../../src/platform/http/xhr";
+import { SessionManager } from "../../src/features/auth/session";
+import { sendXhr } from "../../src/platform/http/xhr";
+import type { XhrControl } from "../../src/platform/http/xhr";
 
 class FauxXhr {
   static derniers: FauxXhr[] = [];
@@ -39,9 +39,9 @@ class FauxXhr {
   }
 }
 
-function session(): GestionnaireSession {
-  const s = new GestionnaireSession();
-  s.ouvrir({ id: 1, username: "u", is_admin: false, role: "user", avatar: null });
+function session(): SessionManager {
+  const s = new SessionManager();
+  s.open({ id: 1, username: "u", is_admin: false, role: "user", avatar: null });
   return s;
 }
 
@@ -54,7 +54,7 @@ describe("envoyerXhr", () => {
   it("rend le JSON, la progression et le statut", async () => {
     vi.stubGlobal("XMLHttpRequest", FauxXhr);
     const vus: number[] = [];
-    const p = envoyerXhr(session(), "/u", "corps", (c) => vus.push(c));
+    const p = sendXhr(session(), "/u", "corps", (c) => vus.push(c));
     const x = FauxXhr.derniers[0];
     x?.upload.onprogress?.({ lengthComputable: true, loaded: 5, total: 10 });
     x?.repondre(200, '{"saved":2}');
@@ -65,12 +65,12 @@ describe("envoyerXhr", () => {
 
   it("un import déjà annulé ne part pas ; le contrôle reçoit puis rend l'XHR", async () => {
     vi.stubGlobal("XMLHttpRequest", FauxXhr);
-    await expect(envoyerXhr(session(), "/u", "c", null, { cancelled: true })).resolves.toMatchObject({
+    await expect(sendXhr(session(), "/u", "c", null, { cancelled: true })).resolves.toMatchObject({
       aborted: true,
     });
     expect(FauxXhr.derniers).toHaveLength(0);
-    const ctl: ControleXhr = {};
-    const p = envoyerXhr(session(), "/u", "c", null, ctl);
+    const ctl: XhrControl = {};
+    const p = sendXhr(session(), "/u", "c", null, ctl);
     expect(ctl.xhr).toBe(FauxXhr.derniers[0]);
     FauxXhr.derniers[0]?.repondre(413, "pas du json");
     await expect(p).resolves.toEqual({ ok: false, status: 413, data: null });
@@ -80,8 +80,8 @@ describe("envoyerXhr", () => {
   it("la fin de session interrompt l'envoi en cours", async () => {
     vi.stubGlobal("XMLHttpRequest", FauxXhr);
     const s = session();
-    const p = envoyerXhr(s, "/u", "c");
-    s.fermer("deconnexion");
+    const p = sendXhr(s, "/u", "c");
+    s.end("logout");
     await expect(p).resolves.toMatchObject({ aborted: true });
     expect(FauxXhr.derniers[0]?.annule).toBe(true);
   });
@@ -89,10 +89,10 @@ describe("envoyerXhr", () => {
   it("une réponse arrivée après un changement de génération est périmée (jamais un 401 traité)", async () => {
     vi.stubGlobal("XMLHttpRequest", FauxXhr);
     const s = session();
-    const p = envoyerXhr(s, "/u", "c");
+    const p = sendXhr(s, "/u", "c");
     const x = FauxXhr.derniers[0];
     if (x) x.abort = () => undefined;
-    s.fermer("expiration");
+    s.end("expired");
     x?.repondre(401, "{}");
     await expect(p).resolves.toMatchObject({ ok: false, status: 0, aborted: true });
   });

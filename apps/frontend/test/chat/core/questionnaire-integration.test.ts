@@ -3,33 +3,33 @@
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerClavier } from "../../../src/app/root/clavier";
-import type { EtatClavier } from "../../../src/app/root/clavier";
-import { GestionnaireSession } from "../../../src/features/auth/session";
+import { createKeyboard } from "../../../src/app/root/keyboard";
+import type { KeyboardState } from "../../../src/app/root/keyboard";
+import { SessionManager } from "../../../src/features/auth/session";
 import { setupChat } from "../../../src/features/chat/core/chat";
-import type { ModulesChat } from "../../../src/features/chat/core/chat";
-import type { CtxChat, MessageChat, RefsRacineChat } from "../../../src/features/chat/core/types";
+import type { ChatModules } from "../../../src/features/chat/core/chat";
+import type { ChatContext, ChatMessageData, ChatRootRefs } from "../../../src/features/chat/core/types";
 import { clientSurFetch } from "../../aides";
 
 type Api = Record<string, unknown> & {
   generateResponse(): Promise<void>;
   handleInputKeydown(ev: KeyboardEvent): void;
   askUserKeydown(ev: KeyboardEvent): boolean;
-  rouvrirAskUser(): void;
+  reopenAskUser(): void;
   handleInputInput(): Promise<void>;
 };
 
 const etatModules = { voixEchap: false, imageEchap: false };
 
 const MODULES = {
-  echantillonnage: () => ({
+  sampling: () => ({
     showSamplingPanel: Vue.ref(false),
     samplingOverride: Vue.ref({}),
     loadEffectiveParams: () => undefined,
     _cleanSamplingOverride: () => null,
   }),
-  voix: () => ({
-    voiceState: Vue.ref("arrete"),
+  voice: () => ({
+    voiceState: Vue.ref("stopped"),
     cancelVoice: () => undefined,
     stopDictation: () => undefined,
     onAssistantStart: () => undefined,
@@ -53,9 +53,9 @@ const MODULES = {
     clearImageEditRef: () => undefined,
     loadImageStatus: async () => null,
   }),
-} as unknown as ModulesChat;
+} as unknown as ChatModules;
 
-function refs(messages: MessageChat[] = []): RefsRacineChat {
+function refs(messages: ChatMessageData[] = []): ChatRootRefs {
   return {
     user: Vue.ref(null),
     settings: Vue.ref({ enable_editor: false }),
@@ -68,10 +68,10 @@ function refs(messages: MessageChat[] = []): RefsRacineChat {
     currentView: Vue.ref("chat"),
     isUserScrolling: Vue.ref(false),
     features: Vue.ref({}),
-  } as RefsRacineChat;
+  } as ChatRootRefs;
 }
 
-const ctx = (): CtxChat =>
+const ctx = (): ChatContext =>
   ({
     showToast: () => undefined,
     http: clientSurFetch(async () => new Response("{}", { status: 404 })),
@@ -79,14 +79,14 @@ const ctx = (): CtxChat =>
     openPrompt: async () => null,
     systemAlert: Vue.ref(null),
     liveLogs: Vue.ref(null),
-  }) as unknown as CtxChat;
+  }) as unknown as ChatContext;
 
 const QS = () => [
   { q: "Quoi ?", options: ["A", "B"], multi: false, _sel: [], _free: "" },
   { q: "Outils ?", options: ["X", "Y"], multi: true, _sel: [], _free: "" },
 ];
 
-type Panneau = { items: unknown[]; idx: number; ouvert: boolean; brouillon: string } | null;
+type Panneau = { items: unknown[]; idx: number; open: boolean; draft: string } | null;
 
 /** Chat réel, questionnaire fermé puis rouvert sur un brouillon, clavier global en capture et zone de saisie dans le DOM. */
 function monterTout(brouillon = "") {
@@ -95,22 +95,22 @@ function monterTout(brouillon = "") {
     { role: "user", content: "Q" },
     { role: "assistant", content: "R" },
   ]);
-  const api = scope.run(() => setupChat(new GestionnaireSession(), r, ctx(), MODULES)) as unknown as Api;
+  const api = scope.run(() => setupChat(new SessionManager(), r, ctx(), MODULES)) as unknown as Api;
   const s = {
-    modules: { chat: api } as unknown as EtatClavier["modules"],
+    modules: { chat: api } as unknown as KeyboardState["modules"],
     modalState: Vue.ref({ isOpen: false }),
     contextMenu: Vue.ref({ isOpen: false }),
     showInfoModal: Vue.ref(false),
     imgZoom: Vue.ref(null),
     showNotifPanel: Vue.ref(false),
-    menuPagesOuvert: Vue.ref(false),
+    pagesMenuOpen: Vue.ref(false),
     currentView: Vue.ref("chat"),
     inputMessage: r.inputMessage,
     inputRef: Vue.ref(null),
     handleModalCancel: () => undefined,
     closeContextMenu: () => undefined,
-  } as unknown as EtatClavier;
-  const clavier = creerClavier(s);
+  } as unknown as KeyboardState;
+  const clavier = createKeyboard(s);
   document.addEventListener("keydown", clavier.onGlobalKeydown, { capture: true });
   const carte = document.createElement("div");
   const zone = document.createElement("textarea");
@@ -121,8 +121,8 @@ function monterTout(brouillon = "") {
   r.inputRef.value = zone;
   const panneau = api["askUserPanel"] as Vue.Ref<Panneau>;
   r.inputMessage.value = brouillon;
-  panneau.value = { items: QS(), idx: 0, ouvert: false, brouillon: "" };
-  api.rouvrirAskUser();
+  panneau.value = { items: QS(), idx: 0, open: false, draft: "" };
+  api.reopenAskUser();
   const frappe = (key: string, extra: KeyboardEventInit = {}): KeyboardEvent => {
     const ev = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...extra });
     zone.dispatchEvent(ev);
@@ -166,9 +166,9 @@ describe("Échap : une seule action par touche", () => {
     await ouvrirSlash(t);
     t.frappe("Escape");
     expect((t.api["showSlash"] as Vue.Ref<boolean>).value).toBe(false);
-    expect(t.panneau.value?.ouvert).toBe(true);
+    expect(t.panneau.value?.open).toBe(true);
     t.frappe("Escape");
-    expect(t.panneau.value?.ouvert).toBe(false);
+    expect(t.panneau.value?.open).toBe(false);
   });
 
   it("menu « @ » ouvert : même chose", () => {
@@ -177,7 +177,7 @@ describe("Échap : une seule action par touche", () => {
     (t.api["showMentionDropdown"] as Vue.Ref<boolean>).value = true;
     t.frappe("Escape");
     expect((t.api["showMentionDropdown"] as Vue.Ref<boolean>).value).toBe(false);
-    expect(t.panneau.value?.ouvert).toBe(true);
+    expect(t.panneau.value?.open).toBe(true);
   });
 
   it("dictée en cours (voiceEscape) : Échap l'arrête seulement", () => {
@@ -185,10 +185,10 @@ describe("Échap : une seule action par touche", () => {
     arret = t.arreter;
     etatModules.voixEchap = true;
     t.frappe("Escape");
-    expect(t.panneau.value?.ouvert).toBe(true);
+    expect(t.panneau.value?.open).toBe(true);
     etatModules.voixEchap = false;
     t.frappe("Escape");
-    expect(t.panneau.value?.ouvert).toBe(false);
+    expect(t.panneau.value?.open).toBe(false);
   });
 
   it("mode Images (imageEscape) : Échap n'en sort que lui", () => {
@@ -196,7 +196,7 @@ describe("Échap : une seule action par touche", () => {
     arret = t.arreter;
     etatModules.imageEchap = true;
     t.frappe("Escape");
-    expect(t.panneau.value?.ouvert).toBe(true);
+    expect(t.panneau.value?.open).toBe(true);
   });
 });
 

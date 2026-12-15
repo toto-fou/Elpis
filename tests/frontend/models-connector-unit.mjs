@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 // Test unitaire hors-navigateur (node tests/frontend/models-connector-unit.mjs)
-// du module apps/frontend/src/features/chat/models/modeles.ts : cohérence de la paire
+// du module apps/frontend/src/features/chat/models/models.ts : cohérence de la paire
 // (connecteur, modèle) — bug « routage externe avec modèle local » 2026-07-29.
 // Pas de Playwright : stubs ref/watch/localStorage posés en globals, module TS importé.
 import { clientSurFetch, json } from './lib/client-http.js';
-import { setupChatModels } from '../../apps/frontend/src/features/chat/models/modeles.ts';
+import { setupChatModels } from '../../apps/frontend/src/features/chat/models/models.ts';
 
 // ── Stubs environnement ──────────────────────────────────────────────────────
 function makeLocalStorage(init = {}) {

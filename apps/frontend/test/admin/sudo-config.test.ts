@@ -4,11 +4,11 @@ import * as Vue from "vue";
 import { ref } from "vue";
 import { describe, expect, it } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
+import { SessionManager } from "../../src/features/auth/session";
 import { setupAdmin } from "../../src/features/admin/console";
 import type { CtxAdmin, RefsAdmin } from "../../src/features/admin/types";
-import { CHAMPS_ADMIN } from "virtual:admin-fields";
-import { ClientHttp } from "../../src/platform/http/client";
+import { ADMIN_FIELDS } from "virtual:admin-fields";
+import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
 
 const CONFIG = {
@@ -21,7 +21,7 @@ const CONFIG = {
   extra_run_args: [],
 };
 
-function monter(config: Record<string, unknown>) {
+function mount(config: Record<string, unknown>) {
   const corps: unknown[] = [];
   const route = (url: string, init?: RequestInit): Response => {
     if (url === "/api/admin/executors" && init?.method === "POST") {
@@ -45,7 +45,7 @@ function monter(config: Record<string, unknown>) {
     loadPublicConfig: () => undefined,
     systemAlert: ref(""),
   };
-  const A = setupAdmin(Vue, refs, ctx, new ClientHttp(new GestionnaireSession(), fetchFaux));
+  const A = setupAdmin(Vue, refs, ctx, new HttpClient(new SessionManager(), fetchFaux));
   return { A, corps };
 }
 
@@ -54,14 +54,14 @@ describe("console › Sandbox › Sudo", () => {
     [{}, true],
     [{ allow_sudo: true }, true],
     [{ allow_sudo: false }, false],
-  ])("lecture %j : permis %s", async (config, attendu) => {
-    const { A } = monter(config);
+  ])("lecture %j : permis %s", async (config, expected) => {
+    const { A } = mount(config);
     await A.loadExecConfig();
-    expect(A.execConfig.value.allow_sudo).toBe(attendu);
+    expect(A.execConfig.value.allow_sudo).toBe(expected);
   });
 
   it("enregistrement : le réglage modifié part dans le corps", async () => {
-    const { A, corps } = monter({ allow_sudo: true });
+    const { A, corps } = mount({ allow_sudo: true });
     await A.loadExecConfig();
     A.execConfig.value.allow_sudo = false;
     expect(await A.saveExecConfig()).toBe(true);
@@ -69,6 +69,6 @@ describe("console › Sandbox › Sudo", () => {
   });
 
   it("champ indexé pour la palette de la console", () => {
-    expect(CHAMPS_ADMIN.some((c) => c.path === "allow_sudo" && c.page === "sandbox-limits")).toBe(true);
+    expect(ADMIN_FIELDS.some((c) => c.path === "allow_sudo" && c.page === "sandbox-limits")).toBe(true);
   });
 });

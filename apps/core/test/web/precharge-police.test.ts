@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Pages } from "../../src/web/pages";
+import { serverTexts } from "../../src/web/page-language";
 
 const FRONTEND = join(import.meta.dirname, "..", "..", "..", "frontend");
 const FEUILLE = "vendor/src/regular/style.css";
@@ -22,7 +23,7 @@ describe.each([
   ["index.html", "http://elpis.test/"],
   ["admin.html", "http://elpis.test/admin"],
 ])("%s servie par le core", (page, adressePage) => {
-  const html = new Pages(FRONTEND, "BUILD-TEST").rendre(page);
+  const html = new Pages(FRONTEND, "BUILD-TEST", serverTexts).rendre(page, "fr");
   const modele = /<template id="elpis-habillages">([\s\S]*?)<\/template>/u.exec(html)?.[1] ?? "";
   const balises = [...html.replace(modele, "").matchAll(/<link\b[^>]*>/gu)].map((m) => m[0]);
 

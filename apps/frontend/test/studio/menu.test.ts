@@ -3,14 +3,14 @@
 import { ref, watchSyncEffect } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerMenuStudio, glisserPoignee } from "../../src/features/studio/menu";
-import type { ElementStudio } from "../../src/features/studio/menu";
+import { createStudioMenu, dragHandle } from "../../src/features/studio/menu";
+import type { StudioElement } from "../../src/features/studio/menu";
 
 function el(
   id: string,
   box: [number, number, number, number],
-  extra: Partial<ElementStudio> = {},
-): ElementStudio {
+  extra: Partial<StudioElement> = {},
+): StudioElement {
   return {
     id,
     box,
@@ -25,7 +25,7 @@ function el(
 function monter(reponses: Record<string, () => Response> = {}, vue = "studio") {
   const urls: string[] = [];
   const toasts: string[] = [];
-  const menu = creerMenuStudio(
+  const menu = createStudioMenu(
     { currentView: ref(vue) },
     {
       showToast: (m) => void toasts.push(m),
@@ -119,7 +119,7 @@ describe("menu du Studio", () => {
     };
     expect(menu.studioElements.value.map((e) => e.id)).toEqual(["grand", "petit"]);
     expect(menu.studioOverlayElements.value.map((e) => e.id)).toEqual(["grand", "petit"]);
-    expect(menu.isContainerBox(menu.studioElements.value[0] as ElementStudio)).toBe(true);
+    expect(menu.isContainerBox(menu.studioElements.value[0] as StudioElement)).toBe(true);
   });
 
   it("sélectionne un élément, déplie ses ancêtres et alimente l'inspecteur", async () => {
@@ -229,7 +229,7 @@ describe("menu du Studio", () => {
   it("un autre bouton que le principal ne commence pas de glisser", () => {
     const appliquer = vi.fn();
     const poignee = document.createElement("div");
-    glisserPoignee({ button: 2, currentTarget: poignee } as unknown as PointerEvent, appliquer, appliquer);
+    dragHandle({ button: 2, currentTarget: poignee } as unknown as PointerEvent, appliquer, appliquer);
     poignee.dispatchEvent(new MouseEvent("pointermove", { clientX: 1 }));
     poignee.dispatchEvent(new MouseEvent("pointerup"));
     expect(appliquer).not.toHaveBeenCalled();

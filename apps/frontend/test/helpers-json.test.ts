@@ -9,7 +9,7 @@ import {
   pullJsonStringField as _pullJsonStringField,
   reEsc as _reEsc,
 } from "../src/utils/helpers-json";
-import type { EtatChampChaine, TrancheChamp } from "../src/utils/helpers-json";
+import type { StringFieldState, FieldSlice } from "../src/utils/helpers-json";
 
 const sc = (buf: string, champ: string) => _extractJsonScalar(buf, champ);
 
@@ -19,9 +19,9 @@ const sc = (buf: string, champ: string) => _extractJsonScalar(buf, champ);
  * concaténation des chunks.
  */
 function rejouer(morceaux: string[], champ: string) {
-  const etat: EtatChampChaine = {};
+  const etat: StringFieldState = {};
   let accumule = "";
-  const retours: TrancheChamp[] = [];
+  const retours: FieldSlice[] = [];
   for (const m of morceaux) {
     accumule += m;
     retours.push(_pullJsonStringField(accumule, champ, etat));

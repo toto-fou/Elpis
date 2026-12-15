@@ -2,38 +2,38 @@
 /** apps/frontend/test/editor/scenarios.test.ts — scénarios de l'éditeur : multi-onglets, modification externe rechargée, sauvegarde retardée face à une version plus récente, cycles ouverture/fermeture. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { remplacerContenu } from "../../src/features/editor/ecriture-modele";
-import { ServiceSauvegarde } from "../../src/features/editor/sauvegarde";
-import { FauxModele } from "./faux-modele";
+import { replaceContent } from "../../src/features/editor/model-writing";
+import { SaveService } from "../../src/features/editor/save-service";
+import { FakeModel } from "./fake-model";
 
-function editeur() {
-  const modeles = new Map<string, FauxModele>();
-  const disque = new Map<string, string>();
-  const ecritures: string[] = [];
-  const service = new ServiceSauvegarde({
-    lire: (c) => {
-      const m = modeles.get(c);
-      return m && !m.libere ? { texte: m.getValue(), version: m.operations } : null;
+function editor() {
+  const models = new Map<string, FakeModel>();
+  const disk = new Map<string, string>();
+  const writes: string[] = [];
+  const service = new SaveService({
+    read: (c) => {
+      const m = models.get(c);
+      return m && !m.released ? { text: m.getValue(), version: m.operations } : null;
     },
-    ecrire: (c, t) => {
-      ecritures.push(`${c}=${t}`);
-      disque.set(c, t);
+    write: (c, t) => {
+      writes.push(`${c}=${t}`);
+      disk.set(c, t);
       return Promise.resolve(true);
     },
-    enregistre: () => undefined,
+    saved: () => undefined,
   });
-  const ouvrir = (c: string, t: string): FauxModele => {
-    const m = new FauxModele(t);
-    modeles.set(c, m);
+  const open = (c: string, t: string): FakeModel => {
+    const m = new FakeModel(t);
+    models.set(c, m);
     return m;
   };
-  const fermer = (c: string): void => {
-    const m = modeles.get(c);
-    if (m) m.libere = true;
-    modeles.delete(c);
-    service.oublier(c);
+  const close = (c: string): void => {
+    const m = models.get(c);
+    if (m) m.released = true;
+    models.delete(c);
+    service.forget(c);
   };
-  return { modeles, disque, ecritures, service, ouvrir, fermer };
+  return { models, disk, writes, service, open, close };
 }
 
 describe("scénarios de l'éditeur", () => {
@@ -41,44 +41,44 @@ describe("scénarios de l'éditeur", () => {
   afterEach(() => vi.useRealTimers());
 
   it("multi-onglets : chaque frappe retardée écrit son propre fichier, même après changement d'onglet", async () => {
-    const e = editeur();
-    const a = e.ouvrir("a.py", "a");
-    const b = e.ouvrir("b.py", "b");
-    remplacerContenu(a, "a1");
-    e.service.planifier("left", "a.py", 30_000);
-    remplacerContenu(b, "b1");
-    await e.service.vider("left");
-    e.service.planifier("left", "b.py", 30_000);
+    const e = editor();
+    const a = e.open("a.py", "a");
+    const b = e.open("b.py", "b");
+    replaceContent(a, "a1");
+    e.service.schedule("left", "a.py", 30_000);
+    replaceContent(b, "b1");
+    await e.service.flush("left");
+    e.service.schedule("left", "b.py", 30_000);
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(e.ecritures).toEqual(["a.py=a1", "b.py=b1"]);
+    expect(e.writes).toEqual(["a.py=a1", "b.py=b1"]);
   });
 
   it("modification externe rechargée par opérations d'édition : la sauvegarde retardée n'écrit jamais l'ancien tampon", async () => {
-    const e = editeur();
-    const a = e.ouvrir("a.py", "v1");
-    remplacerContenu(a, "v2");
-    await e.service.sauvegarder("a.py");
-    e.service.planifier("left", "a.py", 30_000);
-    remplacerContenu(a, "disque externe");
+    const e = editor();
+    const a = e.open("a.py", "v1");
+    replaceContent(a, "v2");
+    await e.service.save("a.py");
+    e.service.schedule("left", "a.py", 30_000);
+    replaceContent(a, "disque externe");
     expect(a.setValues).toBe(0);
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(e.disque.get("a.py")).toBe("disque externe");
-    await expect(e.service.sauvegarder("a.py")).resolves.toBe("a-jour");
+    expect(e.disk.get("a.py")).toBe("disque externe");
+    await expect(e.service.save("a.py")).resolves.toBe("up-to-date");
   });
 
   it("cycles ouverture/fermeture : un fichier fermé n'a plus de retard ni d'état, sa réouverture écrit à nouveau", async () => {
-    const e = editeur();
+    const e = editor();
     for (let n = 0; n < 5; n++) {
-      const m = e.ouvrir("a.py", "x");
-      remplacerContenu(m, "x" + n);
-      e.service.planifier("left", "a.py", 30_000);
-      e.fermer("a.py");
-      expect(e.service.cheminRetarde("left")).toBeNull();
+      const m = e.open("a.py", "x");
+      replaceContent(m, "x" + n);
+      e.service.schedule("left", "a.py", 30_000);
+      e.close("a.py");
+      expect(e.service.delayedPath("left")).toBeNull();
     }
     expect(vi.getTimerCount()).toBe(0);
-    const m = e.ouvrir("a.py", "y");
-    remplacerContenu(m, "y1");
-    await expect(e.service.sauvegarder("a.py")).resolves.toBe("enregistre");
-    expect(e.ecritures).toEqual(["a.py=y1"]);
+    const m = e.open("a.py", "y");
+    replaceContent(m, "y1");
+    await expect(e.service.save("a.py")).resolves.toBe("saved");
+    expect(e.writes).toEqual(["a.py=y1"]);
   });
 });

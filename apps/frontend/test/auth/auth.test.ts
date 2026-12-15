@@ -3,23 +3,23 @@
 import { ref, watch } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DELAI_SESSION_MS, setupAuth } from "../../src/features/auth/auth";
-import type { CtxAuth, FenetreElpis, UtilisateurAffiche } from "../../src/features/auth/auth";
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { ClientHttp } from "../../src/platform/http/client";
-import { brancherAffichageSession } from "../../src/features/auth/garde-session";
+import { SESSION_WAIT_MS, setupAuth } from "../../src/features/auth/auth";
+import type { CtxAuth, ElpisWindow, DisplayedUser } from "../../src/features/auth/auth";
+import { SessionManager } from "../../src/features/auth/session";
+import { HttpClient } from "../../src/platform/http/client";
+import { attachSessionDisplay } from "../../src/features/auth/session-guard";
 import { fetchManuel, json, texte } from "../aides";
 
 const MOI_A = { logged_in: true, id: 1, username: "alice", is_admin: false, role: "user", avatar: null };
 
 function monter(
   fetch: (u: string, i?: RequestInit) => Promise<Response>,
-  fenetre: Partial<FenetreElpis> = {},
+  fenetre: Partial<ElpisWindow> = {},
 ) {
-  const session = new GestionnaireSession();
-  const http = new ClientHttp(session, fetch);
+  const session = new SessionManager();
+  const http = new HttpClient(session, fetch);
   const refs = {
-    user: ref<UtilisateurAffiche | null>(null),
+    user: ref<DisplayedUser | null>(null),
     isAdminView: ref(false),
     messages: ref<unknown[]>(["m"]),
     currentChatId: ref<unknown>("c1"),
@@ -30,11 +30,11 @@ function monter(
   const deconnecterAffichage = (): void => {
     refs.user.value = null;
   };
-  brancherAffichageSession({
+  attachSessionDisplay({
     session,
     showToast,
-    deconnecterAffichage,
-    exigerMotDePasse: () => true,
+    showSignedOut: deconnecterAffichage,
+    showPasswordChange: () => true,
   });
   const resetChat = vi.fn();
   const ctx: CtxAuth = {
@@ -44,8 +44,8 @@ function monter(
     loadSandboxFiles: vi.fn(),
     resetChatOnLogout: resetChat,
   };
-  const fen: FenetreElpis = { location: { href: "/" }, ...fenetre };
-  const auth = setupAuth(refs, ctx, { session, http, fenetre: fen });
+  const fen: ElpisWindow = { location: { href: "/" }, ...fenetre };
+  const auth = setupAuth(refs, ctx, { session, http, pageWindow: fen });
   return { session, refs, toasts, auth, ctx, resetChat };
 }
 
@@ -68,7 +68,7 @@ describe("checkAuth", () => {
       avatar: null,
       password_managed: false,
     });
-    expect(session.compte?.id).toBe(1);
+    expect(session.account?.id).toBe(1);
     expect(ctx.loadChatsList).toHaveBeenCalled();
   });
 
@@ -80,23 +80,23 @@ describe("checkAuth", () => {
     );
     await a.auth.checkAuth();
     expect(a.auth.mustChangePassword.value).toBe(true);
-    expect(a.session.etat.statut).toBe("mot_de_passe_a_changer");
+    expect(a.session.state.status).toBe("password_change_required");
     const b = monter(reponses({ "/api/me-lite": () => json({ logged_in: false }) }));
     await b.auth.checkAuth();
     expect(b.refs.user.value).toBeNull();
-    expect(b.session.etat).toMatchObject({ statut: "deconnecte", raison: null });
+    expect(b.session.state).toMatchObject({ status: "signed_out", reason: null });
   });
 
   it("me-lite parti avant une déconnexion : jamais réinjecté", async () => {
     const m = fetchManuel();
     const { auth, refs, session } = monter(m.fetch);
-    session.ouvrir({ id: 1, username: "alice", is_admin: false, role: "user", avatar: null });
+    session.open({ id: 1, username: "alice", is_admin: false, role: "user", avatar: null });
     const p = auth.checkAuth();
-    session.fermer("deconnexion");
+    session.end("logout");
     m.appels[0]?.repondre(json(MOI_A));
     await p;
     expect(refs.user.value).toBeNull();
-    expect(session.etat.statut).toBe("deconnecte");
+    expect(session.state.status).toBe("signed_out");
   });
 
   it("payload invalide : état inchangé", async () => {
@@ -105,7 +105,7 @@ describe("checkAuth", () => {
     );
     await auth.checkAuth();
     expect(refs.user.value).toBeNull();
-    expect(session.etat.statut).toBe("inconnu");
+    expect(session.state.status).toBe("unknown");
   });
 });
 
@@ -128,9 +128,9 @@ describe("session en attente (carte de connexion)", () => {
   it.each(cas)("%s : l'attente tombe dès la réponse, sans minuterie restante", async (_nom, table) => {
     vi.useFakeTimers();
     const { auth } = monter(reponses(table));
-    expect(auth.sessionEnAttente.value).toBe(true);
+    expect(auth.sessionPending.value).toBe(true);
     await auth.checkAuth();
-    expect(auth.sessionEnAttente.value).toBe(false);
+    expect(auth.sessionPending.value).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -139,10 +139,10 @@ describe("session en attente (carte de connexion)", () => {
     const m = fetchManuel();
     const { auth, refs } = monter(m.fetch);
     const p = auth.checkAuth();
-    await vi.advanceTimersByTimeAsync(DELAI_SESSION_MS - 1);
-    expect(auth.sessionEnAttente.value).toBe(true);
+    await vi.advanceTimersByTimeAsync(SESSION_WAIT_MS - 1);
+    expect(auth.sessionPending.value).toBe(true);
     await vi.advanceTimersByTimeAsync(1);
-    expect(auth.sessionEnAttente.value).toBe(false);
+    expect(auth.sessionPending.value).toBe(false);
     expect(refs.user.value).toBeNull();
     m.appels[0]?.repondre(json(MOI_A));
     await p;
@@ -153,7 +153,7 @@ describe("session en attente (carte de connexion)", () => {
     const { auth } = monter(reponses({ "/api/me-lite": () => json(MOI_A) }));
     await auth.checkAuth();
     const relecture = auth.checkAuth();
-    expect(auth.sessionEnAttente.value).toBe(false);
+    expect(auth.sessionPending.value).toBe(false);
     await relecture;
   });
 });
@@ -178,7 +178,7 @@ describe("démarrage : configuration publique et session ensemble", () => {
       if (!configEnPremier) {
         await new Promise((r) => setTimeout(r, 0));
         expect(refs.user.value).toBeNull();
-        expect(auth.sessionEnAttente.value).toBe(true);
+        expect(auth.sessionPending.value).toBe(true);
         config.repondre(json(CONFIG));
       }
       await p;
@@ -222,7 +222,7 @@ describe("démarrage : configuration publique et session ensemble", () => {
     const p = auth.checkAuth(auth.loadPublicConfig());
     m.appels.find((a) => a.url === "/api/me-lite")!.repondre(json(MOI_A));
     await Promise.resolve();
-    session.motDePasseAChanger();
+    session.requirePasswordChange();
     m.appels.find((a) => a.url === "/api/public-config")!.repondre(json(CONFIG));
     await p;
     expect(refs.user.value).toBeNull();
@@ -259,7 +259,7 @@ describe("login", () => {
     for (const s of [401, 403]) {
       const { auth, session } = await essai(() => json({ detail: "Identifiants invalides" }, s));
       expect(auth.loginError.value).toBe("Identifiant ou mot de passe incorrect.");
-      expect(session.etat.statut).toBe("inconnu");
+      expect(session.state.status).toBe("unknown");
     }
   });
 
@@ -297,7 +297,7 @@ describe("login", () => {
       json({ ok: true, is_admin: false, must_change_password: true }),
     );
     expect(auth.mustChangePassword.value).toBe(true);
-    expect(session.etat.statut).toBe("mot_de_passe_a_changer");
+    expect(session.state.status).toBe("password_change_required");
   });
 });
 
@@ -308,7 +308,7 @@ describe("logout", () => {
     );
     await auth.checkAuth();
     await auth.logout();
-    expect(session.etat).toMatchObject({ statut: "deconnecte", raison: "deconnexion" });
+    expect(session.state).toMatchObject({ status: "signed_out", reason: "logout" });
     expect(refs.user.value).toBeNull();
     expect(refs.messages.value).toEqual([]);
     expect(refs.isStreaming.value).toBe(false);
@@ -326,7 +326,7 @@ describe("logout", () => {
     await auth.checkAuth();
     await auth.logout();
     expect(n).toBe(1);
-    expect(session.etat.statut).toBe("connecte");
+    expect(session.state.status).toBe("signed_in");
     expect(refs.user.value).not.toBeNull();
   });
 });
@@ -401,7 +401,7 @@ describe("changement de mot de passe imposé : échecs", () => {
 
   it("réseau coupé : un seul message simple", async () => {
     const x = monter(() => Promise.reject(new TypeError("down")));
-    x.session.motDePasseAChanger();
+    x.session.requirePasswordChange();
     x.auth.mustChangePassword.value = true;
     x.auth.newPasswordForce.value = "Nouveau-mot-1";
     await x.auth.submitForcePasswordChange();
@@ -413,7 +413,7 @@ describe("changement de mot de passe imposé : échecs", () => {
     expect(x.toasts).toEqual(["Session expirée — reconnectez-vous."]);
     expect(x.auth.mustChangePassword.value).toBe(false);
     expect(x.auth.newPasswordForce.value).toBe("");
-    expect(x.session.etat).toMatchObject({ statut: "deconnecte", raison: "expiration" });
+    expect(x.session.state).toMatchObject({ status: "signed_out", reason: "expired" });
   });
 });
 
@@ -438,7 +438,7 @@ describe("comptes (console)", () => {
     expect(a.toasts).toEqual(["Nom déjà pris"]);
     expect(a.auth.showNewUserModal.value).toBe(true);
     const b = monter(reponses({ "/api/admin/users/new": () => json({ detail: "x" }, 401) }));
-    b.session.ouvrir({ id: 1, username: "alice", is_admin: true, role: "admin", avatar: null });
+    b.session.open({ id: 1, username: "alice", is_admin: true, role: "admin", avatar: null });
     b.auth.newUserForm.value = { username: "bob", password: "pw", role: "user" };
     await b.auth.createUserAdmin();
     expect(b.toasts).toEqual([

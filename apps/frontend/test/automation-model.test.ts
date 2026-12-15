@@ -4,7 +4,7 @@ import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
 import { it } from "vitest";
 
-import type { Condition, EtapeAuto, ScriptAuto } from "../src/models/automation-model";
+import type { Condition, AutomationStep, AutomationScript } from "../src/models/automation-model";
 import {
   API_CHEATSHEET,
   FOOTER,
@@ -40,11 +40,11 @@ import {
   scenarioStepFromAct,
   scenarioStepFromDirect,
 } from "../src/models/scenario-model";
-import type { Ancre, ArgsAction, Attente } from "../src/models/scenario-model";
+import type { Anchor, ActionArgs, Expectation } from "../src/models/scenario-model";
 
 const NOW = new Date(2026, 8, 12, 14, 3);
-const lines = (script: ScriptAuto) => automationToPython(script, NOW).split("\n");
-const body = (steps: EtapeAuto[], extra?: Partial<ScriptAuto>) =>
+const lines = (script: AutomationScript) => automationToPython(script, NOW).split("\n");
+const body = (steps: AutomationStep[], extra?: Partial<AutomationScript>) =>
   lines(
     newAutomation(Object.assign({ name: "essai", target: "wintest", os: "win", steps }, extra || {})),
   ).filter(
@@ -94,7 +94,7 @@ it("coordonnées en DERNIER recours : point nu, ou box de vision seule", () => {
     args: {},
   });
   assert.deepStrictEqual(body([a11y]), ['s.click(name="Enregistrer", role="button")']);
-  assert.strictEqual(anchorQuality({ label: "Enregistrer", source: "a11y" }), "nom");
+  assert.strictEqual(anchorQuality({ label: "Enregistrer", source: "a11y" }), "name");
   const vision = actionStep({
     op: "click",
     anchor: { label: "OK", role: "button", source: "vision", center: [5, 6] },
@@ -108,7 +108,7 @@ it("coordonnées en DERNIER recours : point nu, ou box de vision seule", () => {
 });
 
 it("variantes de clic et saisies", () => {
-  const a = (op: string, args?: ArgsAction, anchor?: Ancre) =>
+  const a = (op: string, args?: ActionArgs, anchor?: Anchor) =>
     actionStep({ op, anchor: anchor || { x: 10, y: 20 }, args: args || {} });
   assert.deepStrictEqual(body([a("double_click")]), ["s.click(at=(10, 20), clicks=2)"]);
   assert.deepStrictEqual(body([a("right_click")]), ['s.click(at=(10, 20), button="right")']);
@@ -159,7 +159,7 @@ it("launch : l'attente de fenêtre est portée par launch()", () => {
 });
 
 it("attentes après action : chaque kind → sa ligne", () => {
-  const w = (expect: Attente, timeout_ms?: number) =>
+  const w = (expect: Expectation, timeout_ms?: number) =>
     body([actionStep({ op: "click", anchor: { x: 1, y: 2 }, args: {}, expect, timeout_ms })])[1];
   assert.strictEqual(w({ kind: "stable" }), "s.wait.stable(timeout=TIMEOUT)");
   assert.strictEqual(w({ kind: "pause" }, 20000), "s.wait.seconds(20)", "pause fixe");
@@ -358,7 +358,7 @@ it("plan de lecture : lignes utiles, blocs, qualité d'ancrage", () => {
       ["block", 0, ""],
       ["action", 1, "coords"],
       ["wait", 0, ""],
-      ["check", 0, "nom"],
+      ["check", 0, "name"],
       ["note", 0, ""],
     ],
   );
@@ -426,7 +426,7 @@ it('contrôle SANS nom : path= (chemin structurel), jamais name="group", jamais 
     },
   ];
   const a = anchorFromElement(els[2], els);
-  assert.strictEqual(anchorQuality(a), "chemin");
+  assert.strictEqual(anchorQuality(a), "path");
   // pile d'identités : chemin EN TÊTE, puis voisin nommé, fenêtre + position relative — jamais at=
   const kw = targetKwargs(a);
   assert.ok(kw.startsWith('path="window:winapptest/group[1]/button[1]"'), kw);
@@ -448,7 +448,7 @@ it('contrôle SANS nom : path= (chemin structurel), jamais name="group", jamais 
   );
   // nom ambigu (deux « OK ») → chemin aussi
   const k = anchorFromElement(els[4], els);
-  assert.strictEqual(anchorQuality(k), "chemin");
+  assert.strictEqual(anchorQuality(k), "path");
   assert.ok(targetKwargs(k).startsWith('path="window:winapptest/button[2]"'));
   // libellé fabriqué SANS liste d'éléments (vieil enregistrement) : coordonnées, pas name="group"
   const old = { label: "group", role: "group", center: [205, 155], source: "a11y" };
@@ -462,7 +462,7 @@ it('contrôle SANS nom : path= (chemin structurel), jamais name="group", jamais 
   );
   assert.deepStrictEqual(
     rows.map((r) => r.anchor),
-    ["chemin", "nom", "voisin", "image", "coords"],
+    ["path", "name", "near", "image", "coords"],
   );
   assert.ok(/path=/.test(API_CHEATSHEET));
 });
@@ -510,7 +510,7 @@ it("applyIdentity : la réparation du rapport remplace l'identité principale et
 
 // ── relecture du 14/09 ──────────────────────────────────────────────────────
 it("clic : bouton et touches maintenues portés par toutes les variantes ; cible perdue = commentaire", () => {
-  const a = (op: string, args?: ArgsAction, anchor?: Ancre) =>
+  const a = (op: string, args?: ActionArgs, anchor?: Anchor) =>
     actionStep({ op, anchor: anchor || { x: 10, y: 20 }, args: args || {} });
   assert.deepStrictEqual(body([a("click", { button: "right" })]), ['s.click(at=(10, 20), button="right")']);
   assert.deepStrictEqual(body([a("double_click", { modifiers: "ctrl" })]), [

@@ -2,7 +2,7 @@
 /** apps/frontend/test/chat/export.test.ts — export PDF : la fenêtre d'impression (même origine) ne reçoit que du HTML purifié, sans script (CSP héritée), et l'impression part du parent. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { exporterConversation } from "../../src/features/chat/export";
+import { exportChat } from "../../src/features/chat/export";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -18,7 +18,7 @@ describe("export PDF", () => {
       addEventListener: () => undefined,
     };
     vi.spyOn(window, "open").mockReturnValue(fenetre as unknown as Window);
-    exporterConversation("pdf", {
+    exportChat("pdf", {
       messages: [
         { role: "user", content: 'Bonjour <img src=x onerror="alert(1)"><script>alert(2)</script>' },
         { role: "assistant", content: '<a href="javascript:alert(3)">lien</a> **gras**' },
@@ -53,7 +53,7 @@ describe("export PDF", () => {
       },
     };
     vi.spyOn(window, "open").mockReturnValue(fenetre as unknown as Window);
-    exporterConversation("pdf", {
+    exportChat("pdf", {
       messages: [{ role: "user", content: "Bonjour" }],
       titre: "Essai",
       chatId: "c1",

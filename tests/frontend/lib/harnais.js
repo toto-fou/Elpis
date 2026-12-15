@@ -67,6 +67,8 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 
+require('./i18n-stub.js');
+
 // Nom du fichier de test en cours, pour la ligne de résultat. ``argv[1]``
 // est le script lancé par node — c'est bien le fichier de test, jamais
 // ce harnais (qui est `require`d, pas exécuté).

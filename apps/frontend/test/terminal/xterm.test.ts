@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { isReactive, reactive } from "vue";
 
-const liberes: string[] = [];
+const released: string[] = [];
 
 vi.mock("../../src/features/terminal/xterm-module", () => ({
   Terminal: class {
@@ -12,7 +12,7 @@ vi.mock("../../src/features/terminal/xterm-module", () => ({
       this.addons.push(a);
     }
     dispose(): void {
-      liberes.push("term");
+      released.push("term");
     }
   },
   FitAddon: class {
@@ -22,17 +22,17 @@ vi.mock("../../src/features/terminal/xterm-module", () => ({
 
 describe("xterm", () => {
   it("création refusée avant chargement, puis terminal et ajustement non réactifs, libération idempotente", async () => {
-    const { chargerXterm, creerTerminal } = await import("../../src/features/terminal/xterm");
-    expect(() => creerTerminal({})).toThrow(/non chargé/);
-    const a = chargerXterm();
-    expect(chargerXterm()).toBe(a);
+    const { loadXterm, createTerminal } = await import("../../src/features/terminal/xterm");
+    expect(() => createTerminal({})).toThrow(/not loaded/);
+    const a = loadXterm();
+    expect(loadXterm()).toBe(a);
     await a;
-    const t = creerTerminal({ fontSize: 13 });
-    const etat = reactive({ t: t.term });
-    expect(isReactive(etat.t)).toBe(false);
+    const t = createTerminal({ fontSize: 13 });
+    const state = reactive({ t: t.term });
+    expect(isReactive(state.t)).toBe(false);
     expect((t.term as unknown as { addons: unknown[] }).addons).toEqual([t.fitAddon]);
-    t.liberer();
-    t.liberer();
-    expect(liberes).toEqual(["term"]);
+    t.dispose();
+    t.dispose();
+    expect(released).toEqual(["term"]);
   });
 });

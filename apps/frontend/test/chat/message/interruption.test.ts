@@ -4,11 +4,11 @@ import { createApp, h, nextTick } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import LigneInterruption from "../../../src/components/chat/message/LigneInterruption.vue";
+import InterruptionLine from "../../../src/components/chat/message/InterruptionLine.vue";
 import { interruption } from "../../../src/features/chat/message/interruption";
-import type { ContexteMessage, MessageAffiche } from "../../../src/features/chat/message/types";
-import { CLE_COMPOSEUR, CLE_FIL } from "../../../src/features/chat/page/domaines";
-import type { DomaineComposeur } from "../../../src/features/chat/page/types";
+import type { MessageContext, DisplayedMessage } from "../../../src/features/chat/message/types";
+import { COMPOSER_DOMAIN_KEY, THREAD_DOMAIN_KEY } from "../../../src/features/chat/page/domains";
+import type { ComposerDomain } from "../../../src/features/chat/page/types";
 
 let app: App | null = null;
 const appels: unknown[][] = [];
@@ -21,19 +21,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function monter(msg: MessageAffiche, avecComposeur = true, isStreaming = false): HTMLElement {
+function monter(msg: DisplayedMessage, avecComposeur = true, isStreaming = false): HTMLElement {
   const hote = document.createElement("div");
   document.body.appendChild(hote);
-  app = createApp({ render: () => h(LigneInterruption, { entry: { idx: 3, msg } }) });
-  app.provide(CLE_FIL, {
+  app = createApp({ render: () => h(InterruptionLine, { entry: { idx: 3, msg } }) });
+  app.provide(THREAD_DOMAIN_KEY, {
     isStreaming,
     resumeAfterError: (i: number) => appels.push(["reprendre", i]),
     showToast: (m: string) => appels.push(["toast", m]),
-  } as unknown as ContexteMessage);
+  } as unknown as MessageContext);
   if (avecComposeur)
-    app.provide(CLE_COMPOSEUR, {
+    app.provide(COMPOSER_DOMAIN_KEY, {
       startNewChat: () => appels.push(["nouveau"]),
-    } as unknown as DomaineComposeur);
+    } as unknown as ComposerDomain);
   app.mount(hote);
   return hote;
 }
@@ -78,14 +78,19 @@ describe("LigneInterruption", () => {
   });
 
   it("rien d'acquis : « Réessayer » ; génération en cours : aucune action", () => {
-    const msg: MessageAffiche = { role: "assistant", isError: true, errorMessage: "x", errorKind: "timeout" };
+    const msg: DisplayedMessage = {
+      role: "assistant",
+      isError: true,
+      errorMessage: "x",
+      errorKind: "timeout",
+    };
     expect(monter(msg).querySelector("[data-interruption-action]")?.textContent?.trim()).toBe("Réessayer");
     app?.unmount();
     expect(monter(msg, true, true).querySelector("[data-interruption-action]")).toBeNull();
   });
 
   it("contexte saturé : « Nouveau chat » ; sans composeur, pas de bouton", () => {
-    const msg: MessageAffiche = {
+    const msg: DisplayedMessage = {
       role: "assistant",
       isError: true,
       errorMessage: "trop long",

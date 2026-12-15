@@ -209,7 +209,7 @@ try {
     await capture(page, '3-clonage-url');
     await clone.locator('#clone-url').fill('https://forge.lan/equipe/outil.git');
     v.ok('hôte sans compte : dit, avec la saisie d\'identifiants proposée',
-        (await clone.locator('[data-acces]').getAttribute('data-etat')) === 'aucun' && (await clone.locator('[data-saisir]').count()) === 1);
+        (await clone.locator('[data-acces]').getAttribute('data-etat')) === 'none' && (await clone.locator('[data-saisir]').count()) === 1);
     await clone.locator('[data-cloner]').click();
     await clone.locator('[data-erreur]').waitFor({ timeout: 10000 }).catch(() => {});
     v.ok('clone refusé faute d\'accès : dit en clair, la saisie s\'ouvre sur place',

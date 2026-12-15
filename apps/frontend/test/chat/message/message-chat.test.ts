@@ -4,16 +4,16 @@ import { createApp, h, nextTick, reactive } from "vue";
 import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { CLE_FIL, CLE_LISTE } from "../../../src/features/chat/page/domaines";
-import { CLE_PREFERENCES_CHAT } from "../../../src/features/settings/affichage-chat";
+import { THREAD_DOMAIN_KEY, LIST_DOMAIN_KEY } from "../../../src/features/chat/page/domains";
+import { CHAT_PREFERENCES_KEY } from "../../../src/features/settings/chat-display";
 import { prefsDeroule } from "../preferences";
-import ListeMessages from "../../../src/components/chat/list/ListeMessages.vue";
-import MessageChat from "../../../src/components/chat/message/MessageChat.vue";
+import MessageList from "../../../src/components/chat/list/MessageList.vue";
+import ChatMessage from "../../../src/components/chat/message/ChatMessage.vue";
 import type {
-  ContexteListe,
-  ContexteMessage,
-  EntreeMessage,
-  MessageAffiche,
+  ListContext,
+  MessageContext,
+  MessageEntry,
+  DisplayedMessage,
 } from "../../../src/features/chat/message/types";
 
 let app: App | null = null;
@@ -31,9 +31,9 @@ afterEach(() => {
 const ETAT = {
   settings: { assistant_name: "Elpis", hide_thinking: false },
   user: { username: "alice", avatar: null },
-  skinCourant: {},
-  nomMarque: "Elpis",
-  logoApp: "static/elpis-256.png",
+  currentSkin: {},
+  brandName: "Elpis",
+  appLogo: "static/elpis-256.png",
   lastAssistantIdx: 1,
   isStreaming: false,
   editingMessageIndex: null as number | null,
@@ -46,7 +46,7 @@ const ETAT = {
 };
 
 /** Adaptateur de test : état réactif, toute action inconnue est enregistrée et rend une valeur neutre. */
-function contexte(surcharges: Record<string, unknown> = {}): ContexteMessage {
+function contexte(surcharges: Record<string, unknown> = {}): MessageContext {
   const etat = reactive({ ...ETAT, ...surcharges });
   const neutres: Record<string, unknown> = {
     pipelineFor: () => ({ show: false }),
@@ -77,25 +77,25 @@ function contexte(surcharges: Record<string, unknown> = {}): ContexteMessage {
         appels.push([cle, ...args]);
       };
     },
-  }) as unknown as ContexteMessage;
+  }) as unknown as MessageContext;
 }
 
-function monterRendu(rendu: () => VNode, ctx: ContexteMessage, classique = false): HTMLElement {
+function monterRendu(rendu: () => VNode, ctx: MessageContext, classique = false): HTMLElement {
   const hote = document.createElement("div");
   document.body.appendChild(hote);
   app = createApp({ render: rendu });
-  app.provide(CLE_PREFERENCES_CHAT, prefsDeroule(classique ? "classic" : "timeline"));
-  app.provide(CLE_FIL, ctx);
-  app.provide(CLE_LISTE, ctx as ContexteListe);
+  app.provide(CHAT_PREFERENCES_KEY, prefsDeroule(classique ? "classic" : "timeline"));
+  app.provide(THREAD_DOMAIN_KEY, ctx);
+  app.provide(LIST_DOMAIN_KEY, ctx as ListContext);
   app.mount(hote);
   return hote;
 }
 
-function monter(msg: MessageAffiche, ctx: ContexteMessage, idx = 1, classique = false): HTMLElement {
-  const entry: EntreeMessage = { idx, msg };
+function monter(msg: DisplayedMessage, ctx: MessageContext, idx = 1, classique = false): HTMLElement {
+  const entry: MessageEntry = { idx, msg };
   return monterRendu(
     () =>
-      h(MessageChat, {
+      h(ChatMessage, {
         entry,
         "onZoom-image": (u: string) => emis.push(["zoom", u]),
         onEdition: (t: string) => emis.push(["edition", t]),
@@ -214,7 +214,7 @@ describe("MessageChat", () => {
     const corps = hote.querySelector(".markdown-body strong");
     expect(ligne.compareDocumentPosition(corps as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     ligne.click();
-    expect(appels.find((a) => a[0] === "setMsgUi")?.[2]).toEqual({ _filOuverts: { "r:fin": true } });
+    expect(appels.find((a) => a[0] === "setMsgUi")?.[2]).toEqual({ _threadOpen: { "r:fin": true } });
   });
 
   it("incidents : réponse interrompue (Continuer) et erreur en ligne sous le texte partiel (Reprendre)", () => {
@@ -251,7 +251,7 @@ describe("MessageChat", () => {
     const LOGO = "/api/app-logo?v=0123456789abcdef";
     const hote = monter(
       { role: "assistant", content: "ok" },
-      contexte({ logoApp: LOGO, settings: { assistant_icon: "ph-cat", assistant_avatar: "bot_1_2.png" } }),
+      contexte({ appLogo: LOGO, settings: { assistant_icon: "ph-cat", assistant_avatar: "bot_1_2.png" } }),
     );
     expect(hote.querySelector("img[data-avatar-assistant]")?.getAttribute("src")).toBe(LOGO);
     expect(hote.querySelector(".ph-robot, .ph-cat")).toBeNull();
@@ -259,11 +259,11 @@ describe("MessageChat", () => {
     app?.unmount();
     const erreur = monter(
       { role: "assistant", isError: true, errorMessage: "boum" },
-      contexte({ logoApp: LOGO }),
+      contexte({ appLogo: LOGO }),
     );
     expect(erreur.querySelector("img[data-avatar-assistant]")?.getAttribute("src")).toBe(LOGO);
     app?.unmount();
-    const moi = monter({ role: "user", content: "q" }, contexte({ logoApp: LOGO }));
+    const moi = monter({ role: "user", content: "q" }, contexte({ appLogo: LOGO }));
     expect(moi.querySelector("img[data-avatar-assistant]")).toBeNull();
   });
 
@@ -276,9 +276,9 @@ describe("MessageChat", () => {
   });
 });
 
-describe("ListeMessages", () => {
+describe("MessageList", () => {
   it("cales de la fenêtre, une ligne par entrée visible, ligne du saut mise en évidence", async () => {
-    const entrees: EntreeMessage[] = [
+    const entrees: MessageEntry[] = [
       { idx: 40, msg: { role: "user", content: "q" } },
       { idx: 41, msg: { role: "assistant", content: "r" } },
     ];
@@ -292,8 +292,8 @@ describe("ListeMessages", () => {
       currentChatId: "c1",
       lastAssistantIdx: 41,
       vsFlashIdx: null,
-    }) as ContexteListe;
-    const hote = monterRendu(() => h(ListeMessages), ctx);
+    }) as ListContext;
+    const hote = monterRendu(() => h(MessageList), ctx);
     const lignes = hote.querySelectorAll("[data-vs-idx]");
     expect([...lignes].map((l) => l.getAttribute("data-vs-idx"))).toEqual(["40", "41"]);
     expect((hote.firstElementChild as HTMLElement).style.height).toBe("500px");
@@ -305,7 +305,7 @@ describe("ListeMessages", () => {
   it("avis de compaction : avatar = logo de l'application", () => {
     const LOGO = "/api/app-logo?v=0123456789abcdef";
     const ctx = contexte({
-      logoApp: LOGO,
+      appLogo: LOGO,
       visibleMessages: [],
       vsTopPad: 0,
       vsBotPad: 0,
@@ -314,8 +314,8 @@ describe("ListeMessages", () => {
       compactionNotice: { chatId: "c1", state: "running", pct: 40 },
       currentChatId: "c1",
       vsFlashIdx: null,
-    }) as ContexteListe;
-    const hote = monterRendu(() => h(ListeMessages), ctx);
+    }) as ListContext;
+    const hote = monterRendu(() => h(MessageList), ctx);
     expect(hote.textContent).toContain("Compaction en cours");
     expect(hote.querySelector("img[data-avatar-assistant]")?.getAttribute("src")).toBe(LOGO);
     expect(hote.querySelector(".ph-robot")).toBeNull();

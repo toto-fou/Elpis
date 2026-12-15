@@ -13,7 +13,7 @@
 //   5. la pastille d'état a une couleur DIFFÉRENTE par état (connecté /
 //      reconnexion / jamais ouvert / coupé) — le point que l'utilisateur
 //      signalait comme « pas clair » ;
-//   6. le balisage de PanneauTerminal.vue utilise bien ces classes (garde anti-dérive).
+//   6. le balisage de TerminalPanel.vue utilise bien ces classes (garde anti-dérive).
 import fs from 'fs';
 import { launch, BASE_URL } from '../perf/lib/harness.mjs';
 
@@ -114,12 +114,12 @@ try {
        activeCount === 1 && activeSid === 't_b', `${activeCount} actif(s), sid=${activeSid}`);
 
     // 6. Garde anti-dérive : le panneau des terminaux (SFC) utilise bien ces classes.
-    const html = fs.readFileSync(new URL('../../apps/frontend/src/components/editor/PanneauTerminal.vue', import.meta.url), 'utf8');
-    ok('PanneauTerminal.vue utilise .term-tab / .term-tabstrip',
+    const html = fs.readFileSync(new URL('../../apps/frontend/src/components/editor/TerminalPanel.vue', import.meta.url), 'utf8');
+    ok('TerminalPanel.vue utilise .term-tab / .term-tabstrip',
        html.includes('class="term-tab"') && html.includes('term-tabstrip'));
-    ok('PanneauTerminal.vue rend la pastille d\'état par onglet',
+    ok('TerminalPanel.vue rend la pastille d\'état par onglet',
        html.includes('term-tab-dot') && html.includes("'is-' + ed.termSessionState(s.id)"));
-    ok('PanneauTerminal.vue affiche le compteur N/max',
+    ok('TerminalPanel.vue affiche le compteur N/max',
        html.includes('ed.termSessions.length }}/{{ ed.termMaxSessions'));
 
     await page.screenshot({ path: SHOTS + '/termtabs.png' });

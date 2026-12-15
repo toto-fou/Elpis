@@ -57,9 +57,9 @@ export function barre(extra: Record<string, unknown> = {}) {
     showSidebar: true,
     editorFullscreen: false,
     settings: {},
-    skinCourant: {},
-    nomMarque: "Elpis",
-    logoApp: "/logo.png",
+    currentSkin: {},
+    brandName: "Elpis",
+    appLogo: "/logo.png",
     user: { username: "alice", is_admin: false, role: "user" },
     groupedHistory: [
       {
@@ -80,7 +80,7 @@ export function barre(extra: Record<string, unknown> = {}) {
     isSearchingChats: false,
     currentView: "chat",
     currentChatId: "c1",
-    chatEnOuverture: null,
+    openingChat: null,
     activeRunIds: [],
     notifUnread: 0,
     showNotifPanel: false,
@@ -92,7 +92,7 @@ export function barre(extra: Record<string, unknown> = {}) {
     notifNowTick: 0,
     showMcpPanel: false,
     showEditor: false,
-    menuPagesOuvert: false,
+    pagesMenuOpen: false,
     features: {},
     ...extra,
   });

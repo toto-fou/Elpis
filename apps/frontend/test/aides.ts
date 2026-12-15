@@ -2,18 +2,30 @@
 /** apps/frontend/test/aides.ts — faux `fetch` pilotable et réponses JSON pour les tests de session et de HTTP. */
 import { nextTick } from "vue";
 
-import { GestionnaireSession } from "../src/features/auth/session";
-import { ClientHttp } from "../src/platform/http/client";
-import type { Compte } from "../src/features/auth/session";
+import { SessionManager } from "../src/features/auth/session";
+import { HttpClient } from "../src/platform/http/client";
+import type { SessionAccount } from "../src/features/auth/session";
 
-export const COMPTE_A: Compte = { id: 1, username: "alice", is_admin: false, role: "user", avatar: null };
-export const COMPTE_B: Compte = { id: 2, username: "bob", is_admin: true, role: "admin", avatar: null };
+export const COMPTE_A: SessionAccount = {
+  id: 1,
+  username: "alice",
+  is_admin: false,
+  role: "user",
+  avatar: null,
+};
+export const COMPTE_B: SessionAccount = {
+  id: 2,
+  username: "bob",
+  is_admin: true,
+  role: "admin",
+  avatar: null,
+};
 
 /** Vraie session : ouverte pour `COMPTE_A`, ou sans compte (déconnexion) quand `ouverte` est faux. */
-export function sessionDeTest(ouverte = true): GestionnaireSession {
-  const s = new GestionnaireSession();
-  if (ouverte) s.ouvrir(COMPTE_A);
-  else s.constaterDeconnecte();
+export function sessionDeTest(ouverte = true): SessionManager {
+  const s = new SessionManager();
+  if (ouverte) s.open(COMPTE_A);
+  else s.noteSignedOut();
   return s;
 }
 
@@ -25,7 +37,7 @@ type ReponseFausse = Response | Error | ((url: string, init: RequestInit | undef
  */
 export function faireClient(
   reponses: Record<string, ReponseFausse | readonly ReponseFausse[]>,
-  session: GestionnaireSession = sessionDeTest(),
+  session: SessionManager = sessionDeTest(),
 ) {
   const appels: { url: string; init: RequestInit | undefined }[] = [];
   const sansReponse: string[] = [];
@@ -51,15 +63,15 @@ export function faireClient(
     if (r instanceof Error) return Promise.reject(r);
     return Promise.resolve(r.clone());
   };
-  return { http: new ClientHttp(session, fetch), session, appels, sansReponse };
+  return { http: new HttpClient(session, fetch), session, appels, sansReponse };
 }
 
 /** `ClientHttp` sur une fonction qui rend la réponse, ou `null` pour une coupure réseau (anciens faux `fetchAuth` des tests). */
 export function clientSurFetch(
   f: (url: string, init?: RequestInit) => Promise<Response | null> | Response | null,
-  session: GestionnaireSession = sessionDeTest(),
-): ClientHttp {
-  return new ClientHttp(session, async (url, init) => {
+  session: SessionManager = sessionDeTest(),
+): HttpClient {
+  return new HttpClient(session, async (url, init) => {
     const r = await f(url, init);
     if (r === null) throw new TypeError("Failed to fetch");
     return r;

@@ -19,7 +19,7 @@
 //   • popover notifications : .elpis-notif-pop N'hérite PAS des remaps rail ;
 //   • habillages PERSONNELS (Paramètres › Apparence › Mes habillages) : menu groupé, modale d'aperçu
 //     (deux iframes isolées), import + application (classe elpis-skin-perso, feuille du compte) ;
-//     la carte du chat est couverte par vitest (carte-skin.test.ts) ;
+//     la carte du chat est couverte par vitest (skin-card.test.ts) ;
 //   • zéro pageerror sur les 15 chargements.
 // Prérequis : npm run build -w @elpis/web.
 import fs from 'fs';

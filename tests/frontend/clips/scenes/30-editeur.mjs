@@ -718,7 +718,7 @@ export default {
                 await fenetre.locator('[data-depot]').first().waitFor();
                 await pause(400);
                 await fenetre.locator('[data-depot]').first().click();
-                await fenetre.locator('[data-depot-lu][data-etat="lue"]').waitFor();
+                await fenetre.locator('[data-depot-lu][data-etat="read"]').waitFor();
                 await pause(400);
                 await fenetre.locator('[data-cloner]').click();
                 await fenetre.waitFor({ state: 'hidden' });

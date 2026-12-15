@@ -4,8 +4,8 @@ import { schemaReponseBacMoi, schemaReponseChoixBac, schemaSessionTerminal } fro
 import { computed, nextTick, ref, watch } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { creerSandbox } from "../../src/features/settings/sandbox";
-import { journal } from "../../src/platform/journal";
+import { createSandbox } from "../../src/features/settings/sandbox";
+import { log } from "../../src/platform/log";
 import { bacMoi, clientSurFetch, json, sessionTerminal } from "../aides";
 
 const FAILURE_TEXT = "Échec. Réessayez, ou demandez à votre administrateur.";
@@ -34,12 +34,12 @@ const CHOIX_EN_ERREUR = {
   bootstrap: { container: { error: "boum", logs: "trace du conteneur" } },
 };
 
-let monte: ReturnType<typeof creerSandbox> | null = null;
+let monte: ReturnType<typeof createSandbox> | null = null;
 
 function monter(repondre: (url: string, init?: RequestInit) => Response) {
   const toasts: string[] = [];
   const appels: string[] = [];
-  monte = creerSandbox(
+  monte = createSandbox(
     { computed, nextTick, ref, watch },
     {
       showToast: (m) => toasts.push(m),
@@ -79,7 +79,7 @@ describe("reglages/sandbox", () => {
   });
 
   it("une réponse hors contrat laisse l'état tel quel et se journalise, sans message en sondage silencieux", async () => {
-    const avertir = vi.spyOn(journal, "warnThrottled").mockImplementation(() => undefined);
+    const avertir = vi.spyOn(log, "warnThrottled").mockImplementation(() => undefined);
     const { sb } = monter(() => json({ container: { running: true } }));
     await sb.loadSandboxState();
     expect(sb.sandboxState.value.effective_mode).toBe("folder");
@@ -93,7 +93,7 @@ describe("reglages/sandbox", () => {
 
   it("a failed bootstrap shows the generic text and logs its cause", async () => {
     vi.useFakeTimers();
-    const avertir = vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+    const avertir = vi.spyOn(log, "warn").mockImplementation(() => undefined);
     const { sb, toasts, appels } = monter((url, init) =>
       init?.method === "POST" ? json(CHOIX_EN_ERREUR) : json(bacMoi({ exists: false, running: false })),
     );
@@ -138,7 +138,7 @@ describe("reglages/sandbox", () => {
   });
 
   it("an off-contract space or snapshot answer hides its row and is logged", async () => {
-    const avertir = vi.spyOn(journal, "warnThrottled").mockImplementation(() => undefined);
+    const avertir = vi.spyOn(log, "warnThrottled").mockImplementation(() => undefined);
     const { sb } = monter((url) => (url === "/api/sandbox/me" ? json(bacMoi()) : json({})));
     await sb.loadSandboxTab();
     expect(sb.sandboxSpace.value).toBeNull();

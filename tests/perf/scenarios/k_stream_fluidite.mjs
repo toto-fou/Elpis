@@ -185,7 +185,7 @@ function demarrerEchantillonneur(nReperes) {
       const lignes = document.querySelectorAll(".elpis-msg-assistant");
       const derniere = lignes[lignes.length - 1];
       if (!j.bulleUser && nU > fl.nU0) j.bulleUser = t;
-      if (!j.bulleAssistant && lignes.length > fl.nA0) j.bulleAssistant = t;
+      if (!j.assistantBubble && lignes.length > fl.nA0) j.assistantBubble = t;
       if (
         !j.indicateur &&
         lignes.length > fl.nA0 &&
@@ -451,7 +451,7 @@ function analyser(
     envoi: {
       bulleUser: rel(fl.jalons.bulleUser),
       creationChat: [rel(fl.jalons.creationDebut), rel(fl.jalons.creationFin)],
-      bulleAssistant: rel(fl.jalons.bulleAssistant),
+      assistantBubble: rel(fl.jalons.assistantBubble),
       indicateur: rel(fl.jalons.indicateur),
       requeteFlux: rel(fl.jalons.requete),
       entetes: rel(fl.jalons.entetes),

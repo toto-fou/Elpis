@@ -3,10 +3,10 @@
 import { ref } from "vue";
 import { describe, expect, it } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { creerApiSkills } from "../../src/features/skills/api";
-import { creerSkills } from "../../src/features/skills/skills";
-import { ClientHttp } from "../../src/platform/http/client";
+import { SessionManager } from "../../src/features/auth/session";
+import { createSkillsApi } from "../../src/features/skills/api";
+import { createSkills } from "../../src/features/skills/skills";
+import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
 
 const BASE = {
@@ -32,14 +32,14 @@ const A = { ...BASE, name: "alpha", id: "alpha" };
 
 function monter(routeur: (u: string, i?: RequestInit) => Response, admin = false) {
   const appels: Array<[string, string, string]> = [];
-  const http = new ClientHttp(new GestionnaireSession(), (u, i) => {
+  const http = new HttpClient(new SessionManager(), (u, i) => {
     appels.push([i?.method ?? "GET", u, typeof i?.body === "string" ? i.body : ""]);
     return Promise.resolve(routeur(u, i));
   });
   const toasts: string[] = [];
   const confirmations: string[] = [];
-  const s = creerSkills(
-    creerApiSkills(http),
+  const s = createSkills(
+    createSkillsApi(http),
     { user: ref({ role: admin ? "admin" : "user" }) },
     {
       showToast: (m) => void toasts.push(m),
@@ -96,7 +96,7 @@ describe("module des skills", () => {
       body: "corps",
     });
     expect(toasts).toContain("Skill mis à jour");
-    expect(s.porteeMontree.value?.portee).toBe("user");
+    expect(s.shownScope.value?.scope).toBe("user");
   });
 
   it("signale la portée d'un skill ouvert à chaque fois, même inchangée", async () => {
@@ -104,10 +104,10 @@ describe("module des skills", () => {
       u.startsWith("/api/skills/file") ? json({ id: "d", path: "SKILL.md", content: "# d" }) : json({}),
     );
     await s.viewSkill({ ...BASE, name: "doc", id: "doc", source: "global" });
-    const premier = s.porteeMontree.value;
-    expect(premier?.portee).toBe("global");
+    const premier = s.shownScope.value;
+    expect(premier?.scope).toBe("global");
     await s.viewSkill({ ...BASE, name: "doc", id: "doc", source: "global" });
-    expect(s.porteeMontree.value).not.toBe(premier);
+    expect(s.shownScope.value).not.toBe(premier);
   });
 
   it("refuse un formulaire sans nom ni corps, et la portée globale sans droits", async () => {
@@ -148,7 +148,7 @@ describe("module des skills", () => {
       "/api/skills/import?scope=user&overwrite=1",
     ]);
     expect(s.skillEditMode.value).toBe("view");
-    expect(s.porteeMontree.value?.portee).toBe("user");
+    expect(s.shownScope.value?.scope).toBe("user");
   });
 
   it("supprime un skill et recharge l'inventaire", async () => {

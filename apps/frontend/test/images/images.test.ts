@@ -4,53 +4,53 @@ import { ref } from "vue";
 import type { Ref } from "vue";
 import { describe, expect, it } from "vitest";
 
-import type { ApiImages, PageGalerie, StatutMoteurImages } from "../../src/features/images/api";
-import { creerImages } from "../../src/features/images/images";
-import type { OptionsToast, PieceJointeImage, ReglagesImages } from "../../src/features/images/images";
-import type { PreferencesImages } from "../../src/features/images/formats";
+import type { ApiImages, GalleryPage, ImageEngineStatus } from "../../src/features/images/api";
+import { createImages } from "../../src/features/images/images";
+import type { ToastOptions, ImageAttachment, ImageSettings } from "../../src/features/images/images";
+import type { ImagePreferences } from "../../src/features/images/formats";
 import { STATUT } from "./fixtures";
 
-function statut(extra: Partial<StatutMoteurImages> = {}): StatutMoteurImages {
-  return { ...(STATUT as unknown as StatutMoteurImages), ...extra };
+function statut(extra: Partial<ImageEngineStatus> = {}): ImageEngineStatus {
+  return { ...(STATUT as unknown as ImageEngineStatus), ...extra };
 }
 
 interface Montage {
-  api: ReturnType<typeof creerImages>;
-  settings: Ref<ReglagesImages>;
-  attachedFiles: Ref<PieceJointeImage[]>;
-  toasts: Array<[string, string | undefined, OptionsToast | undefined]>;
-  prefsEnvoyees: PreferencesImages[];
+  api: ReturnType<typeof createImages>;
+  settings: Ref<ImageSettings>;
+  attachedFiles: Ref<ImageAttachment[]>;
+  toasts: Array<[string, string | undefined, ToastOptions | undefined]>;
+  prefsEnvoyees: ImagePreferences[];
   appelsGalerie: Array<{
-    limite: number;
-    avant?: number | null | undefined;
+    limit: number;
+    before?: number | null | undefined;
     chat?: string | null | undefined;
   }>;
 }
 
 function monter(
-  st: StatutMoteurImages | null = statut(),
-  reglages: ReglagesImages = {},
-  pages: PageGalerie[] = [],
+  st: ImageEngineStatus | null = statut(),
+  reglages: ImageSettings = {},
+  pages: GalleryPage[] = [],
   chat: string | null = null,
 ): Montage {
-  const settings = ref<ReglagesImages>({ image_ready: true, image_enabled: true, ...reglages });
-  const attachedFiles = ref<PieceJointeImage[]>([]);
+  const settings = ref<ImageSettings>({ image_ready: true, image_enabled: true, ...reglages });
+  const attachedFiles = ref<ImageAttachment[]>([]);
   const toasts: Montage["toasts"] = [];
-  const prefsEnvoyees: PreferencesImages[] = [];
+  const prefsEnvoyees: ImagePreferences[] = [];
   const appelsGalerie: Montage["appelsGalerie"] = [];
   const faux: ApiImages = {
-    statut: () => Promise.resolve(st),
-    galerie: (p) => {
+    status: () => Promise.resolve(st),
+    gallery: (p) => {
       appelsGalerie.push(p);
       return Promise.resolve(pages[appelsGalerie.length - 1] ?? null);
     },
-    supprimer: () => Promise.resolve("ok"),
-    enregistrerPreferences: (p) => {
+    delete: () => Promise.resolve("ok"),
+    savePreferences: (p) => {
       prefsEnvoyees.push(p);
       return Promise.resolve();
     },
   };
-  const api = creerImages(
+  const api = createImages(
     faux,
     { settings, isStreaming: ref(false), attachedFiles, currentChatId: ref(chat) },
     { showToast: (m, k, o) => void toasts.push([m, k, o]), focusInput: () => undefined },
@@ -217,25 +217,25 @@ describe("modification, visionneuse, suppression", () => {
 describe("galerie", () => {
   it("pages par curseur « avant », filtre de la conversation ouverte", async () => {
     const mk = (id: string) => ({ id }) as never;
-    const pages: PageGalerie[] = [
+    const pages: GalleryPage[] = [
       { items: [mk("a1"), mk("a2")], next_before: 900.5, total: 3, keep: 50 },
       { items: [mk("a3")], next_before: null, total: 3, keep: 50 },
       { items: [mk("c1")], next_before: null, total: 1, keep: 50 },
     ];
     const { api, appelsGalerie } = monter(statut(), {}, pages, "chat42");
     await api.openImageGallery("all");
-    expect(appelsGalerie[0]).toEqual({ limite: 48, avant: null, chat: null });
+    expect(appelsGalerie[0]).toEqual({ limit: 48, before: null, chat: null });
     expect(api.imageGallery.value?.items).toHaveLength(2);
     expect(api.imageGallery.value?.done).toBe(false);
     await api.loadMoreGallery();
-    expect(appelsGalerie[1]).toEqual({ limite: 48, avant: 900.5, chat: null });
+    expect(appelsGalerie[1]).toEqual({ limit: 48, before: 900.5, chat: null });
     expect(api.imageGallery.value?.items.map((x) => x.id)).toEqual(["a1", "a2", "a3"]);
     expect(api.imageGallery.value?.done).toBe(true);
     await api.loadMoreGallery();
     expect(appelsGalerie).toHaveLength(2);
     api.setGalleryFilter("chat");
     await new Promise((r) => setTimeout(r, 0));
-    expect(appelsGalerie[2]).toEqual({ limite: 48, avant: null, chat: "chat42" });
+    expect(appelsGalerie[2]).toEqual({ limit: 48, before: null, chat: "chat42" });
     expect(api.imageGallery.value?.items.map((x) => x.id)).toEqual(["c1"]);
     api.closeImageGallery();
     expect(api.imageGallery.value).toBeNull();

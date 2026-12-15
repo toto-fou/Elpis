@@ -4,25 +4,25 @@ import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setupAuth } from "../../src/features/auth/auth";
-import type { CtxAuth, UtilisateurAffiche } from "../../src/features/auth/auth";
-import { GestionnaireSession } from "../../src/features/auth/session";
+import type { CtxAuth, DisplayedUser } from "../../src/features/auth/auth";
+import { SessionManager } from "../../src/features/auth/session";
 import { setupSso } from "../../src/features/auth/sso";
-import type { EnvSso } from "../../src/features/auth/sso";
-import { ClientHttp } from "../../src/platform/http/client";
-import { brancherAffichageSession } from "../../src/features/auth/garde-session";
-import { journal } from "../../src/platform/journal";
+import type { SsoEnv } from "../../src/features/auth/sso";
+import { HttpClient } from "../../src/platform/http/client";
+import { attachSessionDisplay } from "../../src/features/auth/session-guard";
+import { log } from "../../src/platform/log";
 import { json } from "../aides";
 
 beforeEach(() => {
-  vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+  vi.spyOn(log, "warn").mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
 
 function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>, loadUsers?: () => Promise<void>) {
-  const session = new GestionnaireSession();
-  const http = new ClientHttp(session, fetch);
+  const session = new SessionManager();
+  const http = new HttpClient(session, fetch);
   const refs = {
-    user: ref<UtilisateurAffiche | null>(null),
+    user: ref<DisplayedUser | null>(null),
     isAdminView: ref(false),
     messages: ref<unknown[]>([]),
     currentChatId: ref<unknown>(null),
@@ -33,14 +33,14 @@ function monter(fetch: (u: string, i?: RequestInit) => Promise<Response>, loadUs
   const deconnecterAffichage = (): void => {
     refs.user.value = null;
   };
-  brancherAffichageSession({
+  attachSessionDisplay({
     session,
     showToast,
-    deconnecterAffichage,
-    exigerMotDePasse: () => true,
+    showSignedOut: deconnecterAffichage,
+    showPasswordChange: () => true,
   });
   const ctx: CtxAuth = { showToast, ...(loadUsers ? { loadUsers } : {}) };
-  const auth = setupAuth(refs, ctx, { session, http, fenetre: { location: { href: "/" } } });
+  const auth = setupAuth(refs, ctx, { session, http, pageWindow: { location: { href: "/" } } });
   return { auth, toasts };
 }
 
@@ -49,7 +49,7 @@ describe("me-lite at start", () => {
     const { auth } = monter(() => Promise.reject(new TypeError("Failed to fetch")));
     await auth.checkAuth();
     expect(auth.loginError.value).toBe("Serveur injoignable — vérifiez votre connexion réseau.");
-    expect(auth.sessionEnAttente.value).toBe(false);
+    expect(auth.sessionPending.value).toBe(false);
   });
 
   it("server error: the login card says the service is unavailable", async () => {
@@ -89,17 +89,17 @@ describe("refresh started after an action", () => {
 
 describe("SSO link proof", () => {
   async function lireAvec(reponse: () => Promise<Response>) {
-    const env: EnvSso = {
-      origine: () => "https://elpis.example.test",
-      chemin: () => "/",
-      recherche: () => "?auth_link=1",
-      naviguer: vi.fn(),
-      remplacerUrl: vi.fn(),
+    const env: SsoEnv = {
+      origin: () => "https://elpis.example.test",
+      path: () => "/",
+      search: () => "?auth_link=1",
+      navigate: vi.fn(),
+      replaceUrl: vi.fn(),
     };
-    const http = new ClientHttp(new GestionnaireSession(), reponse);
-    const sso = setupSso(http, { rechargerConfig: () => Promise.resolve() }, env);
-    await sso.lireRetour();
-    return sso.authRetour.value;
+    const http = new HttpClient(new SessionManager(), reponse);
+    const sso = setupSso(http, { reloadConfig: () => Promise.resolve() }, env);
+    await sso.readReturn();
+    return sso.authReturn.value;
   }
   const MESSAGE = "La connexion n'a pas abouti. Réessayez ou demandez à votre administrateur.";
 

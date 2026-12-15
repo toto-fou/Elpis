@@ -3,15 +3,15 @@
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { creerApiSkills } from "../../src/features/skills/api";
-import { creerSkills } from "../../src/features/skills/skills";
-import { ClientHttp } from "../../src/platform/http/client";
-import { journal } from "../../src/platform/journal";
+import { SessionManager } from "../../src/features/auth/session";
+import { createSkillsApi } from "../../src/features/skills/api";
+import { createSkills } from "../../src/features/skills/skills";
+import { HttpClient } from "../../src/platform/http/client";
+import { log } from "../../src/platform/log";
 import { json } from "../aides";
 
 beforeEach(() => {
-  vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+  vi.spyOn(log, "warn").mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -21,8 +21,8 @@ describe.each([
 ])("skills inventory with %s", (_nom, reponse) => {
   it("shows the inline error and an error notice instead of an empty list", async () => {
     const toasts: string[] = [];
-    const s = creerSkills(
-      creerApiSkills(new ClientHttp(new GestionnaireSession(), reponse)),
+    const s = createSkills(
+      createSkillsApi(new HttpClient(new SessionManager(), reponse)),
       { user: ref({ role: "user" }) },
       {
         showToast: (m) => void toasts.push(m),

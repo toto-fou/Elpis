@@ -4,22 +4,22 @@ import { createApp, h, nextTick, reactive } from "vue";
 import type { App, VNode } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import ModaleAgent from "../../../src/components/chat/modals/ModaleAgent.vue";
-import LigneLancement from "../../../src/components/chat/tools/LigneLancement.vue";
-import { CLE_MODALES } from "../../../src/features/chat/modals/domaine";
-import type { DomaineModalesChat } from "../../../src/features/chat/modals/domaine";
+import AgentModal from "../../../src/components/chat/modals/AgentModal.vue";
+import LaunchLine from "../../../src/components/chat/tools/LaunchLine.vue";
+import { MODALS_DOMAIN_KEY } from "../../../src/features/chat/modals/domain";
+import type { ChatModalsDomain } from "../../../src/features/chat/modals/domain";
 import {
-  avecJobFond,
-  bilanCourtAgent,
-  chronologieAgent,
-  etapeCouranteAgent,
-  jetonsAgent,
+  withBackgroundJob,
+  agentShortSummary,
+  agentTimeline,
+  agentCurrentStep,
+  agentTokens,
 } from "../../../src/features/chat/tools/agents";
-import { lireBilanTache } from "../../../src/features/chat/tools/bilan-tache";
-import type { ExecutionSousAgent } from "../../../src/features/chat/tools/types";
+import { readTaskSummary } from "../../../src/features/chat/tools/task-summary";
+import type { SubAgentRun } from "../../../src/features/chat/tools/types";
 import type { ResumeJob } from "@elpis/contracts";
-import type { ContexteMessage } from "../../../src/features/chat/message/types";
-import { CLE_FIL } from "../../../src/features/chat/page/domaines";
+import type { MessageContext } from "../../../src/features/chat/message/types";
+import { THREAD_DOMAIN_KEY } from "../../../src/features/chat/page/domains";
 
 let app: App | null = null;
 const appels: unknown[][] = [];
@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 const T0 = Date.now();
-const enCours: ExecutionSousAgent = {
+const enCours: SubAgentRun = {
   id: "k1",
   agent: "performances",
   label: "Relire le diff",
@@ -47,8 +47,8 @@ const enCours: ExecutionSousAgent = {
     { text: "Le pool passe de 10 à 4 connexions." },
     { tool: "read_file", args_preview: '{"path": "src/db/query.ts"}', status: "running" },
   ],
-} as ExecutionSousAgent;
-const fini: ExecutionSousAgent = {
+} as SubAgentRun;
+const fini: SubAgentRun = {
   id: "k2",
   agent: "sécurité",
   state: "completed",
@@ -57,40 +57,40 @@ const fini: ExecutionSousAgent = {
   prompt: "Relire le diff : failles et secrets",
   result: "Trois constats : **jeton** en clair.",
   transcript: [{ tool: "grep", args_preview: "password", status: "done" }],
-} as ExecutionSousAgent;
+} as SubAgentRun;
 
 function monter(rendu: () => VNode, o: { modales?: object; fil?: object } = {}): HTMLElement {
   const hote = document.createElement("div");
   document.body.appendChild(hote);
   app = createApp({ render: rendu });
-  if (o.modales) app.provide(CLE_MODALES, o.modales as DomaineModalesChat);
-  if (o.fil) app.provide(CLE_FIL, o.fil as ContexteMessage);
+  if (o.modales) app.provide(MODALS_DOMAIN_KEY, o.modales as ChatModalsDomain);
+  if (o.fil) app.provide(THREAD_DOMAIN_KEY, o.fil as MessageContext);
   app.mount(hote);
   return hote;
 }
 
 describe("sous-agent dit comme une étape", () => {
   it("étape courante (son numéro est dit à part), bilan court, état traduit", () => {
-    expect(etapeCouranteAgent(enCours)).toBe("Lit query.ts");
-    expect(etapeCouranteAgent({ ...enCours, transcript: [] })).toBe("");
-    expect(bilanCourtAgent(fini)).toBe("14 appels");
-    expect(bilanCourtAgent({ ...fini, state: "cancelled" })).toBe("annulé · 14 appels");
-    const blocs = chronologieAgent(enCours);
+    expect(agentCurrentStep(enCours)).toBe("Lit query.ts");
+    expect(agentCurrentStep({ ...enCours, transcript: [] })).toBe("");
+    expect(agentShortSummary(fini)).toBe("14 appels");
+    expect(agentShortSummary({ ...fini, state: "cancelled" })).toBe("annulé · 14 appels");
+    const blocs = agentTimeline(enCours);
     expect(blocs.map((b) => b.k)).toEqual(["etapes", "texte", "etapes"]);
     expect(blocs[2]).toMatchObject({
-      etapes: [{ numero: 2, etape: { name: "read_file", status: "running" } }],
+      steps: [{ number: 2, step: { name: "read_file", status: "running" } }],
     });
   });
 
   it("ligne de lancement : « Lance 2 agents : performances · sécurité », libellé en infobulle, sans état ni horloge ; un nom ouvre sa fenêtre", () => {
     const ouverts: number[] = [];
     const hote = monter(() =>
-      h(LigneLancement, {
+      h(LaunchLine, {
         agents: [
           { run: enCours, ri: 0, callId: "t1" },
           { run: fini, ri: 1, callId: "t2" },
         ],
-        onOuvrir: (ri: number) => ouverts.push(ri),
+        onOpen: (ri: number) => ouverts.push(ri),
       }),
     );
     const ligne = hote.querySelector("[data-lancement]");
@@ -104,12 +104,12 @@ describe("sous-agent dit comme une étape", () => {
     noms[1]?.click();
     expect(ouverts).toEqual([1]);
     app?.unmount();
-    const seul = monter(() => h(LigneLancement, { agents: [{ run: fini, ri: 0, callId: null }] }));
+    const seul = monter(() => h(LaunchLine, { agents: [{ run: fini, ri: 0, callId: null }] }));
     expect(seul.textContent?.replace(/\s+/g, " ").trim()).toBe("Lance l'agent sécurité");
   });
 });
 
-function modales(run: ExecutionSousAgent): object {
+function modales(run: SubAgentRun): object {
   return reactive({
     taskModal: { idx: 1, ri: 0, cid: run.id, snap: run },
     taskModalStep: null,
@@ -118,18 +118,18 @@ function modales(run: ExecutionSousAgent): object {
     renderMarkdown: (t: string) => "<p>" + t + "</p>",
     fmtTokens: (n: number) => String(n),
     fmtToolMs: (n: number) => n + " ms",
-    logoApp: "x.png",
+    appLogo: "x.png",
   });
 }
 const fil = {
-  cancelTaskRun: (r: ExecutionSousAgent) => appels.push(["arreter", r.id]),
+  cancelTaskRun: (r: SubAgentRun) => appels.push(["arreter", r.id]),
   showToast: () => undefined,
 };
 
 describe("jetons d'un sous-agent", () => {
   it("jetons comme le message principal : contexte de la dernière requête rapporté par le moteur, cumuls dans le détail ; rien avant la première requête", () => {
-    expect(jetonsAgent({ state: "running", tokens: 0 })).toEqual({ conso: "", detail: "" });
-    const j = jetonsAgent({
+    expect(agentTokens({ state: "running", tokens: 0 })).toEqual({ usage: "", detail: "" });
+    const j = agentTokens({
       state: "completed",
       tokens: 42_956,
       input_tokens: 247_389,
@@ -137,14 +137,14 @@ describe("jetons d'un sous-agent", () => {
       cache_tokens: 1_500,
       think_tokens: 500,
     });
-    expect(j.conso).toBe("43 k jetons");
+    expect(j.usage).toBe("43 k jetons");
     expect(j.detail).toBe(
       "Contexte 43 k à la dernière requête au moteur\n" +
         "Entrée 247 k cumulée sur ses appels au moteur · cache 1,5 k (1 %)\n" +
         "Sortie 3 k · réflexion 500 · réponse 2,5 k",
     );
-    expect(jetonsAgent({ state: "completed", input_tokens: 10, output_tokens: 5 })).toEqual({
-      conso: "",
+    expect(agentTokens({ state: "completed", input_tokens: 10, output_tokens: 5 })).toEqual({
+      usage: "",
       detail: "Entrée 10 cumulée sur ses appels au moteur\nSortie 5",
     });
   });
@@ -173,7 +173,7 @@ describe("sous-agent en fond vu à travers son job", () => {
     agent: { child_id: "t1-aa", agent: "explore", state: "running", ...agent },
     ...o,
   });
-  const run: ExecutionSousAgent = {
+  const run: SubAgentRun = {
     id: "t1-aa",
     agent: "explore",
     state: "running",
@@ -183,18 +183,18 @@ describe("sous-agent en fond vu à travers son job", () => {
   };
 
   it("en cours : progression et jetons du job, sans revenir en arrière ; run ordinaire ou job absent inchangé", () => {
-    const vu = avecJobFond(run, [
+    const vu = withBackgroundJob(run, [
       job({}, { step: 4, max_steps: 60, input_tokens: 9_000, output_tokens: 200, started_at: 1_800_000_010 }),
     ]);
     expect(vu).toMatchObject({ state: "running", progress: { step: 4, max_steps: 60 }, input_tokens: 9_000 });
     expect(vu.startedAt).toBe(1_800_000_010_000);
-    expect(avecJobFond(run, [job({}, { step: 1 })]).startedAt).toBeUndefined();
+    expect(withBackgroundJob(run, [job({}, { step: 1 })]).startedAt).toBeUndefined();
     expect(
-      avecJobFond({ ...run, input_tokens: 20_000 }, [job({}, { input_tokens: 9_000 })]).input_tokens,
+      withBackgroundJob({ ...run, input_tokens: 20_000 }, [job({}, { input_tokens: 9_000 })]).input_tokens,
     ).toBe(20_000);
     const ordinaire = { ...run, background: false };
-    expect(avecJobFond(ordinaire, [job()])).toBe(ordinaire);
-    expect(avecJobFond(run, [])).toBe(run);
+    expect(withBackgroundJob(ordinaire, [job()])).toBe(ordinaire);
+    expect(withBackgroundJob(run, [])).toBe(run);
   });
 
   it("fini : état, bloc du harnais validé, rapport, durée ; perdu au redémarrage : « interrompu par un redémarrage »", () => {
@@ -211,7 +211,7 @@ describe("sous-agent en fond vu à travers son job", () => {
       read_only: true,
       report_chars: 9,
     };
-    const fini = avecJobFond(run, [
+    const fini = withBackgroundJob(run, [
       job(
         { state: "exited" },
         { state: "completed", status: "done", harness, result: "Trouvé.", tool_calls: 3, duration_s: 42 },
@@ -224,16 +224,16 @@ describe("sous-agent en fond vu à travers son job", () => {
       result: "Trouvé.",
     });
     expect(fini.harness?.status).toBe("done");
-    expect(bilanCourtAgent(fini)).toBe("3 appels");
-    const perdu = avecJobFond(run, [job({ state: "lost" }, { state: "lost" })]);
+    expect(agentShortSummary(fini)).toBe("3 appels");
+    const perdu = withBackgroundJob(run, [job({ state: "lost" }, { state: "lost" })]);
     expect(perdu.state).toBe("lost");
-    expect(bilanCourtAgent(perdu)).toBe("interrompu par un redémarrage");
+    expect(agentShortSummary(perdu)).toBe("interrompu par un redémarrage");
   });
 });
 
 describe("fenêtre de l'agent", () => {
   it("modale large : en-tête (agent, mission), état, horloge, jetons, Arrêter, consigne, déroulé ; Échap et clic à côté ferment", async () => {
-    const hote = monter(() => h(ModaleAgent), {
+    const hote = monter(() => h(AgentModal), {
       modales: modales({ ...enCours, prompt: "Relire le diff : performances" }),
       fil,
     });
@@ -266,9 +266,9 @@ describe("fenêtre de l'agent", () => {
         { parent: "Regarde aussi **b.ts**." },
         { tool: "read_file", args_preview: '{"path": "b.ts"}', status: "running" },
       ],
-    } as ExecutionSousAgent;
-    expect(chronologieAgent(run).map((b) => b.k)).toEqual(["etapes", "parent", "etapes"]);
-    const hote = monter(() => h(ModaleAgent), { modales: modales(run), fil });
+    } as SubAgentRun;
+    expect(agentTimeline(run).map((b) => b.k)).toEqual(["etapes", "parent", "etapes"]);
+    const hote = monter(() => h(AgentModal), { modales: modales(run), fil });
     await nextTick();
     const message = hote.querySelector("[data-deroule-agent] [data-message-parent]") as HTMLElement;
     expect(message.textContent).toContain("Message de l'assistant");
@@ -280,7 +280,7 @@ describe("fenêtre de l'agent", () => {
   });
 
   it("ordre de lecture : consigne, bilan, « Rendu à l'assistant », puis le déroulé", async () => {
-    const harness = lireBilanTache({
+    const harness = readTaskSummary({
       status: "done",
       tool_calls: 14,
       tool_calls_total: 14,
@@ -294,7 +294,7 @@ describe("fenêtre de l'agent", () => {
       report_chars: 9,
     });
     expect(harness).not.toBeNull();
-    const hote = monter(() => h(ModaleAgent), { modales: modales({ ...fini, harness: harness! }), fil });
+    const hote = monter(() => h(AgentModal), { modales: modales({ ...fini, harness: harness! }), fil });
     await nextTick();
     const consigne = hote.querySelector("[data-consigne-agent]") as HTMLElement;
     const bilan = hote.querySelector("[data-task-harness]") as HTMLElement;
@@ -308,7 +308,7 @@ describe("fenêtre de l'agent", () => {
   });
 
   it("agent fini : « Rendu à l'assistant » entier, sans Arrêter", async () => {
-    const hote = monter(() => h(ModaleAgent), { modales: modales(fini), fil });
+    const hote = monter(() => h(AgentModal), { modales: modales(fini), fil });
     await nextTick();
     const rendu = hote.querySelector("[data-rendu-agent]");
     expect(rendu?.textContent).toContain("Rendu à l'assistant");

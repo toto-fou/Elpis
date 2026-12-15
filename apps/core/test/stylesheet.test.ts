@@ -22,6 +22,7 @@ import { ExpandedStylesheet, expandedStylesheet, parseImports } from "../src/web
 import { appTest } from "./aides";
 
 import type { compresser as compresserReel } from "../src/web/compression";
+import { serverTexts } from "../src/web/page-language";
 const failure = vi.hoisted(() => ({ next: false }));
 vi.mock("../src/web/compression", async (importOriginal) => {
   const original = await importOriginal<{ compresser: typeof compresserReel }>();
@@ -123,7 +124,7 @@ describe("real main stylesheet", () => {
   });
 
   it("the page links style.css at the parts' version, the one served as immutable", () => {
-    const html = new Pages(REAL, "B1").rendre("index.html");
+    const html = new Pages(REAL, "B1", serverTexts).rendre("index.html", "fr");
     const v = /static\/css\/style\.css\?v=([^"]+)"/.exec(html)?.[1];
     expect(v).toBe(expandedStylesheet(REAL).current().version);
   });

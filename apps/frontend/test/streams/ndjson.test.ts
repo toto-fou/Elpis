@@ -2,7 +2,7 @@
 /** apps/frontend/test/streams/ndjson.test.ts — lecteur NDJSON : UTF-8 coupé, lignes groupées, dernière ligne sans saut, coupure, ligne illisible. */
 import { describe, expect, it, vi } from "vitest";
 
-import { lireNdjson } from "../../src/platform/streams/ndjson";
+import { readNdjson } from "../../src/platform/streams/ndjson";
 
 function flux(morceaux: readonly Uint8Array[], erreur?: Error): ReadableStream<Uint8Array> {
   let i = 0;
@@ -23,7 +23,8 @@ async function tout(
   surLigneInvalide?: (l: string) => void,
 ): Promise<unknown[]> {
   const out: unknown[] = [];
-  for await (const v of lireNdjson(f, surLigneInvalide ? { surLigneInvalide } : {})) out.push(v);
+  for await (const v of readNdjson(f, surLigneInvalide ? { onInvalidLine: surLigneInvalide } : {}))
+    out.push(v);
   return out;
 }
 
@@ -58,7 +59,7 @@ describe("lireNdjson", () => {
   it("flux interrompu : les lignes complètes sont rendues puis l'erreur remonte", async () => {
     const out: unknown[] = [];
     const lecture = (async () => {
-      for await (const v of lireNdjson(flux([enc('{"a":1}\n{"a"')], new Error("coupure")))) out.push(v);
+      for await (const v of readNdjson(flux([enc('{"a":1}\n{"a"')], new Error("coupure")))) out.push(v);
     })();
     await expect(lecture).rejects.toThrow("coupure");
     expect(out).toEqual([{ a: 1 }]);
@@ -72,7 +73,7 @@ describe("lireNdjson", () => {
       },
       cancel: annule,
     });
-    for await (const v of lireNdjson(f)) {
+    for await (const v of readNdjson(f)) {
       expect(v).toEqual({ a: 1 });
       break;
     }

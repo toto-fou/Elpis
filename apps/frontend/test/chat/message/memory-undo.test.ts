@@ -3,7 +3,7 @@
 import { reactive } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
-import { creerCartesMemoire } from "../../../src/features/chat/message/effets";
+import { createMemoryCards } from "../../../src/features/chat/message/effects";
 import { faireClient, json } from "../../aides";
 
 const OP = { op: "ab12cd34", added: ["n"], removed: [], can_undo: true };
@@ -14,7 +14,7 @@ async function undoError(answer: Response | Error): Promise<string | undefined> 
     "POST /api/memory/ops/ab12cd34/undo": answer,
     "GET /api/memory/ops/ab12cd34": json(OP),
   });
-  const cards = creerCartesMemoire({ reactive }, null, { http });
+  const cards = createMemoryCards({ reactive }, null, { http });
   const line = { kind: "memory", key: "mem:ab12cd34", op: "ab12cd34" } as never;
   await cards.undoMemoryEffect(line);
   return cards.effectDetail(line)?.error;
@@ -38,7 +38,7 @@ describe("memory undo", () => {
 /** Opens the card of the write `ab12cd34` against `answer`, then gives the text of its detail zone. */
 async function detailError(answer: Response | Error): Promise<string | undefined> {
   const { http } = faireClient({ "GET /api/memory/ops/ab12cd34": answer });
-  const cards = creerCartesMemoire({ reactive }, null, { http });
+  const cards = createMemoryCards({ reactive }, null, { http });
   const line = { kind: "memory", key: "mem:ab12cd34", op: "ab12cd34" } as never;
   cards.toggleEffect(line);
   await vi.waitFor(() => expect(cards.effectDetail(line)?.state).toBe("error"));

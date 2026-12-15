@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/* Tests Node du GLUE du Studio d'automatisation (features/studio/automatisation.ts), en
+/* Tests Node du GLUE du Studio d'automatisation (features/studio/automation.ts), en
  * mode « le code est le document » (pas d'éditeur Monaco ici : le repli
  * textarea, c'est-à-dire l'insertion pure via insertLinesAt).
  *
@@ -8,15 +8,16 @@
  * avec un shim minimal de `ref`/`computed`. Lancer :
  *   node tests/frontend/test_studio_recorder.js
  */
+require('./lib/i18n-stub.js');
 const path = require('path');
 const assert = require('assert');
 
 Object.assign(globalThis,
     require(path.join(__dirname, '../../apps/frontend/src/models/scenario-model.ts')),
     require(path.join(__dirname, '../../apps/frontend/src/models/automation-model.ts')));
-const { creerAutomatisationStudio } = require(path.join(__dirname, '../../apps/frontend/src/features/studio/automatisation.ts'));
+const { createStudioAutomation } = require(path.join(__dirname, '../../apps/frontend/src/features/studio/automation.ts'));
 const vue = null;
-const setupStudioAutomation = (_vue, _refs, ctx, studioMenu, studioChat) => creerAutomatisationStudio(ctx, studioMenu, studioChat);
+const setupStudioAutomation = (_vue, _refs, ctx, studioMenu, studioChat) => createStudioAutomation(ctx, studioMenu, studioChat);
 
 const A = 'ffffffffffffffff', B = '0000000000000000', B_SIG = '0000000000000000';
 const EL2 = { id: 'el_2', label: 'Enregistrer', role: 'button', auto_id: 'saveBtn', center: [230, 38], box: [160, 20, 300, 56], source: 'a11y' };
@@ -85,7 +86,7 @@ async function test(name, fn) { await fn(); n++; }
         await captured.hooks.onDirectAct({ op: 'click', point: [10, 20], result: { ok: true, sig: B } });
         await captured.hooks.onDirectAct({ op: 'click', element: { id: 'v1', label: 'OK', role: 'button', center: [5, 6], source: 'vision' }, result: { ok: true, sig: A } });
         assert.deepStrictEqual(body(S), ['s.click(at=(10, 20))', 's.click(name="OK", role="button", at=(5, 6))']);
-        assert.deepStrictEqual(S.autoOutline.value.map(r => r.anchor), ['coords', 'nom']);
+        assert.deepStrictEqual(S.autoOutline.value.map(r => r.anchor), ['coords', 'name']);
     });
 
     await test('hors REC rien ; échec technique compté ; sans effet = commenté', async () => {
@@ -96,7 +97,7 @@ async function test(name, fn) { await fn(); n++; }
         await captured.hooks.onDirectAct({ op: 'click', element: EL2, result: { ok: false, error: 'boom' } });
         assert.strictEqual(S.autoIgnored.value, 1);
         await captured.hooks.onDirectAct({ op: 'double_click', element: EL2, result: { ok: true, sig: A } });   // sig == départ
-        assert.ok(/aucun effet visible/.test(body(S)[0]));
+        assert.ok(/no visible effect/.test(body(S)[0]));
     });
 
     await test('action du mini-chat → ancre résolue depuis les éléments', async () => {
@@ -267,7 +268,7 @@ async function test(name, fn) { await fn(); n++; }
         await captured.hooks.onDirectAct({ op: 'click', element: B, result: { ok: true, sig: B_SIG } });
         assert.ok(body(S)[0].startsWith('s.click(path="window:winapptest/group[1]/button[1]"') && /window="winapptest", rel=\(/.test(body(S)[0]), body(S)[0]);
         assert.ok(!/name="button"|name="group"|at=\(/.test(S.autoCode.value), 'ni libellé fabriqué ni coordonnées absolues');
-        assert.strictEqual(S.autoOutline.value[0].anchor, 'chemin');
+        assert.strictEqual(S.autoOutline.value[0].anchor, 'path');
         S.autoGotoLine(S.autoOutline.value[0].line);
         assert.strictEqual(captured.focused, 'b', 'la ligne path= sélectionne l\'élément sur la scène');
         // la palette vise aussi par chemin

@@ -29,7 +29,7 @@ const COLOR_PREFIXES = [
   "placeholder",
 ];
 const LITERAL_TABLES: readonly [string, string][] = [
-  ["KV_TONES", "src/features/chat/models/modeles.ts"],
+  ["KV_TONES", "src/features/chat/models/models.ts"],
   ["MCP_CAT_STYLES", "src/features/chat/core/formats.ts"],
   ["STATUS_DOTS", "src/features/settings/sandbox.ts"],
   ["HEADER_ICON", "src/features/chat/composer/slash.ts"],
@@ -93,7 +93,7 @@ describe("no Tailwind class composed on the fly", () => {
   });
 
   it("KV_TONES values are complete classes", () => {
-    const src = read(join(SRC, "features", "chat", "models", "modeles.ts"));
+    const src = read(join(SRC, "features", "chat", "models", "models.ts"));
     const start = src.indexOf("KV_TONES");
     const block = src.slice(start, src.indexOf("}", src.indexOf("{", start)) + 1);
     const classes = [...block.matchAll(/['"]([a-z-]+(?:-\d+)?(?:\/\d+)?)['"]/g)].map((m) => m[1] ?? "");
@@ -160,7 +160,7 @@ describe("dark mode remaps", () => {
   });
 
   it("the dark surface marker set by the settings is the one the remaps use", () => {
-    expect(read(join(SRC, "features", "settings", "habillage.ts"))).toContain("elpis-dark-surface");
+    expect(read(join(SRC, "features", "settings", "skin.ts"))).toContain("elpis-dark-surface");
     expect(readSheet(CSS)).toContain("elpis-dark-surface");
   });
 });
@@ -186,12 +186,14 @@ describe.each(PAGES)("page %s", (page) => {
     expect(html()).toContain("v-cloak");
   });
 
-  it("the entry mounts a precompiled root that creates the common root", () => {
+  it("the entry mounts a precompiled root that creates the common root, once the interface language is loaded", () => {
     const [entry, root] = ENTRIES[page];
     const src = read(join(SRC, "entries", `${entry}.ts`));
     expect(src).toContain(`import ${root} from "../components/root/${root}.vue";`);
-    expect(src).toContain(`createApp(${root}).mount("#app")`);
-    expect(read(join(SRC, "components", "root", `${root}.vue`))).toContain("creerRacine(");
+    expect(src).toContain(`const app = createApp(${root});`);
+    expect(src.indexOf("await startI18n(")).toBeGreaterThan(-1);
+    expect(src.indexOf("await startI18n(")).toBeLessThan(src.indexOf('app.mount("#app")'));
+    expect(read(join(SRC, "components", "root", `${root}.vue`))).toContain("createRoot(");
     expect(existsSync(join(FRONT, "js")), "apps/frontend/js/ is back").toBe(false);
     expect(existsSync(join(FRONT, "includes")), "apps/frontend/includes/ is back").toBe(false);
   });

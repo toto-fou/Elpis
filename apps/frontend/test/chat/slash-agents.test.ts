@@ -2,8 +2,8 @@
 /** apps/frontend/test/chat/slash-agents.test.ts — commande /agents : proposée si l'instance permet les sous-agents, on et off basculent le réglage du compte, open ou rien ouvre la page. */
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { creerMenuSlash } from "../../src/features/chat/composer/slash";
-import type { AgentsSlash, CtxSlash } from "../../src/features/chat/composer/slash";
+import { createSlashMenu } from "../../src/features/chat/composer/slash";
+import type { AgentsSlash, SlashContext } from "../../src/features/chat/composer/slash";
 import { clientSurFetch } from "../aides";
 
 afterEach(() => {
@@ -18,19 +18,19 @@ function monter(o: { disponible?: boolean; agents?: boolean } = {}) {
   const toasts: string[] = [];
   const actifs = Vue.ref(false);
   const agents: AgentsSlash = {
-    disponible: () => o.disponible !== false,
-    actifs: () => actifs.value,
-    ouvrir: vi.fn(),
-    basculer: vi.fn(async (on: boolean) => {
+    available: () => o.disponible !== false,
+    active: () => actifs.value,
+    open: vi.fn(),
+    toggle: vi.fn(async (on: boolean) => {
       actifs.value = on;
     }),
   };
-  const ctx: CtxSlash = {
+  const ctx: SlashContext = {
     http: clientSurFetch(() => null),
     showToast: (m) => toasts.push(m),
     agents: o.agents === false ? null : agents,
   };
-  const menu = creerMenuSlash(Vue, { inputRef, inputMessage }, ctx);
+  const menu = createSlashMenu(Vue, { inputRef, inputMessage }, ctx);
   const taper = (texte: string): void => {
     inputMessage.value = texte;
     ta.value = texte;
@@ -65,10 +65,10 @@ describe("commande /agents", () => {
   it("on et off basculent le réglage, sans toast en double", async () => {
     const b = monter();
     await b.lancer("/agents on");
-    expect(b.agents.basculer).toHaveBeenLastCalledWith(true);
+    expect(b.agents.toggle).toHaveBeenLastCalledWith(true);
     expect(b.actifs.value).toBe(true);
     await b.lancer("/agents off");
-    expect(b.agents.basculer).toHaveBeenLastCalledWith(false);
+    expect(b.agents.toggle).toHaveBeenLastCalledWith(false);
     expect(b.actifs.value).toBe(false);
     expect(b.toasts).toEqual([]);
   });
@@ -77,8 +77,8 @@ describe("commande /agents", () => {
     const b = monter();
     await b.lancer("/agents open");
     await b.lancer("/agents");
-    expect(b.agents.ouvrir).toHaveBeenCalledTimes(2);
-    expect(b.agents.basculer).not.toHaveBeenCalled();
+    expect(b.agents.open).toHaveBeenCalledTimes(2);
+    expect(b.agents.toggle).not.toHaveBeenCalled();
   });
 
   it("une action inconnue rappelle l'usage", async () => {

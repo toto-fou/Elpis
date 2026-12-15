@@ -17,7 +17,7 @@ afterEach(() => {
 const images = (): Promise<void> => new Promise((ok) => setTimeout(ok, 60));
 
 // Monte un menu (v-if ou v-show) dans TransitionMenu, et un bouton hors du menu.
-function monter(opts: { haut?: boolean; show?: boolean } = {}) {
+function monter(opts: { up?: boolean; show?: boolean } = {}) {
   const ouvert = ref(true);
   const hote = document.createElement("div");
   document.body.appendChild(hote);
@@ -25,7 +25,7 @@ function monter(opts: { haut?: boolean; show?: boolean } = {}) {
   app = createApp({
     render: () => [
       h("button", { id: "dehors" }, "Dehors"),
-      h(TransitionMenu, { haut: opts.haut }, () =>
+      h(TransitionMenu, { up: opts.up }, () =>
         opts.show
           ? withDirectives(menu(), [[vShow, ouvert.value]])
           : ouvert.value
@@ -41,7 +41,7 @@ function monter(opts: { haut?: boolean; show?: boolean } = {}) {
 
 describe("TransitionMenu", () => {
   it("ancré par le bas : « popover-up » ; sinon « popover »", async () => {
-    const bas = monter({ haut: true });
+    const bas = monter({ up: true });
     bas.ouvert.value = false;
     await images();
     bas.ouvert.value = true;

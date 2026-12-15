@@ -8,12 +8,12 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { ResumeJob } from "@elpis/contracts";
 
-import DockActivite from "../../../src/components/chat/page/DockActivite.vue";
-import { entreesDock, metaDock, resumeDock } from "../../../src/features/chat/page/dock";
-import type { EntreeDock } from "../../../src/features/chat/page/dock";
-import { CLE_PAGE } from "../../../src/features/chat/page/domaines";
+import ActivityDock from "../../../src/components/chat/page/ActivityDock.vue";
+import { dockEntries, dockMeta, dockSummary } from "../../../src/features/chat/page/dock";
+import type { DockEntry } from "../../../src/features/chat/page/dock";
+import { PAGE_DOMAIN_KEY } from "../../../src/features/chat/page/domains";
 import { readSheet } from "../../css/sheet";
-import { job } from "../jobs/outils-jobs";
+import { job } from "../jobs/jobs-tools";
 import { appelsDe, demonter, etat, monter } from "./montage";
 
 afterEach(demonter);
@@ -85,30 +85,30 @@ const JOBS: ResumeJob[] = [
     ended_at: 1042,
   }),
 ];
-const cles = (l: readonly EntreeDock[]): string[] => l.map((e) => e.cle);
+const cles = (l: readonly DockEntry[]): string[] => l.map((e) => e.key);
 
 describe("entrées du dock", () => {
   it("en cours, puis en attente, dans l'ordre de lancement ; puis les finies, la plus récente en premier", () => {
-    const l = entreesDock(TOUR, JOBS, true);
+    const l = dockEntries(TOUR, JOBS, true);
     expect(cles(l)).toEqual(["a:1:0", "a:1:1", "j:j-0000000b", "a:1:2", "j:j-0000000a"]);
-    expect(l.map((e) => e.etat)).toEqual(["cours", "attente", "erreur", "fini", "fini"]);
-    expect(l.map((e) => e.ligne)).toEqual([
+    expect(l.map((e) => e.state)).toEqual(["cours", "attente", "erreur", "fini", "fini"]);
+    expect(l.map((e) => e.line)).toEqual([
       "Démarre",
       "Attend une place",
       "41 passed",
       "14 appels",
       "41 passed",
     ]);
-    expect(l[2]).toMatchObject({ genre: "commande", nom: "tests", libelle: "npm test" });
+    expect(l[2]).toMatchObject({ kind: "commande", name: "tests", label: "npm test" });
   });
 
   it("œil : agent démarré ou avec un déroulé ; jamais en attente sans déroulé ; commande seulement avec l'éditeur", () => {
-    expect(entreesDock(TOUR, JOBS, true).map((e) => e.oeil)).toEqual([true, false, true, true, true]);
-    expect(entreesDock(TOUR, JOBS, false).filter((e) => e.genre === "commande" && e.oeil)).toEqual([]);
+    expect(dockEntries(TOUR, JOBS, true).map((e) => e.hasDetail)).toEqual([true, false, true, true, true]);
+    expect(dockEntries(TOUR, JOBS, false).filter((e) => e.kind === "commande" && e.hasDetail)).toEqual([]);
   });
 
   it("partiel : « Reste : … » ; échec et délai : erreur ; étape courante sans son numéro ; arrêt demandé, même en attente", () => {
-    const l = entreesDock(
+    const l = dockEntries(
       [
         {
           role: "assistant",
@@ -125,7 +125,7 @@ describe("entrées du dock", () => {
       [],
       true,
     );
-    expect(l.map((e) => [e.etat, e.ligne])).toEqual([
+    expect(l.map((e) => [e.state, e.line])).toEqual([
       ["cours", "Lit a.ts"],
       ["attente", "Arrêt demandé"],
       ["erreur", "échec · 2 appels"],
@@ -157,9 +157,9 @@ describe("entrées du dock", () => {
       job({ id: "j-0000000c" }),
       job({ id: "j-0000000d", state: "exited", exit_code: 0 }),
     ];
-    const l = entreesDock(messages, jobs, true);
+    const l = dockEntries(messages, jobs, true);
     expect(cles(l)).toEqual(["a:1:0", "j:j-0000000c"]);
-    expect(l[0]?.ligne).toBe("Démarre · en fond");
+    expect(l[0]?.line).toBe("Démarre · en fond");
   });
 
   it("un réveil n'ouvre pas de nouveau tour ; commande active lancée hors du fil : à la suite", () => {
@@ -169,14 +169,14 @@ describe("entrées du dock", () => {
       { role: "user", origin: "job_wake", content: "" },
       { role: "assistant", content: "Le build a fini." },
     ];
-    const l = entreesDock(messages, [JOBS[0]!, job({ id: "j-0000000e", label: "ailleurs" })], true);
+    const l = dockEntries(messages, [JOBS[0]!, job({ id: "j-0000000e", label: "ailleurs" })], true);
     expect(cles(l)).toEqual(["j:j-0000000e", "j:j-0000000a"]);
-    expect(entreesDock([{ role: "user" }], [], true)).toEqual([]);
+    expect(dockEntries([{ role: "user" }], [], true)).toEqual([]);
   });
 
   it("méta : jetons et étape d'un agent en cours, durée et jetons d'un fini, rien en attente ; durée d'une commande, code si elle échoue", () => {
-    const l = entreesDock(TOUR, [...JOBS, job({ id: "j-00000010", started_at: 1000 })], true);
-    expect(l.map((e) => metaDock(e, 1038))).toEqual([
+    const l = dockEntries(TOUR, [...JOBS, job({ id: "j-00000010", started_at: 1000 })], true);
+    expect(l.map((e) => dockMeta(e, 1038))).toEqual([
       "8,2 k jetons · 6/20",
       "38 s",
       "",
@@ -187,23 +187,23 @@ describe("entrées du dock", () => {
   });
 
   it("onglet : « n en cours » et phrase par genre, sinon « n en attente », sinon « Terminé » avec ses erreurs", () => {
-    expect(resumeDock(entreesDock(TOUR, [...JOBS, job({ id: "j-00000010" })], true))).toEqual({
-      court: "2 en cours",
+    expect(dockSummary(dockEntries(TOUR, [...JOBS, job({ id: "j-00000010" })], true))).toEqual({
+      short: "2 en cours",
       phrase: "1 agent · 1 commande en cours",
     });
-    const attente = entreesDock([{ role: "assistant", taskRuns: [agent("a", { id: null })] }], [], true);
-    expect(resumeDock(attente).court).toBe("1 en attente");
-    const finis = entreesDock(
+    const attente = dockEntries([{ role: "assistant", taskRuns: [agent("a", { id: null })] }], [], true);
+    expect(dockSummary(attente).short).toBe("1 en attente");
+    const finis = dockEntries(
       [TOUR[0], { role: "assistant", toolSteps: [lance("j-0000000b", "c2")] }],
       JOBS,
       true,
     );
-    expect(resumeDock(finis)).toEqual({ court: "Terminé · 1 erreur", phrase: "Terminé · 1 erreur" });
-    expect(resumeDock([]).court).toBe("Terminé");
+    expect(dockSummary(finis)).toEqual({ short: "Terminé · 1 erreur", phrase: "Terminé · 1 erreur" });
+    expect(dockSummary([]).short).toBe("Terminé");
   });
 });
 
-const cle = (k: InjectionKey<unknown>): InjectionKey<object> => k as InjectionKey<object>;
+const key = (k: InjectionKey<unknown>): InjectionKey<object> => k as InjectionKey<object>;
 
 function page(extra: Record<string, unknown> = {}) {
   return etat<Record<string, unknown>>({
@@ -211,15 +211,15 @@ function page(extra: Record<string, unknown> = {}) {
     messages: TOUR,
     jobsChat: JOBS,
     settings: { enable_editor: true },
-    jobsOuvert: false,
-    jobsLimites: { chat: 3, compte: 5 },
-    jobsFileReveil: [],
-    jobsReveilEnCours: [],
-    jobsReveilDesactive: false,
+    jobsOpen: false,
+    jobsLimits: { chat: 3, account: 5 },
+    jobsWakeQueue: [],
+    jobsWakeInProgress: [],
+    jobsWakeDisabled: false,
     ...extra,
   });
 }
-const monterDock = (p: object): HTMLElement => monter(DockActivite, [[cle(CLE_PAGE), p]]);
+const monterDock = (p: object): HTMLElement => monter(ActivityDock, [[key(PAGE_DOMAIN_KEY), p]]);
 const texte = (e: Element | null | undefined): string => (e?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 describe("dock d'activité", () => {
@@ -240,7 +240,7 @@ describe("dock d'activité", () => {
     ]);
     expect(hote.querySelector("[data-dock]")).toBeNull();
     onglet?.click();
-    expect(appelsDe("jobsBasculer")).toEqual([[true]]);
+    expect(appelsDe("jobsToggle")).toEqual([[true]]);
     p["messages"] = [{ role: "user" }];
     p["jobsChat"] = [];
     await nextTick();
@@ -248,14 +248,14 @@ describe("dock d'activité", () => {
   });
 
   it("ouvert : l'onglet reste en place et replie ; région « Activité », filtres comptés, une ligne ne se déplie pas ; œil et Arrêter nommés", async () => {
-    const hote = monterDock(page({ jobsOuvert: true }));
+    const hote = monterDock(page({ jobsOpen: true }));
     const onglet = hote.querySelector<HTMLButtonElement>("[data-dock-onglet]");
     const dock = hote.querySelector("[data-dock]");
     expect([onglet?.getAttribute("aria-expanded"), onglet?.title]).toEqual(["true", "Replier l'activité"]);
     expect(onglet?.getAttribute("aria-controls")).toBe(dock?.id);
     expect(dock?.querySelector("[aria-expanded]")).toBeNull();
     onglet?.click();
-    expect(appelsDe("jobsBasculer")).toEqual([[false]]);
+    expect(appelsDe("jobsToggle")).toEqual([[false]]);
     expect([dock?.getAttribute("role"), dock?.getAttribute("aria-label")]).toEqual(["region", "Activité"]);
     expect([...hote.querySelectorAll("[role=tab]")].map(texte)).toEqual([
       "Tout 5",
@@ -296,18 +296,18 @@ describe("dock d'activité", () => {
   });
 
   it("œil : fenêtre de l'agent ou journal de la commande ; Arrêter : agent ou commande ; Tout arrêter : agents du tour avec les tâches de fond", () => {
-    const hote = monterDock(page({ jobsOuvert: true, jobsChat: [...JOBS, job({ id: "j-00000010" })] }));
-    const ligne = (n: number) => hote.querySelectorAll<HTMLElement>("[data-dock-ligne]")[n];
-    ligne(0)?.querySelector<HTMLButtonElement>("[data-dock-oeil]")?.click();
-    ligne(1)?.querySelector<HTMLButtonElement>("[data-dock-oeil]")?.click();
-    ligne(0)?.querySelector<HTMLButtonElement>("[data-dock-arreter]")?.click();
-    ligne(1)?.querySelector<HTMLButtonElement>("[data-dock-arreter]")?.click();
+    const hote = monterDock(page({ jobsOpen: true, jobsChat: [...JOBS, job({ id: "j-00000010" })] }));
+    const line = (n: number) => hote.querySelectorAll<HTMLElement>("[data-dock-ligne]")[n];
+    line(0)?.querySelector<HTMLButtonElement>("[data-dock-oeil]")?.click();
+    line(1)?.querySelector<HTMLButtonElement>("[data-dock-oeil]")?.click();
+    line(0)?.querySelector<HTMLButtonElement>("[data-dock-arreter]")?.click();
+    line(1)?.querySelector<HTMLButtonElement>("[data-dock-arreter]")?.click();
     expect(appelsDe("openTaskModal")).toEqual([[{ idx: 1, msg: TOUR[1] }, 0]]);
-    expect(appelsDe("jobsOuvrirJournal").map(([j]) => (j as ResumeJob).id)).toEqual(["j-00000010"]);
+    expect(appelsDe("jobsOpenLog").map(([j]) => (j as ResumeJob).id)).toEqual(["j-00000010"]);
     expect(appelsDe("cancelTaskRun").map(([r]) => (r as { id: string }).id)).toEqual(["k-t1"]);
-    expect(appelsDe("jobsArreter")).toEqual([["j-00000010"]]);
+    expect(appelsDe("jobsStop")).toEqual([["j-00000010"]]);
     hote.querySelector<HTMLButtonElement>("[data-dock-tout-arreter]")?.click();
-    const [n, arreterAgents] = appelsDe("jobsToutArreter")[0] as [number, () => void];
+    const [n, arreterAgents] = appelsDe("jobsStopAll")[0] as [number, () => void];
     expect(n).toBe(2);
     arreterAgents();
     expect(appelsDe("cancelTaskRun").map(([r]) => (r as { id: string | null }).id)).toEqual([
@@ -319,7 +319,7 @@ describe("dock d'activité", () => {
 
   it("« … » : limite des commandes et réveil à la place de la liste ; Tout arrêter absent quand rien ne tourne", async () => {
     const finie = [TOUR[0], { role: "assistant", toolSteps: [lance("j-0000000b", "c2")] }];
-    const hote = monterDock(page({ jobsOuvert: true, messages: finie, jobsChat: JOBS.slice(1) }));
+    const hote = monterDock(page({ jobsOpen: true, messages: finie, jobsChat: JOBS.slice(1) }));
     expect(hote.querySelector("[data-dock-tout-arreter]")).toBeNull();
     hote.querySelector<HTMLButtonElement>("[data-dock-options]")?.click();
     await nextTick();
@@ -327,21 +327,21 @@ describe("dock d'activité", () => {
       "Commandes en cours : 0 / 3 Ne pas me réveiller dans cette conversation",
     );
     hote.querySelector<HTMLInputElement>("[data-dock-reveil]")?.dispatchEvent(new Event("change"));
-    expect(appelsDe("jobsBasculerReveil")).toEqual([[]]);
+    expect(appelsDe("jobsToggleWake")).toEqual([[]]);
     hote.querySelector<HTMLButtonElement>("[data-dock-filtre=tout]")?.click();
     await nextTick();
     expect(hote.querySelector("[data-dock-reglages]")).toBeNull();
   });
 
   it("Échap replie le dock ; un Échap déjà pris par une fenêtre ne le replie pas", () => {
-    const hote = monterDock(page({ jobsOuvert: true }));
+    const hote = monterDock(page({ jobsOpen: true }));
     const dock = hote.querySelector("[data-dock]") as HTMLElement;
     const pris = new KeyboardEvent("keydown", { key: "Escape", bubbles: true });
-    Object.assign(pris, { _elpisEchapPris: true });
+    Object.assign(pris, { _elpisEscapeTaken: true });
     dock.dispatchEvent(pris);
-    expect(appelsDe("jobsBasculer")).toEqual([]);
+    expect(appelsDe("jobsToggle")).toEqual([]);
     dock.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    expect(appelsDe("jobsBasculer")).toEqual([[false]]);
+    expect(appelsDe("jobsToggle")).toEqual([[false]]);
   });
 });
 

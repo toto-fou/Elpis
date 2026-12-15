@@ -4,19 +4,19 @@ import { createApp, h } from "vue";
 import type { App } from "vue";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import ContenuMarkdown from "../../../src/components/chat/ContenuMarkdown.vue";
-import { moteurMarkdown } from "../../../src/features/chat/render/instance";
-import type { MoteurMarkdown } from "../../../src/features/chat/render/markdown";
+import MarkdownContent from "../../../src/components/chat/MarkdownContent.vue";
+import { markdownEngine } from "../../../src/features/chat/render/instance";
+import type { MarkdownEngine } from "../../../src/features/chat/render/markdown";
 
 vi.mock("../../../src/platform/vendor", () => ({
   ensureVendor: () => Promise.reject(new Error("vendor not loaded in tests")),
 }));
 
-let engine: MoteurMarkdown;
+let engine: MarkdownEngine;
 let app: App | null = null;
 
 beforeAll(() => {
-  engine = moteurMarkdown();
+  engine = markdownEngine();
 });
 
 afterEach(() => {
@@ -77,11 +77,11 @@ describe("literal HTML in the markdown engine", () => {
   });
 });
 
-describe("ContenuMarkdown", () => {
+describe("MarkdownContent", () => {
   function mount(role: string, content: string): HTMLElement {
     const host = document.createElement("div");
     document.body.appendChild(host);
-    app = createApp({ render: () => h(ContenuMarkdown, { msg: { role, content } }) });
+    app = createApp({ render: () => h(MarkdownContent, { msg: { role, content } }) });
     app.mount(host);
     return host;
   }

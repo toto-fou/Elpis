@@ -14,7 +14,7 @@
 // Ce qu'on vérifie
 // ================
 // `dashboardData` est initialisé à `{ layout: [], data: {} }` et tout
-// la console (`features/admin/metriques.ts`) compte sur cette forme : les lecteurs se gardent
+// la console (`features/admin/metrics.ts`) compte sur cette forme : les lecteurs se gardent
 // (`|| []`, `if (!layout) return []`). Mais `loadAdminStats` écrivait la
 // réponse TELLE QUELLE, et `renderDynamicDashboard` était le seul à ne pas se
 // garder → `layout.forEach` sur `undefined`, à chaque tour de rafraîchissement.

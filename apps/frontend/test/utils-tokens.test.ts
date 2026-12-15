@@ -3,7 +3,7 @@
 import { strict as assert } from "node:assert";
 import { it } from "vitest";
 
-import { fmtTokenCount as fmt, tokenBreakdown as parts } from "../src/utils/utils-purs";
+import { fmtTokenCount as fmt, tokenBreakdown as parts } from "../src/utils/pure-utils";
 
 it("format compact fr-FR", () => {
   assert.equal(fmt(0), "0");

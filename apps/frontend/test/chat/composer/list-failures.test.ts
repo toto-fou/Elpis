@@ -3,9 +3,9 @@
 import * as Vue from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerComposeur } from "../../../src/features/chat/composer/composeur";
-import { creerMenuSlash } from "../../../src/features/chat/composer/slash";
-import { creerTemplates } from "../../../src/features/chat/composer/templates";
+import { createComposer } from "../../../src/features/chat/composer/composer";
+import { createSlashMenu } from "../../../src/features/chat/composer/slash";
+import { createTemplates } from "../../../src/features/chat/composer/templates";
 import { clientSurFetch, json, sessionDeTest } from "../../aides";
 
 beforeEach(() => {
@@ -29,8 +29,8 @@ function mount(a: Answer, connecte: boolean) {
     http: clientSurFetch(() => answer(a), sessionDeTest(connecte)),
     showToast: (m: string) => void toasts.push(m),
   };
-  const templates = creerTemplates(Vue, { inputRef, inputMessage }, ctx);
-  const menu = creerMenuSlash(Vue, { inputRef, inputMessage, templates }, ctx);
+  const templates = createTemplates(Vue, { inputRef, inputMessage }, ctx);
+  const menu = createSlashMenu(Vue, { inputRef, inputMessage, templates }, ctx);
   const flush = async (): Promise<void> => {
     await Vue.nextTick();
     await new Promise((r) => setTimeout(r, 0));
@@ -41,7 +41,7 @@ function mount(a: Answer, connecte: boolean) {
 describe("skills, prompts and templates lists", () => {
   it.each<Answer>(["500", "null"])("shows one message per list when the server answers %s", async (a) => {
     const m = mount(a, true);
-    m.menu.prechargerCatalogue();
+    m.menu.preloadCatalogue();
     await m.flush();
     expect(m.toasts).toHaveLength(3);
     expect(m.toasts.join("|")).toContain("La liste des skills n'a pas pu être chargée");
@@ -52,7 +52,7 @@ describe("skills, prompts and templates lists", () => {
 
   it("stays silent when the user is gone (401 or logout)", async () => {
     const m = mount("null", false);
-    m.menu.prechargerCatalogue();
+    m.menu.preloadCatalogue();
     await m.flush();
     expect(m.toasts).toEqual([]);
   });
@@ -65,7 +65,7 @@ describe("file tree for mentions", () => {
     const inputRef = Vue.ref<HTMLTextAreaElement | null>(ta);
     const inputMessage = Vue.ref("");
     const toasts: string[] = [];
-    const c = creerComposeur(
+    const c = createComposer(
       { ref: Vue.ref, nextTick: Vue.nextTick, computed: Vue.computed, reactive: Vue.reactive },
       { inputRef, inputMessage, attachedFiles: Vue.ref([]), isStreaming: Vue.ref(false) },
       {

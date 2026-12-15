@@ -38,9 +38,9 @@ import {
   volatileId,
   windowAnchor,
 } from "../src/models/scenario-model";
-import type { ElementUi } from "../src/models/scenario-model";
+import type { UiElement } from "../src/models/scenario-model";
 
-const ELS: ElementUi[] = [
+const ELS: UiElement[] = [
   {
     id: "el_4",
     label: "Enregistrer",
@@ -165,11 +165,11 @@ it("clampTimeout borne 1,5 s → 5 min", () => {
 });
 
 it("diffElements : nouveaux/disparus par label+rôle, triés par surface", () => {
-  const before: ElementUi[] = [
+  const before: UiElement[] = [
     { id: "a", label: "Fichier", role: "button", box: [0, 0, 10, 10] },
     { id: "b", label: "Édition", role: "button", box: [10, 0, 20, 10] },
   ];
-  const after: ElementUi[] = [
+  const after: UiElement[] = [
     { id: "a", label: "Fichier", role: "button", box: [0, 0, 10, 10] },
     { id: "s", label: "Enregistrer", role: "button", box: [20, 20, 40, 30] }, // aire 200
     { id: "w", label: "Sans titre — Éditeur", role: "window", box: [0, 0, 300, 200] }, // aire 60000
@@ -255,7 +255,7 @@ it("anchor inclut auto_id ; window_ready + launch (virage UIA)", () => {
 });
 
 it("elementTreeRows : hiérarchie repliable + recherche", () => {
-  const els: ElementUi[] = [
+  const els: UiElement[] = [
     { id: "el_1", label: "Fenêtre", role: "window", depth: 0 },
     { id: "el_2", label: "Barre", role: "toolbar", depth: 1 },
     { id: "el_3", label: "Enregistrer", role: "button", auto_id: "saveBtn", depth: 2 },
@@ -304,7 +304,7 @@ it("boxOnScreen : ne garde que ce qui chevauche le cadre [0,0,W,H]", () => {
 });
 
 it("elementLayers : une fenêtre = un plan, dans l'ordre Z ; la vision est rattachée par contenance", () => {
-  const els: ElementUi[] = [
+  const els: UiElement[] = [
     { id: "w1", label: "Calculatrice", role: "window", depth: 0, source: "a11y", box: [0, 0, 400, 300] },
     { id: "b1", label: "Sept", role: "button", depth: 1, source: "a11y", box: [10, 10, 50, 50] },
     { id: "b2", label: "Huit", role: "button", depth: 2, source: "merged", box: [60, 10, 100, 50] },
@@ -362,7 +362,7 @@ it("elementLayers : une fenêtre = un plan, dans l'ordre Z ; la vision est ratta
 });
 
 // ── Hiérarchie, nom réel, chemin structurel, élément le plus profond ──────
-const TREE: ElementUi[] = [
+const TREE: UiElement[] = [
   {
     id: "w",
     role: "window",
@@ -451,7 +451,7 @@ const TREE: ElementUi[] = [
     source: "vision",
   },
 ];
-const byId = (id: string): ElementUi => TREE.find((e) => e.id === id) as ElementUi;
+const byId = (id: string): UiElement => TREE.find((e) => e.id === id) as UiElement;
 
 it("realName : le libellé recopié du rôle n'est pas un nom", () => {
   assert.strictEqual(realName(byId("w")), "winapptest");
@@ -531,7 +531,7 @@ it("deepestAt : la plus petite box qui contient le point, la plus profonde à su
   assert.strictEqual(deepestAt(TREE, [30, 15])!.id, "e", "le plus petit, pas la première racine");
   assert.strictEqual(deepestAt(TREE, [790, 590])!.id, "w");
   assert.strictEqual(deepestAt(TREE, [900, 900]), null);
-  const twins: ElementUi[] = [
+  const twins: UiElement[] = [
     { id: "a", depth: 1, box: [0, 0, 10, 10] },
     { id: "b", depth: 2, box: [0, 0, 10, 10] },
   ];
@@ -551,7 +551,7 @@ it("resolvePath relâché : un conteneur Qt en plus/en moins ne casse pas le che
 });
 
 it("resolvePath : ancre #a.b absente → suffixe (dock Qt flottant)", () => {
-  const els: ElementUi[] = [
+  const els: UiElement[] = [
     {
       id: "q",
       role: "window",
@@ -664,7 +664,7 @@ it("un double-clic direct attend l'écran stable ensuite", () => {
 });
 
 it("pile d'identités : voisin nommé, fenêtre + position relative, audit a11y", () => {
-  const els: ElementUi[] = [
+  const els: UiElement[] = [
     {
       id: "w",
       role: "window",
@@ -787,7 +787,7 @@ it("view_N (Chromium) : id volatil démoté au profit du nom+rôle", () => {
   // Edge/Chrome/Electron numérotent view_N dans l'ordre de l'arbre → volatil.
   assert.ok(volatileId("view_3") && volatileId("view_1021"), "détection view_N");
   assert.ok(!volatileId("okBtn") && !volatileId("viewport"));
-  const els: ElementUi[] = [
+  const els: UiElement[] = [
     {
       id: "w",
       role: "window",
@@ -860,7 +860,7 @@ it("summarizeExpect : mode de comparaison (texte partiel)", () => {
 });
 
 it("relecture 15/09 : auto_id PARTAGÉ jamais ancre de chemin (rejeu sur la 1re ligne)", () => {
-  const LIST: ElementUi[] = [
+  const LIST: UiElement[] = [
     {
       id: "w",
       role: "window",

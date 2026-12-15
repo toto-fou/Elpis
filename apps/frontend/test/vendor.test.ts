@@ -2,7 +2,7 @@
 /** apps/frontend/test/vendor.test.ts — chargement à la demande des bibliothèques UMD : URL hachée du build, mémoïsation, nouvel essai après un échec, groupe inconnu refusé. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { definirCarteVendor, ensureVendor, urlVendor } from "../src/platform/vendor";
+import { setVendorMap, ensureVendor, vendorUrl } from "../src/platform/vendor";
 
 type Globals = Record<string, unknown>;
 const w = window as unknown as Globals;
@@ -32,7 +32,7 @@ afterEach(() => {
 
 describe("ensureVendor", () => {
   it("charge l'URL du build, une seule fois pour des appels concurrents", async () => {
-    definirCarteVendor({
+    setVendorMap({
       "vendor/echarts.min.js": "http://x/assets/echarts-h.js",
       "vendor/echarts-langFR.js": "http://x/assets/fr-h.js",
     });
@@ -46,10 +46,10 @@ describe("ensureVendor", () => {
   });
 
   it("un échec purge la mémoïsation : l'appel suivant réessaie", async () => {
-    definirCarteVendor({});
+    setVendorMap({});
     const vus = scriptsSimules(() => undefined, true);
-    await expect(ensureVendor("mermaid")).rejects.toThrow(/Chargement impossible/);
-    await expect(ensureVendor("mermaid")).rejects.toThrow(/Chargement impossible/);
+    await expect(ensureVendor("mermaid")).rejects.toThrow(/Cannot load/);
+    await expect(ensureVendor("mermaid")).rejects.toThrow(/Cannot load/);
     expect(vus).toHaveLength(2);
   });
 
@@ -68,13 +68,13 @@ describe("ensureVendor", () => {
 
   it("bibliothèque absente après chargement, groupe inconnu : rejet", async () => {
     scriptsSimules(() => undefined);
-    await expect(ensureVendor("highlight")).rejects.toThrow(/non disponible/);
-    await expect(ensureVendor("monaco")).rejects.toThrow(/Groupe vendor inconnu/);
+    await expect(ensureVendor("highlight")).rejects.toThrow(/not available/);
+    await expect(ensureVendor("monaco")).rejects.toThrow(/Unknown vendor group/);
   });
 
   it("clé inconnue de la carte : rendue telle quelle", () => {
-    definirCarteVendor({ "vendor/chart.js": "assets/chart-h.js" });
-    expect(urlVendor("static/vendor/chart.js")).toBe("assets/chart-h.js");
-    expect(urlVendor("vendor/absent.js")).toBe("vendor/absent.js");
+    setVendorMap({ "vendor/chart.js": "assets/chart-h.js" });
+    expect(vendorUrl("static/vendor/chart.js")).toBe("assets/chart-h.js");
+    expect(vendorUrl("vendor/absent.js")).toBe("vendor/absent.js");
   });
 });

@@ -5,28 +5,29 @@ import { createApp, h, nextTick, reactive } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import ModaleReglages from "../../src/components/settings/ModaleReglages.vue";
-import SousMenuReglages from "../../src/components/settings/SousMenuReglages.vue";
-import { CLE_REGLAGES } from "../../src/features/settings/domaine";
-import { creerModale } from "../../src/features/settings/modale";
+import SettingsModal from "../../src/components/settings/SettingsModal.vue";
+import SettingsSubmenu from "../../src/components/settings/SettingsSubmenu.vue";
+import { SETTINGS_DOMAIN_KEY } from "../../src/features/settings/domain";
+import { createModal } from "../../src/features/settings/modal";
 import { clientSurFetch } from "../aides";
-import { GROUPES_RAIL, entreeRail, filtrerRail } from "../../src/features/settings/rail";
-import { sectionCourante, sectionTrouvee } from "../../src/features/settings/sections";
-import type { ContexteSections } from "../../src/features/settings/sections";
+import { RAIL_GROUPS, railEntry, filterRail } from "../../src/features/settings/rail";
+import { t } from "../../src/platform/i18n";
+import { currentSection, foundSection } from "../../src/features/settings/sections";
+import type { SectionsContext } from "../../src/features/settings/sections";
 
-vi.mock("../../src/components/skills/OngletSkills.vue", async () => {
+vi.mock("../../src/components/skills/SkillsTab.vue", async () => {
   const { defineComponent, h: rendu } = await import("vue");
   return { default: defineComponent({ render: () => rendu("div") }) };
 });
-vi.mock("../../src/components/settings/onglets/OngletSecrets.vue", async () => {
+vi.mock("../../src/components/settings/tabs/SecretsTab.vue", async () => {
   const { defineComponent, h: rendu } = await import("vue");
   return { default: defineComponent({ render: () => rendu("div", { "data-page": "web" }) }) };
 });
-vi.mock("../../src/components/settings/onglets/OngletConnecteurs.vue", async () => {
+vi.mock("../../src/components/settings/tabs/ConnectorsTab.vue", async () => {
   const { defineComponent, h: rendu } = await import("vue");
   return { default: defineComponent({ render: () => rendu("div", { "data-page": "git" }) }) };
 });
-vi.mock("../../src/components/settings/onglets/OngletConnexions.vue", async () => {
+vi.mock("../../src/components/settings/tabs/ConnectionsTab.vue", async () => {
   const { defineComponent, h: rendu } = await import("vue");
   return { default: defineComponent({ render: () => rendu("div", { "data-page": "jetons" }) }) };
 });
@@ -38,30 +39,30 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const contexte = (sections: Record<string, string> = {}): ContexteSections => ({
+const contexte = (sections: Record<string, string> = {}): SectionsContext => ({
   settingsSections: sections,
   settings: {},
   features: {},
-  mascottesOffertes: false,
+  mascotsOffered: false,
 });
-const ids = (q: string): string[] => filtrerRail(q).flatMap((g) => g.entrees.map((e) => e.id));
+const ids = (q: string): string[] => filterRail(q).flatMap((g) => g.entries.map((e) => e.id));
 
 describe("Secrets : trois sections", () => {
   it("« Secrets web », « Comptes Git » puis « Jetons MCP », chacune avec son aide ; plus d'entrée « connexions » ni « connectors »", () => {
-    const l = entreeRail("secrets")?.sections ?? [];
-    expect(l.map((s) => [s.id, s.libelle])).toEqual([
+    const l = railEntry("secrets")?.sections ?? [];
+    expect(l.map((s) => [s.id, t(s.label)])).toEqual([
       ["web", "Secrets web"],
       ["git", "Comptes Git"],
       ["jetons", "Jetons MCP"],
     ]);
-    expect(l[0]!.aide).toContain("il n'en voit jamais la valeur");
-    expect(l[1]!.aide).toContain("GitHub, GitLab, Bitbucket, Gitea");
-    expect(l[2]!.aide).toContain("(MCP, OpenAPI)");
-    expect(sectionCourante(contexte(), "secrets")?.id).toBe("web");
-    expect(sectionCourante(contexte({ secrets: "jetons" }), "secrets")?.id).toBe("jetons");
-    expect(GROUPES_RAIL.flatMap((g) => g.entrees).some((e) => e.id === "connexions")).toBe(false);
-    expect(GROUPES_RAIL.flatMap((g) => g.entrees).some((e) => e.id === "connectors")).toBe(false);
-    expect(sectionCourante(contexte({ secrets: "git" }), "secrets")?.id).toBe("git");
+    expect(t(l[0]!.help)).toContain("il n'en voit jamais la valeur");
+    expect(t(l[1]!.help)).toContain("GitHub, GitLab, Bitbucket, Gitea");
+    expect(t(l[2]!.help)).toContain("(MCP, OpenAPI)");
+    expect(currentSection(contexte(), "secrets")?.id).toBe("web");
+    expect(currentSection(contexte({ secrets: "jetons" }), "secrets")?.id).toBe("jetons");
+    expect(RAIL_GROUPS.flatMap((g) => g.entries).some((e) => e.id === "connexions")).toBe(false);
+    expect(RAIL_GROUPS.flatMap((g) => g.entries).some((e) => e.id === "connectors")).toBe(false);
+    expect(currentSection(contexte({ secrets: "git" }), "secrets")?.id).toBe("git");
   });
 
   it("la recherche des anciennes entrées mène à Secrets, et à la bonne section", () => {
@@ -76,14 +77,14 @@ describe("Secrets : trois sections", () => {
       "coffre",
     ])
       expect(ids(q), q).toContain("secrets");
-    expect(sectionTrouvee("secrets", "openapi")).toBe("jetons");
-    expect(sectionTrouvee("secrets", "opencode")).toBe("jetons");
-    expect(sectionTrouvee("secrets", "vllm")).toBeNull();
-    expect(sectionTrouvee("secrets", "appairage")).toBeNull();
-    expect(sectionTrouvee("secrets", "github")).toBe("git");
-    expect(sectionTrouvee("secrets", "Comptes Git")).toBe("git");
-    expect(sectionTrouvee("secrets", "Jetons d'accès")).toBeNull();
-    expect(sectionTrouvee("secrets", "coffre")).toBe("web");
+    expect(foundSection("secrets", "openapi")).toBe("jetons");
+    expect(foundSection("secrets", "opencode")).toBe("jetons");
+    expect(foundSection("secrets", "vllm")).toBeNull();
+    expect(foundSection("secrets", "appairage")).toBeNull();
+    expect(foundSection("secrets", "github")).toBe("git");
+    expect(foundSection("secrets", "Comptes Git")).toBe("git");
+    expect(foundSection("secrets", "Jetons d'accès")).toBeNull();
+    expect(foundSection("secrets", "coffre")).toBe("web");
   });
 });
 
@@ -97,15 +98,15 @@ function monterModale(settingsTab: string, sections: Record<string, string> = {}
     settings: {},
     user: { username: "alice", is_admin: false },
     features: {},
-    avatarARecadrer: null,
-    mascottesOffertes: false,
-    chargerOnglet: vi.fn(async () => undefined),
+    avatarToCrop: null,
+    mascotsOffered: false,
+    loadTab: vi.fn(async () => undefined),
   });
   const hote = document.createElement("div");
   document.body.appendChild(hote);
-  app = createApp({ render: () => h(ModaleReglages) });
+  app = createApp({ render: () => h(SettingsModal) });
   app.config.warnHandler = () => {};
-  app.provide(CLE_REGLAGES, rg as never);
+  app.provide(SETTINGS_DOMAIN_KEY, rg as never);
   app.mount(hote);
   return { rg, hote };
 }
@@ -136,7 +137,7 @@ describe("Secrets dans la modale", () => {
     expect(rg.settingsTab).toBe("secrets");
     expect(rg.settingsSections["secrets"]).toBe("git");
     expect(pages()).toEqual(["git"]);
-    expect(rg.chargerOnglet).toHaveBeenCalledWith("secrets");
+    expect(rg.loadTab).toHaveBeenCalledWith("secrets");
   });
 
   it("un settingsTab « connexions » posé tel quel atterrit sur Secrets › Jetons MCP", async () => {
@@ -155,7 +156,7 @@ describe("openSettingsTab", () => {
     const dep = {
       loadAppSkins: vi.fn(async () => true),
       loadSharedMcpServers: vi.fn(async () => {}),
-      reinitialiserEpingles: vi.fn(),
+      resetPins: vi.fn(),
       loadSavedPrompts: vi.fn(async () => {}),
       loadPromptTemplates: vi.fn(async () => {}),
       loadArchives: vi.fn(async () => {}),
@@ -164,22 +165,22 @@ describe("openSettingsTab", () => {
       loadUserMemory: vi.fn(async () => {}),
       loadSandboxTab: vi.fn(async () => {}),
       loadGitConnectors: vi.fn(async () => {}),
-      loadConnexions: vi.fn(async () => {}),
+      loadConnections: vi.fn(async () => {}),
       loadSecrets: vi.fn(async () => {}),
       cnxReset: vi.fn(),
       cancelMemoryEdit: vi.fn(),
       startNewTemplate: vi.fn(),
       stopSandboxPolling: vi.fn(),
-      reinitialisations: [],
-      etatsSales: [],
+      resets: [],
+      dirtyStates: [],
     };
     const ctx = { showToast: vi.fn(), http: clientSurFetch(async () => null), openConfirm: vi.fn() };
     const persistance = {
       snapshot: Vue.ref(""),
-      viderEnAttente: vi.fn(async () => {}),
+      flushPending: vi.fn(async () => {}),
       passwordSaving: Vue.ref(false),
     };
-    const m = creerModale(
+    const m = createModal(
       Vue as never,
       refs as never,
       ctx as never,
@@ -195,7 +196,7 @@ describe("openSettingsTab", () => {
     const { m, dep } = await ouvrir("connexions");
     expect(m.settingsTab.value).toBe("secrets");
     expect(m.settingsSections.value["secrets"]).toBe("jetons");
-    expect(dep.loadConnexions).toHaveBeenCalled();
+    expect(dep.loadConnections).toHaveBeenCalled();
     expect(dep.loadSecrets).toHaveBeenCalled();
   });
 
@@ -211,7 +212,7 @@ describe("openSettingsTab", () => {
   it("chargerOnglet d'un ancien identifiant charge les listes de son onglet", async () => {
     const { m, dep } = await ouvrir("profile");
     expect(dep.loadGitConnectors).not.toHaveBeenCalled();
-    await m.chargerOnglet("connectors");
+    await m.loadTab("connectors");
     expect(dep.loadGitConnectors).toHaveBeenCalledTimes(1);
     expect(dep.loadSecrets).toHaveBeenCalledTimes(1);
   });
@@ -231,12 +232,12 @@ describe("sous-menu", () => {
       settingsSections: {},
       settings: {},
       features: {},
-      mascottesOffertes: false,
+      mascotsOffered: false,
     });
     const hote = document.createElement("div");
     document.body.appendChild(hote);
-    app = createApp({ render: () => h(SousMenuReglages) });
-    app.provide(CLE_REGLAGES, rg as never);
+    app = createApp({ render: () => h(SettingsSubmenu) });
+    app.provide(SETTINGS_DOMAIN_KEY, rg as never);
     app.mount(hote);
     expect(hote.querySelectorAll("[data-sous-menu] nav button")).toHaveLength(3);
   });

@@ -4,10 +4,11 @@ import { createApp, h, nextTick, reactive } from "vue";
 import type { App } from "vue";
 import { afterEach, describe, expect, it } from "vitest";
 
-import RailParametres from "../../src/components/settings/RailParametres.vue";
-import { CLE_REGLAGES } from "../../src/features/settings/domaine";
-import type { DomaineReglages } from "../../src/features/settings/domaine";
-import { GROUPES_RAIL, filtrerRail } from "../../src/features/settings/rail";
+import SettingsRail from "../../src/components/settings/SettingsRail.vue";
+import { SETTINGS_DOMAIN_KEY } from "../../src/features/settings/domain";
+import type { SettingsDomain } from "../../src/features/settings/domain";
+import { RAIL_GROUPS, filterRail } from "../../src/features/settings/rail";
+import { t } from "../../src/platform/i18n";
 
 let app: App | null = null;
 const appels: string[] = [];
@@ -45,39 +46,39 @@ function monter(
   });
   const racine = document.createElement("div");
   document.body.appendChild(racine);
-  app = createApp({ render: () => h(RailParametres) });
-  app.provide(CLE_REGLAGES, proxy as unknown as DomaineReglages);
+  app = createApp({ render: () => h(SettingsRail) });
+  app.provide(SETTINGS_DOMAIN_KEY, proxy as unknown as SettingsDomain);
   app.mount(racine);
   return { rg, racine };
 }
 
 describe("rail des Paramètres", () => {
-  it("range les 13 entrées en quatre groupes par intention", () => {
-    expect(GROUPES_RAIL.map((g) => g.titre)).toEqual([
+  it("range les 14 entrées en quatre groupes par intention", () => {
+    expect(RAIL_GROUPS.map((g) => t(g.title))).toEqual([
       "Mon compte",
       "Interface",
       "Assistant",
       "Outils et données",
     ]);
-    expect(GROUPES_RAIL.flatMap((g) => g.entrees)).toHaveLength(13);
+    expect(RAIL_GROUPS.flatMap((g) => g.entries)).toHaveLength(14);
   });
 
-  it("affiche les 13 entrées d'emblée, sans groupe à déplier", () => {
+  it("affiche les 14 entrées d'emblée, sans groupe à déplier", () => {
     const { racine } = monter();
-    expect(racine.querySelectorAll("nav button")).toHaveLength(13);
+    expect(racine.querySelectorAll("nav button")).toHaveLength(14);
     expect(racine.querySelector("nav [aria-expanded]")).toBeNull();
   });
 
   it("an entry of a beta feature carries the badge; until the admin makes it available, it disappears", () => {
-    const group = GROUPES_RAIL[0]!;
+    const group = RAIL_GROUPS[0]!;
     const entry = {
       id: "fake",
-      libelle: "Fonction fictive",
-      icone: "ph-flask",
-      mots: "fictif",
+      label: "Fonction fictive",
+      icon: "ph-flask",
+      keywords: "fictif",
       beta: "fake",
     };
-    (group.entrees as unknown[]).push(entry);
+    (group.entries as unknown[]).push(entry);
     try {
       const { racine } = monter();
       const button = [...racine.querySelectorAll("nav button")].find((b) =>
@@ -85,19 +86,19 @@ describe("rail des Paramètres", () => {
       );
       expect(button?.querySelector(".elpis-beta")?.textContent).toBe("Bêta");
       expect(racine.querySelectorAll("nav .elpis-beta")).toHaveLength(1);
-      expect(filtrerRail("fictif").flatMap((g) => g.entrees.map((e) => e.id))).toEqual(["fake"]);
+      expect(filterRail("fictif").flatMap((g) => g.entries.map((e) => e.id))).toEqual(["fake"]);
       app?.unmount();
       const hidden = monter("profile", false).racine;
-      expect(hidden.querySelectorAll("nav button")).toHaveLength(13);
+      expect(hidden.querySelectorAll("nav button")).toHaveLength(14);
       expect(hidden.querySelector("nav")!.textContent).not.toContain("Fonction fictive");
-      expect(filtrerRail("fictif", () => false)).toEqual([]);
+      expect(filterRail("fictif", () => false)).toEqual([]);
     } finally {
-      (group.entrees as unknown[]).pop();
+      (group.entries as unknown[]).pop();
     }
   });
 
   it("trouve un réglage par son libellé, sans accent ni casse", () => {
-    const ids = (q: string): string[] => filtrerRail(q).flatMap((g) => g.entrees.map((e) => e.id));
+    const ids = (q: string): string[] => filterRail(q).flatMap((g) => g.entries.map((e) => e.id));
     expect(ids("habillage")).toEqual(["appearance"]);
     expect(ids("TOKEN")).toEqual(["usage", "secrets"]);
     expect(ids("Comptes Git")).toEqual(["secrets"]);
@@ -109,7 +110,7 @@ describe("rail des Paramètres", () => {
   });
 
   it("trouve aussi par une section, et l'ouvre", async () => {
-    const ids = (q: string): string[] => filtrerRail(q).flatMap((g) => g.entrees.map((e) => e.id));
+    const ids = (q: string): string[] => filterRail(q).flatMap((g) => g.entries.map((e) => e.id));
     expect(ids("mascotte")).toEqual(["appearance"]);
     expect(ids("dictee")).toEqual(["chat"]);
     expect(ids("indentation")).toEqual(["features"]);
@@ -146,7 +147,7 @@ describe("rail des Paramètres", () => {
     bouton.click();
     await nextTick();
     expect(rg.settingsTab).toBe("secrets");
-    expect(appels).toContain("chargerOnglet:secrets");
+    expect(appels).toContain("loadTab:secrets");
     expect(bouton.getAttribute("aria-current")).toBe("page");
     expect(
       [...racine.querySelectorAll("nav i.ph")].every((i) => i.getAttribute("aria-hidden") === "true"),

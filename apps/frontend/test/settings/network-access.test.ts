@@ -3,9 +3,9 @@
 import { describe, expect, it } from "vitest";
 
 import { accessSummary, networkAccess } from "../../src/features/settings/network-access";
-import type { ProfilReseau } from "../../src/features/settings/sandbox";
+import type { NetworkProfile } from "../../src/features/settings/sandbox";
 
-const profile = (mode: string, extra: Partial<ProfilReseau> = {}): ProfilReseau => ({
+const profile = (mode: string, extra: Partial<NetworkProfile> = {}): NetworkProfile => ({
   id: "p",
   name: "P",
   mode,

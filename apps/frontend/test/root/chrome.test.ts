@@ -4,9 +4,9 @@ import { nextTick } from "vue";
 import type { InjectionKey } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerAnnonceur, creerFenetre, creerMenuContextuel, creerToasts } from "../../src/app/root/chrome";
-import { CLE_CHROME } from "../../src/app/root/domaine";
-import ChromeApp from "../../src/components/root/ChromeApp.vue";
+import { createAnnouncer, createModal, createContextMenu, createToasts } from "../../src/app/root/chrome";
+import { CHROME_KEY } from "../../src/app/root/domain";
+import ChromeApp from "../../src/components/root/AppChrome.vue";
 import { appelsDe, demonter, etat, monter } from "../chat/page/montage";
 
 beforeEach(() => {
@@ -20,7 +20,7 @@ afterEach(() => {
 
 describe("toasts", () => {
   it("deux toasts identiques : un seul, prolongé", () => {
-    const t = creerToasts();
+    const t = createToasts();
     const a = t.showToast("Sauvegardé !");
     vi.advanceTimersByTime(3000);
     const b = t.showToast("Sauvegardé !");
@@ -33,7 +33,7 @@ describe("toasts", () => {
   });
 
   it("une erreur reste jusqu'à sa fermeture, une durée explicite reste respectée", () => {
-    const t = creerToasts();
+    const t = createToasts();
     const id = t.showToast("Enregistrement refusé", "error");
     t.showToast("Court", "error", { duration: 1000 });
     vi.advanceTimersByTime(60_000);
@@ -43,7 +43,7 @@ describe("toasts", () => {
   });
 
   it("les erreurs persistantes sont plafonnées et fusionnées quand elles sont identiques", () => {
-    const t = creerToasts();
+    const t = createToasts();
     t.showToast("Identique", "error");
     t.showToast("Identique", "error");
     expect(t.toasts.value).toHaveLength(1);
@@ -53,7 +53,7 @@ describe("toasts", () => {
   });
 
   it("texte ou type différent : deux toasts", () => {
-    const t = creerToasts();
+    const t = createToasts();
     t.showToast("Sauvegardé !");
     t.showToast("Sauvegardé !", "error");
     t.showToast("Autre");
@@ -61,7 +61,7 @@ describe("toasts", () => {
   });
 
   it("un toast avec action ou rappel n'est jamais fusionné", () => {
-    const t = creerToasts();
+    const t = createToasts();
     t.showToast("Conversation supprimée", "success", { actionLabel: "Annuler", onAction() {} });
     t.showToast("Conversation supprimée", "success", { actionLabel: "Annuler", onAction() {} });
     t.showToast("X", "success", { onExpire() {} });
@@ -70,7 +70,7 @@ describe("toasts", () => {
   });
 
   it("en pause au survol ou au focus, un toast « Annuler » ne part pas ; il repart pour le temps qui restait", () => {
-    const t = creerToasts();
+    const t = createToasts();
     const expire = vi.fn();
     const id = t.showToast("Supprimée", "success", {
       actionLabel: "Annuler",
@@ -81,7 +81,7 @@ describe("toasts", () => {
     t.pauseToast(id);
     vi.advanceTimersByTime(60_000);
     expect(t.toasts.value).toHaveLength(1);
-    t.reprendreToast(id);
+    t.resumeToast(id);
     vi.advanceTimersByTime(2400);
     expect(t.toasts.value).toHaveLength(1);
     vi.advanceTimersByTime(100);
@@ -90,13 +90,13 @@ describe("toasts", () => {
   });
 
   it("un toast identique réaffiché pendant la pause ne relance pas la minuterie sous le pointeur", () => {
-    const t = creerToasts();
+    const t = createToasts();
     const id = t.showToast("Copié");
     t.pauseToast(id);
     expect(t.showToast("Copié")).toBe(id);
     vi.advanceTimersByTime(10_000);
     expect(t.toasts.value.map((x) => x.id)).toEqual([id]);
-    t.reprendreToast(id);
+    t.resumeToast(id);
     vi.advanceTimersByTime(3999);
     expect(t.toasts.value).toHaveLength(1);
     vi.advanceTimersByTime(1);
@@ -107,7 +107,7 @@ describe("toasts", () => {
     const toast = { id: 7, message: "Supprimée", type: "success", actionLabel: "Annuler", onAction() {} };
     monter(ChromeApp, [
       [
-        CLE_CHROME as InjectionKey<object>,
+        CHROME_KEY as InjectionKey<object>,
         etat({
           systemAlert: "",
           announcerText: "",
@@ -123,14 +123,14 @@ describe("toasts", () => {
     expect(appelsDe("pauseToast")).toEqual([[7]]);
     fermer?.focus();
     vi.advanceTimersByTime(20);
-    expect(appelsDe("reprendreToast")).toEqual([]);
+    expect(appelsDe("resumeToast")).toEqual([]);
     fermer?.blur();
     vi.advanceTimersByTime(20);
-    expect(appelsDe("reprendreToast")).toEqual([[7]]);
+    expect(appelsDe("resumeToast")).toEqual([[7]]);
   });
 
   it("après expiration, un nouveau toast identique réapparaît ; le rappel d'expiration est joué", () => {
-    const t = creerToasts();
+    const t = createToasts();
     const expire = vi.fn();
     t.showToast("Sauvegardé !");
     vi.advanceTimersByTime(4000);
@@ -143,14 +143,14 @@ describe("toasts", () => {
   });
 
   it("un toast à clé est mis à jour sur place, durée relancée, seul le dernier rappel joue", () => {
-    const t = creerToasts();
+    const t = createToasts();
     const premier = vi.fn();
     const dernier = vi.fn();
-    const a = t.showToast("Enregistré", "success", { cle: "k", duration: 6000, onExpire: premier });
+    const a = t.showToast("Enregistré", "success", { key: "k", duration: 6000, onExpire: premier });
     vi.advanceTimersByTime(5000);
     const action = vi.fn();
     const b = t.showToast("Enregistré", "success", {
-      cle: "k",
+      key: "k",
       duration: 6000,
       actionLabel: "Annuler",
       onAction: action,
@@ -168,14 +168,14 @@ describe("toasts", () => {
   });
 
   it("un toast à clé mis à jour pendant la pause reste en pause, puis repart pour sa nouvelle durée", () => {
-    const t = creerToasts();
-    const id = t.showToast("Enregistré", "success", { cle: "k", duration: 6000 });
+    const t = createToasts();
+    const id = t.showToast("Enregistré", "success", { key: "k", duration: 6000 });
     vi.advanceTimersByTime(1000);
     t.pauseToast(id);
-    expect(t.showToast("Enregistré", "success", { cle: "k", duration: 6000 })).toBe(id);
+    expect(t.showToast("Enregistré", "success", { key: "k", duration: 6000 })).toBe(id);
     vi.advanceTimersByTime(60_000);
     expect(t.toasts.value).toHaveLength(1);
-    t.reprendreToast(id);
+    t.resumeToast(id);
     vi.advanceTimersByTime(5999);
     expect(t.toasts.value).toHaveLength(1);
     vi.advanceTimersByTime(1);
@@ -183,14 +183,14 @@ describe("toasts", () => {
   });
 
   it("un toast à clé mis à jour hors pause peut ensuite être mis en pause avec le bon temps restant", () => {
-    const t = creerToasts();
-    const id = t.showToast("Enregistré", "success", { cle: "k", duration: 6000 });
+    const t = createToasts();
+    const id = t.showToast("Enregistré", "success", { key: "k", duration: 6000 });
     vi.advanceTimersByTime(5000);
-    t.showToast("Enregistré", "success", { cle: "k", duration: 6000 });
+    t.showToast("Enregistré", "success", { key: "k", duration: 6000 });
     vi.advanceTimersByTime(2000);
     t.pauseToast(id);
     vi.advanceTimersByTime(60_000);
-    t.reprendreToast(id);
+    t.resumeToast(id);
     vi.advanceTimersByTime(3999);
     expect(t.toasts.value).toHaveLength(1);
     vi.advanceTimersByTime(1);
@@ -200,7 +200,7 @@ describe("toasts", () => {
 
 describe("annonceur", () => {
   it("vide puis remplit au tick suivant (même texte relu)", () => {
-    const a = creerAnnonceur();
+    const a = createAnnouncer();
     a.announce("Réponse prête", true);
     expect(a.announcerText.value).toBe("");
     expect(a.announcerAssertive.value).toBe(true);
@@ -211,7 +211,7 @@ describe("annonceur", () => {
 
 describe("fenêtre", () => {
   it("confirmation : vrai à la validation, faux à l'annulation", async () => {
-    const f = creerFenetre();
+    const f = createModal();
     const p = f.openConfirm("Supprimer ?", "", true);
     expect(f.modalState.value.confirmLabel).toBe("Supprimer");
     f.handleModalSubmit();
@@ -223,7 +223,7 @@ describe("fenêtre", () => {
   });
 
   it("confirmation : la note arrivée après l'ouverture prend sa ligne réservée ; une validation demandée avant est retenue", async () => {
-    const f = creerFenetre();
+    const f = createModal();
     const arrivees: ((t: string) => void)[] = [];
     const note = () => new Promise<string>((r) => arrivees.push(r));
     const p = f.openConfirm("Supprimer ?", "Vous pourrez annuler.", true, undefined, undefined, note());
@@ -265,7 +265,7 @@ describe("fenêtre", () => {
   });
 
   it("saisie : la valeur, ou null à l'annulation", async () => {
-    const f = creerFenetre();
+    const f = createModal();
     const p = f.openPrompt("Nom", "a.txt");
     f.modalState.value.inputValue = "b.txt";
     f.handleModalSubmit();
@@ -276,7 +276,7 @@ describe("fenêtre", () => {
   });
 
   it("choix : l'identifiant, ou null ; confirmation saisie bloquée tant que le mot n'est pas recopié", async () => {
-    const f = creerFenetre();
+    const f = createModal();
     const p = f.openChoice("Fermer", "", [{ id: "save", label: "Enregistrer", tone: "primary" }]);
     f.handleModalChoice("save");
     expect(await p).toBe("save");
@@ -294,7 +294,7 @@ describe("menu contextuel", () => {
   it("borné à la fenêtre, focus sur la première entrée, flèches et Fin", async () => {
     document.body.innerHTML =
       '<div id="custom-context-menu"><button role="menuitem">a</button><button role="menuitem">b</button><button role="menuitem">c</button></div>';
-    const m = creerMenuContextuel();
+    const m = createContextMenu();
     m.openContextMenu(new MouseEvent("contextmenu", { clientX: 99999, clientY: 99999 }), "file", {
       path: "x",
     });

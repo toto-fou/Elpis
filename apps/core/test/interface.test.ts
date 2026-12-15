@@ -15,7 +15,7 @@ import { hotePourConfig, hoteParDefaut } from "../src/ecoute";
 import { configVoix, drapeauxVoix } from "../src/voice/config";
 import { journalMuet } from "./aides";
 
-const vecteurs = JSON.parse(
+const vectors = JSON.parse(
   readFileSync(new URL("./vecteurs/voix-ecoute.json", import.meta.url), "utf-8"),
 ) as {
   voix: { section: unknown; config: unknown; drapeaux: [boolean, boolean] }[];
@@ -25,25 +25,25 @@ const vecteurs = JSON.parse(
   fichiers: { cas: string; contenu: string | null; hote: string }[];
 };
 
-const dossier = mkdtempSync(join(tmpdir(), "elpis-interface-"));
-afterAll(() => rmSync(dossier, { recursive: true, force: true }));
+const dir = mkdtempSync(join(tmpdir(), "elpis-interface-"));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-async function avecConfig(contenu: unknown, f: () => Promise<void>): Promise<void> {
-  const chemin = join(dossier, `config-${Math.random().toString(16).slice(2)}.json`);
-  writeFileSync(chemin, JSON.stringify(contenu));
-  const restaurer = surchargerConfig({ CONFIG_JSON_PATH: chemin });
+async function withConfig(content: unknown, f: () => Promise<void>): Promise<void> {
+  const path = join(dir, `config-${Math.random().toString(16).slice(2)}.json`);
+  writeFileSync(path, JSON.stringify(content));
+  const restore = surchargerConfig({ CONFIG_JSON_PATH: path });
   invalidateConfigCache();
   try {
     await f();
   } finally {
-    restaurer();
+    restore();
     invalidateConfigCache();
   }
 }
 
 describe("recorded voice configurations and listening hosts", () => {
   it("the voice configuration and its two flags", () => {
-    for (const v of vecteurs.voix) {
+    for (const v of vectors.voix) {
       const cfg = configVoix(configFileOf({ voice: v.section }));
       expect(cfg, JSON.stringify(v.section)).toEqual(v.config);
       expect(drapeauxVoix(cfg)).toEqual(v.drapeaux);
@@ -51,55 +51,55 @@ describe("recorded voice configurations and listening hosts", () => {
   });
 
   it("the address the console listens on, by configuration", () => {
-    for (const h of vecteurs.hotes) {
+    for (const h of vectors.hotes) {
       if ("hote" in h) expect(hotePourConfig(h.config), JSON.stringify(h.config)).toBe(h.hote);
       else expect(() => hotePourConfig(h.config), JSON.stringify(h.config)).toThrow(h.erreur);
     }
   });
 
   it("the default host by file", () => {
-    for (const f of vecteurs.fichiers) {
-      const chemin = join(dossier, `${f.cas}.json`);
-      if (f.contenu !== null) writeFileSync(chemin, f.contenu);
-      expect(hoteParDefaut(chemin), f.cas).toBe(f.hote);
+    for (const f of vectors.fichiers) {
+      const path = join(dir, `${f.cas}.json`);
+      if (f.contenu !== null) writeFileSync(path, f.contenu);
+      expect(hoteParDefaut(path), f.cas).toBe(f.hote);
     }
   });
 });
 
-/** Aucun script en ligne sinon celui de l'habillage, tel quel, autorisé par son empreinte dans la CSP de la même réponse. */
-function seulScriptEnLigneHabillage(html: string, csp: string): void {
-  const enLigne = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
-    .filter((m) => !/\bsrc=/.test(m[1]!))
+/** The only executable inline script is the skin's, as is, allowed by its hash in the same response's CSP; data blocks (`type="application/json"`) do not run and the CSP does not cover them. */
+function onlySkinInlineScript(html: string, csp: string): void {
+  const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+    .filter((m) => !/\bsrc=/.test(m[1]!) && !/\btype="application\/json"/.test(m[1]!))
     .map((m) => m[2]!);
-  expect(enLigne.length).toBeGreaterThan(0);
+  expect(inline.length).toBeGreaterThan(0);
   const scriptSrc = /(?:^|; )script-src ([^;]*)/.exec(csp)?.[1] ?? "";
-  for (const contenu of enLigne) {
-    expect(contenu).toBe(SCRIPT_HABILLAGE);
+  for (const content of inline) {
+    expect(content).toBe(SCRIPT_HABILLAGE);
     expect(scriptSrc.split(" ")).toContain(
-      `'sha256-${createHash("sha256").update(contenu).digest("base64")}'`,
+      `'sha256-${createHash("sha256").update(content).digest("base64")}'`,
     );
   }
 }
 
-describe("routes de l'interface", () => {
-  it("main : page d'accueil sans cache, /admin redirige vers l'URL synthétisée", async () => {
+describe("interface routes", () => {
+  it("main: home page without cache, /admin redirects to the derived URL", async () => {
     const app = await creerApp({ mode: "main", journal: journalMuet });
-    const accueil = await app.inject({ method: "GET", url: "/" });
-    expect(accueil.statusCode).toBe(200);
-    expect(accueil.headers["content-type"]).toBe("text/html; charset=utf-8");
-    expect(accueil.headers["cache-control"]).toBe("no-cache, no-store, must-revalidate");
-    expect(accueil.headers["pragma"]).toBe("no-cache");
-    expect(accueil.headers["content-security-policy"]).toBe(POLITIQUE_CSP);
-    seulScriptEnLigneHabillage(accueil.body, String(accueil.headers["content-security-policy"]));
+    const home = await app.inject({ method: "GET", url: "/" });
+    expect(home.statusCode).toBe(200);
+    expect(home.headers["content-type"]).toBe("text/html; charset=utf-8");
+    expect(home.headers["cache-control"]).toBe("no-cache, no-store, must-revalidate");
+    expect(home.headers["pragma"]).toBe("no-cache");
+    expect(home.headers["content-security-policy"]).toBe(POLITIQUE_CSP);
+    onlySkinInlineScript(home.body, String(home.headers["content-security-policy"]));
     const admin = await app.inject({ method: "GET", url: "/admin", headers: { host: "elpis.lan:8001" } });
     expect(admin.statusCode).toBe(302);
     expect(admin.headers["location"]).toBe("http://elpis.lan:8002/admin");
-    const statique = await app.inject({ method: "GET", url: "/static/elpis-32.png" });
-    expect([statique.statusCode, statique.headers["content-type"]]).toEqual([200, "image/png"]);
+    const asset = await app.inject({ method: "GET", url: "/static/elpis-32.png" });
+    expect([asset.statusCode, asset.headers["content-type"]]).toEqual([200, "image/png"]);
     await app.close();
   });
 
-  it("admin : la console sur /, /admin et /admin/ ; pas de logo d'accueil", async () => {
+  it("admin: the console on /, /admin and /admin/; no welcome logo", async () => {
     const app = await creerApp({ mode: "admin", journal: journalMuet });
     for (const url of ["/", "/admin", "/admin/"]) {
       const r = await app.inject({ method: "GET", url });
@@ -107,23 +107,23 @@ describe("routes de l'interface", () => {
       expect(r.headers["cache-control"], url).toBe("no-cache, no-store, must-revalidate");
       expect(r.headers["pragma"], url).toBeUndefined();
       expect(r.headers["content-security-policy"], url).toBe(POLITIQUE_CSP);
-      seulScriptEnLigneHabillage(r.body, String(r.headers["content-security-policy"]));
+      onlySkinInlineScript(r.body, String(r.headers["content-security-policy"]));
     }
     expect((await app.inject({ method: "GET", url: "/api/welcome-image" })).statusCode).toBe(404);
     await app.close();
   });
 
-  it("security.csp : report-only signale sans bloquer, off retire la politique, relu sans redémarrage", async () => {
-    const commun = "frame-ancestors 'self'";
+  it("security.csp: report-only reports without blocking, off drops the policy, read again without restart", async () => {
+    const common = "frame-ancestors 'self'";
     const app = await creerApp({ mode: "main", journal: journalMuet });
-    await avecConfig({ security: { csp: "report-only" } }, async () => {
+    await withConfig({ security: { csp: "report-only" } }, async () => {
       const r = await app.inject({ method: "GET", url: "/" });
-      expect(r.headers["content-security-policy"]).toBe(commun);
+      expect(r.headers["content-security-policy"]).toBe(common);
       expect(r.headers["content-security-policy-report-only"]).toBe(POLITIQUE_CSP);
     });
-    await avecConfig({ security: { csp: "off" } }, async () => {
+    await withConfig({ security: { csp: "off" } }, async () => {
       const r = await app.inject({ method: "GET", url: "/" });
-      expect(r.headers["content-security-policy"]).toBe(commun);
+      expect(r.headers["content-security-policy"]).toBe(common);
       expect(r.headers["content-security-policy-report-only"]).toBeUndefined();
     });
     expect((await app.inject({ method: "GET", url: "/" })).headers["content-security-policy"]).toBe(
@@ -132,9 +132,9 @@ describe("routes de l'interface", () => {
     await app.close();
   });
 
-  it("aperçu des blocs de code : page fixe, sa propre politique (bac à sable, aucun réseau), quel que soit security.csp", async () => {
+  it("code block preview: a fixed page with its own policy (sandbox, no network), whatever security.csp says", async () => {
     const app = await creerApp({ mode: "main", journal: journalMuet });
-    const verifier = async (): Promise<void> => {
+    const check = async (): Promise<void> => {
       const r = await app.inject({ method: "GET", url: CHEMIN_APERCU_CODE });
       expect(r.statusCode).toBe(200);
       expect(r.headers["content-type"]).toBe("text/html; charset=utf-8");
@@ -142,8 +142,8 @@ describe("routes de l'interface", () => {
       expect(r.headers["content-security-policy-report-only"]).toBeUndefined();
       expect(r.body).toBe(PAGE_APERCU_CODE);
     };
-    await verifier();
-    await avecConfig({ security: { csp: "off" } }, verifier);
+    await check();
+    await withConfig({ security: { csp: "off" } }, check);
     const directives = POLITIQUE_APERCU_CODE.split("; ");
     expect(directives[0]).toBe("sandbox allow-scripts allow-modals allow-popups");
     expect(directives).toContain("default-src 'none'");
@@ -157,23 +157,23 @@ describe("routes de l'interface", () => {
     await console.close();
   });
 
-  it("configuration publique : défauts, fonctions, voix, logo stocké", async () => {
+  it("public configuration: defaults, features, voice, stored logo", async () => {
     const app = await creerApp({ mode: "main", journal: journalMuet });
-    const defauts = (await app.inject({ method: "GET", url: "/api/public-config" })).json() as Record<
+    const defaults = (await app.inject({ method: "GET", url: "/api/public-config" })).json() as Record<
       string,
       unknown
     >;
-    expect(defauts["app_mode"]).toBe("main");
-    expect((defauts["welcome"] as Record<string, unknown>)["image_b64"]).toBe("static/elpis-256.png");
-    expect(defauts["features"]).toMatchObject({ office_preview: true, voice_stt: false, voice_tts: false });
-    expect(defauts["features"]).not.toHaveProperty("opencode");
+    expect(defaults["app_mode"]).toBe("main");
+    expect((defaults["welcome"] as Record<string, unknown>)["image_b64"]).toBe("static/elpis-256.png");
+    expect(defaults["features"]).toMatchObject({ office_preview: true, voice_stt: false, voice_tts: false });
+    expect(defaults["features"]).not.toHaveProperty("opencode");
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
     const config = {
       welcome: { image_b64: `data:image/png;base64,${png}` },
       features: { opencode: true, office_preview: false },
       voice: { enabled: true, stt: { endpoint_url: "http://voix:8090" } },
     };
-    await avecConfig(config, async () => {
+    await withConfig(config, async () => {
       const r = (await app.inject({ method: "GET", url: "/api/public-config" })).json() as Record<
         string,
         unknown
@@ -194,7 +194,7 @@ describe("routes de l'interface", () => {
     await app.close();
   });
 
-  it("logo de l'application (écart voulu : avatar de l'assistant) : adresse à empreinte, servi sur main et admin, défaut d'Elpis", async () => {
+  it("application logo (deliberate gap: the assistant's avatar): hashed address, served on main and admin, Elpis' by default", async () => {
     const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
     for (const mode of ["main", "admin"] as const) {
       const app = await creerApp({ mode, journal: journalMuet });
@@ -202,7 +202,7 @@ describe("routes de l'interface", () => {
         (await app.inject({ method: "GET", url: "/api/public-config" })).json<Record<string, unknown>>();
       expect((await config())["app_logo_url"]).toBe("static/elpis-256.png");
       expect((await app.inject({ method: "GET", url: "/api/app-logo" })).statusCode).toBe(404);
-      await avecConfig(
+      await withConfig(
         { app_info: { logo_b64: `data:image/png;base64,${png.toString("base64")}` } },
         async () => {
           const url = String((await config())["app_logo_url"]);
@@ -214,9 +214,9 @@ describe("routes de l'interface", () => {
           expect(r.headers["content-security-policy"]).toContain("sandbox");
         },
       );
-      // Type non servi (page HTML déguisée) ou data-URI illisible : logo d'Elpis.
-      for (const logo of ["data:text/html;base64,PHNjcmlwdD4=", "data:image/png;base64,", "pas une image"])
-        await avecConfig({ app_info: { logo_b64: logo } }, async () => {
+      // A type that is not served (an HTML page in disguise) or an unreadable data URI: Elpis' logo.
+      for (const logo of ["data:text/html;base64,PHNjcmlwdD4=", "data:image/png;base64,", "not an image"])
+        await withConfig({ app_info: { logo_b64: logo } }, async () => {
           expect((await config())["app_logo_url"], logo).toBe("static/elpis-256.png");
           expect((await app.inject({ method: "GET", url: "/api/app-logo" })).statusCode, logo).toBe(404);
         });

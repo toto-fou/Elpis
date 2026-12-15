@@ -6,7 +6,7 @@
         const instance = app && app.__vue_app__ && app.__vue_app__._container._vnode && app.__vue_app__._container._vnode.component;
         if (!instance) return null;
         const provides = instance.provides;
-        const cle = Object.getOwnPropertySymbols(provides).find((s) => String(s.description).startsWith('elpis:racine:'));
+        const cle = Object.getOwnPropertySymbols(provides).find((s) => String(s.description).startsWith('elpis:root:'));
         return cle ? provides[cle] : null;
     };
 })();

@@ -2,7 +2,7 @@
 // ============================================================
 //  tests/frontend/test_voice_compat.js
 //
-//  Le diagnostic navigateur de la voix (features/voix/compat.ts) : identification
+//  Le diagnostic navigateur de la voix (features/voice/compat.ts) : identification
 //  par User-Agent, versions minimales, contournements connus, et refus
 //  lisibles quand une capacité manque. Chaînes UA réelles.
 // ============================================================
@@ -10,7 +10,7 @@
 
 const { t, fin, assert } = require('./lib/harnais.js');
 
-const { diagnostic: diag } = require('../../apps/frontend/src/features/voice/compat.ts');
+const { diagnose: diag } = require('../../apps/frontend/src/features/voice/compat.ts');
 
 const UA = {
     ffEsr128: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0',
@@ -41,72 +41,72 @@ function env(ua, retouches) {
 
 t('Firefox ESR 128 : dictée OK, ouverture directe au taux natif', () => {
     const d = diag(env(UA.ffEsr128));
-    assert.equal(d.navigateur.nom, 'Firefox');
-    assert.equal(d.navigateur.version, 128);
-    assert.equal(d.dictee.ok, true);
-    assert.equal(d.tauxNatifDirect, true, 'le bug « different sample-rate » reviendrait');
-    assert.equal(d.avertissement, null);
+    assert.equal(d.browser.name, 'Firefox');
+    assert.equal(d.browser.version, 128);
+    assert.equal(d.dictation.ok, true);
+    assert.equal(d.directNativeRate, true, 'le bug « different sample-rate » reviendrait');
+    assert.equal(d.warning, null);
 });
 
 t('Firefox ESR 140 : même traitement', () => {
     const d = diag(env(UA.ffEsr140));
-    assert.equal(d.navigateur.version, 140);
-    assert.equal(d.dictee.ok && d.lecture.ok, true);
-    assert.equal(d.tauxNatifDirect, true);
+    assert.equal(d.browser.version, 140);
+    assert.equal(d.dictation.ok && d.read.ok, true);
+    assert.equal(d.directNativeRate, true);
 });
 
 t('Chrome : 16 kHz demandé (repli automatique conservé)', () => {
     const d = diag(env(UA.chrome));
-    assert.equal(d.navigateur.nom, 'Chrome');
-    assert.equal(d.tauxNatifDirect, false);
-    assert.equal(d.avertissement, null);
+    assert.equal(d.browser.name, 'Chrome');
+    assert.equal(d.directNativeRate, false);
+    assert.equal(d.warning, null);
 });
 
 t('Edge et Opera sont reconnus comme tels (ils annoncent aussi Chrome)', () => {
-    assert.equal(diag(env(UA.edge)).navigateur.nom, 'Edge');
-    assert.equal(diag(env(UA.opera)).navigateur.nom, 'Opera');
-    assert.equal(diag(env(UA.edge)).navigateur.moteur, 'chromium');
+    assert.equal(diag(env(UA.edge)).browser.name, 'Edge');
+    assert.equal(diag(env(UA.opera)).browser.name, 'Opera');
+    assert.equal(diag(env(UA.edge)).browser.engine, 'chromium');
 });
 
 t('Safari : accepté s\'il a les capacités, mais signalé non testé', () => {
     const d = diag(env(UA.safari));
-    assert.equal(d.navigateur.nom, 'Safari');
-    assert.equal(d.dictee.ok, true);
-    assert.equal(d.tauxNatifDirect, true);
-    assert.ok(/pas été testé/.test(d.avertissement || ''));
+    assert.equal(d.browser.name, 'Safari');
+    assert.equal(d.dictation.ok, true);
+    assert.equal(d.directNativeRate, true);
+    assert.ok(/pas été testé/.test(d.warning || ''));
 });
 
 t('Firefox trop ancien : refus franc, avec la version minimale', () => {
     const d = diag(env(UA.ff102));
-    assert.equal(d.dictee.ok, false);
-    assert.equal(d.lecture.ok, false);
-    assert.ok(/Firefox 102/.test(d.dictee.raison) && /115/.test(d.dictee.raison), d.dictee.raison);
+    assert.equal(d.dictation.ok, false);
+    assert.equal(d.read.ok, false);
+    assert.ok(/Firefox 102/.test(d.dictation.reason) && /115/.test(d.dictation.reason), d.dictation.reason);
 });
 
 t('Chrome trop ancien : refus franc', () => {
     const d = diag(env(UA.chrome90));
-    assert.equal(d.dictee.ok, false);
-    assert.ok(/100/.test(d.dictee.raison));
+    assert.equal(d.dictation.ok, false);
+    assert.ok(/100/.test(d.dictation.reason));
 });
 
 t('HTTP sur le réseau local : dictée refusée, lecture possible', () => {
     const d = diag(env(UA.ffEsr128, { isSecureContext: false, mediaDevices: undefined }));
-    assert.equal(d.dictee.ok, false);
-    assert.ok(/HTTPS/.test(d.dictee.raison));
-    assert.equal(d.lecture.ok, true, 'la lecture ne demande pas de contexte sécurisé');
+    assert.equal(d.dictation.ok, false);
+    assert.ok(/HTTPS/.test(d.dictation.reason));
+    assert.equal(d.read.ok, true, 'la lecture ne demande pas de contexte sécurisé');
 });
 
 t('AudioWorklet absent : message lisible, pas une erreur technique', () => {
     function AC() {}
     const d = diag(env(UA.ffEsr128, { AudioContext: AC, AudioWorkletNode: undefined }));
-    assert.equal(d.dictee.ok, false);
-    assert.ok(/AudioWorklet/.test(d.dictee.raison) && /jour/.test(d.dictee.raison), d.dictee.raison);
+    assert.equal(d.dictation.ok, false);
+    assert.ok(/AudioWorklet/.test(d.dictation.reason) && /jour/.test(d.dictation.reason), d.dictation.reason);
 });
 
 t('navigateur inconnu mais capable : accepté avec avertissement', () => {
     const d = diag(env('UnNavigateurExotique/1.0'));
-    assert.equal(d.dictee.ok, true);
-    assert.ok(d.avertissement);
+    assert.equal(d.dictation.ok, true);
+    assert.ok(d.warning);
 });
 
 fin();

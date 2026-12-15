@@ -3,21 +3,21 @@
 import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { creerApiRoutines } from "../../src/features/routines/api";
-import { creerRoutines } from "../../src/features/routines/routines";
-import { ClientHttp } from "../../src/platform/http/client";
-import { journal } from "../../src/platform/journal";
+import { SessionManager } from "../../src/features/auth/session";
+import { createRoutinesApi } from "../../src/features/routines/api";
+import { createRoutines } from "../../src/features/routines/routines";
+import { HttpClient } from "../../src/platform/http/client";
+import { log } from "../../src/platform/log";
 
 beforeEach(() => {
-  vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+  vi.spyOn(log, "warn").mockImplementation(() => undefined);
 });
 afterEach(() => vi.restoreAllMocks());
 
 function monter(engineModels: () => never[]) {
-  const http = new ClientHttp(new GestionnaireSession(), () => Promise.reject(new Error("down")));
-  return creerRoutines(
-    creerApiRoutines(http),
+  const http = new HttpClient(new SessionManager(), () => Promise.reject(new Error("down")));
+  return createRoutines(
+    createRoutinesApi(http),
     { currentView: ref("chat") },
     { showToast: () => undefined, openConfirm: () => Promise.resolve(true), engineModels },
   );

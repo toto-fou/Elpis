@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/test/images/fixtures.ts — statut du moteur d'images commun aux tests. */
-import type { StatutImages } from "../../src/features/images/formats";
+import type { ImageStatus } from "../../src/features/images/formats";
 
-export const STATUT: StatutImages = {
+export const STATUT: ImageStatus = {
   ready: true,
   available: true,
   ratios: ["1:1", "4:3", "3:4", "3:2", "2:3", "16:9", "9:16"],

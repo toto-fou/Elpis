@@ -2,9 +2,9 @@
 /** apps/frontend/test/admin/skins.test.ts — console › Apparence : liste validée, activation, suppression confirmée, aperçu des rayons, valeurs de jeton refusées. */
 import { describe, expect, it } from "vitest";
 
-import { setupAdminSkins, valeurJetonOk } from "../../src/features/admin/skins";
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { ClientHttp } from "../../src/platform/http/client";
+import { setupAdminSkins, tokenValueOk } from "../../src/features/admin/skins";
+import { SessionManager } from "../../src/features/auth/session";
+import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
 
 const skin = (id: string, over: Record<string, unknown> = {}) => ({
@@ -24,9 +24,9 @@ const skin = (id: string, over: Record<string, unknown> = {}) => ({
   license: "",
   ...over,
 });
-const LISTE = { default: "elpis", skins: [skin("elpis"), skin("plugin")] };
+const LIST = { default: "elpis", skins: [skin("elpis"), skin("plugin")] };
 
-function monter(route: (u: string, o?: RequestInit) => Response, confirme = true) {
+function mount(route: (u: string, o?: RequestInit) => Response, confirmed = true) {
   const vus: Array<[string, string, unknown]> = [];
   const toasts: string[] = [];
   const fetch = (u: string, o?: RequestInit): Promise<Response> => {
@@ -36,31 +36,31 @@ function monter(route: (u: string, o?: RequestInit) => Response, confirme = true
   const S = setupAdminSkins(
     {
       showToast: (m) => toasts.push(m),
-      openConfirm: () => Promise.resolve(confirme),
+      openConfirm: () => Promise.resolve(confirmed),
       reloadAppSkins: () => undefined,
     },
-    new ClientHttp(new GestionnaireSession(), fetch),
+    new HttpClient(new SessionManager(), fetch),
   );
   return { S, vus, toasts };
 }
 
 describe("setupAdminSkins", () => {
   it("charge la liste ; réponse hors contrat ou refus : message d'erreur", async () => {
-    const bon = monter(() => json(LISTE));
+    const bon = mount(() => json(LIST));
     await bon.S.loadAdminSkins();
     expect(bon.S.skinAdm.value.list).toHaveLength(2);
     expect(bon.S.skinAdm.value.loaded).toBe(true);
     expect(bon.S.skinAdmPlugins.value).toBe(1);
-    const refus = monter(() => json({ detail: "Réservé." }, 403));
-    await refus.S.loadAdminSkins();
-    expect(refus.S.skinAdm.value.error).toBe("Réservé.");
-    const vide = monter(() => json({}));
-    await vide.S.loadAdminSkins();
-    expect(vide.S.skinAdm.value.loaded).toBe(false);
+    const refusal = mount(() => json({ detail: "Réservé." }, 403));
+    await refusal.S.loadAdminSkins();
+    expect(refusal.S.skinAdm.value.error).toBe("Réservé.");
+    const empty = mount(() => json({}));
+    await empty.S.loadAdminSkins();
+    expect(empty.S.skinAdm.value.loaded).toBe(false);
   });
 
   it("activation : PUT ciblé, verrouillé sans appel", async () => {
-    const { S, vus } = monter((_u, o) => (o?.method === "PUT" ? json(LISTE) : json(LISTE)));
+    const { S, vus } = mount((_u, o) => (o?.method === "PUT" ? json(LIST) : json(LIST)));
     await S.loadAdminSkins();
     expect(S.skinToggle(S.skinAdm.value.list[0]!)).toBeUndefined();
     await S.skinToggle(S.skinAdm.value.list[1]!);
@@ -70,22 +70,22 @@ describe("setupAdminSkins", () => {
   });
 
   it("suppression : rien sans confirmation, ni pour un intégré", async () => {
-    const non = monter(() => json({ ok: true, ...LISTE }), false);
-    await non.S.skinDelete(skin("plugin") as never);
-    expect(non.vus).toEqual([]);
-    const oui = monter(() => json({ ok: true, ...LISTE }));
-    await oui.S.skinDelete(skin("elpis") as never);
-    expect(oui.vus).toEqual([]);
-    await oui.S.skinDelete(skin("plugin") as never);
-    expect(oui.vus[0]).toEqual(["/api/admin/skins/plugin", "DELETE", undefined]);
-    expect(oui.toasts).toEqual(["Skin supprimé."]);
+    const no = mount(() => json({ ok: true, ...LIST }), false);
+    await no.S.skinDelete(skin("plugin") as never);
+    expect(no.vus).toEqual([]);
+    const yes = mount(() => json({ ok: true, ...LIST }));
+    await yes.S.skinDelete(skin("elpis") as never);
+    expect(yes.vus).toEqual([]);
+    await yes.S.skinDelete(skin("plugin") as never);
+    expect(yes.vus[0]).toEqual(["/api/admin/skins/plugin", "DELETE", undefined]);
+    expect(yes.toasts).toEqual(["Skin supprimé."]);
   });
 
   it("jetons : interdits du serveur refusés", () => {
-    expect(valeurJetonOk("#a21caf")).toBe(true);
-    expect(valeurJetonOk("url(http://x)")).toBe(false);
-    expect(valeurJetonOk("red; color: blue")).toBe(false);
-    expect(valeurJetonOk("")).toBe(false);
+    expect(tokenValueOk("#a21caf")).toBe(true);
+    expect(tokenValueOk("url(http://x)")).toBe(false);
+    expect(tokenValueOk("red; color: blue")).toBe(false);
+    expect(tokenValueOk("")).toBe(false);
   });
 });
 
@@ -106,14 +106,14 @@ describe("setupAdminSkins: failures", () => {
       [() => json({ detail: "x" }, 401), ""],
     ];
     for (const [answer, expected] of cases) {
-      const m = monter(answer);
+      const m = mount(answer);
       await m.S.loadAdminSkins();
       expect(m.S.skinAdm.value.error).toBe(expected);
     }
   });
 
   it("toggle and delete: a server failure is unconfirmed and the server's text is not shown", async () => {
-    const m = monter((_u, o) => (o?.method === "PUT" || o?.method === "DELETE" ? crash() : json(LISTE)));
+    const m = mount((_u, o) => (o?.method === "PUT" || o?.method === "DELETE" ? crash() : json(LIST)));
     await m.S.loadAdminSkins();
     await m.S.skinToggle(m.S.skinAdm.value.list[1]!);
     await m.S.skinDelete(skin("plugin") as never);
@@ -121,7 +121,7 @@ describe("setupAdminSkins: failures", () => {
   });
 
   it("toggle after the session ended: no network message", async () => {
-    const m = monter((_u, o) => (o?.method === "PUT" ? json({ detail: "x" }, 401) : json(LISTE)));
+    const m = mount((_u, o) => (o?.method === "PUT" ? json({ detail: "x" }, 401) : json(LIST)));
     await m.S.loadAdminSkins();
     await m.S.skinToggle(m.S.skinAdm.value.list[1]!);
     expect(m.toasts).toEqual([]);
@@ -129,7 +129,7 @@ describe("setupAdminSkins: failures", () => {
 
   it("import: unconfirmed on a server failure, the administrator for a refusal without detail, the network said", async () => {
     const importError = async (answer: () => Response): Promise<string> => {
-      const m = monter((u) => (u === "/api/admin/skins/import" ? answer() : json(LISTE)));
+      const m = mount((u) => (u === "/api/admin/skins/import" ? answer() : json(LIST)));
       const input = document.createElement("input");
       Object.defineProperty(input, "files", { value: [new File(["zip"], "skin.zip")] });
       await m.S.skinImportFile({ target: input } as unknown as Event);
@@ -145,7 +145,7 @@ describe("setupAdminSkins: failures", () => {
 
   it("editor save: unconfirmed on a server failure, the administrator for a refusal without detail", async () => {
     const saveError = async (answer: () => Response): Promise<string | undefined> => {
-      const m = monter((_u, o) => (o?.method === "POST" ? answer() : json(LISTE)));
+      const m = mount((_u, o) => (o?.method === "POST" ? answer() : json(LIST)));
       await m.S.skinNew();
       await m.S.skinEdSave();
       return m.S.skinEd.value?.error;

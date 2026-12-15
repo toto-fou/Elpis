@@ -5,23 +5,23 @@ import { ref } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setupAdmin } from "../../src/features/admin/console";
-import { chargementDe, chargementReussi } from "../../src/features/admin/suivi-chargement";
+import { loadingOf, loadSucceeded } from "../../src/features/admin/load-tracking";
 import type { CtxAdmin, RefsAdmin } from "../../src/features/admin/types";
-import { journal } from "../../src/platform/journal";
+import { log } from "../../src/platform/log";
 import { clientSurFetch, json } from "../aides";
 
 type Admin = ReturnType<typeof setupAdmin>;
 type Reponse = () => Promise<Response | null>;
 
 beforeEach(() => {
-  vi.spyOn(journal, "avertir").mockImplementation(() => undefined);
+  vi.spyOn(log, "warn").mockImplementation(() => undefined);
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  chargementReussi("loadAdminConfig");
+  loadSucceeded("loadAdminConfig");
 });
 
-function monter(fetchAuth: Reponse) {
+function mount(fetchAuth: Reponse) {
   const toasts: { message: string; type?: string }[] = [];
   const refs: RefsAdmin = {
     user: ref({ id: 1, username: "root", role: "admin", is_admin: 1 }),
@@ -56,27 +56,27 @@ const LECTURES: [string, (A: Admin) => Promise<unknown>][] = [
 describe.each([
   ["no response (network error)", SANS_REPONSE],
   ["HTTP 500", ERREUR_500],
-])("console reads with %s", (_nom, reponse) => {
-  it.each(LECTURES)("%s shows an error notice", async (_lecture, appel) => {
-    const { A, toasts } = monter(reponse);
-    await appel(A);
-    const erreurs = toasts.filter((t) => t.type === "error");
-    expect(erreurs).toHaveLength(1);
-    expect(erreurs[0]?.message).toMatch(/indisponible.*demandez à votre administrateur\.$/);
+])("console reads with %s", (_name, response) => {
+  it.each(LECTURES)("%s shows an error notice", async (_lecture, call) => {
+    const { A, toasts } = mount(response);
+    await call(A);
+    const errors = toasts.filter((t) => t.type === "error");
+    expect(errors).toHaveLength(1);
+    expect(errors[0]?.message).toMatch(/indisponible.*demandez à votre administrateur\.$/);
   });
 });
 
 describe("console saves", () => {
   it("agents save: no response and 500 each show a notice and return false", async () => {
-    for (const reponse of [SANS_REPONSE, ERREUR_500]) {
-      const { A, toasts } = monter(reponse);
+    for (const response of [SANS_REPONSE, ERREUR_500]) {
+      const { A, toasts } = mount(response);
       expect(await A.saveAgentsConfig()).toBe(false);
       expect(toasts.filter((t) => t.type === "error")).toHaveLength(1);
     }
   });
 
   it("group deletion that throws tells the administrator to check the list", async () => {
-    const { A, toasts } = monter(() => Promise.reject(new Error("boom")));
+    const { A, toasts } = mount(() => Promise.reject(new Error("boom")));
     await A.confirmDeleteGroup({ id: 3, name: "g" } as never);
     expect(toasts.at(-1)).toEqual({
       message: "Suppression non confirmée : vérifiez la liste des groupes.",
@@ -87,11 +87,11 @@ describe("console saves", () => {
 
 describe("config file that cannot be parsed", () => {
   it("keeps the form unavailable and unsavable instead of replacing it with defaults", async () => {
-    const { A } = monter(async () => json({ content: "{ not json" }));
+    const { A } = mount(async () => json({ content: "{ not json" }));
     await A.loadAdminConfig("main");
     expect(A.configForm.value).toBeNull();
     expect(await A.saveConfigStore()).toBe(false);
-    const echec = chargementDe(["loadAdminConfig"]).echecs[0];
-    expect(echec?.message).toContain("illisible");
+    const failure = loadingOf(["loadAdminConfig"]).failures[0];
+    expect(failure?.message).toContain("illisible");
   });
 });

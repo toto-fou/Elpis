@@ -73,7 +73,7 @@ try {
     ok('aucune erreur console liée aux graphiques', chartErr.length === 0);
     if (chartErr.length) console.log('   errs:', chartErr.slice(0, 4));
 
-    // Thème sombre : les deux classes de `features/reglages/apparence.ts`, puis le re-thème global.
+    // Thème sombre : les deux classes de `features/settings/appearance.ts`, puis le re-thème global.
     await page.evaluate(() => {
         document.body.classList.add('elpis-app-dark');
         document.body.classList.add('elpis-dark-surface');

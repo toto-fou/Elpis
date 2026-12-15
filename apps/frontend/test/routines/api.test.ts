@@ -2,9 +2,9 @@
 /** apps/frontend/test/routines/api.test.ts — lecture des routines et des runs : validation C2, réseau, refus. */
 import { describe, expect, it } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { creerApiRoutines } from "../../src/features/routines/api";
-import { ClientHttp } from "../../src/platform/http/client";
+import { SessionManager } from "../../src/features/auth/session";
+import { createRoutinesApi } from "../../src/features/routines/api";
+import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
 
 const RUN = {
@@ -27,7 +27,7 @@ const RUN = {
 };
 
 function api(fetch: (u: string, i?: RequestInit) => Promise<Response>) {
-  return creerApiRoutines(new ClientHttp(new GestionnaireSession(), fetch));
+  return createRoutinesApi(new HttpClient(new SessionManager(), fetch));
 }
 
 describe("api routines", () => {
@@ -44,17 +44,17 @@ describe("api routines", () => {
 
   it("refuse une réponse hors contrat", async () => {
     const a = api(() => Promise.resolve(json({ items: [{ id: "x" }] })));
-    expect(await a.lister()).toEqual({ ok: false, echec: "refuse" });
+    expect(await a.list()).toEqual({ ok: false, failure: "refused" });
   });
 
   it("distingue l'erreur réseau et le refus HTTP", async () => {
-    expect(await api(() => Promise.reject(new Error("coupé"))).lister()).toEqual({
+    expect(await api(() => Promise.reject(new Error("coupé"))).list()).toEqual({
       ok: false,
-      echec: "reseau",
+      failure: "network",
     });
-    expect(await api(() => Promise.resolve(json({ detail: "non" }, 500))).lister()).toEqual({
+    expect(await api(() => Promise.resolve(json({ detail: "non" }, 500))).list()).toEqual({
       ok: false,
-      echec: "refuse",
+      failure: "refused",
     });
   });
 });
@@ -66,8 +66,8 @@ describe("api routines : écritures", () => {
       appels.push([u, i]);
       return Promise.resolve(json({ id: 9, ok: true }));
     });
-    const r = await a.enregistrer(null, { name: "x" });
-    expect(r).toEqual({ ok: true, valeur: { id: 9 } });
+    const r = await a.save(null, { name: "x" });
+    expect(r).toEqual({ ok: true, value: { id: 9 } });
     expect(appels[0]?.[0]).toBe("/api/routines");
     expect(appels[0]?.[1]?.method).toBe("POST");
     expect(appels[0]?.[1]?.body).toBe('{"name":"x"}');
@@ -75,12 +75,12 @@ describe("api routines : écritures", () => {
 
   it("modifie (PUT) et rend le détail du serveur en cas de refus", async () => {
     const a = api(() => Promise.resolve(json({ detail: "nom pris" }, 409)));
-    expect(await a.enregistrer(4, { name: "x" })).toEqual({ ok: false, echec: "refuse", detail: "nom pris" });
+    expect(await a.save(4, { name: "x" })).toEqual({ ok: false, failure: "refused", detail: "nom pris" });
   });
 
   it("classe l'erreur réseau", async () => {
     const a = api(() => Promise.reject(new Error("coupé")));
-    expect(await a.supprimer(1)).toEqual({ ok: false, echec: "reseau", detail: null });
+    expect(await a.remove(1)).toEqual({ ok: false, failure: "network", detail: null });
   });
 
   it("valide lancement, arrêt et webhook", async () => {
@@ -93,16 +93,16 @@ describe("api routines : écritures", () => {
       if (u.endsWith("disable")) return Promise.resolve(json({ ok: true, webhook_enabled: false }));
       return Promise.resolve(json({ ok: true, webhook_filter: { events: [], branch: "", repo: "" } }));
     });
-    expect(await a.lancer(1)).toEqual({ ok: true, valeur: { ok: false, skipped: true, reason: "plein" } });
-    expect((await a.arreter(1, 7)).ok).toBe(true);
-    expect(await a.tournerWebhook(1)).toEqual({ ok: true, valeur: { ok: true, secret: "s", path: "/p" } });
-    expect((await a.couperWebhook(1)).ok).toBe(true);
-    expect((await a.filtrerWebhook(1, { events: [], branch: "", repo: "" })).ok).toBe(true);
+    expect(await a.runNow(1)).toEqual({ ok: true, value: { ok: false, skipped: true, reason: "plein" } });
+    expect((await a.stopRun(1, 7)).ok).toBe(true);
+    expect(await a.rotateWebhook(1)).toEqual({ ok: true, value: { ok: true, secret: "s", path: "/p" } });
+    expect((await a.disableWebhook(1)).ok).toBe(true);
+    expect((await a.setWebhookFilter(1, { events: [], branch: "", repo: "" })).ok).toBe(true);
     expect(urls).toContain("/api/routines/1/runs/7/stop");
   });
 
   it("refuse une activation hors contrat", async () => {
     const a = api(() => Promise.resolve(json({ ok: true })));
-    expect((await a.basculer(1, true)).ok).toBe(false);
+    expect((await a.setEnabled(1, true)).ok).toBe(false);
   });
 });

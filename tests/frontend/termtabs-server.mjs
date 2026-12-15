@@ -4,7 +4,7 @@
 //
 // Il sert une page minimale qui charge la VRAIE feuille de style de l'app
 // (/static/css/style.css) et rend le MÊME balisage que
-// apps/frontend/src/components/editor/PanneauTerminal.vue : classes .term-tabstrip / .term-tab /
+// apps/frontend/src/components/editor/TerminalPanel.vue : classes .term-tabstrip / .term-tab /
 // .term-tab-dot / .term-tab-close, posées sur une surface de la couleur du
 // panneau terminal. On vérifie ainsi la géométrie réelle produite par le CSS
 // (raccords à rayon inversé, fusion de l'onglet actif avec la surface) sans
@@ -51,7 +51,7 @@ const PAGE = `<!doctype html>
 <body>
 <div id="app">
   <div id="panel">
-    <!-- ⚠ Doit rester le MÊME balisage que PanneauTerminal.vue (mêmes classes). -->
+    <!-- ⚠ Doit rester le MÊME balisage que TerminalPanel.vue (mêmes classes). -->
     <div class="term-tabstrip flex items-end shrink-0 min-h-[30px] pt-1">
       <div class="flex items-end gap-0.5 flex-1 min-w-0 overflow-x-auto no-scrollbar px-2">
         <i class="ph ph-terminal-window text-green-400 text-xs shrink-0 mr-1 mb-1.5"></i>

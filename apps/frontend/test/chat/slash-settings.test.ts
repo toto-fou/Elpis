@@ -3,8 +3,8 @@
 import * as Vue from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { creerMenuSlash } from "../../src/features/chat/composer/slash";
-import type { CtxSlash } from "../../src/features/chat/composer/slash";
+import { createSlashMenu } from "../../src/features/chat/composer/slash";
+import type { SlashContext } from "../../src/features/chat/composer/slash";
 import { clientSurFetch } from "../aides";
 
 afterEach(() => {
@@ -18,12 +18,12 @@ function monter() {
   const inputMessage = Vue.ref("");
   const toasts: string[] = [];
   const openSettingsTab = vi.fn(async () => undefined);
-  const ctx: CtxSlash = {
+  const ctx: SlashContext = {
     http: clientSurFetch(() => null),
     showToast: (m) => toasts.push(m),
     openSettingsTab,
   };
-  const menu = creerMenuSlash(Vue, { inputRef, inputMessage }, ctx);
+  const menu = createSlashMenu(Vue, { inputRef, inputMessage }, ctx);
   const taper = (texte: string): void => {
     inputMessage.value = texte;
     ta.value = texte;

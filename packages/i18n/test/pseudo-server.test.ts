@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: MIT
+/** packages/i18n/test/pseudo-server.test.ts — pseudo-language (parameters and tags kept) and the server's texts per language. */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { pseudoCatalogue, pseudoText } from "../src";
+import { createServerTranslator } from "../src/server";
+
+describe("pseudo-language", () => {
+  it("accents the letters, keeps parameters, slots, nesting and tags, lengthens by a third", () => {
+    expect(pseudoText("Hello {{name}}")).toBe("[Ĥéĺĺó {{name}}~~]");
+    expect(pseudoText("Go <b>{link}</b> $t(chat:ok)")).toBe("[Ĝó <b>{link}</b> $t(chat:ok)~]");
+    expect(pseudoText("")).toBe("[]");
+  });
+
+  it("walks the whole catalogue without touching the keys", () => {
+    expect(pseudoCatalogue({ a: { b: "ab" }, c: "c" })).toEqual({ a: { b: "[áƀ~]" }, c: "[ç~]" });
+  });
+});
+
+describe("server texts", () => {
+  const texts = createServerTranslator(join(import.meta.dirname, "..", "locales"));
+
+  it("each language from its catalogue, the pseudo-language from English, English for an unknown code", () => {
+    expect(texts("fr")("boot:diagnostic.actions")).toBe("Actions à tenter :");
+    expect(texts("en")("boot:diagnostic.actions")).toBe("Things to try:");
+    expect(texts("en-XA")("boot:diagnostic.actions")).toMatch(/^\[Ţĥíñĝš ţó ţŕý:~+\]$/u);
+    expect(texts("xx")("boot:diagnostic.actions")).toBe("Things to try:");
+  });
+
+  it("a catalogue that does not parse stops the start", () => {
+    const dir = mkdtempSync(join(tmpdir(), "elpis-locales-"));
+    mkdirSync(join(dir, "en"));
+    writeFileSync(join(dir, "en", "boot.json"), '{ "app": ');
+    expect(() => createServerTranslator(dir)).toThrow(SyntaxError);
+    rmSync(dir, { recursive: true, force: true });
+  });
+});

@@ -6,7 +6,7 @@ const src = (rel) => require("../../../apps/frontend/src/" + rel);
 
 /** Fonctions pures (ex-utils.js). */
 function globalsUtilitaires() {
-  const utils = src("utils/utils-purs.ts");
+  const utils = src("utils/pure-utils.ts");
   return {
     escapeHtml: utils.escapeHtml,
     elpisEscape: utils.escapeHtml,
@@ -31,7 +31,7 @@ function globalsChat() {
   const images = src("features/images/formats.ts");
   return {
     setupChatHelpersJson: src("utils/helpers-json.ts").setupChatHelpersJson,
-    elpisLlamaUrl: { suivreHotePort: src("utils/llama-url.ts").suivreHotePort },
+    elpisLlamaUrl: { suivreHotePort: src("utils/llama-url.ts").followHostPort },
     ...globalsUtilitaires(),
     elpisAnsi: { ansiToHtml: ansi.ansiToHtml, escapeHtml: ansi.escapeHtml },
     elpisLineDiff: { ...src("utils/line-diff.ts") },
@@ -49,15 +49,15 @@ function globalsChat() {
 
 /** Passe d'enrichissement des corps Markdown, sous la forme de l'ancien objet `ElpisEnrichissement`. */
 function apiEnrichissement() {
-  const e = src("features/chat/render/enrichissement.ts");
+  const e = src("features/chat/render/enrichment.ts");
   return {
-    ATTRIBUT: e.ATTRIBUT_COMPOSANT,
-    configurer: e.configurerEnrichissement,
-    enrichir: e.enrichirBlocs,
-    balayer: e.balayerGraphiques,
-    vider: e.viderGraphiques,
-    clic: e.clicMarkdown,
-    exporter: src("features/chat/export.ts").exporterConversation,
+    ATTRIBUT: e.COMPONENT_ATTRIBUTE,
+    configurer: e.configureEnrichment,
+    enrichir: e.enrichBlocks,
+    balayer: e.sweepCharts,
+    vider: e.clearCharts,
+    clic: e.markdownClick,
+    exporter: src("features/chat/export.ts").exportChat,
   };
 }
 

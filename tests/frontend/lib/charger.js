@@ -70,29 +70,31 @@ function globalsPortes(mode, surcharges) {
   const src = (rel) => require("../../../apps/frontend/src/features/chat/" + rel);
   return Object.assign(tout, globalsSessionInertes(), {
     ElpisMarkdown: md,
-    elpisToolSegments: src("tools/segments.ts").segmentsOutils,
-    setupChatThinkingTitle: src("stream/titre-reflexion.ts").setupChatThinkingTitle,
-    setupChatHelpersMisc: src("stream/aides.ts").setupChatHelpersMisc,
-    setupChatWebshot: src("message/captures-web.ts").setupChatWebshot,
+    elpisToolSegments: src("tools/segments.ts").toolSegments,
+    setupChatThinkingTitle: src("stream/thinking-title.ts").setupChatThinkingTitle,
+    setupChatHelpersMisc: src("stream/helpers.ts").setupChatHelpersMisc,
+    setupChatWebshot: src("message/web-captures.ts").setupChatWebshot,
     setupChatCompressionUI: src("stream/compression.ts").setupChatCompressionUI,
-    setupChatMessageEdit: src("message/edition.ts").setupChatMessageEdit,
+    setupChatMessageEdit: src("message/editing.ts").setupChatMessageEdit,
     setupRunDetails: src("details-run.ts").setupRunDetails,
-    setupChatModels: src("models/modeles.ts").setupChatModels,
-    setupChatRendering: (vue, refs, ctx) => src("render/rendu-chat.ts").creerRenduChat(md, vue, refs, ctx),
-    setupChatVirtualScroll: require("../../../apps/frontend/src/features/chat/list/defilement-virtuel.ts")
-      .creerDefilementVirtuel,
-    setupChatCompose: require("../../../apps/frontend/src/features/chat/composer/composeur.ts").creerComposeur,
-    setupChatSlash: require("../../../apps/frontend/src/features/chat/composer/slash.ts").creerMenuSlash,
-    setupChatTemplates: require("../../../apps/frontend/src/features/chat/composer/templates.ts").creerTemplates,
-    setupChatDnd: require("../../../apps/frontend/src/features/chat/composer/depot.ts").creerDepotChat,
-    setupChatMemoryCard: require("../../../apps/frontend/src/features/chat/message/effets.ts").creerCartesMemoire,
-    setupChatDiffCard: require("../../../apps/frontend/src/features/chat/message/fichiers-modifies.ts")
-      .creerCarteFichiers,
-    elpisFilesChanged: require("../../../apps/frontend/src/features/chat/message/fichiers-modifies.ts")
+    setupChatModels: src("models/models.ts").setupChatModels,
+    setupChatRendering: (vue, refs, ctx) => src("render/chat-render.ts").createChatRender(md, vue, refs, ctx),
+    setupChatVirtualScroll: require("../../../apps/frontend/src/features/chat/list/virtual-scroll.ts")
+      .createVirtualScroll,
+    setupChatCompose: require("../../../apps/frontend/src/features/chat/composer/composer.ts").createComposer,
+    setupChatSlash: require("../../../apps/frontend/src/features/chat/composer/slash.ts").createSlashMenu,
+    setupChatTemplates: require("../../../apps/frontend/src/features/chat/composer/templates.ts")
+      .createTemplates,
+    setupChatDnd: require("../../../apps/frontend/src/features/chat/composer/drop.ts").createChatDrop,
+    setupChatMemoryCard: require("../../../apps/frontend/src/features/chat/message/effects.ts")
+      .createMemoryCards,
+    setupChatDiffCard: require("../../../apps/frontend/src/features/chat/message/changed-files.ts")
+      .createFileCards,
+    elpisFilesChanged: require("../../../apps/frontend/src/features/chat/message/changed-files.ts")
       .elpisFilesChanged,
-    setupChatSearch: require("../../../apps/frontend/src/features/chat/history/recherche.ts").creerRechercheChat,
+    setupChatSearch: require("../../../apps/frontend/src/features/chat/history/search.ts").createChatSearch,
     setupChatHistory: (vue, refs, ctx, deps) =>
-      require("../../../apps/frontend/src/features/chat/history/historique.ts").creerHistoriqueChat(
+      require("../../../apps/frontend/src/features/chat/history/history.ts").createChatHistory(
         vue,
         refs,
         ctx,
@@ -100,15 +102,19 @@ function globalsPortes(mode, surcharges) {
         null,
       ),
     setupChatVoice: (vue, refs, ctx) =>
-      require("../../../apps/frontend/src/features/voice/voix.ts").creerVoix(refs, ctx),
+      require("../../../apps/frontend/src/features/voice/voice.ts").createVoice(refs, ctx),
     setupChatSampling: (vue, refs, ctx) =>
-      require("../../../apps/frontend/src/features/settings/echantillonnage.ts").setupEchantillonnage(
+      require("../../../apps/frontend/src/features/settings/sampling.ts").setupSampling(
         vue,
         refs,
-        Object.assign({ stockage: surcharges && surcharges.localStorage }, ctx),
+        Object.assign({ storage: surcharges && surcharges.localStorage }, ctx),
       ),
     setupChatImage: (vue, refs, ctx) =>
-      require("../../../apps/frontend/src/features/images/images.ts").creerImages(apiImagesInerte(), refs, ctx),
+      require("../../../apps/frontend/src/features/images/images.ts").createImages(
+        apiImagesInerte(),
+        refs,
+        ctx,
+      ),
     ElpisEnrichissement: g.apiEnrichissement(),
   });
 }
@@ -116,16 +122,16 @@ function globalsPortes(mode, surcharges) {
 /** Accès aux images sans réseau : le statut reste absent, les listes vides. */
 function apiImagesInerte() {
   return {
-    statut: async () => null,
-    galerie: async () => null,
-    supprimer: async () => "echec",
-    enregistrerPreferences: async () => {},
+    status: async () => null,
+    gallery: async () => null,
+    delete: async () => "echec",
+    savePreferences: async () => {},
   };
 }
 
 /** Moteur Markdown porté (features/chat/render), sans marked : texte échappé, comme la page sans vendor. */
 function moteurMarkdownSansMarked() {
-  return require("../../../apps/frontend/src/features/chat/render/markdown.ts").creerMoteurMarkdown({
+  return require("../../../apps/frontend/src/features/chat/render/markdown.ts").createMarkdownEngine({
     analyseur: undefined,
   });
 }

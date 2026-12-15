@@ -3,8 +3,8 @@
 import { effectScope, nextTick, ref } from "vue";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { GestionnaireSession } from "../../src/features/auth/session";
-import { setupEditor } from "../../src/features/editor/editeur";
+import { SessionManager } from "../../src/features/auth/session";
+import { setupEditor } from "../../src/features/editor/editor";
 import { clientSurFetch } from "../aides";
 
 afterEach(() => {
@@ -12,17 +12,17 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function fauxMonaco(commandes: Array<[number, () => void]>) {
-  const jetable = () => ({ dispose: () => undefined });
-  const editeur = () => ({
-    onDidChangeCursorPosition: jetable,
-    onDidChangeModelContent: jetable,
-    onDidChangeCursorSelection: jetable,
-    onDidChangeModel: jetable,
-    onDidChangeModelOptions: jetable,
-    onDidBlurEditorText: jetable,
-    onDidFocusEditorText: jetable,
-    onContextMenu: jetable,
+function fakeMonaco(commandes: Array<[number, () => void]>) {
+  const disposable = () => ({ dispose: () => undefined });
+  const editor = () => ({
+    onDidChangeCursorPosition: disposable,
+    onDidChangeModelContent: disposable,
+    onDidChangeCursorSelection: disposable,
+    onDidChangeModel: disposable,
+    onDidChangeModelOptions: disposable,
+    onDidBlurEditorText: disposable,
+    onDidFocusEditorText: disposable,
+    onContextMenu: disposable,
     addCommand: (touches: number, fn: () => void) => commandes.push([touches, fn]),
     updateOptions: () => undefined,
     layout: () => undefined,
@@ -33,21 +33,21 @@ function fauxMonaco(commandes: Array<[number, () => void]>) {
   });
   return {
     editor: {
-      create: editeur,
+      create: editor,
       createDiffEditor: () => ({
-        getModifiedEditor: editeur,
+        getModifiedEditor: editor,
         updateOptions: () => undefined,
         layout: () => undefined,
         dispose: () => undefined,
       }),
       createModel: () => ({ isDisposed: () => false, dispose: () => undefined }),
-      onDidChangeMarkers: jetable,
+      onDidChangeMarkers: disposable,
       setTheme: () => undefined,
       defineTheme: () => undefined,
     },
     languages: {
       getLanguages: () => [{ id: "robotframework" }],
-      registerDocumentFormattingEditProvider: jetable,
+      registerDocumentFormattingEditProvider: disposable,
     },
     KeyMod: { CtrlCmd: 2048, Alt: 512 },
     KeyCode: { KeyS: 49, Backslash: 93 },
@@ -58,18 +58,18 @@ it("vue scindée refermée, ou fichier d'à côté non modifié : la commande Mo
   document.body.innerHTML =
     '<div id="monaco-editor"></div><div id="monaco-diff-editor"></div><div id="monaco-editor-2"></div>';
   const commandes: Array<[number, () => void]> = [];
-  vi.stubGlobal("monaco", fauxMonaco(commandes));
+  vi.stubGlobal("monaco", fakeMonaco(commandes));
   const toasts: string[] = [];
-  const requetes: string[] = [];
-  const portee = effectScope();
-  const ed = portee.run(() =>
+  const requests: string[] = [];
+  const scope = effectScope();
+  const ed = scope.run(() =>
     setupEditor(
-      new GestionnaireSession(),
+      new SessionManager(),
       { user: ref({ id: 1, username: "a" }), settings: ref({ enable_editor: true }) },
       {
         showToast: (m: string) => void toasts.push(m),
         http: clientSurFetch((url) => {
-          requetes.push(url);
+          requests.push(url);
           return null;
         }),
         openConfirm: () => Promise.resolve(true),
@@ -82,22 +82,22 @@ it("vue scindée refermée, ou fichier d'à côté non modifié : la commande Mo
   await nextTick();
   const ctrlS = commandes.filter(([touches]) => touches === (2048 | 49));
   expect(ctrlS).toHaveLength(1);
-  const etat = ed as unknown as Record<string, { value: unknown }> & { exitSplit(): void };
-  etat["activeTabPath"]!.value = "a.py";
-  etat["splitView"]!.value = true;
-  etat["splitTabPath"]!.value = "b.py";
+  const state = ed as unknown as Record<string, { value: unknown }> & { exitSplit(): void };
+  state["activeTabPath"]!.value = "a.py";
+  state["splitView"]!.value = true;
+  state["splitTabPath"]!.value = "b.py";
   toasts.length = 0;
-  requetes.length = 0;
+  requests.length = 0;
   // Affiché à côté mais sans modification : rien à écrire, aucun second message.
   ctrlS[0]![1]();
   await new Promise((r) => setTimeout(r, 0));
   // Vue scindée refermée : son fichier reste connu de l'éditeur, il n'est plus enregistré.
-  etat.exitSplit();
+  state.exitSplit();
   await nextTick();
-  expect(etat["splitTabPath"]!.value).toBe("b.py");
+  expect(state["splitTabPath"]!.value).toBe("b.py");
   ctrlS[0]![1]();
   await new Promise((r) => setTimeout(r, 0));
   expect(toasts).toEqual([]);
-  expect(requetes).toEqual([]);
-  portee.stop();
+  expect(requests).toEqual([]);
+  scope.stop();
 });

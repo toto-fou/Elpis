@@ -488,13 +488,13 @@
       "allowed": "Autorisée",
       "forbidden": "Interdite pour tous",
       "max_help": "Au-delà, le budget de contexte prend le relais. 0 = sans limite.",
-      "max": "Compressions par conversation",
+      "max": "Compactions par conversation",
       "threshold_pct_help": "Part du contexte à partir de laquelle compacter, pour les comptes qui n'ont pas réglé le leur. 0 = fenêtre pleine.",
       "threshold_pct": "Seuil par défaut (%)",
       "threshold_tokens_help": "Même rôle, exprimé en tokens — prime sur le pourcentage ci-dessus. 0 = non utilisé.",
       "threshold_tokens": "Seuil par défaut (tokens)",
       "when": "Quand se déclenche-t-elle ?",
-      "when_help": "Au plus tard quand l'occupation réelle du contexte atteint la fenêtre utilisable du modèle (n_ctx moins la réserve de génération et une marge) — ce plafond technique est toujours armé. Chaque compte peut demander plus tôt, en % du contexte ; ce seuil-là n'agit qu'entre deux tours, jamais au milieu d'une réponse en cours. Elle est partielle : seuls les tours les plus anciens nécessaires sont résumés. La commande {command} reste disponible manuellement, même compression interdite."
+      "when_help": "Au plus tard quand l'occupation réelle du contexte atteint la fenêtre utilisable du modèle (n_ctx moins la réserve de génération et une marge) — ce plafond technique est toujours armé. Chaque compte peut demander plus tôt, en % du contexte ; ce seuil-là n'agit qu'entre deux tours, jamais au milieu d'une réponse en cours. Elle est partielle : seuls les tours les plus anciens nécessaires sont résumés. La commande {command} reste disponible manuellement, même compaction interdite."
     },
     "access": {
       "title": "Accès utilisateurs",
@@ -512,7 +512,7 @@
   "prompts": {
     "groups": {
       "base": "Base chatbot",
-      "compression": "Compression",
+      "compression": "Compaction",
       "memory": "Mémoire",
       "vision": "Vision & Desktop",
       "other": "Autres"
@@ -524,9 +524,9 @@
         "usage": "Injecté en tête de chaque conversation."
       },
       "compressor_system": {
-        "label": "Compression de conversation",
+        "label": "Compaction de conversation",
         "desc": "Résume/compacte les longues conversations",
-        "usage": "Utilisé par le compresseur de contexte."
+        "usage": "Utilisé par le compacteur de contexte."
       },
       "ax_memory_header": {
         "label": "Mémoire navigateur (AX)",
@@ -843,7 +843,7 @@
         "allowed": "Fournisseurs autorisés",
         "settings": "réglages",
         "allowed_lower": "fournisseurs autorisés",
-        "compression": "compression",
+        "compression": "compaction",
         "sandbox": "sandbox",
         "subagents": "sous-agents",
         "logging": "journalisation"
@@ -2116,7 +2116,7 @@
         "label": "Inférence"
       },
       "compression": {
-        "label": "Compression"
+        "label": "Compaction"
       },
       "vision": {
         "label": "Vision & machines"

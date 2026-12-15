@@ -4,13 +4,14 @@
 import { computed } from "vue";
 
 import type { MessageEntry } from "../../../features/chat/message/types";
-import { compactionSummary, useTurn } from "../../../features/chat/message/turn-display";
+import { compactionFigures, compactionState, useTurn } from "../../../features/chat/message/turn-display";
 import { t } from "../../../platform/i18n";
 
 import MarkdownContent from "../MarkdownContent.vue";
 import ToolCard from "../tools/ToolCard.vue";
 import StepsLine from "../tools/StepsLine.vue";
 import LaunchLine from "../tools/LaunchLine.vue";
+import CompactionMarker from "./CompactionMarker.vue";
 import MemoryEffect from "./MemoryEffect.vue";
 import ThinkingLine from "./ThinkingLine.vue";
 
@@ -148,28 +149,17 @@ const detachedRest = computed(() => {
       <div v-else-if="b.k === 'memoire' && memoryLines[b.index]" class="elpis-effects mb-1" data-effects>
         <MemoryEffect :line="memoryLines[b.index]!" />
       </div>
-      <div v-else-if="b.k === 'compression'" class="mb-1" :data-etape="b.step.callId || undefined">
-        <button
-          type="button"
-          class="w-full flex items-center gap-2 px-1.5 py-1 -mx-1.5 rounded-md text-left text-[13px] text-slate-600 hover:bg-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-          :aria-expanded="detail === b.flat ? 'true' : 'false'"
+      <div v-else-if="b.k === 'compression'" class="my-2" :data-etape="b.step.callId || undefined">
+        <CompactionMarker
+          :state="compactionState(b.step)"
+          automatic
+          :figures="compactionFigures(b.step)"
+          :since="b.step.started_at"
+          :toggle="t(detail === b.flat ? 'chat:compaction.hide_details' : 'chat:compaction.details')"
+          :open="detail === b.flat"
           data-ligne-compression
-          @click="toggleDetail(b.flat)"
-        >
-          <i
-            class="ph shrink-0 text-[14px]"
-            :class="
-              b.step.status === 'running'
-                ? 'ph-arrows-in-simple animate-pulse text-blue-500'
-                : 'ph-arrows-in-simple text-slate-400'
-            "
-            aria-hidden="true"
-          ></i>
-          <span class="flex-1 min-w-0 truncate">{{ t("chat:message.context_compaction") }}</span>
-          <span class="shrink-0 text-[12px] text-slate-500 tabular-nums">{{
-            compactionSummary(b.step)
-          }}</span>
-        </button>
+          @toggle="toggleDetail(b.flat)"
+        />
         <ToolCard
           v-if="detail === b.flat"
           :step="b.step"

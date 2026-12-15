@@ -12,6 +12,8 @@ import { bubbleWait } from "../../../features/chat/message/background-tasks";
 import { formatNumber } from "../../../platform/format";
 import { t } from "../../../platform/i18n";
 
+import CompactionMarker from "./CompactionMarker.vue";
+import CompactionSummary from "./CompactionSummary.vue";
 import MessageBody from "./MessageBody.vue";
 
 import type { MessageEntry } from "../../../features/chat/message/types";
@@ -55,9 +57,15 @@ const editText = computed({
   set: (v: string) => emit("edition", v),
 });
 
-function isOpen(e: Event): boolean {
-  return (e.target as HTMLDetailsElement).open;
-}
+// Compaction notice: engine figures and time on the marker, the summary under it on demand.
+const summaryOpen = computed(() => !!props.entry.msg._compactOpen && !!props.entry.msg.summary);
+const noticeFigures = computed(() => {
+  const m = props.entry.msg;
+  return [
+    m.tokens_after ? t("chat:message.row.compacted_tokens", { tokens: formatNumber(m.tokens_after) }) : "",
+    m.ts ? thread.fmtNoticeTs(m.ts) : "",
+  ].filter(Boolean);
+});
 </script>
 
 <template>
@@ -69,6 +77,23 @@ function isOpen(e: Event): boolean {
     class="elpis-msg-notice"
     hidden
   ></div>
+  <div
+    v-else-if="entry.msg.role === 'notice'"
+    :data-vs-idx="entry.idx"
+    class="elpis-msg-notice py-1"
+    :class="[dimmed ? 'opacity-25' : '', flash ? 'vs-jump-flash' : '']"
+  >
+    <CompactionMarker
+      state="done"
+      :figures="noticeFigures"
+      :toggle="
+        entry.msg.summary ? t(summaryOpen ? 'chat:compaction.hide_summary' : 'chat:compaction.summary') : null
+      "
+      :open="summaryOpen"
+      @toggle="thread.setMsgUi(entry, { _compactOpen: !summaryOpen })"
+    />
+    <CompactionSummary v-if="summaryOpen" class="mt-2" :summary="entry.msg.summary || ''" />
+  </div>
   <div
     v-else
     :data-vs-idx="entry.idx"
@@ -134,37 +159,7 @@ function isOpen(e: Event): boolean {
         </div>
       </div>
 
-      <div v-if="entry.msg.role === 'notice'" class="text-[13.5px] leading-6 text-slate-500 py-0.5">
-        <i class="ph ph-arrows-in-simple mr-1 align-[-2px] text-slate-400"></i>
-        <span class="font-medium text-slate-600" :title="t('chat:message.row.compacted_title')">{{
-          t("chat:message.row.compacted")
-        }}</span>
-        <span v-if="entry.msg.tokens_after" class="font-mono text-slate-600">
-          ·
-          {{ t("chat:message.row.compacted_tokens", { tokens: formatNumber(entry.msg.tokens_after) }) }}</span
-        >
-        <span v-if="entry.msg.ts" class="text-slate-400"> · {{ thread.fmtNoticeTs(entry.msg.ts) }}</span>
-        <details
-          v-if="entry.msg.summary"
-          class="mt-0.5 group/compact"
-          :open="!!entry.msg._compactOpen"
-          @toggle="(e: Event) => thread.setMsgUi(entry, { _compactOpen: isOpen(e) })"
-        >
-          <summary
-            class="list-none flex items-center gap-1.5 cursor-pointer select-none w-fit py-0.5 text-slate-400 hover:text-slate-600 transition-colors"
-          >
-            <span class="text-[12px] font-medium">{{ t("chat:message.row.view_summary") }}</span>
-            <i
-              class="ph ph-caret-right text-slate-300 transition-transform group-open/compact:rotate-90 shrink-0"
-              style="font-size: 9px"
-            ></i>
-          </summary>
-          <pre
-            class="mt-1 ml-0.5 pl-3 border-l-2 border-slate-200 text-[11.5px] leading-relaxed text-slate-500 whitespace-pre-wrap break-words max-h-64 overflow-y-auto custom-scrollbar"
-            >{{ entry.msg.summary }}</pre>
-        </details>
-      </div>
-      <div v-else-if="editing" class="mt-1 mb-2">
+      <div v-if="editing" class="mt-1 mb-2">
         <textarea
           v-model="editText"
           data-edit-message-input

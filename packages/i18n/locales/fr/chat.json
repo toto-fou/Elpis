@@ -33,14 +33,8 @@
       "used_title_saved": "Contexte réel à la fin du dernier tour : {{used}} / {{total}} jetons ({{pct}} %) — valeur enregistrée, restaurée au chargement"
     },
     "compaction_info": {
-      "rounds_one": "Conversation déjà compressée {{count}} fois ; /compact pour relancer.",
-      "rounds_other": "Conversation déjà compressée {{count}} fois ; /compact pour relancer.",
-      "rounds_many": "Conversation déjà compressée {{count}} fois ; /compact pour relancer.",
-      "rounds_max_one": "Conversation déjà compressée {{count}} fois (maximum {{max}}) ; /compact pour relancer.",
-      "rounds_max_other": "Conversation déjà compressée {{count}} fois (maximum {{max}}) ; /compact pour relancer.",
-      "rounds_max_many": "Conversation déjà compressée {{count}} fois (maximum {{max}}) ; /compact pour relancer.",
-      "limit_title": "Limite de compressions atteinte pour cette conversation. Si le contexte sature, les messages les plus anciens seront écartés automatiquement.",
-      "limit": "Compression max atteinte"
+      "limit_title": "Limite de compactions atteinte pour cette conversation. Si le contexte sature, les messages les plus anciens seront écartés automatiquement.",
+      "limit": "Limite de compactions atteinte"
     },
     "context_gauge": {
       "label": "Contexte",
@@ -564,10 +558,7 @@
     }
   },
   "list": {
-    "assistant": "Assistant",
-    "compaction_running": "Compaction en cours…",
-    "percent": "{{pct}} %",
-    "compaction_skipped": "Compaction non appliquée."
+    "assistant": "Assistant"
   },
   "modals": {
     "tool_info": {
@@ -922,7 +913,7 @@
     },
     "thinking": "Réflexion",
     "live_preview": "Aperçu du navigateur en direct",
-    "context_compaction": "Compression du contexte",
+    "context_compaction": "Compaction du contexte",
     "block": {
       "step": "Étape {{number}} · {{label}}",
       "writing": "Écrit",
@@ -939,7 +930,7 @@
     },
     "thinking_live": "Réflexion…",
     "answer_now": "Répondre maintenant",
-    "compaction_short": "Compression",
+    "compaction_short": "Compaction",
     "live": "En direct",
     "job_wait": {
       "job_name": "« {{name}} »",
@@ -974,7 +965,6 @@
       "edit_resend": "Éditer et renvoyer",
       "save_prompt": "Sauvegarder",
       "compacted_title": "L'historique ancien a été résumé pour le modèle — le fil affiché reste intact.",
-      "compacted": "Conversation compressée",
       "compacted_tokens": "≈ {{tokens}} jetons",
       "view_summary": "Voir le résumé",
       "edit_hint": "Échap pour annuler · Ctrl+Entrée pour envoyer",
@@ -1009,13 +999,13 @@
       "step_progress": "étape {{n}}/{{max}}",
       "tools_one": "{{count}} outil",
       "tools_other": "{{count}} outils",
-      "compactions_one": "{{count}} compression",
-      "compactions_other": "{{count}} compressions",
+      "compactions_one": "{{count}} compaction",
+      "compactions_other": "{{count}} compactions",
       "pruned_title": "Sorties d'outils anciennes remplacées par un marqueur pour libérer du contexte",
       "pruned_one": "{{count}} sortie retirée du contexte",
       "pruned_other": "{{count}} sorties retirées du contexte",
       "tools_many": "{{count}} outils",
-      "compactions_many": "{{count}} compressions",
+      "compactions_many": "{{count}} compactions",
       "pruned_many": "{{count}} sorties retirées du contexte"
     },
     "memory": {
@@ -1064,7 +1054,7 @@
   "tools": {
     "card": {
       "close_detail": "Fermer le détail",
-      "compacting": "Compression du contexte en cours…",
+      "compacting": "Compaction du contexte en cours…",
       "estimate_title": "Médiane moving-window sur {{path}}",
       "trigger": "déclenchement",
       "trigger_manual": "manuel",
@@ -1085,7 +1075,7 @@
       "path_current": "modèle courant",
       "cumulative": "cumulatif",
       "merged_summary": "fusion avec résumé précédent",
-      "first_compaction": "première compression",
+      "first_compaction": "première compaction",
       "parameters": "Paramètres",
       "result": "Résultat",
       "running": "en cours…",
@@ -1132,9 +1122,9 @@
       "git": "Git"
     },
     "step": {
-      "compacting": "Compression en cours",
-      "compaction_skipped": "Compression non appliquée",
-      "compaction_done": "Compression terminée",
+      "compacting": "Compaction en cours",
+      "compaction_skipped": "Compaction non appliquée",
+      "compaction_done": "Compaction terminée",
       "error": "Erreur",
       "turns_one": "{{count}} tour",
       "turns_other": "{{count}} tours",
@@ -1146,9 +1136,9 @@
       "turns_many": "{{count}} tours"
     },
     "group": {
-      "compactions_one": "{{count}} compression du contexte",
-      "compactions_other": "{{count}} compressions du contexte",
-      "compactions_many": "{{count}} compressions du contexte"
+      "compactions_one": "{{count}} compaction du contexte",
+      "compactions_other": "{{count}} compactions du contexte",
+      "compactions_many": "{{count}} compactions du contexte"
     },
     "steps": {
       "step_prefix": "Étape {{number}} ·",
@@ -1366,13 +1356,14 @@
       "no_token_gain": "Sans gain — annulée",
       "summary_invalid_format": "Résumé invalide — annulée",
       "summary_too_short": "Résumé trop court — annulée",
-      "nothing_to_compress": "Rien à compresser",
-      "disabled": "Compression désactivée (réglage admin)",
-      "max_rounds_reached": "Maximum de compressions atteint",
+      "summary_truncated": "Résumé coupé par la limite de jetons — annulée",
+      "nothing_to_compress": "Rien à compacter",
+      "disabled": "Compaction désactivée (réglage admin)",
+      "max_rounds_reached": "Maximum de compactions atteint",
       "threshold_not_reached": "Contexte encore trop court",
       "gain_too_small": "Trop peu à compacter — reportée",
       "persist_failed": "Échec d'enregistrement — réessayez",
-      "llm_error": "Erreur du modèle de compression",
+      "llm_error": "Erreur du modèle de compaction",
       "exception": "Erreur interne — annulée"
     },
     "metrics": {
@@ -1410,7 +1401,7 @@
       "tool_call_named": "Appel d'outil · {{name}}…",
       "tool_call_volume": "Appel d'outil ({{size}} caractères)…",
       "tool_call_named_volume": "Appel d'outil · {{name}} ({{size}} caractères)…",
-      "compaction_label": "compression du contexte",
+      "compaction_label": "compaction du contexte",
       "prefill_phrase": "{{phrase}} {{pct}} %",
       "prefill_phrase_cache": "{{phrase}} {{pct}} % · cache {{cache}} %"
     },
@@ -1435,7 +1426,7 @@
       "enhance_unavailable": "Enrichir indisponible : le modèle du chat ne répond pas. Décochez Enrichir ou réessayez.",
       "server_unavailable": "Serveur indisponible.",
       "pick_other_server": "Choisissez un autre serveur dans le sélecteur de modèle.",
-      "compaction_running": "Compression du contexte en cours — réessayez dans un instant.",
+      "compaction_running": "Compaction du contexte en cours — réessayez dans un instant.",
       "already_running": "Une génération est déjà en cours sur cette conversation — elle se rechargera à la fin.",
       "operation_running": "Une autre opération est en cours sur ce chat — réessayez dans un instant.",
       "not_sent": "Demande non transmise au serveur.",
@@ -1462,11 +1453,11 @@
     },
     "compaction": {
       "nothing": "Rien à compacter pour l’instant",
-      "failed": "Échec de la compression",
-      "failed_retry": "Échec de la compression. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+      "failed": "Échec de la compaction",
+      "failed_retry": "Échec de la compaction. Réessayez, ou demandez à votre administrateur si le problème persiste.",
       "generating": "Génération en cours — réessayez après",
       "chat_changed": "Le chat a changé — réessayez",
-      "already_running": "Compression déjà en cours"
+      "already_running": "Compaction déjà en cours"
     },
     "shell": {
       "commands_one": "{{count}} commande",
@@ -1641,5 +1632,27 @@
     "playback_network": "Lecture impossible : réseau indisponible.",
     "playback_failed": "Lecture impossible.",
     "playback_blocked": "Lecture bloquée par le navigateur : cliquez dans la page, puis réessayez."
+  },
+  "compaction": {
+    "done": "Compacté",
+    "running": "Compaction…",
+    "running_auto": "Compaction automatique…",
+    "skipped": "Compaction non appliquée",
+    "retry": "Réessayer",
+    "summary": "Résumé",
+    "hide_summary": "Masquer le résumé",
+    "details": "Détails",
+    "hide_details": "Masquer les détails",
+    "section": {
+      "goal": "Objectif",
+      "constraints": "Contraintes et préférences",
+      "done": "Fait",
+      "in_progress": "En cours",
+      "blocked": "Bloqué",
+      "decisions": "Décisions clés",
+      "next_steps": "Prochaines étapes",
+      "context": "Contexte essentiel",
+      "files": "Fichiers utiles"
+    }
   }
 }

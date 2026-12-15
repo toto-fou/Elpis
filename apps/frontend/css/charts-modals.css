@@ -246,6 +246,9 @@
     .editor-fullscreen { animation: none !important; }
     /* Profils réseau : la carte s'ouvre d'un coup, la vue d'un onglet s'affiche sans fondu. */
     .np-fondu { animation: none !important; }
+    /* Running compaction marker: the line sweep stops, the icon pulse slows down. */
+    .elpis-compaction.is-running::before, .elpis-compaction.is-running::after { animation: none !important; }
+    .elpis-compaction.is-running .elpis-compaction__label > .ph { animation-duration: 2.8s !important; }
     /* Flash de saut (outline / recherche) — pas de pulsation animée. */
     .vs-jump-flash { animation: none !important; background-color: color-mix(in srgb, var(--accent-500) 10%, transparent) !important; }
 }

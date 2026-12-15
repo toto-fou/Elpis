@@ -18,13 +18,24 @@ import type { MessageEntry } from "./types.ts";
 type BlockJob = Extract<ThreadBlock, { k: "job" }>;
 type BlockAgents = Extract<ThreadBlock, { k: "agents" }>;
 
-/** Summary of a context compaction: gain and duration, or its state. */
+/** State of a compaction step, as its marker shows it. */
+export function compactionState(s: ToolStep): "running" | "done" | "skipped" {
+  return s.status === "running" ? "running" : s.status === "skipped" ? "skipped" : "done";
+}
+
+/** Figures of a compaction step: gain and duration once done, the reason when not applied. */
+export function compactionFigures(s: ToolStep): string[] {
+  if (s.status === "running") return [];
+  if (s.status === "skipped") return s.reasonLabel ? [s.reasonLabel] : [];
+  const ms = s.stats?.duration_ms;
+  return [fmtCompaction(s.stats), typeof ms === "number" && ms > 0 ? fmtDuration(ms) : ""].filter(Boolean);
+}
+
+/** Summary of a context compaction on one line: gain and duration, or its state. */
 export function compactionSummary(s: ToolStep): string {
   if (s.status === "running") return t("chat:message.compaction.running");
   if (s.status === "skipped") return s.reasonLabel || t("chat:message.compaction.skipped");
-  const gain = fmtCompaction(s.stats);
-  const ms = s.stats?.duration_ms;
-  return [gain, typeof ms === "number" && ms > 0 ? fmtDuration(ms) : ""].filter(Boolean).join(" · ");
+  return compactionFigures(s).join(" · ");
 }
 
 /** Display state of a turn (in a layout's `setup`); reasoning follows the account preference. */

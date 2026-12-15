@@ -33,10 +33,6 @@
       "used_title_saved": "Actual context at the end of the last turn: {{used}} / {{total}} tokens ({{pct}}%) — saved value, restored on load"
     },
     "compaction_info": {
-      "rounds_one": "Chat already compacted {{count}} time; /compact to run it again.",
-      "rounds_other": "Chat already compacted {{count}} times; /compact to run it again.",
-      "rounds_max_one": "Chat already compacted {{count}} time (maximum {{max}}); /compact to run it again.",
-      "rounds_max_other": "Chat already compacted {{count}} times (maximum {{max}}); /compact to run it again.",
       "limit_title": "Compaction limit reached for this chat. If the context fills up, the oldest messages will be dropped automatically.",
       "limit": "Compaction limit reached"
     },
@@ -549,10 +545,7 @@
     }
   },
   "list": {
-    "assistant": "Assistant",
-    "compaction_running": "Compaction in progress…",
-    "percent": "{{pct}}%",
-    "compaction_skipped": "Compaction not applied."
+    "assistant": "Assistant"
   },
   "modals": {
     "tool_info": {
@@ -943,7 +936,6 @@
       "edit_resend": "Edit and resend",
       "save_prompt": "Save",
       "compacted_title": "Older history was summarized for the model; the chat shown stays intact.",
-      "compacted": "Chat compacted",
       "compacted_tokens": "≈ {{tokens}} tokens",
       "view_summary": "View summary",
       "edit_hint": "Esc to cancel · Ctrl+Enter to send",
@@ -1318,6 +1310,7 @@
       "no_token_gain": "No gain — canceled",
       "summary_invalid_format": "Invalid summary — canceled",
       "summary_too_short": "Summary too short — canceled",
+      "summary_truncated": "Summary cut by the token limit — canceled",
       "nothing_to_compress": "Nothing to compact",
       "disabled": "Compaction turned off (admin setting)",
       "max_rounds_reached": "Maximum number of compactions reached",
@@ -1588,5 +1581,27 @@
     "playback_network": "Playback failed: network unavailable.",
     "playback_failed": "Playback failed.",
     "playback_blocked": "Playback blocked by the browser: click in the page, then try again."
+  },
+  "compaction": {
+    "done": "Compacted",
+    "running": "Compacting…",
+    "running_auto": "Automatic compaction…",
+    "skipped": "Compaction not applied",
+    "retry": "Try again",
+    "summary": "Summary",
+    "hide_summary": "Hide summary",
+    "details": "Details",
+    "hide_details": "Hide details",
+    "section": {
+      "goal": "Goal",
+      "constraints": "Constraints & preferences",
+      "done": "Done",
+      "in_progress": "In progress",
+      "blocked": "Blocked",
+      "decisions": "Key decisions",
+      "next_steps": "Next steps",
+      "context": "Critical context",
+      "files": "Relevant files"
+    }
   }
 }

@@ -95,6 +95,7 @@ const LIST: Keys<Omit<ListContext, keyof MessageContext>> = {
   reconnecting: true,
   compactionNotice: true,
   currentChatId: true,
+  manualCompress: true,
 };
 
 const HEADER: Keys<HeaderDomain> = {

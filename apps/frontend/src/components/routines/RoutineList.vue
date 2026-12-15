@@ -66,9 +66,12 @@ function nextText(r: ListedRoutine): string {
   <section :aria-label="t('routines:list.title')" data-routine-list>
     <div class="flex flex-wrap items-center gap-3 mb-3">
       <h2 class="text-base font-semibold text-slate-900">{{ t("routines:list.title") }}</h2>
-      <span v-if="rt.routines.length" class="text-sm text-slate-500">
-        {{ t("routines:list.active", { count: activeCount }) }}
-        <template v-if="pausedCount">· {{ t("routines:list.paused", { count: pausedCount }) }}</template>
+      <span v-if="rt.routines.length" class="flex items-center gap-1.5 text-sm text-slate-500">
+        <span>{{ t("routines:list.active", { count: activeCount }) }}</span>
+        <template v-if="pausedCount">
+          <span aria-hidden="true">·</span>
+          <span>{{ t("routines:list.paused", { count: pausedCount }) }}</span>
+        </template>
       </span>
       <div class="ml-auto flex items-center gap-2">
         <span id="routine-sort-label" class="text-xs text-slate-500">{{ t("routines:sort.label") }}</span>
@@ -162,7 +165,10 @@ function nextText(r: ListedRoutine): string {
                 }}</span>
               </template>
               <span v-else class="shrink-0">{{ t("routines:list.never_run") }}</span>
-              <span v-if="nextText(r)" class="truncate">· {{ nextText(r) }}</span>
+              <template v-if="nextText(r)">
+                <span aria-hidden="true">·</span>
+                <span class="truncate">{{ nextText(r) }}</span>
+              </template>
             </p>
           </div>
           <div class="relative z-[1] flex items-center gap-1.5 shrink-0">

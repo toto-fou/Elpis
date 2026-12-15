@@ -16,6 +16,15 @@ describe("pseudo-language", () => {
     expect(pseudoText("")).toBe("[]");
   });
 
+  it("an unclosed mark repeated many times stays fast and is accented as text", () => {
+    const n = 30_000;
+    const start = performance.now();
+    const out = pseudoText("{{".repeat(n) + "$t(".repeat(n) + "<".repeat(n) + "{a".repeat(n));
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(out.startsWith("[{{{{")).toBe(true);
+    expect(out).toContain("$ţ($ţ(");
+  });
+
   it("walks the whole catalogue without touching the keys", () => {
     expect(pseudoCatalogue({ a: { b: "ab" }, c: "c" })).toEqual({ a: { b: "[áƀ~]" }, c: "[ç~]" });
   });

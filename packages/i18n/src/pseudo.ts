@@ -5,8 +5,8 @@ const SOURCE = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const TARGET = "áƀçðéƒĝĥíĵķĺɱñóþǫŕšţúṽŵẋýžÁƁÇÐÉƑĜĤÍĴĶĹṀÑÓÞǪŔŠŢÚṼŴẊÝŽ";
 const LETTERS = new Map([...SOURCE].map((c, i) => [c, [...TARGET][i] ?? c]));
 
-/** `{{param}}`, `$t(...)`, `{slot}` and `<tag>`: left as they are. */
-const KEPT = /(\{\{[^}]*\}\}|\$t\([^)]*\)|\{[a-z0-9-]+\}|<[^>]*>)/giu;
+/** `{{param}}`, `$t(...)`, `{slot}` and `<tag>`: left as they are; no class crosses its own opening mark, so the scan stays linear. */
+const KEPT = /(\{\{[^{}]*\}\}|\$t\([^()]*\)|\{[a-z0-9-]+\}|<[^<>]*>)/giu;
 
 /** Opening and closing marks of a pseudo text: a visible text without them was not translated. */
 export const PSEUDO_OPEN = "[";

@@ -6,6 +6,18 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.1 — 2026-12-15
+
+### Changed
+
+- **Compaction in the thread** is one marker line: running (elapsed time), compacted (engine figures, time, a summary toggle) or not applied (reason, try again). The opened summary reads top to bottom as titled sections; during a turn the same marker replaces the compaction row. The rounds counter above the composer is gone; the limit notice stays.
+- **French says "compaction"** everywhere in the interface.
+
+### Fixed
+
+- **Chat titles** no longer answer the first question: the conversation goes inside tags with the instruction after it, and a title cut by the token limit or shaped like an answer falls back to the truncated question.
+- **Compaction keeps the history** when the reply is not a summary (no `## ` sections, or cut by the limit), instead of replacing it with a continued conversation.
+
 ## 0.4.0 — 2026-12-15
 
 ### Upgrading

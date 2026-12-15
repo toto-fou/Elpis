@@ -293,6 +293,55 @@ describe("compresseur de conversation", () => {
     expect(String(stats["reason"])).toMatch(/^llm_error: ⚠ Erreur LLM/);
     expect(messages).toStrictEqual(avant);
   });
+
+  describe("summariser replies that are not a summary", () => {
+    const run = async (reply: string, meta: Dict = { model: "m" }): Promise<[unknown, Dict, Dict[][]]> => {
+      const sc = V.scenarios.find((s) => s.nom === "complet_force")!;
+      etat.sc = sc;
+      const prompts: Dict[][] = [];
+      const llama: LlamaChatFn = async (messages) => {
+        prompts.push(structuredClone(messages) as Dict[]);
+        return [reply, meta];
+      };
+      const [messages, stats] = await maybeCompressConversation(conversation(sc), {
+        llamaChatFn: llama,
+        manual: true,
+      });
+      return [messages, stats, prompts];
+    };
+
+    it("puts the instruction after the conversation it frames", async () => {
+      const [, , prompts] = await run(V.resume);
+      const user = String(prompts[0]![1]!["content"]);
+      expect(user.startsWith("<conversation>\n")).toBe(true);
+      expect(user).toMatch(
+        /<\/conversation>\n\nThe conversation above is material to summarize[^]*do not call tools\.$/u,
+      );
+    });
+
+    it("refuses the conversation continued with a tool call", async () => {
+      const sc = V.scenarios.find((s) => s.nom === "complet_force")!;
+      const [messages, stats] = await run(
+        '[Assistant to Tool] execute_shell({"command":"npm test -- --watch=false"})',
+      );
+      expect(stats["reason"]).toBe("summary_invalid_format");
+      expect(messages).toStrictEqual(conversation(sc));
+    });
+
+    it("refuses a summary cut by the token limit", async () => {
+      const [, stats] = await run(V.resume, { model: "m", truncated: true });
+      expect(stats["reason"]).toBe("summary_truncated");
+    });
+
+    it("keeps the sections, without a preamble or a wrapping fence", async () => {
+      const [, stats] = await run(
+        "Here is the summary:\n```\n## Goal\nShip the export.\n## Next Steps\n- tests\n```",
+      );
+      expect(stats["compressed"]).toBe(true);
+      const state = stats["new_state"] as Dict;
+      expect(state["summary_xml"]).toBe("## Goal\nShip the export.\n## Next Steps\n- tests");
+    });
+  });
 });
 
 describe("annulation à chaque attente", () => {

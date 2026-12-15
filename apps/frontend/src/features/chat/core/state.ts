@@ -36,7 +36,7 @@ interface StreamCompressionStatus {
 interface CompactionNotice {
   state: string;
   chatId: string;
-  pct?: number;
+  since?: number;
   reason?: string;
 }
 

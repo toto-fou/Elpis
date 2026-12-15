@@ -579,7 +579,7 @@
       "webhook": "Webhooks",
       "subagent": "Subagents",
       "title": "Titles",
-      "compression": "Compression",
+      "compression": "Compaction",
       "scenario": "Studio",
       "unknown": "Unattributed",
       "other": "Other"

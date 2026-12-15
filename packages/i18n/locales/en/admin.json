@@ -486,13 +486,13 @@
       "allowed": "Allowed",
       "forbidden": "Forbidden for everyone",
       "max_help": "Beyond that, the context budget takes over. 0 = no limit.",
-      "max": "Compressions per chat",
+      "max": "Compactions per chat",
       "threshold_pct_help": "Share of the context at which to compact, for accounts that have not set their own. 0 = full window.",
       "threshold_pct": "Default threshold (%)",
       "threshold_tokens_help": "Same role, expressed in tokens — takes precedence over the percentage above. 0 = not used.",
       "threshold_tokens": "Default threshold (tokens)",
       "when": "When does it trigger?",
-      "when_help": "At the latest when the real context usage reaches the model's usable window (n_ctx minus the generation reserve and a margin) — this technical ceiling is always armed. Each account can ask for an earlier trigger, in % of the context; that threshold only acts between two turns, never in the middle of a response in progress. It is partial: only the oldest turns needed are summarized. The {command} command stays available manually, even when compression is forbidden."
+      "when_help": "At the latest when the real context usage reaches the model's usable window (n_ctx minus the generation reserve and a margin) — this technical ceiling is always armed. Each account can ask for an earlier trigger, in % of the context; that threshold only acts between two turns, never in the middle of a response in progress. It is partial: only the oldest turns needed are summarized. The {command} command stays available manually, even when compaction is forbidden."
     },
     "access": {
       "title": "User access",
@@ -510,7 +510,7 @@
   "prompts": {
     "groups": {
       "base": "Base chatbot",
-      "compression": "Compression",
+      "compression": "Compaction",
       "memory": "Memory",
       "vision": "Vision & Desktop",
       "other": "Other"
@@ -522,9 +522,9 @@
         "usage": "Injected at the top of every chat."
       },
       "compressor_system": {
-        "label": "Chat compression",
+        "label": "Chat compaction",
         "desc": "Summarizes/compacts long chats",
-        "usage": "Used by the context compressor."
+        "usage": "Used by the context compactor."
       },
       "ax_memory_header": {
         "label": "Browser memory (AX)",
@@ -839,7 +839,7 @@
         "allowed": "Allowed providers",
         "settings": "settings",
         "allowed_lower": "allowed providers",
-        "compression": "compression",
+        "compression": "compaction",
         "sandbox": "sandbox",
         "subagents": "subagents",
         "logging": "logging"

@@ -27,6 +27,8 @@ export interface ToolStep {
   status?: string;
   callId?: string | null;
   startedAt?: number;
+  /** Start of a compaction step (ms), for its elapsed-time clock. */
+  started_at?: number;
   seg?: number;
   _kind?: string;
   _is_error?: boolean;

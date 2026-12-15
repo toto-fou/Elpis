@@ -267,7 +267,7 @@ export interface MessageContext {
 interface NoticeCompaction {
   chatId: string | null;
   state: string;
-  pct?: number;
+  since?: number;
   reason?: string;
 }
 
@@ -282,4 +282,5 @@ export interface ListContext extends MessageContext {
   readonly reconnecting: boolean;
   readonly compactionNotice: NoticeCompaction | null;
   readonly currentChatId: string | null;
+  manualCompress(): unknown;
 }

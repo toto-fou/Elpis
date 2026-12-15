@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/composer/templates.ts — templates de prompt : analyse et rendu des variables ({{nom | type:…}}, variables système), cache, fenêtre de saisie, insertion au curseur du composeur. */
+/** apps/frontend/src/features/chat/composer/templates.ts — prompt templates: parsing and rendering of variables ({{name | type:…}}, system variables), cache, fill window, insertion at the composer cursor. */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 import { z } from "zod";
 
-import type { ClientHttp } from "../../../platform/http/client";
+import { formatDate } from "../../../platform/format";
+import type { HttpClient } from "../../../platform/http/client";
+import { t } from "../../../platform/i18n";
 
-import { listeServeur } from "./liste-serveur.ts";
-import { journal } from "../../../platform/journal";
+import { serverList } from "./server-list.ts";
+import { log } from "../../../platform/log";
 
 interface VariableTemplate {
   name: string;
@@ -19,7 +21,7 @@ interface VariableTemplate {
   _system?: boolean;
 }
 
-export interface AnalyseTemplate {
+export interface TemplateAnalysis {
   vars: VariableTemplate[];
   system: string[];
 }
@@ -28,16 +30,17 @@ export interface Template {
   name: string;
   title?: string;
   content: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-type ValeursSysteme = Record<string, string>;
+type SystemValues = Record<string, string>;
 
-// Un nom : lettres (accents compris), chiffres, « _ » et « - ».
+// A name: letters (accents included), digits, "_" and "-".
 const TOKEN_RE = /\{\{\s*([\p{L}\p{N}_-]+)\s*(?:\|\s*([^{}]*?))?\s*\}\}/gu;
 const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 const TYPES = new Set(["text", "textarea", "select"]);
 
+// Keep: these are the variable names users type in prompts (French data), and the keys of systemValues.
 const SYSTEM: Readonly<Record<string, string>> = {
   date: "date",
   current_date: "date",
@@ -61,47 +64,47 @@ function systemKey(name: unknown): string | null {
   return SYSTEM[String(name || "").toLowerCase()] || null;
 }
 
-/** Découpe « a:b="x:y":c=[1,2] » sur `sep` hors guillemets et crochets. */
-function decouper(s: string, sep: string): string[] {
+/** Splits "a:b='x:y':c=[1,2]" on `sep`, outside quotes and brackets. */
+function splitTop(s: string, sep: string): string[] {
   const out: string[] = [];
-  let cur = "";
+  let current = "";
   let q: string | null = null;
   let depth = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s.charAt(i);
     if (q) {
-      cur += c;
+      current += c;
       if (c === q && s[i - 1] !== "\\") q = null;
       continue;
     }
     if (c === '"' || c === "'") {
       q = c;
-      cur += c;
+      current += c;
       continue;
     }
     if (c === "[") depth++;
     if (c === "]") depth = Math.max(0, depth - 1);
     if (c === sep && depth === 0) {
-      out.push(cur);
-      cur = "";
+      out.push(current);
+      current = "";
       continue;
     }
-    cur += c;
+    current += c;
   }
-  out.push(cur);
+  out.push(current);
   return out.map((x) => x.trim()).filter((x) => x);
 }
 
-function valeur(brut: unknown): string | string[] {
-  const v = String(brut == null ? "" : brut).trim();
+function parseValue(raw: unknown): string | string[] {
+  const v = String(raw == null ? "" : raw).trim();
   if ((v[0] === '"' && v[v.length - 1] === '"') || (v[0] === "'" && v[v.length - 1] === "'"))
     return v.slice(1, -1);
   if (v[0] === "[") {
     try {
-      const a: unknown = JSON.parse(v);
-      if (Array.isArray(a)) return a.map(String);
+      const arr: unknown = JSON.parse(v);
+      if (Array.isArray(arr)) return arr.map(String);
     } catch (err) {
-      journal.debug("[chat] template list is not JSON", err);
+      log.debug("[chat] template list is not JSON", err);
     }
     return v
       .slice(1, v.endsWith("]") ? -1 : undefined)
@@ -122,25 +125,25 @@ function definition(def: string | undefined): VariableTemplate {
     options: [],
   };
   if (!def) return spec;
-  const parts = decouper(def, ":");
+  const parts = splitTop(def, ":");
   const first = parts[0];
   if (first === undefined) return spec;
   const m = first.match(/^type\s*=\s*(.+)$/);
-  let type = String(m ? valeur(m[1]) : first).toLowerCase();
-  let reste = parts.slice(1);
+  let type = String(m ? parseValue(m[1]) : first).toLowerCase();
+  let rest = parts.slice(1);
   if (!TYPES.has(type)) {
-    if (first.indexOf("=") > 0 || first === "required") reste = parts;
+    if (first.indexOf("=") > 0 || first === "required") rest = parts;
     type = "text";
   }
   spec.type = type;
-  for (const p of reste) {
+  for (const p of rest) {
     const i = p.indexOf("=");
     if (i < 0) {
       if (p.toLowerCase() === "required") spec.required = true;
       continue;
     }
     const k = p.slice(0, i).trim().toLowerCase();
-    const v = valeur(p.slice(i + 1));
+    const v = parseValue(p.slice(i + 1));
     if (k === "placeholder") spec.placeholder = String(v);
     else if (k === "default" || k === "value") spec.default = String(v);
     else if (k === "options")
@@ -156,11 +159,11 @@ function definition(def: string | undefined): VariableTemplate {
   return spec;
 }
 
-/** Variables d'un contenu, dans l'ordre de première apparition ; une définition typée plus loin complète une mention nue. */
-export function parse(content: unknown): AnalyseTemplate {
+/** Variables of a content, in order of first appearance; a typed definition further on completes a bare mention. */
+export function parse(content: unknown): TemplateAnalysis {
   const vars: VariableTemplate[] = [];
-  const nues = new Set<number>();
-  const vus = new Map<string, number>();
+  const bare = new Set<number>();
+  const seen = new Map<string, number>();
   const system: string[] = [];
   const s = String(content == null ? "" : content);
   for (const m of s.matchAll(TOKEN_RE)) {
@@ -170,23 +173,23 @@ export function parse(content: unknown): AnalyseTemplate {
       if (!system.includes(sk)) system.push(sk);
       continue;
     }
-    const cle = name.toLowerCase();
-    const deja = vus.get(cle);
-    if (deja !== undefined) {
-      if (m[2] && nues.has(deja)) {
-        vars[deja] = { ...definition(m[2]), name: vars[deja]?.name ?? name };
-        nues.delete(deja);
+    const key = name.toLowerCase();
+    const known = seen.get(key);
+    if (known !== undefined) {
+      if (m[2] && bare.has(known)) {
+        vars[known] = { ...definition(m[2]), name: vars[known]?.name ?? name };
+        bare.delete(known);
       }
       continue;
     }
     vars.push({ ...definition(m[2]), name });
-    if (!m[2]) nues.add(vars.length - 1);
-    vus.set(cle, vars.length - 1);
+    if (!m[2]) bare.add(vars.length - 1);
+    seen.set(key, vars.length - 1);
   }
   return { vars, system };
 }
 
-/** Remplace chaque {{…}} : système → `sys[clé]`, sinon `values[nom]` (casse indifférente) ; sans valeur → vide. */
+/** Replaces each {{…}}: system → `sys[key]`, otherwise `values[name]` (case ignored); without value → empty. */
 export function render(
   content: unknown,
   values?: Record<string, unknown>,
@@ -194,7 +197,7 @@ export function render(
 ): string {
   const vals = new Map<string, unknown>();
   for (const [k, v] of Object.entries(values || {})) vals.set(k.toLowerCase(), v);
-  return String(content == null ? "" : content).replace(TOKEN_RE, (_tout, name: string) => {
+  return String(content == null ? "" : content).replace(TOKEN_RE, (_all, name: string) => {
     const sk = systemKey(name);
     if (sk) return sys && sys[sk] != null ? String(sys[sk]) : "";
     const v = vals.get(String(name).toLowerCase());
@@ -202,25 +205,25 @@ export function render(
   });
 }
 
-/** Valeurs système au moment de l'insertion (heure locale, en français). */
+/** System values at insertion time (local time, French keys kept as data). */
 export function systemValues(
   opts: { now?: Date; userName?: string; clipboard?: string | null } = {},
-): ValeursSysteme {
+): SystemValues {
   const now = opts.now instanceof Date ? opts.now : new Date();
   const pad = (n: number): string => (n < 10 ? "0" : "") + n;
   const date = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
-  const heure = pad(now.getHours()) + ":" + pad(now.getMinutes());
-  let jour = "";
+  const time = pad(now.getHours()) + ":" + pad(now.getMinutes());
+  let weekday = "";
   try {
-    jour = now.toLocaleDateString("fr-FR", { weekday: "long" });
+    weekday = formatDate(now, { weekday: "long" });
   } catch (err) {
-    journal.debug("[chat] weekday locale unavailable", err);
+    log.debug("[chat] weekday locale unavailable", err);
   }
   return {
     date,
-    heure,
-    date_heure: date + " " + heure,
-    jour,
+    heure: time,
+    date_heure: date + " " + time,
+    jour: weekday,
     iso_datetime: now.toISOString(),
     utilisateur: String(opts.userName || ""),
     presse_papier: opts.clipboard == null ? "" : String(opts.clipboard),
@@ -231,7 +234,7 @@ export function validName(name: unknown): boolean {
   return NAME_RE.test(String(name || ""));
 }
 
-/** L'API pure publiée sous `window.elpisTemplates` (réglages, tests). */
+/** The pure API published under `window.elpisTemplates` (settings, tests). */
 export const elpisTemplates = Object.freeze({
   parse,
   render,
@@ -241,51 +244,51 @@ export const elpisTemplates = Object.freeze({
   SYSTEM_NAMES,
 });
 
-export type VueTemplates = Pick<typeof Vue, "reactive" | "nextTick">;
+export type TemplatesVueApi = Pick<typeof Vue, "reactive" | "nextTick">;
 
-interface RefsTemplates {
+interface TemplatesRefs {
   inputRef: Ref<HTMLTextAreaElement | null>;
   inputMessage: Ref<string>;
 }
 
 interface CtxTemplates {
-  readonly http: ClientHttp;
+  readonly http: HttpClient;
   showToast(message: string, type?: string): void;
   readonly userName?: string;
   readonly autoResize?: (() => void) | undefined;
-  openSettingsTab?: (onglet: string) => unknown;
+  openSettingsTab?: (tab: string) => unknown;
 }
 
-interface SaisieTemplate {
+interface TemplateFillState {
   open: boolean;
   template: Template | null;
   fields: VariableTemplate[];
   values: Record<string, string>;
   error: string;
-  sys: ValeursSysteme;
+  sys: SystemValues;
 }
 
-export interface ResultatCommande {
+export interface CommandResult {
   ok: boolean;
   msg?: string;
   info?: boolean;
   silent?: boolean;
 }
 
-export interface TemplatesChat {
-  /** `null` avant la première lecture. */
+export interface ChatTemplates {
+  /** `null` before the first read. */
   templatesAll: Ref<Template[] | null>;
   loadTemplates(force?: boolean): Promise<Template[]>;
   openTemplate(tpl: Template | null | undefined): Promise<boolean>;
-  runTemplateByName(name: string): Promise<ResultatCommande>;
-  templateFill: SaisieTemplate;
+  runTemplateByName(name: string): Promise<CommandResult>;
+  templateFill: TemplateFillState;
   submitTemplateFill(): void;
   cancelTemplateFill(): void;
   templateFillKeydown(e: KeyboardEvent, field?: VariableTemplate): void;
   templateVarsLabel(tpl: Template | null | undefined): string;
 }
 
-const VIDE = (): SaisieTemplate => ({
+const EMPTY_FILL = (): TemplateFillState => ({
   open: false,
   template: null,
   fields: [],
@@ -294,83 +297,79 @@ const VIDE = (): SaisieTemplate => ({
   sys: {},
 });
 
-interface Fenetre {
+interface WindowLike {
   document?: { querySelector(sel: string): { focus(): void } | null };
   navigator?: { clipboard?: { readText?: () => Promise<string> } };
 }
 
-/** Même contrat que l'ancien `setupChatTemplates(vue, refs, ctx)` de chat/_templates.js. */
-export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxTemplates): TemplatesChat {
+/** Same contract as the former `setupChatTemplates(vue, refs, ctx)` in chat/_templates.js. */
+export function createTemplates(vue: TemplatesVueApi, refs: TemplatesRefs, ctx: CtxTemplates): ChatTemplates {
   const { reactive, nextTick } = vue;
   const { inputRef, inputMessage } = refs;
-  const fenetre = globalThis as Fenetre;
-  const { items: templatesAll, charger: loadTemplates } = listeServeur<Template>(
+  const win = globalThis as WindowLike;
+  const { items: templatesAll, load: loadTemplates } = serverList<Template>(
     "templates:changed",
     async () => {
-      const res = await ctx.http.requete("/api/prompt-templates", {}, { schema: z.unknown() });
+      const res = await ctx.http.request("/api/prompt-templates", {}, { schema: z.unknown() });
       if (res.type !== "ok") return null;
-      const corps = res.valeur;
-      const items = corps && typeof corps === "object" ? (corps as { items?: unknown }).items : null;
+      const body = res.value;
+      const items = body && typeof body === "object" ? (body as { items?: unknown }).items : null;
       return Array.isArray(items) ? (items as Template[]) : [];
     },
-    () =>
-      ctx.showToast(
-        "La liste des gabarits n'a pas pu être chargée. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-        "error",
-      ),
+    () => ctx.showToast(t("chat:composer.templates.load_failed"), "error"),
     ctx.http.session,
   );
 
-  const templateFill = reactive<SaisieTemplate>(VIDE()) as SaisieTemplate;
+  const templateFill = reactive<TemplateFillState>(EMPTY_FILL()) as TemplateFillState;
 
-  function inserer(texte: string): void {
+  function insert(text: string): void {
     const el = inputRef.value;
     const cur = inputMessage.value || "";
-    let a = cur.length;
-    let b = cur.length;
+    let start = cur.length;
+    let end = cur.length;
     if (el && typeof el.selectionStart === "number") {
-      a = el.selectionStart;
-      b = el.selectionEnd;
+      start = el.selectionStart;
+      end = el.selectionEnd;
     }
-    inputMessage.value = cur.slice(0, a) + texte + cur.slice(b);
-    const pos = a + texte.length;
+    inputMessage.value = cur.slice(0, start) + text + cur.slice(end);
+    const pos = start + text.length;
     void nextTick(() => {
       if (inputRef.value) {
         inputRef.value.focus();
         try {
           inputRef.value.setSelectionRange(pos, pos);
         } catch (err) {
-          journal.debug("[chat] selection range unsupported", err);
+          log.debug("[chat] selection range unsupported", err);
         }
       }
       ctx.autoResize?.();
     });
   }
 
-  async function lirePressePapier(): Promise<string | null> {
+  async function readClipboard(): Promise<string | null> {
     try {
-      const lire = fenetre.navigator?.clipboard?.readText;
-      if (lire) return await lire.call(fenetre.navigator?.clipboard);
+      const read = win.navigator?.clipboard?.readText;
+      if (read) return await read.call(win.navigator?.clipboard);
     } catch (err) {
-      journal.debug("[chat] clipboard read refused", err);
+      log.debug("[chat] clipboard read refused", err);
     }
     return null;
   }
 
   async function openTemplate(tpl: Template | null | undefined): Promise<boolean> {
     if (!tpl || !tpl.content) return false;
-    // Le menu « / » replace le curseur au tick suivant : l'insertion attend.
+    // The "/" menu moves the cursor on the next tick: insertion waits.
     await nextTick();
     const info = parse(tpl.content);
     let clip: string | null = null;
     const fields = info.vars.slice();
     if (info.system.includes("presse_papier")) {
-      clip = await lirePressePapier();
+      clip = await readClipboard();
       if (clip == null)
         fields.unshift({
           name: "presse_papier",
           type: "textarea",
-          placeholder: "Collez le texte ici",
+          placeholder: t("chat:composer.templates.paste_here"),
           default: "",
           required: false,
           options: [],
@@ -379,38 +378,38 @@ export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxT
     }
     const sys = systemValues({ userName: ctx.userName || "", clipboard: clip });
     if (!fields.length) {
-      inserer(render(tpl.content, {}, sys));
+      insert(render(tpl.content, {}, sys));
       return true;
     }
     const values: Record<string, string> = {};
     for (const f of fields) values[f.name] = f.default || (f.type === "select" ? f.options[0] || "" : "");
     Object.assign(templateFill, { open: true, template: tpl, fields, values, error: "", sys });
-    void nextTick(() =>
-      fenetre.document?.querySelector("[data-template-fill] [data-template-field]")?.focus(),
-    );
+    void nextTick(() => win.document?.querySelector("[data-template-fill] [data-template-field]")?.focus());
     return true;
   }
 
   function cancelTemplateFill(): void {
-    Object.assign(templateFill, VIDE());
+    Object.assign(templateFill, EMPTY_FILL());
     void nextTick(() => inputRef.value?.focus());
   }
 
   function submitTemplateFill(): void {
     if (!templateFill.open || !templateFill.template) return;
-    const manquants = templateFill.fields.filter(
+    const missing = templateFill.fields.filter(
       (f) => f.required && !String(templateFill.values[f.name] || "").trim(),
     );
-    if (manquants.length) {
-      templateFill.error = "À remplir : " + manquants.map((f) => f.name).join(", ");
+    if (missing.length) {
+      templateFill.error = t("chat:composer.templates.fill_required", {
+        names: missing.map((f) => f.name).join(", "),
+      });
       return;
     }
     const sys = { ...templateFill.sys };
     if (Object.hasOwn(templateFill.values, "presse_papier") && templateFill.fields.some((f) => f._system))
       sys.presse_papier = templateFill.values.presse_papier ?? "";
-    const texte = render(templateFill.template.content, templateFill.values, sys);
+    const text = render(templateFill.template.content, templateFill.values, sys);
     cancelTemplateFill();
-    inserer(texte);
+    insert(text);
   }
 
   function templateFillKeydown(e: KeyboardEvent, field?: VariableTemplate): void {
@@ -426,22 +425,22 @@ export function creerTemplates(vue: VueTemplates, refs: RefsTemplates, ctx: CtxT
     submitTemplateFill();
   }
 
-  async function runTemplateByName(name: string): Promise<ResultatCommande> {
-    const cle = String(name || "")
+  async function runTemplateByName(name: string): Promise<CommandResult> {
+    const key = String(name || "")
       .trim()
       .replace(/^\//, "")
       .toLowerCase();
-    if (cle === "+") {
+    if (key === "+") {
       ctx.openSettingsTab?.("prompts:templates");
       return { ok: true, silent: true };
     }
-    const liste = await loadTemplates();
-    if (!cle)
-      return liste.length
-        ? { ok: false, msg: "Précisez un template : /template <nom>." }
-        : { ok: true, info: true, msg: "Aucun template : créez-en un dans Paramètres → Prompts." };
-    const tpl = liste.find((t) => String(t.name).toLowerCase() === cle);
-    if (!tpl) return { ok: false, msg: "Template inconnu : " + cle };
+    const list = await loadTemplates();
+    if (!key)
+      return list.length
+        ? { ok: false, msg: t("chat:composer.templates.specify") }
+        : { ok: true, info: true, msg: t("chat:composer.templates.none") };
+    const tpl = list.find((item) => String(item.name).toLowerCase() === key);
+    if (!tpl) return { ok: false, msg: t("chat:composer.templates.unknown", { name: key }) };
     await openTemplate(tpl);
     return { ok: true, silent: true };
   }

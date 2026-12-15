@@ -1,15 +1,16 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/images/ImageGrid.vue — résultats d'une génération d'images : grille, actions par image (agrandir, modifier, télécharger, supprimer), pied (description, variantes). -->
+<!-- apps/frontend/src/components/images/ImageGrid.vue — results of an image generation: grid, per-image actions (enlarge, edit, download, delete), footer (description, variants). -->
 <script setup lang="ts">
 import { computed } from "vue";
 
 import { imageCellStyle, imageFmtSec, imageSizeLabel } from "../../features/images/formats";
-import { apiImages } from "../../features/images/partage";
-import type { ImageAffichee } from "../../features/images/partage";
+import { imagesApi } from "../../features/images/sharing";
+import type { DisplayedImage } from "../../features/images/sharing";
+import { t } from "../../platform/i18n";
 
 const props = withDefaults(
   defineProps<{
-    items?: readonly ImageAffichee[];
+    items?: readonly DisplayedImage[];
     prompt?: string;
     revised?: string;
     meta?: { model?: string; duration_s?: number } | null;
@@ -21,51 +22,51 @@ const props = withDefaults(
 );
 defineEmits<{ variants: [] }>();
 
-const etat = (): Record<string, string> => apiImages()?.state ?? {};
+const cellState = (): Record<string, string> => imagesApi()?.state ?? {};
 
 const cells = computed(() => {
-  const liste = props.items || [];
-  return liste.map((ref, i) => ({
+  const list = props.items || [];
+  return list.map((ref, i) => ({
     ref,
     i,
-    st: etat()[ref.id] || "",
-    style: imageCellStyle(ref.width, ref.height, liste.length),
+    st: cellState()[ref.id] || "",
+    style: imageCellStyle(ref.width, ref.height, list.length),
     src: ref.thumb_url || ref.url,
   }));
 });
-const texte = computed(() => props.revised || props.prompt || "");
+const text = computed(() => props.revised || props.prompt || "");
 const metaText = computed(() => {
-  const liste = props.items || [];
+  const list = props.items || [];
   const m = props.meta || {};
-  const premier = liste[0] || ({} as Partial<ImageAffichee>);
+  const first = list[0] || ({} as Partial<DisplayedImage>);
   const parts: string[] = [];
   if (m.model) parts.push(m.model);
-  if (premier.width && premier.height) parts.push(imageSizeLabel({ w: premier.width, h: premier.height }));
+  if (first.width && first.height) parts.push(imageSizeLabel({ w: first.width, h: first.height }));
   if (Number(m.duration_s) > 0) parts.push(imageFmtSec(m.duration_s));
-  if (liste.length === 1 && premier.seed !== undefined && premier.seed !== null)
-    parts.push(`graine ${premier.seed}`);
+  if (list.length === 1 && first.seed !== undefined && first.seed !== null)
+    parts.push(t("images:grid.seed", { seed: first.seed }));
   return parts.join(" · ");
 });
-const canEdit = computed(() => !!apiImages()?.canEdit.value);
-const altText = computed(() => (texte.value || "Image générée").slice(0, 300));
+const canEdit = computed(() => !!imagesApi()?.canEdit.value);
+const altText = computed(() => (text.value || t("images:grid.generated_image")).slice(0, 300));
 
 function open(i: number): void {
-  apiImages()?.openViewer(props.items, i, { prompt: props.prompt, revised: props.revised, meta: props.meta });
+  imagesApi()?.openViewer(props.items, i, { prompt: props.prompt, revised: props.revised, meta: props.meta });
 }
-function edit(ref: ImageAffichee): void {
-  apiImages()?.edit(ref);
+function edit(ref: DisplayedImage): void {
+  imagesApi()?.edit(ref);
 }
-function download(ref: ImageAffichee): void {
-  apiImages()?.download(ref, props.prompt || props.revised || "");
+function download(ref: DisplayedImage): void {
+  imagesApi()?.download(ref, props.prompt || props.revised || "");
 }
-function remove(ref: ImageAffichee): void {
-  apiImages()?.remove(ref);
+function remove(ref: DisplayedImage): void {
+  imagesApi()?.remove(ref);
 }
-function expired(ref: ImageAffichee): void {
-  apiImages()?.markExpired(ref.id);
+function expired(ref: DisplayedImage): void {
+  imagesApi()?.markExpired(ref.id);
 }
 function copy(): void {
-  apiImages()?.copyText(texte.value);
+  imagesApi()?.copyText(text.value);
 }
 </script>
 
@@ -81,13 +82,13 @@ function copy(): void {
       >
         <div v-if="c.st === 'expired' || c.st === 'deleted' || c.st === 'pending'" class="elpis-img-frame">
           <i class="ph" :class="c.st === 'expired' ? 'ph-image-broken' : 'ph-trash'" aria-hidden="true"></i>
-          <span>{{ c.st === "expired" ? "Expirée" : "Supprimée" }}</span>
+          <span>{{ c.st === "expired" ? t("images:grid.expired") : t("images:grid.deleted") }}</span>
         </div>
         <template v-else>
           <button
             type="button"
             class="elpis-img-open"
-            :aria-label="'Agrandir l’image ' + (c.i + 1)"
+            :aria-label="t('images:grid.enlarge', { n: c.i + 1 })"
             @click="open(c.i)"
           >
             <img
@@ -106,8 +107,8 @@ function copy(): void {
               v-if="canEdit"
               type="button"
               class="elpis-img-act"
-              title="Modifier"
-              aria-label="Modifier l’image"
+              :title="t('common:actions.edit')"
+              :aria-label="t('images:grid.edit_image')"
               @click.stop="edit(c.ref)"
             >
               <i class="ph ph-pencil-simple" aria-hidden="true"></i>
@@ -115,8 +116,8 @@ function copy(): void {
             <button
               type="button"
               class="elpis-img-act"
-              title="Télécharger"
-              aria-label="Télécharger l’image"
+              :title="t('common:actions.download')"
+              :aria-label="t('images:grid.download_image')"
               @click.stop="download(c.ref)"
             >
               <i class="ph ph-download-simple" aria-hidden="true"></i>
@@ -124,8 +125,8 @@ function copy(): void {
             <button
               type="button"
               class="elpis-img-act is-danger"
-              title="Supprimer"
-              aria-label="Supprimer l’image"
+              :title="t('common:actions.delete')"
+              :aria-label="t('images:grid.delete_image')"
               @click.stop="remove(c.ref)"
             >
               <i class="ph ph-trash" aria-hidden="true"></i>
@@ -143,28 +144,28 @@ function copy(): void {
       <span v-if="metaText" class="elpis-img-foot__meta">{{ metaText }}</span>
       <span class="elpis-img-foot__actions">
         <button
-          v-if="texte"
+          v-if="text"
           type="button"
           class="elpis-img-link"
-          title="Copier la description"
+          :title="t('images:grid.copy_description')"
           @click="copy()"
         >
-          <i class="ph ph-copy" aria-hidden="true"></i><span>Copier</span>
+          <i class="ph ph-copy" aria-hidden="true"></i><span>{{ t("common:actions.copy") }}</span>
         </button>
         <button
           v-if="variants && !tool"
           type="button"
           class="elpis-img-link"
-          title="Nouvelles images, même demande, autre graine"
+          :title="t('images:grid.variants_title')"
           data-image-variants
           @click="$emit('variants')"
         >
-          <i class="ph ph-shuffle" aria-hidden="true"></i><span>Variantes</span>
+          <i class="ph ph-shuffle" aria-hidden="true"></i><span>{{ t("images:grid.variants") }}</span>
         </button>
       </span>
     </div>
     <details v-if="revised" class="elpis-img-revised">
-      <summary>Description utilisée</summary>
+      <summary>{{ t("images:grid.description_used") }}</summary>
       <p>{{ revised }}</p>
     </details>
   </div>

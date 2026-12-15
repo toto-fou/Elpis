@@ -1,0 +1,21 @@
+{
+  "app": {
+    "failed_title": "L'application n'a pas pu démarrer",
+    "failed_text": "Vue.js n'a pas réussi à monter l'application. Consultez les détails ci-dessous et ouvrez la console du navigateur (F12) pour plus d'informations."
+  },
+  "console": {
+    "title": "Elpis — Administration",
+    "failed_title": "La console admin n'a pas pu démarrer"
+  },
+  "diagnostic": {
+    "running": "Diagnostic en cours...",
+    "not_mounted": "[KO] application non montée après 4 s",
+    "errors_caught": "Erreurs JS capturées :",
+    "no_error": "Aucune erreur capturée (un module illisible ou absent ne déclenche pas d'erreur visible ici)",
+    "unknown_reason": "inconnue",
+    "actions": "Actions à tenter :",
+    "action_reload": "1. Ctrl+Shift+R (rechargement sans cache)",
+    "action_console": "2. F12 → Console pour voir les erreurs rouges",
+    "action_network": "3. F12 → Réseau → cocher « Désactiver le cache » et recharger"
+  }
+}

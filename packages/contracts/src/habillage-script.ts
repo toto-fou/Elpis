@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/habillage-script.ts — the inline script the core puts in every page, shared with the frontend tests that replay it. */
-/** Script d'avant le premier rendu (marqueur `@habillage`) du dernier habillage gardé par apps/frontend/src/features/settings/habillage.ts, Elpis clair sinon : juste après le modèle `elpis-habillages`, feuilles, police et classes du body ; ailleurs (fin de tête), feuille servie. */
+/** Script d'avant le premier rendu (marqueur `@habillage`) du dernier habillage gardé par apps/frontend/src/features/settings/skin.ts, Elpis clair sinon : juste après le modèle `elpis-habillages`, feuilles, police et classes du body ; ailleurs (fin de tête), feuille servie. */
 export const SCRIPT_HABILLAGE = `(() => {
   try {
     let m = null;

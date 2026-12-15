@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/prompts.ts — console › Modèles & services › Prompts : fichiers de prompts système par catégorie (liste groupée, éditeur, aperçu assemblé) pris en compte sans redémarrage. */
+/** apps/frontend/src/features/admin/prompts.ts — console › Models & services › Prompts: system prompt files by category (grouped list, editor, assembled preview), taken into account without a restart. */
 import {
   schemaReponseApercuPrompt,
   schemaReponsePromptSysteme,
@@ -7,15 +7,24 @@ import {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { signalerEchec, signalerLecture } from "./echec";
-import type { BaseAdmin, PromptSysteme } from "./etat";
+import { reportFailure, reportReadFailure } from "./failure";
+import type { BaseAdmin, SystemPrompt } from "./state";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
 
-type ApercuPrompt = typeof schemaReponseApercuPrompt._output;
+type PromptPreview = typeof schemaReponseApercuPrompt._output;
 
-interface GroupePrompts {
+interface PromptGroup {
   id: string;
-  label: string;
+  label: TextKey;
   icon: string;
+}
+interface MetaPromptKeys {
+  group: string;
+  label: TextKey;
+  icon: string;
+  desc: TextKey;
+  usage: TextKey;
 }
 interface MetaPrompt {
   group: string;
@@ -25,92 +34,97 @@ interface MetaPrompt {
   usage: string;
 }
 
-const GROUPES: readonly GroupePrompts[] = Object.freeze([
-  { id: "base", label: "Base chatbot", icon: "ph-robot" },
-  { id: "compress", label: "Compression", icon: "ph-arrows-in" },
-  { id: "memory", label: "Mémoire", icon: "ph-brain" },
-  { id: "vision", label: "Vision & Desktop", icon: "ph-eye" },
-  { id: "other", label: "Autres", icon: "ph-file-text" },
+const GROUPS: readonly PromptGroup[] = Object.freeze([
+  { id: "base", label: "admin:prompts.groups.base", icon: "ph-robot" },
+  { id: "compress", label: "admin:prompts.groups.compression", icon: "ph-arrows-in" },
+  { id: "memory", label: "admin:prompts.groups.memory", icon: "ph-brain" },
+  { id: "vision", label: "admin:prompts.groups.vision", icon: "ph-eye" },
+  { id: "other", label: "admin:prompts.groups.other", icon: "ph-file-text" },
 ]);
 
-const META: Readonly<Record<string, MetaPrompt>> = Object.freeze({
+const META: Readonly<Record<string, MetaPromptKeys>> = Object.freeze({
   CHATBOT_SYSTEM: {
     group: "base",
-    label: "Identité du chatbot",
+    label: "admin:prompts.meta.chatbot_system.label",
     icon: "ph-robot",
-    desc: "Prompt de base de toutes les sessions",
-    usage: "Injecté en tête de chaque conversation.",
+    desc: "admin:prompts.meta.chatbot_system.desc",
+    usage: "admin:prompts.meta.chatbot_system.usage",
   },
   COMPRESSOR_SYSTEM: {
     group: "compress",
-    label: "Compression de conversation",
+    label: "admin:prompts.meta.compressor_system.label",
     icon: "ph-arrows-in",
-    desc: "Résume/compacte les longues conversations",
-    usage: "Utilisé par le compresseur de contexte.",
+    desc: "admin:prompts.meta.compressor_system.desc",
+    usage: "admin:prompts.meta.compressor_system.usage",
   },
   AX_MEMORY_HEADER: {
     group: "memory",
-    label: "Mémoire navigateur (AX)",
+    label: "admin:prompts.meta.ax_memory_header.label",
     icon: "ph-brain",
-    desc: "En-tête du bloc mémoire DOM par site",
-    usage: "Préfixe le bloc mémoire AX des sessions navigateur.",
+    desc: "admin:prompts.meta.ax_memory_header.desc",
+    usage: "admin:prompts.meta.ax_memory_header.usage",
   },
   VISION_DETECT: {
     group: "vision",
-    label: "Vision — détection",
+    label: "admin:prompts.meta.vision_detect.label",
     icon: "ph-scan",
-    desc: "Détecte tous les éléments interactifs",
-    usage: "Grounding UI complet (moteur de vision desktop).",
+    desc: "admin:prompts.meta.vision_detect.desc",
+    usage: "admin:prompts.meta.vision_detect.usage",
   },
   VISION_DETECT_EDGE: {
     group: "vision",
-    label: "Vision — barre des tâches",
+    label: "admin:prompts.meta.vision_detect_edge.label",
     icon: "ph-scan",
-    desc: "Détection de la barre du bas",
-    usage: "Grounding ciblé sur la taskbar.",
+    desc: "admin:prompts.meta.vision_detect_edge.desc",
+    usage: "admin:prompts.meta.vision_detect_edge.usage",
   },
   VISION_DETECT_QUERY: {
     group: "vision",
-    label: "Vision — ciblé",
+    label: "admin:prompts.meta.vision_detect_query.label",
     icon: "ph-scan",
-    desc: "Détection ciblée par requête",
-    usage: "Grounding desktop ciblé par {query}.",
+    desc: "admin:prompts.meta.vision_detect_query.desc",
+    usage: "admin:prompts.meta.vision_detect_query.usage",
   },
   VISION_READ: {
     group: "vision",
-    label: "Vision — lecture (OCR)",
+    label: "admin:prompts.meta.vision_read.label",
     icon: "ph-eye",
-    desc: "Transcription de texte d'image",
-    usage: "OCR / lecture de texte à l'écran.",
+    desc: "admin:prompts.meta.vision_read.desc",
+    usage: "admin:prompts.meta.vision_read.usage",
   },
 });
 
 export function fmtBytes(n: unknown): string {
   const v = Number(n) || 0;
-  if (v < 1024) return v + " o";
-  if (v < 1024 * 1024) return (v / 1024).toFixed(1) + " Ko";
-  if (v < 1024 ** 3) return (v / 1024 / 1024).toFixed(1) + " Mo";
-  return (v / 1024 ** 3).toFixed(2) + " Go";
+  if (v < 1024) return t("admin:prompts.size.bytes", { value: v });
+  if (v < 1024 * 1024) return t("admin:prompts.size.kilobytes", { value: (v / 1024).toFixed(1) });
+  if (v < 1024 ** 3) return t("admin:prompts.size.megabytes", { value: (v / 1024 / 1024).toFixed(1) });
+  return t("admin:prompts.size.gigabytes", { value: (v / 1024 ** 3).toFixed(2) });
 }
 
-export function creerPrompts(b: BaseAdmin) {
+export function createPrompts(b: BaseAdmin) {
   const { vue, ctx, e, http } = b;
   const { computed, ref } = vue;
   const { showToast, openConfirm } = ctx;
   const { promptsSelected, promptsEditorDirty } = e;
-  const promptsList: Ref<PromptSysteme[]> = ref([]);
+  const promptsList: Ref<SystemPrompt[]> = ref([]);
   const promptsEditorText = ref("");
   const promptsLoading = ref(false);
-  const promptsPreview: Ref<ApercuPrompt | null> = ref(null);
+  const promptsPreview: Ref<PromptPreview | null> = ref(null);
   const promptsPreviewCats: Ref<string[]> = ref([]);
   const promptsCollapsed: Ref<Set<string>> = ref(new Set());
 
-  const promptMeta = (cat: string): MetaPrompt =>
-    META[cat] ?? { group: "other", label: cat, icon: "ph-file-text", desc: "", usage: "" };
+  const promptMeta = (cat: string): MetaPrompt => {
+    const m = META[cat];
+    if (!m) return { group: "other", label: cat, icon: "ph-file-text", desc: "", usage: "" };
+    return { ...m, label: t(m.label), desc: t(m.desc), usage: t(m.usage) };
+  };
   const promptsGrouped = computed(() => {
-    const parGroupe: Record<string, PromptSysteme[]> = {};
-    for (const it of promptsList.value || []) (parGroupe[promptMeta(it.category).group] ??= []).push(it);
-    return GROUPES.map((g) => ({ ...g, items: parGroupe[g.id] ?? [] })).filter((g) => g.items.length > 0);
+    const perGroup: Record<string, SystemPrompt[]> = {};
+    for (const it of promptsList.value || []) (perGroup[promptMeta(it.category).group] ??= []).push(it);
+    return GROUPS.map((g) => ({ ...g, label: t(g.label), items: perGroup[g.id] ?? [] })).filter(
+      (g) => g.items.length > 0,
+    );
   });
   const isPromptGroupCollapsed = (id: string): boolean => promptsCollapsed.value.has(id);
   function togglePromptGroup(id: string): void {
@@ -120,34 +134,34 @@ export function creerPrompts(b: BaseAdmin) {
     promptsCollapsed.value = s;
   }
 
-  /** Liste du dossier de prompts ; amorce l'aperçu sur toutes les catégories la première fois. */
+  /** List of the prompts folder; primes the preview with all the categories the first time. */
   async function loadSystemPrompts(): Promise<void> {
     promptsLoading.value = true;
     try {
-      const r = await http.requete("/api/admin/system-prompts", {}, { schema: schemaReponsePromptsSysteme });
+      const r = await http.request("/api/admin/system-prompts", {}, { schema: schemaReponsePromptsSysteme });
       if (r.type !== "ok") {
-        signalerLecture(ctx, r, "Liste des prompts indisponible : demandez à votre administrateur.");
+        reportReadFailure(ctx, r, t("admin:prompts.load_failed"));
         return;
       }
-      promptsList.value = r.valeur.items;
+      promptsList.value = r.value.items;
       if (promptsPreviewCats.value.length === 0)
         promptsPreviewCats.value = promptsList.value.map((it) => it.category);
-      const premier = promptsList.value[0];
-      if (!promptsSelected.value && premier) await selectPrompt(premier.category);
+      const first = promptsList.value[0];
+      if (!promptsSelected.value && first) await selectPrompt(first.category);
       else await refreshPreview();
     } finally {
       promptsLoading.value = false;
     }
   }
 
-  /** Charge une catégorie dans l'éditeur (`_TEMPLATE` en lecture seule) ; confirme l'abandon des modifications locales. */
+  /** Loads a category into the editor (`_TEMPLATE` read-only); confirms dropping the local changes. */
   async function selectPrompt(category: string): Promise<void> {
     if (promptsEditorDirty.value) {
       const ok = await openConfirm(
-        "Modifications non sauvegardées",
-        `Tu as des modifications non sauvegardées sur "${promptsSelected.value}". Les abandonner ?`,
+        t("admin:prompts.discard_title"),
+        t("admin:prompts.discard_body", { name: promptsSelected.value }),
         true,
-        "Abandonner",
+        t("admin:prompts.discard"),
       );
       if (!ok) return;
     }
@@ -157,40 +171,40 @@ export function creerPrompts(b: BaseAdmin) {
         category === "_TEMPLATE"
           ? "/api/admin/system-prompts/_template"
           : `/api/admin/system-prompts/${encodeURIComponent(category)}`;
-      const r = await http.requete(url, {}, { schema: schemaReponsePromptSysteme });
+      const r = await http.request(url, {}, { schema: schemaReponsePromptSysteme });
       if (r.type !== "ok") {
-        signalerLecture(ctx, r, `Prompt ${category} indisponible : demandez à votre administrateur.`);
+        reportReadFailure(ctx, r, t("admin:prompts.read_failed", { category }));
         return;
       }
       promptsSelected.value = category;
-      promptsEditorText.value = r.valeur.content || "";
+      promptsEditorText.value = r.value.content || "";
       promptsEditorDirty.value = false;
     } finally {
       promptsLoading.value = false;
     }
   }
 
-  /** Enregistre le contenu de l'éditeur puis rafraîchit la liste et l'aperçu. */
+  /** Saves the editor content then refreshes the list and the preview. */
   async function savePrompt(): Promise<boolean | undefined> {
     const cat = promptsSelected.value;
     if (!cat || cat === "_TEMPLATE") return undefined;
     if (!promptsEditorDirty.value) return undefined;
     promptsLoading.value = true;
     try {
-      const r = await http.requete(
+      const r = await http.request(
         `/api/admin/system-prompts/${encodeURIComponent(cat)}`,
         { method: "PUT" },
         { json: { content: promptsEditorText.value } },
       );
       if (r.type !== "ok") {
-        signalerEchec(ctx, r, "Enregistrement impossible : demandez à votre administrateur.", {
+        reportFailure(ctx, r, t("admin:prompts.save_failed"), {
           detail: true,
-          ambigu: "Enregistrement non confirmé : relisez le prompt ou demandez à votre administrateur.",
+          ambigu: t("admin:prompts.save_unconfirmed"),
         });
         return false;
       }
       promptsEditorDirty.value = false;
-      showToast(`${cat}.md enregistré`, "success");
+      showToast(t("admin:prompts.saved", { cat }), "success");
       await loadSystemPrompts();
       await refreshPreview();
       return true;
@@ -204,27 +218,26 @@ export function creerPrompts(b: BaseAdmin) {
     const cat = promptsSelected.value;
     if (!cat || cat === "_TEMPLATE") return;
     const ok = await openConfirm(
-      "Revenir au texte livré",
-      `La version modifiée de "${cat}" sera supprimée et le texte livré avec l'application s'appliquera de nouveau.`,
+      t("admin:prompts.restore"),
+      t("admin:prompts.restore_body", { cat }),
       true,
-      "Revenir au texte livré",
+      t("admin:prompts.restore"),
     );
     if (!ok) return;
     promptsLoading.value = true;
     try {
-      const r = await http.requete(`/api/admin/system-prompts/${encodeURIComponent(cat)}`, {
+      const r = await http.request(`/api/admin/system-prompts/${encodeURIComponent(cat)}`, {
         method: "DELETE",
       });
       if (r.type !== "ok") {
-        signalerEchec(ctx, r, "Retour au texte livré impossible : demandez à votre administrateur.", {
+        reportFailure(ctx, r, t("admin:prompts.restore_failed"), {
           detail: true,
-          ambigu:
-            "Retour au texte livré non confirmé : relisez le prompt ou demandez à votre administrateur.",
+          ambigu: t("admin:prompts.restore_unconfirmed"),
         });
         return;
       }
       promptsEditorDirty.value = false;
-      showToast(`${cat}.md : texte livré rétabli`, "success");
+      showToast(t("admin:prompts.restored", { cat }), "success");
       await selectPrompt(cat);
       await loadSystemPrompts();
     } finally {
@@ -236,24 +249,24 @@ export function creerPrompts(b: BaseAdmin) {
   const isPromptModified = (cat: string | null | undefined): boolean =>
     promptsList.value.some((it) => it.category === cat && it.modified === true);
 
-  /** Abandonne les modifications locales et relit le disque. */
+  /** Drops the local changes and reads the disk again. */
   async function reloadPrompt(): Promise<void> {
     if (!promptsSelected.value) return;
     promptsEditorDirty.value = false;
     await selectPrompt(promptsSelected.value);
   }
 
-  /** Aperçu assemblé des catégories cochées ; non critique, les erreurs sont avalées. */
+  /** Assembled preview of the ticked categories; not critical, errors are swallowed. */
   async function refreshPreview(): Promise<void> {
     const cats = promptsPreviewCats.value || [];
     const qs = cats.length ? `?categories=${encodeURIComponent(cats.join(","))}` : "";
-    const r = await http.requete(
+    const r = await http.request(
       `/api/admin/system-prompts/_preview${qs}`,
       {},
       { schema: schemaReponseApercuPrompt },
     );
-    if (r.type === "ok") promptsPreview.value = r.valeur;
-    else signalerLecture(ctx, r, "Aperçu indisponible : demandez à votre administrateur.");
+    if (r.type === "ok") promptsPreview.value = r.value;
+    else reportReadFailure(ctx, r, t("admin:prompts.preview_failed"));
   }
 
   return {

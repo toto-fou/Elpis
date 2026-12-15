@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** packages/contracts/src/rest/reglages.ts — réglages du compte (`/api/settings`), avatars, modèles de sous-agents, aide en ligne. */
+import { LANGUAGES } from "@elpis/i18n";
 import { z } from "zod";
 
 import { modeReflexionAgent, schemaLectureSeuleAgents, schemaReflexionAgents } from "./admin-agents";
@@ -70,7 +71,8 @@ const reglagesEcrivables = {
   thinking_mode: z.unknown(),
   active_mcp_ids: z.array(z.string()),
   selected_model: z.unknown(),
-  ui_lang: z.unknown(),
+  /** Interface language: a registry code; `""` follows the instance's. */
+  ui_lang: z.enum(["", ...LANGUAGES.map((l) => l.code)]),
   ui_theme: z.unknown(),
   skin: z.string(),
   skin_palette: z.string(),

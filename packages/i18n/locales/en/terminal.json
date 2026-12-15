@@ -1,0 +1,50 @@
+{
+  "panel": {
+    "starting": "Starting…",
+    "preparing": "Preparing the execution environment…",
+    "needs_docker": "The terminal needs a running Docker container.",
+    "close_session": "Close this terminal",
+    "limit_reached": "Limit reached: {{count}}/{{max}} terminals. Close one (✕) to open another.",
+    "new_session": "New terminal ({{count}}/{{max}})",
+    "limit_title": "Limit of {{max}} simultaneous terminals per user",
+    "hide": "Hide the panel"
+  },
+  "errors": {
+    "advice": "{{message}} Try again, or ask your administrator if the problem persists.",
+    "start_failed": "The container failed to start.",
+    "create_failed": "Could not create the terminal.",
+    "create_network": "Could not create the terminal (network).",
+    "gone": "This terminal no longer exists on the server — tab removed.",
+    "multi_unavailable": "Multiple terminals unavailable: a single terminal is open.",
+    "list_unavailable": "Terminal list unavailable.",
+    "load_failed": "Could not load the terminal",
+    "limit_terminals": "Limit reached ({{max}} terminals max)",
+    "limit_max": "Limit reached ({{max}} max)",
+    "close_failed": "Could not close — the terminal is still open on the server. Try again.",
+    "close_unconfirmed": "Close not confirmed: check the list or ask your administrator.",
+    "rename_failed": "Rename failed",
+    "rename_unconfirmed": "Rename not confirmed: check the list or ask your administrator."
+  },
+  "state": {
+    "idle": "Not opened yet — click to start the shell",
+    "connecting": "Connecting to the shell…",
+    "open": "Connected",
+    "reconnecting": "Connection lost — reconnecting…",
+    "closed": "Disconnected",
+    "rename_hint": "{{state}} · double-click to rename"
+  },
+  "init": {
+    "starting_docker": "Starting the Docker container…",
+    "preparing_image": "Preparing the image…",
+    "ready": "Container ready",
+    "starting_container": "Starting the container…",
+    "failed": "Start failed"
+  },
+  "session": {
+    "ended_reconnecting": "[session ended -- reconnecting...]",
+    "default_name": "Terminal",
+    "new_shell": "previous session ended (server restarted): new shell",
+    "lost_reconnecting": "terminal connection lost: keystrokes are no longer sent. Reconnecting…",
+    "lost_reopen": "terminal connection lost: keystrokes are no longer sent. Reopen the terminal."
+  }
+}

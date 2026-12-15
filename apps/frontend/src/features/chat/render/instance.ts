@@ -1,36 +1,36 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/render/instance.ts — moteur Markdown et purificateur uniques de la page, branchés sur `marked` et DOMPurify. */
+/** apps/frontend/src/features/chat/render/instance.ts — the page's single Markdown engine and sanitiser, wired to `marked` and DOMPurify. */
 import DOMPurify from "dompurify";
 import * as marked from "marked";
 
-import { installerDelegationCode } from "./habillage-code.ts";
-import { configurerAnalyseur, creerMoteurMarkdown } from "./markdown.ts";
-import type { Analyseur, MoteurMarkdown } from "./markdown.ts";
-import { creerPurificateur } from "./purification.ts";
+import { installCodeDelegation } from "./code-blocks.ts";
+import { configureParser, createMarkdownEngine } from "./markdown.ts";
+import type { Parser, MarkdownEngine } from "./markdown.ts";
+import { createPurifier } from "./sanitizing.ts";
 import { sanitizeSvg } from "./svg.ts";
 import type { PurifySvg } from "./svg.ts";
 
-let moteur: MoteurMarkdown | null = null;
-let purifier: ((html: unknown) => string) | null = null;
+let engine: MarkdownEngine | null = null;
+let purifierCache: ((html: unknown) => string) | null = null;
 
-/** Purificateur HTML de la page (crochet de position installé une fois). */
-export function purificateur(): (html: unknown) => string {
-  purifier ??= creerPurificateur(DOMPurify);
-  return purifier;
+/** HTML sanitiser of the page (position hook installed once). */
+export function purifier(): (html: unknown) => string {
+  purifierCache ??= createPurifier(DOMPurify);
+  return purifierCache;
 }
 
-/** Moteur de la page ; la première demande configure `marked` (rendu et purification de toute sortie). */
-export function moteurMarkdown(): MoteurMarkdown {
-  if (moteur) return moteur;
-  const analyseur = marked as unknown as Analyseur;
-  const m = creerMoteurMarkdown({ analyseur, purifier: purificateur() });
-  configurerAnalyseur(analyseur, purificateur());
-  installerDelegationCode();
-  moteur = m;
+/** The page's engine; the first request configures `marked` (render and sanitising of all output). */
+export function markdownEngine(): MarkdownEngine {
+  if (engine) return engine;
+  const parser = marked as unknown as Parser;
+  const m = createMarkdownEngine({ parser, purifier: purifier() });
+  configureParser(parser, purifier());
+  installCodeDelegation();
+  engine = m;
   return m;
 }
 
-/** SVG purifié, ou null (le code est alors affiché, jamais du SVG non nettoyé). */
-export function purifierSvg(src: unknown): string | null {
+/** Sanitised SVG, or null (the code is then shown, never uncleaned SVG). */
+export function purifySvg(src: unknown): string | null {
   return sanitizeSvg(src, DOMPurify as unknown as PurifySvg);
 }

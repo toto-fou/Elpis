@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/auth/session.ts — machine d'état de la session, génération et nettoyage des ressources par propriétaire. */
+/** apps/frontend/src/features/auth/session.ts — session state machine: generation counter and per-owner cleanup of resources. */
 import type { Role } from "@elpis/contracts";
 
-import { journal } from "../../platform/journal";
+import { log } from "../../platform/log";
 
-export interface Compte {
+export interface SessionAccount {
   readonly id: number;
   readonly username: string;
   readonly is_admin: boolean;
@@ -13,207 +13,205 @@ export interface Compte {
   readonly password_managed?: boolean;
 }
 
-/** Fin de session : `deconnexion` est volontaire, `expiration` subie (401, SSE, cookie échu), `mot_de_passe` un 403 de changement forcé. */
-type RaisonFin = "deconnexion" | "expiration" | "mot_de_passe";
+/** How a session ended: `logout` is voluntary, `expired` is suffered (401, SSE, cookie), `password_change` is a forced-change 403. */
+type EndReason = "logout" | "expired" | "password_change";
 
-type EtatSession =
-  | { readonly statut: "inconnu"; readonly generation: number }
-  | { readonly statut: "deconnecte"; readonly generation: number; readonly raison: RaisonFin | null }
-  | { readonly statut: "mot_de_passe_a_changer"; readonly generation: number }
-  | { readonly statut: "connecte"; readonly generation: number; readonly compte: Compte };
+type SessionState =
+  | { readonly status: "unknown"; readonly generation: number }
+  | { readonly status: "signed_out"; readonly generation: number; readonly reason: EndReason | null }
+  | { readonly status: "password_change_required"; readonly generation: number }
+  | { readonly status: "signed_in"; readonly generation: number; readonly account: SessionAccount };
 
-type Nettoyage = () => void;
+type Cleanup = () => void;
 
-export interface Horloge {
+export interface TimerClock {
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(id: unknown): void;
   setInterval(fn: () => void, ms: number): unknown;
   clearInterval(id: unknown): void;
 }
 
-const horlogeGlobale: Horloge = {
+const globalClock: TimerClock = {
   setTimeout: (fn, ms) => globalThis.setTimeout(fn, ms),
   clearTimeout: (id) => globalThis.clearTimeout(id as ReturnType<typeof setTimeout>),
   setInterval: (fn, ms) => globalThis.setInterval(fn, ms),
   clearInterval: (id) => globalThis.clearInterval(id as ReturnType<typeof setInterval>),
 };
 
-/** Ressources d'un module (timers, écouteurs, connexions) libérées ensemble, au plus tard à la fin de la génération. */
-export class Proprietaire {
-  readonly #nettoyages = new Set<Nettoyage>();
-  #libere = false;
+/** Resources of one module (timers, listeners, connections), released together and at the latest when the generation ends. */
+export class SessionOwner {
+  readonly #cleanups = new Set<Cleanup>();
+  #released = false;
 
-  readonly nom: string;
+  readonly name: string;
   readonly generation: number;
-  readonly #horloge: Horloge;
-  readonly #auLiberer: (p: Proprietaire) => void;
+  readonly #clock: TimerClock;
+  readonly #onRelease: (owner: SessionOwner) => void;
 
-  constructor(nom: string, generation: number, horloge: Horloge, auLiberer: (p: Proprietaire) => void) {
-    this.nom = nom;
+  constructor(name: string, generation: number, clock: TimerClock, onRelease: (owner: SessionOwner) => void) {
+    this.name = name;
     this.generation = generation;
-    this.#horloge = horloge;
-    this.#auLiberer = auLiberer;
+    this.#clock = clock;
+    this.#onRelease = onRelease;
   }
 
-  get actif(): boolean {
-    return !this.#libere;
+  get active(): boolean {
+    return !this.#released;
   }
 
-  /** Enregistre un nettoyage ; appelé tout de suite si le propriétaire est déjà libéré. Renvoie de quoi le faire plus tôt. */
-  ajouter(fn: Nettoyage): Nettoyage {
-    if (this.#libere) {
+  /** Registers a cleanup, run at once if the owner is already released; returns a way to run it earlier. */
+  add(fn: Cleanup): Cleanup {
+    if (this.#released) {
       fn();
       return () => {};
     }
-    let fait = false;
-    const unique = (): void => {
-      if (fait) return;
-      fait = true;
-      this.#nettoyages.delete(unique);
+    let done = false;
+    const once = (): void => {
+      if (done) return;
+      done = true;
+      this.#cleanups.delete(once);
       fn();
     };
-    this.#nettoyages.add(unique);
-    return unique;
+    this.#cleanups.add(once);
+    return once;
   }
 
-  minuterie(fn: () => void, ms: number): Nettoyage {
-    if (this.#libere) return () => {};
-    let annuler: Nettoyage = () => {};
-    const id = this.#horloge.setTimeout(() => {
-      annuler();
+  timer(fn: () => void, ms: number): Cleanup {
+    if (this.#released) return () => {};
+    let cancel: Cleanup = () => {};
+    const id = this.#clock.setTimeout(() => {
+      cancel();
       fn();
     }, ms);
-    annuler = this.ajouter(() => this.#horloge.clearTimeout(id));
-    return annuler;
+    cancel = this.add(() => this.#clock.clearTimeout(id));
+    return cancel;
   }
 
-  intervalle(fn: () => void, ms: number): Nettoyage {
-    if (this.#libere) return () => {};
-    const id = this.#horloge.setInterval(fn, ms);
-    return this.ajouter(() => this.#horloge.clearInterval(id));
+  interval(fn: () => void, ms: number): Cleanup {
+    if (this.#released) return () => {};
+    const id = this.#clock.setInterval(fn, ms);
+    return this.add(() => this.#clock.clearInterval(id));
   }
 
-  ecouter(cible: EventTarget, type: string, fn: EventListener, options?: AddEventListenerOptions): Nettoyage {
-    if (this.#libere) return () => {};
-    cible.addEventListener(type, fn, options);
-    return this.ajouter(() => cible.removeEventListener(type, fn, options));
+  listen(target: EventTarget, type: string, fn: EventListener, options?: AddEventListenerOptions): Cleanup {
+    if (this.#released) return () => {};
+    target.addEventListener(type, fn, options);
+    return this.add(() => target.removeEventListener(type, fn, options));
   }
 
-  liberer(): void {
-    if (this.#libere) return;
-    this.#libere = true;
-    const liste = [...this.#nettoyages];
-    this.#nettoyages.clear();
-    for (const fn of liste) {
+  release(): void {
+    if (this.#released) return;
+    this.#released = true;
+    const pending = [...this.#cleanups];
+    this.#cleanups.clear();
+    for (const fn of pending) {
       try {
         fn();
       } catch (e) {
-        journal.erreur(`[session] nettoyage de ${this.nom} :`, e);
+        log.error(`[session] cleanup of ${this.name} failed:`, e);
       }
     }
-    this.#auLiberer(this);
+    this.#onRelease(this);
   }
 }
 
-type Abonne = (etat: EtatSession, precedent: EtatSession) => void;
+type Subscriber = (state: SessionState, previous: SessionState) => void;
 
-/** Session du navigateur : chaque ouverture ou fin incrémente la génération, ce qui périme les réponses et ressources antérieures. */
-export class GestionnaireSession {
-  #etat: EtatSession = { statut: "inconnu", generation: 0 };
-  readonly #abonnes = new Set<Abonne>();
-  readonly #proprietaires = new Set<Proprietaire>();
+/** The browser's session: each sign-in or end bumps the generation, which makes earlier responses and resources stale. */
+export class SessionManager {
+  #state: SessionState = { status: "unknown", generation: 0 };
+  readonly #subscribers = new Set<Subscriber>();
+  readonly #owners = new Set<SessionOwner>();
 
-  readonly #horloge: Horloge;
+  readonly #clock: TimerClock;
 
-  constructor(horloge: Horloge = horlogeGlobale) {
-    this.#horloge = horloge;
+  constructor(clock: TimerClock = globalClock) {
+    this.#clock = clock;
   }
 
-  get etat(): EtatSession {
-    return this.#etat;
+  get state(): SessionState {
+    return this.#state;
   }
 
   get generation(): number {
-    return this.#etat.generation;
+    return this.#state.generation;
   }
 
-  get compte(): Compte | null {
-    return this.#etat.statut === "connecte" ? this.#etat.compte : null;
+  get account(): SessionAccount | null {
+    return this.#state.status === "signed_in" ? this.#state.account : null;
   }
 
-  estCourante(generation: number): boolean {
-    return generation === this.#etat.generation;
+  isCurrent(generation: number): boolean {
+    return generation === this.#state.generation;
   }
 
-  /** Session ouverte pour `compte` ; même compte déjà connecté : génération gardée (requêtes en vol toujours valables). */
-  ouvrir(compte: Compte): void {
-    const e = this.#etat;
-    if (e.statut === "connecte" && e.compte.id === compte.id) {
-      this.#poser({ statut: "connecte", generation: e.generation, compte });
+  /** Signs in `account`; the same account already signed in keeps its generation (in-flight requests stay valid). */
+  open(account: SessionAccount): void {
+    const s = this.#state;
+    if (s.status === "signed_in" && s.account.id === account.id) {
+      this.#set({ status: "signed_in", generation: s.generation, account });
       return;
     }
-    this.#changerGeneration({ statut: "connecte", generation: e.generation + 1, compte });
+    this.#changeGeneration({ status: "signed_in", generation: s.generation + 1, account });
   }
 
-  motDePasseAChanger(): boolean {
-    if (this.#etat.statut === "mot_de_passe_a_changer") return false;
-    this.#changerGeneration({ statut: "mot_de_passe_a_changer", generation: this.#etat.generation + 1 });
+  requirePasswordChange(): boolean {
+    if (this.#state.status === "password_change_required") return false;
+    this.#changeGeneration({ status: "password_change_required", generation: this.#state.generation + 1 });
     return true;
   }
 
-  /** Aucune session (premier `/api/me-lite`, ou après un refus de connexion) sans fin à traiter. */
-  constaterDeconnecte(): void {
-    const e = this.#etat;
-    if (e.statut === "deconnecte") return;
-    if (e.statut === "inconnu") {
-      this.#poser({ statut: "deconnecte", generation: e.generation, raison: null });
+  /** No session (first `/api/me-lite`, or after a refused sign-in) and no ending to handle. */
+  noteSignedOut(): void {
+    const s = this.#state;
+    if (s.status === "signed_out") return;
+    if (s.status === "unknown") {
+      this.#set({ status: "signed_out", generation: s.generation, reason: null });
       return;
     }
-    this.#changerGeneration({ statut: "deconnecte", generation: e.generation + 1, raison: null });
+    this.#changeGeneration({ status: "signed_out", generation: s.generation + 1, reason: null });
   }
 
-  /** Termine la session ; vrai seulement pour l'appel qui a fait la transition (un seul traitement des 401 concurrents). */
-  fermer(raison: RaisonFin): boolean {
-    const e = this.#etat;
-    if (e.statut !== "connecte" && e.statut !== "mot_de_passe_a_changer") return false;
-    this.#changerGeneration({ statut: "deconnecte", generation: e.generation + 1, raison });
+  /** Ends the session; true only for the call that made the transition (concurrent 401s are handled once). */
+  end(reason: EndReason): boolean {
+    const s = this.#state;
+    if (s.status !== "signed_in" && s.status !== "password_change_required") return false;
+    this.#changeGeneration({ status: "signed_out", generation: s.generation + 1, reason });
     return true;
   }
 
-  /** 401 reçu par une requête partie à `generation` : ignoré si la session a déjà changé depuis. */
-  signalerExpiration(generation: number): boolean {
-    if (!this.estCourante(generation)) return false;
-    return this.fermer("expiration");
+  /** A 401 received by a request sent at `generation`: ignored when the session changed since. */
+  signalExpiry(generation: number): boolean {
+    if (!this.isCurrent(generation)) return false;
+    return this.end("expired");
   }
 
-  surChangement(fn: Abonne): () => void {
-    this.#abonnes.add(fn);
-    return () => this.#abonnes.delete(fn);
+  onChange(fn: Subscriber): () => void {
+    this.#subscribers.add(fn);
+    return () => this.#subscribers.delete(fn);
   }
 
-  /** Propriétaire lié à la génération courante : libéré à son terme. */
-  proprietaire(nom: string): Proprietaire {
-    const p = new Proprietaire(nom, this.#etat.generation, this.#horloge, (x) =>
-      this.#proprietaires.delete(x),
-    );
-    this.#proprietaires.add(p);
-    return p;
+  /** Owner tied to the current generation, released when it ends. */
+  owner(name: string): SessionOwner {
+    const owner = new SessionOwner(name, this.#state.generation, this.#clock, (o) => this.#owners.delete(o));
+    this.#owners.add(owner);
+    return owner;
   }
 
-  #changerGeneration(suivant: EtatSession): void {
-    const vieux = [...this.#proprietaires].filter((p) => p.generation !== suivant.generation);
-    for (const p of vieux) p.liberer();
-    this.#poser(suivant);
+  #changeGeneration(next: SessionState): void {
+    const stale = [...this.#owners].filter((o) => o.generation !== next.generation);
+    for (const o of stale) o.release();
+    this.#set(next);
   }
 
-  #poser(suivant: EtatSession): void {
-    const precedent = this.#etat;
-    this.#etat = suivant;
-    for (const fn of [...this.#abonnes]) {
+  #set(next: SessionState): void {
+    const previous = this.#state;
+    this.#state = next;
+    for (const fn of [...this.#subscribers]) {
       try {
-        fn(suivant, precedent);
+        fn(next, previous);
       } catch (e) {
-        journal.erreur("[session] abonné :", e);
+        log.error("[session] subscriber failed:", e);
       }
     }
   }

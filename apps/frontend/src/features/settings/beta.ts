@@ -4,9 +4,9 @@ import { BETA_FEATURES, isBetaChosen } from "@elpis/contracts";
 import type { BetaFeature, BetaRegistry, BetaStatus } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import type { ReglagesApp } from "./types";
+import type { AppSettings } from "./types";
 
-export function createBeta(settings: Ref<ReglagesApp>, registry: BetaRegistry = BETA_FEATURES) {
+export function createBeta(settings: Ref<AppSettings>, registry: BetaRegistry = BETA_FEATURES) {
   /** Made available by the admin; until the settings are read: yes. */
   const isBetaAvailable = (id: BetaFeature): boolean => {
     const state: Readonly<Record<string, BetaStatus>> | undefined = settings.value.beta;

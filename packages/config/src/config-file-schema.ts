@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** packages/config/src/config-file-schema.ts — config.json read through one schema: the forms each key accepts and its default; the parse falls back key by key and says which keys did. */
 import { decimalFromText, integerFromText, trimWhiteSpace } from "@elpis/common";
+import { DEFAULT_INSTANCE_LANGUAGE, INSTANCE_LANGUAGE_CODES } from "@elpis/i18n";
 import { z } from "zod";
 
 import { gelerProfond } from "./brut";
@@ -170,6 +171,14 @@ function choice<const V extends readonly [string, ...string[]]>(values: V, fallb
     .transform((s) => trimWhiteSpace(s).toLowerCase())
     .pipe(z.enum(values, { error }));
   return z.preprocess(absentWhenUnset, forms.default(fallback));
+}
+
+/** A language of the registry, in any case, read as its registry code. */
+function language(fallback: string) {
+  const error = `expected one of ${INSTANCE_LANGUAGE_CODES.join(", ")}`;
+  const read = (s: string): string | undefined =>
+    INSTANCE_LANGUAGE_CODES.find((c) => c.toLowerCase() === trimWhiteSpace(s).toLowerCase());
+  return z.preprocess(absentWhenUnset, textAs(read, error).default(fallback));
 }
 
 /** Object of keys; unset or absent, every key takes its default. */
@@ -909,6 +918,8 @@ export const configFileSchema = z.object({
   }),
   /** Application name and logo (a data URI stored by the console, also the assistant's avatar). */
   app_info: section({ name: text(""), logo_b64: text("") }),
+  /** Interface language of the instance (sign-in page, accounts with no choice) and whether languages in progress are offered. */
+  i18n: section({ default_language: language(DEFAULT_INSTANCE_LANGUAGE), preview: flag(false) }),
   /** Sign-in through identity providers: read by apps/core/src/identity, which validates it as the console's writes do. */
   auth: z.unknown().optional(),
   security,

@@ -1,86 +1,87 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/editor/diff.ts — vue diff de l'éditeur (dernier enregistrement, dernier commit, version donnée par l'appelant), proposition de l'IA (Accepter / Rejeter), marge Git du code, pastilles de l'arbre et branche de la barre d'état. */
-import { journal } from "../../platform/journal";
+/** apps/frontend/src/features/editor/diff.ts — editor diff view (last save, last commit, version given by the caller), AI proposal (Accept / Reject), Git margin of the code, tree badges and status-bar branch. */
+import { t } from "../../platform/i18n";
+import { log } from "../../platform/log";
 import { computed, nextTick, ref, watch } from "vue";
 import type { Ref } from "vue";
 import type * as M from "monaco-editor";
 
 import { hunks, lines } from "../../utils/line-diff";
-import { arbre } from "./arbre";
-import { remplacerContenu } from "./ecriture-modele";
-import type { CtxEditeur, EtatEditeur, Modele } from "./etat";
-import type { PropositionIa } from "./ia";
-import type { ReglagesEditeur } from "./instances";
-import { langageDe } from "./langages";
-import type { LiensEditeur, ServicesEditeur } from "./liens";
-import { schemaGitFichier } from "./schemas-bac";
-import type { StatutGit } from "./schemas-bac";
+import { getTree } from "./tree";
+import { replaceContent } from "./model-writing";
+import type { EditorContext, EditorState, Model } from "./state";
+import type { AiProposal } from "./ai";
+import type { EditorSettings } from "./instances";
+import { languageOf } from "./languages";
+import type { EditorLinks, EditorServices } from "./links";
+import { gitFileSchema } from "./sandbox-schemas";
+import type { GitStatus } from "./sandbox-schemas";
 
-interface Depot {
+interface RepoRef {
   repo: string;
-  pre: string;
+  prefix: string;
 }
 
-/** Statut Git → pastille par chemin (préfixe du dépôt courant ajouté). */
-export function pastillesGit(
+/** Git status → badge per path (current repo prefix added). */
+export function gitBadges(
   st:
-    | Partial<Pick<StatutGit, "is_repo" | "untracked" | "staged" | "modified" | "conflicted">>
+    | Partial<Pick<GitStatus, "is_repo" | "untracked" | "staged" | "modified" | "conflicted">>
     | null
     | undefined,
-  depot: string | null | undefined,
+  repoInfo: string | null | undefined,
 ): Record<string, string> {
-  const carte: Record<string, string> = {};
-  if (!st || !st.is_repo) return carte;
-  const pre = depot && depot !== "." ? depot + "/" : "";
-  for (const f of st.untracked ?? []) carte[pre + f.path] = "U";
+  const map: Record<string, string> = {};
+  if (!st || !st.is_repo) return map;
+  const prefix = repoInfo && repoInfo !== "." ? repoInfo + "/" : "";
+  for (const f of st.untracked ?? []) map[prefix + f.path] = "U";
   for (const f of st.staged ?? [])
-    carte[pre + f.path] = f.status === "A" ? "A" : f.status === "D" ? "D" : "M";
-  for (const f of st.modified ?? []) carte[pre + f.path] = f.status === "D" ? "D" : "M";
-  for (const f of st.conflicted ?? []) carte[pre + f.path] = "C";
-  return carte;
+    map[prefix + f.path] = f.status === "A" ? "A" : f.status === "D" ? "D" : "M";
+  for (const f of st.modified ?? []) map[prefix + f.path] = f.status === "D" ? "D" : "M";
+  for (const f of st.conflicted ?? []) map[prefix + f.path] = "C";
+  return map;
 }
 
 export function setupEditorDiff(
-  e: EtatEditeur,
-  s: ServicesEditeur,
-  l: LiensEditeur,
-  ctx: CtxEditeur,
-  settings: Ref<ReglagesEditeur>,
+  e: EditorState,
+  s: EditorServices,
+  l: EditorLinks,
+  ctx: EditorContext,
+  settings: Ref<EditorSettings>,
 ) {
   const { monacoRef, isDiffView, diffBase, activeTabPath, originalFileContent, openTabs } = e;
   const { models, vis, git } = s;
   const { showToast } = ctx;
-  const modelOk = (p: string | null | undefined): boolean => !!p && s.modeles.ok(p);
+  const modelOk = (p: string | null | undefined): boolean => !!p && s.registry.ok(p);
 
-  // Contenu de HEAD par chemin (null : hors dépôt, non suivi, illisible) et décorations de la marge.
-  const tete: Record<string, { text: string | null }> = Object.create(null) as Record<
+  // HEAD content per path (null: outside a repo, untracked, unreadable) and margin decorations.
+  const headTexts: Record<string, { text: string | null }> = Object.create(null) as Record<
     string,
     { text: string | null }
   >;
   const decorations: Record<string, string[]> = Object.create(null) as Record<string, string[]>;
 
   function updateDiffView(): void {
-    const chemin = activeTabPath.value;
-    if (!isDiffView.value || !chemin || !modelOk(chemin)) return;
+    const path = activeTabPath.value;
+    if (!isDiffView.value || !path || !modelOk(path)) return;
     if (diffBase.value !== "saved" && diffBase.value !== "head") return;
-    const modifie = models[chemin];
-    const d = modifie ? l.differences() : null;
-    if (!modifie || !d) return;
+    const modified = models[path];
+    const d = modified ? l.diffs() : null;
+    if (!modified || !d) return;
     const { diff, original } = d;
-    const texte = diffBase.value === "head" ? (tete[chemin]?.text ?? "") : originalFileContent[chemin] || "";
+    const text = diffBase.value === "head" ? (headTexts[path]?.text ?? "") : originalFileContent[path] || "";
     try {
-      if (original.getValue() !== texte) remplacerContenu(original, texte);
-      window.monaco?.editor.setModelLanguage(original, modifie.getLanguageId());
-      diff.setModel({ original, modified: modifie });
+      if (original.getValue() !== text) replaceContent(original, text);
+      window.monaco?.editor.setModelLanguage(original, modified.getLanguageId());
+      diff.setModel({ original, modified: modified });
       diff.layout();
     } catch (err) {
-      journal.debug("[editor] diff model not set:", err);
+      log.debug("[editor] diff model not set:", err);
     }
   }
 
-  /** Bascule le diff ('saved' : dernier enregistrement, 'head' : dernier commit) ; la base déjà affichée le referme. */
-  async function toggleDiffMode(baseDemandee?: string): Promise<void> {
-    const base = baseDemandee === "head" ? "head" : "saved";
+  /** Toggles the diff ('saved': last save, 'head': last commit); the base already shown closes it. */
+  async function toggleDiffMode(requestedBase?: string): Promise<void> {
+    const base = requestedBase === "head" ? "head" : "saved";
     if (isDiffView.value && diffBase.value === base) {
       isDiffView.value = false;
       diffBase.value = "saved";
@@ -88,10 +89,10 @@ export function setupEditorDiff(
       return;
     }
     if (base === "head") {
-      const chemin = activeTabPath.value;
-      const texte = chemin ? await _loadHead(chemin) : null;
-      if (typeof texte !== "string") {
-        showToast("Pas de version commitée pour ce fichier", "info");
+      const path = activeTabPath.value;
+      const text = path ? await _loadHead(path) : null;
+      if (typeof text !== "string") {
+        showToast(t("editor:diff.no_committed_version"), "info");
         return;
       }
     }
@@ -105,7 +106,7 @@ export function setupEditorDiff(
     });
   }
 
-  // Quitter l'onglet referme un diff ponctuel (conflit, copie, proposition) : son côté gauche est à l'autre fichier.
+  // Leaving the tab closes a one-off diff (conflict, copy, proposal): its left side is the other file.
   watch(activeTabPath, () => {
     if (isDiffView.value && !["saved", "head"].includes(diffBase.value)) {
       if (diffBase.value === "proposal") rejectAiProposal({ silent: true });
@@ -114,35 +115,35 @@ export function setupEditorDiff(
     }
   });
 
-  /** Diff d'un fichier modifié par un outil (carte du chat) : ouvert et rendu actif d'abord ; `avant` null : ouverture seule. */
-  async function showToolDiff(cheminBrut: string, avant?: string | null): Promise<void> {
-    const chemin = l.canon(cheminBrut);
-    if (!chemin || !settings.value.enable_editor) return;
-    if (vis.officeIsViewerPath(chemin)) {
-      void l.openFile(chemin, true);
+  /** Diff of a file changed by a tool (chat card): opened and made active first; `before` null: opening only. */
+  async function showToolDiff(rawPath: string, before?: string | null): Promise<void> {
+    const path = l.canon(rawPath);
+    if (!path || !settings.value.enable_editor) return;
+    if (vis.officeIsViewerPath(path)) {
+      void l.openFile(path, true);
       return;
     }
-    const m = models[chemin];
-    if (!m || m.isDisposed() || activeTabPath.value !== chemin) {
-      await l.openFile(chemin, !models[chemin], { quiet: true });
+    const m = models[path];
+    if (!m || m.isDisposed() || activeTabPath.value !== path) {
+      await l.openFile(path, !models[path], { quiet: true });
       await nextTick();
     }
-    if (avant === null || avant === undefined) return;
-    const apres = models[chemin];
-    if (!apres || apres.isDisposed()) {
-      showToast("Fichier introuvable dans la sandbox", "error");
+    if (before === null || before === undefined) return;
+    const after = models[path];
+    if (!after || after.isDisposed()) {
+      showToast(t("editor:diff.not_in_sandbox"), "error");
       return;
     }
-    showDiffForMessage(chemin, avant, "assistant");
+    showDiffForMessage(path, before, "assistant");
   }
 
-  function showDiffForMessage(cheminBrut: string, avant: string | null, base?: string): void {
-    const chemin = l.canon(cheminBrut);
-    if (!chemin || avant === null) return;
+  function showDiffForMessage(rawPath: string, before: string | null, base?: string): void {
+    const path = l.canon(rawPath);
+    if (!path || before === null) return;
     diffBase.value = base || "external";
     if (!settings.value.enable_editor) return;
-    if (vis.officeIsViewerPath(chemin)) {
-      void l.openFile(chemin, true);
+    if (vis.officeIsViewerPath(path)) {
+      void l.openFile(path, true);
       return;
     }
     e.showEditor.value = true;
@@ -150,53 +151,53 @@ export function setupEditorDiff(
     void nextTick(async () => {
       await l.initMonaco();
       const ed = monacoRef.instance;
-      const d = ed ? l.differences() : null;
+      const d = ed ? l.diffs() : null;
       if (!ed || !d) return;
       const { diff, original } = d;
-      if (activeTabPath.value !== chemin) {
-        if (!openTabs.value.find((t) => t.path === chemin))
-          openTabs.value.push({ path: chemin, name: chemin.split("/").pop() ?? chemin });
-        activeTabPath.value = chemin;
-        e.editorFilePath.value = chemin;
-        const m = models[chemin];
+      if (activeTabPath.value !== path) {
+        if (!openTabs.value.find((t) => t.path === path))
+          openTabs.value.push({ path: path, name: path.split("/").pop() ?? path });
+        activeTabPath.value = path;
+        e.editorFilePath.value = path;
+        const m = models[path];
         if (m && !m.isDisposed()) {
           try {
             ed.setModel(m);
           } catch (err) {
-            journal.debug("[editor] editor already disposed:", err);
+            log.debug("[editor] editor already disposed:", err);
           }
         }
       }
       try {
-        if (original.getValue() !== avant) remplacerContenu(original, avant);
-        const m = models[chemin];
-        if (m && !m.isDisposed()) window.monaco?.editor.setModelLanguage(original, langageDe(chemin));
+        if (original.getValue() !== before) replaceContent(original, before);
+        const m = models[path];
+        if (m && !m.isDisposed()) window.monaco?.editor.setModelLanguage(original, languageOf(path));
         diff.setModel({ original, modified: m ?? original });
       } catch (err) {
-        journal.debug("[editor] diff model not set:", err);
+        log.debug("[editor] diff model not set:", err);
       }
       isDiffView.value = true;
       l.robustLayout();
     });
   }
 
-  // Proposition de l'IA montrée en diff (côté droit en lecture seule) avant application.
+  // AI proposal shown as a diff (right side read-only) before applying.
   const aiProposal = ref<{ path: string | null; label: string } | null>(null);
-  let proposition: (Omit<PropositionIa, "label"> & { tmp: Modele }) | null = null;
+  let proposal: (Omit<AiProposal, "label"> & { tmp: Model }) | null = null;
 
-  function proposeAiEdit(p: PropositionIa): boolean {
+  function proposeAiEdit(p: AiProposal): boolean {
     const monaco = window.monaco;
-    const d = p && p.model && monaco ? l.differences() : null;
+    const d = p && p.model && monaco ? l.diffs() : null;
     if (!p || !p.model || !d || !monaco) return false;
     const { diff, original } = d;
     rejectAiProposal({ silent: true });
     const m = p.model;
-    const texte = m.getValue();
+    const text = m.getValue();
     const a = m.getOffsetAt({ lineNumber: p.range.startLineNumber, column: p.range.startColumn });
     const b = m.getOffsetAt({ lineNumber: p.range.endLineNumber, column: p.range.endColumn });
-    const tmp = monaco.editor.createModel(texte.slice(0, a) + p.text + texte.slice(b), m.getLanguageId());
+    const tmp = monaco.editor.createModel(text.slice(0, a) + p.text + text.slice(b), m.getLanguageId());
     try {
-      remplacerContenu(original, texte);
+      replaceContent(original, text);
       monaco.editor.setModelLanguage(original, m.getLanguageId());
       diff.setModel({ original, modified: tmp });
       diff.getModifiedEditor().updateOptions({ readOnly: true });
@@ -204,12 +205,12 @@ export function setupEditorDiff(
       try {
         tmp.dispose();
       } catch (err) {
-        journal.debug("[editor] proposal model already disposed:", err);
+        log.debug("[editor] proposal model already disposed:", err);
       }
       return false;
     }
-    proposition = { model: m, versionId: p.versionId, range: p.range, text: p.text, tmp };
-    aiProposal.value = { path: activeTabPath.value, label: p.label || "Proposition de l'IA" };
+    proposal = { model: m, versionId: p.versionId, range: p.range, text: p.text, tmp };
+    aiProposal.value = { path: activeTabPath.value, label: p.label || t("editor:diff.ai_proposal") };
     diffBase.value = "proposal";
     isDiffView.value = true;
     void nextTick(() => {
@@ -217,143 +218,143 @@ export function setupEditorDiff(
       try {
         monacoRef.diff?.getModifiedEditor().revealLineInCenter(p.range.startLineNumber);
       } catch (err) {
-        journal.debug("[editor] reveal skipped:", err);
+        log.debug("[editor] reveal skipped:", err);
       }
     });
     return true;
   }
 
-  function fermerProposition(): void {
-    const pr = proposition;
-    proposition = null;
+  function closeProposal(): void {
+    const pending = proposal;
+    proposal = null;
     aiProposal.value = null;
     try {
       monacoRef.diff?.getModifiedEditor().updateOptions({ readOnly: false });
     } catch (err) {
-      journal.debug("[editor] read-only reset skipped:", err);
+      log.debug("[editor] read-only reset skipped:", err);
     }
     if (isDiffView.value && diffBase.value === "proposal") {
       isDiffView.value = false;
       diffBase.value = "saved";
     }
     try {
-      if (monacoRef.diff && pr) monacoRef.diff.setModel(null);
+      if (monacoRef.diff && pending) monacoRef.diff.setModel(null);
     } catch (err) {
-      journal.debug("[editor] diff model reset skipped:", err);
+      log.debug("[editor] diff model reset skipped:", err);
     }
     try {
-      pr?.tmp.dispose();
+      pending?.tmp.dispose();
     } catch (err) {
-      journal.debug("[editor] proposal model already disposed:", err);
+      log.debug("[editor] proposal model already disposed:", err);
     }
     void nextTick(() => l.robustLayout());
   }
 
   function acceptAiProposal(): void {
-    const pr = proposition;
-    if (!pr) return;
-    if (pr.model.isDisposed() || pr.model.getVersionId() !== pr.versionId) {
-      showToast("Document modifié entre-temps — proposition abandonnée", "warning");
-      fermerProposition();
+    const pending = proposal;
+    if (!pending) return;
+    if (pending.model.isDisposed() || pending.model.getVersionId() !== pending.versionId) {
+      showToast(t("editor:diff.doc_changed"), "warning");
+      closeProposal();
       return;
     }
-    fermerProposition();
+    closeProposal();
     try {
       const ed = monacoRef.instance;
-      if (ed && ed.getModel() === pr.model) {
-        ed.executeEdits("ai-infill", [{ range: pr.range, text: pr.text }]);
+      if (ed && ed.getModel() === pending.model) {
+        ed.executeEdits("ai-infill", [{ range: pending.range, text: pending.text }]);
         ed.focus();
       } else {
-        pr.model.pushEditOperations([], [{ range: pr.range, text: pr.text }], () => null);
+        pending.model.pushEditOperations([], [{ range: pending.range, text: pending.text }], () => null);
       }
-      showToast("Modification appliquée");
+      showToast(t("editor:ai.applied"));
     } catch {
-      showToast("Application impossible", "error");
+      showToast(t("editor:diff.apply_failed"), "error");
     }
   }
 
   function rejectAiProposal(opts?: { silent?: boolean }): void {
-    if (!proposition) return;
-    fermerProposition();
-    if (!opts?.silent) showToast("Proposition rejetée");
+    if (!proposal) return;
+    closeProposal();
+    if (!opts?.silent) showToast(t("editor:diff.rejected"));
   }
 
-  // Marge Git : ajouts, modifications, suppressions par rapport à HEAD.
-  function depotDe(chemin: string): Depot | null {
-    let meilleur: Depot | null = null;
+  // Git margin: additions, modifications, deletions against HEAD.
+  function repoOf(path: string): RepoRef | null {
+    let best: RepoRef | null = null;
     for (const r of git.gitRepos.value || []) {
-      const rp = r.path;
-      if (rp == null) continue;
-      const pre = rp && rp !== "." ? rp + "/" : "";
-      if (pre && !chemin.startsWith(pre)) continue;
-      if (!meilleur || pre.length > meilleur.pre.length) meilleur = { repo: rp, pre };
+      const repoPath = r.path;
+      if (repoPath == null) continue;
+      const prefix = repoPath && repoPath !== "." ? repoPath + "/" : "";
+      if (prefix && !path.startsWith(prefix)) continue;
+      if (!best || prefix.length > best.prefix.length) best = { repo: repoPath, prefix };
     }
-    return meilleur;
+    return best;
   }
 
-  async function _loadHead(chemin: string, force?: boolean): Promise<string | null> {
-    const connu = tete[chemin];
-    if (!force && connu) return connu.text;
-    const depot = depotDe(chemin);
-    if (!depot) {
-      tete[chemin] = { text: null };
+  async function _loadHead(path: string, force?: boolean): Promise<string | null> {
+    const known = headTexts[path];
+    if (!force && known) return known.text;
+    const repoInfo = repoOf(path);
+    if (!repoInfo) {
+      headTexts[path] = { text: null };
       return null;
     }
-    // Texte commité demandé en silence : un échec est consigné par le client, la comparaison reste sans référence.
-    const r = await ctx.http.requete(
+    // Committed text requested silently: a failure is logged by the client, the comparison stays without reference.
+    const r = await ctx.http.request(
       "/api/sandbox/git/show-file?repo=" +
-        encodeURIComponent(depot.repo) +
+        encodeURIComponent(repoInfo.repo) +
         "&hash=HEAD&path=" +
-        encodeURIComponent(chemin.slice(depot.pre.length)),
+        encodeURIComponent(path.slice(repoInfo.prefix.length)),
       {},
-      { schema: schemaGitFichier },
+      { schema: gitFileSchema },
     );
-    const texte = r.type === "ok" ? r.valeur.content : null;
-    tete[chemin] = { text: texte };
-    return texte;
+    const text = r.type === "ok" ? r.value.content : null;
+    headTexts[path] = { text: text };
+    return text;
   }
 
-  let minuterieScm: ReturnType<typeof setTimeout> | undefined;
-  let cheminScm: string | null = null;
-  function _scheduleScmRefresh(chemin: string): void {
-    if (!chemin) return;
-    cheminScm = chemin;
-    clearTimeout(minuterieScm);
-    minuterieScm = setTimeout(() => {
-      if (cheminScm) void rafraichirScm(cheminScm);
+  let scmTimer: ReturnType<typeof setTimeout> | undefined;
+  let scmPath: string | null = null;
+  function _scheduleScmRefresh(path: string): void {
+    if (!path) return;
+    scmPath = path;
+    clearTimeout(scmTimer);
+    scmTimer = setTimeout(() => {
+      if (scmPath) void refreshScm(scmPath);
     }, 350);
   }
-  async function rafraichirScm(chemin: string): Promise<void> {
-    if (!chemin || !modelOk(chemin) || !window.monaco) return;
+  async function refreshScm(path: string): Promise<void> {
+    if (!path || !modelOk(path) || !window.monaco) return;
     if (!(git.gitRepos.value || []).length) {
-      appliquerScm(chemin);
+      applyScm(path);
       return;
     }
-    if (!tete[chemin]) await _loadHead(chemin);
-    appliquerScm(chemin);
+    if (!headTexts[path]) await _loadHead(path);
+    applyScm(path);
   }
-  function appliquerScm(chemin: string): void {
-    const m = models[chemin];
+  function applyScm(path: string): void {
+    const m = models[path];
     const monaco = window.monaco;
     if (!m || m.isDisposed() || !monaco) return;
-    const head = tete[chemin]?.text ?? null;
-    const decos: M.editor.IModelDeltaDecoration[] = [];
+    const head = headTexts[path]?.text ?? null;
+    const deltas: M.editor.IModelDeltaDecoration[] = [];
     if (typeof head === "string") {
       const n = m.getLineCount();
       for (const h of hunks(lines(head), m.getLinesContent())) {
-        const classe =
+        const cls =
           h.type === "add"
             ? "elpis-scm-added"
             : h.type === "mod"
               ? "elpis-scm-modified"
               : "elpis-scm-deleted";
-        const debut = Math.min(h.start, n);
-        const fin = h.type === "del" ? debut : Math.min(h.end, n);
-        decos.push({
-          range: new monaco.Range(debut, 1, fin, 1),
+        const start = Math.min(h.start, n);
+        const end = h.type === "del" ? start : Math.min(h.end, n);
+        deltas.push({
+          range: new monaco.Range(start, 1, end, 1),
           options: {
             isWholeLine: true,
-            linesDecorationsClassName: classe,
+            linesDecorationsClassName: cls,
             overviewRuler: {
               color: h.type === "add" ? "#3fb95088" : h.type === "mod" ? "#1f6feb88" : "#f8514988",
               position: 1,
@@ -363,61 +364,61 @@ export function setupEditorDiff(
       }
     }
     try {
-      decorations[chemin] = m.deltaDecorations(decorations[chemin] || [], decos);
+      decorations[path] = m.deltaDecorations(decorations[path] || [], deltas);
     } catch (err) {
-      journal.debug("[editor] decorations skipped:", err);
+      log.debug("[editor] decorations skipped:", err);
     }
   }
-  function _clearScm(chemin: string): void {
-    const m = models[chemin];
-    const ids = decorations[chemin];
+  function _clearScm(path: string): void {
+    const m = models[path];
+    const ids = decorations[path];
     if (m && !m.isDisposed() && ids) {
       try {
         m.deltaDecorations(ids, []);
       } catch (err) {
-        journal.debug("[editor] decorations clear skipped:", err);
+        log.debug("[editor] decorations clear skipped:", err);
       }
     }
-    delete decorations[chemin];
-    delete tete[chemin];
+    delete decorations[path];
+    delete headTexts[path];
   }
 
-  // Statut Git : pastilles de l'arbre ; tout changement invalide HEAD et redessine la marge de l'onglet actif.
+  // Git status: tree badges; any change invalidates HEAD and redraws the active tab's margin.
   watch(
     () => [git.gitStatus.value, git.gitCurrentRepo.value],
     () => {
-      arbre().setGit(pastillesGit(git.gitStatus.value, git.gitCurrentRepo.value));
-      for (const k of Object.keys(tete)) delete tete[k];
+      getTree().setGit(gitBadges(git.gitStatus.value, git.gitCurrentRepo.value));
+      for (const k of Object.keys(headTexts)) delete headTexts[k];
       if (activeTabPath.value) _scheduleScmRefresh(activeTabPath.value);
     },
   );
 
-  const prefixeDepot = (): string => {
-    const d = git.gitCurrentRepo.value;
-    return d && d !== "." ? d + "/" : "";
+  const repoPrefix = (): string => {
+    const repo = git.gitCurrentRepo.value;
+    return repo && repo !== "." ? repo + "/" : "";
   };
   const statusBranch = computed(() => {
     const st = git.gitStatus.value;
     const p = activeTabPath.value;
     if (!st || !st.is_repo || !p) return "";
-    const pre = prefixeDepot();
-    if (pre && !p.startsWith(pre)) return "";
+    const prefix = repoPrefix();
+    if (prefix && !p.startsWith(prefix)) return "";
     return st.branch || "";
   });
-  /** Clic sur un fichier de la vue Git : son diff par rapport à HEAD. */
-  async function gitOpenChange(relatif: string, genre: string): Promise<void> {
-    const chemin = prefixeDepot() + relatif;
-    if (genre === "D") {
-      showToast("Fichier supprimé — son contenu reste dans le dernier commit", "info");
+  /** Click on a file of the Git view: its diff against HEAD. */
+  async function gitOpenChange(relative: string, kind: string): Promise<void> {
+    const path = repoPrefix() + relative;
+    if (kind === "D") {
+      showToast(t("editor:diff.deleted_in_commit"), "info");
       return;
     }
-    if (genre === "U" || vis.officeIsViewerPath(chemin)) {
-      await l.openFile(chemin, false);
+    if (kind === "U" || vis.officeIsViewerPath(path)) {
+      await l.openFile(path, false);
       return;
     }
-    await l.openFile(chemin, false);
-    const head = await _loadHead(chemin, true);
-    if (typeof head !== "string" || activeTabPath.value !== chemin) return;
+    await l.openFile(path, false);
+    const head = await _loadHead(path, true);
+    if (typeof head !== "string" || activeTabPath.value !== path) return;
     diffBase.value = "head";
     isDiffView.value = true;
     void nextTick(() => {
@@ -427,7 +428,7 @@ export function setupEditorDiff(
   }
   const activeInRepo = computed(() => {
     const p = activeTabPath.value;
-    return !!(p && (git.gitRepos.value || []).length && depotDe(p));
+    return !!(p && (git.gitRepos.value || []).length && repoOf(p));
   });
 
   return {
@@ -440,14 +441,14 @@ export function setupEditorDiff(
     acceptAiProposal,
     rejectAiProposal,
     _loadHead,
-    texteTete: (chemin: string): string | null => tete[chemin]?.text ?? null,
+    headText: (path: string): string | null => headTexts[path]?.text ?? null,
     _scheduleScmRefresh,
     _clearScm,
     statusBranch,
     gitOpenChange,
     activeInRepo,
-    libererDiff(): void {
-      clearTimeout(minuterieScm);
+    disposeDiff(): void {
+      clearTimeout(scmTimer);
     },
   };
 }

@@ -95,8 +95,8 @@ sheet.
 skills are native and `ask_user` is a generic built-in); the model answers with a
 ` ```elpis-skin ` block of tokens. `chat/render/carte-skin.ts` turns it into a card (final answer
 only) that calls `/api/skins/perso/verifier` once per content; Import and Import and apply are
-clicks (`settings/skins-perso.ts`, the only client of these routes, also used by Settings › My skins).
-The `ApercuSkin.vue` modal reads the skill's `assets/apercu.html` through
+clicks (`settings/personal-skins.ts`, the only client of these routes, also used by Settings › My skins).
+The `SkinPreview.vue` modal reads the skill's `assets/apercu.html` through
 `/api/skills/file`, injects the server-validated stylesheet into it and shows it in two `/apercu-code` iframes via
 `ouvrirApercu()` (the handshake shared with the HTML block preview): no return bridge, the contrast
 table is rendered by the application. The `elpis:skins-perso` events (list reloaded, skin to apply) and

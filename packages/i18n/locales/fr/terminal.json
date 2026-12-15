@@ -1,0 +1,50 @@
+{
+  "panel": {
+    "starting": "Démarrage…",
+    "preparing": "Préparation de l'environnement d'exécution…",
+    "needs_docker": "Le terminal nécessite un container Docker démarré.",
+    "close_session": "Fermer ce terminal",
+    "limit_reached": "Limite atteinte : {{count}}/{{max}} terminaux. Fermez-en un (✕) pour en ouvrir un autre.",
+    "new_session": "Nouveau terminal ({{count}}/{{max}})",
+    "limit_title": "Limite de {{max}} terminaux simultanés par utilisateur",
+    "hide": "Masquer le panneau"
+  },
+  "errors": {
+    "advice": "{{message}} Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    "start_failed": "Le démarrage du conteneur a échoué.",
+    "create_failed": "Erreur création terminal.",
+    "create_network": "Erreur création terminal (réseau).",
+    "gone": "Ce terminal n'existe plus côté serveur — onglet retiré.",
+    "multi_unavailable": "Terminaux multiples indisponibles : un seul terminal est ouvert.",
+    "list_unavailable": "Liste des terminaux indisponible.",
+    "load_failed": "Erreur chargement terminal",
+    "limit_terminals": "Limite atteinte ({{max}} terminaux max)",
+    "limit_max": "Limite atteinte ({{max}} max)",
+    "close_failed": "Fermeture impossible — le terminal est toujours ouvert côté serveur. Réessayez.",
+    "close_unconfirmed": "Fermeture non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+    "rename_failed": "Renommage échoué",
+    "rename_unconfirmed": "Renommage non confirmé : vérifiez la liste ou demandez à votre administrateur."
+  },
+  "state": {
+    "idle": "Pas encore ouvert — cliquez pour démarrer le shell",
+    "connecting": "Connexion au shell…",
+    "open": "Connecté",
+    "reconnecting": "Connexion perdue — reconnexion…",
+    "closed": "Déconnecté",
+    "rename_hint": "{{state}} · double-clic pour renommer"
+  },
+  "init": {
+    "starting_docker": "Démarrage du container Docker…",
+    "preparing_image": "Préparation de l'image…",
+    "ready": "Container prêt",
+    "starting_container": "Démarrage du container…",
+    "failed": "Échec du démarrage"
+  },
+  "session": {
+    "ended_reconnecting": "[session terminée -- reconnexion...]",
+    "default_name": "Terminal",
+    "new_shell": "session précédente terminée (serveur redémarré) : nouveau shell",
+    "lost_reconnecting": "connexion au terminal perdue : les touches ne sont plus transmises. Reconnexion en cours…",
+    "lost_reopen": "connexion au terminal perdue : les touches ne sont plus transmises. Rouvrez le terminal."
+  }
+}

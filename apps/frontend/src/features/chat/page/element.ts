@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/page/element.ts — publie au parent historique l'élément d'une référence de gabarit (défilement, focus, mesures), puis null au démontage. */
+/** apps/frontend/src/features/chat/page/element.ts — publishes a template ref's element to the legacy parent (scroll, focus, measures), then null on unmount. */
 import { onBeforeUnmount, watch } from "vue";
 import type { ShallowRef } from "vue";
 
-export function publierElement<T extends Element>(
-  cible: Readonly<ShallowRef<T | null>>,
-  publier: (el: T | null) => void,
+export function publishElement<T extends Element>(
+  target: Readonly<ShallowRef<T | null>>,
+  publish: (el: T | null) => void,
 ): void {
-  watch(cible, (el) => publier(el), { flush: "sync" });
-  onBeforeUnmount(() => publier(null));
+  watch(target, (el) => publish(el), { flush: "sync" });
+  onBeforeUnmount(() => publish(null));
 }

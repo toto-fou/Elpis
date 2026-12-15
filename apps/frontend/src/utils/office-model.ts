@@ -1,22 +1,24 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/utils/office-model.ts — logique pure des visionneuses de l'éditeur : mode de vue, binaire, fenêtres de grille, LRU. */
-import { journal } from "../platform/journal";
+/** apps/frontend/src/utils/office-model.ts — pure logic of the editor's viewers: view mode, binary detection, grid windows, LRU. */
+import type { TextKey } from "../platform/i18n";
+import { t } from "../platform/i18n";
+import { log } from "../platform/log";
 
-export type ModeVue = "image" | "office" | "docx" | "hex" | "monaco";
-export type GenreOffice = "docx" | "pptx" | "xlsx" | "pdf";
+export type ViewMode = "image" | "office" | "docx" | "hex" | "monaco";
+export type OfficeKind = "docx" | "pptx" | "xlsx" | "pdf";
 
-interface OptionsMode {
+interface ViewModeOptions {
   officeEnabled?: boolean;
-  textFallback?: { has(cle: string): boolean } | null;
-  binaryPaths?: { has(cle: string): boolean } | null;
+  textFallback?: { has(key: string): boolean } | null;
+  binaryPaths?: { has(key: string): boolean } | null;
 }
 
-interface FenetreIndex {
+interface IndexWindow {
   start: number;
   end: number;
 }
 
-interface PlageContenu {
+interface ContentRange {
   start: number;
   end: number;
   total: number | null;
@@ -33,7 +35,7 @@ export interface Lru<V> {
 }
 
 const IMAGE_EXTS = [".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico"];
-const OFFICE_EXTS: Readonly<Record<string, GenreOffice>> = {
+const OFFICE_EXTS: Readonly<Record<string, OfficeKind>> = {
   ".docx": "docx",
   ".pptx": "pptx",
   ".xlsx": "xlsx",
@@ -142,30 +144,30 @@ function extOf(path: unknown): string {
   return m ? m[0] : "";
 }
 
-export function officeKind(path: unknown): GenreOffice | null {
+export function officeKind(path: unknown): OfficeKind | null {
   return OFFICE_EXTS[extOf(path)] ?? null;
 }
 
-const possede = (ensemble: { has(cle: string): boolean } | null | undefined, cle: string): boolean =>
-  !!ensemble && typeof ensemble.has === "function" && ensemble.has(cle);
+const contains = (set: { has(key: string): boolean } | null | undefined, key: string): boolean =>
+  !!set && typeof set.has === "function" && set.has(key);
 
-/** Mode de vue d'un chemin (officeEnabled coupé : docx en texte, pptx/xlsx en hex ; PDF reste office). */
-export function viewModeForPath(path: string, opts?: OptionsMode | null): ModeVue {
+/** View mode of a path (officeEnabled off: docx as text, pptx/xlsx as hex; PDF stays office). */
+export function viewModeForPath(path: string, opts?: ViewModeOptions | null): ViewMode {
   const o = opts ?? {};
   const ext = extOf(path);
   if (IMAGE_EXTS.includes(ext)) return "image";
   const kind = OFFICE_EXTS[ext];
   if (kind === "pdf") return "office";
   if (kind) {
-    if (o.officeEnabled !== false && !possede(o.textFallback, path)) return "office";
+    if (o.officeEnabled !== false && !contains(o.textFallback, path)) return "office";
     return kind === "docx" ? "docx" : "hex";
   }
   if (HEX_EXTS.includes(ext)) return "hex";
-  if (possede(o.binaryPaths, path)) return "hex";
+  if (contains(o.binaryPaths, path)) return "hex";
   return "monaco";
 }
 
-/** Modes sans modèle Monaco. */
+/** Modes without a Monaco model. */
 export function isViewerMode(mode: unknown): boolean {
   return mode === "image" || mode === "hex" || mode === "office";
 }
@@ -176,7 +178,7 @@ function startsWith(u8: Uint8Array, magic: readonly number[]): boolean {
   return true;
 }
 
-/** Vrai si les premiers octets ne sont pas du texte éditable (aligné sur filetypes::looks_binary du serveur). */
+/** True if the first bytes are not editable text (aligned with the server's filetypes::looks_binary). */
 export function looksBinary(u8: Uint8Array | null | undefined): boolean {
   if (!u8 || !u8.length) return false;
   const n = Math.min(u8.length, SNIFF_BYTES);
@@ -184,13 +186,13 @@ export function looksBinary(u8: Uint8Array | null | undefined): boolean {
   return BINARY_MAGICS.some((magic) => startsWith(u8, magic));
 }
 
-export function parseContentRange(header: unknown): PlageContenu | null {
+export function parseContentRange(header: unknown): ContentRange | null {
   const m = /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(String(header || "").trim());
   if (!m) return null;
   return { start: +(m[1] ?? 0), end: +(m[2] ?? 0), total: m[3] === "*" ? null : +(m[3] ?? 0) };
 }
 
-/** Index de colonne 0-based en lettres Excel (0 → A, 26 → AA). */
+/** 0-based column index as Excel letters (0 → A, 26 → AA). */
 export function colName(i: number): string {
   let n = Math.floor(i) + 1;
   let s = "";
@@ -202,7 +204,7 @@ export function colName(i: number): string {
   return s;
 }
 
-/** Sommes de préfixes : out[i] = position gauche de la colonne i, out[n] = largeur totale. */
+/** Prefix sums: out[i] = left position of column i, out[n] = total width. */
 export function prefixSums(widths: readonly number[]): number[] {
   const out = [0];
   for (let i = 0; i < widths.length; i++) out.push((out[i] ?? 0) + (widths[i] ?? 0));
@@ -211,22 +213,22 @@ export function prefixSums(widths: readonly number[]): number[] {
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
-/** Lignes visibles [start, end[ avec marge `overscan`. */
+/** Visible rows [start, end[ with an `overscan` margin. */
 export function rowWindow(
   scrollTop: number,
   viewportH: number,
   rowH: number,
   total: number,
   overscan?: number | null,
-): FenetreIndex {
-  const marge = overscan == null ? 8 : overscan;
+): IndexWindow {
+  const margin = overscan == null ? 8 : overscan;
   if (!total || rowH <= 0) return { start: 0, end: 0 };
   const first = Math.floor(Math.max(0, scrollTop) / rowH);
   const count = Math.ceil(Math.max(0, viewportH) / rowH) + 1;
-  return { start: clamp(first - marge, 0, total), end: clamp(first + count + marge, 0, total) };
+  return { start: clamp(first - margin, 0, total), end: clamp(first + count + margin, 0, total) };
 }
 
-/** Plus grand i tel que prefix[i] <= x (dichotomie). */
+/** Largest i such that prefix[i] <= x (binary search). */
 function floorIndex(prefix: readonly number[], x: number): number {
   let lo = 0;
   let hi = prefix.length - 1;
@@ -238,23 +240,23 @@ function floorIndex(prefix: readonly number[], x: number): number {
   return lo;
 }
 
-/** Colonnes visibles [start, end[ d'après les sommes de préfixes. */
+/** Visible columns [start, end[ from the prefix sums. */
 export function colWindow(
   scrollLeft: number,
   viewportW: number,
   prefix: readonly number[],
   overscan?: number | null,
-): FenetreIndex {
-  const marge = overscan == null ? 2 : overscan;
+): IndexWindow {
+  const margin = overscan == null ? 2 : overscan;
   const total = prefix.length - 1;
   if (total <= 0) return { start: 0, end: 0 };
   const left = Math.max(0, scrollLeft);
   const first = Math.min(floorIndex(prefix, left), total - 1);
   const last = Math.min(floorIndex(prefix, left + Math.max(0, viewportW)), total - 1);
-  return { start: clamp(first - marge, 0, total), end: clamp(last + 1 + marge, 0, total) };
+  return { start: clamp(first - margin, 0, total), end: clamp(last + 1 + margin, 0, total) };
 }
 
-/** Morceaux (taille `chunkSize`) couvrant les lignes [start, end[. */
+/** Chunks (of `chunkSize`) covering the rows [start, end[. */
 export function chunksFor(start: number, end: number, chunkSize: number): number[] {
   const out: number[] = [];
   if (end <= start || chunkSize <= 0) return out;
@@ -262,8 +264,8 @@ export function chunksFor(start: number, end: number, chunkSize: number): number
   return out;
 }
 
-/** LRU borné (l'ordre d'insertion d'une Map est l'ordre d'usage). */
-export function createLru<V>(max: number, onEvict?: (cle: string, valeur: V) => void): Lru<V> {
+/** Bounded LRU (a Map's insertion order is the usage order). */
+export function createLru<V>(max: number, onEvict?: (key: string, value: V) => void): Lru<V> {
   const map = new Map<string, V>();
   return {
     get(k) {
@@ -284,7 +286,7 @@ export function createLru<V>(max: number, onEvict?: (cle: string, valeur: V) => 
           try {
             onEvict(oldest, ov);
           } catch (err) {
-            journal.avertir("[office] eviction callback failed", err);
+            log.warn("[office] eviction callback failed", err);
           }
         }
       }
@@ -299,22 +301,24 @@ export function createLru<V>(max: number, onEvict?: (cle: string, valeur: V) => 
   };
 }
 
-const ERROR_LABELS: Readonly<Record<string, string>> = {
-  disabled: "Aperçu désactivé",
-  not_found: "Fichier introuvable",
-  too_large: "Fichier trop lourd",
-  unsupported: "Format non pris en charge",
-  invalid: "Fichier illisible",
-  encrypted: "Fichier protégé",
-  soffice_missing: "LibreOffice absent",
-  isolation_unavailable: "Isolation indisponible",
-  busy: "Conversions occupées",
-  timeout: "Délai dépassé",
-  expired: "Aperçu expiré",
-  failed: "Conversion échouée",
-  network: "Erreur réseau",
-};
+const ERROR_LABELS = {
+  disabled: "editor:viewer.errors.disabled",
+  not_found: "editor:viewer.errors.not_found",
+  too_large: "editor:viewer.errors.too_large",
+  unsupported: "editor:viewer.errors.unsupported",
+  invalid: "editor:viewer.errors.invalid",
+  encrypted: "editor:viewer.errors.encrypted",
+  soffice_missing: "editor:viewer.errors.soffice_missing",
+  isolation_unavailable: "editor:viewer.errors.isolation_unavailable",
+  busy: "editor:viewer.errors.busy",
+  timeout: "editor:viewer.errors.timeout",
+  expired: "editor:viewer.errors.expired",
+  failed: "editor:viewer.errors.failed",
+  network: "common:errors.network",
+} as const satisfies Record<string, TextKey>;
 
+/** Text of a viewer conversion error code (the generic failure for an unknown one). */
 export function errorLabel(code: unknown): string {
-  return ERROR_LABELS[String(code)] ?? ERROR_LABELS["failed"] ?? "";
+  const labels: Readonly<Record<string, TextKey>> = ERROR_LABELS;
+  return t(labels[String(code)] ?? ERROR_LABELS.failed);
 }

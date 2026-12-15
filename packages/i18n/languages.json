@@ -1,0 +1,28 @@
+[
+  {
+    "code": "fr",
+    "name": "Français",
+    "intl": "fr",
+    "echarts": "FR",
+    "monaco": "fr",
+    "dir": "ltr",
+    "status": "stable"
+  },
+  {
+    "code": "en",
+    "name": "English",
+    "intl": "en",
+    "echarts": "EN",
+    "dir": "ltr",
+    "status": "preview"
+  },
+  {
+    "code": "en-XA",
+    "name": "Pseudo (en-XA)",
+    "intl": "en",
+    "echarts": "EN",
+    "dir": "ltr",
+    "status": "pseudo",
+    "source": "en"
+  }
+]

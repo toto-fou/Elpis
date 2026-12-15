@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/agents.ts — page Agents : rangées d'agents (modèles livrés surchargeables, agents personnalisés) avec leurs capacités, éditeur en place, lecture seule (défaut et imposition de l'administrateur), réflexion (choix du compte, sinon défaut de l'administrateur), formulaire, validations miroir du serveur. */
+/** apps/frontend/src/features/settings/agents.ts — Agents page: agent rows (bundled templates that can be overridden, personal agents) with their capabilities, inline editor, read-only (administrator default and enforcement), thinking (account choice, else administrator default), form, validations mirroring the server. */
 import {
   DEFAUTS_REGLAGES_AGENTS,
   schemaReponseModelesAgents,
@@ -13,19 +13,21 @@ import type {
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
-import { messageEchec } from "../../platform/http/resultat";
-import { BUILTIN_AGENTS, RESERVED_AGENT_NAMES } from "../../utils/utils-purs";
-import type { Persistance } from "./persistance";
-import { clonerValeur } from "./types";
-import type { AgentPerso, CtxReglages, ReglagesApp, VueReglages } from "./types";
+import { failureMessage } from "../../platform/http/result";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { BUILTIN_AGENTS, RESERVED_AGENT_NAMES } from "../../utils/pure-utils";
+import type { Persistence } from "./persistence";
+import { cloneValue } from "./types";
+import type { PersonalAgent, SettingsContext, AppSettings, VueApi } from "./types";
 
-const NOM_AGENT = /^[a-z0-9]([a-z0-9_-]{0,30}[a-z0-9])?$/;
+const NAME_PATTERN = /^[a-z0-9]([a-z0-9_-]{0,30}[a-z0-9])?$/;
 export const CUSTOM_AGENTS_MAX = 30;
 export const CUSTOM_ITERS_MAX = 200;
 const CUSTOM_PROMPT_MAX = 16000;
-const CATEGORIES_PAR_DEFAUT = ["fs", "shell", "git"];
+const DEFAULT_CATEGORIES = ["fs", "shell", "git"];
 
-interface ModeleAgent {
+interface AgentTemplate {
   name: string;
   summary: string;
   prompt: string;
@@ -33,43 +35,47 @@ interface ModeleAgent {
   max_iters: number;
 }
 
-/** D'où vient la lecture seule affichée : imposée par l'administrateur, case du compte, ou défaut de l'administrateur. */
-type SourceLectureSeule = "imposee" | "compte" | "defaut";
+/** Where the displayed read-only comes from: enforced by the administrator, the account's choice, or the administrator's default. */
+type ReadOnlySource = "imposee" | "compte" | "defaut";
 
-/** D'où vient la réflexion affichée : choix du compte, ou défaut de l'administrateur. */
-type SourceReflexion = "compte" | "defaut";
+/** Where the displayed thinking comes from: the account's choice, or the administrator's default. */
+type ThinkingSource = "compte" | "defaut";
 
-/** Choix de la réflexion dans l'éditeur, dans l'ordre d'affichage. */
-export const CHOIX_REFLEXION: readonly { valeur: ModeReflexionAgent; libelle: string; aide: string }[] = [
+/** Thinking choices in the editor, in display order. */
+export const THINKING_CHOICES: readonly { value: ModeReflexionAgent; label: TextKey; help: TextKey }[] = [
   {
-    valeur: "inherit",
-    libelle: "Comme la conversation",
-    aide: "Suit le réglage de la conversation qui lance l'agent",
+    value: "inherit",
+    label: "settings:agents.thinking.inherit",
+    help: "settings:agents.thinking.inherit_help",
   },
   {
-    valeur: "on",
-    libelle: "Activée",
-    aide: "Réfléchit avant d'agir ; sans effet si le modèle ne réfléchit pas",
+    value: "on",
+    label: "settings:agents.thinking.on",
+    help: "settings:agents.thinking.on_help",
   },
-  { valeur: "off", libelle: "Désactivée", aide: "Répond plus vite, sans réfléchir" },
+  {
+    value: "off",
+    label: "settings:agents.thinking.off",
+    help: "settings:agents.thinking.off_help",
+  },
 ];
 
-/** Socle d'un agent personnel sans catégorie : `default_on` des catégories offertes, sinon fs/shell/git (comme le serveur). */
-export function socleAgentPersonnel(
+/** Base of a personal agent without category: the `default_on` categories offered, else fs/shell/git (as the server does). */
+export function personalAgentBase(
   categories: readonly { name: string; default_on?: boolean }[] | undefined,
 ): string[] {
-  const actives = (categories ?? []).filter((c) => c.default_on).map((c) => c.name);
-  return actives.length ? actives : [...CATEGORIES_PAR_DEFAUT];
+  const defaultCategories = (categories ?? []).filter((c) => c.default_on).map((c) => c.name);
+  return defaultCategories.length ? defaultCategories : [...DEFAULT_CATEGORIES];
 }
 
-/** Catégories d'outils effectives d'une rangée : les siennes, sinon le socle pour un agent personnel sans catégorie ni serveur MCP. */
-export function categoriesEffectives(row: RangeeAgent, socle: readonly string[]): string[] {
+/** Effective tool categories of a row: its own, else the base for a personal agent without category or MCP server. */
+export function effectiveCategories(row: AgentRow, base: readonly string[]): string[] {
   return row.tool_categories.length || row.mcp_server_ids.length || row.template
     ? row.tool_categories
-    : [...socle];
+    : [...base];
 }
 
-export interface RangeeAgent {
+export interface AgentRow {
   name: string;
   template: boolean;
   icon: string;
@@ -83,9 +89,9 @@ export interface RangeeAgent {
   max_iters: number;
   read_only: boolean;
   read_only_forced: boolean;
-  read_only_source: SourceLectureSeule;
+  read_only_source: ReadOnlySource;
   thinking: ModeReflexionAgent;
-  thinking_source: SourceReflexion;
+  thinking_source: ThinkingSource;
   user_browser_session: boolean;
   _tplPrompt?: string;
   _tplCats?: string[];
@@ -95,7 +101,7 @@ export interface RangeeAgent {
   _ownIters?: number | string;
 }
 
-export interface FormulaireAgent {
+export interface AgentForm {
   _idx: number;
   _template: boolean;
   name: string;
@@ -105,11 +111,11 @@ export interface FormulaireAgent {
   mcp_server_ids: string[];
   max_iters: number | string;
   enabled: boolean;
-  /** Choix du compte ; `null` : défaut de l'administrateur. */
+  /** Account choice; `null`: administrator default. */
   read_only: boolean | null;
-  /** Choix du compte ; vide : défaut de l'administrateur. */
+  /** Account choice; empty: administrator default. */
   thinking: ModeReflexionAgent | "";
-  /** « Ma session web » : l'agent peut utiliser la session connectée du compte. */
+  /** « My web session »: the agent may use the account's signed-in session. */
   user_browser_session: boolean;
   _tplPrompt?: string;
   _tplCats?: string[];
@@ -117,7 +123,7 @@ export interface FormulaireAgent {
   _tplSummary?: string;
 }
 
-const PERSONA_TYPE = [
+const PERSONA_TEMPLATE = [
   "# Role",
   "",
   "You are a <profession> specialised in <domain>. <One sentence on what you are",
@@ -207,74 +213,73 @@ const PERSONA_TYPE = [
   "</example>",
 ].join("\n");
 
-/** Une surcharge n'est écrite que si elle porte un écart ; le serveur la retire sinon. */
-function surchargeVide(e: AgentPerso | null | undefined): boolean {
+/** An override is written only if it carries a difference; the server removes it otherwise. */
+function isEmptyOverride(entry: PersonalAgent | null | undefined): boolean {
   return (
-    !e ||
-    (!e.description &&
-      !e.prompt &&
-      !(e.tool_categories ?? []).length &&
-      !(e.mcp_server_ids ?? []).length &&
-      !((e.max_iters ?? 0) > 0) &&
-      e.enabled !== false &&
-      typeof e.read_only !== "boolean" &&
-      !e.thinking &&
-      !e.user_browser_session)
+    !entry ||
+    (!entry.description &&
+      !entry.prompt &&
+      !(entry.tool_categories ?? []).length &&
+      !(entry.mcp_server_ids ?? []).length &&
+      !((entry.max_iters ?? 0) > 0) &&
+      entry.enabled !== false &&
+      typeof entry.read_only !== "boolean" &&
+      !entry.thinking &&
+      !entry.user_browser_session)
   );
 }
 
-/** Clé de la politique de l'administrateur : un livré par son nom, tout autre agent sous `custom`. */
-export function typeReglable(nom: string, livre: boolean): TypeAgentReglable {
-  const t = TYPES_AGENTS_REGLABLES.find((x) => x === nom);
-  return livre && t ? t : "custom";
+/** Key of the administrator's policy: a bundled agent by its name, any other agent under `custom`. */
+export function configurableAgentType(name: string, bundled: boolean): TypeAgentReglable {
+  const found = TYPES_AGENTS_REGLABLES.find((x) => x === name);
+  return bundled && found ? found : "custom";
 }
 
-export function creerAgents(
-  vue: VueReglages,
-  settings: Ref<ReglagesApp>,
-  ctx: CtxReglages,
-  persistance: Persistance,
+export function createAgents(
+  vue: VueApi,
+  settings: Ref<AppSettings>,
+  ctx: SettingsContext,
+  persistence: Persistence,
 ) {
   const { computed, ref } = vue;
   const { showToast, openConfirm } = ctx;
-  const agentTemplates: Ref<ModeleAgent[]> = ref([]);
-  const agentForm: Ref<FormulaireAgent | null> = ref(null);
+  const agentTemplates: Ref<AgentTemplate[]> = ref([]);
+  const agentForm: Ref<AgentForm | null> = ref(null);
   const agentFormError = ref("");
-  let etatInitialForm = "";
-  const agentReadOnlyPolicy: Ref<LectureSeuleAgents> = ref(clonerValeur(DEFAUTS_REGLAGES_AGENTS.read_only));
-  const agentThinkingPolicy: Ref<ReflexionAgents> = ref(clonerValeur(DEFAUTS_REGLAGES_AGENTS.thinking));
-  /** Faux : l'administrateur interdit la session web du compte à tout sous-agent. */
-  const agentSessionWebPermise = ref(true);
-  let modelesCharges = false;
-  const icones: Record<string, string> = {};
+  let initialFormState = "";
+  const agentReadOnlyPolicy: Ref<LectureSeuleAgents> = ref(cloneValue(DEFAUTS_REGLAGES_AGENTS.read_only));
+  const agentThinkingPolicy: Ref<ReflexionAgents> = ref(cloneValue(DEFAUTS_REGLAGES_AGENTS.thinking));
+  /** False: the administrator forbids the account's web session to any sub-agent. */
+  const agentWebSessionAllowed = ref(true);
+  let templatesLoaded = false;
+  const icons: Record<string, string> = {};
   BUILTIN_AGENTS.forEach((a) => {
-    icones[a.name] = a.icon;
+    icons[a.name] = a.icon;
   });
 
-  /** Modèles livrés (persona, catégories, budget) ; repli sur la liste intégrée si l'API ne répond pas. */
+  /** Bundled templates (persona, categories, budget); falls back to the built-in list if the API does not answer. */
   async function loadAgentTemplates(force?: boolean): Promise<void> {
-    if (modelesCharges && !force) return;
-    const r = await ctx.http.requete(
+    if (templatesLoaded && !force) return;
+    const r = await ctx.http.request(
       "/api/settings/agent-templates",
       {},
       { schema: schemaReponseModelesAgents },
     );
-    if (r.type === "ok" && r.valeur.templates.length) {
-      const d = r.valeur;
+    if (r.type === "ok" && r.value.templates.length) {
+      const d = r.value;
       agentTemplates.value = d.templates;
       agentReadOnlyPolicy.value = d.read_only_policy;
       agentThinkingPolicy.value = d.thinking_policy;
-      agentSessionWebPermise.value = d.user_browser_session_allowed !== false;
-      modelesCharges = true;
+      agentWebSessionAllowed.value = d.user_browser_session_allowed !== false;
+      templatesLoaded = true;
       return;
     }
-    const repli =
-      "Modèles d'agents indisponibles (capacités affichées comme inconnues) : demandez à votre administrateur.";
+    const fallback = t("settings:agents.templates_unavailable");
     const message =
       r.type === "ok"
-        ? repli
-        : messageEchec(r, repli, {
-            reseau: "Modèles d'agents indisponibles : capacités affichées comme inconnues.",
+        ? fallback
+        : failureMessage(r, fallback, {
+            network: t("settings:agents.templates_unavailable_network"),
           });
     if (message !== null) showToast(message, "error");
     if (!agentTemplates.value.length) {
@@ -288,110 +293,115 @@ export function creerAgents(
     }
   }
 
-  const estModele = (name: string): boolean => agentTemplates.value.some((t) => t.name === name);
-  function surchargeDe(name: string): { idx: number; entry: AgentPerso | null } {
-    const liste = settings.value.custom_agents ?? [];
-    const idx = liste.findIndex((a) => a && a.name === name);
-    return { idx, entry: idx >= 0 ? (liste[idx] ?? null) : null };
+  const isTemplate = (name: string): boolean => agentTemplates.value.some((tpl) => tpl.name === name);
+  function overrideOf(name: string): { idx: number; entry: PersonalAgent | null } {
+    const list = settings.value.custom_agents ?? [];
+    const idx = list.findIndex((a) => a && a.name === name);
+    return { idx, entry: idx >= 0 ? (list[idx] ?? null) : null };
   }
 
-  /** Imposée par l'administrateur, sinon case du compte si posée, sinon défaut de l'administrateur pour le type. */
-  function lectureSeule(
+  /** Enforced by the administrator, else the account's box if set, else the administrator's default for the type. */
+  function readOnlyFor(
     type: TypeAgentReglable,
-    propre: unknown,
-  ): Pick<RangeeAgent, "read_only" | "read_only_forced" | "read_only_source"> {
+    own: unknown,
+  ): Pick<AgentRow, "read_only" | "read_only_forced" | "read_only_source"> {
     const p = agentReadOnlyPolicy.value;
     if (p.forced[type]) return { read_only: true, read_only_forced: true, read_only_source: "imposee" };
-    if (typeof propre === "boolean")
-      return { read_only: propre, read_only_forced: false, read_only_source: "compte" };
+    if (typeof own === "boolean")
+      return { read_only: own, read_only_forced: false, read_only_source: "compte" };
     return { read_only: p.defaults[type], read_only_forced: false, read_only_source: "defaut" };
   }
 
-  /** Choix du compte si posé, sinon défaut de l'administrateur pour le type. */
-  function reflexion(
+  /** Account choice if set, else the administrator's default for the type. */
+  function thinkingFor(
     type: TypeAgentReglable,
-    propre: ModeReflexionAgent | undefined,
-  ): Pick<RangeeAgent, "thinking" | "thinking_source"> {
-    if (propre) return { thinking: propre, thinking_source: "compte" };
+    own: ModeReflexionAgent | undefined,
+  ): Pick<AgentRow, "thinking" | "thinking_source"> {
+    if (own) return { thinking: own, thinking_source: "compte" };
     return { thinking: agentThinkingPolicy.value.defaults[type], thinking_source: "defaut" };
   }
 
-  /** Type, valeurs effectives et défauts de l'administrateur pour l'agent du formulaire. */
-  const agentFormChoix = computed(() => {
+  /** Type, effective values and administrator defaults for the form's agent. */
+  const agentFormChoices = computed(() => {
     const f = agentForm.value;
-    const type = f ? typeReglable(f.name.trim().toLowerCase(), f._template) : "custom";
-    const defautLs = agentReadOnlyPolicy.value.defaults[type];
-    const impose = agentReadOnlyPolicy.value.forced[type];
-    const defautRefl = agentThinkingPolicy.value.defaults[type];
+    const type = f ? configurableAgentType(f.name.trim().toLowerCase(), f._template) : "custom";
+    const defaultReadOnly = agentReadOnlyPolicy.value.defaults[type];
+    const forced = agentReadOnlyPolicy.value.forced[type];
+    const defaultThinking = agentThinkingPolicy.value.defaults[type];
     return {
-      lectureSeule: {
-        defaut: defautLs,
-        impose,
-        valeur: impose || (f?.read_only ?? defautLs),
-        posee: !impose && typeof f?.read_only === "boolean",
+      readOnly: {
+        defaultValue: defaultReadOnly,
+        forced,
+        value: forced || (f?.read_only ?? defaultReadOnly),
+        isSet: !forced && typeof f?.read_only === "boolean",
       },
-      reflexion: { defaut: defautRefl, valeur: f?.thinking || defautRefl, posee: !!f?.thinking },
+      thinking: {
+        defaultValue: defaultThinking,
+        value: f?.thinking || defaultThinking,
+        isSet: !!f?.thinking,
+      },
       sessionWeb: {
-        permise: agentSessionWebPermise.value,
-        valeur: agentSessionWebPermise.value && !!f?.user_browser_session,
+        allowed: agentWebSessionAllowed.value,
+        value: agentWebSessionAllowed.value && !!f?.user_browser_session,
       },
     };
   });
 
-  /** Un choix égal au défaut de l'administrateur n'est pas écrit : le compte suit alors ce défaut. */
-  function choisirLectureSeule(v: boolean): void {
+  /** A choice equal to the administrator's default is not written: the account then follows that default. */
+  function chooseReadOnly(v: boolean): void {
     const f = agentForm.value;
-    if (!f || agentFormChoix.value.lectureSeule.impose) return;
-    f.read_only = v === agentFormChoix.value.lectureSeule.defaut ? null : v;
+    if (!f || agentFormChoices.value.readOnly.forced) return;
+    f.read_only = v === agentFormChoices.value.readOnly.defaultValue ? null : v;
   }
-  function choisirReflexion(m: ModeReflexionAgent): void {
-    if (agentForm.value) agentForm.value.thinking = m === agentFormChoix.value.reflexion.defaut ? "" : m;
+  function chooseThinking(m: ModeReflexionAgent): void {
+    if (agentForm.value)
+      agentForm.value.thinking = m === agentFormChoices.value.thinking.defaultValue ? "" : m;
   }
-  function choisirSessionWeb(v: boolean): void {
-    if (agentForm.value && agentSessionWebPermise.value) agentForm.value.user_browser_session = v;
+  function chooseWebSession(v: boolean): void {
+    if (agentForm.value && agentWebSessionAllowed.value) agentForm.value.user_browser_session = v;
   }
-  function revenirDefautLectureSeule(): void {
+  function revertReadOnlyDefault(): void {
     if (agentForm.value) agentForm.value.read_only = null;
   }
-  function revenirDefautReflexion(): void {
+  function revertThinkingDefault(): void {
     if (agentForm.value) agentForm.value.thinking = "";
   }
 
-  /** Une seule liste : modèles surchargés en place, puis agents personnalisés, avec leurs valeurs effectives. */
-  const agentBank = computed<RangeeAgent[]>(() => {
-    const liste = settings.value.custom_agents ?? [];
-    const rangees: RangeeAgent[] = [];
-    agentTemplates.value.forEach((t) => {
-      const { idx, entry } = surchargeDe(t.name);
-      const o: AgentPerso = entry ?? { name: t.name };
-      rangees.push({
-        name: t.name,
+  /** One list: overridden templates in place, then personal agents, with their effective values. */
+  const agentBank = computed<AgentRow[]>(() => {
+    const list = settings.value.custom_agents ?? [];
+    const rows: AgentRow[] = [];
+    agentTemplates.value.forEach((tpl) => {
+      const { idx, entry } = overrideOf(tpl.name);
+      const o: PersonalAgent = entry ?? { name: tpl.name };
+      rows.push({
+        name: tpl.name,
         template: true,
-        icon: icones[t.name] || "ph-robot",
+        icon: icons[tpl.name] || "ph-robot",
         _idx: idx,
         modified: !!entry,
         enabled: o.enabled !== false,
-        description: o.description || t.summary || "",
-        prompt: o.prompt || t.prompt || "",
+        description: o.description || tpl.summary || "",
+        prompt: o.prompt || tpl.prompt || "",
         tool_categories: (o.tool_categories ?? []).length
           ? (o.tool_categories ?? [])
-          : t.tool_categories || [],
+          : tpl.tool_categories || [],
         mcp_server_ids: o.mcp_server_ids ?? [],
-        max_iters: o.max_iters || t.max_iters || 0,
-        ...lectureSeule(typeReglable(t.name, true), o.read_only),
-        ...reflexion(typeReglable(t.name, true), o.thinking),
+        max_iters: o.max_iters || tpl.max_iters || 0,
+        ...readOnlyFor(configurableAgentType(tpl.name, true), o.read_only),
+        ...thinkingFor(configurableAgentType(tpl.name, true), o.thinking),
         user_browser_session: o.user_browser_session === true,
-        _tplPrompt: t.prompt || "",
-        _tplCats: t.tool_categories || [],
-        _tplIters: t.max_iters || 0,
-        _tplSummary: t.summary || "",
+        _tplPrompt: tpl.prompt || "",
+        _tplCats: tpl.tool_categories || [],
+        _tplIters: tpl.max_iters || 0,
+        _tplSummary: tpl.summary || "",
         _ownDescription: o.description || "",
         _ownIters: o.max_iters || "",
       });
     });
-    liste.forEach((a, i) => {
-      if (!a || !a.name || estModele(a.name)) return;
-      rangees.push({
+    list.forEach((a, i) => {
+      if (!a || !a.name || isTemplate(a.name)) return;
+      rows.push({
         name: a.name,
         template: false,
         icon: "ph-robot",
@@ -403,20 +413,20 @@ export function creerAgents(
         tool_categories: a.tool_categories ?? [],
         mcp_server_ids: a.mcp_server_ids ?? [],
         max_iters: a.max_iters || 0,
-        ...lectureSeule("custom", a.read_only),
-        ...reflexion("custom", a.thinking),
+        ...readOnlyFor("custom", a.read_only),
+        ...thinkingFor("custom", a.thinking),
         user_browser_session: a.user_browser_session === true,
       });
     });
-    return rangees;
+    return rows;
   });
   const agentCustomCount = computed(
-    () => (settings.value.custom_agents ?? []).filter((a) => a && a.name && !estModele(a.name)).length,
+    () => (settings.value.custom_agents ?? []).filter((a) => a && a.name && !isTemplate(a.name)).length,
   );
 
-  function startCreateAgent(prefill?: Partial<FormulaireAgent>): void {
+  function startCreateAgent(prefill?: Partial<AgentForm>): void {
     if (agentCustomCount.value >= CUSTOM_AGENTS_MAX) {
-      showToast(`Maximum ${CUSTOM_AGENTS_MAX} agents personnalisés.`, "warning");
+      showToast(t("settings:agents.max_reached", { max: CUSTOM_AGENTS_MAX }), "warning");
       return;
     }
     agentFormError.value = "";
@@ -435,17 +445,17 @@ export function creerAgents(
       user_browser_session: false,
       ...prefill,
     };
-    etatInitialForm = JSON.stringify(agentForm.value);
+    initialFormState = JSON.stringify(agentForm.value);
   }
 
-  /** Valeur posée par le compte dans sa surcharge (même si l'administrateur l'impose), sinon `null`. */
-  function propreLectureSeule(row: RangeeAgent): boolean | null {
+  /** Value set by the account in its override (even if the administrator enforces it), else `null`. */
+  function ownReadOnly(row: AgentRow): boolean | null {
     const v = row._idx >= 0 ? (settings.value.custom_agents ?? [])[row._idx]?.read_only : undefined;
     return typeof v === "boolean" ? v : null;
   }
 
-  /** Un modèle s'ouvre pré-rempli de sa persona livrée ; son nom ne se saisit pas (une variante se fait par « Dupliquer »). */
-  function startEditAgent(row: RangeeAgent | null | undefined): void {
+  /** A template opens pre-filled with its bundled persona; its name is not typed (a variant is made with « Duplicate »). */
+  function startEditAgent(row: AgentRow | null | undefined): void {
     if (!row) return;
     agentFormError.value = "";
     agentForm.value = {
@@ -458,7 +468,7 @@ export function creerAgents(
       mcp_server_ids: [...(row.mcp_server_ids || [])],
       max_iters: row.template ? (row._ownIters ?? "") : row.max_iters > 0 ? row.max_iters : "",
       enabled: row.enabled !== false,
-      read_only: propreLectureSeule(row),
+      read_only: ownReadOnly(row),
       thinking: row.thinking_source === "compte" ? row.thinking : "",
       user_browser_session: row.user_browser_session,
       _tplPrompt: row._tplPrompt || "",
@@ -466,22 +476,22 @@ export function creerAgents(
       _tplIters: row._tplIters || 0,
       _tplSummary: row._tplSummary || "",
     };
-    etatInitialForm = JSON.stringify(agentForm.value);
+    initialFormState = JSON.stringify(agentForm.value);
   }
   function cancelAgentForm(): void {
     agentForm.value = null;
     agentFormError.value = "";
   }
-  /** Retour ou Échap depuis la fiche : confirmation seulement si le formulaire a changé depuis son ouverture. */
+  /** Back or Esc from the sheet: confirmation only if the form changed since it opened. */
   async function leaveAgentForm(): Promise<void> {
     if (!agentForm.value) return;
     if (
-      JSON.stringify(agentForm.value) !== etatInitialForm &&
+      JSON.stringify(agentForm.value) !== initialFormState &&
       !(await openConfirm(
-        "Abandonner les modifications ?",
-        "Les changements de cet agent ne seront pas enregistrés.",
+        t("settings:agents.discard.title"),
+        t("settings:agents.discard.message"),
         true,
-        "Abandonner",
+        t("settings:agents.discard.confirm"),
       ))
     )
       return;
@@ -495,23 +505,23 @@ export function creerAgents(
     return !!(f && f._template && (f.prompt || "").trim() !== (f._tplPrompt || "").trim());
   });
 
-  /** Nouvel agent personnalisé pré-rempli des valeurs effectives de la rangée, lecture seule comprise si elle diffère du défaut des agents personnels. */
-  function duplicateAgent(row: RangeeAgent | null | undefined): void {
+  /** New personal agent pre-filled with the row's effective values, read-only included if it differs from the personal-agent default. */
+  function duplicateAgent(row: AgentRow | null | undefined): void {
     if (!row) return;
-    const pris = new Set<string>(
+    const taken = new Set<string>(
       (settings.value.custom_agents ?? [])
         .map((a) => a?.name)
-        .concat(agentTemplates.value.map((t) => t.name)),
+        .concat(agentTemplates.value.map((tpl) => tpl.name)),
     );
     let name = row.name + "-2";
     let n = 2;
-    while (pris.has(name)) {
+    while (taken.has(name)) {
       n += 1;
       name = row.name + "-" + n;
     }
-    const ro: Partial<FormulaireAgent> =
+    const readOnlyPatch: Partial<AgentForm> =
       row.read_only !== agentReadOnlyPolicy.value.defaults.custom ? { read_only: row.read_only } : {};
-    const th: Partial<FormulaireAgent> =
+    const thinkingPatch: Partial<AgentForm> =
       row.thinking !== agentThinkingPolicy.value.defaults.custom ? { thinking: row.thinking } : {};
     startCreateAgent({
       name,
@@ -521,55 +531,55 @@ export function creerAgents(
       mcp_server_ids: [...(row.mcp_server_ids || [])],
       max_iters: row.max_iters > 0 ? row.max_iters : "",
       user_browser_session: row.user_browser_session,
-      ...ro,
-      ...th,
+      ...readOnlyPatch,
+      ...thinkingPatch,
     });
   }
 
-  const restaurerAgents =
-    (avant: AgentPerso[]): (() => void) =>
+  const restoreAgents =
+    (before: PersonalAgent[]): (() => void) =>
     () => {
-      settings.value.custom_agents = avant;
+      settings.value.custom_agents = before;
     };
 
-  /** Un intégré désactivé disparaît du roster de l'outil `task`. */
-  async function toggleAgentEnabled(row: RangeeAgent | null | undefined): Promise<void> {
+  /** A disabled built-in disappears from the `task` tool's roster. */
+  async function toggleAgentEnabled(row: AgentRow | null | undefined): Promise<void> {
     if (!row) return;
-    const liste = settings.value.custom_agents ?? (settings.value.custom_agents = []);
-    const avant = clonerValeur(liste);
-    const e = row._idx >= 0 ? liste[row._idx] : undefined;
-    if (e) {
-      if (row.enabled) e.enabled = false;
-      else delete e.enabled;
-      if (row.template && surchargeVide(e)) liste.splice(row._idx, 1);
+    const list = settings.value.custom_agents ?? (settings.value.custom_agents = []);
+    const before = cloneValue(list);
+    const entry = row._idx >= 0 ? list[row._idx] : undefined;
+    if (entry) {
+      if (row.enabled) entry.enabled = false;
+      else delete entry.enabled;
+      if (row.template && isEmptyOverride(entry)) list.splice(row._idx, 1);
     } else if (row.template) {
-      liste.push({ name: row.name, enabled: false });
+      list.push({ name: row.name, enabled: false });
     } else {
       return;
     }
-    await persistance.persistKeys(["custom_agents"], { rollback: restaurerAgents(avant) });
+    await persistence.persistKeys(["custom_agents"], { rollback: restoreAgents(before) });
   }
 
-  /** Efface la surcharge, rien d'autre : le modèle livré n'a jamais bougé. */
-  async function resetAgentToTemplate(row: RangeeAgent | null | undefined): Promise<void> {
+  /** Clears the override, nothing else: the bundled template never moved. */
+  async function resetAgentToTemplate(row: AgentRow | null | undefined): Promise<void> {
     if (!row || !row.template || row._idx < 0) return;
     const ok = await openConfirm(
-      "Réinitialiser cet agent ?",
-      `« ${row.name} » reprendra le modèle livré : prompt, outils et budget.`,
+      t("settings:agents.reset.title"),
+      t("settings:agents.reset.message", { name: row.name }),
       false,
-      "Réinitialiser",
+      t("settings:agents.reset.confirm"),
     );
     if (!ok) return;
-    const liste = settings.value.custom_agents ?? [];
-    const avant = clonerValeur(liste);
-    liste.splice(row._idx, 1);
+    const list = settings.value.custom_agents ?? [];
+    const before = cloneValue(list);
+    list.splice(row._idx, 1);
     if (agentForm.value?.name === row.name) cancelAgentForm();
-    await persistance.persistKeys(["custom_agents"], { rollback: restaurerAgents(avant) });
+    await persistence.persistKeys(["custom_agents"], { rollback: restoreAgents(before) });
   }
 
   function insertAgentTemplate(): void {
     if (!agentForm.value || (agentForm.value.prompt || "").trim()) return;
-    agentForm.value.prompt = PERSONA_TYPE;
+    agentForm.value.prompt = PERSONA_TEMPLATE;
   }
   function toggleAgentCat(name: string): void {
     if (!agentForm.value) return;
@@ -586,85 +596,88 @@ export function creerAgents(
     else ids.push(id);
   }
 
-  const memesEnsembles = (a: readonly string[], b: readonly string[]): boolean =>
+  const sameSets = (a: readonly string[], b: readonly string[]): boolean =>
     JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
 
   async function saveAgentForm(): Promise<void> {
     const f = agentForm.value;
     if (!f) return;
-    const erreur = (m: string): void => {
+    const fail = (m: string): void => {
       agentFormError.value = m;
     };
     const name = (f.name || "").trim().toLowerCase();
     const prompt = (f.prompt || "").trim();
     const description = (f.description || "").replace(/\s+/g, " ").trim().slice(0, 200);
-    if (!NOM_AGENT.test(name))
-      return erreur("Nom invalide : 1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique.");
-    if (RESERVED_AGENT_NAMES.includes(name)) return erreur(`« ${name} » est un nom réservé.`);
-    if (!f._template && estModele(name))
-      return erreur(`« ${name} » est un modèle livré : modifiez-le dans la banque, ou dupliquez-le.`);
-    if (!prompt && !f._template) return erreur("Le prompt système est requis.");
+    if (!NAME_PATTERN.test(name)) return fail(t("settings:agents.errors.invalid_name"));
+    if (RESERVED_AGENT_NAMES.includes(name)) return fail(t("settings:agents.errors.reserved", { name }));
+    if (!f._template && isTemplate(name)) return fail(t("settings:agents.errors.template_name", { name }));
+    if (!prompt && !f._template) return fail(t("settings:agents.errors.prompt_required"));
     if (prompt.length > CUSTOM_PROMPT_MAX)
-      return erreur(`Prompt trop long (max ${CUSTOM_PROMPT_MAX} caractères).`);
-    const liste = settings.value.custom_agents ?? (settings.value.custom_agents = []);
-    if (liste.findIndex((a, i) => a && a.name === name && i !== f._idx) >= 0)
-      return erreur(`Un agent « ${name} » existe déjà.`);
+      return fail(t("settings:agents.errors.prompt_too_long", { max: CUSTOM_PROMPT_MAX }));
+    const list = settings.value.custom_agents ?? (settings.value.custom_agents = []);
+    if (list.findIndex((a, i) => a && a.name === name && i !== f._idx) >= 0)
+      return fail(t("settings:agents.errors.exists", { name }));
     const cats = [...new Set(f.tool_categories)];
     const mcpIds = [...new Set(f.mcp_server_ids)];
     const iters = parseInt(String(f.max_iters), 10);
-    const roPropre = f.read_only;
-    const avant = clonerValeur(liste);
+    const ownReadOnly = f.read_only;
+    const before = cloneValue(list);
     if (f._template) {
-      // Surcharge d'un modèle : seuls les écarts sont écrits.
-      const sur: AgentPerso = {
+      // Template override: only the differences are written.
+      const override: PersonalAgent = {
         name,
         description,
         prompt: prompt === (f._tplPrompt || "").trim() ? "" : prompt,
-        tool_categories: memesEnsembles(cats, f._tplCats ?? []) ? [] : cats,
+        tool_categories: sameSets(cats, f._tplCats ?? []) ? [] : cats,
         mcp_server_ids: mcpIds,
       };
       if (Number.isFinite(iters) && iters > 0 && iters !== f._tplIters)
-        sur.max_iters = Math.min(iters, CUSTOM_ITERS_MAX);
-      if (f.enabled === false) sur.enabled = false;
-      if (typeof roPropre === "boolean") sur.read_only = roPropre;
-      if (f.thinking) sur.thinking = f.thinking;
-      if (f.user_browser_session) sur.user_browser_session = true;
-      if (surchargeVide(sur)) {
-        if (f._idx >= 0) liste.splice(f._idx, 1);
-      } else if (f._idx >= 0) liste.splice(f._idx, 1, sur);
-      else liste.push(sur);
+        override.max_iters = Math.min(iters, CUSTOM_ITERS_MAX);
+      if (f.enabled === false) override.enabled = false;
+      if (typeof ownReadOnly === "boolean") override.read_only = ownReadOnly;
+      if (f.thinking) override.thinking = f.thinking;
+      if (f.user_browser_session) override.user_browser_session = true;
+      if (isEmptyOverride(override)) {
+        if (f._idx >= 0) list.splice(f._idx, 1);
+      } else if (f._idx >= 0) list.splice(f._idx, 1, override);
+      else list.push(override);
     } else {
-      const entree: AgentPerso = {
+      const entry: PersonalAgent = {
         name,
         description,
         prompt,
-        tool_categories: !cats.length && !mcpIds.length ? [...CATEGORIES_PAR_DEFAUT] : cats,
+        tool_categories: !cats.length && !mcpIds.length ? [...DEFAULT_CATEGORIES] : cats,
         mcp_server_ids: mcpIds,
       };
-      if (Number.isFinite(iters) && iters > 0) entree.max_iters = Math.min(iters, CUSTOM_ITERS_MAX);
-      if (f.enabled === false) entree.enabled = false;
-      if (typeof roPropre === "boolean") entree.read_only = roPropre;
-      if (f.thinking) entree.thinking = f.thinking;
-      if (f.user_browser_session) entree.user_browser_session = true;
-      if (f._idx >= 0) liste.splice(f._idx, 1, entree);
-      else liste.push(entree);
+      if (Number.isFinite(iters) && iters > 0) entry.max_iters = Math.min(iters, CUSTOM_ITERS_MAX);
+      if (f.enabled === false) entry.enabled = false;
+      if (typeof ownReadOnly === "boolean") entry.read_only = ownReadOnly;
+      if (f.thinking) entry.thinking = f.thinking;
+      if (f.user_browser_session) entry.user_browser_session = true;
+      if (f._idx >= 0) list.splice(f._idx, 1, entry);
+      else list.push(entry);
     }
-    if (!(await persistance.persistKeys(["custom_agents"], { rollback: restaurerAgents(avant) }))) return;
+    if (!(await persistence.persistKeys(["custom_agents"], { rollback: restoreAgents(before) }))) return;
     agentForm.value = null;
     agentFormError.value = "";
   }
 
-  async function deleteCustomAgent(row: RangeeAgent | number): Promise<void> {
+  async function deleteCustomAgent(row: AgentRow | number): Promise<void> {
     const idx = typeof row === "object" ? row._idx : row;
     const a = (settings.value.custom_agents ?? [])[idx];
     if (!a || (typeof row === "object" && row.template)) return;
-    const ok = await openConfirm("Supprimer cet agent ?", a.name || "", true, "Supprimer");
+    const ok = await openConfirm(
+      t("settings:agents.delete_title"),
+      a.name || "",
+      true,
+      t("common:actions.delete"),
+    );
     if (!ok) return;
-    const avant = clonerValeur(settings.value.custom_agents ?? []);
+    const before = cloneValue(settings.value.custom_agents ?? []);
     (settings.value.custom_agents ?? []).splice(idx, 1);
     if (agentForm.value && agentForm.value._idx === idx) cancelAgentForm();
     else if (agentForm.value && agentForm.value._idx > idx) agentForm.value._idx -= 1;
-    await persistance.persistKeys(["custom_agents"], { rollback: restaurerAgents(avant) });
+    await persistence.persistKeys(["custom_agents"], { rollback: restoreAgents(before) });
   }
 
   return {
@@ -673,12 +686,12 @@ export function creerAgents(
     agentTemplates,
     agentReadOnlyPolicy,
     agentThinkingPolicy,
-    agentFormChoix,
-    choisirLectureSeule,
-    choisirReflexion,
-    choisirSessionWeb,
-    revenirDefautLectureSeule,
-    revenirDefautReflexion,
+    agentFormChoices,
+    chooseReadOnly,
+    chooseThinking,
+    chooseWebSession,
+    revertReadOnlyDefault,
+    revertThinkingDefault,
     loadAgentTemplates,
     agentBank,
     agentCustomCount,

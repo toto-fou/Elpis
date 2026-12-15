@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/app/page.ts — drapeaux de la page posés par l'entrée avant le montage : console seule, adresse de l'autre processus (mode séparé). */
+/** apps/frontend/src/app/page.ts — page flags set by the entry before mounting: console only, address of the other process (split mode). */
 
-import { journal } from "../platform/journal";
+import { log } from "../platform/log";
 
 declare global {
   interface Window {
@@ -12,18 +12,18 @@ declare global {
   }
 }
 
-/** Chat : console d'administration déduite du port apparié (8001 → 8002), sinon laissée à `/api/public-config`. */
-export function installerPageChat(): void {
+/** Chat page: the admin console is deduced from the paired port (8001 → 8002), otherwise left to `/api/public-config`. */
+export function installChatPage(): void {
   try {
     const u = new URL(window.location.href);
     if (u.port === "8001") window.__ADMIN_APP_URL__ = `${u.protocol}//${u.hostname}:8002/admin`;
   } catch (err) {
-    journal.debug("[app] page URL unreadable, no admin address assumed", err);
+    log.debug("[app] page URL unreadable, no admin address assumed", err);
   }
 }
 
-/** Console seule : le bouton « Quitter » repart vers le chat (8002 → 8001, port standard → origine, sinon l'hôte sans port). */
-export function installerPageConsole(): void {
+/** Console only: the "Leave" button goes back to the chat (8002 → 8001, standard port → origin, otherwise the host without port). */
+export function installConsolePage(): void {
   window.__ADMIN_ONLY_MODE__ = true;
   try {
     const u = new URL(window.location.href);
@@ -31,12 +31,12 @@ export function installerPageConsole(): void {
     else if (u.port === "" || u.port === "80" || u.port === "443") window.__MAIN_APP_URL__ = `${u.origin}/`;
     else window.__MAIN_APP_URL__ = `${u.protocol}//${u.hostname}/`;
   } catch (err) {
-    journal.debug("[app] page URL unreadable, main address defaults to root", err);
+    log.debug("[app] page URL unreadable, main address defaults to root", err);
     window.__MAIN_APP_URL__ = "/";
   }
 }
 
-/** Vrai sur la console d'administration séparée (admin.html). */
-export function pageConsole(): boolean {
+/** True on the separate admin console (admin.html). */
+export function isConsolePage(): boolean {
   return !!window.__ADMIN_ONLY_MODE__;
 }

@@ -672,7 +672,7 @@ th[aria-sort] .sup-tri .ph { opacity: 1; color: var(--accent-text); }
 .elpis-secret-form__actions { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
 
 /* Barres de défilement discrètes : invisibles au repos, visibles au survol, au focus dans la zone
-   et une seconde après un défilement (.elpis-defile, features/chat/page/barres-defilement.ts) ; la gouttière reste réservée. */
+   et une seconde après un défilement (.elpis-defile, features/chat/page/scrollbars.ts) ; la gouttière reste réservée. */
 * { scrollbar-width: thin; scrollbar-color: transparent transparent; }
 :is(:hover, :focus-within, .elpis-defile) {
     scrollbar-color: var(--scrollbar-thumb-hover) transparent;

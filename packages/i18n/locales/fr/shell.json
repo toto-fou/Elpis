@@ -1,0 +1,94 @@
+{
+  "notifications": {
+    "just_now": "à l'instant",
+    "this_week": "Cette semaine",
+    "load_more_failed": "Les notifications suivantes n'ont pas pu être chargées. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    "cleared_one": "{{count}} notification effacée",
+    "cleared_many": "{{count}} notifications effacées",
+    "cleared_other": "{{count}} notifications effacées",
+    "restored": "Notifications restaurées",
+    "routine_missing": "Routine introuvable (supprimée ?)",
+    "open_failed": "Cette notification n'a pas pu être ouverte. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    "default_title": "Notification",
+    "new_announce": "Nouvelle notification : {{title}}",
+    "new_title": "Nouvelle notification",
+    "view": "Voir",
+    "os_unsupported": "Notifications système non supportées par ce navigateur",
+    "os_insecure": "Notifications indisponibles : page non sécurisée. Ouvrez l'app en HTTPS ou via http://localhost.",
+    "os_blocked": "Notifications bloquées pour ce site dans le navigateur. Autorisez-les via le cadenas de la barre d'adresse, puis réessayez.",
+    "os_enabled": "Notifications système activées",
+    "chat_fallback": "Conversation",
+    "chat_ready_announce": "Réponse prête : {{title}}",
+    "chat_ready_toast": "{{title}} — réponse prête",
+    "chat_ready_body": "La réponse est prête.",
+    "chat_error_announce": "Erreur dans : {{title}}",
+    "chat_error_toast": "{{title}} — erreur",
+    "chat_error_toast_detail": "{{title}} — erreur : {{detail}}",
+    "chat_error_body": "Une erreur est survenue."
+  },
+  "agents_page": {
+    "load_failed": "La page Agents n'a pas pu être chargée entièrement. Réessayez, ou demandez à votre administrateur si le problème persiste."
+  },
+  "history": {
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "last_7_days": "7 derniers jours",
+    "older": "Plus ancien"
+  },
+  "tab_session": {
+    "restore_failed": "Votre conversation en cours n'a pas pu être restaurée. Rouvrez-la depuis l'historique, ou demandez à votre administrateur si le problème persiste."
+  },
+  "chunks": {
+    "console": "La console",
+    "settings": "Paramètres",
+    "mcp": "La gestion MCP",
+    "git": "Git",
+    "routines": "Routines",
+    "agents": "Agents",
+    "studio": "Studio",
+    "load_failed": "{{name}} : chargement impossible, vérifiez la connexion au serveur.",
+    "updated": "Application mise à jour : rechargez la page pour ouvrir cette fenêtre."
+  },
+  "chrome": {
+    "restarting": "Redémarrage en cours",
+    "reconnecting": "Reconnexion automatique...",
+    "type_to_confirm": "Saisissez {word} pour confirmer",
+    "menu": {
+      "label": "Actions",
+      "items_one": "{{count}} élément",
+      "items_many": "{{count}} d'éléments",
+      "items_other": "{{count}} éléments",
+      "attach_to_chat": "Joindre au chat",
+      "download_zip": "Télécharger (zip)",
+      "new_file": "Nouveau Fichier",
+      "new_folder": "Nouveau Dossier",
+      "collapse_all": "Tout replier",
+      "terminal_here": "Terminal ici",
+      "duplicate": "Dupliquer",
+      "copy_path": "Copier le chemin",
+      "delete_key": "Suppr"
+    },
+    "server_restarting": "Le serveur redémarre…"
+  },
+  "assistant_button": {
+    "label": "Assistant"
+  },
+  "mic": {
+    "start_title": "Dicter (Échap pour arrêter)",
+    "start": "Activer la dictée",
+    "stop": "Arrêter la dictée"
+  },
+  "home": {
+    "canvas_label": "{{word}} — le mot en pixel art, avec une mascotte qui joue autour"
+  },
+  "mascot": {
+    "logo": "Logo",
+    "catalogue": {
+      "chest": "Coffre",
+      "flame": "Flamme",
+      "blue_flame": "Flamme bleue",
+      "ghost": "Fantôme",
+      "elpis": "Elpis"
+    }
+  }
+}

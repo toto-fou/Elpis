@@ -1,159 +1,156 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/platform/http/client.ts — client REST typé : génération de session, statuts classés en `ApiResult`, JSON validé par Zod. */
+/** apps/frontend/src/platform/http/client.ts — typed REST client: session generation, statuses sorted into `ApiResult`, JSON validated by Zod. */
 import type { ZodType } from "zod";
 
-import type { GestionnaireSession } from "../../features/auth/session";
-import { noterHeureServeur } from "../horloge";
-import { journal } from "../journal";
-import { decoderErreur } from "./resultat";
-import type { ApiResult } from "./resultat";
+import type { SessionManager } from "../../features/auth/session";
+import { noteServerTime } from "../clock";
+import { log } from "../log";
+import { decodeError } from "./result";
+import type { ApiResult } from "./result";
 
-export type Fetch = (entree: string, init?: RequestInit) => Promise<Response>;
+export type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 
-interface OptionsAppel {
-  /** Un 401 ne termine pas la session (connexion : identifiants refusés). */
-  readonly sans401?: boolean;
-  /** Corps JSON : pose `Content-Type: application/json` (sauf si l'appelant l'a fixé) et sérialise la valeur ; l'emporte sur `init.body`. */
+interface CallOptions {
+  /** A 401 does not end the session (sign-in: credentials refused). */
+  readonly ignore401?: boolean;
+  /** JSON body: sets `Content-Type: application/json` (unless the caller set it) and serializes the value; wins over `init.body`. */
   readonly json?: unknown;
 }
 
-interface OptionsRequete<T> extends OptionsAppel {
-  /** Schéma de la réponse ; absent : corps ignoré (204 ou réponse sans intérêt). */
+interface RequestOptions<T> extends CallOptions {
+  /** Schema of the response; absent: body ignored (204 or an answer of no interest). */
   readonly schema?: ZodType<T>;
 }
 
-type Lecteur<T> = (rep: Response) => Promise<T>;
+type Reader<T> = (response: Response) => Promise<T>;
 
 /** Path of a URL without its query string (safe to log). */
-function chemin(url: string): string {
+function pathOf(url: string): string {
   return url.split(/[?#]/)[0] ?? "";
 }
 
-export function estAbandon(e: unknown): boolean {
+export function isAbortError(e: unknown): boolean {
   return typeof e === "object" && e !== null && (e as { name?: unknown }).name === "AbortError";
 }
 
-export class ClientHttp {
+export class HttpClient {
   readonly #fetch: Fetch;
-  readonly session: GestionnaireSession;
+  readonly session: SessionManager;
 
-  constructor(session: GestionnaireSession, fetchImpl?: Fetch) {
+  constructor(session: SessionManager, fetchImpl?: Fetch) {
     this.session = session;
     this.#fetch = fetchImpl ?? ((u, i) => globalThis.fetch(u, i));
   }
 
-  /** Une requête JSON, jamais rejouée ; la réponse d'une génération révolue est rendue `perime`, sans effet sur la session. */
-  async requete<T = undefined>(
+  /** One JSON request, never replayed; the answer of a past generation is returned as `stale`, with no effect on the session. */
+  async request<T = undefined>(
     url: string,
     init: RequestInit = {},
-    opts: OptionsRequete<T> = {},
+    opts: RequestOptions<T> = {},
   ): Promise<ApiResult<T>> {
     const { schema } = opts;
-    if (!schema) return this.#appel(url, init, opts, () => Promise.resolve(undefined as T));
-    return this.#appel(url, init, opts, (rep) => rep.text()).then((r) => this.#decoder(url, r, schema));
+    if (!schema) return this.#call(url, init, opts, () => Promise.resolve(undefined as T));
+    return this.#call(url, init, opts, (res) => res.text()).then((r) => this.#decode(url, r, schema));
   }
 
-  /** Corps texte de la réponse (le détail d'erreur d'un 4xx en texte brut est dans `erreur.brut`). */
-  texte(url: string, init: RequestInit = {}, opts: OptionsAppel = {}): Promise<ApiResult<string>> {
-    return this.#appel(url, init, opts, (rep) => rep.text());
+  /** Text body of the response (the error detail of a plain-text 4xx is in `error.raw`). */
+  text(url: string, init: RequestInit = {}, opts: CallOptions = {}): Promise<ApiResult<string>> {
+    return this.#call(url, init, opts, (res) => res.text());
   }
 
-  /** Corps binaire de la réponse ; les en-têtes (`X-Mtime`, `Content-Range`…) sont dans `entetes` du résultat. */
-  octets(url: string, init: RequestInit = {}, opts: OptionsAppel = {}): Promise<ApiResult<Blob>> {
-    return this.#appel(url, init, opts, (rep) => rep.blob());
+  /** Binary body of the response; the headers (`X-Mtime`, `Content-Range`…) are in the result's `headers`. */
+  bytes(url: string, init: RequestInit = {}, opts: CallOptions = {}): Promise<ApiResult<Blob>> {
+    return this.#call(url, init, opts, (res) => res.blob());
   }
 
-  /** La `Response` elle-même, corps non lu, après les contrôles de statut et de session (lecture partielle d'un flux). */
-  reponse(url: string, init: RequestInit = {}, opts: OptionsAppel = {}): Promise<ApiResult<Response>> {
-    return this.#appel(url, init, opts, (rep) => Promise.resolve(rep), false);
+  /** The `Response` itself, body unread, after the status and session checks (partial reading of a stream). */
+  response(url: string, init: RequestInit = {}, opts: CallOptions = {}): Promise<ApiResult<Response>> {
+    return this.#call(url, init, opts, (res) => Promise.resolve(res), false);
   }
 
-  async #appel<T>(
+  async #call<T>(
     url: string,
     init: RequestInit,
-    opts: OptionsAppel,
-    lire: Lecteur<T>,
-    verifierApres = true,
+    opts: CallOptions,
+    read: Reader<T>,
+    checkAfter = true,
   ): Promise<ApiResult<T>> {
     const generation = this.session.generation;
-    let rep: Response;
+    let res: Response;
     try {
-      rep = await this.#fetch(url, { credentials: "same-origin", ...this.#corps(init, opts) });
+      res = await this.#fetch(url, { credentials: "same-origin", ...this.#withBody(init, opts) });
     } catch (e) {
-      return this.#exception(e, generation);
+      return this.#thrown(e, generation);
     }
-    noterHeureServeur(rep.headers?.get("date"));
-    if (!this.session.estCourante(generation)) return { type: "perime" };
-    if (rep.status === 401 && !opts.sans401) {
-      this.session.signalerExpiration(generation);
-      return { type: "expiration", statut: 401 };
+    noteServerTime(res.headers?.get("date"));
+    if (!this.session.isCurrent(generation)) return { type: "stale" };
+    if (res.status === 401 && !opts.ignore401) {
+      this.session.signalExpiry(generation);
+      return { type: "expired", status: 401 };
     }
-    if (!rep.ok) return this.#echec(url, rep, generation);
-    let valeur: T;
+    if (!res.ok) return this.#failure(url, res, generation);
+    let value: T;
     try {
-      valeur = await lire(rep);
+      value = await read(res);
     } catch (e) {
-      return this.#exception(e, generation);
+      return this.#thrown(e, generation);
     }
-    if (verifierApres && !this.session.estCourante(generation)) return { type: "perime" };
-    return { type: "ok", statut: rep.status, valeur, entetes: rep.headers };
+    if (checkAfter && !this.session.isCurrent(generation)) return { type: "stale" };
+    return { type: "ok", status: res.status, value, headers: res.headers };
   }
 
   /** A fetch or body read that threw: stale once the session has changed, else an abort or a network loss. */
-  #exception(e: unknown, generation: number): ApiResult<never> {
-    if (!this.session.estCourante(generation)) return { type: "perime" };
-    if (estAbandon(e)) return { type: "annulation" };
-    return { type: "reseau", raison: e instanceof Error ? e.message : String(e) };
+  #thrown(e: unknown, generation: number): ApiResult<never> {
+    if (!this.session.isCurrent(generation)) return { type: "stale" };
+    if (isAbortError(e)) return { type: "aborted" };
+    return { type: "network", reason: e instanceof Error ? e.message : String(e) };
   }
 
-  #corps(init: RequestInit, opts: OptionsAppel): RequestInit {
+  #withBody(init: RequestInit, opts: CallOptions): RequestInit {
     if (!("json" in opts)) return init;
-    const entetes = new Headers(init.headers);
-    if (!entetes.has("content-type")) entetes.set("content-type", "application/json");
-    return { ...init, headers: entetes, body: JSON.stringify(opts.json) };
+    const headers = new Headers(init.headers);
+    if (!headers.has("content-type")) headers.set("content-type", "application/json");
+    return { ...init, headers, body: JSON.stringify(opts.json) };
   }
 
-  /** Décode le texte lu par `requete` : JSON illisible ou hors schéma rendu `invalide`, consigné (une fois par minute et par route). */
-  #decoder<T>(url: string, r: ApiResult<string>, schema: ZodType<T>): ApiResult<T> {
+  /** Decodes the text read by `request`: unreadable JSON or off-schema is returned as `invalid` and logged (once a minute per route). */
+  #decode<T>(url: string, r: ApiResult<string>, schema: ZodType<T>): ApiResult<T> {
     if (r.type !== "ok") return r;
-    let brut: unknown;
+    let raw: unknown;
     try {
-      brut = JSON.parse(r.valeur);
+      raw = JSON.parse(r.value);
     } catch (e) {
-      journal.avertir(`[http] unreadable JSON from ${chemin(url)}`, e);
-      return { type: "invalide", statut: r.statut, raison: "JSON illisible" };
+      log.warn(`[http] unreadable JSON from ${pathOf(url)}`, e);
+      return { type: "invalid", status: r.status, reason: "unreadable JSON" };
     }
-    const v = schema.safeParse(brut);
+    const v = schema.safeParse(raw);
     if (!v.success) {
-      journal.warnThrottled(
-        `http:schema:${chemin(url)}`,
-        `[http] response from ${chemin(url)} does not match its schema`,
+      log.warnThrottled(
+        `http:schema:${pathOf(url)}`,
+        `[http] response from ${pathOf(url)} does not match its schema`,
         v.error.message,
       );
-      return { type: "invalide", statut: r.statut, raison: v.error.message };
+      return { type: "invalid", status: r.status, reason: v.error.message };
     }
-    return { type: "ok", statut: r.statut, valeur: v.data, entetes: r.entetes };
+    return { type: "ok", status: r.status, value: v.data, headers: r.headers };
   }
 
-  async #echec<T>(url: string, rep: Response, generation: number): Promise<ApiResult<T>> {
-    const texte = await rep.text().catch((e: unknown) => {
-      journal.debug(`[http] error body unreadable from ${chemin(url)}`, e);
+  async #failure<T>(url: string, res: Response, generation: number): Promise<ApiResult<T>> {
+    const text = await res.text().catch((e: unknown) => {
+      log.debug(`[http] error body unreadable from ${pathOf(url)}`, e);
       return "";
     });
-    if (!this.session.estCourante(generation)) return { type: "perime" };
-    journal.warnThrottled(
-      `http:${rep.status}:${chemin(url)}`,
-      `[http] HTTP ${rep.status} from ${chemin(url)}`,
-    );
-    const erreur = decoderErreur(texte, rep.headers.get("content-type"));
-    if (rep.status === 401) return { type: "requete", statut: 401, erreur };
-    if (rep.status === 403) {
-      const motDePasseAChanger = erreur.detail === "must_change_password";
-      if (motDePasseAChanger) this.session.motDePasseAChanger();
-      return { type: "refus", statut: 403, erreur, motDePasseAChanger };
+    if (!this.session.isCurrent(generation)) return { type: "stale" };
+    log.warnThrottled(`http:${res.status}:${pathOf(url)}`, `[http] HTTP ${res.status} from ${pathOf(url)}`);
+    const error = decodeError(text, res.headers.get("content-type"));
+    if (res.status === 401) return { type: "rejected", status: 401, error };
+    if (res.status === 403) {
+      const mustChangePassword = error.detail === "must_change_password";
+      if (mustChangePassword) this.session.requirePasswordChange();
+      return { type: "forbidden", status: 403, error, mustChangePassword };
     }
-    if (rep.status === 409) return { type: "conflit", statut: 409, erreur };
-    if (rep.status >= 500) return { type: "serveur", statut: rep.status, erreur };
-    return { type: "requete", statut: rep.status, erreur, entetes: rep.headers };
+    if (res.status === 409) return { type: "conflict", status: 409, error };
+    if (res.status >= 500) return { type: "server", status: res.status, error };
+    return { type: "rejected", status: res.status, error, headers: res.headers };
   }
 }

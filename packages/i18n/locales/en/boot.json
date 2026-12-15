@@ -1,0 +1,21 @@
+{
+  "app": {
+    "failed_title": "The application could not start",
+    "failed_text": "Vue.js could not mount the application. Read the details below and open the browser console (F12) for more information."
+  },
+  "console": {
+    "title": "Elpis — Administration",
+    "failed_title": "The admin console could not start"
+  },
+  "diagnostic": {
+    "running": "Diagnosis in progress...",
+    "not_mounted": "[KO] application not mounted after 4 s",
+    "errors_caught": "JavaScript errors caught:",
+    "no_error": "No error caught (an unreadable or missing module raises no visible error here)",
+    "unknown_reason": "unknown",
+    "actions": "Things to try:",
+    "action_reload": "1. Ctrl+Shift+R (reload without cache)",
+    "action_console": "2. F12 → Console to see the errors in red",
+    "action_network": "3. F12 → Network → tick “Disable cache” and reload"
+  }
+}

@@ -1,112 +1,114 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/routines/routines.ts — page des routines : liste, vue lecture, formulaire par groupes, planification, webhook, journal vivant des runs. */
+/** apps/frontend/src/features/routines/routines.ts — routines page: list, read view, grouped form, schedule, webhook, live run log. */
 import { computed, ref } from "vue";
 import type { Ref } from "vue";
 import type { ResumeSkill, RunRoutine } from "@elpis/contracts";
 import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 
-import type { ApiRoutines, CorpsFiltreWebhook, RoutineListee } from "./api";
+import type { ListedRoutine, RoutinesApi, WebhookFilterBody } from "./api";
 import {
-  MAX_SKILLS_ROUTINE,
-  arbreSkills,
-  badgeDomaine,
-  elaguerSkills,
-  idsConnus,
-  infobulleSkill,
-  libelleFeuille,
-  nombreDescendants,
-} from "./competences";
+  MAX_ROUTINE_SKILLS,
+  domainBadge,
+  descendantCount,
+  knownIds,
+  leafLabel,
+  pruneSkills,
+  skillTooltip as skillTooltipFor,
+  skillTree,
+} from "./routine-skills";
 import {
-  apercuRun,
-  classeStatut,
-  fichiersRun,
-  formaterDuree,
-  formaterHeure,
-  formaterRelatif,
-  libelleStatut,
-  nomDeFichier,
-  runEstMarkdown,
-  runEstTronque,
-  texteDetailRun,
-} from "./journal";
+  clampInt,
+  cronFromSchedule,
+  cronToText,
+  defaultSchedule,
+  scheduleFromCron,
+  summarizeSchedule,
+  WEEKDAY_CHIPS,
+} from "./schedule";
+import type { Schedule } from "./schedule";
 import {
-  PUCES_JOURS,
-  borner,
-  cronDepuisPlanification,
-  cronEnTexte,
-  planificationDepuisCron,
-  planificationParDefaut,
-  resumerPlanification,
-} from "./planification";
-import type { Planification } from "./planification";
-import { journal } from "../../platform/journal";
+  fileBaseName,
+  formatDuration,
+  formatRelativeTime,
+  formatRunTime,
+  runDetailText as runDetailTextOf,
+  runFiles,
+  runIsMarkdown,
+  runIsTruncated,
+  runPreview,
+  statusClass,
+  statusLabel,
+} from "./run-log";
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+import { log } from "../../platform/log";
 
-const PLAFOND_CONSERVATION = 500;
-const MODES_NOTIFICATION: ReadonlyArray<{ id: string; label: string }> = [
-  { id: "all", label: "Toutes" },
-  { id: "error", label: "Échecs seulement" },
-  { id: "none", label: "Aucune" },
+const KEEP_CAP = 500;
+const NOTIFY_MODES: ReadonlyArray<{ id: string; label: TextKey }> = [
+  { id: "all", label: "routines:notify.all" },
+  { id: "error", label: "routines:notify.error" },
+  { id: "none", label: "routines:notify.none" },
 ];
-const ONGLETS_EDITION: ReadonlyArray<{ id: string; label: string; icon: string }> = [
-  { id: "general", label: "Général", icon: "ph-textbox" },
-  { id: "schedule", label: "Planification", icon: "ph-clock" },
-  { id: "prompt", label: "Tâche", icon: "ph-chat-text" },
-  { id: "tools", label: "Outils", icon: "ph-plugs-connected" },
+const EDIT_TABS: ReadonlyArray<{ id: string; label: TextKey; icon: string }> = [
+  { id: "general", label: "routines:tabs.general", icon: "ph-textbox" },
+  { id: "schedule", label: "routines:tabs.schedule", icon: "ph-clock" },
+  { id: "prompt", label: "routines:tabs.task", icon: "ph-chat-text" },
+  { id: "tools", label: "routines:tabs.tools", icon: "ph-plugs-connected" },
 ];
 
-type Identifiant = number | string;
-type Declencheur = "ok" | "error" | "always";
+type EntityId = number | string;
+type TriggerMode = "ok" | "error" | "always";
 
-interface ServeurExterne {
+interface ExternalServer {
   id?: unknown;
   name?: unknown;
   type?: unknown;
   shared?: unknown;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-export interface FormulaireRoutine {
+export interface RoutineForm {
   name: string;
   model: string;
-  connector_id: Identifiant | null;
+  connector_id: EntityId | null;
   system_prompt: string;
   task_prompt: string;
   thinking_mode: boolean;
   enabled: boolean;
   localCats: string[];
-  externalServers: ServeurExterne[];
+  externalServers: ExternalServer[];
   skills: string[];
-  trigger_after_id: Identifiant | null;
-  trigger_after_on: Declencheur;
+  trigger_after_id: EntityId | null;
+  trigger_after_on: TriggerMode;
   runs_keep: number | string;
   notify_on: string;
   notify_keep: number | string;
 }
 
-export interface CategorieMcp {
+export interface McpCategory {
   name: string;
   label?: string;
   icon?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-type ModeleRoutine = string | { id?: string; name?: string };
+type ModelEntry = string | { id?: string; name?: string };
 
-/** Contexte fourni par la racine historique (app.js). */
+/** Context provided by the legacy root (app.js). */
 interface CtxRoutines {
   showToast(message: string, type?: string): void;
-  openConfirm(titre: string, texte: string, danger?: boolean): Promise<boolean>;
-  engineModels?: (connecteur: Identifiant | null) => ModeleRoutine[] | null | undefined;
-  openFile?: (chemin: string) => unknown;
+  openConfirm(heading: string, bodyText: string, danger?: boolean): Promise<boolean>;
+  engineModels?: (connector: EntityId | null) => ModelEntry[] | null | undefined;
+  openFile?: (filePath: string) => unknown;
 }
 
 interface RefsRoutines {
   currentView: Ref<string>;
 }
 
-type Minuterie = ReturnType<typeof setTimeout>;
+type Timer = ReturnType<typeof setTimeout>;
 
-function formulaireVide(): FormulaireRoutine {
+function emptyForm(): RoutineForm {
   return {
     name: "",
     model: "",
@@ -126,67 +128,67 @@ function formulaireVide(): FormulaireRoutine {
   };
 }
 
-function libelleNotification(v: string): string {
-  return MODES_NOTIFICATION.find((m) => m.id === v)?.label ?? "Toutes";
+function notifyOnLabel(v: string): string {
+  return t(NOTIFY_MODES.find((m) => m.id === v)?.label ?? "routines:notify.all");
 }
 
-function libelleConservation(n: unknown): string {
+function keepLabel(n: unknown): string {
   const k = parseInt(String(n), 10);
-  return k > 0 ? `${k} dernières` : "Toutes";
+  return k > 0 ? t("routines:keep.last", { value: k }) : t("routines:keep.all");
 }
 
-/** Libellés des serveurs MCP d'un instantané : catégories locales (libellé du formulaire) puis noms externes. */
-function resumeMcp(instantane: unknown, cats: readonly CategorieMcp[] | null | undefined): string[] {
-  const parNom: Record<string, string> = {};
-  for (const c of cats || []) if (c && c.name) parNom[c.name] = c.label || c.name;
-  const sortie: string[] = [];
-  const liste = Array.isArray(instantane) ? (instantane as unknown[]) : [];
-  for (const cfg of liste) {
+/** Labels of the MCP servers in a snapshot: local categories (form label) first, then external names. */
+function summarizeMcp(snapshot: unknown, cats: readonly McpCategory[] | null | undefined): string[] {
+  const byName: Record<string, string> = {};
+  for (const c of cats || []) if (c && c.name) byName[c.name] = c.label || c.name;
+  const out: string[] = [];
+  const entries = Array.isArray(snapshot) ? (snapshot as unknown[]) : [];
+  for (const cfg of entries) {
     if (!cfg || typeof cfg !== "object") continue;
     const c = cfg as { command?: unknown; filter_categories?: unknown; name?: unknown };
     if (c.command === "DEFAULT_LOCAL_PYTHON") {
-      const filtres = Array.isArray(c.filter_categories) ? (c.filter_categories as string[]) : [];
-      for (const f of filtres) sortie.push(parNom[f] || f);
-    } else if (c.name) sortie.push(String(c.name));
+      const filters = Array.isArray(c.filter_categories) ? (c.filter_categories as string[]) : [];
+      for (const f of filters) out.push(byName[f] || f);
+    } else if (c.name) out.push(String(c.name));
   }
-  return sortie;
+  return out;
 }
 
-function analyserInstantane(instantane: unknown): { localCats: string[]; externalServers: ServeurExterne[] } {
+function parseSnapshot(snapshot: unknown): { localCats: string[]; externalServers: ExternalServer[] } {
   const localCats: string[] = [];
-  const externalServers: ServeurExterne[] = [];
-  const liste = Array.isArray(instantane) ? (instantane as unknown[]) : [];
-  for (const cfg of liste) {
+  const externalServers: ExternalServer[] = [];
+  const entries = Array.isArray(snapshot) ? (snapshot as unknown[]) : [];
+  for (const cfg of entries) {
     if (!cfg || typeof cfg !== "object") continue;
-    const c = cfg as ServeurExterne;
+    const c = cfg as ExternalServer;
     if (c["command"] === "DEFAULT_LOCAL_PYTHON") {
-      const filtres = c["filter_categories"];
-      if (Array.isArray(filtres)) for (const f of filtres) localCats.push(String(f));
+      const filters = c["filter_categories"];
+      if (Array.isArray(filters)) for (const f of filters) localCats.push(String(f));
     } else externalServers.push(c);
   }
   return { localCats, externalServers };
 }
 
-export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRoutines) {
+export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRoutines) {
   const { currentView } = refs;
   const { showToast, openConfirm } = ctx;
 
   const routinesLoading = ref(false);
   const routinesBusy = ref(false);
   const routinesError = ref("");
-  const routines = ref<RoutineListee[]>([]);
+  const routines = ref<ListedRoutine[]>([]);
   const routineSkills = ref<ResumeSkill[]>([]);
   const routineSkillsLoading = ref(false);
   const routineSkillsLoadedOk = ref(false);
   const routineEditMode = ref("");
   const selectedRoutineId = ref<number | null>(null);
-  const routineForm = ref<FormulaireRoutine>(formulaireVide());
+  const routineForm = ref<RoutineForm>(emptyForm());
   const routineEditTab = ref("general");
   const routineIsEditing = computed(
     () => routineEditMode.value === "create" || routineEditMode.value === "edit",
   );
-  const schedule = ref<Planification>(planificationParDefaut());
-  const viewed = ref<RoutineListee | null>(null);
+  const schedule = ref<Schedule>(defaultSchedule());
+  const viewed = ref<ListedRoutine | null>(null);
   const routineRuns = ref<RunRoutine[]>([]);
   const routineRunsLoading = ref(false);
   const expandedRunId = ref<number | null>(null);
@@ -194,27 +196,27 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
   const webhookEnabled = ref(false);
   const webhookSecret = ref<string | null>(null);
   const webhookBusy = ref(false);
-  const webhookFilterForm = ref<CorpsFiltreWebhook>({ events: [], branch: "", repo: "" });
+  const webhookFilterForm = ref<WebhookFilterBody>({ events: [], branch: "", repo: "" });
   const webhookEventsInput = ref("");
   const stoppingRunIds = ref(new Set<number>());
 
-  let minuterieRuns: Minuterie | null = null;
-  let minuterieListe: Minuterie | null = null;
+  let runsTimer: Timer | null = null;
+  let listTimer: Timer | null = null;
 
-  function arreterSondages(): void {
-    if (minuterieRuns) {
-      clearTimeout(minuterieRuns);
-      minuterieRuns = null;
+  function stopPolling(): void {
+    if (runsTimer) {
+      clearTimeout(runsTimer);
+      runsTimer = null;
     }
-    if (minuterieListe) {
-      clearTimeout(minuterieListe);
-      minuterieListe = null;
+    if (listTimer) {
+      clearTimeout(listTimer);
+      listTimer = null;
     }
   }
 
-  function auRetourDePremierPlan(): void {
+  function onForeground(): void {
     if (document.hidden) {
-      arreterSondages();
+      stopPolling();
       return;
     }
     if (currentView.value === "routines") {
@@ -223,15 +225,15 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
       if (id && (routineEditMode.value === "edit" || routineEditMode.value === "view")) void loadRuns(id);
     }
   }
-  document.addEventListener("visibilitychange", auRetourDePremierPlan);
+  document.addEventListener("visibilitychange", onForeground);
 
-  function cronLisible(expr: string): string {
-    const planif = planificationDepuisCron(expr);
-    return planif.freq === "custom" ? expr : resumerPlanification(planif);
+  function cronReadable(expr: string): string {
+    const plan = scheduleFromCron(expr);
+    return plan.freq === "custom" ? expr : summarizeSchedule(plan);
   }
 
-  const builtCron = computed(() => cronDepuisPlanification(schedule.value));
-  const scheduleSummary = computed(() => resumerPlanification(schedule.value));
+  const builtCron = computed(() => cronFromSchedule(schedule.value));
+  const scheduleSummary = computed(() => summarizeSchedule(schedule.value));
 
   function isWeekday(n: number): boolean {
     return schedule.value.weekdays.includes(n);
@@ -244,27 +246,27 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     schedule.value.weekdays = w;
   }
 
-  const routineModelListe = computed<{
+  const routineModelList = computed<{
     options: Array<{ id: string; label: string }>;
-    indisponible: boolean;
+    unavailable: boolean;
   }>(() => {
     try {
-      const liste = ctx.engineModels?.(routineForm.value.connector_id) || [];
-      const options = liste.map((m) =>
+      const entries = ctx.engineModels?.(routineForm.value.connector_id) || [];
+      const options = entries.map((m) =>
         typeof m === "string" ? { id: m, label: m } : { id: m.id ?? "", label: m.name || m.id || "" },
       );
-      return { options, indisponible: false };
+      return { options, unavailable: false };
     } catch (err) {
-      journal.avertir("[routines] model list failed", err);
-      return { options: [], indisponible: true };
+      log.warn("[routines] model list failed", err);
+      return { options: [], unavailable: true };
     }
   });
-  const routineModelOptions = computed(() => routineModelListe.value.options);
-  const routineModelsUnavailable = computed(() => routineModelListe.value.indisponible);
+  const routineModelOptions = computed(() => routineModelList.value.options);
+  const routineModelsUnavailable = computed(() => routineModelList.value.unavailable);
   function onRoutineConnectorChange(): void {
     routineForm.value.model = "";
   }
-  function routineNameById(id: Identifiant | null): string {
+  function routineNameById(id: EntityId | null): string {
     const r = routines.value.find((x) => x.id === id);
     return r ? r.name : `#${id}`;
   }
@@ -273,16 +275,16 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     routineSkillsLoading.value = true;
     const r = await api.skills();
     if (r.type === "ok") {
-      routineSkills.value = r.valeur.skills.filter((s) => s && s.source !== "learned");
+      routineSkills.value = r.value.skills.filter((s) => s && s.source !== "learned");
       routineSkillsLoadedOk.value = true;
     }
     routineSkillsLoading.value = false;
   }
 
-  const aucunSkillPersoRoutine = computed(
+  const noPersonalRoutineSkills = computed(
     () => !routineSkills.value.some((s) => (s.source || "user") === "user"),
   );
-  const routineSkillTree = computed(() => arbreSkills(routineSkills.value));
+  const routineSkillTree = computed(() => skillTree(routineSkills.value));
   function isSkillExpanded(id: string): boolean {
     return !collapsedSkillParents.value.includes(id);
   }
@@ -290,50 +292,50 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     const cur = collapsedSkillParents.value;
     collapsedSkillParents.value = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
   }
-  const skillLeafLabel = libelleFeuille;
+  const skillLeafLabel = leafLabel;
   function skillDescendantCount(id: string): number {
-    return nombreDescendants(id, routineSkillsLoadedOk.value, routineSkills.value);
+    return descendantCount(id, routineSkillsLoadedOk.value, routineSkills.value);
   }
-  function elaguer(ids: readonly unknown[] | null | undefined): string[] {
-    return elaguerSkills(ids, routineSkillsLoadedOk.value, routineSkills.value);
+  function dedupeSkills(ids: readonly unknown[] | null | undefined): string[] {
+    return pruneSkills(ids, routineSkillsLoadedOk.value, routineSkills.value);
   }
   function isRoutineSkillOn(id: string): boolean {
     return routineForm.value.skills.includes(id);
   }
   function toggleRoutineSkill(id: string): void {
-    const liste = routineForm.value.skills;
-    const i = liste.indexOf(id);
-    if (i >= 0) liste.splice(i, 1);
+    const entries = routineForm.value.skills;
+    const i = entries.indexOf(id);
+    if (i >= 0) entries.splice(i, 1);
     else {
-      if (elaguer(liste).length >= MAX_SKILLS_ROUTINE) {
-        showToast(`Maximum ${MAX_SKILLS_ROUTINE} skills par routine`, "info");
+      if (dedupeSkills(entries).length >= MAX_ROUTINE_SKILLS) {
+        showToast(t("routines:toast.skills_max", { max: MAX_ROUTINE_SKILLS }), "info");
         return;
       }
-      liste.push(id);
+      entries.push(id);
     }
-    routineForm.value.skills = liste;
+    routineForm.value.skills = entries;
   }
-  const routineSkillsCount = computed(() => elaguer(routineForm.value.skills).length);
+  const routineSkillsCount = computed(() => dedupeSkills(routineForm.value.skills).length);
   function removeRoutineSkill(id: string): void {
-    const liste = routineForm.value.skills;
-    const i = liste.indexOf(id);
-    if (i >= 0) liste.splice(i, 1);
+    const entries = routineForm.value.skills;
+    const i = entries.indexOf(id);
+    if (i >= 0) entries.splice(i, 1);
   }
   const orphanRoutineSkills = computed(() => {
     if (!routineSkillsLoadedOk.value) return [];
-    const connus = idsConnus(routineSkills.value);
-    return routineForm.value.skills.filter((id) => !connus.has(id));
+    const knownSkillIds = knownIds(routineSkills.value);
+    return routineForm.value.skills.filter((id) => !knownSkillIds.has(id));
   });
   function isKnownSkill(id: string): boolean {
     if (!routineSkillsLoadedOk.value) return true;
-    return idsConnus(routineSkills.value).has(id);
+    return knownIds(routineSkills.value).has(id);
   }
-  const skillDomainBadge = badgeDomaine;
+  const skillDomainBadge = domainBadge;
   function skillTooltip(id: string): string {
-    return infobulleSkill(id, routineSkillsLoadedOk.value, routineSkills.value);
+    return skillTooltipFor(id, routineSkillsLoadedOk.value, routineSkills.value);
   }
 
-  function construireServeursMcp(): Array<Record<string, unknown>> {
+  function buildMcpServers(): Array<Record<string, unknown>> {
     const arr: Array<Record<string, unknown>> = [];
     const cats = routineForm.value.localCats;
     if (cats.length) {
@@ -362,77 +364,79 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
   function isExternalOn(id: unknown): boolean {
     return routineForm.value.externalServers.some((s) => s.id === id);
   }
-  function toggleRoutineExternal(srv: ServeurExterne): void {
-    const liste = routineForm.value.externalServers;
-    const i = liste.findIndex((s) => s.id === srv.id);
-    if (i >= 0) liste.splice(i, 1);
-    else liste.push({ ...srv });
-    routineForm.value.externalServers = liste;
+  function toggleRoutineExternal(srv: ExternalServer): void {
+    const entries = routineForm.value.externalServers;
+    const i = entries.findIndex((s) => s.id === srv.id);
+    if (i >= 0) entries.splice(i, 1);
+    else entries.push({ ...srv });
+    routineForm.value.externalServers = entries;
   }
 
-  function reinitialiserEditeur(): void {
+  function resetEditor(): void {
     routineEditMode.value = "";
     selectedRoutineId.value = null;
     viewed.value = null;
-    routineForm.value = formulaireVide();
-    schedule.value = planificationParDefaut();
+    routineForm.value = emptyForm();
+    schedule.value = defaultSchedule();
     routineRuns.value = [];
     expandedRunId.value = null;
-    if (minuterieRuns) {
-      clearTimeout(minuterieRuns);
-      minuterieRuns = null;
+    if (runsTimer) {
+      clearTimeout(runsTimer);
+      runsTimer = null;
     }
   }
 
   async function openRoutinesPage(): Promise<void> {
     currentView.value = "routines";
-    reinitialiserEditeur();
+    resetEditor();
     void reloadRoutineSkills();
-    // La liste gardée de la visite précédente reste affichée, sa première routine ouverte, pendant la relecture.
-    const connue = routines.value[0];
-    if (connue) viewRoutine(connue);
+    // The list kept from the previous visit stays shown, its first routine open, while it is read again.
+    const known = routines.value[0];
+    if (known) viewRoutine(known);
     await loadRoutines();
-    const choisie = selectedRoutineId.value;
-    if (routines.value.some((r) => r.id === choisie)) return;
-    const premiere = routines.value[0];
-    if (premiere) viewRoutine(premiere);
-    else if (choisie !== null) reinitialiserEditeur();
+    const chosen = selectedRoutineId.value;
+    if (routines.value.some((r) => r.id === chosen)) return;
+    const firstRoutine = routines.value[0];
+    if (firstRoutine) viewRoutine(firstRoutine);
+    else if (chosen !== null) resetEditor();
   }
   function closeRoutinesPage(): void {
     currentView.value = "chat";
-    arreterSondages();
-    reinitialiserEditeur();
+    stopPolling();
+    resetEditor();
     routinesError.value = "";
   }
 
   async function loadRoutines(): Promise<void> {
     routinesLoading.value = true;
     routinesError.value = "";
-    const lu = await api.lister();
-    if (lu.ok) {
-      routines.value = lu.items;
+    const listed = await api.list();
+    if (listed.ok) {
+      routines.value = listed.items;
       if (viewed.value) {
-        const idVu = viewed.value.id;
-        const fraiche = routines.value.find((x) => x.id === idVu);
-        if (fraiche) viewed.value = fraiche;
+        const viewedId = viewed.value.id;
+        const fresh = routines.value.find((x) => x.id === viewedId);
+        if (fresh) viewed.value = fresh;
       }
     } else {
-      routinesError.value = lu.echec === "reseau" ? "Erreur réseau." : "Chargement impossible.";
+      routinesError.value = t(
+        listed.failure === "network" ? "routines:list.network_error" : "routines:list.load_failed",
+      );
     }
     routinesLoading.value = false;
-    if (minuterieListe) {
-      clearTimeout(minuterieListe);
-      minuterieListe = null;
+    if (listTimer) {
+      clearTimeout(listTimer);
+      listTimer = null;
     }
-    const enCours = routines.value.some((r) => (r.running_count || 0) > 0);
-    if (enCours && currentView.value === "routines" && !document.hidden) {
-      minuterieListe = setTimeout(() => void loadRoutines(), 4000);
+    const hasRunning = routines.value.some((r) => (r.running_count || 0) > 0);
+    if (hasRunning && currentView.value === "routines" && !document.hidden) {
+      listTimer = setTimeout(() => void loadRoutines(), 4000);
     }
   }
 
   function startCreateRoutine(): void {
-    routineForm.value = formulaireVide();
-    schedule.value = planificationParDefaut();
+    routineForm.value = emptyForm();
+    schedule.value = defaultSchedule();
     selectedRoutineId.value = null;
     viewed.value = null;
     routineRuns.value = [];
@@ -443,10 +447,10 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     webhookFilterForm.value = { events: [], branch: "", repo: "" };
     routineEditTab.value = "general";
     routineEditMode.value = "create";
-    memoriserFormulaire();
+    saveBaseline();
   }
 
-  function viewRoutine(r: RoutineListee): void {
+  function viewRoutine(r: ListedRoutine): void {
     viewed.value = r;
     selectedRoutineId.value = r.id;
     expandedRunId.value = null;
@@ -454,8 +458,8 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     void loadRuns(r.id);
   }
 
-  function editRoutine(r: RoutineListee): void {
-    const parsed = analyserInstantane(r.mcp_snapshot);
+  function editRoutine(r: ListedRoutine): void {
+    const parsed = parseSnapshot(r.mcp_snapshot);
     routineForm.value = {
       name: r.name || "",
       model: r.model || "",
@@ -469,12 +473,12 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
       skills: Array.isArray(r.skills) ? r.skills.filter((id) => typeof id === "string" && id.trim()) : [],
       trigger_after_id: r.trigger_after_id || null,
       trigger_after_on: r.trigger_after_on || "ok",
-      runs_keep: borner(r.runs_keep, 0, PLAFOND_CONSERVATION, 0),
-      notify_on: MODES_NOTIFICATION.some((m) => m.id === r.notify_on) ? r.notify_on : "all",
-      notify_keep: borner(r.notify_keep, 0, PLAFOND_CONSERVATION, 0),
+      runs_keep: clampInt(r.runs_keep, 0, KEEP_CAP, 0),
+      notify_on: NOTIFY_MODES.some((m) => m.id === r.notify_on) ? r.notify_on : "all",
+      notify_keep: clampInt(r.notify_keep, 0, KEEP_CAP, 0),
     };
     collapsedSkillParents.value = [];
-    schedule.value = planificationDepuisCron(r.cron_expr || "");
+    schedule.value = scheduleFromCron(r.cron_expr || "");
     webhookEnabled.value = !!r.webhook_enabled;
     webhookSecret.value = null;
     const wf = (r.webhook_filter || {}) as { events?: unknown; branch?: unknown; repo?: unknown };
@@ -487,45 +491,41 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     selectedRoutineId.value = r.id;
     routineEditTab.value = "general";
     routineEditMode.value = "edit";
-    memoriserFormulaire();
+    saveBaseline();
     void loadRuns(r.id);
   }
 
-  /** Vrai si l'on peut quitter le formulaire : rien de modifié, ou abandon confirmé. */
-  async function confirmerAbandon(): Promise<boolean> {
+  /** True when the form can be left: nothing changed, or the discard confirmed. */
+  async function confirmDiscard(): Promise<boolean> {
     if (!routineDirty.value) return true;
-    return openConfirm(
-      "Abandonner les modifications ?",
-      "Les changements de cette routine ne sont pas enregistrés.",
-      true,
-    );
+    return openConfirm(t("routines:confirm.discard.title"), t("routines:confirm.discard.text"), true);
   }
 
   async function cancelRoutineEdit(): Promise<void> {
-    if (!(await confirmerAbandon())) return;
+    if (!(await confirmDiscard())) return;
     if (routineEditMode.value === "edit" && viewed.value) {
       viewRoutine(viewed.value);
       return;
     }
-    const premiere = routines.value[0];
-    if (premiere) viewRoutine(premiere);
-    else reinitialiserEditeur();
+    const firstRoutine = routines.value[0];
+    if (firstRoutine) viewRoutine(firstRoutine);
+    else resetEditor();
   }
 
-  const empreinteInitiale = ref("");
+  const baselineFingerprint = ref("");
   const routineDirty = computed(
-    () => routineIsEditing.value && empreinteInitiale.value !== empreinteFormulaire(),
+    () => routineIsEditing.value && baselineFingerprint.value !== formFingerprint(),
   );
-  function empreinteFormulaire(): string {
-    return JSON.stringify([chargeUtile(), webhookFilterForm.value, webhookEventsInput.value]);
+  function formFingerprint(): string {
+    return JSON.stringify([buildBody(), webhookFilterForm.value, webhookEventsInput.value]);
   }
-  function memoriserFormulaire(): void {
-    empreinteInitiale.value = empreinteFormulaire();
+  function saveBaseline(): void {
+    baselineFingerprint.value = formFingerprint();
   }
 
-  function chargeUtile() {
+  function buildBody() {
     const f = routineForm.value;
-    const charge = {
+    const body = {
       name: (f.name || "").trim(),
       cron_expr: builtCron.value,
       model: f.model || null,
@@ -534,116 +534,115 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
       task_prompt: f.task_prompt || "",
       thinking_mode: !!f.thinking_mode,
       enabled: !!f.enabled,
-      mcp_servers: construireServeursMcp(),
-      skills: elaguer(f.skills),
+      mcp_servers: buildMcpServers(),
+      skills: dedupeSkills(f.skills),
       trigger_after_id: f.trigger_after_id || null,
       trigger_after_on: f.trigger_after_on || "ok",
-      runs_keep: borner(f.runs_keep, 0, PLAFOND_CONSERVATION, 0),
-      notify_on: MODES_NOTIFICATION.some((m) => m.id === f.notify_on) ? f.notify_on : "all",
-      notify_keep: borner(f.notify_keep, 0, PLAFOND_CONSERVATION, 0),
+      runs_keep: clampInt(f.runs_keep, 0, KEEP_CAP, 0),
+      notify_on: NOTIFY_MODES.some((m) => m.id === f.notify_on) ? f.notify_on : "all",
+      notify_keep: clampInt(f.notify_keep, 0, KEEP_CAP, 0),
     };
-    return charge;
+    return body;
   }
 
   async function saveRoutine(): Promise<void> {
-    const payload = chargeUtile();
+    const payload = buildBody();
     if (!payload.name) {
       routineEditTab.value = "general";
-      showToast("Nom requis", "error");
+      showToast(t("routines:toast.name_required"), "error");
       return;
     }
     if (!payload.task_prompt.trim()) {
       routineEditTab.value = "prompt";
-      showToast("Tâche requise", "error");
+      showToast(t("routines:toast.task_required"), "error");
       return;
     }
     const cron = (payload.cron_expr || "").trim();
     if (cron && cron.split(/\s+/).length !== 5) {
       routineEditTab.value = "schedule";
-      showToast("Planification invalide (cron : 5 champs)", "error");
+      showToast(t("routines:toast.schedule_invalid"), "error");
       return;
     }
     routinesBusy.value = true;
-    const editionId = routineEditMode.value === "edit" ? selectedRoutineId.value : null;
-    const editing = editionId !== null && editionId !== 0;
-    const r = await api.enregistrer(editing ? editionId : null, payload);
+    const editingId = routineEditMode.value === "edit" ? selectedRoutineId.value : null;
+    const editing = editingId !== null && editingId !== 0;
+    const r = await api.save(editing ? editingId : null, payload);
     if (r.ok) {
-      const savedId = editing ? selectedRoutineId.value : (r.valeur.id ?? selectedRoutineId.value);
+      const savedId = editing ? selectedRoutineId.value : (r.value.id ?? selectedRoutineId.value);
       if (editing && webhookEnabled.value) await saveWebhookFilter({ silent: true });
-      showToast(editing ? "Routine enregistrée" : "Routine créée");
+      showToast(t(editing ? "routines:toast.saved" : "routines:toast.created"));
       await loadRoutines();
       const saved = routines.value.find((x) => x.id === savedId);
       if (saved) viewRoutine(saved);
-      else reinitialiserEditeur();
-    } else if (r.echec === "reseau") showToast("Erreur réseau", "error");
-    else showToast(r.detail || "Erreur sauvegarde", "error");
+      else resetEditor();
+    } else if (r.failure === "network") showToast(t("common:errors.network"), "error");
+    else showToast(r.detail || t("routines:toast.save_failed"), "error");
     routinesBusy.value = false;
   }
 
-  async function deleteRoutine(r?: RoutineListee): Promise<void> {
-    const cible =
+  async function deleteRoutine(r?: ListedRoutine): Promise<void> {
+    const target =
       r ||
       (selectedRoutineId.value ? routines.value.find((x) => x.id === selectedRoutineId.value) : undefined);
-    if (!cible) return;
+    if (!target) return;
     if (routinesBusy.value) return;
     routinesBusy.value = true;
-    const ok = await openConfirm(
-      "Supprimer cette routine ?",
-      "Ses exécutions journalisées seront aussi supprimées.",
-      true,
-    );
+    const ok = await openConfirm(t("routines:confirm.delete.title"), t("routines:confirm.delete.text"), true);
     if (!ok) {
       routinesBusy.value = false;
       return;
     }
-    const res = await api.supprimer(cible.id);
+    const res = await api.remove(target.id);
     if (res.ok) {
-      showToast("Routine supprimée");
-      if (selectedRoutineId.value === cible.id) reinitialiserEditeur();
+      showToast(t("routines:toast.deleted"));
+      if (selectedRoutineId.value === target.id) resetEditor();
       await loadRoutines();
-      const premiere = routines.value[0];
-      if (routineEditMode.value === "" && premiere) viewRoutine(premiere);
-    } else if (res.echec === "reseau") showToast("Erreur réseau", "error");
-    else showToast("Suppression impossible", "error");
+      const firstRoutine = routines.value[0];
+      if (routineEditMode.value === "" && firstRoutine) viewRoutine(firstRoutine);
+    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
+    else showToast(t("routines:toast.delete_failed"), "error");
     routinesBusy.value = false;
   }
 
-  async function toggleRoutineEnabled(r: RoutineListee): Promise<void> {
-    const res = await api.basculer(r.id, !r.enabled);
+  async function toggleRoutineEnabled(r: ListedRoutine): Promise<void> {
+    const res = await api.setEnabled(r.id, !r.enabled);
     if (res.ok) {
       r.enabled = !r.enabled;
       if (selectedRoutineId.value === r.id) routineForm.value.enabled = r.enabled;
       if (viewed.value && viewed.value.id === r.id) viewed.value.enabled = r.enabled;
-    } else if (res.echec === "reseau") showToast("Erreur réseau", "error");
-    else showToast("Action impossible", "error");
+    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
+    else showToast(t("routines:toast.action_failed"), "error");
   }
 
   async function runRoutineNow(): Promise<void> {
     const id = selectedRoutineId.value;
     if (!id) return;
     routinesBusy.value = true;
-    const res = await api.lancer(id);
+    const res = await api.runNow(id);
     if (res.ok) {
-      const d = res.valeur;
+      const d = res.value;
       if ("skipped" in d && d.skipped)
-        showToast(`Non lancé : ${d.reason || "cap de runs simultanés atteint"}`, "info");
-      else showToast("Exécution lancée");
+        showToast(
+          t("routines:toast.not_started", { reason: d.reason || t("routines:toast.not_started_cap") }),
+          "info",
+        );
+      else showToast(t("routines:toast.run_started"));
       setTimeout(() => {
         if (selectedRoutineId.value !== null) void loadRuns(selectedRoutineId.value);
         void loadRoutines();
       }, 800);
-    } else if (res.echec === "reseau") showToast("Erreur réseau", "error");
-    else showToast(res.detail || "Lancement impossible", "error");
+    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
+    else showToast(res.detail || t("routines:toast.run_failed"), "error");
     routinesBusy.value = false;
   }
 
-  function appliquerAuWebhook(patch: Partial<RoutineListee>): void {
+  function applyToWebhook(patch: Partial<ListedRoutine>): void {
     const id = selectedRoutineId.value;
-    const cibles = [
+    const targets = [
       routines.value.find((x) => x.id === id),
       viewed.value && viewed.value.id === id ? viewed.value : null,
     ];
-    for (const o of cibles) if (o) Object.assign(o, patch);
+    for (const o of targets) if (o) Object.assign(o, patch);
   }
   function webhookUrl(): string {
     if (!selectedRoutineId.value) return "";
@@ -653,28 +652,28 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     const id = selectedRoutineId.value;
     if (!id || webhookBusy.value) return;
     webhookBusy.value = true;
-    const res = await api.tournerWebhook(id);
+    const res = await api.rotateWebhook(id);
     if (res.ok) {
-      webhookSecret.value = res.valeur.secret || null;
+      webhookSecret.value = res.value.secret || null;
       webhookEnabled.value = true;
-      appliquerAuWebhook({ webhook_enabled: true, webhook_has_secret: true });
-      showToast("Webhook activé — copiez le secret maintenant, il ne sera plus affiché");
-    } else if (res.echec === "reseau") showToast("Erreur réseau", "error");
-    else showToast("Activation impossible", "error");
+      applyToWebhook({ webhook_enabled: true, webhook_has_secret: true });
+      showToast(t("routines:toast.webhook_on"));
+    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
+    else showToast(t("routines:toast.webhook_on_failed"), "error");
     webhookBusy.value = false;
   }
   async function disableWebhook(): Promise<void> {
     const id = selectedRoutineId.value;
     if (!id || webhookBusy.value) return;
     webhookBusy.value = true;
-    const res = await api.couperWebhook(id);
+    const res = await api.disableWebhook(id);
     if (res.ok) {
       webhookEnabled.value = false;
       webhookSecret.value = null;
-      appliquerAuWebhook({ webhook_enabled: false });
-      showToast("Webhook désactivé");
-    } else if (res.echec === "reseau") showToast("Erreur réseau", "error");
-    else showToast("Désactivation impossible", "error");
+      applyToWebhook({ webhook_enabled: false });
+      showToast(t("routines:toast.webhook_off"));
+    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
+    else showToast(t("routines:toast.webhook_off_failed"), "error");
     webhookBusy.value = false;
   }
   async function saveWebhookFilter(opts?: { silent?: boolean }): Promise<void> {
@@ -686,51 +685,52 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
       .split(",")
       .map((s) => s.trim().toLowerCase())
       .filter((s) => s);
-    const res = await api.filtrerWebhook(id, { ...webhookFilterForm.value });
+    const res = await api.setWebhookFilter(id, { ...webhookFilterForm.value });
     if (res.ok) {
-      appliquerAuWebhook({ webhook_filter: { ...webhookFilterForm.value } });
-      if (!silent) showToast("Webhook enregistré");
-    } else if (res.echec === "reseau") showToast("Erreur réseau", "error");
-    else showToast(res.detail || "Enregistrement impossible", "error");
+      applyToWebhook({ webhook_filter: { ...webhookFilterForm.value } });
+      if (!silent) showToast(t("routines:toast.webhook_saved"));
+    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
+    else showToast(res.detail || t("routines:toast.webhook_save_failed"), "error");
     webhookBusy.value = false;
   }
-  async function copyWebhookText(t: string | null): Promise<void> {
-    if (!t) return;
+  async function copyWebhookText(text: string | null): Promise<void> {
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(t);
-      showToast("Copié");
+      await navigator.clipboard.writeText(text);
+      showToast(t("routines:toast.copied"));
     } catch (err) {
-      journal.debug("[routines] clipboard write refused", err);
-      showToast("Copie impossible", "error");
+      log.debug("[routines] clipboard write refused", err);
+      showToast(t("routines:toast.copy_failed"), "error");
     }
   }
 
   function runStopping(run: RunRoutine | null | undefined): boolean {
     return !!run && stoppingRunIds.value.has(run.id);
   }
-  function marquerArret(id: number, actif: boolean): void {
+  function markStopping(id: number, active: boolean): void {
     const s = new Set(stoppingRunIds.value);
-    if (actif) s.add(id);
+    if (active) s.add(id);
     else s.delete(id);
     stoppingRunIds.value = s;
   }
   async function stopRoutineRun(run: RunRoutine): Promise<void> {
     const rid = (run && run.routine_id) || selectedRoutineId.value;
     if (!rid || !run || run.status !== "running" || runStopping(run)) return;
-    marquerArret(run.id, true);
-    const res = await api.arreter(rid, run.id);
+    markStopping(run.id, true);
+    const res = await api.stopRun(rid, run.id);
     if (res.ok) {
-      const d = res.valeur;
-      if (d.stopping) showToast("Arrêt demandé");
-      else if (d.status === "cancelled") showToast("Run arrêté (le processus exécutant était déjà mort)");
-      else showToast("Run déjà terminé", "info");
+      const d = res.value;
+      if (d.stopping) showToast(t("routines:toast.stop_requested"));
+      else if (d.status === "cancelled") showToast(t("routines:toast.stopped_dead"));
+      else showToast(t("routines:toast.already_finished"), "info");
       setTimeout(() => {
         void loadRuns(rid);
         void loadRoutines();
       }, 800);
     } else {
-      marquerArret(run.id, false);
-      showToast(res.echec === "reseau" ? "Erreur réseau" : "Arrêt impossible", "error");
+      markStopping(run.id, false);
+      const key: TextKey = res.failure === "network" ? "common:errors.network" : "routines:toast.stop_failed";
+      showToast(t(key), "error");
     }
   }
   function stopActiveRun(): void {
@@ -741,34 +741,34 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
   async function loadRuns(routineId: number | null): Promise<void> {
     if (!routineId) return;
     routineRunsLoading.value = true;
-    const lu = await api.runs(routineId, 50);
-    if (lu.ok) {
+    const listed = await api.runs(routineId, 50);
+    if (listed.ok) {
       if (selectedRoutineId.value !== routineId) {
         routineRunsLoading.value = false;
         return;
       }
-      routineRuns.value = lu.items;
+      routineRuns.value = listed.items;
       if (stoppingRunIds.value.size) {
-        const encore = new Set<number>();
+        const stillStopping = new Set<number>();
         for (const r of routineRuns.value)
-          if (r.status === "running" && stoppingRunIds.value.has(r.id)) encore.add(r.id);
-        stoppingRunIds.value = encore;
+          if (r.status === "running" && stoppingRunIds.value.has(r.id)) stillStopping.add(r.id);
+        stoppingRunIds.value = stillStopping;
       }
     }
     routineRunsLoading.value = false;
-    if (minuterieRuns) {
-      clearTimeout(minuterieRuns);
-      minuterieRuns = null;
+    if (runsTimer) {
+      clearTimeout(runsTimer);
+      runsTimer = null;
     }
-    const enCours = routineRuns.value.some((r) => r.status === "running");
+    const hasRunning = routineRuns.value.some((r) => r.status === "running");
     if (
-      enCours &&
+      hasRunning &&
       selectedRoutineId.value === routineId &&
       currentView.value === "routines" &&
       (routineEditMode.value === "edit" || routineEditMode.value === "view") &&
       !document.hidden
     ) {
-      minuterieRuns = setTimeout(() => void loadRuns(routineId), 3000);
+      runsTimer = setTimeout(() => void loadRuns(routineId), 3000);
     }
   }
 
@@ -780,28 +780,28 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     expandedRunId.value = expandedRunId.value === id ? null : id;
   }
   async function copyRunDetail(run: RunRoutine): Promise<void> {
-    const t = restaurerMarqueursTour(texteDetailRun(run));
-    if (!t) return;
+    const text = restaurerMarqueursTour(runDetailTextOf(run));
+    if (!text) return;
     try {
-      await navigator.clipboard.writeText(t);
-      showToast("Réponse copiée");
+      await navigator.clipboard.writeText(text);
+      showToast(t("routines:toast.response_copied"));
     } catch (err) {
-      journal.debug("[routines] clipboard write refused", err);
-      showToast("Copie impossible", "error");
+      log.debug("[routines] clipboard write refused", err);
+      showToast(t("routines:toast.copy_failed"), "error");
     }
   }
   function openRunFile(path: string): void {
     if (!path) return;
     if (!ctx.openFile) {
-      showToast("Éditeur indisponible", "error");
+      showToast(t("routines:toast.editor_unavailable"), "error");
       return;
     }
     closeRoutinesPage();
     try {
       ctx.openFile(path);
     } catch (err) {
-      journal.avertir("[routines] open file failed", err);
-      showToast("Ouverture impossible", "error");
+      log.warn("[routines] open file failed", err);
+      showToast(t("routines:toast.open_failed"), "error");
     }
   }
 
@@ -816,12 +816,12 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     viewed,
     routineEditTab,
     routineDirty,
-    routineEditTabs: ONGLETS_EDITION,
+    routineEditTabs: EDIT_TABS,
     routineIsEditing,
-    ROUTINE_KEEP_MAX: PLAFOND_CONSERVATION,
-    ROUTINE_NOTIFY_MODES: MODES_NOTIFICATION,
-    notifyOnLabel: libelleNotification,
-    keepLabel: libelleConservation,
+    ROUTINE_KEEP_MAX: KEEP_CAP,
+    ROUTINE_NOTIFY_MODES: NOTIFY_MODES,
+    notifyOnLabel,
+    keepLabel,
     routineRuns,
     routineRunsLoading,
     expandedRunId,
@@ -830,7 +830,7 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     schedule,
     builtCron,
     scheduleSummary,
-    weekdayChips: PUCES_JOURS,
+    weekdayChips: WEEKDAY_CHIPS,
     toggleWeekday,
     isWeekday,
     openRoutinesPage,
@@ -867,8 +867,8 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     isExternalOn,
     toggleRoutineExternal,
     routineSkills,
-    aucunSkillPersoRoutine,
-    confirmerAbandon,
+    noPersonalRoutineSkills,
+    confirmDiscard,
     routineSkillsLoading,
     routineSkillsLoadedOk,
     reloadRoutineSkills,
@@ -885,28 +885,28 @@ export function creerRoutines(api: ApiRoutines, refs: RefsRoutines, ctx: CtxRout
     toggleSkillExpand,
     skillLeafLabel,
     skillDescendantCount,
-    runStatusClass: classeStatut,
-    fmtRunTime: formaterHeure,
-    fmtDuration: formaterDuree,
-    cronToHuman: cronEnTexte,
-    cronLisible,
-    mcpSummary: resumeMcp,
-    runStatusLabel: libelleStatut,
-    runDetailText: texteDetailRun,
-    fmtRelTime: formaterRelatif,
+    runStatusClass: statusClass,
+    fmtRunTime: formatRunTime,
+    fmtDuration: formatDuration,
+    cronToHuman: cronToText,
+    cronReadable,
+    mcpSummary: summarizeMcp,
+    runStatusLabel: statusLabel,
+    runDetailText: runDetailTextOf,
+    fmtRelTime: formatRelativeTime,
     toggleRunExpand,
-    runIsMarkdown: runEstMarkdown,
-    runIsTruncated: runEstTronque,
+    runIsMarkdown,
+    runIsTruncated,
     copyRunDetail,
-    runPreviewText: apercuRun,
-    runFiles: fichiersRun,
-    fileBaseName: nomDeFichier,
+    runPreviewText: runPreview,
+    runFiles,
+    fileBaseName,
     openRunFile,
-    _liberer: (): void => {
-      arreterSondages();
-      document.removeEventListener("visibilitychange", auRetourDePremierPlan);
+    _release: (): void => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", onForeground);
     },
   };
 }
 
-export type SurfaceRoutines = ReturnType<typeof creerRoutines>;
+export type RoutinesSurface = ReturnType<typeof createRoutines>;

@@ -1,180 +1,160 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/mascot/scenes.ts — scénarios de l'accueil : listes d'actes datés de la mascotte (repos, salut, sieste, vol, souffle, foudre…) et scènes du gang du skin kiki. */
+/** apps/frontend/src/features/mascot/scenes.ts — home scenarios: timed lists of acts the mascot plays (rest, greeting, nap, flight, breath, lightning…) and the scenes of the kiki skin's gang. */
 
-export interface Acte {
+export interface Act {
   t: number;
   anim?: readonly string[];
-  marche?: boolean;
+  walk?: boolean;
   x?: string | number;
-  depuis?: string;
-  saut?: number;
-  vitesse?: number;
-  prend?: boolean;
-  repose?: boolean;
-  revient?: boolean;
-  delaiPrise?: number;
-  flanc?: string;
+  from?: string;
+  jump?: number;
+  speed?: number;
+  takes?: boolean;
+  putsBack?: boolean;
+  returns?: boolean;
+  takeDelay?: number;
+  side?: string;
   zzz?: boolean;
-  cible?: number;
-  charge?: boolean;
+  target?: number;
+  charging?: boolean;
   aura?: boolean;
-  tonnerre?: boolean;
-  residu?: boolean;
-  eclat?: boolean;
-  vise?: boolean;
-  cabre?: number;
-  balaye?: boolean;
-  fumee?: boolean;
-  souffle?: boolean;
-  perso?: string | null;
-  fondu?: boolean;
+  thunder?: boolean;
+  afterglow?: boolean;
+  burst?: boolean;
+  aim?: boolean;
+  rear?: number;
+  sweep?: boolean;
+  smoke?: boolean;
+  breath?: boolean;
+  character?: string | null;
+  fade?: boolean;
   pivot?: boolean;
-  degaine?: boolean;
-  rengaine?: boolean;
-  rebouche?: boolean;
-  recolle?: boolean;
-  tir?: { cible: number; trou: readonly [number, number] };
-  tranche?: { delai?: number };
+  drawGun?: boolean;
+  holster?: boolean;
+  refill?: boolean;
+  rejoin?: boolean;
+  shot?: { target: number; hole: readonly [number, number] };
+  slice?: { delay?: number };
 }
 
 export interface Scenario {
-  etiquette?: string;
-  quoi?: string;
-  tenir?: boolean;
-  boucle?: boolean;
-  perso?: string | null;
-  actes: readonly Acte[];
-  sortie?: readonly Acte[];
-  sortieVers?: Readonly<Record<string, readonly Acte[]>>;
+  hold?: boolean;
+  loop?: boolean;
+  character?: string | null;
+  acts: readonly Act[];
+  exit?: readonly Act[];
+  exitTo?: Readonly<Record<string, readonly Act[]>>;
 }
 
 export const SCENARIOS: Record<string, Scenario> = {
+  /** She stays where she is: the normal state between two events. */
   repos: {
-    etiquette: "Le repos",
-    quoi: "elle reste où elle est ; l'état normal, entre deux événements",
-    tenir: true,
-    actes: [{ t: 0.0, anim: ["idle"] }],
+    hold: true,
+    acts: [{ t: 0.0, anim: ["idle"] }],
   },
+  /** She walks to the middle, waves and jumps: when a chat opens. */
   salut: {
-    etiquette: "Le salut",
-    quoi: "elle vient au milieu, salue, saute — à l'ouverture d'un chat",
-    actes: [
+    acts: [
       { t: 0.0, anim: ["idle"] },
-      { t: 0.8, marche: true, x: "centre" },
+      { t: 0.8, walk: true, x: "center" },
       { t: 2.8, anim: ["wave", "cheer", "bounce"] },
-      { t: 4.8, anim: ["jump"], saut: 7 },
+      { t: 4.8, anim: ["jump"], jump: 7 },
       { t: 6.2, anim: ["cheer", "wave", "dance"] },
       { t: 8.2, anim: ["idle"] },
     ],
   },
+  /** She startles and stands up: at the first gesture after the nap. */
   reveil: {
-    etiquette: "Le réveil",
-    quoi: "elle sursaute et se remet debout — au premier geste après la sieste",
-    actes: [
+    acts: [
       { t: 0.0, anim: ["wake", "bounce", "idle"] },
       { t: 1.6, anim: ["look", "idle"] },
       { t: 3.0, anim: ["idle"] },
     ],
   },
+  /** She moves to the left and sleeps: after minutes without a gesture. */
   sieste: {
-    etiquette: "La sieste",
-    quoi: "elle se range à gauche et dort — cinq minutes sans un geste",
-
-    tenir: true,
-    actes: [
+    hold: true,
+    acts: [
       { t: 0.0, anim: ["idle"] },
-      { t: 0.8, marche: true, x: "gauche" },
+      { t: 0.8, walk: true, x: "left" },
       { t: 2.8, anim: ["waiting", "idle"] },
       { t: 4.4, anim: ["sleep"], zzz: true },
     ],
   },
+  /** She gets to work under the word: a generation is running. */
   chantier: {
-    etiquette: "Le chantier",
-    quoi: "elle se met au travail sous le mot — une génération tourne",
-
-    tenir: true,
-    actes: [
+    hold: true,
+    acts: [
       { t: 0.0, anim: ["idle"] },
-      { t: 0.8, marche: true, x: "sousS" },
+      { t: 0.8, walk: true, x: "underS" },
       { t: 3.0, anim: ["review", "look", "waiting"] },
       { t: 4.8, anim: ["running", "dance", "bounce"] },
     ],
   },
+  /** She charges up and lightning strikes the word, three times. */
   foudre: {
-    etiquette: "La foudre",
-    quoi: "elle s'électrise, et le ciel tombe sur le mot — trois fois",
-
-    actes: [
+    acts: [
       { t: 0.0, anim: ["idle"] },
-
-      { t: 0.9, marche: true, x: "centre" },
-      { t: 2.6, anim: ["eclair", "waiting", "idle"], charge: true, aura: true },
-      { t: 4.0, anim: ["eclair", "cheer", "wave"], tonnerre: true, cible: 1, aura: true },
-
-      { t: 5.1, anim: ["eclair", "cheer", "wave"], tonnerre: true, cible: -1, aura: true },
-      { t: 5.9, anim: ["eclair", "cheer", "wave"], tonnerre: true, cible: 0, aura: true },
-      { t: 7.0, anim: ["waiting", "idle"], cible: 1, residu: true, aura: true },
+      { t: 0.9, walk: true, x: "center" },
+      { t: 2.6, anim: ["eclair", "waiting", "idle"], charging: true, aura: true },
+      { t: 4.0, anim: ["eclair", "cheer", "wave"], thunder: true, target: 1, aura: true },
+      { t: 5.1, anim: ["eclair", "cheer", "wave"], thunder: true, target: -1, aura: true },
+      { t: 5.9, anim: ["eclair", "cheer", "wave"], thunder: true, target: 0, aura: true },
+      { t: 7.0, anim: ["waiting", "idle"], target: 1, afterglow: true, aura: true },
       { t: 8.6, anim: ["cheer", "wave", "bounce"] },
       { t: 10.4, anim: ["idle"] },
     ],
   },
+  /** He walks along the word and sweeps it with flames, left to right. */
   souffle: {
-    etiquette: "Le souffle",
-    quoi: "il longe le mot et le balaie de flammes, de gauche à droite",
-
-    actes: [
+    acts: [
       { t: 0.0, anim: ["idle"] },
-      { t: 0.9, marche: true, x: "horsGauche" },
-      { t: 1.6, marche: true, x: "souffle", vise: true },
-
-      { t: 3.4, anim: ["feu", "run-right", "idle"], vise: true, cabre: -2 },
-      { t: 4.2, anim: ["feu", "run-right", "idle"], vise: true, balaye: true },
-      { t: 7.4, anim: ["run-right", "idle"], vise: true, marche: true, x: "droite" },
-      { t: 8.8, anim: ["look", "waiting", "idle"], fumee: true },
+      { t: 0.9, walk: true, x: "offLeft" },
+      { t: 1.6, walk: true, x: "breathSpot", aim: true },
+      { t: 3.4, anim: ["feu", "run-right", "idle"], aim: true, rear: -2 },
+      { t: 4.2, anim: ["feu", "run-right", "idle"], aim: true, sweep: true },
+      { t: 7.4, anim: ["run-right", "idle"], aim: true, walk: true, x: "right" },
+      { t: 8.8, anim: ["look", "waiting", "idle"], smoke: true },
       { t: 11.0, anim: ["cheer", "wave", "bounce"] },
       { t: 13.0, anim: ["idle"] },
     ],
   },
+  /** She plants herself, charges and releases her power: lightning or fire. */
   pouvoir: {
-    etiquette: "Le pouvoir",
-    quoi: "elle se campe, charge, et lâche sa capacité — l'éclair, le feu",
-
-    actes: [
+    acts: [
       { t: 0.0, anim: ["idle"] },
-      { t: 0.8, marche: true, x: "centre" },
+      { t: 0.8, walk: true, x: "center" },
       { t: 2.6, anim: ["waiting", "look", "idle"] },
-      { t: 3.8, anim: ["espoir", "eclair", "feu", "cheer", "wave"], eclat: true },
+      { t: 3.8, anim: ["espoir", "eclair", "feu", "cheer", "wave"], burst: true },
       { t: 7.4, anim: ["cheer", "wave", "bounce"] },
       { t: 9.4, anim: ["idle"] },
     ],
   },
+  /** She unhooks the S, carries it off and comes back to put it back. */
   vol: {
-    etiquette: "Le vol",
-    quoi: "elle décroche le S, l'emporte, revient le remettre",
-    actes: [
+    acts: [
       { t: 0.0, anim: ["idle"] },
-      { t: 0.8, marche: true, x: "sousS" },
+      { t: 0.8, walk: true, x: "underS" },
       { t: 3.0, anim: ["look", "idle"] },
-      { t: 4.2, anim: ["jump"], saut: 7, prend: true },
-      { t: 5.8, marche: true, x: "droite" },
+      { t: 4.2, anim: ["jump"], jump: 7, takes: true },
+      { t: 5.8, walk: true, x: "right" },
       { t: 8.0, anim: ["look", "waiting", "idle"] },
-      { t: 9.6, marche: true, x: "sousS" },
-      { t: 11.8, anim: ["jump"], saut: 7, repose: true },
+      { t: 9.6, walk: true, x: "underS" },
+      { t: 11.8, anim: ["jump"], jump: 7, putsBack: true },
       { t: 13.4, anim: ["cheer", "wave", "bounce"] },
       { t: 15.4, anim: ["idle"] },
     ],
   },
+  /** She inspects the word letter by letter. */
   ronde: {
-    etiquette: "La ronde",
-    quoi: "elle inspecte le mot lettre par lettre",
-    actes: [
+    acts: [
       { t: 0.0, anim: ["idle"] },
-      { t: 0.8, marche: true, x: "sousE" },
+      { t: 0.8, walk: true, x: "underE" },
       { t: 2.6, anim: ["look", "idle"] },
-      { t: 4.2, marche: true, x: "sousP" },
+      { t: 4.2, walk: true, x: "underP" },
       { t: 5.8, anim: ["look", "idle"] },
-      { t: 7.4, anim: ["jump"], saut: 7 },
-      { t: 8.8, marche: true, x: "sousS" },
+      { t: 7.4, anim: ["jump"], jump: 7 },
+      { t: 8.8, walk: true, x: "underS" },
       { t: 10.4, anim: ["waiting", "idle"] },
       { t: 12.2, anim: ["dance", "bounce", "cheer"] },
       { t: 14.4, anim: ["idle"] },
@@ -182,128 +162,121 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
 };
 
-const SCENES_GANG: Record<string, Scenario> = {
+const GANG_SCENARIOS: Record<string, Scenario> = {
+  /** The gang settles under the title and waves. */
   arrivee: {
-    etiquette: "L'arrivée",
-    quoi: "le gang vient se poser sous le titre et salue",
-    actes: [
-      { t: 0.0, marche: true, x: "centre" },
+    acts: [
+      { t: 0.0, walk: true, x: "center" },
       { t: 3.6, anim: ["salut", "idle"] },
       { t: 4.9, anim: ["idle"] },
     ],
   },
 
+  /** The gang turns to face us and waits, Kiki smokes. */
   attente: {
-    etiquette: "L'attente",
-    quoi: "le gang se retourne face à nous et patiente, Kiki fume",
-    tenir: true,
+    hold: true,
 
-    actes: [
-      { t: 0.0, marche: true, x: "centre", vitesse: 32 },
-
-      { t: 2.4, anim: ["tourne", "idle"], perso: "kiki_face", fondu: true },
-      { t: 3.6, anim: ["attente", "idle"], perso: "kiki_face" },
+    acts: [
+      { t: 0.0, walk: true, x: "center", speed: 32 },
+      { t: 2.4, anim: ["tourne", "idle"], character: "kiki_face", fade: true },
+      { t: 3.6, anim: ["attente", "idle"], character: "kiki_face" },
     ],
-    sortieVers: {
+    exitTo: {
       fusillade: [
-        { t: 0.0, anim: ["retourne", "idle"], perso: "kiki_face" },
-        { t: 1.05, anim: ["idle"], fondu: true },
+        { t: 0.0, anim: ["retourne", "idle"], character: "kiki_face" },
+        { t: 1.05, anim: ["idle"], fade: true },
         { t: 1.5, anim: ["idle"] },
       ],
       patrouille: [
-        { t: 0.0, anim: ["retourne", "idle"], perso: "kiki_face" },
-        { t: 1.05, anim: ["idle"], fondu: true },
+        { t: 0.0, anim: ["retourne", "idle"], character: "kiki_face" },
+        { t: 1.05, anim: ["idle"], fade: true },
         { t: 1.5, anim: ["idle"] },
       ],
       arrivee: [
-        { t: 0.0, anim: ["retourne", "idle"], perso: "kiki_face" },
-        { t: 1.05, anim: ["idle"], fondu: true },
+        { t: 0.0, anim: ["retourne", "idle"], character: "kiki_face" },
+        { t: 1.05, anim: ["idle"], fade: true },
         { t: 1.5, anim: ["idle"] },
       ],
     },
-    sortie: [
-      { t: 0.0, anim: ["retourne", "idle"], perso: "kiki_face" },
-      { t: 1.05, anim: ["idle"], fondu: true },
-      { t: 1.4, marche: true, x: "horsDroite" },
+    exit: [
+      { t: 0.0, anim: ["retourne", "idle"], character: "kiki_face" },
+      { t: 1.05, anim: ["idle"], fade: true },
+      { t: 1.4, walk: true, x: "offRight" },
       { t: 4.8, anim: ["idle"] },
     ],
   },
 
+  /** Kiki draws and shoots holes in the letters, then everyone rests. */
   fusillade: {
-    etiquette: "La fusillade",
-    quoi: "Kiki dégaine et troue les lettres, puis tout le monde se repose",
-    actes: [
-      { t: 0.0, marche: true, x: "posteTir", vitesse: 32 },
+    acts: [
+      { t: 0.0, walk: true, x: "shootSpot", speed: 32 },
       { t: 2.2, anim: ["idle"] },
-      { t: 2.4, anim: ["degaine", "idle"], degaine: true },
+      { t: 2.4, anim: ["degaine", "idle"], drawGun: true },
       { t: 3.0, anim: ["vise", "idle"] },
-      { t: 3.3, anim: ["tir", "vise", "idle"], tir: { cible: 0, trou: [1, 7] } },
-      { t: 3.9, anim: ["tir", "vise", "idle"], tir: { cible: 1, trou: [5, 1] } },
-      { t: 4.4, anim: ["tir", "vise", "idle"], tir: { cible: 2, trou: [1, 11] } },
-      { t: 5.0, anim: ["tir", "vise", "idle"], tir: { cible: 3, trou: [5, 8] } },
+      { t: 3.3, anim: ["tir", "vise", "idle"], shot: { target: 0, hole: [1, 7] } },
+      { t: 3.9, anim: ["tir", "vise", "idle"], shot: { target: 1, hole: [5, 1] } },
+      { t: 4.4, anim: ["tir", "vise", "idle"], shot: { target: 2, hole: [1, 11] } },
+      { t: 5.0, anim: ["tir", "vise", "idle"], shot: { target: 3, hole: [5, 8] } },
       { t: 5.4, anim: ["vise", "idle"] },
-      { t: 6.2, anim: ["rengaine", "idle"], rengaine: true },
+      { t: 6.2, anim: ["rengaine", "idle"], holster: true },
       { t: 6.8, anim: ["idle"] },
-      { t: 8.2, anim: ["idle"], rebouche: true },
+      { t: 8.2, anim: ["idle"], refill: true },
       { t: 9.6, anim: ["idle"] },
     ],
   },
 
+  /** Warrior Kiki cuts a letter in two and leaves. */
   coupe: {
-    etiquette: "La coupe",
-    quoi: "Kiki guerrière tranche une lettre en deux et repart",
-    perso: "kiki_guerriere",
-    actes: [
-      { t: 0.0, anim: ["idle"], x: "horsGauche", depuis: "horsGauche" },
-      { t: 0.3, marche: true, x: "posteCoupe" },
+    character: "kiki_guerriere",
+    acts: [
+      { t: 0.0, anim: ["idle"], x: "offLeft", from: "offLeft" },
+      { t: 0.3, walk: true, x: "cutSpot" },
       { t: 3.6, anim: ["idle"] },
-      { t: 4.4, anim: ["attaque", "idle"], tranche: { delai: 0.3 } },
+      { t: 4.4, anim: ["attaque", "idle"], slice: { delay: 0.3 } },
       { t: 5.4, anim: ["victoire", "idle"] },
       { t: 7.4, anim: ["idle"] },
-      { t: 7.9, marche: true, x: "horsDroite" },
-      { t: 11.4, anim: ["idle"], recolle: true },
+      { t: 7.9, walk: true, x: "offRight" },
+      { t: 11.4, anim: ["idle"], rejoin: true },
       { t: 12.6, anim: ["idle"] },
     ],
-    sortie: [
-      { t: 0.0, marche: true, x: "horsDroite" },
+    exit: [
+      { t: 0.0, walk: true, x: "offRight" },
       { t: 3.0, anim: ["idle"] },
     ],
   },
 
+  /** Kiki in pajamas falls asleep at the foot of the word. */
   dodo: {
-    etiquette: "Le dodo",
-    quoi: "Kiki en grenouillère vient s'endormir au pied du mot",
-    perso: "kiki_dodo",
-    tenir: true,
-    actes: [
-      { t: 0.0, anim: ["idle"], x: "horsGauche", depuis: "horsGauche" },
-      { t: 0.4, marche: true, x: "gauche" },
+    character: "kiki_dodo",
+    hold: true,
+    acts: [
+      { t: 0.0, anim: ["idle"], x: "offLeft", from: "offLeft" },
+      { t: 0.4, walk: true, x: "left" },
       { t: 4.4, anim: ["endort", "idle"] },
       { t: 6.6, anim: ["dort", "sleep", "idle"] },
     ],
-    sortie: [
+    exit: [
       { t: 0.0, anim: ["reveille", "idle"] },
       { t: 1.8, anim: ["idle"] },
-      { t: 2.3, marche: true, x: "horsDroite" },
+      { t: 2.3, walk: true, x: "offRight" },
       { t: 6.0, anim: ["idle"] },
     ],
   },
 
+  /** The gang walks back and forth under the word: a generation is running. */
   patrouille: {
-    etiquette: "La patrouille",
-    quoi: "le gang fait des allers sous le mot — une génération tourne",
-    boucle: true,
-    tenir: true,
-    actes: [
-      { t: 0.0, marche: true, x: "horsDroite" },
+    loop: true,
+    hold: true,
+    acts: [
+      { t: 0.0, walk: true, x: "offRight" },
       { t: 8.0, anim: ["idle"] },
       { t: 8.6, anim: ["idle"] },
     ],
   },
 };
-Object.assign(SCENARIOS, SCENES_GANG);
+Object.assign(SCENARIOS, GANG_SCENARIOS);
 
-export const SCENARIOS_TIRABLES = [
+export const RANDOM_SCENARIOS = [
   "vol",
   "salut",
   "sieste",

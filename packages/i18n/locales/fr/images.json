@@ -1,0 +1,69 @@
+{
+  "grid": {
+    "seed": "graine {{seed}}",
+    "generated_image": "Image générée",
+    "expired": "Expirée",
+    "deleted": "Supprimée",
+    "enlarge": "Agrandir l’image {{n}}",
+    "edit_image": "Modifier l’image",
+    "download_image": "Télécharger l’image",
+    "delete_image": "Supprimer l’image",
+    "copy_description": "Copier la description",
+    "variants_title": "Nouvelles images, même demande, autre graine",
+    "variants": "Variantes",
+    "description_used": "Description utilisée"
+  },
+  "tile": {
+    "stop": "Arrêter",
+    "stop_generation": "Arrêter la génération"
+  },
+  "errors": {
+    "unavailable": "Moteur d’images indisponible",
+    "forbidden": "Images non autorisées pour ce compte",
+    "invalid": "Demande invalide",
+    "timeout": "Délai dépassé",
+    "busy": "Moteur occupé",
+    "refused": "Demande refusée par le moteur",
+    "engine": "Erreur du moteur d’images",
+    "cancelled": "Génération interrompue",
+    "too_large": "Image trop lourde",
+    "enhance": "Enrichir indisponible"
+  },
+  "ratio": {
+    "square": "Carré"
+  },
+  "command": {
+    "format_unavailable": "Format non proposé : {{format}}"
+  },
+  "request": {
+    "edit": "modification",
+    "enhanced": "enrichie"
+  },
+  "progress": {
+    "queued": "En file",
+    "queued_first": "En file · 1re",
+    "queued_nth": "En file · {{n}}e",
+    "waiting": "En attente d’un créneau",
+    "enhancing": "Description en cours",
+    "generating": "Génération",
+    "generating_pct": "Génération · {{pct}} %",
+    "generating_eta": "Génération · {{elapsed}} / ≈{{eta}}",
+    "generating_elapsed": "Génération · {{elapsed}}"
+  },
+  "toasts": {
+    "prefs_not_saved": "Préférences d'images non enregistrées : demandez à votre administrateur.",
+    "disabled": "Images désactivées dans vos Paramètres.",
+    "no_engine": "Aucun moteur d’images disponible.",
+    "attachment_replaced": "Pièce jointe retirée : l'image à modifier la remplace.",
+    "deleted": "Image supprimée.",
+    "description_copied": "Description copiée.",
+    "copy_failed": "Copie impossible.",
+    "delete_failed": "Suppression impossible."
+  },
+  "format": {
+    "custom": "Libre"
+  },
+  "gallery": {
+    "unavailable": "Galerie indisponible."
+  }
+}

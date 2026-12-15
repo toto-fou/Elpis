@@ -1,39 +1,42 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/core/generation.ts — tour de génération (porté d'`app-chat.js`) : envoi, flux NDJSON lu et suivi, reprises (409, coupure après outils), arrêt, continuation, « répondre maintenant », régénération, jauge de contexte en direct. */
+/** apps/frontend/src/features/chat/core/generation.ts — generation turn (ported from `app-chat.js`): send, NDJSON stream read and followed, resumes (409, cut after tools), stop, continuation, "answer now", regeneration, live context gauge. */
 import { schemaReponseNouveauChat } from "@elpis/contracts";
 import { nextTick } from "vue";
 import { z } from "zod";
 
-import { journal } from "../../../platform/journal";
+import { t } from "../../../platform/i18n";
+import { log } from "../../../platform/log";
 
-import { fmtElapsed } from "../../../utils/utils-purs.ts";
-import { lireNdjson } from "../../../platform/streams/ndjson";
-import type { GestionnaireSession } from "../../auth/session";
-import { SuiviFlux } from "../suivi";
-import { cloreTour } from "./cloture.ts";
-import type { RunLu } from "./etat.ts";
+import { fmtElapsed } from "../../../utils/pure-utils.ts";
+import { readNdjson } from "../../../platform/streams/ndjson";
+import type { SessionManager } from "../../auth/session";
+import { StreamTracker } from "../stream-tracker";
+import { endTurn } from "./turn-end.ts";
+import type { ReadRun } from "./state.ts";
 import { fmtTokens } from "./formats.ts";
-import type { CoeurChat } from "./liens.ts";
-import { capturerSession } from "../../auth/garde-session";
-import { garderPourPersistance, projeterPourPersistance } from "./persistance.ts";
-import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./rendu-flux.ts";
-import type { DonneesFlux, MessageChat, Objet } from "./types.ts";
+import { WAITING_PHRASES } from "./waiting-phrase.ts";
+import type { ChatCore } from "./links.ts";
+import { captureSession } from "../../auth/session-guard";
+import { keepForPersistence, projectForPersistence } from "./persistence.ts";
+import { PRE_RENDER_CLEAR, STREAM_RENDER_CLEAR } from "./stream-render.ts";
+import type { StreamData, ChatMessageData, Dict } from "./types.ts";
 
-const RETENTATIVES_MAX = 2;
-const RELECTURE_TITRE_MS = 5000;
-// Statut que le serveur envoie dès le début d'un tour : la bulle l'affiche sans attendre cet événement.
-const LIBELLE_ATTENTE = "Réflexion…";
-const REPRISE_CLEAR: Readonly<Objet> = Object.freeze({
+// Same markers as the server writes in the history (apps/core/src/turn): stored data, not interface text.
+const IMAGE_STOPPED_MARKER = "[Génération d'image arrêtée]";
+const GENERATION_INTERRUPTED_MARKER = "_(génération interrompue)_";
+const RETRIES_MAX = 2;
+const TITLE_REREAD_MS = 5000;
+const RESUME_CLEAR: Readonly<Dict> = Object.freeze({
   isTruncated: false,
   toolLoopTruncated: false,
   toolLoopStats: null,
 });
 
-const estObjet = (v: unknown): v is Objet => !!v && typeof v === "object" && !Array.isArray(v);
-const attendre = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
+const isObject = (v: unknown): v is Dict => !!v && typeof v === "object" && !Array.isArray(v);
+const wait = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
 
-/** Bulle assistant vide d'un nouveau tour. */
-export function bulleAssistant(): MessageChat {
+/** Empty assistant bubble of a new turn. */
+export function assistantBubble(): ChatMessageData {
   return {
     role: "assistant",
     content: "",
@@ -47,25 +50,25 @@ export function bulleAssistant(): MessageChat {
   };
 }
 
-/** Les marqueurs de reprise ne valent que pour la dernière bulle : les autres sont purgés. */
-export function retirerReprisesPerimees(msgs: MessageChat[], sauf: number): void {
+/** Resume markers only apply to the last bubble: the others are purged. */
+export function dropStaleResumes(msgs: ChatMessageData[], except: number): void {
   for (let i = 0; i < msgs.length; i++) {
     const m = msgs[i];
-    if (i !== sauf && m && m.role === "assistant" && (m.isTruncated || m.toolLoopTruncated))
-      msgs[i] = Object.assign({}, m, REPRISE_CLEAR);
+    if (i !== except && m && m.role === "assistant" && (m.isTruncated || m.toolLoopTruncated))
+      msgs[i] = Object.assign({}, m, RESUME_CLEAR);
   }
 }
 
 class Erreur401 extends Error {}
 
-export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
+export function createGeneration(c: ChatCore, session: SessionManager) {
   const { r, ctx, e, f, l } = c;
 
-  // La jauge n'a de sens que pour l'intégré, ou un connecteur dont le moteur annonce sa fenêtre (llama.cpp, vLLM, SGLang).
+  // The gauge only makes sense for the built-in engine, or a connector whose engine announces its window (llama.cpp, vLLM, SGLang).
   function ctxGaugeApplicable(): boolean {
     if (!e.selectedConnector.value) return true;
-    const meta = e.selectedEngineMeta.value as { llamacpp?: unknown; contexte?: unknown } | null;
-    return !!meta?.llamacpp || !!meta?.contexte;
+    const meta = e.selectedEngineMeta.value as { llamacpp?: unknown; context?: unknown } | null;
+    return !!meta?.llamacpp || !!meta?.context;
   }
 
   function getCtxSize(): number {
@@ -88,36 +91,36 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     e.liveGen.value = null;
   }
 
-  // Ligne en direct (durée du run, jetons/s rapportés par le moteur) : réassignée seulement quand l'affichage change.
+  // Live line (run duration, tokens/s reported by the engine): reassigned only when the display changes.
   function startGenTicker(): void {
     stopGenTicker();
     const tic = (): void => {
-      const vivant = f.ctxLive;
-      if (!vivant) {
+      const live = f.ctxLive;
+      if (!live) {
         stopGenTicker();
         e.liveGen.value = null;
         return;
       }
       const sec = Math.max(0, (Date.now() - f.genStartMs) / 1000);
-      const brut = vivant.base;
-      if (brut > 0) f.lastCtxUsed = brut;
-      // Occupation réelle, jamais bornée à la fenêtre ; la part en génération s'ajoute au dernier prompt mesuré.
-      const utilise = vivant.total && brut > 0 ? brut : 0;
-      const enCours = utilise > 0 ? vivant.enCours : 0;
+      const raw = live.base;
+      if (raw > 0) f.lastCtxUsed = raw;
+      // Real occupancy, never capped to the window; the generating part is added to the last measured prompt.
+      const used = live.total && raw > 0 ? raw : 0;
+      const inProgress = used > 0 ? live.inProgress : 0;
       const suite = {
         model: e.selectedModel.value || "",
         sec,
         secLabel: fmtElapsed(sec, { live: true }),
-        tokPerSec: vivant.debit === null ? null : Math.round(vivant.debit),
+        tokPerSec: live.rate === null ? null : Math.round(live.rate),
         ctxLabel:
-          vivant.total > 0
-            ? fmtTokens(utilise) +
-              (enCours > 0 ? " + " + fmtTokens(enCours) : "") +
+          live.total > 0
+            ? fmtTokens(used) +
+              (inProgress > 0 ? " + " + fmtTokens(inProgress) : "") +
               " / " +
-              fmtTokens(vivant.total)
+              fmtTokens(live.total)
             : "",
-        pct: utilise > 0 ? Math.min(100, Math.round(((utilise + enCours) / vivant.total) * 100)) : 0,
-        part: utilise > 0 ? Math.min(1, (utilise + enCours) / vivant.total) : 0,
+        pct: used > 0 ? Math.min(100, Math.round(((used + inProgress) / live.total) * 100)) : 0,
+        part: used > 0 ? Math.min(1, (used + inProgress) / live.total) : 0,
       };
       const cur = e.liveGen.value;
       if (
@@ -135,56 +138,56 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     f.genTicker = setInterval(tic, 200);
   }
 
-  // Base = dernière occupation réelle connue (aucune estimation) ; les jetons que le moteur rapporte depuis s'y ajoutent en « en génération ».
+  // Base = last known real occupancy (no estimate); tokens the engine reports since are added as "generating".
   function seedLiveCtx(): void {
     const applicable = ctxGaugeApplicable();
-    const sante = e.llmHealth.value;
+    const health = e.llmHealth.value;
     const kv =
-      applicable && !e.selectedConnector.value && sante?.kvEstFenetre !== false
-        ? sante?.kv_cache || null
+      applicable && !e.selectedConnector.value && health?.kvIsWindow !== false
+        ? health?.kv_cache || null
         : null;
     const total = applicable ? getCtxSize() || kv?.total || 0 : 0;
     f.ctxLive = {
       base: f.lastCtxUsed > 0 ? f.lastCtxUsed : 0,
-      enCours: 0,
-      appel: 0,
+      inProgress: 0,
+      call: 0,
       iter: null,
-      debit: null,
+      rate: null,
       total,
     };
     f.genStartMs = Date.now();
     startGenTicker();
   }
 
-  /** Crée le chat côté serveur s'il n'existe pas (le mode plan armé y est scellé dans le même appel). */
-  async function ensureServerChat(source: string, run?: RunLu): Promise<string | false> {
+  /** Creates the chat server-side if it does not exist (the armed plan mode is sealed in the same call). */
+  async function ensureServerChat(source: string, run?: ReadRun): Promise<string | false> {
     if (r.currentChatId.value) return r.currentChatId.value;
-    const res = await ctx.http.requete(
+    const res = await ctx.http.request(
       "/api/saved/chats/new",
       { method: "POST" },
       { json: { plan_mode: !!e.planMode.value }, schema: schemaReponseNouveauChat },
     );
-    if (res.type !== "ok" || !res.valeur.id) return false;
-    const id = res.valeur.id;
-    const titre =
+    if (res.type !== "ok" || !res.value.id) return false;
+    const id = res.value.id;
+    const title =
       String(source || "")
         .substring(0, 60)
         .trim()
-        .replace(/\n.*/s, "") || "Nouveau chat";
+        .replace(/\n.*/s, "") || t("chat:page.sidebar.new_chat");
     if (!run || !run.detached) {
       r.currentChatId.value = id;
-      e.currentChatTitle.value = titre;
+      e.currentChatTitle.value = title;
     }
-    e.chats.value.unshift({ id, title: titre, updated_at: Date.now() / 1000 });
+    e.chats.value.unshift({ id, title, updated_at: Date.now() / 1000 });
     return id;
   }
 
-  function serveursActifs(mcp: boolean): Objet[] {
-    const actifs: Objet[] = [];
-    if (!mcp) return actifs;
+  function activeServers(mcp: boolean): Dict[] {
+    const active: Dict[] = [];
+    if (!mcp) return active;
     const cats = Object.keys(e.localTools.value).filter((k) => e.localTools.value[k]);
     if (cats.length > 0)
-      actifs.push({
+      active.push({
         type: "stdio",
         name: "Outils Locaux",
         command: "DEFAULT_LOCAL_PYTHON",
@@ -192,27 +195,27 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       });
     for (const s of e.manifestServers.value || [])
       if (s && e.manifestTools.value[s.name])
-        actifs.push({ manifest: s.name, name: s.name, type: "manifest" });
-    // Référence seule : le serveur résout URL et authentification depuis son magasin.
+        active.push({ manifest: s.name, name: s.name, type: "manifest" });
+    // Reference only: the server resolves URL and authentication from its store.
     for (const id of r.config.value.active_mcp_ids || []) {
       const srv = l.pinnedServers().find((s) => s.id === id);
       if (srv)
-        actifs.push({ id: srv.id, name: srv.name, type: srv.type, ...(srv.shared ? { shared: true } : {}) });
+        active.push({ id: srv.id, name: srv.name, type: srv.type, ...(srv.shared ? { shared: true } : {}) });
     }
-    return actifs;
+    return active;
   }
 
-  function marquerErreur(p: Objet): void {
+  function markError(p: Dict): void {
     const msgs = l.getStreamMsgs();
     const li = l.streamIdx(msgs);
     if (li >= 0 && msgs[li]?.role === "assistant")
       l.patch(li, { ...p, isStreaming: false, ...STREAM_RENDER_CLEAR });
   }
 
-  /** Réponse refusée avant le flux (états métier, sans nouvelle tentative) ; vrai si le tour est clos. */
-  async function refusMetier(rep: Response, imageGen: Objet | null): Promise<boolean> {
+  /** Reply refused before the stream (business states, no retry); true if the turn is closed. */
+  async function domainRefusal(rep: Response, imageGen: Dict | null): Promise<boolean> {
     if (rep.status === 429) {
-      const msg = "Trop de requêtes pour le moment : réessayez dans un instant.";
+      const msg = t("chat:core.generation.too_many_requests");
       const msgs = l.getStreamMsgs();
       const li = msgs.length - 1;
       if (li >= 0 && msgs[li]?.role === "assistant")
@@ -233,19 +236,19 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     if (imageGen && [400, 403, 404, 413, 503].includes(rep.status)) {
       let detail: unknown = null;
       try {
-        const corps: unknown = await rep.json();
-        detail = estObjet(corps) ? corps["detail"] : null;
+        const body: unknown = await rep.json();
+        detail = isObject(body) ? body["detail"] : null;
       } catch (err) {
-        journal.debug("[chat] error body unreadable", err);
+        log.debug("[chat] error body unreadable", err);
       }
       const codes: Readonly<Record<number, string>> = {
         403: "forbidden",
         413: "too_large",
         503: "unavailable",
       };
-      const code = (estObjet(detail) && detail["code"]) || codes[rep.status] || "invalid";
-      const msg = typeof detail === "string" ? detail : String((estObjet(detail) && detail["message"]) || "");
-      marquerErreur({
+      const code = (isObject(detail) && detail["code"]) || codes[rep.status] || "invalid";
+      const msg = typeof detail === "string" ? detail : String((isObject(detail) && detail["message"]) || "");
+      markError({
         _imageErrorLive: true,
         image_error: { code, message: msg, retryable: rep.status === 503 },
         _imageProgress: null,
@@ -255,34 +258,36 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     return false;
   }
 
-  // 409 : serveur indisponible (paire abandonnée), génération déjà en cours (suivie), autre opération.
-  async function refus409(rep: Response, imageGen: Objet | null): Promise<void> {
-    let raison = "";
+  // 409: server unavailable (pair abandoned), generation already running (followed), other operation.
+  async function refus409(rep: Response, imageGen: Dict | null): Promise<void> {
+    let reason = "";
     let detail: unknown = null;
     try {
-      const corps: unknown = await rep.json();
-      detail = estObjet(corps) ? corps["detail"] : null;
-      raison = typeof detail === "string" ? detail : String((estObjet(detail) && detail["code"]) || "");
+      const body: unknown = await rep.json();
+      detail = isObject(body) ? body["detail"] : null;
+      reason = typeof detail === "string" ? detail : String((isObject(detail) && detail["code"]) || "");
     } catch (err) {
-      journal.debug("[chat] error body unreadable", err);
+      log.debug("[chat] error body unreadable", err);
     }
-    if (raison === "engine_unavailable" && imageGen) {
-      marquerErreur({
+    if (reason === "engine_unavailable" && imageGen) {
+      markError({
         _imageErrorLive: true,
         image_error: {
           code: "enhance",
           retryable: true,
-          message: "Enrichir indisponible : le modèle du chat ne répond pas. Décochez Enrichir ou réessayez.",
+          message: t("chat:core.generation.enhance_unavailable"),
         },
         _imageProgress: null,
       });
       return;
     }
-    if (raison === "engine_unavailable") {
-      const em = String((estObjet(detail) && detail["message"]) || "Serveur indisponible.");
-      marquerErreur({
+    if (reason === "engine_unavailable") {
+      const em = String(
+        (isObject(detail) && detail["message"]) || t("chat:core.generation.server_unavailable"),
+      );
+      markError({
         isError: true,
-        errorMessage: em + " Choisissez un autre serveur dans le sélecteur de modèle.",
+        errorMessage: em + " " + t("chat:core.generation.pick_other_server"),
         errorKind: "unreachable",
       });
       ctx.showToast(em, "error");
@@ -291,23 +296,23 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
         try {
           localStorage.setItem("selected_connector", "");
         } catch (err) {
-          journal.debug("[chat] selected connector not stored", err);
+          log.debug("[chat] selected connector not stored", err);
         }
       }
       void l.loadLlmConnectors();
       void l.loadAvailableModels();
       return;
     }
-    const enCours = raison === "generation_running";
+    const inProgress = reason === "generation_running";
     const msg =
-      raison === "compression_running"
-        ? "Compression du contexte en cours — réessayez dans un instant."
-        : enCours
-          ? "Une génération est déjà en cours sur cette conversation — elle se rechargera à la fin."
-          : "Une autre opération est en cours sur ce chat — réessayez dans un instant.";
-    marquerErreur({ isError: !enCours, errorMessage: msg, ...(enCours ? {} : { errorKind: "busy" }) });
+      reason === "compression_running"
+        ? t("chat:core.generation.compaction_running")
+        : inProgress
+          ? t("chat:core.generation.already_running")
+          : t("chat:core.generation.operation_running");
+    markError({ isError: !inProgress, errorMessage: msg, ...(inProgress ? {} : { errorKind: "busy" }) });
     ctx.showToast(msg, "info");
-    if (enCours) {
+    if (inProgress) {
       const sfc = String(f.streamingForChatId || "");
       l.followRun(r.currentChatId.value || (sfc.indexOf("__pending_") === 0 ? "" : sfc), { silent: true });
     }
@@ -318,81 +323,82 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     return r.currentChatId.value || (sfc.indexOf("__pending_") === 0 ? "" : sfc);
   }
 
-  // Ne jamais rejouer un tour dont des outils ont tourné, ni un tour image accepté par le serveur.
-  function echecReseau(err: unknown, serveurMaitre: boolean, imageGen: Objet | null): void {
-    // Le texte reçu mais pas encore versé reste dans la bulle : réflexion et narration versées, corps ajouté.
+  // Never replay a turn whose tools ran, nor an image turn the server accepted.
+  function networkFailure(err: unknown, mainServer: boolean, imageGen: Dict | null): void {
+    // Text received but not yet poured stays in the bubble: reasoning and narration poured, body added.
     l.stopThinkFlush();
     l.stopPreContentFlush();
     l.stopStreamFlush();
-    const reste = f.streamBuf;
+    const rest = f.streamBuf;
     f.streamBuf = "";
     const msgs = l.getStreamMsgs();
     const li = l.streamIdx(msgs);
     const assistant = li >= 0 && msgs[li]?.role === "assistant";
-    if (imageGen && !serveurMaitre && assistant) {
+    if (imageGen && !mainServer && assistant) {
       l.patch(li, {
         _imageErrorLive: true,
-        image_error: { code: "engine", retryable: true, message: "Demande non transmise au serveur." },
+        image_error: { code: "engine", retryable: true, message: t("chat:core.generation.not_sent") },
         _imageProgress: null,
         isStreaming: false,
         ...STREAM_RENDER_CLEAR,
       });
-      ctx.showToast("Erreur de connexion", "error");
+      ctx.showToast(t("chat:core.generation.connection_error"), "error");
       return;
     }
     if (assistant)
       l.patch(li, {
-        ...(reste ? { content: (msgs[li]?.content || "") + reste } : null),
-        isError: !serveurMaitre,
-        errorMessage: serveurMaitre
-          ? "Connexion interrompue — la génération se poursuit côté serveur. Cette conversation se rechargera automatiquement à la fin."
-          : (err instanceof Error && err.message) || "Erreur réseau",
-        ...(serveurMaitre ? {} : { errorKind: "network" }),
+        ...(rest ? { content: (msgs[li]?.content || "") + rest } : null),
+        isError: !mainServer,
+        errorMessage: mainServer
+          ? t("chat:core.generation.connection_lost")
+          : (err instanceof Error && err.message) || t("common:errors.network"),
+        ...(mainServer ? {} : { errorKind: "network" }),
         isStreaming: false,
         ...STREAM_RENDER_CLEAR,
       });
-    if (serveurMaitre) {
-      const coupe = idFinal();
-      if (coupe) f.pendingReattach = String(coupe);
-      ctx.showToast(
-        "Connexion interrompue — la génération se poursuit côté serveur, reprise de l’affichage…",
-        "info",
-      );
-    } else ctx.showToast("Erreur de connexion", "error");
+    if (mainServer) {
+      const cut = idFinal();
+      if (cut) f.pendingReattach = String(cut);
+      ctx.showToast(t("chat:core.generation.connection_lost_resuming"), "info");
+    } else ctx.showToast(t("chat:core.generation.connection_error"), "error");
   }
 
-  /** Remise à zéro des tampons et minuteries d'un nouveau tour affiché. */
-  function preparerTour(continuation: boolean): void {
-    l.abandonnerFlux({ corps: true, reflexion: true, narration: true });
+  /** Resets the buffers and timers of a newly displayed turn. */
+  function prepareTurn(continuation: boolean): void {
+    l.abandonStream({ body: true, thinking: true, narration: true });
     seedLiveCtx();
     if (!continuation) l.closeToolStreamsFor(r.currentChatId.value || f.streamingForChatId || null);
     e.isThinking.value = true;
     e.statusText.value = "";
   }
 
-  /** Recolle le fil au bas : la suite du tour le suit tant que l'utilisateur ne remonte pas. */
-  function collerAuBas(): void {
+  /** Re-pins the thread to the bottom: the rest of the turn follows it until the user scrolls up. */
+  function pasteAtBottom(): void {
     r.isUserScrolling.value = false;
     ctx._lockAutoScroll?.();
     void nextTick(() => l.scrollToBottom(true));
   }
 
-  /** Pose la bulle d'attente du nouveau tour à la suite du message envoyé ; rend son index. */
-  function poserBulle(runMsgs: MessageChat[]): number {
-    retirerReprisesPerimees(runMsgs, -1);
+  /** Places the waiting bubble of the new turn after the sent message; returns its index. */
+  function setBubble(runMsgs: ChatMessageData[]): number {
+    dropStaleResumes(runMsgs, -1);
     const req = l.imageGenFor(runMsgs);
     return (
       runMsgs.push({
-        ...bulleAssistant(),
+        ...assistantBubble(),
         ...(req
           ? { _imageTurn: true, _imageProgress: l.imageInitialProgress(req) }
-          : { _statusLine: LIBELLE_ATTENTE }),
+          : {
+              _statusLine: t("chat:core.status.thinking"),
+              _statusKind: "think" as const,
+              _waitPhrase: WAITING_PHRASES.draw(),
+            }),
       }) - 1
     );
   }
 
-  /** Erreur avant l'envoi de la requête : la bulle d'attente est close en erreur (jamais laissée en cours). */
-  function fermerBulleEnErreur(runMsgs: MessageChat[], idx: number, err: unknown): void {
+  /** Error before the request is sent: the waiting bubble is closed in error (never left running). */
+  function closeBubbleOnError(runMsgs: ChatMessageData[], idx: number, err: unknown): void {
     const cur = runMsgs[idx];
     if (!cur || cur.role !== "assistant" || !cur.isStreaming) return;
     runMsgs[idx] = Object.assign(
@@ -400,7 +406,7 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       cur,
       {
         isError: true,
-        errorMessage: (err instanceof Error && err.message) || "Erreur réseau",
+        errorMessage: (err instanceof Error && err.message) || t("common:errors.network"),
         errorKind: "network",
         _statusLine: "",
         isStreaming: false,
@@ -409,29 +415,32 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     );
   }
 
-  function charge(sMsgs: MessageChat[], continuation: boolean): { payload: Objet[]; prefill: string | null } {
-    const brut = continuation ? sMsgs : sMsgs.slice(0, -1);
-    // « Répondre maintenant » : préremplissage capturé puis effacé de la source (une seule fois).
+  function load(
+    sMsgs: ChatMessageData[],
+    continuation: boolean,
+  ): { payload: Dict[]; prefill: string | null } {
+    const raw = continuation ? sMsgs : sMsgs.slice(0, -1);
+    // "Answer now": prefill captured then cleared from the source (once only).
     let prefill: string | null = null;
-    const dernier = brut[brut.length - 1];
-    if (continuation && dernier && dernier.role === "assistant" && dernier._respondNowPrefill) {
-      prefill = dernier._respondNowPrefill;
-      const nettoye = Object.assign({}, dernier);
-      delete nettoye._respondNowPrefill;
-      sMsgs[sMsgs.length - 1] = nettoye;
+    const last = raw[raw.length - 1];
+    if (continuation && last && last.role === "assistant" && last._respondNowPrefill) {
+      prefill = last._respondNowPrefill;
+      const cleaned = Object.assign({}, last);
+      delete cleaned._respondNowPrefill;
+      sMsgs[sMsgs.length - 1] = cleaned;
     }
-    const payload = brut.filter(garderPourPersistance).map(projeterPourPersistance);
+    const payload = raw.filter(keepForPersistence).map(projectForPersistence);
     if (prefill) payload.push({ role: "assistant", content: prefill });
     return { payload, prefill };
   }
 
-  function corpsEnvoi(
-    run: RunLu,
-    payload: Objet[],
+  function requestBody(
+    run: ReadRun,
+    payload: Dict[],
     prefill: string | null,
     continuation: boolean,
     skills: string[],
-    imageGen: Objet | null,
+    imageGen: Dict | null,
     mcp: boolean,
     secrets: readonly number[] | null,
   ): string {
@@ -441,11 +450,11 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       chat_id: run.chatId && !run.chatId.startsWith("__") ? run.chatId : "",
       resumable: true,
       ctx_size: getCtxSize(),
-      active_mcp_servers: serveursActifs(mcp),
+      active_mcp_servers: activeServers(mcp),
       excluded_tools: mcp ? l.excludedNames() : [],
       model: e.selectedModel.value || null,
       connector_id: e.selectedConnector.value || null,
-      // Un préremplissage d'assistant est incompatible avec la réflexion côté llama.cpp.
+      // An assistant prefill is incompatible with reasoning on the llama.cpp side.
       thinking_mode: prefill ? false : typeof budget === "number" && budget > 0,
       is_continue: continuation,
       pinned_skills: skills,
@@ -455,45 +464,45 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     });
   }
 
-  /** Lit le flux d'une réponse acceptée ; une fin propre sans conclusion appliquée (absente ou hors contrat) arme le rattachement. */
-  async function lireFlux(rep: Response, run: RunLu, mien: number): Promise<void> {
+  /** Reads the stream of an accepted reply; a clean end without an applied conclusion (missing or off-contract) arms the re-attach. */
+  async function readStream(rep: Response, run: ReadRun, mine: number): Promise<void> {
     if (!rep.body) throw new Error("HTTP " + rep.status);
-    const suivi = new SuiviFlux({
+    const tracker = new StreamTracker({
       chatId: run.chatId && !run.chatId.startsWith("__") ? run.chatId : null,
       generation: session.generation,
-      generationCourante: () => session.generation,
-      actif: () => mien === f.activeGen,
-      rejeu: false,
+      currentGeneration: () => session.generation,
+      active: () => mine === f.activeGen,
+      replay: false,
     });
-    let finPropre = true;
-    let conclu = false;
-    for await (const evt of lireNdjson(rep.body)) {
-      const res = suivi.recevoir(evt);
-      if (mien !== f.activeGen) {
-        finPropre = false;
+    let cleanEnd = true;
+    let concluded = false;
+    for await (const evt of readNdjson(rep.body)) {
+      const res = tracker.receive(evt);
+      if (mine !== f.activeGen) {
+        cleanEnd = false;
         break;
       }
       const ev = res.ev;
-      if (!res.appliquer || !ev) continue;
-      if (ev.type === "final" || ev.type === "error") conclu = true;
-      else if (ev.type === "title") run.titreAttendu = false;
+      if (!res.apply || !ev) continue;
+      if (ev.type === "final" || ev.type === "error") concluded = true;
+      else if (ev.type === "title") run.expectedTitle = false;
       try {
-        await l.handleStreamEvent(ev as unknown as DonneesFlux);
+        await l.handleStreamEvent(ev as unknown as StreamData);
       } catch (err) {
-        journal.erreur("[chat] handleStreamEvent a échoué :", err, res.type);
+        log.error("[chat] handleStreamEvent failed:", err, res.type);
       }
-      if (mien !== f.activeGen) {
-        finPropre = false;
+      if (mine !== f.activeGen) {
+        cleanEnd = false;
         break;
       }
     }
-    if (finPropre && (suivi.etat.terminal === null || !conclu) && mien === f.activeGen) {
-      const fin = idFinal();
-      if (fin) f.pendingReattach = String(fin);
+    if (cleanEnd && (tracker.state.terminal === null || !concluded) && mine === f.activeGen) {
+      const end = idFinal();
+      if (end) f.pendingReattach = String(end);
     }
   }
 
-  function reinitRetentative(): void {
+  function resetRetry(): void {
     const msgs = l.getStreamMsgs();
     for (let i = msgs.length - 1; i >= 0; i--) {
       const m = msgs[i];
@@ -515,22 +524,23 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
         break;
       }
     }
-    l.abandonnerFlux({ corps: true, narration: true });
+    l.abandonStream({ body: true, narration: true });
     f.streamToolPhase = false;
   }
 
-  // Épilogue gardé par le jeton : une génération supplantée ne touche pas à l'état de sa remplaçante.
-  function epilogue(run: RunLu, mien: number): void {
-    if (mien !== f.activeGen) return;
+  // Epilogue guarded by the token: a superseded generation does not touch its replacement's state.
+  function epilogue(run: ReadRun, mine: number): void {
+    if (mine !== f.activeGen) return;
     if (f.ctxLive) clearLiveCtx();
-    l.abandonnerFlux({ reflexion: true, narration: true });
+    l.abandonStream({ thinking: true, narration: true });
     f.pendingAskUser = null;
-    // Run détaché suivi sur la conversation affichée : l'état « en cours » reste (bouton Arrêter offert).
-    const suivi =
+    // Detached run followed on the displayed conversation: the "running" state stays (Stop button offered).
+    const tracker =
       !!e.followedRunChatId.value && String(e.followedRunChatId.value) === String(r.currentChatId.value);
-    r.isStreaming.value = suivi;
+    r.isStreaming.value = tracker;
     e.isThinking.value = false;
-    if (suivi) e.statusText.value = "Génération en arrière-plan…";
+    e.reconnecting.value = false;
+    if (tracker) e.statusText.value = t("chat:core.generation.background");
     e.abortController.value = null;
     e.pendingWrite.value = null;
     if (!f.pendingReattach) l.markRunDone(run.chatId);
@@ -538,71 +548,76 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     if (f.currentRun === run) f.currentRun = null;
   }
 
-  async function bouclePost(
-    run: RunLu,
-    mien: number,
+  async function postLoop(
+    run: ReadRun,
+    mine: number,
     continuation: boolean,
-    runMsgs: MessageChat[],
+    runMsgs: ChatMessageData[],
     skills: string[],
     secrets: readonly number[] | null,
   ): Promise<void> {
-    let essais = 0;
-    let imageGen: Objet | null = null;
-    let imageAcceptee = false;
+    let attempts = 0;
+    let imageGen: Dict | null = null;
+    let imageAccepted = false;
     for (;;) {
-      if (essais > 0) {
-        reinitRetentative();
-        await attendre(essais * 1500);
+      if (attempts > 0) {
+        resetRetry();
+        await wait(attempts * 1500);
       }
       try {
         const sMsgs = run.detached ? runMsgs : l.getStreamMsgs();
-        const { payload, prefill } = charge(sMsgs, continuation);
-        // Interrupteur « Outils externes » coupé : rien ne part (le serveur applique la même règle).
+        const { payload, prefill } = load(sMsgs, continuation);
+        // "External tools" switch off: nothing is sent (the server applies the same rule).
         const mcp = r.settings.value.enable_mcp !== false;
         const ctl = (!run.detached && e.abortController.value) || new AbortController();
         imageGen = continuation ? null : l.imageGenFor(payload);
-        imageAcceptee = false;
+        imageAccepted = false;
         run.posted = true;
-        // Un tour d'image n'est pas préparé par le serveur : la sélection attend le prochain tour.
-        const scelles = imageGen ? null : secrets;
+        // An image turn is not prepared by the server: the selection waits for the next turn.
+        const sealed = imageGen ? null : secrets;
         const rep = await fetch("/api/chat-saved-stream3", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: corpsEnvoi(run, payload, prefill, continuation, skills, imageGen, mcp, scelles),
+          body: requestBody(run, payload, prefill, continuation, skills, imageGen, mcp, sealed),
           signal: ctl.signal,
           credentials: "same-origin",
         });
-        if (rep.ok && scelles && run.chatId && !run.chatId.startsWith("__")) l.secretsEnvoyes(run.chatId);
+        e.reconnecting.value = false;
+        if (rep.ok && sealed && run.chatId && !run.chatId.startsWith("__")) l.sentSecrets(run.chatId);
         if (run.detached) {
           if (rep.ok) l.markRunActive(run.chatId);
           try {
             ctl.abort();
           } catch (err) {
-            journal.debug("[chat] abort already done", err);
+            log.debug("[chat] abort already done", err);
           }
           return;
         }
         if (rep.ok) l.markRunActive(run.chatId);
-        if (rep.ok && imageGen) imageAcceptee = true;
+        if (rep.ok && imageGen) imageAccepted = true;
         if (rep.status === 401) throw new Erreur401("401");
-        if (await refusMetier(rep, imageGen)) return;
+        if (await domainRefusal(rep, imageGen)) return;
         if (!rep.ok) throw new Error("HTTP " + rep.status);
-        await lireFlux(rep, run, mien);
+        await readStream(rep, run, mine);
         return;
       } catch (err) {
         if (err instanceof Error && err.name === "AbortError") return;
         if (err instanceof Erreur401) {
-          ctx.showToast("Session expirée, reconnexion...", "error");
+          ctx.showToast(t("chat:core.generation.session_expired"), "error");
           await ctx.checkAuth?.();
           return;
         }
-        const serveurMaitre = f.toolsExecutedThisTurn || (!!imageGen && imageAcceptee);
-        if (essais < RETENTATIVES_MAX && !serveurMaitre && !imageGen) {
-          essais++;
-          e.statusText.value = "Reconnexion (" + essais + "/" + RETENTATIVES_MAX + ")...";
+        const mainServer = f.toolsExecutedThisTurn || (!!imageGen && imageAccepted);
+        if (attempts < RETRIES_MAX && !mainServer && !imageGen) {
+          attempts++;
+          e.reconnecting.value = true;
+          e.statusText.value = t("chat:core.generation.reconnecting", {
+            attempt: attempts,
+            max: RETRIES_MAX,
+          });
           continue;
         }
-        echecReseau(err, serveurMaitre, imageGen);
+        networkFailure(err, mainServer, imageGen);
         return;
       } finally {
         l.stopStreamFlush();
@@ -611,74 +626,66 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
   }
 
   async function doGenerate(continuation: boolean): Promise<void> {
-    // Garde anti double envoi posée avant toute attente.
+    // Double-send guard set before any wait.
     r.isStreaming.value = true;
     try {
-      l.voix().onAssistantStart(continuation);
+      l.voice().onAssistantStart(continuation);
     } catch (err) {
-      journal.erreur("[voix]", err);
+      log.error("[voix]", err);
     }
     f.todoTouchedThisTurn = false;
-    const mien = ++f.activeGen;
+    const mine = ++f.activeGen;
     const runMsgs = r.messages.value;
-    const run: RunLu = { gen: mien, chatId: null, posted: false, detached: false };
+    const run: ReadRun = { gen: mine, chatId: null, posted: false, detached: false };
     f.currentRun = run;
     f.pendingReattach = null;
-    let bulle = -1;
+    let bubble = -1;
     try {
       const skills = l.pinnedSkillNames();
       l.clearPinnedSkills();
-      const secrets = continuation ? null : l.secretsEnAttente();
+      const secrets = continuation ? null : l.pendingSecrets();
       l.resetAskUser();
-      // La bulle et son indicateur d'attente arrivent dans le bloc synchrone du message envoyé : une seule image pour les deux.
+      // The bubble and its waiting indicator arrive in the synchronous block of the sent message: one frame for both.
       if (!continuation) {
-        bulle = poserBulle(runMsgs);
-        collerAuBas();
+        bubble = setBubble(runMsgs);
+        pasteAtBottom();
       }
       if (e.abortController.value) {
         try {
           e.abortController.value.abort();
         } catch (err) {
-          journal.debug("[chat] abort already done", err);
+          log.debug("[chat] abort already done", err);
         }
         e.abortController.value = null;
-        await attendre(0);
+        await wait(0);
       }
       e.abortController.value = new AbortController();
       if (!r.currentChatId.value && !continuation) {
-        const premier = r.messages.value.find((m) => m.role === "user");
-        const cree = await ensureServerChat(
-          premier ? premier.displayContent || premier.content || "" : "",
-          run,
-        );
-        if (cree) {
-          run.chatId = String(cree);
-          run.titreAttendu = true;
-        } else
-          ctx.showToast(
-            "Conversation non enregistrée côté serveur : cette réponse sera perdue si vous rechargez la page. Copiez ce qui vous importe.",
-            "warning",
-            { duration: 15000 },
-          );
+        const first = r.messages.value.find((m) => m.role === "user");
+        const created = await ensureServerChat(first ? first.displayContent || first.content || "" : "", run);
+        if (created) {
+          run.chatId = String(created);
+          run.expectedTitle = true;
+        } else ctx.showToast(t("chat:core.generation.not_saved"), "warning", { duration: 15000 });
       }
-      // Arrêté pendant la création : l'arrêt a déjà clos la bulle, rien ne part.
+      // Stopped during creation: the stop already closed the bubble, nothing is sent.
       if (!run.detached && f.currentRun !== run) return;
       run.chatId ||= String(r.currentChatId.value || "__pending_" + Date.now());
       if (!run.detached) f.streamingForChatId = run.chatId;
       if (e.followedRunChatId.value && String(e.followedRunChatId.value) === String(f.streamingForChatId))
         l.stopFollowRun();
-      // Conversation quittée avant l'envoi : le tour part quand même, l'écran appartient à la suivante.
+      // Conversation left before sending: the turn is sent anyway, the screen belongs to the next one.
       const tot = run.detached;
-      if (!tot) preparerTour(continuation);
+      if (!tot) prepareTurn(continuation);
       if (!tot) {
-        if (continuation) collerAuBas();
+        if (continuation) pasteAtBottom();
         f.toolsExecutedThisTurn = false;
         f.streamToolPhase = false;
         l.resetDeltaStatus();
       }
-      await bouclePost(run, mien, continuation, runMsgs, skills, secrets);
-      epilogue(run, mien);
-      if (f.pendingReattach && mien === f.activeGen) {
+      await postLoop(run, mine, continuation, runMsgs, skills, secrets);
+      epilogue(run, mine);
+      if (f.pendingReattach && mine === f.activeGen) {
         const rid = f.pendingReattach;
         f.pendingReattach = null;
         void l.reattachOrFollow(rid);
@@ -686,20 +693,20 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       void nextTick(() => {
         if (r.user.value) void l.loadChatsList();
       });
-      // Titre du modèle arrivé après le flux (arrêt, moteur lent) : la liste est relue une fois de plus.
-      if (run.titreAttendu)
+      // Model title arrived after the stream (stop, slow engine): the list is read once more.
+      if (run.expectedTitle)
         setTimeout(() => {
           if (r.user.value) void l.loadChatsList();
-        }, RELECTURE_TITRE_MS);
+        }, TITLE_REREAD_MS);
     } catch (err) {
-      // Erreur précoce : le garde anti double envoi est relâché (sauf génération supplantée) et la bulle d'attente est close.
-      if (mien === f.activeGen) {
+      // Early error: the double-send guard is released (except for a superseded generation) and the waiting bubble is closed.
+      if (mine === f.activeGen) {
         r.isStreaming.value = false;
         e.isThinking.value = false;
         if (f.ctxLive) clearLiveCtx();
       }
-      if (bulle >= 0 && !run.posted && (run.detached || f.currentRun === run))
-        fermerBulleEnErreur(runMsgs, bulle, err);
+      if (bubble >= 0 && !run.posted && (run.detached || f.currentRun === run))
+        closeBubbleOnError(runMsgs, bubble, err);
       throw err;
     }
   }
@@ -708,19 +715,19 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     await doGenerate(false);
   }
 
-  // Étapes et sous-agents encore en cours : arrêtés, avec la durée atteinte.
-  function cloreTourArrete(): void {
+  // Steps and sub-agents still running: stopped, with the duration reached.
+  function closeStoppedTurn(): void {
     const msgs = l.getStreamMsgs();
-    const maintenant = Date.now();
+    const now = Date.now();
     for (let i = msgs.length - 1; i >= 0; i--) {
       const m = msgs[i];
-      const p = m ? cloreTour(m, maintenant) : null;
+      const p = m ? endTurn(m, now) : null;
       if (m && p) msgs[i] = Object.assign({}, m, p);
     }
   }
 
-  // Compression interrompue : l'étape en cours est retirée et la minuterie arrêtée.
-  function annulerCompression(): void {
+  // Compaction interrupted: the running step is removed and the timer stopped.
+  function cancelCompression(): void {
     l.stopCompressionTick();
     const cs = e.compressionStatus.value;
     const ci = cs && typeof cs.msg_idx === "number" ? cs.msg_idx : -1;
@@ -739,24 +746,24 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
           }
         }
       } catch (err) {
-        journal.debug("[chat] compression step cleanup failed", err);
+        log.debug("[chat] compression step cleanup failed", err);
       }
     e.compressionProgress.value = 0;
     e.compressionStatus.value = null;
   }
 
-  function finaliserBulleArretee(reste: string): void {
+  function finalizeStoppedBubble(rest: string): void {
     const msgs = l.getStreamMsgs();
     const li = l.streamIdx(msgs);
     const cur = msgs[li];
     if (li < 0 || !cur || cur.role !== "assistant") return;
     if (cur.webScreenshots && cur.webScreenshots.length)
       for (const s of cur.webScreenshots) s.pending = false;
-    const reflexion = !!(cur.thinking && cur.thinking.trim());
-    const corps = (cur.content || "") + reste;
-    const vivant = (cur._pendingPreContent || "").trim();
-    const avecOutils = !!((cur.toolSteps && cur.toolSteps.length) || (cur.taskRuns && cur.taskRuns.length));
-    const texte = corps || (vivant ? cur._pendingPreContent || "" : "");
+    const thinking = !!(cur.thinking && cur.thinking.trim());
+    const body = (cur.content || "") + rest;
+    const live = (cur._pendingPreContent || "").trim();
+    const withTools = !!((cur.toolSteps && cur.toolSteps.length) || (cur.taskRuns && cur.taskRuns.length));
+    const text = body || (live ? cur._pendingPreContent || "" : "");
     if (cur._imageTurn) {
       const images =
         Array.isArray(cur["generated_images"]) && (cur["generated_images"] as unknown[]).length > 0;
@@ -764,7 +771,7 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
         {},
         cur,
         {
-          content: images ? cur.content || "" : "[Génération d'image arrêtée]",
+          content: images ? cur.content || "" : IMAGE_STOPPED_MARKER,
           isStreaming: false,
           isTruncated: false,
           _imageProgress: null,
@@ -778,58 +785,55 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       );
       return;
     }
-    // Stop pendant les outils sans texte : même marqueur que le serveur (la bulle reste alignée sur la base).
-    const contenu = texte || (avecOutils && !reflexion ? "_(génération interrompue)_" : "");
+    // Stop during tools without text: same marker as the server (the bubble stays aligned on the base).
+    const content = text || (withTools && !thinking ? GENERATION_INTERRUPTED_MARKER : "");
     msgs[li] = Object.assign(
       {},
       cur,
       {
-        content: contenu,
+        content,
         _pendingPreContent: "",
         _pendingToolThinking: "",
         isStreaming: false,
-        isTruncated: !reflexion,
+        isTruncated: !thinking,
         _toolImageProgress: null,
       },
-      l.figerCorps(cur, contenu),
+      l.freezeBody(cur, content),
       PRE_RENDER_CLEAR,
     );
   }
 
-  /** Demande l'arrêt côté serveur ; un refus serveur ou une panne de transport est signalé à l'utilisateur. */
-  function demanderArret(cid: string): void {
-    const sessionActive = capturerSession(session);
-    const prevenir = (): void => {
+  /** Requests the stop server-side; a server refusal or a transport failure is reported to the user. */
+  function requestStop(cid: string): void {
+    const sessionActive = captureSession(session);
+    const warn = (): void => {
       if (!sessionActive()) return;
-      ctx.showToast(
-        "L'arrêt n'a pas pu être demandé au serveur. Réessayez, ou demandez à votre administrateur si le problème persiste.",
-        "error",
-      );
+      ctx.showToast(t("chat:core.generation.stop_failed"), "error");
     };
     void ctx.http
-      .requete("/api/chat/cancel", { method: "POST" }, { json: cid ? { chat_id: cid } : {} })
+      .request("/api/chat/cancel", { method: "POST" }, { json: cid ? { chat_id: cid } : {} })
       .then((rep) => {
-        if (rep.type === "reseau" || rep.type === "serveur") prevenir();
+        if (rep.type === "network" || rep.type === "server") warn();
       });
   }
 
-  function annulerCote(chatId: string): void {
+  function cancelSide(chatId: string): void {
     const cid = chatId.startsWith("__") ? r.currentChatId.value || "" : chatId;
-    demanderArret(cid);
+    requestStop(cid);
   }
 
   function stopGeneration(): void {
     if (f.currentRun && f.currentRun.attached) f.currentRun.stopped = true;
     clearLiveCtx();
     l.resetAskUser();
-    // Chat du run (suivi ou rattachement), pas forcément la conversation affichée.
+    // Chat of the run (followed or re-attached), not necessarily the displayed conversation.
     const chatStop = String(f.streamingForChatId || e.followedRunChatId.value || r.currentChatId.value || "");
-    annulerCote(chatStop);
+    cancelSide(chatStop);
     if (e.abortController.value) {
       try {
         e.abortController.value.abort();
       } catch (err) {
-        journal.debug("[chat] abort already done", err);
+        log.debug("[chat] abort already done", err);
       }
       e.abortController.value = null;
     }
@@ -837,7 +841,7 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     r.isStreaming.value = false;
     e.isThinking.value = false;
     e.statusText.value = "";
-    // Témoins que seuls des événements de fin (jamais lus après l'abandon) retiraient.
+    // Witnesses that only end events (never read after the abandon) would remove.
     e.queueStatus.value = null;
     const sm = l.getStreamMsgs();
     const si = l.streamIdx(sm);
@@ -845,16 +849,16 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     if (si >= 0 && sc && sc._statusLine) sm[si] = Object.assign({}, sc, { _statusLine: "" });
     if (chatStop && !chatStop.startsWith("__")) l.markRunDone(chatStop);
     l.setFollowBubble(false);
-    cloreTourArrete();
+    closeStoppedTurn();
     l.stopThinkFlush();
     l.stopPreContentFlush();
     l.stopStreamFlush();
     l.cancelPendingChatSearch();
-    annulerCompression();
+    cancelCompression();
     l.cancelAllToolStreams();
-    const reste = f.streamBuf;
+    const rest = f.streamBuf;
     f.streamBuf = "";
-    finaliserBulleArretee(reste);
+    finalizeStoppedBubble(rest);
     l.markRunDone(chatStop);
     f.currentRun = null;
     f.streamingForChatId = null;
@@ -869,41 +873,41 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     const msgs = r.messages.value;
     let li = msgs.length - 1;
     while (li >= 0 && msgs[li]?.role !== "assistant") li--;
-    const dernier = msgs[li];
-    if (!dernier || dernier.role !== "assistant" || !dernier.isTruncated) return;
-    retirerReprisesPerimees(msgs, li);
-    // `thinkingTruncated` gardé : la projection en tire `resume_thinking` pour la reprise du raisonnement.
-    msgs[li] = Object.assign({}, dernier, REPRISE_CLEAR, { isStreaming: true, _prefillPct: undefined });
+    const last = msgs[li];
+    if (!last || last.role !== "assistant" || !last.isTruncated) return;
+    dropStaleResumes(msgs, li);
+    // `thinkingTruncated` kept: the projection derives `resume_thinking` from it for resuming the reasoning.
+    msgs[li] = Object.assign({}, last, RESUME_CLEAR, { isStreaming: true, _prefillPct: undefined });
     await doGenerate(true);
   }
 
-  /** Interrompt la réflexion : fermeture native par le moteur, sinon relance avec le raisonnement en préremplissage. */
+  /** Interrupts the reasoning: native close by the engine, else a relaunch with the reasoning as prefill. */
   async function respondNow(assistantIdx: number): Promise<void> {
     const msgs = l.getStreamMsgs();
     if (typeof assistantIdx !== "number" || assistantIdx < 0 || assistantIdx >= msgs.length) return;
     const cur = msgs[assistantIdx];
     if (!cur || cur.role !== "assistant") return;
-    const partiel = (cur.thinking || "").trim();
-    if (!partiel || !r.isStreaming.value) return;
+    const partial = (cur.thinking || "").trim();
+    if (!partial || !r.isStreaming.value) return;
     const cid0 = r.currentChatId.value || "";
     if (cid0) {
-      const rep = await ctx.http.requete(
+      const rep = await ctx.http.request(
         "/api/chat/reasoning-end",
         { method: "POST" },
         { json: { chat_id: cid0 }, schema: z.unknown() },
       );
-      if (rep.type === "ok" && estObjet(rep.valeur) && rep.valeur["ok"]) {
+      if (rep.type === "ok" && isObject(rep.value) && rep.value["ok"]) {
         l.patch(assistantIdx, { thinkingOpen: false });
         return;
       }
     }
     const cid = r.currentChatId.value || "";
-    demanderArret(cid);
+    requestStop(cid);
     if (e.abortController.value) {
       try {
         e.abortController.value.abort();
       } catch (err) {
-        journal.debug("[chat] abort already done", err);
+        log.debug("[chat] abort already done", err);
       }
       e.abortController.value = null;
     }
@@ -911,16 +915,16 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     l.stopPreContentFlush();
     l.stopStreamFlush();
     f.streamBuf = "";
-    // La réflexion encore dans le tampon du versement vient d'être versée : elle fait partie du préremplissage.
-    const actuel = msgs[assistantIdx] ?? cur;
-    const pensee = (actuel.thinking || "").trim() || partiel;
+    // Reasoning still in the write buffer was just flushed: it is part of the prefill.
+    const current = msgs[assistantIdx] ?? cur;
+    const thought = (current.thinking || "").trim() || partial;
     msgs[assistantIdx] = Object.assign(
       {},
-      actuel,
+      current,
       {
-        _respondNowPrefill: "<think>\n" + pensee + "\n</think>\n\n",
+        _respondNowPrefill: "<think>\n" + thought + "\n</think>\n\n",
         content: "",
-        thinking: pensee,
+        thinking: thought,
         thinkingOpen: false,
         isStreaming: true,
         isTruncated: false,
@@ -933,22 +937,23 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
       STREAM_RENDER_CLEAR,
       PRE_RENDER_CLEAR,
     );
-    await attendre(50);
+    await wait(50);
     await doGenerate(true);
   }
 
-  // Reprendre après erreur : outils déjà exécutés et texte partiel gardés, le tour continue (sinon régénération).
+  // Resume after error: tools already run and partial text kept, the turn continues (else regeneration).
   async function resumeAfterError(index: number): Promise<void> {
     if (r.isStreaming.value) return;
     const msgs = r.messages.value;
-    const cible = msgs[index];
-    if (!cible || cible.role !== "assistant") return;
-    const acquis = !!(cible.tool_history && cible.tool_history.length) || !!(cible.content || "").trim();
-    if (index !== msgs.length - 1 || !acquis) {
+    const target = msgs[index];
+    if (!target || target.role !== "assistant") return;
+    const hasContent =
+      !!(target.tool_history && target.tool_history.length) || !!(target.content || "").trim();
+    if (index !== msgs.length - 1 || !hasContent) {
       await retryGeneration(index);
       return;
     }
-    msgs[index] = Object.assign({}, cible, {
+    msgs[index] = Object.assign({}, target, {
       isError: false,
       errorMessage: "",
       errorDetail: "",
@@ -961,21 +966,20 @@ export function creerGeneration(c: CoeurChat, session: GestionnaireSession) {
     await doGenerate(true);
   }
 
-  // Régénérer : troncature depuis la réponse (confirmation si des messages suivent).
+  // Regenerate: truncation from the reply (confirmation if messages follow).
   async function retryGeneration(index: number): Promise<void> {
     if (r.isStreaming.value) return;
     const msgs = r.messages.value;
-    const cible = msgs[index];
-    if (!cible || cible.role !== "assistant") return;
-    const perdus = msgs.length - index - 1;
-    if (perdus > 0) {
-      const mot = perdus > 1 ? "messages" : "message";
+    const target = msgs[index];
+    if (!target || target.role !== "assistant") return;
+    const lost = msgs.length - index - 1;
+    if (lost > 0) {
       const ok = await ctx.openConfirm(
-        "Régénérer cette réponse ?",
-        `La conversation sera régénérée depuis ce point. Les ${perdus} ${mot} qui suivent seront perdus.`,
+        t("chat:core.generation.regenerate_title"),
+        t("chat:message.edit.confirm_body", { count: lost }),
         false,
-        "Régénérer",
-        "Annuler",
+        t("chat:core.generation.regenerate"),
+        t("common:actions.cancel"),
       );
       if (!ok) return;
     }

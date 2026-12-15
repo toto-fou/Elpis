@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/tools/format.ts — mise en forme des étapes d'outils : arguments, résultat, compression, console shell (sans Vue, chargeable par Node). */
+/** apps/frontend/src/features/chat/tools/format.ts — formatting of tool steps: arguments, result, compaction, shell console (no Vue, loadable by Node). */
 import { ansiToHtml, escapeHtml } from "../../../utils/ansi.ts";
-import { fmtTokenCount } from "../../../utils/utils-purs.ts";
-import type { EtapeOutil, GroupeSegment, StatsCompression } from "./types.ts";
-import { journal } from "../../../platform/journal";
+import { fmtTokenCount } from "../../../utils/pure-utils.ts";
+import { formatNumber } from "../../../platform/format";
+import { activeLanguage, t } from "../../../platform/i18n";
+import type { ToolStep, SegmentGroup, CompactionStats } from "./types.ts";
+import { log } from "../../../platform/log";
 
-/** Une valeur d'argument : JSON indenté, chaîne JSON re-indentée, chaîne simple telle quelle (vrais retours à la ligne). */
+/** An argument value: indented JSON, re-indented JSON string, plain string as is (real line breaks). */
 export function fmtToolArgVal(val: unknown): string {
   if (val === null || val === undefined) return String(val);
   if (typeof val === "object") return JSON.stringify(val, null, 2);
@@ -15,7 +17,7 @@ export function fmtToolArgVal(val: unknown): string {
       try {
         return JSON.stringify(JSON.parse(t), null, 2);
       } catch (err) {
-        journal.debug("[chat] value is not JSON", err);
+        log.debug("[chat] value is not JSON", err);
         return val;
       }
     }
@@ -24,24 +26,24 @@ export function fmtToolArgVal(val: unknown): string {
   return String(val as number | boolean | bigint | symbol);
 }
 
-function brut(v: unknown): string {
+function stringifyValue(v: unknown): string {
   return typeof v === "object" && v !== null ? JSON.stringify(v) : String(v as string);
 }
 
-/** Résultat d'outil lisible ; l'ordre des stratégies est le métier (`error` avant les champs texte). */
+/** Readable tool result; the order of the strategies is the business rule (`error` before the text fields). */
 export function formatToolResult(raw: unknown): string {
   if (raw === null || raw === undefined || raw === "") return "--";
   let obj: unknown;
   try {
     obj = JSON.parse(raw as string);
   } catch (err) {
-    journal.debug("[chat] value is not JSON", err);
+    log.debug("[chat] value is not JSON", err);
     return raw as string;
   }
   if (typeof obj === "string") return obj;
   if (typeof obj !== "object" || obj === null) return String(obj as number | boolean);
   if (Array.isArray(obj)) {
-    if (obj.length === 0) return "(aucun résultat)";
+    if (obj.length === 0) return t("chat:tools.result.no_results");
     return obj
       .map((item: unknown) => {
         if (typeof item === "string") return "• " + item;
@@ -55,20 +57,20 @@ export function formatToolResult(raw: unknown): string {
       .join("\n");
   }
   const o = obj as Record<string, unknown>;
-  if (o.error !== undefined) return "Erreur : " + String(o.error as string);
+  if (o.error !== undefined) return t("chat:tools.result.error", { message: String(o.error as string) });
   for (const f of ["content", "text", "output", "result", "stdout", "data", "message"]) {
     const v = o[f];
     if (v !== undefined && v !== null && typeof v === "string") {
       const extra = Object.entries(o).filter(([k]) => k !== f && k !== "ok");
       if (extra.length === 0) return v;
-      return v + "\n" + extra.map(([k, x]) => `${k}: ${brut(x)}`).join("\n");
+      return v + "\n" + extra.map(([k, x]) => `${k}: ${stringifyValue(x)}`).join("\n");
     }
   }
   if (o.ok !== undefined && Object.keys(o).length <= 4) {
-    const status = o.ok ? "✓ OK" : "✗ Erreur";
+    const status = o.ok ? t("chat:tools.result.ok") : t("chat:tools.result.failed");
     const extra = Object.entries(o)
       .filter(([k]) => k !== "ok")
-      .map(([k, x]) => `${k}: ${brut(x)}`)
+      .map(([k, x]) => `${k}: ${stringifyValue(x)}`)
       .join(" · ");
     return extra ? `${status} -- ${extra}` : status;
   }
@@ -77,45 +79,56 @@ export function formatToolResult(raw: unknown): string {
     .join("\n");
 }
 
-const decimale = (x: number): string => x.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+const decimal = (x: number): string => formatNumber(x, { maximumFractionDigits: 1 });
+const twoDigits = (n: number): string => String(n).padStart(2, "0");
 
-/** Durée en français : « 0,4 s », « 1,2 s », « 18 s », « 1 min 22 s », « 2 h 05 min ». */
-export function fmtDuree(ms: number | null | undefined): string {
+/** Duration in the interface language: "0.4 s", "1.2 s", "18 s", "1 min 22 s", "2 h 05 min". */
+export function fmtDuration(ms: number | null | undefined): string {
   const s = Math.max(0, Number(ms) || 0) / 1000;
-  if (s < 0.1) return "< 0,1 s";
-  if (s < 10) return decimale(Math.floor(s * 10) / 10) + " s";
+  if (s < 0.1) return t("chat:core.duration.under_tenth");
+  if (s < 10) return t("chat:core.duration.seconds", { value: decimal(Math.floor(s * 10) / 10) });
   const n = Math.floor(s);
-  if (n < 60) return n + " s";
-  if (n < 3600) return Math.floor(n / 60) + " min " + String(n % 60).padStart(2, "0") + " s";
-  return Math.floor(n / 3600) + " h " + String(Math.floor((n % 3600) / 60)).padStart(2, "0") + " min";
+  if (n < 60) return t("chat:core.duration.seconds", { value: n });
+  if (n < 3600)
+    return t("chat:core.duration.minutes_seconds", {
+      minutes: Math.floor(n / 60),
+      seconds: twoDigits(n % 60),
+    });
+  return t("chat:core.duration.hours_minutes", {
+    hours: Math.floor(n / 3600),
+    minutes: twoDigits(Math.floor((n % 3600) / 60)),
+  });
 }
 
-/** Abréviation des compteurs de jetons du fil, en français (« 32 k », « 1,2 M »). */
-export function fmtTokensCourt(n: number | null | undefined): string {
+/** Abbreviation of the thread's token counters, in the interface language ("32 k", "1.2 M"). */
+export function fmtTokensShort(n: number | null | undefined): string {
   return fmtTokenCount(n);
 }
 
-export function fmtCompression(stats: StatsCompression | null | undefined): string {
+export function fmtCompaction(stats: CompactionStats | null | undefined): string {
   if (!stats || !stats.tokens_before) return "";
-  const before = fmtTokensCourt(stats.tokens_before);
-  const after = fmtTokensCourt(stats.tokens_after || 0);
+  const before = fmtTokensShort(stats.tokens_before);
+  const after = fmtTokensShort(stats.tokens_after || 0);
   const saved = stats.tokens_saved || 0;
   const pct = stats.tokens_before > 0 ? Math.round((saved / stats.tokens_before) * 100) : 0;
-  return pct > 0 ? `${before} → ${after} jetons (−${pct} %)` : `${before} → ${after} jetons`;
+  return pct > 0
+    ? t("chat:tools.compression.with_pct", { before, after, pct })
+    : t("chat:tools.compression.plain", { before, after });
 }
 
-function commande(step: EtapeOutil): string {
+function command(step: ToolStep): string {
   const a = step.args;
   return String((a && (a.command || a.cmd)) || "");
 }
 
-const cacheEtape = new WeakMap<EtapeOutil, { html: string; dernier: boolean }>();
+const stepCache = new WeakMap<ToolStep, { html: string; last: boolean; language: string }>();
 
-function htmlEtapeShell(step: EtapeOutil, dernier: boolean): string {
-  const c = cacheEtape.get(step);
-  if (c !== undefined && c.dernier === dernier) return c.html;
+function shellStepHtml(step: ToolStep, last: boolean): string {
+  const c = stepCache.get(step);
+  const language = activeLanguage.value;
+  if (c !== undefined && c.last === last && c.language === language) return c.html;
   let html =
-    '<span class="sh-prompt">$</span> <span class="sh-cmd">' + escapeHtml(commande(step)) + "</span>\n";
+    '<span class="sh-prompt">$</span> <span class="sh-cmd">' + escapeHtml(command(step)) + "</span>\n";
   if (step.shellOut != null && step.shellOut !== "") {
     let out: string;
     try {
@@ -126,32 +139,33 @@ function htmlEtapeShell(step: EtapeOutil, dernier: boolean): string {
     html += out;
     if (!/\n$/.test(step.shellOut)) html += "\n";
   }
-  if (step.status === "running" && dernier) html += '<span class="sh-cursor">▋</span>';
+  if (step.status === "running" && last) html += '<span class="sh-cursor">▋</span>';
   else if (step.shellDone && typeof step.shellRc === "number" && step.shellRc !== 0)
-    html += '<span class="sh-rc">↳ code ' + step.shellRc + "</span>\n";
-  cacheEtape.set(step, { html, dernier });
+    html += '<span class="sh-rc">' + t("chat:tools.console.exit_code", { code: step.shellRc }) + "</span>\n";
+  stepCache.set(step, { html, last, language });
   return html;
 }
 
-const cacheConsole = new WeakMap<GroupeSegment, string>();
+const cacheConsole = new WeakMap<SegmentGroup, { html: string; language: string }>();
 
-/** HTML de la console d'un segment (`$ cmd`, sortie ANSI échappée, code retour) ; cache sur l'identité du groupe et des étapes. */
-export function htmlConsoleShell(grp: GroupeSegment | null | undefined): string {
+/** HTML of a segment's console (`$ cmd`, escaped ANSI output, exit code); cached on the identity of the group and steps. */
+export function shellConsoleHtml(grp: SegmentGroup | null | undefined): string {
   if (!grp || !grp.shellRuns || !grp.shellRuns.length) return "";
+  const language = activeLanguage.value;
   const c = cacheConsole.get(grp);
-  if (c !== undefined) return c;
+  if (c !== undefined && c.language === language) return c.html;
   const n = grp.shellRuns.length;
-  const html = grp.shellRuns.map((r, i) => htmlEtapeShell(r.step, i === n - 1)).join("\n");
-  cacheConsole.set(grp, html);
+  const html = grp.shellRuns.map((r, i) => shellStepHtml(r.step, i === n - 1)).join("\n");
+  cacheConsole.set(grp, { html, language });
   return html;
 }
 
-/** Texte brut de la console (commandes et sorties, sans ANSI interprété), pour le presse-papiers. */
-export function texteConsoleShell(grp: GroupeSegment | null | undefined): string {
+/** Plain text of the console (commands and outputs, ANSI not interpreted), for the clipboard. */
+export function shellConsoleText(grp: SegmentGroup | null | undefined): string {
   const runs = (grp && grp.shellRuns) || [];
   return runs
     .map((r) => {
-      let t = "$ " + commande(r.step) + "\n";
+      let t = "$ " + command(r.step) + "\n";
       const out = r.step.shellOut;
       if (out) t += out + (/\n$/.test(out) ? "" : "\n");
       return t;

@@ -1,11 +1,17 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/images/ImageTile.vue — tuile « en cours » d'une génération d'images : même boîte que l'image finale, progression, aperçu, arrêt et erreur. -->
+<!-- apps/frontend/src/components/images/ImageTile.vue — running tile of an image generation: same box as the final image, progress, preview, stop and error. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
-import { imageCellStyle, imageErrorText, imageProgressText } from "../../features/images/formats";
-import type { ProgressionImage } from "../../features/images/formats";
-import { chronometreTuile } from "../../features/images/tuile";
+import {
+  imageCellStyle,
+  imageErrorText,
+  imageProgressText,
+  imageStateText,
+} from "../../features/images/formats";
+import type { ImageProgress } from "../../features/images/formats";
+import { tileTimer } from "../../features/images/tile";
+import { t } from "../../platform/i18n";
 
 interface Dimensions {
   w?: number;
@@ -13,13 +19,13 @@ interface Dimensions {
   n?: number;
 }
 
-type ErreurImage = { retryable?: boolean; message?: string; code?: string } | string | boolean | null;
+type ImageError = { retryable?: boolean; message?: string; code?: string } | string | boolean | null;
 
 const props = withDefaults(
   defineProps<{
-    progress?: ProgressionImage | null;
+    progress?: ImageProgress | null;
     dims?: Dimensions | null;
-    error?: ErreurImage;
+    error?: ImageError;
     stoppable?: boolean;
     live?: boolean;
   }>(),
@@ -27,11 +33,11 @@ const props = withDefaults(
 );
 defineEmits<{ stop: []; retry: [] }>();
 
-const ecoule = chronometreTuile(
+const elapsed = tileTimer(
   () => props.progress,
   () => !!props.error,
 );
-const taille = computed(() => {
+const size = computed(() => {
   const p = props.progress || {};
   const d = props.dims || {};
   return {
@@ -40,14 +46,10 @@ const taille = computed(() => {
     n: props.error ? 1 : Math.max(1, Math.min(4, p.n || d.n || 1)),
   };
 });
-const cells = computed(() => Array.from({ length: taille.value.n }, (_, i) => i));
-const cellStyle = computed(() =>
-  imageCellStyle(taille.value.w, taille.value.h, props.error ? 2 : taille.value.n),
-);
-const label = computed(() => imageProgressText(props.progress || {}, ecoule.value));
-const stateLabel = computed(() =>
-  imageProgressText(Object.assign({}, props.progress || {}, { eta_s: 0 }), 0).replace(/ · 0 s$/, ""),
-);
+const cells = computed(() => Array.from({ length: size.value.n }, (_, i) => i));
+const cellStyle = computed(() => imageCellStyle(size.value.w, size.value.h, props.error ? 2 : size.value.n));
+const label = computed(() => imageProgressText(props.progress || {}, elapsed.value));
+const stateLabel = computed(() => imageStateText(props.progress));
 const queued = computed(
   () => ["queued", "waiting", "enhancing"].indexOf((props.progress || {}).state ?? "") >= 0,
 );
@@ -79,7 +81,7 @@ const retryable = computed(
         <i class="ph ph-warning-circle" aria-hidden="true"></i>
         <span>{{ errorText }}</span>
         <button v-if="retryable" type="button" class="elpis-img-btn" @click="$emit('retry')">
-          Réessayer
+          {{ t("common:actions.retry") }}
         </button>
       </div>
       <template v-else>
@@ -103,8 +105,8 @@ const retryable = computed(
             v-if="stoppable"
             type="button"
             class="elpis-img-tile__stop"
-            title="Arrêter"
-            aria-label="Arrêter la génération"
+            :title="t('images:tile.stop')"
+            :aria-label="t('images:tile.stop_generation')"
             @click="$emit('stop')"
           >
             <i class="ph ph-stop" aria-hidden="true"></i>

@@ -1,49 +1,49 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/voice/worklet.ts — capture micro côté thread audio : trames de 20 ms (échantillons et niveau RMS), chargé par URL de module. */
+/** apps/frontend/src/features/voice/worklet.ts — mic capture on the audio thread: 20 ms frames (samples and RMS level), loaded by module URL. */
 
 interface PortAudio {
   onmessage: ((e: { data: { op?: string } | null }) => void) | null;
-  postMessage(message: unknown, transfert?: Transferable[]): void;
+  postMessage(message: unknown, transfer?: Transferable[]): void;
 }
 declare class AudioWorkletProcessor {
   readonly port: PortAudio;
 }
 declare const sampleRate: number;
-declare function registerProcessor(nom: string, ctor: new () => AudioWorkletProcessor): void;
+declare function registerProcessor(name: string, ctor: new () => AudioWorkletProcessor): void;
 
-class CaptureVocale extends AudioWorkletProcessor {
-  private readonly taille = Math.max(128, Math.round(sampleRate * 0.02));
-  private readonly tampon = new Float32Array(this.taille);
-  private ecrit = 0;
-  private actif = true;
+class CaptureProcessor extends AudioWorkletProcessor {
+  private readonly size = Math.max(128, Math.round(sampleRate * 0.02));
+  private readonly buffer = new Float32Array(this.size);
+  private written = 0;
+  private active = true;
 
   constructor() {
     super();
     this.port.onmessage = (e) => {
-      if (e.data && e.data.op === "stop") this.actif = false;
+      if (e.data && e.data.op === "stop") this.active = false;
     };
   }
 
-  process(entrees: Float32Array[][]): boolean {
-    if (!this.actif) return false;
-    const canal = entrees[0]?.[0];
-    if (!canal || canal.length === 0) return true;
-    let lu = 0;
-    while (lu < canal.length) {
-      const place = Math.min(this.taille - this.ecrit, canal.length - lu);
-      this.tampon.set(canal.subarray(lu, lu + place), this.ecrit);
-      this.ecrit += place;
-      lu += place;
-      if (this.ecrit < this.taille) continue;
-      let somme = 0;
-      for (let i = 0; i < this.taille; i++) somme += (this.tampon[i] ?? 0) ** 2;
-      const rms = Math.sqrt(somme / this.taille);
-      const copie = this.tampon.slice(0);
-      this.port.postMessage({ pcm: copie, rms }, [copie.buffer]);
-      this.ecrit = 0;
+  process(inputs: Float32Array[][]): boolean {
+    if (!this.active) return false;
+    const channel = inputs[0]?.[0];
+    if (!channel || channel.length === 0) return true;
+    let read = 0;
+    while (read < channel.length) {
+      const place = Math.min(this.size - this.written, channel.length - read);
+      this.buffer.set(channel.subarray(read, read + place), this.written);
+      this.written += place;
+      read += place;
+      if (this.written < this.size) continue;
+      let sum = 0;
+      for (let i = 0; i < this.size; i++) sum += (this.buffer[i] ?? 0) ** 2;
+      const rms = Math.sqrt(sum / this.size);
+      const copy = this.buffer.slice(0);
+      this.port.postMessage({ pcm: copy, rms }, [copy.buffer]);
+      this.written = 0;
     }
     return true;
   }
 }
 
-registerProcessor("capture-vocale", CaptureVocale);
+registerProcessor("capture-vocale", CaptureProcessor);

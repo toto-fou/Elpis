@@ -213,7 +213,7 @@ AT-SPI). Cycle: `desktop_session` → `desktop_observe` → `desktop_act` →
   `apps/core/src/charts/moteur/` reads them
   tolerantly (case, synonyms, numbers as text), builds an Apache
   ECharts option as pure JSON and returns an `!id`; rendered by
-  `apps/frontend/src/features/chat/render/graphiques.ts` (ECharts, loaded at the first
+  `apps/frontend/src/features/chat/render/charts.ts` (ECharts, loaded at the first
   chart).
 - **`office`** (the host's Python worker) — Word and PowerPoint documents **in the sandbox**, seven
   tools by intent (`docx_create` / `docx_read` / `docx_edit`,

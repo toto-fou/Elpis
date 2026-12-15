@@ -1,0 +1,170 @@
+{
+  "builtin": {
+    "explore": {
+      "hint": "Explores the code and answers, changes nothing"
+    },
+    "implement": {
+      "hint": "Writes the change and checks it, without committing"
+    },
+    "verify": {
+      "hint": "Runs the tests and diagnoses, changes nothing"
+    },
+    "web": {
+      "hint": "Searches the web in a real browser, with sources"
+    },
+    "pr": {
+      "hint": "Creates a branch, commits and opens the pull request"
+    }
+  },
+  "new_agent": "New agent",
+  "state": {
+    "active": "Active",
+    "inactive": "Inactive",
+    "inactive_hint": "Inactive: the assistant does not launch it",
+    "new": "New"
+  },
+  "kind": {
+    "personal": "Personal",
+    "shipped": "Built-in",
+    "customized": "Built-in · customized"
+  },
+  "meta": {
+    "calls_one": "{{count}} call",
+    "calls_other": "{{count}} calls",
+    "default_budget": "Default budget",
+    "with_thinking": "{{budget}} · thinking"
+  },
+  "group": {
+    "shipped": "Built-in",
+    "personal": "Personal",
+    "personal_count": "Personal · {{used}} of {{max}}",
+    "personal_hint": "Personal agents (built-in templates do not count)"
+  },
+  "capability": {
+    "read": "Read",
+    "edit": "Edit",
+    "terminal": "Terminal",
+    "git": "Git",
+    "web": "Web"
+  },
+  "strip": {
+    "edit_removed": "Read-only: Edit removed",
+    "removed_read_only": "{{label}}: removed by read-only mode",
+    "git_view_only": "Git: view only, writes removed by read-only mode",
+    "yes": "{{label}}: yes",
+    "no": "{{label}}: no",
+    "nothing": "nothing",
+    "unknown": "Unknown capabilities",
+    "can": "Can: {{list}}",
+    "can_read_only": "Can: {{list}}; read-only"
+  },
+  "tabs": {
+    "general": {
+      "label": "General",
+      "hint": "Name, description and tool-call budget"
+    },
+    "tools": {
+      "label": "Tools",
+      "hint": "Tool categories and MCP servers of the agent"
+    },
+    "permissions": {
+      "label": "Permissions",
+      "hint": "Files, thinking and, with web tools, browser session"
+    },
+    "instructions": {
+      "label": "Instructions",
+      "hint": "Text read by the agent, in English"
+    }
+  },
+  "page": {
+    "region": "Agent management",
+    "back_to_agents": "Back to agents",
+    "back_to_chat": "Back to chat",
+    "title": "Agents",
+    "subtitle": "Subtasks delegated by the assistant",
+    "breadcrumb": "Agents › {{group}}",
+    "assistant_title": "Create an agent by chatting: the assistant asks the questions and saves it turned off",
+    "subagents": "Subagents",
+    "global_hint": "Off by default. When on, the assistant can delegate a subtask (explore, implement, verify, search the web, open a PR) through the task tool.",
+    "global_state": {
+      "disabled_by_admin": "Turned off by your administrator",
+      "on": "On",
+      "off": "Off"
+    },
+    "duplicate": "Duplicate",
+    "duplicate_hint": "Creates a personal agent pre-filled from this one",
+    "reset": "Reset",
+    "reset_hint": "Restores the built-in template: prompt, tools and budget",
+    "save_hint": "Saved for your account only"
+  },
+  "card": {
+    "switch_label": "{{name}}: {{state}}"
+  },
+  "grid": {
+    "disabled_by_admin": "Subagents are turned off on this instance (administrator setting).",
+    "none_active": "No active agent: the task tool is unavailable.",
+    "create_with_assistant": "Create with the assistant"
+  },
+  "detail": {
+    "sections": "Agent sections"
+  },
+  "general": {
+    "name": "Name",
+    "name_hint_shipped": "Fixed for a built-in agent: make a variant with Duplicate.",
+    "name_hint_personal": "1 to 32 characters: a-z, 0-9, hyphens. This is the value the model passes to the task tool.",
+    "name_placeholder": "docs-writer",
+    "description": "Description",
+    "description_hint": "One line the assistant reads to pick this agent, in English.",
+    "description_placeholder": "writes the repo docs",
+    "description_placeholder_shipped": "template description",
+    "budget": "Budget",
+    "budget_hint": "Tool calls at most; empty: default value.",
+    "budget_default": "default",
+    "budget_unit": "tool calls"
+  },
+  "tools": {
+    "categories": "Categories",
+    "categories_hint_shipped": "Whole categories. None selected: the template's.",
+    "categories_hint_personal": "Whole categories. None selected: the default base (Files, Terminal, Git).",
+    "no_categories": "No tool category available.",
+    "mcp_servers": "MCP servers",
+    "mcp_hint": "The agent connects to these servers on top of the ticked tools, even if they are not active in the chat."
+  },
+  "instructions": {
+    "text": "Text",
+    "hint_shipped": "Text read by the agent, in English. Same as the built-in one: the agent follows template updates.",
+    "hint_personal": "Text read by the agent, in English. Replaces the base prompt for this agent.",
+    "chars_one": "{{count}} character",
+    "chars_other": "{{count}} characters",
+    "restore": "Restore",
+    "restore_hint": "Bring back the text shipped with this template",
+    "template": "Template",
+    "template_hint": "Inserts the structure of built-in agents: role, goal, tools, method, effort, constraints, report, examples",
+    "label": "Agent instructions",
+    "placeholder": "You are a specialist in…"
+  },
+  "permissions": {
+    "enforced": "Enforced",
+    "enforced_hint": "Enforced by your administrator",
+    "default": "Default",
+    "default_hint": "Reset to the administrator's default: {{value}}",
+    "files": {
+      "title": "Files",
+      "write": "Write",
+      "read_only": "Read-only",
+      "write_help": "Can create and edit files in your workspace.",
+      "read_only_help": "Reads and searches only: nothing is changed, and the Terminal is removed."
+    },
+    "thinking": "Thinking",
+    "browser": {
+      "title": "Browser",
+      "forbidden": "Not allowed",
+      "forbidden_hint": "The administrator does not allow subagents to use the account's web session",
+      "private": "Private session",
+      "account": "My web session",
+      "private_help": "Browses in an empty session, without your sign-ins, closed when the agent ends.",
+      "account_help": "Browses with your signed-in session: it acts on sites as you.",
+      "not_applicable": "Not applicable: this agent has no web tool (Tools tab)."
+    }
+  }
+}

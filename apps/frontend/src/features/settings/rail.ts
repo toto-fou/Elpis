@@ -1,247 +1,278 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/rail.ts — rail des Paramètres : groupes par intention, sections de chaque entrée, recherche par libellé ou mot-clé. */
+/** apps/frontend/src/features/settings/rail.ts — the Settings rail: groups by intent, the sections of each entry, search by label or keyword; every text is a catalogue key. */
 import type { BetaFeature } from "@elpis/contracts";
 
-/** Partie d'un onglet : un élément du sous-menu, avec le titre et l'aide de sa page. */
-export interface SectionRail {
+import { t } from "../../platform/i18n";
+import type { TextKey } from "../../platform/i18n";
+
+/** Part of a tab: a submenu item, with the title and help of its page. */
+export interface RailSection {
   readonly id: string;
-  readonly libelle: string;
-  readonly icone: string;
-  readonly mots: string;
-  readonly aide: string;
+  readonly label: TextKey;
+  readonly icon: string;
+  readonly keywords: TextKey;
+  readonly help: TextKey;
 }
 
-interface EntreeRail {
+interface RailEntry {
   readonly id: string;
-  readonly libelle: string;
-  readonly icone: string;
-  readonly mots: string;
-  readonly ancien?: string;
-  readonly sections?: readonly SectionRail[];
+  readonly label: TextKey;
+  readonly icon: string;
+  readonly keywords: TextKey;
+  readonly former?: TextKey;
+  readonly sections?: readonly RailSection[];
   /** Feature in beta: shows the badge, and is hidden while the admin has not made it available. */
   readonly beta?: BetaFeature;
 }
 
-interface GroupeRail {
-  readonly titre: string;
-  readonly entrees: readonly EntreeRail[];
+interface RailGroup {
+  readonly title: TextKey;
+  readonly entries: readonly RailEntry[];
 }
 
-export const GROUPES_RAIL: readonly GroupeRail[] = [
+export const RAIL_GROUPS: readonly RailGroup[] = [
   {
-    titre: "Mon compte",
-    entrees: [
-      { id: "profile", libelle: "Profil", icone: "ph-user", mots: "nom mot de passe avatar photo email" },
+    title: "settings:rail.groups.account",
+    entries: [
+      {
+        id: "profile",
+        label: "settings:rail.profile.label",
+        icon: "ph-user",
+        keywords: "settings:rail.profile.keywords",
+      },
       {
         id: "usage",
-        libelle: "Utilisation",
-        icone: "ph-chart-line",
-        mots: "consommation jetons tokens cout",
+        label: "settings:rail.usage.label",
+        icon: "ph-chart-line",
+        keywords: "settings:rail.usage.keywords",
       },
     ],
   },
   {
-    titre: "Interface",
-    entrees: [
+    title: "settings:rail.groups.interface",
+    entries: [
       {
         id: "appearance",
-        libelle: "Apparence",
-        icone: "ph-palette",
-        mots: "theme sombre clair couleur habillage skin mode animations mouvement",
+        label: "settings:rail.appearance.label",
+        icon: "ph-palette",
+        keywords: "settings:rail.appearance.keywords",
         sections: [
           {
             id: "theme",
-            libelle: "Thème",
-            icone: "ph-palette",
-            mots: "theme sombre clair systeme mode habillage skin palette couleurs animations mouvement reduit",
-            aide: "Mode et habillage de l'application.",
+            label: "settings:rail.appearance.sections.theme.label",
+            icon: "ph-palette",
+            keywords: "settings:rail.appearance.sections.theme.keywords",
+            help: "settings:rail.appearance.sections.theme.help",
           },
           {
             id: "editeur",
-            libelle: "Allure de l'éditeur",
-            icone: "ph-code-block",
-            mots: "editeur sombre theme clair interface classique selon le skin",
-            aide: "Allure et thème de l'éditeur de code.",
+            label: "settings:rail.appearance.sections.editeur.label",
+            icon: "ph-code-block",
+            keywords: "settings:rail.appearance.sections.editeur.keywords",
+            help: "settings:rail.appearance.sections.editeur.help",
           },
           {
             id: "mascotte",
-            libelle: "Mascotte",
-            icone: "ph-smiley",
-            mots: "mascotte logo accueil animation",
-            aide: "Ce qui accueille un nouveau chat.",
+            label: "settings:rail.appearance.sections.mascotte.label",
+            icon: "ph-smiley",
+            keywords: "settings:rail.appearance.sections.mascotte.keywords",
+            help: "settings:rail.appearance.sections.mascotte.help",
           },
         ],
       },
       {
+        id: "language",
+        label: "settings:rail.language.label",
+        icon: "ph-translate",
+        keywords: "settings:rail.language.keywords",
+      },
+      {
         id: "chat",
-        libelle: "Chat",
-        icone: "ph-chat-circle",
-        mots: "envoi entree reflexion saisie captures navigateur affichage deroule classique bloc chronologie journal terminal contexte anneau pourcentage reflexions metriques densite compacte",
+        label: "settings:rail.chat.label",
+        icon: "ph-chat-circle",
+        keywords: "settings:rail.chat.keywords",
         sections: [
           {
             id: "conversation",
-            libelle: "Conversation",
-            icone: "ph-chat-circle",
-            mots: "prompt systeme largeur terminal reveil tache notifications effacer conversations",
-            aide: "Comportement des conversations.",
+            label: "settings:rail.chat.sections.conversation.label",
+            icon: "ph-chat-circle",
+            keywords: "settings:rail.chat.sections.conversation.keywords",
+            help: "settings:rail.chat.sections.conversation.help",
           },
           {
             id: "affichage",
-            libelle: "Affichage",
-            icone: "ph-rows",
-            mots: "affichage deroule classique bloc chronologie journal contexte anneau pourcentage reflexions metriques densite compacte captures navigateur",
-            aide: "Présentation du fil de discussion.",
+            label: "settings:rail.chat.sections.affichage.label",
+            icon: "ph-rows",
+            keywords: "settings:rail.chat.sections.affichage.keywords",
+            help: "settings:rail.chat.sections.affichage.help",
           },
           {
             id: "voix",
-            libelle: "Voix",
-            icone: "ph-microphone",
-            mots: "voix dictee micro reponse vocale lecture",
-            aide: "Dictée et lecture des réponses.",
+            label: "settings:rail.chat.sections.voix.label",
+            icon: "ph-microphone",
+            keywords: "settings:rail.chat.sections.voix.keywords",
+            help: "settings:rail.chat.sections.voix.help",
           },
         ],
       },
       {
         id: "features",
-        libelle: "Fonctionnalités",
-        icone: "ph-toggle-right",
-        mots: "modules activer",
+        label: "settings:rail.features.label",
+        icon: "ph-toggle-right",
+        keywords: "settings:rail.features.keywords",
         sections: [
           {
             id: "modules",
-            libelle: "Modules",
-            icone: "ph-plug",
-            mots: "modules activer mcp images sandbox routines",
-            aide: "Ce que l'assistant peut faire. Chaque module s'active séparément.",
+            label: "settings:rail.features.sections.modules.label",
+            icon: "ph-plug",
+            keywords: "settings:rail.features.sections.modules.keywords",
+            help: "settings:rail.features.sections.modules.help",
           },
           {
             id: "images",
-            libelle: "Images",
-            icone: "ph-image",
-            mots: "images format taille nombre enrichir bibliotheque",
-            aide: "Génération d'images : format, taille, bibliothèque.",
+            label: "settings:rail.features.sections.images.label",
+            icon: "ph-image",
+            keywords: "settings:rail.features.sections.images.keywords",
+            help: "settings:rail.features.sections.images.help",
           },
           {
             id: "editeur",
-            libelle: "Éditeur de code",
-            icone: "ph-code-block",
-            mots: "editeur police taille indentation minimap numeros ligne sauvegarde onglets apercu surbrillance",
-            aide: "Affichage et comportement de l'éditeur de code.",
+            label: "settings:rail.features.sections.editeur.label",
+            icon: "ph-code-block",
+            keywords: "settings:rail.features.sections.editeur.keywords",
+            help: "settings:rail.features.sections.editeur.help",
           },
         ],
       },
     ],
   },
   {
-    titre: "Assistant",
-    entrees: [
+    title: "settings:rail.groups.assistant",
+    entries: [
       {
         id: "ai_models",
-        libelle: "Modèles IA",
-        icone: "ph-sparkle",
-        mots: "cle api fournisseur openai modele",
+        label: "settings:rail.ai_models.label",
+        icon: "ph-sparkle",
+        keywords: "settings:rail.ai_models.keywords",
       },
-      { id: "prompts", libelle: "Prompts", icone: "ph-bookmarks-simple", mots: "gabarit template systeme" },
+      {
+        id: "prompts",
+        label: "settings:rail.prompts.label",
+        icon: "ph-bookmarks-simple",
+        keywords: "settings:rail.prompts.keywords",
+      },
       {
         id: "skills",
-        libelle: "Skills",
-        icone: "ph-graduation-cap",
-        mots: "competence",
+        label: "settings:rail.skills.label",
+        icon: "ph-graduation-cap",
+        keywords: "settings:rail.skills.keywords",
         sections: [
           {
             id: "global",
-            libelle: "Global",
-            icone: "ph-globe",
-            mots: "competence instance bibliotheque learned brouillon",
-            aide: "Mémoire procédurale de l'instance : injectée automatiquement, ou via / dans le chat.",
+            label: "settings:rail.skills.sections.global.label",
+            icon: "ph-globe",
+            keywords: "settings:rail.skills.sections.global.keywords",
+            help: "settings:rail.skills.sections.global.help",
           },
           {
             id: "perso",
-            libelle: "Perso",
-            icone: "ph-user",
-            mots: "competence personnel mes skills creer importer",
-            aide: "Vos propres procédures : elles l'emportent sur celles de l'instance à nom égal.",
+            label: "settings:rail.skills.sections.perso.label",
+            icon: "ph-user",
+            keywords: "settings:rail.skills.sections.perso.keywords",
+            help: "settings:rail.skills.sections.perso.help",
           },
         ],
       },
-      { id: "memory", libelle: "Mémoire", icone: "ph-brain", mots: "souvenir note" },
+      {
+        id: "memory",
+        label: "settings:rail.memory.label",
+        icon: "ph-brain",
+        keywords: "settings:rail.memory.keywords",
+      },
       {
         id: "compaction",
-        libelle: "Compaction",
-        icone: "ph-arrows-in-line-horizontal",
-        mots: "contexte compression seuil resume",
+        label: "settings:rail.compaction.label",
+        icon: "ph-arrows-in-line-horizontal",
+        keywords: "settings:rail.compaction.keywords",
       },
     ],
   },
   {
-    titre: "Outils et données",
-    entrees: [
-      { id: "sandbox", libelle: "Sandbox", icone: "ph-cube", mots: "conteneur image quota bac" },
+    title: "settings:rail.groups.tools",
+    entries: [
+      {
+        id: "sandbox",
+        label: "settings:rail.sandbox.label",
+        icon: "ph-cube",
+        keywords: "settings:rail.sandbox.keywords",
+      },
       {
         id: "secrets",
-        libelle: "Secrets",
-        icone: "ph-vault",
-        mots: "coffre vault secret identifiant mot de passe login token rotation http-auth web-login jeton mcp openapi opencode connexions git github gitlab gitea bitbucket depot",
-        ancien: "Jetons d'accès Connexions Connecteurs Comptes Git",
+        label: "settings:rail.secrets.label",
+        icon: "ph-vault",
+        keywords: "settings:rail.secrets.keywords",
+        former: "settings:rail.secrets.former",
         sections: [
           {
             id: "web",
-            libelle: "Secrets web",
-            icone: "ph-vault",
-            mots: "coffre vault secret identifiant mot de passe login token rotation http-auth web-login site origine",
-            aide: "Identifiants et jetons que l'agent utilise sur les sites, chiffrés dans le coffre : il n'en voit jamais la valeur.",
+            label: "settings:rail.secrets.sections.web.label",
+            icon: "ph-vault",
+            keywords: "settings:rail.secrets.sections.web.keywords",
+            help: "settings:rail.secrets.sections.web.help",
           },
           {
             id: "git",
-            libelle: "Comptes Git",
-            icone: "ph-git-fork",
-            mots: "git github gitlab gitea bitbucket depot clone push pull pr connecteurs comptes",
-            aide: "Vos jetons Git (GitHub, GitLab, Bitbucket, Gitea) pour le clone, le push et les PR, chiffrés dans le coffre : l'agent n'en voit jamais la valeur.",
+            label: "settings:rail.secrets.sections.git.label",
+            icon: "ph-git-fork",
+            keywords: "settings:rail.secrets.sections.git.keywords",
+            help: "settings:rail.secrets.sections.git.help",
           },
           {
             id: "jetons",
-            libelle: "Jetons MCP",
-            icone: "ph-key",
-            mots: "token jeton mcp openapi opencode connexions acces client application",
-            aide: "Jetons pour utiliser vos outils Elpis depuis un autre client (MCP, OpenAPI).",
+            label: "settings:rail.secrets.sections.jetons.label",
+            icon: "ph-key",
+            keywords: "settings:rail.secrets.sections.jetons.keywords",
+            help: "settings:rail.secrets.sections.jetons.help",
           },
         ],
       },
-      { id: "archives", libelle: "Archives", icone: "ph-archive", mots: "conversations archivees" },
+      {
+        id: "archives",
+        label: "settings:rail.archives.label",
+        icon: "ph-archive",
+        keywords: "settings:rail.archives.keywords",
+      },
     ],
   },
 ];
 
-/** Anciens identifiants d'onglet, avec l'onglet et la section où ils mènent désormais. */
-export const ANCIENS_ONGLETS: Readonly<Record<string, { onglet: string; section: string }>> = {
-  connexions: { onglet: "secrets", section: "jetons" },
-  connectors: { onglet: "secrets", section: "git" },
+/** Legacy tab ids, with the tab and section they now lead to. */
+export const LEGACY_TABS: Readonly<Record<string, { tab: string; section: string }>> = {
+  connexions: { tab: "secrets", section: "jetons" },
+  connectors: { tab: "secrets", section: "git" },
 };
 
-export function sansAccent(texte: string): string {
-  return texte.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export function stripAccents(text: string): string {
+  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-/** Entrée du rail par son identifiant. */
-export function entreeRail(id: string): EntreeRail | undefined {
-  return GROUPES_RAIL.flatMap((g) => g.entrees).find((e) => e.id === id);
+/** Rail entry by its id. */
+export function railEntry(id: string): RailEntry | undefined {
+  return RAIL_GROUPS.flatMap((g) => g.entries).find((e) => e.id === id);
 }
 
-/** Groupes réduits aux entrées dont le libellé, l'ancien nom, les mots-clés ou une section contiennent la requête. */
-export function filtrerRail(
-  requete: string,
-  available: (id: BetaFeature) => boolean = () => true,
-): GroupeRail[] {
-  const q = sansAccent(requete.trim());
-  const matches = (e: EntreeRail): boolean =>
+/** Groups cut down to the entries whose label, former name, keywords or a section hold the query, in the interface language. */
+export function filterRail(query: string, available: (id: BetaFeature) => boolean = () => true): RailGroup[] {
+  const q = stripAccents(query.trim());
+  const matches = (e: RailEntry): boolean =>
     !q ||
-    sansAccent(
-      `${e.libelle} ${e.ancien ?? ""} ${e.mots} ${(e.sections ?? []).map((s) => `${s.libelle} ${s.mots}`).join(" ")}`,
+    stripAccents(
+      `${t(e.label)} ${e.former ? t(e.former) : ""} ${t(e.keywords)} ${(e.sections ?? []).map((s) => `${t(s.label)} ${t(s.keywords)}`).join(" ")}`,
     ).includes(q);
-  const res: GroupeRail[] = [];
-  for (const g of GROUPES_RAIL) {
-    const entrees = g.entrees.filter((e) => (!e.beta || available(e.beta)) && matches(e));
-    if (entrees.length) res.push({ ...g, entrees });
+  const res: RailGroup[] = [];
+  for (const g of RAIL_GROUPS) {
+    const entries = g.entries.filter((e) => (!e.beta || available(e.beta)) && matches(e));
+    if (entries.length) res.push({ ...g, entries });
   }
   return res;
 }

@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/tools/segments.ts — segments texte/outils d'un message assistant (porté de `chat/_tool_segments.js`) : reconstruction depuis la `tool_history` persistée et libellés partagés entre le direct et le rechargement. */
+/** apps/frontend/src/features/chat/tools/segments.ts — text/tool segments of an assistant message (ported from `chat/_tool_segments.js`): rebuilt from the persisted `tool_history`, labels shared between live and reload. */
 import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 import type { MetaOutils } from "@elpis/contracts";
 
-import type { EtapeOutil } from "./types.ts";
-import { journal } from "../../../platform/journal";
+import type { ToolStep } from "./types.ts";
+import { log } from "../../../platform/log";
 
-type Objet = Record<string, unknown>;
+type ObjectLike = Record<string, unknown>;
 
-interface ChampsShell {
+interface ShellFields {
   shellRc: number | null;
   shellMs: number;
   shellOut?: string;
 }
 
-interface EtapeReconstruite extends EtapeOutil {
-  args: Objet | null;
+interface RebuiltStep extends ToolStep {
+  args: ObjectLike | null;
   result: string | null;
   status: string;
   seg: number;
@@ -24,61 +24,61 @@ interface EtapeReconstruite extends EtapeOutil {
   thinkingOpen: boolean;
 }
 
-interface SegmentsReconstruits {
+interface RebuiltSegments {
   segTexts: string[];
-  toolSteps: EtapeReconstruite[];
+  toolSteps: RebuiltStep[];
 }
 
 interface OptionsSegments {
   prevHistory?: unknown;
   finalContent?: unknown;
   delta?: boolean;
-  /** `tool_meta` validé du message : durée, réflexion et arrêt de chaque étape. */
+  /** Validated `tool_meta` of the message: duration, reasoning and stop of each step. */
   meta?: MetaOutils | null;
 }
 
-/** Extrait d'un résultat gardé au rechargement ; la longueur complète est signalée. */
-export const RESULTAT_RECHARGE_MAX = 2000;
+/** Excerpt of a result kept on reload; the full length is reported. */
+export const RELOAD_RESULT_MAX = 2000;
 
-const estObjet = (v: unknown): v is Objet => !!v && typeof v === "object" && !Array.isArray(v);
+const isObject = (v: unknown): v is ObjectLike => !!v && typeof v === "object" && !Array.isArray(v);
 
-/** Résultat d'outil en erreur : `{"error": …}` seul ou enveloppe `{"ok": false, …}`. */
+/** Tool result in error: `{"error": …}` alone or wrapped in `{"ok": false, …}`. */
 export function resultIsError(result: unknown): boolean {
   if (!result || typeof result !== "string") return false;
   try {
     const p: unknown = JSON.parse(result);
-    if (!estObjet(p)) return false;
+    if (!isObject(p)) return false;
     if ("ok" in p && p["ok"] === false) return true;
     return "error" in p && Object.keys(p).length === 1;
   } catch (err) {
-    journal.debug("[chat] result is not JSON", err);
+    log.debug("[chat] result is not JSON", err);
     return false;
   }
 }
 
-/** Champs console d'un `execute_shell` lus dans son résultat JSON (null hors forme attendue ou en arrière-plan). */
-export function shellFieldsFromResult(resStr: unknown): ChampsShell | null {
+/** Console fields of an `execute_shell` read from its JSON result (null outside the expected shape or in the background). */
+export function shellFieldsFromResult(resStr: unknown): ShellFields | null {
   if (!resStr || typeof resStr !== "string") return null;
   try {
     const pr: unknown = JSON.parse(resStr);
-    if (!estObjet(pr) || pr["background"]) return null;
+    if (!isObject(pr) || pr["background"]) return null;
     const stdout = pr["stdout"];
     if (typeof stdout !== "string") return null;
     const stderr = typeof pr["stderr"] === "string" ? pr["stderr"] : "";
     const full = stdout + (stderr ? (stdout ? "\n" : "") + stderr : "");
-    const out: ChampsShell = {
+    const out: ShellFields = {
       shellRc: typeof pr["returncode"] === "number" ? pr["returncode"] : null,
       shellMs: Number(pr["duration_ms"]) || 0,
     };
     if (full) out.shellOut = full.length > 65536 ? full.slice(-65536) : full;
     return out;
   } catch (err) {
-    journal.debug("[chat] result is not JSON", err);
+    log.debug("[chat] result is not JSON", err);
     return null;
   }
 }
 
-function genreEtape(name: string, args: Objet | null): string | undefined {
+function stepKind(name: string, args: ObjectLike | null): string | undefined {
   if (name === "task") return "task";
   if (name === "todowrite") return "todo";
   if (name === "memory") {
@@ -89,35 +89,35 @@ function genreEtape(name: string, args: Objet | null): string | undefined {
 }
 
 function signature(e: unknown): string {
-  if (!estObjet(e)) return "";
+  if (!isObject(e)) return "";
   if (e["role"] === "tool") return "t:" + String(e["tool_call_id"] || "");
-  const appels = e["tool_calls"];
-  if (e["role"] === "assistant" && Array.isArray(appels) && appels.length) {
-    const tc: unknown = appels[appels.length - 1];
-    return "a:" + String((estObjet(tc) && tc["id"]) || "");
+  const calls = e["tool_calls"];
+  if (e["role"] === "assistant" && Array.isArray(calls) && calls.length) {
+    const tc: unknown = calls[calls.length - 1];
+    return "a:" + String((isObject(tc) && tc["id"]) || "");
   }
   const c = e["content"];
   return String(e["role"] || "") + ":" + String(c == null ? "" : c).slice(0, 60);
 }
 
-function apresDernierUser(h: readonly unknown[]): number {
+function afterLastUser(h: readonly unknown[]): number {
   for (let i = h.length - 1; i >= 0; i--) {
     const e = h[i];
-    if (estObjet(e) && e["role"] === "user") return i + 1;
+    if (isObject(e) && e["role"] === "user") return i + 1;
   }
   return 0;
 }
 
-function debutDuTour(h: readonly unknown[], prev: readonly unknown[] | null): number {
-  if (!prev) return apresDernierUser(h);
-  if (h.length <= prev.length) return apresDernierUser(h);
-  const voulue = signature(prev[prev.length - 1]);
-  if (signature(h[prev.length - 1]) === voulue) return prev.length;
-  for (let j = h.length - 1; j >= 0; j--) if (signature(h[j]) === voulue) return j + 1;
-  return apresDernierUser(h);
+function turnStart(h: readonly unknown[], prev: readonly unknown[] | null): number {
+  if (!prev) return afterLastUser(h);
+  if (h.length <= prev.length) return afterLastUser(h);
+  const wanted = signature(prev[prev.length - 1]);
+  if (signature(h[prev.length - 1]) === wanted) return prev.length;
+  for (let j = h.length - 1; j >= 0; j--) if (signature(h[j]) === wanted) return j + 1;
+  return afterLastUser(h);
 }
 
-function appliquerMeta(step: EtapeReconstruite, m: MetaOutils["steps"][string] | undefined): void {
+function applyMeta(step: RebuiltStep, m: MetaOutils["steps"][string] | undefined): void {
   if (!m) return;
   if (typeof m.ms === "number") step.durationMs = m.ms;
   if (m.think) step.thinking = m.think;
@@ -125,11 +125,11 @@ function appliquerMeta(step: EtapeReconstruite, m: MetaOutils["steps"][string] |
   if (m.state === "stopped") step.status = "stopped";
 }
 
-/** Vue entrelacée d'un message rechargé ; null si rien d'affichable. */
+/** Interleaved view of a reloaded message; null if nothing displayable. */
 export function parseToolHistorySegments(
   toolHistory: unknown,
   opts: OptionsSegments = {},
-): SegmentsReconstruits | null {
+): RebuiltSegments | null {
   if (!Array.isArray(toolHistory) || !toolHistory.length) return null;
   const h = toolHistory as readonly unknown[];
   const prev =
@@ -137,26 +137,26 @@ export function parseToolHistorySegments(
       ? (opts.prevHistory as readonly unknown[])
       : null;
   const finalContent = typeof opts.finalContent === "string" ? opts.finalContent : "";
-  const start = opts.delta ? 0 : debutDuTour(h, prev);
+  const start = opts.delta ? 0 : turnStart(h, prev);
 
   const segTexts: string[] = [];
-  const toolSteps: EtapeReconstruite[] = [];
-  const parId: Record<string, EtapeReconstruite> = Object.create(null) as Record<string, EtapeReconstruite>;
-  let tourOutils = false;
+  const toolSteps: RebuiltStep[] = [];
+  const byId: Record<string, RebuiltStep> = Object.create(null) as Record<string, RebuiltStep>;
+  let turnTools = false;
   let nRound = -1;
 
   for (let i = start; i < h.length; i++) {
     const e = h[i];
-    if (!estObjet(e) || e["role"] === "user") continue;
+    if (!isObject(e) || e["role"] === "user") continue;
     if (e["role"] === "tool") {
       const id = e["tool_call_id"];
-      const st = typeof id === "string" && id ? parId[id] : undefined;
+      const st = typeof id === "string" && id ? byId[id] : undefined;
       if (st) {
         const c = e["content"];
         const resStr = restaurerMarqueursTour(typeof c === "string" ? c : c == null ? "" : JSON.stringify(c));
         st._is_error = resultIsError(resStr);
-        st.result = resStr.slice(0, RESULTAT_RECHARGE_MAX);
-        if (resStr.length > RESULTAT_RECHARGE_MAX) st.resultLength = resStr.length;
+        st.result = resStr.slice(0, RELOAD_RESULT_MAX);
+        if (resStr.length > RELOAD_RESULT_MAX) st.resultLength = resStr.length;
         if (st.name === "execute_shell") {
           const shf = shellFieldsFromResult(resStr);
           if (shf) {
@@ -170,33 +170,33 @@ export function parseToolHistorySegments(
       continue;
     }
     if (e["role"] !== "assistant") continue;
-    const brut = e["tool_calls"];
-    const appels = Array.isArray(brut) && brut.length ? (brut as readonly unknown[]) : null;
+    const raw = e["tool_calls"];
+    const calls = Array.isArray(raw) && raw.length ? (raw as readonly unknown[]) : null;
     const txt = typeof e["content"] === "string" ? e["content"].trim() : "";
-    if (!appels) {
-      if (txt && tourOutils) segTexts.push(txt);
+    if (!calls) {
+      if (txt && turnTools) segTexts.push(txt);
       continue;
     }
-    tourOutils = true;
+    turnTools = true;
     nRound++;
     if (txt) segTexts.push(txt);
     else if (!segTexts.length) segTexts.push("");
     const seg = segTexts.length - 1;
-    for (const appel of appels) {
-      const a = estObjet(appel) ? appel : {};
-      const fn = estObjet(a["function"]) ? a["function"] : {};
+    for (const call of calls) {
+      const a = isObject(call) ? call : {};
+      const fn = isObject(a["function"]) ? a["function"] : {};
       const name = String(fn["name"] || "?");
-      let args: Objet | null = null;
+      let args: ObjectLike | null = null;
       const fa = fn["arguments"];
       if (typeof fa === "string" && fa) {
         try {
           const p: unknown = JSON.parse(fa);
-          args = estObjet(p) ? p : null;
+          args = isObject(p) ? p : null;
         } catch {
           args = null;
         }
-      } else if (estObjet(fa)) args = fa;
-      const step: EtapeReconstruite = {
+      } else if (isObject(fa)) args = fa;
+      const step: RebuiltStep = {
         name,
         args,
         result: null,
@@ -206,31 +206,31 @@ export function parseToolHistorySegments(
         thinking: "",
         thinkingOpen: false,
       };
-      const genre = genreEtape(name, args);
-      if (genre) step._kind = genre;
+      const kind = stepKind(name, args);
+      if (kind) step._kind = kind;
       toolSteps.push(step);
       if (typeof a["id"] === "string" && a["id"]) {
-        parId[a["id"]] = step;
+        byId[a["id"]] = step;
         step.callId = a["id"];
-        appliquerMeta(step, opts.meta?.steps[a["id"]]);
+        applyMeta(step, opts.meta?.steps[a["id"]]);
       }
     }
   }
 
   if (segTexts.length) {
-    const dernier = segTexts.length - 1;
-    const texte = segTexts[dernier];
-    const aDesEtapes = toolSteps.some((s) => s.seg === dernier);
-    if (texte && !aDesEtapes) {
+    const last = segTexts.length - 1;
+    const text = segTexts[last];
+    const hasSteps = toolSteps.some((s) => s.seg === last);
+    if (text && !hasSteps) {
       const fc = finalContent.trim();
-      if (fc && (fc === texte || fc.indexOf(texte) === 0)) segTexts.pop();
+      if (fc && (fc === text || fc.indexOf(text) === 0)) segTexts.pop();
     }
   }
   if (!toolSteps.length) return null;
   return { segTexts, toolSteps };
 }
 
-export const segmentsOutils = Object.freeze({
+export const toolSegments = Object.freeze({
   parseToolHistorySegments,
   resultIsError,
   shellFieldsFromResult,

@@ -326,12 +326,12 @@ const HTTP_LEGACY_PATHS = ["(^|/)platform/http/legacy$"];
 const ZONES_HTTP_LEGACY = [
   `${WEB_APP}/src/features/studio/**`,
   `${WEB_APP}/src/components/studio/**`,
-  `${WEB_APP}/src/app/root/racine.ts`,
+  `${WEB_APP}/src/app/root/root.ts`,
   `${WEB_APP}/test/studio/**`,
   `${WEB_APP}/test/auth/legacy-http.test.ts`,
 ];
 const MESSAGE_HTTP_LEGACY =
-  "`platform/http/legacy` (`fetchAuth`) is kept for Studio (frozen): use the typed client (`ctx.http`, `ClientHttp`).";
+  "`platform/http/legacy` (`fetchAuth`) is kept for Studio (frozen): use the typed client (`ctx.http`, `HttpClient`).";
 /** The exports of the frozen validator (packages/mcp-tools/src/arguments.ts), which @elpis/mcp-tools re-exports. */
 const VALIDATOR_NAMES = [
   "VERSION_PYDANTIC",
@@ -362,8 +362,65 @@ const REGLE_LEGACY = {
   ],
   "elpis/legacy-dynamic-import": ["error", ...legacyImportExpressions(LEGACY_PATHS)],
 };
+/** Interface texts come from the catalogues (docs/i18n.md): a literal with a letter, outside a catalogue key, is refused where the interface shows it. */
+const MESSAGE_UI_LITERAL =
+  "Interface text in code: put it in packages/i18n/locales and call t() (docs/i18n.md).";
+const UI_PROPERTIES =
+  "/^(label|libelle|title|titre|desc|description|placeholder|hint|aide|tooltip|texte|text|mots|keywords)$/";
+const UI_CALLS = "/^(showToast|toast|openConfirm|openTypedConfirm|openPrompt)$/";
+/** A literal with a letter, except a catalogue key and a toast's kind. */
+const UI_TEXT =
+  "Literal[value=/\\p{L}/u]:not([value=/^[a-z]+:[\\w.-]+$/]):not([value=/^(error|success|info|warning)$/])";
+const UI_TEMPLATE_TEXT = "TemplateLiteral > TemplateElement[value.raw=/\\p{L}/u]";
+const REGLES_UI_LITERAL = [
+  `Property[key.name=${UI_PROPERTIES}] > ${UI_TEXT}`,
+  `Property[key.name=${UI_PROPERTIES}] > ${UI_TEMPLATE_TEXT}`,
+  `CallExpression[callee.name=${UI_CALLS}] ${UI_TEXT}`,
+  `CallExpression[callee.property.name=${UI_CALLS}] ${UI_TEXT}`,
+  `CallExpression[callee.property.name=${UI_CALLS}] ${UI_TEMPLATE_TEXT}`,
+].map((selector) => ({ selector, message: MESSAGE_UI_LITERAL }));
+/** Characters and the product name a template may show as they are. */
+const BARE_STRINGS_ALLOWED = [
+  "(",
+  ")",
+  ",",
+  ".",
+  "&",
+  "+",
+  "-",
+  "=",
+  "*",
+  "/",
+  "#",
+  "%",
+  "!",
+  "?",
+  ":",
+  "[",
+  "]",
+  "{",
+  "}",
+  "<",
+  ">",
+  "·",
+  "•",
+  "‐",
+  "–",
+  "—",
+  "−",
+  "|",
+  "…",
+  "→",
+  "×",
+  "✓",
+  "✗",
+  "⚠",
+  "Elpis",
+];
+
 const PLUGIN_ELPIS = {
   rules: {
+    "no-ui-literal": builtinRules.get("no-restricted-syntax"),
     "reglages-vifs": regleReglagesVifs,
     "no-silent-failure": regleErreurs,
     "legacy-path": builtinRules.get("no-restricted-imports"),
@@ -536,6 +593,25 @@ export default defineConfig(
       "vue/singleline-html-element-content-newline": "off",
       "vue/html-indent": "off",
       "vue/html-closing-bracket-newline": "off",
+    },
+  },
+  // Interface texts come from the catalogues; tests read the French text on purpose.
+  {
+    files: [`${WEB_APP}/src/**/*.{ts,vue}`],
+    rules: {
+      "elpis/no-ui-literal": ["error", ...REGLES_UI_LITERAL],
+      "vue/no-bare-strings-in-template": [
+        "error",
+        {
+          allowlist: BARE_STRINGS_ALLOWED,
+          attributes: {
+            "/.+/": ["title", "aria-label", "aria-placeholder", "aria-roledescription", "aria-valuetext"],
+            input: ["placeholder"],
+            textarea: ["placeholder"],
+            img: ["alt"],
+          },
+        },
+      ],
     },
   },
   {

@@ -1,20 +1,20 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/page/types.ts — domaines de la page de chat (en-tête, fil, composeur, modèles, images) lus et modifiés par ses composants. */
+/** apps/frontend/src/features/chat/page/types.ts — domains of the chat page (header, thread, composer, models, images), read and changed by its components. */
 import type { Secret } from "@elpis/contracts";
 
 import type { SurfaceChat } from "../core/chat";
-import type { PieceJointe } from "../composer/composeur";
+import type { Attachment } from "../composer/composer";
 import type { CacheConversation } from "../core/formats";
-import type { DonneesParametres, SurchargeEchantillonnage } from "../../settings/echantillonnage";
-import type { ExecutionSousAgent } from "../tools/types";
+import type { ParametersData, SamplingOverride } from "../../settings/sampling";
+import type { SubAgentRun } from "../tools/types";
 
-interface ReglagesPage {
+interface PageSettings {
   enable_model_selector?: boolean;
   enable_editor?: boolean;
   chat_width?: number;
 }
 
-interface AccueilConfig {
+interface WelcomeConfig {
   type?: string;
   image_b64?: string;
   icon?: string;
@@ -22,8 +22,8 @@ interface AccueilConfig {
   height?: number;
 }
 
-/** En-tête : titre éditable, mode plan, réglages de génération, menu de la conversation. */
-export interface DomaineEntete {
+/** Header: editable title, plan mode, generation settings, conversation menu. */
+export interface HeaderDomain {
   showSidebar: boolean;
   editingChatTitle: boolean;
   chatTitleDraft: string;
@@ -31,7 +31,7 @@ export interface DomaineEntete {
   readonly currentChatTitle: string;
   readonly titleFlash: boolean;
   readonly planMode: boolean;
-  readonly settings: ReglagesPage;
+  readonly settings: PageSettings;
   readonly selectedModel: string;
   readonly selectedConnector: string | null;
   readonly activeModelIds: readonly string[];
@@ -45,26 +45,26 @@ export interface DomaineEntete {
   commitChatTitleEdit(): unknown;
   cancelChatTitleEdit(): unknown;
   startChatTitleEdit(): unknown;
-  togglePanel(nom: string): void;
+  togglePanel(name: string): void;
   exportChatAs(format: string): unknown;
   openHelp(): void;
   loadChat(id: string): unknown;
-  renameChat(id: string, titre: string): unknown;
+  renameChat(id: string, title: string): unknown;
   archiveChat(id: string): unknown;
   deleteChat(id: string): unknown;
 }
 
-/** Fil : conteneur de défilement, accueil, recherche dans la conversation, bouton « bas », dépôt de fichiers. */
-export interface DomaineConversation {
+/** Thread: scroll container, welcome, search in the conversation, "bottom" button, file drop. */
+export interface ChatDomain {
   readonly chatDragOver: boolean;
   readonly messages: readonly unknown[];
   readonly showEditor: boolean;
-  readonly settings: ReglagesPage;
-  readonly mascotteVisible: boolean;
-  readonly welcomeConfig: AccueilConfig | null;
+  readonly settings: PageSettings;
+  readonly mascotVisible: boolean;
+  readonly welcomeConfig: WelcomeConfig | null;
   readonly user: { username?: string };
-  /** Conversation en cours d'ouverture : le fil affiché est celui qu'on quitte, inerte. */
-  readonly chatEnOuverture: string | null;
+  /** Conversation being opened: the thread on screen is the one being left, inert. */
+  readonly openingChat: string | null;
   messageSearchActive: boolean;
   messageSearch: string;
   readonly messageSearchQ: string;
@@ -74,11 +74,11 @@ export interface DomaineConversation {
   isUserScrolling: boolean;
   readonly scrollBtnBottom: number;
   scrollToBottom(force?: boolean): void;
-  /** Saut fiable vers un message, même hors de la fenêtre rendue des longues conversations. */
+  /** Reliable jump to a message, even outside the rendered window of long conversations. */
   scrollToMessage(idx: number): void;
 }
 
-interface EtatCompression {
+interface CompressionState {
   round: number;
   max: number;
   reason?: string;
@@ -93,12 +93,12 @@ interface QuestionAssistant {
 
 export interface Questionnaire {
   idx: number;
-  ouvert: boolean;
-  brouillon: string;
+  open: boolean;
+  draft: string;
   items: readonly QuestionAssistant[];
 }
 
-interface EntreeSlash {
+interface SlashEntry {
   name?: string;
   label?: string;
   desc?: string;
@@ -109,41 +109,41 @@ interface EntreeSlash {
   shared?: boolean;
   domain?: string;
   description?: string;
-  icone?: string;
-  indice?: string;
+  iconClass?: string;
+  index?: string;
 }
 
-interface SkillEpingle {
+interface PinnedSkill {
   name: string;
   description?: string;
 }
 
-interface PromptPartage {
+interface SharedPrompt {
   id: string | number;
   title: string;
   content: string;
   from_username?: string;
 }
 
-/** Composeur hors saisie : menus « / » et « + », partages, file d'attente, questionnaire, bandeaux, envoi. */
-export interface DomaineComposeur {
-  readonly settings: ReglagesPage;
+/** Composer outside the input: "/" and "+" menus, shares, queue, questionnaire, banners, send. */
+export interface ComposerDomain {
+  readonly settings: PageSettings;
   readonly liveGen: unknown;
-  readonly compressionState: EtatCompression | null;
+  readonly compressionState: CompressionState | null;
   readonly showSlash: boolean;
   readonly slashLevel: string;
-  readonly slashList: readonly EntreeSlash[];
+  readonly slashList: readonly SlashEntry[];
   readonly slashIdx: number;
   readonly slashRaw: { name?: string } | null;
   readonly slashHeaderIcon: string;
   readonly slashHeaderLabel: string;
   readonly slashHeaderCmd: string;
-  selectSlash(item: EntreeSlash): unknown;
+  selectSlash(item: SlashEntry): unknown;
   slashSetIdx(i: number): void;
-  slashRowKey(item: EntreeSlash, i: number): string;
-  slashRowTitle(item: EntreeSlash): string;
-  slashCmdOk(item: EntreeSlash): boolean;
-  promptPreview(item: EntreeSlash): string;
+  slashRowKey(item: SlashEntry, i: number): string;
+  slashRowTitle(item: SlashEntry): string;
+  slashCmdOk(item: SlashEntry): boolean;
+  promptPreview(item: SlashEntry): string;
   readonly isStreaming: boolean;
   stopGeneration(): void;
   readonly conversationTooLong: boolean;
@@ -157,10 +157,10 @@ export interface DomaineComposeur {
   askUserNext(): unknown;
   askUserPrev(): void;
   askUserKeydown(e: KeyboardEvent): boolean;
-  readonly askUserRepondues: number;
-  rouvrirAskUser(): void;
-  pinnedSkills: readonly SkillEpingle[];
-  removePinnedSkill(nom: string): void;
+  readonly askUserAnswered: number;
+  reopenAskUser(): void;
+  pinnedSkills: readonly PinnedSkill[];
+  removePinnedSkill(name: string): void;
   showComposerPlus: boolean;
   showSharedPrompts: boolean;
   sharedSelectMode: boolean;
@@ -168,14 +168,14 @@ export interface DomaineComposeur {
   readonly inboxCount: number;
   readonly imageAvailable: boolean;
   readonly imageMode: boolean;
-  /** Puces `secret:<name>` des secrets attachés à la conversation ; la croix les détache. */
+  /** `secret:<name>` chips for the secrets attached to the conversation; the cross detaches them. */
   readonly secretsAttaches: readonly Secret[];
-  detacherSecret(id: number): unknown;
-  /** Sous-menu Secrets du « + » : attachés et attachables, `null` avant la première lecture du compte. */
+  detachSecret(id: number): unknown;
+  /** Secrets sub-menu of the "+": attached and attachable, `null` before the account's first read. */
   readonly secretsMenu: readonly Secret[] | null;
-  ouvrirMenuSecrets(): unknown;
-  basculerSecret(s: Secret): unknown;
-  readonly sharedPromptsList: readonly PromptPartage[];
+  openSecretsMenu(): unknown;
+  toggleSecret(s: Secret): unknown;
+  readonly sharedPromptsList: readonly SharedPrompt[];
   refreshInboxCount(): unknown;
   triggerFileUpload(): void;
   toggleImageMode(): void;
@@ -183,45 +183,45 @@ export interface DomaineComposeur {
   deleteSelectedSharedPrompts(): unknown;
   clearAllSharedPrompts(): unknown;
   toggleSharedSelect(id: string | number): void;
-  useSharedPrompt(contenu: string): void;
-  deleteSharedPrompt(id: string | number, e: MouseEvent, titre: string): unknown;
+  useSharedPrompt(content: string): void;
+  deleteSharedPrompt(id: string | number, e: MouseEvent, title: string): unknown;
   readonly inputMessage: string;
-  readonly attachedFiles: readonly PieceJointe[];
+  readonly attachedFiles: readonly Attachment[];
   readonly noEngineAllowed: boolean;
   sendMessage(): unknown;
   readonly currentChatId: string | null;
   readonly planMode: boolean;
   setPlanMode(on: boolean): unknown;
   manualCompress(): unknown;
-  /** Catalogue du « + », partagé avec le menu « / » : `null` tant que la liste n'a pas été lue. */
-  readonly catalogueSkills: readonly SkillCatalogue[] | null;
-  readonly cataloguePrompts: readonly PromptCatalogue[] | null;
-  readonly templatesAll: readonly GabaritCatalogue[] | null;
-  prechargerCatalogue(relire?: boolean): void;
-  openTemplate(gabarit: GabaritCatalogue): unknown;
+  /** Catalogue of the "+", shared with the "/" menu: `null` until the list has been read. */
+  readonly catalogueSkills: readonly SkillCatalog[] | null;
+  readonly cataloguePrompts: readonly PromptCatalog[] | null;
+  readonly templatesAll: readonly TemplateCatalog[] | null;
+  preloadCatalogue(reload?: boolean): void;
+  openTemplate(template: TemplateCatalog): unknown;
 }
 
-export interface SkillCatalogue {
+export interface SkillCatalog {
   name: string;
   description?: string;
   domain?: string;
 }
 
-export interface PromptCatalogue {
+export interface PromptCatalog {
   id: string | number;
   title: string;
   content: string;
-  /** Reçu en partage : le « + » ne liste que les prompts du compte. */
+  /** Received as a share: the "+" lists only the account's own prompts. */
   shared?: boolean;
 }
 
-export interface GabaritCatalogue {
+export interface TemplateCatalog {
   name: string;
   title?: string;
   content: string;
 }
 
-interface ChargeVisible {
+interface VisibleLoad {
   en_cours: number | null;
   en_attente: number | null;
   debit_tps: number | null;
@@ -230,26 +230,26 @@ interface ChargeVisible {
   prefill_tps?: number | null;
 }
 
-interface SanteMoteur {
+interface EngineHealth {
   status?: string;
   server_reachable?: boolean;
   kv_cache?: { used: number; total: number; pct: number } | null;
   props?: { n_ctx?: number; model?: unknown } | null;
-  charge?: ChargeVisible | null;
-  /** La capacité de la jauge KV est la fenêtre d'une requête (llama.cpp) ; faux pour un pool partagé (vLLM, SGLang). */
-  kvEstFenetre?: boolean;
+  load?: VisibleLoad | null;
+  /** The KV gauge capacity is one request's window (llama.cpp); false for a shared pool (vLLM, SGLang). */
+  kvIsWindow?: boolean;
 }
 
-/** Profil du moteur déclaré, décrit par le serveur. */
-interface MoteurVisible {
+/** Declared engine profile, as described by the server. */
+interface VisibleEngine {
   type: string;
-  libelle: string;
-  chargement: boolean;
+  label: string;
+  loading: boolean;
   file: boolean;
-  contexte: boolean;
+  context: boolean;
 }
 
-export interface ConnecteurLlm {
+export interface LlmConnector {
   id: string;
   label?: string;
   provider_type?: string;
@@ -257,37 +257,37 @@ export interface ConnecteurLlm {
   scope?: string;
 }
 
-interface EtatConnecteur {
+interface ConnectorState {
   ok?: boolean;
   error?: string;
   router?: boolean;
   canManage?: boolean;
   statuses?: Readonly<Record<string, string>>;
   providerType?: string;
-  moteur?: MoteurVisible | null;
+  engine?: VisibleEngine | null;
   kv?: { used: number; total: number; pct: number } | null;
   nCtx?: number;
-  charge?: ChargeVisible | null;
+  load?: VisibleLoad | null;
 }
 
-export interface StatsDirect {
+export interface LiveStats {
   secLabel: string;
   tokPerSec: number | null;
   ctxLabel?: string;
   pct: number;
-  /** Part précise de la fenêtre occupée (0 à 1), pour la jauge. */
+  /** Precise share of the window in use (0 to 1), for the gauge. */
   part?: number;
 }
 
-export interface OccupationContexte {
+export interface ContextUsage {
   used: number;
   total: number;
   pct: number;
   persisted?: boolean;
 }
 
-/** Modèles : sélecteur (intégré et connecteurs), chargement, effort de réflexion, statistiques du tour. */
-export interface DomaineModeles {
+/** Models: picker (built-in and connectors), loading, reasoning effort, turn statistics. */
+export interface ModelsDomain {
   readonly imageMode: boolean;
   showModelManager: boolean;
   readonly selectedModel: string;
@@ -297,32 +297,32 @@ export interface DomaineModeles {
   readonly builtinAllowed: boolean;
   readonly noEngineAllowed: boolean;
   readonly canManageModels: boolean;
-  readonly moteurIntegre: MoteurVisible | null;
-  /** Boutons charger et décharger du moteur intégré : droit de gérer ET moteur qui charge à la demande. */
-  readonly chargementIntegre: boolean;
-  readonly llmHealth: SanteMoteur | null;
+  readonly builtinEngine: VisibleEngine | null;
+  /** Load and unload buttons of the built-in engine: right to manage AND an engine that loads on demand. */
+  readonly builtinLoading: boolean;
+  readonly llmHealth: EngineHealth | null;
   readonly availableModels: readonly string[];
   readonly modelsLoading: boolean;
   readonly modelsError: string;
   readonly isLoadingModel: string;
-  readonly pickerConnectors: readonly ConnecteurLlm[];
-  readonly pickerConnState: Readonly<Record<string, EtatConnecteur | undefined>>;
+  readonly pickerConnectors: readonly LlmConnector[];
+  readonly pickerConnState: Readonly<Record<string, ConnectorState | undefined>>;
   readonly pickerConnModels: Readonly<Record<string, readonly string[] | undefined>>;
   readonly pickerConnFree: Readonly<Record<string, Readonly<Record<string, boolean>> | undefined>>;
   readonly pickerConnLoading: Readonly<Record<string, boolean | undefined>>;
-  /** Modèles de l'intégré que le serveur déclare capables de lire les images. */
-  readonly modelesVision: readonly string[];
-  readonly effectiveParamsData: DonneesParametres | null;
+  /** Built-in models the server declares able to read images. */
+  readonly visionModels: readonly string[];
+  readonly effectiveParamsData: ParametersData | null;
   toggleModelMenu(): void;
   onModelMenuKeydown(e: KeyboardEvent): void;
   pickLocalModel(m: string): unknown;
-  pickConnectorModel(conn: ConnecteurLlm, m: string): unknown;
+  pickConnectorModel(conn: LlmConnector, m: string): unknown;
   isModelFailed(m: string): boolean;
   isModelLoaded(m: string): boolean;
   isConnModelLoaded(connId: string, m: string): boolean;
-  fetchModelProps(m: string, cle?: string): unknown;
+  fetchModelProps(m: string, key?: string): unknown;
   toggleLlmModel(m: string): unknown;
-  toggleConnModel(conn: ConnecteurLlm, m: string): unknown;
+  toggleConnModel(conn: LlmConnector, m: string): unknown;
   retryConnModels(connId: string): unknown;
   loadAvailableModels(): unknown;
   kvTextClass(pct: number): string;
@@ -331,18 +331,18 @@ export interface DomaineModeles {
   readonly modelLoadPct: number | null;
   readonly modelLoadStage: string;
   readonly reasoningEffortValues: readonly string[];
-  readonly samplingOverride: Partial<SurchargeEchantillonnage>;
+  readonly samplingOverride: Partial<SamplingOverride>;
   readonly showReasoningEffortMenu: boolean;
   toggleReasoningEffortMenu(): void;
   pickReasoningEffort(v: string | null): void;
-  readonly liveGen: StatsDirect | null;
-  readonly ctxUsage: OccupationContexte | null;
-  /** Cache repris (jetons relus, entrée totale, part) sur la conversation ouverte ; null sans mesure. */
+  readonly liveGen: LiveStats | null;
+  readonly ctxUsage: ContextUsage | null;
+  /** Cache taken over (tokens read, total input, share) on the open conversation; null without a measure. */
   readonly cacheConversation: CacheConversation | null;
-  fmtCtxUsage(u: OccupationContexte): string;
+  fmtCtxUsage(u: ContextUsage): string;
 }
 
-interface OptionsImage {
+interface ImageOptions {
   ratio: string;
   side: number;
   n: number;
@@ -357,16 +357,16 @@ interface OptionsImage {
   strength: number;
 }
 
-interface ImageAModifier {
+interface ImageToEdit {
   url: string;
   thumb_url?: string;
 }
 
-/** Mode Images du composeur : options de la demande, image à modifier, galerie. */
-export interface DomaineImage {
+/** Composer Images mode: request options, image to edit, gallery. */
+export interface ImageDomain {
   readonly imageMode: boolean;
-  readonly imageEditRef: ImageAModifier | null;
-  readonly imageOpts: OptionsImage;
+  readonly imageEditRef: ImageToEdit | null;
+  readonly imageOpts: ImageOptions;
   readonly imagePop: string;
   readonly imageStatus: { enhance_enabled?: boolean; max_side?: number; step?: number } | null;
   readonly imageFeatures: { seed?: boolean; steps?: boolean; negative?: boolean; strength?: boolean };
@@ -375,11 +375,11 @@ export interface DomaineImage {
   readonly imageBaseRatios: readonly string[];
   readonly imageMaxN: number;
   readonly imageSeedSet: boolean;
-  readonly attachedFiles: readonly PieceJointe[];
+  readonly attachedFiles: readonly Attachment[];
   clearImageEditRef(): void;
   closeImageMode(): void;
   setImageFixed(v: string): void;
-  toggleImagePop(nom: string): void;
+  toggleImagePop(name: string): void;
   imageSize(): { w: number; h: number };
   ratioBox(r: string): Record<string, string>;
   imageFormatLabel(): string;
@@ -393,20 +393,20 @@ export interface DomaineImage {
   imageSizeLabel(sz: string): string;
   toggleImageEnhance(): void;
   clearImageSeed(): void;
-  openImageGallery(filtre: string): void;
+  openImageGallery(filter: string): void;
   setImageCustom(v: boolean): void;
 }
 
-export interface ChatResume {
+export interface ChatListItem {
   id: string;
   title: string;
   _renamed?: boolean;
 }
 
-interface GroupeChats {
+interface ChatGroup {
   key: string;
   label: string;
-  items: readonly ChatResume[];
+  items: readonly ChatListItem[];
 }
 
 interface NotificationApp {
@@ -418,13 +418,13 @@ interface NotificationApp {
   read_at?: string | null;
 }
 
-interface GroupeNotifications {
+interface NotifGroup {
   label: string;
   items: readonly NotificationApp[];
 }
 
-/** Barre latérale : marque, menu des pages, recherche et historique des chats, notifications, compte. */
-export type DomaineBarre = Pick<
+/** Sidebar: brand, pages menu, chat search and history, notifications, account. */
+export type BarDomain = Pick<
   SurfaceChat,
   | "activeRunIds"
   | "bulkArchiveChats"
@@ -456,17 +456,17 @@ export type DomaineBarre = Pick<
     enable_mcp?: boolean;
     enable_editor?: boolean;
   };
-  readonly skinCourant: { mascot?: string };
-  readonly nomMarque: string;
-  readonly logoApp: string;
+  readonly currentSkin: { mascot?: string };
+  readonly brandName: string;
+  readonly appLogo: string;
   readonly user: { avatar?: string; username: string; is_admin?: boolean; role?: string };
-  readonly groupedHistory: readonly GroupeChats[];
-  /** Conversation en cours d'ouverture (ligne marquée avant la réponse), ou `null`. */
-  readonly chatEnOuverture: string | null;
-  /** Lance la lecture d'une conversation à l'appui sur sa ligne, avant le clic qui l'ouvre. */
-  prechargerChat(id: string): void;
+  readonly groupedHistory: readonly ChatGroup[];
+  /** Conversation being opened (row marked before the reply), or `null`. */
+  readonly openingChat: string | null;
+  /** Starts reading a conversation on its row press, before the click that opens it. */
+  preloadChat(id: string): void;
   readonly notifications: readonly NotificationApp[];
-  readonly groupedNotifications: readonly GroupeNotifications[];
+  readonly groupedNotifications: readonly NotifGroup[];
   readonly notifUnread: number;
   readonly showNotifPanel: boolean;
   readonly notifLoading: boolean;
@@ -485,26 +485,26 @@ export type DomaineBarre = Pick<
   loadNotifications(): unknown;
   loadMoreNotifs(): unknown;
   toggleNotifPanel(): unknown;
-  openContextMenu(e: Event, type: string, item: ChatResume): unknown;
+  openContextMenu(e: Event, type: string, item: ChatListItem): unknown;
   toggleEditor(): unknown;
   openRoutinesPage(): unknown;
-  /** Sous-menu « Plus » du volet ouvert (Bibliothèque, Studio, Agents). */
-  menuPagesOuvert: boolean;
-  /** Génération d'images disponible : l'entrée « Bibliothèque » ouvre la galerie. */
+  /** "More" submenu of the open panel (Library, Studio, Agents). */
+  pagesMenuOpen: boolean;
+  /** Image generation available: the "Library" entry opens the gallery. */
   readonly imageAvailable: boolean;
-  openImageGallery(filtre: string): unknown;
+  openImageGallery(filter: string): unknown;
   openAgentsPage(): unknown;
   openStudio(): unknown;
   openSettings(): unknown;
   goToAdmin(tab?: unknown): unknown;
   logout(): unknown;
-  /** Menu du compte : aide et informations. */
+  /** Account menu: help and information. */
   openHelp(): void;
   showInfoModal: boolean;
 };
 
-/** Colonne du chat : dépôt de fichiers, composeur (saisie, mentions, micro, mode plan, tâches), perchoir de la mascotte. */
-export type DomainePage = Pick<
+/** Chat column: file drop, composer (input, mentions, mic, plan mode, tasks), mascot perch. */
+export type PageDomain = Pick<
   SurfaceChat,
   | "attachedFiles"
   | "chatContainer"
@@ -521,17 +521,17 @@ export type DomainePage = Pick<
   | "handleInputKeydown"
   | "imageMode"
   | "jobsChat"
-  | "jobsOuvert"
-  | "jobsFileReveil"
-  | "jobsReveilEnCours"
-  | "jobsReveilsPrevus"
-  | "jobsReveilDesactive"
-  | "jobsLimites"
-  | "jobsBasculer"
-  | "jobsArreter"
-  | "jobsToutArreter"
-  | "jobsBasculerReveil"
-  | "jobsOuvrirJournal"
+  | "jobsOpen"
+  | "jobsWakeQueue"
+  | "jobsWakeInProgress"
+  | "jobsWakesPlanned"
+  | "jobsWakeDisabled"
+  | "jobsLimits"
+  | "jobsToggle"
+  | "jobsStop"
+  | "jobsStopAll"
+  | "jobsToggleWake"
+  | "jobsOpenLog"
   | "isMentionLoading"
   | "mentionFiles"
   | "mentionHasMore"
@@ -557,22 +557,22 @@ export type DomainePage = Pick<
   inputMessage: string;
   inputRef: unknown;
   fileInput: unknown;
-  accueilHote: unknown;
+  homeHost: unknown;
   imgZoom: string | null;
   readonly showEditor: boolean;
   readonly settings: { enable_editor?: boolean; chat_width?: number };
-  readonly perchee: boolean;
-  readonly percheX: string;
-  readonly percheDuree: string;
-  readonly percheAnim: string;
-  readonly percheDort: boolean;
-  readonly mascotteId: string;
+  readonly isPerched: boolean;
+  readonly perchX: string;
+  readonly perchDuration: string;
+  readonly perchAnim: string;
+  readonly perchAsleep: boolean;
+  readonly mascotId: string;
   showToast(
     message: string,
     type?: string,
     opts?: { duration?: number; actionLabel?: string; onAction?: () => void },
   ): unknown;
-  /** Ouvre le déroulé d'un sous-agent (entrée de message et rang de l'exécution). */
-  openTaskModal(entree: { idx?: number; msg: unknown }, ri: number): void;
-  cancelTaskRun(run: ExecutionSousAgent): unknown;
+  /** Opens a sub-agent's detail (message entry and execution rank). */
+  openTaskModal(entry: { idx?: number; msg: unknown }, rank: number): void;
+  cancelTaskRun(run: SubAgentRun): unknown;
 };

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/types.ts — types communs de la console : hôte (refs et services), configuration éditée, comptes, état partagé entre familles. */
+/** apps/frontend/src/features/admin/types.ts — common types of the console: host (refs and services), edited configuration, accounts, state shared between families. */
 import type * as Vue from "vue";
 import type { Ref } from "vue";
 
-import type { SourceEvenements } from "../auth/sse-systeme";
+import type { EventSourceLike } from "../auth/system-sse";
 
-export type VueAdmin = Pick<typeof Vue, "computed" | "onUnmounted" | "ref" | "watch">;
+export type VueApi = Pick<typeof Vue, "computed" | "onUnmounted" | "ref" | "watch">;
 
 interface UtilisateurAdmin {
   username?: string;
   role?: string;
   is_admin?: boolean | number;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
 export interface RefsAdmin {
@@ -19,17 +19,17 @@ export interface RefsAdmin {
   isAdminView?: Ref<boolean>;
 }
 
-export interface EntreeJournal {
+export interface LogEntry {
   id?: number | string;
   ts?: number;
   service?: string;
   level?: string;
   category?: string;
   message?: string;
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
-interface ChoixDialogue {
+interface DialogChoice {
   id: string;
   label: string;
   tone: string;
@@ -41,37 +41,37 @@ interface ApiTheme {
   skins: readonly { id: string; label: string }[];
 }
 
-/** Services de l'hôte (racine) que la console appelle. */
+/** Host (root) services the console calls. */
 export interface CtxAdmin {
   showToast(message: string, type?: string, options?: { duration?: number }): void;
   openConfirm(
-    titre: string,
-    texte: string,
+    title: string,
+    text: string,
     danger?: boolean,
-    libelle?: string,
-    annuler?: string,
+    label?: string,
+    cancel?: string,
   ): Promise<boolean>;
   openChoice(
-    titre: string,
-    texte: string,
-    choix: ChoixDialogue[],
-    annuler: string,
+    title: string,
+    text: string,
+    choice: DialogChoice[],
+    cancel: string,
   ): Promise<string | null | undefined>;
-  openTypedConfirm?(titre: string, texte: string, mot: string, libelle: string): Promise<boolean>;
+  openTypedConfirm?(title: string, text: string, word: string, label: string): Promise<boolean>;
   nextTick(): Promise<void>;
   handleSessionExpired?(): unknown;
   loadPublicConfig(): unknown;
-  liveLogs?: Ref<EntreeJournal[]>;
-  /** Fabrique du flux du journal en direct (EventSource par défaut ; remplacée dans les tests). */
-  creerSourceJournal?: (url: string) => SourceEvenements;
+  liveLogs?: Ref<LogEntry[]>;
+  /** Factory of the live log stream (EventSource by default; replaced in the tests). */
+  createLogSource?: (url: string) => EventSourceLike;
   showNewUserModal?: Ref<boolean>;
   mainAppUrl?: Ref<string>;
   systemAlert: Ref<string>;
   readonly themeApi?: ApiTheme | null;
 }
 
-// ── Configuration éditée (config.json) ──────────────────────────────────────
-interface CibleBureauConfig {
+// ── Edited configuration (config.json) ──────────────────────────────────────
+interface DesktopTargetConfig {
   name: string;
   os: string;
   agent_url: string;
@@ -79,11 +79,11 @@ interface CibleBureauConfig {
   default: boolean;
   access: string;
   allowed_users: string[];
-  [cle: string]: unknown;
+  [key: string]: unknown;
 }
 
 export interface ConfigAdmin {
-  skins: { user_custom: boolean; user_max: number; [cle: string]: unknown };
+  skins: { user_custom: boolean; user_max: number; [key: string]: unknown };
   welcome: {
     type: string;
     icon: string;
@@ -98,7 +98,7 @@ export interface ConfigAdmin {
       mascottes_actives: string[];
       mascotte_defaut: string;
     };
-    [cle: string]: unknown;
+    [key: string]: unknown;
   };
   maintenance: {
     hour: number;
@@ -107,7 +107,7 @@ export interface ConfigAdmin {
     session_messages_retention_days: number;
     tool_metrics_retention_days: number;
     routine_runs_retention_days: number;
-    [cle: string]: unknown;
+    [key: string]: unknown;
   };
   security: {
     password_policy: {
@@ -125,8 +125,8 @@ export interface ConfigAdmin {
       https_only: boolean;
       global_min_ts: number;
     };
-    https?: { enabled?: boolean; [cle: string]: unknown };
-    [cle: string]: unknown;
+    https?: { enabled?: boolean; [key: string]: unknown };
+    [key: string]: unknown;
   };
   login_page: {
     title: string;
@@ -164,26 +164,28 @@ export interface ConfigAdmin {
     ip: string;
     port: number;
     timeout_sec: number;
-    /** `********` quand une clé est enregistrée (jamais la valeur), vide sinon. */
+    /** `********` when a key is saved (never the value), empty otherwise. */
     api_key?: string;
-    [cle: string]: unknown;
+    [key: string]: unknown;
   };
-  llm: { max_requests_per_user: number; [cle: string]: unknown };
+  llm: { max_requests_per_user: number; [key: string]: unknown };
   mcp: {
     servers_dir: string;
     tools_cache_ttl_sec: number;
     tokens: { tools_enabled: boolean; tools_families: string; max_days: number; max_per_user: number };
     oauth: { enabled: boolean; dcr_enabled: boolean; access_ttl_s: number; refresh_days: number };
-    [cle: string]: unknown;
+    [key: string]: unknown;
   };
   app: {
     upload_dir: string;
     sandbox_dir: string;
     enable_model_selector?: boolean;
     max_recent_chats?: number;
-    [cle: string]: unknown;
+    [key: string]: unknown;
   };
-  features: { office_preview: boolean; [cle: string]: unknown };
+  features: { office_preview: boolean; [key: string]: unknown };
+  /** Interface language of the instance and whether languages in progress are offered. */
+  i18n: { default_language: string; preview: boolean };
   vision: { endpoint_url: string; format: string; prompt: string; model: string; passes: number };
   voice: {
     enabled: boolean;
@@ -233,8 +235,8 @@ export interface ConfigAdmin {
     groups: number[];
     tool_max_calls: number;
     enhance_enabled: boolean;
-    [cle: string]: unknown;
+    [key: string]: unknown;
   };
-  desktop: { targets: CibleBureauConfig[]; screenshot_format: string; screenshot_quality: number };
-  [cle: string]: unknown;
+  desktop: { targets: DesktopTargetConfig[]; screenshot_format: string; screenshot_quality: number };
+  [key: string]: unknown;
 }

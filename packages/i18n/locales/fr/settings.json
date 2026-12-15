@@ -1,0 +1,1318 @@
+{
+  "language": {
+    "label": "Langue de l'interface",
+    "hint": "Menus, boutons et messages de l'application.",
+    "menu": "Langue"
+  },
+  "rail": {
+    "search": {
+      "placeholder": "Rechercher (ex. token)",
+      "label": "Rechercher un réglage"
+    },
+    "section": "Section des paramètres",
+    "sections": "Sections des paramètres",
+    "groups": {
+      "account": "Mon compte",
+      "interface": "Interface",
+      "assistant": "Assistant",
+      "tools": "Outils et données"
+    },
+    "profile": {
+      "label": "Profil",
+      "keywords": "nom mot de passe avatar photo email"
+    },
+    "usage": {
+      "label": "Utilisation",
+      "keywords": "consommation jetons tokens cout"
+    },
+    "appearance": {
+      "label": "Apparence",
+      "keywords": "theme sombre clair couleur habillage skin mode animations mouvement",
+      "sections": {
+        "theme": {
+          "label": "Thème",
+          "keywords": "theme sombre clair systeme mode habillage skin palette couleurs animations mouvement reduit",
+          "help": "Mode et habillage de l'application."
+        },
+        "editeur": {
+          "label": "Allure de l'éditeur",
+          "keywords": "editeur sombre theme clair interface classique selon le skin",
+          "help": "Allure et thème de l'éditeur de code."
+        },
+        "mascotte": {
+          "label": "Mascotte",
+          "keywords": "mascotte logo accueil animation",
+          "help": "Ce qui accueille un nouveau chat."
+        }
+      }
+    },
+    "language": {
+      "label": "Langue",
+      "keywords": "langue language anglais english francais",
+      "help": "Langue des menus, boutons et messages."
+    },
+    "chat": {
+      "label": "Chat",
+      "keywords": "envoi entree reflexion saisie captures navigateur affichage deroule classique bloc chronologie journal terminal contexte anneau pourcentage reflexions metriques densite compacte",
+      "sections": {
+        "conversation": {
+          "label": "Conversation",
+          "keywords": "prompt systeme largeur terminal reveil tache notifications effacer conversations",
+          "help": "Comportement des conversations."
+        },
+        "affichage": {
+          "label": "Affichage",
+          "keywords": "affichage deroule classique bloc chronologie journal contexte anneau pourcentage reflexions metriques densite compacte captures navigateur",
+          "help": "Présentation du fil de discussion."
+        },
+        "voix": {
+          "label": "Voix",
+          "keywords": "voix dictee micro reponse vocale lecture",
+          "help": "Dictée et lecture des réponses."
+        }
+      }
+    },
+    "features": {
+      "label": "Fonctionnalités",
+      "keywords": "modules activer",
+      "sections": {
+        "modules": {
+          "label": "Modules",
+          "keywords": "modules activer mcp images sandbox routines",
+          "help": "Ce que l'assistant peut faire. Chaque module s'active séparément."
+        },
+        "images": {
+          "label": "Images",
+          "keywords": "images format taille nombre enrichir bibliotheque",
+          "help": "Génération d'images : format, taille, bibliothèque."
+        },
+        "editeur": {
+          "label": "Éditeur de code",
+          "keywords": "editeur police taille indentation minimap numeros ligne sauvegarde onglets apercu surbrillance",
+          "help": "Affichage et comportement de l'éditeur de code."
+        }
+      }
+    },
+    "ai_models": {
+      "label": "Modèles IA",
+      "keywords": "cle api fournisseur openai modele"
+    },
+    "prompts": {
+      "label": "Prompts",
+      "keywords": "gabarit template systeme"
+    },
+    "skills": {
+      "label": "Skills",
+      "keywords": "competence",
+      "sections": {
+        "global": {
+          "label": "Global",
+          "keywords": "competence instance bibliotheque learned brouillon",
+          "help": "Mémoire procédurale de l'instance : injectée automatiquement, ou via / dans le chat."
+        },
+        "perso": {
+          "label": "Perso",
+          "keywords": "competence personnel mes skills creer importer",
+          "help": "Vos propres procédures : elles l'emportent sur celles de l'instance à nom égal."
+        }
+      }
+    },
+    "memory": {
+      "label": "Mémoire",
+      "keywords": "souvenir note"
+    },
+    "compaction": {
+      "label": "Compaction",
+      "keywords": "contexte compression seuil resume"
+    },
+    "sandbox": {
+      "label": "Sandbox",
+      "keywords": "conteneur image quota bac"
+    },
+    "secrets": {
+      "label": "Secrets",
+      "keywords": "coffre vault secret identifiant mot de passe login token rotation http-auth web-login jeton mcp openapi opencode connexions git github gitlab gitea bitbucket depot",
+      "former": "Jetons d'accès Connexions Connecteurs Comptes Git",
+      "sections": {
+        "web": {
+          "label": "Secrets web",
+          "keywords": "coffre vault secret identifiant mot de passe login token rotation http-auth web-login site origine",
+          "help": "Identifiants et jetons que l'agent utilise sur les sites, chiffrés dans le coffre : il n'en voit jamais la valeur."
+        },
+        "git": {
+          "label": "Comptes Git",
+          "keywords": "git github gitlab gitea bitbucket depot clone push pull pr connecteurs comptes",
+          "help": "Vos jetons Git (GitHub, GitLab, Bitbucket, Gitea) pour le clone, le push et les PR, chiffrés dans le coffre : l'agent n'en voit jamais la valeur."
+        },
+        "jetons": {
+          "label": "Jetons MCP",
+          "keywords": "token jeton mcp openapi opencode connexions acces client application",
+          "help": "Jetons pour utiliser vos outils Elpis depuis un autre client (MCP, OpenAPI)."
+        }
+      }
+    },
+    "archives": {
+      "label": "Archives",
+      "keywords": "conversations archivees"
+    },
+    "none_found": "Aucun réglage trouvé."
+  },
+  "help": {
+    "show": "Afficher l'aide",
+    "label": "Aide",
+    "unavailable": "## Aide indisponible\n\nL'aide n'a pas pu être chargée. Réessayez dans un instant ; si cela dure, demandez à votre administrateur.",
+    "clip_play": "Lire la démonstration : {{caption}}",
+    "overview": "Présentation"
+  },
+  "mcp": {
+    "state": {
+      "disabled": "Désactivé"
+    },
+    "row": {
+      "pinned_title": "Dans le panneau MCP",
+      "pinned_sr": "dans le panneau"
+    },
+    "manager": {
+      "title": "Serveurs MCP",
+      "summary_one": "{{count}} serveur · {{pinned}} dans le panneau",
+      "summary_many": "{{count}} serveurs · {{pinned}} dans le panneau",
+      "summary_other": "{{count}} serveurs · {{pinned}} dans le panneau"
+    },
+    "list": {
+      "label": "Serveurs",
+      "search_placeholder": "Rechercher",
+      "search_label": "Rechercher un serveur",
+      "no_result": "Aucun résultat pour « {{query}} »",
+      "mine": "Mes serveurs",
+      "unsaved": "Non enregistré",
+      "unreadable_admin": "Entrée illisible : supprimez-la ou recréez-la.",
+      "unreadable_user": "Entrée illisible : demandez à votre administrateur.",
+      "shared": "Partagés",
+      "unpublished": "Non publié",
+      "none_published": "Aucun serveur publié"
+    },
+    "new_server": "Nouveau serveur",
+    "panel": {
+      "internal": "Internes",
+      "no_category": "Aucune catégorie d'outils active pour le moment.{br}Un administrateur peut en activer via la modale MCP (Paramètres → MCP).",
+      "choose_tools": "Choisir les outils",
+      "ax_map": "Voir la cartographie AX Memory",
+      "all": "Tout",
+      "tool_detail": "Détail de l'outil",
+      "target": "Cible",
+      "default_target": "(défaut)",
+      "declared": "Déclarés",
+      "external": "Externes",
+      "manage": "Gérer / ajouter un serveur",
+      "stdio_title": "{{name}} — type plus pris en charge : ce serveur n'est pas utilisé",
+      "shared_title": "{{name}} — publié pour tous",
+      "stdio_label": "Type plus pris en charge : ce serveur n'est pas utilisé",
+      "none_external": "Aucun serveur externe.",
+      "title": "MCP"
+    },
+    "detail": {
+      "unpublish": "Dépublier",
+      "saving": "Enregistrement…",
+      "publish": "Publier",
+      "shared": "Partagé",
+      "test_title": "Éprouver la configuration saisie, sans l'enregistrer",
+      "discard": "Abandonner",
+      "template_label": "Partir d'un modèle",
+      "template": "Modèle",
+      "show_in_panel": "Afficher dans le panneau",
+      "show_in_panel_label": "Afficher dans le panneau MCP",
+      "check_secret": "{{message}} : vérifier le secret (Auth)",
+      "secret_unusable": "Secret de ce serveur partagé inutilisable : demandez à un administrateur de le ressaisir.",
+      "admin_managed": "Géré par l'administrateur",
+      "no_auth": "Sans authentification",
+      "confirm_private": "« {{name}} » : cliquez de nouveau pour confirmer.",
+      "confirm_shared": "« {{name}} » : cliquez de nouveau pour confirmer. Il disparaît de tous les comptes.",
+      "none_selected": "Aucun serveur choisi"
+    },
+    "type": {
+      "local": "Local"
+    },
+    "fields": {
+      "local_notice_admin": "Type plus pris en charge : ce serveur n'est pas utilisé. Remplacez-le par une adresse HTTP ou SSE.",
+      "local_notice_user": "Type plus pris en charge : ce serveur n'est pas utilisé. Demandez à votre administrateur de le remplacer.",
+      "unchanged": "inchangé",
+      "secret_error": {
+        "undecryptable": "Secret illisible avec la clé actuelle du coffre : ressaisissez-le.",
+        "missing": "Secret retiré du coffre : ressaisissez-le.",
+        "not_migrated": "Secret non repris dans le coffre : ressaisissez-le."
+      },
+      "secret_reenter": "Secret à ressaisir.",
+      "key_unavailable_admin": "Clé du coffre indisponible sur le serveur : voir ./elpis doctor.",
+      "key_unavailable_user": "Clé du coffre indisponible sur le serveur : prévenez un administrateur.",
+      "connection": "Connexion",
+      "name": "Nom",
+      "name_placeholder": "ex. Git interne",
+      "scope": "Portée",
+      "scope_me": "Moi",
+      "scope_all": "Tous",
+      "scope_all_title": "Publié pour tous les comptes",
+      "type": "Type",
+      "command": "Commande",
+      "address": "Adresse",
+      "active_title": "Un serveur inactif reste publié mais n'est plus proposé",
+      "active": "Actif",
+      "active_label": "Actif pour tous",
+      "auth": "Auth",
+      "user": "Utilisateur",
+      "header_name": "Nom de l'en-tête",
+      "secret": "Secret",
+      "hint_bearer": "jeton seul, sans « Bearer »",
+      "hint_basic": "API token / password",
+      "hint_header": "valeur de la clé",
+      "hint_raw": "Bearer eyJ… ou Basic dXNlcjpwYXNz",
+      "variables": "Variables",
+      "headers": "En-têtes",
+      "variable_name": "Variable {{n}} : nom",
+      "header_name_n": "En-tête {{n}} : nom",
+      "variable_value": "Variable {{n}} : valeur",
+      "header_value": "En-tête {{n}} : valeur",
+      "value": "valeur",
+      "remove": "Retirer",
+      "remove_named": "Retirer {{name}}",
+      "remove_variable": "Retirer la variable",
+      "remove_header": "Retirer l'en-tête",
+      "add_variable": "Variable",
+      "add_header": "En-tête",
+      "command_placeholder": "npx -y wikijs-mcp"
+    },
+    "auth": {
+      "none": "Aucune",
+      "bearer": "Jeton (Bearer)",
+      "basic": "Basic",
+      "api_key": "Clé d'API",
+      "raw": "Authorization brut"
+    },
+    "preset": {
+      "jenkins_url": "https://VOTRE-JENKINS/mcp-server/sse",
+      "wikijs_url": "http://VOTRE-HOTE:4445/mcp"
+    },
+    "errors": {
+      "name_required": "Nom requis",
+      "command_required": "Commande requise",
+      "address_required": "Adresse requise, ex. http://hote:4445/mcp",
+      "library_unavailable": "Bibliothèque de serveurs MCP indisponible : demandez à votre administrateur.",
+      "publish_refused": "Publication refusée.",
+      "publish_unconfirmed": "Publication non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+      "delete_refused": "Suppression refusée",
+      "delete_unconfirmed": "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur."
+    },
+    "test": {
+      "running": "Test…",
+      "not_tested": "Non testé",
+      "tools_one": "{{count}} outil",
+      "tools_many": "{{count}} outils",
+      "tools_other": "{{count}} outils",
+      "tools_ms": "{{tools}} · {{ms}} ms",
+      "failed_detail": "Échec · {{message}}",
+      "failed": "Échec",
+      "refused": "Test refusé : demandez à votre administrateur.",
+      "request_failed": "Requête impossible"
+    },
+    "flash": {
+      "published": "Publié",
+      "added": "Ajouté"
+    }
+  },
+  "appearance": {
+    "editor": {
+      "label": "Éditeur",
+      "dark": "Thème sombre",
+      "dark_help": "Indépendant du mode sombre de la page."
+    },
+    "system": "Système",
+    "motion": {
+      "full": "Complètes",
+      "reduced": "Réduites",
+      "help": "Système suit le réglage « réduire les animations » du poste. Complètes : volets et menus glissent même si le poste demande moins de mouvement. Réduites : fondus courts, sans déplacement.",
+      "label": "Animations"
+    },
+    "mode": {
+      "light": "Clair",
+      "dark": "Sombre",
+      "help": "Système suit la préférence du poste. S'applique au chat, à la barre latérale et aux fenêtres ; l'éditeur a son propre thème.",
+      "label": "Mode"
+    },
+    "skin": {
+      "label": "Habillage",
+      "instance": "Habillages de l'instance",
+      "mine": "Mes habillages",
+      "mine_count": "Mes habillages ({{n}}/{{max}})",
+      "create_with_assistant": "Créer avec l'assistant",
+      "none": "Aucun habillage personnel. L'assistant te propose un habillage que tu prévisualises puis importes toi-même."
+    },
+    "palette": {
+      "label": "Couleurs"
+    },
+    "mascot": {
+      "label": "Accueil d'un nouveau chat",
+      "animate": "Animer l'accueil.",
+      "reduced": "Les animations sont réduites : décoche pour rendre la scène à l'arrêt.",
+      "plays": "La mascotte joue autour du mot ; décoche pour une image fixe."
+    }
+  },
+  "generation": {
+    "row": {
+      "revert": "Revenir à {{value}}"
+    },
+    "temperature": {
+      "label": "Température",
+      "help": "Plus haut : réponses plus variées"
+    },
+    "auto": "Auto",
+    "auto_lower": "auto",
+    "length": {
+      "label": "Longueur",
+      "limit": "Limiter",
+      "at_most": "Au plus",
+      "tokens": "jetons",
+      "note_auto": "Choisie par Elpis selon la fenêtre, réflexion comprise.",
+      "note_limit": "Réflexion comprise. Si la fenêtre manque de place, Elpis réduit la valeur à l'envoi."
+    },
+    "thinking_budget": {
+      "label": "Limite de réflexion",
+      "help": "Jetons de réflexion au plus à chaque appel au modèle (512 au moins) ; 0 coupe la réflexion"
+    },
+    "tool_rounds": {
+      "label": "Tours d'outils",
+      "help": "Appels au modèle dans une même réponse ; un tour peut lancer plusieurs outils"
+    },
+    "top_p": "Top P",
+    "top_k": "Top K",
+    "min_p": "Min P",
+    "repeat_penalty": "Pénalité de répétition",
+    "model_values": "Valeurs du modèle",
+    "changed_one": "{{count}} modifié",
+    "changed_many": "{{count}} modifiés",
+    "changed_other": "{{count}} modifiés",
+    "subtitle_model": "Vos réglages · {{model}}",
+    "subtitle": "Vos réglages",
+    "kilo": "{{value}} k",
+    "gauge": {
+      "used_of": "{{used}} sur {{total}}",
+      "window": "Fenêtre de {{total}}",
+      "compaction_at": "Compaction à {{value}}",
+      "compaction_off": "Compaction coupée",
+      "legend": "Hachures : place gardée pour la sortie ({{reserve}}) et la marge ({{margin}}).",
+      "label_used": "{{used}} utilisés sur {{total}}",
+      "label_compaction": "compaction à {{value}}",
+      "label_reserved": "sortie et marge {{value}}",
+      "separator": " ; "
+    },
+    "title": "Génération",
+    "engine": {
+      "greyed_ignored": "Les réglages grisés sont ignorés par ce moteur ; les autres s'appliquent.",
+      "load_model": "Chargez le modèle pour voir ses valeurs ; vos réglages s'appliquent quand même.",
+      "values_hidden": "Valeurs du modèle non exposées par ce moteur",
+      "model_not_loaded": "Modèle non chargé : valeurs du modèle indisponibles"
+    },
+    "context": "Contexte",
+    "compaction_title": "Seuil de compaction, dans les Paramètres",
+    "adjust": "Régler",
+    "output": "Sortie",
+    "thinking": "Réflexion",
+    "effort": "Effort",
+    "tools": "Outils",
+    "advanced": "Avancé",
+    "load_failed": "Impossible de charger les paramètres",
+    "reset": "Rétablir le modèle",
+    "save_failed": "Génération : réglages non enregistrés. Réessayez, ou demandez à votre administrateur si le problème persiste.",
+    "save_failed_network": "Génération : réglages non enregistrés (erreur réseau).",
+    "not_applied": "Non appliqué par {{engine}}",
+    "this_engine": "ce moteur",
+    "restored": "Valeurs du modèle rétablies"
+  },
+  "submenu": {
+    "parts_of": "Parties de {{title}}",
+    "unavailable": "(indisponible)"
+  },
+  "modal": {
+    "title": "Paramètres",
+    "close": "Fermer les paramètres",
+    "view_modules": "Voir les modules",
+    "errors": {
+      "not_reloaded": "Réglages non rechargés : demandez à votre administrateur.",
+      "password_mismatch": "Les mots de passe ne correspondent pas",
+      "password_failed": "Le mot de passe n'a pas pu être changé : réessayez ou demandez à votre administrateur.",
+      "avatar_failed": "Photo non enregistrée : réessayez ou demandez à votre administrateur.",
+      "avatar_delete_failed": "Suppression de la photo impossible : demandez à votre administrateur."
+    },
+    "discard": {
+      "title": "Abandonner les modifications ?",
+      "message": "Vos changements non enregistrés seront perdus.",
+      "confirm": "Abandonner"
+    },
+    "password_updated": "Mot de passe mis à jour !",
+    "avatar_delete": "Supprimer la photo de profil ?"
+  },
+  "unsaved_changes": "Modifications non enregistrées",
+  "profile": {
+    "avatar": {
+      "crop_heading": "Recadrer la photo de profil",
+      "photo": "Photo",
+      "remove": "Supprimer la photo"
+    },
+    "help": "Vos informations de compte.",
+    "role": {
+      "admin": "Administrateur",
+      "moderator": "Modérateur",
+      "user": "Utilisateur"
+    },
+    "password": {
+      "managed": "Votre mot de passe est géré par votre organisation.",
+      "title": "Mot de passe",
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "confirm_label": "Confirmation du mot de passe",
+      "confirm": "Confirmation",
+      "mismatch": "Les mots de passe ne correspondent pas.",
+      "updating": "Mise à jour…",
+      "update": "Mettre à jour"
+    }
+  },
+  "skin_preview": {
+    "preview": "Aperçu",
+    "light": "Clair",
+    "dark": "Sombre",
+    "frame_light": "Aperçu clair",
+    "frame_dark": "Aperçu sombre",
+    "unavailable": "Aperçu visuel indisponible : demandez à votre administrateur.",
+    "importing": "Import en cours…",
+    "label": "Aperçu de l'habillage {{name}}",
+    "heading": "Aperçu : {{name}}",
+    "mockup_missing": "Maquette d'aperçu introuvable : pastilles et rapport seulement.",
+    "no_sheet": "Aucune feuille générée tant que des erreurs de structure subsistent.",
+    "pair": "Paire",
+    "mode": "Mode",
+    "ratio": "Rapport",
+    "threshold": "Seuil",
+    "mode_light": "clair",
+    "mode_dark": "sombre",
+    "replace": "Remplacer l'existant",
+    "import": "Importer",
+    "import_apply": "Importer et appliquer",
+    "ratio_ok": "{{value}}:1 ✓",
+    "ratio_fail": "{{value}}:1 ✗",
+    "threshold_value": "{{value}}:1"
+  },
+  "secrets": {
+    "intro": "Identifiants et jetons que l'assistant utilise sur vos sites : ils sont chiffrés dans le coffre et l'assistant n'en voit jamais la valeur.",
+    "new": "Nouveau secret",
+    "elsewhere": "Les clés des modèles IA et des serveurs MCP se gèrent dans leurs menus ; un jeton Git importé reste ici jusqu'à sa vérification.",
+    "discard": {
+      "title": "Abandonner la saisie ?",
+      "message": "La saisie de ce secret sera perdue.",
+      "confirm": "Abandonner"
+    }
+  },
+  "archives": {
+    "title": "Archives",
+    "count_one": "{{count}} conversation archivée.",
+    "count_many": "{{count}} conversations archivées.",
+    "count_other": "{{count}} conversations archivées.",
+    "select": "Sélection",
+    "restore_selection": "Restaurer la sélection",
+    "restore_count": "Restaurer {{count}}",
+    "delete_selection": "Supprimer la sélection",
+    "delete_count": "Supprimer {{count}}",
+    "refresh": "Rafraîchir les archives",
+    "none": "Aucune archive.",
+    "restore": "Restaurer",
+    "restore_chat": "Restaurer la conversation",
+    "delete_chat": "Supprimer la conversation",
+    "errors": {
+      "delete_failed": "Suppression impossible : réessayez ou demandez à votre administrateur.",
+      "list_unavailable": "Liste des archives indisponible : demandez à votre administrateur.",
+      "restore_failed": "Restauration impossible : réessayez ou demandez à votre administrateur."
+    },
+    "delete_chat_title": "Supprimer cette conversation archivée ?",
+    "restored_one": "{{count}} conversation restaurée",
+    "restored_many": "{{count}} conversations restaurées",
+    "restored_other": "{{count}} conversations restaurées",
+    "restored_partial_one": "{{ok}} sur {{count}} conversation restaurée",
+    "restored_partial_many": "{{ok}} sur {{count}} conversations restaurées",
+    "restored_partial_other": "{{ok}} sur {{count}} conversations restaurées",
+    "delete_selected": {
+      "title_one": "Supprimer {{count}} archive ?",
+      "title_many": "Supprimer {{count}} archives ?",
+      "title_other": "Supprimer {{count}} archives ?",
+      "message": "Cette action est irréversible.",
+      "done_one": "{{count}} archive supprimée",
+      "done_many": "{{count}} archives supprimées",
+      "done_other": "{{count}} archives supprimées"
+    },
+    "clear_sandbox": {
+      "title": "Vider l'espace de développement ?",
+      "message": "Tous les fichiers et dossiers de votre sandbox seront définitivement supprimés.",
+      "done_one": "{{count}} élément supprimé",
+      "done_many": "{{count}} éléments supprimés",
+      "done_other": "{{count}} éléments supprimés",
+      "failed": "Le nettoyage n'a pas abouti : réessayez ou demandez à votre administrateur."
+    },
+    "delete_all": "Tout supprimer",
+    "clear_chats": {
+      "title": "Supprimer toutes les conversations ?",
+      "message": "Toutes vos conversations actives seront définitivement supprimées. Les archives ne sont pas affectées.",
+      "done_one": "{{count}} conversation supprimée",
+      "done_many": "{{count}} conversations supprimées",
+      "done_other": "{{count}} conversations supprimées"
+    }
+  },
+  "usage": {
+    "help": "Votre activité sur la période sélectionnée.",
+    "days": "{{days}} j",
+    "loading": "Chargement des métriques…",
+    "tokens_title": "Jetons envoyés au modèle et générés par lui, toutes requêtes comprises (itérations d'outils, routines, sous-agents)",
+    "tokens": "Jetons",
+    "tokens_total": "{{value}} tokens",
+    "turns_one": "{{count}} tour",
+    "turns_many": "{{count}} tours",
+    "turns_other": "{{count}} tours",
+    "chats": "Conversations",
+    "active": "actives",
+    "archived": "archivées",
+    "messages": "Messages",
+    "sent": "envoyés",
+    "received": "reçus",
+    "routines": "Routines",
+    "runs": "exécutions",
+    "ok": "ok",
+    "errors": "erreurs",
+    "local_note": "Données agrégées localement, jamais transmises à l'extérieur.",
+    "source_title": "{{label}} — {{tokens}} tokens, {{turns}} tours\nentrée {{input}} (cache {{cache}}, outils ≈ {{tools}})\nsortie {{output}} (réflexion {{thinking}})",
+    "source": {
+      "chat": "Chat",
+      "routine": "Routines",
+      "webhook": "Webhooks",
+      "subagent": "Sous-agents",
+      "title": "Titres",
+      "compression": "Compression",
+      "scenario": "Studio",
+      "unknown": "Non attribué",
+      "other": "Autre"
+    },
+    "load_error": {
+      "server": "Erreur serveur (HTTP {{status}})",
+      "unreachable": "Service injoignable",
+      "loading": "Erreur de chargement"
+    },
+    "bar": {
+      "input": "Entrée",
+      "input_note": "utile {{value}}",
+      "input_title": "Entrée {{input}} : {{cache}} relus du cache, {{fresh}} utiles (calculés)",
+      "input_title_cached": "Entrée {{input}} : {{cache}} relus du cache, {{fresh}} utiles (calculés) · {{created}} mis en cache",
+      "cache": "Cache",
+      "cache_note": "{{pct}} % de l'entrée",
+      "cache_title": "Entrée relue du cache de prompt : {{value}} tokens",
+      "tools": "Outils",
+      "tools_note": "≈ {{pct}} % de l'entrée",
+      "tools_title": "Entrée occupée par les outils (définitions, appels et résultats re-soumis à chaque appel du modèle) : ≈ {{value}} tokens, estimés",
+      "output": "Sortie",
+      "output_note": "réponse {{value}}",
+      "output_title": "Sortie {{output}} : {{thinking}} de réflexion, {{response}} de réponse (texte et appels d'outils)",
+      "thinking": "Réflexion",
+      "thinking_note": "{{pct}} % de la sortie",
+      "thinking_title": "Réflexion (raisonnement) : {{value}} tokens, comptés dans la sortie"
+    }
+  },
+  "compaction": {
+    "help": "Quand l'assistant résume les anciens tours pour libérer du contexte.",
+    "auto": "Compaction automatique",
+    "auto_help": "Désactivée par défaut. Une fois activée, l'assistant résume tout seul les anciens tours quand le contexte se remplit.",
+    "threshold": "Seuil",
+    "unit": {
+      "auto": "Auto",
+      "percent": "Pourcentage",
+      "tokens": "Jetons"
+    },
+    "window_share": "Part de la fenêtre",
+    "percent": "{{value}} %",
+    "context_tokens": "Jetons de contexte",
+    "max_rounds": "Compactions max",
+    "rounds": {
+      "number": "Nombre",
+      "unlimited": "Illimité",
+      "per_chat": "Par conversation"
+    },
+    "between_calls": "La compaction s'intercale entre deux appels d'outils : une tâche de plusieurs heures tient sans jamais saturer la fenêtre.",
+    "command_note": "La commande {command} reste disponible dans tous les cas, seuil ou pas."
+  },
+  "chat": {
+    "system_prompt": "Prompt système",
+    "system_prompt_placeholder": "Instructions personnalisées pour l'assistant…",
+    "width": "Largeur",
+    "width_fixed": "Largeur fixe (colonne centrée) imposée par l'habillage llama.cpp.",
+    "live_terminal": {
+      "label": "Terminal en direct",
+      "help": "Affiche la sortie des commandes shell exécutées par l'assistant en temps réel, dans la conversation. Désactivé, la sortie reste visible dans le détail de l'outil."
+    },
+    "wake": {
+      "label": "Me réveiller quand une tâche de fond se termine",
+      "help": "Une tâche lancée par l'assistant peut relancer la conversation toute seule à sa fin ou sur un événement. Désactivé, le résultat est joint à votre prochain message. Réglable aussi conversation par conversation."
+    },
+    "os_notifications": {
+      "label": "Notifications système",
+      "help": "Affiche une notification du système d'exploitation (routines, scénarios…) quand cette fenêtre n'est pas au premier plan.",
+      "unsupported": "Non supporté par ce navigateur.",
+      "insecure": "Indisponible : nécessite HTTPS ou http://localhost (page non sécurisée)."
+    },
+    "clear": {
+      "label": "Effacer les conversations",
+      "help": "Supprime tous les chats actifs — irréversible. Les archives ne sont pas affectées.",
+      "button": "Effacer"
+    },
+    "display": {
+      "title": "Affichage",
+      "workflow": {
+        "label": "Déroulé",
+        "timeline": "Chronologie",
+        "work_block": "En bloc",
+        "terminal": "Journal",
+        "classic": "Classique",
+        "timeline_help": "Réflexion, texte et étapes de chaque appel, dans l'ordre.",
+        "work_block_help": "Le travail en bloc au-dessus de la réponse, ouvert pendant le tour.",
+        "terminal_help": "Une ligne par geste, façon terminal, résultats en retrait.",
+        "classic_help": "Le premier affichage d'Elpis : le travail replié sur une ligne, la réponse en clair."
+      },
+      "context": {
+        "label": "Contexte",
+        "tokens": "Jetons (utilisés / fenêtre)",
+        "fill": "Bloc qui se remplit",
+        "percent": "Pourcentage",
+        "ring": "Anneau"
+      },
+      "thinking": {
+        "label": "Réflexions",
+        "collapsed": "Repliées",
+        "expanded": "Dépliées",
+        "hidden": "Masquées"
+      },
+      "metrics": {
+        "label": "Métriques",
+        "full": "Complètes",
+        "essential": "Essentielles (modèle, durée)",
+        "hidden": "Masquées"
+      },
+      "density": {
+        "label": "Densité",
+        "comfortable": "Confortable",
+        "compact": "Compacte"
+      }
+    },
+    "screenshots": {
+      "label": "Captures d'étape du navigateur",
+      "help": "Une capture après chaque action du navigateur, affichée dans la conversation. Désactivé par défaut pour épargner le processeur de la sandbox ; les captures demandées par l'agent sont toujours affichées."
+    },
+    "voice": {
+      "dictation": {
+        "label": "Dictée",
+        "help": "Un bouton micro dans la zone de saisie. Le texte s'écrit phrase après phrase ; l'envoi reste manuel."
+      },
+      "reply": {
+        "label": "Réponse vocale",
+        "help": "Lit les réponses à voix haute pendant qu'elles s'écrivent. Le bouton « lire » de chaque message reste disponible sans cela."
+      },
+      "tools": {
+        "label": "Lire entre les outils",
+        "help": "Lit aussi ce que l'assistant annonce avant chaque appel d'outil, pas seulement la réponse finale."
+      },
+      "mic_unavailable": "Micro indisponible : {{reason}}"
+    }
+  },
+  "optional": "(optionnel)",
+  "models": {
+    "help": "Votre clé API ajoute les modèles d'un fournisseur au sélecteur du chat ; elle est chiffrée et jamais réaffichée.",
+    "by_admin": "Fournis par l'administrateur",
+    "mine": "Mes fournisseurs",
+    "none_open": "Aucun fournisseur cloud n'est ouvert aux comptes par l'administrateur : utilisez les serveurs qu'il fournit.",
+    "closed_title": "Ce fournisseur n'est plus ouvert aux comptes par l'administrateur : ce connecteur reste enregistré mais n'est pas utilisable.",
+    "closed": "fermé par l'administrateur",
+    "chosen_in_chat": "Modèle choisi dans le chat",
+    "testing": "test…",
+    "models_count_one": "{{count}} modèle",
+    "models_count_many": "{{count}} modèles",
+    "models_count_other": "{{count}} modèles",
+    "failed": "échec",
+    "none_connected": "Aucun fournisseur connecté.",
+    "none_help": "Ajoutez Anthropic, OpenAI ou un autre fournisseur avec votre clé pour utiliser ses modèles dans le chat.",
+    "add_provider": "Ajouter un fournisseur",
+    "form": {
+      "edit": "Modifier le fournisseur",
+      "new": "Nouveau fournisseur",
+      "provider": "Fournisseur",
+      "api_key": "Clé API",
+      "key_unchanged": "Vide = clé inchangée",
+      "default_model": "Modèle par défaut",
+      "default_model_placeholder": "ex. claude-sonnet-4-6",
+      "name": "Nom",
+      "name_placeholder": "ex. perso"
+    },
+    "errors": {
+      "key_required": "Clé API requise",
+      "save_failed": "Échec de l'enregistrement"
+    },
+    "updated": "Connecteur mis à jour",
+    "added": "Connecteur ajouté",
+    "delete_title": "Supprimer le connecteur ?",
+    "deleted": "Connecteur supprimé"
+  },
+  "test_connection": "Tester la connexion",
+  "test": "Tester",
+  "git": {
+    "intro": "Un compte sert pour les dépôts placés sous son URL (serveur, organisation ou dépôt). Si plusieurs conviennent, le plus précis est pris.",
+    "inactive": "inactif",
+    "inactive_title": "Ce compte ne sert à aucun dépôt : modifiez-le pour choisir à quoi il sert.",
+    "to_verify": "à vérifier",
+    "to_verify_title": "Jeton importé de votre sandbox : vérifiez-le dans Secrets web, ou saisissez-le ici.",
+    "failed": "échec",
+    "edit_account": "Modifier le compte",
+    "delete_account": "Supprimer le compte",
+    "none": "Aucun compte Git.",
+    "form": {
+      "edit": "Modifier le compte",
+      "new": "Nouveau compte",
+      "url": "URL",
+      "url_placeholder": "https://git.example.lan/equipe/depot.git",
+      "url_help": "URL de votre serveur Git, d'une organisation ou d'un dépôt.",
+      "scope": "Utiliser ce compte pour",
+      "whole_server": "tout le serveur",
+      "server_type": "Type de serveur",
+      "username": "Identifiant",
+      "username_placeholder": "utilisateur",
+      "access_token": "Jeton d'accès",
+      "token_or_password": "Jeton ou mot de passe",
+      "token_unchanged": "vide : inchangé",
+      "name": "Nom du compte (facultatif)",
+      "name_placeholder": "perso, robot…",
+      "advanced": "Avancé",
+      "api_url": "URL de l'API",
+      "api_help": "Sert à lister vos dépôts et à tester le compte ; vide : déduite de l'URL.",
+      "api_placeholder": "http://git.example.lan:3000/api/v1"
+    },
+    "add": "Ajouter un compte",
+    "generic": "Autre serveur Git",
+    "errors": {
+      "url_unrecognized": "URL non reconnue",
+      "url_required": "URL requise",
+      "token_required": "Jeton ou mot de passe requis",
+      "save_failed": "Échec de l'enregistrement"
+    },
+    "updated": "Compte mis à jour",
+    "added": "Compte ajouté",
+    "delete_title": "Supprimer le compte ?",
+    "deleted": "Compte supprimé"
+  },
+  "errors": {
+    "network": "Erreur réseau."
+  },
+  "tokens": {
+    "protection": "Elpis ne garde que l'empreinte d'un jeton et ses 4 derniers caractères : sa valeur entière n'est montrée qu'à sa création.",
+    "copy_now": "Copiez ce jeton maintenant : il ne sera plus affiché.",
+    "replace_placeholder": "Remplacez {token} par le jeton copié à sa création.",
+    "config": {
+      "placeholder": "<VOTRE_JETON>",
+      "openapi_entry": "URL : {{url}}\nClé (Bearer) : {{token}}"
+    },
+    "schemas": "Schémas :",
+    "created": "créé le {{date}}",
+    "used": "utilisé le {{date}}",
+    "never_used": "jamais utilisé",
+    "expires": "expire le {{date}}",
+    "client_config": "Configuration des clients",
+    "regenerate": "Régénérer",
+    "regenerate_label": "Régénérer le jeton",
+    "revoke": "Révoquer",
+    "revoke_label": "Révoquer le jeton",
+    "none": "Aucun jeton.",
+    "new": "Nouveau jeton",
+    "form": {
+      "name": "Nom",
+      "name_placeholder": "ex. VS Code du bureau, agent CI",
+      "families": "Familles d'outils",
+      "desktop_warning": "« desktop » pilote vos machines hors de la sandbox.",
+      "validity": "Durée de validité",
+      "days_max": "jours (maximum {{max}})",
+      "days_unlimited": "jours (0 = sans limite)"
+    },
+    "disabled": "Les jetons d'outils sont désactivés par l'administrateur.",
+    "apps": "Applications autorisées",
+    "apps_help": "Un client MCP peut aussi se connecter avec la seule adresse {url} : Elpis vous demande alors votre accord.",
+    "authorized": "autorisé le {{date}}",
+    "remove_access": "Retirer l'accès",
+    "no_apps": "Aucune application autorisée.",
+    "grant": {
+      "remove_title": "Retirer l'accès ?",
+      "remove_message": "« {{name}} » perdra l'accès à vos outils immédiatement.",
+      "remove": "Retirer",
+      "remove_failed": "Retrait refusé."
+    },
+    "create_failed": "Création refusée.",
+    "regenerate_title": "Régénérer le jeton ?",
+    "regenerate_message": "Un nouveau jeton remplace « {{name}} » ; l'ancien cesse de fonctionner tout de suite.",
+    "regenerate_failed": "Régénération refusée.",
+    "revoke_title": "Révoquer le jeton ?",
+    "revoke_message": "Les clients qui utilisent « {{name}} » perdront l'accès immédiatement.",
+    "revoke_failed": "Révocation refusée.",
+    "copy_failed": "Copie impossible : sélectionnez le texte.",
+    "schema_link": "{{name}} (MCP)"
+  },
+  "memory": {
+    "title": "Mémoire long-terme",
+    "help": "Ce que l'assistant retient de vous entre les conversations ; « Éditer » corrige ou retire une entrée.",
+    "refresh_label": "Rafraîchir la mémoire",
+    "refresh": "Rafraîchir",
+    "edit_label": "Éditer la mémoire",
+    "edit": "Éditer",
+    "enable": "Activer la mémoire long-terme",
+    "enable_help": "Désactivée par défaut — rien n'est mémorisé tant qu'elle est éteinte. Une fois activée, l'assistant retient des faits durables (profil, préférences, notes).",
+    "user_profile": "Profil utilisateur",
+    "open_chat": "Ouvrir le chat {{label}}",
+    "empty": "Rien pour l'instant.",
+    "profile_entry": "Entrée de profil",
+    "notes_entry": "Entrée de notes",
+    "delete_entry": "Supprimer cette entrée",
+    "notes": "Notes",
+    "erase": {
+      "title": "Effacer la mémoire",
+      "help": "Supprime définitivement tout ce que l'assistant a retenu (profil, notes, scopes). Irréversible.",
+      "button": "Effacer tout"
+    },
+    "errors": {
+      "load": "Impossible de charger la mémoire.",
+      "entry": "{{kind}} : {{reason}}",
+      "network": "erreur réseau",
+      "refused": "enregistrement refusé",
+      "erase": "Échec de la suppression de la mémoire."
+    },
+    "origin": {
+      "settings": "Paramètres",
+      "undo": "annulation",
+      "chat": "« {{title}} »",
+      "chat_deleted": "chat supprimé",
+      "assistant": "assistant"
+    },
+    "empty_confirm": {
+      "title": "Vider ce que l'assistant a retenu ?",
+      "message": "Les entrées supprimées ne sont pas récupérables.",
+      "confirm": "Vider"
+    },
+    "profile_short": "Profil",
+    "saved": "Mémoire enregistrée.",
+    "erase_confirm": {
+      "title": "Effacer toute la mémoire ?",
+      "message": "Tout ce que l'assistant a retenu (profil, notes, scopes) sera supprimé définitivement. Cette action est irréversible.",
+      "confirm": "Effacer"
+    },
+    "erased": "Mémoire effacée.",
+    "label": "Mémoire",
+    "enabled": "Mémoire long-terme activée.",
+    "disabled": "Mémoire long-terme désactivée."
+  },
+  "sandbox": {
+    "help": "L'espace où l'assistant lance du code, à l'écart de votre ordinateur.",
+    "start": "Démarrer",
+    "network": "Réseau",
+    "network_locked_title": "Profil imposé par l'administrateur",
+    "network_locked": "Imposé",
+    "all_internet": "Tout Internet",
+    "collapse": "Réduire",
+    "more_sites_one": "et {{count}} autre site",
+    "more_sites_many": "et {{count}} autres sites",
+    "more_sites_other": "et {{count}} autres sites",
+    "git": "Git : {{value}}",
+    "ports_only": "{{ports}} seulement",
+    "space": "Espace",
+    "of_total": "sur {{total}}",
+    "free": "{{free}} libres",
+    "almost_full_free": "presque plein, {{free}} libres",
+    "space_used_label": "Espace utilisé : {{used}} sur {{total}}",
+    "snapshots": "Snapshots",
+    "no_snapshot": "Aucun snapshot. Créez-en un depuis l'éditeur.",
+    "snapshot": "Snapshot",
+    "delete_snapshot": "Supprimer le snapshot {{name}}",
+    "see_others_one": "Voir l'autre snapshot",
+    "see_others_many": "Voir les {{count}} autres",
+    "see_others_other": "Voir les {{count}} autres",
+    "restart": {
+      "title": "Redémarrer la sandbox",
+      "help": "Repart d'une sandbox neuve ; vos fichiers restent.",
+      "button": "Redémarrer",
+      "confirm_title": "Redémarrer la sandbox ?",
+      "confirm_message": "Ce qui tourne s'arrête ; vos fichiers restent.",
+      "done": "Sandbox redémarrée."
+    },
+    "empty": {
+      "title": "Vider le dossier de travail",
+      "help": "Supprime tous vos fichiers.",
+      "button": "Vider"
+    },
+    "failure": "Échec. Réessayez, ou demandez à votre administrateur.",
+    "state": {
+      "unavailable": "Indisponible",
+      "ask_admin": "Demandez à votre administrateur.",
+      "starting": "Démarrage…",
+      "up_to_a_minute": "Jusqu'à une minute.",
+      "ready": "Prête",
+      "stopped": "Arrêtée",
+      "starts_on_use": "Elle démarre au prochain usage."
+    },
+    "net_mode": {
+      "isolated": "isolé",
+      "open": "ouvert",
+      "filtered": "filtré"
+    },
+    "network_switch": {
+      "title": "Passer au réseau « {{name}} » ?",
+      "message": "La sandbox redémarre avec ce réseau ; vos fichiers restent.",
+      "confirm": "Changer de réseau",
+      "done": "Réseau : {{name}}"
+    },
+    "step": {
+      "saving_network": "Enregistrement du réseau…",
+      "stopping": "Arrêt de la sandbox…",
+      "creating": "Création de la sandbox…",
+      "configuring_network": "Configuration du réseau…",
+      "ready": "Sandbox prête",
+      "saving": "Enregistrement…",
+      "preparing": "Préparation de la sandbox…",
+      "restarting": "Redémarrage…"
+    },
+    "snapshot_delete": {
+      "title": "Supprimer « {{name}} » ?",
+      "this_snapshot": "ce snapshot",
+      "message": "Ce snapshot ne pourra plus être restauré.",
+      "done": "Snapshot supprimé."
+    },
+    "ready_toast": "Sandbox prête.",
+    "start_confirm_title": "Démarrer la sandbox ?",
+    "start_confirm_message": "Elle est prête en moins d'une minute.",
+    "start_done": "Sandbox démarrée.",
+    "net": {
+      "git_accounts": "les dépôts de vos comptes Git",
+      "git_none": "aucun dépôt",
+      "git_all": "tous les dépôts",
+      "internet": "Internet",
+      "local_network": "votre réseau local",
+      "elpis_server": "le serveur Elpis",
+      "internal_addresses_one": "{{count}} adresse du réseau interne",
+      "internal_addresses_many": "{{count}} adresses du réseau interne",
+      "internal_addresses_other": "{{count}} adresses du réseau interne",
+      "other_addresses_one": "{{count}} autre adresse",
+      "other_addresses_many": "{{count}} autres adresses",
+      "other_addresses_other": "{{count}} autres adresses",
+      "port": "port {{port}}",
+      "everything_else": "tout le reste",
+      "no_internet": "Aucun accès à Internet",
+      "all_internet_except": "Tout Internet, sauf {{items}}",
+      "sites_one": "{{count}} site",
+      "sites_many": "{{count}} sites",
+      "sites_other": "{{count}} sites",
+      "no_destination": "Aucune destination"
+    }
+  },
+  "features": {
+    "px": "{{value}} px",
+    "modules": {
+      "mcp_help": "Shell, fichiers, git, navigateur, serveurs MCP.",
+      "mcp_off": "L'assistant ne peut plus qu'écrire ; seuls la mémoire et les skills restent.",
+      "images": "Images",
+      "images_help": "Génération depuis le menu +.",
+      "sandbox": "Sandbox",
+      "sandbox_help": "Panneau de code intégré, avec arborescence de fichiers.",
+      "note": "Mémoire et sous-agents s'activent depuis {memory} et {agents}.",
+      "memory_link": "Mémoire",
+      "agents_link": "la page Agents",
+      "mcp": "MCP"
+    },
+    "images": {
+      "by_model_title": "Le modèle peut créer une image pendant une réponse (outil generate_image).",
+      "by_model": "Par le modèle",
+      "format": "Format",
+      "square": "Carré",
+      "orientation": "Portrait / paysage",
+      "orientation_label": "Basculer portrait ou paysage",
+      "size": "Taille",
+      "longest_side": "Plus grand côté",
+      "count": "Nombre",
+      "count_label": "Nombre d’images",
+      "enhance_title": "Le modèle du chat réécrit la description avant l'envoi au moteur.",
+      "enhance": "Enrichir",
+      "kept_title": "Les plus anciennes sont effacées au-delà de cette limite.",
+      "kept": "Conservées",
+      "library": "Bibliothèque"
+    },
+    "routines": {
+      "title": "Routines",
+      "create_title": "Le modèle peut enregistrer une routine, toujours en pause, après votre accord (outil routine_save).",
+      "create": "Créer des routines"
+    },
+    "editor": {
+      "display": "Affichage",
+      "font_size": "Taille de police",
+      "font_size_label": "Taille de police de l'éditeur",
+      "font": "Police",
+      "font_label": "Police de l'éditeur",
+      "word_wrap": "Retour à la ligne",
+      "wrap_off": "Aucun",
+      "wrap_on": "Activé",
+      "wrap_bounded": "Limité",
+      "indentation": "Indentation",
+      "indent_width": "Largeur d'indentation",
+      "indent_char": "Caractère d'indentation",
+      "spaces": "espaces",
+      "tabs": "tabulations",
+      "minimap_help": "Aperçu du fichier dans la marge droite.",
+      "line_numbers": "Numéros de ligne",
+      "behavior": "Comportement",
+      "auto_open": "Ouverture automatique",
+      "auto_open_help": "Ouvre l'éditeur quand l'assistant écrit un fichier.",
+      "preview": "Aperçu",
+      "preview_help": "Onglet d'exécution HTML/JS.",
+      "highlight": "Surbrillance des modifications",
+      "highlight_help": "Teinte brièvement les lignes éditées par l'assistant.",
+      "auto_save": "Sauvegarde automatique",
+      "save_off": "Désactivée",
+      "save_30s": "Après 30 s sans frappe",
+      "save_1min": "Après 1 min sans frappe",
+      "save_2min": "Après 2 min sans frappe",
+      "save_on_blur": "À la perte du focus",
+      "follow": "Suivre le fichier ouvert",
+      "follow_help": "L'arbre se positionne sur l'onglet actif.",
+      "remember_tabs": "Mémoriser les onglets",
+      "remember_tabs_help": "Rouvre ceux de la dernière session, curseur compris.",
+      "minimap": "Minimap"
+    }
+  },
+  "prompts": {
+    "filtered": "{{shown}} sur {{total}}.",
+    "saved_count_one": "{{count}} prompt sauvegardé.",
+    "saved_count_many": "{{count}} prompts sauvegardés.",
+    "saved_count_other": "{{count}} prompts sauvegardés.",
+    "template_count_one": "{{count}} template",
+    "template_count_many": "{{count}} templates",
+    "template_count_other": "{{count}} templates",
+    "type_label": "Type de prompts",
+    "saved": "Sauvegardés",
+    "templates": "Templates",
+    "refresh": "Rafraîchir",
+    "search_placeholder": "Rechercher un titre ou un contenu…",
+    "search_label": "Rechercher un prompt",
+    "sort_label": "Trier les prompts",
+    "sort": {
+      "newest": "Plus récents",
+      "oldest": "Plus anciens",
+      "title": "Titre A→Z"
+    },
+    "none_saved": "Aucun prompt sauvegardé.",
+    "no_match": "Aucun prompt ne correspond à « {{query}} ».",
+    "insert": "Insérer",
+    "copy_label": "Copier le prompt",
+    "to_template": "En faire un template",
+    "share": "Partager",
+    "share_label": "Partager le prompt",
+    "delete_label": "Supprimer le prompt",
+    "template_search_placeholder": "Rechercher un template…",
+    "template_search_label": "Rechercher un template",
+    "new": "Nouveau",
+    "form": {
+      "shortcut": "Raccourci",
+      "shortcut_placeholder": "resume",
+      "title": "Titre",
+      "title_placeholder": "Résumé d'un texte",
+      "content": "Contenu",
+      "syntax_label": "Syntaxe des variables",
+      "content_placeholder": "Résume {{open}}texte | textarea{{close}} en {{open}}langue | select:options=[\"français\",\"anglais\"]{{close}}.",
+      "variables": "Variables",
+      "var_required": "{{type}} · requis",
+      "auto_filled": "Remplie automatiquement",
+      "none": "aucune"
+    },
+    "none_templates": "Aucun template.",
+    "template_no_match": "Aucun template ne correspond à « {{query}} ».",
+    "vars_count": "{{n}} var.",
+    "edit": "Éditer",
+    "edit_label": "Éditer le template",
+    "delete_template_label": "Supprimer le template",
+    "errors": {
+      "list_unavailable": "Liste des prompts indisponible : demandez à votre administrateur.",
+      "save_failed": "Sauvegarde du prompt impossible : demandez à votre administrateur.",
+      "delete_failed": "Suppression du prompt impossible : demandez à votre administrateur.",
+      "templates_unavailable": "Modèles de prompt indisponibles : demandez à votre administrateur.",
+      "save_refused": "Enregistrement refusé",
+      "save_unconfirmed": "Enregistrement non confirmé : vérifiez la liste ou demandez à votre administrateur.",
+      "delete_refused": "Suppression refusée",
+      "delete_unconfirmed": "Suppression non confirmée : vérifiez la liste ou demandez à votre administrateur.",
+      "shared_unavailable": "Prompts partagés indisponibles : demandez à votre administrateur.",
+      "delete_share_failed": "Suppression du partage impossible : demandez à votre administrateur.",
+      "clear_shared_failed": "Boîte de réception non vidée : demandez à votre administrateur.",
+      "delete_selected_failed": "Suppression impossible : réessayez ou demandez à votre administrateur.",
+      "recipients_unavailable": "Liste des destinataires indisponible : demandez à votre administrateur.",
+      "share_failed": "Échec du partage",
+      "share_unconfirmed": "Partage non confirmé : vérifiez auprès des destinataires ou demandez à votre administrateur.",
+      "shortcut": "Raccourci : minuscules, chiffres, - et _, sans espace.",
+      "content_required": "Contenu requis."
+    },
+    "copied": "Prompt copié",
+    "copy_failed": "Impossible de copier : {{message}}",
+    "save_title": "Sauvegarder",
+    "delete_title": "Supprimer ce prompt ?",
+    "discard_template": {
+      "title": "Abandonner ce template ?",
+      "message": "Les modifications seront perdues.",
+      "confirm": "Abandonner"
+    },
+    "template_updated": "Template mis à jour",
+    "template_created": "Template créé : /template {{name}}",
+    "delete_template_title": "Supprimer ce template ?",
+    "delete_share_title": "Supprimer ce partage ?",
+    "clear_shared": {
+      "title": "Vider les partages reçus ?",
+      "message_one": "{{count}} partage sera supprimé.",
+      "message_many": "{{count}} partages seront supprimés.",
+      "message_other": "{{count}} partages seront supprimés.",
+      "confirm": "Vider"
+    },
+    "delete_selected": {
+      "title_one": "Supprimer {{count}} prompt ?",
+      "title_many": "Supprimer {{count}} prompts ?",
+      "title_other": "Supprimer {{count}} prompts ?",
+      "done_one": "{{count}} prompt supprimé",
+      "done_many": "{{count}} prompts supprimés",
+      "done_other": "{{count}} prompts supprimés"
+    },
+    "shared": "Prompt partagé",
+    "syntax_help": "Variables : {{open}}nom{{close}} · {{open}}nom | textarea{{close}} · {{open}}nom | select:options=[\"a\",\"b\"]{{close}}\nOptions : :placeholder=\"…\" :default=\"…\" :required\nAutomatiques : {{open}}date{{close}} {{open}}heure{{close}} {{open}}jour{{close}} {{open}}utilisateur{{close}} {{open}}presse_papier{{close}}\nDans le chat : /template <raccourci>",
+    "no_group": "Sans groupe",
+    "group": "Groupe"
+  },
+  "skins": {
+    "errors": {
+      "invalid_json": "JSON invalide : {{message}}",
+      "object_expected": "Objet JSON attendu.",
+      "verify_network": "Vérification impossible (réseau ou session).",
+      "disabled": "Les habillages personnels sont désactivés.",
+      "verify_unexpected": "Vérification impossible (réponse inattendue).",
+      "import_network": "Import impossible (réseau ou session).",
+      "unexpected": "Réponse inattendue du serveur.",
+      "import_refused": "Import refusé."
+    },
+    "default_name": "Habillage",
+    "import": {
+      "replaced_applied": "Habillage remplacé et appliqué.",
+      "imported_applied": "Habillage importé et appliqué.",
+      "replaced_not_applied": "Habillage remplacé, mais non appliqué.",
+      "imported_not_applied": "Habillage importé, mais non appliqué.",
+      "replaced": "Habillage remplacé.",
+      "imported": "Habillage importé.",
+      "exists": "Un habillage portant cet identifiant existe déjà."
+    },
+    "fix": {
+      "intro": "L'habillage « {{name}} » ne passe pas la vérification. Corrige et renvoie le bloc elpis-skin COMPLET.",
+      "errors": "Erreurs :",
+      "unknown": "- {{count}} clé(s) ou jeton(s) hors de la liste admise (voir le skill appearance).",
+      "contrasts": "Contrastes en échec :",
+      "contrast_line": "- {{pair}} ({{mode}}) : {{ratio}}:1, {{threshold}}:1 exigé",
+      "unreadable": "Le bloc elpis-skin n'est pas lisible : {{error}} Corrige et renvoie le bloc elpis-skin COMPLET."
+    },
+    "unavailable": "Habillages personnels indisponibles : demandez à votre administrateur.",
+    "delete": {
+      "title": "Supprimer cet habillage ?",
+      "message": "« {{name}} » sera retiré de votre compte.",
+      "failed": "Suppression impossible",
+      "done": "Habillage supprimé"
+    },
+    "preview_failed": "Aperçu impossible",
+    "applied": "Habillage appliqué"
+  },
+  "agents": {
+    "thinking": {
+      "inherit": "Comme la conversation",
+      "inherit_help": "Suit le réglage de la conversation qui lance l'agent",
+      "on": "Activée",
+      "on_help": "Réfléchit avant d'agir ; sans effet si le modèle ne réfléchit pas",
+      "off": "Désactivée",
+      "off_help": "Répond plus vite, sans réfléchir"
+    },
+    "templates_unavailable": "Modèles d'agents indisponibles (capacités affichées comme inconnues) : demandez à votre administrateur.",
+    "templates_unavailable_network": "Modèles d'agents indisponibles : capacités affichées comme inconnues.",
+    "max_reached": "Maximum {{max}} agents personnalisés.",
+    "discard": {
+      "title": "Abandonner les modifications ?",
+      "message": "Les changements de cet agent ne seront pas enregistrés.",
+      "confirm": "Abandonner"
+    },
+    "reset": {
+      "title": "Réinitialiser cet agent ?",
+      "message": "« {{name}} » reprendra le modèle livré : prompt, outils et budget.",
+      "confirm": "Réinitialiser"
+    },
+    "errors": {
+      "invalid_name": "Nom invalide : 1-32 caractères a-z 0-9 - _, commence et finit par un alphanumérique.",
+      "reserved": "« {{name}} » est un nom réservé.",
+      "template_name": "« {{name}} » est un modèle livré : modifiez-le dans la banque, ou dupliquez-le.",
+      "prompt_required": "Le prompt système est requis.",
+      "prompt_too_long": "Prompt trop long (max {{max}} caractères).",
+      "exists": "Un agent « {{name}} » existe déjà."
+    },
+    "delete_title": "Supprimer cet agent ?"
+  },
+  "preferences": {
+    "failed": "{{label}} : enregistrement échoué.",
+    "network": "{{label}} : erreur réseau.",
+    "on_m": "{{label}} activé.",
+    "on_f": "{{label}} activée.",
+    "on_mp": "{{label}} activés.",
+    "off_m": "{{label}} désactivé.",
+    "off_f": "{{label}} désactivée.",
+    "off_mp": "{{label}} désactivés.",
+    "label": {
+      "agents": "Sous-agents",
+      "live_shell": "Terminal en direct",
+      "jobs_wake": "Réveil par les tâches de fond",
+      "compaction": "Compaction",
+      "auto_compaction": "Compaction automatique",
+      "editor": "Éditeur",
+      "dictation": "Dictée",
+      "reply_tools": "Lecture entre les outils",
+      "voice_reply": "Réponse vocale",
+      "threshold": "Seuil de compaction",
+      "max_rounds": "Compactions max"
+    },
+    "editor_chosen": "Éditeur : {{choice}}.",
+    "threshold_hint": {
+      "pct": "Compacte dès que le contexte atteint cette part de la fenêtre du modèle.",
+      "tokens": "Compacte dès que le contexte atteint ce nombre de tokens. Plafonné à ce que le modèle courant supporte.",
+      "auto": "Compacte quand la fenêtre du modèle est pleine."
+    },
+    "threshold_saved": {
+      "tokens": "Compaction à partir de {{value}} de contexte.",
+      "pct": "Compaction à partir de {{pct}} % du contexte.",
+      "auto": "Compaction automatique : seuil auto."
+    },
+    "rounds_hint": {
+      "unlimited": "Aucun plafond : la conversation continue d'être résumée aussi longtemps qu'elle tourne.",
+      "custom": "Plafond atteint, les tours les plus anciens sont retirés du contexte au lieu d'être résumés.",
+      "auto": "Plafond défini par l'instance."
+    },
+    "rounds_saved": {
+      "unlimited": "Compactions : sans limite.",
+      "custom": "Compactions : {{n}} au maximum par conversation.",
+      "auto": "Compactions : plafond de l'instance."
+    }
+  },
+  "persistence": {
+    "network": "Erreur réseau : modification non enregistrée.",
+    "session_expired": "Session expirée : reconnectez-vous puis réessayez.",
+    "server_error": "Paramètres non enregistrés : réessayez, ou demandez à votre administrateur si le problème persiste.",
+    "too_large": "Données trop volumineuses : raccourcissez le prompt système.",
+    "check_values": "Paramètres non enregistrés : vérifiez les valeurs puis réessayez."
+  },
+  "locked": {
+    "ask_admin": "Non disponible : demandez à votre administrateur.",
+    "needs_module": "Activez le module {{name}} pour accéder à ces réglages."
+  }
+}

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/platform/http/xhr.ts — envoi XHR avec progression (imports du bac), rattaché à un propriétaire de la session : une fin de session interrompt l'envoi. */
-import type { GestionnaireSession } from "../../features/auth/session";
+/** apps/frontend/src/platform/http/xhr.ts — XHR upload with progress (sandbox imports), tied to a session owner: a session end aborts the upload. */
+import type { SessionManager } from "../../features/auth/session";
 
-export interface ReponseXhr {
+export interface XhrResponse {
   ok: boolean;
   status: number;
   data: unknown;
@@ -10,48 +10,48 @@ export interface ReponseXhr {
   timeout?: true;
 }
 
-/** Contrôle d'un import en cours (app.js) : `cancelled` posé par la croix, `xhr` interrompu par elle. */
-export interface ControleXhr {
+/** Control of an import in progress (app.js): `cancelled` set by the cross button, `xhr` aborted by it. */
+export interface XhrControl {
   cancelled?: boolean;
   xhr?: XMLHttpRequest | null;
 }
 
-const DELAI_MS = 10 * 60 * 1000;
+const TIMEOUT_MS = 10 * 60 * 1000;
 
-/** POST d'un corps avec progression d'envoi ; une réponse d'une génération révolue est rendue comme une annulation. */
-export function envoyerXhr(
-  session: GestionnaireSession,
+/** POSTs a body with upload progress; an answer from a past generation is returned as an abort. */
+export function sendXhr(
+  session: SessionManager,
   url: string,
-  corps: XMLHttpRequestBodyInit,
-  progression?: ((charge: number, total: number) => void) | null,
-  ctl?: ControleXhr | null,
-): Promise<ReponseXhr> {
+  body: XMLHttpRequestBodyInit,
+  progress?: ((loaded: number, total: number) => void) | null,
+  control?: XhrControl | null,
+): Promise<XhrResponse> {
   return new Promise((resolve) => {
-    if (ctl?.cancelled) {
+    if (control?.cancelled) {
       resolve({ ok: false, status: 0, data: null, aborted: true });
       return;
     }
-    const proprietaire = session.proprietaire("import-xhr");
+    const owner = session.owner("import-xhr");
     const xhr = new XMLHttpRequest();
-    let fini = false;
-    const finir = (r: ReponseXhr): void => {
-      if (fini) return;
-      fini = true;
-      if (ctl && ctl.xhr === xhr) ctl.xhr = null;
-      proprietaire.liberer();
+    let finished = false;
+    const finish = (r: XhrResponse): void => {
+      if (finished) return;
+      finished = true;
+      if (control && control.xhr === xhr) control.xhr = null;
+      owner.release();
       resolve(r);
     };
-    proprietaire.ajouter(() => {
-      if (!fini) xhr.abort();
+    owner.add(() => {
+      if (!finished) xhr.abort();
     });
     xhr.open("POST", url);
-    xhr.timeout = DELAI_MS;
+    xhr.timeout = TIMEOUT_MS;
     xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable && progression) progression(e.loaded, e.total);
+      if (e.lengthComputable && progress) progress(e.loaded, e.total);
     };
     xhr.onload = () => {
-      if (!proprietaire.actif || !session.estCourante(proprietaire.generation)) {
-        finir({ ok: false, status: 0, data: null, aborted: true });
+      if (!owner.active || !session.isCurrent(owner.generation)) {
+        finish({ ok: false, status: 0, data: null, aborted: true });
         return;
       }
       let data: unknown;
@@ -60,12 +60,12 @@ export function envoyerXhr(
       } catch {
         data = null;
       }
-      finir({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
+      finish({ ok: xhr.status >= 200 && xhr.status < 300, status: xhr.status, data });
     };
-    xhr.onerror = () => finir({ ok: false, status: 0, data: null });
-    xhr.onabort = () => finir({ ok: false, status: 0, data: null, aborted: true });
-    xhr.ontimeout = () => finir({ ok: false, status: 0, data: null, timeout: true });
-    if (ctl) ctl.xhr = xhr;
-    xhr.send(corps);
+    xhr.onerror = () => finish({ ok: false, status: 0, data: null });
+    xhr.onabort = () => finish({ ok: false, status: 0, data: null, aborted: true });
+    xhr.ontimeout = () => finish({ ok: false, status: 0, data: null, timeout: true });
+    if (control) control.xhr = xhr;
+    xhr.send(body);
   });
 }

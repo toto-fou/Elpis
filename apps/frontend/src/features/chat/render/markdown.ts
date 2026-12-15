@@ -1,60 +1,61 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/chat/render/markdown.ts — moteur Markdown du chat : rendu final en cache LRU, rendu incrémental par blocs pendant le flux. */
-import { escapeHtml, parsePath, retirerPrefixeWork } from "../../../utils/utils-purs.ts";
-import { reparerFinDeBloc } from "./fin-de-bloc.ts";
-import { copie, creerFlux, etatVide, preparerTexte } from "./flux-blocs.ts";
-import type { EtatFlux, JetonMarked, Liens, LexeurMarked } from "./flux-blocs.ts";
-import { estBlocOrdinaire, habillerBlocsCode, habillerBloc } from "./habillage-code.ts";
-import { journal } from "../../../platform/journal";
+/** apps/frontend/src/features/chat/render/markdown.ts — chat Markdown engine: final render with an LRU cache, incremental per-block render during the stream. */
+import { escapeHtml, parsePath, stripWorkPrefix } from "../../../utils/pure-utils.ts";
+import { repairBlockEnd } from "./block-end.ts";
+import { copyState, createStream, emptyState, prepareText } from "./stream-blocks.ts";
+import type { BlockStreamState, MarkedToken, Links, MarkedLexer } from "./stream-blocks.ts";
+import { isPlainBlock, wrapCodeBlocks, wrapBlock } from "./code-blocks.ts";
+import { activeLanguage, t } from "../../../platform/i18n.ts";
+import { log } from "../../../platform/log";
 
-interface JetonCode {
+interface CodeToken {
   text?: string;
   lang?: string;
 }
 
-/** Sous-ensemble de `marked` utilisé : `parse` synchrone, `use` pour le rendu et le crochet de purification, lexer et parseur pour le rendu par blocs. */
-export interface Analyseur {
+/** Subset of `marked` used: synchronous `parse`, `use` for the render and the sanitising hook, lexer and parser for the block render. */
+export interface Parser {
   parse(md: string): string | Promise<string>;
   use(extension: Readonly<Record<string, unknown>>): unknown;
   Renderer: new () => Record<string, unknown>;
-  Lexer: new () => LexeurMarked;
-  Parser: { parse(jetons: readonly JetonMarked[]): string };
+  Lexer: new () => MarkedLexer;
+  Parser: { parse(tokens: readonly MarkedToken[]): string };
 }
 
-interface DependancesMoteur {
-  analyseur: Analyseur | undefined;
-  /** Purificateur explicite : le crochet de `marked` ne s'exécute pas quand on appelle le parseur seul. */
+interface EngineDeps {
+  parser: Parser | undefined;
+  /** Explicit sanitiser: marked's hook does not run when the parser is called alone. */
   purifier: (html: unknown) => string;
 }
 
-export interface ResultatFlux {
-  etat: EtatFlux;
-  /** HTML du bloc actif, sans caret. */
-  actifHtml: string;
+export interface StreamResult {
+  state: BlockStreamState;
+  /** HTML of the active block, without caret. */
+  activeHtml: string;
 }
 
 const CACHE_MAX = 300;
-const CACHE_BLOCS_MAX = 600;
+const CACHE_BLOCKS_MAX = 600;
 const PROSE_MAX = 12000;
 const CARET = '<span class="elpis-stream-caret" aria-hidden="true"></span>';
-const FICHIER = /---\s*FILE:\s*(.+?)\s*---\r?\n[\s\S]*?---\s*END FILE\s*---/g;
+const FILE = /---\s*FILE:\s*(.+?)\s*---\r?\n[\s\S]*?---\s*END FILE\s*---/g;
 
-function echapperFlux(s: string): string {
+function escapeStream(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
 }
 
-const OUVRE_FENCE = /^(?:[ \t]*\n)*[ ]{0,3}(?:`{3}|~{3})/;
-const CHIFFRES_NUS = /\n[ \t]*\d{1,3}$/;
-const FENCE_PARTIELLE: Readonly<Record<string, RegExp>> = {
+const OPENS_FENCE = /^(?:[ \t]*\n)*[ ]{0,3}(?:`{3}|~{3})/;
+const BARE_DIGITS = /\n[ \t]*\d{1,3}$/;
+const PARTIAL_FENCE: Readonly<Record<string, RegExp>> = {
   "`": /(^|\n)[ \t]*`{1,2}$/,
   "~": /(^|\n)[ \t]*~{1,2}$/,
 };
-const FENCE_LIGNE = /^(`{3,}|~{3,})/;
-const FERMETURES =
+const FENCE_LINE = /^(`{3,}|~{3,})/;
+const CLOSINGS =
   /<\/(?:p|li|h[1-6]|td|th|blockquote|pre)>(?:\s*<\/(?:ul|ol|li|table|thead|tbody|tr|td|th|blockquote|div)>)*$/i;
 const QUEUE_CARET = 4096;
-const MORCEAUX_MAX = 200;
-const MORCEAU_MIN = 2000;
+const CHUNKS_MAX = 200;
+const CHUNK_MIN = 2000;
 
 /** Turns every raw HTML token (block or inline, at any depth) into plain text, escaped by the text renderer. */
 function escapeRawHtml(node: unknown): void {
@@ -74,87 +75,87 @@ function escapeRawHtml(node: unknown): void {
   for (const v of Object.values(token)) if (v && typeof v === "object") escapeRawHtml(v);
 }
 
-function ouvreFence(md: string): boolean {
-  return OUVRE_FENCE.test(md);
+function opensFence(md: string): boolean {
+  return OPENS_FENCE.test(md);
 }
 
-/** Insère le caret de flux avant la fermeture de niveau texte la plus profonde du dernier bloc ; seule la fin du HTML est lue. */
-export function injecterCaret(html: string): string {
+/** Inserts the stream caret before the deepest text-level close of the last block; only the end of the HTML is read. */
+export function injectCaret(html: string): string {
   if (!html) return html;
   const s = html.trimEnd();
   let i = -1;
   if (s.endsWith("</code></pre>")) i = s.length - 13;
   else if (s.endsWith("</code></pre></div>")) i = s.length - 19;
   else {
-    const debut = Math.max(0, s.length - QUEUE_CARET);
-    const m = FERMETURES.exec(debut ? s.slice(debut) : s);
-    if (m) i = debut + m.index;
+    const start = Math.max(0, s.length - QUEUE_CARET);
+    const m = CLOSINGS.exec(start ? s.slice(start) : s);
+    if (m) i = start + m.index;
   }
   return i >= 0 ? s.slice(0, i) + CARET + s.slice(i) : s + CARET;
 }
 
-/** Corps d'une fence en cours sans fermeture complète ou partielle ni dernier saut de ligne ; seules ses deux dernières lignes sont lues. */
-function corpsDeFence(corps: string, car: string): string {
-  let e = corps.length;
-  while (e > 0 && /\s/.test(corps.charAt(e - 1))) e--;
-  const derniere = corps.lastIndexOf("\n", e - 1);
-  const w = derniere <= 0 ? 0 : Math.max(0, corps.lastIndexOf("\n", derniere - 1));
-  const queue = (w ? corps.slice(w) : corps)
+/** Body of a fence in progress without a complete or partial close nor a final line break; only its last two lines are read. */
+function fenceBody(body: string, char: string): string {
+  let e = body.length;
+  while (e > 0 && /\s/.test(body.charAt(e - 1))) e--;
+  const last = body.lastIndexOf("\n", e - 1);
+  const w = last <= 0 ? 0 : Math.max(0, body.lastIndexOf("\n", last - 1));
+  const queue = (w ? body.slice(w) : body)
     .replace(/\n?(`{3,}|~{3,})\s*$/, "")
-    .replace(FENCE_PARTIELLE[car] ?? FENCE_PARTIELLE["`"]!, "$1")
+    .replace(PARTIAL_FENCE[char] ?? PARTIAL_FENCE["`"]!, "$1")
     .replace(/\n$/, "");
-  return w ? corps.slice(0, w) + queue : queue;
+  return w ? body.slice(0, w) + queue : queue;
 }
 
-/** Décalages des lignes qui suivent une ligne vide hors fence : coupes d'un bloc actif trop long pour être rendu d'un tenant. */
-function coupesProse(md: string): number[] {
-  const coupes: number[] = [];
-  let car = "";
+/** Offsets of the lines that follow a blank line outside a fence: cuts of an active block too long to render in one go. */
+function proseCuts(md: string): number[] {
+  const cuts: number[] = [];
+  let char = "";
   let n = 0;
-  let vide = false;
+  let empty = false;
   for (let i = 0; i < md.length;) {
     const nl = md.indexOf("\n", i);
     if (nl === -1) break;
-    const ligne = md.slice(i, nl).trim();
-    const m = FENCE_LIGNE.exec(ligne);
-    if (car) {
-      if (m?.[1] && m[1].charAt(0) === car && m[1].length >= n && m[1].length === ligne.length) car = "";
-    } else if (!ligne) vide = true;
+    const line = md.slice(i, nl).trim();
+    const m = FENCE_LINE.exec(line);
+    if (char) {
+      if (m?.[1] && m[1].charAt(0) === char && m[1].length >= n && m[1].length === line.length) char = "";
+    } else if (!line) empty = true;
     else {
-      if (vide) coupes.push(i);
-      vide = false;
-      if (m?.[1] && !(m[1].charAt(0) === "`" && ligne.indexOf("`", m[1].length) !== -1)) {
-        car = m[1].charAt(0);
+      if (empty) cuts.push(i);
+      empty = false;
+      if (m?.[1] && !(m[1].charAt(0) === "`" && line.indexOf("`", m[1].length) !== -1)) {
+        char = m[1].charAt(0);
         n = m[1].length;
       }
     }
     i = nl + 1;
   }
-  return coupes;
+  return cuts;
 }
 
-/** Configure le rendu `marked` partagé : code toujours échappé (la coloration vient après), chemins cliquables, purification de toute sortie. */
-export function configurerAnalyseur(analyseur: Analyseur, purifier: (html: unknown) => string): void {
-  const renderer = new analyseur.Renderer();
-  renderer.code = (jeton: string | JetonCode, langage?: string): string => {
-    const texte = typeof jeton === "string" ? jeton : (jeton.text ?? "");
-    const brut = (typeof jeton === "string" ? langage : jeton.lang) ?? "";
-    const lang = /\S*/.exec(brut)?.[0] ?? "";
-    return `<pre><code class="hljs${lang ? " language-" + escapeHtml(lang) : ""}">${escapeHtml(texte)}</code></pre>\n`;
+/** Configures the shared `marked` render: code always escaped (highlighting comes after), clickable paths, sanitising of all output. */
+export function configureParser(parser: Parser, purifier: (html: unknown) => string): void {
+  const renderer = new parser.Renderer();
+  renderer.code = (token: string | CodeToken, language?: string): string => {
+    const text = typeof token === "string" ? token : (token.text ?? "");
+    const raw = (typeof token === "string" ? language : token.lang) ?? "";
+    const lang = /\S*/.exec(raw)?.[0] ?? "";
+    return `<pre><code class="hljs${lang ? " language-" + escapeHtml(lang) : ""}">${escapeHtml(text)}</code></pre>\n`;
   };
-  renderer.codespan = (jeton: string | JetonCode): string => {
-    const brut = typeof jeton === "string" ? jeton : (jeton.text ?? "");
-    // Chemin affiché sans /work, celui écrit gardé pour le clic ; /work seul reste tel quel (rien à ouvrir).
-    if (!parsePath(brut)?.path) return `<code>${escapeHtml(brut)}</code>`;
-    const ecrit = brut.trim();
-    const affiche = retirerPrefixeWork(ecrit);
-    const source = affiche === ecrit ? "" : ` data-chemin="${escapeHtml(ecrit)}"`;
-    return `<code class="elpis-path-link"${source} title="Ouvrir dans l'éditeur">${escapeHtml(affiche)}</code>`;
+  renderer.codespan = (token: string | CodeToken): string => {
+    const raw = typeof token === "string" ? token : (token.text ?? "");
+    // Displayed path without /work, the written one kept for the click; /work alone stays as is (nothing to open).
+    if (!parsePath(raw)?.path) return `<code>${escapeHtml(raw)}</code>`;
+    const written = raw.trim();
+    const shown = stripWorkPrefix(written);
+    const source = shown === written ? "" : ` data-chemin="${escapeHtml(written)}"`;
+    return `<code class="elpis-path-link"${source} title="${t("chat:render.open_in_editor")}">${escapeHtml(shown)}</code>`;
   };
-  analyseur.use({ renderer, hooks: { postprocess: (html: string) => purifier(html) } });
+  parser.use({ renderer, hooks: { postprocess: (html: string) => purifier(html) } });
 }
 
-export interface MoteurMarkdown {
+export interface MarkdownEngine {
   /** `literalHtml`: raw HTML of the text is shown as text (user messages), never interpreted. */
   renderMarkdown(text: string | null | undefined, literalHtml?: boolean): string;
   renderMarkdownHighlight(
@@ -162,163 +163,168 @@ export interface MoteurMarkdown {
     query: string | null | undefined,
     literalHtml?: boolean,
   ): string;
-  /** Surligne la requête dans un HTML déjà rendu (blocs d'un message qui a gardé ses blocs). */
-  surlignerHtml(html: string, query: string | null | undefined): string;
-  renderStreamingActive(md: string, liens?: Liens): string;
+  /** Highlights the query in already rendered HTML (blocks of a message that kept its blocks). */
+  highlightHtml(html: string, query: string | null | undefined): string;
+  renderStreamingActive(md: string, links?: Links): string;
   renderMarkdownLive(text: string | null | undefined): string;
-  /** Avance la découpe d'un texte en flux ; l'état est repris si `texte` ne prolonge pas le texte sur lequel il repose. */
-  avancerFlux(texte: string, etat: EtatFlux | null): ResultatFlux;
-  /** Fige aussi le bloc actif ; `null` si le texte ne peut pas garder ses blocs (pièces jointes, texte vide). */
-  terminerFlux(texte: string, etat: EtatFlux | null): ResultatFlux | null;
-  injecterCaret: typeof injecterCaret;
+  /** Advances the split of a text in stream; the state is resumed if `texte` does not extend the text it rests on. */
+  advanceStream(text: string, state: BlockStreamState | null): StreamResult;
+  /** Also freezes the active block; `null` if the text cannot keep its blocks (attachments, empty text). */
+  finishStream(text: string, state: BlockStreamState | null): StreamResult | null;
+  injectCaret: typeof injectCaret;
   clearMarkdownCache(): void;
-  readonly tailleCache: number;
-  readonly tailleCacheBlocs: number;
+  readonly cacheSize: number;
+  readonly blockCacheSize: number;
 }
 
 interface Lru {
-  lire(cle: string): string | undefined;
-  ecrire(cle: string, v: string): string;
-  vider(): void;
-  readonly taille: number;
+  read(key: string): string | undefined;
+  write(key: string, v: string): string;
+  clear(): void;
+  readonly size: number;
 }
 
-function creerLru(max: number): Lru {
+/** The rendered HTML holds interface texts (buttons, labels): each language keeps its own entries. */
+const inLanguage = (key: string): string => `${activeLanguage.value}\u0000${key}`;
+
+function createLru(max: number): Lru {
   const cache = new Map<string, string>();
   return {
-    lire(cle) {
-      const v = cache.get(cle);
+    read(raw) {
+      const key = inLanguage(raw);
+      const v = cache.get(key);
       if (v === undefined) return undefined;
-      cache.delete(cle);
-      cache.set(cle, v);
+      cache.delete(key);
+      cache.set(key, v);
       return v;
     },
-    ecrire(cle, v) {
+    write(raw, v) {
+      const key = inLanguage(raw);
       if (cache.size >= max) {
-        const premier = cache.keys().next().value;
-        if (premier !== undefined) cache.delete(premier);
+        const first = cache.keys().next().value;
+        if (first !== undefined) cache.delete(first);
       }
-      cache.set(cle, v);
+      cache.set(key, v);
       return v;
     },
-    vider: () => cache.clear(),
-    get taille() {
+    clear: () => cache.clear(),
+    get size() {
       return cache.size;
     },
   };
 }
 
-/** Moteur unique de la page : ses caches (messages entiers, blocs par source) sont partagés par le legacy et les composants. */
-export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
-  const messages = creerLru(CACHE_MAX);
-  const literalMessages = creerLru(CACHE_MAX);
-  const blocsCache = creerLru(CACHE_BLOCS_MAX);
-  const morceaux = creerLru(MORCEAUX_MAX);
+/** The page's single engine: its caches (whole messages, blocks per source) are shared by the legacy app and the components. */
+export function createMarkdownEngine(dep: EngineDeps): MarkdownEngine {
+  const messages = createLru(CACHE_MAX);
+  const literalMessages = createLru(CACHE_MAX);
+  const blocksCache = createLru(CACHE_BLOCKS_MAX);
+  const chunks = createLru(CHUNKS_MAX);
   let memoSrc = "";
   let memoHtml = "";
 
-  function analyser(md: string): string | null {
-    const a = dep.analyseur;
+  function parse(md: string): string | null {
+    const a = dep.parser;
     if (!a) return null;
     const html = a.parse(md);
-    return typeof html === "string" ? habillerBlocsCode(html) : null;
+    return typeof html === "string" ? wrapCodeBlocks(html) : null;
   }
 
-  function analyseLiteral(md: string): string | null {
-    const a = dep.analyseur;
+  function parseLiteral(md: string): string | null {
+    const a = dep.parser;
     if (!a) return null;
-    const jetons = new a.Lexer().lex(md);
-    escapeRawHtml(jetons);
-    return rendreJetons(jetons);
+    const tokens = new a.Lexer().lex(md);
+    escapeRawHtml(tokens);
+    return renderTokens(tokens);
   }
 
-  // Parseur de marked appelé seul : le crochet de purification ne s'exécute pas, la purification est donc explicite.
-  function rendreJetons(jetons: readonly JetonMarked[]): string {
-    const a = dep.analyseur;
+  // marked's parser called alone: the sanitising hook does not run, so sanitising is explicit.
+  function renderTokens(tokens: readonly MarkedToken[]): string {
+    const a = dep.parser;
     if (!a) return "";
-    return habillerBlocsCode(dep.purifier(a.Parser.parse(jetons)));
+    return wrapCodeBlocks(dep.purifier(a.Parser.parse(tokens)));
   }
 
-  const flux = dep.analyseur
-    ? creerFlux({
-        nouveauLexeur: () => new (dep.analyseur as Analyseur).Lexer(),
-        rendre: rendreJetons,
-        lireCache: (cle) => blocsCache.lire(cle),
-        ecrireCache: (cle, html) => void blocsCache.ecrire(cle, html),
+  const stream = dep.parser
+    ? createStream({
+        newLexer: () => new (dep.parser as Parser).Lexer(),
+        render: renderTokens,
+        readCache: (key) => blocksCache.read(key),
+        writeCache: (key, html) => void blocksCache.write(key, html),
       })
     : null;
 
-  // Prose du bloc actif : les liens de référence déjà vus servent, ceux du bloc actif ne sont pas retenus.
-  function rendreProse(texte: string, liens: Liens | undefined): string | null {
-    const a = dep.analyseur;
+  // Prose of the active block: the reference links already seen are used; those of the active block are not kept.
+  function renderProse(text: string, links: Links | undefined): string | null {
+    const a = dep.parser;
     if (!a) return null;
     const lx = new a.Lexer();
-    lx.tokens.links = Object.assign(Object.create(null) as Liens, liens);
-    return rendreJetons(lx.lex(texte));
+    lx.tokens.links = Object.assign(Object.create(null) as Links, links);
+    return renderTokens(lx.lex(text));
   }
 
   function renderMarkdown(text: string | null | undefined, literalHtml = false): string {
     if (!text) return "";
     const cache = literalHtml ? literalMessages : messages;
-    const deja = cache.lire(text);
-    if (deja !== undefined) return deja;
+    const already = cache.read(text);
+    if (already !== undefined) return already;
     try {
-      const fichiers = Array.from(text.matchAll(FICHIER), (m) => m[1] ?? "");
-      // Blancs de fin gardés comme dans le flux : le dernier saut de ligne décide de la dernière ligne.
-      const propre = preparerTexte(text.replace(FICHIER, ""));
-      let html = (literalHtml ? analyseLiteral(propre) : analyser(propre)) ?? escapeHtml(propre);
-      if (fichiers.length > 0) {
-        let tete = '<div class="flex flex-wrap gap-2 mb-3">';
-        for (const f of fichiers) {
-          tete +=
+      const files = Array.from(text.matchAll(FILE), (m) => m[1] ?? "");
+      // Trailing blanks kept as in the stream: the last line break decides the last line.
+      const own = prepareText(text.replace(FILE, ""));
+      let html = (literalHtml ? parseLiteral(own) : parse(own)) ?? escapeHtml(own);
+      if (files.length > 0) {
+        let head = '<div class="flex flex-wrap gap-2 mb-3">';
+        for (const f of files) {
+          head +=
             '<span class="flex items-center gap-1 bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md border border-blue-200 text-xs font-bold shadow-sm"><i class="ph ph-paperclip"></i> ' +
             escapeHtml(f) +
             "</span>";
         }
-        html = tete + "</div>" + html;
+        html = head + "</div>" + html;
       }
-      return cache.ecrire(text, html);
+      return cache.write(text, html);
     } catch (err) {
-      journal.warnThrottled("markdown", "[chat] markdown render failed, text escaped", err);
+      log.warnThrottled("markdown", "[chat] markdown render failed, text escaped", err);
       return escapeHtml(text);
     }
   }
 
-  function surlignerHtml(html: string, query: string | null | undefined): string {
+  function highlightHtml(html: string, query: string | null | undefined): string {
     if (!query || query.length < 2) return html;
     const re = new RegExp("(" + query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "gi");
     const tpl = document.createElement("template");
     tpl.innerHTML = html;
-    const parcours = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT, {
-      acceptNode(noeud) {
-        for (let p = noeud.parentNode; p; p = p.parentNode) {
+    const walk = document.createTreeWalker(tpl.content, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        for (let p = node.parentNode; p; p = p.parentNode) {
           const tag = (p as Element).tagName;
           if (tag === "SCRIPT" || tag === "STYLE" || tag === "MARK") return NodeFilter.FILTER_REJECT;
           const cl = (p as Element).classList;
           if (cl?.contains("code-header") || cl?.contains("copy-sticky")) return NodeFilter.FILTER_REJECT;
         }
         re.lastIndex = 0;
-        return re.test(noeud.nodeValue ?? "") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        return re.test(node.nodeValue ?? "") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
       },
     });
     const touches: Node[] = [];
-    for (let n = parcours.nextNode(); n; n = parcours.nextNode()) touches.push(n);
-    for (const noeud of touches) {
-      const s = noeud.nodeValue ?? "";
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) touches.push(n);
+    for (const node of touches) {
+      const s = node.nodeValue ?? "";
       const frag = document.createDocumentFragment();
-      let fin = 0;
+      let end = 0;
       re.lastIndex = 0;
       for (let m = re.exec(s); m; m = re.exec(s)) {
-        if (m.index > fin) frag.appendChild(document.createTextNode(s.slice(fin, m.index)));
+        if (m.index > end) frag.appendChild(document.createTextNode(s.slice(end, m.index)));
         const mark = document.createElement("mark");
         mark.className = "elpis-search-hl rounded px-0.5";
         mark.textContent = m[0];
         frag.appendChild(mark);
-        fin = m.index + m[0].length;
+        end = m.index + m[0].length;
         if (m.index === re.lastIndex) re.lastIndex++;
       }
-      if (fin < s.length) frag.appendChild(document.createTextNode(s.slice(fin)));
-      noeud.parentNode?.replaceChild(frag, noeud);
+      if (end < s.length) frag.appendChild(document.createTextNode(s.slice(end)));
+      node.parentNode?.replaceChild(frag, node);
     }
     return tpl.innerHTML;
   }
@@ -328,126 +334,125 @@ export function creerMoteurMarkdown(dep: DependancesMoteur): MoteurMarkdown {
     query: string | null | undefined,
     literalHtml = false,
   ): string {
-    return surlignerHtml(renderMarkdown(text, literalHtml), query);
+    return highlightHtml(renderMarkdown(text, literalHtml), query);
   }
 
-  function echapperCorpsFence(corps: string): string {
-    const coupe = corps.lastIndexOf("\n") + 1;
-    const tete = corps.slice(0, coupe);
-    const teteHtml =
-      memoSrc && tete.length >= memoSrc.length && tete.startsWith(memoSrc)
-        ? memoHtml + echapperFlux(tete.slice(memoSrc.length))
-        : echapperFlux(tete);
-    memoSrc = tete;
-    memoHtml = teteHtml;
-    return teteHtml + echapperFlux(corps.slice(coupe));
+  function escapeFenceBody(body: string): string {
+    const cut = body.lastIndexOf("\n") + 1;
+    const head = body.slice(0, cut);
+    const headHtml =
+      memoSrc && head.length >= memoSrc.length && head.startsWith(memoSrc)
+        ? memoHtml + escapeStream(head.slice(memoSrc.length))
+        : escapeStream(head);
+    memoSrc = head;
+    memoHtml = headHtml;
+    return headHtml + escapeStream(body.slice(cut));
   }
 
-  function renderStreamingActive(texte: string, liens?: Liens): string {
-    const md = texte.replace(/^(?:[ \t]*\n)+/, "");
+  function renderStreamingActive(text: string, links?: Links): string {
+    const md = text.replace(/^(?:[ \t]*\n)+/, "");
     if (!md) return "";
-    if (ouvreFence(md)) {
+    if (opensFence(md)) {
       const lead = md.replace(/^\s+/, "");
       const nl = md.indexOf("\n");
-      const ouvrant = (nl === -1 ? lead : md.slice(0, nl)).trim();
-      const lang = ouvrant.replace(/^(`{3,}|~{3,})\s*/, "").split(/\s+/)[0] ?? "";
-      // Ni fermeture partielle ni saut de ligne final : le bloc ne rétrécit pas quand la fence se ferme.
-      const corps = corpsDeFence(nl === -1 ? "" : md.slice(nl + 1), lead.charAt(0));
-      const cls = "hljs" + (lang ? " language-" + echapperFlux(lang) : "");
-      const html = echapperCorpsFence(corps);
-      return estBlocOrdinaire(lang.toLowerCase(), () => corps)
-        ? habillerBloc(lang, cls, html)
+      const opening = (nl === -1 ? lead : md.slice(0, nl)).trim();
+      const lang = opening.replace(/^(`{3,}|~{3,})\s*/, "").split(/\s+/)[0] ?? "";
+      // Neither a partial close nor a final line break: the block does not shrink when the fence closes.
+      const body = fenceBody(nl === -1 ? "" : md.slice(nl + 1), lead.charAt(0));
+      const cls = "hljs" + (lang ? " language-" + escapeStream(lang) : "");
+      const html = escapeFenceBody(body);
+      return isPlainBlock(lang.toLowerCase(), () => body)
+        ? wrapBlock(lang, cls, html)
         : '<pre><code class="' + cls + '">' + html + "</code></pre>";
     }
     try {
-      if (md.length > PROSE_MAX) return renderGrosActif(md, liens);
-      return rendreProse(reparerFinDeBloc(md), liens) ?? echapperFlux(md);
+      if (md.length > PROSE_MAX) return renderLargeActive(md, links);
+      return renderProse(repairBlockEnd(md), links) ?? escapeStream(md);
     } catch (err) {
-      journal.warnThrottled("markdown", "[chat] markdown render failed, text escaped", err);
-      return echapperFlux(md);
+      log.warnThrottled("markdown", "[chat] markdown render failed, text escaped", err);
+      return escapeStream(md);
     }
   }
 
-  // Bloc actif trop long pour un rendu par battement : morceaux terminés (coupés aux lignes vides hors fence, regroupés d'au moins MORCEAU_MIN caractères) rendus une fois, dernier morceau rendu comme un bloc actif.
-  function renderGrosActif(md: string, liens: Liens | undefined): string {
-    const coupes = coupesProse(md);
-    if (!coupes.length) return '<div style="white-space:pre-wrap">' + echapperFlux(md) + "</div>";
-    const sig = liens ? JSON.stringify(liens) : "";
-    const derniere = coupes[coupes.length - 1];
+  // Active block too long for a per-beat render: finished chunks (cut at blank lines outside fences, grouped to at least MORCEAU_MIN characters) rendered once, last chunk rendered as an active block.
+  function renderLargeActive(md: string, links: Links | undefined): string {
+    const cuts = proseCuts(md);
+    if (!cuts.length) return '<div style="white-space:pre-wrap">' + escapeStream(md) + "</div>";
+    const sig = links ? JSON.stringify(links) : "";
+    const last = cuts[cuts.length - 1];
     let html = "";
-    let debut = 0;
-    for (const c of coupes) {
-      if (c - debut < MORCEAU_MIN && c !== derniere) continue;
-      const morceau = md.slice(debut, c);
-      const cle = sig + "\u0000" + morceau;
+    let start = 0;
+    for (const c of cuts) {
+      if (c - start < CHUNK_MIN && c !== last) continue;
+      const chunk = md.slice(start, c);
+      const key = sig + "\u0000" + chunk;
       html +=
-        morceaux.lire(cle) ??
-        morceaux.ecrire(copie(cle), rendreProse(morceau, liens) ?? echapperFlux(morceau));
-      debut = c;
+        chunks.read(key) ?? chunks.write(copyState(key), renderProse(chunk, links) ?? escapeStream(chunk));
+      start = c;
     }
-    return html + renderStreamingActive(md.slice(debut), liens);
+    return html + renderStreamingActive(md.slice(start), links);
   }
 
-  function reprise(t: string, etat: EtatFlux | null): EtatFlux {
-    return etat && flux ? flux.reprendre(t, etat) : (etat ?? etatVide());
+  function resume(t: string, state: BlockStreamState | null): BlockStreamState {
+    return state && stream ? stream.resume(t, state) : (state ?? emptyState());
   }
 
-  // Chiffres seuls sur la ligne inachevée d'un bloc qui a du texte avant : début possible d'un numéro de liste, retenu jusqu'à ce que la suite tranche.
-  function sansNumeroNu(actif: string): string {
-    const m = CHIFFRES_NUS.exec(actif);
-    return m && !ouvreFence(actif) && actif.slice(0, m.index).trim() ? actif.slice(0, m.index) : actif;
+  // Digits alone on the unfinished line of a block that has text before: possible start of a list number, held until what follows decides.
+  function withoutBareNumber(active: string): string {
+    const m = BARE_DIGITS.exec(active);
+    return m && !opensFence(active) && active.slice(0, m.index).trim() ? active.slice(0, m.index) : active;
   }
 
-  function avancerFlux(texte: string, etat: EtatFlux | null): ResultatFlux {
-    const t = preparerTexte(texte);
-    const courant = reprise(t, etat);
-    if (!flux) return { etat: courant, actifHtml: echapperFlux(t) };
-    const r = flux.avancer(t, courant);
-    const actif = sansNumeroNu(r.actif);
+  function advanceStream(text: string, state: BlockStreamState | null): StreamResult {
+    const t = prepareText(text);
+    const current = resume(t, state);
+    if (!stream) return { state: current, activeHtml: escapeStream(t) };
+    const r = stream.advance(t, current);
+    const active = withoutBareNumber(r.active);
     return {
-      etat: { ...r.etat, source: texte },
-      actifHtml: actif.trim() ? renderStreamingActive(actif, r.etat.liens) : "",
+      state: { ...r.state, source: text },
+      activeHtml: active.trim() ? renderStreamingActive(active, r.state.links) : "",
     };
   }
 
-  function terminerFlux(texte: string, etat: EtatFlux | null): ResultatFlux | null {
-    const t = preparerTexte(texte);
-    if (!flux || !t.trim() || texte.search(FICHIER) !== -1) return null;
-    const r = flux.terminer(t, reprise(t, etat));
-    return { etat: { ...r.etat, source: texte }, actifHtml: "" };
+  function finishStream(text: string, state: BlockStreamState | null): StreamResult | null {
+    const t = prepareText(text);
+    if (!stream || !t.trim() || text.search(FILE) !== -1) return null;
+    const r = stream.finish(t, resume(t, state));
+    return { state: { ...r.state, source: text }, activeHtml: "" };
   }
 
-  // Rendu en direct : la découpe du dernier texte rendu est reprise, seul le nouveau texte est analysé.
-  let direct: EtatFlux | null = null;
+  // Live render: the split of the last rendered text is resumed, only the new text is parsed.
+  let direct: BlockStreamState | null = null;
 
   function renderMarkdownLive(text: string | null | undefined): string {
     if (!text) return "";
-    const r = avancerFlux(text, direct);
-    direct = r.etat;
-    return r.etat.blocs.map((b) => b.html).join("") + r.actifHtml;
+    const r = advanceStream(text, direct);
+    direct = r.state;
+    return r.state.blocks.map((b) => b.html).join("") + r.activeHtml;
   }
 
   return {
     renderMarkdown,
     renderMarkdownHighlight,
-    surlignerHtml,
+    highlightHtml,
     renderStreamingActive,
     renderMarkdownLive,
-    avancerFlux,
-    terminerFlux,
-    injecterCaret,
+    advanceStream,
+    finishStream,
+    injectCaret,
     clearMarkdownCache: () => {
-      messages.vider();
-      literalMessages.vider();
-      blocsCache.vider();
-      morceaux.vider();
+      messages.clear();
+      literalMessages.clear();
+      blocksCache.clear();
+      chunks.clear();
       direct = null;
     },
-    get tailleCache() {
-      return messages.taille;
+    get cacheSize() {
+      return messages.size;
     },
-    get tailleCacheBlocs() {
-      return blocsCache.taille;
+    get blockCacheSize() {
+      return blocksCache.size;
     },
   };
 }

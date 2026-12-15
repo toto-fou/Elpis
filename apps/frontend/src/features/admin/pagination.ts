@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/admin/pagination.ts — pagination et tri côté serveur des listes de la console : fenêtre (décalage, limite), pages, sens de tri. */
+/** apps/frontend/src/features/admin/pagination.ts — server-side pagination and sorting of the console lists: window (offset, limit), pages, sort direction. */
 
 import { DECALAGE_MAX } from "@elpis/contracts";
-import { nombre } from "./formats";
+import { formatNumber } from "../../platform/format";
+import { t } from "../../platform/i18n";
 
-export const PAR_PAGE = 50;
+export const PER_PAGE = 50;
 
-export interface Tri {
+export interface Sort {
   col: string;
   dir: "asc" | "desc";
 }
 
-/** Colonnes dont le premier clic trie de A à Z ; les autres commencent par le plus grand ou le plus récent. */
-const COLONNES_TEXTE: ReadonlySet<string> = new Set([
+/** Columns whose first click sorts from A to Z; the others start with the largest or the most recent. */
+const TEXT_COLUMNS: ReadonlySet<string> = new Set([
   "username",
   "kind",
   "status",
@@ -22,44 +23,49 @@ const COLONNES_TEXTE: ReadonlySet<string> = new Set([
   "run_id",
 ]);
 
-/** Tri après un clic sur `col` : même colonne, sens inversé ; autre colonne, sens naturel. */
-export function trierPar(actuel: Tri, col: string): Tri {
-  if (actuel.col === col) return { col, dir: actuel.dir === "asc" ? "desc" : "asc" };
-  return { col, dir: COLONNES_TEXTE.has(col) ? "asc" : "desc" };
+/** Sort after a click on `col`: same column, reversed direction; other column, natural direction. */
+export function sortBy(current: Sort, col: string): Sort {
+  if (current.col === col) return { col, dir: current.dir === "asc" ? "desc" : "asc" };
+  return { col, dir: TEXT_COLUMNS.has(col) ? "asc" : "desc" };
 }
 
-/** Valeur de `aria-sort` d'un en-tête. */
-export function ariaSort(tri: Tri, col: string): "ascending" | "descending" | undefined {
-  if (tri.col !== col) return undefined;
-  return tri.dir === "asc" ? "ascending" : "descending";
+/** Value of `aria-sort` of a header. */
+export function ariaSort(sort: Sort, col: string): "ascending" | "descending" | undefined {
+  if (sort.col !== col) return undefined;
+  return sort.dir === "asc" ? "ascending" : "descending";
 }
 
-/** Paramètres `sort` et `dir` d'une requête : absents pour le tri par défaut du serveur. */
-export function parametresTri(tri: Tri, parDefaut: Tri): string[] {
-  if (tri.col === parDefaut.col && tri.dir === parDefaut.dir) return [];
-  return ["sort=" + encodeURIComponent(tri.col), "dir=" + tri.dir];
+/** `sort` and `dir` parameters of a request: absent for the server's default sort. */
+export function sortParams(sort: Sort, byDefault: Sort): string[] {
+  if (sort.col === byDefault.col && sort.dir === byDefault.dir) return [];
+  return ["sort=" + encodeURIComponent(sort.col), "dir=" + sort.dir];
 }
 
-/** Nombre de pages atteignables (le serveur borne le décalage). */
-export function pagesDe(total: number, parPage: number): number {
-  const utile = Math.max(0, total);
-  const atteignable = Math.floor(DECALAGE_MAX / parPage) + 1;
-  return Math.max(1, Math.min(Math.ceil(utile / parPage), atteignable));
+/** Number of reachable pages (the server bounds the offset). */
+export function pageCount(total: number, perPage: number): number {
+  const useful = Math.max(0, total);
+  const reachable = Math.floor(DECALAGE_MAX / perPage) + 1;
+  return Math.max(1, Math.min(Math.ceil(useful / perPage), reachable));
 }
 
-/** Page ramenée dans 1..pages. */
-export function pageBornee(page: number, total: number, parPage: number): number {
-  return Math.max(1, Math.min(Math.floor(page) || 1, pagesDe(total, parPage)));
+/** Page brought back into 1..pages. */
+export function clampPage(page: number, total: number, perPage: number): number {
+  return Math.max(1, Math.min(Math.floor(page) || 1, pageCount(total, perPage)));
 }
 
-/** Total plus grand que la part atteignable avec le décalage maximal. */
-export function totalDepasseLimite(total: number, parPage: number): boolean {
-  return total > (Math.floor(DECALAGE_MAX / parPage) + 1) * parPage;
+/** Total larger than the part reachable with the maximum offset. */
+export function exceedsLimit(total: number, perPage: number): boolean {
+  return total > (Math.floor(DECALAGE_MAX / perPage) + 1) * perPage;
 }
 
-/** « 1-50 sur 1 284 » (bornes et total au format français). */
-export function libelleFenetre(page: number, parPage: number, total: number, nbLignes: number): string {
-  if (total <= 0 || nbLignes <= 0) return "0 sur " + nombre(Math.max(0, total));
-  const debut = (page - 1) * parPage + 1;
-  return nombre(debut) + "-" + nombre(debut + nbLignes - 1) + " sur " + nombre(total);
+/** "1-50 of 1,284" (bounds and total in the French format). */
+export function windowLabel(page: number, perPage: number, total: number, rowCount: number): string {
+  if (total <= 0 || rowCount <= 0)
+    return t("admin:common.pager.window_empty", { total: formatNumber(Math.max(0, total)) });
+  const start = (page - 1) * perPage + 1;
+  return t("admin:common.pager.window", {
+    from: formatNumber(start),
+    to: formatNumber(start + rowCount - 1),
+    total: formatNumber(total),
+  });
 }

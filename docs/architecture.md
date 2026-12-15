@@ -527,7 +527,7 @@ subsystems with their own pages ([Git accounts](secrets.md#git-accounts), [Voice
 
 ## Studio and desktop agent
 
-- **The code is the document** (`apps/frontend/src/features/studio/automatisation.ts`):
+- **The code is the document** (`apps/frontend/src/features/studio/automation.ts`):
   the editor contains a Python script for the `elpis_auto` runtime
   (`desktop-agent/elpis_auto/`); each action performed on the capture (REC
   mode) or from the mini-chat inserts its line at the cursor. Scripts are

@@ -66,31 +66,10 @@ export function createManualCompaction(c: ChatCore) {
       clearTimeout(noticeTimer);
       noticeTimer = null;
     }
-    let estimatedMs = 10000;
-    try {
-      estimatedMs = l.estimateCompressionMs("self") || 10000;
-    } catch (err) {
-      log.debug("[chat] compression estimate unavailable", err);
-    }
-    e.compactionNotice.value = { state: "running", chatId: id, pct: 0 };
-    const startPct = Date.now();
-    // Progress driven by JS (under reduced motion, CSS animations are cut).
-    const pctTimer = setInterval(() => {
-      const cn = e.compactionNotice.value;
-      if (!cn || cn.state !== "running" || cn.chatId !== id) {
-        clearInterval(pctTimer);
-        return;
-      }
-      const elapsed = Date.now() - startPct;
-      const pct =
-        elapsed <= estimatedMs
-          ? Math.round((elapsed / estimatedMs) * 70)
-          : Math.min(88, 70 + Math.round(((elapsed - estimatedMs) / estimatedMs) * 18));
-      e.compactionNotice.value = { ...cn, pct };
-    }, 350);
+    // Real elapsed time on the marker: the server gives no progress, so no estimated percentage.
+    e.compactionNotice.value = { state: "running", chatId: id, since: t0 };
     void nextTick(() => l.scrollToBottom());
     const conclude = (v: CompactionOutcome): void => {
-      clearInterval(pctTimer);
       if (v.ok) {
         e.compactionNotice.value = null;
         if (r.currentChatId.value === id) {
@@ -166,9 +145,10 @@ export function createManualCompaction(c: ChatCore) {
       e.manualCompressBusy.value = false;
       e.manualCompressChatId.value = null;
       if (e.compactionNotice.value && e.compactionNotice.value.state === "skip")
+        // Long enough to read the reason and reach "Try again".
         noticeTimer = setTimeout(() => {
           e.compactionNotice.value = null;
-        }, 6000);
+        }, 15000);
       if (r.currentChatId.value === id) void refreshCompressionState();
     }
   }

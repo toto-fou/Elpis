@@ -33,6 +33,7 @@ const COMPRESSION_REASONS: Readonly<Record<string, TextKey>> = {
   no_token_gain: "chat:core.compaction_skip.no_token_gain",
   summary_invalid_format: "chat:core.compaction_skip.summary_invalid_format",
   summary_too_short: "chat:core.compaction_skip.summary_too_short",
+  summary_truncated: "chat:core.compaction_skip.summary_truncated",
   nothing_to_compress: "chat:core.compaction_skip.nothing_to_compress",
   disabled: "chat:core.compaction_skip.disabled",
   max_rounds_reached: "chat:core.compaction_skip.max_rounds_reached",

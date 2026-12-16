@@ -15,7 +15,7 @@ import { ingestTools, reinitialiserRegistre } from "../../../src/tools/categorie
 import { buildAgentBuiltinTool, definitionOutilAgent } from "../../../src/tools/builtin/agent-save";
 import { validateCustomAgents } from "../../../src/tools/builtin/task/roster";
 import { CUSTOM_AGENTS_MAX } from "../../../src/tools/builtin/task/fiche-agent";
-import { deniedForRoutine } from "../../../src/routines/planificateur";
+import { deniedForRoutine } from "../../../src/routines/scheduler";
 
 type Dict = Record<string, unknown>;
 

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/routines/routines.test.ts — module des routines : ouverture, vue lecture, enregistrement, arrêt d'un run, webhook. */
+/** apps/frontend/test/routines/routines.test.ts — routines state: page opening, editor dialog, save, delete, sort, stopping a run, webhook. */
 import { ref } from "vue";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SessionManager } from "../../src/features/auth/session";
 import { createRoutinesApi } from "../../src/features/routines/api";
 import { createRoutines } from "../../src/features/routines/routines";
+import { scheduleFromCron } from "../../src/features/routines/schedule";
 import { t } from "../../src/platform/i18n";
 import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
@@ -13,11 +14,11 @@ import { json } from "../aides";
 const ROUTINE = {
   id: 3,
   owner_user_id: 1,
-  name: "Veille",
+  name: "Watch",
   cron_expr: "0 9 * * *",
   model: null,
   system_prompt: "",
-  task_prompt: "Résume",
+  task_prompt: "Summarise",
   mcp_snapshot: [
     { command: "DEFAULT_LOCAL_PYTHON", filter_categories: ["fs"] },
     { id: "s1", name: "Ext", type: "sse" },
@@ -40,16 +41,28 @@ const ROUTINE = {
   webhook_has_secret: false,
   last_run: null,
   running_count: 0,
+  waiting_count: 0,
 };
 
-function monter(
-  routeur: (u: string, i?: RequestInit) => Response | Promise<Response>,
-  confirmer: (titre: string) => boolean = () => true,
+const list = (items: unknown[], slots = 5): Response =>
+  json({
+    items,
+    slots,
+    allowed: true,
+    public_webhooks: true,
+    builtin_engine: "llama.cpp",
+    wait_max_minutes: 15,
+  });
+
+function mount(
+  router: (u: string, i?: RequestInit) => Response | Promise<Response>,
+  confirm: (title: string) => boolean = () => true,
+  openFile?: (path: string) => void,
 ) {
-  const appels: Array<[string, string]> = [];
+  const calls: Array<[string, string]> = [];
   const http = new HttpClient(new SessionManager(), (u, i) => {
-    appels.push([i?.method ?? "GET", u]);
-    return Promise.resolve(routeur(u, i));
+    calls.push([i?.method ?? "GET", u]);
+    return Promise.resolve(router(u, i));
   });
   const toasts: string[] = [];
   const surface = createRoutines(
@@ -57,79 +70,134 @@ function monter(
     { currentView: ref("chat") },
     {
       showToast: (m) => void toasts.push(m),
-      openConfirm: (titre) => Promise.resolve(confirmer(titre)),
+      openConfirm: (title) => Promise.resolve(confirm(title)),
+      ...(openFile ? { openFile } : {}),
     },
   );
-  return { s: surface, appels, toasts };
+  return { s: surface, calls, toasts };
 }
 
 const SKILLS = { skills: [], count: 0 };
 
 afterEach(() => vi.useRealTimers());
 
-describe("module des routines", () => {
-  it("ouvre la page, charge la liste et affiche la première routine en lecture", async () => {
-    const { s } = monter((u) => {
-      if (u === "/api/routines") return json({ items: [ROUTINE] });
+describe("routines state", () => {
+  it("opens the page on the list and the account's slots, with no routine open", async () => {
+    const { s } = mount((u) => {
+      if (u === "/api/routines") return list([ROUTINE], 3);
       if (u === "/api/skills") return json(SKILLS);
       return json({ items: [] });
     });
     await s.openRoutinesPage();
     expect(s.routines.value).toHaveLength(1);
-    expect(s.routineEditMode.value).toBe("view");
-    expect(s.selectedRoutineId.value).toBe(3);
+    expect(s.slots.value).toBe(3);
+    expect(s.routineIsEditing.value).toBe(false);
+    expect(s.selectedRoutineId.value).toBeNull();
     s._release();
   });
 
-  it("rouvrir la page montre la liste gardée et sa première routine pendant la relecture", async () => {
-    let liste: unknown[] = [ROUTINE];
-    let attente: Promise<Response> | null = null;
-    let liberer = (): void => undefined;
-    const { s } = monter((u) => {
-      if (u === "/api/routines") return attente ?? json({ items: liste });
+  it("reopening the page reads the list again", async () => {
+    let items: unknown[] = [ROUTINE];
+    const { s } = mount((u) => {
+      if (u === "/api/routines") return list(items);
       if (u === "/api/skills") return json(SKILLS);
       return json({ items: [] });
     });
     await s.openRoutinesPage();
     s.closeRoutinesPage();
-    liste = [{ ...ROUTINE, id: 4, name: "Autre" }];
-    attente = new Promise<Response>((r) => {
-      liberer = () => r(json({ items: liste }));
-    });
-    const ouverture = s.openRoutinesPage();
-    expect(s.routines.value).toHaveLength(1);
-    expect(s.routinesLoading.value).toBe(true);
-    expect(s.routineEditMode.value).toBe("view");
-    expect(s.selectedRoutineId.value).toBe(3);
-    liberer();
-    await ouverture;
-    // Routine supprimée ailleurs : la première de la liste relue prend sa place.
-    expect(s.selectedRoutineId.value).toBe(4);
-    s._release();
-  });
-
-  it("dernière routine supprimée ailleurs : la page rouverte ne la montre plus", async () => {
-    let liste: unknown[] = [ROUTINE];
-    const { s } = monter((u) => {
-      if (u === "/api/routines") return json({ items: liste });
-      if (u === "/api/skills") return json(SKILLS);
-      return json({ items: [] });
-    });
-    await s.openRoutinesPage();
-    s.closeRoutinesPage();
-    liste = [];
+    items = [];
     await s.openRoutinesPage();
     expect(s.routines.value).toHaveLength(0);
-    expect([s.routineEditMode.value, s.viewed.value?.id ?? null]).toEqual(["", null]);
     s._release();
   });
 
-  it("enregistre une édition : charge utile complète et retour à la vue", async () => {
-    let corps: Record<string, unknown> = {};
-    const { s, toasts } = monter((u, i) => {
-      if (u === "/api/routines" && !i?.method) return json({ items: [ROUTINE] });
+  it("opens a routine at the run log and loads its runs", async () => {
+    const { s, calls } = mount((u) => {
+      if (u === "/api/routines") return list([ROUTINE]);
+      return json({ items: [] });
+    });
+    await s.loadRoutines();
+    const r = s.routines.value[0];
+    if (!r) throw new Error("routine missing");
+    void s.openRoutine(r, "runs");
+    expect(s.routineEditMode.value).toBe("edit");
+    expect(s.routineEditTab.value).toBe("runs");
+    expect(s.routineDirty.value).toBe(false);
+    await vi.waitFor(() => expect(calls.some(([, u]) => u.startsWith("/api/routines/3/runs"))).toBe(true));
+    s._release();
+  });
+
+  it("opens the last result: the run log with the latest run unfolded", async () => {
+    const run = (id: number) => ({
+      id,
+      routine_id: 3,
+      owner_user_id: 1,
+      status: "ok",
+      trigger: "manual",
+      started_at: 100 - id,
+      ended_at: 101 - id,
+      duration_ms: 1000,
+      input_tokens: null,
+      output_tokens: null,
+      summary: "Done",
+      error: null,
+      tool_limit_reached: 0,
+      worker_boot_id: null,
+      heartbeat_at: null,
+      files: [],
+    });
+    const { s } = mount((u) => {
+      if (u === "/api/routines") return list([ROUTINE]);
+      if (u.startsWith("/api/routines/3/runs")) return json({ items: [run(9), run(8)] });
+      return json({ items: [] });
+    });
+    await s.loadRoutines();
+    const r = s.routines.value[0];
+    if (!r) throw new Error("routine missing");
+    await s.openLastResult(r);
+    expect(s.routineEditTab.value).toBe("runs");
+    expect(s.expandedRunId.value).toBe(9);
+    s._release();
+  });
+
+  it("the last result skips a run still in progress", async () => {
+    const run = (id: number, status: string) => ({ id, routine_id: 3, status, files: [] });
+    const { s } = mount((u) => {
+      if (u === "/api/routines") return list([ROUTINE]);
+      if (u.startsWith("/api/routines/3/runs"))
+        return json({
+          items: [run(9, "running"), run(8, "ok")].map((x) => ({
+            ...x,
+            owner_user_id: 1,
+            trigger: "manual",
+            started_at: 100 - x.id,
+            ended_at: null,
+            duration_ms: null,
+            input_tokens: null,
+            output_tokens: null,
+            summary: null,
+            error: null,
+            tool_limit_reached: 0,
+            worker_boot_id: null,
+            heartbeat_at: null,
+          })),
+        });
+      return json({ items: [] });
+    });
+    await s.loadRoutines();
+    const r = s.routines.value[0];
+    if (!r) throw new Error("routine missing");
+    await s.openLastResult(r);
+    expect(s.expandedRunId.value).toBe(8);
+    s._release();
+  });
+
+  it("saves an edit with the whole payload, then closes the dialog", async () => {
+    let body: Record<string, unknown> = {};
+    const { s, toasts } = mount((u, i) => {
+      if (u === "/api/routines" && !i?.method) return list([ROUTINE]);
       if (u === "/api/routines/3" && i?.method === "PUT") {
-        corps = JSON.parse(String(i.body)) as Record<string, unknown>;
+        body = JSON.parse(String(i.body)) as Record<string, unknown>;
         return json({ ok: true });
       }
       if (u === "/api/skills") return json(SKILLS);
@@ -137,13 +205,13 @@ describe("module des routines", () => {
     });
     await s.loadRoutines();
     const r = s.routines.value[0];
-    if (!r) throw new Error("routine absente");
-    s.editRoutine(r);
-    s.routineForm.value.name = "  Veille 2 ";
+    if (!r) throw new Error("routine missing");
+    void s.openRoutine(r);
+    s.routineForm.value.name = "  Watch 2 ";
     s.toggleWeekday(2);
     await s.saveRoutine();
-    expect(corps).toMatchObject({
-      name: "Veille 2",
+    expect(body).toMatchObject({
+      name: "Watch 2",
       cron_expr: "0 9 * * *",
       skills: ["deploy"],
       mcp_servers: [
@@ -151,88 +219,220 @@ describe("module des routines", () => {
         { id: "s1", name: "Ext", type: "sse" },
       ],
     });
-    expect(corps).not.toHaveProperty("agents_enabled");
+    expect(body).not.toHaveProperty("agents_enabled");
     expect(toasts).toContain("Routine enregistrée");
-    expect(s.routineEditMode.value).toBe("view");
+    expect(s.routineIsEditing.value).toBe(false);
     s._release();
   });
 
-  it("refuse un nom vide sans appel réseau", async () => {
-    const { s, toasts, appels } = monter(() => json({}));
+  it("creates a routine paused", async () => {
+    let body: Record<string, unknown> = {};
+    const { s } = mount((u, i) => {
+      if (u === "/api/routines" && i?.method === "POST") {
+        body = JSON.parse(String(i.body)) as Record<string, unknown>;
+        return json({ id: 9, ok: true });
+      }
+      return list([]);
+    });
     s.startCreateRoutine();
+    s.routineForm.value.name = "Report";
+    s.routineForm.value.task_prompt = "Write the report";
+    await s.saveRoutine({ paused: true });
+    expect(body).toMatchObject({ name: "Report", enabled: false });
+    s._release();
+  });
+
+  it("refuses an empty name without a network call and shows the task section", async () => {
+    const { s, toasts, calls } = mount(() => json({}));
+    s.startCreateRoutine();
+    s.routineEditTab.value = "schedule";
     await s.saveRoutine();
     expect(toasts).toEqual(["Nom requis"]);
-    expect(s.routineEditTab.value).toBe("general");
-    expect(appels).toHaveLength(0);
+    expect(s.routineEditTab.value).toBe("task");
+    expect(calls).toHaveLength(0);
     s._release();
   });
 
-  it("quitte sans question tant que rien n'a changé", async () => {
-    const titres: string[] = [];
-    const { s } = monter(
-      () => json({ items: [ROUTINE] }),
-      (t) => (titres.push(t), true),
+  it("a refused 'create paused' leaves the routine on", async () => {
+    const { s } = mount(() => json({}));
+    s.startCreateRoutine();
+    await s.saveRoutine({ paused: true });
+    expect(s.routineForm.value.enabled).toBe(true);
+    s._release();
+  });
+
+  it("sends one switch request per routine until it answers", async () => {
+    let release: () => void = () => {};
+    const { s, calls } = mount((u) => {
+      if (u === "/api/routines") return list([ROUTINE]);
+      if (u.endsWith("/disable"))
+        return new Promise<Response>((done) => {
+          release = () => done(json({ ok: true, enabled: false }));
+        });
+      return json({ items: [] });
+    });
+    await s.loadRoutines();
+    const r = s.routines.value[0];
+    if (!r) throw new Error("routine missing");
+    const first = s.toggleRoutineEnabled(r);
+    await s.toggleRoutineEnabled(r);
+    await vi.waitFor(() => expect(calls.filter(([, u]) => u.endsWith("/disable"))).toHaveLength(1));
+    release();
+    await first;
+    expect(r.enabled).toBe(false);
+    expect(calls.filter(([, u]) => u.endsWith("/enable") || u.endsWith("/disable"))).toHaveLength(1);
+    s._release();
+  });
+
+  it("warns from the edited schedule when it lands on a full minute", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 14, 8, 0));
+    const { s } = mount((u) => (u === "/api/routines" ? list([ROUTINE], 1) : json({ items: [] })));
+    await s.loadRoutines();
+    s.startCreateRoutine();
+    s.routineForm.value.name = "Second";
+    s.schedule.value = scheduleFromCron("0 10 * * *");
+    expect(s.editedWaitsAt.value).toBeUndefined();
+    s.schedule.value = scheduleFromCron("0 9 * * *");
+    expect(s.editedWaitsAt.value).toBe("09:00");
+    s._release();
+  });
+
+  it("asks before leaving unsaved edits to open a run file", async () => {
+    const opened: string[] = [];
+    const { s } = mount(
+      (u) => (u === "/api/routines" ? list([ROUTINE]) : json({ items: [] })),
+      () => false,
+      (path) => void opened.push(path),
+    );
+    await s.loadRoutines();
+    const r = s.routines.value[0];
+    if (!r) throw new Error("routine missing");
+    void s.openRoutine(r, "runs");
+    s.routineForm.value.task_prompt = "Changed";
+    await s.openRunFile("/work/report.md");
+    expect(opened).toEqual([]);
+    expect(s.routineIsEditing.value).toBe(true);
+    s._release();
+  });
+
+  it("deletes on the second click of the same button", async () => {
+    const { s, calls } = mount((u, i) => {
+      if (u === "/api/routines/3" && i?.method === "DELETE") return json({ ok: true });
+      if (u === "/api/routines") return list([ROUTINE]);
+      return json({ items: [] });
+    });
+    await s.loadRoutines();
+    const r = s.routines.value[0];
+    if (!r) throw new Error("routine missing");
+    void s.openRoutine(r);
+    await s.deleteRoutine();
+    expect(s.deleteArmed.value).toBe(true);
+    expect(calls.some(([m]) => m === "DELETE")).toBe(false);
+    await s.deleteRoutine();
+    expect(calls.filter(([m]) => m === "DELETE")).toHaveLength(1);
+    expect(s.routineIsEditing.value).toBe(false);
+    s._release();
+  });
+
+  it("closes without asking while nothing changed", async () => {
+    const titles: string[] = [];
+    const { s } = mount(
+      () => list([ROUTINE]),
+      (title) => (titles.push(title), true),
     );
     s.startCreateRoutine();
     expect(s.routineDirty.value).toBe(false);
     await s.cancelRoutineEdit();
-    expect(titres).toEqual([]);
+    expect(titles).toEqual([]);
     expect(s.routineEditMode.value).toBe("");
     s._release();
   });
 
-  it("demande de confirmer l'abandon quand le formulaire a changé, et reste si on refuse", async () => {
-    const titres: string[] = [];
-    let reponse = false;
-    const { s } = monter(
-      () => json({ items: [ROUTINE] }),
-      (t) => (titres.push(t), reponse),
+  it("asks before discarding changes, and stays open on refusal", async () => {
+    const titles: string[] = [];
+    let answer = false;
+    const { s } = mount(
+      () => list([ROUTINE]),
+      (title) => (titles.push(title), answer),
     );
     s.startCreateRoutine();
-    s.routineForm.value.task_prompt = "Une longue tâche";
+    s.routineForm.value.task_prompt = "A long task";
     expect(s.routineDirty.value).toBe(true);
     await s.cancelRoutineEdit();
-    expect(titres).toEqual(["Abandonner les modifications ?"]);
+    expect(titles).toEqual(["Abandonner les modifications ?"]);
     expect(s.routineEditMode.value).toBe("create");
-    reponse = true;
+    answer = true;
     await s.cancelRoutineEdit();
     expect(s.routineEditMode.value).toBe("");
     s._release();
   });
 
-  it("affiche la planification en clair et garde le cron brut quand il est personnalisé", () => {
-    const { s } = monter(() => json({}));
+  it("sorts running routines first and paused ones last", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 14, 8, 0));
+    const { s } = mount(() =>
+      list([
+        { ...ROUTINE, id: 1, name: "Paused", enabled: false, cron_expr: "30 8 * * *" },
+        { ...ROUTINE, id: 2, name: "Evening", cron_expr: "0 18 * * *" },
+        { ...ROUTINE, id: 3, name: "Morning", cron_expr: "0 9 * * *" },
+        { ...ROUTINE, id: 4, name: "Busy", cron_expr: "", running_count: 1 },
+      ]),
+    );
+    await s.loadRoutines();
+    expect(s.sortedRoutines.value.map((r) => r.name)).toEqual(["Busy", "Morning", "Evening", "Paused"]);
+    s.sortMode.value = "name";
+    expect(s.sortedRoutines.value.map((r) => r.name)).toEqual(["Busy", "Evening", "Morning", "Paused"]);
+    s._release();
+  });
+
+  it("shows the schedule in words, keeps a custom cron as is, and names the editor sections", () => {
+    const { s } = mount(() => json({}));
     expect(s.cronReadable("0 9 * * *")).toBe("Tous les jours à 09:00");
     expect(s.cronReadable("5 4 2 3 *")).toBe("5 4 2 3 *");
     expect(s.routineEditTabs.map((tab) => t(tab.label))).toEqual([
-      "Général",
-      "Planification",
       "Tâche",
-      "Outils",
+      "Planification",
+      "Modèle et outils",
+      "Résultat",
+      "Journal",
     ]);
     s._release();
   });
 
-  it("arrête un run en cours une seule fois puis relit le journal", async () => {
+  it("stops a running run once, then reads the log again", async () => {
     vi.useFakeTimers();
     const run = { id: 7, routine_id: 3, status: "running" } as never;
-    const { s, appels, toasts } = monter((u) => {
+    const { s, calls, toasts } = mount((u) => {
       if (u.endsWith("/stop")) return json({ ok: true, stopping: true });
-      if (u === "/api/routines") return json({ items: [ROUTINE] });
+      if (u === "/api/routines") return list([ROUTINE]);
       return json({ items: [] });
     });
     await s.stopRoutineRun(run);
     await s.stopRoutineRun(run);
-    expect(appels.filter(([, u]) => u.endsWith("/stop"))).toHaveLength(1);
+    expect(calls.filter(([, u]) => u.endsWith("/stop"))).toHaveLength(1);
     expect(toasts).toContain("Arrêt demandé");
     expect(s.runStopping(run)).toBe(true);
     s._release();
   });
 
-  it("active le webhook et garde le secret en mémoire", async () => {
-    const { s, toasts } = monter((u) => {
+  it("cancelling a waiting run says so", async () => {
+    vi.useFakeTimers();
+    const run = { id: 7, routine_id: 3, status: "waiting" } as never;
+    const { s, toasts } = mount((u) => {
+      if (u.endsWith("/stop")) return json({ ok: true, stopping: false, status: "cancelled" });
+      if (u === "/api/routines") return list([ROUTINE]);
+      return json({ items: [] });
+    });
+    await s.stopRoutineRun(run);
+    expect(toasts).toEqual(["Exécution en attente annulée"]);
+    s._release();
+  });
+
+  it("enables the webhook and keeps the secret in memory", async () => {
+    const { s, toasts } = mount((u) => {
       if (u.endsWith("/webhook/rotate")) return json({ ok: true, secret: "abc", path: "/p" });
-      if (u === "/api/routines") return json({ items: [ROUTINE] });
+      if (u === "/api/routines") return list([ROUTINE]);
       return json({ items: [] });
     });
     await s.loadRoutines();

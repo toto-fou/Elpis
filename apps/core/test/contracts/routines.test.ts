@@ -2,7 +2,7 @@
 /** apps/core/test/contracts/routines.test.ts — contrats des routines (CRUD, activation, runs, webhook) rejoués contre le core TS réel ; le lancement effectif d'un run exige un moteur LLM et reste vérifié sur des exemples. */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseArretRun, schemaReponseLancementRoutine } from "@elpis/contracts";
+import { CONTRATS_REST, runStopSchema, routineLaunchSchema } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -89,10 +89,10 @@ describe("contrats REST : routines (core réel)", () => {
     });
     expect(await core.appeler("POST", "/api/routines/1/runs/2/stop", { cookie })).toMatchObject({ ok: true });
     await core.appeler("POST", "/api/routines/1/runs/99/stop", { cookie });
-    expect(schemaReponseLancementRoutine.parse({ ok: true, run_id: 7 })).toEqual({ ok: true, run_id: 7 });
+    expect(routineLaunchSchema.parse({ ok: true, run_id: 7 })).toEqual({ ok: true, run_id: 7 });
     const saute = { ok: false, skipped: true, reason: "cap de runs simultanés atteint" };
-    expect(schemaReponseLancementRoutine.parse(saute)).toEqual(saute);
-    expect(schemaReponseArretRun.parse({ ok: true, stopping: true })).toEqual({ ok: true, stopping: true });
+    expect(routineLaunchSchema.parse(saute)).toEqual(saute);
+    expect(runStopSchema.parse({ ok: true, stopping: true })).toEqual({ ok: true, stopping: true });
   });
 
   it("webhook : rotation du secret, filtre, désactivation", async () => {

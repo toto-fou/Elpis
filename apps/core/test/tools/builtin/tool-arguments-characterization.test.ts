@@ -21,7 +21,7 @@ import type { RappelsOutil } from "../../../src/loop/execution-outils";
 import type { OptionsRun } from "../../../src/loop/orchestrateur";
 import { RunContext, RunRecord } from "../../../src/loop/run";
 import { LiveText } from "../../../src/loop/texte-direct";
-import { getRoutine } from "../../../src/routines/magasin";
+import { getRoutine } from "../../../src/routines/store";
 import { invalidateSkillsScanCache } from "../../../src/skills/bibliotheque";
 import { installerPortsSkills } from "../../../src/skills/routes";
 import { buildAgentBuiltinTool } from "../../../src/tools/builtin/agent-save";

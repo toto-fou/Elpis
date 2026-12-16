@@ -7,16 +7,16 @@ import {
   schemaCorpsAnalyseUrlGit,
   schemaCorpsConnecteurGit,
   schemaCorpsEcritureMemoire,
-  schemaCorpsFiltreWebhook,
+  webhookFilterBodySchema,
   schemaCorpsIdsPrompts,
   schemaCorpsLotAx,
   schemaCorpsMajConnecteurGit,
-  schemaCorpsMajRoutine,
+  routineUpdateBodySchema,
   schemaCorpsModelePrompt,
   schemaCorpsPartagePrompt,
   schemaCorpsPromotionSkill,
   schemaCorpsPrompt,
-  schemaCorpsRoutine,
+  routineBodySchema,
   schemaCorpsSkill,
   schemaErreur422,
   speakBodySchema,
@@ -58,7 +58,7 @@ const KEYS_READ: readonly (readonly [string, z.ZodObject, readonly string[]])[] 
     (route) =>
       [
         route,
-        route.startsWith("POST") ? schemaCorpsRoutine : schemaCorpsMajRoutine,
+        route.startsWith("POST") ? routineBodySchema : routineUpdateBodySchema,
         [
           "name",
           "cron_expr",
@@ -80,7 +80,7 @@ const KEYS_READ: readonly (readonly [string, z.ZodObject, readonly string[]])[] 
         ],
       ] as const,
   ),
-  ["POST /api/routines/:routine_id/webhook/filter", schemaCorpsFiltreWebhook, ["events", "branch", "repo"]],
+  ["POST /api/routines/:routine_id/webhook/filter", webhookFilterBodySchema, ["events", "branch", "repo"]],
   [
     "POST|PUT /api/skills",
     schemaCorpsSkill,

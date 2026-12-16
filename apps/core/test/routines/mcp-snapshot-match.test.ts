@@ -4,7 +4,7 @@ import type { Base } from "@elpis/db";
 import { brancherGardeUrl } from "@elpis/mcp";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { rehydrateMcpSecrets } from "../../src/routines/planificateur";
+import { rehydrateMcpSecrets } from "../../src/routines/scheduler";
 
 const BASE = {} as Base;
 beforeEach(() => brancherGardeUrl(async () => null));

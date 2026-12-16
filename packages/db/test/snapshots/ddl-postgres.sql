@@ -243,6 +243,7 @@ CREATE TABLE IF NOT EXISTS "editor_routine_runs" (
   FOREIGN KEY ("routine_id") REFERENCES "editor_routines"("id") ON DELETE CASCADE
 )
 CREATE INDEX IF NOT EXISTS "idx_editor_runs_running" ON "editor_routine_runs" ("owner_user_id", "status") WHERE status='running'
+CREATE INDEX IF NOT EXISTS "idx_editor_runs_waiting" ON "editor_routine_runs" ("owner_user_id", "started_at") WHERE status='waiting'
 CREATE INDEX IF NOT EXISTS "idx_editor_runs_routine" ON "editor_routine_runs" ("routine_id", "started_at" DESC)
 ADD "routine_id" BIGINT NOT NULL
 ADD "owner_user_id" BIGINT NOT NULL

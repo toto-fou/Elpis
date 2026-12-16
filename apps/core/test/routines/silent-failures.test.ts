@@ -9,17 +9,17 @@ vi.mock("../../src/tools/categories", async (original) => ({
   },
 }));
 
-import { deniedForRoutine } from "../../src/routines/planificateur";
+import { deniedForRoutine } from "../../src/routines/scheduler";
 
 describe("deniedForRoutine", () => {
   it("an unreadable policy throws with its cause", () => {
-    let erreur: unknown;
+    let error: unknown;
     try {
       deniedForRoutine();
     } catch (e) {
-      erreur = e;
+      error = e;
     }
-    expect(erreur).toBeInstanceOf(Error);
-    expect(((erreur as Error).cause as Error).message).toBe("policy unreadable");
+    expect(error).toBeInstanceOf(Error);
+    expect(((error as Error).cause as Error).message).toBe("policy unreadable");
   });
 });

@@ -9,9 +9,11 @@ import GeneralPanel from "../../src/components/agents/GeneralPanel.vue";
 import InstructionsPanel from "../../src/components/agents/InstructionsPanel.vue";
 import PermissionsPanel from "../../src/components/agents/PermissionsPanel.vue";
 import ToolsPanel from "../../src/components/agents/ToolsPanel.vue";
+import RoutineAgenda from "../../src/components/routines/RoutineAgenda.vue";
+import RoutineEditor from "../../src/components/routines/RoutineEditor.vue";
 import RoutineForm from "../../src/components/routines/RoutineForm.vue";
 import RoutineList from "../../src/components/routines/RoutineList.vue";
-import RoutineView from "../../src/components/routines/RoutineView.vue";
+import RoutineRuns from "../../src/components/routines/RoutineRuns.vue";
 import RoutinesPage from "../../src/components/routines/RoutinesPage.vue";
 import SecretList from "../../src/components/secrets/SecretList.vue";
 import SecretsTable from "../../src/components/secrets/SecretsTable.vue";
@@ -23,6 +25,7 @@ import StudioPage from "../../src/components/studio/StudioPage.vue";
 import { SessionManager } from "../../src/features/auth/session";
 import { SETTINGS_DOMAIN_KEY } from "../../src/features/settings/domain";
 import type { SettingsDomain } from "../../src/features/settings/domain";
+import { buildAgenda } from "../../src/features/routines/agenda";
 import { ROUTINES_KEY } from "../../src/features/routines/domain";
 import {
   fileBaseName,
@@ -177,6 +180,7 @@ describe("pseudo-language, routines", () => {
     enabled: true,
     cron_expr: "0 9 * * *",
     running_count: 0,
+    waiting_count: 0,
     last_run: run,
     model: "",
     thinking_mode: true,
@@ -199,18 +203,38 @@ describe("pseudo-language, routines", () => {
     dayOfMonth: 1,
     custom: "0 9 * * *",
   };
+  const routines = [
+    routine,
+    { ...routine, id: 4, name: "Other", enabled: false, last_run: null },
+    { ...routine, id: 5, name: "Busy", running_count: 1, waiting_count: 0, cron_expr: "0 * * * *" },
+    { ...routine, id: 6, name: "Queued", running_count: 0, waiting_count: 1, cron_expr: "" },
+  ];
   const domain = (over: Record<string, unknown> = {}) =>
     etat({
       currentView: "routines",
       routineIsEditing: false,
       routineDirty: true,
-      routineEditMode: "view",
+      routineEditMode: "edit",
       routinesLoading: false,
       routinesError: "",
       routinesBusy: false,
-      routines: [routine, { ...routine, id: 4, name: "Other", enabled: false, last_run: null }],
+      routines,
+      sortedRoutines: routines,
+      sortModes: [
+        { id: "next", label: "routines:sort.next" },
+        { id: "name", label: "routines:sort.name" },
+        { id: "state", label: "routines:sort.state" },
+      ],
+      sortMode: "next",
+      slots: 1,
+      routinesAllowed: false,
+      publicWebhooks: false,
+      builtinEngineLabel: "llama.cpp",
+      deleteArmed: true,
+      agenda: buildAgenda(routines, new Date(), 1),
+      waitingSoon: new Map([[3, "09:00"]]),
+      nextRunOf: () => new Date(),
       selectedRoutineId: 3,
-      viewed: routine,
       routineForm: {
         name: "Watch",
         enabled: true,
@@ -227,12 +251,13 @@ describe("pseudo-language, routines", () => {
         skills: ["p"],
       },
       routineEditTabs: [
-        { id: "general", label: "routines:tabs.general", icon: "ph-textbox" },
-        { id: "schedule", label: "routines:tabs.schedule", icon: "ph-clock" },
-        { id: "prompt", label: "routines:tabs.task", icon: "ph-chat-text" },
-        { id: "tools", label: "routines:tabs.tools", icon: "ph-plugs-connected" },
+        { id: "task", label: "routines:tabs.task", icon: "ph-text-align-left" },
+        { id: "schedule", label: "routines:tabs.schedule", icon: "ph-calendar-blank" },
+        { id: "tools", label: "routines:tabs.tools", icon: "ph-wrench" },
+        { id: "result", label: "routines:tabs.result", icon: "ph-bell" },
+        { id: "runs", label: "routines:tabs.runs", icon: "ph-list-bullets" },
       ],
-      routineEditTab: "general",
+      routineEditTab: "task",
       ROUTINE_KEEP_MAX: 500,
       ROUTINE_NOTIFY_MODES: [{ id: "all", label: "routines:notify.all" }],
       schedule,
@@ -288,20 +313,20 @@ describe("pseudo-language, routines", () => {
       fileBaseName,
       runStopping: () => false,
       renderMarkdown: (x: string) => x,
-      cronToHuman: cronToText,
       cronReadable: cronToText,
-      keepLabel: () => t("routines:keep.all"),
-      notifyOnLabel: () => t("routines:notify.all"),
       routineNameById: () => "Other",
       mcpSummary: () => ["Files"],
-      skillTooltip: () => "",
-      isKnownSkill: () => false,
-      skillDescendantCount: () => 2,
       ...over,
     });
+  const weekdays = Array.from({ length: 7 }, (_, i) =>
+    new Intl.DateTimeFormat("en", { weekday: "short" }).format(new Date(2026, 11, 14 + i)),
+  );
   const data = [
+    ...weekdays,
     "Watch",
     "Other",
+    "Busy",
+    "Queued",
     "Done",
     "p",
     "gone",
@@ -310,6 +335,7 @@ describe("pseudo-language, routines", () => {
     "wiki",
     "http",
     "Server",
+    "llama.cpp",
     "model-a",
     "out/report.md",
     "report.md",
@@ -323,9 +349,9 @@ describe("pseudo-language, routines", () => {
     YEAR,
   ];
 
-  it("list, page header and read view", async () => {
+  it("page header, agenda, cards and run log", async () => {
     const rt = domain();
-    for (const component of [RoutineList, RoutinesPage, RoutineView]) {
+    for (const component of [RoutineList, RoutinesPage, RoutineAgenda, RoutineRuns]) {
       const host = monter(component, [[key(ROUTINES_KEY), rt]]);
       await nextTick();
       expect(unmarked(host, data), component.__name).toEqual([]);
@@ -333,11 +359,19 @@ describe("pseudo-language, routines", () => {
     }
   });
 
-  it("form, every tab", async () => {
-    const rt = domain({ routineIsEditing: true, routineEditMode: "edit" });
-    const host = monter(RoutineForm, [[key(ROUTINES_KEY), rt]]);
-    await nextTick();
-    expect(unmarked(host, data)).toEqual([]);
+  it("editor dialog and form, every section", async () => {
+    for (const tab of ["task", "schedule", "tools", "result", "runs"]) {
+      const rt = domain({ routineIsEditing: true, routineEditTab: tab });
+      const host = monter(RoutineEditor, [[key(ROUTINES_KEY), rt]]);
+      await nextTick();
+      expect(unmarked(host, data), tab).toEqual([]);
+      demonter();
+      if (tab === "runs") continue;
+      const form = monter(RoutineForm, [[key(ROUTINES_KEY), rt]]);
+      await nextTick();
+      expect(unmarked(form, data), `${tab} form`).toEqual([]);
+      demonter();
+    }
   });
 });
 

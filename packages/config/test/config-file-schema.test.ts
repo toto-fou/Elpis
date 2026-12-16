@@ -264,6 +264,7 @@ describe("keys that guard a protection fail closed", () => {
     ["security.session.same_site", "lax", "strict", "laxiste"],
     ["database.tls", "off", "require", 5],
     ["agents.user_browser_session_allowed", true, false, "yes"],
+    ["routines.denied_tool_categories", [], UNREADABLE, ["web", 5]],
   ];
 
   const at = (dotted: string, value: unknown): Record<string, unknown> =>

@@ -18,9 +18,9 @@ import type { ClientOAuth, DependancesOAuth } from "@elpis/auth";
 import { configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleWebhooks } from "../src/routines/routes-webhooks";
-import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
-import { Planificateur } from "../src/routines/planificateur";
+import { createWebhooksFamily } from "../src/routines/routes-webhooks";
+import { createRoutine, setRoutineWebhook } from "../src/routines/store";
+import { Scheduler } from "../src/routines/scheduler";
 import { readRoutine } from "../src/routines/rows-schema";
 import type { Routine } from "../src/routines/rows-schema";
 import { appTest } from "./aides";
@@ -164,14 +164,14 @@ describe.each(MOTEURS)("accès non interactifs d'un compte local en mode réserv
 
   describe("routines et webhooks", () => {
     let lancees: number[];
-    let p: Planificateur;
+    let p: Scheduler;
     beforeEach(() => {
       lancees = [];
-      p = new Planificateur({
+      p = new Scheduler({
         base: b.t.base,
-        meneur: { tenu: true, essayer: async () => true, rendre: async () => undefined },
-        llmJoignable: async () => true,
-        localReserve: () => reserve,
+        leader: { held: true, tryAcquire: async () => true, release: async () => undefined },
+        llmReachable: async () => true,
+        localReserved: () => reserve,
         runner: async (o) => {
           lancees.push(Number(o.userId ?? 0));
           return ["ok", [], {}];
@@ -188,21 +188,21 @@ describe.each(MOTEURS)("accès non interactifs d'un compte local en mode réserv
       const ro = await routine(await createRoutine(b.t.base, ordinaire, champs));
       const ra = await routine(await createRoutine(b.t.base, admin, champs));
       reserve = true;
-      expect(await p.lancerRun(ro, { trigger: "schedule" })).toBeNull();
-      expect(await p.lancerRun(ra, { trigger: "schedule" })).not.toBeNull();
+      expect(await p.launchRun(ro, { trigger: "schedule" })).toBeNull();
+      expect(await p.launchRun(ra, { trigger: "schedule" })).not.toBeNull();
       await vi.waitFor(() => expect(lancees).toEqual([admin]));
-      await p.drainer();
+      await p.drain();
       reserve = false;
-      expect(await p.lancerRun(ro, { trigger: "schedule" })).not.toBeNull();
+      expect(await p.launchRun(ro, { trigger: "schedule" })).not.toBeNull();
       await vi.waitFor(() => expect(lancees).toEqual([admin, ordinaire]));
-      await p.drainer();
+      await p.drain();
     });
 
     it("webhook : livraison sautée en mode réservé pour un compte ordinaire, run lancé au retour", async () => {
       const id = await createRoutine(b.t.base, ordinaire, { ...champs, cron_expr: "" });
       const secret = "s".repeat(32);
       await setRoutineWebhook(b.t.base, id, ordinaire, { enabled: true, secret });
-      const app = await appTest({ familles: [creerFamilleWebhooks({ base: b.t.base, planificateur: p })] });
+      const app = await appTest({ familles: [createWebhooksFamily({ base: b.t.base, scheduler: p })] });
       try {
         const livrer = async (): Promise<Record<string, unknown>> =>
           (
@@ -217,7 +217,7 @@ describe.each(MOTEURS)("accès non interactifs d'un compte local en mode réserv
         expect(await livrer()).toMatchObject({ skipped: true });
         reserve = false;
         expect(await livrer()).toHaveProperty("run_id");
-        await p.drainer();
+        await p.drain();
       } finally {
         await app.close();
       }

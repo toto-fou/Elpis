@@ -15,14 +15,15 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { installerPortsSkills } from "../../../src/skills/routes";
 import { ingestTools, reinitialiserRegistre, toolsDeniedFor } from "../../../src/tools/categories";
 import { setPolicy } from "../../../src/llm/acces-moteurs";
-import { deniedForRoutine } from "../../../src/routines/planificateur";
+import { deniedForRoutine } from "../../../src/routines/scheduler";
 import {
   buildRoutineBuiltinTool,
   categoriesRoutine,
   corpsForce,
   definitionOutilRoutine,
 } from "../../../src/tools/builtin/routine";
-import { getRoutine } from "../../../src/routines/magasin";
+import { getRoutine } from "../../../src/routines/store";
+import { useRoutinesPolicy } from "../../routines/policy-config";
 import { invalidateSkillsScanCache } from "../../../src/skills/bibliotheque";
 import { ecrireArbre, poserEnv } from "../../skills/arbre";
 
@@ -305,6 +306,20 @@ describe("refus en dur, registre alimenté de politiques (production)", () => {
       expect(OUTILS_JAMAIS_SOUS_AGENT.has(nom)).toBe(true);
       expect(outilPermisSousAgent({ type: "implement", read_only: false }, nom, false)).toBe(false);
     }
+  });
+
+  it("categories denied by the console; a list that does not read denies every category", () => {
+    const denied = (section: Dict): boolean[] => {
+      const restore = useRoutinesPolicy(section);
+      try {
+        const names = deniedForRoutine();
+        return ["read_file", "web_search", "secret_tool"].map((n) => names.has(n));
+      } finally {
+        restore();
+      }
+    };
+    expect(denied({ denied_tool_categories: ["browser"] })).toEqual([false, true, false]);
+    expect(denied({ denied_tool_categories: "browser" })).toEqual([true, true, true]);
   });
 
   it("registre vide : repli identique", () => {

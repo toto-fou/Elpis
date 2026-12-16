@@ -7,8 +7,8 @@ installerPrimitivesBureau
 installerAncres
 installerComptesBureau
 abort listener: abort
-installerMeneur
-installerPlanificateur
+installLeader
+installScheduler
 startup: planificateur des routines modes=main background
 stop: planificateur des routines
 startup: pré-chauffage des outils MCP modes=main background

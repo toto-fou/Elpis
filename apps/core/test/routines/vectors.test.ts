@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routines/vecteurs.test.ts — fonctions pures des routines validateCron, store normalisations and row reading, replayed against the recording. */
+/** apps/core/test/routines/vectors.test.ts — pure routine functions (validateCron, store normalizations, row reading) replayed against the recorded vectors. */
 import { readFileSync } from "node:fs";
 
 import { HttpError } from "@elpis/common";
 import { describe, expect, it } from "vitest";
 
 import { validateCron } from "../../src/routines/cron";
-import { MCP_SECRET_KEYS, routineNotificationTitle, stripMcpSecrets } from "../../src/routines/magasin";
+import { MCP_SECRET_KEYS, routineNotificationTitle, stripMcpSecrets } from "../../src/routines/store";
 import {
   KEEP_MAX,
   normKeep,
@@ -17,7 +17,7 @@ import {
   sanitizeSkills,
 } from "../../src/routines/rows-schema";
 
-type Cas<E, S> = { entree: E; sortie: S };
+type Case<E, S> = { entree: E; sortie: S };
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/routines.json", import.meta.url), "utf-8")) as {
   constantes: {
@@ -28,12 +28,12 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/routines.json", import.me
     cles_secretes: string[];
   };
   cron: { expr: string; ok?: string; statut?: number; detail?: string }[];
-  skills: Cas<unknown, string[]>[];
-  keep: Cas<unknown, number>[];
-  notify_on: Cas<unknown, string>[];
-  titres: Cas<[string | null, number, boolean], string>[];
-  fichiers: Cas<unknown, string[]>[];
-  serveurs: Cas<unknown, unknown>[];
+  skills: Case<unknown, string[]>[];
+  keep: Case<unknown, number>[];
+  notify_on: Case<unknown, string>[];
+  titres: Case<[string | null, number, boolean], string>[];
+  fichiers: Case<unknown, string[]>[];
+  serveurs: Case<unknown, unknown>[];
   lignes: ({ entree: Record<string, unknown> } & ({ sortie: unknown } | { erreur: string }))[];
 };
 
@@ -49,7 +49,7 @@ describe("routines : constantes", () => {
 
 describe("validateCron", () => {
   it(`${V.cron.length} expressions : normalisation ou 400 et son message`, () => {
-    const obtenu = V.cron.map(({ expr }) => {
+    const got = V.cron.map(({ expr }) => {
       try {
         return { expr, ok: validateCron(expr) };
       } catch (e) {
@@ -57,7 +57,7 @@ describe("validateCron", () => {
         return { expr, statut: e.statusCode, detail: e.detail };
       }
     });
-    expect(obtenu).toEqual(V.cron);
+    expect(got).toEqual(V.cron);
   });
 });
 

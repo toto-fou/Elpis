@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routines/composition.test.ts — montage des routines dans la composition : planificateur et routes dans main seul, démarré et arrêté par le cycle de vie sans minuterie résiduelle. */
+/** apps/core/test/routines/composition.test.ts — routines wiring in the composition: scheduler and routes in main only, started and stopped by the life cycle with no leftover timer. */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,11 +15,11 @@ import { composer } from "../../src/composition";
 import { CycleDeVie } from "../../src/cycle";
 import { installerCrochetJournal } from "../../src/journal";
 import { installerPublicationNotifications } from "../../src/notifications/envoi";
-import { installerMeneur, meneur } from "../../src/routines/meneur";
-import { installerPlanificateur, planificateurDuProcess } from "../../src/routines/planificateur";
+import { installLeader, processLeader } from "../../src/routines/leader";
+import { installScheduler, processScheduler } from "../../src/routines/scheduler";
 import { appTest, journalMuet } from "../aides";
 
-/** Routes de B1-24 sous session (`routes-inventory.json` : main seul) ; la livraison webhook est publique. */
+/** Routes of B1-24 under session (`routes-inventory.json`: main only); the webhook delivery is public. */
 const ROUTES_ROUTINES = [
   "GET /api/routines",
   "POST /api/routines",
@@ -37,8 +37,8 @@ const ROUTES_ROUTINES = [
 ];
 
 let t: BaseDeTest;
-let dossier: string;
-const avant = { cron: process.env["CRON_LOCK_PATH"], audit: process.env["ELPIS_AUDIT_DIR"] };
+let dir: string;
+const saved = { cron: process.env["CRON_LOCK_PATH"], audit: process.env["ELPIS_AUDIT_DIR"] };
 
 function dep(base: BaseDeTest["base"]): DependancesAuth & DependancesJetons {
   return {
@@ -58,50 +58,50 @@ function dep(base: BaseDeTest["base"]): DependancesAuth & DependancesJetons {
 }
 
 beforeEach(async () => {
-  dossier = mkdtempSync(join(tmpdir(), "elpis-routines-composition-"));
-  process.env["CRON_LOCK_PATH"] = join(dossier, "cron.lock");
-  process.env["ELPIS_AUDIT_DIR"] = join(dossier, "audit");
+  dir = mkdtempSync(join(tmpdir(), "elpis-routines-composition-"));
+  process.env["CRON_LOCK_PATH"] = join(dir, "cron.lock");
+  process.env["ELPIS_AUDIT_DIR"] = join(dir, "audit");
   t = ouvrirBaseDeTest("sqlite");
   await initialiserBase(t.base);
 });
 
 afterEach(async () => {
-  installerMeneur(null);
-  installerPlanificateur(null);
+  installLeader(null);
+  installScheduler(null);
   installerCrochetJournal(null);
   installerPublicationNotifications(null);
   oublierConfigurationAudit();
-  for (const [cle, valeur] of [
-    ["CRON_LOCK_PATH", avant.cron],
-    ["ELPIS_AUDIT_DIR", avant.audit],
+  for (const [key, value] of [
+    ["CRON_LOCK_PATH", saved.cron],
+    ["ELPIS_AUDIT_DIR", saved.audit],
   ] as const)
-    if (valeur === undefined) delete process.env[cle];
-    else process.env[cle] = valeur;
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
   await t.fermer();
-  rmSync(dossier, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true });
 });
 
 describe("routines dans la composition", () => {
   it("main : planificateur et leader installés, démarrés au cycle, arrêtés sans retenir le process", async () => {
-    const lignes: string[] = [];
+    const lines: string[] = [];
     const cycle = new CycleDeVie(journalMuet);
     await composer("main", t.base, journalMuet, dep(t.base), undefined, { cycle });
-    installerCrochetJournal((_niveau, message) => void lignes.push(message));
-    const p = planificateurDuProcess();
-    expect([p !== null, meneur() !== null]).toEqual([true, true]);
+    installerCrochetJournal((_niveau, message) => void lines.push(message));
+    const p = processScheduler();
+    expect([p !== null, processLeader() !== null]).toEqual([true, true]);
     await cycle.demarrer("main");
-    expect(lignes.some((l) => l.includes("[ROUTINES] scheduler démarré"))).toBe(true);
-    const debut = performance.now();
+    expect(lines.some((l) => l.includes("[ROUTINES] scheduler started"))).toBe(true);
+    const start = performance.now();
     await cycle.executerArrets(2000, 2000);
-    expect(performance.now() - debut).toBeLessThan(1500);
-    expect([p?.nombreRunsActifs(), p?.schedulerAlive(), meneur()?.tenu]).toEqual([0, false, false]);
+    expect(performance.now() - start).toBeLessThan(1500);
+    expect([p?.activeRunCount(), p?.schedulerAlive(), processLeader()?.held]).toEqual([0, false, false]);
   });
 
   it("admin : ni planificateur ni leader", async () => {
     await composer("admin", t.base, journalMuet, dep(t.base), undefined, {
       cycle: new CycleDeVie(journalMuet),
     });
-    expect([planificateurDuProcess(), meneur()]).toEqual([null, null]);
+    expect([processScheduler(), processLeader()]).toEqual([null, null]);
   });
 
   it("routes des routines (session) et du webhook (publique) montées dans main seul", async () => {
@@ -110,17 +110,17 @@ describe("routines dans la composition", () => {
         cycle: new CycleDeVie(journalMuet),
       });
       const app = await appTest({ ...c, mode });
-      const montees = new Map(
+      const mounted = new Map(
         app.elpis.routes.flatMap((r) => r.methodes.map((m) => [`${m} ${r.chemin}`, r.acces])),
       );
       for (const route of ROUTES_ROUTINES)
-        expect(montees.get(route), `${mode} : ${route}`).toBe(mode === "main" ? "session" : undefined);
-      expect(montees.get("POST /api/webhooks/routines/:routine_id"), mode).toBe(
+        expect(mounted.get(route), `${mode} : ${route}`).toBe(mode === "main" ? "session" : undefined);
+      expect(mounted.get("POST /api/webhooks/routines/:routine_id"), mode).toBe(
         mode === "main" ? "public" : undefined,
       );
       await app.close();
-      installerMeneur(null);
-      installerPlanificateur(null);
+      installLeader(null);
+      installScheduler(null);
     }
   });
 });

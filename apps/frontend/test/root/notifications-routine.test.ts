@@ -1,47 +1,47 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/root/notifications-routine.test.ts — openRoutine (cible de l'événement elpis:ouvrir-routine) : page ouverte puis routine sélectionnée, toast si elle a disparu. */
+/** apps/frontend/test/root/notifications-routine.test.ts — openRoutine (target of the elpis:ouvrir-routine event): page opened, then the routine's run log; a toast when it is gone. */
 import { ref } from "vue";
 import { describe, expect, it, vi } from "vitest";
 
 import { createNotifications } from "../../src/app/root/notifications";
 import { faireClient } from "../aides";
 
-function monter(existantes: { id: number }[]) {
+function mount(existing: { id: number }[]) {
   const toasts: string[] = [];
   const openRoutinesPage = vi.fn(() => Promise.resolve());
-  const viewRoutine = vi.fn();
+  const openRoutine = vi.fn();
   const n = createNotifications({
     http: faireClient({}).http,
     user: ref({ id: 1 }),
     showToast: (m: string) => void toasts.push(m),
     announce: () => undefined,
     openChatById: () => undefined,
-    routines: () => ({ openRoutinesPage, viewRoutine, routines: ref(existantes) }),
+    routines: () => ({ openRoutinesPage, openRoutine, routines: ref(existing) }),
   } as unknown as Parameters<typeof createNotifications>[0]);
-  return { n, toasts, openRoutinesPage, viewRoutine };
+  return { n, toasts, openRoutinesPage, openRoutine };
 }
 
 describe("openRoutine", () => {
-  it("ouvre la page puis affiche la routine demandée", async () => {
-    const { n, openRoutinesPage, viewRoutine, toasts } = monter([{ id: 4 }, { id: 7 }]);
+  it("opens the page, then the run log of the routine", async () => {
+    const { n, openRoutinesPage, openRoutine, toasts } = mount([{ id: 4 }, { id: 7 }]);
     await n.openRoutine(7);
     expect(openRoutinesPage).toHaveBeenCalledOnce();
-    expect(viewRoutine).toHaveBeenCalledWith({ id: 7 });
+    expect(openRoutine).toHaveBeenCalledWith({ id: 7 }, "runs");
     expect(toasts).toEqual([]);
   });
 
-  it("routine disparue : toast, aucune sélection", async () => {
-    const { n, viewRoutine, toasts } = monter([{ id: 4 }]);
+  it("routine gone: a toast, nothing opened", async () => {
+    const { n, openRoutine, toasts } = mount([{ id: 4 }]);
     await n.openRoutine(9);
-    expect(viewRoutine).not.toHaveBeenCalled();
+    expect(openRoutine).not.toHaveBeenCalled();
     expect(toasts).toEqual(["Routine introuvable (supprimée ?)"]);
   });
 
-  it("sans identifiant : page seule", async () => {
-    const { n, openRoutinesPage, viewRoutine, toasts } = monter([{ id: 4 }]);
+  it("without an id: the page only", async () => {
+    const { n, openRoutinesPage, openRoutine, toasts } = mount([{ id: 4 }]);
     await n.openRoutine(undefined);
     expect(openRoutinesPage).toHaveBeenCalledOnce();
-    expect(viewRoutine).not.toHaveBeenCalled();
+    expect(openRoutine).not.toHaveBeenCalled();
     expect(toasts).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routines/magasin.test.ts — magasin des routines (tests/db/test_routines_db.py et parties magasin des tests de routes) : cloisonnement, admission atomique entre connexions, garde par minute, transitions gardées, rétention, récap, dédup. */
+/** apps/core/test/routines/store.test.ts — routine store (tests/db/test_routines_db.py and the store parts of the route tests): owner scoping, atomic admission across connections, per-minute guard, guarded transitions, retention, recap, dedup. */
 import { randomBytes } from "node:crypto";
 import { initialiserBase, ouvrirBase } from "@elpis/db";
 import type { Base } from "@elpis/db";
@@ -9,11 +9,10 @@ import { configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createNotification, listNotifications } from "../../src/notifications/stockage";
-import type { ChampsRoutine } from "../../src/routines/magasin";
+import type { RoutineFields } from "../../src/routines/store";
 import {
-  admitAndInsertRun,
+  admitOrQueueRun,
   claimMinuteFire,
-  countRunningForRoutine,
   createRoutine,
   deleteRoutine,
   forgetWebhookDelivery,
@@ -30,6 +29,7 @@ import {
   markRunError,
   markRunOk,
   markRunSkipped,
+  promoteWaitingRun,
   purgeRoutineRuns,
   purgeWebhookDeliveries,
   reconcileOrphans,
@@ -38,54 +38,55 @@ import {
   setRoutineEnabled,
   setRoutineWebhook,
   updateRoutine,
-} from "../../src/routines/magasin";
+} from "../../src/routines/store";
 import { KEEP_MAX } from "../../src/routines/rows-schema";
+import { admitRun } from "./admit-run";
 
-/** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
+/** Vault key of the test (encrypted webhook secrets), never the system's. */
 configurerCoffre({
   cleEnv: randomBytes(32).toString("base64"),
   systeme: "/nonexistent/vault.key",
   repli: "/nonexistent/.vault.key",
 });
 
-const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
+const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
-function routine(nom = "r1", sur: Partial<ChampsRoutine> = {}): ChampsRoutine {
+function routine(name = "r1", overrides: Partial<RoutineFields> = {}): RoutineFields {
   return {
-    name: nom,
+    name,
     cron_expr: "* * * * *",
     model: null,
     system_prompt: "",
     task_prompt: "do it",
     mcp_servers: [],
-    ...sur,
+    ...overrides,
   };
 }
 
-async function run(base: Base, rid: number, statut = "ok"): Promise<number> {
-  const id = await admitAndInsertRun(base, rid, 1, { trigger: "schedule", cap: 10, workerBootId: "t" });
+async function run(base: Base, rid: number, status = "ok"): Promise<number> {
+  const id = await admitRun(base, rid, 1, { trigger: "schedule", cap: 10, workerBootId: "t" });
   if (id === null) throw new Error("admission refusée");
-  if (statut === "ok") expect(await markRunOk(base, id, { summary: "s" })).toBe(true);
-  else if (statut === "error") expect(await markRunError(base, id, { error: "e" })).toBe(true);
-  else if (statut === "cancelled") expect(await markRunCancelled(base, id)).toBe(true);
-  else if (statut === "skipped") expect(await markRunSkipped(base, id, { reason: "r" })).toBe(true);
+  if (status === "ok") expect(await markRunOk(base, id, { summary: "s" })).toBe(true);
+  else if (status === "error") expect(await markRunError(base, id, { error: "e" })).toBe(true);
+  else if (status === "cancelled") expect(await markRunCancelled(base, id)).toBe(true);
+  else if (status === "skipped") expect(await markRunSkipped(base, id, { reason: "r" })).toBe(true);
   vi.setSystemTime(Date.now() + 2);
   return id;
 }
 
-describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
+describe.each(ENGINES)("magasin des routines (%s)", (engine) => {
   let t: BaseDeTest;
   let b: Base;
 
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(1_800_000_000_000);
-    t = ouvrirBaseDeTest(moteur);
+    t = ouvrirBaseDeTest(engine);
     b = t.base;
     await initialiserBase(b);
-    for (const nom of ["alice", "bob"])
+    for (const name of ["alice", "bob"])
       await b.run("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, 's', 'h', 0)", [
-        nom,
+        name,
       ]);
   });
 
@@ -126,32 +127,55 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
     const rid = await createRoutine(b, 1, routine());
     const ids = await Promise.all(
       Array.from({ length: 12 }, () =>
-        admitAndInsertRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" }),
+        admitRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" }),
       ),
     );
-    const admis = ids.filter((i) => i !== null);
-    expect([admis.length, new Set(admis).size]).toEqual([5, 5]);
-    expect(await admitAndInsertRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" })).toBeNull();
+    const admitted = ids.filter((i) => i !== null);
+    expect([admitted.length, new Set(admitted).size]).toEqual([5, 5]);
+    expect(await admitRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" })).toBeNull();
     const r2 = await createRoutine(b, 2, routine("r2"));
-    expect(
-      await admitAndInsertRun(b, r2, 2, { trigger: "schedule", cap: 1, workerBootId: "t" }),
-    ).not.toBeNull();
-    expect(await markRunOk(b, admis[0] as number, { outputTokens: 3, summary: "ok" })).toBe(true);
-    expect(
-      await admitAndInsertRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" }),
-    ).not.toBeNull();
+    expect(await admitRun(b, r2, 2, { trigger: "schedule", cap: 1, workerBootId: "t" })).not.toBeNull();
+    expect(await markRunOk(b, admitted[0] as number, { outputTokens: 3, summary: "ok" })).toBe(true);
+    expect(await admitRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" })).not.toBeNull();
   });
 
   it("garde anti-chevauchement dans la transaction d'admission (F10) ; sans elle, le plafond seul", async () => {
     const rid = await createRoutine(b, 1, routine());
-    const a = { trigger: "manual", cap: 10, workerBootId: "t", overlapFreshAfterS: 300 };
-    expect(await admitAndInsertRun(b, rid, 1, a)).toBeTypeOf("number");
-    expect(await admitAndInsertRun(b, rid, 1, a)).toBeNull();
-    expect(await admitAndInsertRun(b, rid, 1, { ...a, overlapFreshAfterS: null })).toBeTypeOf("number");
+    const a = { trigger: "manual", cap: 10, workerBootId: "t", freshAfterS: 300 };
+    expect(await admitRun(b, rid, 1, a)).toBeTypeOf("number");
+    expect(await admitOrQueueRun(b, rid, 1, { ...a, queueWhenFull: true })).toEqual({ refused: "overlap" });
+    expect(await admitRun(b, rid, 1, { ...a, freshAfterS: null })).toBeTypeOf("number");
     vi.setSystemTime(Date.now() + 301_000);
-    expect(await admitAndInsertRun(b, rid, 1, a)).toBeTypeOf("number");
-    expect(await countRunningForRoutine(b, rid)).toBe(3);
-    expect(await countRunningForRoutine(b, rid, 300)).toBe(1);
+    expect(await admitRun(b, rid, 1, a)).toBeTypeOf("number");
+    expect((await listRuns(b, rid, 1)).map((r) => r.status)).toEqual(["running", "running", "running"]);
+  });
+
+  it("queue kept first in, first out: a freed slot goes to the live waiting run, not to a new run", async () => {
+    const [r1, r2, r3, r4] = [
+      await createRoutine(b, 1, routine("r1")),
+      await createRoutine(b, 1, routine("r2")),
+      await createRoutine(b, 1, routine("r3")),
+      await createRoutine(b, 1, routine("r4")),
+    ];
+    const a = { trigger: "schedule", cap: 1, workerBootId: "t", freshAfterS: 300, queueWhenFull: true };
+    const busy = await admitOrQueueRun(b, r1, 1, a);
+    const queued = await admitOrQueueRun(b, r2, 1, a);
+    expect([busy, queued]).toMatchObject([{ waiting: false }, { waiting: true }]);
+    await markRunOk(b, "id" in busy ? busy.id : 0);
+    expect(await admitOrQueueRun(b, r3, 1, { ...a, queueWhenFull: false })).toEqual({ refused: "full" });
+    const late = await admitOrQueueRun(b, r3, 1, a);
+    expect(late).toMatchObject({ waiting: true });
+    const promote = (run: typeof late) =>
+      promoteWaitingRun(b, "id" in run ? run.id : 0, {
+        ownerUserId: 1,
+        cap: 1,
+        workerBootId: "t",
+        freshAfterS: 300,
+      });
+    expect([await promote(late), await promote(queued)]).toEqual([false, true]);
+    vi.setSystemTime(Date.now() + 301_000);
+    await markRunOk(b, "id" in queued ? queued.id : 0);
+    expect(await admitOrQueueRun(b, r4, 1, a)).toMatchObject({ waiting: false });
   });
 
   it("garde par minute : une seule prise par routine et par minute", async () => {
@@ -164,27 +188,27 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
 
   it("transitions gardées WHERE status='running', orphelins réconciliés par battement", async () => {
     const rid = await createRoutine(b, 1, routine());
-    const perime = await admitAndInsertRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" });
+    const stale = await admitRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" });
     vi.setSystemTime(Date.now() + 400_000);
-    const frais = await admitAndInsertRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" });
+    const fresh = await admitRun(b, rid, 1, { trigger: "schedule", cap: 5, workerBootId: "t" });
     expect(await reconcileOrphans(b, 300)).toBe(1);
-    const statuts = Object.fromEntries((await listRuns(b, rid, 1)).map((r) => [r["id"], r["status"]]));
-    expect(statuts).toEqual({ [String(perime)]: "orphaned", [String(frais)]: "running" });
-    expect(await markRunOk(b, perime as number, { summary: "x" })).toBe(false);
-    expect(await markRunOk(b, frais as number, { summary: "done" })).toBe(true);
-    expect(await markRunOk(b, frais as number, { summary: "again" })).toBe(false);
-    expect(await markRunCancelled(b, frais as number)).toBe(false);
-    expect(await heartbeatRun(b, frais as number)).toBe(false);
+    const statuses = Object.fromEntries((await listRuns(b, rid, 1)).map((r) => [r["id"], r["status"]]));
+    expect(statuses).toEqual({ [String(stale)]: "orphaned", [String(fresh)]: "running" });
+    expect(await markRunOk(b, stale as number, { summary: "x" })).toBe(false);
+    expect(await markRunOk(b, fresh as number, { summary: "done" })).toBe(true);
+    expect(await markRunOk(b, fresh as number, { summary: "again" })).toBe(false);
+    expect(await markRunCancelled(b, fresh as number)).toBe(false);
+    expect(await heartbeatRun(b, fresh as number)).toBe(false);
   });
 
   it("annulation et requalification en skipped : statuts dédiés, propriétaire seul", async () => {
     const rid = await createRoutine(b, 1, routine());
-    const id = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
+    const id = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
     expect(await markRunCancelled(b, id as number, 1234)).toBe(true);
     const r = await getRun(b, id as number, 1);
     expect([r?.["status"], r?.["duration_ms"], r?.["ended_at"] !== null]).toEqual(["cancelled", 1234, true]);
     expect(await getRun(b, id as number, 2)).toBeNull();
-    const id2 = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
+    const id2 = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
     expect(await markRunSkipped(b, id2 as number, { reason: "routine désactivée avant démarrage" })).toBe(
       true,
     );
@@ -194,7 +218,7 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
 
   it("échec avec bilan conservé ; échec sans bilan compatible", async () => {
     const rid = await createRoutine(b, 1, routine());
-    const id = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
+    const id = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
     expect(
       await markRunError(b, id as number, {
         error: "génération interrompue",
@@ -213,7 +237,7 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
       12,
       ["/work/a.txt"],
     ]);
-    const id2 = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
+    const id2 = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
     expect(await markRunError(b, id2 as number, { error: "boum" })).toBe(true);
     expect([
       (await getRun(b, id2 as number, 1))?.["error"],
@@ -223,15 +247,15 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
 
   it("fichiers d'un run : liste décodée, dédupliquée, bornée ; [] par défaut", async () => {
     const rid = await createRoutine(b, 1, routine());
-    const id = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
+    const id = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
     await markRunOk(b, id as number, {
       summary: "ok",
       files: ["/work/a.md", " /work/a.md ", "", "/work/b.md"],
     });
-    const id2 = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
+    const id2 = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "b" });
     await markRunOk(b, id2 as number, { summary: "sans fichier" });
-    const parId = Object.fromEntries((await listRuns(b, rid, 1)).map((r) => [r["id"], r["files"]]));
-    expect(parId).toEqual({ [String(id)]: ["/work/a.md", "/work/b.md"], [String(id2)]: [] });
+    const byId = Object.fromEntries((await listRuns(b, rid, 1)).map((r) => [r["id"], r["files"]]));
+    expect(byId).toEqual({ [String(id)]: ["/work/a.md", "/work/b.md"], [String(id2)]: [] });
     await b.run("UPDATE editor_routine_runs SET files='{' WHERE id=?", [id as number]);
     expect((await listRuns(b, rid, 1)).find((r) => r["id"] === id)?.["files"]).toEqual([]);
   });
@@ -301,23 +325,23 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
     const c = await createRoutine(b, 1, routine("B"));
     await updateRoutine(b, a, 1, { runs_keep: 1 });
     await run(b, a, "ok");
-    let dernier = await run(b, a, "error");
-    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([dernier]);
-    dernier = await run(b, a, "cancelled");
-    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([dernier]);
-    dernier = await run(b, a, "skipped");
-    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([dernier]);
-    dernier = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
-    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([dernier]);
-    const vivant = await admitAndInsertRun(b, a, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
+    let latest = await run(b, a, "error");
+    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([latest]);
+    latest = await run(b, a, "cancelled");
+    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([latest]);
+    latest = await run(b, a, "skipped");
+    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([latest]);
+    latest = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
+    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([latest]);
+    const live = await admitRun(b, a, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
     vi.setSystemTime(Date.now() + 2);
-    const saute = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
+    const skipped = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
     expect(Object.fromEntries((await listRuns(b, a, 1)).map((r) => [r["id"], r["status"]]))).toEqual({
-      [String(vivant)]: "running",
-      [String(saute)]: "skipped",
+      [String(live)]: "running",
+      [String(skipped)]: "skipped",
     });
-    expect(await markRunOk(b, vivant as number, { summary: "fin" })).toBe(true);
-    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([saute]);
+    expect(await markRunOk(b, live as number, { summary: "fin" })).toBe(true);
+    expect((await listRuns(b, a, 1)).map((r) => r["id"])).toEqual([skipped]);
     for (let i = 0; i < 3; i++) await run(b, c);
     expect((await listRuns(b, c, 1)).length).toBe(3);
   });
@@ -325,7 +349,7 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
   it("suppression : runs en cascade, pointeurs d'aval, dédup et récap de la routine ; renommage : titres réécrits", async () => {
     const a = await createRoutine(b, 1, routine("Veille"));
     const c = await createRoutine(b, 1, routine("Backup", { cron_expr: "", trigger_after_id: a }));
-    await admitAndInsertRun(b, a, 1, { trigger: "schedule", cap: 5, workerBootId: "t" });
+    await admitRun(b, a, 1, { trigger: "schedule", cap: 5, workerBootId: "t" });
     expect(await recordWebhookDelivery(b, "d-1", a)).toBe(true);
     await createNotification(
       b,
@@ -356,9 +380,9 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
     );
     await createNotification(b, 2, "routine_ok", "Routine « X » terminée", "", "routine", a);
     expect(await updateRoutine(b, a, 1, { name: "Veille v2" })).toBe(true);
-    const titres = async (): Promise<string[]> =>
+    const titles = async (): Promise<string[]> =>
       (await listNotifications(b, 1, 50)).map((n) => String(n["title"])).sort();
-    expect(await titres()).toEqual([
+    expect(await titles()).toEqual([
       "Routine « Backup » terminée",
       "Routine « Veille v2 » en échec",
       "Routine « Veille v2 » terminée",
@@ -369,7 +393,7 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
     expect(await listRuns(b, a, 1)).toEqual([]);
     expect((await getRoutine(b, c, 1))?.["trigger_after_id"]).toBeNull();
     expect(await recordWebhookDelivery(b, "d-1", a)).toBe(true);
-    expect(await titres()).toEqual(["Routine « Backup » terminée"]);
+    expect(await titles()).toEqual(["Routine « Backup » terminée"]);
     expect((await listNotifications(b, 2, 50)).map((n) => n["title"])).toEqual(["Routine « X » terminée"]);
   });
 
@@ -412,13 +436,13 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
   it("purges : runs terminés anciens seulement ; rétention nulle sans effet", async () => {
     const rid = await createRoutine(b, 1, routine());
     await run(b, rid);
-    const vivant = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
+    const live = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
     vi.setSystemTime(Date.now() + 200 * 86_400_000);
     await run(b, rid);
     expect(await purgeRoutineRuns(b, 0)).toBe(0);
     expect(await purgeRoutineRuns(b, 180)).toBe(1);
     expect((await listRuns(b, rid, 1)).map((r) => r["status"]).sort()).toEqual(["ok", "running"]);
-    expect(vivant).not.toBeNull();
+    expect(live).not.toBeNull();
   });
 
   it("routines avales : actives seulement, pointant la routine amont", async () => {
@@ -426,8 +450,8 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
     const c = await createRoutine(b, 1, routine("B", { trigger_after_id: a, trigger_after_on: "error" }));
     await createRoutine(b, 1, routine("C", { trigger_after_id: a, enabled: false }));
     await createRoutine(b, 1, routine("D", { trigger_after_on: "bizarre" }));
-    const aval = await listChainedRoutines(b, a);
-    expect(aval.map((r) => [r["id"], r["trigger_after_on"]])).toEqual([[c, "error"]]);
+    const downstream = await listChainedRoutines(b, a);
+    expect(downstream.map((r) => [r["id"], r["trigger_after_on"]])).toEqual([[c, "error"]]);
     expect((await listRoutines(b, 1)).find((r) => r["name"] === "D")?.["trigger_after_on"]).toBe("ok");
   });
 
@@ -435,7 +459,7 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
     const a = await createRoutine(b, 1, routine("A"));
     vi.setSystemTime(Date.now() + 1000);
     const c = await createRoutine(b, 1, routine("B"));
-    const premier = await admitAndInsertRun(b, a, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
+    const first = await admitRun(b, a, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
     const second = await insertSkippedRun(b, a, 1, { trigger: "schedule", reason: "cap" });
     const items = await listRoutines(b, 1);
     expect(items.map((r) => r["id"])).toEqual([c, a]);
@@ -449,7 +473,7 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
       "duration_ms",
     ]);
     expect([items[0]?.last_run, items[0]?.running_count]).toEqual([null, 0]);
-    expect([premier, second].every((x) => typeof x === "number")).toBe(true);
+    expect([first, second].every((x) => typeof x === "number")).toBe(true);
     expect(await listRoutines(b, 2)).toEqual([]);
   });
 
@@ -464,7 +488,7 @@ describe.each(MOTEURS)("magasin des routines (%s)", (moteur) => {
 describe("admission entre deux process (deux connexions SQLite sur le même fichier)", () => {
   it("le plafond tient entre connexions concurrentes", async () => {
     const t = ouvrirBaseDeTest("sqlite");
-    const autre = ouvrirBase({ backend: "sqlite", path: t.emplacement, lockTimeoutMs: 5000 });
+    const other = ouvrirBase({ backend: "sqlite", path: t.emplacement, lockTimeoutMs: 5000 });
     try {
       await initialiserBase(t.base);
       await t.base.run(
@@ -473,11 +497,11 @@ describe("admission entre deux process (deux connexions SQLite sur le même fich
       const rid = await createRoutine(t.base, 1, routine());
       const a = { trigger: "webhook", cap: 3, workerBootId: "w" };
       const ids = await Promise.all(
-        Array.from({ length: 10 }, (_v, i) => admitAndInsertRun(i % 2 ? autre : t.base, rid, 1, a)),
+        Array.from({ length: 10 }, (_v, i) => admitRun(i % 2 ? other : t.base, rid, 1, a)),
       );
       expect(ids.filter((x) => x !== null).length).toBe(3);
     } finally {
-      await autre.fermer();
+      await other.fermer();
       await t.fermer();
     }
   });

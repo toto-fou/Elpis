@@ -47,9 +47,9 @@ import type { PortBac } from "../src/admin/bac";
 import { reactiver, suspendre } from "../src/accounts/etat";
 import { creerFamilleAdminComptes } from "../src/admin/routes-comptes";
 import { creerFamilleInterneToolhost } from "../src/relay/http-routes";
-import { creerFamilleWebhooks } from "../src/routines/routes-webhooks";
-import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
-import { Planificateur } from "../src/routines/planificateur";
+import { createWebhooksFamily } from "../src/routines/routes-webhooks";
+import { createRoutine, setRoutineWebhook } from "../src/routines/store";
+import { Scheduler } from "../src/routines/scheduler";
 import { readRoutine } from "../src/routines/rows-schema";
 import type { Routine } from "../src/routines/rows-schema";
 import {
@@ -229,10 +229,10 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
 
   it("8. routines : une routine d'un compte suspendu est sautée (run « skipped »), pas celle d'un autre ; runs en vol coupés", async () => {
     const lancees: number[] = [];
-    const p = new Planificateur({
+    const p = new Scheduler({
       base: t.base,
-      meneur: { tenu: true, essayer: async () => true, rendre: async () => undefined },
-      llmJoignable: async () => true,
+      leader: { held: true, tryAcquire: async () => true, release: async () => undefined },
+      llmReachable: async () => true,
       runner: async (o) => {
         lancees.push(Number(o.userId ?? 0));
         await new Promise<void>((fin, ko) => {
@@ -267,23 +267,23 @@ describe.each(MOTEURS)("compte suspendu : chemins d'accès (%s)", (moteur) => {
         )
       ).map(([s]) => s);
     await suspendreSql(alice);
-    expect(await p.lancerRun(await routine(ra), { trigger: "manual" })).toBeNull();
+    expect(await p.launchRun(await routine(ra), { trigger: "manual" })).toBeNull();
     expect(await statuts(ra)).toEqual(["skipped"]);
-    expect(await p.lancerRun(await routine(ra), { trigger: "schedule" })).toBeNull();
+    expect(await p.launchRun(await routine(ra), { trigger: "schedule" })).toBeNull();
     expect(await statuts(ra)).toEqual(["skipped"]);
-    const autre = await p.lancerRun(await routine(rb), { trigger: "manual" });
+    const autre = await p.launchRun(await routine(rb), { trigger: "manual" });
     expect(autre).not.toBeNull();
     await vi.waitFor(async () => expect(lancees).toEqual([bob]));
     await vi.waitFor(async () => expect(await statuts(rb)).not.toEqual(["running"]));
-    await p.drainer();
+    await p.drain();
     await reactiverSql(alice);
-    expect(await p.lancerRun(await routine(ra), { trigger: "manual" })).not.toBeNull();
+    expect(await p.launchRun(await routine(ra), { trigger: "manual" })).not.toBeNull();
     await vi.waitFor(async () => expect(lancees).toEqual([bob, alice]));
     await vi.waitFor(async () => expect(await statuts(ra)).not.toContain("running"));
-    await p.drainer();
+    await p.drain();
     expect(await statuts(ra)).toHaveLength(2);
     expect(lancees).toEqual([bob, alice]);
-    expect(p.arreterCompte(alice)).toBe(0);
+    expect(p.stopAccount(alice)).toBe(0);
   });
 
   it("suspendre : les lignes de session du fournisseur du compte sont supprimées dans la même écriture, celles des autres comptes restent", async () => {
@@ -575,12 +575,12 @@ describe("compte suspendu : routes et hôtes (SQLite)", () => {
 
   describe("webhooks (8) : aucune livraison ne se distingue d'un webhook inconnu", () => {
     it("routine d'un compte suspendu : même 202 qu'une routine inconnue, rien lancé ; l'autre compte lance", async () => {
-      const p = new Planificateur({
+      const p = new Scheduler({
         base: t.base,
-        meneur: { tenu: false, essayer: async () => false, rendre: async () => undefined },
+        leader: { held: false, tryAcquire: async () => false, release: async () => undefined },
       });
-      const lancer = vi.spyOn(p, "lancerRun").mockResolvedValue(7);
-      const app = await appTest({ familles: [creerFamilleWebhooks({ base: t.base, planificateur: p })] });
+      const lancer = vi.spyOn(p, "launchRun").mockResolvedValue(7);
+      const app = await appTest({ familles: [createWebhooksFamily({ base: t.base, scheduler: p })] });
       try {
         const champs = {
           name: "w",

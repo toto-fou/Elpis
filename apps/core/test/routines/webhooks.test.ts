@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routines/webhooks.test.ts — livraison des webhooks de routine replayed against the recording: signatures, jetons, réponses indifférenciées, filtres, dédup, 503, 413, débit ; résumé d'événement ; corps en flux. */
+/** apps/core/test/routines/webhooks.test.ts — routine webhook delivery replayed against the recording: signatures, tokens, undifferentiated replies, filters, dedup, 503, 413, rate; event summary; streamed bodies. */
 import { createHmac, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -13,14 +13,14 @@ import type { FastifyInstance } from "fastify";
 import { configurerCoffre } from "@elpis/security";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleWebhooks } from "../../src/routines/routes-webhooks";
+import { createWebhooksFamily } from "../../src/routines/routes-webhooks";
 import { installerCrochetJournal } from "../../src/journal";
-import { createRoutine, markRunCancelled, setRoutineWebhook } from "../../src/routines/magasin";
-import { Planificateur } from "../../src/routines/planificateur";
-import { brancheDe, LimiteurDebit, resumeEvenement } from "../../src/routines/webhooks";
+import { createRoutine, markRunCancelled, setRoutineWebhook } from "../../src/routines/store";
+import { Scheduler } from "../../src/routines/scheduler";
+import { branchOf, RateLimiter, eventSummary } from "../../src/routines/webhooks";
 import { appTest } from "../aides";
 
-/** Clé du coffre de l'essai (secrets de webhook chiffrés), jamais celle du système. */
+/** Vault key of the test (encrypted webhook secrets), never the system's. */
 configurerCoffre({
   cleEnv: randomBytes(32).toString("base64"),
   systeme: "/nonexistent/vault.key",
@@ -38,9 +38,9 @@ function readPayload(text: string): Dict {
   }
 }
 
-type Corps = string | { hex: string } | { repete: [string, number] } | null;
-type Requete = [string, [string, string][], Corps];
-type Etape = Requete | ["RAFALE", number, string] | ["AVANCER", number];
+type Body = string | { hex: string } | { repete: [string, number] } | null;
+type RequestSpec = [string, [string, string][], Body];
+type Step = RequestSpec | ["RAFALE", number, string] | ["AVANCER", number];
 
 const V = JSON.parse(readFileSync(new URL("../vecteurs/routes-webhooks.json", import.meta.url), "utf-8")) as {
   resumes: [string, string][];
@@ -50,15 +50,15 @@ const V = JSON.parse(readFileSync(new URL("../vecteurs/routes-webhooks.json", im
   en_panne: number[];
   t0: number;
   pas: number;
-  etapes: Etape[];
+  etapes: Step[];
   reponses: { statut: number; corps: string }[];
   lancements: [number, string, string][];
   livraisons: [string, number][];
   runs: [number, number, string, string][];
 };
 
-const MOTEURS = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
-const leaderFactice = { tenu: false, essayer: async () => false, rendre: async () => undefined };
+const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
+const fakeLeader = { held: false, tryAcquire: async () => false, release: async () => undefined };
 
 afterEach(() => {
   vi.useRealTimers();
@@ -66,37 +66,37 @@ afterEach(() => {
 });
 
 describe("résumé d'événement et branche (enregistrement)", () => {
-  it.each(V.resumes.map((r, i) => [i, ...r] as const))("cas %i", (i, event, texte) => {
-    const payload = readPayload(texte);
-    expect({ resume: resumeEvenement(event, payload), branche: brancheDe(event, payload) }).toEqual(
+  it.each(V.resumes.map((r, i) => [i, ...r] as const))("cas %i", (i, event, text) => {
+    const payload = readPayload(text);
+    expect({ resume: eventSummary(event, payload), branche: branchOf(event, payload) }).toEqual(
       V.resultats_resumes[i],
     );
   });
 });
 
-interface Banc {
+interface Bench {
   t: BaseDeTest;
   app: FastifyInstance;
   secrets: Map<number, string>;
-  lancements: [number, string, string][];
+  launches: [number, string, string][];
 }
 
-/** Routines du banc, secrets tirés ici, lancements tracés ; runs finis aussitôt hors routines gardées. */
-async function monterBanc(moteur: "sqlite" | "postgres"): Promise<Banc> {
-  const t = ouvrirBaseDeTest(moteur);
+/** Bench routines, secrets drawn here, launches traced; runs ended at once except for guarded routines. */
+async function setUpBench(engine: "sqlite" | "postgres"): Promise<Bench> {
+  const t = ouvrirBaseDeTest(engine);
   await initialiserBase(t.base);
   const ids: Record<string, number> = {};
-  for (const nom of ["alice", "bob"])
-    ids[nom] = await t.base.insertId(
+  for (const name of ["alice", "bob"])
+    ids[name] = await t.base.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES(?,?,?,?,?)",
-      [nom, "s", "h", 0, 0],
+      [name, "s", "h", 0, 0],
     );
   vi.setSystemTime((V.t0 - 1000) * 1000);
   const secrets = new Map<number, string>();
-  for (const [nom, titre, active, webhook, avecSecret, filtre] of V.routines) {
-    const uid = ids[nom] as number;
+  for (const [name, title, active, webhook, withSecret, filter] of V.routines) {
+    const uid = ids[name] as number;
     const rid = await createRoutine(t.base, uid, {
-      name: titre,
+      name: title,
       cron_expr: "",
       model: null,
       system_prompt: "",
@@ -104,42 +104,42 @@ async function monterBanc(moteur: "sqlite" | "postgres"): Promise<Banc> {
       mcp_servers: [],
       enabled: active,
     });
-    const secret = avecSecret ? randomBytes(32).toString("hex") : undefined;
+    const secret = withSecret ? randomBytes(32).toString("hex") : undefined;
     if (secret !== undefined) secrets.set(rid, secret);
     await setRoutineWebhook(t.base, rid, uid, {
       enabled: webhook,
       ...(secret === undefined ? {} : { secret }),
-      ...(filtre === null ? {} : { filter: filtre }),
+      ...(filter === null ? {} : { filter }),
     });
   }
-  const planificateur = new Planificateur({ base: t.base, meneur: leaderFactice });
-  vi.spyOn(planificateur, "executerRun").mockResolvedValue(undefined);
-  const original = planificateur.lancerRun.bind(planificateur);
-  const lancements: [number, string, string][] = [];
-  vi.spyOn(planificateur, "lancerRun").mockImplementation(async (r, o) => {
+  const scheduler = new Scheduler({ base: t.base, leader: fakeLeader });
+  vi.spyOn(scheduler, "executeRun").mockResolvedValue(undefined);
+  const original = scheduler.launchRun.bind(scheduler);
+  const launches: [number, string, string][] = [];
+  vi.spyOn(scheduler, "launchRun").mockImplementation(async (r, o) => {
     const rid = r["id"] as number;
-    lancements.push([rid, o.trigger, o.context ?? ""]);
+    launches.push([rid, o.trigger, o.context ?? ""]);
     if (V.en_panne.includes(rid)) throw new Error("base verrouillée");
     const runId = await original(r, o);
     if (runId !== null && !V.gardes.includes(rid)) await markRunCancelled(t.base, runId, 0);
     return runId;
   });
-  const app = await appTest({ familles: [creerFamilleWebhooks({ base: t.base, planificateur })] });
-  return { t, app, secrets, lancements };
+  const app = await appTest({ familles: [createWebhooksFamily({ base: t.base, scheduler })] });
+  return { t, app, secrets, launches };
 }
 
-function octets(corps: Corps): Buffer | null {
-  if (corps === null) return null;
-  if (typeof corps === "string") return Buffer.from(corps, "utf8");
-  if ("hex" in corps) return Buffer.from(corps.hex, "hex");
-  return Buffer.from(corps.repete[0].repeat(corps.repete[1]), "utf8");
+function bytesOf(body: Body): Buffer | null {
+  if (body === null) return null;
+  if (typeof body === "string") return Buffer.from(body, "utf8");
+  if ("hex" in body) return Buffer.from(body.hex, "hex");
+  return Buffer.from(body.repete[0].repeat(body.repete[1]), "utf8");
 }
 
-function remplir(texte: string, brut: Buffer | null, secrets: Map<number, string>): string {
-  let s = texte;
+function fill(text: string, raw: Buffer | null, secrets: Map<number, string>): string {
+  let s = text;
   for (const [rid, secret] of secrets) {
     const sig = createHmac("sha256", secret)
-      .update(brut ?? Buffer.alloc(0))
+      .update(raw ?? Buffer.alloc(0))
       .digest("hex");
     s = s
       .replaceAll(`{sig:${rid}}`, sig)
@@ -149,152 +149,155 @@ function remplir(texte: string, brut: Buffer | null, secrets: Map<number, string
   return s.replaceAll("{faux}", "0".repeat(64));
 }
 
-describe.each(MOTEURS)("livraison rejouée (%s)", (moteur) => {
+describe.each(ENGINES)("livraison rejouée (%s)", (engine) => {
   it("réponses, lancements, dédup et runs enregistrés ; aucun secret dans une réponse", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    const banc = await monterBanc(moteur);
+    const bench = await setUpBench(engine);
     try {
-      let saut = 0;
-      for (const [i, etape] of V.etapes.entries()) {
-        vi.setSystemTime((V.t0 + V.pas * i + saut) * 1000);
-        if (etape[0] === "AVANCER") {
-          saut += etape[1] as number;
+      let jump = 0;
+      for (const [i, step] of V.etapes.entries()) {
+        vi.setSystemTime((V.t0 + V.pas * i + jump) * 1000);
+        if (step[0] === "AVANCER") {
+          jump += step[1] as number;
           continue;
         }
-        if (etape[0] === "RAFALE") {
-          const [, n, url] = etape as ["RAFALE", number, string];
-          const compte: Record<string, number> = {};
+        if (step[0] === "RAFALE") {
+          const [, n, url] = step as ["RAFALE", number, string];
+          const counts: Record<string, number> = {};
           for (let k = 0; k < n; k++) {
-            const r = await banc.app.inject({ method: "POST", url });
-            compte[String(r.statusCode)] = (compte[String(r.statusCode)] ?? 0) + 1;
+            const r = await bench.app.inject({ method: "POST", url });
+            counts[String(r.statusCode)] = (counts[String(r.statusCode)] ?? 0) + 1;
           }
-          expect({ statut: 0, corps: JSON.stringify(compte) }).toEqual(V.reponses[i]);
+          expect({ statut: 0, corps: JSON.stringify(counts) }).toEqual(V.reponses[i]);
           continue;
         }
-        const [chemin, entetes, corps] = etape as Requete;
-        const brut = octets(corps);
-        const r = await banc.app.inject({
+        const [path, headers, requestBody] = step as RequestSpec;
+        const raw = bytesOf(requestBody);
+        const r = await bench.app.inject({
           method: "POST",
-          url: remplir(chemin, brut, banc.secrets),
-          headers: Object.fromEntries(entetes.map(([k, v]) => [k, remplir(v, brut, banc.secrets)])),
-          ...(brut === null ? {} : { payload: brut }),
+          url: fill(path, raw, bench.secrets),
+          headers: Object.fromEntries(headers.map(([k, v]) => [k, fill(v, raw, bench.secrets)])),
+          ...(raw === null ? {} : { payload: raw }),
         });
-        const etiquette = `étape ${i} : ${chemin}`;
-        for (const secret of banc.secrets.values()) expect(r.body, etiquette).not.toContain(secret);
-        expect({ statut: r.statusCode, corps: r.body }, etiquette).toEqual(V.reponses[i]);
+        const label = `étape ${i} : ${path}`;
+        for (const secret of bench.secrets.values()) expect(r.body, label).not.toContain(secret);
+        expect({ statut: r.statusCode, corps: r.body }, label).toEqual(V.reponses[i]);
       }
-      expect(banc.lancements).toEqual(V.lancements);
-      const livraisons = await banc.t.base.valeurs(
+      expect(bench.launches).toEqual(V.lancements);
+      const livraisons = await bench.t.base.valeurs(
         "SELECT delivery_id, routine_id FROM editor_webhook_deliveries ORDER BY routine_id, delivery_id",
       );
       expect(livraisons.map(([d, r]) => [d, Number(r)])).toEqual(V.livraisons);
-      const runs = await banc.t.base.valeurs(
+      const runs = await bench.t.base.valeurs(
         'SELECT id, routine_id, status, "trigger" FROM editor_routine_runs ORDER BY id',
       );
       expect(runs.map(([a, b, c, d]) => [Number(a), Number(b), c, d])).toEqual(V.runs);
     } finally {
-      await banc.app.close();
-      await banc.t.fermer();
+      await bench.app.close();
+      await bench.t.fermer();
     }
   }, 120_000);
 });
 
 describe("livraison : cas hors enregistrement", () => {
   it("corps en flux sans longueur annoncée : coupé à 1 Mio (413), sinon lu en entier", async () => {
-    const banc = await monterBanc("sqlite");
+    const bench = await setUpBench("sqlite");
     try {
-      const envoyer = (taille: number) =>
-        banc.app.inject({
+      const send = (taille: number) =>
+        bench.app.inject({
           method: "POST",
           url: "/api/webhooks/routines/1",
           headers: { "x-gitea-signature": "0".repeat(64) },
           payload: Readable.from([Buffer.alloc(taille - 10, 0x78), Buffer.alloc(10, 0x78)]),
         });
-      const trop = await envoyer(1024 * 1024 + 1);
-      expect([trop.statusCode, trop.json()]).toEqual([413, { ok: false, error: "payload trop volumineux" }]);
-      const juste = await envoyer(1024 * 1024);
-      expect([juste.statusCode, juste.json()]).toEqual([202, { ok: true }]);
+      const tooLarge = await send(1024 * 1024 + 1);
+      expect([tooLarge.statusCode, tooLarge.json()]).toEqual([
+        413,
+        { ok: false, error: "payload trop volumineux" },
+      ]);
+      const exact = await send(1024 * 1024);
+      expect([exact.statusCode, exact.json()]).toEqual([202, { ok: true }]);
     } finally {
-      await banc.app.close();
-      await banc.t.fermer();
+      await bench.app.close();
+      await bench.t.fermer();
     }
   });
 
   it("type de contenu multipart : octets bruts signés comme les autres", async () => {
-    const banc = await monterBanc("sqlite");
+    const bench = await setUpBench("sqlite");
     try {
-      const brut = Buffer.from('--x\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n--x--\r\n');
-      const sig = createHmac("sha256", banc.secrets.get(1) as string)
-        .update(brut)
+      const raw = Buffer.from('--x\r\nContent-Disposition: form-data; name="a"\r\n\r\n1\r\n--x--\r\n');
+      const sig = createHmac("sha256", bench.secrets.get(1) as string)
+        .update(raw)
         .digest("hex");
-      const r = await banc.app.inject({
+      const r = await bench.app.inject({
         method: "POST",
         url: "/api/webhooks/routines/1",
         headers: { "x-gitea-signature": sig, "content-type": "multipart/form-data; boundary=x" },
-        payload: brut,
+        payload: raw,
       });
       expect([r.statusCode, r.json()]).toEqual([202, { ok: true, run_id: 1 }]);
     } finally {
-      await banc.app.close();
-      await banc.t.fermer();
+      await bench.app.close();
+      await bench.t.fermer();
     }
   });
 
   it("blank commit message: delivery accepted without a last-commit line, the redelivery is a duplicate", async () => {
-    const banc = await monterBanc("sqlite");
+    const bench = await setUpBench("sqlite");
     try {
-      const brut = Buffer.from(JSON.stringify({ head_commit: { message: "  " } }));
-      const sig = createHmac("sha256", banc.secrets.get(1) as string)
-        .update(brut)
+      const raw = Buffer.from(JSON.stringify({ head_commit: { message: "  " } }));
+      const sig = createHmac("sha256", bench.secrets.get(1) as string)
+        .update(raw)
         .digest("hex");
-      const livrer = () =>
-        banc.app.inject({
+      const deliver = () =>
+        bench.app.inject({
           method: "POST",
           url: "/api/webhooks/routines/1",
           headers: { "x-gitea-signature": sig, "x-gitea-delivery": "d-x" },
-          payload: brut,
+          payload: raw,
         });
-      const [premiere, seconde] = [await livrer(), await livrer()];
-      expect([premiere.statusCode, seconde.statusCode, seconde.json()]).toEqual([
+      const [first, second] = [await deliver(), await deliver()];
+      expect([first.statusCode, second.statusCode, second.json()]).toEqual([
         202,
         202,
         { ok: true, duplicate: true },
       ]);
-      expect(banc.lancements.map(([, , contexte]) => contexte)).toEqual(["- type: unknown"]);
+      expect(bench.launches.map(([, , context]) => context)).toEqual(["- type: unknown"]);
     } finally {
-      await banc.app.close();
-      await banc.t.fermer();
+      await bench.app.close();
+      await bench.t.fermer();
     }
   });
 
   it("panne (500) d'une livraison par jeton de requête : journalisée sans la requête ni le secret", async () => {
-    const banc = await monterBanc("sqlite");
-    const lignes: string[] = [];
-    installerCrochetJournal((_niveau, message) => void lignes.push(message));
+    const bench = await setUpBench("sqlite");
+    const lines: string[] = [];
+    installerCrochetJournal((_niveau, message) => void lines.push(message));
     try {
-      const secret = banc.secrets.get(1) as string;
-      vi.spyOn(banc.t.base, "get").mockRejectedValueOnce(new Error("disk I/O error"));
-      const r = await banc.app.inject({
+      const secret = bench.secrets.get(1) as string;
+      vi.spyOn(bench.t.base, "get").mockRejectedValueOnce(new Error("disk I/O error"));
+      const r = await bench.app.inject({
         method: "POST",
         url: `/api/webhooks/routines/1?token=${secret}`,
         payload: "{}",
       });
       expect([r.statusCode, r.body]).toEqual([500, "Internal Server Error"]);
-      expect(lignes.some((l) => l.includes("500 sur POST /api/webhooks/routines/1\n"))).toBe(true);
-      expect(lignes.some((l) => l.includes(secret))).toBe(false);
+      expect(lines.some((l) => l.includes("500 sur POST /api/webhooks/routines/1\n"))).toBe(true);
+      expect(lines.some((l) => l.includes(secret))).toBe(false);
     } finally {
       installerCrochetJournal(null);
-      await banc.app.close();
-      await banc.t.fermer();
+      await bench.app.close();
+      await bench.t.fermer();
     }
   });
 
   it("a payload nested deeper than 1000 levels is a sender's mistake: 400 at any depth, nothing launched", async () => {
-    const banc = await monterBanc("sqlite");
+    const bench = await setUpBench("sqlite");
     try {
-      const secret = banc.secrets.get(1) as string;
+      const secret = bench.secrets.get(1) as string;
       const deliver = (payload: string) =>
-        banc.app.inject({ method: "POST", url: `/api/webhooks/routines/1?token=${secret}`, payload });
+        bench.app.inject({ method: "POST", url: `/api/webhooks/routines/1?token=${secret}`, payload });
       const objects = (n: number): string => `${'{"a":'.repeat(n)}1${"}".repeat(n)}`;
       for (const n of [4_500, 10_000]) {
         const r = await deliver(objects(n));
@@ -305,51 +308,51 @@ describe("livraison : cas hors enregistrement", () => {
         400,
         { ok: false, error: "payload trop imbriqué" },
       ]);
-      expect(banc.lancements).toEqual([]);
+      expect(bench.launches).toEqual([]);
       const limit = await deliver(objects(1_000));
       expect(limit.statusCode).toBe(202);
-      expect(banc.lancements.map(([rid, trigger]) => [rid, trigger])).toEqual([[1, "webhook"]]);
+      expect(bench.launches.map(([rid, trigger]) => [rid, trigger])).toEqual([[1, "webhook"]]);
     } finally {
-      await banc.app.close();
-      await banc.t.fermer();
+      await bench.app.close();
+      await bench.t.fermer();
     }
   });
 
   it("a body nested past any parser limit is text that is not JSON: read as `{}`, the run starts", async () => {
-    const banc = await monterBanc("sqlite");
+    const bench = await setUpBench("sqlite");
     try {
-      const secret = banc.secrets.get(1) as string;
-      const r = await banc.app.inject({
+      const secret = bench.secrets.get(1) as string;
+      const r = await bench.app.inject({
         method: "POST",
         url: `/api/webhooks/routines/1?token=${secret}`,
         payload: "[".repeat(20_000),
       });
       expect([r.statusCode, JSON.parse(r.body)]).toMatchObject([202, { ok: true }]);
-      expect(banc.lancements).toEqual([[1, "webhook", "- type: unknown"]]);
+      expect(bench.launches).toEqual([[1, "webhook", "- type: unknown"]]);
     } finally {
-      await banc.app.close();
-      await banc.t.fermer();
+      await bench.app.close();
+      await bench.t.fermer();
     }
   });
 
   it("débit par IP : 120 par fenêtre glissante de 60 s, IP indépendantes, IP inactives purgées", () => {
-    const l = new LimiteurDebit();
-    for (let k = 0; k < 120; k++) expect(l.limite("a", 1000)).toBe(false);
-    expect([l.limite("a", 1000), l.limite("b", 1000), l.limite("a", 1060), l.limite("a", 1060.01)]).toEqual([
-      true,
-      false,
-      true,
-      false,
-    ]);
-    for (let k = 0; k < 1100; k++) l.limite(`ip-${k}`, 2000 + k * 0.01);
-    expect(l.limite("a", 2100)).toBe(false);
+    const l = new RateLimiter();
+    for (let k = 0; k < 120; k++) expect(l.isLimited("a", 1000)).toBe(false);
+    expect([
+      l.isLimited("a", 1000),
+      l.isLimited("b", 1000),
+      l.isLimited("a", 1060),
+      l.isLimited("a", 1060.01),
+    ]).toEqual([true, false, true, false]);
+    for (let k = 0; k < 1100; k++) l.isLimited(`ip-${k}`, 2000 + k * 0.01);
+    expect(l.isLimited("a", 2100)).toBe(false);
   });
 });
 
 describe("webhook payload fields of another type read as absent", () => {
   const summary = (event: string, text: string): [string, string | null] => {
     const payload = readPayload(text);
-    return [resumeEvenement(event, payload), brancheDe(event, payload)];
+    return [eventSummary(event, payload), branchOf(event, payload)];
   };
   const pr = (extra: string): string => `{"pull_request":{${extra}},"action":"opened"}`;
 

@@ -18,7 +18,7 @@ import {
   sampleOnce,
 } from "../../src/observability/echantillonneur";
 import { currentUsageCtx, recordTurnUsage, usageScope } from "../../src/observability/usage-contexte";
-import { dansPorteeRoutine } from "../../src/routines/ports";
+import { withRoutineScope } from "../../src/routines/ports";
 import { journalMuet } from "../aides";
 
 let t: BaseDeTest;
@@ -48,13 +48,13 @@ describe("observabilité branchée", () => {
   it("run de routine : exécution « routine » (moteur et statut relus à la fin), contexte d'usage du run", async () => {
     let vu: unknown = null;
     let execution: ReturnType<typeof currentRun> = null;
-    await dansPorteeRoutine(
+    await withRoutineScope(
       { source: "webhook", userId: 3, routineId: 7, chatId: "routine:7:run:2", model: "m" },
       async () => {
         vu = currentUsageCtx();
         execution = currentRun();
       },
-      async () => ({ statut: "error", moteur: "builtin" }),
+      async () => ({ status: "error", engine: "builtin" }),
     );
     expect(vu).toEqual({ source: "webhook", userId: 3, originId: "routine:7:run:2", parentId: "" });
     const e = execution as unknown as NonNullable<ReturnType<typeof currentRun>>;

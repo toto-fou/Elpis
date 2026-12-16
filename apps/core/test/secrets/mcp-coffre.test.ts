@@ -44,7 +44,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ecrireReglages } from "../../src/accounts/reglages";
 import { deleteUserFull } from "../../src/accounts/suppression";
 import { Journal } from "../../src/journal";
-import { rehydrateMcpSecrets } from "../../src/routines/planificateur";
+import { rehydrateMcpSecrets } from "../../src/routines/scheduler";
 import {
   brancherCoffreMcpDuCore,
   ecrireSecretMcp,

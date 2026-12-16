@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/routines/routine-skills.test.ts — skills attachables : arbre du sélecteur, ids orphelins, élagage du payload. */
+/** apps/frontend/test/routines/routine-skills.test.ts — skills attachable to a routine: picker tree, orphan ids, payload pruning. */
 import type { ResumeSkill } from "@elpis/contracts";
 import { describe, expect, it } from "vitest";
 
@@ -8,9 +8,7 @@ import {
   domainBadge,
   pruneSkills,
   knownIds,
-  skillTooltip,
   leafLabel,
-  descendantCount,
 } from "../../src/features/routines/routine-skills";
 
 function skill(id: string, extra: Partial<ResumeSkill> = {}): ResumeSkill {
@@ -38,37 +36,27 @@ function skill(id: string, extra: Partial<ResumeSkill> = {}): ResumeSkill {
   };
 }
 
-const LISTE = [
-  skill("deploy"),
-  skill("deploy/x"),
-  skill("seul"),
-  skill("orphelin/y", { parent_id: "orphelin" }),
-];
+const LIST = [skill("deploy"), skill("deploy/x"), skill("alone"), skill("orphan/y", { parent_id: "orphan" })];
 
-describe("skills de routine", () => {
-  it("range les descendants sous leur racine et garde les orphelins à plat", () => {
-    const arbre = skillTree(LISTE);
-    expect(arbre.map((n) => [n.skill.id, n.children.map((c) => c.id)])).toEqual([
+describe("routine skills", () => {
+  it("files descendants under their root and keeps orphans flat", () => {
+    const tree = skillTree(LIST);
+    expect(tree.map((n) => [n.skill.id, n.children.map((c) => c.id)])).toEqual([
       ["deploy", ["deploy/x"]],
-      ["seul", []],
-      ["orphelin/y", []],
+      ["alone", []],
+      ["orphan/y", []],
     ]);
   });
 
-  it("élague les ids inconnus seulement une fois la liste chargée", () => {
-    expect(pruneSkills(["deploy", "fantome", " ", 3], false, [])).toEqual(["deploy", "fantome"]);
-    expect(pruneSkills(["deploy", "fantome"], true, LISTE)).toEqual(["deploy"]);
-    expect(knownIds(LISTE).has("x")).toBe(true);
+  it("prunes unknown ids only once the list is loaded", () => {
+    expect(pruneSkills(["deploy", "ghost", " ", 3], false, [])).toEqual(["deploy", "ghost"]);
+    expect(pruneSkills(["deploy", "ghost"], true, LIST)).toEqual(["deploy"]);
+    expect(knownIds(LIST).has("x")).toBe(true);
   });
 
-  it("libellés, descendants, badge et infobulle", () => {
+  it("leaf label and domain badge", () => {
     expect(leafLabel(skill("deploy/x"), skill("deploy"))).toBe("x");
-    expect(descendantCount("deploy", true, LISTE)).toBe(1);
-    expect(descendantCount("deploy", false, LISTE)).toBe(0);
     expect(domainBadge({ domain: "jenkins", id: "jenkins/deploy", name: "deploy" })).toBe("");
     expect(domainBadge({ domain: "ops", id: "deploy", name: "deploy" })).toBe("ops");
-    expect(skillTooltip("seul", true, LISTE)).toBe("d-seul");
-    expect(skillTooltip("ghost", true, LISTE)).toContain("introuvable");
-    expect(skillTooltip("ghost", false, LISTE)).toBe("");
   });
 });

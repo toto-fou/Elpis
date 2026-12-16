@@ -7,7 +7,7 @@ export { buildCallMeta } from "../src/loop/dispatch-outils";
 export { portTravailHote } from "../src/ops/travail-hote";
 export { EcrivainZip, LecteurZip } from "../src/ops/zip-disque";
 export { creerFamilleInterneToolhost } from "../src/relay/http-routes";
-export { runChatKey } from "../src/routines/planificateur";
+export { runChatKey } from "../src/routines/scheduler";
 export { creerFamilleSecrets } from "../src/secrets/routes";
 export { creerSecret, modifierSecret } from "../src/secrets/stockage";
 export {

@@ -27,12 +27,12 @@ import { configureAudit, configurerCoffre, oublierConfigurationAudit } from "@el
 import type { FastifyInstance } from "fastify";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creerFamilleWebhooks } from "../src/routines/routes-webhooks";
+import { createWebhooksFamily } from "../src/routines/routes-webhooks";
 import { ancreIdentite } from "../src/identity/ancre";
 import { fraicheursDe, lecteurActifs } from "../src/identity/fraicheur";
 import { supprimerSecretFournisseur } from "../src/identity/fournisseurs";
-import { createRoutine, setRoutineWebhook } from "../src/routines/magasin";
-import { Planificateur } from "../src/routines/planificateur";
+import { createRoutine, setRoutineWebhook } from "../src/routines/store";
+import { Scheduler } from "../src/routines/scheduler";
 import { readRoutine } from "../src/routines/rows-schema";
 import type { Routine } from "../src/routines/rows-schema";
 import { appTest } from "./aides";
@@ -308,7 +308,7 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
 
   describe("routines et webhooks", () => {
     let lancees: number[];
-    let p: Planificateur;
+    let p: Scheduler;
     const champs = {
       name: "r",
       cron_expr: "* * * * *",
@@ -341,11 +341,11 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
 
     beforeEach(() => {
       lancees = [];
-      p = new Planificateur({
+      p = new Scheduler({
         base: b.t.base,
-        meneur: { tenu: true, essayer: async () => true, rendre: async () => undefined },
-        llmJoignable: async () => true,
-        fraicheurs: () => lireFraicheurs(dep),
+        leader: { held: true, tryAcquire: async () => true, release: async () => undefined },
+        llmReachable: async () => true,
+        freshness: () => lireFraicheurs(dep),
         runner: async (o) => {
           lancees.push(Number(o.userId ?? 0));
           return ["ok", [], {}];
@@ -357,10 +357,10 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
       const uid = await externe("jean", 1, maintenant - 15 * JOUR);
       const r = await routine(await createRoutine(b.t.base, uid, champs));
       const id = Number(r["id"]);
-      expect(await p.lancerRun(r, { trigger: "schedule" })).toBeNull();
-      expect(await p.lancerRun(r, { trigger: "schedule" })).toBeNull();
-      expect(await p.lancerRun(r, { trigger: "webhook", context: "x" })).toBeNull();
-      expect(await p.lancerRun(r, { trigger: "chain" })).toBeNull();
+      expect(await p.launchRun(r, { trigger: "schedule" })).toBeNull();
+      expect(await p.launchRun(r, { trigger: "schedule" })).toBeNull();
+      expect(await p.launchRun(r, { trigger: "webhook", context: "x" })).toBeNull();
+      expect(await p.launchRun(r, { trigger: "chain" })).toBeNull();
       expect(await runs(id)).toEqual([
         ["skipped", "compte à reconnecter"],
         ["skipped", "compte à reconnecter"],
@@ -373,9 +373,9 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
     it("la notification lue, un nouveau constat en crée une autre", async () => {
       const uid = await externe("jean", 1, maintenant - 15 * JOUR);
       const r = await routine(await createRoutine(b.t.base, uid, champs));
-      await p.lancerRun(r, { trigger: "schedule" });
+      await p.launchRun(r, { trigger: "schedule" });
       await b.t.base.run("UPDATE notifications SET read_at=? WHERE owner_user_id=?", [maintenant, uid]);
-      await p.lancerRun(r, { trigger: "schedule" });
+      await p.launchRun(r, { trigger: "schedule" });
       expect(await notifications(uid)).toBe(2);
     });
 
@@ -387,13 +387,13 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
       });
       for (const uid of [frais, local]) {
         const r = await routine(await createRoutine(b.t.base, uid, champs));
-        expect(await p.lancerRun(r, { trigger: "schedule" })).not.toBeNull();
+        expect(await p.launchRun(r, { trigger: "schedule" })).not.toBeNull();
         await vi.waitFor(async () => expect(lancees).toContain(uid));
-        await p.drainer();
+        await p.drain();
       }
       const rp = await routine(await createRoutine(b.t.base, perime, champs));
-      expect(await p.lancerRun(rp, { trigger: "manual" })).not.toBeNull();
-      await p.drainer();
+      expect(await p.launchRun(rp, { trigger: "manual" })).not.toBeNull();
+      await p.drain();
       expect(await notifications(frais)).toBe(0);
       expect(await notifications(local)).toBe(0);
       expect(await notifications(perime)).toBe(0);
@@ -405,7 +405,7 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
       const secret = "s".repeat(32);
       await setRoutineWebhook(b.t.base, id, uid, { enabled: true, secret });
       const app: FastifyInstance = await appTest({
-        familles: [creerFamilleWebhooks({ base: b.t.base, planificateur: p })],
+        familles: [createWebhooksFamily({ base: b.t.base, scheduler: p })],
       });
       try {
         const livrer = async (): Promise<Record<string, unknown>> =>
@@ -423,7 +423,7 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
         await verifier(uid, Math.floor(Date.now() / 1000));
         expect(await livrer()).toHaveProperty("run_id");
         await vi.waitFor(() => expect(lancees).toEqual([uid]));
-        await p.drainer();
+        await p.drain();
       } finally {
         await app.close();
       }
@@ -433,7 +433,7 @@ describe.each(MOTEURS)("fraîcheur des accès non interactifs (%s)", (moteur) =>
       const uid = await externe("jean", 1, Math.floor(Date.now() / 1000));
       const r = await routine(await createRoutine(b.t.base, uid, champs));
       eteindre();
-      expect(await p.lancerRun(r, { trigger: "schedule" })).toBeNull();
+      expect(await p.launchRun(r, { trigger: "schedule" })).toBeNull();
     });
   });
 });

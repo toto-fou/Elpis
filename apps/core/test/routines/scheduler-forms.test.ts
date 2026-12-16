@@ -20,11 +20,11 @@ import {
   getRun,
   listRuns,
   setRoutineWebhook,
-} from "../../src/routines/magasin";
+} from "../../src/routines/store";
 import { readWebhookFilter } from "../../src/routines/rows-schema";
-import { Planificateur, rehydrateMcpSecrets } from "../../src/routines/planificateur";
-import type { REGLAGES } from "../../src/routines/planificateur";
-import { creerFamilleWebhooks } from "../../src/routines/routes-webhooks";
+import { Scheduler, rehydrateMcpSecrets } from "../../src/routines/scheduler";
+import type { SETTINGS } from "../../src/routines/scheduler";
+import { createWebhooksFamily } from "../../src/routines/routes-webhooks";
 import { appTest } from "../aides";
 
 configurerCoffre({
@@ -37,13 +37,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** `REGLAGES` as a fresh load of the module computes them with `name` set to `form`. */
-async function reglagesWith(name: string, form: string): Promise<typeof REGLAGES> {
+/** `SETTINGS` as a fresh load of the module computes them with `name` set to `form`. */
+async function settingsWith(name: string, form: string): Promise<typeof SETTINGS> {
   vi.resetModules();
   const before = process.env[name];
   process.env[name] = form;
   try {
-    return (await import("../../src/routines/planificateur")).REGLAGES;
+    return (await import("../../src/routines/scheduler")).SETTINGS;
   } finally {
     if (before === undefined) delete process.env[name];
     else process.env[name] = before;
@@ -51,25 +51,6 @@ async function reglagesWith(name: string, form: string): Promise<typeof REGLAGES
 }
 
 describe("settings read from the environment", () => {
-  it("ROUTINES_PER_USER_CAP: form → cap (default 5, minimum 1; a text that is not a whole number reads as unset)", async () => {
-    const forms: [string, number][] = [
-      ["7", 7],
-      [" 7 ", 7],
-      ["abc", 5],
-      ["", 5],
-      ["1_0", 5],
-      ["5.0", 5],
-      ["-3", 1],
-      ["0", 1],
-      ["\u0663", 5],
-      ["+4", 4],
-      ["0x10", 5],
-    ];
-    const got: number[] = [];
-    for (const [form] of forms) got.push((await reglagesWith("ROUTINES_PER_USER_CAP", form)).perUserCap);
-    expect(got).toEqual(forms.map(([, cap]) => cap));
-  });
-
   it("ROUTINES_RUN_RETRY_BACKOFF_S: form → seconds (default 3, minimum 0)", async () => {
     const forms: [string, string][] = [
       ["2.5", "2.5"],
@@ -89,7 +70,7 @@ describe("settings read from the environment", () => {
     ];
     const got: string[] = [];
     for (const [form] of forms)
-      got.push(String((await reglagesWith("ROUTINES_RUN_RETRY_BACKOFF_S", form)).runRetryBackoffS));
+      got.push(String((await settingsWith("ROUTINES_RUN_RETRY_BACKOFF_S", form)).runRetryBackoffS));
     expect(got).toEqual(forms.map(([, s]) => s));
   });
 });
@@ -159,12 +140,12 @@ describe("stored webhook filter against a delivery", () => {
     const uid = await t.base.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('a','s','h',0,0)",
     );
-    const planificateur = new Planificateur({
+    const scheduler = new Scheduler({
       base: t.base,
-      meneur: { tenu: false, essayer: async () => false, rendre: async () => undefined },
+      leader: { held: false, tryAcquire: async () => false, release: async () => undefined },
     });
-    vi.spyOn(planificateur, "lancerRun").mockResolvedValue(null);
-    const app = await appTest({ familles: [creerFamilleWebhooks({ base: t.base, planificateur })] });
+    vi.spyOn(scheduler, "launchRun").mockResolvedValue(null);
+    const app = await appTest({ familles: [createWebhooksFamily({ base: t.base, scheduler })] });
     const PASSES = [202, '{"ok":true,"skipped":true}'];
     const EVENT = [202, `{"ok":true,"filtered":true,"reason":"event \\"push\\" hors filtre"}`];
     const BRANCH = [202, '{"ok":true,"filtered":true,"reason":"branche hors filtre"}'];
@@ -231,12 +212,12 @@ describe("stored webhook filter column that is not a JSON object", () => {
     const uid = await t.base.insertId(
       "INSERT INTO users(username, pass_salt, pass_hash, created_at, is_admin) VALUES('a','s','h',0,0)",
     );
-    const planificateur = new Planificateur({
+    const scheduler = new Scheduler({
       base: t.base,
-      meneur: { tenu: false, essayer: async () => false, rendre: async () => undefined },
+      leader: { held: false, tryAcquire: async () => false, release: async () => undefined },
     });
-    vi.spyOn(planificateur, "lancerRun").mockResolvedValue(null);
-    const app = await appTest({ familles: [creerFamilleWebhooks({ base: t.base, planificateur })] });
+    vi.spyOn(scheduler, "launchRun").mockResolvedValue(null);
+    const app = await appTest({ familles: [createWebhooksFamily({ base: t.base, scheduler })] });
     try {
       const rid = await createRoutine(t.base, uid, {
         name: "r",
@@ -293,11 +274,11 @@ describe("figures of the loop written to the run", () => {
     const routine = await getRoutineInternal(t.base, rid);
     if (routine === null) throw new Error("routine not found");
     const runner = async (_o: OptionsRun): Promise<SortieRun> => ["ok", [], metrics];
-    const planificateur = new Planificateur({
+    const scheduler = new Scheduler({
       base: t.base,
-      meneur: { tenu: true, essayer: async () => true, rendre: async () => undefined },
-      horloge: {
-        dormir: (ms, signal) =>
+      leader: { held: true, tryAcquire: async () => true, release: async () => undefined },
+      clock: {
+        sleep: (ms, signal) =>
           ms >= 60_000
             ? new Promise<void>((_ok, ko) =>
                 signal?.addEventListener("abort", () => ko(signal.reason), { once: true }),
@@ -305,11 +286,11 @@ describe("figures of the loop written to the run", () => {
             : Promise.resolve(),
       },
       runner,
-      llmJoignable: async () => true,
+      llmReachable: async () => true,
     });
-    const runId = await planificateur.lancerRun(routine, { trigger: "manual" });
+    const runId = await scheduler.launchRun(routine, { trigger: "manual" });
     if (runId === null) throw new Error("run not admitted");
-    await vi.waitFor(() => expect(planificateur.nombreRunsActifs()).toBe(0), { timeout: 5000, interval: 5 });
+    await vi.waitFor(() => expect(scheduler.activeRunCount()).toBe(0), { timeout: 5000, interval: 5 });
     const run = await getRun(t.base, runId, 1);
     return [
       run?.["status"],

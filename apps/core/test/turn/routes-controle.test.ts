@@ -25,8 +25,8 @@ import {
   verrousChat,
   viderEtatPourTests,
 } from "../../src/turn/etat";
-import { installerPlanificateur } from "../../src/routines/planificateur";
-import type { Planificateur } from "../../src/routines/planificateur";
+import { installScheduler } from "../../src/routines/scheduler";
+import type { Scheduler } from "../../src/routines/scheduler";
 import { reglerJournalPourTests, RunJournal } from "../../src/turn/journal-run";
 import { appTest } from "../aides";
 import { fauxLlama } from "../llm/faux-serveur";
@@ -220,9 +220,9 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
       "INSERT INTO editor_routine_runs(id, routine_id, owner_user_id, started_at) VALUES(9, 3, 1, 0)",
     );
     const arrets: number[][] = [];
-    installerPlanificateur({
-      demanderArret: (...a: number[]) => void arrets.push(a),
-    } as unknown as Planificateur);
+    installScheduler({
+      requestStop: (...a: number[]) => void arrets.push(a),
+    } as unknown as Scheduler);
     const stop = (uid: string, chatId: string) =>
       app.inject({
         method: "POST",
@@ -239,7 +239,7 @@ describe.each(MOTEURS)("routes chat_control (%s)", (moteur) => {
       ] as const)
         expect((await stop(uid, chatId)).json()).toEqual({ status: "cancelled" });
     } finally {
-      installerPlanificateur(null);
+      installScheduler(null);
       await t.base.run("DELETE FROM editor_routine_runs");
       await t.base.run("DELETE FROM editor_routines");
     }

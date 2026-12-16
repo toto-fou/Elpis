@@ -338,7 +338,7 @@ inclusives : un battement vieux d'exactement `s` secondes est encore frais.
 | `ignorer` `{"routine", "declencheur", "raison"}` | run `skipped` terminé à `t`, durée 0, son identifiant ; `runs_keep` appliqué |
 | `battement` `{"run"}` | battement à `t` si le run est `running` ; vrai si fait, faux sinon |
 | `terminer` `{"run", "statut", …}` | `ok`, `error`, `skipped` ou `cancelled`, seulement depuis `running` (sinon rien, faux) ; fin à `t` ; puis `runs_keep` ; vrai |
-| `reconcilier` `{"perime_s"}` | runs `running` sans battement ou au battement vieux de plus de `perime_s` → `orphaned`, fin à `t`, durée = (dernier battement, sinon départ) − départ, en ms arrondies, `error` = `reconciled: heartbeat périmé (processus arrêté ?)` ; nombre de runs |
+| `reconcilier` `{"perime_s"}` | runs `running` sans battement ou au battement vieux de plus de `perime_s` → `orphaned`, fin à `t`, durée = (dernier battement, sinon départ) − départ, en ms arrondies, `error` = `reconciled: stale heartbeat (process stopped?)` ; nombre de runs |
 | `purger` `{"jours"}` | suppression des runs non `running` partis il y a plus de `jours` × 86 400 s ; nombre |
 | `compter` `{"routine", "frais_s"?}` | runs `running` de la routine (avec `frais_s` : au battement vieux d'au plus `frais_s`) |
 

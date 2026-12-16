@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/routines/store-forms.test.ts — what the routine store reads from a stored row and writes as usage figures, per form, plus who sees and changes which routine. */
+/** apps/core/test/routines/store-forms.test.ts — what the routine store reads from a stored row and writes as usage figures, per form, and who sees and changes which routine. */
 import { randomBytes } from "node:crypto";
 
 import { brancherJournal } from "@elpis/common";
@@ -11,7 +11,6 @@ import { configurerCoffre } from "@elpis/security";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  admitAndInsertRun,
   createRoutine,
   deleteRoutine,
   getRoutine,
@@ -26,8 +25,9 @@ import {
   setRoutineEnabled,
   setRoutineWebhook,
   updateRoutine,
-} from "../../src/routines/magasin";
-import type { ChampsRoutine } from "../../src/routines/magasin";
+} from "../../src/routines/store";
+import type { RoutineFields } from "../../src/routines/store";
+import { admitRun } from "./admit-run";
 import { readRoutine } from "../../src/routines/rows-schema";
 
 configurerCoffre({
@@ -261,7 +261,7 @@ describe("routine row: text, JSON and counters", () => {
 describe("store over a real database", () => {
   let t: BaseDeTest;
   let b: Base;
-  const champs = (name = "r"): ChampsRoutine => ({
+  const fields = (name = "r"): RoutineFields => ({
     name,
     cron_expr: "* * * * *",
     model: null,
@@ -274,9 +274,9 @@ describe("store over a real database", () => {
     t = ouvrirBaseDeTest("sqlite");
     b = t.base;
     await initialiserBase(b);
-    for (const nom of ["alice", "bob"])
+    for (const name of ["alice", "bob"])
       await b.run("INSERT INTO users(username, pass_salt, pass_hash, created_at) VALUES (?, 's', 'h', 0)", [
-        nom,
+        name,
       ]);
   });
   afterEach(async () => {
@@ -284,13 +284,13 @@ describe("store over a real database", () => {
   });
 
   /** `[ok, input_tokens, output_tokens, duration_ms, status]` of a run closed with this usage. */
-  async function closed(kind: "ok" | "error", bilan: Record<string, number>): Promise<unknown> {
-    const rid = await createRoutine(b, 1, champs());
-    const id = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 100, workerBootId: "t" });
+  async function closed(kind: "ok" | "error", report: Record<string, number>): Promise<unknown> {
+    const rid = await createRoutine(b, 1, fields());
+    const id = await admitRun(b, rid, 1, { trigger: "manual", cap: 100, workerBootId: "t" });
     const ok =
       kind === "ok"
-        ? await markRunOk(b, id as number, bilan)
-        : await markRunError(b, id as number, { error: "e", ...bilan });
+        ? await markRunOk(b, id as number, report)
+        : await markRunError(b, id as number, { error: "e", ...report });
     const r = await getRun(b, id as number, 1);
     return [ok, r?.["input_tokens"], r?.["output_tokens"], r?.["duration_ms"], r?.["status"]];
   }
@@ -307,14 +307,14 @@ describe("store over a real database", () => {
       [{ durationMs: -50 }, [true, 0, 0, 0, kind]],
     ];
     const got: unknown[] = [];
-    for (const [bilan] of forms) got.push(await closed(kind, bilan));
+    for (const [report] of forms) got.push(await closed(kind, report));
     expect(got).toEqual(forms.map(([, o]) => o));
   });
 
   it("who sees, changes and deletes a routine: the owner only, except the by-id reads reserved to the executor", async () => {
-    const rid = await createRoutine(b, 1, champs());
+    const rid = await createRoutine(b, 1, fields());
     await setRoutineWebhook(b, rid, 1, { enabled: true, secret: "s3cret" });
-    const run = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
+    const run = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
     const verdicts = {
       getOwner: (await getRoutine(b, rid, 1)) !== null,
       getOther: (await getRoutine(b, rid, 2)) !== null,
@@ -368,13 +368,13 @@ describe("store over a real database", () => {
       error: () => undefined,
     }));
     try {
-      const a = await createRoutine(b, 1, champs("a"));
+      const a = await createRoutine(b, 1, fields("a"));
       await b.run("UPDATE editor_routines SET enabled=2 WHERE id=?", [a]);
       await b.run("UPDATE editor_routines SET thinking_mode='SECRET-FORM' WHERE id=?", [a]);
       const r = await getRoutine(b, a, 1);
       expect([r?.["enabled"], r?.["thinking_mode"]]).toEqual([false, false]);
       expect((await listEnabledRoutines(b)).length).toBe(0);
-      const c = await createRoutine(b, 1, champs("c"));
+      const c = await createRoutine(b, 1, fields("c"));
       await b.run("UPDATE editor_routines SET connector_id='SECRET-FORM' WHERE id=?", [c]);
       await expect(getRoutine(b, c, 1)).rejects.toThrow("editor_routines.connector_id");
       await expect(getRoutineInternal(b, c)).rejects.toThrow("editor_routines.connector_id");
@@ -391,8 +391,8 @@ describe("store over a real database", () => {
   });
 
   it("a run row: instants and files as served", async () => {
-    const rid = await createRoutine(b, 1, champs());
-    const id = await admitAndInsertRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
+    const rid = await createRoutine(b, 1, fields());
+    const id = await admitRun(b, rid, 1, { trigger: "manual", cap: 10, workerBootId: "t" });
     await markRunOk(b, id as number, { summary: "s", files: ["/a"] });
     const run = await getRun(b, id as number, 1);
     expect(Object.keys(run ?? {})).toEqual([

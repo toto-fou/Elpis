@@ -7,14 +7,14 @@ import type { BaseDeTest } from "@elpis/db/test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-  admitAndInsertRun,
   createRoutine,
   markRunError,
   markRunOk,
   setRoutineWebhook,
   updateRoutine,
-} from "../../src/routines/magasin";
-import { resumeEvenement } from "../../src/routines/webhooks";
+} from "../../src/routines/store";
+import { eventSummary } from "../../src/routines/webhooks";
+import { admitRun } from "./admit-run";
 
 const ENGINES = PG_DE_TEST ? (["sqlite", "postgres"] as const) : (["sqlite"] as const);
 
@@ -80,7 +80,7 @@ describe.each(ENGINES)("stored JSON columns (%s)", (engine) => {
       task_prompt: "x",
       mcp_servers: [],
     });
-    const run = (await admitAndInsertRun(b, rid, 1, {
+    const run = (await admitRun(b, rid, 1, {
       trigger: "manual",
       cap: 10,
       workerBootId: "t",
@@ -104,20 +104,20 @@ describe("webhook summary read by the model", () => {
 
   it("a payload without Git fields is quoted whole, non-ASCII as is", () => {
     const payload = { message: "déploiement terminé", rate: 0.5, count: 3, nested: { list: ["日本", null] } };
-    const summary = resumeEvenement("custom", payload);
+    const summary = eventSummary("custom", payload);
     expect(summary.startsWith("- type: custom\n- payload:\n```json\n")).toBe(true);
     expect(block(summary)).toEqual(payload);
     expect(summary).toContain("déploiement terminé");
-    expect(resumeEvenement("custom", { a: "é", n: 1, f: 0.5 })).toBe(
+    expect(eventSummary("custom", { a: "é", n: 1, f: 0.5 })).toBe(
       '- type: custom\n- payload:\n```json\n{\n  "a": "é",\n  "n": 1,\n  "f": 0.5\n}\n```',
     );
   });
 
   it("a payload is quoted indented, then cut at 1800 characters", () => {
-    const summary = resumeEvenement("custom", { list: Array.from({ length: 250 }, (_, i) => i) });
+    const summary = eventSummary("custom", { list: Array.from({ length: 250 }, (_, i) => i) });
     expect(summary).toContain('```json\n{\n  "list": [\n    0,\n    1,');
     expect(summary.endsWith("\n… (payload truncated)\n```")).toBe(true);
-    const cut = resumeEvenement("custom", { text: "é".repeat(3000) });
+    const cut = eventSummary("custom", { text: "é".repeat(3000) });
     expect(cut).toContain("\n… (payload truncated)");
   });
 });

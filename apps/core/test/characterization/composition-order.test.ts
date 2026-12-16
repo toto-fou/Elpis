@@ -52,11 +52,11 @@ vi.mock("../../src/bureau", async (orig) =>
     "installerComptesBureau",
   ]),
 );
-vi.mock("../../src/routines/meneur", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["installerMeneur"]),
+vi.mock("../../src/routines/leader", async (orig) =>
+  recording(await orig<Record<string, unknown>>(), ["installLeader"]),
 );
-vi.mock("../../src/routines/planificateur", async (orig) =>
-  recording(await orig<Record<string, unknown>>(), ["installerPlanificateur"]),
+vi.mock("../../src/routines/scheduler", async (orig) =>
+  recording(await orig<Record<string, unknown>>(), ["installScheduler"]),
 );
 vi.mock("../../src/ops/purge-revocations", async (orig) =>
   recording(await orig<Record<string, unknown>>(), ["brancherPurgeRevocations"]),

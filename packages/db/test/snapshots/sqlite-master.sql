@@ -58,6 +58,9 @@ CREATE INDEX "idx_editor_runs_routine" ON "editor_routine_runs" ("routine_id", "
 index idx_editor_runs_running ON editor_routine_runs
 CREATE INDEX "idx_editor_runs_running" ON "editor_routine_runs" ("owner_user_id", "status") WHERE status='running'
 
+index idx_editor_runs_waiting ON editor_routine_runs
+CREATE INDEX "idx_editor_runs_waiting" ON "editor_routine_runs" ("owner_user_id", "started_at") WHERE status='waiting'
+
 index idx_editor_webhook_deliveries_received ON editor_webhook_deliveries
 CREATE INDEX "idx_editor_webhook_deliveries_received" ON "editor_webhook_deliveries" ("received_at")
 

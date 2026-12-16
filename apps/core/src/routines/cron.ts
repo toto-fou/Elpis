@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/routines/cron.ts — `validate_cron` (scheduling/routes_cron.py): a 5-field expression validated as an exact mirror of `cronMatches`, 400 otherwise. */
+import { cronFields } from "@elpis/common/cron";
+
 import { HttpErrorEn } from "../erreur-bilingue";
-import { cronFields } from "../events/cron";
 
 /** Bounds per field, in the order of `cronMatches` (day of week: Monday = 1 … Sunday = 7). */
 const BOUNDS: readonly (readonly [string, number, number])[] = [

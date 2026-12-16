@@ -6,6 +6,7 @@ import type { HttpClient } from "../../platform/http/client";
 import { createSecretsApi } from "../secrets/api";
 import { createSecretsManager } from "../secrets/manager";
 import { createAgentsAdmin } from "./agents";
+import { createRoutinesAdmin } from "./routines";
 import { createOverview } from "./overview";
 import { createAx } from "./ax";
 import { createAccounts } from "./accounts";
@@ -130,6 +131,11 @@ export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctxHote: CtxAdmin, http
     loadAgentsConfig: agents.loadAgentsConfig,
     saveAgentsConfig: agents.saveAgentsConfig,
   });
+  const routinesAdmin = createRoutinesAdmin(b);
+  Object.assign(links, {
+    loadRoutinesConfig: routinesAdmin.loadRoutinesConfig,
+    saveRoutinesConfig: routinesAdmin.saveRoutinesConfig,
+  });
   const logging = createLogging(b);
   Object.assign(links, {
     loadAuditStatus: logging.loadAuditStatus,
@@ -193,6 +199,7 @@ export function setupAdmin(vue: VueApi, refs: RefsAdmin, ctxHote: CtxAdmin, http
     ...prompts,
     ...sandbox,
     ...agents,
+    ...routinesAdmin,
     ...logging,
     ...identity,
     ...link,

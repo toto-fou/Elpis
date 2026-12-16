@@ -1,12 +1,12 @@
 {
   "state": {
-    "active": "Active",
     "paused": "En pause"
   },
   "status": {
     "ok": "Réussi",
     "error": "Échec",
     "running": "En cours",
+    "waiting": "En attente",
     "skipped": "Ignoré",
     "orphaned": "Interrompu",
     "cancelled": "Arrêté"
@@ -57,40 +57,35 @@
       "custom": "Planification personnalisée (cron)"
     }
   },
-  "skills": {
-    "not_found": "Skill introuvable (supprimé ou renommé ?)"
-  },
   "notify": {
     "all": "Toutes",
     "error": "Échecs seulement",
     "none": "Aucune"
   },
-  "keep": {
-    "all": "Toutes",
-    "last": "{{value}} dernières"
-  },
   "tabs": {
-    "general": "Général",
     "schedule": "Planification",
     "task": "Tâche",
-    "tools": "Outils"
+    "tools": "Modèle et outils",
+    "result": "Résultat",
+    "runs": "Journal"
   },
   "list": {
     "network_error": "Erreur réseau.",
     "load_failed": "Chargement impossible.",
     "empty": "Aucune routine.",
-    "empty_hint": "Créez-en une avec « Nouvelle », en haut à droite.",
-    "running": "En cours…",
-    "never_run": "Jamais exécutée"
+    "never_run": "Jamais exécutée",
+    "title": "Vos routines",
+    "active_one": "{{count}} active",
+    "active_other": "{{count}} actives",
+    "paused_one": "{{count}} en pause",
+    "paused_other": "{{count}} en pause",
+    "active_many": "{{count}} actives",
+    "paused_many": "{{count}} en pause"
   },
   "confirm": {
     "discard": {
       "title": "Abandonner les modifications ?",
       "text": "Les changements de cette routine ne sont pas enregistrés."
-    },
-    "delete": {
-      "title": "Supprimer cette routine ?",
-      "text": "Ses exécutions journalisées seront aussi supprimées."
     }
   },
   "toast": {
@@ -122,55 +117,26 @@
     "stop_failed": "Arrêt impossible",
     "response_copied": "Réponse copiée",
     "editor_unavailable": "Éditeur indisponible",
-    "open_failed": "Ouverture impossible"
+    "open_failed": "Ouverture impossible",
+    "wait_cancelled": "Exécution en attente annulée"
   },
   "page": {
     "region": "Gestion des routines",
-    "cancel_and_back": "Annuler et revenir",
     "back_to_chat": "Retour au chat",
     "unsaved": "Modifications non enregistrées",
     "title": "Routines",
-    "edit_title": "Modifier la routine",
     "new_title": "Nouvelle routine",
-    "subtitle": "Tâches planifiées",
-    "subtitle_hint": "L’assistant exécute une tâche planifiée avec les outils MCP et les skills choisis",
     "unnamed": "Sans nom",
     "new": "Nouvelle",
     "assistant_title": "Créer une routine en dialoguant : l'assistant pose les questions et l'enregistre en pause",
     "refresh": "Rafraîchir",
-    "none_scheduled": "Aucune routine planifiée.",
-    "create": "Créer une routine",
-    "select_hint": "Sélectionnez une routine à gauche pour voir ses exécutions."
+    "not_allowed": "Les routines ne sont pas activées pour votre compte. Demandez à votre administrateur."
   },
   "view": {
-    "webhook": "webhook",
-    "webhook_hint": "Déclenchable par webhook — config dans Configurer → Déclencheurs",
-    "after_title": "Se lance après « {{name}} » ({{when}})",
     "after": "après {{name}}",
-    "when": {
-      "ok": "si succès",
-      "error": "si échec",
-      "always": "toujours"
-    },
     "run_now": "Exécuter maintenant",
     "paused_hint": "Routine en pause — réactivez-la pour l'exécuter",
-    "run": "Exécuter",
-    "configure": "Configurer",
-    "model": "Modèle",
     "model_default": "Par défaut",
-    "thinking": "Réflexion",
-    "thinking_on": "Activée",
-    "thinking_off": "Désactivée",
-    "log": "Journal",
-    "notifications": "Notifications",
-    "notify_kept_one": "· {{count}} gardée",
-    "notify_kept_many": "· {{count}} gardées",
-    "notify_kept_other": "· {{count}} gardées",
-    "mcp_servers": "Serveurs MCP",
-    "no_tools": "Aucun outil sélectionné.",
-    "skills": "Skills",
-    "no_skills": "Aucun skill attaché.",
-    "task": "Tâche",
     "runs": "Exécutions",
     "running_inline": "en cours…",
     "stop_active_hint": "Arrêter l'exécution en cours",
@@ -253,7 +219,8 @@
       "events_placeholder": "tous",
       "branch": "Branche",
       "repo": "Dépôt",
-      "repo_placeholder": "owner/nom"
+      "repo_placeholder": "owner/nom",
+      "turned_off": "Les webhooks publics sont désactivés par votre administrateur."
     },
     "chain": {
       "title": "Enchaînement",
@@ -282,7 +249,8 @@
       "local": "Outils locaux",
       "no_local": "Aucune catégorie locale disponible.",
       "external": "Serveurs externes",
-      "no_external": "Aucun serveur MCP externe configuré."
+      "no_external": "Aucun serveur MCP externe configuré.",
+      "unattended": "S’exécute sans surveillance : ni question, ni validation."
     },
     "skills": {
       "title": "Skills attachés à la tâche",
@@ -296,6 +264,46 @@
       "children_count": "{{count}} sous-skill(s)",
       "orphan_hint": "Skill introuvable (supprimé ou renommé ?) — sera retiré à l'enregistrement",
       "remove": "Retirer {{name}}"
-    }
+    },
+    "slot_warning": "À {{time}}, plus de routines démarrent que les {{slots}} places : celle-ci attend, {{minutes}} min au plus.",
+    "slot_warning_skip": "À {{time}}, plus de routines démarrent que les {{slots}} places : celle-ci est sautée."
+  },
+  "sort": {
+    "label": "Trier par",
+    "next": "Prochaine exécution",
+    "name": "Nom",
+    "state": "État"
+  },
+  "agenda": {
+    "title": "Cette semaine",
+    "range": "{{from}} – {{to}}",
+    "today": "Aujourd’hui",
+    "now": "En cours",
+    "slots": "{{running}} en cours sur {{slots}} places",
+    "over": "{{count}} pour {{slots}} places",
+    "unscheduled": "À la demande : {{names}}",
+    "empty": "Aucune routine planifiée cette semaine."
+  },
+  "card": {
+    "running": "en cours",
+    "waiting": "en attente d’une place",
+    "will_wait": "attendra une place à {{time}}",
+    "will_skip": "sautée à {{time}} : aucune place libre",
+    "webhook": "Sur webhook",
+    "manual": "À la main",
+    "last": "Dernière exécution : {{status}}, {{when}}",
+    "next": "Prochaine : {{when}}",
+    "run_named": "Exécuter {{name}} maintenant",
+    "turn_on": "Activer",
+    "turn_off": "Désactiver",
+    "active_named": "{{name}} active",
+    "result": "Résultat",
+    "result_named": "Dernier résultat de {{name}}",
+    "edit": "Modifier",
+    "edit_named": "Modifier {{name}}"
+  },
+  "editor": {
+    "delete_confirm": "Cliquez de nouveau pour supprimer",
+    "create_paused": "Créer en pause"
   }
 }

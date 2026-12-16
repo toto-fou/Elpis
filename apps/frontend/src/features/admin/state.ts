@@ -8,16 +8,26 @@ import type {
   ReglagesAgents,
   ReglagesJobs,
   SeuilsDisque,
+  RoutinesSettings,
 } from "@elpis/contracts";
 import type { Ref } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
 import type { NavAdmin } from "./registry";
+import { defaultRoutinesSettings } from "./routines";
 import type { DownloadOptions } from "./transfers";
 import type { ConfigAdmin, CtxAdmin, RefsAdmin, VueApi } from "./types";
 
-export type BlockId = "config" | "compression" | "allowed" | "exec" | "agents" | "audit";
-export const BLOCK_IDS: readonly BlockId[] = ["config", "compression", "allowed", "exec", "agents", "audit"];
+export type BlockId = "config" | "compression" | "allowed" | "exec" | "agents" | "routines" | "audit";
+export const BLOCK_IDS: readonly BlockId[] = [
+  "config",
+  "compression",
+  "allowed",
+  "exec",
+  "agents",
+  "routines",
+  "audit",
+];
 
 type OwnSnapshots = Record<BlockId, string | null>;
 
@@ -111,6 +121,8 @@ export interface AdminLinks {
   execConfigPayload(): Record<string, unknown>;
   loadAgentsConfig(): Promise<void>;
   saveAgentsConfig(): Promise<boolean>;
+  loadRoutinesConfig(): Promise<void>;
+  saveRoutinesConfig(): Promise<boolean>;
   loadAuditStatus(): Promise<void>;
   saveAuditSettings(): Promise<boolean>;
   savePrompt(): Promise<boolean | undefined>;
@@ -162,6 +174,7 @@ interface AdminState {
   execConfig: Ref<EditedExecConfig>;
   /** Subagent settings (`/api/admin/agents`); contract defaults until the core has answered. */
   agentsConfig: Ref<ReglagesAgents>;
+  routinesConfig: Ref<RoutinesSettings>;
   /** Security log retention edited by the bar (the freeze and the test go outside the bar). */
   auditForm: Ref<LoggingForm | null>;
   promptsEditorDirty: Ref<boolean>;
@@ -203,6 +216,7 @@ export function createAdminState(vue: VueApi): AdminState {
       allowed: null,
       exec: null,
       agents: null,
+      routines: null,
       audit: null,
     }),
     compressionCfg: ref<CompressionConfig | null>(null),
@@ -221,6 +235,7 @@ export function createAdminState(vue: VueApi): AdminState {
       disk: { ...DEFAULT_DISK },
     }),
     agentsConfig: ref<ReglagesAgents>(JSON.parse(JSON.stringify(DEFAUTS_REGLAGES_AGENTS)) as ReglagesAgents),
+    routinesConfig: ref<RoutinesSettings>(defaultRoutinesSettings()),
     auditForm: ref<LoggingForm | null>(null),
     promptsEditorDirty: ref(false),
     promptsSelected: ref(""),

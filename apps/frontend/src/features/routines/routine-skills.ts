@@ -2,8 +2,6 @@
 /** apps/frontend/src/features/routines/routine-skills.ts — skills attachable to a routine: picker tree, known or orphan ids, labels. */
 import type { ResumeSkill } from "@elpis/contracts";
 
-import { t } from "../../platform/i18n";
-
 /** Mirror of the server's ceiling. */
 export const MAX_ROUTINE_SKILLS = 12;
 
@@ -55,12 +53,6 @@ export function leafLabel(child: ResumeSkill, root: ResumeSkill): string {
   return cid.indexOf(`${rid}/`) === 0 ? cid.slice(rid.length + 1) : cid;
 }
 
-export function descendantCount(id: string, loaded: boolean, list: readonly ResumeSkill[]): number {
-  if (!loaded) return 0;
-  const prefix = `${id}/`;
-  return list.filter((s) => (s.id || "").indexOf(prefix) === 0).length;
-}
-
 /** Domain badge, empty when the displayed id already shows it. */
 export function domainBadge(s: Pick<ResumeSkill, "domain" | "id" | "name"> | null | undefined): string {
   const dom = s?.domain || "";
@@ -68,10 +60,4 @@ export function domainBadge(s: Pick<ResumeSkill, "domain" | "id" | "name"> | nul
   const shown = s?.id || s?.name || "";
   if (shown === dom || shown.indexOf(`${dom}/`) === 0) return "";
   return dom;
-}
-
-export function skillTooltip(id: string, loaded: boolean, list: readonly ResumeSkill[]): string {
-  const s = list.find((x) => idOf(x) === id || x.name === id);
-  if (s) return s.description || "";
-  return loaded ? t("routines:skills.not_found") : "";
 }

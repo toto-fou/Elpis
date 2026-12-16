@@ -3,8 +3,6 @@
 import { warnThrottled } from "@elpis/common";
 import { cronMatches as matches } from "@elpis/common/cron";
 
-export { cronFields } from "@elpis/common/cron";
-
 function warnUnreadable(): void {
   warnThrottled(
     "[events] routine cron_expr",

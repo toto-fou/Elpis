@@ -265,6 +265,14 @@ const ENTRIES: readonly NavEntry[] = [
         loaders: [["loadAgentsConfig"]],
         paths: ["agents."],
       },
+      {
+        id: "routines",
+        labelKey: "admin:nav.pages.routines.label",
+        wide: true,
+        stores: ["routines"],
+        loaders: [["loadRoutinesConfig"], ["loadGroups"], ["loadAdminRoutines"]],
+        paths: ["routines."],
+      },
     ],
   },
   {

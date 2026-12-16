@@ -869,13 +869,13 @@ export const configFileSchema = z.object({
     // An agent may receive the account's web session: an unreadable value allows none.
     user_browser_session_allowed: failClosed(z.preprocess(absentWhenNull, JSON_BOOLEAN.default(true)), false),
   }),
-  /** Routines: groups allowed (open when empty, administrators always), concurrent runs per account, minutes a due run waits for a free slot (0: skipped at once), public webhooks, local tool categories a routine may not use. */
+  /** Routines: groups allowed (open when empty, administrators always), concurrent runs per account, minutes a due run waits for a free slot (0: skipped at once), public webhooks, local tool categories a routine may not use (`UNREADABLE` when the list does not read: every category). */
   routines: section({
     groups: allowedGroups,
     slots_per_account: failClosed(int(5), 1),
     wait_max_minutes: int(15),
     public_webhooks: failClosed(flag(true), false),
-    denied_tool_categories: list(TEXT_FORM, "expected text"),
+    denied_tool_categories: unreadableMarked(list(TEXT_FORM, "expected text"), "expected a list of texts"),
   }),
   /** Editor previews of Office files: LibreOffice conversion, slots, size and cache limits (`max_mb`: megabytes per format). */
   office_preview: section({

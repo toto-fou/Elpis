@@ -1,12 +1,12 @@
 {
   "state": {
-    "active": "Active",
     "paused": "Paused"
   },
   "status": {
     "ok": "Succeeded",
     "error": "Failed",
     "running": "Running",
+    "waiting": "Waiting",
     "skipped": "Skipped",
     "orphaned": "Interrupted",
     "cancelled": "Stopped"
@@ -56,40 +56,33 @@
       "custom": "Custom schedule (cron)"
     }
   },
-  "skills": {
-    "not_found": "Skill not found (deleted or renamed?)"
-  },
   "notify": {
     "all": "All",
     "error": "Failures only",
     "none": "None"
   },
-  "keep": {
-    "all": "All",
-    "last": "Last {{value}}"
-  },
   "tabs": {
-    "general": "General",
     "schedule": "Schedule",
     "task": "Task",
-    "tools": "Tools"
+    "tools": "Model and tools",
+    "result": "Result",
+    "runs": "Log"
   },
   "list": {
     "network_error": "Network error.",
     "load_failed": "Could not load the routines.",
     "empty": "No routines.",
-    "empty_hint": "Create one with “New”, at the top right.",
-    "running": "Running…",
-    "never_run": "Never run"
+    "never_run": "Never run",
+    "title": "Your routines",
+    "active_one": "{{count}} active",
+    "active_other": "{{count}} active",
+    "paused_one": "{{count}} paused",
+    "paused_other": "{{count}} paused"
   },
   "confirm": {
     "discard": {
       "title": "Discard your changes?",
       "text": "The changes to this routine are not saved."
-    },
-    "delete": {
-      "title": "Delete this routine?",
-      "text": "Its logged runs will be deleted too."
     }
   },
   "toast": {
@@ -121,54 +114,26 @@
     "stop_failed": "Could not stop the run",
     "response_copied": "Response copied",
     "editor_unavailable": "Editor unavailable",
-    "open_failed": "Could not open the file"
+    "open_failed": "Could not open the file",
+    "wait_cancelled": "Queued run cancelled"
   },
   "page": {
     "region": "Routine management",
-    "cancel_and_back": "Cancel and go back",
     "back_to_chat": "Back to chat",
     "unsaved": "Unsaved changes",
     "title": "Routines",
-    "edit_title": "Edit routine",
     "new_title": "New routine",
-    "subtitle": "Scheduled tasks",
-    "subtitle_hint": "The assistant runs a scheduled task with the MCP tools and skills you choose",
     "unnamed": "Unnamed",
     "new": "New",
     "assistant_title": "Create a routine by chatting: the assistant asks the questions and saves it paused",
     "refresh": "Refresh",
-    "none_scheduled": "No scheduled routines.",
-    "create": "Create a routine",
-    "select_hint": "Select a routine on the left to see its runs."
+    "not_allowed": "Routines are not enabled for your account. Ask your administrator."
   },
   "view": {
-    "webhook": "webhook",
-    "webhook_hint": "Can be triggered by webhook — set up in Configure → Triggers",
-    "after_title": "Runs after “{{name}}” ({{when}})",
     "after": "after {{name}}",
-    "when": {
-      "ok": "on success",
-      "error": "on failure",
-      "always": "always"
-    },
     "run_now": "Run now",
     "paused_hint": "Routine paused — turn it back on to run it",
-    "run": "Run",
-    "configure": "Configure",
-    "model": "Model",
     "model_default": "Default",
-    "thinking": "Thinking",
-    "thinking_on": "On",
-    "thinking_off": "Off",
-    "log": "Log",
-    "notifications": "Notifications",
-    "notify_kept_one": "· {{count}} kept",
-    "notify_kept_other": "· {{count}} kept",
-    "mcp_servers": "MCP servers",
-    "no_tools": "No tool selected.",
-    "skills": "Skills",
-    "no_skills": "No skill attached.",
-    "task": "Task",
     "runs": "Runs",
     "running_inline": "running…",
     "stop_active_hint": "Stop the current run",
@@ -250,7 +215,8 @@
       "events_placeholder": "all",
       "branch": "Branch",
       "repo": "Repository",
-      "repo_placeholder": "owner/name"
+      "repo_placeholder": "owner/name",
+      "turned_off": "Public webhooks are turned off by your administrator."
     },
     "chain": {
       "title": "Chaining",
@@ -279,7 +245,8 @@
       "local": "Local tools",
       "no_local": "No local category available.",
       "external": "External servers",
-      "no_external": "No external MCP server configured."
+      "no_external": "No external MCP server configured.",
+      "unattended": "Runs unattended: no question, no approval."
     },
     "skills": {
       "title": "Skills attached to the task",
@@ -293,6 +260,46 @@
       "children_count": "{{count}} subskill(s)",
       "orphan_hint": "Skill not found (deleted or renamed?) — will be removed when you save",
       "remove": "Remove {{name}}"
-    }
+    },
+    "slot_warning": "At {{time}}, more routines start than the {{slots}} slots: this one waits, {{minutes}} min at most.",
+    "slot_warning_skip": "At {{time}}, more routines start than the {{slots}} slots: this one is skipped."
+  },
+  "sort": {
+    "label": "Sort by",
+    "next": "Next run",
+    "name": "Name",
+    "state": "State"
+  },
+  "agenda": {
+    "title": "This week",
+    "range": "{{from}} – {{to}}",
+    "today": "Today",
+    "now": "Running",
+    "slots": "{{running}} running of {{slots}} slots",
+    "over": "{{count}} for {{slots}} slots",
+    "unscheduled": "On demand: {{names}}",
+    "empty": "No routine scheduled this week."
+  },
+  "card": {
+    "running": "running",
+    "waiting": "waiting for a slot",
+    "will_wait": "waits for a slot at {{time}}",
+    "will_skip": "skipped at {{time}}: no free slot",
+    "webhook": "On webhook",
+    "manual": "Manual",
+    "last": "Last run: {{status}}, {{when}}",
+    "next": "Next: {{when}}",
+    "run_named": "Run {{name}} now",
+    "turn_on": "Turn on",
+    "turn_off": "Turn off",
+    "active_named": "{{name}} active",
+    "result": "Result",
+    "result_named": "Last result of {{name}}",
+    "edit": "Edit",
+    "edit_named": "Edit {{name}}"
+  },
+  "editor": {
+    "delete_confirm": "Click again to delete",
+    "create_paused": "Create paused"
   }
 }

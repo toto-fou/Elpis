@@ -25,21 +25,20 @@ import {
 import {
   createRoutine,
   deleteRoutine,
-  endWaitingRun,
   getRoutine,
   getRun,
   listRoutines,
   listRuns,
-  markRunCancelled,
   setRoutineEnabled,
   setRoutineWebhook,
   updateRoutine,
 } from "./store";
-import { routinesAllowed, routinesPolicy } from "./policy";
-import { NO_SLOT_REASON, ORPHAN_STALE_AFTER_S } from "./scheduler";
+import { NOT_ALLOWED, routinesAllowed, routinesPolicy } from "./policy";
+import { NO_SLOT_REASON } from "./scheduler";
 import type { Scheduler } from "./scheduler";
 import type { Routine } from "./rows-schema";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { builtinEngine } from "../llm/moteurs";
 import { refusDeCle } from "../secrets/erreurs";
 import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
@@ -54,7 +53,6 @@ interface RoutinesDeps {
 const WEBHOOK_EVENT = /^[a-z0-9][a-z0-9_.:-]{0,63}$/;
 const WEBHOOK_EVENTS_MAX = 16;
 const NOT_FOUND = "Routine introuvable";
-const NOT_ALLOWED = "Routines are not enabled for your account: ask your administrator.";
 const WEBHOOKS_OFF = "Public webhooks are turned off on this server: ask your administrator.";
 
 function route(method: DefinitionRoute["methode"], path: string, handle: Traitement): DefinitionRoute {
@@ -136,8 +134,10 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         return {
           items: await listRoutines(base, uid),
           slots: policy.slotsPerAccount,
+          wait_max_minutes: policy.waitMaxS / 60,
           allowed: await routinesAllowed(base, uid, policy),
           public_webhooks: policy.publicWebhooks,
+          builtin_engine: builtinEngine().profil.libelle,
         };
       }),
       route("POST", "/api/routines", async (req) => {
@@ -156,6 +156,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         await requireAllowed(uid);
         const fields = await changedFields(base, parseBody(req, routineUpdateBodySchema), uid, rid);
         if (!(await updateRoutine(base, rid, uid, fields))) throw new HttpError(404, NOT_FOUND);
+        if (fields["enabled"] === false) await scheduler.stopRoutine(uid, rid);
         return { ok: true };
       }),
       route("POST", "/api/routines/:routine_id/enable", async (req) => {
@@ -167,8 +168,9 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
       }),
       route("POST", "/api/routines/:routine_id/disable", async (req) => {
         const rid = routineIdOf(req);
-        if (!(await setRoutineEnabled(base, rid, utilisateur(req), false)))
-          throw new HttpError(404, NOT_FOUND);
+        const uid = utilisateur(req);
+        if (!(await setRoutineEnabled(base, rid, uid, false))) throw new HttpError(404, NOT_FOUND);
+        await scheduler.stopRoutine(uid, rid);
         return { ok: true, enabled: false };
       }),
       route("DELETE", "/api/routines/:routine_id", async (req) => {
@@ -212,22 +214,8 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         await requireRoutine(rid, uid);
         const run = await getRun(base, path.run_id, uid);
         if (!run || run.routine_id !== rid) throw new HttpError(404, "Run introuvable");
-        const status = run.status;
-        if (status === "waiting") {
-          scheduler.forgetWaiting(path.run_id);
-          const cancelled = await endWaitingRun(base, path.run_id, { status: "cancelled", reason: "" });
-          return { ok: true, stopping: false, status: cancelled ? "cancelled" : status };
-        }
-        if (status !== "running") return { ok: true, stopping: false, status };
-        const hb = run.heartbeat_at;
-        if (hb === null || Date.now() / 1000 - hb > ORPHAN_STALE_AFTER_S) {
-          const start = run.started_at || Date.now() / 1000;
-          const duration = Math.trunc(Math.max(0, (hb !== null ? hb : start) - start) * 1000);
-          const marked = await markRunCancelled(base, path.run_id, duration);
-          return { ok: true, stopping: false, status: marked ? "cancelled" : status };
-        }
-        scheduler.requestStop(uid, rid, path.run_id);
-        return { ok: true, stopping: true };
+        const status = await scheduler.stopRun(uid, run);
+        return status === null ? { ok: true, stopping: true } : { ok: true, stopping: false, status };
       }),
       route("POST", "/api/routines/:routine_id/webhook/rotate", async (req) => {
         const rid = routineIdOf(req);

@@ -10,7 +10,7 @@ import type { RoutineBody } from "@elpis/contracts";
 import { BUILTIN_KEY, canUseEngine } from "../../llm/acces-moteurs";
 import { getToolCategoriesDict } from "../categories";
 import { texteModele } from "../../erreur-bilingue";
-import { routinesAllowed } from "../../routines/policy";
+import { NOT_ALLOWED, routinesAllowed } from "../../routines/policy";
 import { createRoutine } from "../../routines/store";
 import { buildRoutineFields } from "../../routines/validation";
 import type { OutilIntegre } from "../catalogue";
@@ -146,11 +146,7 @@ async function routineSave(base: Base, uid: number, decoded: Dict): Promise<Dict
   const parsed = parseToolArguments(TOOL_NAME, routineSaveArgumentsSchema, decoded);
   if (!parsed.ok) return parsed.refusal;
   const a = parsed.value;
-  if (!(await routinesAllowed(base, uid)))
-    return err(
-      "unavailable",
-      "Routines are not enabled for this account: the user must ask their administrator.",
-    );
+  if (!(await routinesAllowed(base, uid))) return err("unavailable", NOT_ALLOWED);
   try {
     if (!a.cron_expr.trim()) throw new HttpError(400, "cron_expr required");
     if (!a.task_prompt.trim()) throw new HttpError(400, "task_prompt required");

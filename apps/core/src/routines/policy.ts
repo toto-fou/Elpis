@@ -2,6 +2,7 @@
 /** apps/core/src/routines/policy.ts — routines policy set in the console (`routines` section of config.json): who may use routines, slots, wait, public webhooks, denied tool categories. */
 import { getUserGroups, ligneUtilisateur } from "@elpis/auth";
 import { configFile } from "@elpis/config";
+import type { UNREADABLE } from "@elpis/config";
 import { ROUTINE_SLOTS_BOUNDS, ROUTINE_WAIT_MINUTES_BOUNDS } from "@elpis/contracts";
 import type { Executeur } from "@elpis/db";
 
@@ -16,7 +17,8 @@ export interface RoutinesPolicy {
   /** Seconds a due run waits for a free slot; 0: skipped at once. */
   readonly waitMaxS: number;
   readonly publicWebhooks: boolean;
-  readonly deniedToolCategories: readonly string[];
+  /** `UNREADABLE`: config.json holds a list that does not read, which denies every category. */
+  readonly deniedToolCategories: readonly string[] | typeof UNREADABLE;
 }
 
 const clamp = (v: number, [min, max]: readonly [number, number]): number => Math.min(max, Math.max(min, v));
@@ -42,9 +44,9 @@ export async function routinesAllowed(
   const allowed = new Set(policy.groups);
   if (allowed.size === 0) return true;
   try {
-    const row = await ligneUtilisateur(x, Math.trunc(userId));
+    const row = await ligneUtilisateur(x, userId);
     if (row !== undefined && Number(row.is_admin) === 1) return true;
-    const own = (await getUserGroups(x, Math.trunc(userId))).map((g) => Number(g.id));
+    const own = (await getUserGroups(x, userId)).map((g) => Number(g.id));
     return own.some((g) => allowed.has(g));
   } catch (e) {
     log.warn({ err: e }, `[routines] groups of account ${userId} unreadable: routines refused`);
@@ -52,5 +54,5 @@ export async function routinesAllowed(
   }
 }
 
-/** Stored reason and HTTP text when the account may not use routines. */
-export const NOT_ALLOWED_REASON = "routines are not enabled for this account";
+/** Refusal when the account may not use routines: HTTP answer, reason of the skipped run, error of the `routine_save` tool. */
+export const NOT_ALLOWED = "Routines are not enabled for this account: ask your administrator.";

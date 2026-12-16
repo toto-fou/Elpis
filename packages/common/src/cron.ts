@@ -51,3 +51,21 @@ export function cronMatches(expr: string, at: Date, onUnreadable?: () => void): 
   }
   return true;
 }
+
+/** Minutes of the day (0 … 1439) at which the expression fires on the calendar day of `day`, read like `cronMatches`. */
+export function cronDayMinutes(expr: string, day: Date): number[] {
+  const fields = cronFields(expr);
+  if (fields.length !== 5) return [];
+  const [minute, hour, date, month, weekday] = fields as [string, string, string, string, string];
+  const dayFits =
+    fieldMatches(date, day.getDate()) &&
+    fieldMatches(month, day.getMonth() + 1) &&
+    fieldMatches(weekday, ((day.getDay() + 6) % 7) + 1);
+  const out: number[] = [];
+  if (!dayFits) return out;
+  for (let h = 0; h < 24; h++) {
+    if (!fieldMatches(hour, h)) continue;
+    for (let m = 0; m < 60; m++) if (fieldMatches(minute, m)) out.push(h * 60 + m);
+  }
+  return out;
+}

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/routines/RoutineList.vue — one card per routine, sorted: state, schedule, last run; run, on/off and edit. -->
+<!-- apps/frontend/src/components/routines/RoutineList.vue — one card per routine, sorted: state, schedule, last run; run, on/off, last result and edit. -->
 <script setup lang="ts">
 import { computed } from "vue";
 
@@ -196,6 +196,16 @@ function nextText(r: ListedRoutine): string {
               @click="rt.toggleRoutineEnabled(r)"
             >
               <i class="ph ph-power text-lg" aria-hidden="true"></i>
+            </button>
+            <button
+              v-if="lastRunAt(r) !== null"
+              type="button"
+              :aria-label="t('routines:card.result_named', { name: r.name })"
+              class="h-9 px-3 rounded-lg text-slate-700 hover:bg-slate-100 text-sm font-medium flex items-center gap-1.5 transition-colors"
+              data-card-action="result"
+              @click="rt.openLastResult(r)"
+            >
+              <i class="ph ph-article" aria-hidden="true"></i>{{ t("routines:card.result") }}
             </button>
             <button
               type="button"

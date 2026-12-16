@@ -297,6 +297,8 @@
     "turn_on": "Turn on",
     "turn_off": "Turn off",
     "active_named": "{{name}} active",
+    "result": "Result",
+    "result_named": "Last result of {{name}}",
     "edit": "Edit",
     "edit_named": "Edit {{name}}"
   },

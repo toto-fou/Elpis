@@ -44,7 +44,7 @@ function pillTitle(p: AgendaPill): string {
 
 function open(p: AgendaPill): void {
   const r: ListedRoutine | undefined = byId.value.get(p.id);
-  if (r) rt.openRoutine(r);
+  if (r) void rt.openRoutine(r);
 }
 </script>
 

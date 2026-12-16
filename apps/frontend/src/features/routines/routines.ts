@@ -512,8 +512,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     saveBaseline();
   }
 
-  /** Opens the editor dialog on a routine, at the given section (the task by default). */
-  function openRoutine(r: ListedRoutine, tab: EditTab = "task"): void {
+  /** Opens the editor dialog on a routine, at the given section (the task by default); resolves once its runs are loaded. */
+  function openRoutine(r: ListedRoutine, tab: EditTab = "task"): Promise<void> {
     const parsed = parseSnapshot(r.mcp_snapshot);
     routineForm.value = {
       name: r.name || "",
@@ -549,7 +549,14 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     routineEditTab.value = tab;
     routineEditMode.value = "edit";
     saveBaseline();
-    void loadRuns(r.id);
+    return loadRuns(r.id);
+  }
+
+  /** Opens the run log of a routine with its latest run unfolded. */
+  async function openLastResult(r: ListedRoutine): Promise<void> {
+    await openRoutine(r, "runs");
+    const latest = routineRuns.value.find((run) => run.routine_id === r.id);
+    if (latest && selectedRoutineId.value === r.id) expandedRunId.value = latest.id;
   }
 
   /** True when the form can be left: nothing changed, or the discard confirmed. */
@@ -889,6 +896,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     loadRoutines,
     startCreateRoutine,
     openRoutine,
+    openLastResult,
     cancelRoutineEdit,
     saveRoutine,
     deleteRoutine,

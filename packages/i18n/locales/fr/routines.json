@@ -301,6 +301,8 @@
     "turn_on": "Activer",
     "turn_off": "Désactiver",
     "active_named": "{{name}} active",
+    "result": "Résultat",
+    "result_named": "Dernier résultat de {{name}}",
     "edit": "Modifier",
     "edit_named": "Modifier {{name}}"
   },

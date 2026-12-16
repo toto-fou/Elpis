@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 
 import { bestEffort, HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { schemaCorpsFiltreWebhook, schemaCorpsMajRoutine, schemaCorpsRoutine } from "@elpis/contracts";
+import { webhookFilterBodySchema, routineUpdateBodySchema, routineBodySchema } from "@elpis/contracts";
 import type { RoutineUpdateBody, WebhookFilterBody } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import { intParam, parseBody, parseParams } from "@elpis/http";
@@ -25,6 +25,7 @@ import {
 import {
   createRoutine,
   deleteRoutine,
+  endWaitingRun,
   getRoutine,
   getRun,
   listRoutines,
@@ -34,7 +35,8 @@ import {
   setRoutineWebhook,
   updateRoutine,
 } from "./store";
-import { ORPHAN_STALE_AFTER_S } from "./scheduler";
+import { routinesAllowed, routinesPolicy } from "./policy";
+import { NO_SLOT_REASON, ORPHAN_STALE_AFTER_S } from "./scheduler";
 import type { Scheduler } from "./scheduler";
 import type { Routine } from "./rows-schema";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
@@ -52,6 +54,8 @@ interface RoutinesDeps {
 const WEBHOOK_EVENT = /^[a-z0-9][a-z0-9_.:-]{0,63}$/;
 const WEBHOOK_EVENTS_MAX = 16;
 const NOT_FOUND = "Routine introuvable";
+const NOT_ALLOWED = "Routines are not enabled for your account: ask your administrator.";
+const WEBHOOKS_OFF = "Public webhooks are turned off on this server: ask your administrator.";
 
 function route(method: DefinitionRoute["methode"], path: string, handle: Traitement): DefinitionRoute {
   return { methode: method, chemin: path, processus: ["main"], acces: "session", traiter: handle };
@@ -120,13 +124,26 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
     if (!r) throw new HttpError(404, NOT_FOUND);
     return r;
   };
+  const requireAllowed = async (uid: number): Promise<void> => {
+    if (!(await routinesAllowed(base, uid))) throw new HttpError(403, NOT_ALLOWED);
+  };
   return {
     nom: "routines",
     routes: [
-      route("GET", "/api/routines", async (req) => ({ items: await listRoutines(base, utilisateur(req)) })),
+      route("GET", "/api/routines", async (req) => {
+        const uid = utilisateur(req);
+        const policy = routinesPolicy();
+        return {
+          items: await listRoutines(base, uid),
+          slots: policy.slotsPerAccount,
+          allowed: await routinesAllowed(base, uid, policy),
+          public_webhooks: policy.publicWebhooks,
+        };
+      }),
       route("POST", "/api/routines", async (req) => {
         const uid = utilisateur(req);
-        const p = await buildRoutineFields(base, parseBody(req, schemaCorpsRoutine), uid);
+        await requireAllowed(uid);
+        const p = await buildRoutineFields(base, parseBody(req, routineBodySchema), uid);
         return { id: await createRoutine(base, uid, p), ok: true };
       }),
       route("GET", "/api/routines/:routine_id", async (req) => {
@@ -136,14 +153,16 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
       route("PUT", "/api/routines/:routine_id", async (req) => {
         const rid = routineIdOf(req);
         const uid = utilisateur(req);
-        const fields = await changedFields(base, parseBody(req, schemaCorpsMajRoutine), uid, rid);
+        await requireAllowed(uid);
+        const fields = await changedFields(base, parseBody(req, routineUpdateBodySchema), uid, rid);
         if (!(await updateRoutine(base, rid, uid, fields))) throw new HttpError(404, NOT_FOUND);
         return { ok: true };
       }),
       route("POST", "/api/routines/:routine_id/enable", async (req) => {
         const rid = routineIdOf(req);
-        if (!(await setRoutineEnabled(base, rid, utilisateur(req), true)))
-          throw new HttpError(404, NOT_FOUND);
+        const uid = utilisateur(req);
+        await requireAllowed(uid);
+        if (!(await setRoutineEnabled(base, rid, uid, true))) throw new HttpError(404, NOT_FOUND);
         return { ok: true, enabled: true };
       }),
       route("POST", "/api/routines/:routine_id/disable", async (req) => {
@@ -162,9 +181,10 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         const uid = utilisateur(req);
         const r = await requireRoutine(rid, uid);
         if (!r.enabled) throw new HttpError(400, "Routine désactivée — réactivez-la pour l'exécuter");
+        await requireAllowed(uid);
         const runId = await scheduler.launchRun(r, { trigger: "manual" });
         if (runId === null) {
-          let reason = "cap de runs simultanés atteint";
+          let reason = NO_SLOT_REASON;
           const latest = await bestEffort(
             "[routines] read skipped run reason",
             async () => (await listRuns(base, rid, uid, { limit: 1 }))[0],
@@ -193,6 +213,11 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         const run = await getRun(base, path.run_id, uid);
         if (!run || run.routine_id !== rid) throw new HttpError(404, "Run introuvable");
         const status = run.status;
+        if (status === "waiting") {
+          scheduler.forgetWaiting(path.run_id);
+          const cancelled = await endWaitingRun(base, path.run_id, { status: "cancelled", reason: "" });
+          return { ok: true, stopping: false, status: cancelled ? "cancelled" : status };
+        }
         if (status !== "running") return { ok: true, stopping: false, status };
         const hb = run.heartbeat_at;
         if (hb === null || Date.now() / 1000 - hb > ORPHAN_STALE_AFTER_S) {
@@ -208,6 +233,8 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         const rid = routineIdOf(req);
         const uid = utilisateur(req);
         await requireRoutine(rid, uid);
+        await requireAllowed(uid);
+        if (!routinesPolicy().publicWebhooks) throw new HttpError(403, WEBHOOKS_OFF);
         const secret = secretToken();
         let applied: boolean;
         try {
@@ -235,7 +262,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
         const rid = routineIdOf(req);
         const uid = utilisateur(req);
         await requireRoutine(rid, uid);
-        const flt = webhookFilter(parseBody(req, schemaCorpsFiltreWebhook));
+        const flt = webhookFilter(parseBody(req, webhookFilterBodySchema));
         if (!(await setRoutineWebhook(base, rid, uid, { filter: flt }))) throw new HttpError(404, NOT_FOUND);
         return { ok: true, webhook_filter: flt };
       }),

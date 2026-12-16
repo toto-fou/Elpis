@@ -2,7 +2,7 @@
 /** apps/frontend/src/features/routines/routines.ts — routines page: list, read view, grouped form, schedule, webhook, live run log. */
 import { computed, ref } from "vue";
 import type { Ref } from "vue";
-import type { ResumeSkill, RunRoutine } from "@elpis/contracts";
+import type { ResumeSkill, RoutineRun } from "@elpis/contracts";
 import { restaurerMarqueursTour } from "@elpis/common/marqueurs-tour";
 
 import type { ListedRoutine, RoutinesApi, WebhookFilterBody } from "./api";
@@ -189,7 +189,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   );
   const schedule = ref<Schedule>(defaultSchedule());
   const viewed = ref<ListedRoutine | null>(null);
-  const routineRuns = ref<RunRoutine[]>([]);
+  const routineRuns = ref<RoutineRun[]>([]);
   const routineRunsLoading = ref(false);
   const expandedRunId = ref<number | null>(null);
   const collapsedSkillParents = ref<string[]>([]);
@@ -704,7 +704,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     }
   }
 
-  function runStopping(run: RunRoutine | null | undefined): boolean {
+  function runStopping(run: RoutineRun | null | undefined): boolean {
     return !!run && stoppingRunIds.value.has(run.id);
   }
   function markStopping(id: number, active: boolean): void {
@@ -713,7 +713,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     else s.delete(id);
     stoppingRunIds.value = s;
   }
-  async function stopRoutineRun(run: RunRoutine): Promise<void> {
+  async function stopRoutineRun(run: RoutineRun): Promise<void> {
     const rid = (run && run.routine_id) || selectedRoutineId.value;
     if (!rid || !run || run.status !== "running" || runStopping(run)) return;
     markStopping(run.id, true);
@@ -779,7 +779,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   function toggleRunExpand(id: number): void {
     expandedRunId.value = expandedRunId.value === id ? null : id;
   }
-  async function copyRunDetail(run: RunRoutine): Promise<void> {
+  async function copyRunDetail(run: RoutineRun): Promise<void> {
     const text = restaurerMarqueursTour(runDetailTextOf(run));
     if (!text) return;
     try {

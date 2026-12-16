@@ -503,6 +503,5 @@ are removed from the host's database. A host that is unreachable or fails refuse
 | Variable | Default | Description |
 |---|---|---|
 | `SKILLS_FILELOCK` | `1` | Cross-process file lock (`elpis.verrou.v1.1`) for skill writes |
-| `ROUTINES_PER_USER_CAP` | `5` | Simultaneous runs per user |
 | `ROUTINES_RUN_MAX_ATTEMPTS` / `_RETRY_BACKOFF_S` | `2` / `3.0` | Bounded retry of a run |
 | `PTY_MAX_PER_USER` | derived | Terminals per user |

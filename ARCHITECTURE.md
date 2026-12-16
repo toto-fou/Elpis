@@ -329,7 +329,7 @@ secret relay in the tool host (`packages/browser/src/relais.ts`).
   table or column is a `MIGRATIONS_TS` migration
   (`packages/db/src/migration.ts`).
 - **Scheduled tasks** (routines, maintenance, backups): in main, a
-  single active scheduler across processes (`apps/core/src/routines/meneur.ts`),
+  single active scheduler across processes (`apps/core/src/routines/leader.ts`),
   never in the admin process.
 - **Sandbox**: the container is the barrier; every operation on `/work`
   goes through the container's agent (`apps/toolhost/src/files/`), never through a host `open`,

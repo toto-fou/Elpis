@@ -17,6 +17,7 @@ import {
   getRoutineWebhookSecret,
   recordWebhookDelivery,
 } from "./store";
+import { routinesPolicy } from "./policy";
 import type { Scheduler } from "./scheduler";
 import { readWebhookFilter } from "./rows-schema";
 import type { Routine } from "./rows-schema";
@@ -135,7 +136,7 @@ function authenticate(req: FastifyRequest, secret: string, raw: Buffer): [boolea
   return [false, kind];
 }
 
-/** Public route: absent or disabled routine, no secret or a wrong secret all answer the same 202; a failure (500) is logged without the request (`?token=`). */
+/** Public route: webhooks turned off in the console, absent or disabled routine, no secret or a wrong secret all answer the same 202; a failure (500) is logged without the request (`?token=`). */
 export function createWebhooksFamily(dep: WebhooksDeps): Famille {
   const { base, scheduler } = dep;
   const limiter = new RateLimiter();
@@ -167,7 +168,7 @@ export function createWebhooksFamily(dep: WebhooksDeps): Famille {
 
   async function deliver(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
     const { id, raw } = deliveries.get(req) ?? (await readDelivery(req, []));
-    if (id === null) return ok(rep);
+    if (id === null || !routinesPolicy().publicWebhooks) return ok(rep);
     const r = await getRoutineInternal(base, id);
     const secret = r ? await getRoutineWebhookSecret(base, id) : null;
     if (!r || !r.enabled || !r.webhook_enabled || !secret) return ok(rep);

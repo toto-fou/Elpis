@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/routines/api.ts — routines (`/api/routines*`): reads, writes, webhook and attachable skills, responses validated by the C2 schemas. */
 import {
-  schemaReponseActivationRoutine,
-  schemaReponseArretRun,
-  schemaReponseDesactivationWebhook,
-  schemaReponseFiltreWebhook,
-  schemaReponseLancementRoutine,
+  routineEnabledSchema,
+  runStopSchema,
+  webhookDisabledSchema,
+  webhookFilterResponseSchema,
+  routineLaunchSchema,
   schemaReponseListeSkills,
-  schemaReponseRotationWebhook,
-  schemaReponseRoutineCreee,
-  schemaReponseRoutines,
-  schemaReponseRunsRoutine,
+  webhookRotationSchema,
+  routineCreatedSchema,
+  routinesResponseSchema,
+  routineRunsResponseSchema,
 } from "@elpis/contracts";
-import type { ResumeSkill, RunRoutine } from "@elpis/contracts";
+import type { ResumeSkill, RoutineRun } from "@elpis/contracts";
 import type { ZodType } from "zod";
 
 import type { HttpClient } from "../../platform/http/client";
 import type { ApiResult } from "../../platform/http/result";
 
-export type ListedRoutine = (typeof schemaReponseRoutines)["_output"]["items"][number];
-type RunNowResponse = (typeof schemaReponseLancementRoutine)["_output"];
-type StopResponse = (typeof schemaReponseArretRun)["_output"];
+export type ListedRoutine = (typeof routinesResponseSchema)["_output"]["items"][number];
+type RunNowResponse = (typeof routineLaunchSchema)["_output"];
+type StopResponse = (typeof runStopSchema)["_output"];
 
 /** Shape handed to the legacy code: `failure` is "network" or "refused" (HTTP, schema, expiry). */
 type ReadResult<T> = { ok: true; items: T[] } | { ok: false; failure: "network" | "refused" };
@@ -48,7 +48,7 @@ export interface WebhookFilterBody {
 
 export interface RoutinesApi {
   list(): Promise<ReadResult<ListedRoutine>>;
-  runs(id: number | string, limit?: number): Promise<ReadResult<RunRoutine>>;
+  runs(id: number | string, limit?: number): Promise<ReadResult<RoutineRun>>;
   skills(): Promise<ApiResult<{ skills: ResumeSkill[] }>>;
   save(id: number | string | null, body: unknown): Promise<WriteResult<{ id?: number }>>;
   remove(id: number | string): Promise<WriteResult<undefined>>;
@@ -74,11 +74,11 @@ export function createRoutinesApi(http: HttpClient): RoutinesApi {
     );
   return {
     async list() {
-      return toRead(await http.request("/api/routines", {}, { schema: schemaReponseRoutines }));
+      return toRead(await http.request("/api/routines", {}, { schema: routinesResponseSchema }));
     },
     async runs(id, limit = 50) {
       const url = `/api/routines/${seg(id)}/runs?limit=${limit}`;
-      return toRead(await http.request(url, {}, { schema: schemaReponseRunsRoutine }));
+      return toRead(await http.request(url, {}, { schema: routineRunsResponseSchema }));
     },
     skills() {
       return http.request("/api/skills", {}, { schema: schemaReponseListeSkills });
@@ -90,7 +90,7 @@ export function createRoutinesApi(http: HttpClient): RoutinesApi {
         const r = toWrite(await http.request(`/api/routines/${seg(id)}`, init));
         return r.ok ? { ok: true, value: {} } : r;
       }
-      const r = toWrite(await http.request("/api/routines", init, { schema: schemaReponseRoutineCreee }));
+      const r = toWrite(await http.request("/api/routines", init, { schema: routineCreatedSchema }));
       return r.ok ? { ok: true, value: { id: r.value.id } } : r;
     },
     async remove(id) {
@@ -98,27 +98,23 @@ export function createRoutinesApi(http: HttpClient): RoutinesApi {
     },
     async setEnabled(id, enable) {
       const action = enable ? "enable" : "disable";
-      return toWrite(await post(`/api/routines/${seg(id)}/${action}`, schemaReponseActivationRoutine));
+      return toWrite(await post(`/api/routines/${seg(id)}/${action}`, routineEnabledSchema));
     },
     async runNow(id) {
-      return toWrite(await post(`/api/routines/${seg(id)}/run-now`, schemaReponseLancementRoutine));
+      return toWrite(await post(`/api/routines/${seg(id)}/run-now`, routineLaunchSchema));
     },
     async stopRun(routineId, runId) {
-      return toWrite(
-        await post(`/api/routines/${seg(routineId)}/runs/${seg(runId)}/stop`, schemaReponseArretRun),
-      );
+      return toWrite(await post(`/api/routines/${seg(routineId)}/runs/${seg(runId)}/stop`, runStopSchema));
     },
     async rotateWebhook(id) {
-      return toWrite(await post(`/api/routines/${seg(id)}/webhook/rotate`, schemaReponseRotationWebhook));
+      return toWrite(await post(`/api/routines/${seg(id)}/webhook/rotate`, webhookRotationSchema));
     },
     async disableWebhook(id) {
-      return toWrite(
-        await post(`/api/routines/${seg(id)}/webhook/disable`, schemaReponseDesactivationWebhook),
-      );
+      return toWrite(await post(`/api/routines/${seg(id)}/webhook/disable`, webhookDisabledSchema));
     },
     async setWebhookFilter(id, filter) {
       return toWrite(
-        await post(`/api/routines/${seg(id)}/webhook/filter`, schemaReponseFiltreWebhook, filter),
+        await post(`/api/routines/${seg(id)}/webhook/filter`, webhookFilterResponseSchema, filter),
       );
     },
   };

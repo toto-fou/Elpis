@@ -164,18 +164,31 @@ export async function createRoutine(base: Base, ownerUserId: number, c: RoutineF
   );
 }
 
-/** Routine of the list: its latest run and the number of runs in progress come with it. */
-interface ListedRoutine extends Routine {
+/** Routine of the list: its latest run and the number of runs in progress and waiting come with it. */
+export interface ListedRoutine extends Routine {
   last_run: LastRun | null;
   running_count: number;
+  waiting_count: number;
 }
 
-/** Routines of the account, newest first, with the state of their last run and the number of runs in progress (two aggregate queries). */
+/** Routines of the account, newest first, with the state of their last run and the number of runs in progress and waiting (aggregate queries). */
 export async function listRoutines(x: Executeur, ownerUserId: number): Promise<ListedRoutine[]> {
+  return listWithRuns(x, ownerUserId);
+}
+
+/** Every account's routines (console), newest first, with the same run state. */
+export async function listAllRoutines(x: Executeur): Promise<ListedRoutine[]> {
+  return listWithRuns(x, null);
+}
+
+async function listWithRuns(x: Executeur, ownerUserId: number | null): Promise<ListedRoutine[]> {
+  const owner = ownerUserId === null ? "" : "owner_user_id=? AND ";
+  const params = ownerUserId === null ? [] : [ownerUserId];
   const rows = readEach(
-    await x.all("SELECT * FROM editor_routines WHERE owner_user_id=? ORDER BY created_at DESC", [
-      ownerUserId,
-    ]),
+    await x.all(
+      `SELECT * FROM editor_routines${ownerUserId === null ? "" : " WHERE owner_user_id=?"} ORDER BY created_at DESC`,
+      params,
+    ),
     readRoutine,
   );
   if (!rows.length) return [];
@@ -183,29 +196,35 @@ export async function listRoutines(x: Executeur, ownerUserId: number): Promise<L
   for (const d of readEach(
     await x.all(
       "SELECT routine_id, status, started_at, ended_at, duration_ms " +
-        "FROM editor_routine_runs r WHERE owner_user_id=? AND id=(" +
+        `FROM editor_routine_runs r WHERE ${owner}id=(` +
         "  SELECT id FROM editor_routine_runs " +
         "  WHERE routine_id=r.routine_id AND owner_user_id=r.owner_user_id " +
         "  ORDER BY started_at DESC, id DESC LIMIT 1)",
-      [ownerUserId],
+      params,
     ),
     readLastRun,
   ))
     latest.set(d.routine_id, d);
-  const running = new Map<number, number>();
-  for (const rr of readEach(
-    await x.all(
-      "SELECT routine_id, COUNT(*) AS n FROM editor_routine_runs " +
-        "WHERE owner_user_id=? AND status='running' GROUP BY routine_id",
-      [ownerUserId],
-    ),
-    readRunningCount,
-  ))
-    running.set(rr.routine_id, rr.n);
+  const counts = async (status: "running" | "waiting"): Promise<Map<number, number>> => {
+    const m = new Map<number, number>();
+    for (const rr of readEach(
+      await x.all(
+        "SELECT routine_id, COUNT(*) AS n FROM editor_routine_runs " +
+          `WHERE ${owner}status=? GROUP BY routine_id`,
+        [...params, status],
+      ),
+      readRunningCount,
+    ))
+      m.set(rr.routine_id, rr.n);
+    return m;
+  };
+  const running = await counts("running");
+  const waiting = await counts("waiting");
   return rows.map((r) => ({
     ...r,
     last_run: latest.get(r.id) ?? null,
     running_count: running.get(r.id) ?? 0,
+    waiting_count: waiting.get(r.id) ?? 0,
   }));
 }
 
@@ -457,17 +476,18 @@ export async function claimMinuteFire(base: Base, routineId: number, minuteKey: 
   );
 }
 
-/** `running` runs of the routine; with `freshAfterS`, only those with a fresh heartbeat (an orphan does not count). */
+/** `running` runs of the routine (and `waiting` ones with `withWaiting`); with `freshAfterS`, only those with a fresh heartbeat (an orphan does not count). */
 export async function countRunningForRoutine(
   x: Executeur,
   routineId: number,
   freshAfterS: number | null = null,
+  withWaiting = false,
 ): Promise<number> {
+  const statuses = withWaiting ? "status IN ('running','waiting')" : "status='running'";
   const r =
     freshAfterS !== null
       ? await x.get(
-          "SELECT COUNT(*) AS n FROM editor_routine_runs " +
-            "WHERE routine_id=? AND status='running' AND heartbeat_at >= ?",
+          `SELECT COUNT(*) AS n FROM editor_routine_runs WHERE routine_id=? AND ${statuses} AND heartbeat_at >= ?`,
           [routineId, now() - freshAfterS],
         )
       : await x.get("SELECT COUNT(*) AS n FROM editor_routine_runs WHERE routine_id=? AND status='running'", [
@@ -483,13 +503,29 @@ interface Admission {
   overlapFreshAfterS?: number | null;
 }
 
-/** Atomic admission (exclusive write): the account's cap of simultaneous runs and, with `overlapFreshAfterS`, a single active run per routine; id of the created run or `null`. */
+/** An admitted run: started now, or waiting for a free slot. */
+export interface AdmittedRun {
+  id: number;
+  waiting: boolean;
+}
+
+/** Atomic admission (exclusive write): the account's cap of simultaneous runs and, with `overlapFreshAfterS`, a single active or waiting run per routine; id of the created run or `null`. */
 export async function admitAndInsertRun(
   base: Base,
   routineId: number,
   ownerUserId: number,
   a: Admission,
 ): Promise<number | null> {
+  return (await admitOrQueueRun(base, routineId, ownerUserId, { ...a, queueWhenFull: false }))?.id ?? null;
+}
+
+/** Same admission; with `queueWhenFull`, a run past the cap is inserted `waiting` instead of refused. */
+export async function admitOrQueueRun(
+  base: Base,
+  routineId: number,
+  ownerUserId: number,
+  a: Admission & { queueWhenFull: boolean },
+): Promise<AdmittedRun | null> {
   const rid = routineId;
   const uid = ownerUserId;
   return base.ecriture(async (tx) => {
@@ -497,7 +533,7 @@ export async function admitAndInsertRun(
     if (freshness !== null) {
       const active = await tx.get(
         "SELECT COUNT(*) AS n FROM editor_routine_runs " +
-          "WHERE routine_id=? AND status='running' AND heartbeat_at >= ?",
+          "WHERE routine_id=? AND status IN ('running','waiting') AND heartbeat_at >= ?",
         [rid, now() - freshness],
       );
       if (readCount(active) > 0) return null;
@@ -506,15 +542,59 @@ export async function admitAndInsertRun(
       "SELECT COUNT(*) AS n FROM editor_routine_runs WHERE owner_user_id=? AND status='running'",
       [uid],
     );
-    if (!(readCount(running) < a.cap)) return null;
+    const waiting = !(readCount(running) < a.cap);
+    if (waiting && !a.queueWhenFull) return null;
     const t = now();
-    return tx.insertId(
+    const id = await tx.insertId(
       "INSERT INTO editor_routine_runs(routine_id, owner_user_id, status, " +
         '"trigger", started_at, worker_boot_id, heartbeat_at) ' +
-        "VALUES(?,?,'running',?,?,?,?)",
-      [rid, uid, a.trigger, t, a.workerBootId, t],
+        "VALUES(?,?,?,?,?,?,?)",
+      [rid, uid, waiting ? "waiting" : "running", a.trigger, t, a.workerBootId, t],
     );
+    return { id, waiting };
   });
+}
+
+/** A waiting run started when it is the account's oldest live waiting run and a slot is free; true when it now runs. */
+export async function promoteWaitingRun(
+  base: Base,
+  runId: number,
+  o: { ownerUserId: number; cap: number; workerBootId: string; freshAfterS: number },
+): Promise<boolean> {
+  return base.ecriture(async (tx) => {
+    const first = await tx.get(
+      "SELECT id AS n FROM editor_routine_runs WHERE owner_user_id=? AND status='waiting' AND heartbeat_at >= ? " +
+        "ORDER BY started_at, id LIMIT 1",
+      [o.ownerUserId, now() - o.freshAfterS],
+    );
+    if (first === undefined || readCount(first) !== runId) return false;
+    const running = await tx.get(
+      "SELECT COUNT(*) AS n FROM editor_routine_runs WHERE owner_user_id=? AND status='running'",
+      [o.ownerUserId],
+    );
+    if (!(readCount(running) < o.cap)) return false;
+    const t = now();
+    const r = await tx.run(
+      "UPDATE editor_routine_runs SET status='running', started_at=?, heartbeat_at=?, worker_boot_id=? " +
+        "WHERE id=? AND status='waiting'",
+      [t, t, o.workerBootId, runId],
+    );
+    return r.changes > 0;
+  });
+}
+
+/** A waiting run that will not start: `skipped` (no slot in time, server stopping) or `cancelled` (stopped by its owner). */
+export async function endWaitingRun(
+  base: Base,
+  runId: number,
+  o: { status: "skipped" | "cancelled"; reason: string },
+): Promise<boolean> {
+  return finishRun(
+    base,
+    runId,
+    "UPDATE editor_routine_runs SET status=?, ended_at=?, duration_ms=0, error=? WHERE id=? AND status='waiting'",
+    [o.status, now(), safeSlice(o.reason, 0, 500), runId],
+  );
 }
 
 /** A run not launched (cap, routine disabled…) logged as `skipped`, terminal from insertion. */
@@ -537,7 +617,7 @@ export async function insertSkippedRun(
   });
 }
 
-/** `runs_keep` of the run's routine: only the most recent finished runs stay; a `running` run is neither counted nor deleted. */
+/** `runs_keep` of the run's routine: only the most recent finished runs stay; a `running` or `waiting` run is neither counted nor deleted. */
 async function enforceRunsKeep(x: Executeur, runId: number): Promise<number> {
   const row = await x.get(
     "SELECT r.routine_id AS rid, t.runs_keep AS keep FROM editor_routine_runs r " +
@@ -548,15 +628,15 @@ async function enforceRunsKeep(x: Executeur, runId: number): Promise<number> {
   const { rid, keep } = readKeepRow(row);
   if (keep <= 0) return 0;
   const r = await x.run(
-    "DELETE FROM editor_routine_runs WHERE routine_id=? AND status!='running' " +
+    "DELETE FROM editor_routine_runs WHERE routine_id=? AND status NOT IN ('running','waiting') " +
       "AND id NOT IN (SELECT id FROM (SELECT id FROM editor_routine_runs WHERE routine_id=? " +
-      "AND status!='running' ORDER BY started_at DESC, id DESC LIMIT ?) AS garde)",
+      "AND status NOT IN ('running','waiting') ORDER BY started_at DESC, id DESC LIMIT ?) AS kept)",
     [rid, rid, keep],
   );
   return r.changes;
 }
 
-/** Terminal transition guarded by `WHERE status='running'`, then `runs_keep` in the same transaction. */
+/** Terminal transition guarded by its `WHERE status=…`, then `runs_keep` in the same transaction. */
 async function finishRun(base: Base, runId: number, sql: string, params: Valeur[]): Promise<boolean> {
   return base.transaction(async (tx) => {
     const done = (await tx.run(sql, params)).changes > 0;
@@ -656,24 +736,30 @@ export async function getRun(x: Executeur, runId: number, ownerUserId: number): 
 }
 
 export async function heartbeatRun(base: Base, runId: number): Promise<boolean> {
-  const r = await base.run("UPDATE editor_routine_runs SET heartbeat_at=? WHERE id=? AND status='running'", [
-    now(),
-    runId,
-  ]);
+  const r = await base.run(
+    "UPDATE editor_routine_runs SET heartbeat_at=? WHERE id=? AND status IN ('running','waiting')",
+    [now(), runId],
+  );
   return r.changes > 0;
 }
 
-/** `running` runs with a stale heartbeat moved to `orphaned` (duration = last sign of life − start); number reconciled. */
+/** `running` runs with a stale heartbeat moved to `orphaned` (duration = last sign of life − start), stale `waiting` runs to `skipped`; number reconciled. */
 export async function reconcileOrphans(base: Base, staleAfterS = 300.0): Promise<number> {
   const t = now();
   const duration = castInt("ROUND((COALESCE(heartbeat_at, started_at) - started_at) * 1000)", base.dialecte);
-  const r = await base.run(
+  const running = await base.run(
     `UPDATE editor_routine_runs SET status='orphaned', ended_at=?, duration_ms=${duration}, ` +
-      "error='reconciled: heartbeat périmé (processus arrêté ?)' " +
+      "error='reconciled: stale heartbeat (process stopped?)' " +
       "WHERE status='running' AND (heartbeat_at IS NULL OR heartbeat_at < ?)",
     [t, t - staleAfterS],
   );
-  return r.changes;
+  const waiting = await base.run(
+    "UPDATE editor_routine_runs SET status='skipped', ended_at=?, duration_ms=0, " +
+      "error='reconciled: the waiting process stopped' " +
+      "WHERE status='waiting' AND (heartbeat_at IS NULL OR heartbeat_at < ?)",
+    [t, t - staleAfterS],
+  );
+  return running.changes + waiting.changes;
 }
 
 /** Run log of a routine (owner-scoped), newest first; `files` decoded. */

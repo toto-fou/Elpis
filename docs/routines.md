@@ -9,19 +9,27 @@ See [the diagram](#routine-execution). Additional notes:
 
 | Setting | Default |
 |---|---|
-| `ROUTINES_PER_USER_CAP` | 5 simultaneous runs |
+| `routines.slots_per_account` (console) | 5 simultaneous runs |
+| `routines.wait_max_minutes` (console) | 15 min waiting for a slot |
 | `TICK_SECONDS` | 60 |
 | `HEARTBEAT_SECONDS` | 60 |
 | `ORPHAN_STALE_AFTER_S` | 300 |
 | `RUN_MAX_ATTEMPTS` / `RUN_RETRY_BACKOFF_S` | 2 / 3.0 s |
 | `ROUTINES_CHAIN_MAX_DEPTH` | 5 |
 
-- The scheduler (`apps/core/src/routines/planificateur.ts`) starts in
+- The scheduler (`apps/core/src/routines/scheduler.ts`) starts in
   main only, and acts only if it holds the leader lock
-  (`routines/meneur.ts`). It is **not** started in admin mode (the admin
+  (`routines/leader.ts`). It is **not** started in admin mode (the admin
   process would run users' LLM runs itself).
 - **Watchdog**: `schedulerAlive()` detects a leader whose loop is dead
   but which keeps the lock.
+- **Slots and queue**: an account runs at most `slots_per_account` runs at
+  once. Past it, a scheduled, webhook or chained run is stored `waiting`
+  and kept by the process that received it; it starts oldest first when
+  a slot frees, or is `skipped` after `wait_max_minutes`. A manual run is
+  refused at once. Both values, the allowed groups, public webhooks and
+  the tool categories denied to routines are set in the console
+  (Routines page, `routines` section of config.json).
 - A routine's **MCP snapshot** is stripped of every secret
   (`MCP_SECRET_KEYS`: `auth`, `authorization`, `headers`, `token`, `api_key`,
   `password`, `secret`, `secret_id`…) **before persistence**. At run time,
@@ -67,7 +75,7 @@ sequenceDiagram
 - **Chaining**: bounded depth (`ROUTINES_CHAIN_MAX_DEPTH`, 5) to
   break cycles.
 - **Drain on shutdown**: the scheduler cancels and waits for its runs
-  (`drainer()`, `apps/core/src/routines/planificateur.ts`) **before** closing
+  (`drain()`, `apps/core/src/routines/scheduler.ts`) **before** closing
   the MCP pool and the LLM client.
 
 [↑ Contents](architecture.md#contents)

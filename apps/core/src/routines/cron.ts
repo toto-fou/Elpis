@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/cron.ts — `validate_cron` (scheduling/routes_cron.py) : expression à 5 champs validée en miroir exact de `cronMatches`, 400 sinon. */
+/** apps/core/src/routines/cron.ts — `validate_cron` (scheduling/routes_cron.py): a 5-field expression validated as an exact mirror of `cronMatches`, 400 otherwise. */
 import { HttpErrorEn } from "../erreur-bilingue";
 import { cronFields } from "../events/cron";
 
-/** Bornes par champ, dans l'ordre de `cronMatches` (jour de semaine : lundi = 1 … dimanche = 7). */
-const BORNES: readonly (readonly [string, number, number])[] = [
+/** Bounds per field, in the order of `cronMatches` (day of week: Monday = 1 … Sunday = 7). */
+const BOUNDS: readonly (readonly [string, number, number])[] = [
   ["minute", 0, 59],
   ["heure", 0, 23],
   ["jour du mois", 1, 31],
@@ -12,8 +12,8 @@ const BORNES: readonly (readonly [string, number, number])[] = [
   ["jour de semaine", 1, 7],
 ];
 
-/** Noms anglais des champs, pour le texte rendu au modèle. */
-const EN: Readonly<Record<string, string>> = {
+/** English field names, for the text returned to the model. */
+const EN_NAMES: Readonly<Record<string, string>> = {
   minute: "minute",
   heure: "hour",
   "jour du mois": "day-of-month",
@@ -21,79 +21,79 @@ const EN: Readonly<Record<string, string>> = {
   "jour de semaine": "day-of-week",
 };
 
-/** `str.partition(sep)` : avant et après la PREMIÈRE occurrence. */
+/** `str.partition(sep)`: before and after the FIRST occurrence. */
 function partition(s: string, sep: string): [string, string] {
   const i = s.indexOf(sep);
   return i < 0 ? [s, ""] : [s.slice(0, i), s.slice(i + sep.length)];
 }
 
-/** Un champ, même précédence que le matcher (`/`, puis `-`, puis `,`, puis entier nu) ; entiers exacts (BigInt) pour les messages. */
-function validerChamp(jeton: string, bas: number, haut: number, champ: string): void {
-  if (jeton === "*") return;
-  const entier = (brut: string): bigint => {
-    const s = brut.trim();
+/** One field, same precedence as the matcher (`/`, then `-`, then `,`, then a bare integer); exact integers (BigInt) for the messages. */
+function validateField(token: string, low: number, high: number, field: string): void {
+  if (token === "*") return;
+  const integer = (raw: string): bigint => {
+    const s = raw.trim();
     if (!/^-?[0-9]+$/u.test(s))
       throw new HttpErrorEn(
         400,
-        `Champ cron « ${champ} » invalide : « ${jeton} »`,
-        `Invalid cron field "${EN[champ]}": "${jeton}"`,
+        `Champ cron « ${field} » invalide : « ${token} »`,
+        `Invalid cron field "${EN_NAMES[field]}": "${token}"`,
       );
     return BigInt(s);
   };
-  const dansPlage = (v: bigint): void => {
-    if (v < BigInt(bas) || v > BigInt(haut))
+  const inRange = (v: bigint): void => {
+    if (v < BigInt(low) || v > BigInt(high))
       throw new HttpErrorEn(
         400,
-        `Champ cron « ${champ} » hors plage [${bas}-${haut}] : ${v}`,
-        `Cron field "${EN[champ]}" out of range [${bas}-${haut}]: ${v}`,
+        `Champ cron « ${field} » hors plage [${low}-${high}] : ${v}`,
+        `Cron field "${EN_NAMES[field]}" out of range [${low}-${high}]: ${v}`,
       );
   };
-  if (jeton.includes("/")) {
-    const [base, pas] = partition(jeton, "/");
-    if (entier(pas) < 1n)
+  if (token.includes("/")) {
+    const [base, step] = partition(token, "/");
+    if (integer(step) < 1n)
       throw new HttpErrorEn(
         400,
-        `Champ cron « ${champ} » : pas (step) doit être ≥ 1`,
-        `Cron field "${EN[champ]}": step must be >= 1`,
+        `Champ cron « ${field} » : pas (step) doit être ≥ 1`,
+        `Cron field "${EN_NAMES[field]}": step must be >= 1`,
       );
-    if (base !== "*") dansPlage(entier(base));
-  } else if (jeton.includes("-")) {
-    const [aS, bS] = partition(jeton, "-");
-    const a = entier(aS);
-    const b = entier(bS);
-    dansPlage(a);
-    dansPlage(b);
+    if (base !== "*") inRange(integer(base));
+  } else if (token.includes("-")) {
+    const [aText, bText] = partition(token, "-");
+    const a = integer(aText);
+    const b = integer(bText);
+    inRange(a);
+    inRange(b);
     if (a > b)
       throw new HttpErrorEn(
         400,
-        `Champ cron « ${champ} » : plage inversée ${a}-${b}`,
-        `Cron field "${EN[champ]}": reversed range ${a}-${b}`,
+        `Champ cron « ${field} » : plage inversée ${a}-${b}`,
+        `Cron field "${EN_NAMES[field]}": reversed range ${a}-${b}`,
       );
-  } else if (jeton.includes(",")) {
-    const elements = jeton.split(",");
+  } else if (token.includes(",")) {
+    const elements = token.split(",");
     if (elements.some((p) => p === ""))
       throw new HttpErrorEn(
         400,
-        `Champ cron « ${champ} » : liste malformée`,
-        `Cron field "${EN[champ]}": malformed list`,
+        `Champ cron « ${field} » : liste malformée`,
+        `Cron field "${EN_NAMES[field]}": malformed list`,
       );
-    for (const p of elements) dansPlage(entier(p));
-  } else dansPlage(entier(jeton));
+    for (const p of elements) inRange(integer(p));
+  } else inRange(integer(token));
 }
 
-/** Expression rognée si valide ; un motif que le matcher rejetterait en silence donne un 400. */
+/** The trimmed expression if valid; a pattern the matcher would silently reject gives a 400. */
 export function validateCron(expr: string | null | undefined): string {
   const e = (expr || "").trim();
-  const parties = cronFields(e);
-  if (parties.length !== 5)
+  const parts = cronFields(e);
+  if (parts.length !== 5)
     throw new HttpErrorEn(
       400,
       "Expression cron invalide (5 champs requis : min heure jour mois jour-semaine)",
       "Invalid cron expression (5 fields required: minute hour day-of-month month day-of-week)",
     );
-  parties.forEach((jeton, i) => {
-    const [champ, bas, haut] = BORNES[i] as readonly [string, number, number];
-    validerChamp(jeton, bas, haut, champ);
+  parts.forEach((token, i) => {
+    const [field, low, high] = BOUNDS[i] as readonly [string, number, number];
+    validateField(token, low, high, field);
   });
   return e;
 }

@@ -13,7 +13,7 @@ import type { Journal } from "./journal";
 import type { ModeApp } from "./mode";
 import type { Relais } from "./relay";
 import type { Famille } from "./routes";
-import type { Planificateur } from "./routines/planificateur";
+import type { Scheduler } from "./routines/scheduler";
 
 export interface OptionsComposition {
   /** Process lifecycle: stopping streams, main fingerprint, relay closing; absent, a lifecycle that never starts. */
@@ -58,7 +58,7 @@ export interface CoreContext {
   readonly isLocalLoginAdminsOnly: () => boolean;
   readonly activeProviders: ReturnType<typeof lecteurActifs>;
   /** Available from the "scheduler" stage. */
-  readonly scheduler: Planificateur;
+  readonly scheduler: Scheduler;
   /** Available from the "relay" stage; only main has one. */
   readonly relay: Relais | undefined;
   /** Available from the "bus" stage. */

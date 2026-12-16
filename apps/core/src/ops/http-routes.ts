@@ -17,8 +17,8 @@ import { demarrerEntretien, inscrirePurge, purgeSessionMessages } from "./entret
 import { activeGenerations, lireGenerationsMain, redemarrerMainPuisSoi } from "./redemarrage";
 import { demarrerSauvegardes } from "./sauvegarde-distante";
 import type { Famille } from "../routes";
-import { purgeRoutineRuns, purgeWebhookDeliveries } from "../routines/magasin";
-import { meneur } from "../routines/meneur";
+import { purgeRoutineRuns, purgeWebhookDeliveries } from "../routines/store";
+import { processLeader } from "../routines/leader";
 import { purgerJournalSecurite } from "../audit-log/retention";
 import { creerFamilleAdminAudit } from "../admin/routes-audit";
 import { creerFamilleAdminBase } from "../admin/routes-base";
@@ -37,7 +37,7 @@ interface DependancesExploitation {
 
 /** `try_acquire_cron_lock` : le leader unique du process (planificateur des routines) ; sans lui, ce process. */
 function estMeneur(): Promise<boolean> {
-  return meneur()?.essayer() ?? Promise.resolve(true);
+  return processLeader()?.tryAcquire() ?? Promise.resolve(true);
 }
 
 /** Purges et balayages de l'entretien quotidien (le dossier des bacs est balayé par l'hôte d'outils) ; `metric_events` reste à `nettoyerAuDemarrage` (B1-32). */

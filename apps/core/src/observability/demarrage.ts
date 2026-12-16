@@ -6,7 +6,7 @@ import type { CycleDeVie } from "../cycle";
 import type { Evenements } from "../events";
 import type { Journal } from "../journal";
 import type { ModeApp } from "../mode";
-import { planificateurDuProcess } from "../routines/planificateur";
+import { processScheduler } from "../routines/scheduler";
 import { nombreTachesChat } from "../turn/etat";
 import { Echantillonneur, installerCompteurProcessus } from "./echantillonneur";
 import type { ContexteMetriques } from "./providers/base";
@@ -32,11 +32,8 @@ export function brancherMoteurMetriques(o: {
   installerCompteurProcessus("tachesFond", () => cycle.nombreTachesFond);
   installerCompteurProcessus("tachesChat", nombreTachesChat);
   installerCompteurProcessus("terminaux", () => 0);
-  installerCompteurProcessus("routines", () => planificateurDuProcess()?.nombreRunsActifs() ?? 0);
-  installerCompteurProcessus(
-    "planificateurVivant",
-    () => planificateurDuProcess()?.schedulerAlive() ?? false,
-  );
+  installerCompteurProcessus("routines", () => processScheduler()?.activeRunCount() ?? 0);
+  installerCompteurProcessus("planificateurVivant", () => processScheduler()?.schedulerAlive() ?? false);
   const moniteur = o.mode === "admin" ? new MoniteurFond({ journal: o.journal }) : null;
   const echantillonneur = new Echantillonneur(o.base, undefined, (tache) =>
     cycle.suivre("échantillon du process", tache),

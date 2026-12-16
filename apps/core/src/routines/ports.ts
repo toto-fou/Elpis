@@ -1,41 +1,41 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/ports.ts — dépendances des routines pas encore portées : portée d'exécution et contexte d'usage de l'observabilité (B1-32). */
+/** apps/core/src/routines/ports.ts — ports for the not-yet-ported observability: run scope and usage context of a routine run (B1-32). */
 
-/** `run_scope("routine", …)` + `set_usage_context(source, user_id, origin_id)` d'un run de routine. */
-export interface PorteeRoutine {
-  /** `webhook` pour un run déclenché par webhook, `routine` sinon (registre d'usage « hors heures »). */
+/** `run_scope("routine", …)` + `set_usage_context(source, user_id, origin_id)` of a routine run. */
+export interface RoutineScope {
+  /** `webhook` for a run fired by a webhook, `routine` otherwise (the "off hours" usage registry). */
   readonly source: "routine" | "webhook";
   readonly userId: number;
   readonly routineId: number;
-  /** Clé synthétique du run (`origin_id` et `chat_id` de l'exécution). */
+  /** Synthetic run key (the `origin_id` and `chat_id` of the execution). */
   readonly chatId: string;
   readonly model: string;
 }
 
-/** Fin d'une portée sans erreur : statut du run relu en base (`null` s'il n'est pas terminal) et moteur réellement visé. */
-export interface IssueRoutine {
-  readonly statut: string | null;
-  readonly moteur: string;
+/** End of a scope without error: run status read back from the database (`null` if not final) and the engine actually targeted. */
+export interface RoutineOutcome {
+  readonly status: string | null;
+  readonly engine: string;
 }
 
-/** `fn` dans la portée ; `issue` (qui ne lève jamais) n'est lue qu'après une fin sans erreur. */
-type PortPorteeRoutine = (
-  p: PorteeRoutine,
+/** `fn` inside the scope; `outcome` (never throws) is read only after an error-free end. */
+type RoutineScopePort = (
+  p: RoutineScope,
   fn: () => Promise<void>,
-  issue: () => Promise<IssueRoutine>,
+  outcome: () => Promise<RoutineOutcome>,
 ) => Promise<void>;
 
-let porteeRoutine: PortPorteeRoutine | null = null;
+let routineScope: RoutineScopePort | null = null;
 
-export function installerPorteeRoutine(f: PortPorteeRoutine | null): void {
-  porteeRoutine = f;
+export function installRoutineScope(f: RoutineScopePort | null): void {
+  routineScope = f;
 }
 
-/** Sans port (observabilité non branchée), `fn` seule. */
-export function dansPorteeRoutine(
-  p: PorteeRoutine,
+/** With no port (observability not wired), `fn` alone. */
+export function withRoutineScope(
+  p: RoutineScope,
   fn: () => Promise<void>,
-  issue: () => Promise<IssueRoutine>,
+  outcome: () => Promise<RoutineOutcome>,
 ): Promise<void> {
-  return porteeRoutine ? porteeRoutine(p, fn, issue) : fn();
+  return routineScope ? routineScope(p, fn, outcome) : fn();
 }

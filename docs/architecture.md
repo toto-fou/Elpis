@@ -328,7 +328,7 @@ module variable:
 |---|---|---|
 | **Database** | `packages/db` | Any state that must outlive the process (chats, routines, revoked sessions, subagent resume) |
 | **Internal main → admin channel** | `apps/core/src/events/canal.ts` (`/api/internal/events`) | Live metrics, staff logs, "Restart required": SSE with a ring buffer, resume through `Last-Event-ID` |
-| **`elpis.verrou.v1.1` lock** | `@elpis/locks` (`packages/locks/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/meneur.ts`), startup cleanup of the database, creation of the schema and the encryption key |
+| **`elpis.verrou.v1.1` lock** | `@elpis/locks` (`packages/locks/src/verrou.ts`) | A single active scheduler (`apps/core/src/routines/leader.ts`), startup cleanup of the database, creation of the schema and the encryption key |
 | **Runtime files** | `ELPIS_RUNTIME_DIR`: run journal (`turn/journal-run.ts`), shared JSONL journal (`events/journal-commun.ts`), tool category cache (`tools/categories.ts`) | Reattach to a run after a restart; journal read by the console; tools discovered by another process |
 
 A cancellation never goes through system events: a Stop ends the

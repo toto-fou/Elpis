@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/validation.ts — validation partagée d'une routine (formulaire, API et outil routine_save). */
+/** apps/core/src/routines/validation.ts — shared validation of a routine (form, API and the routine_save tool). */
 import { HttpError, safeSlice } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import type { RoutineUpdateBody, RoutineBody } from "@elpis/contracts";
@@ -13,8 +13,8 @@ import { HttpErrorEn } from "../erreur-bilingue";
 import { journal } from "../journal";
 import { discoverSkills, userSkillsDir } from "../skills/bibliotheque";
 import { validateCron } from "./cron";
-import { getRoutine } from "./magasin";
-import type { ChampsRoutine } from "./magasin";
+import { getRoutine } from "./store";
+import type { RoutineFields } from "./store";
 import { KEEP_MAX, NOTIFY_ON_VALUES } from "./rows-schema";
 
 const log = journal("routines");
@@ -51,7 +51,7 @@ function idOf(v: number | string, message: string): number {
   return n;
 }
 
-async function skillsConnus(uid: number): Promise<Set<string> | null> {
+async function knownSkills(uid: number): Promise<Set<string> | null> {
   let specs;
   try {
     specs = await discoverSkills(await userSkillsDir(uid), { includeLearned: false });
@@ -67,8 +67,8 @@ async function skillsConnus(uid: number): Promise<Set<string> | null> {
   return ids;
 }
 
-/** `_validate_skills` : identifiants non vides, dédupliqués, 12 au plus, connus si la découverte répond. */
-export async function validerSkills(
+/** `_validate_skills`: non-empty, deduplicated identifiers, at most 12, known if discovery answers. */
+export async function validateSkills(
   skills: readonly string[] | null | undefined,
   uid: number,
 ): Promise<string[]> {
@@ -92,14 +92,14 @@ export async function validerSkills(
       `skills : maximum ${SKILLS_MAX} skills par routine`,
       `skills: at most ${SKILLS_MAX} skills per routine`,
     );
-  const connus = await skillsConnus(uid);
-  if (connus !== null) {
-    const inconnus = out.filter((s) => !connus.has(s));
-    if (inconnus.length)
+  const known = await knownSkills(uid);
+  if (known !== null) {
+    const missing = out.filter((s) => !known.has(s));
+    if (missing.length)
       throw new HttpErrorEn(
         400,
-        "Skill introuvable : " + inconnus.join(", "),
-        "Skill not found: " + inconnus.join(", "),
+        "Skill introuvable : " + missing.join(", "),
+        "Skill not found: " + missing.join(", "),
       );
   }
   return out;
@@ -111,8 +111,8 @@ function referenceText(v: unknown): string {
   return typeof v === "number" ? String(v) : "";
 }
 
-/** `_mcp_refs` : instantané MCP réduit à des références (sentinelle reconstruite, id, manifeste, nom). */
-export function referencesMcp(mcp: readonly Dict[]): Dict[] {
+/** `_mcp_refs`: the MCP snapshot reduced to references (rebuilt sentinel, id, manifest, name). */
+export function mcpReferences(mcp: readonly Dict[]): Dict[] {
   const out: Dict[] = [];
   for (const raw of mcp.slice(0, 64)) {
     const ref = clientBuiltinRef(raw);
@@ -120,25 +120,25 @@ export function referencesMcp(mcp: readonly Dict[]): Dict[] {
       out.push({ ...ref });
       continue;
     }
-    const entree: Dict = {};
+    const entry: Dict = {};
     const id = referenceText(raw["id"]);
     const manifest = referenceText(raw["manifest"]);
     const url = referenceText(raw["url"]);
     const name = referenceText(raw["name"]);
     if (id) {
-      entree["id"] = safeSlice(id, 0, 120);
-      if (raw["shared"] === true) entree["shared"] = true;
+      entry["id"] = safeSlice(id, 0, 120);
+      if (raw["shared"] === true) entry["shared"] = true;
     } else if (manifest) {
-      entree["manifest"] = safeSlice(manifest, 0, 120);
+      entry["manifest"] = safeSlice(manifest, 0, 120);
       const cats = raw["filter_categories"];
       if (Array.isArray(cats))
-        entree["filter_categories"] = cats.filter((c) => typeof c === "string").slice(0, 64);
-    } else if (url) entree["url"] = safeSlice(url, 0, 2000);
+        entry["filter_categories"] = cats.filter((c) => typeof c === "string").slice(0, 64);
+    } else if (url) entry["url"] = safeSlice(url, 0, 2000);
     else if (!name) continue;
-    if (name) entree["name"] = safeSlice(name, 0, 120);
+    if (name) entry["name"] = safeSlice(name, 0, 120);
     const type = raw["type"];
-    if (typeof type === "string") entree["type"] = safeSlice(type, 0, 16);
-    out.push(entree);
+    if (typeof type === "string") entry["type"] = safeSlice(type, 0, 16);
+    out.push(entry);
   }
   return out;
 }
@@ -156,7 +156,7 @@ function keepCount(k: "runs_keep" | "notify_keep", v: number | string | null): n
 }
 
 /** `_validate_history`: only the keys present; a count is never rounded. */
-export function validerHistorique(data: HistoryFields): Record<string, number | string> {
+export function validateHistory(data: HistoryFields): Record<string, number | string> {
   const out: Record<string, number | string> = {};
   for (const k of ["runs_keep", "notify_keep"] as const) {
     const v = data[k];
@@ -183,17 +183,17 @@ export function validerHistorique(data: HistoryFields): Record<string, number | 
   return out;
 }
 
-/** `_validate_trigger_after` : routine amont du même compte, jamais elle-même ; `trigger_after_on` ∈ ok | error | always. */
-export async function validerAval(
+/** `_validate_trigger_after`: upstream routine of the same account, never itself; `trigger_after_on` ∈ ok | error | always. */
+export async function validateTriggerAfter(
   base: Base,
   data: Pick<RoutineUpdateBody, "trigger_after_id" | "trigger_after_on">,
   uid: number,
   routineId: number | null,
 ): Promise<[number | null, string]> {
-  const brut = data.trigger_after_id;
+  const raw = data.trigger_after_id;
   let afterId: number | null = null;
-  if (!isNoId(brut)) {
-    afterId = idOf(brut, "trigger_after_id invalide");
+  if (!isNoId(raw)) {
+    afterId = idOf(raw, "trigger_after_id invalide");
     if (routineId !== null && routineId === afterId)
       throw new HttpErrorEn(
         400,
@@ -213,15 +213,15 @@ export async function validerAval(
   return [afterId, on];
 }
 
-/** `_validate_connector` : serveur visible, actif et ouvert au compte (`null` = intégré). */
-export async function validerConnecteur(
+/** `_validate_connector`: server visible, enabled and open to the account (`null` = built-in). */
+export async function validateConnector(
   base: Base,
   data: Pick<RoutineUpdateBody, "connector_id">,
   uid: number,
 ): Promise<number | null> {
-  const brut = data.connector_id;
-  if (isNoId(brut)) return null;
-  const cid = idOf(brut, "connector_id invalide");
+  const raw = data.connector_id;
+  if (isNoId(raw)) return null;
+  const cid = idOf(raw, "connector_id invalide");
   try {
     await resolveLlmTarget(uid, cid, null, { strict: true, touch: false });
   } catch (e) {
@@ -233,25 +233,25 @@ export async function validerConnecteur(
   return cid;
 }
 
-/** `mcp_servers`, sinon `active_mcp_servers` ou []. */
-export function mcpDuCorps(data: Pick<RoutineUpdateBody, "mcp_servers" | "active_mcp_servers">): Dict[] {
+/** `mcp_servers`, otherwise `active_mcp_servers` or []. */
+export function bodyMcp(data: Pick<RoutineUpdateBody, "mcp_servers" | "active_mcp_servers">): Dict[] {
   return data.mcp_servers ?? data.active_mcp_servers ?? [];
 }
 
 /** Fields of a creation, validated in a fixed order. */
-export async function chargeRoutine(base: Base, data: RoutineBody, uid: number): Promise<ChampsRoutine> {
+export async function buildRoutineFields(base: Base, data: RoutineBody, uid: number): Promise<RoutineFields> {
   const name = data.name.trim();
   if (!name) throw new HttpErrorEn(400, "Nom requis", "Name required");
-  const brutCron = ((data.cron_expr ?? "") || (data.cron ?? "")).trim();
-  const cronExpr = brutCron ? validateCron(brutCron) : "";
-  const mcp = referencesMcp(mcpDuCorps(data));
-  const [afterId, afterOn] = await validerAval(base, data, uid, null);
-  const historique = validerHistorique(data);
+  const rawCron = ((data.cron_expr ?? "") || (data.cron ?? "")).trim();
+  const cronExpr = rawCron ? validateCron(rawCron) : "";
+  const mcp = mcpReferences(bodyMcp(data));
+  const [afterId, afterOn] = await validateTriggerAfter(base, data, uid, null);
+  const history = validateHistory(data);
   const model = boundedText("model", data.model, 200) || null;
-  const connectorId = await validerConnecteur(base, data, uid);
+  const connectorId = await validateConnector(base, data, uid);
   const systemPrompt = boundedText("system_prompt", data.system_prompt, PROMPT_MAX);
   const taskPrompt = boundedText("task_prompt", data.task_prompt, PROMPT_MAX);
-  const skills = await validerSkills(data.skills, uid);
+  const skills = await validateSkills(data.skills, uid);
   return {
     name: safeSlice(name, 0, 200),
     cron_expr: cronExpr,
@@ -266,8 +266,8 @@ export async function chargeRoutine(base: Base, data: RoutineBody, uid: number):
     trigger_after_id: afterId,
     trigger_after_on: afterOn,
     agents_enabled: false,
-    runs_keep: historique["runs_keep"] ?? 0,
-    notify_on: historique["notify_on"] ?? "all",
-    notify_keep: historique["notify_keep"] ?? 0,
+    runs_keep: history["runs_keep"] ?? 0,
+    notify_on: history["notify_on"] ?? "all",
+    notify_keep: history["notify_keep"] ?? 0,
   };
 }

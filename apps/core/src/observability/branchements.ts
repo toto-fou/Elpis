@@ -11,8 +11,8 @@ import {
 } from "../loop/ports";
 import type { PorteeExecution, UsageTour } from "../loop/ports";
 import { currentRun, runScope } from "../executions/registre";
-import { installerPorteeRoutine } from "../routines/ports";
-import type { IssueRoutine, PorteeRoutine } from "../routines/ports";
+import { installRoutineScope } from "../routines/ports";
+import type { RoutineOutcome, RoutineScope } from "../routines/ports";
 import { logMetric } from "./metriques-evenements";
 import { enregistrerAppelOutil } from "./outils-metriques";
 import { currentUsageCtx, installerExecutionUsage, recordTurnUsage, usageScope } from "./usage-contexte";
@@ -44,9 +44,9 @@ export function dansPortee<T>(p: PorteeExecution, fn: () => Promise<T>): Promise
 
 /** `_execute_routine_run_mesure` : `run_scope("routine"…)`, `set_usage_context(source, user_id, origin_id=clé du run)` dans le run, puis moteur visé et statut final relus. */
 function dansPorteeRoutine(
-  p: PorteeRoutine,
+  p: RoutineScope,
   fn: () => Promise<void>,
-  issue: () => Promise<IssueRoutine>,
+  issue: () => Promise<RoutineOutcome>,
 ): Promise<void> {
   return runScope(
     "routine",
@@ -54,8 +54,8 @@ function dansPorteeRoutine(
     async (e) => {
       await usageScope(p.source, { userId: p.userId, originId: p.chatId, inheritUser: false }, fn);
       const fin = await issue();
-      e.engine = fin.moteur;
-      if (fin.statut) e.finish(fin.statut);
+      e.engine = fin.engine;
+      if (fin.status) e.finish(fin.status);
     },
   );
 }
@@ -96,5 +96,5 @@ export function brancherObservabilite(x: Executeur): void {
   installerMetriquesOutils((ligne) => enregistrerAppelOutil(x, ligne));
   installerPorteeExecution(dansPortee);
   installerExecutionUsage(executionPourUsage);
-  installerPorteeRoutine(dansPorteeRoutine);
+  installRoutineScope(dansPorteeRoutine);
 }

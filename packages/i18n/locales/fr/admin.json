@@ -846,7 +846,8 @@
         "compression": "compaction",
         "sandbox": "sandbox",
         "subagents": "sous-agents",
-        "logging": "journalisation"
+        "logging": "journalisation",
+        "routines": "routines"
       },
       "network_profiles": "Profils réseau",
       "none": "(aucun)",
@@ -2184,6 +2185,9 @@
       },
       "upkeep": {
         "label": "Entretien"
+      },
+      "routines": {
+        "label": "Routines"
       }
     },
     "unknown_page": "Admin",
@@ -3600,6 +3604,61 @@
       "title_sandboxes": "Sauvegarde des sandboxes",
       "title_mcp": "Sauvegarde des serveurs MCP",
       "title_unknown_scope": "Sauvegarde {{scope}}"
+    }
+  },
+  "routines": {
+    "save_refused": "Non enregistré : {{detail}}",
+    "save_failed": "Réglages des routines non enregistrés.",
+    "access": {
+      "title": "Accès",
+      "help": "Groupes autorisés à créer et lancer des routines. Les administrateurs le sont toujours.",
+      "groups": "Groupes autorisés",
+      "all": "Tous",
+      "admins": "Administrateurs"
+    },
+    "limits": {
+      "title": "Limites",
+      "help": "Exécutions simultanées par compte. Une exécution planifiée au-delà attend une place libre.",
+      "slots": "Places par compte",
+      "range": "{{min}} à {{max}}",
+      "integer_range": "Nombre entier de {{min}} à {{max}}.",
+      "wait": "Attente maximale",
+      "wait_help": "Au-delà, l’exécution est sautée. 0 : sautée aussitôt.",
+      "wait_unit": "min",
+      "webhooks": "Webhooks publics",
+      "webhooks_on": "Autorisés"
+    },
+    "tools": {
+      "title": "Outils refusés",
+      "help": "Catégories qu’une routine ne peut pas utiliser : elle s’exécute sans surveillance.",
+      "none": "Aucune catégorie d’outils."
+    },
+    "list": {
+      "title": "Toutes les routines",
+      "count_one": "{{count}} routine",
+      "count_other": "{{count}} routines",
+      "refresh": "Actualiser",
+      "load_failed": "Routines non chargées.",
+      "empty": "Aucune routine.",
+      "name": "Nom",
+      "account": "Compte",
+      "trigger": "Déclencheur",
+      "state": "État",
+      "last": "Dernière exécution",
+      "actions": "Actions",
+      "webhook": "Webhook",
+      "chained": "Après une autre routine",
+      "manual": "À la main",
+      "running": "En cours",
+      "waiting": "En attente",
+      "active": "Active",
+      "paused": "En pause",
+      "turn_on": "Activer",
+      "turn_off": "Désactiver",
+      "turn_on_named": "Activer {{name}}",
+      "turn_off_named": "Désactiver {{name}}",
+      "toggle_failed": "État non modifié.",
+      "count_many": "{{count}} routines"
     }
   }
 }

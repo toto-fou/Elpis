@@ -35,6 +35,7 @@ export const EXPANDED_TREE: readonly GroupTree[] = Object.freeze([
       "mcp",
       "secrets",
       "sandbox-agents",
+      "routines",
     ],
   },
   {

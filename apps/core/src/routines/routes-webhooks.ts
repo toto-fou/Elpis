@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/routines/routes-webhooks.ts — livraison publique d'un webhook de routine (scheduling/routes_webhooks.py) : signature HMAC du corps brut ou jeton, réponses indifférenciées, filtres, dédup, débit par IP. */
+/** apps/core/src/routines/routes-webhooks.ts — public delivery of a routine webhook (scheduling/routes_webhooks.py): HMAC signature of the raw body or token, undifferentiated replies, filters, dedup, per-IP rate. */
 import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 
@@ -16,61 +16,62 @@ import {
   getRoutineInternal,
   getRoutineWebhookSecret,
   recordWebhookDelivery,
-} from "./magasin";
-import type { Planificateur } from "./planificateur";
+} from "./store";
+import { routinesPolicy } from "./policy";
+import type { Scheduler } from "./scheduler";
 import { readWebhookFilter } from "./rows-schema";
 import type { Routine } from "./rows-schema";
-import { brancheDe, CORPS_MAX, LimiteurDebit, payloadRepository, resumeEvenement } from "./webhooks";
+import { branchOf, BODY_MAX, RateLimiter, payloadRepository, eventSummary } from "./webhooks";
 import type { Famille } from "../routes";
 import { intParam, parseParams, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
-interface DependancesWebhooks {
+interface WebhooksDeps {
   readonly base: Base;
-  readonly planificateur: Planificateur;
+  readonly scheduler: Scheduler;
 }
 
-const CHEMIN = "/api/webhooks/routines/:routine_id";
-const TROP_GROS = { ok: false, error: "payload trop volumineux" };
+const ROUTE_PATH = "/api/webhooks/routines/:routine_id";
+const TOO_LARGE = { ok: false, error: "payload trop volumineux" };
 const TOO_DEEP = { ok: false, error: "payload trop imbriqué" };
 /** Nesting a delivered payload may have: no forge nests near it, and the summary could not quote a deeper one. */
 const PAYLOAD_DEPTH_MAX = 1000;
 const log = journal("webhooks");
 
-/** Réponse décidée avant la lecture du corps (débit, taille) : écrite telle quelle par le gestionnaire de la famille. */
-class ReponseWebhook extends Error {
-  readonly statut: number;
-  readonly corps: Dict;
+/** Reply decided before the body is read (rate, size): written as is by the family's handler. */
+class WebhookReply extends Error {
+  readonly status: number;
+  readonly body: Dict;
 
-  constructor(statut: number, corps: Dict) {
-    super(String(corps["error"] ?? ""));
-    this.statut = statut;
-    this.corps = corps;
+  constructor(status: number, body: Dict) {
+    super(String(body["error"] ?? ""));
+    this.status = status;
+    this.body = body;
   }
 }
 
-/** Livraison lue : id de la routine (`null` au-delà de 2^53 : inexistante, comme hors des bornes de SQLite) et octets reçus. */
-interface Livraison {
+/** A delivery read: routine id (`null` beyond 2^53: nonexistent, as outside SQLite's bounds) and the bytes received. */
+interface Delivery {
   readonly id: number | null;
-  readonly brut: Buffer;
+  readonly raw: Buffer;
 }
 
 /** First occurrence of the named request header, "" if absent. */
-function entete(req: FastifyRequest, nom: string): string {
-  const brut = req.raw.rawHeaders;
-  for (let i = 0; i + 1 < brut.length; i += 2)
-    if ((brut[i] ?? "").toLowerCase() === nom) return brut[i + 1] ?? "";
+function header(req: FastifyRequest, name: string): string {
+  const raw = req.raw.rawHeaders;
+  for (let i = 0; i + 1 < raw.length; i += 2)
+    if ((raw[i] ?? "").toLowerCase() === name) return raw[i + 1] ?? "";
   return "";
 }
 
-/** `request.client.host` sous uvicorn : IPv4 transposée en IPv6 ramenée à IPv4. */
-function hoteClient(req: FastifyRequest): string {
+/** `request.client.host` under uvicorn: IPv4 mapped into IPv6 brought back to IPv4. */
+function clientHost(req: FastifyRequest): string {
   const ip = req.ip;
   return ip.startsWith("::ffff:") && ip.includes(".") ? ip.slice(7) : ip;
 }
 
 /** Path id: an integer (422 otherwise), or `null` for decimal digits beyond 2^53 where no routine can exist, so the reply is the same 202 (no oracle). */
-function idDuChemin(req: FastifyRequest): number | null {
+function pathId(req: FastifyRequest): number | null {
   const text = parseParams(req, { path: { routine_id: textParam() } }).path.routine_id;
   if (/^-?[0-9]+$/u.test(text) && !Number.isSafeInteger(Number(text))) return null;
   return parseParams(req, { path: { routine_id: intParam() } }).path.routine_id;
@@ -90,10 +91,10 @@ function deeperThan(root: unknown, max: number): boolean {
 }
 
 /** The delivered JSON object (bytes decoded with replacement); text that is not JSON, or not an object, is `{}`; `null` when it nests deeper than `PAYLOAD_DEPTH_MAX`. */
-function lirePayload(brut: Buffer): Dict | null {
+function readPayload(raw: Buffer): Dict | null {
   let v: unknown;
   try {
-    v = JSON.parse(brut.toString("utf8"));
+    v = JSON.parse(raw.toString("utf8"));
   } catch (e) {
     if (e instanceof SyntaxError) return {};
     throw e;
@@ -103,110 +104,111 @@ function lirePayload(brut: Buffer): Dict | null {
 }
 
 /** Reason the routine's filter refuses the delivery, `null` when it passes; a filter that cannot be read lets nothing through. */
-function horsFiltre(r: Routine, event: string, payload: Dict): string | null {
+function filterRefusal(r: Routine, event: string, payload: Dict): string | null {
   const flt = readWebhookFilter(r.webhook_filter);
   if (flt.eventsDeclared && !flt.events.includes(event)) return `event ${JSON.stringify(event)} hors filtre`;
-  if (flt.branch === undefined || (flt.branch !== "" && brancheDe(event, payload) !== flt.branch))
+  if (flt.branch === undefined || (flt.branch !== "" && branchOf(event, payload) !== flt.branch))
     return "branche hors filtre";
   if (flt.repo === undefined || (flt.repo !== "" && payloadRepository(payload).toLowerCase() !== flt.repo))
     return "dépôt hors filtre";
   return null;
 }
 
-/** Secret présenté par signature HMAC (prioritaire, elle fait foi) ou par jeton ; aucune valeur journalisée. */
-function authentifier(req: FastifyRequest, secret: string, brut: Buffer): [boolean, string] {
+/** Secret presented by HMAC signature (takes priority, it is authoritative) or by token; no value logged. */
+function authenticate(req: FastifyRequest, secret: string, raw: Buffer): [boolean, string] {
   let sig = (
-    entete(req, "x-gitea-signature") ||
-    entete(req, "x-hub-signature-256") ||
-    entete(req, "x-webhook-signature")
+    header(req, "x-gitea-signature") ||
+    header(req, "x-hub-signature-256") ||
+    header(req, "x-webhook-signature")
   ).trim();
   if (sig.toLowerCase().startsWith("sha256=")) sig = sig.slice("sha256=".length);
-  const parRequete = parseParams(req, { query: { token: textParam().default("") } }).query.token;
-  const jeton = (entete(req, "x-webhook-token") || parRequete).trim();
-  const nature = sig ? "signature" : jeton ? "token" : "absent";
+  const fromQuery = parseParams(req, { query: { token: textParam().default("") } }).query.token;
+  const token = (header(req, "x-webhook-token") || fromQuery).trim();
+  const kind = sig ? "signature" : token ? "token" : "absent";
   if (sig) {
-    const attendu = createHmac("sha256", Buffer.from(secret, "utf8")).update(brut).digest("hex");
+    const expected = createHmac("sha256", Buffer.from(secret, "utf8")).update(raw).digest("hex");
     return [
-      egauxEnTempsConstant(Buffer.from(attendu, "ascii"), Buffer.from(sig.toLowerCase(), "utf8")),
-      nature,
+      egauxEnTempsConstant(Buffer.from(expected, "ascii"), Buffer.from(sig.toLowerCase(), "utf8")),
+      kind,
     ];
   }
-  if (jeton) return [egauxEnTempsConstant(Buffer.from(secret, "utf8"), Buffer.from(jeton, "utf8")), nature];
-  return [false, nature];
+  if (token) return [egauxEnTempsConstant(Buffer.from(secret, "utf8"), Buffer.from(token, "utf8")), kind];
+  return [false, kind];
 }
 
-/** Route publique : routine absente, désactivée, sans secret ou mauvais secret répondent le même 202 ; une panne (500) se journalise sans la requête (`?token=`). */
-export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
-  const { base, planificateur } = dep;
-  const debit = new LimiteurDebit();
-  const livraisons = new WeakMap<FastifyRequest, Livraison>();
+/** Public route: webhooks turned off in the console, absent or disabled routine, no secret or a wrong secret all answer the same 202; a failure (500) is logged without the request (`?token=`). */
+export function createWebhooksFamily(dep: WebhooksDeps): Famille {
+  const { base, scheduler } = dep;
+  const limiter = new RateLimiter();
+  const deliveries = new WeakMap<FastifyRequest, Delivery>();
   const ok = (rep: FastifyReply, extra: Dict = {}): FastifyReply =>
     rep.code(202).send({ ok: true, ...extra });
 
   /** Before any read: path (422), rate (429), announced length (413); then bounded streamed read. */
-  async function lireLivraison(
+  async function readDelivery(
     req: FastifyRequest,
-    charge: AsyncIterable<unknown> | Iterable<unknown>,
-  ): Promise<Livraison> {
-    const id = idDuChemin(req);
-    if (debit.limite(hoteClient(req))) throw new ReponseWebhook(429, { ok: false, error: "rate limited" });
-    const annonce = Number(req.headers["content-length"] ?? 0);
-    if (annonce > CORPS_MAX) throw new ReponseWebhook(413, TROP_GROS);
-    const morceaux: Buffer[] = [];
+    payload: AsyncIterable<unknown> | Iterable<unknown>,
+  ): Promise<Delivery> {
+    const id = pathId(req);
+    if (limiter.isLimited(clientHost(req))) throw new WebhookReply(429, { ok: false, error: "rate limited" });
+    const announced = Number(req.headers["content-length"] ?? 0);
+    if (announced > BODY_MAX) throw new WebhookReply(413, TOO_LARGE);
+    const chunks: Buffer[] = [];
     let total = 0;
-    for await (const m of charge) {
-      const octets = Buffer.isBuffer(m) ? m : Buffer.from(m as string);
-      total += octets.length;
-      if (total > CORPS_MAX) throw new ReponseWebhook(413, TROP_GROS);
-      morceaux.push(octets);
+    for await (const m of payload) {
+      const bytes = Buffer.isBuffer(m) ? m : Buffer.from(m as string);
+      total += bytes.length;
+      if (total > BODY_MAX) throw new WebhookReply(413, TOO_LARGE);
+      chunks.push(bytes);
     }
-    const livraison = { id, brut: Buffer.concat(morceaux) };
-    livraisons.set(req, livraison);
-    return livraison;
+    const delivery = { id, raw: Buffer.concat(chunks) };
+    deliveries.set(req, delivery);
+    return delivery;
   }
 
-  async function livrer(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
-    const { id, brut } = livraisons.get(req) ?? (await lireLivraison(req, []));
-    if (id === null) return ok(rep);
+  async function deliver(req: FastifyRequest, rep: FastifyReply): Promise<FastifyReply> {
+    const { id, raw } = deliveries.get(req) ?? (await readDelivery(req, []));
+    if (id === null || !routinesPolicy().publicWebhooks) return ok(rep);
     const r = await getRoutineInternal(base, id);
     const secret = r ? await getRoutineWebhookSecret(base, id) : null;
     if (!r || !r.enabled || !r.webhook_enabled || !secret) return ok(rep);
-    const ip = hoteClient(req);
-    const [authentifie, nature] = authentifier(req, secret, brut);
-    if (!authentifie) {
-      log.warn(`[webhooks] secret invalide routine=${id} ip=${ip} (${nature})`);
+    const ip = clientHost(req);
+    const [authenticated, kind] = authenticate(req, secret, raw);
+    if (!authenticated) {
+      log.warn(`[webhooks] secret invalide routine=${id} ip=${ip} (${kind})`);
       return ok(rep);
     }
     if (compteSuspendu(await ligneUtilisateur(base, r.owner_user_id))) return ok(rep);
     let event = (
-      entete(req, "x-gitea-event") ||
-      entete(req, "x-github-event") ||
-      entete(req, "x-webhook-event")
+      header(req, "x-gitea-event") ||
+      header(req, "x-github-event") ||
+      header(req, "x-webhook-event")
     )
       .trim()
       .toLowerCase();
-    const payload = lirePayload(brut);
+    const payload = readPayload(raw);
     if (payload === null) {
       log.warn(`[webhooks] payload nested too deep routine=${id} ip=${ip}`);
       return rep.code(400).send(TOO_DEEP);
     }
-    const champEvent = payload["event"];
-    if (!event && typeof champEvent === "string") event = champEvent.trim().toLowerCase();
-    const raison = horsFiltre(r, event, payload);
-    if (raison !== null) return ok(rep, { filtered: true, reason: raison });
-    const livraison = (
-      entete(req, "x-gitea-delivery") ||
-      entete(req, "x-github-delivery") ||
-      entete(req, "x-webhook-delivery")
+    const eventField = payload["event"];
+    if (!event && typeof eventField === "string") event = eventField.trim().toLowerCase();
+    const refusal = filterRefusal(r, event, payload);
+    if (refusal !== null) return ok(rep, { filtered: true, reason: refusal });
+    const deliveryId = (
+      header(req, "x-gitea-delivery") ||
+      header(req, "x-github-delivery") ||
+      header(req, "x-webhook-delivery")
     ).trim();
-    const contexte = resumeEvenement(event, payload);
-    if (livraison && !(await recordWebhookDelivery(base, livraison, id))) return ok(rep, { duplicate: true });
+    const context = eventSummary(event, payload);
+    if (deliveryId && !(await recordWebhookDelivery(base, deliveryId, id)))
+      return ok(rep, { duplicate: true });
     let runId: number | null;
     try {
-      runId = await planificateur.lancerRun(r, { trigger: "webhook", context: contexte });
+      runId = await scheduler.launchRun(r, { trigger: "webhook", context });
     } catch (e) {
       if (estErreurAnnulation(e)) throw e;
-      if (livraison) await forgetWebhookDelivery(base, livraison, id);
+      if (deliveryId) await forgetWebhookDelivery(base, deliveryId, id);
       const exc = e instanceof Error ? `${e.name}(${JSON.stringify(e.message)})` : String(e);
       log.warn(
         `[webhooks] routine=${id} : lancement échoué (${exc}) — dédup retirée, l'émetteur peut retenter`,
@@ -221,29 +223,29 @@ export function creerFamilleWebhooks(dep: DependancesWebhooks): Famille {
   return {
     nom: "webhooks",
     contexte: (app) => {
-      app.setErrorHandler((erreur, req, rep) => {
-        if (erreur instanceof ReponseWebhook) return rep.code(erreur.statut).send(erreur.corps);
-        const statut = (erreur as { statusCode?: unknown } | null)?.statusCode;
-        if (erreur instanceof HttpError || erreur instanceof ErreurValidation) throw erreur;
-        if (typeof statut === "number" && statut >= 400 && statut < 500) throw erreur;
-        log.error({ err: erreur }, `500 sur ${req.method} ${req.url.split("?", 1)[0] ?? ""}`);
+      app.setErrorHandler((err, req, rep) => {
+        if (err instanceof WebhookReply) return rep.code(err.status).send(err.body);
+        const status = (err as { statusCode?: unknown } | null)?.statusCode;
+        if (err instanceof HttpError || err instanceof ErreurValidation) throw err;
+        if (typeof status === "number" && status >= 400 && status < 500) throw err;
+        log.error({ err: err }, `500 sur ${req.method} ${req.url.split("?", 1)[0] ?? ""}`);
         return rep.code(500).type("text/plain; charset=utf-8").send("Internal Server Error");
       });
-      app.addHook("preParsing", async (req, _rep, charge) => {
-        if (req.routeOptions.url !== CHEMIN) return charge;
-        const { brut } = await lireLivraison(req, charge);
-        const flux = Readable.from([brut], { objectMode: false }) as Readable & {
+      app.addHook("preParsing", async (req, _rep, payload) => {
+        if (req.routeOptions.url !== ROUTE_PATH) return payload;
+        const { raw } = await readDelivery(req, payload);
+        const stream = Readable.from([raw], { objectMode: false }) as Readable & {
           receivedEncodedLength?: number;
         };
-        flux.receivedEncodedLength = brut.length;
-        return flux;
+        stream.receivedEncodedLength = raw.length;
+        return stream;
       });
     },
-    routes: [{ methode: "POST", chemin: CHEMIN, processus: ["main"], acces: "public", traiter: livrer }],
+    routes: [{ methode: "POST", chemin: ROUTE_PATH, processus: ["main"], acces: "public", traiter: deliver }],
   };
 }
 
 export const module: CoreModule = {
   name: "webhooks",
-  routes: (ctx) => creerFamilleWebhooks({ base: ctx.base, planificateur: ctx.scheduler }),
+  routes: (ctx) => createWebhooksFamily({ base: ctx.base, scheduler: ctx.scheduler }),
 };

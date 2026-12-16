@@ -41,7 +41,7 @@ interface NotificationGroup {
 interface NotificationRoutines {
   openRoutinesPage(): Promise<unknown> | unknown;
   readonly routines: Ref<readonly { id?: unknown }[]>;
-  viewRoutine(r: never): unknown;
+  openRoutine(r: never, tab: "runs"): unknown;
 }
 
 interface NotificationsDeps {
@@ -330,13 +330,13 @@ export function createNotifications(dep: NotificationsDeps) {
     else openNotifPanel();
   }
 
-  /** Opens the Routines page on routine `rid`; a toast if it no longer exists. */
+  /** Opens the Routines page and the run log of routine `rid`; a toast if it no longer exists. */
   async function openRoutine(rid: unknown): Promise<void> {
     const routines = dep.routines();
     if (!routines) return;
     await routines.openRoutinesPage();
     const found = rid != null ? (routines.routines.value || []).find((r) => r.id === rid) : null;
-    if (found) routines.viewRoutine(found as never);
+    if (found) routines.openRoutine(found as never, "runs");
     else if (rid != null) dep.showToast(t("shell:notifications.routine_missing"), "info");
   }
 

@@ -42,8 +42,8 @@ import { installerMaintenance } from "./ops/bascule";
 import { creerRelais } from "./relay";
 import type { Relais } from "./relay";
 import type { Famille, Gardes } from "./routes";
-import { installerMeneur, Meneur } from "./routines/meneur";
-import { installerPlanificateur, Planificateur } from "./routines/planificateur";
+import { installLeader, ProcessLeader } from "./routines/leader";
+import { installScheduler, Scheduler } from "./routines/scheduler";
 import { CORE_MODULES } from "./modules";
 
 export type { OptionsComposition } from "./core-module";
@@ -124,22 +124,22 @@ function brancherPlanificateur(
   cycle: CycleDeVie,
   fraicheurs?: () => Promise<Fraicheurs>,
   localReserve?: () => boolean,
-): Planificateur {
-  const meneur = new Meneur({ arret: cycle.signalArret });
-  const planificateur = new Planificateur({
+): Scheduler {
+  const meneur = new ProcessLeader({ stopSignal: cycle.signalArret });
+  const planificateur = new Scheduler({
     base,
-    meneur,
-    ...(fraicheurs === undefined ? {} : { fraicheurs }),
-    ...(localReserve === undefined ? {} : { localReserve }),
+    leader: meneur,
+    ...(fraicheurs === undefined ? {} : { freshness: fraicheurs }),
+    ...(localReserve === undefined ? {} : { localReserved: localReserve }),
   });
   if (mode !== "main") return planificateur;
-  installerMeneur(meneur);
-  installerPlanificateur(planificateur);
-  cycle.auDemarrage("planificateur des routines", () => planificateur.demarrer(cycle.signalArret), {
+  installLeader(meneur);
+  installScheduler(planificateur);
+  cycle.auDemarrage("planificateur des routines", () => planificateur.start(cycle.signalArret), {
     modes: ["main"],
     arrierePlan: true,
   });
-  cycle.alArret("planificateur des routines", () => planificateur.arreter());
+  cycle.alArret("planificateur des routines", () => planificateur.stop());
   return planificateur;
 }
 
@@ -151,15 +151,14 @@ type EagerContext = Pick<
 /** The context of one composition and the slots the base fills as its boot advances. */
 function creerContexte(eager: EagerContext): {
   ctx: CoreContext;
-  built: { scheduler?: Planificateur; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null };
+  built: { scheduler?: Scheduler; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null };
   reach: (stage: WireStage) => void;
 } {
   let reached = -1;
   const reach = (stage: WireStage): void => {
     reached = WIRE_STAGES.indexOf(stage);
   };
-  const built: { scheduler?: Planificateur; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null } =
-    {};
+  const built: { scheduler?: Scheduler; relay?: Relais; events?: Evenements; jobs?: ServiceJobs | null } = {};
   const memoised = new Map<symbol, unknown>();
   const provided = new Map<symbol, unknown>();
   const ctx: CoreContext = {

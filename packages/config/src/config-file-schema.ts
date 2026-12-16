@@ -773,8 +773,8 @@ const GROUP_ELEMENT = failClosed(
   null,
 );
 
-/** Groups allowed to generate images: an empty or absent list is open to everyone; a list that names groups but holds no usable id (the first 200 are read), and any form but a list, is administrators only. */
-const imageGroups = failClosed(
+/** Groups allowed to use a feature: an empty or absent list is open to everyone; a list that names groups but holds no usable id (the first 200 are read), and any form but a list, is administrators only. */
+const allowedGroups = failClosed(
   z.preprocess(
     absentWhenUnset,
     z
@@ -807,7 +807,7 @@ const image = section({
   sizes: list(TEXT_FORM, "expected text"),
   edit_mode: choice(["init", "ref"], "init"),
   keep_per_user: int(50),
-  groups: imageGroups,
+  groups: allowedGroups,
   tool_max_calls: failClosed(int(4), 1),
   enhance_enabled: flag(true),
 });
@@ -868,6 +868,14 @@ export const configFileSchema = z.object({
     background_timeout_s: int(3600),
     // An agent may receive the account's web session: an unreadable value allows none.
     user_browser_session_allowed: failClosed(z.preprocess(absentWhenNull, JSON_BOOLEAN.default(true)), false),
+  }),
+  /** Routines: groups allowed (open when empty, administrators always), concurrent runs per account, minutes a due run waits for a free slot (0: skipped at once), public webhooks, local tool categories a routine may not use (`UNREADABLE` when the list does not read: every category). */
+  routines: section({
+    groups: allowedGroups,
+    slots_per_account: failClosed(int(5), 1),
+    wait_max_minutes: int(15),
+    public_webhooks: failClosed(flag(true), false),
+    denied_tool_categories: unreadableMarked(list(TEXT_FORM, "expected text"), "expected a list of texts"),
   }),
   /** Editor previews of Office files: LibreOffice conversion, slots, size and cache limits (`max_mb`: megabytes per format). */
   office_preview: section({

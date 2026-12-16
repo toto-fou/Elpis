@@ -209,6 +209,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   /** The server policy: routines allowed for this account, public webhooks open. */
   const routinesAllowed = ref(true);
   const publicWebhooks = ref(true);
+  /** Engine name of the built-in server, shown in place of a generic label. */
+  const builtinEngineLabel = ref("");
   const clock = ref(new Date());
   let clockTimer: ReturnType<typeof setInterval> | null = null;
   const routineIsEditing = computed(
@@ -477,6 +479,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       slots.value = listed.slots;
       routinesAllowed.value = listed.allowed;
       publicWebhooks.value = listed.publicWebhooks;
+      builtinEngineLabel.value = listed.builtinEngine;
     } else {
       routinesError.value = t(
         listed.failure === "network" ? "routines:list.network_error" : "routines:list.load_failed",
@@ -858,6 +861,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     slots,
     routinesAllowed,
     publicWebhooks,
+    builtinEngineLabel,
     clock,
     agenda,
     waitingSoon,

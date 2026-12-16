@@ -48,7 +48,14 @@ export interface WebhookFilterBody {
 
 /** The account's routines, its concurrent-run slots, and what the server policy lets it do. */
 type ListResult =
-  | { ok: true; items: ListedRoutine[]; slots: number; allowed: boolean; publicWebhooks: boolean }
+  | {
+      ok: true;
+      items: ListedRoutine[];
+      slots: number;
+      allowed: boolean;
+      publicWebhooks: boolean;
+      builtinEngine: string;
+    }
   | { ok: false; failure: "network" | "refused" };
 
 export interface RoutinesApi {
@@ -87,6 +94,7 @@ export function createRoutinesApi(http: HttpClient): RoutinesApi {
           slots: r.value.slots,
           allowed: r.value.allowed,
           publicWebhooks: r.value.public_webhooks,
+          builtinEngine: r.value.builtin_engine,
         };
       return { ok: false, failure: r.type === "network" ? "network" : "refused" };
     },

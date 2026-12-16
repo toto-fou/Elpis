@@ -40,6 +40,7 @@ import { NO_SLOT_REASON, ORPHAN_STALE_AFTER_S } from "./scheduler";
 import type { Scheduler } from "./scheduler";
 import type { Routine } from "./rows-schema";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
+import { builtinEngine } from "../llm/moteurs";
 import { refusDeCle } from "../secrets/erreurs";
 import { utilisateur } from "../accounts/routes";
 import type { CoreModule } from "../core-module";
@@ -138,6 +139,7 @@ export function createRoutinesFamily(dep: RoutinesDeps): Famille {
           slots: policy.slotsPerAccount,
           allowed: await routinesAllowed(base, uid, policy),
           public_webhooks: policy.publicWebhooks,
+          builtin_engine: builtinEngine().profil.libelle,
         };
       }),
       route("POST", "/api/routines", async (req) => {

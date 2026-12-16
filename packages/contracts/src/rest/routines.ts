@@ -39,12 +39,13 @@ export const listedRoutineSchema = routineSchema.extend({
   running_count: entier,
   waiting_count: entier,
 });
-/** `slots`: the account's concurrent runs; `allowed`: the account may create and run routines; `public_webhooks`: webhooks are open on this server. */
+/** `slots`: the account's concurrent runs; `allowed`: the account may create and run routines; `public_webhooks`: webhooks are open on this server; `builtin_engine`: name of the built-in server's engine (llama.cpp, vLLM, SGLang…). */
 export const routinesResponseSchema = z.object({
   items: z.array(listedRoutineSchema),
   slots: entier,
   allowed: z.boolean(),
   public_webhooks: z.boolean(),
+  builtin_engine: z.string(),
 });
 
 /** `cron` stands for `cron_expr` and `active_mcp_servers` for `mcp_servers`; `null` for an absent field; ids and kept counts may be decimal text; the server trims texts and checks the enumerations. */

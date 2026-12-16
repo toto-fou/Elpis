@@ -370,7 +370,9 @@ async function toSkillAssistant(): Promise<void> {
             class="set-select w-full"
             @change="rt.onRoutineConnectorChange"
           >
-            <option v-if="rt.builtinAllowed" :value="null">{{ t("routines:form.task.builtin") }}</option>
+            <option v-if="rt.builtinAllowed" :value="null">
+              {{ rt.builtinEngineLabel || t("routines:form.task.builtin") }}
+            </option>
             <option v-for="c in rt.pickerConnectors || []" :key="c.id" :value="c.id">
               {{ c.label }}
             </option>

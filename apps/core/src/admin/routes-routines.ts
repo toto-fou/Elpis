@@ -2,7 +2,7 @@
 /** apps/core/src/admin/routes-routines.ts — `/api/admin/routines*`: the routines policy (`routines` section of config.json) and every account's routines, which an administrator can turn on or off. */
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
-import { configFile } from "@elpis/config";
+import { UNREADABLE } from "@elpis/config";
 import { routinesSettingsBodySchema } from "@elpis/contracts";
 import type { RoutinesSettings } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
@@ -14,34 +14,43 @@ import { auditerRequete } from "../audit-log/auditer";
 import type { CoreModule } from "../core-module";
 import type { Journal } from "../journal";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
-import { getRoutineInternal, listAllRoutines, setRoutineEnabled } from "../routines/store";
+import { routinesPolicy } from "../routines/policy";
+import type { Scheduler } from "../routines/scheduler";
+import { getRoutineInternal, listRoutines, setRoutineEnabled } from "../routines/store";
+import { getToolCategoriesDict } from "../tools/categories";
 
 interface AdminRoutinesDeps {
   readonly base: Base;
   readonly journal: Journal;
+  /** Stops the runs of a routine turned off. */
+  readonly scheduler: Scheduler;
 }
 
 function route(method: DefinitionRoute["methode"], path: string, handle: Traitement): DefinitionRoute {
   return { methode: method, chemin: path, processus: ["admin"], acces: "admin", traiter: handle };
 }
 
-/** The section as the console edits it, read from the live view of config.json. */
+/** The section as the policy applies it: numbers within their bounds, `[0]` for administrators only, every category when the denied list does not read. */
 function currentSettings(): RoutinesSettings {
-  const r = configFile().routines;
+  const p = routinesPolicy();
+  const denied = p.deniedToolCategories;
   return {
-    groups: [...r.groups],
-    slots_per_account: r.slots_per_account,
-    wait_max_minutes: r.wait_max_minutes,
-    public_webhooks: r.public_webhooks,
-    denied_tool_categories: [...new Set(r.denied_tool_categories)],
+    groups: [...p.groups],
+    slots_per_account: p.slotsPerAccount,
+    wait_max_minutes: p.waitMaxS / 60,
+    public_webhooks: p.publicWebhooks,
+    denied_tool_categories:
+      denied === UNREADABLE ? Object.keys(getToolCategoriesDict()) : [...new Set(denied)],
   };
 }
 
+/** The section written as sent, deduplicated; groups that name no usable id stay `[0]`, administrators only, as config.json reads them. */
 async function save(dep: AdminRoutinesDeps, req: FastifyRequest): Promise<Dict> {
   const { routines: next } = parseBody(req, routinesSettingsBodySchema);
+  const ids = [...new Set(next.groups.filter((g) => g > 0))];
   const written: RoutinesSettings = {
     ...next,
-    groups: [...new Set(next.groups.filter((g) => g > 0))],
+    groups: next.groups.length > 0 && ids.length === 0 ? [0] : ids,
     denied_tool_categories: [...new Set(next.denied_tool_categories)],
   };
   await modifierConfigJson((cfg) => {
@@ -61,10 +70,9 @@ async function listAll(base: Base): Promise<Dict> {
       String(u.username),
     ]),
   );
-  const items = (await listAllRoutines(base)).map((r) => ({
+  const items = (await listRoutines(base, null)).map((r) => ({
     id: r.id,
     name: r.name,
-    owner_user_id: r.owner_user_id,
     owner: users.get(r.owner_user_id) ?? `#${r.owner_user_id}`,
     cron_expr: r.cron_expr,
     enabled: r.enabled,
@@ -72,18 +80,19 @@ async function listAll(base: Base): Promise<Dict> {
     trigger_after_id: r.trigger_after_id,
     running_count: r.running_count,
     waiting_count: r.waiting_count,
-    last_status: r.last_run?.status ?? null,
     last_started_at: r.last_run?.started_at ?? null,
   }));
   items.sort((a, b) => a.owner.localeCompare(b.owner) || a.name.localeCompare(b.name));
   return { items };
 }
 
+/** A routine turned on or off by an administrator; turned off, its running and waiting runs are stopped. */
 async function setEnabled(dep: AdminRoutinesDeps, req: FastifyRequest, enabled: boolean): Promise<Dict> {
   const rid = parseParams(req, { path: { routine_id: intParam() } }).path.routine_id;
   const routine = await getRoutineInternal(dep.base, rid);
   if (routine === null || !(await setRoutineEnabled(dep.base, rid, routine.owner_user_id, enabled)))
     throw new HttpError(404, "Routine not found");
+  if (!enabled) await dep.scheduler.stopRoutine(routine.owner_user_id, rid);
   auditerRequete(req, enabled ? "admin.routines.enable" : "admin.routines.disable", {
     routine_id: rid,
     owner_user_id: routine.owner_user_id,
@@ -107,5 +116,9 @@ export function createAdminRoutinesFamily(dep: AdminRoutinesDeps): Famille {
 export const module: CoreModule = {
   name: "admin-routines",
   routes: (ctx) =>
-    createAdminRoutinesFamily({ base: ctx.base, journal: ctx.journal.child({ domaine: "admin" }) }),
+    createAdminRoutinesFamily({
+      base: ctx.base,
+      journal: ctx.journal.child({ domaine: "admin" }),
+      scheduler: ctx.scheduler,
+    }),
 };

@@ -23,11 +23,10 @@ export const routinesSettingsResponseSchema = z.object({ config: routinesSetting
 export const routinesSettingsBodySchema = z.object({ routines: routinesSettingsSchema });
 export const routinesSettingsSavedSchema = z.object({ ok: z.literal(true), config: routinesSettingsSchema });
 
-/** One routine as the console lists it: owner, schedule, state, last run. */
+/** One routine as the console lists it: owner, schedule, state, start of its last run. */
 export const adminRoutineSchema = z.object({
   id: entier,
   name: z.string(),
-  owner_user_id: entier,
   owner: z.string(),
   cron_expr: z.string(),
   enabled: z.boolean(),
@@ -35,7 +34,6 @@ export const adminRoutineSchema = z.object({
   trigger_after_id: entier.nullable(),
   running_count: entier,
   waiting_count: entier,
-  last_status: z.string().nullable(),
   last_started_at: horodatage.nullable(),
 });
 export type AdminRoutine = z.infer<typeof adminRoutineSchema>;

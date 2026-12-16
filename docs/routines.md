@@ -26,10 +26,14 @@ See [the diagram](#routine-execution). Additional notes:
 - **Slots and queue**: an account runs at most `slots_per_account` runs at
   once. Past it, a scheduled, webhook or chained run is stored `waiting`
   and kept by the process that received it; it starts oldest first when
-  a slot frees, or is `skipped` after `wait_max_minutes`. A manual run is
-  refused at once. Both values, the allowed groups, public webhooks and
-  the tool categories denied to routines are set in the console
+  a slot frees (a new run never passes a waiting one), or is `skipped`
+  after `wait_max_minutes`. A manual run is refused at once. Both values,
+  the allowed groups, public webhooks and the tool categories denied to
+  routines are set in the console
   (Routines page, `routines` section of config.json).
+- **Turning a routine off** (its switch, an update with `enabled: false`,
+  or the console) stops its runs: waiting runs end `cancelled`, running
+  runs are stopped as by their Stop button.
 - A routine's **MCP snapshot** is stripped of every secret
   (`MCP_SECRET_KEYS`: `auth`, `authorization`, `headers`, `token`, `api_key`,
   `password`, `secret`, `secret_id`…) **before persistence**. At run time,
@@ -53,7 +57,7 @@ sequenceDiagram
     K-->>S: leader? otherwise do nothing
     S->>D: listEnabledRoutines + cron evaluation (CURRENT minute only)
     S->>D: claimMinuteFire (anti double-fire at handoff)
-    S->>D: admitAndInsertRun (write transaction — per-user cap)
+    S->>D: admitOrQueueRun (write transaction — per-account slots and queue)
     S->>R: headless execution, priority="low"
     loop
         S->>D: heartbeatRun (60 s)

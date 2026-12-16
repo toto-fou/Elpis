@@ -6,6 +6,24 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.2 — 2026-12-16
+
+### Upgrading
+
+- **`ROUTINES_PER_USER_CAP` is no longer read.** Concurrent routine runs per account come from Console › Routines (`routines.slots_per_account` in `config.json`, default 5). The new `routines` section needs no change: by default every account may use routines, a due run waits up to 15 minutes for a slot, and public webhooks stay open.
+
+### Added
+
+- **Routine queue.** When an account's slots are full, a due routine waits for a free slot, first in first out, up to the wait set in the console, then is skipped. A manual run is still refused at once.
+- **Console › Routines.** Who may use routines (all accounts, some groups or administrators only), slots per account, longest wait, public webhooks, tool categories denied to routines, and every account's routines with an on/off switch.
+
+### Changed
+
+- **Routines page.** A week agenda (one column per day, one row per start time, slot overflow marked), one card per routine (run, on/off, last result, edit) and an editor dialog in sections: task, schedule, model and tools, result, log.
+- **Turning a routine off stops its runs**: running runs stop and queued ones are cancelled, from the card, the editor or the console.
+- **The server menu names the built-in engine** (llama.cpp, vLLM, SGLang…) instead of "Built-in".
+- **Server routines code in English.** Stored data keeps its names.
+
 ## 0.4.1 — 2026-12-15
 
 ### Changed

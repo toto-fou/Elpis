@@ -19,11 +19,11 @@ function icon(r: ListedRoutine): string {
   return "ph-hand-pointing";
 }
 
-/** When it runs: the schedule, else its webhook or the routine it follows, else by hand only. */
+/** When it runs: the schedule, else its webhook, else the routine it follows, else by hand only (same order as the icon). */
 function when(r: ListedRoutine): string {
   if (r.cron_expr) return rt.cronReadable(r.cron_expr);
-  if (r.trigger_after_id) return t("routines:view.after", { name: rt.routineNameById(r.trigger_after_id) });
   if (r.webhook_enabled) return t("routines:card.webhook");
+  if (r.trigger_after_id) return t("routines:view.after", { name: rt.routineNameById(r.trigger_after_id) });
   return t("routines:card.manual");
 }
 
@@ -38,7 +38,13 @@ function state(r: ListedRoutine): { text: string; tone: string } | null {
   if (r.waiting_count > 0) return { text: t("routines:card.waiting"), tone: "text-blue-700" };
   if (!r.enabled) return { text: t("routines:state.paused"), tone: "text-slate-500" };
   const at = rt.waitingSoon.get(r.id);
-  if (at) return { text: t("routines:card.will_wait", { time: at }), tone: "text-amber-700" };
+  if (at)
+    return {
+      text: rt.waitMaxMinutes
+        ? t("routines:card.will_wait", { time: at })
+        : t("routines:card.will_skip", { time: at }),
+      tone: "text-amber-700",
+    };
   return null;
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/routines/agenda.ts — week agenda of the routines: one column per day, one row per start time, slot overflow and next run, computed from the cron expressions. */
-import { cronMatches } from "@elpis/common/cron";
+import { cronDayMinutes } from "@elpis/common/cron";
 
 /** What the agenda reads of a routine. */
 export interface AgendaRoutine {
@@ -9,7 +9,7 @@ export interface AgendaRoutine {
   cron_expr: string;
   enabled: boolean;
   running_count: number;
-  waiting_count?: number;
+  waiting_count: number;
 }
 
 export type PillState = "planned" | "waiting" | "running" | "off";
@@ -31,6 +31,8 @@ export interface AgendaRow {
   kind: "now" | "band" | "time";
   /** `HH:MM` for a time row; empty otherwise. */
   time: string;
+  /** Minute of the day of a time row; -1 otherwise. */
+  minute: number;
   /** Routine of a band row. */
   routineId: number | null;
   cells: AgendaCell[];
@@ -48,9 +50,8 @@ export interface AgendaWeek {
 
 /** Starts a day may hold before the routine counts as a band row (every hour, every few minutes). */
 const BAND_THRESHOLD = 6;
-const MINUTES_PER_DAY = 1440;
-/** How far `nextRun` looks ahead, in minutes (eight days covers any weekly schedule). */
-const LOOKAHEAD_MINUTES = 8 * MINUTES_PER_DAY;
+/** How far `nextRun` looks ahead, in days (eight covers any weekly schedule). */
+const LOOKAHEAD_DAYS = 8;
 
 const pad = (n: number): string => String(n).padStart(2, "0");
 const timeOf = (minute: number): string => `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
@@ -62,31 +63,24 @@ export function weekStart(now: Date): Date {
   return d;
 }
 
-/** Minutes of the day (0 … 1439) at which the expression fires on `day`. */
+/** Minutes of the day (0 … 1439) at which the expression fires on `day`; a wall time the day skips (clocks forward) is left out. */
 export function dayStarts(expr: string, day: Date): number[] {
-  const out: number[] = [];
-  if (!expr.trim()) return out;
-  const at = new Date(day.getFullYear(), day.getMonth(), day.getDate());
-  for (let m = 0; m < MINUTES_PER_DAY; m++) {
-    at.setHours(Math.floor(m / 60), m % 60, 0, 0);
-    if (cronMatches(expr, at)) out.push(m);
-  }
-  return out;
+  const [y, mo, d] = [day.getFullYear(), day.getMonth(), day.getDate()];
+  const starts = cronDayMinutes(expr, day);
+  if (new Date(y, mo, d).getTimezoneOffset() === new Date(y, mo, d + 1).getTimezoneOffset()) return starts;
+  return starts.filter(
+    (m) => new Date(y, mo, d, Math.floor(m / 60), m % 60).getHours() === Math.floor(m / 60),
+  );
 }
 
 /** Next start strictly after `from`, at most eight days ahead; `null` without one. */
 export function nextRun(expr: string, from: Date): Date | null {
-  if (!expr.trim()) return null;
-  const at = new Date(
-    from.getFullYear(),
-    from.getMonth(),
-    from.getDate(),
-    from.getHours(),
-    from.getMinutes(),
-  );
-  for (let i = 0; i < LOOKAHEAD_MINUTES; i++) {
-    at.setMinutes(at.getMinutes() + 1);
-    if (cronMatches(expr, at)) return new Date(at);
+  const fromMinute = from.getHours() * 60 + from.getMinutes();
+  for (let i = 0; i <= LOOKAHEAD_DAYS; i++) {
+    const day = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+    const m = dayStarts(expr, day).find((x) => i > 0 || x > fromMinute);
+    if (m !== undefined)
+      return new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60);
   }
   return null;
 }
@@ -114,11 +108,12 @@ export function buildAgenda(routines: readonly AgendaRoutine[], now: Date, slots
   }
   const pill = (r: AgendaRoutine, state: PillState): AgendaPill => ({ id: r.id, name: r.name, state });
   const rows: AgendaRow[] = [];
-  const active = sorted.filter((r) => r.running_count > 0 || (r.waiting_count ?? 0) > 0);
+  const active = sorted.filter((r) => r.running_count > 0 || r.waiting_count > 0);
   if (active.length)
     rows.push({
       kind: "now",
       time: "",
+      minute: -1,
       routineId: null,
       cells: days.map((_, i) => ({
         pills: i === today ? active.map((r) => pill(r, r.running_count > 0 ? "running" : "waiting")) : [],
@@ -131,6 +126,7 @@ export function buildAgenda(routines: readonly AgendaRoutine[], now: Date, slots
     rows.push({
       kind: "band",
       time: "",
+      minute: -1,
       routineId: r.id,
       cells: perDay.map((s) => ({
         pills: s.length ? [pill(r, r.enabled ? "planned" : "off")] : [],
@@ -154,7 +150,7 @@ export function buildAgenda(routines: readonly AgendaRoutine[], now: Date, slots
         over: counted.length,
       };
     });
-    rows.push({ kind: "time", time: timeOf(minute), routineId: null, cells });
+    rows.push({ kind: "time", time: timeOf(minute), minute, routineId: null, cells });
   }
   return { days, today, rows, unscheduled };
 }
@@ -165,9 +161,7 @@ export function waitingAhead(week: AgendaWeek, now: Date): Map<number, string> {
   const nowMinute = now.getHours() * 60 + now.getMinutes();
   for (let i = week.today; i < 7; i++)
     for (const row of week.rows) {
-      if (row.kind !== "time") continue;
-      const [h, m] = row.time.split(":").map(Number);
-      if (i === week.today && (h ?? 0) * 60 + (m ?? 0) <= nowMinute) continue;
+      if (row.kind !== "time" || (i === week.today && row.minute <= nowMinute)) continue;
       for (const p of row.cells[i]?.pills ?? [])
         if (p.state === "waiting" && !out.has(p.id)) out.set(p.id, row.time);
     }

@@ -1,12 +1,14 @@
 <!-- SPDX-License-Identifier: MIT -->
 <!-- apps/frontend/src/components/admin/RoutinesAdminPage.vue — Routines page: access by group, slots and wait, public webhooks, tools denied to routines, every account's routines. -->
 <script setup lang="ts">
+import { computed } from "vue";
 import type { AdminRoutine } from "@elpis/contracts";
 
 import { useAdminDomain } from "../../features/admin/domain";
 import { cronToText } from "../../features/routines/schedule";
 import { formatDateTime } from "../../platform/format";
 import { t } from "../../platform/i18n";
+import ConsoleNumberField from "./ConsoleNumberField.vue";
 import ConsoleSwitch from "./ConsoleSwitch.vue";
 
 const adm = useAdminDomain();
@@ -23,6 +25,11 @@ function state(r: AdminRoutine): string {
   if (r.waiting_count > 0) return t("admin:routines.list.waiting");
   return r.enabled ? t("admin:routines.list.active") : t("admin:routines.list.paused");
 }
+
+/** Group 0 matches no account: only administrators, who always may, keep routines. */
+const adminsOnly = computed(
+  () => adm.routinesConfig.groups.length > 0 && adm.routinesConfig.groups.every((g) => g <= 0),
+);
 
 function inRange(value: number, bounds: readonly [number, number]): boolean {
   return Number.isInteger(value) && value >= bounds[0] && value <= bounds[1];
@@ -57,6 +64,14 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
               {{ t("admin:routines.access.all") }}
             </button>
             <button
+              type="button"
+              class="elpis-img-chip"
+              :aria-pressed="adminsOnly ? 'true' : 'false'"
+              @click="adm.routinesConfig.groups = [0]"
+            >
+              {{ t("admin:routines.access.admins") }}
+            </button>
+            <button
               v-for="g in adm.groupsList"
               :key="g.id"
               type="button"
@@ -82,23 +97,20 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
       <div class="adm-rows">
         <div class="adm-row">
           <label class="adm-row__label" for="routines-slots">{{ t("admin:routines.limits.slots") }}</label>
-          <div class="flex items-center gap-2">
-            <input
-              id="routines-slots"
-              v-model.number="adm.routinesConfig.slots_per_account"
-              data-field="routines:slots_per_account"
-              type="number"
-              :min="adm.routinesSlotsBounds[0]"
-              :max="adm.routinesSlotsBounds[1]"
-              class="set-input adm-num font-mono"
-            />
-            <span class="adm-unit">{{
-              t("admin:routines.limits.range", {
+          <ConsoleNumberField
+            id="routines-slots"
+            v-model="adm.routinesConfig.slots_per_account"
+            data-field="routines:slots_per_account"
+            :min="adm.routinesSlotsBounds[0]"
+            :max="adm.routinesSlotsBounds[1]"
+            class="font-mono"
+            :unit="
+              t('admin:routines.limits.range', {
                 min: adm.routinesSlotsBounds[0],
                 max: adm.routinesSlotsBounds[1],
               })
-            }}</span>
-          </div>
+            "
+          />
         </div>
         <p
           v-if="!inRange(adm.routinesConfig.slots_per_account, adm.routinesSlotsBounds)"
@@ -117,18 +129,15 @@ function inRange(value: number, bounds: readonly [number, number]): boolean {
           <label class="adm-row__label" for="routines-wait" :title="t('admin:routines.limits.wait_help')">{{
             t("admin:routines.limits.wait")
           }}</label>
-          <div class="flex items-center gap-2">
-            <input
-              id="routines-wait"
-              v-model.number="adm.routinesConfig.wait_max_minutes"
-              data-field="routines:wait_max_minutes"
-              type="number"
-              :min="adm.routinesWaitBounds[0]"
-              :max="adm.routinesWaitBounds[1]"
-              class="set-input adm-num font-mono"
-            />
-            <span class="adm-unit">{{ t("admin:routines.limits.wait_unit") }}</span>
-          </div>
+          <ConsoleNumberField
+            id="routines-wait"
+            v-model="adm.routinesConfig.wait_max_minutes"
+            data-field="routines:wait_max_minutes"
+            :min="adm.routinesWaitBounds[0]"
+            :max="adm.routinesWaitBounds[1]"
+            class="font-mono"
+            :unit="t('admin:routines.limits.wait_unit')"
+          />
         </div>
         <p
           v-if="!inRange(adm.routinesConfig.wait_max_minutes, adm.routinesWaitBounds)"

@@ -12,8 +12,12 @@ import {
 import type { AdminRoutine, RoutinesSettings } from "@elpis/contracts";
 
 import { reportFailure } from "./failure";
+import { trackLoading } from "./load-tracking";
 import type { BaseAdmin } from "./state";
 import { t } from "../../platform/i18n";
+
+/** Time for the runs of a routine turned off to stop before the list is read again. */
+const STOP_SETTLE_MS = 1500;
 
 export function createRoutinesAdmin(b: BaseAdmin) {
   const { vue, ctx, e, links, http } = b;
@@ -25,20 +29,28 @@ export function createRoutinesAdmin(b: BaseAdmin) {
   /** Local tool categories that can be denied to routines (hidden ones excluded). */
   const toolCategories = ref<{ name: string; label: string; icon: string }[]>([]);
 
+  /** A failed load is shown on the page (with a retry), never the defaults as if they were the policy. */
   async function loadRoutinesConfig(): Promise<void> {
-    const r = await http.request(
-      "/api/admin/routines/settings",
-      {},
-      { schema: routinesSettingsResponseSchema },
+    await trackLoading(
+      "loadRoutinesConfig",
+      async () => {
+        const r = await http.request(
+          "/api/admin/routines/settings",
+          {},
+          { schema: routinesSettingsResponseSchema },
+        );
+        if (r.type !== "ok") return false;
+        e.routinesConfig.value = r.value.config;
+        links.markAdminStoreClean("routines");
+        const cats = await http.request("/api/mcp/categories", {}, { schema: schemaReponseCategoriesMcp });
+        if (cats.type === "ok")
+          toolCategories.value = cats.value.categories
+            .filter((c) => !c.hidden)
+            .map((c) => ({ name: c.name, label: c.label, icon: c.icon }));
+        return true;
+      },
+      () => void loadRoutinesConfig(),
     );
-    if (r.type !== "ok") return;
-    e.routinesConfig.value = r.value.config;
-    links.markAdminStoreClean("routines");
-    const cats = await http.request("/api/mcp/categories", {}, { schema: schemaReponseCategoriesMcp });
-    if (cats.type === "ok")
-      toolCategories.value = cats.value.categories
-        .filter((c) => !c.hidden)
-        .map((c) => ({ name: c.name, label: c.label, icon: c.icon }));
   }
 
   /** Whole section sent; a value out of bounds or an unknown group is refused by the core (400). */
@@ -80,13 +92,20 @@ export function createRoutinesAdmin(b: BaseAdmin) {
       { method: "POST" },
       { schema: adminRoutineEnabledSchema },
     );
-    if (r.type === "ok") routine.enabled = r.value.enabled;
-    else reportFailure(ctx, r, t("admin:routines.list.toggle_failed"));
+    if (r.type !== "ok") {
+      reportFailure(ctx, r, t("admin:routines.list.toggle_failed"));
+      return;
+    }
+    routine.enabled = r.value.enabled;
+    if (!enabled && routine.running_count + routine.waiting_count > 0)
+      setTimeout(() => void loadAdminRoutines(), STOP_SETTLE_MS);
   }
 
+  /** Removing the last group keeps routines to administrators (`[0]`); "All" is its own choice. */
   function toggleRoutinesGroup(id: number): void {
-    const groups = e.routinesConfig.value.groups;
-    e.routinesConfig.value.groups = groups.includes(id) ? groups.filter((g) => g !== id) : [...groups, id];
+    const groups = e.routinesConfig.value.groups.filter((g) => g > 0);
+    const next = groups.includes(id) ? groups.filter((g) => g !== id) : [...groups, id];
+    e.routinesConfig.value.groups = next.length ? next : [0];
   }
 
   function toggleDeniedCategory(name: string): void {

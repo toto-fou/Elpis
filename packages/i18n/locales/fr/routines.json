@@ -57,17 +57,10 @@
       "custom": "Planification personnalisée (cron)"
     }
   },
-  "skills": {
-    "not_found": "Skill introuvable (supprimé ou renommé ?)"
-  },
   "notify": {
     "all": "Toutes",
     "error": "Échecs seulement",
     "none": "Aucune"
-  },
-  "keep": {
-    "all": "Toutes",
-    "last": "{{value}} dernières"
   },
   "tabs": {
     "schedule": "Planification",
@@ -124,7 +117,8 @@
     "stop_failed": "Arrêt impossible",
     "response_copied": "Réponse copiée",
     "editor_unavailable": "Éditeur indisponible",
-    "open_failed": "Ouverture impossible"
+    "open_failed": "Ouverture impossible",
+    "wait_cancelled": "Exécution en attente annulée"
   },
   "page": {
     "region": "Gestion des routines",
@@ -271,7 +265,8 @@
       "orphan_hint": "Skill introuvable (supprimé ou renommé ?) — sera retiré à l'enregistrement",
       "remove": "Retirer {{name}}"
     },
-    "slot_warning": "À {{time}}, plus de routines partent que les {{slots}} places : celle-ci attendra, 15 min au plus."
+    "slot_warning": "À {{time}}, plus de routines démarrent que les {{slots}} places : celle-ci attend, {{minutes}} min au plus.",
+    "slot_warning_skip": "À {{time}}, plus de routines démarrent que les {{slots}} places : celle-ci est sautée."
   },
   "sort": {
     "label": "Trier par",
@@ -293,6 +288,7 @@
     "running": "en cours",
     "waiting": "en attente d’une place",
     "will_wait": "attendra une place à {{time}}",
+    "will_skip": "sautée à {{time}} : aucune place libre",
     "webhook": "Sur webhook",
     "manual": "À la main",
     "last": "Dernière exécution : {{status}}, {{when}}",

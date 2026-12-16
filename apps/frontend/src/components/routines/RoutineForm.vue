@@ -17,7 +17,9 @@ const localCategories = computed(() =>
 );
 
 async function toSkillAssistant(): Promise<void> {
-  if (await rt.confirmDiscard()) rt.openAssistant("skill");
+  if (!(await rt.confirmDiscard())) return;
+  rt.closeRoutineEditor();
+  rt.openAssistant("skill");
 }
 </script>
 
@@ -192,7 +194,11 @@ async function toSkillAssistant(): Promise<void> {
         data-routine-slot-warning
       >
         <i class="ph ph-warning mt-0.5" aria-hidden="true"></i>
-        <span>{{ t("routines:form.slot_warning", { time: waitsAt, slots: rt.slots }) }}</span>
+        <span>{{
+          rt.waitMaxMinutes
+            ? t("routines:form.slot_warning", { time: waitsAt, slots: rt.slots, minutes: rt.waitMaxMinutes })
+            : t("routines:form.slot_warning_skip", { time: waitsAt, slots: rt.slots })
+        }}</span>
       </p>
       <div class="set-block space-y-2.5">
         <div class="flex items-center gap-2">

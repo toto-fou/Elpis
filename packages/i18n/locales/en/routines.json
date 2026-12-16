@@ -56,24 +56,17 @@
       "custom": "Custom schedule (cron)"
     }
   },
-  "skills": {
-    "not_found": "Skill not found (deleted or renamed?)"
-  },
   "notify": {
     "all": "All",
     "error": "Failures only",
     "none": "None"
-  },
-  "keep": {
-    "all": "All",
-    "last": "Last {{value}}"
   },
   "tabs": {
     "schedule": "Schedule",
     "task": "Task",
     "tools": "Model and tools",
     "result": "Result",
-    "runs": "Runs"
+    "runs": "Log"
   },
   "list": {
     "network_error": "Network error.",
@@ -121,7 +114,8 @@
     "stop_failed": "Could not stop the run",
     "response_copied": "Response copied",
     "editor_unavailable": "Editor unavailable",
-    "open_failed": "Could not open the file"
+    "open_failed": "Could not open the file",
+    "wait_cancelled": "Queued run cancelled"
   },
   "page": {
     "region": "Routine management",
@@ -267,7 +261,8 @@
       "orphan_hint": "Skill not found (deleted or renamed?) — will be removed when you save",
       "remove": "Remove {{name}}"
     },
-    "slot_warning": "At {{time}}, more routines start than the {{slots}} slots: this one waits, 15 min at most."
+    "slot_warning": "At {{time}}, more routines start than the {{slots}} slots: this one waits, {{minutes}} min at most.",
+    "slot_warning_skip": "At {{time}}, more routines start than the {{slots}} slots: this one is skipped."
   },
   "sort": {
     "label": "Sort by",
@@ -289,6 +284,7 @@
     "running": "running",
     "waiting": "waiting for a slot",
     "will_wait": "waits for a slot at {{time}}",
+    "will_skip": "skipped at {{time}}: no free slot",
     "webhook": "On webhook",
     "manual": "Manual",
     "last": "Last run: {{status}}, {{when}}",

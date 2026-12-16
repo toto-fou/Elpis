@@ -12,9 +12,7 @@ const rt = useRoutinesDomain();
 const creating = computed(() => rt.routineEditMode === "create");
 const tabs = computed(() => rt.routineEditTabs.filter((tab) => !creating.value || tab.id !== "runs"));
 const current = computed(() => rt.routines.find((r) => r.id === rt.selectedRoutineId) ?? null);
-const waitsAt = computed(() =>
-  rt.selectedRoutineId === null ? undefined : rt.waitingSoon.get(rt.selectedRoutineId),
-);
+const waitsAt = computed(() => rt.editedWaitsAt);
 </script>
 
 <template>
@@ -104,7 +102,11 @@ const waitsAt = computed(() =>
               <i
                 v-if="tab.id === 'schedule' && waitsAt"
                 class="ph ph-warning text-amber-600"
-                :title="t('routines:card.will_wait', { time: waitsAt })"
+                :title="
+                  rt.waitMaxMinutes
+                    ? t('routines:card.will_wait', { time: waitsAt })
+                    : t('routines:card.will_skip', { time: waitsAt })
+                "
                 aria-hidden="true"
               ></i>
             </button>

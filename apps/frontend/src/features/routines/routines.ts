@@ -10,17 +10,14 @@ import type { ListedRoutine, RoutinesApi, WebhookFilterBody } from "./api";
 import {
   MAX_ROUTINE_SKILLS,
   domainBadge,
-  descendantCount,
   knownIds,
   leafLabel,
   pruneSkills,
-  skillTooltip as skillTooltipFor,
   skillTree,
 } from "./routine-skills";
 import {
   clampInt,
   cronFromSchedule,
-  cronToText,
   defaultSchedule,
   scheduleFromCron,
   summarizeSchedule,
@@ -140,15 +137,6 @@ function emptyForm(): RoutineForm {
   };
 }
 
-function notifyOnLabel(v: string): string {
-  return t(NOTIFY_MODES.find((m) => m.id === v)?.label ?? "routines:notify.all");
-}
-
-function keepLabel(n: unknown): string {
-  const k = parseInt(String(n), 10);
-  return k > 0 ? t("routines:keep.last", { value: k }) : t("routines:keep.all");
-}
-
 /** Labels of the MCP servers in a snapshot: local categories (form label) first, then external names. */
 function summarizeMcp(snapshot: unknown, cats: readonly McpCategory[] | null | undefined): string[] {
   const byName: Record<string, string> = {};
@@ -211,6 +199,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   const publicWebhooks = ref(true);
   /** Engine name of the built-in server, shown in place of a generic label. */
   const builtinEngineLabel = ref("");
+  /** Longest wait for a slot, in minutes; 0: a due routine without a slot is skipped. */
+  const waitMaxMinutes = ref(15);
   const clock = ref(new Date());
   let clockTimer: ReturnType<typeof setInterval> | null = null;
   const routineIsEditing = computed(
@@ -303,6 +293,26 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   }
 
   const builtCron = computed(() => cronFromSchedule(schedule.value));
+  /** Start time at which the routine open in the editor will wait for a slot, read from its edited schedule. */
+  const editedWaitsAt = computed(() => {
+    if (!routineIsEditing.value) return undefined;
+    const id = selectedRoutineId.value ?? Number.MAX_SAFE_INTEGER;
+    const f = routineForm.value;
+    const edited = {
+      id,
+      name: f.name,
+      cron_expr: builtCron.value,
+      enabled: f.enabled,
+      running_count: 0,
+      waiting_count: 0,
+    };
+    const week = buildAgenda(
+      [...routines.value.filter((r) => r.id !== id), edited],
+      clock.value,
+      slots.value,
+    );
+    return waitingAhead(week, clock.value).get(id);
+  });
   const scheduleSummary = computed(() => summarizeSchedule(schedule.value));
 
   function isWeekday(n: number): boolean {
@@ -363,9 +373,6 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     collapsedSkillParents.value = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
   }
   const skillLeafLabel = leafLabel;
-  function skillDescendantCount(id: string): number {
-    return descendantCount(id, routineSkillsLoadedOk.value, routineSkills.value);
-  }
   function dedupeSkills(ids: readonly unknown[] | null | undefined): string[] {
     return pruneSkills(ids, routineSkillsLoadedOk.value, routineSkills.value);
   }
@@ -396,14 +403,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     const knownSkillIds = knownIds(routineSkills.value);
     return routineForm.value.skills.filter((id) => !knownSkillIds.has(id));
   });
-  function isKnownSkill(id: string): boolean {
-    if (!routineSkillsLoadedOk.value) return true;
-    return knownIds(routineSkills.value).has(id);
-  }
   const skillDomainBadge = domainBadge;
-  function skillTooltip(id: string): string {
-    return skillTooltipFor(id, routineSkillsLoadedOk.value, routineSkills.value);
-  }
 
   function buildMcpServers(): Array<Record<string, unknown>> {
     const arr: Array<Record<string, unknown>> = [];
@@ -480,6 +480,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       routinesAllowed.value = listed.allowed;
       publicWebhooks.value = listed.publicWebhooks;
       builtinEngineLabel.value = listed.builtinEngine;
+      waitMaxMinutes.value = listed.waitMaxMinutes;
     } else {
       routinesError.value = t(
         listed.failure === "network" ? "routines:list.network_error" : "routines:list.load_failed",
@@ -552,10 +553,11 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     return loadRuns(r.id);
   }
 
-  /** Opens the run log of a routine with its latest run unfolded. */
+  /** Opens the run log of a routine with its latest finished run unfolded (the active one when none has finished). */
   async function openLastResult(r: ListedRoutine): Promise<void> {
     await openRoutine(r, "runs");
-    const latest = routineRuns.value.find((run) => run.routine_id === r.id);
+    const ours = routineRuns.value.filter((run) => run.routine_id === r.id);
+    const latest = ours.find((run) => !isActiveRun(run.status)) ?? ours[0];
     if (latest && selectedRoutineId.value === r.id) expandedRunId.value = latest.id;
   }
 
@@ -605,8 +607,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
   }
 
   async function saveRoutine(opts: { paused?: boolean } = {}): Promise<void> {
-    if (opts.paused) routineForm.value.enabled = false;
     const payload = buildBody();
+    if (opts.paused) payload.enabled = false;
     if (!payload.name) {
       routineEditTab.value = "task";
       showToast(t("routines:toast.name_required"), "error");
@@ -656,12 +658,20 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     routinesBusy.value = false;
   }
 
+  const togglingIds = new Set<number>();
+  /** One switch at a time per routine: a second click before the answer is ignored. */
   async function toggleRoutineEnabled(r: ListedRoutine): Promise<void> {
-    const res = await api.setEnabled(r.id, !r.enabled);
-    if (res.ok) {
-      r.enabled = !r.enabled;
-    } else if (res.failure === "network") showToast(t("common:errors.network"), "error");
-    else showToast(t("routines:toast.action_failed"), "error");
+    if (togglingIds.has(r.id)) return;
+    togglingIds.add(r.id);
+    const enable = !r.enabled;
+    try {
+      const res = await api.setEnabled(r.id, enable);
+      if (res.ok) r.enabled = enable;
+      else if (res.failure === "network") showToast(t("common:errors.network"), "error");
+      else showToast(t("routines:toast.action_failed"), "error");
+    } finally {
+      togglingIds.delete(r.id);
+    }
   }
 
   async function runRoutineNow(r?: ListedRoutine): Promise<void> {
@@ -768,6 +778,8 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     if (res.ok) {
       const d = res.value;
       if (d.stopping) showToast(t("routines:toast.stop_requested"));
+      else if (d.status === "cancelled" && run.status === "waiting")
+        showToast(t("routines:toast.wait_cancelled"));
       else if (d.status === "cancelled") showToast(t("routines:toast.stopped_dead"));
       else showToast(t("routines:toast.already_finished"), "info");
       setTimeout(() => {
@@ -837,12 +849,13 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
       showToast(t("routines:toast.copy_failed"), "error");
     }
   }
-  function openRunFile(path: string): void {
+  async function openRunFile(path: string): Promise<void> {
     if (!path) return;
     if (!ctx.openFile) {
       showToast(t("routines:toast.editor_unavailable"), "error");
       return;
     }
+    if (!(await confirmDiscard())) return;
     closeRoutinesPage();
     try {
       ctx.openFile(path);
@@ -869,17 +882,16 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     routinesAllowed,
     publicWebhooks,
     builtinEngineLabel,
-    clock,
+    waitMaxMinutes,
     agenda,
     waitingSoon,
+    editedWaitsAt,
     nextRunOf,
     routineDirty,
     routineEditTabs: EDIT_TABS,
     routineIsEditing,
     ROUTINE_KEEP_MAX: KEEP_CAP,
     ROUTINE_NOTIFY_MODES: NOTIFY_MODES,
-    notifyOnLabel,
-    keepLabel,
     routineRuns,
     routineRunsLoading,
     expandedRunId,
@@ -897,6 +909,7 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     startCreateRoutine,
     openRoutine,
     openLastResult,
+    closeRoutineEditor: resetEditor,
     cancelRoutineEdit,
     saveRoutine,
     deleteRoutine,
@@ -935,18 +948,14 @@ export function createRoutines(api: RoutinesApi, refs: RefsRoutines, ctx: CtxRou
     isRoutineSkillOn,
     toggleRoutineSkill,
     removeRoutineSkill,
-    isKnownSkill,
-    skillTooltip,
     skillDomainBadge,
     routineSkillTree,
     isSkillExpanded,
     toggleSkillExpand,
     skillLeafLabel,
-    skillDescendantCount,
     runStatusClass: statusClass,
     fmtRunTime: formatRunTime,
     fmtDuration: formatDuration,
-    cronToHuman: cronToText,
     cronReadable,
     mcpSummary: summarizeMcp,
     runStatusLabel: statusLabel,

@@ -3549,7 +3549,8 @@
       "title": "Access",
       "help": "Groups that may create and run routines. Administrators always may.",
       "groups": "Allowed groups",
-      "all": "All"
+      "all": "All",
+      "admins": "Administrators"
     },
     "limits": {
       "title": "Limits",

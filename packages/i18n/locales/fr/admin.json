@@ -3613,7 +3613,8 @@
       "title": "Accès",
       "help": "Groupes autorisés à créer et lancer des routines. Les administrateurs le sont toujours.",
       "groups": "Groupes autorisés",
-      "all": "Tous"
+      "all": "Tous",
+      "admins": "Administrateurs"
     },
     "limits": {
       "title": "Limites",

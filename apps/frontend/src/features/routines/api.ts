@@ -55,6 +55,7 @@ type ListResult =
       allowed: boolean;
       publicWebhooks: boolean;
       builtinEngine: string;
+      waitMaxMinutes: number;
     }
   | { ok: false; failure: "network" | "refused" };
 
@@ -95,6 +96,7 @@ export function createRoutinesApi(http: HttpClient): RoutinesApi {
           allowed: r.value.allowed,
           publicWebhooks: r.value.public_webhooks,
           builtinEngine: r.value.builtin_engine,
+          waitMaxMinutes: r.value.wait_max_minutes,
         };
       return { ok: false, failure: r.type === "network" ? "network" : "refused" };
     },

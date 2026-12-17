@@ -167,7 +167,12 @@ function loopTab(e: KeyboardEvent, selector: string, visibleOnly: boolean): void
   list[nextIndex]?.focus();
 }
 
-export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContext) {
+/** REST calls of the Images mode; the engine status is read loosely. */
+type ChatImagesApi = Pick<ApiImages, "gallery" | "delete" | "savePreferences"> & {
+  status(): Promise<ImageEngineStatus | null>;
+};
+
+export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesContext) {
   const { settings, isStreaming, attachedFiles, currentChatId } = refs;
   const { showToast } = ctx;
 
@@ -696,7 +701,8 @@ export function createImages(api: ApiImages, refs: ImagesRefs, ctx: ImagesContex
     imageGallery.value = Object.assign({}, g, { loading: true, error: "" });
     const chat =
       g.filter === "chat" && currentChatId && currentChatId.value ? String(currentChatId.value) : null;
-    const res = await api.gallery({ limit: PAGE_GALLERY, before: g.next, chat });
+    const page = await api.gallery({ limit: PAGE_GALLERY, before: g.next, chat });
+    const res = page.type === "ok" ? page.value : null;
     if (seq !== gallerySeq || !imageGallery.value) return;
     const cur = imageGallery.value;
     if (!res) {

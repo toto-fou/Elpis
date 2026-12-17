@@ -74,7 +74,7 @@ chunks (editor, language workers) imported only when the editor opens. License t
 
 | Component | Version | License | Files (npm package) | Upstream |
 |---|---|---|---|---|
-| Vue.js (esm-bundler build with the template compiler; `@vue/*` packages) | 3.5.45 | MIT | entry chunk (`vue`) | https://github.com/vuejs/core |
+| Vue.js (esm-bundler build with the template compiler; `@vue/*` packages) | 3.5.47 | MIT | entry chunk (`vue`) | https://github.com/vuejs/core |
 | marked | 17.0.6 | MIT | entry chunk (`marked`) | https://github.com/markedjs/marked |
 | DOMPurify | 3.5.1 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
 | Zod (schemas of `@elpis/contracts`, network validation) | 4.6.7 | MIT | entry chunks (`zod`) | https://github.com/colinhacks/zod — text in `THIRD_PARTY_LICENSES/npm-web.txt` |

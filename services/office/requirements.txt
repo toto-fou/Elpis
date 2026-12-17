@@ -1,11 +1,11 @@
-# services/office/requirements.txt — moteur Office (elpis_office) : documents Word et PowerPoint
-# S'installe dans le même venv que requirements.txt, qui l'inclut (./install.sh).
-# Versions figées : celles de l'environnement validé par la suite de tests.
+# services/office/requirements.txt — Office engine (elpis_office): Word and PowerPoint documents
+# Installed in the same venv as requirements.txt, which includes it (./install.sh).
+# Pinned versions: those of the environment the test suite validated.
 
 python-docx==1.2.0
 python-pptx==1.0.2
-XlsxWriter==3.3.5             # données des graphiques natifs (dépendance de python-pptx)
-lxml==6.2.1                   # OOXML (dépendance de python-docx et python-pptx, importé par le moteur)
-markdown-it-py==4.3.0         # Markdown des documents
+XlsxWriter==3.3.6             # data of native charts (dependency of python-pptx)
+lxml==6.2.1                   # OOXML (dependency of python-docx and python-pptx, imported by the engine)
+markdown-it-py==4.3.0         # Markdown of the documents
 Pillow==13.0.0
 pydantic==2.14.4

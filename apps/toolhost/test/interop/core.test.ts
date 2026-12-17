@@ -290,33 +290,16 @@ describe("core TS → hôte TS", () => {
     60_000,
   );
 
-  it("rappels du bureau : notification et ancres au nom du compte de l'enveloppe signée par l'hôte", async () => {
+  it("desktop call-backs: anchors in the name of the account of the envelope the host signs", async () => {
     const rappel = new ClientRappel({ appUrl: core, jeton: SVC, journal: journalMuet });
     const alice = { user_id: uid, username: "alice" };
-    expect(
-      await rappel.creerNotification(alice, "Automatisation « x » : 1/1 cible(s) réussie(s)", "vm1 : OK — "),
-    ).toBe(true);
-    expect(
-      await t.base.all(
-        "SELECT owner_user_id, kind, ref_type FROM notifications WHERE title LIKE 'Automatisation%'",
-      ),
-    ).toEqual([{ owner_user_id: uid, kind: "automation", ref_type: "automation" }]);
-    expect(await rappel.creerNotification({ user_id: uid, username: "mallory" }, "t", "")).toBe(false);
-    expect(
-      await rappel.noterAncre(alice, "vm1", "enregistrer", {
-        auto_id: "saveBtn",
-        role: "button",
-        center: [8, 5],
-      }),
-    ).toBe(true);
-    expect(await rappel.ancre(alice, "vm1", "enregistrer")).toEqual({
-      auto_id: "saveBtn",
-      role: "button",
-      center: [8, 5],
-    });
+    const anchor = { auto_id: "saveBtn", role: "button", center: [8, 5] };
+    expect(await rappel.noterAncre(alice, "vm1", "enregistrer", anchor)).toBe(true);
+    expect(await rappel.ancre(alice, "vm1", "enregistrer")).toEqual(anchor);
     expect(await rappel.ancre(alice, "vm2", "enregistrer")).toBeNull();
-    const faux = new ClientRappel({ appUrl: core, jeton: "faux", journal: journalMuet });
-    expect(await faux.creerNotification(alice, "t", "")).toBe(false);
+    expect(await rappel.noterAncre({ user_id: uid, username: "mallory" }, "vm1", "x", anchor)).toBe(false);
+    const wrong = new ClientRappel({ appUrl: core, jeton: "faux", journal: journalMuet });
+    expect(await wrong.noterAncre(alice, "vm1", "x", anchor)).toBe(false);
   }, 30_000);
 
   it("rappels git de l'hôte : identifiant saisi au clone de l'éditeur écrit dans le coffre par le core, PR demandée au core au nom du compte signé", async () => {

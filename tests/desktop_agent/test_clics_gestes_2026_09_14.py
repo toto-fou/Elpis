@@ -2,8 +2,8 @@
 """tests/desktop_agent/test_clics_gestes_2026_09_14.py — click gestures and Windows backend input, with fake objects (no COM here).
 
 A DOUBLE / TRIPLE click, a RIGHT or MIDDLE click are GESTURES, never a Toggle / Select /
-Invoke in their place (a double-click on a list item used to become a plain Select, a
-right-click on a button an invocation). A plain left click keeps the patterns.
+Invoke in their place (a double-click on a list item is not a plain Select, a right-click
+on a button is not an invocation). A plain left click keeps the patterns.
 """
 from __future__ import annotations
 

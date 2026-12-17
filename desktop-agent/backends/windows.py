@@ -2284,12 +2284,12 @@ class WindowsBackend(DesktopBackend):
     # Surface LÉGÈRE (~0 token) : le modèle voit/atteint les AUTRES applis sans payer
     # le sous-arbre complet de chacune. Complète le scope=focus de ui_tree.
     def list_windows(self, max_items: int = 60, include_desktop: bool = False) -> Dict[str, Any]:
-        """Fenêtres top-level VISIBLES (titre + état + premier plan), SANS parcourir
-        leur sous-arbre. Réutilise le scaffold EnumWindows de la couche C (argtypes
-        déclarés → HWND 64-bit non tronqués). Ignore le bureau (Progman/WorkerW) et
-        les fenêtres sans titre (bruit : tooltips, shells) — sauf ``include_desktop``
-        : le bureau (Progman, « Program Manager ») est alors AJOUTÉ en fin de liste,
-        marqué ``desktop:true``, pour pouvoir l'activer."""
+        """VISIBLE top-level windows (title + state + foreground), WITHOUT walking their
+        subtree. Reuses the EnumWindows scaffold of layer C (argtypes declared, so 64-bit
+        HWNDs are not truncated). Skips the desktop (Progman/WorkerW) and untitled windows
+        (noise: tooltips, shells), except with ``include_desktop``: the desktop (Progman,
+        "Program Manager") is then APPENDED to the list, marked ``desktop:true``, so it can
+        be activated."""
         import ctypes
         from ctypes import wintypes
         u = ctypes.WinDLL("user32")   # instance dédiée (pas de mutation du singleton)
@@ -2308,9 +2308,8 @@ class WindowsBackend(DesktopBackend):
             fg = 0
         wins: List[Dict[str, Any]] = []
         desk: List[Dict[str, Any]] = []
-        # Une appli UWP fermée/suspendue laisse une fenêtre « Calculatrice » VISIBLE
-        # pour Win32 mais MASQUÉE par DWM (cloaked) : elle passerait pour la
-        # vraie (focus), puis ne montrerait aucun bouton. On l'écarte.
+        # A closed/suspended UWP app leaves a "Calculatrice" window VISIBLE to Win32 but
+        # CLOAKED by DWM: it would pass for the real one (focus) and show no button. Skip it.
         try:
             dwm = ctypes.WinDLL("dwmapi")
             dwm.DwmGetWindowAttribute.argtypes = [wintypes.HWND, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD]

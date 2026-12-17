@@ -8,6 +8,7 @@ import { journal } from "@elpis/http";
 
 import { ImageError, IMAGE_FORMATS, sniffMime } from "./base";
 import { dimensionsImage } from "./dimensions";
+import type { FormatImage } from "./dimensions";
 import { OPERATIONS, tailleVignette as taillePillow } from "./pixels";
 import type { Operation, ReponsePixels, RequetePixels } from "./pixels";
 
@@ -109,10 +110,18 @@ export async function pixelsSurPlace(oui: boolean): Promise<void> {
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
-/** Image source d'une édition → PNG RGB exactement `width × height`, recadrée au centre (cover) ; `ImageError` invalid (400) sinon. */
-export async function prepareSource(data: Uint8Array, width: number, height: number): Promise<Uint8Array> {
-  if (data.length === 0 || data.length > SOURCE_MAX_BYTES)
-    throw new ImageError("Image source trop lourde (20 Mo au plus).", { code: "invalid", status: 400 });
+/** The source of an edit → RGB PNG of exactly `width × height`, centre-cropped (cover); `ImageError` invalid (400) beyond `maxBytes` or when it does not decode. */
+export async function prepareSource(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  maxBytes = SOURCE_MAX_BYTES,
+): Promise<Uint8Array> {
+  if (data.length === 0 || data.length > maxBytes)
+    throw new ImageError(`Image source trop lourde (${maxBytes / (1024 * 1024)} Mo au plus).`, {
+      code: "invalid",
+      status: 400,
+    });
   if (sniffMime(data) === null)
     throw new ImageError("Image source : PNG, JPEG ou WEBP seulement.", { code: "invalid", status: 400 });
   const dims = dimensionsImage(data, IMAGE_FORMATS);
@@ -133,6 +142,63 @@ export async function prepareSource(data: Uint8Array, width: number, height: num
       detail: JSON.stringify(message(e)),
       cause: e,
     });
+  }
+}
+
+/** Largest side of an uploaded image once stored. */
+const UPLOAD_MAX_SIDE = 4096;
+/** Decoded size of an upload: a 4096 × 4096 RGBA image without compression, and its PNG framing. */
+export const UPLOAD_MAX_BYTES = 4096 * 4096 * 4 + 1024 * 1024;
+
+const invalid = (text: string, status = 400, cause?: unknown): ImageError =>
+  new ImageError(text, {
+    code: "invalid",
+    status,
+    ...(cause === undefined ? {} : { detail: JSON.stringify(message(cause)), cause }),
+  });
+
+/** Header checks of an image to decode: bytes, the formats read, a readable size, the pixel bound. */
+function checkHeader(
+  data: Uint8Array,
+  maxBytes: number,
+  what: string,
+  formats: readonly FormatImage[] = IMAGE_FORMATS,
+): void {
+  if (data.length === 0) throw invalid(`${what}: empty.`);
+  if (data.length > maxBytes) throw invalid(`${what}: too large.`, 413);
+  const dims = dimensionsImage(data, formats);
+  if (dims === null) throw invalid(`${what}: ${formats.join(", ")} only.`);
+  if (dims[0] * dims[1] > SOURCE_MAX_PIXELS) throw invalid(`${what}: too many pixels.`, 413);
+}
+
+/** An upload checked by decoding it (never by its declared type), at most `UPLOAD_MAX_SIDE` per side, re-encoded in its format; `ImageError` invalid (400, 413 when too large) otherwise. */
+export async function normalizeUpload(
+  data: Uint8Array,
+): Promise<{ data: Uint8Array; mime: string; width: number; height: number }> {
+  checkHeader(data, UPLOAD_MAX_BYTES, "Image");
+  let out: Uint8Array;
+  try {
+    out = await executer("reencodeImport", data, UPLOAD_MAX_SIDE);
+  } catch (e) {
+    throw invalid("Image: unreadable.", 400, e);
+  }
+  const [mime, dims] = [sniffMime(out), dimensionsImage(out, IMAGE_FORMATS)];
+  if (mime === null || dims === null) throw new Error("re-encoded upload has no image header");
+  return { data: out, mime, width: dims[0], height: dims[1] };
+}
+
+/** A zone mask (PNG, white = repaint) fitted to `width × height`: one channel, or for `alpha` transparent where white; `ImageError` invalid (400, 413 when too large) otherwise. */
+export async function prepareMask(
+  data: Uint8Array,
+  width: number,
+  height: number,
+  form: "gray" | "alpha",
+): Promise<Uint8Array> {
+  checkHeader(data, SOURCE_MAX_BYTES, "Mask", ["PNG"]);
+  try {
+    return await executer("fitMask", data, width, height, form);
+  } catch (e) {
+    throw invalid("Mask: unreadable.", 400, e);
   }
 }
 

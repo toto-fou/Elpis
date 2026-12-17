@@ -40,7 +40,7 @@ export interface ImageEngineStatus {
   stored?: number;
 }
 
-export type ImageUploadBody = (typeof imageUploadBodySchema)["_input"];
+type ImageUploadBody = (typeof imageUploadBodySchema)["_input"];
 
 type DeleteResult = "ok" | "absente" | "echec";
 

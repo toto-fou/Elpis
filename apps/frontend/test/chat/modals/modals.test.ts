@@ -446,7 +446,7 @@ describe("barre latérale", () => {
       // Studio: the account's images page; focus goes to the trigger.
       entrees[0]?.click();
       await nextTick();
-      expect(appels.filter(([cle]) => cle === "openStudio")).toEqual([["openStudio"]]);
+      expect(appels.filter(([key]) => key === "openStudio")).toEqual([["openStudio"]]);
       expect(document.activeElement).toBe(plus);
       b.pagesMenuOpen = true;
       await nextTick();

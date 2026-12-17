@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/studio/editor/fixtures.ts — editor test kit: engine status, stored images, NDJSON answers, a host, and a recording 2D canvas (happy-dom has none). */
+/** apps/frontend/test/studio/editor/fixtures.ts — editor test kit: engine status, stored images, NDJSON answers, a host, a decoded image, and a recording 2D canvas (happy-dom has none). */
 import type { StoredImage } from "@elpis/contracts";
 import { vi } from "vitest";
 
@@ -60,6 +60,11 @@ export function storedImage(id: string, over: Partial<StoredImage> = {}): Stored
   };
 }
 
+/** What the stubbed decoder gives for any image: a 40 × 20 picture. */
+export function decodedImage() {
+  return Promise.resolve({ source: document.createElement("canvas"), dimensions: { width: 40, height: 20 } });
+}
+
 /** The bytes of an image: the decoder is stubbed, only the route matters. */
 export function imageBytes(): Response {
   return new Response(new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" }), { status: 200 });
@@ -118,7 +123,7 @@ interface CanvasRecord {
   draws: number;
 }
 
-/** A recording 2D context on every canvas, `toDataURL` returning a marker, and a stub image decoder. */
+/** A recording 2D context on every canvas and `toDataURL` returning a marker. */
 export function installCanvas(): { record: CanvasRecord; restore: () => void } {
   const record: CanvasRecord = { written: [], draws: 0 };
   const proto = HTMLCanvasElement.prototype;
@@ -163,19 +168,18 @@ export function installCanvas(): { record: CanvasRecord; restore: () => void } {
       return `data:image/png;base64,${this.width}x${this.height}`;
     },
   });
-  vi.stubGlobal(
-    "createImageBitmap",
-    vi.fn(async () => ({ width: 40, height: 20, close: vi.fn() })),
-  );
   if (typeof globalThis.ImageData === "undefined")
     vi.stubGlobal(
       "ImageData",
       class {
-        constructor(
-          readonly data: Uint8ClampedArray,
-          readonly width: number,
-          readonly height: number,
-        ) {}
+        readonly data: Uint8ClampedArray;
+        readonly width: number;
+        readonly height: number;
+        constructor(data: Uint8ClampedArray, width: number, height: number) {
+          this.data = data;
+          this.width = width;
+          this.height = height;
+        }
       },
     );
   return {

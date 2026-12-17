@@ -8,8 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import StudioEditor from "../../../src/components/studio/editor/StudioEditor.vue";
 import { provideImageEditorHost } from "../../../src/features/studio/editor/domain";
 import type { EditorTool } from "../../../src/features/studio/editor/editor";
+import type * as CropDom from "../../../src/features/common/crop-dom";
 import { faireClient, json, vider } from "../../aides";
-import { fakeHost, imageBytes, installCanvas, readyStatus, storedImage } from "./fixtures";
+import { decodedImage, fakeHost, imageBytes, installCanvas, readyStatus, storedImage } from "./fixtures";
+
+vi.mock("../../../src/features/common/crop-dom", async (original) => ({
+  ...(await original<typeof CropDom>()),
+  decodeImage: () => decodedImage(),
+}));
 
 let app: App | null = null;
 let canvas: ReturnType<typeof installCanvas>;

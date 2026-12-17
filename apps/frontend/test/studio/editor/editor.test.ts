@@ -11,8 +11,24 @@ import {
   variantChoices,
 } from "../../../src/features/studio/editor/editor";
 import type { EditorTool } from "../../../src/features/studio/editor/editor";
+import { CropError } from "../../../src/features/common/crop-dom";
+import type * as CropDom from "../../../src/features/common/crop-dom";
 import { faireClient, json, vider } from "../../aides";
-import { fakeHost, imageBytes, installCanvas, ndjson, readyStatus, storedImage } from "./fixtures";
+import {
+  decodedImage,
+  fakeHost,
+  imageBytes,
+  installCanvas,
+  ndjson,
+  readyStatus,
+  storedImage,
+} from "./fixtures";
+
+let decode: () => ReturnType<typeof decodedImage> = decodedImage;
+vi.mock("../../../src/features/common/crop-dom", async (original) => ({
+  ...(await original<typeof CropDom>()),
+  decodeImage: () => decode(),
+}));
 
 type Routes = Parameters<typeof faireClient>[0];
 
@@ -20,6 +36,7 @@ let canvas: ReturnType<typeof installCanvas>;
 let scope: EffectScope | null = null;
 beforeEach(() => {
   canvas = installCanvas();
+  decode = decodedImage;
 });
 afterEach(() => {
   scope?.stop();
@@ -83,6 +100,14 @@ describe("tools", () => {
     expect(variantChoices(4)).toEqual([1, 2, 4]);
     expect(variantChoices(3)).toEqual([1, 2]);
     expect(variantChoices(0)).toEqual([1]);
+  });
+
+  it("an image the browser cannot decode is said so, with no tool usable", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    decode = () => Promise.reject(new CropError("Image illisible."));
+    const { editor } = await open();
+    expect(editor.load.value).toEqual({ state: "failed", message: "Image impossible à ouvrir" });
+    expect(editor.canEdit.value).toBe(false);
   });
 
   it("an AI tool asked for but not announced opens the crop instead", async () => {

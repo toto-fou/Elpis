@@ -225,12 +225,6 @@ export function createStudioChat(ctx: StudioChatContext, studioMenu: StudioMenuS
       toast(t("studio:toast.pick_target"), "error");
       return;
     }
-    // Desktop tools act on the active target: align it with the Studio's one before sending.
-    try {
-      await studioMenu.setDesktopActiveTarget?.(tgt);
-    } catch {
-      /* active target unchanged */
-    }
     studioChatMessages.value.push({ role: "user", content: text });
     const asst: ChatMessage = { role: "assistant", content: "", steps: [], streaming: true };
     studioChatMessages.value.push(asst);

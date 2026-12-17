@@ -217,7 +217,6 @@ export function createStudioMenu(refs: StudioMenuRefs, ctx: StudioMenuContext) {
   const studioRaw = ref(true);
   const studioError = ref("");
   const hoveredElementId = ref<string | number | null>(null);
-  const desktopActiveTarget = ref("");
   const studioSettingsOpen = ref(false);
   const studioActionsOpen = ref(false);
   const studioMonitors = ref<StudioMonitor[]>([]);
@@ -225,7 +224,6 @@ export function createStudioMenu(refs: StudioMenuRefs, ctx: StudioMenuContext) {
 
   let lastBlob = "";
   let liveTimer: ReturnType<typeof setTimeout> | null = null;
-  let activeLoaded = false;
   let frameSeq = 0;
 
   const studioElements = computed<StudioElement[]>(() => {
@@ -474,32 +472,6 @@ export function createStudioMenu(refs: StudioMenuRefs, ctx: StudioMenuContext) {
     }
   }
 
-  async function ensureDesktopTargets(): Promise<void> {
-    if (!studioTargets.value.length) await loadStudioTargets();
-    if (!activeLoaded) {
-      activeLoaded = true;
-      try {
-        const r = await fetchAuth("/api/desktop/active-target");
-        const d = r && r.ok ? await readJson(r, "activeTarget") : {};
-        desktopActiveTarget.value = String(d["target"] || "");
-      } catch {
-        desktopActiveTarget.value = "";
-      }
-    }
-  }
-  async function setDesktopActiveTarget(name: string): Promise<void> {
-    desktopActiveTarget.value = name || "";
-    try {
-      await fetchAuth("/api/desktop/active-target", {
-        method: "POST",
-        body: JSON.stringify({ target: name || "" }),
-      });
-      toast(name ? t("studio:toast.target_active", { name }) : t("studio:toast.target_default"));
-    } catch {
-      toast(t("studio:toast.target_change_failed"), "error");
-    }
-  }
-
   function openStudio(): void {
     currentView.value = "studio";
     void loadStudioTargets();
@@ -512,7 +484,6 @@ export function createStudioMenu(refs: StudioMenuRefs, ctx: StudioMenuContext) {
       clearTimeout(liveTimer);
       liveTimer = null;
     }
-    activeLoaded = false;
     frameSeq++;
     clearStudio();
   }
@@ -937,7 +908,6 @@ export function createStudioMenu(refs: StudioMenuRefs, ctx: StudioMenuContext) {
     studioReading,
     studioError,
     hoveredElementId,
-    desktopActiveTarget,
     studioSettingsOpen,
     studioMonitors,
     studioMonitor,
@@ -990,8 +960,6 @@ export function createStudioMenu(refs: StudioMenuRefs, ctx: StudioMenuContext) {
     applyFrame,
     clearStudio,
     readText,
-    ensureDesktopTargets,
-    setDesktopActiveTarget,
     setStudioText,
     selectTarget,
     highlightElement,

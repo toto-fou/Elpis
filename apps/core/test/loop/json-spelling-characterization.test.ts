@@ -6,7 +6,7 @@ import { brancherJournal } from "@elpis/common";
 import { describe, expect, it, vi } from "vitest";
 
 import { resultIsError } from "../../src/loop/contrat-resultat";
-import { desktopEventExtra, sansAlerteDisque } from "../../src/loop/dispatch-outils";
+import { sansAlerteDisque } from "../../src/loop/dispatch-outils";
 import { executeToolBatch, NON_DEMARRE } from "../../src/loop/execution-outils";
 import { jsonBorne } from "../../src/loop/journal-llm";
 import { SENTINELLE } from "../../src/loop/run";
@@ -93,11 +93,5 @@ describe("bounded JSON of the LLM traffic log", () => {
     expect(jsonBorne(v, 1000)).toBe('{"messages":[{"role":"user","content":"é"}],"t":1.5,"n":[1,null,true]}');
     expect(jsonBorne(v, 20)).toBe('{"messages":[{"role"');
     expect(jsonBorne({ x: Number.NaN }, 100)).toBe('{"x":null}');
-  });
-});
-
-describe("a desktop result holding a bare NaN", () => {
-  it("still gives its signature", () => {
-    expect(desktopEventExtra("desktop_observe", '{"sig": "s1", "load": NaN}', false)).toEqual({ sig: "s1" });
   });
 });

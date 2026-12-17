@@ -6,6 +6,17 @@ follow [SemVer](https://semver.org/).
 
 ## Unreleased
 
+## 0.4.3 — 2026-12-17
+
+### Removed
+
+- **Unused Chart.js extensions** (adapter-date-fns, boxplot, financial, matrix, sankey, treemap, annotation, datalabels), with their notices and license texts: the dashboard loads Chart.js alone since 0.2.
+
+### Security
+
+- **HTML typed in a message stays text** after an inline `<pre>`, `<code>`, `<kbd>` or `<script>` tag: a malformed tag that followed it could render as an image.
+- **Dependencies.** marked 17.0.6, Vue 3.5.47, vite 8.4.3, Playwright 1.66.0, ws 8.23.2, express-rate-limit 8.7.6, fastapi 0.168.1, uvicorn 0.57.0, XlsxWriter 3.3.6, ruff 0.17.7, CodeQL action 4.39.7; Dependabot moves CodeQL init and analyze together.
+
 ## 0.4.2 — 2026-12-16
 
 ### Upgrading

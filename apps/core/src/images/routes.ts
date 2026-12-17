@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/routes.ts — routes utilisateur des images : état proposé au compte, galerie, fichier (vignette), suppression ; images d'autrui en 404 (shared_infra/image/routes.py). */
+/** apps/core/src/images/routes.ts — the account's image routes: status offered to the account, gallery of originals, versions, upload, AI edit (NDJSON), keep, file (thumbnail), deletion; another account's image answers 404. */
 import { HttpError } from "@elpis/common";
 import type { Dict } from "@elpis/common";
+import { imageEditBodySchema, imageUploadBodySchema } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
 import type { FastifyReply } from "fastify";
 
@@ -9,15 +10,19 @@ import { ImageError } from "./base";
 import { cleanPrefs, enabledIn, readSettings, readyFor, toolEnabledIn } from "./acces";
 import { getImageConfig, publicStatus } from "./config";
 import type { ConfigImage } from "./config";
-import { countForUser, deleteImage, getImage, listImages } from "./magasin";
+import { prepareEdit, streamEdit } from "./edit";
+import { countForUser, deleteImage, getImage, keepVariant, listImages, listVersions } from "./magasin";
 import { capabilities, modelName } from "./service";
+import { storeUpload, UPLOAD_BODY_MAX } from "./upload";
 import type { DefinitionRoute, Famille, Traitement } from "../routes";
 import { utilisateur } from "../accounts/routes";
-import { intParam, numberParam, parseParams, reponseFichier, textParam } from "@elpis/http";
+import { intParam, numberParam, parseBody, parseParams, reponseFichier, textParam } from "@elpis/http";
 import type { CoreModule } from "../core-module";
 
 interface DependancesImages {
   readonly base: Base;
+  /** Stops the edit streams when the process stops. */
+  readonly stop?: AbortSignal;
 }
 
 const EXT: Readonly<Record<string, string>> = {
@@ -58,33 +63,35 @@ export function downloadName(prompt: string, seed: number | null, mime: string, 
   return tag ? `${slug}-${tag}.${ext}` : `${slug}.${ext}`;
 }
 
-/** Ce que le compte peut se voir proposer (groupes, réglages, compteur relus en base). */
+/** What the account may be offered (groups, settings, count read from the base); a sd-server's model and features come from its capabilities (cached). */
 async function statusFor(base: Base, uid: number): Promise<Dict> {
   const cfg = getImageConfig();
   if (!(await readyFor(base, uid, cfg))) return { ready: false, available: false };
   const settings = await readSettings(base, uid);
+  const caps = cfg.provider === "sdcpp" ? await probedCapabilities(cfg) : null;
   const out: Dict = {
     ready: true,
     available: enabledIn(settings),
     tool_enabled: toolEnabledIn(settings),
-    ...publicStatus(cfg),
+    ...publicStatus(cfg, caps),
   };
+  if (cfg.provider === "sdcpp") out["model"] = modelName({ model: "" }, caps);
   out["prefs"] = cleanPrefs(settings?.image_prefs, cfg);
   out["stored"] = await countForUser(base, uid);
   return out;
 }
 
-/** sd-server sert le modèle qu'il a chargé : son nom vient de ses capacités (en cache) ; moteur muet ou lent : vide. */
-async function announcedModel(cfg: ConfigImage): Promise<string> {
+/** The capabilities of a sd-server within `STATUS_PROBE_S`; `null` when it is silent, slow or unreadable. */
+async function probedCapabilities(cfg: ConfigImage): Promise<Dict | null> {
   const controle = new AbortController();
   const minuterie = setTimeout(() => controle.abort(), STATUS_PROBE_S * 1000);
   const delai = new Promise<never>((_, refus) =>
     controle.signal.addEventListener("abort", () => refus(controle.signal.reason), { once: true }),
   );
   try {
-    return modelName({ model: "" }, await Promise.race([capabilities(cfg, controle.signal), delai]));
+    return await Promise.race([capabilities(cfg, controle.signal), delai]);
   } catch (e) {
-    if (e instanceof ImageError || controle.signal.aborted) return "";
+    if (e instanceof ImageError || controle.signal.aborted) return null;
     throw e;
   } finally {
     clearTimeout(minuterie);
@@ -105,19 +112,13 @@ function route(methode: DefinitionRoute["methode"], chemin: string, traiter: Tra
   return { methode, chemin, processus: ["main"], acces: "session", traiter };
 }
 
-/** Lire et effacer SES images ne demande que d'en être le propriétaire : celle d'un autre compte répond 404, comme une image inexistante. */
+/** Reading, keeping and deleting the account's images only needs owning them; another account's image answers 404, like a missing one; sending or editing one needs the engine open to the account. */
 export function creerFamilleImages(dep: DependancesImages): Famille {
   const base = dep.base;
   return {
     nom: "images",
     routes: [
-      route("GET", "/api/image/status", async (req) => {
-        const uid = utilisateur(req);
-        const out = await statusFor(base, uid);
-        if (out["ready"] === true && out["provider"] === "sdcpp")
-          out["model"] = await announcedModel(getImageConfig());
-        return out;
-      }),
+      route("GET", "/api/image/status", async (req) => statusFor(base, utilisateur(req))),
       route("GET", "/api/images", async (req) => {
         const uid = utilisateur(req);
         const { query } = parseParams(req, {
@@ -133,6 +134,39 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
           chatId: query.chat_id ?? null,
         });
         return { items, next_before: suite, total, keep: getImageConfig().keep_per_user };
+      }),
+      {
+        ...route("POST", "/api/images", async (req) => {
+          const uid = utilisateur(req);
+          const cfg = getImageConfig();
+          if (!(await readyFor(base, uid, cfg)))
+            throw new HttpError(403, { code: "forbidden", message: "Images are not open to your account." });
+          const item = await storeUpload(base, uid, parseBody(req, imageUploadBodySchema), cfg.keep_per_user);
+          if (item === null) throw new HttpError(404, INTROUVABLE);
+          return item;
+        }),
+        corps: { limite: UPLOAD_BODY_MAX, message: "Image too large." },
+      },
+      route("GET", "/api/images/:image_id/versions", async (req) => {
+        const uid = utilisateur(req);
+        const { path } = parseParams(req, { path: { image_id: textParam() } });
+        const versions = await listVersions(base, uid, path.image_id);
+        if (versions === null) throw new HttpError(404, INTROUVABLE);
+        return versions;
+      }),
+      route("POST", "/api/images/:image_id/edit", async (req, rep) => {
+        const uid = utilisateur(req);
+        const { path } = parseParams(req, { path: { image_id: textParam() } });
+        const job = await prepareEdit(base, uid, path.image_id, parseBody(req, imageEditBodySchema));
+        if (job === null) throw new HttpError(404, INTROUVABLE);
+        await streamEdit(job, rep, dep.stop);
+      }),
+      route("POST", "/api/images/:image_id/keep", async (req) => {
+        const uid = utilisateur(req);
+        const { path } = parseParams(req, { path: { image_id: textParam() } });
+        const kept = await keepVariant(base, uid, path.image_id, getImageConfig().keep_per_user);
+        if (kept === null) throw new HttpError(404, INTROUVABLE);
+        return kept;
       }),
       route("GET", "/api/images/:image_id", async (req, rep) => {
         const uid = utilisateur(req);
@@ -168,5 +202,5 @@ export function creerFamilleImages(dep: DependancesImages): Famille {
 
 export const module: CoreModule = {
   name: "images",
-  routes: (ctx) => creerFamilleImages({ base: ctx.base }),
+  routes: (ctx) => creerFamilleImages({ base: ctx.base, stop: ctx.cycle.signalArret }),
 };

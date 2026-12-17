@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
 /** packages/bureau/src/agent-bundle.ts — what the server hands to the LAN machines: the desktop agent's archive and its `install.sh` and `install.ps1` installers (shared_infra/desktop/routes.py). */
 import { readdir, readFile, stat } from "node:fs/promises";
-import type { Stats } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 import { deflateRaw } from "node:zlib";
 
-import { dateHeureLocale, ecrireZip, isErrno } from "@elpis/common";
+import { dateHeureLocale, ecrireZip, statIfPresent } from "@elpis/common";
 import type { EntreeZipEcrite } from "@elpis/common";
 
 const EXCLUDED_DIRS = new Set([
@@ -41,23 +40,13 @@ async function fileEntry(file: string, name: string): Promise<EntreeZipEcrite> {
   };
 }
 
-/** `stat` of a path that may be missing (or a dangling link): `null` then. */
-async function statIfPresent(p: string): Promise<Stats | null> {
-  try {
-    return await stat(p);
-  } catch (e) {
-    if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return null;
-    throw e;
-  }
-}
-
 /** A pruned `os.walk`: the files of a folder (no .pyc/.pyo, no secrets), relative, excluded folders and links to folders skipped. */
 async function agentFiles(base: string, rel = ""): Promise<string[]> {
   const entries = await readdir(path.join(base, rel), { withFileTypes: true });
   const files: string[] = [];
   const dirs: string[] = [];
   for (const e of entries) {
-    if (e.isSymbolicLink() && (await statIfPresent(path.join(base, rel, e.name)))?.isDirectory()) continue;
+    if (e.isSymbolicLink() && statIfPresent(path.join(base, rel, e.name))?.isDirectory()) continue;
     if (e.isDirectory()) {
       if (!EXCLUDED_DIRS.has(e.name)) dirs.push(e.name);
     } else if (!e.name.endsWith(".pyc") && !e.name.endsWith(".pyo") && !EXCLUDED_FILES.has(e.name))
@@ -70,7 +59,7 @@ async function agentFiles(base: string, rel = ""): Promise<string[]> {
 /** `/api/desktop/agent-bundle`: the sources of `desktop-agent/` zipped (generic code, no secret); `null` when the folder is missing. */
 export async function agentArchive(root: string): Promise<Buffer | null> {
   const base = path.join(root, "desktop-agent");
-  if (!(await statIfPresent(base))?.isDirectory()) return null;
+  if (!statIfPresent(base)?.isDirectory()) return null;
   const entries: EntreeZipEcrite[] = [];
   for (const rel of await agentFiles(base))
     entries.push(await fileEntry(path.join(base, rel), `desktop-agent/${rel}`));
@@ -175,7 +164,12 @@ Set-Location $Dir
 `;
 
 const SHELL_INSTALLER = getProbes(SHELL_INSTALLER_TEMPLATE, '--head "', '-o /dev/null "', 2);
-const POWERSHELL_INSTALLER = getProbes(POWERSHELL_INSTALLER_TEMPLATE, "-Method Head -Uri", "-Method Get -Uri", 1);
+const POWERSHELL_INSTALLER = getProbes(
+  POWERSHELL_INSTALLER_TEMPLATE,
+  "-Method Head -Uri",
+  "-Method Get -Uri",
+  1,
+);
 
 /** `install.sh` served to a machine without a session: downloads the agent from `base` (a validated Host); HTTPS probes as GET. */
 export function installSh(base: string): string {

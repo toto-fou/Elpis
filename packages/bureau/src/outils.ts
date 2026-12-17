@@ -452,7 +452,7 @@ export function chatElementCap(): number {
 }
 
 /** `probe_tree_core` : arbre a11y seul (ni capture, ni vision, ni trame, ni mémo) → mêmes éléments et ids qu'`observe_core`. */
-export async function probeTreeCore(username: string, target = ""): Promise<Dict> {
+async function probeTreeCore(username: string, target = ""): Promise<Dict> {
   const cible = await resolveTarget(target, username);
   if (!cible) return noTargetErr();
   const portee = normScope("");
@@ -1080,7 +1080,7 @@ export async function launchCore(
 }
 
 /** `wait_window_core` : attend (côté agent) qu'une fenêtre corresponde et soit prête à l'interaction. */
-export async function waitWindowCore(
+async function waitWindowCore(
   username: string,
   target = "",
   o: {

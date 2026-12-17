@@ -5,7 +5,10 @@ import { z } from "zod";
 import { entier } from "./commun";
 
 const desktopTargetSchema = z.object({ name: z.string(), os: z.string(), default: z.boolean() });
-export const desktopTargetsResponseSchema = z.object({ targets: z.array(desktopTargetSchema), count: entier });
+export const desktopTargetsResponseSchema = z.object({
+  targets: z.array(desktopTargetSchema),
+  count: entier,
+});
 
 /** An empty `target`: no machine chosen. */
 export const activeDesktopTargetResponseSchema = z.object({ target: z.string().nullable() });

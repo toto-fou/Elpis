@@ -249,7 +249,11 @@ async function regexSearch(haystack: string, needle: string): Promise<boolean> {
 }
 
 /** Text comparison: `exact` (case and edge whitespace ignored), `regex` (search), else `partiel` (case-insensitive substring). */
-export async function textCmp(haystack: unknown, needle: unknown, cmp: unknown = "partiel"): Promise<boolean> {
+export async function textCmp(
+  haystack: unknown,
+  needle: unknown,
+  cmp: unknown = "partiel",
+): Promise<boolean> {
   const h = veritePy(haystack) ? strPy(haystack) : "";
   const n = veritePy(needle) ? strPy(needle) : "";
   if (!stripPy(n)) return veritePy(stripPy(h));

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/core/src/desktop/routes.ts — `/api/desktop/*`, `/agent`, `/agent.ps1`: the account's desktop targets and active target, the desktop agent's archive, its installers and the local CA. */
-import { stat } from "node:fs/promises";
-
 import { getUser, getUsernameById } from "@elpis/auth";
-import { HttpError, isErrno } from "@elpis/common";
+import { HttpError, statIfPresent } from "@elpis/common";
 import { config, configView, getDesktopTargets } from "@elpis/config";
 import { activeDesktopTargetBodySchema } from "@elpis/contracts";
 import type { Base } from "@elpis/db";
@@ -52,15 +50,6 @@ function caPath(): string {
   const fromEnv = process.env["ELPIS_CA_FILE"];
   const configured = fromEnv || (caFileSchema.safeParse(configView()).data?.security.https.ca_file ?? "");
   return configured.trim() || CADDY_CA_FILE;
-}
-
-async function isFile(path: string): Promise<boolean> {
-  try {
-    return (await stat(path)).isFile();
-  } catch (e) {
-    if (isErrno(e, "ENOENT") || isErrno(e, "ENOTDIR")) return false;
-    throw e;
-  }
 }
 
 function route(
@@ -120,7 +109,8 @@ export function createDesktopRoutes(deps: DesktopRoutesDeps): Famille {
   /** The HTTPS front end's CA, second source of the agent installers when `:80` does not serve it. */
   const localCa = async (req: FastifyRequest, rep: FastifyReply): Promise<unknown> => {
     const path = caPath();
-    if (!(await isFile(path))) throw new HttpError(404, "No local CA (HTTPS is not deployed on this instance).");
+    if (!statIfPresent(path)?.isFile())
+      throw new HttpError(404, "No local CA (HTTPS is not deployed on this instance).");
     return reponseFichier(req, rep, path, { mediaType: "application/x-pem-file", filename: "ca.crt" });
   };
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/src/images/magasin.ts — magasin des images générées : fichiers par compte + `generated_images`, rétention, galerie, suppressions, entretien (shared_infra/image/store.py). */
+/** apps/core/src/images/magasin.ts — the account's image store: files per account and `generated_images` rows (originals, saved versions, pending AI variants), retention by original, gallery, versions, deletions, maintenance. */
 import { randomUUID } from "node:crypto";
 import {
   mkdirSync,
@@ -15,7 +15,7 @@ import path from "node:path";
 import { bestEffort, isErrno, realpathLenient, safeSlice, fixedText } from "@elpis/common";
 import type { Dict } from "@elpis/common";
 import { config } from "@elpis/config";
-import { noLimit } from "@elpis/db";
+import type { ImageSource, ImageVersionsResponse, StoredImage as ImageItem } from "@elpis/contracts";
 import type { Base, Executeur } from "@elpis/db";
 import { vignette } from "@elpis/images";
 
@@ -24,15 +24,24 @@ import { rmtree } from "../skills/chemins";
 import type { ImageResult } from "./base";
 import { getImageConfig } from "./config";
 import {
+  accountsOverCap,
+  expiredPending,
+  orphanVersions,
+  overCap,
+  retentionRows,
+  STALE_COLUMNS,
+  withVersions,
+} from "./retention";
+import {
   readCount,
   readCursor,
+  readGalleryRows,
   readIdRows,
   readImageRows,
   readKnownPaths,
   readParams,
   readStaleRows,
   readTimingRows,
-  readUserIdRows,
 } from "./rows-schema";
 import type { StaleRow, StoredImage } from "./rows-schema";
 
@@ -56,7 +65,11 @@ const DELETE_CHUNK = 500;
 const FILE_GRACE_S = 3600.0;
 const COLONNES =
   "id, user_id, chat_id, prompt, params_json, model, mime, width, height, " +
-  "bytes, rel_path, thumb_rel_path, steps, megapixels, duration_s, created_at";
+  "bytes, rel_path, thumb_rel_path, steps, megapixels, duration_s, created_at, parent_id, source, pending";
+/** `COLONNES` of the row `g` of a query that joins or counts other rows. */
+const ROW_COLUMNS = COLONNES.split(", ")
+  .map((c) => `g.${c}`)
+  .join(", ");
 
 /** Référence portée par un message (`ref_for`) : jamais d'URL arbitraire. */
 export type RefImage = {
@@ -145,6 +158,11 @@ export async function supprimerIds(tx: Executeur, ids: Iterable<string>): Promis
   }
 }
 
+/** Where a batch belongs: the original it is a version of (`null`: the batch holds originals), its origin, and whether it waits to be kept. */
+export type ImageLineage = { parentId: string | null; source: ImageSource; pending: boolean };
+
+const GENERATED: ImageLineage = { parentId: null, source: "generated", pending: false };
+
 type LotImages = {
   model: string;
   params: Dict;
@@ -152,9 +170,10 @@ type LotImages = {
   keep: number;
   steps?: number;
   durationS?: number | null;
+  lineage?: ImageLineage;
 };
 
-/** Écrit les images d'un lot, les inscrit, applique la rétention du compte (jamais moins que le lot) ; rend les références du message. */
+/** Writes and records a batch, then the account's retention, which never removes the batch nor its original; returns the message references. */
 export async function saveImages(
   base: Base,
   userId: number,
@@ -169,6 +188,7 @@ export async function saveImages(
   const lotMp = Number(
     fixedText(lot.results.reduce((s, r) => s + Math.trunc(r.width) * Math.trunc(r.height), 0) / 1e6, 4),
   );
+  const lineage = lot.lineage ?? GENERATED;
   const lignes: (string | number | null)[][] = [];
   const refs: RefImage[] = [];
   const ecrits: string[] = [];
@@ -216,31 +236,30 @@ export async function saveImages(
         lotMp,
         i === 0 ? (lot.durationS ?? null) : null,
         maintenant + i * 1e-6,
+        lineage.parentId,
+        lineage.source,
+        lineage.pending ? 1 : 0,
       ]);
     }
     vieilles = await base.transaction(async (tx) => {
       for (const l of lignes)
-        await tx.run(
-          `INSERT INTO generated_images (${COLONNES}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-          l,
-        );
-      const garder = Math.max(1, Math.trunc(lot.keep), lignes.length);
-      const anciennes = readStaleRows(
-        await tx.all(
-          "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE user_id=? " +
-            `ORDER BY created_at DESC LIMIT ${noLimit(tx.dialecte)} OFFSET ?`,
-          [uid, garder],
-        ),
-      );
-      const orphelines = readStaleRows(
-        await tx.all(
-          "SELECT id, rel_path, thumb_rel_path FROM generated_images g " +
-            "WHERE user_id=? AND chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
-            "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
-          [uid, maintenant - ORPHAN_GRACE_S],
-        ),
-      );
-      const duLot = new Set(lignes.map((l) => l[0]));
+        await tx.run(`INSERT INTO generated_images (${COLONNES}) VALUES (${l.map(() => "?").join(",")})`, l);
+      const duLot = new Set(lignes.map((l) => String(l[0])));
+      const groups = new Set(lineage.parentId === null ? duLot : [lineage.parentId]);
+      const anciennes = await retentionRows(tx, uid, Math.trunc(lot.keep), groups, maintenant);
+      const orphelines = (
+        await withVersions(
+          tx,
+          readStaleRows(
+            await tx.all(
+              `SELECT ${STALE_COLUMNS} FROM generated_images g ` +
+                "WHERE user_id=? AND chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
+                "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
+              [uid, maintenant - ORPHAN_GRACE_S],
+            ),
+          ),
+        )
+      ).filter((r) => !groups.has(r.id) && !groups.has(r.parent_id ?? ""));
       const parId = new Map<string, StaleRow>();
       for (const r of [...anciennes, ...orphelines]) if (!duLot.has(r.id)) parId.set(r.id, r);
       const retenues = [...parId.values()];
@@ -305,44 +324,48 @@ export async function readBytes(base: Executeur, userId: number, imageId: unknow
   return row ? readFileSync(row.path) : null;
 }
 
-export async function deleteImage(base: Executeur, userId: number, imageId: unknown): Promise<boolean> {
+/** Deletes an image of the account; an original goes with its versions and pending variants, files and thumbnails included. */
+export async function deleteImage(base: Base, userId: number, imageId: unknown): Promise<boolean> {
   const row = await ligne(base, userId, imageId);
   if (!row) return false;
-  const r = await base.run("DELETE FROM generated_images WHERE id=? AND user_id=?", [
-    row.id,
-    Math.trunc(userId),
-  ]);
-  effacer([row.rel_path, row.thumb_rel_path]);
-  return r.changes > 0;
+  const rows = await base.transaction(async (tx) => {
+    const all = await withVersions(tx, [row]);
+    await supprimerIds(
+      tx,
+      all.map((r) => r.id),
+    );
+    return all;
+  });
+  effacer(rows.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  return true;
 }
 
-/** `delete_for_chats` : lignes et fichiers (vignettes comprises) des conversations supprimées ; rend le nombre d'images. */
+/** Rows and files (thumbnails included) of deleted conversations, with the versions of their originals; returns the number of rows removed. */
 export async function deleteForChats(base: Base, uid: number, chatIds: Iterable<string>): Promise<number> {
   const ids = [...chatIds].filter((c) => c !== "");
   if (ids.length === 0) return 0;
-  const [rels, n] = await base.transaction(async (tx) => {
-    const chemins: string[] = [];
-    let total = 0;
+  const rows = await base.transaction(async (tx) => {
+    const found: StaleRow[] = [];
     for (let i = 0; i < ids.length; i += DELETE_CHUNK) {
-      const tranche = ids.slice(i, i + DELETE_CHUNK);
-      const marques = tranche.map(() => "?").join(",");
-      const lignes = readStaleRows(
-        await tx.all(
-          `SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE user_id=? AND chat_id IN (${marques})`,
-          [uid, ...tranche],
+      const slice = ids.slice(i, i + DELETE_CHUNK);
+      found.push(
+        ...readStaleRows(
+          await tx.all(
+            `SELECT ${STALE_COLUMNS} FROM generated_images WHERE user_id=? AND chat_id IN (${slice.map(() => "?").join(",")})`,
+            [uid, ...slice],
+          ),
         ),
       );
-      for (const l of lignes) chemins.push(l.rel_path, l.thumb_rel_path);
-      await tx.run(`DELETE FROM generated_images WHERE user_id=? AND chat_id IN (${marques})`, [
-        uid,
-        ...tranche,
-      ]);
-      total += lignes.length;
     }
-    return [chemins, total] as const;
+    const all = await withVersions(tx, found);
+    await supprimerIds(
+      tx,
+      all.map((r) => r.id),
+    );
+    return all;
   });
-  effacer(rels);
-  return n;
+  effacer(rows.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  return rows.length;
 }
 
 /** Dossier d'un compte supprimé (les lignes partent avec le compte). */
@@ -351,48 +374,154 @@ export async function deleteUserDir(userId: number): Promise<void> {
   if (p !== null && estDossier(p)) await rmtree(p, true);
 }
 
-type OptionsGalerie = { before?: number | null; limit?: number; chatId?: string | null };
-export type Galerie = [items: Dict[], suivant: number | null, total: number];
+/** A row as the REST contract gives it: the message reference, its conversation, prompt, model, date, revised prompt, origin and saved versions. */
+function toItem(row: StoredImage, versions: number): ImageItem {
+  const { revisedPrompt } = readParams(row.params_json);
+  return {
+    ...refFor(row),
+    chat_id: row.chat_id,
+    prompt: row.prompt,
+    model: row.model,
+    created_at: row.created_at,
+    ...(revisedPrompt === "" ? {} : { revised_prompt: revisedPrompt }),
+    source: row.source,
+    parent_id: row.parent_id,
+    versions,
+  };
+}
 
-/** Galerie : images (plus récentes d'abord), curseur suivant (`created_at` de la dernière rendue) et total du compte. */
+/** Saved versions of an original, counted in the query of row `g`. */
+const VERSIONS_COUNT =
+  "(SELECT COUNT(*) FROM generated_images v WHERE v.user_id=g.user_id AND v.parent_id=g.id AND v.pending=0) AS versions";
+
+type OptionsGalerie = { before?: number | null; limit?: number; chatId?: string | null };
+export type Galerie = [items: ImageItem[], suivant: number | null, total: number];
+
+/** Gallery: the account's originals (newest first) with their saved versions, the next cursor (`created_at` of the last one returned) and the count of saved images, versions included. */
 export async function listImages(base: Executeur, userId: number, o: OptionsGalerie = {}): Promise<Galerie> {
   const limite = Math.max(1, Math.min(Math.trunc(o.limit ?? 50), 100));
-  const ou = ["user_id=?"];
+  const ou = ["g.user_id=?", "g.parent_id IS NULL", "g.pending=0"];
   const params: (string | number)[] = [Math.trunc(userId)];
   if (o.chatId) {
-    ou.push("chat_id=?");
+    ou.push("g.chat_id=?");
     params.push(o.chatId);
   }
   if (o.before !== undefined && o.before !== null) {
-    ou.push("created_at < ?");
+    ou.push("g.created_at < ?");
     params.push(o.before);
   }
   const fetched = await base.all(
-    `SELECT ${COLONNES} FROM generated_images WHERE ${ou.join(" AND ")} ORDER BY created_at DESC LIMIT ?`,
+    `SELECT ${ROW_COLUMNS}, ${VERSIONS_COUNT} FROM generated_images g WHERE ${ou.join(" AND ")} ` +
+      "ORDER BY g.created_at DESC LIMIT ?",
     [...params, limite + 1],
   );
   const total = await countForUser(base, userId);
   const encore = fetched.length > limite;
   const page = fetched.slice(0, limite);
-  const items = readImageRows(page).map((r): Dict => {
-    const ref: Dict = refFor(r);
-    ref["chat_id"] = r.chat_id;
-    ref["prompt"] = r.prompt;
-    ref["model"] = r.model;
-    ref["created_at"] = r.created_at;
-    const { revisedPrompt } = readParams(r.params_json);
-    if (revisedPrompt !== "") ref["revised_prompt"] = revisedPrompt;
-    return ref;
-  });
+  const items = readGalleryRows(page).map((r) => toItem(r, r.versions));
   const derniere = page[page.length - 1];
   const cursor = encore && derniere !== undefined ? readCursor(derniere) : null;
   return [items, cursor, total];
 }
 
+/** Saved images of the account, versions included; pending variants do not count. */
 export async function countForUser(base: Executeur, userId: number): Promise<number> {
   return readCount(
-    await base.get("SELECT COUNT(*) AS n FROM generated_images WHERE user_id=?", [Math.trunc(userId)]),
+    await base.get("SELECT COUNT(*) AS n FROM generated_images WHERE user_id=? AND pending=0", [
+      Math.trunc(userId),
+    ]),
   );
+}
+
+/** The original of an image of the account (itself for an original), or `null`. */
+export async function rootOf(base: Executeur, userId: number, imageId: unknown): Promise<StoredImage | null> {
+  const row = await ligne(base, userId, imageId);
+  return row === null || row.parent_id === null ? row : ligne(base, userId, row.parent_id);
+}
+
+/** The original of an image of the account (resolved from a version or a variant) and its saved versions, oldest first; `null` when the account has no such image. */
+export async function listVersions(
+  base: Executeur,
+  userId: number,
+  imageId: unknown,
+): Promise<ImageVersionsResponse | null> {
+  const root = await rootOf(base, userId, imageId);
+  if (root === null) return null;
+  const versions = readImageRows(
+    await base.all(
+      `SELECT ${COLONNES} FROM generated_images WHERE user_id=? AND parent_id=? AND pending=0 ORDER BY created_at ASC`,
+      [Math.trunc(userId), root.id],
+    ),
+  );
+  return { original: toItem(root, versions.length), versions: versions.map((v) => toItem(v, 0)) };
+}
+
+/** The account's images with these ids, as the REST contract gives them, in the order of `ids`. */
+export async function itemsByIds(
+  base: Executeur,
+  userId: number,
+  ids: readonly string[],
+): Promise<ImageItem[]> {
+  const out: ImageItem[] = [];
+  for (const id of ids) {
+    const row = await ligne(base, userId, id);
+    if (row === null) continue;
+    const versions =
+      row.parent_id === null
+        ? readCount(
+            await base.get(
+              "SELECT COUNT(*) AS n FROM generated_images WHERE user_id=? AND parent_id=? AND pending=0",
+              [Math.trunc(userId), row.id],
+            ),
+          )
+        : 0;
+    out.push(toItem(row, versions));
+  }
+  return out;
+}
+
+/** A pending AI variant of the account becomes a saved version dated now, then the account's retention; a saved version is returned as it is; `null` for anything else. */
+export async function keepVariant(
+  base: Base,
+  userId: number,
+  imageId: unknown,
+  keep: number,
+): Promise<ImageItem | null> {
+  const uid = Math.trunc(userId);
+  const row = await ligne(base, uid, imageId);
+  const parent = row?.parent_id ?? null;
+  if (row === null || parent === null) return null;
+  if (!row.pending) return toItem(row, 0);
+  const now = Date.now() / 1000;
+  const stale = await base.transaction(async (tx) => {
+    await tx.run("UPDATE generated_images SET pending=0, created_at=? WHERE id=? AND user_id=?", [
+      now,
+      row.id,
+      uid,
+    ]);
+    const gone = await retentionRows(tx, uid, keep, new Set([parent]), now);
+    await supprimerIds(
+      tx,
+      gone.map((r) => r.id),
+    );
+    return gone;
+  });
+  effacer(stale.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  return toItem({ ...row, pending: false, created_at: now }, 0);
+}
+
+/** Pending variants of the account older than their hour: rows and files removed; returns how many. */
+export async function purgePending(base: Base, userId: number): Promise<number> {
+  const stale = await base.transaction(async (tx) => {
+    const rows = await expiredPending(tx, Math.trunc(userId), Date.now() / 1000);
+    await supprimerIds(
+      tx,
+      rows.map((r) => r.id),
+    );
+    return rows;
+  });
+  effacer(stale.flatMap((r) => [r.rel_path, r.thumb_rel_path]));
+  return stale.length;
 }
 
 /** `[(secondes de calcul, mégapixels du lot)]` des derniers lots du même modèle à ce nombre d'étapes, tous comptes confondus. */
@@ -413,25 +542,7 @@ export async function recentTimings(
     .map((r) => [r.duration_s, r.megapixels]);
 }
 
-async function auDelaDeLaRetention(tx: Executeur, keep: number): Promise<StaleRow[]> {
-  const out: StaleRow[] = [];
-  const comptes = readUserIdRows(
-    await tx.all("SELECT user_id FROM generated_images GROUP BY user_id HAVING COUNT(*) > ?", [keep]),
-  );
-  for (const uid of comptes)
-    out.push(
-      ...readStaleRows(
-        await tx.all(
-          "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE user_id=? " +
-            `ORDER BY created_at DESC LIMIT ${noLimit(tx.dialecte)} OFFSET ?`,
-          [uid, keep],
-        ),
-      ),
-    );
-  return out;
-}
-
-/** Entretien : conversations disparues, sessions éphémères au-delà d'un jour, lignes sans fichier, rétention de chaque compte, fichiers sans ligne, dossiers de comptes supprimés ; rend le nombre d'éléments retirés. */
+/** Maintenance: vanished conversations, generated originals of ephemeral sessions after a day, rows without a file, pending variants after their hour, versions without an original, each account's retention (an original always with its versions), files without a row, folders of deleted accounts; returns the number of items removed. */
 export async function sweepOrphans(
   base: Base,
   options: { now?: number | null; keep?: number | null } = {},
@@ -440,36 +551,47 @@ export async function sweepOrphans(
   const keep = options.keep ?? getImageConfig().keep_per_user;
   let n = 0;
   const [vieilles, connus, comptes] = await base.transaction(async (tx) => {
-    const old = readStaleRows(
+    const found = readStaleRows(
       await tx.all(
-        "SELECT id, rel_path, thumb_rel_path FROM generated_images g " +
+        `SELECT ${STALE_COLUMNS} FROM generated_images g ` +
           "WHERE chat_id IS NOT NULL AND created_at < ? AND NOT EXISTS " +
           "(SELECT 1 FROM chats c WHERE c.id=g.chat_id AND c.user_id=g.user_id)",
         [maintenant - ORPHAN_GRACE_S],
       ),
     );
-    old.push(
+    found.push(
       ...readStaleRows(
         await tx.all(
-          "SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE chat_id IS NULL AND created_at < ?",
+          `SELECT ${STALE_COLUMNS} FROM generated_images WHERE chat_id IS NULL AND parent_id IS NULL ` +
+            "AND source='generated' AND created_at < ?",
           [maintenant - EPHEMERAL_TTL_S],
         ),
       ),
     );
     for (const r of readStaleRows(
-      await tx.all("SELECT id, rel_path, thumb_rel_path FROM generated_images WHERE created_at < ?", [
+      await tx.all(`SELECT ${STALE_COLUMNS} FROM generated_images WHERE created_at < ?`, [
         maintenant - MISSING_GRACE_S,
       ]),
     )) {
       const p = absolu(r.rel_path);
-      if (!(p !== null && estFichier(p))) old.push(r);
+      if (!(p !== null && estFichier(p))) found.push(r);
     }
-    old.push(...(await auDelaDeLaRetention(tx, Math.max(1, Math.trunc(keep)))));
+    found.push(...(await expiredPending(tx, null, maintenant)), ...(await orphanVersions(tx)));
+    const old = await withVersions(tx, found);
+    const cap = Math.max(1, Math.trunc(keep));
     if (old.length > 0)
       await supprimerIds(
         tx,
         old.map((r) => r.id),
       );
+    for (const uid of await accountsOverCap(tx, cap)) {
+      const over = await overCap(tx, uid, cap, new Set());
+      await supprimerIds(
+        tx,
+        over.map((r) => r.id),
+      );
+      old.push(...over);
+    }
     const known = new Set(
       readKnownPaths(await tx.all("SELECT rel_path, thumb_rel_path FROM generated_images")),
     );

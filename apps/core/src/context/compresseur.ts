@@ -417,8 +417,6 @@ interface OptionsCompress {
   ftsSessionId?: string | null;
   /** Clés d'élagage des sorties déjà indexées (pas de doublon dans l'index). */
   ftsDejaIndexees?: ReadonlySet<string> | null;
-  /** `false` : rien d'indexé (tour éphémère). */
-  ftsIndexer?: boolean;
   countModel?: string | null;
   signal?: AbortSignal | undefined;
 }
@@ -715,13 +713,12 @@ export class ConversationCompressor {
       zone_tokens: zoneTokens,
       defer_retry: targetMissed,
     };
-    if (o.ftsIndexer !== false)
-      await indexCoveredTurnsFts(
-        toCompress,
-        o.userId ?? "system",
-        o.ftsSessionId ?? null,
-        o.ftsDejaIndexees ?? null,
-      );
+    await indexCoveredTurnsFts(
+      toCompress,
+      o.userId ?? "system",
+      o.ftsSessionId ?? null,
+      o.ftsDejaIndexees ?? null,
+    );
     o.signal?.throwIfAborted();
     log.info(
       `[compressor] OK path=${usedPath} — ${turnsCompressed} tours résumés, ${tokensBefore}→${tokensAfter} tokens ` +
@@ -776,7 +773,6 @@ export interface OptionsMaybeCompress {
   extraFixedTokens?: number;
   ftsSessionId?: string | null;
   ftsDejaIndexees?: ReadonlySet<string> | null;
-  ftsIndexer?: boolean;
   autoEnabled?: boolean | null;
   signal?: AbortSignal | undefined;
 }
@@ -966,7 +962,6 @@ export async function maybeCompressConversation(
       requireProjectedGain: !manual && !overflow,
       ftsSessionId: o.ftsSessionId ?? null,
       ftsDejaIndexees: o.ftsDejaIndexees ?? null,
-      ...(o.ftsIndexer === false ? { ftsIndexer: false } : {}),
       countModel: modelForCount || null,
       signal: o.signal,
     });

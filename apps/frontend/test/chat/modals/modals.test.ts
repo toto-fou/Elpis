@@ -481,9 +481,9 @@ describe("barre latérale", () => {
       document.body.innerHTML = "";
     }
     // Neither images nor sub-agents: no "More" entry at all.
-    const hote = monter(ChatSidebar, BAR_DOMAIN_KEY as InjectionKey<object>, etat({ ...BARRE }));
+    const host = monter(ChatSidebar, BAR_DOMAIN_KEY as InjectionKey<object>, etat({ ...BARRE }));
     await nextTick();
-    expect(hote.querySelector("[data-menu-plus]")).toBeNull();
-    expect(hote.querySelector("[role='menuitem']")).toBeNull();
+    expect(host.querySelector("[data-menu-plus]")).toBeNull();
+    expect(host.querySelector("[role='menuitem']")).toBeNull();
   });
 });

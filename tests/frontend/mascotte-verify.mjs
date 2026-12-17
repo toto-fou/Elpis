@@ -191,9 +191,9 @@ try {
         await gotoApp(page, '/');
         const scene = page.locator(ACCUEIL).first();
         await scene.waitFor({ state: 'visible' });
-        // Le contrat est « ralentie », PAS « coupée » : une mascotte absente se
-        // lit comme une image cassée, pas comme une préférence respectée —
-        // même arbitrage que .animate-spin dans style.css.
+        // The contract is "slowed down", NOT "stopped": a missing mascot reads
+        // as a broken image, not as a respected preference; same trade-off as
+        // .animate-spin in style.css.
         ok('S6 mouvement réduit → la scène est montée quand même',
            (await scene.locator('canvas, img, svg').count()) > 0);
         await page.screenshot({ path: `${SHOTS}/s6-mouvement-reduit.png` });

@@ -88,7 +88,7 @@ describe("volet MCP : lignes de catégorie", () => {
 describe("MCP panel: desktop machine", () => {
   it("loads the machines on focus and sends the one chosen", async () => {
     const calls: string[] = [];
-    const rg = etat({
+    const domain = etat({
       settings: { enable_mcp: true },
       showMcpPanel: true,
       mcpUserCategories: [{ name: "desktop", label: "Bureau", tools: [] }],
@@ -101,14 +101,14 @@ describe("MCP panel: desktop machine", () => {
       ensureDesktopTargets: () => void calls.push("ensure"),
       setDesktopActiveTarget: (name: string) => void calls.push(`set ${name}`),
     });
-    const hote = monter(McpPanel, [[SETTINGS_DOMAIN_KEY, rg]]);
-    const select = hote.querySelector("select") as HTMLSelectElement;
+    const host = monter(McpPanel, [[SETTINGS_DOMAIN_KEY, domain]]);
+    const select = host.querySelector("select") as HTMLSelectElement;
     expect([...select.options].map((o) => o.textContent?.trim())).toEqual(["(défaut)", "vm1 (windows)"]);
     select.dispatchEvent(new FocusEvent("focus"));
     select.value = "vm1";
     select.dispatchEvent(new Event("change"));
     await nextTick();
-    expect(rg["desktopActiveTarget"]).toBe("vm1");
+    expect(domain["desktopActiveTarget"]).toBe("vm1");
     expect(calls).toEqual(["ensure", "set vm1"]);
   });
 });

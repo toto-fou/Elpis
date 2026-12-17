@@ -1,6 +1,6 @@
 # desktop-agent — Windows dependencies
 fastapi==0.167.0
-uvicorn[standard]==0.56.0
+uvicorn[standard]==0.57.0
 Pillow==13.0.0
 mss==10.2.0
 # pyautogui is installed WITHOUT its dependencies (requirements-windows-nodeps.txt,

@@ -1,6 +1,6 @@
 # desktop-agent — Linux dependencies
 fastapi==0.167.0
-uvicorn[standard]==0.56.0
+uvicorn[standard]==0.57.0
 Pillow==13.0.0
 mss==10.2.0
 # pyautogui (X11 input; Wayland: system `ydotool` + ydotoold) is installed WITHOUT

@@ -24,7 +24,7 @@
     "chartjs-adapter-date-fns": "3.0.0",
     "chartjs-chart-financial": "0.2.1",
     "chartjs-chart-matrix": "3.1.0",
-    "chartjs-chart-sankey": "0.22.0",
+    "chartjs-chart-sankey": "0.25.1",
     "chartjs-chart-treemap": "5.0.2",
     "chartjs-plugin-annotation": "3.0.1",
     "chartjs-plugin-datalabels": "2.2.0",
@@ -32,7 +32,7 @@
     "echarts": "6.1.0",
     "i18next": "27.2.12",
     "i18next-vue": "5.4.0",
-    "marked": "15.0.12",
+    "marked": "17.0.6",
     "mermaid": "11.17.2",
     "monaco-editor": "0.58.0",
     "vue": "3.5.45"

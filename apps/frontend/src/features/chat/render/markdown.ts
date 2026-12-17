@@ -57,22 +57,26 @@ const QUEUE_CARET = 4096;
 const CHUNKS_MAX = 200;
 const CHUNK_MIN = 2000;
 
-/** Turns every raw HTML token (block or inline, at any depth) into plain text, escaped by the text renderer. */
-function escapeRawHtml(node: unknown): void {
+/** Turns every raw HTML token into text escaped by the text renderer; a block keeps its paragraph, or in a tight list item its line break after text. */
+function escapeRawHtml(node: unknown, tight = false, afterText = false): void {
   if (Array.isArray(node)) {
-    for (const n of node) escapeRawHtml(n);
+    node.forEach((n: unknown, k) =>
+      escapeRawHtml(n, tight, (node[k - 1] as { type?: unknown } | undefined)?.type === "text"),
+    );
     return;
   }
   if (!node || typeof node !== "object") return;
   const token = node as Record<string, unknown>;
   if (token["type"] === "html") {
-    token["type"] = "text";
-    token["text"] = typeof token["raw"] === "string" ? token["raw"] : "";
-    token["escaped"] = false;
-    delete token["tokens"];
+    const raw = typeof token["raw"] === "string" ? token["raw"] : "";
+    const block = token["block"] === true;
+    const text = { type: "text", raw, text: block && tight && afterText ? "\n" + raw : raw, escaped: false };
+    for (const k of Object.keys(token)) delete token[k];
+    Object.assign(token, block && !tight ? { type: "paragraph", raw, text: raw, tokens: [text] } : text);
     return;
   }
-  for (const v of Object.values(token)) if (v && typeof v === "object") escapeRawHtml(v);
+  const inTightItem = token["type"] === "list_item" && token["loose"] !== true;
+  for (const v of Object.values(token)) if (v && typeof v === "object") escapeRawHtml(v, inTightItem);
 }
 
 function opensFence(md: string): boolean {
@@ -167,7 +171,7 @@ export interface MarkdownEngine {
   highlightHtml(html: string, query: string | null | undefined): string;
   renderStreamingActive(md: string, links?: Links): string;
   renderMarkdownLive(text: string | null | undefined): string;
-  /** Advances the split of a text in stream; the state is resumed if `texte` does not extend the text it rests on. */
+  /** Advances the split of a text in stream; the state is resumed if `text` does not extend the text it rests on. */
   advanceStream(text: string, state: BlockStreamState | null): StreamResult;
   /** Also freezes the active block; `null` if the text cannot keep its blocks (attachments, empty text). */
   finishStream(text: string, state: BlockStreamState | null): StreamResult | null;
@@ -374,7 +378,7 @@ export function createMarkdownEngine(dep: EngineDeps): MarkdownEngine {
     }
   }
 
-  // Active block too long for a per-beat render: finished chunks (cut at blank lines outside fences, grouped to at least MORCEAU_MIN characters) rendered once, last chunk rendered as an active block.
+  // Active block too long for a per-beat render: finished chunks (cut at blank lines outside fences, grouped to at least CHUNK_MIN characters) rendered once, last chunk rendered as an active block.
   function renderLargeActive(md: string, links: Links | undefined): string {
     const cuts = proseCuts(md);
     if (!cuts.length) return '<div style="white-space:pre-wrap">' + escapeStream(md) + "</div>";

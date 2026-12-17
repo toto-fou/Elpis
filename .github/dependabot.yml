@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-# Mises à jour automatiques hebdomadaires : npm, pip (tous les requirements*.txt, services/office/ et desktop-agent/ compris) et actions GitHub.
+# Weekly automatic updates: npm, pip (every requirements*.txt, services/office/ and desktop-agent/ included) and GitHub Actions.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -7,7 +7,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
-    # Le runtime est Node 24 (.nvmrc) : ses types le suivent.
+    # The runtime is Node 24 (.nvmrc): its types follow it.
     ignore:
       - dependency-name: "@elpis/*"
       - dependency-name: "@types/node"
@@ -29,3 +29,7 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # init and analyze of CodeQL must share one version: one pull request moves both.
+    groups:
+      codeql-action:
+        patterns: ["github/codeql-action*"]

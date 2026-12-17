@@ -75,7 +75,7 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | Component | Version | License | Files (npm package) | Upstream |
 |---|---|---|---|---|
 | Vue.js (esm-bundler build with the template compiler; `@vue/*` packages) | 3.5.45 | MIT | entry chunk (`vue`) | https://github.com/vuejs/core |
-| marked | 15.0.12 | MIT | entry chunk (`marked`) | https://github.com/markedjs/marked |
+| marked | 17.0.6 | MIT | entry chunk (`marked`) | https://github.com/markedjs/marked |
 | DOMPurify | 3.5.1 | Apache-2.0 OR MPL-2.0 (Apache-2.0 retained) | entry chunk (`dompurify`) | https://github.com/cure53/DOMPurify |
 | Zod (schemas of `@elpis/contracts`, network validation) | 4.6.7 | MIT | entry chunks (`zod`) | https://github.com/colinhacks/zod — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
 | i18next (interface languages, through `@elpis/i18n`) | 27.2.12 | MIT | entry chunks (`i18next`) | https://github.com/i18next/i18next — text in `THIRD_PARTY_LICENSES/npm-web.txt` |
@@ -89,7 +89,7 @@ chunks (editor, language workers) imported only when the editor opens. License t
 | chartjs-chart-boxplot (@sgratzl) | 4.4.5 | MIT | `build/index.umd.min.js` (`@sgratzl/chartjs-chart-boxplot`) | https://github.com/sgratzl/chartjs-chart-boxplot |
 | chartjs-chart-financial | 0.2.1 | MIT | `dist/chartjs-chart-financial.js` | https://github.com/chartjs/chartjs-chart-financial |
 | chartjs-chart-matrix | 3.1.0 | MIT | `dist/chartjs-chart-matrix.min.js` | https://github.com/kurkle/chartjs-chart-matrix |
-| chartjs-chart-sankey | 0.22.0 | MIT | `dist/chartjs-chart-sankey.min.js` | https://github.com/kurkle/chartjs-chart-sankey |
+| chartjs-chart-sankey | 0.25.1 | MIT | `dist/chartjs-chart-sankey.min.js` | https://github.com/kurkle/chartjs-chart-sankey |
 | chartjs-chart-treemap | 5.0.2 | MIT | `dist/chartjs-chart-treemap.min.js` | https://github.com/kurkle/chartjs-chart-treemap |
 | chartjs-plugin-annotation | 3.0.1 | MIT | `dist/chartjs-plugin-annotation.min.js` | https://github.com/chartjs/chartjs-plugin-annotation |
 | chartjs-plugin-datalabels | 2.2.0 | MIT | `dist/chartjs-plugin-datalabels.min.js` | https://github.com/chartjs/chartjs-plugin-datalabels |
@@ -197,7 +197,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | fastify | 5.12.8 | MIT |
 | fastify-plugin | 6.0.0 | MIT |
 | fastq | 1.20.3 | ISC |
-| find-my-way | 9.10.0 | MIT |
+| find-my-way | 9.10.2 | MIT |
 | http-errors | 2.0.1 | MIT |
 | i18next | 27.2.12 | MIT |
 | inherits | 2.0.4 | ISC |
@@ -255,7 +255,7 @@ BSD-3-Clause, 0BSD, Unlicense) are accepted: the build stops on any other.
 | undici | 8.14.1 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.23.1 | MIT |
+| ws | 8.23.2 | MIT |
 | xtend | 4.0.2 | MIT |
 | zod | 4.6.7 | MIT |
 | zod-to-json-schema | 3.25.2 | ISC |
@@ -309,7 +309,7 @@ the core bundle.
 | fastify | 5.12.8 | MIT |
 | fastify-plugin | 6.0.0 | MIT |
 | fastq | 1.20.3 | ISC |
-| find-my-way | 9.10.0 | MIT |
+| find-my-way | 9.10.2 | MIT |
 | inherits | 2.0.4 | ISC |
 | ipaddr.js | 2.5.0 | MIT |
 | jpeg-js | 0.4.4 | BSD-3-Clause AND Apache-2.0 |
@@ -358,7 +358,7 @@ the core bundle.
 | undici | 8.14.1 | MIT |
 | util-deprecate | 1.0.2 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.23.1 | MIT |
+| ws | 8.23.2 | MIT |
 | xtend | 4.0.2 | MIT |
 | yaml | 2.9.1 | ISC |
 | zod | 4.6.7 | MIT |
@@ -397,7 +397,7 @@ dependencies, and uuid; their license texts are written next to it in
 | ruff | MIT |
 | pytest, pytest-asyncio, pytest-xdist (tests) | MIT / Apache-2.0 / MIT |
 | httpx (tests; fastapi and starlette below) | BSD-3-Clause |
-| mypy, mypy-extensions, librt, ast-serialize, typing-extensions, pathspec (typage, développement) | MIT / MIT / MIT / MIT / PSF-2.0 / MPL-2.0 |
+| mypy, mypy-extensions, librt, ast-serialize, typing-extensions, pathspec (typing, development) | MIT / MIT / MIT / MIT / PSF-2.0 / MPL-2.0 |
 
 ### Python — desktop agent (optional, installed on the controlled machine)
 

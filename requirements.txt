@@ -1,9 +1,9 @@
-# requirements.txt — Python restant d'Elpis : moteur Office, configuration et assistant d'installation
-# Python 3.11+. Installé par ./install.sh (pip install -r requirements.txt).
-# Versions figées : celles de l'environnement validé par la suite de tests.
+# requirements.txt — Elpis' remaining Python: Office engine, configuration and setup assistant
+# Python 3.11+. Installed by ./install.sh (pip install -r requirements.txt).
+# Pinned versions: those of the environment the test suite validated.
 
-# ---- Documents Office (famille office) ----
+# ---- Office documents (office family) ----
 -r services/office/requirements.txt
 
-# ---- Outils appelés en sous-processus ----
-ruff==0.17.6                 # lint de l'éditeur (/api/sandbox/lint)
+# ---- Tools run as subprocesses ----
+ruff==0.17.7                 # the editor's lint (/api/sandbox/lint)

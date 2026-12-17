@@ -3305,423 +3305,9 @@
       }
     ]
   ],
-  "noms": [
-    [
-      "",
-      "automatisation",
-      "automatisation",
-      "automatisation"
-    ],
-    [
-      null,
-      "automatisation",
-      "automatisation",
-      "automatisation"
-    ],
-    [
-      "R\u00e9glages",
-      "reglages",
-      "reglages",
-      "r-glages"
-    ],
-    [
-      "r\u00e9glages avanc\u00e9s !",
-      "reglages-avances",
-      "reglages-avances",
-      "r-glages-avanc-s"
-    ],
-    [
-      "csv",
-      "csv",
-      "csv-script",
-      "csv"
-    ],
-    [
-      "CSV",
-      "csv",
-      "csv-script",
-      "csv"
-    ],
-    [
-      "json",
-      "json",
-      "json-script",
-      "json"
-    ],
-    [
-      "numpy",
-      "numpy",
-      "numpy-script",
-      "numpy"
-    ],
-    [
-      "lib",
-      "lib",
-      "lib-script",
-      "lib"
-    ],
-    [
-      "elpis_auto",
-      "elpis-auto",
-      "elpis-auto",
-      "elpis_auto"
-    ],
-    [
-      "mon_script",
-      "mon-script",
-      "mon-script",
-      "mon_script"
-    ],
-    [
-      "  Mon Script  ",
-      "mon-script",
-      "mon-script",
-      "mon-script"
-    ],
-    [
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    ],
-    [
-      "--x--",
-      "x",
-      "x",
-      "x"
-    ],
-    [
-      "123",
-      "123",
-      "123",
-      "123"
-    ],
-    [
-      "1abc",
-      "1abc",
-      "1abc",
-      "1abc"
-    ],
-    [
-      "\u00e9tude 2",
-      "etude-2",
-      "etude-2",
-      "tude-2"
-    ],
-    [
-      "test",
-      "test",
-      "test",
-      "test"
-    ],
-    [
-      "tkinter",
-      "tkinter",
-      "tkinter-script",
-      "tkinter"
-    ],
-    [
-      "\u00dcn\u00efc\u00f6d\u00e9",
-      "unicode",
-      "unicode",
-      "n-c-d"
-    ],
-    [
-      "\ufb01le",
-      "le",
-      "le",
-      "le"
-    ],
-    [
-      "server",
-      "server",
-      "server-script",
-      "server"
-    ],
-    [
-      "gi",
-      "gi",
-      "gi-script",
-      "gi"
-    ],
-    [
-      "turtle",
-      "turtle",
-      "turtle-script",
-      "turtle"
-    ],
-    [
-      "ok-script",
-      "ok-script",
-      "ok-script",
-      "ok-script"
-    ],
-    [
-      "this",
-      "this",
-      "this-script",
-      "this"
-    ],
-    [
-      "\u017f",
-      "automatisation",
-      "automatisation",
-      "automatisation"
-    ],
-    [
-      "\u0130stanbul",
-      "istanbul",
-      "istanbul",
-      "i-stanbul"
-    ]
-  ],
-  "temps": [
-    [
-      null,
-      {
-        "valeur": "600"
-      },
-      {
-        "valeur": "600"
-      }
-    ],
-    [
-      "",
-      {
-        "valeur": "600"
-      },
-      {
-        "valeur": "600"
-      }
-    ],
-    [
-      0,
-      {
-        "valeur": "30"
-      },
-      {
-        "valeur": "0"
-      }
-    ],
-    [
-      29,
-      {
-        "valeur": "30"
-      },
-      {
-        "valeur": "29"
-      }
-    ],
-    [
-      30,
-      {
-        "valeur": "30"
-      },
-      {
-        "valeur": "30"
-      }
-    ],
-    [
-      600,
-      {
-        "valeur": "600"
-      },
-      {
-        "valeur": "600"
-      }
-    ],
-    [
-      3600,
-      {
-        "valeur": "3600"
-      },
-      {
-        "valeur": "3600"
-      }
-    ],
-    [
-      3601,
-      {
-        "valeur": "3600"
-      },
-      {
-        "valeur": "3601"
-      }
-    ],
-    [
-      "120",
-      {
-        "valeur": "120"
-      },
-      {
-        "valeur": "120"
-      }
-    ],
-    [
-      "12.7",
-      {
-        "valeur": "30"
-      },
-      {
-        "valeur": "600"
-      }
-    ],
-    [
-      12.7,
-      {
-        "valeur": "30"
-      },
-      {
-        "valeur": "12"
-      }
-    ],
-    [
-      "abc",
-      {
-        "valeur": "600"
-      },
-      {
-        "valeur": "600"
-      }
-    ],
-    [
-      [],
-      {
-        "valeur": "600"
-      },
-      {
-        "valeur": "600"
-      }
-    ],
-    [
-      true,
-      {
-        "valeur": "30"
-      },
-      {
-        "valeur": "1"
-      }
-    ],
-    [
-      -5,
-      {
-        "valeur": "30"
-      },
-      {
-        "valeur": "-5"
-      }
-    ],
-    [
-      1000000000.0,
-      {
-        "valeur": "3600"
-      },
-      {
-        "valeur": "1000000000"
-      }
-    ],
-    [
-      "1e3",
-      {
-        "valeur": "1000"
-      },
-      {
-        "valeur": "600"
-      }
-    ]
-  ],
-  "entiers": [
-    [
-      null,
-      {
-        "valeur": "-1"
-      }
-    ],
-    [
-      "",
-      {
-        "valeur": "-1"
-      }
-    ],
-    [
-      0,
-      {
-        "valeur": "0"
-      }
-    ],
-    [
-      7,
-      {
-        "valeur": "7"
-      }
-    ],
-    [
-      "7",
-      {
-        "valeur": "7"
-      }
-    ],
-    [
-      "7.5",
-      {
-        "valeur": "-1"
-      }
-    ],
-    [
-      7.9,
-      {
-        "valeur": "7"
-      }
-    ],
-    [
-      "x",
-      {
-        "valeur": "-1"
-      }
-    ],
-    [
-      [],
-      {
-        "valeur": "-1"
-      }
-    ],
-    [
-      {},
-      {
-        "valeur": "-1"
-      }
-    ],
-    [
-      true,
-      {
-        "valeur": "1"
-      }
-    ],
-    [
-      -3,
-      {
-        "valeur": "-3"
-      }
-    ],
-    [
-      "  42 ",
-      {
-        "valeur": "42"
-      }
-    ],
-    [
-      "\u0663",
-      {
-        "valeur": "3"
-      }
-    ]
-  ],
   "base64": [
     [
       "",
-      {
-        "valeur": ""
-      },
       {
         "valeur": ""
       }
@@ -3730,16 +3316,10 @@
       "QUJD",
       {
         "valeur": "QUJD"
-      },
-      {
-        "valeur": "QUJD"
       }
     ],
     [
       "QUJDRA==",
-      {
-        "valeur": "QUJDRA=="
-      },
       {
         "valeur": "QUJDRA=="
       }
@@ -3748,16 +3328,10 @@
       "QUJDRA=",
       {
         "erreur": "Error"
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "QUJDRA",
-      {
-        "erreur": "Error"
-      },
       {
         "erreur": "Error"
       }
@@ -3766,34 +3340,22 @@
       "QUJD RA==",
       {
         "valeur": "QUJDRA=="
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "QU\nJDRA==",
       {
         "valeur": "QUJDRA=="
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "QUJDRA==QUJD",
       {
         "valeur": "QUJDRA=="
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "QUJ-RA==",
-      {
-        "erreur": "Error"
-      },
       {
         "erreur": "Error"
       }
@@ -3802,16 +3364,10 @@
       "QUJ_RA==",
       {
         "erreur": "Error"
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "Q",
-      {
-        "erreur": "Error"
-      },
       {
         "erreur": "Error"
       }
@@ -3820,34 +3376,22 @@
       "Q===",
       {
         "erreur": "Error"
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "=QUJD",
       {
         "valeur": "QUJD"
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "QUJDRA===",
       {
         "valeur": "QUJDRA=="
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "\u00e9",
-      {
-        "erreur": "ValueError"
-      },
       {
         "erreur": "ValueError"
       }
@@ -3856,16 +3400,10 @@
       "QUJDRA==\n",
       {
         "valeur": "QUJDRA=="
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "data:image/png;base64,QUJD",
-      {
-        "erreur": "Error"
-      },
       {
         "erreur": "Error"
       }
@@ -3874,18 +3412,12 @@
       "QUJDR",
       {
         "erreur": "Error"
-      },
-      {
-        "erreur": "Error"
       }
     ],
     [
       "QU=JD",
       {
         "valeur": "QUJD"
-      },
-      {
-        "erreur": "Error"
       }
     ]
   ],
@@ -3917,105 +3449,6 @@
     [
       "a,b",
       "a,b"
-    ]
-  ],
-  "lanceurs": [
-    [
-      "automatisation",
-      "@echo off\r\nrem run.bat [--param=valeur ...] - execute automatisation.py avec un venv local.\r\nrem 1er lancement : creation du venv + installation des dependances, depuis\r\nrem wheels\\windows (hors ligne) s'il existe, sinon depuis pip. Si l'agent\r\nrem Elpis est deja installe sur la machine, run-script.bat de l'agent suffit.\r\nsetlocal\r\nset HERE=%~dp0\r\nset PY=%HERE%.venv\\Scripts\\python.exe\r\nrem Console en UTF-8 le temps du script - coches, fleches et accents du rapport\r\nrem lisibles - puis page de codes d'origine rendue a la sortie.\r\nfor /f \"tokens=2 delims=:\" %%a in ('chcp') do set OLDCP=%%a\r\nchcp 65001 >nul\r\nset PYTHONUTF8=1\r\nif exist \"%PY%\" goto deps\r\necho Creation du venv...\r\nrem Python : python-win\\ de l'agent (3.11, celui des wheels) s'il est a cote, sinon py/python.\r\nif exist \"%HERE%python-win\\python.exe\" (\r\n    \"%HERE%python-win\\python.exe\" -m venv \"%HERE%.venv\" || goto die\r\n    goto deps\r\n)\r\npy -3.11 -m venv \"%HERE%.venv\" 2>nul && goto deps\r\npy -3 -m venv \"%HERE%.venv\" 2>nul && goto deps\r\npython -m venv \"%HERE%.venv\" || goto die\r\n:deps\r\nif exist \"%HERE%.venv\\deps-ok\" goto run\r\necho Installation des dependances - une seule fois...\r\nif exist \"%HERE%wheels\\windows\" (\r\n    \"%PY%\" -m pip install --no-index --find-links \"%HERE%wheels\\windows\" -r \"%HERE%requirements.txt\" && \"%PY%\" -m pip install --no-index --find-links \"%HERE%wheels\\windows\" --no-deps -r \"%HERE%requirements-nodeps.txt\" && goto depsok\r\n    echo Wheels hors ligne inutilisables avec ce Python - les wheels sont cp311 - essai en ligne...\r\n)\r\n\"%PY%\" -m pip install -r \"%HERE%requirements.txt\" || (\r\n    echo Installation impossible. Avec un Python 3.11 - ou python-win\\ de l'agent - les wheels hors ligne suffisent.\r\n    goto die\r\n)\r\nrem pyautogui sans ses dependances : mouseinfo et pymsgbox - GPL, optionnels - ecartes.\r\n\"%PY%\" -m pip install --no-deps -r \"%HERE%requirements-nodeps.txt\" || goto die\r\n:depsok\r\nrem pywin32 dans un venv : ses DLL doivent etre a cote de python.exe (sinon import win32api KO).\r\nif exist \"%HERE%.venv\\Lib\\site-packages\\pywin32_system32\" copy /y \"%HERE%.venv\\Lib\\site-packages\\pywin32_system32\\*.dll\" \"%HERE%.venv\\Scripts\\\" >nul\r\necho ok> \"%HERE%.venv\\deps-ok\"\r\n:run\r\n\"%PY%\" -m elpis_auto \"%HERE%automatisation.py\" %*\r\nset RC=%ERRORLEVEL%\r\nrem Lance par double-clic - pas de console parente : la fenetre resterait\r\nrem ouverte le temps de lire le resultat, sinon elle disparait comme un crash.\r\necho %CMDCMDLINE% | find /i \"%~nx0\" >nul && pause\r\nif defined OLDCP chcp %OLDCP% >nul\r\nexit /b %RC%\r\n:die\r\necho %CMDCMDLINE% | find /i \"%~nx0\" >nul && pause\r\nif defined OLDCP chcp %OLDCP% >nul\r\nexit /b 2\r\n",
-      "#!/usr/bin/env bash\n# run.sh [--param=valeur ...] \u2014 ex\u00e9cute automatisation.py avec un venv local.\n# 1er lancement : venv + d\u00e9pendances, depuis wheels/linux (hors ligne) s'il\n# existe, sinon depuis pip.\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\nPY=\"$HERE/.venv/bin/python\"\nif [ ! -x \"$PY\" ]; then\n    echo \"Cr\u00e9ation du venv...\"\n    python3 -m venv \"$HERE/.venv\" || exit 2\nfi\nif [ ! -f \"$HERE/.venv/deps-ok\" ]; then\n    echo \"Installation des d\u00e9pendances (une seule fois)...\"\n    ok=\n    if [ -d \"$HERE/wheels/linux\" ]; then\n        \"$PY\" -m pip install --no-index --find-links \"$HERE/wheels/linux\" -r \"$HERE/requirements.txt\" \\\n            && \"$PY\" -m pip install --no-index --find-links \"$HERE/wheels/linux\" --no-deps -r \"$HERE/requirements-nodeps.txt\" && ok=1\n        [ -n \"$ok\" ] || echo \"Wheels hors ligne inutilisables avec ce Python (cp311) : essai en ligne...\"\n    fi\n    # pyautogui sans ses d\u00e9pendances : mouseinfo et pymsgbox (GPL, optionnels) \u00e9cart\u00e9s.\n    [ -n \"$ok\" ] || { \"$PY\" -m pip install -r \"$HERE/requirements.txt\" \\\n        && \"$PY\" -m pip install --no-deps -r \"$HERE/requirements-nodeps.txt\"; } || exit 2\n    echo ok > \"$HERE/.venv/deps-ok\"\nfi\ncd \"$HERE\" && exec \"$PY\" -m elpis_auto \"$HERE/automatisation.py\" \"$@\"\n"
-    ],
-    [
-      "mon-script",
-      "@echo off\r\nrem run.bat [--param=valeur ...] - execute mon-script.py avec un venv local.\r\nrem 1er lancement : creation du venv + installation des dependances, depuis\r\nrem wheels\\windows (hors ligne) s'il existe, sinon depuis pip. Si l'agent\r\nrem Elpis est deja installe sur la machine, run-script.bat de l'agent suffit.\r\nsetlocal\r\nset HERE=%~dp0\r\nset PY=%HERE%.venv\\Scripts\\python.exe\r\nrem Console en UTF-8 le temps du script - coches, fleches et accents du rapport\r\nrem lisibles - puis page de codes d'origine rendue a la sortie.\r\nfor /f \"tokens=2 delims=:\" %%a in ('chcp') do set OLDCP=%%a\r\nchcp 65001 >nul\r\nset PYTHONUTF8=1\r\nif exist \"%PY%\" goto deps\r\necho Creation du venv...\r\nrem Python : python-win\\ de l'agent (3.11, celui des wheels) s'il est a cote, sinon py/python.\r\nif exist \"%HERE%python-win\\python.exe\" (\r\n    \"%HERE%python-win\\python.exe\" -m venv \"%HERE%.venv\" || goto die\r\n    goto deps\r\n)\r\npy -3.11 -m venv \"%HERE%.venv\" 2>nul && goto deps\r\npy -3 -m venv \"%HERE%.venv\" 2>nul && goto deps\r\npython -m venv \"%HERE%.venv\" || goto die\r\n:deps\r\nif exist \"%HERE%.venv\\deps-ok\" goto run\r\necho Installation des dependances - une seule fois...\r\nif exist \"%HERE%wheels\\windows\" (\r\n    \"%PY%\" -m pip install --no-index --find-links \"%HERE%wheels\\windows\" -r \"%HERE%requirements.txt\" && \"%PY%\" -m pip install --no-index --find-links \"%HERE%wheels\\windows\" --no-deps -r \"%HERE%requirements-nodeps.txt\" && goto depsok\r\n    echo Wheels hors ligne inutilisables avec ce Python - les wheels sont cp311 - essai en ligne...\r\n)\r\n\"%PY%\" -m pip install -r \"%HERE%requirements.txt\" || (\r\n    echo Installation impossible. Avec un Python 3.11 - ou python-win\\ de l'agent - les wheels hors ligne suffisent.\r\n    goto die\r\n)\r\nrem pyautogui sans ses dependances : mouseinfo et pymsgbox - GPL, optionnels - ecartes.\r\n\"%PY%\" -m pip install --no-deps -r \"%HERE%requirements-nodeps.txt\" || goto die\r\n:depsok\r\nrem pywin32 dans un venv : ses DLL doivent etre a cote de python.exe (sinon import win32api KO).\r\nif exist \"%HERE%.venv\\Lib\\site-packages\\pywin32_system32\" copy /y \"%HERE%.venv\\Lib\\site-packages\\pywin32_system32\\*.dll\" \"%HERE%.venv\\Scripts\\\" >nul\r\necho ok> \"%HERE%.venv\\deps-ok\"\r\n:run\r\n\"%PY%\" -m elpis_auto \"%HERE%mon-script.py\" %*\r\nset RC=%ERRORLEVEL%\r\nrem Lance par double-clic - pas de console parente : la fenetre resterait\r\nrem ouverte le temps de lire le resultat, sinon elle disparait comme un crash.\r\necho %CMDCMDLINE% | find /i \"%~nx0\" >nul && pause\r\nif defined OLDCP chcp %OLDCP% >nul\r\nexit /b %RC%\r\n:die\r\necho %CMDCMDLINE% | find /i \"%~nx0\" >nul && pause\r\nif defined OLDCP chcp %OLDCP% >nul\r\nexit /b 2\r\n",
-      "#!/usr/bin/env bash\n# run.sh [--param=valeur ...] \u2014 ex\u00e9cute mon-script.py avec un venv local.\n# 1er lancement : venv + d\u00e9pendances, depuis wheels/linux (hors ligne) s'il\n# existe, sinon depuis pip.\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\nPY=\"$HERE/.venv/bin/python\"\nif [ ! -x \"$PY\" ]; then\n    echo \"Cr\u00e9ation du venv...\"\n    python3 -m venv \"$HERE/.venv\" || exit 2\nfi\nif [ ! -f \"$HERE/.venv/deps-ok\" ]; then\n    echo \"Installation des d\u00e9pendances (une seule fois)...\"\n    ok=\n    if [ -d \"$HERE/wheels/linux\" ]; then\n        \"$PY\" -m pip install --no-index --find-links \"$HERE/wheels/linux\" -r \"$HERE/requirements.txt\" \\\n            && \"$PY\" -m pip install --no-index --find-links \"$HERE/wheels/linux\" --no-deps -r \"$HERE/requirements-nodeps.txt\" && ok=1\n        [ -n \"$ok\" ] || echo \"Wheels hors ligne inutilisables avec ce Python (cp311) : essai en ligne...\"\n    fi\n    # pyautogui sans ses d\u00e9pendances : mouseinfo et pymsgbox (GPL, optionnels) \u00e9cart\u00e9s.\n    [ -n \"$ok\" ] || { \"$PY\" -m pip install -r \"$HERE/requirements.txt\" \\\n        && \"$PY\" -m pip install --no-deps -r \"$HERE/requirements-nodeps.txt\"; } || exit 2\n    echo ok > \"$HERE/.venv/deps-ok\"\nfi\ncd \"$HERE\" && exec \"$PY\" -m elpis_auto \"$HERE/mon-script.py\" \"$@\"\n"
-    ],
-    [
-      "a_b-c",
-      "@echo off\r\nrem run.bat [--param=valeur ...] - execute a_b-c.py avec un venv local.\r\nrem 1er lancement : creation du venv + installation des dependances, depuis\r\nrem wheels\\windows (hors ligne) s'il existe, sinon depuis pip. Si l'agent\r\nrem Elpis est deja installe sur la machine, run-script.bat de l'agent suffit.\r\nsetlocal\r\nset HERE=%~dp0\r\nset PY=%HERE%.venv\\Scripts\\python.exe\r\nrem Console en UTF-8 le temps du script - coches, fleches et accents du rapport\r\nrem lisibles - puis page de codes d'origine rendue a la sortie.\r\nfor /f \"tokens=2 delims=:\" %%a in ('chcp') do set OLDCP=%%a\r\nchcp 65001 >nul\r\nset PYTHONUTF8=1\r\nif exist \"%PY%\" goto deps\r\necho Creation du venv...\r\nrem Python : python-win\\ de l'agent (3.11, celui des wheels) s'il est a cote, sinon py/python.\r\nif exist \"%HERE%python-win\\python.exe\" (\r\n    \"%HERE%python-win\\python.exe\" -m venv \"%HERE%.venv\" || goto die\r\n    goto deps\r\n)\r\npy -3.11 -m venv \"%HERE%.venv\" 2>nul && goto deps\r\npy -3 -m venv \"%HERE%.venv\" 2>nul && goto deps\r\npython -m venv \"%HERE%.venv\" || goto die\r\n:deps\r\nif exist \"%HERE%.venv\\deps-ok\" goto run\r\necho Installation des dependances - une seule fois...\r\nif exist \"%HERE%wheels\\windows\" (\r\n    \"%PY%\" -m pip install --no-index --find-links \"%HERE%wheels\\windows\" -r \"%HERE%requirements.txt\" && \"%PY%\" -m pip install --no-index --find-links \"%HERE%wheels\\windows\" --no-deps -r \"%HERE%requirements-nodeps.txt\" && goto depsok\r\n    echo Wheels hors ligne inutilisables avec ce Python - les wheels sont cp311 - essai en ligne...\r\n)\r\n\"%PY%\" -m pip install -r \"%HERE%requirements.txt\" || (\r\n    echo Installation impossible. Avec un Python 3.11 - ou python-win\\ de l'agent - les wheels hors ligne suffisent.\r\n    goto die\r\n)\r\nrem pyautogui sans ses dependances : mouseinfo et pymsgbox - GPL, optionnels - ecartes.\r\n\"%PY%\" -m pip install --no-deps -r \"%HERE%requirements-nodeps.txt\" || goto die\r\n:depsok\r\nrem pywin32 dans un venv : ses DLL doivent etre a cote de python.exe (sinon import win32api KO).\r\nif exist \"%HERE%.venv\\Lib\\site-packages\\pywin32_system32\" copy /y \"%HERE%.venv\\Lib\\site-packages\\pywin32_system32\\*.dll\" \"%HERE%.venv\\Scripts\\\" >nul\r\necho ok> \"%HERE%.venv\\deps-ok\"\r\n:run\r\n\"%PY%\" -m elpis_auto \"%HERE%a_b-c.py\" %*\r\nset RC=%ERRORLEVEL%\r\nrem Lance par double-clic - pas de console parente : la fenetre resterait\r\nrem ouverte le temps de lire le resultat, sinon elle disparait comme un crash.\r\necho %CMDCMDLINE% | find /i \"%~nx0\" >nul && pause\r\nif defined OLDCP chcp %OLDCP% >nul\r\nexit /b %RC%\r\n:die\r\necho %CMDCMDLINE% | find /i \"%~nx0\" >nul && pause\r\nif defined OLDCP chcp %OLDCP% >nul\r\nexit /b 2\r\n",
-      "#!/usr/bin/env bash\n# run.sh [--param=valeur ...] \u2014 ex\u00e9cute a_b-c.py avec un venv local.\n# 1er lancement : venv + d\u00e9pendances, depuis wheels/linux (hors ligne) s'il\n# existe, sinon depuis pip.\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\nPY=\"$HERE/.venv/bin/python\"\nif [ ! -x \"$PY\" ]; then\n    echo \"Cr\u00e9ation du venv...\"\n    python3 -m venv \"$HERE/.venv\" || exit 2\nfi\nif [ ! -f \"$HERE/.venv/deps-ok\" ]; then\n    echo \"Installation des d\u00e9pendances (une seule fois)...\"\n    ok=\n    if [ -d \"$HERE/wheels/linux\" ]; then\n        \"$PY\" -m pip install --no-index --find-links \"$HERE/wheels/linux\" -r \"$HERE/requirements.txt\" \\\n            && \"$PY\" -m pip install --no-index --find-links \"$HERE/wheels/linux\" --no-deps -r \"$HERE/requirements-nodeps.txt\" && ok=1\n        [ -n \"$ok\" ] || echo \"Wheels hors ligne inutilisables avec ce Python (cp311) : essai en ligne...\"\n    fi\n    # pyautogui sans ses d\u00e9pendances : mouseinfo et pymsgbox (GPL, optionnels) \u00e9cart\u00e9s.\n    [ -n \"$ok\" ] || { \"$PY\" -m pip install -r \"$HERE/requirements.txt\" \\\n        && \"$PY\" -m pip install --no-deps -r \"$HERE/requirements-nodeps.txt\"; } || exit 2\n    echo ok > \"$HERE/.venv/deps-ok\"\nfi\ncd \"$HERE\" && exec \"$PY\" -m elpis_auto \"$HERE/a_b-c.py\" \"$@\"\n"
-    ]
-  ],
-  "lisez_moi": [
-    [
-      "demo",
-      "linux",
-      false,
-      "demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=\n\nContenu\n  demo.py            le script (\u00e9ditable)\n  elpis_auto/          le runtime (Session, cibles, attentes, rapport)\n  backends/, normalize.py   acc\u00e8s \u00e0 l'\u00e9cran (UIA Windows / AT-SPI Linux)\n  requirements.txt     d\u00e9pendances Python du runtime\n  run.bat / run.sh     lanceurs : venv local cr\u00e9\u00e9 au premier lancement\n\nEx\u00e9cuter (sur la machine \u00e0 piloter)\n  Windows :  run.bat --param=valeur\n  Linux   :  ./run.sh --param=valeur\n  ou, avec un Python o\u00f9 requirements.txt est install\u00e9 :\n             python -m elpis_auto demo.py\n\nSi l'agent Elpis est d\u00e9j\u00e0 install\u00e9 sur la machine, le runtime y est :\n  copiez seulement demo.py \u00e0 c\u00f4t\u00e9 de l'agent et lancez run-script.bat demo.py\n\nCodes de sortie : 0 ok \u00b7 1 une v\u00e9rification a \u00e9chou\u00e9 \u00b7 2 erreur d'ex\u00e9cution.\nRapport : rapports/<script>-<horodatage>/rapport.html (+ json, captures d'\u00e9chec).\nParam\u00e8tres : --cle=valeur, ou ELPIS_PARAM_CLE en variable d'environnement.\nOptions (avant le nom du script) : --dry-run (vol \u00e0 blanc, rien n'est envoy\u00e9),\n  --trace (capture + arbre \u00e0 chaque \u00e9tape, visualiseur dans rapport.html),\n  --repeat N (stabilit\u00e9 : stabilite.html), --data jeu.csv (une ex\u00e9cution par ligne).\n\nD\u00e9pendances : le lanceur installe depuis wheels/ (hors ligne) si le dossier est\nl\u00e0 et que le Python est compatible (wheels cp311 \u2192 Python 3.11, ou python-win\\\nde l'agent copi\u00e9 \u00e0 c\u00f4t\u00e9), sinon depuis pip (internet). Un autre Python (3.12+)\nmarche en ligne. Pour forcer une r\u00e9installation : effacer .venv\\deps-ok.\n\n\u00c0 SAVOIR\n  \u2022 Lancez le script DEPUIS LE BUREAU de la machine (session ouverte, application\n    visible) : dans une session SSH, un service ou une session verrouill\u00e9e,\n    l'arbre d'accessibilit\u00e9 est vide et chaque cible est \u00ab introuvable \u00bb.\n  \u2022 run.bat lanc\u00e9 par double-clic garde sa console ouverte le temps de lire le\n    r\u00e9sultat (touche pour fermer) ; depuis une console, il rend la main.\n  \u2022 Attentes : timeout (15 s) = d\u00e9lai SANS activit\u00e9 \u00e0 l'\u00e9cran. Tant que quelque\n    chose bouge (application qui se lance, chargement), l'attente se prolonge,\n    jusqu'\u00e0 patience (120 s, ELPIS_PATIENCE). Session(timeout=\u2026, patience=\u2026).\n  \u2022 window=\"Titre\" sur une action = fen\u00eatre au premier plan si possible (le bureau\n    \u00ab Program Manager \u00bb compris), jamais une panne : la cible est cherch\u00e9e partout.\n  \u2022 Windows : sans le Visual C++ Redistributable (mfc140u.dll), pywinauto est muet ;\n    le runtime joue alors Toggle/Select/Invoke par UIA directement (comtypes) et\n    clique pour de vrai sur les menus et pour les double-clics.\n  \u2022 Un abandon (cible introuvable, v\u00e9rification fausse) \u00e9crit quand m\u00eame le rapport ;\n    ELPIS_TRACE=1 affiche la trace compl\u00e8te.\n\nLinux : l'arbre d'accessibilit\u00e9 demande PyGObject + AT-SPI (paquets syst\u00e8me,\nvoir requirements.txt).\n"
-    ],
-    [
-      "demo",
-      "linux",
-      true,
-      "demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=\n\nContenu\n  demo.py            le script (\u00e9ditable)\n  elpis_auto/          le runtime (Session, cibles, attentes, rapport)\n  backends/, normalize.py   acc\u00e8s \u00e0 l'\u00e9cran (UIA Windows / AT-SPI Linux)\n  requirements.txt     d\u00e9pendances Python du runtime\n  run.bat / run.sh     lanceurs : venv local cr\u00e9\u00e9 au premier lancement\n  wheels/linux/      d\u00e9pendances HORS LIGNE (Python 3.11 : wheels cp311)\n\nEx\u00e9cuter (sur la machine \u00e0 piloter)\n  Windows :  run.bat --param=valeur\n  Linux   :  ./run.sh --param=valeur\n  ou, avec un Python o\u00f9 requirements.txt est install\u00e9 :\n             python -m elpis_auto demo.py\n\nSi l'agent Elpis est d\u00e9j\u00e0 install\u00e9 sur la machine, le runtime y est :\n  copiez seulement demo.py \u00e0 c\u00f4t\u00e9 de l'agent et lancez run-script.bat demo.py\n\nCodes de sortie : 0 ok \u00b7 1 une v\u00e9rification a \u00e9chou\u00e9 \u00b7 2 erreur d'ex\u00e9cution.\nRapport : rapports/<script>-<horodatage>/rapport.html (+ json, captures d'\u00e9chec).\nParam\u00e8tres : --cle=valeur, ou ELPIS_PARAM_CLE en variable d'environnement.\nOptions (avant le nom du script) : --dry-run (vol \u00e0 blanc, rien n'est envoy\u00e9),\n  --trace (capture + arbre \u00e0 chaque \u00e9tape, visualiseur dans rapport.html),\n  --repeat N (stabilit\u00e9 : stabilite.html), --data jeu.csv (une ex\u00e9cution par ligne).\n\nD\u00e9pendances : le lanceur installe depuis wheels/ (hors ligne) si le dossier est\nl\u00e0 et que le Python est compatible (wheels cp311 \u2192 Python 3.11, ou python-win\\\nde l'agent copi\u00e9 \u00e0 c\u00f4t\u00e9), sinon depuis pip (internet). Un autre Python (3.12+)\nmarche en ligne. Pour forcer une r\u00e9installation : effacer .venv\\deps-ok.\n\n\u00c0 SAVOIR\n  \u2022 Lancez le script DEPUIS LE BUREAU de la machine (session ouverte, application\n    visible) : dans une session SSH, un service ou une session verrouill\u00e9e,\n    l'arbre d'accessibilit\u00e9 est vide et chaque cible est \u00ab introuvable \u00bb.\n  \u2022 run.bat lanc\u00e9 par double-clic garde sa console ouverte le temps de lire le\n    r\u00e9sultat (touche pour fermer) ; depuis une console, il rend la main.\n  \u2022 Attentes : timeout (15 s) = d\u00e9lai SANS activit\u00e9 \u00e0 l'\u00e9cran. Tant que quelque\n    chose bouge (application qui se lance, chargement), l'attente se prolonge,\n    jusqu'\u00e0 patience (120 s, ELPIS_PATIENCE). Session(timeout=\u2026, patience=\u2026).\n  \u2022 window=\"Titre\" sur une action = fen\u00eatre au premier plan si possible (le bureau\n    \u00ab Program Manager \u00bb compris), jamais une panne : la cible est cherch\u00e9e partout.\n  \u2022 Windows : sans le Visual C++ Redistributable (mfc140u.dll), pywinauto est muet ;\n    le runtime joue alors Toggle/Select/Invoke par UIA directement (comtypes) et\n    clique pour de vrai sur les menus et pour les double-clics.\n  \u2022 Un abandon (cible introuvable, v\u00e9rification fausse) \u00e9crit quand m\u00eame le rapport ;\n    ELPIS_TRACE=1 affiche la trace compl\u00e8te.\n\nLinux : l'arbre d'accessibilit\u00e9 demande PyGObject + AT-SPI (paquets syst\u00e8me,\nvoir requirements.txt).\n"
-    ],
-    [
-      "demo",
-      "windows",
-      false,
-      "demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=\n\nContenu\n  demo.py            le script (\u00e9ditable)\n  elpis_auto/          le runtime (Session, cibles, attentes, rapport)\n  backends/, normalize.py   acc\u00e8s \u00e0 l'\u00e9cran (UIA Windows / AT-SPI Linux)\n  requirements.txt     d\u00e9pendances Python du runtime\n  run.bat / run.sh     lanceurs : venv local cr\u00e9\u00e9 au premier lancement\n\nEx\u00e9cuter (sur la machine \u00e0 piloter)\n  Windows :  run.bat --param=valeur\n  Linux   :  ./run.sh --param=valeur\n  ou, avec un Python o\u00f9 requirements.txt est install\u00e9 :\n             python -m elpis_auto demo.py\n\nSi l'agent Elpis est d\u00e9j\u00e0 install\u00e9 sur la machine, le runtime y est :\n  copiez seulement demo.py \u00e0 c\u00f4t\u00e9 de l'agent et lancez run-script.bat demo.py\n\nCodes de sortie : 0 ok \u00b7 1 une v\u00e9rification a \u00e9chou\u00e9 \u00b7 2 erreur d'ex\u00e9cution.\nRapport : rapports/<script>-<horodatage>/rapport.html (+ json, captures d'\u00e9chec).\nParam\u00e8tres : --cle=valeur, ou ELPIS_PARAM_CLE en variable d'environnement.\nOptions (avant le nom du script) : --dry-run (vol \u00e0 blanc, rien n'est envoy\u00e9),\n  --trace (capture + arbre \u00e0 chaque \u00e9tape, visualiseur dans rapport.html),\n  --repeat N (stabilit\u00e9 : stabilite.html), --data jeu.csv (une ex\u00e9cution par ligne).\n\nD\u00e9pendances : le lanceur installe depuis wheels/ (hors ligne) si le dossier est\nl\u00e0 et que le Python est compatible (wheels cp311 \u2192 Python 3.11, ou python-win\\\nde l'agent copi\u00e9 \u00e0 c\u00f4t\u00e9), sinon depuis pip (internet). Un autre Python (3.12+)\nmarche en ligne. Pour forcer une r\u00e9installation : effacer .venv\\deps-ok.\n\n\u00c0 SAVOIR\n  \u2022 Lancez le script DEPUIS LE BUREAU de la machine (session ouverte, application\n    visible) : dans une session SSH, un service ou une session verrouill\u00e9e,\n    l'arbre d'accessibilit\u00e9 est vide et chaque cible est \u00ab introuvable \u00bb.\n  \u2022 run.bat lanc\u00e9 par double-clic garde sa console ouverte le temps de lire le\n    r\u00e9sultat (touche pour fermer) ; depuis une console, il rend la main.\n  \u2022 Attentes : timeout (15 s) = d\u00e9lai SANS activit\u00e9 \u00e0 l'\u00e9cran. Tant que quelque\n    chose bouge (application qui se lance, chargement), l'attente se prolonge,\n    jusqu'\u00e0 patience (120 s, ELPIS_PATIENCE). Session(timeout=\u2026, patience=\u2026).\n  \u2022 window=\"Titre\" sur une action = fen\u00eatre au premier plan si possible (le bureau\n    \u00ab Program Manager \u00bb compris), jamais une panne : la cible est cherch\u00e9e partout.\n  \u2022 Windows : sans le Visual C++ Redistributable (mfc140u.dll), pywinauto est muet ;\n    le runtime joue alors Toggle/Select/Invoke par UIA directement (comtypes) et\n    clique pour de vrai sur les menus et pour les double-clics.\n  \u2022 Un abandon (cible introuvable, v\u00e9rification fausse) \u00e9crit quand m\u00eame le rapport ;\n    ELPIS_TRACE=1 affiche la trace compl\u00e8te.\n"
-    ],
-    [
-      "demo",
-      "windows",
-      true,
-      "demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=demo \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=\n\nContenu\n  demo.py            le script (\u00e9ditable)\n  elpis_auto/          le runtime (Session, cibles, attentes, rapport)\n  backends/, normalize.py   acc\u00e8s \u00e0 l'\u00e9cran (UIA Windows / AT-SPI Linux)\n  requirements.txt     d\u00e9pendances Python du runtime\n  run.bat / run.sh     lanceurs : venv local cr\u00e9\u00e9 au premier lancement\n  wheels/windows/      d\u00e9pendances HORS LIGNE (Python 3.11 : wheels cp311)\n\nEx\u00e9cuter (sur la machine \u00e0 piloter)\n  Windows :  run.bat --param=valeur\n  Linux   :  ./run.sh --param=valeur\n  ou, avec un Python o\u00f9 requirements.txt est install\u00e9 :\n             python -m elpis_auto demo.py\n\nSi l'agent Elpis est d\u00e9j\u00e0 install\u00e9 sur la machine, le runtime y est :\n  copiez seulement demo.py \u00e0 c\u00f4t\u00e9 de l'agent et lancez run-script.bat demo.py\n\nCodes de sortie : 0 ok \u00b7 1 une v\u00e9rification a \u00e9chou\u00e9 \u00b7 2 erreur d'ex\u00e9cution.\nRapport : rapports/<script>-<horodatage>/rapport.html (+ json, captures d'\u00e9chec).\nParam\u00e8tres : --cle=valeur, ou ELPIS_PARAM_CLE en variable d'environnement.\nOptions (avant le nom du script) : --dry-run (vol \u00e0 blanc, rien n'est envoy\u00e9),\n  --trace (capture + arbre \u00e0 chaque \u00e9tape, visualiseur dans rapport.html),\n  --repeat N (stabilit\u00e9 : stabilite.html), --data jeu.csv (une ex\u00e9cution par ligne).\n\nD\u00e9pendances : le lanceur installe depuis wheels/ (hors ligne) si le dossier est\nl\u00e0 et que le Python est compatible (wheels cp311 \u2192 Python 3.11, ou python-win\\\nde l'agent copi\u00e9 \u00e0 c\u00f4t\u00e9), sinon depuis pip (internet). Un autre Python (3.12+)\nmarche en ligne. Pour forcer une r\u00e9installation : effacer .venv\\deps-ok.\n\n\u00c0 SAVOIR\n  \u2022 Lancez le script DEPUIS LE BUREAU de la machine (session ouverte, application\n    visible) : dans une session SSH, un service ou une session verrouill\u00e9e,\n    l'arbre d'accessibilit\u00e9 est vide et chaque cible est \u00ab introuvable \u00bb.\n  \u2022 run.bat lanc\u00e9 par double-clic garde sa console ouverte le temps de lire le\n    r\u00e9sultat (touche pour fermer) ; depuis une console, il rend la main.\n  \u2022 Attentes : timeout (15 s) = d\u00e9lai SANS activit\u00e9 \u00e0 l'\u00e9cran. Tant que quelque\n    chose bouge (application qui se lance, chargement), l'attente se prolonge,\n    jusqu'\u00e0 patience (120 s, ELPIS_PATIENCE). Session(timeout=\u2026, patience=\u2026).\n  \u2022 window=\"Titre\" sur une action = fen\u00eatre au premier plan si possible (le bureau\n    \u00ab Program Manager \u00bb compris), jamais une panne : la cible est cherch\u00e9e partout.\n  \u2022 Windows : sans le Visual C++ Redistributable (mfc140u.dll), pywinauto est muet ;\n    le runtime joue alors Toggle/Select/Invoke par UIA directement (comtypes) et\n    clique pour de vrai sur les menus et pour les double-clics.\n  \u2022 Un abandon (cible introuvable, v\u00e9rification fausse) \u00e9crit quand m\u00eame le rapport ;\n    ELPIS_TRACE=1 affiche la trace compl\u00e8te.\n"
-    ],
-    [
-      "x",
-      "linux",
-      false,
-      "x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=\n\nContenu\n  x.py            le script (\u00e9ditable)\n  elpis_auto/          le runtime (Session, cibles, attentes, rapport)\n  backends/, normalize.py   acc\u00e8s \u00e0 l'\u00e9cran (UIA Windows / AT-SPI Linux)\n  requirements.txt     d\u00e9pendances Python du runtime\n  run.bat / run.sh     lanceurs : venv local cr\u00e9\u00e9 au premier lancement\n\nEx\u00e9cuter (sur la machine \u00e0 piloter)\n  Windows :  run.bat --param=valeur\n  Linux   :  ./run.sh --param=valeur\n  ou, avec un Python o\u00f9 requirements.txt est install\u00e9 :\n             python -m elpis_auto x.py\n\nSi l'agent Elpis est d\u00e9j\u00e0 install\u00e9 sur la machine, le runtime y est :\n  copiez seulement x.py \u00e0 c\u00f4t\u00e9 de l'agent et lancez run-script.bat x.py\n\nCodes de sortie : 0 ok \u00b7 1 une v\u00e9rification a \u00e9chou\u00e9 \u00b7 2 erreur d'ex\u00e9cution.\nRapport : rapports/<script>-<horodatage>/rapport.html (+ json, captures d'\u00e9chec).\nParam\u00e8tres : --cle=valeur, ou ELPIS_PARAM_CLE en variable d'environnement.\nOptions (avant le nom du script) : --dry-run (vol \u00e0 blanc, rien n'est envoy\u00e9),\n  --trace (capture + arbre \u00e0 chaque \u00e9tape, visualiseur dans rapport.html),\n  --repeat N (stabilit\u00e9 : stabilite.html), --data jeu.csv (une ex\u00e9cution par ligne).\n\nD\u00e9pendances : le lanceur installe depuis wheels/ (hors ligne) si le dossier est\nl\u00e0 et que le Python est compatible (wheels cp311 \u2192 Python 3.11, ou python-win\\\nde l'agent copi\u00e9 \u00e0 c\u00f4t\u00e9), sinon depuis pip (internet). Un autre Python (3.12+)\nmarche en ligne. Pour forcer une r\u00e9installation : effacer .venv\\deps-ok.\n\n\u00c0 SAVOIR\n  \u2022 Lancez le script DEPUIS LE BUREAU de la machine (session ouverte, application\n    visible) : dans une session SSH, un service ou une session verrouill\u00e9e,\n    l'arbre d'accessibilit\u00e9 est vide et chaque cible est \u00ab introuvable \u00bb.\n  \u2022 run.bat lanc\u00e9 par double-clic garde sa console ouverte le temps de lire le\n    r\u00e9sultat (touche pour fermer) ; depuis une console, il rend la main.\n  \u2022 Attentes : timeout (15 s) = d\u00e9lai SANS activit\u00e9 \u00e0 l'\u00e9cran. Tant que quelque\n    chose bouge (application qui se lance, chargement), l'attente se prolonge,\n    jusqu'\u00e0 patience (120 s, ELPIS_PATIENCE). Session(timeout=\u2026, patience=\u2026).\n  \u2022 window=\"Titre\" sur une action = fen\u00eatre au premier plan si possible (le bureau\n    \u00ab Program Manager \u00bb compris), jamais une panne : la cible est cherch\u00e9e partout.\n  \u2022 Windows : sans le Visual C++ Redistributable (mfc140u.dll), pywinauto est muet ;\n    le runtime joue alors Toggle/Select/Invoke par UIA directement (comtypes) et\n    clique pour de vrai sur les menus et pour les double-clics.\n  \u2022 Un abandon (cible introuvable, v\u00e9rification fausse) \u00e9crit quand m\u00eame le rapport ;\n    ELPIS_TRACE=1 affiche la trace compl\u00e8te.\n\nLinux : l'arbre d'accessibilit\u00e9 demande PyGObject + AT-SPI (paquets syst\u00e8me,\nvoir requirements.txt).\n"
-    ],
-    [
-      "x",
-      "linux",
-      true,
-      "x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=\n\nContenu\n  x.py            le script (\u00e9ditable)\n  elpis_auto/          le runtime (Session, cibles, attentes, rapport)\n  backends/, normalize.py   acc\u00e8s \u00e0 l'\u00e9cran (UIA Windows / AT-SPI Linux)\n  requirements.txt     d\u00e9pendances Python du runtime\n  run.bat / run.sh     lanceurs : venv local cr\u00e9\u00e9 au premier lancement\n  wheels/linux/      d\u00e9pendances HORS LIGNE (Python 3.11 : wheels cp311)\n\nEx\u00e9cuter (sur la machine \u00e0 piloter)\n  Windows :  run.bat --param=valeur\n  Linux   :  ./run.sh --param=valeur\n  ou, avec un Python o\u00f9 requirements.txt est install\u00e9 :\n             python -m elpis_auto x.py\n\nSi l'agent Elpis est d\u00e9j\u00e0 install\u00e9 sur la machine, le runtime y est :\n  copiez seulement x.py \u00e0 c\u00f4t\u00e9 de l'agent et lancez run-script.bat x.py\n\nCodes de sortie : 0 ok \u00b7 1 une v\u00e9rification a \u00e9chou\u00e9 \u00b7 2 erreur d'ex\u00e9cution.\nRapport : rapports/<script>-<horodatage>/rapport.html (+ json, captures d'\u00e9chec).\nParam\u00e8tres : --cle=valeur, ou ELPIS_PARAM_CLE en variable d'environnement.\nOptions (avant le nom du script) : --dry-run (vol \u00e0 blanc, rien n'est envoy\u00e9),\n  --trace (capture + arbre \u00e0 chaque \u00e9tape, visualiseur dans rapport.html),\n  --repeat N (stabilit\u00e9 : stabilite.html), --data jeu.csv (une ex\u00e9cution par ligne).\n\nD\u00e9pendances : le lanceur installe depuis wheels/ (hors ligne) si le dossier est\nl\u00e0 et que le Python est compatible (wheels cp311 \u2192 Python 3.11, ou python-win\\\nde l'agent copi\u00e9 \u00e0 c\u00f4t\u00e9), sinon depuis pip (internet). Un autre Python (3.12+)\nmarche en ligne. Pour forcer une r\u00e9installation : effacer .venv\\deps-ok.\n\n\u00c0 SAVOIR\n  \u2022 Lancez le script DEPUIS LE BUREAU de la machine (session ouverte, application\n    visible) : dans une session SSH, un service ou une session verrouill\u00e9e,\n    l'arbre d'accessibilit\u00e9 est vide et chaque cible est \u00ab introuvable \u00bb.\n  \u2022 run.bat lanc\u00e9 par double-clic garde sa console ouverte le temps de lire le\n    r\u00e9sultat (touche pour fermer) ; depuis une console, il rend la main.\n  \u2022 Attentes : timeout (15 s) = d\u00e9lai SANS activit\u00e9 \u00e0 l'\u00e9cran. Tant que quelque\n    chose bouge (application qui se lance, chargement), l'attente se prolonge,\n    jusqu'\u00e0 patience (120 s, ELPIS_PATIENCE). Session(timeout=\u2026, patience=\u2026).\n  \u2022 window=\"Titre\" sur une action = fen\u00eatre au premier plan si possible (le bureau\n    \u00ab Program Manager \u00bb compris), jamais une panne : la cible est cherch\u00e9e partout.\n  \u2022 Windows : sans le Visual C++ Redistributable (mfc140u.dll), pywinauto est muet ;\n    le runtime joue alors Toggle/Select/Invoke par UIA directement (comtypes) et\n    clique pour de vrai sur les menus et pour les double-clics.\n  \u2022 Un abandon (cible introuvable, v\u00e9rification fausse) \u00e9crit quand m\u00eame le rapport ;\n    ELPIS_TRACE=1 affiche la trace compl\u00e8te.\n\nLinux : l'arbre d'accessibilit\u00e9 demande PyGObject + AT-SPI (paquets syst\u00e8me,\nvoir requirements.txt).\n"
-    ],
-    [
-      "x",
-      "windows",
-      false,
-      "x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=\n\nContenu\n  x.py            le script (\u00e9ditable)\n  elpis_auto/          le runtime (Session, cibles, attentes, rapport)\n  backends/, normalize.py   acc\u00e8s \u00e0 l'\u00e9cran (UIA Windows / AT-SPI Linux)\n  requirements.txt     d\u00e9pendances Python du runtime\n  run.bat / run.sh     lanceurs : venv local cr\u00e9\u00e9 au premier lancement\n\nEx\u00e9cuter (sur la machine \u00e0 piloter)\n  Windows :  run.bat --param=valeur\n  Linux   :  ./run.sh --param=valeur\n  ou, avec un Python o\u00f9 requirements.txt est install\u00e9 :\n             python -m elpis_auto x.py\n\nSi l'agent Elpis est d\u00e9j\u00e0 install\u00e9 sur la machine, le runtime y est :\n  copiez seulement x.py \u00e0 c\u00f4t\u00e9 de l'agent et lancez run-script.bat x.py\n\nCodes de sortie : 0 ok \u00b7 1 une v\u00e9rification a \u00e9chou\u00e9 \u00b7 2 erreur d'ex\u00e9cution.\nRapport : rapports/<script>-<horodatage>/rapport.html (+ json, captures d'\u00e9chec).\nParam\u00e8tres : --cle=valeur, ou ELPIS_PARAM_CLE en variable d'environnement.\nOptions (avant le nom du script) : --dry-run (vol \u00e0 blanc, rien n'est envoy\u00e9),\n  --trace (capture + arbre \u00e0 chaque \u00e9tape, visualiseur dans rapport.html),\n  --repeat N (stabilit\u00e9 : stabilite.html), --data jeu.csv (une ex\u00e9cution par ligne).\n\nD\u00e9pendances : le lanceur installe depuis wheels/ (hors ligne) si le dossier est\nl\u00e0 et que le Python est compatible (wheels cp311 \u2192 Python 3.11, ou python-win\\\nde l'agent copi\u00e9 \u00e0 c\u00f4t\u00e9), sinon depuis pip (internet). Un autre Python (3.12+)\nmarche en ligne. Pour forcer une r\u00e9installation : effacer .venv\\deps-ok.\n\n\u00c0 SAVOIR\n  \u2022 Lancez le script DEPUIS LE BUREAU de la machine (session ouverte, application\n    visible) : dans une session SSH, un service ou une session verrouill\u00e9e,\n    l'arbre d'accessibilit\u00e9 est vide et chaque cible est \u00ab introuvable \u00bb.\n  \u2022 run.bat lanc\u00e9 par double-clic garde sa console ouverte le temps de lire le\n    r\u00e9sultat (touche pour fermer) ; depuis une console, il rend la main.\n  \u2022 Attentes : timeout (15 s) = d\u00e9lai SANS activit\u00e9 \u00e0 l'\u00e9cran. Tant que quelque\n    chose bouge (application qui se lance, chargement), l'attente se prolonge,\n    jusqu'\u00e0 patience (120 s, ELPIS_PATIENCE). Session(timeout=\u2026, patience=\u2026).\n  \u2022 window=\"Titre\" sur une action = fen\u00eatre au premier plan si possible (le bureau\n    \u00ab Program Manager \u00bb compris), jamais une panne : la cible est cherch\u00e9e partout.\n  \u2022 Windows : sans le Visual C++ Redistributable (mfc140u.dll), pywinauto est muet ;\n    le runtime joue alors Toggle/Select/Invoke par UIA directement (comtypes) et\n    clique pour de vrai sur les menus et pour les double-clics.\n  \u2022 Un abandon (cible introuvable, v\u00e9rification fausse) \u00e9crit quand m\u00eame le rapport ;\n    ELPIS_TRACE=1 affiche la trace compl\u00e8te.\n"
-    ],
-    [
-      "x",
-      "windows",
-      true,
-      "x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=x \u2014 script d'automatisation g\u00e9n\u00e9r\u00e9 par Elpis Studio\n=\n\nContenu\n  x.py            le script (\u00e9ditable)\n  elpis_auto/          le runtime (Session, cibles, attentes, rapport)\n  backends/, normalize.py   acc\u00e8s \u00e0 l'\u00e9cran (UIA Windows / AT-SPI Linux)\n  requirements.txt     d\u00e9pendances Python du runtime\n  run.bat / run.sh     lanceurs : venv local cr\u00e9\u00e9 au premier lancement\n  wheels/windows/      d\u00e9pendances HORS LIGNE (Python 3.11 : wheels cp311)\n\nEx\u00e9cuter (sur la machine \u00e0 piloter)\n  Windows :  run.bat --param=valeur\n  Linux   :  ./run.sh --param=valeur\n  ou, avec un Python o\u00f9 requirements.txt est install\u00e9 :\n             python -m elpis_auto x.py\n\nSi l'agent Elpis est d\u00e9j\u00e0 install\u00e9 sur la machine, le runtime y est :\n  copiez seulement x.py \u00e0 c\u00f4t\u00e9 de l'agent et lancez run-script.bat x.py\n\nCodes de sortie : 0 ok \u00b7 1 une v\u00e9rification a \u00e9chou\u00e9 \u00b7 2 erreur d'ex\u00e9cution.\nRapport : rapports/<script>-<horodatage>/rapport.html (+ json, captures d'\u00e9chec).\nParam\u00e8tres : --cle=valeur, ou ELPIS_PARAM_CLE en variable d'environnement.\nOptions (avant le nom du script) : --dry-run (vol \u00e0 blanc, rien n'est envoy\u00e9),\n  --trace (capture + arbre \u00e0 chaque \u00e9tape, visualiseur dans rapport.html),\n  --repeat N (stabilit\u00e9 : stabilite.html), --data jeu.csv (une ex\u00e9cution par ligne).\n\nD\u00e9pendances : le lanceur installe depuis wheels/ (hors ligne) si le dossier est\nl\u00e0 et que le Python est compatible (wheels cp311 \u2192 Python 3.11, ou python-win\\\nde l'agent copi\u00e9 \u00e0 c\u00f4t\u00e9), sinon depuis pip (internet). Un autre Python (3.12+)\nmarche en ligne. Pour forcer une r\u00e9installation : effacer .venv\\deps-ok.\n\n\u00c0 SAVOIR\n  \u2022 Lancez le script DEPUIS LE BUREAU de la machine (session ouverte, application\n    visible) : dans une session SSH, un service ou une session verrouill\u00e9e,\n    l'arbre d'accessibilit\u00e9 est vide et chaque cible est \u00ab introuvable \u00bb.\n  \u2022 run.bat lanc\u00e9 par double-clic garde sa console ouverte le temps de lire le\n    r\u00e9sultat (touche pour fermer) ; depuis une console, il rend la main.\n  \u2022 Attentes : timeout (15 s) = d\u00e9lai SANS activit\u00e9 \u00e0 l'\u00e9cran. Tant que quelque\n    chose bouge (application qui se lance, chargement), l'attente se prolonge,\n    jusqu'\u00e0 patience (120 s, ELPIS_PATIENCE). Session(timeout=\u2026, patience=\u2026).\n  \u2022 window=\"Titre\" sur une action = fen\u00eatre au premier plan si possible (le bureau\n    \u00ab Program Manager \u00bb compris), jamais une panne : la cible est cherch\u00e9e partout.\n  \u2022 Windows : sans le Visual C++ Redistributable (mfc140u.dll), pywinauto est muet ;\n    le runtime joue alors Toggle/Select/Invoke par UIA directement (comtypes) et\n    clique pour de vrai sur les menus et pour les double-clics.\n  \u2022 Un abandon (cible introuvable, v\u00e9rification fausse) \u00e9crit quand m\u00eame le rapport ;\n    ELPIS_TRACE=1 affiche la trace compl\u00e8te.\n"
-    ]
-  ],
-  "exigences": [
-    [
-      "True",
-      "linux",
-      "# desktop-agent \u2014 Linux dependencies\nPillow\nmss\n# pyautogui (X11 input ; Wayland : `ydotool` syst\u00e8me + ydotoold) est install\u00e9 SANS\n# ses d\u00e9pendances (requirements-linux-nodeps.txt, `pip install --no-deps`) : cela\n# \u00e9carte mouseinfo et pymsgbox (GPL-3.0, optionnels, jamais utilis\u00e9s ici) et\n# python3-Xlib (GPL-2.0). Ses d\u00e9pendances utiles sont list\u00e9es ici :\npython-xlib          # module Xlib (LGPL-2.1+), remplace python3-Xlib\npyscreeze            # MIT\npytweening           # MIT\npyperclip            # BSD-3-Clause, presse-papiers\nnumpy                # elpis_auto : repli visuel (corr\u00e9lation de vignette)\n\n# Accessibility tree (element roles/names) needs PyGObject + AT-SPI.\n# Best installed as SYSTEM packages, not pip, e.g. on Debian/Ubuntu:\n#   sudo apt install python3-gi gir1.2-atspi-2.0 at-spi2-core\n# and enable the bus:  gsettings set org.gnome.desktop.interface toolkit-accessibility true\n# Wayland screenshots: sudo apt install grim\nPyGObject            # optional; comment out if using the system python3-gi\n",
-      "# desktop-agent \u2014 paquets install\u00e9s SANS leurs d\u00e9pendances :\n#   pip install --no-deps -r requirements-linux-nodeps.txt\n# pyautogui d\u00e9clare mouseinfo et pymsgbox (GPL-3.0) et, sous Linux, python3-Xlib\n# (GPL-2.0). Ses imports de mouseinfo/pymsgbox sont optionnels (try/except) : sans\n# eux seuls alert/confirm/prompt/password et mouseInfo() l\u00e8vent une exception.\n# Les d\u00e9pendances utiles, permissives, sont dans requirements-linux.txt.\npyautogui==0.9.54\n"
-    ],
-    [
-      "True",
-      "windows",
-      "# desktop-agent \u2014 Windows dependencies\nPillow\nmss\n# pyautogui est install\u00e9 SANS ses d\u00e9pendances (requirements-windows-nodeps.txt,\n# `pip install --no-deps`) : cela \u00e9carte mouseinfo et pymsgbox (GPL-3.0,\n# optionnels, jamais utilis\u00e9s ici). Ses d\u00e9pendances utiles sont list\u00e9es ici :\npyscreeze            # MIT\npytweening           # MIT\npygetwindow          # BSD-3-Clause\npyrect               # BSD-3-Clause\npyperclip            # BSD-3-Clause\npywinauto            # UI Automation element tree + (fallback) input\nnumpy                # elpis_auto : repli visuel (corr\u00e9lation de vignette)\n",
-      "# desktop-agent \u2014 paquets install\u00e9s SANS leurs d\u00e9pendances :\n#   pip install --no-deps -r requirements-windows-nodeps.txt\n# pyautogui d\u00e9clare mouseinfo et pymsgbox (GPL-3.0) et, sous Linux, python3-Xlib\n# (GPL-2.0). Ses imports de mouseinfo/pymsgbox sont optionnels (try/except) : sans\n# eux seuls alert/confirm/prompt/password et mouseInfo() l\u00e8vent une exception.\n# Les d\u00e9pendances utiles, permissives, sont dans requirements-windows.txt.\npyautogui==0.9.54\n"
-    ],
-    [
-      "True",
-      "mac",
-      "# desktop-agent \u2014 Windows dependencies\nPillow\nmss\n# pyautogui est install\u00e9 SANS ses d\u00e9pendances (requirements-windows-nodeps.txt,\n# `pip install --no-deps`) : cela \u00e9carte mouseinfo et pymsgbox (GPL-3.0,\n# optionnels, jamais utilis\u00e9s ici). Ses d\u00e9pendances utiles sont list\u00e9es ici :\npyscreeze            # MIT\npytweening           # MIT\npygetwindow          # BSD-3-Clause\npyrect               # BSD-3-Clause\npyperclip            # BSD-3-Clause\npywinauto            # UI Automation element tree + (fallback) input\nnumpy                # elpis_auto : repli visuel (corr\u00e9lation de vignette)\n",
-      "# desktop-agent \u2014 paquets install\u00e9s SANS leurs d\u00e9pendances :\n#   pip install --no-deps -r requirements-windows-nodeps.txt\n# pyautogui d\u00e9clare mouseinfo et pymsgbox (GPL-3.0) et, sous Linux, python3-Xlib\n# (GPL-2.0). Ses imports de mouseinfo/pymsgbox sont optionnels (try/except) : sans\n# eux seuls alert/confirm/prompt/password et mouseInfo() l\u00e8vent une exception.\n# Les d\u00e9pendances utiles, permissives, sont dans requirements-windows.txt.\npyautogui==0.9.54\n"
-    ],
-    [
-      "False",
-      "linux",
-      "Pillow\nmss\npyscreeze\npytweening\npyperclip\npython-xlib\nPyGObject\n",
-      "pyautogui==0.9.54\n"
-    ],
-    [
-      "False",
-      "windows",
-      "Pillow\nmss\npyscreeze\npytweening\npyperclip\npygetwindow\npyrect\npywinauto\n",
-      "pyautogui==0.9.54\n"
     ]
   ],
   "installeurs": [

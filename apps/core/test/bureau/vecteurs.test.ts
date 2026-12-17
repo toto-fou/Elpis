@@ -1,31 +1,25 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/bureau/vecteurs.test.ts — rejeu des vecteurs Python de `_detection_client`, `_desktop_session` et `_desktop_replay` (transport, primitives et horloge simulés). */
+/** apps/core/test/bureau/vecteurs.test.ts — the Python vectors of `_detection_client`, `_desktop_session` and the pure helpers of the desktop waits, replayed (simulated transport). */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { FlottantPy, pyJsonLoads } from "@elpis/common/legacy";
-import { surchargerConfig } from "@elpis/config";
 
 import {
-  actKwargs,
   ambiguousQueryCandidates,
-  anchorPoint,
   assignStableIds,
   center,
   chatCompletionsUrl,
-  clampTimeout,
   coerceBox,
   corpsJsonRequests,
   countOk,
-  DEFAULT_TIMEOUT_MS,
   detect,
   DETECT_MAX_WIDTH,
   ELEMENT_POLL_MS,
   elementCenter,
-  elKey,
   ErreurRequests,
   expectCmp,
   expectQuery,
@@ -38,26 +32,20 @@ import {
   getScreenDims,
   hamHex,
   installerAncres,
-  installerHorlogeRejeu,
-  installerPrimitivesBureau,
   iouXyxy,
   isNum,
   labelOf,
   LLM_FORMATS,
-  MAX_RETRY,
-  MAX_TIMEOUT_MS,
-  MIN_TIMEOUT_MS,
   nativeSize,
   obsKey,
   pickBest,
+  probeOk,
   PRESETS,
   PROMPT_FILES,
   promptText,
   readText,
   registerDesktopObservation,
-  replayScenario,
   resolveElementImpl,
-  RETRY_BACKOFF_MS,
   scoreOf,
   setActiveTarget,
   setScreenDims,
@@ -65,11 +53,7 @@ import {
   SETTLE_QUIET_MS,
   SIG_SAME,
   sniffMime,
-  sondeOk,
   STABLE_CEILING_MS,
-  stepLabel,
-  stepOnError,
-  stepRetry,
   suivreRedirections,
   TEXT_POLL_MS,
   textCmp,
@@ -77,7 +61,7 @@ import {
   validatePoint,
   valueMatches,
 } from "../../src/bureau";
-import type { PrimitivesBureau, ReponseHttp, RequeteHttp, RequetePost } from "../../src/bureau";
+import type { ReponseHttp, RequeteHttp, RequetePost } from "../../src/bureau";
 import { dimensionsImage } from "@elpis/images";
 import type { Dict } from "@elpis/common";
 import { decoder, lireVecteurs } from "../vecteurs-moteur";
@@ -110,12 +94,12 @@ type Scenario = {
 type V = {
   detection: Dict & { detections: Scenario[]; lectures: Scenario[]; images: Record<string, string> };
   session: Dict;
-  rejeu: Dict & { scenarios: Dict[] };
+  waits: Dict;
 };
 const vecteurs = lireVecteurs<V>("bureau");
 const det = vecteurs.detection;
 const ses = vecteurs.session;
-const rej = vecteurs.rejeu;
+const waits = vecteurs.waits;
 
 /** Valeurs du moteur comparables au JSON des vecteurs (flottants Python, entiers longs). */
 function brut(v: unknown): unknown {
@@ -503,170 +487,34 @@ describe("session bureau", () => {
   });
 });
 
-describe("rejeu : fonctions pures", () => {
-  it("délais, comparaisons de texte, modes, comptes, requêtes d'attente", async () => {
-    for (const c of liste<{ entree: unknown; valeur: number }>(rej["timeouts"]))
-      expect(clampTimeout(c.entree), String(c.entree)).toBe(c.valeur);
-    for (const c of liste<Attendu & { h: unknown; n: unknown; cmp: unknown }>(rej["comparaisons"]))
+describe("waits: pure helpers", () => {
+  it("text comparisons, modes, values, counts, expectation queries", async () => {
+    for (const c of liste<Attendu & { h: unknown; n: unknown; cmp: unknown }>(waits["comparaisons"]))
       await rejouerAsync(() => textCmp(c.h, c.n, c.cmp), c, JSON.stringify(c));
-    for (const c of liste<{ attente: string; valeur: string }>(rej["modes"]))
+    for (const c of liste<{ attente: string; valeur: string }>(waits["modes"]))
       expect(expectCmp(pyJsonLoads(c.attente)), c.attente).toBe(c.valeur);
-    for (const c of liste<{ v: unknown; n: unknown; cmp: unknown; valeur: boolean }>(rej["valeurs"]))
+    for (const c of liste<{ v: unknown; n: unknown; cmp: unknown; valeur: boolean }>(waits["valeurs"]))
       expect(await valueMatches(c.v, c.n, c.cmp), JSON.stringify(c)).toBe(c.valeur);
-    for (const c of liste<{ cnt: number; op: unknown; n: number; valeur: boolean }>(rej["comptes"]))
+    for (const c of liste<{ cnt: number; op: unknown; n: number; valeur: boolean }>(waits["comptes"]))
       expect(countOk(c.cnt, c.op, c.n), JSON.stringify(c)).toBe(c.valeur);
-    for (const c of liste<{ attente: string; valeur: string }>(rej["requetes"]))
+    for (const c of liste<{ attente: string; valeur: string }>(waits["requetes"]))
       expect(expectQuery(pyJsonLoads(c.attente)), c.attente).toBe(c.valeur);
   });
 
-  it("libellés, points d'ancre, centres, arguments, réessais, politiques, clés, sondes, Hamming, constantes", () => {
-    for (const c of liste<Attendu & { pas: string }>(rej["labels"]))
-      rejouer(() => stepLabel(pyJsonLoads(c.pas)), c, c.pas);
-    for (const c of liste<Attendu & { ancre: string }>(rej["points"]))
-      rejouer(() => anchorPoint(pyJsonLoads(c.ancre)), c, c.ancre);
-    for (const c of liste<Attendu & { element: string }>(rej["centres"]))
+  it("centers, probes, Hamming distances, constants", () => {
+    for (const c of liste<Attendu & { element: string }>(waits["centres"]))
       rejouer(() => center(pyJsonLoads(c.element)), c, c.element);
-    for (const c of liste<{ args: string; valeur: unknown }>(rej["arguments"]))
-      expect(brut(actKwargs(pyJsonLoads(c.args))), c.args).toEqual(c.valeur);
-    for (const c of liste<{ pas: string; valeur: number }>(rej["reessais"]))
-      expect(stepRetry(pyJsonLoads(c.pas)), c.pas).toBe(c.valeur);
-    for (const c of liste<{ pas: string; defaut: string; valeur: string }>(rej["politiques"]))
-      expect(stepOnError(pyJsonLoads(c.pas), c.defaut), c.pas).toBe(c.valeur);
-    for (const c of liste<{ element: string; valeur: string }>(rej["cles_elements"]))
-      expect(elKey(pyJsonLoads(c.element)), c.element).toBe(c.valeur);
-    for (const c of liste<{ obs: string; valeur: boolean }>(rej["sondes"]))
-      expect(sondeOk(pyJsonLoads(c.obs)), c.obs).toBe(c.valeur);
-    for (const c of liste<{ a: unknown; b: unknown; valeur: number }>(rej["hamming"]))
+    for (const c of liste<{ obs: string; valeur: boolean }>(waits["sondes"]))
+      expect(probeOk(pyJsonLoads(c.obs)), c.obs).toBe(c.valeur);
+    for (const c of liste<{ a: unknown; b: unknown; valeur: number }>(waits["hamming"]))
       expect(hamHex(c.a, c.b), JSON.stringify(c)).toBe(c.valeur);
     expect({
-      defaut: DEFAULT_TIMEOUT_MS,
-      min: MIN_TIMEOUT_MS,
-      max: MAX_TIMEOUT_MS,
       stable: STABLE_CEILING_MS,
       calme: SETTLE_QUIET_MS,
       sondage: SETTLE_POLL_MS,
       element: ELEMENT_POLL_MS,
       texte: TEXT_POLL_MS,
       identique: SIG_SAME,
-      pause: RETRY_BACKOFF_MS,
-      reessais: MAX_RETRY,
-    }).toEqual(rej["constantes"]);
-  });
-});
-
-/** Primitives scriptées comme l'environnement Python : sondes et observations inscrites dans la session. */
-function primitivesScriptees(script: Dict, journal: unknown[]): PrimitivesBureau {
-  const files = new Map(Object.entries(script).filter(([, v]) => Array.isArray(v)) as [string, unknown[]][]);
-  const suivant = (cle: string, defaut: unknown): unknown => {
-    const f = files.get(cle);
-    if (!f || f.length === 0) return structuredClone(defaut);
-    return structuredClone(f.length > 1 ? f.shift() : f[0]);
-  };
-  const inscrire = (u: string, t: string, res: unknown): unknown => {
-    const r = res as Dict | null;
-    if (r && typeof r === "object" && !Array.isArray(r) && r["ok"] !== false && Array.isArray(r["elements"]))
-      registerDesktopObservation(u, t, assignStableIds(u, t, r["elements"]));
-    return res;
-  };
-  return {
-    grab: async (_u, t) => {
-      journal.push(["grab", t]);
-      return { ok: true, sig: suivant("sigs", "aaaaaaaaaaaaaaaa") };
-    },
-    probeTree: async (u, t) => {
-      journal.push(["probe", t]);
-      return inscrire(u, t, suivant("sondes", { ok: true, elements: [] }));
-    },
-    observe: async (u, t, o) => {
-      journal.push(["observe", t, o.prompt, o.use_vision, o.use_tree, o.persist_frame ?? true]);
-      return inscrire(u, t, suivant("observes", { ok: true, elements: [], frame_token: "f" }));
-    },
-    act: async (_u, t, kw) => {
-      journal.push(["act", t, { ...kw }]);
-      return suivant("actions", { ok: true, op: kw["op"] ?? null, frame_token: "tok" });
-    },
-    readText: async (_u, t, o) => {
-      journal.push(["read", t, o.element_id ?? ""]);
-      return { ok: true, text: suivant("textes", "") };
-    },
-    launch: async (_u, t, o) => {
-      journal.push(["launch", t, o.app, o.timeout_ms]);
-      return suivant("lancements", { ok: true, found: true, frame_token: "f" });
-    },
-    waitWindow: async (_u, t, o) => {
-      journal.push([
-        "wait_window",
-        t,
-        { title_re: o.title_re, auto_id: o.auto_id, ready: o.ready, timeout_ms: o.timeout_ms },
-      ]);
-      return suivant("fenetres", { ok: true, found: true });
-    },
-  };
-}
-
-/** Horloge simulée neuve (une par scénario, comme le module `time` remplacé côté Python). */
-function horlogeNeuve(): void {
-  const h = { t: 1000.0 };
-  installerHorlogeRejeu({
-    monotone: () => h.t,
-    dormir: async (s) => {
-      h.t += s;
-    },
-  });
-}
-
-describe("rejeu de scénarios (primitives et horloge simulées)", () => {
-  afterAll(() => {
-    installerHorlogeRejeu(null);
-    installerPrimitivesBureau(null);
-    installerAncres(null);
-  });
-
-  it(`${rej.scenarios.length} scénarios : mêmes résultats, mêmes appels aux primitives`, async () => {
-    for (const sc of rej.scenarios) {
-      const nom = sc["nom"] as string;
-      horlogeNeuve();
-      const journal: unknown[] = [];
-      const ancresVues: JournalAncres = [];
-      ancres(() => null, ancresVues);
-      installerPrimitivesBureau(primitivesScriptees(sc["script"] as Dict, journal));
-      const restaurer =
-        "heal" in sc
-          ? surchargerConfig({ DESKTOP_REPLAY_SELF_HEAL_MAX: sc["heal"] as number })
-          : () => undefined;
-      let appels = 0;
-      const pasVus: unknown[] = [];
-      const arret = sc["arret_apres"] as number | undefined;
-      const leve = Boolean(sc["arret_leve"]);
-      try {
-        await rejouerAsync(
-          () =>
-            replayScenario(structuredClone(sc["pas"]), "u", sc["cible"] as string, {
-              onStep: (rec) => {
-                pasVus.push(rec["step_index"]);
-                if (sc["leve"]) throw new Error("rappel en panne");
-              },
-              fromStep: sc["depuis"] ?? 0,
-              defaultOnError: (sc["defaut"] as string | undefined) ?? "continue",
-              shouldAbort:
-                arret !== undefined || leve
-                  ? () => {
-                      appels += 1;
-                      if (leve) throw Object.assign(new Error("arrêt en panne"), { name: "RuntimeError" });
-                      return arret !== undefined && appels > arret;
-                    }
-                  : null,
-            }),
-          sc["sortie"] as Attendu,
-          nom,
-        );
-      } finally {
-        restaurer();
-      }
-      const records = ancresVues.filter((a) => a[0] === "record").map((a) => ["ancre", ...a]);
-      expect(brut([...journal, ...records]), nom).toEqual(decoder(sc["journal"]));
-      expect(pasVus, nom).toEqual(sc["pas_vus"]);
-      expect(appels, nom).toBe(sc["appels_arret"]);
-    }
+    }).toEqual(waits["constantes"]);
   });
 });

@@ -70,15 +70,15 @@ describe("section ouverte selon l'écran", () => {
     const { a } = aide([guide("## Titre")], () => ecran);
     await a.openHelp();
     expect(a.helpSection.value).toBe("routines");
-    ecran = "studio";
+    ecran = "agents";
     await a.openHelp(new MouseEvent("click"));
-    expect(a.helpSection.value).toBe("studio");
+    expect(a.helpSection.value).toBe("agents");
     await a.openHelp("faq");
     expect(a.helpSection.value).toBe("faq");
   });
 
   it("chaque page a sa section ; le chat ouvre l'éditeur s'il est déployé, le chat en conversation, rien sur l'accueil", () => {
-    expect(Object.keys(HELP_SECTIONS).sort()).toEqual(["agents", "routines", "studio"]);
+    expect(Object.keys(HELP_SECTIONS).sort()).toEqual(["agents", "routines"]);
     expect(helpKey("routines", true, true)).toBe("routines");
     expect(helpKey("inconnue", false, true)).toBe("");
     expect(helpKey("chat", true, true)).toBe("editeur");

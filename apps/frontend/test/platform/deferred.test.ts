@@ -61,7 +61,7 @@ describe("morceaux à la demande", () => {
     let saisie = "";
     const m = createChunks(
       {
-        studio: () => Promise.resolve({ default: "StudioPage" }),
+        settings: () => Promise.resolve({ default: "SettingsModal" }),
         agents: () =>
           coupure ? Promise.reject(new Error("coupure")) : Promise.resolve({ default: "AgentsPage" }),
         routines: () => Promise.reject(new Error("404")),
@@ -73,16 +73,16 @@ describe("morceaux à la demande", () => {
         updated: (recharger) => propositions.push(recharger),
       },
     );
-    await m.preload("studio");
-    await m.open("studio");
-    expect(charges).toEqual(["studio"]);
+    await m.preload("settings");
+    await m.open("settings");
+    expect(charges).toEqual(["settings"]);
 
     servir(() => Promise.resolve(new Response(PAGE)));
     await m.open("agents");
-    expect([charges, echecs.length, recharge.mock.calls.length]).toEqual([["studio"], 1, 0]);
+    expect([charges, echecs.length, recharge.mock.calls.length]).toEqual([["settings"], 1, 0]);
     coupure = false;
     echecs[0]?.();
-    await vi.waitFor(() => expect(charges).toEqual(["studio", "agents"]));
+    await vi.waitFor(() => expect(charges).toEqual(["settings", "agents"]));
 
     servir(() => Promise.resolve(new Response(PAGE.replace("AAAA1111", "CCCC3333"))));
     saisie = "brouillon en cours";

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Harnais route-mock pour VÉRIFIER le centre de notifications (panneau, toast à
-// l'arrivée, deep-link, réglage OS) sans backend. Réplique @include + /static
-// comme studio-server, mocke le boot logged-in + /api/notifications/* + un flux
-// SSE /api/system-events avec INJECTION à la demande via /__inject.
-// Lancement : PERF_PORT=8904 node tests/frontend/notif-server.mjs
+// Route-mock harness that checks the notification centre (panel, toast on
+// arrival, deep link, OS setting) without a backend: serves the pages and
+// /static, mocks the signed-in boot, /api/notifications/* and an SSE stream
+// /api/system-events with injection on demand through /__inject.
+// Run: PERF_PORT=8904 node tests/frontend/notif-server.mjs
 import http from 'http';
 import fs from 'fs';
 import path from 'path';

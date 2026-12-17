@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/i18n/pseudo-rest.test.ts — Agents, routines, skills, secrets and Studio in the en-XA pseudo-language: every visible text, title and label of the main components comes from a catalogue. */
+/** apps/frontend/test/i18n/pseudo-rest.test.ts — Agents, routines, skills and secrets in the en-XA pseudo-language: every visible text, title and label of the main components comes from a catalogue. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, proxyRefs, reactive, ref } from "vue";
 import type { InjectionKey } from "vue";
@@ -19,9 +19,6 @@ import SecretList from "../../src/components/secrets/SecretList.vue";
 import SecretsTable from "../../src/components/secrets/SecretsTable.vue";
 import SecretForm from "../../src/components/secrets/SecretForm.vue";
 import SkillsTab from "../../src/components/skills/SkillsTab.vue";
-import StudioContextMenu from "../../src/components/studio/StudioContextMenu.vue";
-import StudioInspector from "../../src/components/studio/StudioInspector.vue";
-import StudioPage from "../../src/components/studio/StudioPage.vue";
 import { SessionManager } from "../../src/features/auth/session";
 import { SETTINGS_DOMAIN_KEY } from "../../src/features/settings/domain";
 import type { SettingsDomain } from "../../src/features/settings/domain";
@@ -46,9 +43,7 @@ import { createSkillsApi } from "../../src/features/skills/api";
 import { SKILLS_KEY } from "../../src/features/skills/domain";
 import type { SkillsDomain } from "../../src/features/skills/domain";
 import { createSkills } from "../../src/features/skills/skills";
-import { STUDIO_KEY } from "../../src/features/studio/domain";
-import { KEY_SHORTCUTS } from "../../src/features/studio/mini-chat";
-import { changeLanguage, t } from "../../src/platform/i18n";
+import { changeLanguage } from "../../src/platform/i18n";
 import { HttpClient } from "../../src/platform/http/client";
 import { demonter, etat, monter } from "../chat/page/montage";
 import { json } from "../aides";
@@ -551,144 +546,5 @@ describe("pseudo-language, secrets", () => {
     );
     await settle();
     expect(unmarked(form, data)).toEqual([]);
-  });
-});
-
-describe("pseudo-language, Studio", () => {
-  const el = { id: "e1", role: "button", label: "OK", auto_id: "okBtn", box: [0, 0, 10, 10] };
-  const sd = (over: Record<string, unknown> = {}) =>
-    etat({
-      currentView: "studio",
-      studioExpert: true,
-      studioTab: "script",
-      studioFrame: { imageUrl: "", boxes: [], imgW: 0, imgH: 0, target: "", ts: 0 },
-      studioTargets: [{ name: "vm1", os: "win", default: true }],
-      selectedTarget: "vm1",
-      studioMonitors: [{ index: 0, label: "Screen 1", width: 1920, height: 1080 }],
-      studioMonitor: 0,
-      studioElements: [],
-      studioTreeRows: [],
-      studioLayers: [],
-      studioLayersOpen: false,
-      studioActionsOpen: true,
-      studioSettingsOpen: true,
-      studioRaw: false,
-      studioPrompt: "",
-      studioError: "",
-      studioChatMessages: [],
-      studioChatInput: "",
-      autoScripts: [{ name: "demo", slug: "demo", path: "automations/demo.py" }],
-      autoListOpen: true,
-      autoOutline: [{ line: 0, kind: "code", text: "s.snapshot()" }],
-      autoRun: null,
-      autoCode: "",
-      autoName: "demo",
-      autoWaitSec: 5,
-      autoRailWidth: 400,
-      autoRecording: false,
-      autoIgnored: 2,
-      autoDirty: true,
-      autoNeedsVision: true,
-      autoDlOpen: true,
-      autoRunMenuOpen: true,
-      autoRunTargets: { vm1: true },
-      studioTreeWidth: 300,
-      studioTreeOpen: true,
-      studioAuditOpen: false,
-      autoLineCount: 3,
-      studioText: null,
-      studioAuditResume: { rows: 0, unnamed: 0 },
-      studioAudit: { interactive: 0, unnamed: 0, rows: [] },
-      selectedElement: null,
-      studioInspectInfo: null,
-      studioDrag: null,
-      studioDragFrom: null,
-      studioTextModal: null,
-      studioLayerActive: false,
-      studioLayerFiltered: [],
-      studioOverlayElements: [],
-      studioCtxMenu: null,
-      studioReading: false,
-      studioCapturing: false,
-      studioLive: false,
-      studioDepthMax: 0,
-      studioChatStreaming: false,
-      autoRunSteps: [],
-      autoClearArmed: false,
-      autoComposeOn: false,
-      autoEditorReady: false,
-      autoHelpOpen: false,
-      autoCursorLine: -1,
-      autoAiPrompt: "",
-      autoAiBusy: false,
-      autoAiLast: "",
-      autoSaving: false,
-      autoLoading: false,
-      autoCurrent: "",
-      autoDlBusy: false,
-      autoRepairBusy: false,
-      studioStageMode: "inspect",
-      studioScroll: null,
-      elementDisplay: (e: { label?: string }) => e.label ?? "",
-      layerLabel: () => "",
-      isLayerOn: () => true,
-      ...over,
-    });
-  const data = [
-    "vm1",
-    "win",
-    "Screen 1",
-    "demo",
-    "automations/demo.py",
-    "s.snapshot()",
-    "OK",
-    "button",
-    "okBtn",
-    "≤ 1",
-    "1.",
-    "2.",
-    "3.",
-    "5",
-  ];
-
-  it("context menu, every submenu", async () => {
-    const domain = sd({
-      studioCtxMenu: { x: 1, y: 2, el, point: null },
-      studioCtxSub: "script",
-      ctxSubUp: () => false,
-      ctxSubPos: () => "left-full",
-    });
-    const host = monter(StudioContextMenu, [[key(STUDIO_KEY), domain]]);
-    for (const sub of ["script", "clics", "ctrl", "saisie", "keys", "souris", "lecture"]) {
-      domain["studioCtxSub"] = sub;
-      await nextTick();
-      expect(unmarked(host, data), sub).toEqual([]);
-    }
-    expect(KEY_SHORTCUTS.length).toBeGreaterThan(0);
-  });
-
-  it("inspector bar", async () => {
-    const domain = sd({
-      studioStageMode: "inspect",
-      studioInspectInfo: { crumbs: [el], el, quality: "uia", target: "auto_id='okBtn'" },
-      studioInspectOpen: true,
-      studioInspectRows: [{ k: t("studio:inspect.role"), v: "button" }],
-      qualityLabel: () => t("studio:quality.uia"),
-      qualityClass: () => "",
-    });
-    const host = monter(StudioInspector, [[key(STUDIO_KEY), domain]]);
-    await nextTick();
-    expect(unmarked(host, [...data, "auto_id='okBtn'"])).toEqual([]);
-  });
-
-  it("page: empty stage, assistant and script tabs", async () => {
-    const domain = sd();
-    const host = monter(StudioPage, [[key(STUDIO_KEY), domain]]);
-    await nextTick();
-    expect(unmarked(host, data)).toEqual([]);
-    domain["studioExpert"] = false;
-    domain["studioTab"] = "assistant";
-    await nextTick();
-    expect(unmarked(host, data)).toEqual([]);
   });
 });

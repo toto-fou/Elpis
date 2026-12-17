@@ -103,18 +103,14 @@ export function noTargetErr(): Dict {
 /** Points de terminaison en lecture pure : rejoués sur erreur réseau ; tout le reste est mutant (jamais rejoué). */
 export const RETRY_ON_CONN: ReadonlySet<string> = new Set([
   "/health",
-  "/monitors",
   "/screenshot",
   "/ui_tree",
   "/windows",
   "/clipboard_get",
   "/wait_window",
-  "/wait_element",
 ]);
-/** Sur délai de lecture, les `/wait_*` ne sont pas rejoués : l'attente aurait doublé. */
-export const RETRY_ON_TIMEOUT: ReadonlySet<string> = new Set(
-  [...RETRY_ON_CONN].filter((e) => e !== "/wait_window" && e !== "/wait_element"),
-);
+/** On a read timeout, `/wait_window` is not replayed: the wait would double. */
+export const RETRY_ON_TIMEOUT: ReadonlySet<string> = new Set([...RETRY_ON_CONN].filter((e) => e !== "/wait_window"));
 const CONNEXION = new Set(["ConnectionError", "ConnectTimeout", "SSLError", "ProxyError"]);
 const DELAI = new Set(["ReadTimeout", "Timeout"]);
 

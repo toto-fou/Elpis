@@ -330,19 +330,6 @@ export class ClientRappel {
     return (report.refused ?? 0) > 0 ? IMPORT_GARDE : report.created;
   }
 
-  /** Notification de fin d'automatisation du bureau pour `compte` (enveloppe signée : le core n'accepte pas d'autre destinataire). */
-  async creerNotification(compte: CompteSigne, titre: string, corps: string): Promise<boolean> {
-    return (
-      (await this.appeler(
-        "POST",
-        "/api/internal/notifications",
-        undefined,
-        { title: titre, body: corps },
-        compte,
-      )) !== null
-    );
-  }
-
   /** PR ouverte par le core pour `compte` (`/api/internal/git/pr`) : issue `{outcome, …}`, `rejected` si le core refuse la demande (4xx) ; `null` : core injoignable. Le jeton de l'API de PR ne quitte jamais main. */
   async ouvrirPr(
     compte: CompteSigne,

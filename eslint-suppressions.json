@@ -1,9 +1,4 @@
 {
-  "apps/core/src/familles/bureau.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
   "apps/core/test/robustesse.test.ts": {
     "@typescript-eslint/only-throw-error": {
       "count": 1

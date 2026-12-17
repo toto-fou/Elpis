@@ -51,7 +51,7 @@ afterAll(async () => {
 /** Joue un tour et rend les outils intégrés proposés et le refus transmis à la boucle. */
 async function tour(
   reglages: Dict,
-  o: { plan?: boolean; ephemeral?: boolean; reveil?: boolean } = {},
+  o: { plan?: boolean; reveil?: boolean; body?: Dict } = {},
 ): Promise<{
   proposes: string[];
   deny: string[];
@@ -91,7 +91,7 @@ async function tour(
     {
       chat_id: chat,
       messages: [{ role: "user", content: "crée une routine" }],
-      ...(o.ephemeral ? { ephemeral: true } : {}),
+      ...o.body,
     },
     o.reveil ? { origin: "job_wake", wake: {}, depth: 1 } : null,
   );
@@ -106,10 +106,6 @@ describe("ask_user intégré au tour", () => {
     expect((await tour({}, { plan: true })).proposes).toContain("ask_user");
     expect((await tour({ enable_mcp: false })).proposes).not.toContain("ask_user");
   });
-
-  it("absent from an ephemeral turn", async () => {
-    expect((await tour({}, { ephemeral: true })).proposes).not.toContain("ask_user");
-  });
 });
 
 describe("routine_save intégré au tour", () => {
@@ -122,10 +118,6 @@ describe("routine_save intégré au tour", () => {
     expect(plan.proposes).not.toContain("routine_save");
     expect(plan.deny).toContain("routine_save");
   });
-
-  it("absent from an ephemeral turn", async () => {
-    expect((await tour({}, { ephemeral: true })).proposes).not.toContain("routine_save");
-  });
 });
 
 describe("turn status line", () => {
@@ -136,12 +128,12 @@ describe("turn status line", () => {
   });
 });
 
-describe("skills in an ephemeral turn", () => {
-  it("nothing is written: skill_save and skill_delete denied, reading stays", async () => {
-    const { deny } = await tour({}, { ephemeral: true });
-    expect(deny).toEqual(expect.arrayContaining(["skill_save", "skill_delete"]));
-    expect(deny).not.toContain("skill_get");
-    expect((await tour({})).deny).not.toContain("skill_save");
+describe("a body with an ephemeral field", () => {
+  it("is an ordinary turn: ask_user, routine_save and agent_save offered, skill writes allowed", async () => {
+    const { proposes, deny } = await tour({}, { body: { ephemeral: true } });
+    expect(proposes).toEqual(expect.arrayContaining(["ask_user", "routine_save", "agent_save"]));
+    expect(deny).not.toContain("skill_save");
+    expect(deny).not.toContain("skill_delete");
   });
 });
 
@@ -158,10 +150,6 @@ describe("agent_save intégré au tour", () => {
     } finally {
       remettre();
     }
-  });
-
-  it("absent from an ephemeral turn", async () => {
-    expect((await tour({}, { ephemeral: true })).proposes).not.toContain("agent_save");
   });
 
   it("tour de réveil (job_wake) : proposé (outils du tour inchangés) mais refusé, une injection ne réécrit pas un agent", async () => {

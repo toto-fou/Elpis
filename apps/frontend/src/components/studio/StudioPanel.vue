@@ -80,135 +80,129 @@ const ICON =
           <i class="ph ph-caret-right" aria-hidden="true"></i>
         </button>
       </div>
-      <Transition name="fade" mode="out-in">
-        <div
-          :key="shown.id"
-          class="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3.5 flex flex-col gap-3.5"
-          :data-studio-shown="shown.id"
+      <div
+        :key="shown.id"
+        class="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3.5 flex flex-col gap-3.5"
+        :data-studio-shown="shown.id"
+      >
+        <button
+          type="button"
+          class="block w-full rounded-xl overflow-hidden bg-slate-100 cursor-zoom-in"
+          :style="{ aspectRatio: `${shown.width} / ${shown.height}` }"
+          :title="t('studio:panel.full_screen')"
+          :aria-label="t('studio:panel.full_screen')"
+          data-studio-preview
+          @click="d.imgZoom = shown.url"
         >
+          <img
+            :src="shown.url"
+            :alt="shown.prompt || t('studio:gallery.untitled')"
+            class="w-full h-full object-contain"
+          />
+        </button>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-if="d.studioCanEdit"
+            type="button"
+            :class="[BUTTON, 'bg-blue-600 text-white hover:bg-blue-700']"
+            data-studio-edit
+            @click="d.openStudioEditor(shown)"
+          >
+            <i class="ph ph-sliders-horizontal text-[15px]" aria-hidden="true"></i
+            >{{ t("studio:panel.edit") }}
+          </button>
           <button
             type="button"
-            class="block w-full rounded-xl overflow-hidden bg-slate-100 cursor-zoom-in"
-            :style="{ aspectRatio: `${shown.width} / ${shown.height}` }"
-            :title="t('studio:panel.full_screen')"
-            :aria-label="t('studio:panel.full_screen')"
-            data-studio-preview
-            @click="d.imgZoom = shown.url"
+            :class="[BUTTON, SECONDARY]"
+            :title="t('studio:panel.edit_in_chat_title')"
+            data-studio-edit-in-chat
+            @click="d.editStudioImageInChat(shown)"
           >
-            <img
-              :src="shown.url"
-              :alt="shown.prompt || t('studio:gallery.untitled')"
-              class="w-full h-full object-contain"
-            />
+            <i class="ph ph-chat-centered-text text-[15px]" aria-hidden="true"></i
+            >{{ t("studio:panel.edit_in_chat") }}
           </button>
-          <div class="flex flex-wrap gap-1.5">
-            <button
-              v-if="d.studioCanEdit"
-              type="button"
-              :class="[BUTTON, 'bg-blue-600 text-white hover:bg-blue-700']"
-              data-studio-edit
-              @click="d.openStudioEditor(shown)"
-            >
-              <i class="ph ph-sliders-horizontal text-[15px]" aria-hidden="true"></i
-              >{{ t("studio:panel.edit") }}
-            </button>
-            <button
-              type="button"
-              :class="[BUTTON, SECONDARY]"
-              :title="t('studio:panel.edit_in_chat_title')"
-              data-studio-edit-in-chat
-              @click="d.editStudioImageInChat(shown)"
-            >
-              <i class="ph ph-chat-centered-text text-[15px]" aria-hidden="true"></i
-              >{{ t("studio:panel.edit_in_chat") }}
-            </button>
-          </div>
-          <p
-            v-if="shown.prompt"
-            class="text-sm leading-relaxed text-slate-800 break-words"
-            data-studio-prompt
-          >
-            {{ shown.prompt }}
-          </p>
-          <dl class="grid grid-cols-[110px_1fr] gap-x-2.5 gap-y-1.5 text-[13px]" data-studio-details>
-            <dt class="text-slate-500">{{ t("studio:panel.created") }}</dt>
-            <dd class="text-slate-800">
-              {{ formatDateTime(shown.created_at * 1000, { dateStyle: "medium", timeStyle: "short" }) }}
-            </dd>
-            <dt class="text-slate-500">{{ t("studio:panel.size") }}</dt>
-            <dd class="text-slate-800 tabular-nums">{{ shown.width }} × {{ shown.height }}</dd>
-            <template v-if="shown.model">
-              <dt class="text-slate-500">{{ t("studio:panel.model") }}</dt>
-              <dd class="text-slate-800 break-words">{{ shown.model }}</dd>
-            </template>
-            <template v-if="shown.seed !== undefined">
-              <dt class="text-slate-500">{{ t("studio:panel.seed") }}</dt>
-              <dd class="text-slate-800 tabular-nums">{{ shown.seed }}</dd>
-            </template>
-            <template v-if="shown.chat_id">
-              <dt class="text-slate-500">{{ t("studio:panel.conversation") }}</dt>
-              <dd>
-                <button
-                  type="button"
-                  class="text-left text-blue-600 hover:underline break-words"
-                  data-studio-conversation
-                  @click="shown.chat_id && d.openStudioConversation(shown.chat_id)"
-                >
-                  {{ chatTitle }}
-                </button>
-              </dd>
-            </template>
-          </dl>
-          <div v-if="original.versions > 0" data-studio-versions>
-            <p class="mb-1.5 text-[12.5px] font-semibold text-slate-500">{{ t("studio:panel.versions") }}</p>
-            <p v-if="d.studioVersionsError" role="alert" class="text-[12.5px] text-red-600">
-              {{ d.studioVersionsError }}
-            </p>
-            <p v-else-if="d.studioVersionsLoading" role="status" class="text-[12.5px] text-slate-500">
-              {{ t("common:states.loading") }}
-            </p>
-            <div v-else class="flex gap-2 overflow-x-auto pb-0.5 custom-scrollbar">
+        </div>
+        <p v-if="shown.prompt" class="text-sm leading-relaxed text-slate-800 break-words" data-studio-prompt>
+          {{ shown.prompt }}
+        </p>
+        <dl class="grid grid-cols-[110px_1fr] gap-x-2.5 gap-y-1.5 text-[13px]" data-studio-details>
+          <dt class="text-slate-500">{{ t("studio:panel.created") }}</dt>
+          <dd class="text-slate-800">
+            {{ formatDateTime(shown.created_at * 1000, { dateStyle: "medium", timeStyle: "short" }) }}
+          </dd>
+          <dt class="text-slate-500">{{ t("studio:panel.size") }}</dt>
+          <dd class="text-slate-800 tabular-nums">{{ shown.width }} × {{ shown.height }}</dd>
+          <template v-if="shown.model">
+            <dt class="text-slate-500">{{ t("studio:panel.model") }}</dt>
+            <dd class="text-slate-800 break-words">{{ shown.model }}</dd>
+          </template>
+          <template v-if="shown.seed !== undefined">
+            <dt class="text-slate-500">{{ t("studio:panel.seed") }}</dt>
+            <dd class="text-slate-800 tabular-nums">{{ shown.seed }}</dd>
+          </template>
+          <template v-if="shown.chat_id">
+            <dt class="text-slate-500">{{ t("studio:panel.conversation") }}</dt>
+            <dd>
               <button
-                v-for="(v, i) in d.studioVersions"
-                :key="v.id"
                 type="button"
-                class="shrink-0 w-16 text-center text-[11.5px] text-slate-500"
-                :aria-pressed="v.id === shown.id ? 'true' : 'false'"
-                :data-studio-version="v.id"
-                @click="d.showStudioVersion(v.id)"
+                class="text-left text-blue-600 hover:underline break-words"
+                data-studio-conversation
+                @click="shown.chat_id && d.openStudioConversation(shown.chat_id)"
               >
-                <span
-                  class="elpis-studio-thumb block w-16 h-16 mb-0.5 rounded-lg overflow-hidden bg-slate-100"
-                  :class="{ 'is-selected': v.id === shown.id }"
-                >
-                  <img :src="v.thumb_url || v.url" alt="" loading="lazy" class="w-full h-full object-cover" />
-                </span>
-                {{ i === 0 ? t("studio:panel.original") : t("studio:panel.version", { n: i }) }}
+                {{ chatTitle }}
               </button>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-1.5">
+            </dd>
+          </template>
+        </dl>
+        <div v-if="original.versions > 0" data-studio-versions>
+          <p class="mb-1.5 text-[12.5px] font-semibold text-slate-500">{{ t("studio:panel.versions") }}</p>
+          <p v-if="d.studioVersionsError" role="alert" class="text-[12.5px] text-red-600">
+            {{ d.studioVersionsError }}
+          </p>
+          <p v-else-if="d.studioVersionsLoading" role="status" class="text-[12.5px] text-slate-500">
+            {{ t("common:states.loading") }}
+          </p>
+          <div v-else class="flex gap-2 overflow-x-auto pb-0.5 custom-scrollbar">
             <button
+              v-for="(v, i) in d.studioVersions"
+              :key="v.id"
               type="button"
-              :class="[BUTTON, SECONDARY]"
-              data-studio-download
-              @click="d.downloadStudioImage(shown)"
+              class="shrink-0 w-16 text-center text-[11.5px] text-slate-500"
+              :aria-pressed="v.id === shown.id ? 'true' : 'false'"
+              :data-studio-version="v.id"
+              @click="d.showStudioVersion(v.id)"
             >
-              <i class="ph ph-download-simple text-[15px]" aria-hidden="true"></i
-              >{{ t("common:actions.download") }}
-            </button>
-            <button
-              v-if="shown.prompt"
-              type="button"
-              :class="[BUTTON, SECONDARY]"
-              data-studio-copy
-              @click="d.copyStudioPrompt(shown)"
-            >
-              <i class="ph ph-copy text-[15px]" aria-hidden="true"></i>{{ t("studio:panel.copy_prompt") }}
+              <span
+                class="elpis-studio-thumb block w-16 h-16 mb-0.5 rounded-lg overflow-hidden bg-slate-100"
+                :class="{ 'is-selected': v.id === shown.id }"
+              >
+                <img :src="v.thumb_url || v.url" alt="" loading="lazy" class="w-full h-full object-cover" />
+              </span>
+              {{ i === 0 ? t("studio:panel.original") : t("studio:panel.version", { n: i }) }}
             </button>
           </div>
         </div>
-      </Transition>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            :class="[BUTTON, SECONDARY]"
+            data-studio-download
+            @click="d.downloadStudioImage(shown)"
+          >
+            <i class="ph ph-download-simple text-[15px]" aria-hidden="true"></i
+            >{{ t("common:actions.download") }}
+          </button>
+          <button
+            v-if="shown.prompt"
+            type="button"
+            :class="[BUTTON, SECONDARY]"
+            data-studio-copy
+            @click="d.copyStudioPrompt(shown)"
+          >
+            <i class="ph ph-copy text-[15px]" aria-hidden="true"></i>{{ t("studio:panel.copy_prompt") }}
+          </button>
+        </div>
+      </div>
       <div class="shrink-0 flex items-center justify-between gap-3 px-3.5 py-2.5 border-t border-slate-200">
         <span class="text-[12px] text-slate-500" aria-live="polite" data-studio-delete-note>{{
           armed && shown.parent_id === null && shown.versions > 0

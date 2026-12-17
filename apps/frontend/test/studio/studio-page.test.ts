@@ -200,7 +200,7 @@ describe("Studio page: tile menu", () => {
     remove?.click();
     await settle();
     expect(deletes(s)).toEqual(["/api/images/a"]);
-    expect(host.querySelector("[data-studio-menu]")).toBeNull();
+    expect(host.querySelector("[data-studio-menu]:not([inert])")).toBeNull();
   });
 });
 
@@ -220,7 +220,7 @@ describe("Studio page: imports", () => {
       "anim.gif — Format non pris en charge (PNG, JPEG ou WebP).",
     );
     host.querySelector<HTMLButtonElement>("[data-studio-import-dismiss]")?.click();
-    await nextTick();
+    await settle();
     expect(host.querySelector("[data-studio-import-error]")).toBeNull();
 
     const zone = host.querySelector("[data-studio-gallery]");

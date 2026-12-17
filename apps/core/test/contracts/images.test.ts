@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import { config, invalidateConfigCache } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { CONTRATS_REST, schemaReponseEtatImages, schemaReponseTranscription } from "@elpis/contracts";
+import { CONTRATS_REST, imageStatusResponseSchema, schemaReponseTranscription } from "@elpis/contracts";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -47,7 +47,7 @@ describe("contrats REST : images (core réel)", () => {
       }),
     );
     invalidateConfigCache();
-    const pret = schemaReponseEtatImages.parse(await core.appeler("GET", "/api/image/status", { cookie }));
+    const pret = imageStatusResponseSchema.parse(await core.appeler("GET", "/api/image/status", { cookie }));
     expect(pret).toMatchObject({ ready: true, available: true, provider: "openai", stored: 0 });
     await core.appeler("GET", "/api/image/status");
   });

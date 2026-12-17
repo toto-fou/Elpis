@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/images/api.ts — REST access to images, responses checked against the contract schemas. */
-import { schemaReponseEtatImages, schemaReponseGalerieImages } from "@elpis/contracts";
-import type { ImageGeneree } from "@elpis/contracts";
+import { galleryResponseSchema, imageStatusResponseSchema } from "@elpis/contracts";
+import type { StoredImage } from "@elpis/contracts";
 
 import type { HttpClient } from "../../platform/http/client";
 import type { ImagePreferences } from "./formats";
@@ -29,7 +29,7 @@ export interface ImageEngineStatus {
 }
 
 export interface GalleryPage {
-  items: ImageGeneree[];
+  items: StoredImage[];
   next_before: number | null;
   total: number;
   keep: number;
@@ -51,18 +51,14 @@ export interface ApiImages {
 export function createImagesApi(http: HttpClient): ApiImages {
   return {
     async status() {
-      const r = await http.request("/api/image/status", {}, { schema: schemaReponseEtatImages });
+      const r = await http.request("/api/image/status", {}, { schema: imageStatusResponseSchema });
       return r.type === "ok" ? (r.value as ImageEngineStatus) : null;
     },
     async gallery({ limit, before, chat }) {
       const qs = new URLSearchParams({ limit: String(limit) });
       if (before !== null && before !== undefined) qs.set("before", String(before));
       if (chat) qs.set("chat_id", chat);
-      const r = await http.request(
-        `/api/images?${qs.toString()}`,
-        {},
-        { schema: schemaReponseGalerieImages },
-      );
+      const r = await http.request(`/api/images?${qs.toString()}`, {}, { schema: galleryResponseSchema });
       return r.type === "ok" ? r.value : null;
     },
     async delete(id) {

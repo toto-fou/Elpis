@@ -66,6 +66,12 @@ describe("literal HTML in the markdown engine", () => {
     expect(item?.textContent).toBe("a\n<div>x</div>");
   });
 
+  it.each(["pre", "code", "kbd", "script"])("text after an inline <%s> tag stays text", (tag) => {
+    const html = engine.renderMarkdown(`a <${tag}> b <img/src=x> c`, true);
+    expect(html).toContain("&lt;img/src=x&gt;");
+    expect(parse(html).querySelector("img")).toBeNull();
+  });
+
   it("markdown still applies around the escaped HTML", () => {
     const fragment = parse(engine.renderMarkdown("**strong** and <u>tag</u>", true));
     expect(fragment.querySelector("strong")?.textContent).toBe("strong");

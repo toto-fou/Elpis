@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/studio/editor/zone.ts — the zone of an AI edit: shapes in image pixels, rasterized into a mask (white = repaint, black = keep), enlarged to cover the element's edges. */
-import type { Point, Rect, Size } from "./geometry";
+import type { Dimensions, Point } from "../../common/crop";
+import type { Rect } from "./geometry";
 
 export const ZONE_MODES = ["rectangle", "lasso", "brush", "eraser"] as const;
 export type ZoneMode = (typeof ZONE_MODES)[number];
@@ -17,7 +18,7 @@ export type ZoneShape =
     };
 
 /** Enlargement of the zone: 2 % of the image's short side, at least one pixel. */
-export function maskMargin(size: Size): number {
+export function maskMargin(size: Dimensions): number {
   return Math.max(1, Math.round(0.02 * Math.min(size.width, size.height)));
 }
 
@@ -26,7 +27,7 @@ export function hasZone(shapes: readonly ZoneShape[]): boolean {
   return shapes.some((s) => s.kind !== "stroke" || !s.erase);
 }
 
-function fillRect(mask: Uint8Array, size: Size, r: Rect): void {
+function fillRect(mask: Uint8Array, size: Dimensions, r: Rect): void {
   const x0 = Math.max(0, Math.ceil(r.x - 0.5));
   const x1 = Math.min(size.width, Math.ceil(r.x + r.width - 0.5));
   const y0 = Math.max(0, Math.ceil(r.y - 0.5));
@@ -35,7 +36,7 @@ function fillRect(mask: Uint8Array, size: Size, r: Rect): void {
 }
 
 /** Even-odd scanline fill, sampled at pixel centres. */
-function fillPolygon(mask: Uint8Array, size: Size, points: readonly Point[]): void {
+function fillPolygon(mask: Uint8Array, size: Dimensions, points: readonly Point[]): void {
   if (points.length < 3) return;
   const ys = points.map((p) => p.y);
   const yStart = Math.max(0, Math.floor(Math.min(...ys)));
@@ -67,7 +68,7 @@ function segmentDistance2(px: number, py: number, a: Point, b: Point): number {
   return ex * ex + ey * ey;
 }
 
-function paintStroke(mask: Uint8Array, size: Size, s: Extract<ZoneShape, { kind: "stroke" }>): void {
+function paintStroke(mask: Uint8Array, size: Dimensions, s: Extract<ZoneShape, { kind: "stroke" }>): void {
   const value = s.erase ? 0 : 1;
   const r2 = s.radius * s.radius;
   const segments = Math.max(1, s.points.length - 1);
@@ -85,7 +86,7 @@ function paintStroke(mask: Uint8Array, size: Size, s: Extract<ZoneShape, { kind:
 }
 
 /** One byte per pixel, 1 inside the zone, shapes applied in order. */
-export function rasterizeZone(shapes: readonly ZoneShape[], size: Size): Uint8Array {
+export function rasterizeZone(shapes: readonly ZoneShape[], size: Dimensions): Uint8Array {
   const mask = new Uint8Array(size.width * size.height);
   for (const s of shapes) {
     if (s.kind === "rectangle") fillRect(mask, size, s.rect);
@@ -119,7 +120,7 @@ function dilatePass(
 }
 
 /** Every pixel within `radius` (square neighbourhood) of the zone joins it. */
-export function dilate(mask: Uint8Array, size: Size, radius: number): Uint8Array {
+export function dilate(mask: Uint8Array, size: Dimensions, radius: number): Uint8Array {
   if (radius <= 0) return mask;
   const rows = dilatePass(mask, size.height, size.width, size.width, 1, radius);
   return dilatePass(rows, size.width, size.height, 1, size.width, radius);
@@ -128,7 +129,7 @@ export function dilate(mask: Uint8Array, size: Size, radius: number): Uint8Array
 /** The mask sent to the engine, as opaque RGBA at the image's resolution: white = repaint, black = keep. */
 export function zoneMaskPixels(
   shapes: readonly ZoneShape[],
-  size: Size,
+  size: Dimensions,
 ): Uint8ClampedArray<ArrayBuffer> | null {
   const zone = dilate(rasterizeZone(shapes, size), size, maskMargin(size));
   if (!zone.includes(1)) return null;
@@ -144,7 +145,7 @@ export function zoneMaskPixels(
 }
 
 /** The zone drawn on an image of `from` pixels, on the same image at `to` pixels. */
-export function scaleZone(shapes: readonly ZoneShape[], from: Size, to: Size): ZoneShape[] {
+export function scaleZone(shapes: readonly ZoneShape[], from: Dimensions, to: Dimensions): ZoneShape[] {
   const sx = to.width / from.width;
   const sy = to.height / from.height;
   const point = (p: Point): Point => ({ x: p.x * sx, y: p.y * sy });

@@ -69,7 +69,7 @@ const PRIMARY =
 <template>
   <section
     ref="root"
-    class="flex flex-col h-full min-h-0 bg-white focus:outline-none"
+    class="flex-1 flex flex-col h-full min-h-0 bg-white focus:outline-none"
     tabindex="-1"
     role="region"
     :aria-label="t('studio:editor.region')"

@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/studio/editor/canvas.ts — native canvas side of the editor: decode, render the operations at full resolution, draw the preview, encode PNG. */
+/** apps/frontend/src/features/studio/editor/canvas.ts — native canvas side of the editor: render the operations at full resolution, draw the preview, encode PNG. */
 import { markRaw } from "vue";
 
-import type { Size } from "./geometry";
+import type { Dimensions } from "../../common/crop";
 import { adjustPixels, planOperation } from "./operations";
 import type { Adjustments, EditOperation, Matrix } from "./operations";
 
-export type Picture = HTMLCanvasElement | ImageBitmap;
-
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
-function createSurface(size: Size): HTMLCanvasElement {
+function createSurface(size: Dimensions): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = size.width;
   canvas.height = size.height;
@@ -23,17 +21,18 @@ export function context2d(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
   return ctx;
 }
 
-export async function decodePicture(blob: Blob): Promise<ImageBitmap> {
-  return markRaw(await createImageBitmap(blob));
-}
-
-function adjustSurface(ctx: CanvasRenderingContext2D, size: Size, adjustments: Adjustments): void {
+function adjustSurface(ctx: CanvasRenderingContext2D, size: Dimensions, adjustments: Adjustments): void {
   const pixels = ctx.getImageData(0, 0, size.width, size.height);
   adjustPixels(pixels.data, adjustments);
   ctx.putImageData(pixels, 0, 0);
 }
 
-function drawPlanned(target: HTMLCanvasElement, source: Picture, scale: number, matrix: Matrix): void {
+function drawPlanned(
+  target: HTMLCanvasElement,
+  source: CanvasImageSource,
+  scale: number,
+  matrix: Matrix,
+): void {
   const ctx = context2d(target);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, target.width, target.height);
@@ -47,8 +46,8 @@ function drawPlanned(target: HTMLCanvasElement, source: Picture, scale: number, 
 
 /** The image after every operation, at full resolution. */
 export function renderOperations(
-  source: Picture,
-  size: Size,
+  source: CanvasImageSource,
+  size: Dimensions,
   ops: readonly EditOperation[],
 ): HTMLCanvasElement {
   let out = createSurface(size);
@@ -68,8 +67,8 @@ export function renderOperations(
 /** What the scene shows: `source` with the pending retouch of the open tool, scaled to the canvas's own pixels. */
 export function drawPreview(
   target: HTMLCanvasElement,
-  source: Picture,
-  size: Size,
+  source: CanvasImageSource,
+  size: Dimensions,
   pending: EditOperation | null,
 ): void {
   const plan = pending ? planOperation(pending, size) : null;
@@ -84,7 +83,7 @@ export function pngDataUrl(canvas: HTMLCanvasElement): string {
 }
 
 /** PNG data URL of RGBA pixels. */
-export function encodePixels(rgba: Uint8ClampedArray<ArrayBuffer>, size: Size): string {
+export function encodePixels(rgba: Uint8ClampedArray<ArrayBuffer>, size: Dimensions): string {
   const canvas = createSurface(size);
   context2d(canvas).putImageData(new ImageData(rgba, size.width, size.height), 0, 0);
   return pngDataUrl(canvas);

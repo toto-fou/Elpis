@@ -4,6 +4,7 @@ import { ref, shallowRef } from "vue";
 import type { Ref } from "vue";
 
 import { t } from "../../../platform/i18n";
+import type { Dimensions } from "../../common/crop";
 import {
   cropRatioValue,
   downscaledSize,
@@ -13,8 +14,9 @@ import {
   percentSize,
   resizeCrop,
   roundRect,
+  sameDimensions,
 } from "./geometry";
-import type { CropRatio, Rect, Size } from "./geometry";
+import type { CropRatio, Rect } from "./geometry";
 import { NEUTRAL_ADJUSTMENTS, isNeutral } from "./operations";
 import type { Adjustments, EditOperation } from "./operations";
 
@@ -22,15 +24,13 @@ export type RetouchTool = "crop" | "rotate" | "adjust" | "resize";
 
 export const RETOUCH_TOOLS: readonly RetouchTool[] = ["crop", "rotate", "adjust", "resize"];
 
-const sameSize = (a: Size, b: Size): boolean => a.width === b.width && a.height === b.height;
-
 /** `size`: the image after the applied retouches, which every setting refers to. */
-export function createRetouchDraft(size: Readonly<Ref<Size>>) {
+export function createRetouchDraft(size: Readonly<Ref<Dimensions>>) {
   const cropRatio = ref<CropRatio>("free");
   const cropRect = shallowRef<Rect>(fullRect(size.value));
   const straighten = ref(0);
   const adjustments = shallowRef<Adjustments>(NEUTRAL_ADJUSTMENTS);
-  const resize = shallowRef<Size>(size.value);
+  const resize = shallowRef<Dimensions>(size.value);
   const resizeLinked = ref(true);
 
   /** The change the tool's settings make; `null` while they leave the image as it is. */
@@ -44,7 +44,7 @@ export function createRetouchDraft(size: Readonly<Ref<Size>>) {
       case "adjust":
         return isNeutral(adjustments.value) ? null : { kind: "adjust", adjustments: adjustments.value };
       case "resize":
-        return sameSize(resize.value, s) ? null : { kind: "resize", size: resize.value };
+        return sameDimensions(resize.value, s) ? null : { kind: "resize", size: resize.value };
       default: {
         const unknown: never = tool;
         throw new Error(`[studio] unknown retouch tool: ${String(unknown)}`);

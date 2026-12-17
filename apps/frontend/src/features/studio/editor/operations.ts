@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/studio/editor/operations.ts — local retouches as a list of operations: each one's output size and canvas transform, colour adjustments as pixel maths. */
 import { roundRect, rotatedSize, straightenedSize } from "./geometry";
-import type { Rect, Size } from "./geometry";
+import type { Dimensions } from "../../common/crop";
+import type { Rect } from "./geometry";
 
 /** Each value from −100 to 100; 0 leaves the image as it is. */
 export interface Adjustments {
@@ -18,13 +19,13 @@ export type EditOperation =
   | { readonly kind: "flip"; readonly axis: "horizontal" | "vertical" }
   | { readonly kind: "straighten"; readonly degrees: number }
   | { readonly kind: "adjust"; readonly adjustments: Adjustments }
-  | { readonly kind: "resize"; readonly size: Size };
+  | { readonly kind: "resize"; readonly size: Dimensions };
 
 /** Canvas transform `(a, b, c, d, e, f)`: a source point (x, y) lands at (a·x + c·y + e, b·x + d·y + f). */
 export type Matrix = readonly [number, number, number, number, number, number];
 
 interface OperationPlan {
-  readonly size: Size;
+  readonly size: Dimensions;
   readonly matrix: Matrix;
   /** Pixel pass after the transform. */
   readonly adjustments: Adjustments | null;
@@ -32,7 +33,7 @@ interface OperationPlan {
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
 
-function straightenPlan(size: Size, degrees: number): OperationPlan {
+function straightenPlan(size: Dimensions, degrees: number): OperationPlan {
   const out = straightenedSize(size, degrees);
   const a = (degrees * Math.PI) / 180;
   const cos = Math.cos(a);
@@ -47,7 +48,7 @@ function straightenPlan(size: Size, degrees: number): OperationPlan {
 }
 
 /** Output size and transform of one operation applied to an image of `size`. */
-export function planOperation(op: EditOperation, size: Size): OperationPlan {
+export function planOperation(op: EditOperation, size: Dimensions): OperationPlan {
   switch (op.kind) {
     case "crop": {
       const r = roundRect(op.rect, size);
@@ -86,7 +87,7 @@ export function planOperation(op: EditOperation, size: Size): OperationPlan {
   }
 }
 
-export function sizeAfter(ops: readonly EditOperation[], size: Size): Size {
+export function sizeAfter(ops: readonly EditOperation[], size: Dimensions): Dimensions {
   return ops.reduce((s, op) => planOperation(op, s).size, size);
 }
 

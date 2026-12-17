@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/studio/editor/editor.ts — state of the image editor: the image, applied retouches with undo and redo, the open tool's pending change, zone, AI edits, saving a version, leaving. */
 import type { ImageStatusResponse, StoredImage } from "@elpis/contracts";
-import { computed, ref, shallowRef } from "vue";
+import { computed, markRaw, ref, shallowRef } from "vue";
 
 import { failureMessage } from "../../../platform/http/result";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
+import type { Dimensions } from "../../common/crop";
+import { CropError, decodeImage } from "../../common/crop-dom";
+import type { DecodedImage } from "../../common/crop-dom";
 import { createAiEdits } from "./ai";
 import type { AiTool } from "./ai";
 import { fetchImageBytes, saveVersion } from "./api";
-import { decodePicture, encodePixels, pngDataUrl, renderOperations } from "./canvas";
-import type { Picture } from "./canvas";
+import { encodePixels, pngDataUrl, renderOperations } from "./canvas";
 import type { ImageEditorHost } from "./domain";
-import type { Size } from "./geometry";
+import { sameDimensions } from "./geometry";
 import { emptyHistory, record, redo, undo } from "./history";
 import { sizeAfter } from "./operations";
 import type { EditOperation } from "./operations";
@@ -52,19 +54,13 @@ export function variantChoices(maxN: number): number[] {
   return allowed.length ? allowed : [1];
 }
 
-const sameSize = (a: Size, b: Size): boolean => a.width === b.width && a.height === b.height;
-
-function closePicture(p: Picture | null): void {
-  if (p && "close" in p) p.close();
-}
-
 export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
   const tools = availableTools(opts.status);
   const choices = variantChoices(opts.status.max_n);
   const image = shallowRef(opts.image);
   const load = shallowRef<LoadState>({ state: "loading" });
-  const base = shallowRef<Picture | null>(null);
-  const baseSize = shallowRef<Size>({ width: opts.image.width, height: opts.image.height });
+  const base = shallowRef<CanvasImageSource | null>(null);
+  const baseSize = shallowRef<Dimensions>({ width: opts.image.width, height: opts.image.height });
   const history = shallowRef(emptyHistory<EditOperation>());
   const committed = shallowRef<HTMLCanvasElement | null>(null);
   const size = computed(() => sizeAfter(history.value.done, baseSize.value));
@@ -119,11 +115,10 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
   }
 
   /** Makes `next` the image being edited, its pixels from `picture`. */
-  function setImage(next: StoredImage, picture: Picture): void {
-    if (picture !== base.value) closePicture(base.value);
+  function setImage(next: StoredImage, picture: CanvasImageSource, dimensions: Dimensions): void {
     image.value = next;
-    base.value = picture;
-    baseSize.value = { width: picture.width, height: picture.height };
+    base.value = markRaw(picture);
+    baseSize.value = dimensions;
     history.value = emptyHistory();
     load.value = { state: "ready" };
     afterHistory();
@@ -138,16 +133,16 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
       if (message !== null) load.value = { state: "failed", message };
       return;
     }
-    let picture: ImageBitmap;
+    let decoded: DecodedImage;
     try {
-      picture = await decodePicture(bytes.value);
+      decoded = await decodeImage(bytes.value);
     } catch (e) {
-      log.warn("[studio] image not decodable:", next.id, e);
+      if (!(e instanceof CropError)) throw e;
+      log.warn("[studio] image not decodable:", next.id, e.message);
       load.value = { state: "failed", message: t("studio:editor.load_failed") };
       return;
     }
-    if (disposed) closePicture(picture);
-    else setImage(next, picture);
+    if (!disposed) setImage(next, decoded.source, decoded.dimensions);
   }
 
   const ai = createAiEdits({
@@ -239,8 +234,8 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
         if (text !== null) notice.value = { kind: "error", text };
         return false;
       }
-      if (sameSize({ width: saved.value.width, height: saved.value.height }, size.value))
-        setImage(saved.value, result);
+      if (sameDimensions({ width: saved.value.width, height: saved.value.height }, size.value))
+        setImage(saved.value, result, { width: result.width, height: result.height });
       else await adopt(saved.value);
       opts.onSaved(saved.value);
       notice.value = { kind: "info", text: t("studio:editor.saved") };
@@ -299,11 +294,10 @@ export function createImageEditor(host: ImageEditorHost, opts: EditorOptions) {
 
   const dirty = computed(() => localChanges.value || ai.running.value || ai.hasVariants.value);
 
-  /** The editor goes away: a running edit stops, variants not kept are deleted, the pixels are released. */
+  /** The editor goes away: a running edit stops, variants not kept are deleted. */
   async function dispose(): Promise<void> {
     if (disposed) return;
     disposed = true;
-    closePicture(base.value);
     await ai.dispose();
   }
 

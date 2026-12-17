@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: MIT
 /** apps/frontend/src/features/studio/editor/geometry.ts — image editor geometry: crop frame and ratios, straighten inner crop, rotation and downscale sizes, zoom steps. */
 
-export interface Size {
-  readonly width: number;
-  readonly height: number;
-}
-
-export interface Point {
-  readonly x: number;
-  readonly y: number;
-}
+import type { Dimensions } from "../../common/crop";
 
 export interface Rect {
   readonly x: number;
@@ -28,19 +20,19 @@ export type CropHandle = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw" | "mo
 const MIN_CROP = 8;
 
 /** Width over height of a ratio; `null` for a free frame. */
-export function cropRatioValue(ratio: CropRatio, original: Size): number | null {
+export function cropRatioValue(ratio: CropRatio, original: Dimensions): number | null {
   if (ratio === "free") return null;
   if (ratio === "original") return original.width / original.height;
   const [w, h] = ratio.split(":").map(Number);
   return (w ?? 1) / (h ?? 1);
 }
 
-export function fullRect(size: Size): Rect {
+export function fullRect(size: Dimensions): Rect {
   return { x: 0, y: 0, width: size.width, height: size.height };
 }
 
 /** The largest frame of this ratio, centred in the image. */
-export function fitRatio(bounds: Size, ratio: number | null): Rect {
+export function fitRatio(bounds: Dimensions, ratio: number | null): Rect {
   if (ratio === null) return fullRect(bounds);
   const width = Math.min(bounds.width, bounds.height * ratio);
   const height = width / ratio;
@@ -49,7 +41,7 @@ export function fitRatio(bounds: Size, ratio: number | null): Rect {
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-function dragFree(r: Rect, handle: CropHandle, dx: number, dy: number, b: Size): Rect {
+function dragFree(r: Rect, handle: CropHandle, dx: number, dy: number, b: Dimensions): Rect {
   let left = r.x;
   let top = r.y;
   let right = r.x + r.width;
@@ -62,7 +54,7 @@ function dragFree(r: Rect, handle: CropHandle, dx: number, dy: number, b: Size):
 }
 
 /** A corner drag at a fixed ratio: the opposite corner stays, the larger move sets the size. */
-function dragCorner(r: Rect, handle: CropHandle, dx: number, dy: number, ratio: number, b: Size): Rect {
+function dragCorner(r: Rect, handle: CropHandle, dx: number, dy: number, ratio: number, b: Dimensions): Rect {
   const east = handle.includes("e");
   const south = handle.includes("s");
   const anchorX = east ? r.x : r.x + r.width;
@@ -77,7 +69,7 @@ function dragCorner(r: Rect, handle: CropHandle, dx: number, dy: number, ratio: 
 }
 
 /** An edge drag at a fixed ratio: the other side grows around the frame's centre line. */
-function dragEdge(r: Rect, handle: CropHandle, dx: number, dy: number, ratio: number, b: Size): Rect {
+function dragEdge(r: Rect, handle: CropHandle, dx: number, dy: number, ratio: number, b: Dimensions): Rect {
   const horizontal = handle === "e" || handle === "w";
   const cx = r.x + r.width / 2;
   const cy = r.y + r.height / 2;
@@ -104,7 +96,7 @@ export function dragCrop(
   dx: number,
   dy: number,
   ratio: number | null,
-  bounds: Size,
+  bounds: Dimensions,
 ): Rect {
   if (handle === "move") {
     return {
@@ -124,7 +116,7 @@ export function resizeCrop(
   side: "width" | "height",
   value: number,
   ratio: number | null,
-  b: Size,
+  b: Dimensions,
 ): Rect {
   const cx = r.x + r.width / 2;
   const cy = r.y + r.height / 2;
@@ -142,7 +134,7 @@ export function resizeCrop(
 }
 
 /** Whole pixels inside the image, at least one pixel wide and high. */
-export function roundRect(r: Rect, b: Size): Rect {
+export function roundRect(r: Rect, b: Dimensions): Rect {
   const x = clamp(Math.round(r.x), 0, b.width - 1);
   const y = clamp(Math.round(r.y), 0, b.height - 1);
   return {
@@ -153,17 +145,21 @@ export function roundRect(r: Rect, b: Size): Rect {
   };
 }
 
-export function isFullRect(r: Rect, b: Size): boolean {
+export function isFullRect(r: Rect, b: Dimensions): boolean {
   const n = roundRect(r, b);
   return n.x === 0 && n.y === 0 && n.width === b.width && n.height === b.height;
 }
 
-export function rotatedSize(size: Size): Size {
+export function sameDimensions(a: Dimensions, b: Dimensions): boolean {
+  return a.width === b.width && a.height === b.height;
+}
+
+export function rotatedSize(size: Dimensions): Dimensions {
   return { width: size.height, height: size.width };
 }
 
 /** Scale of the largest frame of the image's own ratio that fits inside it once turned by `degrees`. */
-function straightenScale(size: Size, degrees: number): number {
+function straightenScale(size: Dimensions, degrees: number): number {
   const a = (Math.abs(degrees) * Math.PI) / 180;
   const c = Math.cos(a);
   const s = Math.sin(a);
@@ -171,8 +167,8 @@ function straightenScale(size: Size, degrees: number): number {
   return Math.min(w / (w * c + h * s), h / (w * s + h * c));
 }
 
-/** Size of a straightened image: its inner frame, with no empty corner. */
-export function straightenedSize(size: Size, degrees: number): Size {
+/** Dimensions of a straightened image: its inner frame, with no empty corner. */
+export function straightenedSize(size: Dimensions, degrees: number): Dimensions {
   const k = straightenScale(size, degrees);
   return {
     width: Math.max(1, Math.floor(size.width * k)),
@@ -182,12 +178,12 @@ export function straightenedSize(size: Size, degrees: number): Size {
 
 /** A smaller size from a typed side; never larger than the image; a linked ratio sets the other side. */
 export function downscaledSize(
-  size: Size,
+  size: Dimensions,
   side: "width" | "height",
   value: number,
   linked: boolean,
-  current: Size,
-): Size {
+  current: Dimensions,
+): Dimensions {
   const v = Math.round(clamp(value, 1, side === "width" ? size.width : size.height));
   if (!linked)
     return side === "width" ? { width: v, height: current.height } : { width: current.width, height: v };
@@ -195,16 +191,16 @@ export function downscaledSize(
   return { width: Math.max(1, Math.round((v * size.width) / size.height)), height: v };
 }
 
-export function percentSize(size: Size, percent: number): Size {
+export function percentSize(size: Dimensions, percent: number): Dimensions {
   return {
     width: Math.max(1, Math.round((size.width * percent) / 100)),
     height: Math.max(1, Math.round((size.height * percent) / 100)),
   };
 }
 
-const ZOOM_STEPS = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.5, 2, 3, 4] as const;
-const ZOOM_MIN = ZOOM_STEPS[0];
-const ZOOM_MAX = ZOOM_STEPS[ZOOM_STEPS.length - 1];
+const ZOOM_MIN = 0.1;
+const ZOOM_MAX = 4;
+const ZOOM_STEPS = [ZOOM_MIN, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.5, 2, 3, ZOOM_MAX] as const;
 
 export function zoomIn(current: number): number {
   return ZOOM_STEPS.find((z) => z > current + 1e-3) ?? ZOOM_MAX;
@@ -215,7 +211,7 @@ export function zoomOut(current: number): number {
 }
 
 /** Zoom that shows the whole image in the available space, never above 100 %. */
-export function fitZoom(image: Size, available: Size): number {
+export function fitZoom(image: Dimensions, available: Dimensions): number {
   if (available.width <= 0 || available.height <= 0) return 1;
   return clamp(Math.min(available.width / image.width, available.height / image.height, 1), ZOOM_MIN, 1);
 }

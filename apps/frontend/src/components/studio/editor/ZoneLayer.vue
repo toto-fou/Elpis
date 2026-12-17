@@ -3,9 +3,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 
+import { pixelDensity } from "../../../features/common/crop-dom";
 import { context2d } from "../../../features/studio/editor/canvas";
 import { useImageEditor } from "../../../features/studio/editor/domain";
-import type { Point } from "../../../features/studio/editor/geometry";
+import type { Point } from "../../../features/common/crop";
 import type { ZoneShape } from "../../../features/studio/editor/zone";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
@@ -57,7 +58,7 @@ function redraw(): void {
   const canvas = layer.value;
   const r = box();
   if (!canvas || !r) return;
-  const density = globalThis.devicePixelRatio || 1;
+  const density = pixelDensity();
   canvas.width = Math.max(1, Math.round(r.width * density));
   canvas.height = Math.max(1, Math.round(r.height * density));
   try {

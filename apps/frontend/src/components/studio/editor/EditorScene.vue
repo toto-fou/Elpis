@@ -3,6 +3,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
+import { pixelDensity, scheduleDraw } from "../../../features/common/crop-dom";
 import { drawPreview } from "../../../features/studio/editor/canvas";
 import { useImageEditor } from "../../../features/studio/editor/domain";
 import {
@@ -13,7 +14,8 @@ import {
   zoomIn,
   zoomOut,
 } from "../../../features/studio/editor/geometry";
-import type { CropHandle, Point, Rect, Size } from "../../../features/studio/editor/geometry";
+import type { Dimensions } from "../../../features/common/crop";
+import type { CropHandle, Rect } from "../../../features/studio/editor/geometry";
 import { t } from "../../../platform/i18n";
 import { log } from "../../../platform/log";
 import ZoneLayer from "./ZoneLayer.vue";
@@ -22,7 +24,7 @@ const editor = useImageEditor();
 const scroller = ref<HTMLElement | null>(null);
 const stage = ref<HTMLElement | null>(null);
 const display = ref<HTMLCanvasElement | null>(null);
-const available = ref<Size>({ width: 0, height: 0 });
+const available = ref<Dimensions>({ width: 0, height: 0 });
 /** `null`: fit to the window. */
 const zoom = ref<number | null>(null);
 
@@ -42,7 +44,7 @@ const cssSize = computed(() => ({
 }));
 /** Canvas pixels: the screen's density, never more than the image's own. */
 const backing = computed(() => {
-  const f = Math.min(1, scale.value * (globalThis.devicePixelRatio || 1));
+  const f = Math.min(1, scale.value * pixelDensity());
   return {
     width: Math.max(1, Math.round(shownSize.value.width * f)),
     height: Math.max(1, Math.round(shownSize.value.height * f)),
@@ -53,9 +55,9 @@ const showCrop = computed(() => ready.value && !editor.compare && editor.tool ==
 const showZone = computed(() => ready.value && !editor.compare && editor.tool === "zone");
 const showGrid = computed(() => preview.value?.kind === "straighten");
 
-let frame = 0;
+let cancelDraw: (() => void) | null = null;
 function draw(): void {
-  frame = 0;
+  cancelDraw = null;
   const canvas = display.value;
   const src = source.value;
   if (!canvas || !src) return;
@@ -67,10 +69,10 @@ function draw(): void {
     log.warnThrottled("studio:preview", "[studio] preview not drawn:", e);
   }
 }
-function scheduleDraw(): void {
-  if (!frame) frame = requestAnimationFrame(draw);
+function requestDraw(): void {
+  cancelDraw ??= scheduleDraw(draw);
 }
-watch([source, preview, backing, display], scheduleDraw);
+watch([source, preview, backing, display], requestDraw);
 
 let observer: ResizeObserver | null = null;
 function measure(): void {
@@ -83,26 +85,17 @@ onMounted(() => {
     observer = new ResizeObserver(measure);
     observer.observe(scroller.value);
   }
-  scheduleDraw();
+  requestDraw();
 });
 onBeforeUnmount(() => {
   observer?.disconnect();
-  if (frame) cancelAnimationFrame(frame);
+  cancelDraw?.();
 });
 
 /** Image pixels per screen pixel of the stage. */
 function perPixel(): number {
   const r = stage.value?.getBoundingClientRect();
   return r && r.width > 0 ? editor.size.width / r.width : 1;
-}
-
-function toImage(e: PointerEvent): Point {
-  const r = stage.value?.getBoundingClientRect();
-  if (!r || r.width === 0 || r.height === 0) return { x: 0, y: 0 };
-  return {
-    x: ((e.clientX - r.left) / r.width) * editor.size.width,
-    y: ((e.clientY - r.top) / r.height) * editor.size.height,
-  };
 }
 
 const HANDLES: readonly Exclude<CropHandle, "move">[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];

@@ -194,10 +194,10 @@ describe("Studio editing space", () => {
     const saved = image("a3", { parent_id: "a", source: "edited" });
     const s = bench({
       "GET /api/images": page([B, A], null, 4),
-      "/api/images/a/versions": [
-        VERSIONS,
-        json({ original: { ...A, versions: 3 }, versions: [image("a1"), image("a2"), saved] }),
-      ],
+      "/api/images/a/versions": json({
+        original: { ...A, versions: 3 },
+        versions: [image("a1"), image("a2"), saved],
+      }),
     });
     s.studio.openStudio();
     await settle();

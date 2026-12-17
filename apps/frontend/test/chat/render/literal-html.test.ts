@@ -46,6 +46,26 @@ describe("literal HTML in the markdown engine", () => {
     if (tag) expect(fragment.querySelector(tag)).toBeNull();
   });
 
+  it.each([
+    ["top level", "<div>block</div>\n\nnext", "<div>block</div>"],
+    ["blockquote", "> <div>quoted</div>", "<div>quoted</div>"],
+    ["loose list item", "- a\n\n- <div>x</div>", "<div>x</div>"],
+  ])("a block of HTML keeps its paragraph (%s)", (_name, source, visible) => {
+    const paragraphs = [...parse(engine.renderMarkdown(source, true)).querySelectorAll("p")];
+    expect(paragraphs.some((p) => p.textContent?.trim() === visible)).toBe(true);
+  });
+
+  it("a block of HTML in a tight list item gets no paragraph", () => {
+    const item = parse(engine.renderMarkdown("- <div>x</div>\n- y", true)).querySelector("li");
+    expect(item?.querySelector("p")).toBeNull();
+    expect(item?.textContent).toBe("<div>x</div>");
+  });
+
+  it("a block of HTML after text in a tight list item keeps its line break", () => {
+    const item = parse(engine.renderMarkdown("- a\n  <div>x</div>\n- b", true)).querySelector("li");
+    expect(item?.textContent).toBe("a\n<div>x</div>");
+  });
+
   it("markdown still applies around the escaped HTML", () => {
     const fragment = parse(engine.renderMarkdown("**strong** and <u>tag</u>", true));
     expect(fragment.querySelector("strong")?.textContent).toBe("strong");

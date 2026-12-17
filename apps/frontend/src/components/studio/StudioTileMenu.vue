@@ -100,7 +100,7 @@ const ITEM =
       @click="run(() => d.openStudioEditor(props.image))"
     >
       <i class="ph ph-sliders-horizontal text-[17px] text-slate-500" aria-hidden="true"></i
-      >{{ t("studio:menu.edit") }}
+      >{{ t("studio:panel.edit") }}
     </button>
     <button
       type="button"
@@ -110,7 +110,7 @@ const ITEM =
       @click="run(() => d.editStudioImageInChat(props.image))"
     >
       <i class="ph ph-chat-centered-text text-[17px] text-slate-500" aria-hidden="true"></i
-      >{{ t("studio:menu.edit_in_chat") }}
+      >{{ t("studio:panel.edit_in_chat") }}
     </button>
     <button
       v-if="d.studioCanEditWithAi"
@@ -143,7 +143,7 @@ const ITEM =
       @click="run(() => d.copyStudioPrompt(props.image))"
     >
       <i class="ph ph-copy text-[17px] text-slate-500" aria-hidden="true"></i
-      >{{ t("studio:menu.copy_prompt") }}
+      >{{ t("studio:panel.copy_prompt") }}
     </button>
     <button
       v-if="props.image.chat_id"
@@ -154,7 +154,7 @@ const ITEM =
       @click="run(() => props.image.chat_id && d.openStudioConversation(props.image.chat_id))"
     >
       <i class="ph ph-chat-circle-text text-[17px] text-slate-500" aria-hidden="true"></i
-      >{{ t("studio:menu.open_chat") }}
+      >{{ t("studio:panel.open_chat") }}
     </button>
     <hr class="my-1 mx-1 border-slate-100" />
     <button

@@ -10,11 +10,11 @@ import { failureMessage } from "../../platform/http/result";
 import { t } from "../../platform/i18n";
 import { log } from "../../platform/log";
 
-export type StudioFilter = "all" | "chat";
+type StudioFilter = "all" | "chat";
 export type EditorTool = "crop" | "rotate" | "adjust" | "resize" | "instruction" | "zone";
 export type ReadyImageStatus = Extract<ImageStatusResponse, { ready: true }>;
 /** Where a deletion is confirmed: the panel's button or the tile menu's entry. */
-export type DeletePlace = "panel" | "menu";
+type DeletePlace = "panel" | "menu";
 
 /** What the Studio uses of the chat: a new chat, the composer's Images mode and the shared image actions. */
 export interface StudioChat {
@@ -42,7 +42,7 @@ interface StudioContext {
 type StudioApi = Pick<ApiImages, "status" | "gallery" | "versions" | "upload" | "delete">;
 
 /** One file of an import: waiting, being sent, or failed with its reason. */
-export interface ImportEntry {
+interface ImportEntry {
   readonly key: number;
   readonly name: string;
   state: "waiting" | "sending" | "failed";

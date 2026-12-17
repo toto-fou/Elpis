@@ -1,0 +1,131 @@
+{
+  "editor": {
+    "region": "Édition de l’image",
+    "title": "Éditer",
+    "back": "Retour à la galerie",
+    "undo": "Annuler",
+    "undo_hint": "Annuler (Ctrl+Z)",
+    "redo": "Rétablir",
+    "redo_hint": "Rétablir (Ctrl+Maj+Z)",
+    "compare": "Comparer",
+    "compare_hint": "Montre l’image de départ tant que le bouton est actif",
+    "before": "Avant",
+    "save": "Enregistrer une version",
+    "save_hint": "L’original reste intact",
+    "saved": "Version enregistrée",
+    "save_failed": "Version non enregistrée",
+    "loading": "Chargement de l’image…",
+    "load_failed": "Image impossible à ouvrir",
+    "render_failed": "Affichage impossible dans ce navigateur",
+    "tools": "Outils",
+    "options": "Réglages de l’outil",
+    "group": {
+      "retouch": "Retouches",
+      "ai": "IA"
+    },
+    "tool": {
+      "crop": "Recadrer",
+      "rotate": "Pivoter",
+      "adjust": "Ajuster",
+      "resize": "Taille",
+      "instruction": "Consigne",
+      "zone": "Zone"
+    },
+    "zoom": {
+      "out": "Zoom arrière",
+      "in": "Zoom avant",
+      "fit": "Ajuster à la fenêtre",
+      "level": "{{percent}} %"
+    },
+    "apply": "Appliquer",
+    "reset": "Réinitialiser",
+    "changes": "Modifications",
+    "width": "Largeur",
+    "height": "Hauteur",
+    "crop": {
+      "hint": "Faites glisser les bords ou choisissez un format.",
+      "format": "Format",
+      "free": "Libre",
+      "original": "Original",
+      "frame": "Cadre du recadrage"
+    },
+    "rotate": {
+      "left": "90° à gauche",
+      "right": "90° à droite",
+      "mirror": "Miroir",
+      "flip": "Retourner",
+      "straighten": "Redresser",
+      "degrees": "{{value}}°"
+    },
+    "adjust": {
+      "brightness": "Luminosité",
+      "contrast": "Contraste",
+      "saturation": "Saturation"
+    },
+    "resize": {
+      "hint": "Réduire l’image.",
+      "linked": "Proportions liées",
+      "unlinked": "Proportions libres",
+      "percent": "{{value}} %"
+    },
+    "change": {
+      "crop": "Recadrée en {{width}} × {{height}}",
+      "rotate_right": "Pivotée à droite",
+      "rotate_left": "Pivotée à gauche",
+      "mirror": "Miroir",
+      "flip": "Retournée",
+      "straighten": "Redressée de {{degrees}}°",
+      "adjust": "Couleurs ajustées",
+      "resize": "Réduite en {{width}} × {{height}}"
+    },
+    "zone": {
+      "hint": "Sélectionnez la partie à changer, puis décrivez-la.",
+      "tools": "Outil de zone",
+      "rectangle": "Rectangle",
+      "lasso": "Lasso",
+      "brush": "Pinceau",
+      "eraser": "Gomme",
+      "brush_size": "Taille du pinceau",
+      "brush_px": "{{value}} px",
+      "clear": "Tout effacer",
+      "prompt": "À la place",
+      "prompt_placeholder": "Une fontaine en pierre",
+      "needed": "Sélectionnez d’abord une zone.",
+      "canvas": "Zone à modifier"
+    },
+    "ai": {
+      "instruction_title": "Modifier par IA",
+      "instruction_hint": "Décrivez le changement ; l’image actuelle sert de base.",
+      "instruction": "Consigne",
+      "instruction_placeholder": "Ajouter des guirlandes au-dessus de la place",
+      "variants": "Variantes",
+      "create": "Créer",
+      "queued": "En file d’attente",
+      "queued_position": "En file : position {{position}}",
+      "running": "Création en cours…",
+      "percent": "{{value}} %",
+      "stop": "Arrêter",
+      "results": "Résultats",
+      "variant": "Variante {{index}}",
+      "pick": "Choisissez une variante, puis « Garder ».",
+      "retry": "Relancer",
+      "keep": "Garder",
+      "kept": "Variante gardée",
+      "failed": "Création impossible",
+      "no_variant": "Aucune image reçue",
+      "unreadable_reply": "Réponse illisible du serveur",
+      "incomplete_reply": "Réponse incomplète du serveur",
+      "keep_failed": "Variante non gardée",
+      "save_first_title": "Enregistrer d’abord ?",
+      "save_first_text": "La modification par IA part d’une image enregistrée : vos retouches deviennent une nouvelle version.",
+      "save_first_confirm": "Enregistrer",
+      "replace_title": "Remplacer les retouches ?",
+      "replace_text": "La variante gardée remplace l’image affichée ; les retouches non enregistrées seront perdues."
+    },
+    "leave": {
+      "title": "Quitter sans enregistrer ?",
+      "text": "Les modifications seront perdues.",
+      "confirm": "Quitter"
+    }
+  }
+}

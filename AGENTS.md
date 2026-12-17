@@ -244,9 +244,9 @@ enforce it, with a suppression baseline that only shrinks.
   (hashed names, long cache).
 - Layout of `apps/frontend/src/`: `platform/` (HTTP client and `ApiResult`,
   NDJSON reader), `features/<domain>/` (logic and state in strict TS: auth,
-  chat, editor, terminal, admin, agents, settings, routines, studio, images,
+  chat, editor, terminal, admin, agents, settings, routines, images,
   voice, mascot, skills, secrets), `components/<domain>/` (SFCs
-  `<script setup lang="ts">`, checked by `vue-tsc`), `utils/` and `models/`
+  `<script setup lang="ts">`, checked by `vue-tsc`), `utils/`
   (pure functions), `app/root/` (root: shared state, session, module
   mounting, keyboard).
 - Network: JSON received as `unknown` and validated at the boundaries by the Zod schemas

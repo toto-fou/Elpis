@@ -185,11 +185,10 @@ export function setupChat(
     },
   );
   images = modules.images(
-    { settings, isStreaming, attachedFiles: e.attachedFiles, currentChatId },
+    { settings, isStreaming, attachedFiles: e.attachedFiles },
     {
       showToast: ctx.showToast,
       focusInput: () => void nextTick(() => inputRef.value?.focus()),
-      openChat: (id: unknown) => history.loadChat(String(id)),
     },
   );
   const moduleImages = images;

@@ -304,7 +304,7 @@ const IMAGE: Keys<ImageDomain> = {
   imageSizeLabel: true,
   toggleImageEnhance: true,
   clearImageSeed: true,
-  openImageGallery: true,
+  openStudio: true,
   setImageCustom: true,
 };
 
@@ -367,7 +367,7 @@ const BAR: Keys<BarDomain> = {
   openRoutinesPage: true,
   pagesMenuOpen: true,
   imageAvailable: true,
-  openImageGallery: true,
+  openStudio: true,
   openAgentsPage: true,
   openSettings: true,
   goToAdmin: true,

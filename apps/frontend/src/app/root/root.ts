@@ -157,6 +157,8 @@ interface OptionalModules {
   editor?(c: ModuleContext): NonNullable<Modules["editor"]>;
   skills?(c: ModuleContext): NonNullable<Modules["skills"]>;
   routines?(c: ModuleContext): NonNullable<Modules["routines"]>;
+  /** The Studio reads the chat when it acts (new chat in Images mode, image sent to the composer). */
+  studio?(c: ModuleContext, chat: () => Modules["chat"]): NonNullable<Modules["studio"]>;
   mascot?(c: ModuleContext): NonNullable<Modules["mascot"]>;
 }
 
@@ -172,6 +174,7 @@ const EMPTY_MODULES = (): Modules => ({
   settings: null,
   skills: null,
   routines: null,
+  studio: null,
   mascot: null,
 });
 
@@ -551,7 +554,7 @@ export function createRoot(options: RootOptions = {}) {
   const systemAlert = ref("");
   const showInfoModal = ref(false);
   const showExportMenu = ref(false);
-  // "More" submenu of the side panel (Library, Agents): the Escape cascade closes it.
+  // "More" submenu of the side panel (Studio, Agents): the Escape cascade closes it.
   const pagesMenuOpen = ref(false);
   const imgZoom = ref<string | null>(null);
   // A single live log: the system stream writes to it, the console reads it.
@@ -745,6 +748,11 @@ export function createRoot(options: RootOptions = {}) {
     mountModule(
       "setupRoutinesMenu",
       optional.routines && (() => optional.routines?.(moduleContext) ?? null),
+    ) ?? null;
+  m.studio =
+    mountModule(
+      "setupStudio",
+      optional.studio && (() => optional.studio?.(moduleContext, () => m.chat) ?? null),
     ) ?? null;
   m.mascot =
     mountModule("setupMascotte", optional.mascot && (() => optional.mascot?.(moduleContext) ?? null)) ?? null;
@@ -1016,6 +1024,7 @@ export function createRoot(options: RootOptions = {}) {
     ...m.settings,
     ...m.skills,
     ...m.routines,
+    ...m.studio,
     ...m.mascot,
     openAgentsPage: ctx.openAgentsPage,
     closeAgentsPage: ctx.closeAgentsPage,

@@ -9,6 +9,9 @@ import { createSkillsApi } from "../../features/skills/api";
 import { createSkills } from "../../features/skills/skills";
 import { provideSkillsDomain } from "../../features/skills/domain";
 import { createMascot } from "../../features/mascot/mascot";
+import { createImagesApi } from "../../features/images/api";
+import { createStudio } from "../../features/studio/studio";
+import { provideStudioDomain } from "../../features/studio/domain";
 import { loadMonaco } from "../../features/editor/loader";
 import { prewarmEditors } from "../../features/editor/instances";
 import type { MonacoEditors } from "../../features/editor/instances";
@@ -34,7 +37,6 @@ import ChatPage from "../chat/page/ChatPage.vue";
 import RunDetails from "../chat/modals/RunDetails.vue";
 import ToolInfo from "../chat/modals/ToolInfo.vue";
 import AssistantForm from "../chat/modals/AssistantForm.vue";
-import ImageGallery from "../chat/modals/ImageGallery.vue";
 import AboutModal from "../chat/modals/AboutModal.vue";
 import AgentModal from "../chat/modals/AgentModal.vue";
 import HelpModal from "../chat/modals/HelpModal.vue";
@@ -74,6 +76,8 @@ const r = createRoot({
         refs as unknown as Arg<typeof createRoutines, 1>,
         ctx as unknown as Arg<typeof createRoutines, 2>,
       ),
+    studio: ({ http, refs, ctx }, chat) =>
+      createStudio(createImagesApi(http), refs, { showToast: ctx.showToast, chat }),
     mascot: ({ refs, ctx }) =>
       createMascot(
         refs as unknown as Arg<typeof createMascot, 0>,
@@ -88,6 +92,7 @@ provideChatDomains(r);
 provideEditorDomain(r);
 provideRoutinesDomain(r);
 provideSkillsDomain(r);
+provideStudioDomain(r);
 provideSettingsDomain(r);
 provideAdminDomain(r);
 provideModalsDomain(r, false);
@@ -106,6 +111,7 @@ const LAZY_IMPORTS = {
   git: () => import("../editor/GitModal.vue"),
   routines: () => import("../routines/RoutinesPage.vue"),
   agents: () => import("../agents/AgentsPage.vue"),
+  studio: () => import("../studio/StudioPage.vue"),
 };
 type Lazy = keyof typeof LAZY_IMPORTS;
 const LAZY_NAMES = Object.keys(LAZY_IMPORTS) as Lazy[];
@@ -116,6 +122,7 @@ const LAZY_LABELS = {
   git: "shell:chunks.git",
   routines: "shell:chunks.routines",
   agents: "shell:chunks.agents",
+  studio: "shell:chunks.studio",
 } as const satisfies Record<Lazy, TextKey>;
 // Mounted (hidden by its own condition) as soon as its chunk is there, preloaded or requested.
 const mounted = reactive(Object.fromEntries(LAZY_NAMES.map((k) => [k, false])) as Record<Lazy, boolean>);
@@ -144,6 +151,7 @@ const McpModal = defineAsyncComponent(lazy.load.mcp);
 const GitModal = defineAsyncComponent(lazy.load.git);
 const PageRoutines = defineAsyncComponent(lazy.load.routines);
 const PageAgents = defineAsyncComponent(lazy.load.agents);
+const PageStudio = defineAsyncComponent(lazy.load.studio);
 
 // What the screen asks to show: the page reloaded after an update, a message and a retry on a network drop.
 const wanted = computed<Record<Lazy, boolean>>(() => ({
@@ -153,6 +161,7 @@ const wanted = computed<Record<Lazy, boolean>>(() => ({
   git: !!(r.showGitCloneModal || r.showGitRemoteModal || r.showGitPushAuth || r.showGitMergeModal),
   routines: r.currentView === "routines",
   agents: r.currentView === "agents",
+  studio: r.currentView === "studio",
 }));
 watch(
   wanted,
@@ -191,6 +200,7 @@ watch(
       () => lazy.preload("routines"),
       () => r.settings.enable_mcp && lazy.preload("mcp"),
       () => r.features.agents && lazy.preload("agents"),
+      () => r.imageAvailable && lazy.preload("studio"),
       () => r.settings.enable_editor && lazy.preload("git"),
       () => warmUpMonaco((f) => runWhenQuiet(f)),
     ),
@@ -225,6 +235,7 @@ watch(
       <EditorPage />
       <PageRoutines v-if="mounted.routines" />
       <PageAgents v-if="mounted.agents" />
+      <PageStudio v-if="mounted.studio" />
     </div>
   </div>
 
@@ -240,7 +251,6 @@ watch(
   <AboutModal />
   <HelpModal />
   <ImageViewer />
-  <ImageGallery />
   <ImageZoom />
   <AxMemoryModal />
   <AssistantForm />

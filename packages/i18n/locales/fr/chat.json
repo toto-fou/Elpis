@@ -165,8 +165,8 @@
       "see_more": "Voir plus"
     },
     "more_pages": {
-      "library": "Bibliothèque",
-      "library_title": "Bibliothèque — images générées",
+      "studio": "Studio",
+      "studio_title": "Studio — vos images, leurs versions et retouches",
       "agents": "Agents",
       "agents_title": "Agents — sous-missions confiées par l'assistant"
     },
@@ -266,8 +266,8 @@
       "seed_title": "Graine fixée : mêmes résultats à demande égale. Cliquer pour revenir à l’aléatoire.",
       "seed_clear": "Retirer la graine fixée",
       "seed_chip": "graine {{value}}",
-      "library_title": "Bibliothèque",
-      "library": "Ouvrir la bibliothèque d’images",
+      "studio_title": "Studio",
+      "studio": "Ouvrir le Studio",
       "advanced": "Options avancées",
       "custom_title": "Largeur et hauteur au choix, arrondies à 64 px",
       "custom": "Dimensions libres",
@@ -634,34 +634,13 @@
       "iterations": "Itérations : {{n}}",
       "open_event": "Ouvrir {{label}} ({{id}})"
     },
-    "gallery": {
-      "label": "Bibliothèque d’images",
-      "title": "Bibliothèque",
-      "keep_title": "Images conservées ; au-delà, les plus anciennes sont effacées.",
-      "filter": "Filtre",
-      "all": "Toutes",
-      "this_chat": "Cette conversation",
-      "no_chat_open": "Aucune conversation ouverte",
-      "close_title": "Fermer (Échap)",
-      "close": "Fermer la galerie",
-      "expired": "Expirée",
-      "deleted": "Supprimée",
-      "enlarge": "Agrandir : {{name}}",
-      "image": "image",
-      "generated_image": "Image générée",
-      "download": "Télécharger l’image",
-      "delete": "Supprimer l’image",
-      "empty_chat": "Aucune image dans cette conversation.",
-      "empty": "Aucune image."
-    },
     "viewer": {
       "capture": "Capture du navigateur",
       "generated_image": "Image générée",
       "capture_expired": "Capture expirée",
       "previous": "Image précédente",
       "next": "Image suivante",
-      "close_title": "Fermer (Échap)",
-      "chat": "Conversation"
+      "close_title": "Fermer (Échap)"
     },
     "agent": {
       "title": "Agent {{name}}",

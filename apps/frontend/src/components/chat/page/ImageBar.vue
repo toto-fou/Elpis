@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MIT -->
-<!-- apps/frontend/src/components/chat/page/ImageBar.vue — Images mode bar: format, size, count, enhance, seed, library, advanced options. -->
+<!-- apps/frontend/src/components/chat/page/ImageBar.vue — Images mode bar: format, size, count, enhance, seed, Studio, advanced options. -->
 <script setup lang="ts">
 import { IMAGE_DOMAIN_KEY, useDomain } from "../../../features/chat/page/domains";
 import { t } from "../../../platform/i18n";
@@ -156,10 +156,10 @@ function readValue(e: Event): string {
     <button
       type="button"
       class="elpis-img-chip elpis-img-chip--icon"
-      data-image-gallery-open
-      :title="t('chat:page.image_bar.library_title')"
-      :aria-label="t('chat:page.image_bar.library')"
-      @click="img.openImageGallery('all')"
+      data-image-studio-open
+      :title="t('chat:page.image_bar.studio_title')"
+      :aria-label="t('chat:page.image_bar.studio')"
+      @click="img.openStudio()"
     >
       <i class="ph ph-images" aria-hidden="true"></i>
     </button>

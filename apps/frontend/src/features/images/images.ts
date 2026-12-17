@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/images/images.ts — chat Images mode: composer options, engine status, account preferences, viewer and gallery. */
+/** apps/frontend/src/features/images/images.ts — chat Images mode: composer options, engine status, account preferences, viewer, shared image actions. */
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import type { Ref } from "vue";
 
@@ -52,13 +52,11 @@ export interface ImagesRefs {
   settings: Ref<ImageSettings>;
   isStreaming?: Ref<boolean>;
   attachedFiles?: Ref<ImageAttachment[]>;
-  currentChatId?: Ref<string | null>;
 }
 
 export interface ImagesContext {
   showToast(message: string, type?: string, options?: ToastOptions): void;
   focusInput?: () => void;
-  openChat?: (id: string) => unknown;
 }
 
 interface ImageOptions {
@@ -84,19 +82,6 @@ interface ViewerImage {
   meta: { model?: string; duration_s?: number } | null;
   captures: boolean;
 }
-
-export interface GalleryApi {
-  filter: "all" | "chat";
-  items: DisplayedImage[];
-  next: number | null;
-  total: number;
-  keep: number;
-  loading: boolean;
-  done: boolean;
-  error: string;
-}
-
-const PAGE_GALLERY = 48;
 
 interface PendingWindow {
   __elpisImageDeletes?: Set<string>;
@@ -149,15 +134,11 @@ function copyFallback(text: string): boolean {
   return ok;
 }
 
-/** Tab loops over the controls of the window (viewer, gallery). */
-function loopTab(e: KeyboardEvent, selector: string, visibleOnly: boolean): void {
+/** Tab loops over the controls of the viewer. */
+function loopTab(e: KeyboardEvent, selector: string): void {
   const root = e.currentTarget as HTMLElement | null;
-  let list = root ? Array.from(root.querySelectorAll<HTMLElement>(selector)) : [];
-  if (visibleOnly) list = list.filter((el) => el.offsetParent !== null);
-  if (!list.length) {
-    if (visibleOnly) e.preventDefault();
-    return;
-  }
+  const list = root ? Array.from(root.querySelectorAll<HTMLElement>(selector)) : [];
+  if (!list.length) return;
   const i = list.indexOf(document.activeElement as HTMLElement);
   let nextIndex = e.shiftKey ? i - 1 : i + 1;
   if (i < 0) nextIndex = e.shiftKey ? list.length - 1 : 0;
@@ -168,12 +149,12 @@ function loopTab(e: KeyboardEvent, selector: string, visibleOnly: boolean): void
 }
 
 /** REST calls of the Images mode; the engine status is read loosely. */
-type ChatImagesApi = Pick<ApiImages, "gallery" | "delete" | "savePreferences"> & {
+type ChatImagesApi = Pick<ApiImages, "delete" | "savePreferences"> & {
   status(): Promise<ImageEngineStatus | null>;
 };
 
 export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesContext) {
-  const { settings, isStreaming, attachedFiles, currentChatId } = refs;
+  const { settings, isStreaming, attachedFiles } = refs;
   const { showToast } = ctx;
 
   const imageMode = ref(false);
@@ -688,95 +669,7 @@ export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesCo
       return;
     }
     if (e.key !== "Tab") return;
-    loopTab(e, "button:not([disabled])", false);
-  }
-
-  const imageGallery = ref<GalleryApi | null>(null);
-  let gallerySeq = 0;
-  let galleryReturnFocus: HTMLElement | null = null;
-  async function loadMoreGallery(): Promise<void> {
-    const g = imageGallery.value;
-    if (!g || g.loading || g.done) return;
-    const seq = gallerySeq;
-    imageGallery.value = Object.assign({}, g, { loading: true, error: "" });
-    const chat =
-      g.filter === "chat" && currentChatId && currentChatId.value ? String(currentChatId.value) : null;
-    const page = await api.gallery({ limit: PAGE_GALLERY, before: g.next, chat });
-    const res = page.type === "ok" ? page.value : null;
-    if (seq !== gallerySeq || !imageGallery.value) return;
-    const cur = imageGallery.value;
-    if (!res) {
-      imageGallery.value = Object.assign({}, cur, { loading: false, error: t("images:gallery.unavailable") });
-      return;
-    }
-    const items = cur.items.concat((res.items || []).filter((it) => it && it.id));
-    const next = res.next_before === null || res.next_before === undefined ? null : res.next_before;
-    imageGallery.value = Object.assign({}, cur, {
-      items,
-      next,
-      done: next === null,
-      loading: false,
-      total: Number(res.total) || items.length,
-      keep: Number(res.keep) || 0,
-    });
-  }
-  async function openImageGallery(filterName?: string): Promise<void> {
-    gallerySeq++;
-    if (!imageGallery.value) galleryReturnFocus = (document.activeElement as HTMLElement | null) || null;
-    imageGallery.value = {
-      filter: filterName === "chat" ? "chat" : "all",
-      items: [],
-      next: null,
-      total: 0,
-      keep: 0,
-      loading: false,
-      done: false,
-      error: "",
-    };
-    void nextTick(() => {
-      const el = document.querySelector<HTMLElement>("[data-image-gallery]");
-      if (el && el.focus) el.focus();
-    });
-    await loadMoreGallery();
-  }
-  function setGalleryFilter(filterName: "all" | "chat"): void {
-    const g = imageGallery.value;
-    if (!g || g.filter === filterName) return;
-    if (filterName === "chat" && !(currentChatId && currentChatId.value)) return;
-    void openImageGallery(filterName);
-  }
-  function closeImageGallery(): void {
-    gallerySeq++;
-    imageGallery.value = null;
-    const el = galleryReturnFocus;
-    galleryReturnFocus = null;
-    try {
-      if (el && el.focus) el.focus();
-    } catch (err) {
-      log.debug("[images] gallery focus not restored", err);
-    }
-  }
-  function imageGalleryKeydown(e: KeyboardEvent | null | undefined): void {
-    if (!e || e.key !== "Tab" || imageViewer.value) return;
-    loopTab(
-      e,
-      'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      true,
-    );
-  }
-  function onGalleryScroll(e: Event | null | undefined): void {
-    const el = e && (e.target as HTMLElement | null);
-    if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 240) void loadMoreGallery();
-  }
-  function openGalleryItem(i: number): void {
-    const g = imageGallery.value;
-    if (g) openImageViewer(g.items, i, {});
-  }
-  function openImageChat(chatId: string | null | undefined): void {
-    if (!chatId) return;
-    imageViewer.value = null;
-    closeImageGallery();
-    if (ctx.openChat) void ctx.openChat(chatId);
+    loopTab(e, "button:not([disabled])");
   }
 
   const canEdit = computed(() => imageAvailable.value && !(isStreaming && isStreaming.value));
@@ -843,15 +736,6 @@ export function createImages(api: ChatImagesApi, refs: ImagesRefs, ctx: ImagesCo
     imageViewerInfo,
     imageViewerPrompt,
     imageViewerNamePrompt,
-    imageGallery,
-    openImageGallery,
-    loadMoreGallery,
-    setGalleryFilter,
-    closeImageGallery,
-    onGalleryScroll,
-    openGalleryItem,
-    openImageChat,
-    imageGalleryKeydown,
     openImageViewer,
     closeImageViewer,
     imageViewerStep,

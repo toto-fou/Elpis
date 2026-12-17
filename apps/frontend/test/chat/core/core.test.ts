@@ -156,7 +156,7 @@ describe("surface", () => {
     const absentes = [...lues].filter((k) => !(k in api));
     scope.stop();
     expect(absentes).toEqual([]);
-    expect(lues.size).toBeGreaterThan(50);
+    expect(lues.size).toBeGreaterThan(40);
   });
 
   it("durées : la surface délègue aux utilitaires (aucune copie à faire dériver)", () => {

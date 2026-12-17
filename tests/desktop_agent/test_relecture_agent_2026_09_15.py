@@ -9,8 +9,7 @@ l'agent Windows (backend + serveur), objets factices (aucun COM ici).
 - un geste envoyé en partie (PartialInput) n'est ni rejoué ni cliqué aux coordonnées ;
 - homonymes dont aucun ne contient le point : ambigu → clic au point ;
 - dialogue possédé au premier plan = sa fenêtre est devant ; appli figée : aucun appel bloquant ;
-- serveur : délai du client (X-Elpis-Timeout), nom de script réservé, une exécution à la
-  fois, dossier de rapport de --repeat, entiers défensifs, arrêt qui relâche les touches.
+- server: client deadline (X-Elpis-Timeout), defensive integers.
 """
 from __future__ import annotations
 
@@ -140,18 +139,6 @@ def test_appli_figee_aucun_appel_bloquant(monkeypatch):
     assert not names & {"ShowWindow", "ShowWindowAsync", "BringWindowToTop", "AttachThreadInput", "SetForegroundWindow"}, names
 
 
-def test_relache_les_touches_restees_enfoncees(monkeypatch):
-    down = {0x11, 0x01}                                     # Ctrl + bouton gauche
-    _fake_windll(monkeypatch, user_rets={"GetAsyncKeyState": lambda vk: 0x8000 if vk in down else 0})
-    sent = []
-    monkeypatch.setattr(W, "_sendinput", lambda d: sent.append(d) or len(d))
-    assert W.release_stuck_inputs() == ["ctrl", "lbutton"]
-    assert sent[0][0] == {"kind": "key", "vk": 0x11, "scan": 0, "flags": W.KEYEVENTF_KEYUP}
-    assert sent[0][1]["flags"] == W.MOUSEEVENTF_LEFTUP
-    down.clear(); sent.clear()
-    assert W.release_stuck_inputs() == [] and sent == [], "rien d'enfoncé : aucune entrée"
-
-
 def test_sortie_console_oem_et_presse_papiers_occupe(monkeypatch):
     _fake_windll(monkeypatch, kernel_rets={"GetOEMCP": 850})
     assert W._decode_console("Répertoire".encode("cp850")) == "Répertoire"
@@ -192,12 +179,11 @@ from test_agent_worker import _cleanup, _FakeBackend, _fresh_server  # noqa: E40
 
 
 @pytest.fixture
-def srv(tmp_path):
+def srv():
     mod, saved = _fresh_server()
     fake = _FakeBackend()
     fake._NotSupported = mod.NotSupported
     mod.backend = fake
-    mod._AUTOMATIONS = tmp_path
     try:
         yield mod, fake
     finally:
@@ -235,59 +221,7 @@ def test_op_en_file_abandonnee_par_le_client_ne_part_jamais(srv):
     assert "click" not in [c[0] for c in fake.calls], "l'op abandonnée par le client n'a pas été exécutée"
 
 
-def test_nom_de_script_reserve_refuse(srv):
-    mod, _ = srv
-
-    async def run():
-        a = await _call(mod, "POST", "/put_file", {"path": "csv.py", "content": "x = 1"})
-        b = await _call(mod, "POST", "/put_file", {"path": "elpis_auto.py", "content": "x = 1"})
-        c = await _call(mod, "POST", "/put_file", {"path": "lib/csv.py", "content": "x = 1"})
-        d = await _call(mod, "POST", "/put_file", {"path": "flux-csv.py", "content": "x = 1"})
-        e = await _call(mod, "POST", "/run_script", {"name": "json"})
-        return a, b, c, d, e
-    a, b, c, d, e = asyncio.run(run())
-    assert a.status_code == 400 and b.status_code == 400 and e.status_code == 400
-    assert c.status_code == 200 and d.status_code == 200, "sous-dossier ou nom non importable : permis"
-    assert not mod._shadows_import("Flux X.py") and mod._shadows_import("csv.py")
-
-
-def test_une_execution_a_la_fois_et_rapport_de_repetition(srv, tmp_path):
-    mod, _ = srv
-
-    class Proc:
-        def __init__(self, alive): self._alive = alive
-        def poll(self): return None if self._alive else 0
-    mod._RUNS.clear()
-    mod._RUNS["r1"] = {"id": "r1", "name": "long", "proc": Proc(True), "code": None, "started": 0, "log": []}
-    (tmp_path / "a.py").write_text("print(1)")
-
-    async def run():
-        return await _call(mod, "POST", "/run_script", {"name": "a"})
-    r = asyncio.run(run())
-    assert r.status_code == 409 and "already in progress" in r.text
-    mod._RUNS["r1"]["proc"] = Proc(False)              # processus fini (code pas encore lu) : libre
-    (tmp_path / "rapports" / "a-stab").mkdir(parents=True)
-    (tmp_path / "rapports" / "a-stab" / "stabilite.json").write_text("{}")
-    assert mod._report_dir_ok("rapports\\a-stab"), "--repeat : stabilite.json désigne le dossier"
-    mod._RUNS.clear()
-
-
 def test_entiers_defensifs(srv):
     mod, _ = srv
     assert mod._int("abc", 7) == 7 and mod._int({}, 1) == 1 and mod._int("12", 0) == 12 and mod._int(3.9, 0) == 3
     assert mod._int(None, None) is None
-
-
-def test_arret_relache_les_touches(srv, monkeypatch):
-    mod, _ = srv
-    killed, released = [], []
-
-    class Proc:
-        pid = 4242
-        def terminate(self): killed.append("terminate")
-        def wait(self, timeout=None): return 0
-    monkeypatch.setattr(mod.os, "name", "nt")
-    monkeypatch.setattr(W, "kill_process_tree", lambda pid: killed.append(pid))
-    monkeypatch.setattr(W, "release_stuck_inputs", lambda: released.append(1) or ["ctrl"])
-    assert mod._stop_run_process(Proc()) == ["ctrl"]
-    assert killed == [4242] and released == [1], "arbre tué puis touches relâchées"

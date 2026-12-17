@@ -2,14 +2,14 @@
 
 A tiny cross-platform **control-agent** the chatbot drives over HTTP to *see* and
 *act* on a desktop or VM. Pair it with a detection endpoint (the "annotation
-model") and the chatbot's **Desktop** (`desktop_*`) tools + **Annotation Studio**.
+model") and the chatbot's **Desktop** (`desktop_*`) tools.
 
 - **Windows** — element tree via `pywinauto` (UI Automation), input via `pyautogui`.
 - **Linux** — element tree via **AT-SPI** (`pyatspi`/PyGObject), input via `pyautogui`
   (X11) or `ydotool` (Wayland), screenshots via `mss`/`grim`.
 
 It runs **on the target machine** and binds `0.0.0.0`. It is a full remote-control
-surface (commands, files, input), so it is protected by a **shared token** and meant
+surface (commands, input), so it is protected by a **shared token** and meant
 for a trusted **local network** only: don't expose it to untrusted networks.
 
 ## Token (authentication)
@@ -83,7 +83,7 @@ without a supervisor that relaunches would leave the VM with no agent).
 
 Then in the chatbot: **Admin → Models & services → Vision & machines** (control agents, VM) add a
 target `{ name, os, agent_url: http://<vm-ip>:8765 }`. Verify with
-`desktop_session(action="ping", target="<name>")` and watch the **Studio**.
+`desktop_session(action="ping", target="<name>")`.
 
 ## HTTP API
 `GET /health` · `POST /screenshot` · `POST /ui_tree {max_nodes}` (nodes carry
@@ -133,127 +133,3 @@ A *Windows service* / *systemd system service* can't drive the GUI (session-0 / 
 ## Notes
 - Windows: must run in the **interactive** session — a Session-0 service sees a black screen.
 - Wayland: synthetic input is often restricted; `/health` reports the live input impl. If it's `none`, the chatbot can still *observe* (screenshot + detection) but not *act*.
-
-## Automation scripts (`elpis_auto`)
-
-Elpis's **Studio** produces Python scripts that run **here, on the target
-machine**, with no server and no network: they import `elpis_auto` (this folder)
-and talk to the UIA/AT-SPI backends in process.
-
-```
-run-script.bat  mon_script.py --numero=42        # Windows (run.bat's venv)
-./run-script.sh mon_script.py --numero=42        # Linux
-```
-
-* exit code: `0` ok, `1` a check failed, `2` execution error;
-* report: `rapports/<script>-<timestamp>/rapport.json` + `rapport.html`,
-  with the **anchoring method** used at each step and one PNG screenshot
-  per failure;
-* parameters: `--key=value`, or `ELPIS_PARAM_KEY` in the environment;
-* a script that reads text on screen (vision/OCR) declares
-  `Session(needs=["vision"])` and **refuses to start** without `ELPIS_URL` —
-  these steps require Elpis's model.
-
-```python
-from elpis_auto import Session
-s = Session(monitor=0)
-s.launch("calc.exe", wait_window="Calculatrice")
-s.click(auto_id="num7Button", name="Sept", role="button", at=(812, 640))
-s.click(path="window:Calculatrice/group[2]/button[1]")   # control WITHOUT a name: path from a named ancestor
-s.expect.value(auto_id="CalculatorResults", contains="7")
-raise SystemExit(s.finish())
-```
-
-From the Studio, **Download** offers three forms: the **script alone**
-(`.py`, when the agent — and so the runtime — is already on the machine), the
-**script + runtime** (`.zip`: the `.py`, `elpis_auto/`, `backends/`,
-`normalize.py`, `requirements.txt` without the HTTP server packages, `run.bat`
-/ `run.sh` which create a local venv and install the dependencies on first
-launch, `README.txt`) — for a standalone project or a machine without the agent —
-and the **script + runtime + offline wheels** (`wheels/<os>`, cp311: Python
-3.11 or the agent's `python-win\`) for a machine without internet. The script
-runs **from the desktop** of the machine (an SSH session has no accessibility
-tree); on Windows, full pywinauto requires the Visual C++
-Redistributable (`mfc140u.dll`), otherwise the runtime clicks at the coordinates read
-from the UIA tree.
-
-Targeting, from most to least robust: `auto_id` → `path` (structural path
-`#anchor` or `role:Name`, then `role[rank]`, strict then relaxed) → `name`
-(+ `role`) → `near="Label"` (+ `side=`) → `image="assets/x.png"`
-(thumbnail correlation, numpy) → `describe="…"` (Elpis vision, `ELPIS_URL`)
-→ `window="#Win"` + `rel=(fx, fy)` → `at=(x, y)`. A target carries all its
-identities at once; the report notes which one was used and, if it is not the
-first, the line to fix ("repairs").
-
-Default timeout: the Studio writes a variable at the top of the script, picked up by
-everything that waits (`s.wait.*`, `s.expect.*`, `s.launch`) — and by the session, so
-by a click that waits for its target:
-
-```python
-TIMEOUT = 30   # default timeout (s) for everything that waits; timeout=… on a line to change it
-s = Session(monitor=1, timeout=TIMEOUT)
-s.wait.window("project_test", timeout=TIMEOUT)
-s.wait.window("QGIS", timeout=180)          # this step only: its own timeout
-```
-
-The Studio's "Timeout" field reads and rewrites `TIMEOUT`. A script that predates the variable
-gets it as soon as an inserted line uses it (no `NameError`).
-
-Waits: `Session(timeout=30, patience=120)` — `timeout` is a delay **with no
-activity on screen**: as long as something moves (an application launching,
-a project loading), the deadline moves back, up to `patience` s (`ELPIS_PATIENCE`).
-A screen that stays still for `timeout` s is a real failure. Each wait,
-check or action accepts its own `timeout=` (seconds) — the Studio
-writes it on each inserted line (the palette's "Timeout" field); a
-heavy application is tuned like this: `s.wait.window("QGIS", timeout=120)` or, for the whole
-script, `Session(timeout=90, patience=300)`. `s.wait.seconds(20)` is a fixed
-pause (reserve it for cases where nothing observable signals the end). A target
-not found after the full wait raises `TargetNotFound` (a subclass of
-`StepError`) with no implicit retry: the delay is no longer doubled; `retry=N` written
-on the line is still honored, `retry=0` disables the session's retry. A gesture
-partly sent (`PartialInput`) is never replayed. `s.launch(app,
-wait_window="Title", timeout=T)` gives the launch only 5 s to see a
-new window: it is the named wait that waits `T` (a single-instance app no longer costs
-an extra `T`). Inside `with s.step(on_error="continue")`, only step
-failures are swallowed; a script fault (`nam=`, invalid regex) is raised.
-
-Window titles (`window=`, `wait.window`, `focus`, `close`, `require`): text
-contained in the title, case ignored — parentheses and dots in a title
-("Document (1).txt - Bloc-notes") are plain text; a real regex ("Calc.*")
-is still accepted, inline flags included (`(?i)calc`). An empty title is refused
-(`StepError`). `close` and `require(gone=…)` read the title as a regex only if it
-contains one (`* + ? ^ $ | \ [ ] { }`): an absent "Document (1).txt" does not close
-"Document 1.txt". Any space in the written title matches any whitespace (Notepad
-titles "a - Bloc-notes" with a non-breaking space). As long as the target window is not open, a named
-target is searched elsewhere only by its EXACT name (the wait continues instead of
-clicking a partial namesake). An `auto_id` shared by several elements is
-disambiguated by the recorded name and role. `window="Title"` on
-an action brings the window to the foreground **if possible** (the "Program
-Manager" desktop included) and is never a failure: the target is searched across the whole
-screen. Without full pywinauto (`mfc140u.dll` missing), the agent still plays
-Toggle / Select / Invoke through comtypes. Menu items go through a real
-click (under Qt, Invoke does not open a menu); a double / triple click, a
-right or middle click are always real gestures (never a Select or an Invoke in
-their place), sent by SendInput to the CURRENT center of the re-resolved control — not
-by pywinauto's `click_input`, which normalizes on the primary screen. Each click:
-move, 30 ms hover, then press/release (40 ms between the two clicks of a
-double). A single click on an element that exposes both a toggle and a
-selection (checkable item) SELECTS it; only a checkbox or a toggle button is
-toggled. A tree / list element that does NOT expose selection (a layer in
-QGIS's Layers panel: Toggle only, and with no effect) gets a real
-click at its center. `check`/`uncheck` re-read the state: if the toggle changed
-nothing, a real click on the box (left edge of the row), then an explicit
-"no effect" failure rather than a false success. Under Qt, a context menu is a
-window of `menuitem` (no `menu` element): wait for an entry by its name.
-
-Options: `python -m elpis_auto --dry-run | --trace | --repeat N | --data jeu.csv script.py`
-(dry run, step-by-step trace in `rapport.html`, stability report `stabilite.html`,
-one run per CSV row). `run.bat` launched by double-click keeps its
-console open long enough to read the result. `s.require(window=…, launch=…)`,
-`require(gone=…)`, `require(checked=…, …)` = preconditions. `lib/` next to the
-script is importable (`from lib.x import …`).
-
-From Elpis (agent launched by `run.bat`, hence in the interactive session):
-`POST /put_file`, `GET /get_file`, `GET /list_files`, `POST /run_script`,
-`GET /run_status`, `POST /run_stop` — bounded to `automations/`. This is what the
-Studio's **Run** button and the `desktop_run_automation` tool use.

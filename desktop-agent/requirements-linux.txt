@@ -1,17 +1,17 @@
 # desktop-agent — Linux dependencies
-fastapi==0.165.1
-uvicorn[standard]==0.55.0
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
 Pillow==13.0.0
 mss==10.2.0
-# pyautogui (X11 input ; Wayland : `ydotool` système + ydotoold) est installé SANS
-# ses dépendances (requirements-linux-nodeps.txt, `pip install --no-deps`) : cela
-# écarte mouseinfo et pymsgbox (GPL-3.0, optionnels, jamais utilisés ici) et
-# python3-Xlib (GPL-2.0). Ses dépendances utiles sont listées ici :
-python-xlib==0.33           # module Xlib (LGPL-2.1+), remplace python3-Xlib
+# pyautogui (X11 input; Wayland: system `ydotool` + ydotoold) is installed WITHOUT
+# its dependencies (requirements-linux-nodeps.txt, `pip install --no-deps`): this
+# leaves out mouseinfo and pymsgbox (GPL-3.0, optional, never used here) and
+# python3-Xlib (GPL-2.0). Its useful dependencies are listed here:
+python-xlib==0.33           # Xlib module (LGPL-2.1+), replaces python3-Xlib
 pyscreeze==1.0.1            # MIT
 pytweening==1.2.0           # MIT
-pyperclip==1.11.0           # BSD-3-Clause, presse-papiers
-numpy==2.4.6                # elpis_auto : repli visuel (corrélation de vignette)
+pyperclip==1.11.0           # BSD-3-Clause, clipboard
+numpy==2.4.6                # elpis_auto: visual fallback (thumbnail correlation)
 
 # Accessibility tree (element roles/names) needs PyGObject + AT-SPI.
 # Best installed as SYSTEM packages, not pip, e.g. on Debian/Ubuntu:

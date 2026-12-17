@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-/** services/browser/src/main.ts — point d'entrée du service navigateur (`node dist/main.mjs`), lancé par l'hôte d'outils dans le bac d'un compte : socket Unix et jeton d'appel exigés, relais filtrant, routes enregistrées dans leur ordre historique. */
+/** services/browser/src/main.ts — entry point of the browser service (`node dist/main.mjs`), started by the tool host in an account's sandbox: Unix socket and call token required, filtering relay, routes registered in their historical order. */
 import express from "express";
 import type { NextFunction, Request, Response } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import fs from "fs";
 import path from "path";
 
@@ -33,33 +33,33 @@ import {
 import { gardeJeton } from "./service_auth.ts";
 import { verifierBac } from "./url_guard.ts";
 
-// Service lancé par l'hôte d'outils dans le bac d'un compte : socket unix (FIREFOX_SERVICE_SOCKET) et jeton du bac
-// (BROWSER_SERVICE_TOKEN) exigés ; boucle locale du bac jointe directement, tout le reste par le relais de l'hôte
-// (BROWSER_RELAY_SOCKET), qui juge les destinations et injecte les secrets.
+// Started by the tool host in an account's sandbox: Unix socket (FIREFOX_SERVICE_SOCKET) and sandbox token
+// (BROWSER_SERVICE_TOKEN) required; the sandbox loopback is reached directly, everything else through the host relay
+// (BROWSER_RELAY_SOCKET), which judges destinations and injects secrets.
 const LISTEN_SOCKET = (process.env.FIREFOX_SERVICE_SOCKET || "").trim();
-const JETON = (process.env.BROWSER_SERVICE_TOKEN || "").trim();
-for (const [manque, nom] of [
+const TOKEN = (process.env.BROWSER_SERVICE_TOKEN || "").trim();
+for (const [missing, name] of [
   [!LISTEN_SOCKET, "FIREFOX_SERVICE_SOCKET (its Unix socket)"],
-  [!JETON, "BROWSER_SERVICE_TOKEN (its call token)"],
+  [!TOKEN, "BROWSER_SERVICE_TOKEN (its call token)"],
 ] as const) {
-  if (!manque) continue;
+  if (!missing) continue;
   console.error(
-    `[browser-service] ${nom} is required: the browser service only runs inside an account's sandbox, started by the tool host.`,
+    `[browser-service] ${name} is required: the browser service only runs inside an account's sandbox, started by the tool host.`,
   );
   process.exit(1);
 }
-// Appels acceptés par seconde, tous confondus (PW_RATE_MAX_PER_S).
-const DEBIT_MAX_PAR_S = Math.max(1, parseInt(process.env.PW_RATE_MAX_PER_S || "300", 10) || 300);
-// Arrêt du service après tant de secondes sans appel (0 = jamais).
-const ARRET_INACTIF_MS = Math.max(0, parseInt(process.env.BROWSER_IDLE_EXIT_S || "0", 10) || 0) * 1000;
-let _dernierAppel = Date.now();
+// Calls accepted per second, all together (PW_RATE_MAX_PER_S).
+const RATE_MAX_PER_S = Math.max(1, parseInt(process.env.PW_RATE_MAX_PER_S || "300", 10) || 300);
+// The service stops after this many seconds without a call (0 = never).
+const IDLE_EXIT_MS = Math.max(0, parseInt(process.env.BROWSER_IDLE_EXIT_S || "0", 10) || 0) * 1000;
+let lastCallAt = Date.now();
 
 const app = express();
-// Débit des appels borné avant tout (jeton compris) : un seul appelant, l'hôte d'outils, donc une seule clé ; une boucle folle reçoit 429 au lieu de saturer le service.
+// Call rate bounded before anything else (token included): one caller, the tool host, hence one key; a runaway loop gets 429 instead of saturating the service.
 app.use(
   rateLimit({
     windowMs: 1000,
-    limit: DEBIT_MAX_PAR_S,
+    limit: RATE_MAX_PER_S,
     keyGenerator: () => "tool-host",
     standardHeaders: false,
     legacyHeaders: false,
@@ -72,21 +72,21 @@ app.use(
     },
   }),
 );
-// Jeton d'appel vérifié avant le reste, statiques compris.
-app.use(gardeJeton(JETON));
+// Call token checked before the rest, static files included.
+app.use(gardeJeton(TOKEN));
 app.use((_req, _res, next) => {
-  _dernierAppel = Date.now();
+  lastCallAt = Date.now();
   next();
 });
 app.use(express.json({ limit: "50mb" }));
-// Express 5 laisse req.body indéfini sans corps JSON : les routes le lisent comme un objet, comme sous Express 4.
+// Express 5 leaves req.body undefined without a JSON body: routes read it as an object, as under Express 4.
 app.use((req, _res, next) => {
   req.body ??= {};
   next();
 });
 
-// ── Captures servies en statique (sans cache). Pas d'en-tête CORS : seul le
-// backend d'Elpis les relit, de serveur à serveur.
+// ── Screenshots served as static files (no cache). No CORS header: only
+// Elpis' backend reads them back, server to server.
 app.use(
   "/screenshots",
   (req, res, next) => {
@@ -98,11 +98,11 @@ app.use(
 
 creerDossiers();
 
-// Toute réponse JSON : erreurs avec un code stable ; messages et chemins sans séquences ANSI (contenu de la page intact).
+// Every JSON response: errors with a stable code; messages and paths without ANSI sequences (page content untouched).
 app.use((req, res, next) => {
   req.recuA = Date.now();
   const json = res.json.bind(res);
-  res.json = (corps?: unknown) => json(nettoyerSortie(normaliserErreur(corps, res.statusCode)));
+  res.json = (body?: unknown) => json(nettoyerSortie(normaliserErreur(body, res.statusCode)));
   next();
 });
 
@@ -114,23 +114,23 @@ app.use("/traces", express.static(TRACE_DIR));
 // ════════════════════════════════════════════════════════════════════
 //  DESTINATIONS (cf. url_guard.js, proxy_guard.js)
 // ════════════════════════════════════════════════════════════════════
-//  Le relais filtrant (proxy_guard.js) fait foi : TOUT le trafic du
-//  navigateur y passe (navigations, redirections, sous-ressources, WebSocket,
-//  service workers) ; la boucle locale du bac y est jointe directement, le
-//  reste part au relais de l'hôte, qui juge la destination (profil réseau du
-//  bac, politique du navigateur). Avant une navigation demandée (goto, nouvel
-//  onglet, /start), seule la forme de l'adresse est contrôlée ici.
+//  The filtering relay (proxy_guard.js) is authoritative: ALL browser traffic
+//  goes through it (navigations, redirects, subresources, WebSocket, service
+//  workers); the sandbox loopback is reached directly, the rest goes to the
+//  host relay, which judges the destination (sandbox network profile, browser
+//  policy). Before a requested navigation (goto, new tab, /start), only the
+//  shape of the address is checked here.
 
-const _relais = await demarrerRelais({
+const relay = await demarrerRelais({
   verifier: verifierBac(),
   amont: {
     socket: process.env.BROWSER_RELAY_SOCKET || "/run/elpis/browser-relay.sock",
     jeton: process.env.BROWSER_RELAY_TOKEN || "",
   },
-  journal: (m) => console.warn(`[GARDE] ${m}`),
+  journal: (m) => console.warn(`[GUARD] ${m}`),
 });
-console.log(`[GARDE] relais filtrant sur 127.0.0.1:${_relais.port}`);
-const ctx = creerContexte(_relais.port);
+console.log(`[GUARD] filtering relay on 127.0.0.1:${relay.port}`);
+const ctx = creerContexte(relay.port);
 
 demarrerNettoyages(ctx);
 process.on("SIGTERM", () => {
@@ -141,19 +141,19 @@ process.on("SIGINT", () => {
 });
 process.on("uncaughtException", (e) => {
   console.error("[FATAL]", e && e.stack ? e.stack : e);
-  // Arrêt borné : une fermeture de session gelée ne doit pas empêcher la
-  // sortie (et donc la relance).
+  // Bounded stop: a frozen session close must not prevent the exit
+  // (and so the restart).
   setTimeout(() => process.exit(1), 15000).unref();
   void gracefulShutdown(ctx, "uncaughtException", 1);
 });
-// Une promesse rejetée sans gestionnaire (souvent une page fermée pendant
-// une attente Playwright) est journalisée : elle ne doit ni passer inaperçue
-// ni arrêter le service pour toutes les sessions.
-process.on("unhandledRejection", (raison) => {
-  console.error(`[UNHANDLED] ${raison instanceof Error ? raison.name : "non-error"}: ${safeDetail(raison)}`);
+// A rejected promise without a handler (often a page closed during a
+// Playwright wait) is logged: it must neither go unnoticed nor stop the
+// service for every session.
+process.on("unhandledRejection", (reason) => {
+  console.error(`[UNHANDLED] ${reason instanceof Error ? reason.name : "non-error"}: ${safeDetail(reason)}`);
 });
 
-// Routes, dans l'ordre historique de leur enregistrement.
+// Routes, in the historical order of their registration.
 registerStartRoutes(app, ctx);
 registerLoginRoutes(app, ctx);
 registerActionRoutes(app, ctx);
@@ -178,7 +178,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: "The browser service failed on this call.", code: "browser_error" });
 });
 
-// Socket unix du bac (/run/elpis/browser.sock), joint par l'hôte d'outils avec le jeton du bac.
+// Unix socket of the sandbox (/run/elpis/browser.sock), reached by the tool host with the sandbox token.
 try {
   fs.unlinkSync(LISTEN_SOCKET);
 } catch (e) {
@@ -192,19 +192,19 @@ app.listen(LISTEN_SOCKET, () => {
     console.error("[LISTEN] chmod", (e as Error).message);
   }
   console.log(
-    `🌐 Browser AGENT Server (Playwright, Chromium headless) running on ${LISTEN_SOCKET} (TTL: 15min, ${MAX_SESSIONS_PER_OWNER} sessions par propriétaire, ${MAX_SESSIONS_PER_GROUP} pour le compte, sous-agents compris)`,
+    `Browser AGENT Server (Playwright, Chromium headless) running on ${LISTEN_SOCKET} (TTL: 15min, ${MAX_SESSIONS_PER_OWNER} sessions per owner, ${MAX_SESSIONS_PER_GROUP} for the account, subagents included)`,
   );
 });
-// Sans appel pendant BROWSER_IDLE_EXIT_S, le service s'arrête (l'hôte le relance au prochain outil pw_*).
-if (ARRET_INACTIF_MS > 0) {
-  let arret = false;
+// Without a call for BROWSER_IDLE_EXIT_S, the service stops (the host restarts it on the next pw_* tool).
+if (IDLE_EXIT_MS > 0) {
+  let stopping = false;
   setInterval(
     () => {
-      if (!arret && Date.now() - _dernierAppel > ARRET_INACTIF_MS) {
-        arret = true;
+      if (!stopping && Date.now() - lastCallAt > IDLE_EXIT_MS) {
+        stopping = true;
         void gracefulShutdown(ctx, "idle", 0);
       }
     },
-    Math.min(30000, ARRET_INACTIF_MS),
+    Math.min(30000, IDLE_EXIT_MS),
   ).unref();
 }

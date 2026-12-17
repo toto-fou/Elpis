@@ -22,7 +22,13 @@ const ENV = ["DESKTOP_ACTIVE_PATH", "ELPIS_CA_FILE"] as const;
 const TARGETS = [
   { name: "vm1", os: "windows", agent_url: "http://127.0.0.1:1/a", default: true },
   { name: "vm2", os: "linux", agent_url: "http://127.0.0.1:1/b" },
-  { name: "private", os: "Windows", agent_url: "http://127.0.0.1:1/c", access: "list", allowed_users: ["carol"] },
+  {
+    name: "private",
+    os: "Windows",
+    agent_url: "http://127.0.0.1:1/c",
+    access: "list",
+    allowed_users: ["carol"],
+  },
 ];
 
 /** Session guard of the tests: the `x-uid` header, else 401. */
@@ -114,7 +120,8 @@ describe("desktop routes", () => {
   });
 
   it("lists the targets each account may use; 401 without a session", async () => {
-    const names = async (user: string): Promise<unknown> => (await call("GET", "/api/desktop/targets", user)).json();
+    const names = async (user: string): Promise<unknown> =>
+      (await call("GET", "/api/desktop/targets", user)).json();
     expect(await names("bob")).toEqual({
       targets: [
         { name: "vm1", os: "windows", default: true },
@@ -137,7 +144,9 @@ describe("desktop routes", () => {
     expect((await call("GET", "/api/desktop/active-target", "bob")).json()).toEqual({ target: "vm2" });
     const refused = await call("POST", "/api/desktop/active-target", "bob", '{"target": "private"}');
     expect([refused.statusCode, refused.json()]).toEqual([400, { detail: "unknown target: private" }]);
-    expect((await call("POST", "/api/desktop/active-target", "carol", '{"target": "private"}')).json()).toEqual({
+    expect(
+      (await call("POST", "/api/desktop/active-target", "carol", '{"target": "private"}')).json(),
+    ).toEqual({
       ok: true,
       target: "private",
     });
@@ -180,7 +189,10 @@ describe("desktop routes", () => {
     const none = surchargerConfig({ PROJECT_ROOT: path.join(dir, "empty") });
     try {
       const r = await call("GET", "/api/desktop/agent-bundle");
-      expect([r.statusCode, r.json()]).toEqual([404, { detail: "desktop-agent sources not found on server" }]);
+      expect([r.statusCode, r.json()]).toEqual([
+        404,
+        { detail: "desktop-agent sources not found on server" },
+      ]);
     } finally {
       none();
     }

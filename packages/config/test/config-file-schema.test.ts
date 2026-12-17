@@ -257,7 +257,7 @@ describe("accepted forms", () => {
     expect(Object.keys(file.llama)).not.toContain("inconnu");
   });
 
-  it("a config.json written before the desktop Studio's removal still boots: its keys are dropped, without a warning", () => {
+  it("the retired desktop keys (Studio, replay, stale frame) are dropped without a warning; the settings boot", () => {
     const retired = {
       studio_max_nodes: 3000,
       studio_act_settle_ms: "not a number",

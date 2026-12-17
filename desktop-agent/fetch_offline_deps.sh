@@ -31,12 +31,12 @@ PIP="${PIP:-python3 -m pip}"
 # Paquets DIRECTS ; pip résout les transitifs depuis le même dossier à l'install.
 # Binaires (ont des wheels win_amd64). comtypes/pywin32 = deps win32-only de
 # pywinauto, SAUTÉES en cross-download (marqueurs sys_platform) → on les FORCE.
-WIN_BINARY=(fastapi uvicorn Pillow mss pywinauto comtypes pywin32 colorama numpy)
+WIN_BINARY=(fastapi uvicorn Pillow mss pywinauto comtypes pywin32 colorama)
 # Pur-python SANS wheel publiée : pyautogui + ses dépendances PERMISSIVES. pyautogui
 # s'installe en --no-deps (requirements-*-nodeps.txt) : mouseinfo et pymsgbox
 # (GPL-3.0, imports optionnels) ne sont ni construits ni livrés.
 WIN_PUREPY=(pyautogui==0.9.54 pyscreeze==1.0.1 pygetwindow==0.0.9 pyrect==0.2.0 pytweening==1.2.0 pyperclip==1.11.0)
-LINUX_PKGS=(fastapi "uvicorn[standard]" Pillow mss numpy python-xlib)
+LINUX_PKGS=(fastapi "uvicorn[standard]" Pillow mss python-xlib)
 # Linux : python-xlib (LGPL-2.1+, wheel publiée) remplace python3-Xlib (GPL-2.0).
 LINUX_PUREPY=(pyautogui==0.9.54 pyscreeze==1.0.1 pytweening==1.2.0 pyperclip==1.11.0)
 

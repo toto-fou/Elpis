@@ -160,13 +160,6 @@ interface OptionalModules {
   skills?(c: ModuleContext): NonNullable<Modules["skills"]>;
   routines?(c: ModuleContext): NonNullable<Modules["routines"]>;
   mascot?(c: ModuleContext): NonNullable<Modules["mascot"]>;
-  studio?(c: ModuleContext): NonNullable<Modules["studio"]>;
-  studioChat?(c: ModuleContext, menu: Modules["studio"]): NonNullable<Modules["studioChat"]>;
-  studioAuto?(
-    c: ModuleContext,
-    menu: Modules["studio"],
-    dialogue: Modules["studioChat"],
-  ): NonNullable<Modules["studioAuto"]>;
 }
 
 type RootCtx = ReturnType<typeof createCtx>;
@@ -181,9 +174,6 @@ const EMPTY_MODULES = (): Modules => ({
   settings: null,
   skills: null,
   routines: null,
-  studio: null,
-  studioChat: null,
-  studioAuto: null,
   mascot: null,
 });
 
@@ -513,16 +503,7 @@ function createCtx(l: CtxLinks) {
     notifyChatError(id: string, title: string, detail?: unknown): void {
       l.notifs().notifyChatError(id, title, detail);
     },
-    onAnnotationFrame(data: unknown): unknown {
-      return m.studio?.applyFrame(data as never);
-    },
-    currentModelId(): string | null {
-      return m.chat ? m.chat.selectedModel.value : null;
-    },
-    currentConnectorId(): string | number | null {
-      return m.chat?.selectedConnector.value || null;
-    },
-    /** Models of an inference server (Studio, routines); the chat's server without an id. */
+    /** Models of an inference server (routines); the chat's server without an id. */
     engineModels(connector: unknown): unknown[] {
       if (!m.chat) return [];
       if (!connector) return m.chat.availableModels.value || [];
@@ -575,7 +556,7 @@ export function createRoot(options: RootOptions = {}) {
   const systemAlert = ref("");
   const showInfoModal = ref(false);
   const showExportMenu = ref(false);
-  // "More" submenu of the side panel (Library, Studio, Agents): the Escape cascade closes it.
+  // "More" submenu of the side panel (Library, Agents): the Escape cascade closes it.
   const pagesMenuOpen = ref(false);
   const imgZoom = ref<string | null>(null);
   // A single live log: the system stream writes to it, the console reads it.
@@ -778,37 +759,8 @@ export function createRoot(options: RootOptions = {}) {
       "setupRoutinesMenu",
       optional.routines && (() => optional.routines?.(moduleContext) ?? null),
     ) ?? null;
-  m.studio =
-    mountModule("setupStudioMenu", optional.studio && (() => optional.studio?.(moduleContext) ?? null)) ??
-    null;
   m.mascot =
     mountModule("setupMascotte", optional.mascot && (() => optional.mascot?.(moduleContext) ?? null)) ?? null;
-  m.studioChat =
-    mountModule(
-      "setupStudioChat",
-      optional.studioChat && (() => optional.studioChat?.(moduleContext, m.studio) ?? null),
-    ) ?? null;
-  m.studioAuto =
-    mountModule(
-      "setupStudioAutomation",
-      optional.studioAuto && (() => optional.studioAuto?.(moduleContext, m.studio, m.studioChat) ?? null),
-    ) ?? null;
-
-  // Leaving Studio by any path stops its mini-chat and an armed drag.
-  watch(currentView, (v, before) => {
-    if (before === "studio" && v !== "studio") {
-      try {
-        m.studioChat?.studioChatStop();
-      } catch (err) {
-        log.debug("[app] studio chat already stopped", err);
-      }
-      try {
-        m.studioChat?.cancelStudioDrag();
-      } catch (err) {
-        log.debug("[app] studio drag not armed", err);
-      }
-    }
-  });
 
   // ── Context menu: actions (chats, files, folders, explorer background) ──
   function handleContextAction(action: string): void {
@@ -1013,8 +965,6 @@ export function createRoot(options: RootOptions = {}) {
     }
     attempt(() => ctx.closeSettings(true));
     currentView.value = "chat";
-    attempt(() => m.studio?.clearStudio());
-    attempt(() => m.studioAuto?.resetAutomation());
     // Diagram zoom (outside Vue) and image zoom: they survived above the sign-in screen.
     try {
       document
@@ -1079,12 +1029,9 @@ export function createRoot(options: RootOptions = {}) {
     ...m.settings,
     ...m.skills,
     ...m.routines,
-    ...m.studio,
     ...m.mascot,
     openAgentsPage: ctx.openAgentsPage,
     closeAgentsPage: ctx.closeAgentsPage,
-    ...m.studioChat,
-    ...m.studioAuto,
     ...m.editor,
     ...m.chat,
     openingChat,

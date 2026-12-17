@@ -323,24 +323,6 @@ export function createKeyboard(s: KeyboardState) {
       else s.currentView.value = "chat";
       return true;
     }
-    if (view === "studio") {
-      const sc = m.studioChat;
-      if (sc?.studioTextModal.value) {
-        sc.textModalCancel();
-        return true;
-      }
-      if (sc?.studioCtxMenu.value) {
-        sc.closeStudioCtx();
-        return true;
-      }
-      if (sc?.studioDragFrom.value) {
-        sc.cancelStudioDrag();
-        return true;
-      }
-      if (m.studio) m.studio.closeStudio();
-      else s.currentView.value = "chat";
-      return true;
-    }
     // Editor fullscreen last; an Esc consumed by Monaco (search, suggestions) does not leave it.
     if (ed?.editorFullscreen.value) {
       if (ed.monacoConsumesEscape(e)) return true;

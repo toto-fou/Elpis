@@ -193,7 +193,7 @@ try {
         await scene.waitFor({ state: 'visible' });
         // Le contrat est « ralentie », PAS « coupée » : une mascotte absente se
         // lit comme une image cassée, pas comme une préférence respectée —
-        // même arbitrage que .animate-spin / .elpis-typing dans style.css.
+        // même arbitrage que .animate-spin dans style.css.
         ok('S6 mouvement réduit → la scène est montée quand même',
            (await scene.locator('canvas, img, svg').count()) > 0);
         await page.screenshot({ path: `${SHOTS}/s6-mouvement-reduit.png` });

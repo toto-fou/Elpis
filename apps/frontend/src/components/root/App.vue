@@ -9,12 +9,6 @@ import { createSkillsApi } from "../../features/skills/api";
 import { createSkills } from "../../features/skills/skills";
 import { provideSkillsDomain } from "../../features/skills/domain";
 import { createMascot } from "../../features/mascot/mascot";
-import { readDesktopJson } from "../../features/studio/api";
-import { createStudioAutomation } from "../../features/studio/automation";
-import type { MonacoMinimal } from "../../features/studio/automation";
-import { createStudioChat } from "../../features/studio/mini-chat";
-import { provideStudioDomain } from "../../features/studio/domain";
-import { createStudioMenu } from "../../features/studio/menu";
 import { loadMonaco } from "../../features/editor/loader";
 import { prewarmEditors } from "../../features/editor/instances";
 import type { MonacoEditors } from "../../features/editor/instances";
@@ -85,19 +79,6 @@ const r = createRoot({
         refs as unknown as Arg<typeof createMascot, 0>,
         ctx as unknown as Arg<typeof createMascot, 1>,
       ),
-    studio: ({ refs, ctx }) => createStudioMenu(refs, { ...ctx, readJson: readDesktopJson }),
-    studioChat: ({ ctx }, menu) =>
-      createStudioChat({ ...ctx, readJson: readDesktopJson }, menu as Arg<typeof createStudioChat, 1>),
-    studioAuto: ({ ctx }, menu, dialogue) =>
-      createStudioAutomation(
-        {
-          ...ctx,
-          readJson: readDesktopJson,
-          loadMonaco: loadMonaco as unknown as () => Promise<MonacoMinimal>,
-        },
-        menu,
-        dialogue,
-      ),
   },
 });
 
@@ -109,7 +90,6 @@ provideRoutinesDomain(r);
 provideSkillsDomain(r);
 provideSettingsDomain(r);
 provideAdminDomain(r);
-provideStudioDomain(r);
 provideModalsDomain(r, false);
 
 /** Monaco, then an editor and a diff editor off screen, each in its own slice; nothing if the editor is turned off. */
@@ -126,7 +106,6 @@ const LAZY_IMPORTS = {
   git: () => import("../editor/GitModal.vue"),
   routines: () => import("../routines/RoutinesPage.vue"),
   agents: () => import("../agents/AgentsPage.vue"),
-  studio: () => import("../studio/StudioPage.vue"),
 };
 type Lazy = keyof typeof LAZY_IMPORTS;
 const LAZY_NAMES = Object.keys(LAZY_IMPORTS) as Lazy[];
@@ -137,7 +116,6 @@ const LAZY_LABELS = {
   git: "shell:chunks.git",
   routines: "shell:chunks.routines",
   agents: "shell:chunks.agents",
-  studio: "shell:chunks.studio",
 } as const satisfies Record<Lazy, TextKey>;
 // Mounted (hidden by its own condition) as soon as its chunk is there, preloaded or requested.
 const mounted = reactive(Object.fromEntries(LAZY_NAMES.map((k) => [k, false])) as Record<Lazy, boolean>);
@@ -166,7 +144,6 @@ const McpModal = defineAsyncComponent(lazy.load.mcp);
 const GitModal = defineAsyncComponent(lazy.load.git);
 const PageRoutines = defineAsyncComponent(lazy.load.routines);
 const PageAgents = defineAsyncComponent(lazy.load.agents);
-const PageStudio = defineAsyncComponent(lazy.load.studio);
 
 // What the screen asks to show: the page reloaded after an update, a message and a retry on a network drop.
 const wanted = computed<Record<Lazy, boolean>>(() => ({
@@ -176,7 +153,6 @@ const wanted = computed<Record<Lazy, boolean>>(() => ({
   git: !!(r.showGitCloneModal || r.showGitRemoteModal || r.showGitPushAuth || r.showGitMergeModal),
   routines: r.currentView === "routines",
   agents: r.currentView === "agents",
-  studio: r.currentView === "studio",
 }));
 watch(
   wanted,
@@ -215,7 +191,6 @@ watch(
       () => lazy.preload("routines"),
       () => r.settings.enable_mcp && lazy.preload("mcp"),
       () => r.features.agents && lazy.preload("agents"),
-      () => lazy.preload("studio"),
       () => r.settings.enable_editor && lazy.preload("git"),
       () => warmUpMonaco((f) => runWhenQuiet(f)),
     ),
@@ -250,7 +225,6 @@ watch(
       <EditorPage />
       <PageRoutines v-if="mounted.routines" />
       <PageAgents v-if="mounted.agents" />
-      <PageStudio v-if="mounted.studio" />
     </div>
   </div>
 

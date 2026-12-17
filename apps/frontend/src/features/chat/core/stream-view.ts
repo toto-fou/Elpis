@@ -1322,13 +1322,6 @@ export function createStreamView(c: ChatCore) {
         return onShellOutput(turn);
       case "task_step":
         return onSubAgentStep(turn);
-      case "annotation_frame":
-        try {
-          ctx.onAnnotationFrame?.(data);
-        } catch (err) {
-          log.debug("[chat] annotation frame handler unavailable", err);
-        }
-        return;
       case "error":
         return onError(turn);
       case "warning":

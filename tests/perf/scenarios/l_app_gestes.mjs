@@ -195,10 +195,7 @@ const ONGLETS = [
   ["Utilisation", "usage"],
 ];
 
-const PAGES_PLUS = [
-  ["Studio", "studio", ".elpis-studio-page", ""],
-  ["Agents", "agents", ".elpis-agents-page", ""],
-];
+const PAGES_PLUS = [["Agents", "agents", ".elpis-agents-page", ""]];
 
 /** Démarrages : page neuve (froid) ou rechargée (chaud), sondes armées dès la navigation. */
 export function gestesDemarrage() {

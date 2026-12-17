@@ -8,7 +8,7 @@
  *  continuent de les remapper.
  * ================================================================ */
 
-/* Bouton h-8 (convention header Studio) — base neutre, tous les états. */
+/* h-8 button: neutral base, every state. */
 .skl-btn {
     display: inline-flex;
     align-items: center;

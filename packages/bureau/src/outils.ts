@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** packages/bureau/src/outils.ts — primitives `*_core` de desktop_tools : capture, observation (arbre a11y ⊕ vision, mémos dHash), action, OCR, lancement, écrans ; partagées par les routes du Studio et le rejeu. */
+/** packages/bureau/src/outils.ts — the `*_core` primitives of desktop_tools: capture, observation (accessibility tree ⊕ vision, dHash memos), action, OCR, launch, waits, windows and commands. */
 import { writeFile } from "node:fs/promises";
 
 import { estDict } from "@elpis/common";
@@ -37,7 +37,6 @@ import type { ElementVision } from "./detection";
 import { b64decodePy, cropForRegion, frameSig, pngSize, stripDataUrl } from "./image";
 import { err } from "./ports";
 import type { PrimitivesBureau } from "./ports";
-import { checkExpect, hamHex, ReplayAborted, waitStable } from "./rejeu";
 import {
   ambiguousQueryCandidates,
   assignStableIds,
@@ -53,6 +52,7 @@ import {
   setScreenDims,
   validatePoint,
 } from "./session";
+import { checkExpect, hamHex, waitStable } from "./waits";
 
 const log = journal("desktop");
 
@@ -165,7 +165,7 @@ export async function saveFrame(png: Uint8Array, owner: string): Promise<string>
   return jeton;
 }
 
-/** `grab_core` : capture brute → signature, sans détection (sonde la moins chère, attentes du rejeu). */
+/** `grab_core`: raw capture → signature, no detection (the cheapest probe, used by the waits). */
 export async function grabCore(username: string, target = ""): Promise<Dict> {
   const cible = await resolveTarget(target, username);
   if (!cible) return noTargetErr();
@@ -314,12 +314,9 @@ export function mergeElements(a11y: unknown, vision: readonly unknown[]): Dict[]
   });
 }
 
-/** Corps de `/ui_tree` : plafond de nœuds, portée, éventail élargi au-delà du défaut. */
+/** Body of `/ui_tree`: node cap and scope. */
 function corpsArbre(plafond: number, scope: string): Dict {
-  const corps: Dict = { max_nodes: plafond, scope };
-  if (plafond > REGLAGES_BUREAU.uiTreeMaxNodes)
-    corps["fanout"] = Math.max(80, Math.min(400, Math.floor(plafond / 5)));
-  return corps;
+  return { max_nodes: plafond, scope };
 }
 
 export type OptionsObserve = {
@@ -329,7 +326,6 @@ export type OptionsObserve = {
   max_elements?: number;
   scope?: string;
   persist_frame?: boolean;
-  max_nodes?: number;
 };
 
 /** `observe_core` : capture → vision ⊕ arbre a11y → éléments annotés aux ids stables, inscrits pour l'action ; mémos dHash. */
@@ -344,11 +340,10 @@ export async function observeCore(username: string, target = "", o: OptionsObser
   let [w, h] = [g[1], g[2]];
   const sig = await frameSig(png);
   let a11y: unknown[] = [];
-  const plafond = intPy(o.max_nodes ?? 0) || REGLAGES_BUREAU.uiTreeMaxNodes;
+  const plafond = REGLAGES_BUREAU.uiTreeMaxNodes;
   let arbreTronque = false;
   if (o.use_tree ?? true) {
-    const cle =
-      `${cible.name}::${scope}` + (plafond !== REGLAGES_BUREAU.uiTreeMaxNodes ? `::${plafond}` : "");
+    const cle = `${cible.name}::${scope}`;
     const memo = memoA11y.get(cle);
     const ttl = REGLAGES_BUREAU.a11yMemoTtlS;
     if (
@@ -457,11 +452,11 @@ export function chatElementCap(): number {
 }
 
 /** `probe_tree_core` : arbre a11y seul (ni capture, ni vision, ni trame, ni mémo) → mêmes éléments et ids qu'`observe_core`. */
-export async function probeTreeCore(username: string, target = "", scope = "", maxNodes = 0): Promise<Dict> {
+export async function probeTreeCore(username: string, target = ""): Promise<Dict> {
   const cible = await resolveTarget(target, username);
   if (!cible) return noTargetErr();
-  const portee = normScope(scope);
-  const plafond = intPy(maxNodes || 0) || REGLAGES_BUREAU.uiTreeMaxNodes;
+  const portee = normScope("");
+  const plafond = REGLAGES_BUREAU.uiTreeMaxNodes;
   const arbre = await agentReq(cible, "/ui_tree", corpsArbre(plafond, portee));
   if (veritePy(getPy(arbre, "error"))) return arbre;
   const brut = getPy(arbre, "elements");
@@ -635,7 +630,6 @@ const DEFAUTS_ACT: Dict = {
   settle_ms: 0,
   observe_after: true,
   semantic_click: false,
-  expect_sig: "",
   return_elements: false,
 };
 
@@ -653,7 +647,7 @@ function centreDe(el: unknown): [number, number] | null {
   return c.n >= 2 ? [intPy(c.at(0)), intPy(c.at(1))] : null;
 }
 
-/** `act_core` : UNE action sur la cible (chat, clic du Studio, rejeu : même chemin) ; coordonnées > élément observé > erreur. */
+/** `act_core`: ONE action on the target; coordinates > observed element > error. */
 export async function actCore(username: string, target: string, kw: Dict): Promise<Dict> {
   const a = (k: string): unknown => (Object.hasOwn(kw, k) ? kw[k] : DEFAUTS_ACT[k]);
   const [elementId, query, autoId, name, controlType] = [
@@ -674,7 +668,6 @@ export async function actCore(username: string, target: string, kw: Dict): Promi
   ];
   const [clicks, dy, modifiers, settleMs] = [a("clicks"), a("dy"), a("modifiers"), a("settle_ms")];
   const semanticClick = veritePy(a("semantic_click"));
-  const expectSig = a("expect_sig");
   const cible = await resolveTarget(target, username);
   if (!cible) return noTargetErr();
   const brut = a("op");
@@ -741,28 +734,6 @@ export async function actCore(username: string, target: string, kw: Dict): Promi
         fix: "re-observe (the screen may have moved/resized), then act on an element id",
       });
     point = vp;
-  }
-  const seuilPerime = intPy(config.DESKTOP_STALE_FRAME_HAM || 0);
-  if (veritePy(expectSig) && resoluPar === "coords" && besoinPoint && seuilPerime > 0) {
-    const cur = await grab(cible);
-    if (Array.isArray(cur)) {
-      const [curPng, cw, ch] = cur;
-      const curSig = await frameSig(curPng);
-      if (curSig && hamHex(curSig, expectSig) >= seuilPerime)
-        return err(
-          "stale_frame",
-          "l'écran a changé depuis la capture affichée — la cible a " +
-            "peut-être bougé ; le stage a été rafraîchi, vise à nouveau",
-          {
-            fix: "re-click the element on the refreshed capture",
-            target: cible.name,
-            frame_token: await saveFrame(curPng, username),
-            sig: curSig,
-            img_w: cw,
-            img_h: ch,
-          },
-        );
-    }
   }
   let sigAvant = "";
   if (semanticClick && (op === "type" || op === "paste")) {
@@ -1143,35 +1114,6 @@ export async function waitWindowCore(
   });
 }
 
-/** `list_monitors_core` : écrans de la cible et écran capturé courant. */
-export async function listMonitorsCore(username: string, target = ""): Promise<Dict> {
-  const cible = await resolveTarget(target, username);
-  if (!cible) return noTargetErr();
-  const r = await agentReq(cible, "/monitors", null, "GET", 8);
-  if (veritePy(getPy(r, "error"))) return r;
-  return ok({
-    target: cible.name,
-    monitors: ou(getPy(r, "monitors"), []),
-    selected: getPy(r, "selected", 1),
-  });
-}
-
-/** `select_monitor_core` : écran capturé et piloté sur la cible (persistant côté agent). */
-export async function selectMonitorCore(username: string, target = "", monitor: unknown = 1): Promise<Dict> {
-  const cible = await resolveTarget(target, username);
-  if (!cible) return noTargetErr();
-  let idx: number;
-  try {
-    idx = intPy(monitor);
-  } catch (e) {
-    if (!(e instanceof ErreurPython && (e.type === "TypeError" || e.type === "ValueError"))) throw e;
-    idx = 1;
-  }
-  const r = await agentReq(cible, "/select_monitor", { monitor: idx });
-  if (veritePy(getPy(r, "error"))) return r;
-  return ok({ target: cible.name, selected: getPy(r, "selected", idx) });
-}
-
 /** Défaut d'un argument nommé de Python : seul l'argument omis le prend (un `None` explicite reste `None`). */
 const omis = (v: unknown, defaut: unknown): unknown => (v === undefined ? defaut : v);
 
@@ -1231,7 +1173,7 @@ export type OptionsAttente = {
   timeout_ms?: number;
 };
 
-/** `wait_core` : attend une condition d'UI (attentes étagées du rejeu : dHash, a11y, OCR, UIA), puis trame fraîche. */
+/** `wait_core`: waits for a UI condition (staged waits: dHash, a11y, OCR, UIA), then a fresh frame. */
 export async function waitCore(username: string, target = "", o: OptionsAttente = {}): Promise<Dict> {
   const cible = await resolveTarget(target, username);
   if (!cible) return noTargetErr();
@@ -1250,7 +1192,6 @@ export async function waitCore(username: string, target = "", o: OptionsAttente 
   try {
     verdict = await checkExpect(username, cible.name, attente, intPy(o.timeout_ms || 8000));
   } catch (e) {
-    if (e instanceof ReplayAborted) throw e;
     return err("wait_failed", `wait '${kind}' failed: ${e instanceof Error ? e.message : strPy(e)}`);
   }
   const sortie: Dict = {
@@ -1323,8 +1264,6 @@ export const PRIMITIVES_AGENT: PrimitivesBureau = {
   grab: (username, target) => grabCore(username, target),
   probeTree: (username, target) => probeTreeCore(username, target),
   observe: (username, target, o) => observeCore(username, target, o),
-  act: (username, target, kw) => actCore(username, target, kw),
   readText: (username, target, o) => readTextCore(username, target, "", o.element_id ?? ""),
-  launch: (username, target, o) => launchCore(username, target, o),
   waitWindow: (username, target, o) => waitWindowCore(username, target, o),
 };

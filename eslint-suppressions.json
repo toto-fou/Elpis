@@ -34,11 +34,6 @@
       "count": 4
     }
   },
-  "packages/bureau/src/automatisation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 4
-    }
-  },
   "packages/bureau/src/detection.ts": {
     "elpis/no-silent-failure": {
       "count": 3
@@ -47,16 +42,6 @@
   "packages/bureau/src/outils.ts": {
     "elpis/no-silent-failure": {
       "count": 2
-    }
-  },
-  "packages/bureau/src/paquets.ts": {
-    "elpis/no-silent-failure": {
-      "count": 3
-    }
-  },
-  "packages/bureau/src/rejeu.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
     }
   },
   "packages/bureau/src/requetes.ts": {

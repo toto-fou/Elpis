@@ -33,7 +33,6 @@ export type OptionsObservation = {
   use_tree: boolean;
   persist_frame?: boolean;
 };
-export type OptionsLancement = { app: string; timeout_ms: number };
 export type OptionsAttenteFenetre = {
   title_re: string;
   auto_id: unknown;
@@ -46,9 +45,7 @@ export interface PrimitivesBureau {
   grab(username: string, target: string): Promise<unknown>;
   probeTree(username: string, target: string): Promise<unknown>;
   observe(username: string, target: string, options: OptionsObservation): Promise<unknown>;
-  act(username: string, target: string, kw: Dict): Promise<unknown>;
   readText(username: string, target: string, options: { element_id?: string }): Promise<unknown>;
-  launch(username: string, target: string, options: OptionsLancement): Promise<unknown>;
   waitWindow(username: string, target: string, options: OptionsAttenteFenetre): Promise<unknown>;
 }
 

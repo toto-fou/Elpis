@@ -14,9 +14,9 @@ import { z } from "zod";
 import { urlDeBase } from "../accounts/aides";
 import { utilisateur } from "../accounts/routes";
 import {
+  agentArchive,
   allowedTargets,
   ancresDeLaBase,
-  archiveAgent,
   fermerAgentsBureau,
   getActiveTarget,
   installerAncres,
@@ -100,7 +100,7 @@ export function createDesktopRoutes(deps: DesktopRoutesDeps): Famille {
   };
 
   const agentBundle = async (_req: FastifyRequest, rep: FastifyReply): Promise<unknown> => {
-    const zip = await archiveAgent(config.PROJECT_ROOT);
+    const zip = await agentArchive(config.PROJECT_ROOT);
     if (zip === null) throw new HttpError(404, "desktop-agent sources not found on server");
     return rep
       .header("content-disposition", 'attachment; filename="desktop-agent.zip"')

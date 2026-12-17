@@ -223,6 +223,32 @@ async function disque(b: Base): Promise<unknown> {
   return JSON.parse(inverse(JSON.stringify(image)));
 }
 
+/** The recorded replies predate versions and AI edits: a gallery item is a generated original without versions, and the status says what the engine edits (the fake sd-server announces neither reference images nor masks; dall-e-3 has no edit endpoint). */
+function withStudioFields(method: string, url: string, reply: unknown): unknown {
+  const path = url.split("?")[0];
+  const recorded = reply as Reponse;
+  if (method !== "GET" || recorded.statut !== 200 || (path !== "/api/images" && path !== "/api/image/status"))
+    return reply;
+  const body = JSON.parse(Buffer.from(recorded.corps, "base64").toString("utf-8")) as Dict;
+  if (path === "/api/images")
+    body["items"] = (body["items"] as Dict[]).map((i) => ({
+      ...i,
+      source: "generated",
+      parent_id: null,
+      versions: 0,
+    }));
+  else if (body["features"] !== undefined) {
+    const editable = body["provider"] === "openai" && body["model"] !== "dall-e-3";
+    body["features"] = { ...(body["features"] as Dict), edit: editable, mask: editable };
+  }
+  const text = JSON.stringify(body);
+  return {
+    ...recorded,
+    corps: Buffer.from(text, "utf-8").toString("base64"),
+    entetes: { ...recorded.entetes, "content-length": String(Buffer.byteLength(text)) },
+  };
+}
+
 /** Prépare base, dossier, comptes, réglages, images et fichiers. */
 async function preparer(t: BaseDeTest, dossier: string): Promise<Record<string, number>> {
   const b = t.base;
@@ -309,7 +335,7 @@ describe.each(MOTEURS_BASE)("routes rejouées (%s)", (moteurBase) => {
     let etag: string | undefined;
     let lm: string | undefined;
     for (const [i, etape] of V.etapes.entries()) {
-      const attendu = V.reponses[i];
+      let attendu = V.reponses[i];
       if (etape[0] === "config") {
         const bloc = remplacer(etape[1]) as Dict;
         if (etape[2])
@@ -340,6 +366,7 @@ describe.each(MOTEURS_BASE)("routes rejouées (%s)", (moteurBase) => {
       for (const [k, v] of Object.entries(options.entetes ?? {}))
         entetes[k] = v === "{etag}" ? (etag ?? "") : v === "{lm}" ? (lm ?? "") : v;
       if (nom) entetes["x-uid"] = String(ids[nom]);
+      attendu = withStudioFields(methode, chemin, attendu) as typeof attendu;
       const avant = [sd.requetes.length, oa.requetes.length];
       const cible = chemin.startsWith("/api/admin/") ? appAdmin : app;
       const r = await cible.inject({
@@ -636,6 +663,10 @@ describe("sonde du modèle et montage", () => {
     const attendues = [
       "GET /api/image/status",
       "GET /api/images",
+      "POST /api/images",
+      "GET /api/images/:image_id/versions",
+      "POST /api/images/:image_id/edit",
+      "POST /api/images/:image_id/keep",
       "GET /api/images/:image_id",
       "DELETE /api/images/:image_id",
     ];

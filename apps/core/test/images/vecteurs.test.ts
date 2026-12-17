@@ -153,11 +153,16 @@ describe("configuration (shared_infra/image/config.py)", () => {
       const cfg = getImageConfig(configFileOf({ image: c["section"] }));
       const contexte = JSON.stringify(c["section"]).slice(0, 80);
       expect(JSON.parse(JSON.stringify(cfg)), contexte).toEqual(c["config"]);
-      expect(features(cfg), contexte).toEqual(c["features"]);
+      const f = features(cfg, null);
+      const { edit: _recordedEdit, ...recordedTraits } = c["features"] as Dict;
+      // `edit` depends on what the engine announces (tested in studio-store.test.ts); the vectors hold `true` for every configuration.
+      expect({ seed: f.seed, negative: f.negative, steps: f.steps, strength: f.strength }, contexte).toEqual(
+        recordedTraits,
+      );
       expect(effectiveMaxN(cfg), contexte).toBe(c["max_n"]);
       expect(imageReady(cfg), contexte).toBe(c["pret"]);
       expect(sidesFor(cfg), contexte).toEqual(c["cotes"]);
-      expect(publicStatus(cfg), contexte).toEqual(c["public"]);
+      expect(publicStatus(cfg, null), contexte).toEqual({ ...(c["public"] as Dict), features: f });
     }
     expect(getImageConfig(configFileOf({}))).toEqual(sous("config.config_vue_nulle"));
     for (const c of sous<V[]>("config.dalle"))

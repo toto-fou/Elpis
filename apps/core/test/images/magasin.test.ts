@@ -163,6 +163,19 @@ function rendu(nom: string, r: unknown): unknown {
   return r ?? null;
 }
 
+/** The recorded results predate versions: every recorded row is a generated original, and the gallery gives each one its origin and its count of saved versions. */
+function withLineage(op: string, recorded: Issue): Issue {
+  const r = recorded.resultat;
+  if (op === "get_image" && r !== null && typeof r === "object")
+    return { ...recorded, resultat: { ...r, parent_id: null, source: "generated", pending: false } };
+  if (op === "list_images" && Array.isArray(r)) {
+    const [items, ...rest] = r as [Dict[], ...unknown[]];
+    const lineage = { source: "generated", parent_id: null, versions: 0 };
+    return { ...recorded, resultat: [items.map((item) => ({ ...item, ...lineage })), ...rest] };
+  }
+  return recorded;
+}
+
 describe.each(MOTEURS)("magasin rejoué (%s)", (moteur) => {
   let t: BaseDeTest;
   let dossier: string;
@@ -265,8 +278,9 @@ describe.each(MOTEURS)("magasin rejoué (%s)", (moteur) => {
       } catch (e) {
         obtenu = { erreur: (e as Error).name, message: (e as Error).message };
       }
+      const recorded = M.operations[i];
       expect({ ...obtenu, etat: await etat() }, `opération ${i} : ${nom} ${JSON.stringify(args)}`).toEqual(
-        M.operations[i],
+        recorded === undefined ? undefined : { ...withLineage(nom, recorded), etat: recorded.etat },
       );
     }
   });

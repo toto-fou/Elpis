@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/contracts/images.test.ts — contrats des images générées (état, galerie, suppression) et de la voix (état, transcription) rejoués contre le core TS réel ; sans moteur d'images ni de dictée, la transcription réussie est vérifiée sur des exemples. */
+/** apps/core/test/contracts/images.test.ts — contracts of the account's images (status, gallery, versions, upload, keep, deletion) and of voice (status, transcription) replayed against the real TS core; without an image or dictation engine, the AI edit stream is tested apart and a successful transcription is checked on examples. */
 import { writeFileSync } from "node:fs";
 
 import { config, invalidateConfigCache } from "@elpis/config";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { CONTRATS_REST, imageStatusResponseSchema, schemaReponseTranscription } from "@elpis/contracts";
+import { png } from "../images/fabrique";
 import { cle, creerCompte, demarrerCore } from "./aides";
 import type { CoreDeTest } from "./aides";
 
@@ -72,6 +73,29 @@ describe("contrats REST : images (core réel)", () => {
     });
     await core.appeler("DELETE", "/api/images/0123456789abcdef0123456789abcdef", { cookie });
     await core.appeler("GET", "/api/images");
+  });
+
+  it("versions, upload and keep: an import, a version of it, a pending variant kept; another account's image answers 404", async () => {
+    const image = `data:image/png;base64,${png(16, 8, [20, 40, 60, 255]).toString("base64")}`;
+    const imported = (await core.appeler("POST", "/api/images", { cookie, corps: { image } })) as {
+      id: string;
+    };
+    await core.appeler("POST", "/api/images", { cookie, corps: { image: "data:image/png;base64,aGVsbG8=" } });
+    const version = (await core.appeler("POST", "/api/images", {
+      cookie,
+      corps: { image, parent_id: imported.id, prompt: "cropped" },
+    })) as { id: string };
+    expect(await core.appeler("GET", `/api/images/${imported.id}/versions`, { cookie })).toMatchObject({
+      original: { id: imported.id, source: "imported", versions: 1 },
+      versions: [{ id: version.id, parent_id: imported.id, source: "edited", prompt: "cropped" }],
+    });
+    await core.appeler("GET", `/api/images/${imported.id}/versions`, { cookie: cookieLou });
+    await core.base.run("UPDATE generated_images SET pending=1 WHERE id=?", [version.id]);
+    expect(await core.appeler("POST", `/api/images/${version.id}/keep`, { cookie })).toMatchObject({
+      id: version.id,
+      parent_id: imported.id,
+    });
+    await core.appeler("POST", `/api/images/${version.id}/keep`, { cookie: cookieLou });
   });
 
   it("voix : état du compte, transcription refusée sans moteur, formes de réponse", async () => {

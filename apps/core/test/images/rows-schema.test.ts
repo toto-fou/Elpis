@@ -22,7 +22,7 @@ describe("rows of generated_images", () => {
         { id: "a", rel_path: "x", thumb_rel_path: "" },
         { id: 5, rel_path: "y" },
       ]),
-    ).toEqual([{ id: "a", rel_path: "x", thumb_rel_path: "" }]);
+    ).toEqual([{ id: "a", rel_path: "x", thumb_rel_path: "", parent_id: null }]);
   });
 
   it("an account id that does not read throws: no folder is removed as a deleted account's", () => {

@@ -919,11 +919,15 @@ CREATE TABLE IF NOT EXISTS "generated_images" (
   "megapixels" REAL NOT NULL DEFAULT 0,
   "duration_s" REAL DEFAULT NULL,
   "created_at" REAL NOT NULL,
+  "parent_id" TEXT,
+  "source" TEXT NOT NULL DEFAULT 'generated',
+  "pending" INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
 )
 CREATE INDEX IF NOT EXISTS "idx_generated_images_user" ON "generated_images" ("user_id", "created_at")
 CREATE INDEX IF NOT EXISTS "idx_generated_images_chat" ON "generated_images" ("user_id", "chat_id")
 CREATE INDEX IF NOT EXISTS "idx_generated_images_model" ON "generated_images" ("model", "created_at")
+CREATE INDEX IF NOT EXISTS "idx_generated_images_parent" ON "generated_images" ("user_id", "parent_id")
 ADD "id" TEXT
 ADD "user_id" INTEGER NOT NULL
 ADD "chat_id" TEXT
@@ -940,6 +944,9 @@ ADD "steps" INTEGER NOT NULL DEFAULT 0
 ADD "megapixels" REAL NOT NULL DEFAULT 0
 ADD "duration_s" REAL DEFAULT NULL
 ADD "created_at" REAL NOT NULL
+ADD "parent_id" TEXT
+ADD "source" TEXT NOT NULL DEFAULT 'generated'
+ADD "pending" INTEGER NOT NULL DEFAULT 0
 
 -- shell_jobs
 CREATE TABLE IF NOT EXISTS "shell_jobs" (

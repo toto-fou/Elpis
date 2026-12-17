@@ -70,6 +70,9 @@ CREATE INDEX "idx_generated_images_chat" ON "generated_images" ("user_id", "chat
 index idx_generated_images_model ON generated_images
 CREATE INDEX "idx_generated_images_model" ON "generated_images" ("model", "created_at")
 
+index idx_generated_images_parent ON generated_images
+CREATE INDEX "idx_generated_images_parent" ON "generated_images" ("user_id", "parent_id")
+
 index idx_generated_images_user ON generated_images
 CREATE INDEX "idx_generated_images_user" ON "generated_images" ("user_id", "created_at")
 
@@ -427,6 +430,9 @@ CREATE TABLE "generated_images" (
   "megapixels" REAL NOT NULL DEFAULT 0,
   "duration_s" REAL DEFAULT NULL,
   "created_at" REAL NOT NULL,
+  "parent_id" TEXT,
+  "source" TEXT NOT NULL DEFAULT 'generated',
+  "pending" INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE CASCADE
 )
 

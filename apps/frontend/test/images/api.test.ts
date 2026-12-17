@@ -1,11 +1,27 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/test/images/api.test.ts — accès REST aux images : validation C2, paramètres de la galerie, suppression, préférences. */
+/** apps/frontend/test/images/api.test.ts — REST access to images: contract validation, gallery parameters, versions, upload, deletion, preferences. */
 import { describe, expect, it } from "vitest";
 
 import { SessionManager } from "../../src/features/auth/session";
 import { createImagesApi } from "../../src/features/images/api";
 import { HttpClient } from "../../src/platform/http/client";
 import { json } from "../aides";
+
+const STORED = {
+  id: "a1",
+  url: "/api/images/a1",
+  thumb_url: "/api/images/a1/thumb",
+  width: 1024,
+  height: 768,
+  mime: "image/png",
+  chat_id: null,
+  prompt: "",
+  model: "",
+  created_at: 1765000000.5,
+  source: "imported",
+  parent_id: null,
+  versions: 1,
+};
 
 function api(fetch: (u: string, i?: RequestInit) => Promise<Response>) {
   return createImagesApi(new HttpClient(new SessionManager(), fetch));
@@ -31,6 +47,48 @@ describe("api images", () => {
     await a.gallery({ limit: 48 });
     await a.gallery({ limit: 48, before: 900.5, chat: "c42" });
     expect(urls).toEqual(["/api/images?limit=48", "/api/images?limit=48&before=900.5&chat_id=c42"]);
+  });
+
+  it("returns a gallery failure typed, with its status", async () => {
+    const r = await api(() => Promise.resolve(json({ detail: "down" }, 503))).gallery({ limit: 48 });
+    expect(r.type).toBe("server");
+  });
+
+  it("reads an original and its versions, the id encoded in the path", async () => {
+    const urls: string[] = [];
+    const a = api((u) => {
+      urls.push(u);
+      return Promise.resolve(
+        json({ original: STORED, versions: [{ ...STORED, id: "v1", parent_id: "a 1" }] }),
+      );
+    });
+    const r = await a.versions("a 1");
+    expect(urls).toEqual(["/api/images/a%201/versions"]);
+    expect(r.type === "ok" && r.value.versions.map((v) => v.id)).toEqual(["v1"]);
+  });
+
+  it("refuses a versions answer outside the contract", async () => {
+    const r = await api(() => Promise.resolve(json({ original: { id: "a1" }, versions: [] }))).versions("a1");
+    expect(r.type).toBe("invalid");
+  });
+
+  it("posts an upload as JSON and keeps the server's reason when refused", async () => {
+    const calls: Array<[string, RequestInit | undefined]> = [];
+    const answers = [json(STORED), json({ detail: "Image too large" }, 413)];
+    const a = api((u, i) => {
+      calls.push([u, i]);
+      return Promise.resolve(answers.shift() ?? json({}, 500));
+    });
+    const ok = await a.upload({ image: "data:image/png;base64,AAAA", parent_id: "a0" });
+    expect(calls[0]?.[0]).toBe("/api/images");
+    expect(calls[0]?.[1]?.method).toBe("POST");
+    expect(JSON.parse(String(calls[0]?.[1]?.body))).toEqual({
+      image: "data:image/png;base64,AAAA",
+      parent_id: "a0",
+    });
+    expect(ok.type === "ok" && ok.value.id).toBe("a1");
+    const refused = await a.upload({ image: "data:image/png;base64,AAAA" });
+    expect(refused.type === "rejected" && refused.error.detail).toBe("Image too large");
   });
 
   it("distingue suppression réussie, image absente et échec", async () => {

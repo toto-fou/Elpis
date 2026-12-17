@@ -20,7 +20,7 @@
 // S15 — outil du modèle : tuile sous le texte puis grille
 // S16 — mode sombre : aucune erreur, surfaces de la tuile sur les jetons
 // S17 — Paramètres › Images : module, préférences enregistrées, compteur, le composeur suit
-// S18 — galerie : pages au défilement, filtre conversation, visionneuse, aller à la conversation
+// S18 — Studio: pages on scroll, this-chat filter, deletion confirmed in place, full screen, go to the chat
 import fs from 'fs';
 import { launch, gotoApp, BASE_URL } from '../perf/lib/harness.mjs';
 
@@ -353,51 +353,52 @@ try {
     ok('S17 le composeur suit les Paramètres (3:2)',
        (await page.locator('[data-image-format]').innerText()).indexOf('3:2') >= 0);
 
-    // ════ S18 — GALERIE ══════════════════════════════════════════════════
+    // ════ S18 — STUDIO ═══════════════════════════════════════════════════
     await regle({});
     await page.evaluate(() => window.__racine().loadChat('img1'));
     await page.waitForTimeout(800);
     await ouvrirMode();
-    await page.locator('[data-image-gallery-open]').click();
-    await page.locator('[data-image-gallery] .elpis-img-gallery__cell').first().waitFor({ state: 'visible' });
-    ok('S18 galerie ouverte (dialog modal)', await page.locator('[data-image-gallery][role="dialog"][aria-modal="true"]').count() === 1);
-    await page.screenshot({ path: SHOTS + '/s18-galerie.png' });
-    ok('S18 première page de 48', await page.locator('[data-image-gallery] .elpis-img-gallery__cell').count() === 48);
-    ok('S18 compteur total/conservées', (await page.locator('.elpis-img-gallery__count').innerText()).trim() === '60/50');
-    await page.locator('.elpis-img-gallery__grid').evaluate((el) => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); });
+    await page.locator('[data-image-studio-open]').click();
+    const cells = page.locator('[data-studio] [data-studio-cell]');
+    await cells.first().waitFor({ state: 'visible' });
+    ok('S18 Studio opened as a page', await page.locator('[data-studio][role="region"]').count() === 1);
+    await page.screenshot({ path: SHOTS + '/s18-studio.png' });
+    ok('S18 first page of 48', await cells.count() === 48);
+    ok('S18 count total / kept', (await page.locator('[data-studio-count]').innerText()).trim() === '60 / 50');
+    await page.locator('[data-studio-gallery] > div').first().evaluate((el) => { el.scrollTop = el.scrollHeight; el.dispatchEvent(new Event('scroll')); });
     await page.waitForTimeout(600);
-    ok('S18 page suivante au défilement (60)', await page.locator('[data-image-gallery] .elpis-img-gallery__cell').count() === 60);
+    ok('S18 next page on scroll (60)', await cells.count() === 60);
     a = await appels();
-    ok('S18 pagination par « before »', a.gallery.length === 2 && !!a.gallery[1].before);
-    await page.locator('.elpis-img-gallery__filters button:has-text("Cette conversation")').click();
+    ok('S18 pages by "before"', a.gallery.length === 2 && !!a.gallery[1].before);
+    await page.locator('[data-studio-filter] button:has-text("Ce chat")').click();
     await page.waitForTimeout(600);
     a = await appels();
-    ok('S18 filtre « Cette conversation » (chat_id)',
-       a.gallery[a.gallery.length - 1].chat_id === 'img1'
-       && await page.locator('[data-image-gallery] .elpis-img-gallery__cell').count() === 30);
-    await page.locator('[data-image-gallery] .elpis-img-gallery__cell').nth(1).hover();
-    await page.locator('[data-image-gallery] .elpis-img-gallery__cell').nth(1).locator('button[aria-label="Supprimer l’image"]').click();
-    ok('S18 suppression depuis la galerie (cadre « Supprimée »)',
-       await page.locator('[data-image-gallery] .elpis-img-frame:has-text("Supprimée")').count() === 1);
-    await page.locator('[data-image-gallery] .elpis-img-gallery__cell').first().locator('.elpis-img-open').click();
-    await page.locator('[data-image-viewer]').waitFor({ state: 'visible' });
-    ok('S18 visionneuse : description propre à l\'image', /Image 1\b/.test(await page.locator('.elpis-img-viewer__prompt').innerText()));
+    ok('S18 "This chat" filter (chat_id)',
+       a.gallery[a.gallery.length - 1].chat_id === 'img1' && await cells.count() === 30);
+    await cells.nth(1).locator('[data-studio-open]').click();
+    const remove = page.locator('[data-studio-delete]');
+    await remove.click();
+    ok('S18 delete armed in place', (await remove.innerText()).trim() === 'Confirmer');
+    await remove.click();
+    await page.waitForTimeout(400);
+    a = await appels();
+    ok('S18 deleted from the Studio', a.deletes.length > 0 && await cells.count() === 29);
+    await page.locator('[data-studio-preview]').click();
+    await page.waitForTimeout(300);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
-    ok('S18 Échap : la visionneuse d\'abord, la galerie reste',
-       await page.locator('[data-image-viewer]').count() === 0 && await page.locator('[data-image-gallery]').count() === 1);
-    await page.locator('[data-image-gallery] .elpis-img-gallery__cell').first().locator('.elpis-img-open').click();
-    await page.locator('[data-image-goto-chat]').click();
+    ok('S18 Escape: the full screen first, the Studio stays', await page.locator('[data-studio]').count() === 1);
+    await page.locator('[data-studio-conversation]').click();
     await page.waitForTimeout(800);
-    ok('S18 « Conversation » ferme tout et ouvre le chat',
-       await page.locator('[data-image-gallery]').count() === 0 && await page.locator('[data-image-viewer]').count() === 0
+    ok('S18 "Chat" leaves the Studio and opens the chat',
+       await page.locator('[data-studio]').count() === 0
        && await page.evaluate(() => window.__racine().currentChatId) === 'img1');
-    await page.evaluate(() => window.__racine().openImageGallery('all'));
+    await page.evaluate(() => window.__racine().openStudio());
     await page.waitForTimeout(400);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(400);
-    ok('S18 Échap ferme la galerie', await page.locator('[data-image-gallery]').count() === 0);
-    await page.screenshot({ path: SHOTS + '/s18-galerie-fermee.png' });
+    ok('S18 Escape closes the Studio', await page.locator('[data-studio]').count() === 0);
+    await page.screenshot({ path: SHOTS + '/s18-studio-closed.png' });
 
     // ════ S19 — CORRECTIFS DE LA RELECTURE FINALE ════════════════════════
     // « Éditer et renvoyer » un message Images : le tour repart au moteur d'images.
@@ -514,25 +515,6 @@ try {
     await page.waitForTimeout(1200);
     a = await appels();
     ok('S19 F5 dans les 5 s : DELETE envoyé au déchargement', a.deletes.indexOf('keep01') >= 0);
-
-    // Galerie ouverte depuis les Paramètres : Maj+Tab reste dans la galerie.
-    await page.waitForFunction(() => { const a = document.getElementById('app'); return a && !a.hasAttribute('v-cloak'); });
-    await page.waitForTimeout(800);
-    await page.evaluate(() => window.__racine().openSettingsTab('features:images'));
-    await page.locator('[data-feat-images]').waitFor({ state: 'visible' });
-    await page.evaluate(() => window.__racine().openImageGallery('all'));
-    await page.locator('[data-image-gallery] .elpis-img-gallery__cell').first().waitFor({ state: 'visible' });
-    let dedans = true;
-    for (let k = 0; k < 6; k++) {
-        await page.keyboard.press('Shift+Tab');
-        dedans = dedans && await page.evaluate(() => {
-            const g = document.querySelector('[data-image-gallery]');
-            return !!(g && g.contains(document.activeElement));
-        });
-    }
-    ok('S19 galerie : Maj+Tab ne sort pas vers les Paramètres', dedans);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
 
     ok('aucune erreur JS de page', errors.length === 0);
     if (errors.length) console.log(errors.slice(0, 5).join('\n'));

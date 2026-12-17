@@ -411,7 +411,7 @@ describe("barre latérale", () => {
     const defaut = "static/elpis-256.png";
     expect(rendre({})).toEqual({ logos: [defaut, defaut], kiki: 0, phosphor: 0 });
   });
-  it("“More” under MCP, Sandbox and Routines: Library and Agents submenu per rights, active page marked", async () => {
+  it("“More” under MCP, Sandbox and Routines: Studio and Agents submenu per rights, active page marked", async () => {
     for (const showSidebar of [true, false]) {
       const b = etat<Record<string, unknown>>({
         ...BARRE,
@@ -426,8 +426,8 @@ describe("barre latérale", () => {
       );
       const titres = [...(vue?.querySelectorAll<HTMLElement>("button[title]") ?? [])].map((x) => x.title);
       const iSb = titres.indexOf("Sandbox");
-      expect(titres.slice(iSb, iSb + 3)).toEqual(["Sandbox", "Routines", "Plus — Bibliothèque, Agents"]);
-      expect(titres.some((t) => t === "Bibliothèque" || /^Agents —/.test(t))).toBe(false);
+      expect(titres.slice(iSb, iSb + 3)).toEqual(["Sandbox", "Routines", "Plus — Studio, Agents"]);
+      expect(titres.some((t) => t === "Studio" || /^Agents —/.test(t))).toBe(false);
       const plus = vue?.querySelector<HTMLButtonElement>("button[data-menu-plus]");
       expect(plus?.getAttribute("aria-haspopup")).toBe("menu");
       expect(plus?.getAttribute("aria-expanded")).toBe("false");
@@ -438,15 +438,15 @@ describe("barre latérale", () => {
       expect(plus?.getAttribute("aria-expanded")).toBe("true");
       expect(plus?.getAttribute("aria-controls")).toBe(menu?.id);
       const entrees = [...(menu?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? [])];
-      expect(entrees.map((e) => e.textContent?.trim())).toEqual(["Bibliothèque", "Agents"]);
+      expect(entrees.map((e) => e.textContent?.trim())).toEqual(["Studio", "Agents"]);
       expect(document.activeElement).toBe(entrees[0]);
       // Flèches entre les pages, avec bouclage.
       menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
       expect(document.activeElement).toBe(entrees[1]);
-      // Bibliothèque : la galerie de toutes les images ; le focus passe au déclencheur, où la galerie le rendra.
+      // Studio: the account's images page; focus goes to the trigger.
       entrees[0]?.click();
       await nextTick();
-      expect(appels.filter(([cle]) => cle === "openImageGallery")).toEqual([["openImageGallery", "all"]]);
+      expect(appels.filter(([cle]) => cle === "openStudio")).toEqual([["openStudio"]]);
       expect(document.activeElement).toBe(plus);
       b.pagesMenuOpen = true;
       await nextTick();

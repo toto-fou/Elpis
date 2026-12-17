@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** tests/frontend/reel/images-reel-verify.mjs — galerie d'images contre le core TS réel : moteur déclaré prêt, images du compte posées en base, galerie ouverte depuis le composeur, suppression d'une image relue côté serveur */
+/** tests/frontend/reel/images-reel-verify.mjs — the account's images against the real TS core: engine declared ready, images stored in the database, Studio opened from the composer, a deletion read back on the server */
 // Recette : ELPIS_NODE_MODULES=…/services/browser/node_modules [ELPIS_CHROMIUM=/opt/pw-browsers/chromium] node tests/frontend/reel/images-reel-verify.mjs
 import fs from "node:fs";
 import path from "node:path";
@@ -65,31 +65,28 @@ try {
   await page.keyboard.press("Alt+i");
   await page.locator("[data-image-bar]").waitFor({ state: "visible" });
   v.ok("barre du mode Images affichée", await page.locator("[data-image-bar]").isVisible());
-  await page.locator("[data-image-gallery-open]").click();
-  const cellules = page.locator("[data-image-gallery] .elpis-img-gallery__cell");
-  await cellules.first().waitFor({ state: "visible" });
-  v.ok(
-    "galerie ouverte (dialogue modal)",
-    (await page.locator('[data-image-gallery][role="dialog"][aria-modal="true"]').count()) === 1,
-  );
-  v.ok("trois cellules listées", (await cellules.count()) === 3);
-  await cellules.nth(1).hover();
+  await page.locator("[data-image-studio-open]").click();
+  const cells = page.locator("[data-studio] [data-studio-cell]");
+  await cells.first().waitFor({ state: "visible" });
+  v.ok("Studio opened as a page", (await page.locator('[data-studio][role="region"]').count()) === 1);
+  v.ok("three cells listed", (await cells.count()) === 3);
+  await cells.nth(1).locator("[data-studio-open]").click();
   const suppr = page.waitForResponse(
     (r) => /\/api\/images\/[a-f0-9]{32}$/.test(r.url()) && r.request().method() === "DELETE",
     { timeout: 20000 },
   );
   suppr.catch(() => null);
-  await cellules.nth(1).locator('button[aria-label="Supprimer l’image"]').click();
+  const remove = page.locator("[data-studio-delete]");
+  await remove.click();
+  v.ok("delete armed in place", (await remove.innerText()).trim() === "Confirmer");
+  await remove.click();
   const rs = await suppr;
   v.ok("DELETE /api/images/:id accepté", rs.ok(), String(rs.status()));
-  v.ok(
-    "cadre « Supprimée » affiché",
-    (await page.locator('[data-image-gallery] .elpis-img-frame:has-text("Supprimée")').count()) === 1,
-  );
+  await page.waitForFunction(() => document.querySelectorAll("[data-studio-cell]").length === 2);
   v.ok("image retirée côté serveur", (await total()) === 2);
   await page.keyboard.press("Escape");
   await page.waitForTimeout(400);
-  v.ok("Échap ferme la galerie", (await page.locator("[data-image-gallery]").count()) === 0);
+  v.ok("Escape closes the Studio", (await page.locator("[data-studio]").count()) === 0);
   // Génération : tuile de progression pendant le calcul, puis grille des résultats, rendues dans le DOM.
   await page.evaluate(() => window.__racine().startNewChat());
   // Le mode Images s'ouvre par Alt+I (ou « /image »), plus depuis le « + ».

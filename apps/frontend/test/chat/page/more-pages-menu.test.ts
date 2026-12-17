@@ -6,18 +6,19 @@ import { activeMorePage, morePages, moreMenuPosition } from "../../../src/featur
 import { t } from "../../../src/platform/i18n";
 
 describe("sous-menu « Plus »", () => {
-  it("Library with images, Agents with sub-agents, in this order; nothing without either", () => {
+  it("Studio with images, Agents with sub-agents, in this order; nothing without either", () => {
     const views = (images: boolean, agents = false) => morePages({ images, agents }).map((p) => p.view);
-    expect(views(true, true)).toEqual(["bibliotheque", "agents"]);
-    expect(views(true)).toEqual(["bibliotheque"]);
+    expect(views(true, true)).toEqual(["studio", "agents"]);
+    expect(views(true)).toEqual(["studio"]);
     expect(views(false, true)).toEqual(["agents"]);
     expect(views(false)).toEqual([]);
   });
 
   it("page active : seulement une page visible du sous-menu", () => {
     const toutes = morePages({ images: true, agents: true });
-    expect(activeMorePage("bibliotheque", toutes)?.label).toBe("chat:page.more_pages.library");
-    expect(t("chat:page.more_pages.library")).toBe("Bibliothèque");
+    expect(activeMorePage("studio", toutes)?.label).toBe("chat:page.more_pages.studio");
+    expect(t("chat:page.more_pages.studio")).toBe("Studio");
+    expect(activeMorePage("studio", morePages({ images: false, agents: true }))).toBeNull();
     expect(activeMorePage("agents", toutes)?.icon).toBe("ph-robot");
     expect(activeMorePage("routines", toutes)).toBeNull();
     expect(activeMorePage("chat", toutes)).toBeNull();

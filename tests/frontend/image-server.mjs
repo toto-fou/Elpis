@@ -237,6 +237,7 @@ http.createServer(async (req, res) => {
             journal.gallery.push(Object.fromEntries(p.entries()));
             const tous = Array.from({ length: 60 }, (_, i) => Object.assign(ref('gal' + i, 1024, i % 3 ? 576 : 1024, 300 + i), {
                 chat_id: i % 2 ? 'img1' : 'other', prompt: 'Image ' + i, model: 'Qwen-Image', created_at: 1000 - i,
+                source: 'generated', parent_id: null, versions: 0,
             }));
             const filtre = p.get('chat_id') ? tous.filter((x) => x.chat_id === p.get('chat_id')) : tous;
             const avant = p.get('before') ? Number(p.get('before')) : Infinity;

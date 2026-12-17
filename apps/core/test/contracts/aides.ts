@@ -24,7 +24,7 @@ import { invalidateSkillsScanCache } from "../../src/skills/bibliotheque";
 import { installerRelaisModeles } from "../../src/llm/cache-modeles";
 import { installerDiffusion } from "../../src/llm/ports";
 import { appTest, journalMuet } from "../aides";
-import { contratDe, schemaErreurApi, schemaErreurBureau } from "@elpis/contracts";
+import { contratDe, schemaErreurApi } from "@elpis/contracts";
 import type { ContratRoute } from "@elpis/contracts";
 
 export interface CoreDeTest {
@@ -66,8 +66,7 @@ export function verifierReponse(
   if (statut >= 500 && texte === "Internal Server Error") return undefined;
   if (statut >= 400) {
     const erreur: unknown = JSON.parse(texte);
-    const ancienne = schemaErreurBureau.safeParse(erreur).success;
-    expect(schemaErreurApi.safeParse(erreur).success || ancienne, `${methode} ${url} : ${texte}`).toBe(true);
+    expect(schemaErreurApi.safeParse(erreur).success, `${methode} ${url} : ${texte}`).toBe(true);
     return erreur;
   }
   if (contrat.reponse === null) {

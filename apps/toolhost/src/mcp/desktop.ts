@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
-/** apps/toolhost/src/mcp/desktop.ts — famille `desktop` servie par l'hôte : 13 outils de @elpis/bureau sur les définitions des goldens Python, ports du bureau branchés sur l'hôte (pixels, catalogue d'erreurs, rappels au core). */
-import { getUserSandbox, profilRetenu, racineTravail } from "@elpis/sandbox";
+/** apps/toolhost/src/mcp/desktop.ts — the `desktop` family served by the host: the 12 tools of @elpis/bureau on the definitions of the Python goldens, the desktop ports wired on the host (pixels, error catalogue, calls back to the core). */
 import type { Dict } from "@elpis/common";
-import { decoderUtf8Py } from "@elpis/common/legacy";
 import {
   installerAncres,
   installerComptesBureau,
@@ -14,8 +12,7 @@ import {
   PRIMITIVES_AGENT,
   resultatBureauEnAnglais,
 } from "@elpis/bureau";
-import type { AncreEpinglee, PortAncres, ServicesOutilsBureau } from "@elpis/bureau";
-import type { AgentClient } from "../files";
+import type { AncreEpinglee, PortAncres } from "@elpis/bureau";
 import { py } from "@elpis/http/legacy";
 import type { SchemaPy } from "@elpis/http/legacy";
 import { dimensionsImage, recadrerCapture, reduireLargeur, signatureCapture } from "@elpis/images";
@@ -25,7 +22,6 @@ import goldenBrut from "./desktop/desktop-raw.golden.json" with { type: "json" }
 import goldenDesktop from "./desktop/desktop.golden.json" with { type: "json" };
 
 import { avecFilCalcul } from "../files/calcul-execution";
-import type { Journal } from "../journal";
 import type { ClientRappel, CompteSigne } from "../rappel";
 import type { ModelPattern } from "./fs/pattern";
 import type { FabriqueNative } from "./natives";
@@ -61,21 +57,6 @@ function signatureDu(parametres: readonly ParametrePython[]): DefinitionOutil["s
   );
 }
 
-/** `_load_sandbox_automation` : fichier du `/work` du compte lu par l'agent de son bac (`Espace.lire`), profil réseau effectif, UTF-8 strict ; compte inconnu = `""`, toute autre panne levée (le bureau rend `""`). */
-export function lecteurSandbox(rappel: ClientRappel): ServicesOutilsBureau["lireSandbox"] {
-  return async (username, chemin, maxOctets) => {
-    const id = await rappel.identityForUsername(username);
-    if (id === null) return "";
-    const bac = getUserSandbox(
-      id.user_id,
-      id.username,
-      await racineTravail(id.username),
-      profilRetenu(id.user_id, id.network_profile_id || "isolated"),
-    );
-    return decoderUtf8Py((await (bac.agent as AgentClient).read(chemin, { maxBytes: maxOctets })).data);
-  };
-}
-
 /** `nom::cible` d'`obsKey` : compte (assaini, sans `::`) et cible. */
 function decouperPortee(scope: string): [string, string] {
   const i = scope.indexOf("::");
@@ -103,8 +84,8 @@ function ancresParRappel(rappel: ClientRappel): PortAncres {
   };
 }
 
-/** Ports de @elpis/bureau posés pour l'hôte : pixels de @elpis/images, `err` du socle MCP, comptes, notification et ancres par rappel. */
-export function brancherBureau(rappel: ClientRappel, journal: Journal): void {
+/** Ports of @elpis/bureau set for the host: pixels of @elpis/images, `err` of the MCP base, accounts and anchors by call back. */
+function brancherBureau(rappel: ClientRappel): void {
   installerSocleBureau({
     images: {
       dimensions: dimensionsImage,
@@ -117,15 +98,6 @@ export function brancherBureau(rappel: ClientRappel, journal: Journal): void {
       return err(code, message, { ...reste, ...(nextAction ? { next_action: nextAction } : {}) });
     },
     agentUtilisateur: AGENT_UTILISATEUR_HOTE,
-    services: {
-      idCompte: async (nom) => (await rappel.identityForUsername(nom))?.user_id ?? null,
-      compteRefuse: (nom) => rappel.compteRefuse(nom),
-      lireSandbox: lecteurSandbox(rappel),
-      notifier: async (compte, titre, corps) => {
-        if (!(await rappel.creerNotification(compte, titre, corps)))
-          journal.warn(`[desktop] notification d'automatisation non créée (compte ${compte.username})`);
-      },
-    },
   });
   installerPrimitivesBureau(PRIMITIVES_AGENT);
   installerRechercheRegex((motif, texte) => avecFilCalcul((fil) => fil.present(regExpData(motif.re), texte)));
@@ -149,8 +121,8 @@ function traiterDesktop(nom: string) {
 }
 
 /** Famille `desktop` de l'hôte : outils exposés selon DESKTOP_DISABLE_SHELL et DESKTOP_EXPOSE_RAW_TOOLS, définitions et signatures des goldens. */
-export const familleDesktop: FabriqueNative = ({ rappel, journal }) => {
-  brancherBureau(rappel, journal);
+export const familleDesktop: FabriqueNative = ({ rappel }) => {
+  brancherBureau(rappel);
   const outils = outilsDesktopExposes().map((o) => {
     const golden = GOLDENS.find((g) => g.fonctions[o.nom] !== undefined);
     if (golden === undefined) throw new Error(`outil desktop absent des goldens : ${o.nom}`);

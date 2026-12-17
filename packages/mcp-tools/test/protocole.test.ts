@@ -63,7 +63,7 @@ describe("goldens tools/list des familles", () => {
         expect(g.fonctions[d["name"] as string]?.parametres).toBeDefined();
       }
     }
-    expect(vus.size).toBe(89);
+    expect(vus.size).toBe(88);
   });
 
   it("signatures TS de todowrite, memory et session_search conformes aux goldens ; écart signalé sinon", () => {

@@ -93,26 +93,10 @@ export async function resolveTarget(name: string, username = ""): Promise<Cible 
   return cibles[0] ?? null;
 }
 
-/** `_resolve_target_strict` : un nom explicite inconnu ne retombe jamais sur une autre machine. */
-export async function resolveTargetStrict(name: string, username = ""): Promise<Cible | null> {
-  const cible = await resolveTarget(name, username);
-  const nom = stripPy(strPy(name ?? ""));
-  if (cible && nom && cible.name !== nom) return null;
-  return cible;
-}
-
 export function noTargetErr(): Dict {
   return err("no_target", "no desktop control target is configured", {
     fix: "add one in Admin → Vision & Desktop (name, OS, agent URL)",
     nextAction: "ask the user to configure a target, then retry",
-  });
-}
-
-export function unknownTargetErr(name: string): Dict {
-  if (!stripPy(strPy(name ?? ""))) return noTargetErr();
-  return err("no_target", `cible inconnue : « ${name} »`, {
-    fix: "use a target name from Admin → Vision & Desktop (exact spelling)",
-    retryable: false,
   });
 }
 

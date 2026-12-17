@@ -256,6 +256,27 @@ describe("accepted forms", () => {
     expect(file.vision.passes).toBe(2);
     expect(Object.keys(file.llama)).not.toContain("inconnu");
   });
+
+  it("the retired desktop keys (Studio, replay, stale frame) are dropped without a warning; the settings boot", () => {
+    const retired = {
+      studio_max_nodes: 3000,
+      studio_act_settle_ms: "not a number",
+      replay_self_heal_max: 5,
+      stale_frame_ham: 12,
+    };
+    const { file, fallbacks } = read({ desktop: { ...retired, agent_timeout_sec: 12 } });
+    expect(fallbacks).toEqual([]);
+    expect(file.desktop.agent_timeout_sec).toBe(12);
+    for (const key of Object.keys(retired)) expect(Object.keys(file.desktop)).not.toContain(key);
+    const { reglages } = calculerReglages(
+      { APP_SERVICE: "toolhost", APP_REPLAY_SELF_HEAL_MAX: "1", APP_DESKTOP_STUDIO_MAX_NODES: "99" },
+      { desktop: { ...retired, agent_timeout_sec: 12 } },
+      RACINE,
+    );
+    expect(reglages.DESKTOP_AGENT_TIMEOUT_SEC).toBe(12);
+    expect(Object.keys(reglages).filter((k) => /STUDIO|REPLAY|STALE_FRAME/u.test(k))).toEqual([]);
+    expect(warnings).toEqual([]);
+  });
 });
 
 describe("keys that guard a protection fail closed", () => {

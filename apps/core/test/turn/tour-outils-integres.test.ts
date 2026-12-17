@@ -107,7 +107,7 @@ describe("ask_user intégré au tour", () => {
     expect((await tour({ enable_mcp: false })).proposes).not.toContain("ask_user");
   });
 
-  it("absent d'un tour éphémère (Studio)", async () => {
+  it("absent from an ephemeral turn", async () => {
     expect((await tour({}, { ephemeral: true })).proposes).not.toContain("ask_user");
   });
 });
@@ -123,7 +123,7 @@ describe("routine_save intégré au tour", () => {
     expect(plan.deny).toContain("routine_save");
   });
 
-  it("absent d'un tour éphémère (Studio)", async () => {
+  it("absent from an ephemeral turn", async () => {
     expect((await tour({}, { ephemeral: true })).proposes).not.toContain("routine_save");
   });
 });
@@ -160,7 +160,7 @@ describe("agent_save intégré au tour", () => {
     }
   });
 
-  it("absent d'un tour éphémère (Studio)", async () => {
+  it("absent from an ephemeral turn", async () => {
     expect((await tour({}, { ephemeral: true })).proposes).not.toContain("agent_save");
   });
 

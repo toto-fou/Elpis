@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** apps/core/test/bureau/outils-desktop.test.ts — outils desktop_* rejoués contre les vecteurs Python (vrai register(), faux agent) : résultats, requêtes à l'agent, notifications ; exposition et politique du tools/list Python. */
+/** apps/core/test/bureau/outils-desktop.test.ts — the desktop_* tools replayed against the Python vectors (real register(), fake agent): results and requests to the agent; exposure and policy of the Python tools/list. */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -15,7 +15,6 @@ import {
   fermerAgentsBureau,
   installerComptesBureau,
   installerPrimitivesBureau,
-  installerSocleBureau,
   listWindowsCore,
   outilDesktopExpose,
   outilsDesktopExposes,
@@ -48,20 +47,11 @@ type OutilListe = { name: string; annotations?: Dict; _meta?: Dict };
 
 const V = pyJsonLoads(readFileSync(new URL("../vecteurs/bureau-outils.json", import.meta.url), "utf-8")) as {
   ecrans: Record<string, string>;
-  sandbox: Record<string, Record<string, string>>;
   etapes: Etape[];
   reponses: (Dict | null)[];
   exposition: { sans_shell: boolean; brut: boolean; outils: OutilListe[] }[];
 };
 const ENV = ["DESKTOP_SCREENS_DIR", "DESKTOP_ACTIVE_PATH"];
-const COMPTES: Record<string, number> = { alice: 1, bob: 2, carol: 3 };
-
-/** Écart déclaré : `targets` vide = la cible active (docstring de l'outil), là où Python ne lançait rien (« 0/0 »). */
-const estMatriceSansCible = (e: Etape): boolean =>
-  e.outil === "desktop_run_automation" &&
-  !String(e.args?.["targets"] ?? "")
-    .split(",")
-    .some((t) => t.trim());
 
 const PRIMITIVES: Record<string, (u: string, cible: string, kw: Dict) => Promise<Dict>> = {
   run_command_core: (u, cible, kw) => runCommandCore(u, cible, kw),
@@ -74,7 +64,6 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
   let lan: FauxLan;
   let ferme: string;
   let dossier: string;
-  const notifications: unknown[][] = [];
   const restaurer: (() => void)[] = [];
   const envAvant: Record<string, string | undefined> = {};
   const ttlAvant = { ...REGLAGES_BUREAU };
@@ -97,21 +86,6 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
     );
     installerPrimitivesBureau(PRIMITIVES_AGENT);
     installerComptesBureau({ estAdmin: async (nom) => nom === "alice" });
-    installerSocleBureau({
-      services: {
-        idCompte: async (nom) => COMPTES[nom] ?? null,
-        lireSandbox: async (nom, chemin, max) => {
-          const texte = V.sandbox[nom]?.[chemin];
-          if (texte === undefined) throw new Error(`absent : ${chemin}`);
-          return new TextDecoder("utf-8", { fatal: true }).decode(
-            Buffer.from(texte, "utf-8").subarray(0, max),
-          );
-        },
-        notifier: async ({ user_id: uid }, titre, corps) => {
-          notifications.push([uid, "automation", titre, corps, "automation", null]);
-        },
-      },
-    });
     Object.assign(REGLAGES_BUREAU, { a11yMemoTtlS: 3600, visionMemoTtlS: 3600, visionPromptMemoTtlS: 3600 });
     reinitialiserMemosBureau();
     lan = await FauxLan.demarrer();
@@ -123,7 +97,6 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
     await fermerAgentsBureau();
     installerPrimitivesBureau(null);
     installerComptesBureau(null);
-    installerSocleBureau({ services: null });
     Object.assign(REGLAGES_BUREAU, ttlAvant);
     for (const r of restaurer.reverse()) r();
     for (const k of ENV) {
@@ -162,7 +135,7 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
     }
   });
 
-  it("chaque appel rend le même résultat, les mêmes requêtes à l'agent, les mêmes notifications", async () => {
+  it("each call returns the same result and sends the same requests to the agent", async () => {
     const neutre = (texte: string): string =>
       texte
         .replaceAll(lan.url, "<SERVICE>")
@@ -183,7 +156,6 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
         ? outilDesktopExpose(e.outil)?.gerer(e.u ?? "", e.args ?? {})
         : PRIMITIVES[e.primitive ?? ""]?.(e.u ?? "", e.cible ?? "", e.kw ?? {});
     let n = 0;
-    let ecarts = 0;
     // Deviation: a reload takes an absent key back to its default, the recording kept the value of the previous file; the replay writes the last `desktop.max_elements_chat` again when a later file omits it.
     let maxElementsChat: unknown;
     for (const [i, e] of V.etapes.entries()) {
@@ -210,7 +182,6 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
       }
       lan.reponses = (e.services ?? []).map(service);
       lan.vues.length = 0;
-      notifications.length = 0;
       let vu: Dict;
       try {
         const appel = appeler(e);
@@ -222,47 +193,12 @@ describe("outils desktop_* rejoués contre desktop_tools.register()", () => {
           message: x instanceof Error ? x.message : String(x),
         };
       }
-      Object.assign(vu, {
-        vues: lan.vues.map(vue),
-        restantes: lan.reponses.length,
-        notifs: [...notifications],
-      });
+      Object.assign(vu, { vues: lan.vues.map(vue), restantes: lan.reponses.length });
       const attendu = V.reponses[i] as Dict;
       const titre = `étape ${i} : ${e.outil ?? e.primitive} ${JSON.stringify(e.args ?? e.kw ?? {})}`;
-      if (estMatriceSansCible(e) && /"targets": 0, /.test(String(attendu["resultat"]))) {
-        ecarts++;
-        const doc = pyJsonLoads(String(vu["resultat"])) as Dict;
-        if ((e.services ?? []).length === 0) {
-          expect(doc["error"], titre).toBe("no_target");
-          expect(vu["notifs"], titre).toEqual([]);
-        } else {
-          const r0 = (doc["results"] as Dict[])[0] ?? {};
-          const vues = vu["vues"] as Dict[];
-          expect([doc["targets"], r0["target"], vu["restantes"]], titre).toEqual([1, "vm1", 0]);
-          expect(
-            vues.map((v) => v["p"]),
-            titre,
-          ).toEqual([
-            "/agent1/put_file",
-            "/agent1/run_script",
-            `/agent1/run_status?run_id=${String(r0["run_id"])}&log_tail=80`,
-          ]);
-          const script = e.args?.["code"] ?? V.sandbox["alice"]?.["automations/demo-rapport.py"];
-          expect((JSON.parse(String(vues[0]?.["corps"])) as Dict)["content"], titre).toBe(script);
-          expect(vu["notifs"], titre).toEqual([
-            [
-              COMPTES[e.u ?? ""],
-              "automation",
-              `Automatisation « ${String(doc["name"])} » : ${String(doc["summary"])}`,
-              `vm1 : ${r0["ok"] === true ? "OK" : "ÉCHEC"} — ${String(r0["summary"])}`,
-              "automation",
-              null,
-            ],
-          ]);
-        }
-      } else expect(vu, titre).toEqual(attendu);
+      expect(vu, titre).toEqual(attendu);
       n++;
     }
-    expect([n, ecarts]).toEqual([V.reponses.filter((x) => x !== null).length, 3]);
+    expect(n).toBe(V.reponses.filter((x) => x !== null).length);
   });
 });

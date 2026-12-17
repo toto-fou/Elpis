@@ -57,7 +57,7 @@ describe(
       const keys = [desktopHotSettings, compressionHotSettings, memoryHotSettings, engineHotSettings].flatMap(
         (group) => Object.keys(group({}, file)),
       );
-      expect(keys.length).toBe(41);
+      expect(keys.length).toBe(39);
       expect(await figes(`export const _all = [${keys.map((k) => `config.${k}`).join(", ")}];`)).toEqual(
         keys.map((k) => `config.${k}`),
       );

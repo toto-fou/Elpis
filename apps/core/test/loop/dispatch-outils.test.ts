@@ -23,7 +23,6 @@ import {
   buildCallMeta,
   changedFilesOf,
   classifyTextReply,
-  desktopEventExtra,
   detectActionCycle,
   executeSingleToolCall,
   isLocalTool,
@@ -53,7 +52,6 @@ import { LiveText } from "../../src/loop/texte-direct";
 interface Recording {
   files: { result: unknown; changed: Dict[] }[];
   writes: { tool: string; args: Dict; result: unknown; extra: Dict }[];
-  desktop: { tool: string; result: unknown; wrote: boolean; extra: Dict | null }[];
   signatures: { tool: string; args: Dict; suffix: string; signature: string }[];
   cycles: { sequence: string[]; detections: boolean[]; rest: string[] }[];
   cuts: { usage: unknown; window: number | null; ctx_full: boolean | null }[];
@@ -134,8 +132,7 @@ describe("pure functions of the dispatch (recording)", () => {
       ).toStrictEqual(c.extra);
   });
 
-  it("desktop extras, signatures and action cycles", () => {
-    for (const c of V.desktop) expect(desktopEventExtra(c.tool, c.result, c.wrote)).toStrictEqual(c.extra);
+  it("signatures and action cycles", () => {
     for (const c of V.signatures) expect(actionCycleSignature(c.tool, c.args, c.suffix)).toBe(c.signature);
     for (const c of V.cycles) {
       const buf: string[] = [];

@@ -10,7 +10,7 @@ abort listener: abort
 startup: sessions de navigateur des sous-agents du process précédent modes=main background
 brancherPurgeRevocations
 startup: découvertes des fournisseurs SSO background
-stop: connexions aux agents bureau
+stop: desktop agent connections
 abort listener: abort
 stop: journal commun
 abort listener: abort

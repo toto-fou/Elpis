@@ -53,7 +53,6 @@ const MODULES: Readonly<Record<string, string>> = {
 const AJOUTEES: Readonly<Record<string, readonly [string[], string]>> = {
   "GET /api/internal/generations": [["main"], "interne"],
   "POST /api/internal/git/pr": [["main"], "service"],
-  "POST /api/internal/notifications": [["main"], "service"],
   "GET /api/internal/desktop/anchor": [["main"], "service"],
   "POST /api/internal/desktop/anchor": [["main"], "service"],
   "POST /api/admin/backup/job": [["admin"], "admin"],

@@ -300,7 +300,6 @@ const ZONES_LEGACY = [
   "packages/*/test/legacy/**",
   "apps/*/test/legacy/**",
   "packages/bureau/**",
-  "apps/core/src/familles/bureau.ts",
   "apps/toolhost/src/mcp/desktop.ts",
   "apps/core/src/tools/mcp/routes-oauth.ts",
   "packages/auth/src/oauth.ts",

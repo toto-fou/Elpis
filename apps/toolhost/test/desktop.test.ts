@@ -44,7 +44,7 @@ async function desktop(reglages: Record<string, boolean> = {}): Promise<Client> 
 }
 
 describe("famille desktop servie par l'hôte", () => {
-  it("tools/list : les 11 outils du golden, définitions identiques", async () => {
+  it("tools/list: the 10 tools of the golden, identical definitions", async () => {
     const c = await desktop();
     expect((await c.listTools()).tools).toEqual(golden("desktop"));
   });
@@ -58,7 +58,7 @@ describe("famille desktop servie par l'hôte", () => {
     const c = await desktop({ DESKTOP_DISABLE_SHELL: true });
     const noms = (await c.listTools()).tools.map((t) => t.name);
     expect(noms).not.toContain("desktop_shell");
-    expect(noms).toHaveLength(10);
+    expect(noms).toHaveLength(9);
     await expect(c.callTool({ name: "desktop_shell", arguments: { command: "id" } })).rejects.toThrow(
       "Unknown tool: 'desktop_shell'",
     );

@@ -119,41 +119,6 @@ describe("internal relay routes: request forms", () => {
     });
   });
 
-  it("notification: body bytes and fields", async () => {
-    const ok = (o: Record<string, unknown>) => JSON.stringify({ title: "Fin", ...o });
-    const got = await outcomes("POST", "/api/internal/notifications", {
-      ...BODY_FORMS,
-      nan: '{"title":NaN}',
-      loneSurrogate: ok({ body: "\ud800" }),
-      titleNumber: ok({ title: 5 }),
-      titleEmpty: ok({ title: "" }),
-      kindOther: ok({ kind: "security" }),
-      extraKey: ok({ user_id: 1 }),
-      minimal: ok({}),
-    });
-    const ids = Object.fromEntries(
-      Object.entries(got).map(([k, v]) => {
-        const [status, reply] = v as [number, unknown];
-        return [k, status === 200 ? [200, (reply as { ok: boolean }).ok] : v];
-      }),
-    );
-    expect(ids).toEqual({
-      absent: NO_BODY,
-      empty: NO_BODY,
-      null: NO_BODY,
-      list: NO_BODY,
-      truncated: UNREADABLE,
-      notUtf8: UNREADABLE,
-      nan: UNREADABLE,
-      loneSurrogate: UNREADABLE,
-      titleNumber: failed("invalid_type", "body.title"),
-      titleEmpty: failed("too_small", "body.title"),
-      kindOther: failed("invalid_value", "body.kind"),
-      extraKey: [200, true],
-      minimal: [200, true],
-    });
-  });
-
   it("pull request: fields, a fallback once valid (no Git account)", async () => {
     const demand = {
       remote_url: "http://forge.lan/o/r.git",

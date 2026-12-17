@@ -26,7 +26,7 @@ admin-images
 chat
 chat-compression
 voix
-bureau
+desktop
 outils
 config
 interne-toolhost

@@ -83,49 +83,10 @@ import type { LiveText } from "./texte-direct";
 
 const log = journal("boucle.dispatch-outils");
 
-const DESKTOP_EVENT_KEYS = [
-  "id",
-  "label",
-  "role",
-  "auto_id",
-  "box",
-  "center",
-  "depth",
-  "unnamed",
-  "source",
-  "states",
-  "patterns",
-  "label_source",
-];
-
 /** A tool result as JSON: text decoded by `parseStoredJson` (a bare NaN or Infinity reads as null), any other value as it is. */
 function lireJson(raw: unknown): unknown {
   if (typeof raw !== "string") return raw;
   return parseStoredJson(raw);
-}
-
-/** `sig` et éléments allégés d'un `desktop_act`/`desktop_observe`, hors de la coupe à 2000 caractères de `result`. */
-export function desktopEventExtra(toolName: string, raw: unknown, withElements = true): Dict | null {
-  if (toolName !== "desktop_act" && toolName !== "desktop_observe") return null;
-  let obj: unknown;
-  try {
-    obj = lireJson(raw);
-  } catch (e) {
-    if (!isJsonReadError(e)) throw e;
-    return null;
-  }
-  if (!estDict(obj)) return null;
-  const out: Dict = {};
-  if (typeof obj["sig"] === "string" && obj["sig"]) out["sig"] = obj["sig"];
-  const els = withElements ? obj["elements"] : undefined;
-  if (Array.isArray(els))
-    out["elements"] = els
-      .slice(0, 600)
-      .filter(estDict)
-      .map((e) =>
-        Object.fromEntries(DESKTOP_EVENT_KEYS.filter((k) => Object.hasOwn(e, k)).map((k) => [k, e[k]])),
-      );
-  return Object.keys(out).length ? out : null;
 }
 
 /** Trame desktop d'un résultat : champs `screenshot_*` posés sur l'événement, propriétaire enregistré, événement `annotation_frame` rendu. */
@@ -1213,8 +1174,6 @@ export async function runToolBatch(
       result: safeSlice(resultat, 0, 2000),
       duration_ms: p.duration_ms ?? null,
     };
-    const dk = desktopEventExtra(toolName, resultat, ctx.c.chatKeySuffix.startsWith("studio_"));
-    if (dk) evt["desktop"] = dk;
     Object.assign(evt, writeEventExtra(toolName, finalArgs, resultat));
     const fichiers = evt["files"];
     if (Array.isArray(fichiers) && fichiers.length)

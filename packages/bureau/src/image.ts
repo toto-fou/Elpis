@@ -14,38 +14,6 @@ export function b64decodePy(s: string): Buffer {
   return urlsafeB64Decode(s.replace(/[-_]/g, ""));
 }
 
-/** Alphabet standard strict, longueur multiple de 4, rembourrage (`=`, `==`) en fin seulement ; parcours linéaire (images de plusieurs Mo). */
-function base64Strict(s: string): boolean {
-  if (s.length % 4 !== 0) return false;
-  let rembourrage = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i);
-    if (c === 0x3d) {
-      if (i < s.length - 2) return false;
-      rembourrage = true;
-    } else if (
-      rembourrage ||
-      !(
-        (c >= 0x41 && c <= 0x5a) ||
-        (c >= 0x61 && c <= 0x7a) ||
-        (c >= 0x30 && c <= 0x39) ||
-        c === 0x2b ||
-        c === 0x2f
-      )
-    )
-      return false;
-  }
-  return true;
-}
-
-/** `base64.b64decode(s, validate=True)` : alphabet strict et rembourrage exact, sinon ValueError. */
-export function b64decodeStrict(s: string): Buffer {
-  if (NON_ASCII.test(s))
-    throw new ErreurPython("ValueError", "string argument should contain only ASCII characters");
-  if (!base64Strict(s)) throw new ErreurPython("ValueError", "Non-base64 digit found");
-  return Buffer.from(s, "base64");
-}
-
 /** `_strip_data_url` : la partie base64 d'une data-URL, sinon la chaîne telle quelle. */
 export function stripDataUrl(s: string): string {
   return s.startsWith("data:") && s.includes(",") ? s.slice(s.indexOf(",") + 1) : s;

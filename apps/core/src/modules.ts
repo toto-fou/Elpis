@@ -18,7 +18,7 @@ import { module as adminSecurity } from "./admin/routes-securite";
 import { module as adminOverview } from "./admin/routes-vue";
 import { module as appearance } from "./appearance/routes";
 import { module as ax } from "./memory/http-routes";
-import { module as desktop, ports as desktopPorts } from "./familles/bureau";
+import { module as desktop, ports as desktopPorts } from "./desktop/routes";
 import { module as chatCompression } from "./chat/routes-compression";
 import { module as chatControl } from "./chat/routes-controle";
 import { module as chat } from "./chat/routes";

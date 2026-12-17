@@ -31,8 +31,6 @@ import { createVoice } from "../../features/voice/voice";
 import { HttpClient } from "../../platform/http/client";
 import { log } from "../../platform/log";
 import { attachSessionDisplay } from "../../features/auth/session-guard";
-import { createHttpLegacy } from "../../platform/http/legacy";
-import type { HttpLegacy } from "../../platform/http/legacy";
 import { storedMotionChoice } from "../../platform/motion";
 import { createAnnouncer, createModal, createContextMenu, createToasts } from "./chrome";
 import type { ContextMenuItem } from "./chrome";
@@ -196,8 +194,6 @@ interface CtxLinks {
     ReturnType<typeof createModal>;
   /** Typed REST client: features read it from the context (`ctx.http`). */
   readonly http: HttpClient;
-  /** Legacy client (`Response | null`): read by Studio only (frozen zone); no other feature receives it. */
-  readonly fetchAuth: HttpLegacy["fetchAuth"];
   readonly handleSessionExpired: () => void;
   readonly state: {
     systemAlert: Ref<string>;
@@ -215,14 +211,13 @@ interface CtxLinks {
 
 // Context handed to the modules: the modules are read at call time (they do not exist yet when it is created).
 function createCtx(l: CtxLinks) {
-  const { m, refs, chrome, http, fetchAuth, state, handleSessionExpired } = l;
+  const { m, refs, chrome, http, state, handleSessionExpired } = l;
   const leaveFullscreen = (): void => {
     if (m.editor?.editorFullscreen.value) m.editor.exitEditorFullscreen();
   };
   return {
     showToast: chrome.showToast,
     http,
-    fetchAuth,
     announce: chrome.announce,
     openConfirm: chrome.openConfirm,
     openPrompt: chrome.openPrompt,
@@ -614,13 +609,6 @@ export function createRoot(options: RootOptions = {}) {
       return true;
     },
   });
-  const httpLegacy = createHttpLegacy({
-    session,
-    showToast: toasts.showToast,
-    showSignedOut,
-    handleSessionExpired: sessionGuard.handleSessionExpired,
-  });
-  const fetchAuth = httpLegacy.fetchAuth;
 
   // Split mode with no known address: same deduction as the server (paired port, otherwise the proxy's /admin).
   function inferredConsoleAddress(): string {
@@ -700,7 +688,6 @@ export function createRoot(options: RootOptions = {}) {
     refs,
     chrome: { ...toasts, ...announcer, ...modal },
     http,
-    fetchAuth,
     handleSessionExpired: sessionGuard.handleSessionExpired,
     state: { systemAlert, liveLogs, appInfo, showExportMenu, adminAppUrl, mainAppUrl },
     notifs: () => notifs as ReturnType<typeof createNotifications>,

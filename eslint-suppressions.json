@@ -9,26 +9,6 @@
       "count": 1
     }
   },
-  "apps/frontend/src/features/studio/api.ts": {
-    "elpis/no-silent-failure": {
-      "count": 1
-    }
-  },
-  "apps/frontend/src/features/studio/automation.ts": {
-    "elpis/no-silent-failure": {
-      "count": 24
-    }
-  },
-  "apps/frontend/src/features/studio/menu.ts": {
-    "elpis/no-silent-failure": {
-      "count": 10
-    }
-  },
-  "apps/frontend/src/features/studio/mini-chat.ts": {
-    "elpis/no-silent-failure": {
-      "count": 19
-    }
-  },
   "packages/bureau/src/agent.ts": {
     "elpis/no-silent-failure": {
       "count": 4

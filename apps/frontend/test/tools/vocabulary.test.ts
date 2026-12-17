@@ -9,16 +9,11 @@ const lire = (f: string): string => readFileSync(join(SRC, f), "utf8");
 
 const INTERDITS: Array<[string, string[]]> = [
   ["routines/RoutineForm.vue", ["Générer un token", ">Token ", "System prompt", "pendant le run"]],
-  ["studio/StudioPage.vue", ["Vol à blanc", "vol à blanc", "Capturer &amp; annoter"]],
 ];
 
 describe("vocabulaire des pages outils", () => {
   it.each(INTERDITS)("%s ne contient plus les libellés retirés", (fichier, mots) => {
     const source = lire(fichier);
     for (const m of mots) expect(source, m).not.toContain(m);
-  });
-
-  it("aucun texte de moins de 12 px dans le Studio", () => {
-    expect(lire("studio/StudioPage.vue")).not.toMatch(/text-\[(?:[0-9]|1[01])(?:\.[0-9]+)?px\]/);
   });
 });

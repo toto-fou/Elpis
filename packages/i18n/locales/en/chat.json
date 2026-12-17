@@ -154,7 +154,7 @@
       "clear_title": "Clear all notifications (can be undone)",
       "clear": "Clear",
       "load_failed": "Could not load.",
-      "empty": "Your routines and Studio scenarios will appear here.",
+      "empty": "Your routines will appear here.",
       "unread_prefix": "Unread:",
       "mark_unread": "Mark as unread",
       "mark_read": "Mark as read",
@@ -163,8 +163,6 @@
     "more_pages": {
       "library": "Library",
       "library_title": "Library — generated images",
-      "studio": "Studio",
-      "studio_title": "Annotation Studio — screenshots and annotation (vision)",
       "agents": "Agents",
       "agents_title": "Agents — sub-missions handed over by the assistant"
     },

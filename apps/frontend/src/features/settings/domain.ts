@@ -30,10 +30,6 @@ interface ManifestServer {
   type?: string;
   default_on?: boolean;
 }
-interface DesktopTarget {
-  name: string;
-  os: string;
-}
 interface ImageState {
   tool_enabled?: boolean;
   enhance_enabled?: boolean;
@@ -54,7 +50,7 @@ interface ServerFeatures {
   [key: string]: unknown;
 }
 
-/** Root keys (app.js, chat, images, studio, mascot) read by the settings templates. */
+/** Root keys (app.js, chat, images, mascot) read by the settings templates. */
 interface RootSettings {
   settings: AppSettings;
   skillEditMode: string;
@@ -85,10 +81,6 @@ interface RootSettings {
   openSkillsTab(): unknown;
   openAssistant(id: string, pre?: Record<string, string>): void;
   openAxModal(): unknown;
-  studioTargets: DesktopTarget[];
-  desktopActiveTarget: string;
-  setDesktopActiveTarget(name: string): void;
-  ensureDesktopTargets(): unknown;
   notifyOSSupported: boolean;
   notifyOSSecure: boolean;
   notifyOSEnabled: boolean;
@@ -151,10 +143,6 @@ const KEYS: Readonly<Record<keyof RootSettings | "showSamplingPanel", true>> = {
   openSkillsTab: true,
   openAssistant: true,
   openAxModal: true,
-  studioTargets: true,
-  desktopActiveTarget: true,
-  setDesktopActiveTarget: true,
-  ensureDesktopTargets: true,
   notifyOSSupported: true,
   notifyOSSecure: true,
   notifyOSEnabled: true,

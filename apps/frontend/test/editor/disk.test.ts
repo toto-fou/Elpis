@@ -27,7 +27,7 @@ function world() {
   let stale: unknown[] = [];
   const closed: string[] = [];
   const toasts: string[] = [];
-  const fetchAuth = vi.fn((url: string, init?: RequestInit): Promise<Response | null> => {
+  const fakeFetch = vi.fn((url: string, init?: RequestInit): Promise<Response | null> => {
     if (url === "/api/sandbox/check-mtimes") {
       verifications.push(JSON.parse(String(init?.body)));
       return Promise.resolve(json({ stale, truncated: false }));
@@ -75,7 +75,7 @@ function world() {
   const d = setupEditorDisk(
     refs,
     {
-      http: clientSurFetch(fetchAuth),
+      http: clientSurFetch(fakeFetch),
       showToast: (m) => toasts.push(m),
       openConfirm: () => Promise.resolve(true),
     },
@@ -97,7 +97,7 @@ function world() {
     verifications,
     closed,
     toasts,
-    fetchAuth,
+    fakeFetch,
     open,
     stale: (l: unknown[]) => {
       stale = l;
@@ -127,7 +127,7 @@ describe("synchronisation avec le disque", () => {
     expect(w.d.activeBanner.value).toEqual({ kind: "disk", path: "a.py" });
     // Même identité disque au sondage suivant : rien de nouveau.
     await w.d._checkExternalMods();
-    expect(w.fetchAuth.mock.calls.filter((c) => String(c[0]).includes("download"))).toHaveLength(0);
+    expect(w.fakeFetch.mock.calls.filter((c) => String(c[0]).includes("download"))).toHaveLength(0);
   });
 
   it("onglet propre : rechargé en silence par opérations d'édition, base et référence adoptées", async () => {
@@ -147,8 +147,8 @@ describe("synchronisation avec le disque", () => {
     const w = (current = world());
     const a = w.open("a.py", "v1");
     w.disk.set("a.py", "v2");
-    const read = w.fetchAuth.getMockImplementation();
-    w.fetchAuth.mockImplementation((url, init) => {
+    const read = w.fakeFetch.getMockImplementation();
+    w.fakeFetch.mockImplementation((url, init) => {
       if (String(url).includes("download")) replaceContent(a, "v1 tapé");
       return read ? read(url, init) : Promise.resolve(null);
     });

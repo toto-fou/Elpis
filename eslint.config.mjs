@@ -316,22 +316,8 @@ const ZONES_LEGACY = [
 const VALIDATOR_USERS = ["packages/mcp-tools/src/{index,serveur}.ts"];
 const MESSAGE_LEGACY =
   "Python-shaped helper (`legacy/`, `@elpis/bureau/…`): kept for the frozen zones and their tests only (AGENTS.md › TypeScript › No Python emulation). Write the native form, or a Zod schema where unknown input enters.";
-/** Python-shaped paths of the Node workspaces: a `legacy` folder, a sub-path of @elpis/bureau (its entry stays open). */
+/** Python-shaped paths: a `legacy` folder, a sub-path of @elpis/bureau (its entry stays open). */
 const LEGACY_PATHS = ["(^|/)legacy(/.*)?$", "^@elpis/bureau/"];
-/** The same in the frontend, by package only: its own `platform/http/legacy` is not one. */
-const LEGACY_PACKAGES = ["^@elpis/(common|http)/legacy(/.*)?$", "^@elpis/bureau/"];
-/** The frontend's own `fetchAuth` client (`Response | null`, own toasts): Studio (frozen) keeps it, no other screen reads it. */
-const HTTP_LEGACY_PATHS = ["(^|/)platform/http/legacy$"];
-/** The one place that lists the frontend files allowed to import `platform/http/legacy`: Studio, the context wiring that hands it over, and the client's own test. */
-const ZONES_HTTP_LEGACY = [
-  `${WEB_APP}/src/features/studio/**`,
-  `${WEB_APP}/src/components/studio/**`,
-  `${WEB_APP}/src/app/root/root.ts`,
-  `${WEB_APP}/test/studio/**`,
-  `${WEB_APP}/test/auth/legacy-http.test.ts`,
-];
-const MESSAGE_HTTP_LEGACY =
-  "`platform/http/legacy` (`fetchAuth`) is kept for Studio (frozen): use the typed client (`ctx.http`, `HttpClient`).";
 /** The exports of the frozen validator (packages/mcp-tools/src/arguments.ts), which @elpis/mcp-tools re-exports. */
 const VALIDATOR_NAMES = [
   "VERSION_PYDANTIC",
@@ -342,12 +328,12 @@ const VALIDATOR_NAMES = [
   "texteValidationError",
 ];
 const MESSAGE_VALIDATOR = "Pydantic-shaped tool-argument validation, kept for the MCP tool server only.";
-const legacyPatterns = (paths, message = MESSAGE_LEGACY) => paths.map((regex) => ({ regex, message }));
+const legacyPatterns = (paths) => paths.map((regex) => ({ regex, message: MESSAGE_LEGACY }));
 /** `no-restricted-imports` does not see dynamic `import()`: the same paths as selectors, a rule of their own. */
-const legacyImportExpressions = (paths, message = MESSAGE_LEGACY) =>
+const legacyImportExpressions = (paths) =>
   paths.map((regex) => ({
     selector: `ImportExpression[source.value=/${regex.replaceAll("/", "\\/")}/]`,
-    message,
+    message: MESSAGE_LEGACY,
   }));
 const REGLE_LEGACY = {
   "elpis/legacy-path": [
@@ -574,20 +560,8 @@ export default defineConfig(
       eqeqeq: ["error", "always", { null: "ignore" }],
       "no-console": "error",
       ...REGLES_ERREURS,
-      "elpis/legacy-path": [
-        "error",
-        {
-          patterns: [
-            ...legacyPatterns(LEGACY_PACKAGES),
-            ...legacyPatterns(HTTP_LEGACY_PATHS, MESSAGE_HTTP_LEGACY),
-          ],
-        },
-      ],
-      "elpis/legacy-dynamic-import": [
-        "error",
-        ...legacyImportExpressions(LEGACY_PACKAGES),
-        ...legacyImportExpressions(HTTP_LEGACY_PATHS, MESSAGE_HTTP_LEGACY),
-      ],
+      "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PATHS) }],
+      "elpis/legacy-dynamic-import": ["error", ...legacyImportExpressions(LEGACY_PATHS)],
       "vue/html-self-closing": "off",
       "vue/max-attributes-per-line": "off",
       "vue/singleline-html-element-content-newline": "off",
@@ -617,13 +591,6 @@ export default defineConfig(
   {
     files: VALIDATOR_USERS,
     rules: { "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PATHS) }] },
-  },
-  {
-    files: ZONES_HTTP_LEGACY,
-    rules: {
-      "elpis/legacy-path": ["error", { patterns: legacyPatterns(LEGACY_PACKAGES) }],
-      "elpis/legacy-dynamic-import": ["error", ...legacyImportExpressions(LEGACY_PACKAGES)],
-    },
   },
   { files: ZONES_LEGACY, rules: { "elpis/legacy-path": "off", "elpis/legacy-dynamic-import": "off" } },
 );

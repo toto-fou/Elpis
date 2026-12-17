@@ -205,8 +205,8 @@ describe("sauvegarde de la console : tâche suivie puis téléchargée", () => {
 
 describe("export d'une exécution depuis la console", () => {
   function mount(response: Response | null) {
-    const fetchAuth = vi.fn(async (_url: string, _init?: RequestInit) => response);
-    const d = setupRunDetails(null, { http: clientSurFetch(fetchAuth) });
+    const fakeFetch = vi.fn(async (_url: string, _init?: RequestInit) => response);
+    const d = setupRunDetails(null, { http: clientSurFetch(fakeFetch) });
     d.runDetails.value = {
       runId: "r1",
       ids: ["r1"],
@@ -216,16 +216,16 @@ describe("export d'une exécution depuis la console", () => {
       data: null,
       open: {},
     };
-    return { d, fetchAuth };
+    return { d, fakeFetch };
   }
 
   it("télécharge par fetch avec l'en-tête puis enregistre le fichier", async () => {
     const create = vi.fn(() => "blob:x");
     vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: () => {} }));
-    const { d, fetchAuth } = mount(new Response("{}", { status: 200 }));
+    const { d, fakeFetch } = mount(new Response("{}", { status: 200 }));
     await d.exportRun("r1");
-    expect(fetchAuth).toHaveBeenCalledOnce();
-    const [url, init] = fetchAuth.mock.calls[0] as unknown as [string, RequestInit];
+    expect(fakeFetch).toHaveBeenCalledOnce();
+    const [url, init] = fakeFetch.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe("/api/admin/runs/r1/export");
     expect(init.headers).toEqual({ "X-Elpis-Console": "1" });
     expect(create).toHaveBeenCalledOnce();

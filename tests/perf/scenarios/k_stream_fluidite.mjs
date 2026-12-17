@@ -190,9 +190,7 @@ function demarrerEchantillonneur(nReperes) {
         !j.indicateur &&
         lignes.length > fl.nA0 &&
         derniere &&
-        derniere.querySelector(
-          ".animate-ping, .mem-wave, .elpis-stream-caret, .animate-spin, .animate-pulse, .elpis-typing",
-        )
+        derniere.querySelector(".animate-ping, .mem-wave, .elpis-stream-caret, .animate-spin, .animate-pulse")
       )
         j.indicateur = t;
       if (!j.texte && lignes.length > fl.nA0 && txt.trim()) j.texte = t;

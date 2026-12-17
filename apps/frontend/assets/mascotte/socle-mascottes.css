@@ -787,9 +787,9 @@
    Couper net paraissait le bon reflexe : mouvement decoratif, reglage systeme,
    WCAG 2.3.3. Sauf qu'a l'usage une mascotte figee ne se lit pas comme une
    preference respectee, elle se lit comme une image cassee -- c'est exactement
-   ce qui s'est passe, et c'est le meme arbitrage que `style.css` a deja tranche
-   deux fois pour la roue de chargement (`.animate-spin`, gardee a 2 s/tour) et
-   l'indicateur de frappe (`.elpis-typing`, ralenti a 2,4 s).
+   ce qui s'est passe.
+   Same trade-off as the loading spinner in `style.css` (`.animate-spin`, kept
+   at 2 s per turn).
 
    Le ralenti marche particulierement bien ici : ces planches sont deja les
    animations CALMES du socle -- rien ne clignote, rien ne pulse, rien ne

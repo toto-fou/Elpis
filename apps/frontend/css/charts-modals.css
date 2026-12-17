@@ -233,11 +233,6 @@
     /* Halo « ping » : l'échelle disparaît, le halo reste agrandi et respire en opacité autour de son point. */
     .animate-ping:not(.motion-reduce\:animate-none) { transform: scale(1.8); animation: elpisPingReduced 2.4s ease-in-out infinite !important; }
     @keyframes elpisPingReduced { 0%, 100% { opacity: 0; } 50% { opacity: 0.6; } }
-    /* Indicateur « typing » : trois points dont l'opacité ondule, sans la montée. */
-    .elpis-typing > span { animation: elpisTypingReduced 2.4s ease-in-out infinite !important; }
-    .elpis-typing > span:nth-child(2) { animation-delay: .32s !important; }
-    .elpis-typing > span:nth-child(3) { animation-delay: .64s !important; }
-    @keyframes elpisTypingReduced { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
     /* Point d'activité + curseur du terminal en direct : une commande tourne. */
     .shell-live-dot.is-running { animation: shellDotPulse 3s ease-in-out infinite !important; }
     .shell-live-body .sh-cursor { animation: shellDotPulse 3s ease-in-out infinite !important; }

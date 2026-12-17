@@ -8,7 +8,6 @@ import type { SettingsContext, VueApi } from "./types";
 /** Guide section (key `<!-- aide: cle -->`) opened from every page other than the chat. */
 export const HELP_SECTIONS: Readonly<Record<string, string>> = {
   routines: "routines",
-  studio: "studio",
   agents: "agents",
 };
 

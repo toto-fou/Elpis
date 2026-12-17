@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: MIT
-// Harnais route-mock pour VÉRIFIER les correctifs UX sans backend :
-// (1) persistance des toggles d'outils PAR CHAT (restauration au loadChat +
-// PUT débouncé), (2) page Skills — header h-8, menu Importer 3 sources
-// (.zip / dossier / SKILL.md seul), import-folder multipart, conflit 409 →
-// confirm Remplacer → retry overwrite=1, sélection auto, corps markdown
-// rendu, filtre (clear + no-results), overlay DnD, sanity mode sombre,
-// (3) message de compaction rendu comme un message assistant (avatar + nom).
-// Réplique @include + /static comme studio-server. Endpoints
-// d'introspection : /__toolputs, /__imports, /__mdposts.
-// Lancement : PERF_PORT=8907 node tests/frontend/uxfixes-server.mjs
+// Route-mock harness that checks UX fixes without a backend: (1) tool toggles
+// kept per chat (restored by loadChat, debounced PUT), (2) Skills page: h-8
+// header, Import menu with 3 sources (.zip, folder, lone SKILL.md), multipart
+// import-folder, 409 conflict then Replace confirmation and retry with
+// overwrite=1, automatic selection, rendered markdown body, filter (clear and
+// no results), drag-and-drop overlay, dark mode sanity, (3) compaction message
+// rendered as an assistant message (avatar and name). Serves the pages and
+// /static; introspection endpoints: /__toolputs, /__imports, /__mdposts.
+// Run: PERF_PORT=8907 node tests/frontend/uxfixes-server.mjs
 import http from 'http';
 import fs from 'fs';
 import path from 'path';

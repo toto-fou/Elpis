@@ -37,12 +37,12 @@ function entry(n: FsNode): FileSystemEntry {
 /** Imports and returns the paths announced to the pre-check (refused, so nothing is sent afterwards). */
 async function announcedPaths(run: (imp: Importer) => Promise<unknown>): Promise<string[]> {
   const bodies: string[] = [];
-  const fetchAuth = vi.fn(async (_url: string, init?: RequestInit) => {
+  const fakeFetch = vi.fn(async (_url: string, init?: RequestInit) => {
     bodies.push(String(init?.body));
     return json({ fits: false, reason: "remaining", allowed_bytes: 0, needed_bytes: 1 });
   });
   createSandboxImport({
-    http: clientSurFetch(fetchAuth),
+    http: clientSurFetch(fakeFetch),
     showToast: () => undefined,
     handleSessionExpired: () => undefined,
     editor: () => null,

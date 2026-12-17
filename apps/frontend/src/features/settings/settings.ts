@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MIT
-/** apps/frontend/src/features/settings/settings.ts — composition of the account Settings (`setupSettings`): persistence, appearance, MCP, prompts, archives, help, sandbox, preferences, agents, secrets and dedicated families, over the flat surface read by the root. */
+/** apps/frontend/src/features/settings/settings.ts — composition of the account Settings (`setupSettings`): persistence, appearance, MCP, desktop machines, prompts, archives, help, sandbox, preferences, agents, secrets and dedicated families, over the flat surface read by the root. */
 import { reactive } from "vue";
 
 import type { HttpClient } from "../../platform/http/client";
+import { createDesktopTargets } from "../desktop/targets";
 import { createSecretsApi } from "../secrets/api";
 import { createSecretsManager } from "../secrets/manager";
 import { createAgents } from "./agents";
@@ -34,6 +35,7 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
   persistence.enableAutosave(showSettingsModal);
   const appearance = createAppearance(vue, settings, ctx, persistence, refs.editorStylesheet);
   const mcp = createMcp(vue, settings, config, ctx, persistence);
+  const { clearDesktopTargets, ...desktop } = createDesktopTargets(http, ctx.showToast);
   const { resetOnClose: resetPrompts, ...prompts } = createPrompts(vue, refs, ctx, showSettingsModal, {
     closeSettings: async () => {
       await links.closeSettings();
@@ -72,7 +74,10 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
   // Logout or another account: the previous account's list disappears.
   vue.watch(
     () => refs.user.value?.username ?? null,
-    () => secrets.clear(),
+    () => {
+      secrets.clear();
+      clearDesktopTargets();
+    },
   );
   const memory = setupMemory(
     ctx,
@@ -138,6 +143,7 @@ export function setupSettings(vue: VueApi, refs: SettingsRefs, ctx: SettingsCont
     ...usage,
     ...appearance,
     ...mcp,
+    ...desktop,
     ...prompts,
     ...archives,
     ...help,

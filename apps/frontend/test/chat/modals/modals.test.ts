@@ -411,13 +411,14 @@ describe("barre latérale", () => {
     const defaut = "static/elpis-256.png";
     expect(rendre({})).toEqual({ logos: [defaut, defaut], kiki: 0, phosphor: 0 });
   });
-  it("« Plus » sous MCP, Sandbox et Routines : sous-menu Bibliothèque, Studio selon les droits, page active signalée", async () => {
+  it("“More” under MCP, Sandbox and Routines: Library and Agents submenu per rights, active page marked", async () => {
     for (const showSidebar of [true, false]) {
       const b = etat<Record<string, unknown>>({
         ...BARRE,
         showSidebar,
         settings: { enable_mcp: true, enable_editor: true },
         imageAvailable: true,
+        features: { agents: true },
       });
       const hote = monter(ChatSidebar, BAR_DOMAIN_KEY as InjectionKey<object>, b);
       const vue = hote.querySelector<HTMLElement>(
@@ -425,8 +426,8 @@ describe("barre latérale", () => {
       );
       const titres = [...(vue?.querySelectorAll<HTMLElement>("button[title]") ?? [])].map((x) => x.title);
       const iSb = titres.indexOf("Sandbox");
-      expect(titres.slice(iSb, iSb + 3)).toEqual(["Sandbox", "Routines", "Plus — Bibliothèque, Studio"]);
-      expect(titres.some((t) => t === "Bibliothèque" || /^Studio d/.test(t))).toBe(false);
+      expect(titres.slice(iSb, iSb + 3)).toEqual(["Sandbox", "Routines", "Plus — Bibliothèque, Agents"]);
+      expect(titres.some((t) => t === "Bibliothèque" || /^Agents —/.test(t))).toBe(false);
       const plus = vue?.querySelector<HTMLButtonElement>("button[data-menu-plus]");
       expect(plus?.getAttribute("aria-haspopup")).toBe("menu");
       expect(plus?.getAttribute("aria-expanded")).toBe("false");
@@ -437,7 +438,7 @@ describe("barre latérale", () => {
       expect(plus?.getAttribute("aria-expanded")).toBe("true");
       expect(plus?.getAttribute("aria-controls")).toBe(menu?.id);
       const entrees = [...(menu?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? [])];
-      expect(entrees.map((e) => e.textContent?.trim())).toEqual(["Bibliothèque", "Studio"]);
+      expect(entrees.map((e) => e.textContent?.trim())).toEqual(["Bibliothèque", "Agents"]);
       expect(document.activeElement).toBe(entrees[0]);
       // Flèches entre les pages, avec bouclage.
       menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
@@ -456,20 +457,20 @@ describe("barre latérale", () => {
           ?.querySelectorAll<HTMLElement>("[role='menuitem']") ?? []),
       ][1]?.click();
       await nextTick();
-      expect(appels.some(([cle]) => cle === "openStudio")).toBe(true);
+      expect(appels.some(([cle]) => cle === "openAgentsPage")).toBe(true);
       expect(b.pagesMenuOpen).toBe(false);
       expect(hote.querySelector("[role='menu'].elpis-rail-flyout:not([inert])")).toBeNull();
       // Page du sous-menu affichée : « Plus » marqué actif (et son nom dans la vue déployée), l'entrée porte aria-current.
-      b.currentView = "studio";
+      b.currentView = "agents";
       await nextTick();
       expect(plus?.className).toContain("bg-blue-600/20");
       if (showSidebar)
-        expect(plus?.querySelector("[data-menu-plus-actif]")?.textContent?.trim()).toBe("Studio");
+        expect(plus?.querySelector("[data-menu-plus-actif]")?.textContent?.trim()).toBe("Agents");
       b.pagesMenuOpen = true;
       await nextTick();
       await nextTick();
       const actif = hote.querySelector<HTMLElement>("[role='menuitem'][aria-current='page']");
-      expect(actif?.textContent?.trim()).toBe("Studio");
+      expect(actif?.textContent?.trim()).toBe("Agents");
       expect(document.activeElement).toBe(actif);
       // Clic hors du sous-menu : il se referme.
       document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
@@ -479,13 +480,10 @@ describe("barre latérale", () => {
       appels.length = 0;
       document.body.innerHTML = "";
     }
-    // Sans images : seul Studio reste sous « Plus ».
-    const sansDroits = etat<Record<string, unknown>>({ ...BARRE, pagesMenuOpen: true });
-    const hote = monter(ChatSidebar, BAR_DOMAIN_KEY as InjectionKey<object>, sansDroits);
+    // Neither images nor sub-agents: no "More" entry at all.
+    const host = monter(ChatSidebar, BAR_DOMAIN_KEY as InjectionKey<object>, etat({ ...BARRE }));
     await nextTick();
-    const items = [...hote.querySelectorAll<HTMLElement>("[role='menuitem']")].map((e) =>
-      e.textContent?.trim(),
-    );
-    expect(items).toEqual(["Studio"]);
+    expect(host.querySelector("[data-menu-plus]")).toBeNull();
+    expect(host.querySelector("[role='menuitem']")).toBeNull();
   });
 });

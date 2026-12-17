@@ -369,7 +369,6 @@ const BAR: Keys<BarDomain> = {
   imageAvailable: true,
   openImageGallery: true,
   openAgentsPage: true,
-  openStudio: true,
   openSettings: true,
   goToAdmin: true,
   logout: true,

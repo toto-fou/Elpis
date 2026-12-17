@@ -53,8 +53,7 @@ def test_base_new_methods_raise_not_supported():
                  lambda: b.set_value(text="x"),
                  lambda: b.element_action(action="toggle", auto_id="x"),
                  lambda: b.launch("notepad"),
-                 lambda: b.wait_window(title_re="x"),
-                 lambda: b.wait_element(auto_id="x")):
+                 lambda: b.wait_window(title_re="x")):
         with pytest.raises(NotSupported):
             call()
 
@@ -83,11 +82,6 @@ def test_linux_element_action_no_coords_raises():
 def test_linux_wait_window_graceful_timeout():
     # Aucune fenêtre ne matche → repli borné → {found: False} (jamais d'exception).
     out = LinuxBackend().wait_window(title_re="NoSuchWindow_ZZZ", timeout_ms=120)
-    assert out == {"found": False}
-
-
-def test_linux_wait_element_graceful_timeout():
-    out = LinuxBackend().wait_element(auto_id="nope_zzz", timeout_ms=120)
     assert out == {"found": False}
 
 
@@ -156,15 +150,11 @@ def test_linux_active_roots_empty_when_none_active():
     assert lb._atspi_active_roots(desktop, _FakeAtspi) == []
 
 
-# ── Sélection d'écran (multi-moniteur optionnel) ──────────────────────────────
-def test_monitor_select_and_default():
+# ── Captured screen ───────────────────────────────────────────────────────────
+def test_monitor_default_primary():
     lb = LinuxBackend()
-    assert lb.monitor_index == 1              # primaire par défaut
-    assert lb.set_monitor(0) == 0             # tous les écrans
-    assert lb.set_monitor("nope") == 1        # invalide → repli primaire
-    out = lb.list_monitors()
-    assert "monitors" in out and out["selected"] == 1
-    # sans serveur X/mss (CI), pas d'écran détecté → origine neutre (no-op).
+    assert lb.monitor_index == 1
+    # without an X server (CI), no screen is found: neutral origin.
     assert lb.monitor_origin() == (0, 0)
 
 

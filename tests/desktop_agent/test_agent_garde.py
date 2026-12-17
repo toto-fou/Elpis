@@ -23,6 +23,9 @@ class _Faux:
     def cursor_pos(self):
         return [0, 0]
 
+    def list_windows(self):
+        return {"windows": []}
+
 
 def _charger(nom: str):
     spec = importlib.util.spec_from_file_location(nom, os.path.join(_AGENT, "server.py"))
@@ -60,17 +63,17 @@ def test_health_reste_ouvert_sans_jeton(client):
 def test_sans_jeton_valide_refus_401(client, entetes):
     r = client.post("/click", json={"x": 1, "y": 1}, headers=entetes)
     assert r.status_code == 401 and r.headers["www-authenticate"] == "Bearer"
-    assert client.get("/monitors", headers=entetes).status_code == 401
+    assert client.get("/windows", headers=entetes).status_code == 401
 
 
 def test_jeton_valide_laisse_passer_la_garde(client):
-    assert client.get("/monitors", headers=BON).status_code == 200
+    assert client.get("/windows", headers=BON).status_code == 200
 
 
 def test_origin_refuse_meme_avec_le_bon_jeton(client):
     r = client.post("/click", json={}, headers={**BON, "Origin": "http://evil.example"})
     assert r.status_code == 403
-    assert client.get("/monitors", headers={**BON, "Origin": "null"}).status_code == 403
+    assert client.get("/windows", headers={**BON, "Origin": "null"}).status_code == 403
 
 
 def test_corps_non_json_refuse_415(client):
@@ -121,7 +124,7 @@ def test_mode_non_securise_explicite_demarre_sans_jeton(monkeypatch):
         mod = _charger("agent_garde_insecure")
         monkeypatch.setattr(mod, "backend", _Faux())
         assert mod._TOKEN == ""
-        assert TestClient(mod.app).get("/monitors").status_code == 200
+        assert TestClient(mod.app).get("/windows").status_code == 200
     finally:
         sys.path[:] = sauve_chemin
         for n in list(sys.modules):

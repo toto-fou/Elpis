@@ -57,7 +57,7 @@ const QUEUE_CARET = 4096;
 const CHUNKS_MAX = 200;
 const CHUNK_MIN = 2000;
 
-/** Turns every raw HTML token into text escaped by the text renderer; a block keeps its paragraph, or in a tight list item its line break after text. */
+/** Turns every raw HTML token, and the text marked leaves raw after a `<pre>`-like tag, into escaped text; a block keeps its paragraph, or in a tight list item its line break after text. */
 function escapeRawHtml(node: unknown, tight = false, afterText = false): void {
   if (Array.isArray(node)) {
     node.forEach((n: unknown, k) =>
@@ -75,6 +75,7 @@ function escapeRawHtml(node: unknown, tight = false, afterText = false): void {
     Object.assign(token, block && !tight ? { type: "paragraph", raw, text: raw, tokens: [text] } : text);
     return;
   }
+  if (token["type"] === "text" && token["escaped"] === true) token["escaped"] = false;
   const inTightItem = token["type"] === "list_item" && token["loose"] !== true;
   for (const v of Object.values(token)) if (v && typeof v === "object") escapeRawHtml(v, inTightItem);
 }

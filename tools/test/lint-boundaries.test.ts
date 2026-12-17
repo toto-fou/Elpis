@@ -81,30 +81,16 @@ describe("Python-emulation helpers", { timeout: 120_000 }, () => {
     expect(await refusals("apps/toolhost/src/trames.ts", entry)).toEqual([]);
   });
 
-  it("the frontend refuses the legacy sub-paths of the packages and of @elpis/bureau, in every file", async () => {
+  it("the frontend refuses a legacy folder, the legacy sub-paths of the packages and of @elpis/bureau", async () => {
     const source = [
       'import { veritePy } from "@elpis/common/legacy";',
       'import { py } from "@elpis/http/legacy";',
       'import { compilerRe } from "@elpis/bureau/regex-py";',
-      "export const probe = [veritePy, py, compilerRe];",
+      'import { dict } from "./legacy/dict";',
+      "export const probe = [veritePy, py, compilerRe, dict];",
     ];
-    const attendu = [`${STATIC}:1`, `${STATIC}:2`, `${STATIC}:3`];
-    expect(await refusals("apps/frontend/src/features/settings/help.ts", source)).toEqual(attendu);
-    expect(await refusals("apps/frontend/src/features/studio/menu.ts", source)).toEqual(attendu);
-  });
-
-  it("the frontend's platform/http/legacy is refused outside Studio, static and dynamic, allowed inside", async () => {
-    const source = [
-      'import { creerHttpLegacy } from "../../platform/http/legacy";',
-      'export const tardif = () => import("../../platform/http/legacy");',
-      "export const probe = [creerHttpLegacy, tardif];",
-    ];
-    expect(await refusals("apps/frontend/src/features/editor/editor.ts", source)).toEqual([
-      `${STATIC}:1`,
-      `${DYNAMIC}:2`,
-    ]);
-    expect(await refusals("apps/frontend/src/features/studio/menu.ts", source)).toEqual([]);
-    expect(await refusals("apps/frontend/src/app/root/root.ts", source)).toEqual([]);
+    const expected = [`${STATIC}:1`, `${STATIC}:2`, `${STATIC}:3`, `${STATIC}:4`];
+    expect(await refusals("apps/frontend/src/features/settings/help.ts", source)).toEqual(expected);
   });
 
   it("a dynamic import() of a legacy path is refused outside the list, allowed inside", async () => {
@@ -122,9 +108,12 @@ describe("Python-emulation helpers", { timeout: 120_000 }, () => {
     expect(await refusals("packages/bureau/src/session.ts", source)).toEqual([]);
     const web = [
       'export const http = () => import("@elpis/http/legacy");',
-      'export const own = () => import("../../platform/http/legacy");',
+      'export const folder = () => import("./legacy/dict");',
     ];
-    expect(await refusals("apps/frontend/src/features/studio/menu.ts", web)).toEqual([`${DYNAMIC}:1`]);
+    expect(await refusals("apps/frontend/src/features/settings/help.ts", web)).toEqual([
+      `${DYNAMIC}:1`,
+      `${DYNAMIC}:2`,
+    ]);
   });
 
   it("the frozen validator's names are refused outside the list, through @elpis/mcp-tools as through ./arguments", async () => {

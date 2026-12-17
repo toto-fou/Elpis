@@ -27,14 +27,14 @@ function mount(
     selectedConnector: ref(""),
     selectedEngineMeta: ref({ key: "builtin", llamacpp: true, loaded: [] }),
   };
-  const fetchAuth = (url: string): Promise<Response | null> =>
+  const fakeFetch = (url: string): Promise<Response | null> =>
     url === "/api/llm/connectors" ? connectors() : Promise.resolve(other(url));
   const modeles = setupChatModels(
     Vue as never,
     refs as never,
     {
       showToast: (m: string) => void toasts.push(m),
-      http: clientSurFetch(fetchAuth, session),
+      http: clientSurFetch(fakeFetch, session),
       openConfirm: () => Promise.resolve(true),
     } as never,
   );

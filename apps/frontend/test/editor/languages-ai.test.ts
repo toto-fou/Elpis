@@ -123,7 +123,7 @@ describe("actions IA", () => {
 
   it("sans modèle chargé : avertit et ne demande rien", async () => {
     const toasts: string[] = [];
-    const fetchAuth = vi.fn();
+    const fakeFetch = vi.fn();
     const refs: AiRefs = {
       monacoRef: { instance: null },
       fimLoading: ref(false),
@@ -144,7 +144,7 @@ describe("actions IA", () => {
       refs,
       {
         showToast: (m) => toasts.push(m),
-        http: clientSurFetch(fetchAuth),
+        http: clientSurFetch(fakeFetch),
         availableModels: ref([]),
         activeModelIds: ref([]),
       },
@@ -153,6 +153,6 @@ describe("actions IA", () => {
     await ia.editorCtxComplete();
     expect(close).toHaveBeenCalled();
     expect(toasts).toEqual(["Aucun modèle chargé"]);
-    expect(fetchAuth).not.toHaveBeenCalled();
+    expect(fakeFetch).not.toHaveBeenCalled();
   });
 });

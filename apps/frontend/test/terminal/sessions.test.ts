@@ -91,7 +91,7 @@ function world(o: Answers = {}) {
   let n = 0;
   const calls: string[] = [];
   const toasts: string[] = [];
-  const fetchAuth = (url: string, init?: RequestInit): Promise<Response | null> => {
+  const fakeFetch = (url: string, init?: RequestInit): Promise<Response | null> => {
     const m = init?.method ?? "GET";
     calls.push(m + " " + url);
     if (url === "/api/sandbox/me") return Promise.resolve(json(bacMoi()));
@@ -108,7 +108,7 @@ function world(o: Answers = {}) {
   const t = setupEditorTerminal(
     session,
     { user: ref<unknown>({ id: 1 }), monacoRef: { instance: null } },
-    { http: clientSurFetch(fetchAuth, session), showToast: (m) => toasts.push(m) },
+    { http: clientSurFetch(fakeFetch, session), showToast: (m) => toasts.push(m) },
     { checkDiskSoon: () => undefined, links: () => undefined, afterCommand: () => undefined },
   );
   return { session, t, calls, toasts };

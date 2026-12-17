@@ -20,16 +20,16 @@ function world() {
   const models = { "a.py": model("x = 1\n"), "notes.md": model("# Titre\n") };
   const markers = vi.fn();
   vi.stubGlobal("monaco", { editor: { setModelMarkers: markers } });
-  const fetchAuth = vi.fn(async () => new Response(JSON.stringify({ diagnostics: [] }), { status: 200 }));
+  const fakeFetch = vi.fn(async () => new Response(JSON.stringify({ diagnostics: [] }), { status: 200 }));
   const saving = setupEditorSave(
     e,
     { models, registry: { ok: () => true }, vis: {}, disk: {} } as never,
     {} as never,
-    { showToast: vi.fn(), http: clientSurFetch(fetchAuth) } as never,
+    { showToast: vi.fn(), http: clientSurFetch(fakeFetch) } as never,
     ref({}),
     () => undefined,
   );
-  return { saving, models, markers, fetchAuth };
+  return { saving, models, markers, fakeFetch };
 }
 
 describe("lint retardé", () => {
@@ -39,7 +39,7 @@ describe("lint retardé", () => {
     await vi.advanceTimersByTimeAsync(800);
     expect(m.models["notes.md"].getValue).not.toHaveBeenCalled();
     expect(m.markers).toHaveBeenCalledWith(m.models["notes.md"], "ruff", []);
-    expect(m.fetchAuth).not.toHaveBeenCalled();
+    expect(m.fakeFetch).not.toHaveBeenCalled();
   });
 
   it("fichier Python : lu une fois au tir, après la dernière demande, et envoyé au linter", async () => {
@@ -49,8 +49,8 @@ describe("lint retardé", () => {
     expect(m.models["a.py"].getValue).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(800);
     expect(m.models["a.py"].getValue).toHaveBeenCalledTimes(1);
-    expect(m.fetchAuth).toHaveBeenCalledTimes(1);
-    const body = (m.fetchAuth.mock.calls[0] as unknown as [string, { body: string }])[1].body;
+    expect(m.fakeFetch).toHaveBeenCalledTimes(1);
+    const body = (m.fakeFetch.mock.calls[0] as unknown as [string, { body: string }])[1].body;
     expect(JSON.parse(body)).toMatchObject({ content: "x = 1\n", filename: "a.py" });
   });
 });

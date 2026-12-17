@@ -9,13 +9,13 @@ import { clientSurFetch } from "../aides";
 
 function aide(reponses: (() => Response | Promise<Response>)[], helpContext?: () => string) {
   let appels = 0;
-  const fetchAuth = (): Promise<Response> => {
+  const fakeFetch = (): Promise<Response> => {
     const suivante = reponses[Math.min(appels++, reponses.length - 1)]!;
     return Promise.resolve(suivante());
   };
   const a = createHelp(
     { ref } as unknown as VueApi,
-    { http: clientSurFetch(fetchAuth), helpContext } as unknown as SettingsContext,
+    { http: clientSurFetch(fakeFetch), helpContext } as unknown as SettingsContext,
   );
   return { a, appels: () => appels };
 }

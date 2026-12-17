@@ -36,13 +36,13 @@ const series = (n: number): Data => ({ labels: ["x"], datasets: [{ data: [n] }] 
 
 function mount(data: () => Record<string, Data>) {
   const urls: string[] = [];
-  const fetchAuth = (url: string): Promise<Response> => {
+  const fakeFetch = (url: string): Promise<Response> => {
     urls.push(url);
     if (url.includes("layout=1")) return Promise.resolve(json({ layout: LAYOUT }));
     return Promise.resolve(json({ data: data() }));
   };
   const b = {
-    http: clientSurFetch(fetchAuth),
+    http: clientSurFetch(fakeFetch),
     vue: Vue,
     ctx: {
       showToast: () => undefined,

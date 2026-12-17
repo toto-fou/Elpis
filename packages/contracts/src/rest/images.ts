@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
-/** packages/contracts/src/rest/images.ts — images générées du compte : état du moteur, galerie, suppression ; le fichier d'une image (`GET /api/images/:id`) n'est pas du JSON. */
+/** packages/contracts/src/rest/images.ts — the account's images: engine status, gallery of originals, versions, upload, AI edit stream, keep, deletion; an image file (`GET /api/images/:id`) is not JSON. */
 import { z } from "zod";
 
 import { entier, horodatage } from "./commun";
 
-const schemaPreferencesImages = z.object({
+const imagePreferencesSchema = z.object({
   ratio: z.string(),
   side: entier,
   n: entier,
   enhance: z.boolean(),
 });
-/** Moteur absent, désactivé ou fermé au compte : seulement `ready` et `available` faux ; sinon l'état complet. */
-export const schemaReponseEtatImages = z.union([
+/** Engine absent, disabled or closed to the account: only `ready` and `available` false; otherwise the full status. */
+export const imageStatusResponseSchema = z.union([
   z.object({ ready: z.literal(false), available: z.literal(false) }),
   z.object({
     ready: z.literal(true),
@@ -27,20 +27,28 @@ export const schemaReponseEtatImages = z.union([
     max_n: entier,
     size_policy: z.string(),
     sizes: z.array(z.unknown()),
+    /** `edit`: the engine edits an image from an instruction; `mask`: it repaints only a painted zone. */
     features: z.object({
       seed: z.boolean(),
       negative: z.boolean(),
       steps: z.boolean(),
       strength: z.boolean(),
       edit: z.boolean(),
+      mask: z.boolean(),
     }),
     enhance_enabled: z.boolean(),
     keep_per_user: entier,
-    prefs: schemaPreferencesImages,
+    prefs: imagePreferencesSchema,
     stored: entier,
   }),
 ]);
-export const schemaImageGeneree = z.object({
+export type ImageStatusResponse = z.infer<typeof imageStatusResponseSchema>;
+
+/** Where an image comes from: the engine, a saved edit of another image, or an upload from the user's computer. */
+export const imageSourceSchema = z.enum(["generated", "edited", "imported"]);
+export type ImageSource = z.infer<typeof imageSourceSchema>;
+
+export const storedImageSchema = z.object({
   id: z.string(),
   url: z.string(),
   thumb_url: z.string(),
@@ -53,12 +61,49 @@ export const schemaImageGeneree = z.object({
   model: z.string(),
   created_at: horodatage,
   revised_prompt: z.string().optional(),
+  source: imageSourceSchema,
+  /** Original this image is a version of; `null` for an original. */
+  parent_id: z.string().nullable(),
+  /** Saved versions of an original (0 for a version itself). */
+  versions: entier,
 });
-export type ImageGeneree = z.infer<typeof schemaImageGeneree>;
-/** `next_before` : curseur de la page suivante, `null` en fin de galerie. */
-export const schemaReponseGalerieImages = z.object({
-  items: z.array(schemaImageGeneree),
+export type StoredImage = z.infer<typeof storedImageSchema>;
+
+/** Originals only, newest first; `next_before`: cursor of the next page, `null` at the end. */
+export const galleryResponseSchema = z.object({
+  items: z.array(storedImageSchema),
   next_before: horodatage.nullable(),
   total: entier,
   keep: entier,
 });
+export type GalleryResponse = z.infer<typeof galleryResponseSchema>;
+
+/** An original and its saved versions, oldest version first. */
+export const imageVersionsResponseSchema = z.object({
+  original: storedImageSchema,
+  versions: z.array(storedImageSchema),
+});
+export type ImageVersionsResponse = z.infer<typeof imageVersionsResponseSchema>;
+
+/** `POST /api/images`: a PNG, JPEG or WebP data URL; with `parent_id` it is saved as a version of that image, otherwise as an import. */
+export const imageUploadBodySchema = z.object({
+  image: z.string().min(1),
+  parent_id: z.string().min(1).optional(),
+  prompt: z.string().max(4000).optional(),
+});
+
+/** `POST /api/images/:image_id/edit`: an instruction, an optional zone mask (PNG data URL, white = repaint) and the number of variants. */
+export const imageEditBodySchema = z.object({
+  prompt: z.string().trim().min(1).max(4000),
+  mask: z.string().min(1).optional(),
+  n: entier.min(1).max(8).default(1),
+});
+
+/** One NDJSON line of an AI edit; `done` carries the variants, pending until kept. */
+export const imageEditEventSchema = z.discriminatedUnion("event", [
+  z.object({ event: z.literal("queued"), position: entier.nullable() }),
+  z.object({ event: z.literal("progress"), status: z.string(), pct: z.number().nullable() }),
+  z.object({ event: z.literal("done"), variants: z.array(storedImageSchema) }),
+  z.object({ event: z.literal("error"), message: z.string() }),
+]);
+export type ImageEditEvent = z.infer<typeof imageEditEventSchema>;

@@ -579,19 +579,12 @@ export async function sweepOrphans(
     found.push(...(await expiredPending(tx, null, maintenant)), ...(await orphanVersions(tx)));
     const old = await withVersions(tx, found);
     const cap = Math.max(1, Math.trunc(keep));
+    for (const uid of await accountsOverCap(tx, cap)) old.push(...(await overCap(tx, uid, cap, new Set())));
     if (old.length > 0)
       await supprimerIds(
         tx,
         old.map((r) => r.id),
       );
-    for (const uid of await accountsOverCap(tx, cap)) {
-      const over = await overCap(tx, uid, cap, new Set());
-      await supprimerIds(
-        tx,
-        over.map((r) => r.id),
-      );
-      old.push(...over);
-    }
     const known = new Set(
       readKnownPaths(await tx.all("SELECT rel_path, thumb_rel_path FROM generated_images")),
     );

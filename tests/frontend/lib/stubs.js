@@ -32,16 +32,14 @@
 //     calcul, sans la moindre erreur. D'où ``rafManuel()`` : une FILE,
 //     vidée explicitement par ``videRaf()``.
 //
-//  2. ``fetch`` JETTE, il ne rend pas une réponse vide.
-//     Un test unitaire ne sort pas sur le réseau. Si un module tente
-//     un ``fetch`` direct, on veut un message qui le dise, pas un
-//     ``undefined`` qui se propage sur dix lignes avant de casser
-//     ailleurs. Les appels réseau légitimes passent par
-//     ``ctx.fetchAuth``, qui s'injecte.
+//  2. ``fetch`` THROWS, it does not return an empty response.
+//     A unit test never reaches the network: a module that calls
+//     ``fetch`` gets an error that says so, not an ``undefined`` that
+//     breaks ten lines further. A test that needs a response overrides
+//     ``fetch`` through ``bacNavigateur({ fetch })``.
 //
-//  Exporte : { bacNavigateur, vueMini, refsDeclares, ctxMuet,
-//              depsMuets, stockageLocal, rafManuel, reponseJson,
-//              reponseNdjson, elementFactice }
+//  Exports: { bacNavigateur, vueMini, refsDeclares, ctxMuet,
+//             depsMuets, stockageLocal, rafManuel, elementFactice }
 // ============================================================
 
 'use strict';
@@ -241,9 +239,8 @@ function bacNavigateur(surcharges) {
         // Piège n°2 : on JETTE, on ne rend pas une réponse vide.
         fetch() {
             throw new Error(
-                'fetch() dans un test unitaire : un test unitaire ne sort pas sur le '
-                + 'réseau. Injecte ctx.fetchAuth (voir reponseJson/reponseNdjson) ou '
-                + 'surcharge fetch explicitement via bacNavigateur({ fetch }).');
+                'fetch() in a unit test: a unit test never reaches the network. '
+                + 'Override fetch explicitly through bacNavigateur({ fetch }).');
         },
     };
 
@@ -421,62 +418,13 @@ function _muet(surcharges, nom) {
 }
 
 /**
- * ``ctx`` : utilitaires injectés par ``app.js`` (showToast, fetchAuth,
- * announce, openConfirm, nextTick…). Tout ce qui n'est pas fourni
- * devient un no-op qui s'enregistre dans ``.appels``.
+ * ``ctx``: helpers the app injects (showToast, announce, openConfirm,
+ * nextTick…). Anything not provided becomes a no-op recorded in ``.appels``.
  */
 function ctxMuet(surcharges) { return _muet(surcharges, 'ctx'); }
 
 /** ``deps`` / ``callbacks`` : même contrat que ``ctxMuet``. */
 function depsMuets(surcharges) { return _muet(surcharges, 'deps'); }
-
-// ── Réponses HTTP factices ───────────────────────────────────
-
-/** Réponse de type ``fetchAuth`` : ``{ ok, status, json(), text() }``. */
-function reponseJson(payload, opts) {
-    const o = opts || {};
-    const corps = JSON.stringify(payload === undefined ? null : payload);
-    return {
-        ok: o.ok !== undefined ? o.ok : true,
-        status: o.status !== undefined ? o.status : 200,
-        headers: { get: (h) => (o.headers || {})[String(h).toLowerCase()] ?? null },
-        async json() { return JSON.parse(corps); },
-        async text() { return corps; },
-    };
-}
-
-/**
- * Réponse NDJSON à ``body.getReader()``, pour ``_readNdjsonStream``.
- *
- * ``morceaux`` est une liste de CHAÎNES livrées telles quelles — elles
- * doivent volontairement couper AU MILIEU d'une ligne, puisque c'est
- * exactement le cas que le parseur doit encaisser (``buf.split('\n')``
- * + ``lines.pop()``). Une liste de morceaux tous terminés par ``\n``
- * ne teste rien.
- */
-function reponseNdjson(morceaux, opts) {
-    const o = opts || {};
-    const enc = new TextEncoder();
-    const lots = (morceaux || []).map((m) => (m instanceof Uint8Array ? m : enc.encode(String(m))));
-    let i = 0;
-    let annule = false;
-    return {
-        ok: o.ok !== undefined ? o.ok : true,
-        status: o.status !== undefined ? o.status : 200,
-        get annule() { return annule; },
-        body: {
-            getReader() {
-                return {
-                    async read() {
-                        if (i >= lots.length) return { done: true, value: undefined };
-                        return { done: false, value: lots[i++] };
-                    },
-                    async cancel() { annule = true; },
-                };
-            },
-        },
-    };
-}
 
 module.exports = {
     bacNavigateur,
@@ -486,7 +434,5 @@ module.exports = {
     depsMuets,
     stockageLocal,
     rafManuel,
-    reponseJson,
-    reponseNdjson,
     elementFactice,
 };

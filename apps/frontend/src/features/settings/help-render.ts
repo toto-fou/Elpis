@@ -162,13 +162,14 @@ export function readGuide(text: string): GuideReader {
     sections.push(section);
     return section;
   };
-  // Block tokens only: the inline text of a section is read only when it is displayed.
+  // Block tokens only, link definitions kept apart in `definitions`: the inline text of a section is read only when displayed.
   const readChunk = (chunk: string): void => {
     const lexer = new marked.Lexer();
     const tokens = lexer.blockTokens(chunk) as MdToken[];
     for (const [name, l] of Object.entries(lexer.tokens.links))
       definitions += linkDefinition(name, l.href, l.title);
     for (const j of tokens) {
+      if (j.type === "def") continue;
       if (j.type === "heading" && (j.depth === 1 || j.depth === 2)) {
         const title = headingText(j.text ?? "");
         const id = freeAnchor(title, seen);

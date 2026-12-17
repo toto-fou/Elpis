@@ -1,12 +1,12 @@
-# Outils de test et de développement — non installés en production.
+# Test and development tools — not installed in production.
 #   venv/bin/pip install -r requirements-dev.txt
-#   venv/bin/pytest            (parallèle par défaut : -n auto, cf. pytest.ini)
+#   venv/bin/pytest            (parallel by default: -n auto, see pytest.ini)
 pytest==9.2.0
-pytest-asyncio==1.5.0         # exigé par pytest.ini (asyncio_mode = auto)
-pytest-xdist==3.8.0           # exécution parallèle (-n auto)
-mypy==2.4.1                   # typage (périmètre : [tool.mypy] de pyproject.toml)
+pytest-asyncio==1.5.0         # required by pytest.ini (asyncio_mode = auto)
+pytest-xdist==3.9.0           # parallel run (-n auto)
+mypy==2.4.1                   # typing (scope: [tool.mypy] of pyproject.toml)
 
 # ---- HTTP: test client of the desktop agent's tests, client of the sandbox agent's tests ----
-fastapi==0.165.1
+fastapi==0.167.0
 starlette==1.10.0
 httpx==0.28.1

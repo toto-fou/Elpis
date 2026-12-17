@@ -34,7 +34,7 @@ export interface BlockStreamState {
   /** End of the complete lines already parsed since `pos` without a block freezing: without one more line, the parse does not change. */
   horizon: number;
   /** Start of the first line not yet read of the fence opened at `pos` (0: since its opening). */
-  fenceVue: number;
+  fenceSeen: number;
   /** Finished text: its last block was frozen without knowing what follows; a longer text re-splits it. */
   finished: boolean;
   text: string;
@@ -90,7 +90,7 @@ export function emptyState(): BlockStreamState {
     links: Object.create(null) as Links,
     lexer: 0,
     horizon: 0,
-    fenceVue: 0,
+    fenceSeen: 0,
     finished: false,
     text: "",
     source: "",
@@ -158,7 +158,7 @@ interface Fence {
   /** Offset of the line break that ends the closing line. */
   end: number;
   /** Start of the first line not yet read to the end. */
-  vu: number;
+  seen: number;
 }
 
 /** Fence that opens the remaining text (blank lines aside): closed by a complete line, or still open; `null` otherwise. The closing is searched from `since`. */
@@ -182,10 +182,10 @@ export function readFence(t: string, pos: number, since = 0): Fence | null {
   while (j !== -1 && j < t.length) {
     const nl = t.indexOf("\n", j);
     if (nl === -1) break;
-    if (isClosing(t, j, nl, char, mark.length)) return { closed: true, end: nl, vu: j };
+    if (isClosing(t, j, nl, char, mark.length)) return { closed: true, end: nl, seen: j };
     j = nl + 1;
   }
-  return { closed: false, end: -1, vu: j === -1 ? 0 : j };
+  return { closed: false, end: -1, seen: j === -1 ? 0 : j };
 }
 
 /** Updates the stack of HTML elements left open after a top-level HTML block (void tags, optional end tags and comments excluded; a close without an open is ignored). */
@@ -211,7 +211,7 @@ interface Group {
 }
 
 /** Tokens grouped into blocks: an HTML block that leaves an element open keeps the tokens with it until its close, as the full render does. */
-function grouper(tokens: readonly MarkedToken[], starts: readonly number[]): Group[] {
+function groupTokens(tokens: readonly MarkedToken[], starts: readonly number[]): Group[] {
   const groups: Group[] = [];
   let open: Group | null = null;
   let stack: string[] = [];
@@ -237,7 +237,7 @@ function grouper(tokens: readonly MarkedToken[], starts: readonly number[]): Gro
 }
 
 /** True if the token starts at `k`: identical raw text, or identical first line (marked sometimes rewrites the rest of a quote's raw text without changing its length). */
-function commence(t: string, raw: string, k: number): boolean {
+function startsAt(t: string, raw: string, k: number): boolean {
   if (t.startsWith(raw, k)) return true;
   const nl = raw.indexOf("\n");
   return nl > 0 && t.startsWith(raw.slice(0, nl + 1), k);
@@ -248,12 +248,12 @@ function tokenStarts(t: string, pos: number, end: number, tokens: readonly Marke
   const starts: number[] = [];
   let c = pos;
   for (const j of tokens) {
-    let d = commence(t, j.raw, c) ? c : -1;
+    let d = startsAt(t, j.raw, c) ? c : -1;
     for (let k = c; d === -1;) {
       const nl = t.indexOf("\n", k);
       if (nl === -1 || nl >= end) break;
       k = nl + 1;
-      if (commence(t, j.raw, k)) d = k;
+      if (startsAt(t, j.raw, k)) d = k;
     }
     if (d === -1) d = t.indexOf(j.raw, c);
     if (d === -1 || d >= end) return null;
@@ -263,7 +263,7 @@ function tokenStarts(t: string, pos: number, end: number, tokens: readonly Marke
   return starts;
 }
 
-/** End of the second line that starts at `debut`, bounded by `fin`. */
+/** End of the second line that starts at `start`, bounded by `end`. */
 function twoLines(t: string, start: number, end: number): number {
   const l1 = t.indexOf("\n", start);
   if (l1 === -1 || l1 + 1 >= end) return end;
@@ -271,7 +271,7 @@ function twoLines(t: string, start: number, end: number): number {
   return l2 === -1 || l2 + 1 >= end ? end : l2 + 1;
 }
 
-/** End of the first line that stops an upcoming underline from turning a paragraph, with the lines that follow it, into a heading (marked); -1 if none before `fin`. */
+/** End of the first line that stops an upcoming underline from turning a paragraph, with the lines that follow it, into a heading (marked); -1 if none before `end`. */
 function titleCutEnd(t: string, paraEnd: number, end: number): number {
   let nl = t.indexOf("\n", Math.max(0, paraEnd - 1));
   while (nl !== -1 && nl + 1 < end) {
@@ -283,7 +283,7 @@ function titleCutEnd(t: string, paraEnd: number, end: number): number {
   return -1;
 }
 
-/** Label of the definition the rest may still complete into a heading: on the last complete line of `[debut, fin)`, or on the one before it when its address is on the last. */
+/** Label of the definition the rest may still complete into a heading: on the last complete line of `[start, end)`, or on the one before it when its address is on the last. */
 function provisional(t: string, start: number, end: number): ReadonlySet<string> {
   const dl = Math.max(start, t.lastIndexOf("\n", end - 2) + 1);
   const m = DEF_LINE.exec(t.slice(dl, end));
@@ -306,7 +306,7 @@ function commit(tmp: Links, links: Links, kept: ReadonlySet<string>): string[] {
 }
 
 interface Region {
-  suite: number;
+  resumeAt: number;
   /** Labels registered in the shared table by this region. */
   added: string[];
 }
@@ -315,7 +315,8 @@ export function createStream(dep: StreamDeps) {
   function lexer(src: string, links: Links): MarkedToken[] {
     const lx = dep.newLexer();
     lx.tokens.links = links;
-    return lx.lex(src);
+    // Link definitions are read into `links`; their `def` tokens (marked >= 16.2) would be empty blocks.
+    return lx.lex(src).filter((j) => j.type !== "def");
   }
 
   // The per-source cache is valid only if the render does not depend on reference links.
@@ -343,7 +344,7 @@ export function createStream(dep: StreamDeps) {
     return { i, html: htmlOf(src, tokens, links), src, end, lim };
   }
 
-  /** Freezes the groups from `pos` to `fin` (all, or all except the last one and a paragraph an underline may still change; with no group, only blank lines are passed); `null` if the token offsets are unreadable. */
+  /** Freezes the groups from `pos` to `end` (all, or all except the last one and a paragraph an underline may still change; with no group, only blank lines are passed); `null` if the token offsets are unreadable. */
   function freezeRegion(
     t: string,
     pos: number,
@@ -357,7 +358,7 @@ export function createStream(dep: StreamDeps) {
     const tokens = lexer(t.slice(pos, end), tmp);
     const starts = tokenStarts(t, pos, end, tokens);
     if (!starts) return null;
-    const groups = grouper(tokens, starts);
+    const groups = groupTokens(tokens, starts);
     let nb = keepLast ? groups.length - 1 : groups.length;
     for (let g = 0; g < nb; g++) {
       const gr = groups[g];
@@ -375,14 +376,14 @@ export function createStream(dep: StreamDeps) {
       fresh.push(block(t, base + fresh.length, gr.start, next ?? end, lim, gr.tokens, tmp));
     }
     const rest = groups[Math.max(nb, 0)];
-    const suite =
+    const resumeAt =
       nb < groups.length && rest
         ? rest.start
         : groups.length || !keepLast
           ? end
           : Math.min(end, skipBlanks(t, pos));
-    const kept = keepLast ? provisional(t, Math.max(suite, pos), end) : NONE;
-    return { suite, added: commit(tmp, links, kept) };
+    const kept = keepLast ? provisional(t, Math.max(resumeAt, pos), end) : NONE;
+    return { resumeAt, added: commit(tmp, links, kept) };
   }
 
   /** Re-renders, with the links now known, the blocks of lower rank than `until` that cite one of the labels. */
@@ -409,24 +410,24 @@ export function createStream(dep: StreamDeps) {
     let pos = state.pos;
     let lex = state.lexer;
     let horizon = state.horizon;
-    let fenceVue = state.fenceVue;
+    let fenceSeen = state.fenceSeen;
     for (let turns = 0; pos < t.length && turns < TURNS_MAX; turns++) {
-      const fence = readFence(t, pos, fenceVue);
+      const fence = readFence(t, pos, fenceSeen);
       if (fence) {
         if (!fence.closed) {
-          fenceVue = fence.vu;
+          fenceSeen = fence.seen;
           break;
         }
         const end = skipBlanks(t, fence.end + 1);
         const tokens = lexer(t.slice(pos, fence.end), copyLinks(links));
         added.push(block(t, state.blocks.length + added.length, pos, end, end, tokens, links));
         pos = end;
-        fenceVue = 0;
+        fenceSeen = 0;
         horizon = 0;
         lex = 0;
         continue;
       }
-      fenceVue = 0;
+      fenceSeen = 0;
       const nl = t.lastIndexOf("\n");
       if (nl < pos || nl + 1 === horizon) break;
       const size = nl + 1 - pos;
@@ -436,8 +437,8 @@ export function createStream(dep: StreamDeps) {
       if (!r) break;
       if (r.added.length) needsReread.push({ until: before, labels: r.added });
       horizon = nl + 1;
-      lex = nl + 1 - r.suite;
-      pos = r.suite;
+      lex = nl + 1 - r.resumeAt;
+      pos = r.resumeAt;
     }
     let blocks: readonly StreamBlock[] = added.length ? [...state.blocks, ...added] : state.blocks;
     for (const r of needsReread) blocks = reread(blocks, r.until, links, r.labels);
@@ -448,7 +449,7 @@ export function createStream(dep: StreamDeps) {
         links,
         lexer: lex,
         horizon,
-        fenceVue,
+        fenceSeen,
         finished: false,
         text: t,
         source: state.source,
@@ -484,7 +485,7 @@ export function createStream(dep: StreamDeps) {
         links,
         lexer: 0,
         horizon: 0,
-        fenceVue: 0,
+        fenceSeen: 0,
         finished: true,
         text: t,
         source: state.source,
@@ -525,7 +526,7 @@ export function createStream(dep: StreamDeps) {
       links,
       lexer: 0,
       horizon: 0,
-      fenceVue: 0,
+      fenceSeen: 0,
       finished: false,
       text: t,
       source: state.source,
